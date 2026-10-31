@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "design:build": "bun scripts/build-design-system.mjs",
     "routes:generate": "bun --bun tsr generate",
     "typecheck": "bun run routes:generate && tsc --noEmit && tsc --project tsconfig.node.json --noEmit && tsc --project convex/tsconfig.json --noEmit",
     "build": "bun run typecheck && vite build",
