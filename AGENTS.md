@@ -82,6 +82,11 @@ anpassen; keine ungefragten umfassenden Refactorings.
 
 ## Prüfung und Abschluss
 
+- Bei UI-Änderungen die laufende Anwendung immer anhand aktueller Screenshots
+  visuell prüfen. Insbesondere Padding, Abstände, Größen, Ausrichtung und
+  Überlagerungen kontrollieren und vor Abschluss korrigieren. Falls die Anwendung
+  nicht gestartet oder aufgenommen werden kann, diese Einschränkung klar benennen.
+
 - Änderungen klein und auf die Aufgabe fokussiert halten.
 - Änderungen eigenständig und sorgfältig in fachlich zusammenhängenden,
   nachvollziehbaren Commits sichern. Vor jedem Commit den Diff prüfen, nur
