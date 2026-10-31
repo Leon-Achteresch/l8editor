@@ -1,12 +1,8 @@
 import { BackendIndicator } from "@/convex/backend-indicator";
 import { Outlet } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect } from "react";
+import { useEffect } from "react";
 import { AppShell } from "@/features/shell/app-shell";
 import { useUiStore } from "@/stores/ui-store";
-
-const Devtools = import.meta.env.DEV
-  ? lazy(() => import("@/components/devtools"))
-  : () => null;
 
 function App() {
   const theme = useUiStore((state) => state.theme);
@@ -26,9 +22,6 @@ function App() {
     <AppShell>
       <Outlet />
       <BackendIndicator />
-      <Suspense fallback={null}>
-        <Devtools />
-      </Suspense>
     </AppShell>
   );
 }

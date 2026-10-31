@@ -8,8 +8,6 @@ import { createAppRouter } from "@/router";
 
 vi.mock("@/convex/lib/client", () => ({ convexConfig: { status: "missing" }, convexClient: null }));
 
-vi.mock("@/components/devtools", () => ({ default: () => null }));
-
 const clients: ReturnType<typeof createQueryClient>[] = [];
 afterEach(() => clients.splice(0).forEach((client) => client.clear()));
 
@@ -23,6 +21,7 @@ it("renders the index route, applies preferences, and recovers from unknown rout
 
   render(<AppProviders queryClient={client}><RouterProvider router={router} /></AppProviders>);
   expect(await screen.findByRole("button", { name: "+ Komposition" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /tanstack|devtools/i })).toBeNull();
   expect(router.options.context?.queryClient).toBe(client);
   await user.click(screen.getByRole("button", { name: "Einstellungen" }));
   await user.selectOptions(screen.getByRole("combobox", { name: "Appearance" }), "dark");
