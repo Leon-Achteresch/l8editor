@@ -20,7 +20,7 @@ describe("editor authentication", () => {
   it("waits for Convex to validate the session", () => {
     Object.assign(state, { signedIn: true, loading: true });
     render(<AuthGate>Editor content</AuthGate>);
-    expect(screen.getByRole("status")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Account connection" })).toBeTruthy();
     expect(screen.queryByText("Editor content")).toBeNull();
   });
   it("keeps invalid backend sessions out of the editor", () => {

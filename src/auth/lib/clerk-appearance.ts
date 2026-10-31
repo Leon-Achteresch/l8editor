@@ -1,0 +1,25 @@
+export const clerkAppearance = {
+  variables: {
+    colorPrimary: "#5742b8",
+    colorText: "#24232c",
+    colorTextSecondary: "#72717b",
+    colorBackground: "#faf9f6",
+    colorInputBackground: "#ffffff",
+    colorInputText: "#24232c",
+    colorDanger: "#b12e45",
+    fontFamily: '"Geist Variable", sans-serif',
+    borderRadius: "8px",
+  },
+  elements: {
+    rootBox: "studio-clerk-root",
+    cardBox: "studio-clerk-box",
+    card: "studio-clerk-card",
+    headerTitle: "studio-clerk-title",
+    headerSubtitle: "studio-clerk-subtitle",
+    socialButtonsBlockButton: "studio-clerk-social",
+    formFieldInput: "studio-clerk-input",
+    formButtonPrimary: "studio-clerk-submit",
+    footer: "studio-clerk-footer",
+    footerActionLink: "studio-clerk-link",
+  },
+};
