@@ -67,9 +67,10 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
     }))
 }
 
-fn layer_json(l: &Layer, idx: usize) -> Value {
+fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project) -> Value {
     json!({
         "id": l.id.0, "index": idx, "name": l.name, "type": l.source.type_name(), "label": l.label.name(),
+        "audioOnly": l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.kind == l8engine_project::FootageKind::Audio)),
         "in": l.in_point.seconds(), "out": l.out_point.seconds(), "start": l.start_time.seconds(), "stretch": l.stretch,
         "blendMode": l.blend_mode.label(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.label()})),
@@ -83,10 +84,11 @@ fn comp_info(s: &mut Session, p: &Value) -> Result<Value> {
     let name = s.project.item(cid).map(|i| i.name.clone()).unwrap_or_default();
     Ok(json!({
         "id": cid.0, "name": name, "width": c.width, "height": c.height, "frameRate": c.frame_rate.as_f64(), "duration": c.duration.seconds(),
+        "timelineTracks": c.timeline_tracks,
         "workArea": [c.work_area.0.seconds(), c.work_area.1.seconds()], "background": c.background,
         "preserveFrameRate": c.preserve_frame_rate, "preserveResolution": c.preserve_resolution,
         "resolution": c.resolution.label(), "resolutionFactor": c.resolution.factor(),
-        "layers": c.layers.iter().enumerate().map(|(i, l)| layer_json(l, i + 1)).collect::<Vec<_>>(),
+        "layers": c.layers.iter().enumerate().map(|(i, l)| layer_json(l, i + 1, &s.project)).collect::<Vec<_>>(),
     }))
 }
 
@@ -161,7 +163,7 @@ fn layer_tree(s: &mut Session, p: &Value) -> Result<Value> {
     let l = c.layer(lid).ok_or(EngineError::NoComp)?;
     let depth = p.get("depth").and_then(Value::as_u64).unwrap_or(16) as usize;
     let t = p.get("time").and_then(Value::as_f64).map(l8engine_time::Tick::from_seconds_f64).unwrap_or_else(|| s.time());
-    let mut o = layer_json(l, idx);
+    let mut o = layer_json(l, idx, &s.project);
     o["time"] = json!(t.seconds());
     o["properties"] = group_json(&l.props, "", l, t, 0, depth);
     Ok(o)

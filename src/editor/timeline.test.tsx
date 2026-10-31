@@ -55,3 +55,30 @@ it("shows the frame timecode and previews scrubbing before committing", () => {
   expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:02:15");
   expect(execute).not.toHaveBeenCalled();
 });
+
+it("renders multiple text and image objects as independently selectable clips on a saved video track", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const layers = [
+    { id: 1, name: "Intro", type: "Text", in: 0, out: 2, start: 0, stretch: 1 },
+    { id: 2, name: "Image", type: "Footage", in: 2, out: 5, start: 0, stretch: 1 },
+  ];
+  render(<Timeline comp={{ ...comp, layers, timelineTracks: [{ id: "v1", name: "Titel und Bild", kind: "video", layers: [1, 2] }] }} time={0} selectedLayers={[]} busy={false} execute={execute} />);
+  const track = screen.getByRole("region", { name: "V1 Titel und Bild" });
+  expect(track.contains(screen.getByRole("button", { name: "Intro" }))).toBe(true);
+  expect(track.contains(screen.getByRole("button", { name: "Image" }))).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Image" }));
+  expect(execute).toHaveBeenCalledWith("layer.select", { layers: [2] });
+});
+
+it("saves clip timing and explicit track assignment together", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const layers = [{ id: 7, name: "Title", type: "Text", in: 0, out: 5, start: 0, stretch: 1 }];
+  const tracks = [{ id: "v1", name: "Video 1", kind: "video" as const, layers: [7] }, { id: "v2", name: "Video 2", kind: "video" as const, layers: [] }];
+  render(<Timeline comp={{ ...comp, layers, timelineTracks: tracks }} time={0} selectedLayers={[7]} busy={false} execute={execute} />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Clip-Spur" }), { target: { value: "v2" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Clip-Anfang" }), { target: { value: "2" } });
+  fireEvent.submit(screen.getByRole("form", { name: "Clip bearbeiten" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("comp.setTimelineTracks", {
+    comp: 1, tracks: [{ ...tracks[0], layers: [] }, { ...tracks[1], layers: [7] }], clip: { layer: 7, in: 2, out: 5 },
+  });
+});

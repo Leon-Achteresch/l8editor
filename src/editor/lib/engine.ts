@@ -7,12 +7,14 @@ export async function engineCall(command: string, params: Record<string, unknown
   return invoke<unknown>("l8engine_call", { command, params });
 }
 
-const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number() });
+const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), audioOnly: z.boolean().optional(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number() });
 export const snapshotSchema = z.object({
   project: z.object({ path: z.string().nullable(), dirty: z.boolean(), time: z.number(), selectedLayers: z.array(z.number()),
     items: z.array(z.object({ id: z.number(), name: z.string(), type: z.string() })) }),
   layer: layerPropertiesSchema.nullable(),
-  comp: z.object({ id: z.number(), name: z.string(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), layers: z.array(layerSchema) }).nullable(),
+  comp: z.object({ id: z.number(), name: z.string(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), layers: z.array(layerSchema), timelineTracks: z.array(z.object({
+      id: z.string(), name: z.string(), kind: z.enum(["video", "audio"]), layers: z.array(z.number()),
+    })).optional() }).nullable(),
 });
 export const commandsSchema = z.array(z.object({ id: z.string(), label: z.string(), params: z.string(), enabled: z.boolean(), why: z.string().nullable() }));
 export const frameSchema = z.object({ src: z.string().startsWith("data:image/png;base64,"), time: z.number() });

@@ -90,6 +90,8 @@ pub struct Comp {
     /// Layer #1 first (top of the stack). Each layer is shared between undo states until edited.
     pub layers: super::Layers,
     #[serde(default)]
+    pub timeline_tracks: Vec<super::TimelineTrack>,
+    #[serde(default)]
     pub markers: Vec<Marker>,
     pub shutter_angle: f64,
     pub shutter_phase: f64,
@@ -189,6 +191,7 @@ impl Comp {
             background: [0.0, 0.0, 0.0],
             work_area: (Tick::ZERO, duration),
             layers: super::Layers::new(),
+            timeline_tracks: vec![],
             markers: vec![],
             shutter_angle: 180.0,
             shutter_phase: -90.0,
@@ -315,6 +318,7 @@ impl Comp {
             background,
             work_area,
             layers: _,
+            timeline_tracks: _,
             markers,
             shutter_angle,
             shutter_phase,

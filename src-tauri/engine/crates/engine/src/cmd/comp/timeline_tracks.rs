@@ -1,0 +1,207 @@
+mod overwrite;
+
+use std::collections::HashSet;
+
+use l8engine_project::{LayerId, TimelineTrack, TimelineTrackKind};
+use serde_json::{Value, json};
+
+use super::{EngineError, Result, Session, bad, comp_id};
+
+pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
+    let cid = comp_id(s, p)?;
+    let mut tracks: Vec<TimelineTrack> =
+        serde_json::from_value(p.get("tracks").cloned().unwrap_or(Value::Null)).map_err(|_| bad("comp.setTimelineTracks", "invalid tracks"))?;
+    if tracks.len() > 1000 {
+        return Err(bad("comp.setTimelineTracks", "too many tracks"));
+    }
+    let mut comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
+    if let Some(clip) = p.get("clip") {
+        let id = clip.get("layer").and_then(Value::as_u64).map(LayerId).ok_or_else(|| bad("comp.setTimelineTracks", "clip layer required"))?;
+        let frame_rate = comp.frame_rate;
+        let duration = comp.duration;
+        let layer = comp.layers.find_mut(|layer| layer.id == id).ok_or_else(|| bad("comp.setTimelineTracks", "unknown clip"))?;
+        if layer.switches.locked {
+            return Err(bad("comp.setTimelineTracks", "clip is locked"));
+        }
+        if let Some(time) = clip.get("time") {
+            let time = time
+                .as_f64()
+                .filter(|time| time.is_finite() && *time >= 0.0 && *time <= duration.seconds())
+                .ok_or_else(|| bad("comp.setTimelineTracks", "invalid clip time"))?;
+            let target = frame_rate.snap_nearest(l8engine_time::Tick::from_seconds_f64(time));
+            let delta = target - layer.in_point;
+            layer.in_point += delta;
+            layer.out_point += delta;
+            layer.start_time += delta;
+        }
+        for (key, point) in [("in", &mut layer.in_point), ("out", &mut layer.out_point)] {
+            if let Some(time) = clip.get(key) {
+                let time = time
+                    .as_f64()
+                    .filter(|time| time.is_finite() && *time >= 0.0 && *time <= duration.seconds())
+                    .ok_or_else(|| bad("comp.setTimelineTracks", "invalid trim time"))?;
+                *point = frame_rate.snap_nearest(l8engine_time::Tick::from_seconds_f64(time));
+            }
+        }
+        if layer.out_point - layer.in_point < frame_rate.tick_of(1) || layer.out_point > comp.duration {
+            return Err(bad("comp.setTimelineTracks", "clip must fit inside the composition"));
+        }
+    }
+    let mut next_id = s.project.next_id;
+    let removed = if let Some(id) = p.get("clip").and_then(|clip| clip.get("layer")).and_then(Value::as_u64) {
+        overwrite::clear_destination(&mut comp, &mut tracks, LayerId(id), &mut next_id)?
+    } else {
+        vec![]
+    };
+    let mut track_ids = HashSet::new();
+    let mut layer_ids = HashSet::new();
+    let mut audio_started = false;
+    for track in &tracks {
+        if track.id.is_empty()
+            || track.id.len() > 128
+            || !track_ids.insert(&track.id)
+            || track.name.trim().is_empty()
+            || track.name.chars().count() > 80
+            || track.name.chars().any(char::is_control)
+        {
+            return Err(bad("comp.setTimelineTracks", "invalid or duplicate track"));
+        }
+        if track.kind == TimelineTrackKind::Audio {
+            audio_started = true;
+        } else if audio_started {
+            return Err(bad("comp.setTimelineTracks", "visual tracks must be above audio tracks"));
+        }
+        let mut clips = Vec::new();
+        for id in &track.layers {
+            if !layer_ids.insert(*id) {
+                return Err(bad("comp.setTimelineTracks", "a clip can belong to only one track"));
+            }
+            let layer = comp.layer(*id).ok_or_else(|| bad("comp.setTimelineTracks", "unknown layer"))?;
+            let audio_only = layer
+                .source
+                .item()
+                .and_then(|id| s.project.item(id))
+                .is_some_and(|item| matches!(&item.kind, l8engine_project::ItemKind::Footage(f) if f.kind == l8engine_project::FootageKind::Audio));
+            if audio_only != (track.kind == TimelineTrackKind::Audio) {
+                return Err(bad("comp.setTimelineTracks", "incompatible clip and track"));
+            }
+            clips.push(layer);
+        }
+        clips.sort_by_key(|layer| layer.in_point);
+        if clips.windows(2).any(|pair| pair[0].out_point > pair[1].in_point) {
+            return Err(bad("comp.setTimelineTracks", "clips on one track must not overlap"));
+        }
+    }
+    let children: Vec<LayerId> = comp.layers.iter().filter(|layer| layer.parent.is_some_and(|id| removed.contains(&id))).map(|layer| layer.id).collect();
+    let fixes = crate::cmd::layer::parent_fixes(s, cid, &children, None);
+    s.edit("Timeline Tracks", None, |project, state| {
+        let target = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
+        let order: Vec<LayerId> = tracks.iter().flat_map(|track| track.layers.iter().copied()).collect();
+        comp.layers.sort_by_key(|layer| order.iter().position(|id| *id == layer.id).unwrap_or(order.len()));
+        comp.timeline_tracks = tracks;
+        *target = comp;
+        for fix in &fixes {
+            if let Some(layer) = target.layers.find_mut(|layer| layer.id == fix.layer) {
+                fix.apply(layer);
+                layer.parent = None;
+            }
+        }
+        for layer in target.layers.iter_mut_where(|layer| layer.track_matte.is_some_and(|matte| removed.contains(&matte.layer))) {
+            layer.track_matte = None;
+        }
+        project.next_id = next_id;
+        state.selected_layers.retain(|id| !removed.contains(id));
+        Ok(())
+    })?;
+    Ok(json!(true))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timeline_tracks_store_multiple_text_clips_and_undo_atomically() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"duration": 10, "frameRate": 30})).unwrap();
+        let a = s.execute("layer.newText", json!({"text": "Intro"})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.timing", json!({"layers": [a], "in": 0, "out": 3})).unwrap();
+        let b = s.execute("layer.newText", json!({"text": "Outro"})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.timing", json!({"layers": [b], "in": 3, "out": 6})).unwrap();
+        s.execute(
+            "comp.setTimelineTracks",
+            json!({"tracks": [
+                {"id": "v1", "name": "Titel und Video", "kind": "video", "layers": [a, b]}
+            ]}),
+        )
+        .unwrap();
+        let info = s.execute("comp.info", json!({})).unwrap();
+        assert_eq!(info["timelineTracks"][0]["layers"], json!([a, b]));
+        let cid = comp_id(&s, &json!({})).unwrap();
+        let serialized = serde_json::to_string(s.project.comp(cid).unwrap()).unwrap();
+        let restored: l8engine_project::Comp = serde_json::from_str(&serialized).unwrap();
+        assert_eq!(restored.timeline_tracks[0].layers, vec![LayerId(a), LayerId(b)]);
+        s.execute(
+            "comp.setTimelineTracks",
+            json!({
+                "tracks": [{"id": "v1", "name": "Titel und Video", "kind": "video", "layers": [a, b]}],
+                "clip": {"layer": b, "time": 5}
+            }),
+        )
+        .unwrap();
+        assert_eq!(s.execute("comp.info", json!({})).unwrap()["layers"][1]["in"], json!(5.0));
+        assert!(s.undo());
+        assert_eq!(s.execute("comp.info", json!({})).unwrap()["layers"][1]["in"], json!(3.0));
+        assert!(s.undo());
+        assert!(s.project.comp(cid).unwrap().timeline_tracks.is_empty());
+    }
+
+    #[test]
+    fn timeline_tracks_overwrite_splits_the_destination_and_undo_restores_it() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"duration": 10, "frameRate": 30})).unwrap();
+        let background = s.execute("layer.newText", json!({"text": "Long clip"})).unwrap()["layer"].as_u64().unwrap();
+        let moved = s.execute("layer.newText", json!({"text": "Insert"})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.timing", json!({"layers": [moved], "in": 0, "out": 2})).unwrap();
+        s.execute(
+            "comp.setTimelineTracks",
+            json!({
+                "tracks": [{"id": "v1", "name": "Video", "kind": "video", "layers": [background, moved]}],
+                "clip": {"layer": moved, "time": 3}
+            }),
+        )
+        .unwrap();
+        let info = s.execute("comp.info", json!({})).unwrap();
+        let layers = info["layers"].as_array().unwrap();
+        assert_eq!(layers.len(), 3);
+        assert_eq!(layers[0]["in"], json!(0.0));
+        assert_eq!(layers[0]["out"], json!(3.0));
+        assert_eq!(layers[1]["in"], json!(3.0));
+        assert_eq!(layers[1]["out"], json!(5.0));
+        assert_eq!(layers[2]["in"], json!(5.0));
+        assert_eq!(layers[2]["out"], json!(10.0));
+        assert_ne!(layers[0]["id"], layers[2]["id"]);
+        assert!(s.undo());
+        let restored = s.execute("comp.info", json!({})).unwrap();
+        assert_eq!(restored["layers"].as_array().unwrap().len(), 2);
+        let old = restored["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == background).unwrap();
+        assert_eq!(old["out"], json!(10.0));
+    }
+
+    #[test]
+    fn timeline_tracks_reject_overlap_and_incompatible_tracks_without_mutation() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"duration": 10})).unwrap();
+        let a = s.execute("layer.newText", json!({"text": "A"})).unwrap()["layer"].as_u64().unwrap();
+        let b = s.execute("layer.newText", json!({"text": "B"})).unwrap()["layer"].as_u64().unwrap();
+        let before = s.project.clone();
+        for tracks in [
+            json!([{"id": "v1", "name": "Video", "kind": "video", "layers": [a, b]}]),
+            json!([{"id": "a1", "name": "Audio", "kind": "audio", "layers": [a]}]),
+            json!([{"id": "v1", "name": "Video", "kind": "video", "layers": [a, a]}]),
+        ] {
+            assert!(s.execute("comp.setTimelineTracks", json!({"tracks": tracks})).is_err());
+            assert!(s.project.same_content(&before));
+        }
+    }
+}

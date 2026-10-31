@@ -65,3 +65,6 @@ pub struct Project {
 
 #[cfg(test)]
 mod tests;
+
+mod timeline_track;
+pub use timeline_track::{TimelineTrack, TimelineTrackKind};
