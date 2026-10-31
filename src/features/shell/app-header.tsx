@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/interaction/IconButton";
 import { Search, Settings } from "lucide-react";
 import { useState } from "react";
 import { uiPreferencesSchema, useUiStore } from "@/stores/ui-store";
@@ -18,7 +19,7 @@ export function AppHeader() {
       <Search size={14} strokeWidth={1.75} /><span>Arbeitsbereich durchsuchen …</span>
     </button>
     <nav aria-label="Hauptnavigation" className="app-header-actions">
-      <button className="app-icon-button" aria-label="Einstellungen" aria-expanded={settingsOpen} aria-controls="shell-settings" onClick={() => setSettingsOpen(!settingsOpen)}><Settings size={16} strokeWidth={1.75} /></button>
+      <IconButton className="app-icon-button" title="Einstellungen" tooltip="Einstellungen" icon={<Settings size={16} strokeWidth={1.75} />} aria-expanded={settingsOpen} aria-controls="shell-settings" onClick={() => setSettingsOpen(!settingsOpen)} />
       <div id="shell-settings" className="app-settings" hidden={!settingsOpen}>
         <label>Appearance <select aria-label="Appearance" value={theme} onChange={(event) => setTheme(uiPreferencesSchema.shape.theme.parse(event.currentTarget.value))}>
           <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>

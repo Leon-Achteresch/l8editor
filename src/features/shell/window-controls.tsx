@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/interaction/IconButton";
 import { Minus, Square, X } from "lucide-react";
 import { useState } from "react";
 import { runWindowAction } from "./lib/window-actions";
@@ -11,9 +12,9 @@ export function WindowControls() {
   };
   return <>
     <div className="window-controls" role="group" aria-label="Fenstersteuerung">
-      <button type="button" aria-label="Minimieren" onClick={() => void run("minimize")}><Minus size={16} /></button>
-      <button type="button" aria-label="Maximieren oder wiederherstellen" onClick={() => void run("toggleMaximize")}><Square size={14} /></button>
-      <button type="button" aria-label="Schließen" onClick={() => void run("close")}><X size={16} /></button>
+      <IconButton title="Minimieren" tooltip="Minimieren" icon={<Minus size={16} />} onClick={() => void run("minimize")} />
+      <IconButton title="Maximieren oder wiederherstellen" tooltip="Maximieren oder wiederherstellen" icon={<Square size={14} />} onClick={() => void run("toggleMaximize")} />
+      <IconButton title="Schließen" tooltip="Schließen" icon={<X size={16} />} onClick={() => void run("close")} />
     </div>
     {error && <p className="window-action-error" role="alert">{error}</p>}
   </>;

@@ -16,6 +16,12 @@ if (typeof window !== "undefined") {
     })),
   });
 
+  // JSDOM has no layout observer; Radix tooltips need it for positioning.
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   window.scrollTo = vi.fn();
 }
 

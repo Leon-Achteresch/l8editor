@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/interaction/IconButton";
 import { Film, FolderOpen, SlidersHorizontal, Timer } from "lucide-react";
 import { focusWorkspaceSection, WORKSPACE_SECTIONS } from "./lib/workspace-navigation";
 
@@ -7,7 +8,7 @@ export function AppNavRail() {
   return <nav className="app-nav-rail" aria-label="Arbeitsbereiche">
     {WORKSPACE_SECTIONS.map((section) => {
       const Icon = icons[section.icon];
-      return <button key={section.selector} className="app-icon-button" title={section.label} aria-label={section.label} onClick={() => focusWorkspaceSection(section.selector)}><Icon size={18} strokeWidth={2} /></button>;
+      return <IconButton key={section.selector} className="app-icon-button" title={section.label} tooltip={section.label} icon={<Icon size={18} strokeWidth={2} />} onClick={() => focusWorkspaceSection(section.selector)} />;
     })}
   </nav>;
 }

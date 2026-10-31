@@ -55,6 +55,19 @@ anpassen; keine ungefragten umfassenden Refactorings.
 - Semantisches HTML, zugängliche Beschriftungen und Tastaturbedienung beachten.
 - Vorhandene UI-Bausteine, Design-Tokens und Styling-Konventionen verwenden.
 
+## Design und UI-Texte
+
+- Weniger Text ist besser: Beschriftungen kurz und eindeutig halten, redundante
+  Erklärungen vermeiden. Notwendige Hinweise und zugängliche Namen erhalten.
+- Reine Icon-Buttons immer mit der gemeinsamen Komponente
+  `src/components/interaction/IconButton.tsx` umsetzen.
+- `icon`, `title` und `tooltip` sind Pflicht-Props. Der kurze Titel benennt die
+  Aktion und dient als zugängliche Beschriftung. Tooltips bei Hover und
+  Tastaturfokus anzeigen; den Titel darin klar hervorheben. Zusatztext nur
+  verwenden, wenn er über den Titel hinaus hilfreiche Information liefert.
+- Vorhandene Design-Tokens verwenden; Abstände, Icon-Größen und Ausrichtung
+  konsistent und aufgeräumt halten.
+
 ## Fehler und Datenzugriffe
 
 - Fehler an sinnvollen Grenzen behandeln und hilfreiche Rückmeldungen geben.
