@@ -1,20 +1,25 @@
+import { MotionInput } from "@/components/interaction/MotionInput";
+import { m } from "motion/react";
+import { useMotionFeedback } from "@/hooks/use-motion-feedback";
+import { MotionButton } from "@/components/interaction/MotionButton";
 import { useState } from "react";
 import type { TimelineProps } from "./types/timeline";
 
 export function Timeline({ comp, time, selectedLayers, busy, execute }: TimelineProps) {
+  const { reveal } = useMotionFeedback();
   const [draft, setDraft] = useState<number | null>(null);
   const maxTime = comp ? Math.max(0, comp.duration - 1 / comp.frameRate) : 0;
   const position = Math.min(maxTime, draft ?? time);
-  return <section className="timeline"><h2>Timeline<span>{comp?.duration || 0} Sekunden</span></h2>
-    <label>Zeitposition<input aria-label="Zeitposition" type="range" min={0} max={maxTime} step={1 / (comp?.frameRate || 30)} disabled={busy || !comp} value={position}
+  return <m.section {...reveal} className="timeline"><h2>Timeline<span>{comp?.duration || 0} Sekunden</span></h2>
+    <label>Zeitposition<MotionInput aria-label="Zeitposition" type="range" min={0} max={maxTime} step={1 / (comp?.frameRate || 30)} disabled={busy || !comp} value={position}
       onChange={(event) => setDraft(Number(event.target.value))}
       onBlur={() => setDraft(null)}
       onPointerUp={(event) => { void execute("time.set", { time: Number(event.currentTarget.value) }); setDraft(null); }}
       onKeyUp={(event) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(event.key)) { void execute("time.set", { time: Number(event.currentTarget.value) }); setDraft(null); } }} />
     </label>
     <output aria-label="Timeline-Zeit">{position.toFixed(3)} s</output>
-    <div className="timeline-layers">{comp?.layers.map((layer) => <button key={layer.id} aria-pressed={selectedLayers.includes(layer.id)} disabled={busy} onClick={() => { void execute("layer.select", { layers: [layer.id] }); }}>
+    <div className="timeline-layers">{comp?.layers.map((layer) => <MotionButton key={layer.id} aria-pressed={selectedLayers.includes(layer.id)} disabled={busy} onClick={() => { void execute("layer.select", { layers: [layer.id] }); }}>
       <span>{layer.type}</span><strong>{layer.name}</strong><div className="track"><i style={{ left: `${100 * layer.in / comp.duration}%`, width: `${100 * (layer.out - layer.in) / comp.duration}%` }} /><b className="timeline-playhead" style={{ left: `${100 * time / comp.duration}%` }} /></div>
-    </button>)}</div>
-  </section>;
+    </MotionButton>)}</div>
+  </m.section>;
 }

@@ -1,3 +1,4 @@
+import { MotionButton } from "@/components/interaction/MotionButton";
 import { Component } from "react";
 import type { BackendErrorProps, BackendErrorState } from "./types/backend-error";
 
@@ -10,7 +11,7 @@ export class BackendErrorBoundary extends Component<BackendErrorProps, BackendEr
 
   render() {
     if (this.state.failed) {
-      return <span role="alert">Convex: backend check failed. <button type="button" onClick={() => this.setState({ failed: false })}>Retry</button></span>;
+      return <span role="alert">Convex: backend check failed. <MotionButton type="button" onClick={() => this.setState({ failed: false })}>Retry</MotionButton></span>;
     }
     return this.props.children;
   }

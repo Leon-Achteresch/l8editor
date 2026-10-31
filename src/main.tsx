@@ -1,3 +1,4 @@
+import { MotionProvider } from "./providers/motion-provider";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
@@ -12,10 +13,12 @@ const router = createAppRouter(queryClient);
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <AuthProvider>
-      <AppProviders queryClient={queryClient}>
-        <RouterProvider router={router} />
-      </AppProviders>
-    </AuthProvider>
+    <MotionProvider>
+      <AuthProvider>
+        <AppProviders queryClient={queryClient}>
+          <RouterProvider router={router} />
+        </AppProviders>
+      </AuthProvider>
+    </MotionProvider>
   </React.StrictMode>,
 );

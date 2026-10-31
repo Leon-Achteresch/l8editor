@@ -94,3 +94,19 @@
   .transport { gap: var(--l8-space-2); flex-wrap: wrap; }
   .editor .transport span { width: 100%; margin-left: 0; }
 }
+
+.editor .empty-view > .l8-brand { margin-bottom: var(--l8-space-6); }
+.editor .motion-disclosure { margin: var(--l8-space-3) 0; }
+.editor .motion-disclosure-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--l8-space-2);
+  width: 100%;
+  text-align: left;
+  color: var(--l8-secondary);
+}
+.editor .motion-disclosure-trigger[aria-expanded=true] { color: var(--l8-accent); }
+.editor .motion-disclosure-trigger > span { display: inline-block; }
+.editor .motion-disclosure-content { overflow: hidden; }
+.editor .motion-disclosure-body { padding: var(--l8-space-2); }
+.editor .property-group .motion-disclosure { border-top: 1px solid var(--l8-border); padding-top: var(--l8-space-2); }
