@@ -3,6 +3,7 @@ import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { convexClient } from "@/convex/lib/client";
 import { AuthShell } from "./auth-shell";
 import { clerkAppearance } from "./lib/clerk-appearance";
+import { clerkLocalization } from "./lib/clerk-localization";
 import { AuthGate } from "./auth-gate";
 import type { AuthProviderProps } from "./types/auth-provider";
 
@@ -12,7 +13,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return <AuthShell><section className="auth-state" role="alert"><h2>Your studio is almost ready.</h2><p>Sign in is currently unavailable. Please check the authentication configuration.</p></section></AuthShell>;
   }
   return (
-    <ClerkProvider appearance={{ variables: clerkAppearance.variables }} publishableKey={publishableKey} signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/">
+    <ClerkProvider appearance={{ variables: clerkAppearance.variables }} localization={clerkLocalization} publishableKey={publishableKey} signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/">
       <ConvexProviderWithClerk client={convexClient} useAuth={useAuth}>
         <AuthGate>{children}</AuthGate>
       </ConvexProviderWithClerk>

@@ -14,6 +14,8 @@ export const clerkAppearance = {
     rootBox: "studio-clerk-root",
     cardBox: "studio-clerk-box",
     card: "studio-clerk-card",
+    logoBox: "studio-clerk-logo",
+    header: "studio-clerk-header",
     headerTitle: "studio-clerk-title",
     headerSubtitle: "studio-clerk-subtitle",
     socialButtonsBlockButton: "studio-clerk-social",
