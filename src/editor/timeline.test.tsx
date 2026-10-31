@@ -34,3 +34,24 @@ it("selects a layer from its timeline row and reflects the current selection", (
   rerender(<Timeline comp={{ ...comp, layers: [layer] }} time={0} selectedLayers={[7]} busy={false} execute={execute} />);
   expect(row.getAttribute("aria-pressed")).toBe("true");
 });
+
+it("zooms the timeline and returns to the full composition", () => {
+  render(<Timeline comp={comp} time={0} selectedLayers={[]} busy={false} execute={vi.fn()} />);
+  const zoom = screen.getByRole("slider", { name: "Timeline-Zoom" });
+  const zoomOut = screen.getByRole("button", { name: "Timeline verkleinern" });
+  expect(zoomOut.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Timeline vergrößern" }));
+  expect(zoom.getAttribute("value")).toBe("2");
+  expect(zoomOut.hasAttribute("disabled")).toBe(false);
+  fireEvent.click(zoomOut);
+  expect(zoom.getAttribute("value")).toBe("1");
+});
+
+it("shows the frame timecode and previews scrubbing before committing", () => {
+  const execute = vi.fn();
+  render(<Timeline comp={comp} time={1.5} selectedLayers={[]} busy={false} execute={execute} />);
+  expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:01:15");
+  fireEvent.change(screen.getByRole("slider", { name: "Zeitposition" }), { target: { value: "2.5" } });
+  expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:02:15");
+  expect(execute).not.toHaveBeenCalled();
+});
