@@ -1,4 +1,4 @@
-import { BrandLogo } from "@/brand/BrandLogo";
+import { ProjectMenu } from "./project-menu";
 import { MotionButton } from "@/components/interaction/MotionButton";
 import { MotionSelect } from "@/components/interaction/MotionSelect";
 import { IconButton } from "@/components/interaction/IconButton";
@@ -20,7 +20,7 @@ export function AppHeader({ editorSlotRef }: AppHeaderProps) {
   const setTheme = useUiStore((state) => state.setTheme);
 
   return <header className={`app-header${customControls ? " app-header-custom-controls" : ""}${macHeader ? " app-header-mac" : ""}`} data-tauri-drag-region>
-    <a className="app-header-brand" href="#/" aria-label="l8 editor"><BrandLogo compact /></a>
+    <ProjectMenu />
     <div className="app-header-editor" ref={editorSlotRef} />
     <MotionButton className="app-header-search" onClick={() => setSearchOpen(true)} aria-haspopup="dialog">
       <Search size={14} strokeWidth={1.75} /><span>Arbeitsbereich durchsuchen …</span>

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useProjectMenu } from "./hooks/use-project-menu";
+import { useCallback, useState } from "react";
 import { Play, Square } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { CommandPalette } from "@/components/motion/command-palette";
@@ -42,6 +43,8 @@ export function Editor() {
   const runShortcut = useEditorShortcuts({ snapshot, commands, bindings, busy, execute, onPlayback: togglePlayback, onRequest: requestShortcut, onReveal: (filter) => { setPropertyFilter((current) => current === filter ? "" : filter); focusWorkspaceSection(".property-panel"); } });
   const comp = snapshot?.comp;
   const active = Boolean(comp);
+  const openShortcuts = useCallback(() => setShortcutListOpen(true), []);
+  useProjectMenu({ busy, active, path: snapshot?.project.path, execute, onRequest: setRequest, onShortcuts: openShortcuts });
   const selectedLayer = comp?.layers.find((layer) => layer.id === snapshot?.project.selectedLayers[0]);
   const propertyContext = comp && selectedLayer && snapshot ? {
     comp: comp.id, layer: selectedLayer.id, time: snapshot.project.time, frameRate: comp.frameRate,

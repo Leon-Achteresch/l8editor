@@ -1,3 +1,5 @@
+import { ProjectMenuContext, ProjectMenuRegistrationContext } from "./lib/project-menu-context";
+import type { ProjectMenuAction } from "./types/project-menu";
 import { useState } from "react";
 import { AppHeaderSlotContext } from "./lib/app-header-slot";
 import type { AppShellProps } from "./types/app-shell";
@@ -6,6 +8,7 @@ import { AppNavRail } from "./app-nav-rail";
 import "./app-shell.css";
 
 export function AppShell({ children }: AppShellProps) {
+  const [projectActions, setProjectActions] = useState<ProjectMenuAction[]>([]);
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
-  return <AppHeaderSlotContext value={headerSlot}><div className="app-shell"><AppHeader editorSlotRef={setHeaderSlot} /><div className="app-frame"><AppNavRail /><main data-slot="app-workspace-shell" className="app-workspace-shell">{children}</main></div></div></AppHeaderSlotContext>;
+  return <ProjectMenuRegistrationContext value={setProjectActions}><ProjectMenuContext value={projectActions}><AppHeaderSlotContext value={headerSlot}><div className="app-shell"><AppHeader editorSlotRef={setHeaderSlot} /><div className="app-frame"><AppNavRail /><main data-slot="app-workspace-shell" className="app-workspace-shell">{children}</main></div></div></AppHeaderSlotContext></ProjectMenuContext></ProjectMenuRegistrationContext>;
 }
