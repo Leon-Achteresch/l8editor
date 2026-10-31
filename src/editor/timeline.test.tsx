@@ -23,3 +23,14 @@ it("commits keyboard navigation once on release", () => {
   fireEvent.keyUp(slider, { key: "ArrowRight" });
   expect(execute).toHaveBeenCalledExactlyOnceWith("time.set", { time: 2.5 });
 });
+
+it("selects a layer from its timeline row and reflects the current selection", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const layer = { id: 7, name: "Title", type: "Text", in: 0, out: 5, start: 0, stretch: 1 };
+  const { rerender } = render(<Timeline comp={{ ...comp, layers: [layer] }} time={0} selectedLayers={[]} busy={false} execute={execute} />);
+  const row = screen.getByRole("button", { name: /Title/ });
+  fireEvent.click(row);
+  expect(execute).toHaveBeenCalledWith("layer.select", { layers: [7] });
+  rerender(<Timeline comp={{ ...comp, layers: [layer] }} time={0} selectedLayers={[7]} busy={false} execute={execute} />);
+  expect(row.getAttribute("aria-pressed")).toBe("true");
+});

@@ -127,3 +127,75 @@
   .editor-status { padding-inline: 12px; flex-wrap: wrap; gap: 10px; }
   .save-status { display: none; }
 }
+
+/* A continuous workspace keeps the composition and its layers on one visual axis. */
+.editor-toolbar { min-height: 48px; padding: 8px 16px; gap: 12px; background: var(--l8-panel); }
+.editor-workspace { grid-template-columns: 228px minmax(0, 1fr) 280px; grid-template-rows: minmax(360px, 1fr) minmax(240px, .6fr); gap: 4px; padding: 4px; align-items: stretch; }
+.project-panel, .composition-panel, .inspector, .timeline { border: 1px solid var(--l8-border); border-radius: var(--l8-radius-small); background: var(--l8-panel); min-height: 0; }
+.project-panel { padding: 0 12px 12px; overflow: auto; scrollbar-width: thin; }
+.panel-heading, .composition-heading, .timeline-heading { min-height: 38px; padding: 8px 12px; border-bottom: 1px solid var(--l8-border); margin: 0; }
+.project-panel > .panel-heading { margin-inline: -12px; }
+.panel-heading h2, .composition-heading h2, .timeline-heading h2 { position: relative; }
+.panel-heading h2::after, .composition-heading h2::after, .timeline-heading h2::after { content: ''; position: absolute; height: 2px; background: var(--l8-accent); left: 0; right: 0; bottom: -10px; }
+.composition-panel { display: flex; flex-direction: column; overflow: hidden; }
+.composition-heading { flex-shrink: 0; }
+.viewer { flex: 1; width: auto; aspect-ratio: auto; min-height: 240px; max-height: none; border: 0; border-radius: 0; margin: 4px; }
+.viewer > img { min-height: 0; padding: 20px; }
+.transport { flex-shrink: 0; padding: 6px 12px; border-top: 1px solid var(--l8-border); background: var(--l8-panel); }
+.transport output { color: var(--l8-accent); }
+.inspector { grid-column: 3; grid-row: 1 / 3; max-height: none; padding: 0 12px 12px; }
+.property-panel > h2 { min-height: 38px; margin-inline: -12px; padding: 8px 12px; border-bottom: 1px solid var(--l8-border); }
+.property-panel > .muted { padding-block: 16px; }
+.property-field { padding-block: 8px; }
+.property-actions { flex-wrap: wrap; }
+.layer-creation, .export-panel { padding-top: 12px; margin-top: 16px; }
+.timeline { grid-column: 1 / 3; grid-row: 2; padding: 0; overflow: auto; scrollbar-width: thin; }
+.timeline-heading { position: sticky; top: 0; z-index: 1; background: var(--l8-panel); }
+.timeline-heading h2 { gap: 16px; }
+.timeline-heading output { font-size: 15px; font-variant-numeric: tabular-nums; }
+.timeline > label { padding: 10px 12px; border-bottom: 1px solid var(--l8-border); }
+.timeline-ruler { margin-left: 224px; padding: 10px 12px 8px; background: repeating-linear-gradient(90deg, var(--l8-border) 0 1px, transparent 1px 5%); background-size: 100% 6px; background-repeat: no-repeat; background-position: bottom; }
+.timeline-columns { display: grid; grid-template-columns: 48px 164px 1fr; gap: 0; padding: 6px 12px; font-size: 10px; color: var(--l8-muted); border-bottom: 1px solid var(--l8-border); }
+.timeline-columns span:last-child { padding-left: 12px; }
+.timeline-layers { gap: 0; }
+.timeline-layers > button { min-height: 32px; border-radius: 0; border: 0; border-bottom: 1px solid var(--l8-border); padding: 4px 12px; gap: 0; }
+.timeline-layers > button > span { width: 48px; flex-shrink: 0; text-align: left; }
+.timeline-layers strong { width: 164px; flex-shrink: 0; padding-right: 12px; }
+.timeline-layers > button[aria-pressed=true] { background: var(--l8-selection); box-shadow: inset 2px 0 var(--l8-accent); }
+.track { height: 20px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--l8-border) 0 1px, transparent 1px 25%), var(--l8-viewer); }
+.track i { border-radius: 2px; border: 1px solid var(--l8-accent); opacity: .7; }
+.timeline-playhead { background: var(--l8-text); height: 100%; z-index: 1; }
+.timeline-empty { padding: 36px 12px; border: 0; }
+.editor-status { min-height: 28px; padding: 4px 16px; background: var(--l8-panel); }
+@media (min-width: 951px) {
+  .app-workspace-shell .editor { height: calc(100dvh - var(--app-header-height)); min-height: 0; }
+  .app-workspace-shell .editor .editor-workspace { flex: 1; min-height: 0; overflow: hidden; }
+}
+@media (min-width: 951px) and (max-width: 1200px) {
+  .editor-workspace { grid-template-columns: 200px minmax(0, 1fr) 248px; grid-template-rows: minmax(320px, 1fr) minmax(200px, .6fr); }
+}
+@media (max-width: 950px) {
+  .editor-workspace { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto; }
+  .inspector { grid-column: 1 / -1; grid-row: 3; }
+  .timeline { grid-column: 1 / -1; grid-row: 2; min-height: 240px; }
+  .viewer { min-height: 360px; }
+}
+@media (max-width: 650px) {
+  .editor-workspace { grid-template-columns: minmax(0, 1fr); }
+  .project-panel, .composition-panel, .timeline, .inspector { grid-column: 1; grid-row: auto; }
+  .timeline-ruler { margin-left: 142px; }
+  .timeline-columns { grid-template-columns: 36px 94px 1fr; }
+  .timeline-layers > button > span { width: 36px; }
+  .timeline-layers strong { width: 94px; }
+  .composition-heading { flex-wrap: wrap; }
+}
+.asset-list { max-height: 220px; overflow: auto; margin: 8px -4px 12px; scrollbar-width: thin; }
+.asset-list button { display: flex; justify-content: flex-start; width: 100%; min-height: 30px; height: auto; padding: 5px 8px; gap: 8px; text-align: left; }
+.asset-list small { display: none; }
+.asset-list button:disabled { opacity: 1; color: var(--l8-muted); }
+.timeline-layers > button > span { padding-right: 8px; }
+.project-panel > input[type=search] { margin-top: 12px; width: 100%; }
+.project-search-empty { padding: 12px 0; font-size: 11px; color: var(--l8-muted); }
+.timeline-layers > button[data-layer-type=Text] .track i { background: var(--l8-danger); border-color: var(--l8-danger); }
+.timeline-layers > button[data-layer-type=Composition] .track i { background: var(--l8-warning); border-color: var(--l8-warning); }
+.timeline-layers > button[data-layer-type=Null] .track i { background: var(--l8-success); border-color: var(--l8-success); }

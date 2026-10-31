@@ -39,13 +39,13 @@ export function Editor() {
       <section className="composition-panel">
         <CompositionViewer comp={comp ?? null} frame={frame} busy={busy} onCreate={create} onDemo={demo} />
         <div className="transport"><span className="transport-label">Frame</span><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.previousFrame")}><ChevronLeft size={13} aria-hidden="true" />Zurück</MotionButton><output>{(snapshot?.project.time || 0).toFixed(3)}<span>s</span></output><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.nextFrame")}>Weiter<ChevronRight size={13} aria-hidden="true" /></MotionButton><span className="preview-quality">Vorschau · 960 px</span></div>
-        <Timeline key={comp?.id ?? "empty"} comp={comp ?? null} time={snapshot?.project.time ?? 0} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} />
       </section>
       <aside className="inspector"><PropertyPanel tree={snapshot?.layer?.properties ?? null} context={propertyContext} name={selectedLayer?.name} />
         <EffectsPanel context={propertyContext} />
         <MotionDisclosure className="advanced-commands" title="Engine-Befehle"><CommandPanel commands={commands} busy={busy} execute={execute} /></MotionDisclosure>
         <MotionDisclosure title="Letzte Antwort"><pre>{JSON.stringify(result, null, 2)}</pre></MotionDisclosure>
       </aside>
+      <Timeline key={comp?.id ?? "empty"} comp={comp ?? null} time={snapshot?.project.time ?? 0} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} />
     </div>
     <EditorStatus connected={Boolean(snapshot)} busy={busy} dirty={snapshot?.project.dirty ?? false} frameRate={comp?.frameRate} />
   </div>;

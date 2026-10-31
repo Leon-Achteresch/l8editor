@@ -4,7 +4,7 @@ import type { CompositionViewerProps } from "./types/composition-viewer";
 
 export function CompositionViewer({ comp, frame, busy, onCreate, onDemo }: CompositionViewerProps) {
   return <>
-    <div className="composition-heading"><h2>{comp?.name || "Komposition"}</h2><span>{comp ? `${comp.width} × ${comp.height} · ${comp.frameRate} fps` : "Vorschau"}</span></div>
+    <div className="composition-heading"><h2>{comp?.name || "Komposition"}</h2><span>{comp ? `${comp.width} × ${comp.height} · ${Number(comp.frameRate.toFixed(2))} fps` : "Vorschau"}</span></div>
     <div className="viewer" aria-busy={busy}>
       {frame ? <img src={frame} alt="Von L8 Engine gerenderte Komposition" /> : comp ? <div className="empty-view"><Aperture size={28} strokeWidth={1.25} aria-hidden="true" /><strong>{busy ? "Vorschau wird vorbereitet …" : "Keine Vorschau verfügbar"}</strong><p>{busy ? "Einen Moment bitte." : "Ändere eine Eigenschaft oder navigiere zu einem anderen Frame."}</p></div> : <div className="empty-view">
         <div className="empty-view-symbol"><Aperture size={30} strokeWidth={1.25} aria-hidden="true" /></div>

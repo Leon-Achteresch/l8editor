@@ -6,12 +6,16 @@ import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import type { ProjectPanelProps } from "./types/project-panel";
 
 export function ProjectPanel({ project, active, busy, execute }: ProjectPanelProps) {
+  const [search, setSearch] = useState("");
+  const items = project?.items.filter((item) => item.name.toLocaleLowerCase().includes(search.toLocaleLowerCase().trim())) ?? [];
   const [path, setPath] = useState("");
   const [text, setText] = useState("Motion starts here.");
   const [outputPath, setOutputPath] = useState("");
   return <aside className="project-panel">
     <div className="panel-heading"><h2>Projekt</h2><span className="panel-count">{project?.items.length ?? 0}</span></div>
-    <ul className="asset-list">{project?.items.map((item) => <li key={item.id}>
+    <MotionInput type="search" aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen …" value={search} onChange={(event) => setSearch(event.target.value)} />
+    {search && !items.length && <p className="project-search-empty">Keine Treffer.</p>}
+    <ul className="asset-list">{items.map((item) => <li key={item.id}>
       <MotionButton variant="ghost" disabled={busy || item.type !== "Composition"} onClick={() => { void execute("comp.open", { comp: item.id }); }}>
         {item.type === "Composition" ? <Layers3 size={16} aria-hidden="true" /> : <File size={16} aria-hidden="true" />}
         <span>{item.name}<small>{item.type}</small></span>
