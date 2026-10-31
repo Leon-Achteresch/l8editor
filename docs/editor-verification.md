@@ -45,12 +45,12 @@ die ursprünglichen egui-UI-Tests wurden damit nicht vollständig ausgeführt.
 Die verbliebene ungültige Update-Konstante wurde durch eigene L8-Metadaten
 ersetzt. Ohne eigene Releasequelle bleibt der Updater deaktiviert.
 
-## Desktop-Prüfung und Grenzen
+## Erste Desktop-Prüfung vor der Anmeldung und Grenzen
 
 Die Tauri-App wurde gestartet und ihr Fenster visuell geprüft. Die erste
 Ansicht zeigte die verbundene Engine und die Editor-Panels. Während der weiteren
 Prüfung wurde aus paralleler Arbeit eine Authentifizierung vorgeschaltet.
-Das aktuelle Fenster meldete fehlende `VITE_CLERK_PUBLISHABLE_KEY`- und
+Das damalige Fenster meldete fehlende `VITE_CLERK_PUBLISHABLE_KEY`- und
 `VITE_CONVEX_URL`-Konfiguration. Deshalb ist keine vollständige durchgeklickte
 Desktop-Prüfung der Bearbeitungsabläufe abgeschlossen. Die Authentifizierung
 wurde dafür nicht umgangen oder umkonfiguriert.
@@ -59,3 +59,35 @@ Getestet wurde auf diesem macOS-System. Andere Betriebssysteme, Browser-WASM,
 GPU-Pfade, Langzeitstabilität und alle ursprünglichen Codec-/Effektkombinationen
 wurden in diesem Schritt nicht vollständig geprüft. Der Funktionsumfang und
 die noch offenen grafischen Werkzeuge stehen in `engine-integration.md`.
+
+## Nachprüfung nach erfolgreicher Anmeldung
+
+Der angemeldete Editor wurde anschließend direkt über die native
+Bedienungshilfe geprüft (agent-desktop, Hintergrundsteuerung):
+
+- Neue Komposition und Textebene angelegt; der Inspector zeigt die nativen
+  Transformationswerte und die ausgewählte Ebene korrekt an.
+- Positions-Keyframes bei 0 und beim nächsten Frame (0,033 s) gesetzt; beide
+  Keys erscheinen im Inspector. Der Versuch wurde durch einen parallelen
+  Entwicklungs-Neustart unterbrochen, nicht durch einen beobachteten App-Crash.
+- Demo-Projekt geöffnet und das gerenderte 2D-Intro visuell geprüft.
+- Gaussian Blur aus der Effektbibliothek ausgewählt und angewendet; der neue
+  Effekt erschien neben Glow im Eigenschaftenbaum. Undo entfernte den Effekt,
+  Redo war ausführbar; die zusätzliche Änderung wurde am Ende wieder mit Undo
+  zurückgenommen.
+- Die 3D-Showcase-Komposition geöffnet und ihr Bild mit Kamera, perspektivischen
+  Ebenen, Boden und Schatten visuell geprüft.
+- Lizenzdialog geöffnet und über seinen Schließen-Button wieder geschlossen.
+
+Die automatische Texteingabe über AXValue/AXSelectedText wurde von den
+kontrollierten WebKit-Feldern nicht übernommen. Beide Versuche wurden durch
+frische Zustandsabfragen geprüft; daraus wird kein erfolgreicher Eingabetest
+und kein nachgewiesener Fehler bei normaler Tastatureingabe abgeleitet.
+Für sichtbare Maus-/Tastatursteuerung wurde die nach dem verwendeten Skill
+notwendige Freigabe angefragt. Bis zu dieser Freigabe bleiben Werteingabe,
+Speichern/Laden und Export als vollständige UI-Abläufe unbestätigt. Die zuvor
+ausgeführten nativen Datei- und Exporttests bleiben davon getrennte Nachweise.
+
+Mehrere parallele Entwicklungsänderungen lösten während des Tests App-Neustarts
+und Hot Reloads aus. Das Demo blieb zuletzt in der 3D-Ansicht geöffnet; es wurde
+keine Projektdatei geschrieben und keine Konto-/Anmeldeeinstellung geändert.
