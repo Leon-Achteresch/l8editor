@@ -1,0 +1,19 @@
+[package]
+name = "l8engine-project"
+description = "The L8 Engine document: project items, compositions, layers and the After-Effects-style property tree"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+l8engine-time = { workspace = true }
+l8engine-geom = { workspace = true }
+l8engine-color = { workspace = true }
+l8engine-keyframe = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

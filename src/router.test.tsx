@@ -1,0 +1,45 @@
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createHashHistory, createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { afterEach, expect, it, vi } from "vitest";
+import { createQueryClient } from "@/lib/query-client";
+import { AppProviders } from "@/providers/app-providers";
+import { createAppRouter } from "@/router";
+
+vi.mock("@/components/devtools", () => ({ default: () => null }));
+
+const clients: ReturnType<typeof createQueryClient>[] = [];
+afterEach(() => clients.splice(0).forEach((client) => client.clear()));
+
+it("renders the index route, applies preferences, and recovers from unknown routes", async () => {
+  const user = userEvent.setup();
+  const client = createQueryClient();
+  clients.push(client);
+  const history = createMemoryHistory({ initialEntries: ["/"] });
+  const router = createAppRouter(client, history);
+  await router.load();
+
+  render(<AppProviders queryClient={client}><RouterProvider router={router} /></AppProviders>);
+  expect(await screen.findByRole("button", { name: "+ Komposition" })).toBeTruthy();
+  expect(router.options.context?.queryClient).toBe(client);
+  await user.selectOptions(screen.getByRole("combobox", { name: "Appearance" }), "dark");
+  expect(document.documentElement.dataset.theme).toBe("dark");
+
+  await act(async () => {
+    history.push("/does-not-exist");
+  });
+  expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: "Back to home" }));
+  expect(await screen.findByRole("button", { name: "+ Komposition" })).toBeTruthy();
+});
+
+it("reads desktop routes from the URL hash", () => {
+  window.history.replaceState(null, "", "/#/does-not-exist");
+  const history = createHashHistory();
+  try {
+    expect(history.location.pathname).toBe("/does-not-exist");
+  } finally {
+    history.destroy();
+    window.history.replaceState(null, "", "/");
+  }
+});

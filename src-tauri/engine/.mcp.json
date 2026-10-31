@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "l8engine": {
+      "command": "cargo",
+      "args": ["run", "--quiet", "--release", "-p", "l8engine-cli", "--", "mcp", "--demo"]
+    },
+    "l8engine-app": {
+      "command": "cargo",
+      "args": ["run", "--quiet", "--release", "-p", "l8engine-cli", "--", "mcp", "--bridge", "9877"]
+    }
+  }
+}

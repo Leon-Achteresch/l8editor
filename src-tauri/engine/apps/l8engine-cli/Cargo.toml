@@ -1,0 +1,28 @@
+[package]
+name = "l8engine-cli"
+description = "L8 Engine headless CLI: render frames and sequences, run commands, MCP server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "l8engine-cli"
+path = "src/main.rs"
+
+[dependencies]
+l8engine-engine = { workspace = true }
+l8engine-host = { workspace = true }
+l8engine-automation = { workspace = true }
+l8engine-ui-egui = { workspace = true }
+l8engine-render = { workspace = true }
+l8engine-gpu = { workspace = true }
+l8engine-time = { workspace = true }
+l8engine-track = { workspace = true }
+l8engine-segment = { workspace = true }
+l8engine-sam2 = { workspace = true }
+serde_json = { workspace = true }
+image = { workspace = true }
+cpu-time = "1"

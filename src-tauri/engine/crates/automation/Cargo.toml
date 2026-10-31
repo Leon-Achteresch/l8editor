@@ -1,0 +1,21 @@
+[package]
+name = "l8engine-automation"
+description = "L8 Engine MCP server (JSON-RPC 2.0 over stdio) over a headless session or bridged to the running app's control channel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+l8engine-engine = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+image = { workspace = true }
+l8engine-model = { workspace = true }
+
+[dev-dependencies]
+l8engine-script = { workspace = true }
+l8engine-host = { workspace = true }

@@ -1,0 +1,47 @@
+[package]
+name = "l8engine-engine"
+description = "The L8 Engine engine: session, undo history, editor state and the command registry every frontend (UI, CLI, control channel, MCP) dispatches through"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-docpath = { workspace = true }
+l8engine-time = { workspace = true }
+l8engine-geom = { workspace = true }
+l8engine-color = { workspace = true }
+l8engine-keyframe = { workspace = true }
+l8engine-project = { workspace = true }
+l8engine-raster = { workspace = true }
+l8engine-path = { workspace = true }
+l8engine-text = { workspace = true }
+l8engine-effects = { workspace = true }
+l8engine-render = { workspace = true }
+l8engine-segment = { workspace = true }
+l8engine-track = { workspace = true }
+l8engine-model = { workspace = true }
+l8engine-lottie = { workspace = true }
+l8engine-interchange = { workspace = true }
+l8engine-psd = { workspace = true }
+kurbo = { workspace = true }
+l8engine-svg = { workspace = true }
+l8engine-pdf = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+log = { workspace = true }
+chrono = { workspace = true }
+rayon = { workspace = true }
+image = { workspace = true }
+web-time = { workspace = true }
+exr = { workspace = true }
+
+# Native file identity and SAM 2 inference; browsers keep the built-in engines.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+same-file = { workspace = true }
+tempfile = { workspace = true }
+l8engine-sam2 = { workspace = true }

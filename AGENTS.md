@@ -1,0 +1,89 @@
+# Projektregeln
+
+Diese Regeln gelten für das gesamte Repository. Bei neuen Dateien und Änderungen
+sind sie einzuhalten. Bestehenden Code nur im Rahmen der aktuellen Aufgabe
+anpassen; keine ungefragten umfassenden Refactorings.
+
+## Struktur und Verantwortlichkeiten
+
+- Genau eine React-Komponente pro selbst geschriebener Datei. Unterkomponenten
+  ebenfalls in eigene Dateien auslagern.
+- Komponenten enthalten Darstellung und UI-Komposition. Fachlogik, Datenzugriffe
+  und wiederverwendbares Verhalten separat halten.
+- Custom Hooks in `hooks/` ablegen und mit `use-` benennen.
+- Hilfsfunktionen und technische Integrationen in `lib/` ablegen. Reine
+  Hilfsfunktionen dürfen keine versteckten Seiteneffekte haben.
+- Typen und Interfaces in eigenen Dateien unter `types/` ablegen, einschließlich
+  Komponenten-Props. Typen mit `import type` importieren.
+- Zusammengehörigen Code nach Feature gruppieren. Feature-spezifische `hooks/`,
+  `lib/` und `types/` beim Feature halten; projektweit geteilten Code unter
+  `src/hooks/`, `src/lib/` und `src/types/` ablegen.
+- Keine Sammeldateien für unzusammenhängende Funktionen oder Typen anlegen.
+- Generierte Dateien (z. B. `src/routeTree.gen.ts`) nicht manuell bearbeiten.
+  Vorgegebene Strukturen von generierten UI-Bausteinen bei deren Aktualisierung
+  erhalten; neue eigene Komponenten folgen den Regeln oben.
+
+## Clean Code
+
+- Jede Funktion und jedes Modul hat eine klar erkennbare Verantwortung.
+- Kleine, verständliche Funktionen schreiben. Bei mehreren Verantwortlichkeiten
+  aufteilen; keine willkürlichen Zeilenlimits erzwingen.
+- Aussagekräftige englische Namen verwenden. Bestehende Dateinamen-Konventionen
+  übernehmen; React-Komponenten in PascalCase benennen.
+- Frühe Rückgaben bevorzugen und tiefe Verschachtelung vermeiden.
+- Gemeinsam genutzte Logik wiederverwenden. Abstraktionen erst einführen, wenn
+  sie tatsächliche Wiederholung oder Komplexität reduzieren.
+- Magische Werte durch benannte Konstanten mit erkennbarem Zweck ersetzen.
+- Toten Code, ungenutzte Imports und auskommentierte Implementierungen entfernen.
+- Kommentare erklären Gründe oder nicht offensichtliche Einschränkungen.
+- Keine unnötigen Dependencies oder Änderungen außerhalb der Aufgabe einführen.
+
+## TypeScript und React
+
+- Präzise Typen verwenden; `any`, unbegründete Type Assertions und Non-null
+  Assertions vermeiden. Externe Daten als `unknown` behandeln und validieren.
+- Bestehende Typen wiederverwenden, statt identische Definitionen zu duplizieren.
+- Props und State nicht direkt verändern.
+- State so lokal wie möglich halten. Ableitbare Werte nicht zusätzlich im State
+  speichern.
+- Effects nur zur Synchronisierung mit externen Systemen verwenden. Abonnements,
+  Timer und andere Ressourcen zuverlässig aufräumen.
+- Hook-Abhängigkeiten korrekt angeben; Linter- oder Typfehler nicht pauschal
+  unterdrücken.
+- Listen mit stabilen fachlichen Keys rendern.
+- Memoisierung nur bei begründetem Bedarf einsetzen.
+- Semantisches HTML, zugängliche Beschriftungen und Tastaturbedienung beachten.
+- Vorhandene UI-Bausteine, Design-Tokens und Styling-Konventionen verwenden.
+
+## Fehler und Datenzugriffe
+
+- Fehler an sinnvollen Grenzen behandeln und hilfreiche Rückmeldungen geben.
+  Fehler nicht still verschlucken.
+- Lade-, Leer- und Fehlerzustände bei asynchronen Oberflächen berücksichtigen.
+- Bestehende Lösungen für Routing, Abfragen und State verwenden, bevor neue
+  Mechanismen eingeführt werden.
+- Eingaben an Systemgrenzen validieren. Keine Secrets oder sensiblen Daten in
+  Quellcode, Logs oder Fehlermeldungen schreiben.
+
+## Prüfung und Abschluss
+
+- Änderungen klein und auf die Aufgabe fokussiert halten.
+- Änderungen eigenständig und sorgfältig in fachlich zusammenhängenden,
+  nachvollziehbaren Commits sichern. Vor jedem Commit den Diff prüfen, nur
+  zugehörige Änderungen aufnehmen und eine aussagekräftige Commit-Nachricht
+  verwenden; fremde Änderungen nicht ungefragt mitcommitten.
+- Vor jedem Commit die für die enthaltenen Änderungen erforderlichen Prüfungen
+  erfolgreich abschließen. Zeitpunkt und Umfang weiterer Tests eigenständig
+  nach Änderungsrisiko wählen; die folgenden Pflichtprüfungen gelten weiterhin.
+- Effizient und tokensparend arbeiten: gezielt lesen, unabhängige Prüfungen
+  bündeln und bereits erfolgreiche Prüfungen nur bei relevanten Änderungen oder
+  neuen Erkenntnissen wiederholen. Sorgfalt und Testabdeckung nicht reduzieren.
+- Verhaltensänderungen und Fehlerkorrekturen durch geeignete Tests absichern.
+  Beobachtbares Verhalten testen, nicht interne Implementierungsdetails.
+- Bei Änderungen an TypeScript oder React `bun run typecheck` ausführen sowie
+  die betroffenen Tests mit `bun run test` (ggf. mit Dateifilter).
+- Bei Build- oder Konfigurationsänderungen zusätzlich `bun run build` prüfen.
+- Reine Dokumentationsänderungen benötigen keine Build- oder Testläufe.
+- Änderungen am Rust-/Tauri-Code mit passenden Rust-Prüfungen validieren.
+- Zum Abschluss Änderungen, ausgeführte Prüfungen und offene Einschränkungen
+  knapp zusammenfassen. Nicht ausgeführte Prüfungen klar benennen.

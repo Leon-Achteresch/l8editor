@@ -1,0 +1,122 @@
+//! A dedicated owner thread preserves L8 Engine's session and undo history across IPC calls.
+use l8engine_automation::{Backend, base64};
+use serde_json::{Value, json};
+use std::sync::mpsc::{self, Sender};
+
+struct Request {
+    command: String,
+    params: Value,
+    reply: Sender<Result<Value, String>>,
+}
+
+pub struct Engine {
+    sender: Sender<Request>,
+}
+
+impl Engine {
+    pub fn start() -> Result<Self, String> {
+        let (sender, receiver) = mpsc::channel::<Request>();
+        std::thread::Builder::new().name("l8engine-session".into()).spawn(move || {
+            let mut backend = Backend::headless(l8engine_host::session());
+            for request in receiver {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    dispatch(&mut backend, &request.command, request.params)
+                })).unwrap_or_else(|_| Err("L8 Engine hat den Auftrag abgebrochen. Projekt bitte speichern und erneut öffnen.".into()));
+                let _ = request.reply.send(result);
+            }
+        }).map_err(|e| format!("Engine konnte nicht gestartet werden: {e}"))?;
+        Ok(Self { sender })
+    }
+
+    fn call(&self, command: String, params: Value) -> Result<Value, String> {
+        let (reply, receiver) = mpsc::channel();
+        self.sender.send(Request { command, params, reply })
+            .map_err(|_| "Engine ist nicht verfügbar".to_string())?;
+        receiver.recv().map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+    }
+}
+
+fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
+    if command == "l8.snapshot" {
+        let project = backend.exec("project.summary", json!({})).map_err(|e| e.to_string())?;
+        let comp = if project["activeComp"].is_null() { Value::Null } else {
+            backend.exec("comp.info", json!({})).map_err(|e| e.to_string())?
+        };
+        return Ok(json!({"project": project, "comp": comp}));
+    }
+    if command == "l8.frame" {
+        let time = params.get("time").and_then(Value::as_f64);
+        if time.is_some_and(|t| !t.is_finite() || t < 0.0) {
+            return Err("Ungültige Vorschauzeit".into());
+        }
+        let frame = backend.render(None, time, 960).map_err(|e| e.to_string())?;
+        return Ok(json!({"src": format!("data:image/png;base64,{}", base64::encode(&frame.png)),
+            "width": frame.width, "height": frame.height, "time": frame.time}));
+    }
+    backend.exec(command, params).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn l8engine_call(engine: tauri::State<'_, Engine>, command: String, params: Value) -> Result<Value, String> {
+    let sender = engine.sender.clone();
+    tauri::async_runtime::spawn_blocking(move || Engine { sender }.call(command, params))
+        .await.map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rendered_pixels_animation_and_video_export() {
+        let mut backend = Backend::headless(l8engine_host::session());
+        backend.exec("comp.new", json!({"name":"Render test","width":64,"height":36,"duration":0.1,"frameRate":30})).unwrap();
+        backend.exec("layer.newSolid", json!({"color":"#ff0000"})).unwrap();
+        let frame = backend.render(None, Some(0.0), 64).unwrap();
+        let pixels = image::load_from_memory(&frame.png).unwrap().to_rgba8();
+        assert_eq!(pixels.dimensions(), (64,36));
+        assert_eq!(pixels.get_pixel(32,18).0, [255,0,0,255]);
+        backend.exec("prop.addKey", json!({"path":"transform/opacity","value":0,"time":0})).unwrap();
+        backend.exec("prop.addKey", json!({"path":"transform/opacity","value":100,"time":0.0666666667})).unwrap();
+        let first = backend.render(None, Some(0.0), 64).unwrap();
+        let last = backend.render(None, Some(2.0/30.0), 64).unwrap();
+        assert_ne!(first.png, last.png);
+        let path = std::env::temp_dir().join(format!("l8-video-{}.mp4",std::process::id()));
+        backend.exec("renderQueue.add",json!({"output":path,"format":"h264"})).unwrap();
+        backend.exec("renderQueue.render",json!({"wait":true})).unwrap();
+        let video = std::fs::read(&path).unwrap();
+        assert!(video.len()>100);
+        assert_eq!(&video[4..8], b"ftyp");
+        // Decode our own export through the production media importer.
+        backend.exec("file.import",json!({"paths":[path],"newComp":true})).unwrap();
+        let decoded = backend.render(None,Some(2.0/30.0),64).unwrap();
+        assert_eq!((decoded.width,decoded.height),(64,36));
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn edits_render_undo_and_save_roundtrip() {
+        let engine = Engine::start().unwrap();
+        let call = |id: &str, p| engine.call(id.into(), p).unwrap();
+        let caps = call("app.capabilities", json!({}));
+        assert!(caps["commands"].as_u64().unwrap() > 100);
+        assert!(caps["effects"]["total"].as_u64().unwrap() > 100);
+        call("comp.new", json!({"name":"Integration", "width":64,"height":36,"duration":1,"frameRate":30}));
+        call("layer.newSolid", json!({"name":"Red", "color":"#ff0000"}));
+        let frame = call("l8.frame", json!({"time":0}));
+        assert!(frame["src"].as_str().unwrap().starts_with("data:image/png;base64,iVBOR"));
+        call("edit.undo", json!({}));
+        assert_eq!(call("l8.snapshot", json!({}))["comp"]["layers"].as_array().unwrap().len(), 0);
+        call("edit.redo", json!({}));
+        assert_eq!(call("l8.snapshot", json!({}))["comp"]["layers"].as_array().unwrap().len(), 1);
+        let path = std::env::temp_dir().join(format!("l8-integration-{}.ecproj", std::process::id()));
+        call("file.saveAs", json!({"path":path}));
+        call("file.newProject", json!({}));
+        call("file.open", json!({"path":path}));
+        assert_eq!(call("l8.snapshot", json!({}))["comp"]["name"], "Integration");
+        std::fs::remove_file(path).unwrap();
+        assert!(engine.call("not.a.command".into(), json!({})).is_err());
+        assert!(engine.call("l8.frame".into(), json!({"time":-1})).is_err());
+        assert!(call("project.summary", json!({})).is_object());
+    }
+}

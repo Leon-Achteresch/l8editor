@@ -1,0 +1,34 @@
+[package]
+name = "l8engine-gpu"
+description = "The GPU compositor (wgpu compute): layer transforms, masks/mattes, the 38 blend modes, motion blur, bit-depth quantisation and GPU effects, with the CPU renderer as the reference"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+l8engine-time = { workspace = true }
+l8engine-geom = { workspace = true }
+l8engine-color = { workspace = true }
+l8engine-project = { workspace = true }
+l8engine-raster = { workspace = true }
+l8engine-effects = { workspace = true }
+l8engine-render = { workspace = true }
+l8engine-keyframe = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+log = { workspace = true }
+web-time = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = { workspace = true }
+
+[dev-dependencies]
+l8engine-text = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.129"
+js-sys = "0.3"

@@ -1,0 +1,28 @@
+[package]
+name = "l8engine-render"
+description = "The CPU compositor: property evaluation, layer sources (solids, footage, text, shapes, precomps), masks, effects, track mattes, 2D/3D transforms, motion blur and blending"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+l8engine-time = { workspace = true }
+l8engine-geom = { workspace = true }
+l8engine-color = { workspace = true }
+l8engine-keyframe = { workspace = true }
+l8engine-project = { workspace = true }
+l8engine-raster = { workspace = true }
+l8engine-path = { workspace = true }
+l8engine-text = { workspace = true }
+l8engine-effects = { workspace = true }
+lz4_flex = { version = "0.14", default-features = false, features = ["std", "safe-encode", "safe-decode", "checked-decode"] }
+l8engine-model = { workspace = true }
+kurbo = { workspace = true }
+rayon = { workspace = true }
+web-time = { workspace = true }
+serde = { workspace = true }
+log = { workspace = true }
