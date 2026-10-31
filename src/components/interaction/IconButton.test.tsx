@@ -15,8 +15,17 @@ it("shows a titled tooltip on keyboard focus and preserves click behavior", asyn
   const tooltip = await screen.findByRole("tooltip");
   expect(tooltip.textContent).toContain("Einstellungen");
   expect(tooltip.textContent).toContain("Darstellung anpassen");
+  expect(document.querySelector('[data-slot="tooltip-content"]')?.getAttribute("data-side")).toBe("bottom");
   await user.keyboard("{Enter}");
   expect(click).toHaveBeenCalledOnce();
+});
+
+it("supports placing navigation tooltips beside the button", async () => {
+  const user = userEvent.setup();
+  render(<IconButton title="Projekt und Medien" tooltip="Projekt und Medien" tooltipSide="right" icon={<Settings />} />);
+  await user.tab();
+  await screen.findByRole("tooltip");
+  expect(document.querySelector('[data-slot="tooltip-content"]')?.getAttribute("data-side")).toBe("right");
 });
 
 it("shows the tooltip on hover without repeating identical text", async () => {

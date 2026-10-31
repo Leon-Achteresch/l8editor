@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import type { IconButtonProps } from "./types/icon-button";
 
 export function IconButton({
-  icon, title, tooltip, type = "button", variant = "ghost", size = "icon", ...props
+  icon, title, tooltip, tooltipSide = "bottom", type = "button", variant = "ghost", size = "icon", ...props
 }: IconButtonProps) {
   return <TooltipProvider>
     <Tooltip>
@@ -12,7 +12,7 @@ export function IconButton({
           <span aria-hidden="true" className="inline-flex">{icon}</span>
         </Button>
       </TooltipTrigger>
-      <TooltipContent sideOffset={6} className="flex-col items-start gap-0.5">
+      <TooltipContent side={tooltipSide} sideOffset={6} className="flex-col items-start gap-0.5">
         <strong className="font-semibold">{title}</strong>
         {tooltip !== title && <span>{tooltip}</span>}
       </TooltipContent>

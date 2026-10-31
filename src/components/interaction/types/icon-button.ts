@@ -8,5 +8,6 @@ export type IconButtonProps = Omit<
   icon: ReactElement;
   title: string;
   tooltip: string;
+  tooltipSide?: "top" | "right" | "bottom" | "left";
   size?: "icon" | "icon-xs" | "icon-sm" | "icon-lg";
 };
