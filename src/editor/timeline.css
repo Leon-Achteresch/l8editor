@@ -44,5 +44,5 @@
 .timeline-clip-settings > strong { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
 .editor .timeline-clip-settings label { display: flex; gap: 6px; }
 .editor .timeline-clip-settings input { width: 85px; min-height: 26px; height: 26px; font: 10px var(--l8-font-mono); }
-.timeline-clip-settings select { max-width: 160px; height: 26px; padding: 2px 6px; background: var(--l8-key); color: var(--l8-ink); border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); }
+.timeline-clip-settings [data-slot=select-trigger] { max-width: 160px; height: 26px; padding: 2px 6px; background: var(--l8-key); color: var(--l8-ink); border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); }
 .timeline-clip-settings > span { color: var(--l8-ink-3); }

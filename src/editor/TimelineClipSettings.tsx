@@ -1,3 +1,4 @@
+import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { useState } from "react";
 import { MotionInput } from "@/components/interaction/MotionInput";
 import { MotionButton } from "@/components/interaction/MotionButton";
@@ -14,9 +15,7 @@ export function TimelineClipSettings({ clip, tracks, duration, frameRate, busy, 
     if (valid && !busy) void onChange(track, start, end);
   }}>
     <strong>{clip.name}</strong>
-    <label>Spur<select aria-label="Clip-Spur" value={track} disabled={busy} onChange={(event) => setTrack(event.target.value)}>
-      {tracks.filter((item) => (item.kind === "audio") === Boolean(clip.audioOnly)).map((item) => <option key={item.id} value={item.id}>{timelineTrackLabel(tracks, tracks.indexOf(item))} · {item.name}</option>)}
-    </select></label>
+    <label>Spur<StudioSelect aria-label="Clip-Spur" value={track} disabled={busy} onValueChange={(value) => setTrack(value)} options={[...tracks.filter((item) => (item.kind === "audio") === Boolean(clip.audioOnly)).map((item) => ({ value: item.id, label: <>{timelineTrackLabel(tracks, tracks.indexOf(item))} · {item.name}</> }))]} /></label>
     <label>Anfang<MotionInput aria-label="Clip-Anfang" type="number" min={0} max={duration} step={1 / frameRate} value={Number.isNaN(start) ? "" : start} disabled={busy} onChange={(event) => setStart(event.target.valueAsNumber)} /></label>
     <label>Ende<MotionInput aria-label="Clip-Ende" type="number" min={0} max={duration} step={1 / frameRate} value={Number.isNaN(end) ? "" : end} disabled={busy} onChange={(event) => setEnd(event.target.valueAsNumber)} /></label>
     <span>s</span><MotionButton type="submit" size="small" disabled={busy || !valid || !track}>Übernehmen</MotionButton>

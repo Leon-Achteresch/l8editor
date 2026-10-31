@@ -23,6 +23,10 @@ if (typeof window !== "undefined") {
     disconnect() {}
   };
   window.scrollTo = vi.fn();
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.hasPointerCapture = vi.fn(() => false);
+  Element.prototype.setPointerCapture = vi.fn();
+  Element.prototype.releasePointerCapture = vi.fn();
 }
 
 afterEach(() => {

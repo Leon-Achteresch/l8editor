@@ -1,4 +1,4 @@
-import { MotionSelect } from "@/components/interaction/MotionSelect";
+import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { MotionInput } from "@/components/interaction/MotionInput";
 import { m } from "motion/react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
@@ -21,10 +21,7 @@ export function EffectsPanel({ context }: EffectsPanelProps) {
       {effects.isLoading && <p role="status">Effekte werden geladen …</p>}
       {effects.isError && <p role="alert">{effects.error.message}<MotionButton onClick={() => { void effects.refetch(); }}>Erneut laden</MotionButton></p>}
       {!effects.isLoading && !effects.isError && !visible.length && <p>Keine passenden Effekte.</p>}
-      {visible.length > 0 && <MotionSelect aria-label="Effekt auswählen" size={5} value={selection?.id ?? ""} onChange={(event) => setSelected(event.target.value)}>
-        <option value="" disabled>Effekt auswählen</option>
-        {visible.map((effect) => <option key={effect.id} value={effect.id}>{effect.name} · {effect.category}</option>)}
-      </MotionSelect>}
+      {visible.length > 0 && <StudioSelect aria-label="Effekt auswählen" value={selection?.id ?? ""} onValueChange={(value) => setSelected(value)} options={[({ value: "", label: <>Effekt auswählen</>, disabled: true }), ...visible.map((effect) => ({ value: effect.id, label: <>{effect.name} · {effect.category}</> }))]} />}
       <MotionButton disabled={context.busy || !selection} onClick={() => { void context.execute("effect.apply", { comp: context.comp, layers: [context.layer], effect: selected }); }}>Effekt anwenden</MotionButton>
     </>}
   </m.section>;

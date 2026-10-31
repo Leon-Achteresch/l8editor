@@ -75,7 +75,8 @@ it("saves clip timing and explicit track assignment together", () => {
   const layers = [{ id: 7, name: "Title", type: "Text", in: 0, out: 5, start: 0, stretch: 1 }];
   const tracks = [{ id: "v1", name: "Video 1", kind: "video" as const, layers: [7] }, { id: "v2", name: "Video 2", kind: "video" as const, layers: [] }];
   render(<Timeline comp={{ ...comp, layers, timelineTracks: tracks }} time={0} selectedLayers={[7]} busy={false} execute={execute} />);
-  fireEvent.change(screen.getByRole("combobox", { name: "Clip-Spur" }), { target: { value: "v2" } });
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Clip-Spur" }), { key: "ArrowDown" });
+  fireEvent.click(screen.getByRole("option", { name: /Video 2/ }));
   fireEvent.change(screen.getByRole("spinbutton", { name: "Clip-Anfang" }), { target: { value: "2" } });
   fireEvent.submit(screen.getByRole("form", { name: "Clip bearbeiten" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("comp.setTimelineTracks", {

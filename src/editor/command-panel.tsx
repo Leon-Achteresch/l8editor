@@ -1,5 +1,5 @@
+import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
-import { MotionSelect } from "@/components/interaction/MotionSelect";
 import { MotionInput } from "@/components/interaction/MotionInput";
 import { m } from "motion/react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
@@ -19,10 +19,7 @@ export function CommandPanel({ commands, busy, execute }: CommandPanelProps) {
   return <m.section {...reveal} className="command-panel">
     <p>Alle registrierten Befehle. UI-gebundene Aktionen können im Headless-Modus eine Fehlermeldung liefern.</p>
     <MotionInput aria-label="Befehle suchen" placeholder="Effekte, Keyframes, 3D, Export …" value={filter} onChange={(event) => setFilter(event.target.value)} />
-    <MotionSelect aria-label="Engine-Befehl" size={7} value={selected?.id ?? ""} onChange={(event) => setId(event.target.value)}>
-      <option value="" disabled>Befehl auswählen</option>
-      {matches.map((command) => <option key={command.id} value={command.id}>{command.enabled ? "" : "⦸ "}{command.label} · {command.id}</option>)}
-    </MotionSelect>
+    <StudioSelect aria-label="Engine-Befehl" value={selected?.id ?? ""} onValueChange={(value) => setId(value)} options={[({ value: "", label: <>Befehl auswählen</>, disabled: true }), ...matches.map((command) => ({ value: command.id, label: <>{command.enabled ? "" : "⦸ "}{command.label} · {command.id}</> }))]} />
     <code className="params-doc">{selected?.params || "Befehl auswählen"}</code>
     {selected?.why && <p>{selected.why}</p>}
     <label>Parameter als JSON<MotionTextarea aria-label="Befehlsparameter" spellCheck={false} rows={5} value={params} onChange={(event) => setParams(event.target.value)} /></label>

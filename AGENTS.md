@@ -59,6 +59,10 @@ anpassen; keine ungefragten umfassenden Refactorings.
 
 ## Design und UI-Texte
 
+- Niemals NativeSelect, native `<select>`-Felder oder Wrapper darum verwenden.
+  Bestehende Vorkommen immer ersetzen. Für Auswahllisten die gemeinsame
+  `StudioSelect`-Komponente auf Basis von `src/components/ui/select.tsx` nutzen.
+
 - Weniger Text ist besser: Beschriftungen kurz und eindeutig halten, redundante
   Erklärungen vermeiden. Notwendige Hinweise und zugängliche Namen erhalten.
 - Reine Icon-Buttons immer mit der gemeinsamen Komponente
