@@ -10,7 +10,7 @@ export function ProjectMenu() {
     <DropdownMenuTrigger asChild>
       <IconButton className="app-header-brand" icon={<BrandLogo compact />} title="Projektmenü" tooltip="Projektmenü" />
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="start" sideOffset={8} className="w-60">
+    <DropdownMenuContent align="start" sideOffset={8} className="l8-dropdown w-60">
       {actions.length ? actions.map((action) => <DropdownMenuItem key={action.id} disabled={action.disabled} onSelect={action.onSelect}>{action.label}</DropdownMenuItem>) : <DropdownMenuItem disabled>Kein Projekt geöffnet</DropdownMenuItem>}
       <DropdownMenuSeparator />
       <DropdownMenuItem asChild><a href="#/">Arbeitsbereich</a></DropdownMenuItem>

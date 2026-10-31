@@ -70,6 +70,20 @@ anpassen; keine ungefragten umfassenden Refactorings.
 - Vorhandene Design-Tokens verwenden; Abstände, Icon-Größen und Ausrichtung
   konsistent und aufgeräumt halten.
 
+## Animationen
+
+- Projektweit transitions.dev als Referenz für UI-Animationen verwenden:
+  https://github.com/Jakubantalik/transitions.dev.
+- Vor neuen Animationen das passende Muster in `skills/transitions-dev/` des
+  Referenz-Repositories prüfen und an bestehende UI-Bausteine anpassen.
+- Gemeinsame Motion-Tokens in `src/brand/motion.css` und vorhandene
+  Motion-Helfer wiederverwenden; keine unabhängigen Timing-Systeme einführen.
+- Öffnen und Schließen animieren, den Ursprung am Auslöser ausrichten und
+  Animationen kurz und funktional halten. Radix-Zustände und dessen
+  Unmount-Verhalten nutzen, statt eigene Timer für Menüs einzuführen.
+- `prefers-reduced-motion` berücksichtigen: räumliche Animationen deaktivieren.
+- Bestehende Oberflächen nur innerhalb der jeweiligen Aufgabe angleichen.
+
 ## Fehler und Datenzugriffe
 
 - Fehler an sinnvollen Grenzen behandeln und hilfreiche Rückmeldungen geben.

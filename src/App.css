@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 @import "./brand/tokens.css";
+@import "./brand/motion.css";
 @import "./brand/controls.css";
 @import "./brand/brand-logo.css";
 
