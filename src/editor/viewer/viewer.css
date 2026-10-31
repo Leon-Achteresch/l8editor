@@ -1,0 +1,58 @@
+.canvas-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--l8-space-2); padding: 5px var(--l8-space-2); border-bottom: 1px solid var(--l8-line); }
+.canvas-tool-group { display: flex; align-items: center; gap: 2px; }
+.canvas-toolbar button { width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: var(--l8-radius-xs); color: var(--l8-ink-2); }
+.canvas-toolbar button[aria-pressed=true] { color: var(--l8-accent); background: var(--l8-selection); }
+.canvas-color { display: flex; align-items: center; gap: 6px; padding-left: var(--l8-space-2); border-left: 1px solid var(--l8-line); font-size: 10px; color: var(--l8-ink-3); }
+.canvas-color input { width: 24px; height: 24px; padding: 2px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); background: var(--l8-key); cursor: pointer; }
+.canvas-view-tools { margin-left: auto; }
+.canvas-zoom { min-width: 34px; text-align: center; font: 10px var(--l8-font-mono); color: var(--l8-ink-3); }
+.viewer.canvas-viewport { position: relative; display: block; overflow: hidden; min-height: 260px; touch-action: none; user-select: none; }
+.canvas-viewport[data-tool=hand] { cursor: grab; }
+.canvas-viewport[data-tool=hand][data-dragging=true] { cursor: grabbing; }
+.canvas-viewport[data-tool=text] { cursor: text; }
+.canvas-viewport[data-tool=rect], .canvas-viewport[data-tool=ellipse], .canvas-viewport[data-tool=track] { cursor: crosshair; }
+.canvas-stage { position: absolute; background: var(--l8-ground); box-shadow: 0 0 0 1px var(--l8-line), var(--l8-shadow-plate); outline: none; }
+.canvas-stage:focus-visible { outline: 1px solid var(--l8-accent); outline-offset: 6px; }
+.canvas-stage > img { display: block; width: 100%; height: 100%; padding: 0; pointer-events: none; }
+.canvas-preview-error { position: absolute; z-index: 3; top: var(--l8-space-2); left: var(--l8-space-2); right: var(--l8-space-2); padding: var(--l8-space-2); border-radius: var(--l8-radius-xs); background: var(--l8-danger-surface); color: var(--l8-danger); font-size: 11px; }
+.canvas-frame-status { position: absolute; inset: 0; display: grid; place-content: center; padding: 12px; color: var(--l8-ink-3); text-align: center; font-size: 11px; }
+.canvas-grid { position: absolute; inset: 0; background-image: linear-gradient(to right, var(--l8-line) 1px, transparent 1px), linear-gradient(to bottom, var(--l8-line) 1px, transparent 1px); background-size: 10% 10%; opacity: .6; pointer-events: none; }
+.canvas-selection, .canvas-overlays { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.canvas-selection { fill: none; stroke: var(--l8-accent); stroke-width: 1; }
+.canvas-selection * { vector-effect: non-scaling-stroke; }
+.canvas-selection g[data-editable=false] { stroke: var(--l8-ink-3); stroke-dasharray: 4 3; }
+.canvas-stage .canvas-handle { position: absolute; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; min-height: 20px; padding: 0; transform: translate(-50%, -50%); background: transparent; border: 0; border-radius: 0; color: var(--l8-accent); touch-action: none; box-shadow: none; }
+.canvas-handle > span { pointer-events: none; }
+.canvas-handle svg { fill: var(--l8-float); stroke-width: 1.5px; }
+.canvas-handle-0, .canvas-handle-2 { cursor: nwse-resize; }
+.canvas-handle-1, .canvas-handle-3 { cursor: nesw-resize; }
+.canvas-stage .canvas-rotate { cursor: grab; border-radius: var(--l8-radius-pill); background: var(--l8-plate); box-shadow: 0 0 0 1px var(--l8-accent); }
+.canvas-rotate svg { fill: none; }
+.canvas-stage .canvas-handle:disabled { visibility: hidden; }
+.canvas-snap-guide { stroke: var(--l8-accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.canvas-draw-ghost { fill-opacity: .45; stroke: var(--l8-accent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.canvas-marquee { fill: var(--l8-accent); fill-opacity: .1; stroke: var(--l8-accent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.canvas-track-point { fill: none; stroke: var(--l8-warning); stroke-width: 1; }
+.canvas-track-point * { vector-effect: non-scaling-stroke; }
+.canvas-tracking-panel > strong { font-size: 12px; font-weight: 500; }
+.canvas-tracking-panel > p { margin-block: var(--l8-space-2); color: var(--l8-ink-3); font-size: 11px; }
+.canvas-tracking-panel input { max-width: 100px; }
+.canvas-context { min-height: 32px; display: flex; align-items: center; flex-wrap: wrap; gap: var(--l8-space-2); padding: 4px var(--l8-space-3); border-top: 1px solid var(--l8-line); }
+.canvas-context [data-slot=select-trigger] { width: auto; max-width: 160px; min-width: 0; min-height: 24px; padding: 2px 6px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); background: var(--l8-key); color: var(--l8-ink-2); font-size: 10px; }
+.canvas-context > span { flex: 1; min-width: 120px; color: var(--l8-ink-3); font-size: 10px; text-align: right; }
+.canvas-context button { min-height: 24px; padding: 2px 6px; font-size: 10px; }
+.canvas-text-editor { position: absolute; z-index: 4; left: var(--l8-space-3); right: var(--l8-space-3); bottom: var(--l8-space-3); max-width: 420px; margin-inline: auto; padding: var(--l8-space-3); border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); background: var(--l8-float); box-shadow: var(--l8-shadow-float); cursor: auto; }
+.canvas-text-editor label { display: flex; flex-direction: column; gap: 6px; color: var(--l8-ink-2); font-size: 11px; }
+.canvas-text-editor textarea { width: 100%; resize: vertical; max-height: 120px; font-size: 14px; user-select: text; }
+.canvas-text-editor > div { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: var(--l8-space-2); }
+.canvas-text-editor > div > span { margin-right: auto; font: 9px var(--l8-font-mono); color: var(--l8-ink-3); }
+@media (max-width: 1200px) {
+  .canvas-color > span { display: none; }
+  .canvas-toolbar { gap: 4px; }
+  .canvas-view-tools { flex-wrap: wrap; }
+}
+@media (max-width: 650px) {
+  .canvas-toolbar button { width: 30px; height: 30px; }
+  .canvas-context > span { text-align: left; }
+  .canvas-text-editor > div > span { display: none; }
+}

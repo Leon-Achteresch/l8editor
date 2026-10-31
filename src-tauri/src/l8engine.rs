@@ -44,6 +44,9 @@ impl Engine {
 }
 
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
+    if command == "l8.preview" {
+        return crate::viewer::preview(backend, params);
+    }
     if command == "l8.snapshot" {
         let project = backend
             .exec("project.summary", json!({}))
@@ -64,7 +67,8 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
                 .map_err(|e| e.to_string())?,
             _ => Value::Null,
         };
-        return Ok(json!({"project": project, "comp": comp, "layer": layer}));
+        let viewer = crate::viewer::layers(backend)?;
+        return Ok(json!({"project": project, "comp": comp, "layer": layer, "viewer": viewer}));
     }
     if command == "l8.frame" {
         let time = params.get("time").and_then(Value::as_f64);

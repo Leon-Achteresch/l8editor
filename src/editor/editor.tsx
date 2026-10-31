@@ -62,7 +62,8 @@ export function Editor() {
     <div className="editor-workspace">
       <ProjectPanel project={snapshot?.project ?? null} active={active} busy={busy} execute={execute} />
       <section className="composition-panel">
-        <CompositionViewer comp={comp ?? null} frame={frame} busy={busy} onCreate={create} onDemo={demo} />
+        <CompositionViewer comp={comp ?? null} frame={frame} busy={busy} onCreate={create} onDemo={demo}
+          layers={snapshot?.viewer ?? []} selectedLayers={snapshot?.project.selectedLayers ?? []} time={snapshot?.project.time ?? 0} execute={execute} />
         <div className="transport"><span className="transport-label">Frame</span><IconButton icon={playing ? <Square size={13} /> : <Play size={13} />} title={playing ? "Vorschau stoppen" : "Vorschau starten"} tooltip="Leertaste: Wiedergabe starten / stoppen" disabled={!active || (busy && !playing)} onClick={() => togglePlayback()} /><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.previousFrame")}><ChevronLeft size={13} aria-hidden="true" />Zurück</MotionButton><output>{(snapshot?.project.time || 0).toFixed(3)}<span>s</span></output><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.nextFrame")}>Weiter<ChevronRight size={13} aria-hidden="true" /></MotionButton><span className="preview-quality">Vorschau · 960 px</span></div>
       </section>
       <Inspector tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)} context={propertyContext} name={selectedLayer?.name} expanded={Boolean(propertyFilter)} tab={inspectorTab} onTabChange={setInspectorTab} commands={commands} busy={busy} execute={execute} result={result} />

@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { z } from "zod";
 import { layerPropertiesSchema } from "./properties";
+import { viewerLayersSchema } from "../viewer/lib/scene";
 
 export async function engineCall(command: string, params: Record<string, unknown> = {}): Promise<unknown> {
   if (!isTauri()) throw new Error("Die L8 Engine läuft in der Desktop-App. Starte sie mit bun run tauri dev.");
@@ -12,6 +13,7 @@ export const snapshotSchema = z.object({
   project: z.object({ path: z.string().nullable(), dirty: z.boolean(), time: z.number(), selectedLayers: z.array(z.number()),
     items: z.array(z.object({ id: z.number(), name: z.string(), type: z.string() })) }),
   layer: layerPropertiesSchema.nullable(),
+  viewer: viewerLayersSchema.default([]),
   comp: z.object({ id: z.number(), name: z.string(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), layers: z.array(layerSchema), timelineTracks: z.array(z.object({
       id: z.string(), name: z.string(), kind: z.enum(["video", "audio"]), layers: z.array(z.number()),
     })).optional() }).nullable(),

@@ -38,6 +38,9 @@ path = "engine/crates/host"
 [dependencies.l8engine-automation]
 path = "engine/crates/automation"
 
+[dependencies.l8engine-engine]
+path = "engine/crates/engine"
+
 
 [patch.crates-io]
 hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", version = "=0.7.2" }

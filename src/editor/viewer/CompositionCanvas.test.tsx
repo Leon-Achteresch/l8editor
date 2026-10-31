@@ -1,0 +1,173 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { CompositionCanvas } from "./CompositionCanvas";
+import { viewerLayer } from "./test/fixtures";
+import type { CompositionCanvasProps } from "./types/canvas";
+
+const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke }));
+
+beforeEach(() => {
+  invoke.mockResolvedValue({ src: "data:image/png;base64,live-preview", time: 2.5 });
+  vi.stubGlobal("PointerEvent", class extends MouseEvent {
+    readonly pointerId: number;
+    constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerId = init.pointerId ?? 1; }
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function setup(overrides: Partial<CompositionCanvasProps> = {}) {
+  const execute = vi.fn().mockResolvedValue(true);
+  const props: CompositionCanvasProps = { comp: { id: 10, name: "Canvas", width: 320, height: 180, frameRate: 30, duration: 5,
+    layers: [{ id: 1, name: "Shape", type: "Shape", in: 0, out: 5, start: 0, stretch: 100 }] },
+    frame: "data:image/png;base64,frame", layers: [viewerLayer()], selectedLayers: [], time: 2.5, busy: false, execute, ...overrides };
+  const result = render(<CompositionCanvas {...props} />);
+  const stage = screen.getByRole("region", { name: "Komposition bearbeiten" });
+  const viewport = stage.parentElement;
+  if (!viewport) throw new Error("Missing canvas viewport");
+  const point = (x: number, y: number) => ({ clientX: parseFloat(stage.style.left) + x * parseFloat(stage.style.width) / 320,
+    clientY: parseFloat(stage.style.top) + y * parseFloat(stage.style.height) / 180, button: 0, pointerId: 1 });
+  const drag = (from: [number, number], to: [number, number], modifiers = {}) => {
+    fireEvent.pointerDown(viewport, { ...point(...from), ...modifiers });
+    fireEvent.pointerMove(viewport, { ...point(...to), ...modifiers });
+    fireEvent.pointerUp(viewport, { ...point(...to), ...modifiers });
+  };
+  return { ...result, props, execute, stage, viewport, point, drag };
+}
+
+it("keeps the selection aligned when the committed engine snapshot arrives during a drag", async () => {
+  let finish: (value: boolean) => void = () => {};
+  const execute = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const { point, viewport, props, rerender } = setup({ selectedLayers: [1], execute });
+  fireEvent.click(screen.getByRole("button", { name: "Einrasten" }));
+  fireEvent.pointerDown(viewport, point(100, 60));
+  fireEvent.pointerMove(viewport, point(120, 80));
+  fireEvent.pointerUp(viewport, point(120, 80));
+  const moved = viewerLayer({ quad: [[80, 60], [160, 60], [160, 100], [80, 100]], matrix: [[1, 0, 120], [0, 1, 80], [0, 0, 1]], position: [120, 80, 0] });
+  rerender(<CompositionCanvas {...props} busy layers={[moved]} />);
+  finish(true);
+  await waitFor(() => expect(viewport.querySelector(".canvas-selection polygon")?.getAttribute("points")).toBe("80,60 160,60 160,100 80,100"));
+});
+
+it("selects a visible layer by clicking the rendered composition", async () => {
+  const { drag, execute } = setup();
+  drag([100, 60], [100, 60]);
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.select", { comp: 10, layers: [1] }));
+});
+
+it("previews dragging then commits one undoable edit at the current composition time", async () => {
+  const { point, viewport, execute } = setup({ selectedLayers: [1] });
+  fireEvent.click(screen.getByRole("button", { name: "Einrasten" }));
+  fireEvent.pointerDown(viewport, point(100, 60));
+  fireEvent.pointerMove(viewport, point(120, 80));
+  expect(execute).not.toHaveBeenCalled();
+  const corner = viewport.querySelector(".canvas-selection polygon")?.getAttribute("points")?.split(" ")[0].split(",").map(Number);
+  expect(corner).toEqual([expect.closeTo(80), expect.closeTo(60)]);
+  await waitFor(() => expect(screen.getByRole("img").getAttribute("src")).toBe("data:image/png;base64,live-preview"));
+  fireEvent.pointerUp(viewport, point(120, 80));
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+  expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ steps: [
+    { command: "layer.select", params: { comp: 10, layers: [1] } },
+    { command: "prop.set", params: { comp: 10, layer: 1, path: "transform/position", value: [expect.closeTo(120), expect.closeTo(80), 0], time: 2.5, timeBase: "comp" } },
+  ] }));
+});
+
+it("cancels a drag with Escape without altering the engine", () => {
+  const { point, viewport, stage, execute } = setup({ selectedLayers: [1] });
+  fireEvent.pointerDown(viewport, point(100, 60));
+  fireEvent.pointerMove(viewport, point(120, 80));
+  fireEvent.keyDown(stage, { key: "Escape" });
+  fireEvent.pointerUp(viewport, point(120, 80));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("scales with a corner handle and preserves the aspect ratio with Shift", async () => {
+  const { point, viewport, execute } = setup({ selectedLayers: [1] });
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Skalieren unten rechts" }), { ...point(140, 80), shiftKey: true });
+  fireEvent.pointerMove(viewport, { ...point(180, 100), shiftKey: true });
+  fireEvent.pointerUp(viewport, { ...point(180, 100), shiftKey: true });
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ label: "Scale Layer", steps: expect.arrayContaining([
+    expect.objectContaining({ command: "prop.set", params: expect.objectContaining({ path: "transform/scale", value: [200, 200, 100] }) }),
+  ]) })));
+});
+
+it("creates a new coloured rectangle from a backwards Shift drag", async () => {
+  const { drag, execute } = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Rechteck" }));
+  drag([150, 100], [90, 60], { shiftKey: true });
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.newShape", { comp: 10, kind: "rect", name: "Rechteck", size: [60, 60], position: [expect.closeTo(120), expect.closeTo(70)], fill: "#7065ee" }));
+});
+
+it("ignores clicks, thin drags, and pointer cancellation in a shape tool", () => {
+  const { drag, execute, viewport, point } = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Ellipse" }));
+  drag([100, 60], [100, 60]);
+  drag([100, 60], [180, 60]);
+  fireEvent.pointerDown(viewport, point(100, 60));
+  fireEvent.pointerMove(viewport, point(150, 100));
+  fireEvent.pointerCancel(viewport, point(150, 100));
+  fireEvent.pointerUp(viewport, point(150, 100));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("edits text from the canvas without letting text keystrokes reach editor shortcuts", async () => {
+  const { execute } = setup({ selectedLayers: [1], layers: [viewerLayer({ isText: true, text: "Before" })] });
+  fireEvent.click(screen.getByRole("button", { name: "Text bearbeiten" }));
+  const textarea = screen.getByRole("textbox", { name: "Text in der Vorschau" });
+  fireEvent.change(textarea, { target: { value: "After" } });
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("l8engine_call", { command: "l8.preview", params: expect.objectContaining({ batch: { label: "Edit Text", steps: [
+    { command: "layer.setText", params: { comp: 10, layer: 1, text: "After" } },
+  ] } }) }));
+  fireEvent.keyDown(textarea, { key: "Enter", metaKey: true });
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.setText", { comp: 10, layer: 1, text: "After" }));
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "Text in der Vorschau" })).toBeNull());
+});
+
+it("lets any editable layer follow a clicked video detail through an atomic tracking workflow", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const { drag } = setup({ execute, selectedLayers: [1], layers: [viewerLayer({ isText: true, text: "Follow" }), viewerLayer({ id: 2 })],
+    comp: { id: 10, name: "Video", width: 320, height: 180, frameRate: 30, duration: 5, layers: [
+      { id: 1, name: "Follow", type: "Text", in: 0, out: 5, start: 0, stretch: 100 },
+      { id: 2, name: "Clip", type: "Footage", in: 0, out: 5, start: 0, stretch: 100 },
+    ] } });
+  fireEvent.click(screen.getByRole("button", { name: "Bewegung verfolgen" }));
+  drag([100, 60], [100, 60]);
+  expect(screen.getByRole("form", { name: "Bewegung verfolgen" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Bewegung übernehmen" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ label: "Follow Motion", steps: expect.arrayContaining([
+    expect.objectContaining({ command: "track.new", params: expect.objectContaining({ layer: 2, target: 1 }) }),
+    expect.objectContaining({ command: "track.analyze", params: expect.objectContaining({ start: 2.5, wait: true }) }),
+    expect.objectContaining({ command: "track.apply" }),
+  ]) })));
+});
+
+it("keeps failed text edits open for correction", async () => {
+  const execute = vi.fn().mockResolvedValue(false);
+  setup({ execute, selectedLayers: [1], layers: [viewerLayer({ isText: true, text: "Before" })] });
+  fireEvent.click(screen.getByRole("button", { name: "Text bearbeiten" }));
+  fireEvent.click(screen.getByRole("button", { name: "Übernehmen" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledOnce());
+  expect(screen.getByRole("textbox", { name: "Text in der Vorschau" })).toBeTruthy();
+});
+
+it("moves a selected layer by one or ten pixels from the keyboard", async () => {
+  const { stage, execute } = setup({ selectedLayers: [1] });
+  fireEvent.keyDown(stage, { key: "ArrowRight", shiftKey: true });
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ steps: expect.arrayContaining([
+    expect.objectContaining({ params: expect.objectContaining({ path: "transform/position", value: [110, 60, 0] }) }),
+  ]) })));
+});
+
+it("pans and zooms the view without changing the project", () => {
+  const { stage, drag, execute } = setup();
+  const width = parseFloat(stage.style.width);
+  fireEvent.click(screen.getByRole("button", { name: "Vergrößern" }));
+  expect(parseFloat(stage.style.width)).toBeGreaterThan(width);
+  fireEvent.click(screen.getByRole("button", { name: "Hand" }));
+  const left = parseFloat(stage.style.left);
+  drag([100, 60], [130, 90]);
+  expect(parseFloat(stage.style.left)).toBeGreaterThan(left);
+  fireEvent.click(screen.getByRole("button", { name: "Einpassen" }));
+  expect(parseFloat(stage.style.width)).toBe(width);
+  expect(execute).not.toHaveBeenCalled();
+});

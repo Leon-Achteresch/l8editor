@@ -1,0 +1,42 @@
+import type { z } from "zod";
+import type { viewerLayerSchema, pointSchema } from "../lib/scene";
+
+export type ViewerLayer = z.infer<typeof viewerLayerSchema>;
+export type Point = z.infer<typeof pointSchema>;
+export type Matrix = ViewerLayer["matrix"];
+export type ViewerTool = "select" | "hand" | "text" | "rect" | "ellipse" | "track";
+export type TransformMode = "move" | "scale" | "rotate";
+
+export interface TransformDraft {
+  layer: ViewerLayer;
+  position: ViewerLayer["position"];
+  scale: ViewerLayer["scale"];
+  rotation: number;
+  matrix: Matrix;
+  quad: ViewerLayer["quad"];
+}
+
+export interface CanvasGesture {
+  pointer: number;
+  start: Point;
+  current: Point;
+  mode: TransformMode | "draw" | "pan" | "marquee";
+  layers: ViewerLayer[];
+  selection: number[];
+  shift: boolean;
+  alt: boolean;
+}
+
+export interface TextEdit {
+  layer: number | null;
+  text: string;
+  position: Point;
+}
+
+export interface CanvasLayout {
+  width: number;
+  height: number;
+  scale: number;
+  left: number;
+  top: number;
+}

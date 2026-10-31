@@ -3111,6 +3111,7 @@ version = "0.1.0"
 dependencies = [
  "image",
  "l8engine-automation",
+ "l8engine-engine",
  "l8engine-host",
  "serde",
  "serde_json",

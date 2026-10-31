@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { applyMatrix, drawBox, hitLayer, inverseMatrix, pointInQuad, snapMove, transformBatch, transformDraft } from "./geometry";
+import { canvasGesture, viewerLayer } from "../test/fixtures";
+
+describe("canvas hit testing", () => {
+  it("uses rotated outlines, stacking order, selected priority, and Alt cycling", () => {
+    const back = viewerLayer();
+    const front = viewerLayer({ id: 2, quad: [[100, 20], [160, 60], [100, 100], [40, 60]] });
+    expect(pointInQuad([45, 25], front.quad)).toBe(false);
+    expect(hitLayer([front, back], [100, 60], [])?.id).toBe(2);
+    expect(hitLayer([front, back], [100, 60], [1])?.id).toBe(1);
+    expect(hitLayer([front, back], [100, 60], [2], true)?.id).toBe(1);
+    expect(hitLayer([front, back], [100, 60], [1], true)?.id).toBe(2);
+    expect(hitLayer([front, back], [300, 300], [], true)).toBeUndefined();
+  });
+
+  it("skips locked layers and rejects collapsed quads", () => {
+    expect(hitLayer([viewerLayer({ id: 2, locked: true }), viewerLayer()], [100, 60], [])?.id).toBe(1);
+    expect(pointInQuad([100, 60], [[0, 0], [0, 0], [0, 0], [0, 0]])).toBe(false);
+  });
+});
+
+describe("canvas transforms", () => {
+  it("maps a drag through a rotated, scaled parent without changing depth", () => {
+    const layer = viewerLayer({ position: [10, 20, 7], parentMatrix: [[0, -2, 300], [2, 0, 100], [0, 0, 1]] });
+    const draft = transformDraft(layer, canvasGesture({ current: [120, 100] }));
+    expect(draft.position).toEqual([30, 10, 7]);
+    expect(draft.quad[0]).toEqual([80, 80]);
+  });
+
+  it("constrains moves to one axis with Shift", () => {
+    expect(transformDraft(viewerLayer(), canvasGesture({ shift: true, current: [130, 70] })).position).toEqual([130, 60, 0]);
+  });
+
+  it("scales and flips about the actual anchor with a proportional option", () => {
+    const gesture = canvasGesture({ mode: "scale", start: [140, 80], current: [180, 80] });
+    expect(transformDraft(viewerLayer(), gesture).scale).toEqual([200, 100, 100]);
+    const draft = transformDraft(viewerLayer(), { ...gesture, shift: true });
+    expect(draft.scale[0]).toBeCloseTo(draft.scale[1]);
+    expect(transformDraft(viewerLayer(), { ...gesture, current: [60, 40] }).scale).toEqual([-100, -100, 100]);
+  });
+
+  it("rotates about an offset anchor and snaps to 15 degrees", () => {
+    const layer = viewerLayer({ anchor: [5, 10, 0], matrix: [[1, 0, 95], [0, 1, 50], [0, 0, 1]] });
+    const draft = transformDraft(layer, canvasGesture({ mode: "rotate", start: [140, 60], current: [100, 100] }));
+    expect(draft.rotation).toBeCloseTo(90);
+    expect(applyMatrix(draft.matrix, [5, 10])).toEqual([100, 60]);
+    expect(transformDraft(layer, canvasGesture({ mode: "rotate", start: [140, 60], current: [140, 70], shift: true })).rotation).toBe(15);
+  });
+
+  it("writes separated position channels at composition time as one atomic operation", () => {
+    const layer = viewerLayer({ separated: true });
+    const batch = transformBatch(10, 2.5, [transformDraft(layer, canvasGesture())], "move", [1]);
+    expect(batch.steps).toEqual([
+      { command: "layer.select", params: { comp: 10, layers: [1] } },
+      { command: "prop.set", params: { comp: 10, layer: 1, time: 2.5, timeBase: "comp", path: "transform/positionX", value: 120 } },
+      { command: "prop.set", params: { comp: 10, layer: 1, time: 2.5, timeBase: "comp", path: "transform/positionY", value: 80 } },
+    ]);
+  });
+
+  it("does not move a selected child a second time when its parent moves", () => {
+    const parent = viewerLayer({ id: 2 });
+    const child = viewerLayer({ parent: 2 });
+    const batch = transformBatch(1, 0, [parent, child].map((layer) => transformDraft(layer, canvasGesture())), "move", [2, 1]);
+    expect(batch.steps.filter((step) => step.command === "prop.set")).toHaveLength(1);
+    expect(batch.steps[1].params.layer).toBe(2);
+  });
+});
+
+it("snaps edges and centres in composition pixels using the screen tolerance", () => {
+  const gesture = canvasGesture({ current: [158, 60] });
+  const snapped = snapMove(gesture, [], 320, 180, 6);
+  expect(snapped.delta).toEqual([60, 0]);
+  expect(snapped.guides.x).toBe(160);
+  expect(snapMove(gesture, [], 320, 180, .5).delta).toEqual([58, 0]);
+});
+
+it("draws in any direction and keeps a square with Shift", () => {
+  expect(drawBox([100, 100], [40, 60], false)).toEqual([40, 60, 60, 40]);
+  expect(drawBox([100, 100], [40, 60], true)).toEqual([40, 40, 60, 60]);
+});
+
+it("inverts projected matrices and refuses singular transforms", () => {
+  const matrix = viewerLayer().matrix;
+  const inverse = inverseMatrix(matrix);
+  expect(inverse).not.toBeNull();
+  if (inverse) expect(applyMatrix(inverse, applyMatrix(matrix, [10, 20]))).toEqual([10, 20]);
+  expect(inverseMatrix([[0, 0, 0], [0, 0, 0], [0, 0, 1]])).toBeNull();
+});
