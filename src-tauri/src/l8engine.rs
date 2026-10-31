@@ -30,19 +30,41 @@ impl Engine {
 
     fn call(&self, command: String, params: Value) -> Result<Value, String> {
         let (reply, receiver) = mpsc::channel();
-        self.sender.send(Request { command, params, reply })
+        self.sender
+            .send(Request {
+                command,
+                params,
+                reply,
+            })
             .map_err(|_| "Engine ist nicht verfügbar".to_string())?;
-        receiver.recv().map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+        receiver
+            .recv()
+            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
     }
 }
 
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
     if command == "l8.snapshot" {
-        let project = backend.exec("project.summary", json!({})).map_err(|e| e.to_string())?;
-        let comp = if project["activeComp"].is_null() { Value::Null } else {
-            backend.exec("comp.info", json!({})).map_err(|e| e.to_string())?
+        let project = backend
+            .exec("project.summary", json!({}))
+            .map_err(|e| e.to_string())?;
+        let comp = if project["activeComp"].is_null() {
+            Value::Null
+        } else {
+            backend
+                .exec("comp.info", json!({}))
+                .map_err(|e| e.to_string())?
         };
-        return Ok(json!({"project": project, "comp": comp}));
+        let layer = match project["selectedLayers"]
+            .as_array()
+            .and_then(|layers| layers.first())
+        {
+            Some(id) if !comp.is_null() => backend
+                .exec("layer.tree", json!({"layer": id}))
+                .map_err(|e| e.to_string())?,
+            _ => Value::Null,
+        };
+        return Ok(json!({"project": project, "comp": comp, "layer": layer}));
     }
     if command == "l8.frame" {
         let time = params.get("time").and_then(Value::as_f64);
@@ -50,17 +72,24 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
             return Err("Ungültige Vorschauzeit".into());
         }
         let frame = backend.render(None, time, 960).map_err(|e| e.to_string())?;
-        return Ok(json!({"src": format!("data:image/png;base64,{}", base64::encode(&frame.png)),
-            "width": frame.width, "height": frame.height, "time": frame.time}));
+        return Ok(
+            json!({"src": format!("data:image/png;base64,{}", base64::encode(&frame.png)),
+            "width": frame.width, "height": frame.height, "time": frame.time}),
+        );
     }
     backend.exec(command, params).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub async fn l8engine_call(engine: tauri::State<'_, Engine>, command: String, params: Value) -> Result<Value, String> {
+pub async fn l8engine_call(
+    engine: tauri::State<'_, Engine>,
+    command: String,
+    params: Value,
+) -> Result<Value, String> {
     let sender = engine.sender.clone();
     tauri::async_runtime::spawn_blocking(move || Engine { sender }.call(command, params))
-        .await.map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
+        .await
+        .map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
 }
 
 #[cfg(test)]
@@ -68,29 +97,173 @@ mod tests {
     use super::*;
 
     #[test]
+    fn effect_library_applies_and_exposes_editable_parameters() {
+        let engine = Engine::start().unwrap();
+        let call = |id: &str, p| engine.call(id.into(), p).unwrap();
+        call(
+            "comp.new",
+            json!({"width":64,"height":36,"duration":1,"frameRate":30}),
+        );
+        let layer = call("layer.newSolid", json!({"color":"#ff0000"}))["layer"]
+            .as_u64()
+            .unwrap();
+        let effects = call("effect.list", json!({"filter":"ec.blur.gaussian"}));
+        assert!(
+            effects
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|effect| effect["id"] == "ec.blur.gaussian")
+        );
+        call(
+            "effect.apply",
+            json!({"layers":[layer],"effect":"ec.blur.gaussian"}),
+        );
+        call(
+            "prop.set",
+            json!({"layer":layer,"path":"effects/#1/blurriness","value":20,"time":0,"timeBase":"comp"}),
+        );
+        assert_eq!(
+            call(
+                "prop.get",
+                json!({"layer":layer,"path":"effects/#1/blurriness"})
+            )["value"],
+            20.0
+        );
+        assert!(call("l8.snapshot", json!({}))["layer"]["properties"]["children"].is_array());
+        assert!(
+            call("l8.frame", json!({"time":0}))["src"]
+                .as_str()
+                .unwrap()
+                .starts_with("data:image/png;base64,")
+        );
+        call("edit.undo", json!({}));
+        assert_eq!(
+            call(
+                "prop.get",
+                json!({"layer":layer,"path":"effects/#1/blurriness"})
+            )["value"],
+            0.0
+        );
+    }
+
+    #[test]
+    fn inspector_keys_keep_comp_time_and_undo_boundaries() {
+        let engine = Engine::start().unwrap();
+        let call = |id: &str, p| engine.call(id.into(), p).unwrap();
+        call(
+            "comp.new",
+            json!({"name":"Keyframe test","width":64,"height":36,"duration":5,"frameRate":30}),
+        );
+        let layer = call("layer.newSolid", json!({"color":"#ff0000"}))["layer"]
+            .as_u64()
+            .unwrap();
+        call("layer.timing", json!({"start":1}));
+        call("layer.timeStretch", json!({"percent":200}));
+        call("time.set", json!({"time":2}));
+        call(
+            "prop.addKey",
+            json!({"layer":layer,"path":"transform/opacity","value":0,"time":2,"timeBase":"comp"}),
+        );
+        call(
+            "prop.addKey",
+            json!({"layer":layer,"path":"transform/opacity","value":100,"time":3,"timeBase":"comp"}),
+        );
+        let property = call(
+            "prop.get",
+            json!({"layer":layer,"path":"transform/opacity"}),
+        );
+        assert_eq!(property["keys"][0]["compTime"], 2.0);
+        assert_eq!(property["keys"][0]["layerTime"], 0.5);
+        let snapshot = call("l8.snapshot", json!({}));
+        assert!(snapshot["layer"]["properties"]["children"].is_array());
+        assert_eq!(snapshot["comp"]["layers"][0]["stretch"], 200.0);
+        let selection = json!({"keys":[{"layer":layer,"prop":"transform/opacity","time":0.5}],"timeBase":"layer"});
+        call(
+            "engine.batch",
+            json!({"label":"Ease", "steps":[
+                {"command":"keys.select","params":selection}, {"command":"keys.easyEase","params":{}}
+            ]}),
+        );
+        let eased = call("prop.get", json!({"path":"transform/opacity"}));
+        assert_ne!(eased["keys"][0]["out"], property["keys"][0]["out"]);
+        call(
+            "engine.batch",
+            json!({"label":"Delete", "steps":[
+                {"command":"keys.select","params":selection}, {"command":"keys.delete","params":{}}
+            ]}),
+        );
+        assert_eq!(
+            call("prop.get", json!({"path":"transform/opacity"}))["keys"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        call("edit.undo", json!({}));
+        assert_eq!(
+            call("prop.get", json!({"path":"transform/opacity"}))["keys"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        // The two keys must produce different images, through the same IPC dispatch used by the UI.
+        assert_ne!(
+            call("l8.frame", json!({"time":2}))["src"],
+            call("l8.frame", json!({"time":3}))["src"]
+        );
+        call("layer.select", json!({"layers":[]}));
+        assert!(call("l8.snapshot", json!({}))["layer"].is_null());
+    }
+
+    #[test]
     fn rendered_pixels_animation_and_video_export() {
         let mut backend = Backend::headless(l8engine_host::session());
-        backend.exec("comp.new", json!({"name":"Render test","width":64,"height":36,"duration":0.1,"frameRate":30})).unwrap();
-        backend.exec("layer.newSolid", json!({"color":"#ff0000"})).unwrap();
+        backend
+            .exec(
+                "comp.new",
+                json!({"name":"Render test","width":64,"height":36,"duration":0.1,"frameRate":30}),
+            )
+            .unwrap();
+        backend
+            .exec("layer.newSolid", json!({"color":"#ff0000"}))
+            .unwrap();
         let frame = backend.render(None, Some(0.0), 64).unwrap();
         let pixels = image::load_from_memory(&frame.png).unwrap().to_rgba8();
-        assert_eq!(pixels.dimensions(), (64,36));
-        assert_eq!(pixels.get_pixel(32,18).0, [255,0,0,255]);
-        backend.exec("prop.addKey", json!({"path":"transform/opacity","value":0,"time":0})).unwrap();
-        backend.exec("prop.addKey", json!({"path":"transform/opacity","value":100,"time":0.0666666667})).unwrap();
+        assert_eq!(pixels.dimensions(), (64, 36));
+        assert_eq!(pixels.get_pixel(32, 18).0, [255, 0, 0, 255]);
+        backend
+            .exec(
+                "prop.addKey",
+                json!({"path":"transform/opacity","value":0,"time":0}),
+            )
+            .unwrap();
+        backend
+            .exec(
+                "prop.addKey",
+                json!({"path":"transform/opacity","value":100,"time":0.0666666667}),
+            )
+            .unwrap();
         let first = backend.render(None, Some(0.0), 64).unwrap();
-        let last = backend.render(None, Some(2.0/30.0), 64).unwrap();
+        let last = backend.render(None, Some(2.0 / 30.0), 64).unwrap();
         assert_ne!(first.png, last.png);
-        let path = std::env::temp_dir().join(format!("l8-video-{}.mp4",std::process::id()));
-        backend.exec("renderQueue.add",json!({"output":path,"format":"h264"})).unwrap();
-        backend.exec("renderQueue.render",json!({"wait":true})).unwrap();
+        let path = std::env::temp_dir().join(format!("l8-video-{}.mp4", std::process::id()));
+        backend
+            .exec("renderQueue.add", json!({"output":path,"format":"h264"}))
+            .unwrap();
+        backend
+            .exec("renderQueue.render", json!({"wait":true}))
+            .unwrap();
         let video = std::fs::read(&path).unwrap();
-        assert!(video.len()>100);
+        assert!(video.len() > 100);
         assert_eq!(&video[4..8], b"ftyp");
         // Decode our own export through the production media importer.
-        backend.exec("file.import",json!({"paths":[path],"newComp":true})).unwrap();
-        let decoded = backend.render(None,Some(2.0/30.0),64).unwrap();
-        assert_eq!((decoded.width,decoded.height),(64,36));
+        backend
+            .exec("file.import", json!({"paths":[path],"newComp":true}))
+            .unwrap();
+        let decoded = backend.render(None, Some(2.0 / 30.0), 64).unwrap();
+        assert_eq!((decoded.width, decoded.height), (64, 36));
         std::fs::remove_file(path).unwrap();
     }
 
@@ -101,19 +274,43 @@ mod tests {
         let caps = call("app.capabilities", json!({}));
         assert!(caps["commands"].as_u64().unwrap() > 100);
         assert!(caps["effects"]["total"].as_u64().unwrap() > 100);
-        call("comp.new", json!({"name":"Integration", "width":64,"height":36,"duration":1,"frameRate":30}));
+        call(
+            "comp.new",
+            json!({"name":"Integration", "width":64,"height":36,"duration":1,"frameRate":30}),
+        );
         call("layer.newSolid", json!({"name":"Red", "color":"#ff0000"}));
         let frame = call("l8.frame", json!({"time":0}));
-        assert!(frame["src"].as_str().unwrap().starts_with("data:image/png;base64,iVBOR"));
+        assert!(
+            frame["src"]
+                .as_str()
+                .unwrap()
+                .starts_with("data:image/png;base64,iVBOR")
+        );
         call("edit.undo", json!({}));
-        assert_eq!(call("l8.snapshot", json!({}))["comp"]["layers"].as_array().unwrap().len(), 0);
+        assert_eq!(
+            call("l8.snapshot", json!({}))["comp"]["layers"]
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
         call("edit.redo", json!({}));
-        assert_eq!(call("l8.snapshot", json!({}))["comp"]["layers"].as_array().unwrap().len(), 1);
-        let path = std::env::temp_dir().join(format!("l8-integration-{}.ecproj", std::process::id()));
+        assert_eq!(
+            call("l8.snapshot", json!({}))["comp"]["layers"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        let path =
+            std::env::temp_dir().join(format!("l8-integration-{}.ecproj", std::process::id()));
         call("file.saveAs", json!({"path":path}));
         call("file.newProject", json!({}));
         call("file.open", json!({"path":path}));
-        assert_eq!(call("l8.snapshot", json!({}))["comp"]["name"], "Integration");
+        assert_eq!(
+            call("l8.snapshot", json!({}))["comp"]["name"],
+            "Integration"
+        );
         std::fs::remove_file(path).unwrap();
         assert!(engine.call("not.a.command".into(), json!({})).is_err());
         assert!(engine.call("l8.frame".into(), json!({"time":-1})).is_err());

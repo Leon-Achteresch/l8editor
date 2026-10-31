@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { LegalNotices } from "./legal-notices";
+import { EffectsPanel } from "./effects-panel";
+import { PropertyPanel } from "./property-panel";
+import { Timeline } from "./timeline";
 import { CommandPanel } from "./command-panel";
 import { useEditor } from "./hooks/use-editor";
 import "./editor.css";
@@ -9,9 +13,13 @@ export function Editor() {
   const { snapshot, commands, frame, busy, error, result, execute } = useEditor();
   const [path, setPath] = useState("");
   const [text, setText] = useState("Motion starts here.");
-  const [time, setTime] = useState(0);
   const comp = snapshot?.comp;
   const active = Boolean(comp);
+  const selectedLayer = comp?.layers.find((layer) => layer.id === snapshot?.project.selectedLayers[0]);
+  const propertyContext = comp && selectedLayer && snapshot ? {
+    comp: comp.id, layer: selectedLayer.id, time: snapshot.project.time, frameRate: comp.frameRate,
+    duration: comp.duration, start: selectedLayer.start, stretch: selectedLayer.stretch, busy, execute,
+  } : null;
   const action = (id: string, params: Record<string, unknown> = {}) => { void execute(id, params); };
   return <div className="editor" aria-busy={busy}>
     <header className="editor-toolbar"><div><BrandLogo /></div>
@@ -40,17 +48,14 @@ export function Editor() {
       <section className="composition-panel"><h2>{comp?.name || "Kompositionsvorschau"}<span>{comp ? `${comp.width} × ${comp.height} · ${comp.frameRate} fps` : ""}</span></h2>
         <div className="viewer">{frame ? <img src={frame} alt="Von L8 Engine gerenderte Komposition" /> : <div className="empty-view"><strong>Dein nächstes bewegtes Bild.</strong><p>Erstelle eine Komposition oder öffne das Demo-Projekt.</p></div>}</div>
         <div className="transport"><button disabled={busy || !active} onClick={() => action("time.previousFrame")}>− Frame</button><output>{(snapshot?.project.time || 0).toFixed(3)} s</output><button disabled={busy || !active} onClick={() => action("time.nextFrame")}>+ Frame</button><span>CPU-Vorschau · bis 960 px</span></div>
-        <section className="timeline"><h2>Timeline<span>{comp?.duration || 0} Sekunden</span></h2>
-          <label>Zeitposition<input aria-label="Zeitposition" type="range" min={0} max={Math.max(0, (comp?.duration || 0) - 1 / (comp?.frameRate || 30))} step={1 / (comp?.frameRate || 30)} disabled={busy || !active} value={time} onChange={(event) => setTime(Number(event.target.value))} /></label>
-          <button disabled={busy || !active} onClick={() => action("time.set", { time })}>Zu {time.toFixed(3)} s springen</button>
-          <div className="timeline-layers">{comp?.layers.map((layer) => <button key={layer.id} aria-pressed={snapshot?.project.selectedLayers.includes(layer.id)} disabled={busy} onClick={() => action("layer.select", { layers: [layer.id] })}><span>{layer.type}</span><strong>{layer.name}</strong><div className="track"><i style={{ left: `${100 * layer.in / comp.duration}%`, width: `${100 * (layer.out - layer.in) / comp.duration}%` }} /></div></button>)}</div>
-        </section>
+        <Timeline key={comp?.id ?? "empty"} comp={comp ?? null} time={snapshot?.project.time ?? 0} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} />
       </section>
-      <aside className="inspector"><CommandPanel commands={commands} busy={busy} execute={execute} /><details><summary>Letzte Engine-Antwort</summary><pre>{JSON.stringify(result, null, 2)}</pre></details>
-        <button disabled={busy || !snapshot?.project.selectedLayers.length} onClick={() => action("layer.tree")}>Eigenschaften abfragen</button>
-        <p className="muted">Keyframes, Masken, Effekte, Expressions und 3D über den Befehlskatalog bearbeiten. KI und Three.js sind noch nicht angebunden.</p>
+      <aside className="inspector"><PropertyPanel tree={snapshot?.layer?.properties ?? null} context={propertyContext} name={selectedLayer?.name} />
+        <EffectsPanel context={propertyContext} />
+        <details className="advanced-commands"><summary>Erweiterte Engine-Befehle</summary><CommandPanel commands={commands} busy={busy} execute={execute} /></details><details><summary>Letzte Engine-Antwort</summary><pre>{JSON.stringify(result, null, 2)}</pre></details>
+        <p className="muted">Weitere Masken-, Effekt- und 3D-Werkzeuge stehen über die erweiterten Befehle bereit. KI und Three.js sind noch nicht angebunden.</p>
       </aside>
     </div>
-    <footer>Engine: L8 Engine · MIT / Apache-2.0 · React / Tauri Oberfläche: L8</footer>
+    <footer><span>L8 Editor · Rust / React / Tauri</span><LegalNotices /></footer>
   </div>;
 }

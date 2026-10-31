@@ -12,9 +12,10 @@ export function useEditor() {
   const locked = useRef(false);
   const refresh = useCallback(async () => {
     const next = snapshotSchema.parse(await engineCall("l8.snapshot"));
+    setFrame(null);
     setSnapshot(next);
     setCommands(commandsSchema.parse(await engineCall("command.list")));
-    if (!next.comp) { setFrame(null); return; }
+    if (!next.comp) return;
     const image = frameSchema.parse(await engineCall("l8.frame", { time: next.project.time }));
     setFrame(image.src);
   }, []);

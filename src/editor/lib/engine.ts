@@ -1,15 +1,17 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { z } from "zod";
+import { layerPropertiesSchema } from "./properties";
 
 export async function engineCall(command: string, params: Record<string, unknown> = {}): Promise<unknown> {
-  if (!isTauri()) throw new Error("Die L8 Engine-Engine läuft in der Desktop-App. Starte sie mit bun run tauri dev.");
+  if (!isTauri()) throw new Error("Die L8 Engine läuft in der Desktop-App. Starte sie mit bun run tauri dev.");
   return invoke<unknown>("l8engine_call", { command, params });
 }
 
-const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), in: z.number(), out: z.number() });
+const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number() });
 export const snapshotSchema = z.object({
   project: z.object({ path: z.string().nullable(), dirty: z.boolean(), time: z.number(), selectedLayers: z.array(z.number()),
     items: z.array(z.object({ id: z.number(), name: z.string(), type: z.string() })) }),
+  layer: layerPropertiesSchema.nullable(),
   comp: z.object({ id: z.number(), name: z.string(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), layers: z.array(layerSchema) }).nullable(),
 });
 export const commandsSchema = z.array(z.object({ id: z.string(), label: z.string(), params: z.string(), enabled: z.boolean(), why: z.string().nullable() }));

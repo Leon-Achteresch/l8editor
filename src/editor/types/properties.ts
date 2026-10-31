@@ -1,0 +1,68 @@
+export interface PropertyKey {
+  time: number;
+  value: unknown;
+  in: string;
+  out: string;
+}
+
+export interface PropertyValue {
+  path: string;
+  uid: number;
+  name: string;
+  type: string;
+  value: unknown;
+  keys: PropertyKey[];
+  expression?: string;
+  options?: { value: number; label: string }[];
+}
+
+export interface PropertyGroup {
+  path: string;
+  uid: number;
+  name: string;
+  children: PropertyNode[];
+}
+
+export type PropertyNode = PropertyValue | PropertyGroup;
+export type ExecuteCommand = (command: string, params?: Record<string, unknown>) => Promise<boolean>;
+
+export interface PropertyContext {
+  comp: number;
+  layer: number;
+  time: number;
+  frameRate: number;
+  duration: number;
+  start: number;
+  stretch: number;
+  busy: boolean;
+  execute: ExecuteCommand;
+}
+
+export interface PropertyGroupProps {
+  group: PropertyGroup;
+  context: PropertyContext;
+}
+
+export interface PropertyFieldProps {
+  property: PropertyValue;
+  context: PropertyContext;
+}
+
+export type KeyframeStripProps = PropertyFieldProps;
+
+export interface PropertyPanelProps {
+  tree: PropertyGroup | null;
+  context: PropertyContext | null;
+  name?: string;
+}
+
+export interface NumericVectorProps {
+  name: string;
+  value: number[];
+  busy: boolean;
+  onChange: (draft: string) => void;
+}
+
+export interface EffectsPanelProps {
+  context: PropertyContext | null;
+}
