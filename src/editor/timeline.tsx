@@ -12,8 +12,10 @@ import { timelineTrackLabel } from "./lib/timeline-tracks";
 import { useTimelineTracks } from "./hooks/use-timeline-tracks";
 import { useState } from "react";
 import type { TimelineProps } from "./types/timeline";
+import { usePreviewTime } from "./playback/hooks/use-preview-time";
 
-export function Timeline({ comp, time, selectedLayers, busy, execute }: TimelineProps) {
+export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute, clock }: TimelineProps) {
+  const time = usePreviewTime(clock, editorTime);
   const { reveal } = useMotionFeedback();
   const [zoom, setZoom] = useState(1);
   const [draft, setDraft] = useState<number | null>(null);

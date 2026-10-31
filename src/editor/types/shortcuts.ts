@@ -17,4 +17,5 @@ export interface PlaybackOptions {
   snapshot: Snapshot | null;
   busy: boolean;
   execute: ExecuteCommand;
+  previewRevision?: number;
 }

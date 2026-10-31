@@ -5,6 +5,7 @@ import { IconButton } from "@/components/interaction/IconButton";
 import { CommandPalette } from "@/components/motion/command-palette";
 import { useEditorShortcuts } from "./hooks/use-editor-shortcuts";
 import { usePlayback } from "./hooks/use-playback";
+import { PlaybackTime } from "./playback/PlaybackTime";
 import { activateViewerShortcut } from "./lib/viewer-shortcut-actions";
 import { filterProperties } from "./lib/filter-properties";
 import { ShortcutDialog } from "./shortcut-dialog";
@@ -26,12 +27,13 @@ import "./editor.css";
 
 export function Editor() {
   const { reveal } = useMotionFeedback();
-  const { snapshot, commands, bindings, frame, busy, error, result, execute } = useEditor();
+  const { snapshot, commands, bindings, frame, busy: engineBusy, error, result, execute, previewRevision } = useEditor();
   const [request, setRequest] = useState<ShortcutBinding | null>(null);
   const [shortcutListOpen, setShortcutListOpen] = useState(false);
   const [propertyFilter, setPropertyFilter] = useState("");
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
-  const { playing, playbackError, togglePlayback } = usePlayback({ snapshot, busy, execute });
+  const { playing, playbackError, togglePlayback, surface, clock } = usePlayback({ snapshot, busy: engineBusy, execute, previewRevision });
+  const busy = engineBusy || playing;
   const requestShortcut = (binding: ShortcutBinding) => {
     if (activateViewerShortcut(binding.command)) return;
     if (["app.keyboardShortcuts", "app.commandPalette"].includes(binding.command)) setShortcutListOpen(true);
@@ -62,12 +64,12 @@ export function Editor() {
     <div className="editor-workspace">
       <ProjectPanel project={snapshot?.project ?? null} active={active} busy={busy} execute={execute} />
       <section className="composition-panel">
-        <CompositionViewer comp={comp ?? null} frame={frame} busy={busy} onCreate={create} onDemo={demo}
+        <CompositionViewer comp={comp ?? null} frame={frame} busy={busy} playback={surface} onCreate={create} onDemo={demo}
           layers={snapshot?.viewer ?? []} selectedLayers={snapshot?.project.selectedLayers ?? []} time={snapshot?.project.time ?? 0} execute={execute} />
-        <div className="transport"><span className="transport-label">Frame</span><IconButton icon={playing ? <Square size={13} /> : <Play size={13} />} title={playing ? "Vorschau stoppen" : "Vorschau starten"} tooltip="Leertaste: Wiedergabe starten / stoppen" disabled={!active || (busy && !playing)} onClick={() => togglePlayback()} /><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.previousFrame")}><ChevronLeft size={13} aria-hidden="true" />Zurück</MotionButton><output>{(snapshot?.project.time || 0).toFixed(3)}<span>s</span></output><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.nextFrame")}>Weiter<ChevronRight size={13} aria-hidden="true" /></MotionButton><span className="preview-quality">Vorschau · 960 px</span></div>
+        <div className="transport"><span className="transport-label">Frame</span><IconButton icon={playing ? <Square size={13} /> : <Play size={13} />} title={playing ? "Vorschau stoppen" : "Vorschau starten"} tooltip="Leertaste: Wiedergabe starten / stoppen" disabled={!active || (busy && !playing)} onClick={() => togglePlayback()} /><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.previousFrame")}><ChevronLeft size={13} aria-hidden="true" />Zurück</MotionButton><PlaybackTime time={snapshot?.project.time ?? 0} clock={clock} /><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.nextFrame")}>Weiter<ChevronRight size={13} aria-hidden="true" /></MotionButton><span className="preview-quality">RAM-Vorschau</span></div>
       </section>
       <Inspector tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)} context={propertyContext} name={selectedLayer?.name} expanded={Boolean(propertyFilter)} tab={inspectorTab} onTabChange={setInspectorTab} commands={commands} busy={busy} execute={execute} result={result} />
-      <Timeline key={comp?.id ?? "empty"} comp={comp ?? null} time={snapshot?.project.time ?? 0} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} />
+      <Timeline key={comp?.id ?? "empty"} comp={comp ?? null} time={snapshot?.project.time ?? 0} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} clock={clock} />
     </div>
     <EditorStatus connected={Boolean(snapshot)} busy={busy} dirty={snapshot?.project.dirty ?? false} frameRate={comp?.frameRate} />
   </div>;

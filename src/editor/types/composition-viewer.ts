@@ -1,6 +1,7 @@
 import type { Snapshot } from "./editor";
 import type { ExecuteCommand } from "./properties";
 import type { ViewerLayer } from "../viewer/types/scene";
+import type { PlaybackSurface } from "../playback/types/preview";
 
 export interface CompositionViewerProps {
   comp: Snapshot["comp"];
@@ -12,4 +13,5 @@ export interface CompositionViewerProps {
   selectedLayers?: number[];
   time?: number;
   execute?: ExecuteCommand;
+  playback?: PlaybackSurface;
 }

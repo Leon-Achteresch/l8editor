@@ -75,7 +75,12 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
         if time.is_some_and(|t| !t.is_finite() || t < 0.0) {
             return Err("Ungültige Vorschauzeit".into());
         }
-        let frame = backend.render(None, time, 960).map_err(|e| e.to_string())?;
+        let max_side = match params.get("maxSide") {
+            None => 960,
+            Some(value) => value.as_u64().filter(|side| (1..=960).contains(side))
+                .ok_or("Ungültige Vorschauauflösung (1–960 px)")? as u32,
+        };
+        let frame = backend.render(None, time, max_side).map_err(|e| e.to_string())?;
         return Ok(
             json!({"src": format!("data:image/png;base64,{}", base64::encode(&frame.png)),
             "width": frame.width, "height": frame.height, "time": frame.time}),
@@ -99,6 +104,28 @@ pub async fn l8engine_call(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_frames_use_the_requested_resolution_without_changing_editor_time() {
+        let engine = Engine::start().unwrap();
+        let call = |id: &str, params| engine.call(id.into(), params).unwrap();
+        call("comp.new", json!({"width":640,"height":360,"duration":1,"frameRate":30}));
+        call("layer.newSolid", json!({"color":"#ff0000"}));
+        call("time.set", json!({"frame":15}));
+        let before = call("project.summary", json!({}));
+        for index in 0..3 {
+            let frame = call("l8.frame", json!({"time":index as f64 / 30.0,"maxSide":160}));
+            assert_eq!((frame["width"].as_u64(), frame["height"].as_u64()), (Some(160), Some(90)));
+            let png = base64::decode(frame["src"].as_str().unwrap().strip_prefix("data:image/png;base64,").unwrap()).unwrap();
+            let pixels = image::load_from_memory(&png).unwrap().to_rgba8();
+            assert_eq!(pixels.get_pixel(80, 45).0, [255, 0, 0, 255]);
+        }
+        assert_eq!(call("project.summary", json!({})), before);
+        for max_side in [json!(0), json!(-1), json!(961), json!(1.5), json!("160")] {
+            assert!(engine.call("l8.frame".into(), json!({"maxSide":max_side})).is_err());
+        }
+        assert_eq!(call("l8.frame", json!({}))["width"], 640);
+    }
 
     #[test]
     fn effect_library_applies_and_exposes_editable_parameters() {

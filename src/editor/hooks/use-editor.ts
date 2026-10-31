@@ -11,6 +11,7 @@ export function useEditor() {
   const [frame, setFrame] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [previewRevision, setPreviewRevision] = useState(0);
   const [result, setResult] = useState<unknown>(null);
   const locked = useRef(false);
   const renderedComp = useRef<number | undefined>(undefined);
@@ -28,6 +29,9 @@ export function useEditor() {
   const execute = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
     if (locked.current) return false;
     locked.current = true;
+    if (!/^(time\.|layer\.select$|keys\.select$|project\.summary$)/.test(command)) {
+      setPreviewRevision((revision) => revision + 1);
+    }
     setBusy(true);
     setError(null);
     try {
@@ -42,5 +46,5 @@ export function useEditor() {
     } finally { locked.current = false; setBusy(false); }
   }, [refresh]);
   useEffect(() => { void execute("project.summary"); }, [execute]);
-  return { snapshot, commands, bindings, frame, error, busy, result, execute };
+  return { snapshot, commands, bindings, frame, error, busy, result, execute, previewRevision };
 }

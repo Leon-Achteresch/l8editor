@@ -1,6 +1,7 @@
 import type { PointerEvent, RefObject } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand } from "../../types/properties";
+import type { PlaybackSurface } from "../../playback/types/preview";
 import type { CanvasGesture, CanvasLayout, Point, TextEdit, TransformMode, ViewerLayer, ViewerTool } from "./scene";
 
 export interface CompositionCanvasProps {
@@ -11,6 +12,7 @@ export interface CompositionCanvasProps {
   time: number;
   busy: boolean;
   execute: ExecuteCommand;
+  playback?: PlaybackSurface;
 }
 
 export interface CanvasToolbarProps {

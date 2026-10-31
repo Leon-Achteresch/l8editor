@@ -1,6 +1,7 @@
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { useId, useRef, useState } from "react";
 import { MotionButton } from "@/components/interaction/MotionButton";
+import { PlaybackCanvas } from "../playback/PlaybackCanvas";
 import { CanvasToolbar } from "./CanvasToolbar";
 import { CanvasSelection } from "./CanvasSelection";
 import { CanvasOverlays } from "./CanvasOverlays";
@@ -14,7 +15,7 @@ import type { ViewerTool } from "./types/scene";
 import "./viewer.css";
 
 export function CompositionCanvas(props: CompositionCanvasProps) {
-  const { comp, frame, layers, selectedLayers, busy, execute } = props;
+  const { comp, frame, layers, selectedLayers, busy, execute, playback } = props;
   const [tool, setTool] = useState<ViewerTool>("select");
   const [color, setColor] = useState("#7065ee");
   const [grid, setGrid] = useState(false);
@@ -41,8 +42,9 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
         onDoubleClick={() => interaction.openText()}>
         {(interaction.previewFrame || frame) && <img src={interaction.previewFrame ?? frame ?? undefined} alt="Von L8 Engine gerenderte Komposition" draggable={false} />}
         {!frame && !interaction.previewFrame && <div className="canvas-frame-status">{busy ? "Vorschau wird vorbereitet …" : "Keine Vorschau verfügbar"}</div>}
+        {playback && <PlaybackCanvas {...playback} />}
         {grid && <div className="canvas-grid" aria-hidden="true" />}
-        <CanvasSelection layers={interaction.displayLayers} selected={interaction.selected} width={comp.width} height={comp.height} scale={layout.scale} busy={busy || tool !== "select"} onTransform={interaction.begin} />
+        {!playback?.active && <CanvasSelection layers={interaction.displayLayers} selected={interaction.selected} width={comp.width} height={comp.height} scale={layout.scale} busy={busy || tool !== "select"} onTransform={interaction.begin} />}
         <CanvasOverlays gesture={interaction.gesture} tool={tool} color={color} width={comp.width} height={comp.height} guides={interaction.guides} trackPoint={tracking.pick?.point} />
       </div>
       {interaction.textEdit && <CanvasTextEditor key={`${interaction.textEdit.layer}:${interaction.textEdit.position.join()}`} edit={interaction.textEdit} busy={busy} onSave={interaction.saveText} onPreview={interaction.previewText} onCancel={interaction.cancel} />}
