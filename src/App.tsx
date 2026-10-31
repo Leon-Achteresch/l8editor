@@ -1,3 +1,4 @@
+import { BackendIndicator } from "@/convex/backend-indicator";
 import { Outlet } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect } from "react";
 import { uiPreferencesSchema, useUiStore } from "@/stores/ui-store";
@@ -24,6 +25,7 @@ function App() {
   return (
     <main>
       <Outlet />
+      <BackendIndicator />
       <label className="editor-theme">
         Appearance
         <select aria-label="Appearance" value={theme} onChange={(event) => setTheme(uiPreferencesSchema.shape.theme.parse(event.currentTarget.value))}>

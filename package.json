@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "vite",
     "routes:generate": "bun --bun tsr generate",
-    "typecheck": "bun run routes:generate && tsc --noEmit && tsc --project tsconfig.node.json --noEmit",
+    "typecheck": "bun run routes:generate && tsc --noEmit && tsc --project tsconfig.node.json --noEmit && tsc --project convex/tsconfig.json --noEmit",
     "build": "bun run typecheck && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "convex:dev": "convex dev",
+    "convex:codegen": "convex codegen"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -27,6 +29,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.1",
+    "convex": "^1.49.0",
     "date-fns": "^4.4.0",
     "embla-carousel-react": "^8.6.0",
     "input-otp": "^1.5.0",
@@ -61,6 +64,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",
+    "convex-test": "^0.0.66",
     "jsdom": "^30.1.3",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3",

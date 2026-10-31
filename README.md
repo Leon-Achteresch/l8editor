@@ -52,3 +52,35 @@ bun run tauri build     # Nativer Produktionsbuild inklusive Frontend
 ```
 
 Vitest verwendet jsdom und React Testing Library. Die Tests prüfen Routing und Hash-History, Query-Caching und Offline-IPC, Zod-Datengrenzen, Pacer-Debouncing, Shortcut-Lebenszyklen, Fehleranzeige und Zustand-Persistenz einschließlich ungültiger gespeicherter Daten. Native IPC-Aufrufe werden dabei gemockt; die Tests starten keine Desktop-App.
+
+## Convex
+
+```sh
+bun run convex:dev  # Konfiguriert das Dev-Deployment, generiert Typen und synchronisiert Funktionen
+bun run dev        # In einem zweiten Terminal: Frontend
+```
+
+Convex schreibt die lokale Deployment-Konfiguration nach `.env.local` (nicht einchecken).
+Für eigene Konfiguration siehe `.env.example`. `VITE_CONVEX_URL` muss auf den
+Deployment-Ursprung zeigen (Cloud oder lokales HTTP-Backend), nicht auf die Site-URL.
+Nach Änderungen an der Umgebung Vite neu starten. Deployment- und Admin-Schlüssel
+gehören niemals in `VITE_*`-Variablen. Für ein lokales Deployment muss `convex dev`
+während der Nutzung laufen.
+
+`src/convex/` enthält den pro Fenster geteilten React-Client, den Provider und die
+Verbindungsanzeige. Fehlende Konfiguration deaktiviert Convex; ungültige Konfiguration
+und fehlgeschlagene Backend-Abfragen werden angezeigt. Verbindungsabbrüche behandelt
+der Convex-Client mit automatischem Wiederverbinden. Der native Editor bleibt unabhängig.
+
+`convex/schema.ts` definiert zunächst ein leeres Schema. `health.check` ist eine
+öffentliche, lesende Abfrage mit validierten Argumenten und Rückgabewerten; sie
+bestätigt die Verbindung zum bereitgestellten Backend. Es werden keine Projekte
+oder Benutzerdaten hochgeladen. Persistenz und Zugriffsschutz müssen gemeinsam
+mit dem jeweiligen Cloud-Feature ergänzt werden.
+
+Frontend-Abfragen importieren `api` aus `convex/_generated/api`; Datenmodelltypen
+kommen aus `convex/_generated/dataModel`. Generierte Dateien einchecken, aber nicht
+manuell bearbeiten. `bun run convex:codegen` aktualisiert sie. `bun run typecheck`
+prüft auch das Backend. `bun run test` umfasst Backend-Tests mit `convex-test` sowie
+Konfigurations- und UI-Tests. Ein echter Verbindungstest ist
+`bunx convex run health:check '{}'` gegen das konfigurierte Dev-Deployment.

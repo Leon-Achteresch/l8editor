@@ -6,6 +6,8 @@ import { createQueryClient } from "@/lib/query-client";
 import { AppProviders } from "@/providers/app-providers";
 import { createAppRouter } from "@/router";
 
+vi.mock("@/convex/lib/client", () => ({ convexConfig: { status: "missing" }, convexClient: null }));
+
 vi.mock("@/components/devtools", () => ({ default: () => null }));
 
 const clients: ReturnType<typeof createQueryClient>[] = [];
