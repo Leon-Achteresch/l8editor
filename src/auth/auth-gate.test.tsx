@@ -1,6 +1,7 @@
 import type { AuthProviderProps } from "./types/auth-provider";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AppNavRail } from "@/features/shell/app-nav-rail";
 import { AuthGate } from "./auth-gate";
 
 vi.mock("./profile-sync", () => ({ ProfileSync: ({ children }: AuthProviderProps) => children }));
@@ -34,7 +35,7 @@ describe("editor authentication", () => {
   });
   it("shows editor and account controls after backend authentication", () => {
     Object.assign(state, { signedIn: true, authenticated: true });
-    render(<AuthGate>Editor content</AuthGate>);
+    render(<AuthGate>Editor content<AppNavRail /></AuthGate>);
     expect(screen.getByText("Editor content")).toBeTruthy();
     expect(screen.getByText("Account menu")).toBeTruthy();
   });

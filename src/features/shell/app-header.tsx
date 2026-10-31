@@ -9,7 +9,9 @@ import { WindowControls } from "./window-controls";
 import { usesMacWindowHeader, usesCustomWindowControls } from "./lib/window-platform";
 import { WorkspaceSearch } from "./workspace-search";
 
-export function AppHeader() {
+import type { AppHeaderProps } from "./types/app-header";
+
+export function AppHeader({ editorSlotRef }: AppHeaderProps) {
   const macHeader = usesMacWindowHeader();
   const customControls = usesCustomWindowControls();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -19,6 +21,7 @@ export function AppHeader() {
 
   return <header className={`app-header${customControls ? " app-header-custom-controls" : ""}${macHeader ? " app-header-mac" : ""}`} data-tauri-drag-region>
     <a className="app-header-brand" href="#/" aria-label="l8 editor"><BrandLogo compact /></a>
+    <div className="app-header-editor" ref={editorSlotRef} />
     <MotionButton className="app-header-search" onClick={() => setSearchOpen(true)} aria-haspopup="dialog">
       <Search size={14} strokeWidth={1.75} /><span>Arbeitsbereich durchsuchen …</span>
     </MotionButton>

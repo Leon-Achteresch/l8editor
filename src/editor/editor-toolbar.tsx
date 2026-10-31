@@ -1,10 +1,14 @@
+import { useContext } from "react";
+import { createPortal } from "react-dom";
+import { AppHeaderSlotContext } from "@/features/shell/lib/app-header-slot";
 import { ArrowUpRight, ChevronRight, Plus, Redo2, Undo2 } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { MotionButton } from "@/components/interaction/MotionButton";
 import type { EditorToolbarProps } from "./types/editor-toolbar";
 
 export function EditorToolbar({ name, busy, active, canUndo, canRedo, onCreate, onDemo, onUndo, onRedo, onExport }: EditorToolbarProps) {
-  return <header className="editor-toolbar">
+  const headerSlot = useContext(AppHeaderSlotContext);
+  const toolbar = <div className="editor-toolbar" role="group" aria-label="Projektaktionen">
     <nav aria-label="Projektpfad" className="editor-breadcrumb"><span>Arbeitsbereich</span><ChevronRight size={13} aria-hidden="true" /><strong>{name}</strong></nav>
     <div className="editor-toolbar-actions">
       <div className="editor-history">
@@ -15,5 +19,6 @@ export function EditorToolbar({ name, busy, active, canUndo, canRedo, onCreate, 
       <MotionButton disabled={busy} onClick={onCreate}><Plus size={14} aria-hidden="true" />Komposition</MotionButton>
       <MotionButton variant="primary" disabled={busy || !active} onClick={onExport}>Export<ArrowUpRight size={14} aria-hidden="true" /></MotionButton>
     </div>
-  </header>;
+  </div>;
+  return headerSlot ? createPortal(toolbar, headerSlot) : toolbar;
 }

@@ -2,6 +2,7 @@ import { MotionButton } from "@/components/interaction/MotionButton";
 import { SignIn, UserButton, useAuth } from "@clerk/react";
 import { useConvexAuth } from "convex/react";
 import type { AuthProviderProps } from "./types/auth-provider";
+import { AccountControlContext } from "./lib/account-control-context";
 import { ProfileSync } from "./profile-sync";
 import { AuthShell } from "./auth-shell";
 import { clerkAppearance } from "./lib/clerk-appearance";
@@ -15,5 +16,5 @@ export function AuthGate({ children }: AuthProviderProps) {
   if (!isAuthenticated) {
     return <AuthShell><section className="auth-state" role="alert"><h2>Let’s reconnect.</h2><p>Your account could not connect to the backend. Please try signing in again.</p><MotionButton onClick={() => void signOut()}>Sign out</MotionButton></section></AuthShell>;
   }
-  return <ProfileSync key={userId}><div className="auth-account"><UserButton userProfileMode="modal" /></div>{children}</ProfileSync>;
+  return <ProfileSync key={userId}><AccountControlContext value={<UserButton userProfileMode="modal" />}>{children}</AccountControlContext></ProfileSync>;
 }
