@@ -2,7 +2,8 @@
 @font-face { font-family:Effectcraft Inter; src:url('../../src-tauri/engine/assets/fonts/Inter-Medium.ttf') format('truetype'); font-weight:500; font-display:swap; }
 @font-face { font-family:Effectcraft Inter; src:url('../../src-tauri/engine/assets/fonts/Inter-SemiBold.ttf') format('truetype'); font-weight:600; font-display:swap; }
 @font-face { font-family:Effectcraft Mono; src:url('../../src-tauri/engine/assets/fonts/JetBrainsMono-Regular.ttf') format('truetype'); font-display:swap; }
-:root:has(.effectcraft-editor) {
+.effectcraft-editor {
+  --editor-menu-height:28px; --editor-tools-height:36px;
   --l8-font-sans:'Effectcraft Inter',sans-serif; --l8-font-mono:'Effectcraft Mono',monospace;
   --l8-ground:#b4b4b4; --l8-plate:#e6e6e6; --l8-well:#fafafa; --l8-stage:#a8a8a8;
   --l8-key:#fafafa; --l8-key-hover:#d0d0d0; --l8-key-active:#c0c0c0; --l8-raised:#e6e6e6; --l8-float:#e6e6e6;
@@ -17,7 +18,7 @@
   --l8-radius-small:3px; --l8-radius-control:3px; --l8-radius-panel:4px; --l8-type-body:12px; --l8-type-caption:11px; --l8-type-micro:10px;
   --ec-timeline-bg:#d2d2d2; --ec-ruler-tick:#707070; --ec-work-area:#949494; --ec-navigator:#9a9a9a; --ec-row-alt:#dedede; --ec-graph-selected:#c2c2c2; --ec-selected-name:#aac8f0; --ec-selected-name-ink:#222222;
 }
-:root.dark:has(.effectcraft-editor) {
+.dark .effectcraft-editor {
   --l8-ground:#121212; --l8-plate:#232323; --l8-well:#171717; --l8-stage:#1a1a1a;
   --l8-key:#171717; --l8-key-hover:#303030; --l8-key-active:#454545; --l8-raised:#292929; --l8-float:#232323;
   --l8-line:#343434; --l8-line-strong:#454545; --l8-line-input:#3a3a3a;
@@ -25,26 +26,11 @@
   --l8-accent:#2d8ceb; --l8-accent-hover:#4aa0f5; --l8-accent-ink:#ffffff; --l8-accent-soft:#2f3a52; --l8-selection:#3a3a3a;
   --ec-timeline-bg:#1b1b1b; --ec-ruler-tick:#707070; --ec-work-area:#5c5c5c; --ec-navigator:#555555; --ec-row-alt:#272727; --ec-graph-selected:#2a2a2a; --ec-selected-name:#a6a6a6; --ec-selected-name-ink:#171717;
 }
-.app-shell:has(.effectcraft-editor) { --app-header-height:30px; font-family:var(--l8-font-sans); background:var(--l8-ground); }
-.app-shell:has(.effectcraft-editor) .app-header { height:30px; padding-inline:6px; gap:6px; background:var(--l8-plate); border-bottom:1px solid var(--l8-border); }
-.app-shell:has(.effectcraft-editor) .app-header-mac { padding-left:86px; }
-.app-shell:has(.effectcraft-editor) .app-header-brand { width:24px; height:24px; padding:2px; }
-.app-shell:has(.effectcraft-editor) .app-header-brand img { width:21px; height:21px; }
-.app-shell:has(.effectcraft-editor) .editor-breadcrumb { display:none; }
-.app-shell:has(.effectcraft-editor) .app-header-search { display:none; }
-.app-shell:has(.effectcraft-editor) .editor-toolbar-actions { gap:2px; }
-.app-shell:has(.effectcraft-editor) .editor-toolbar-actions > button { min-height:22px; height:22px; font-size:10px; border-radius:3px; }
-.app-shell:has(.effectcraft-editor) .editor-history button { min-height:22px; height:22px; width:24px; }
-.app-shell:has(.effectcraft-editor) .app-nav-rail { display:contents; }
-.app-shell:has(.effectcraft-editor) .app-nav-rail > button { display:none; }
-.app-shell:has(.effectcraft-editor) .app-nav-account { position:fixed; z-index:22; top:0; right:36px; min-height:30px; width:30px; padding:3px; }
-.app-shell:has(.app-nav-account):has(.effectcraft-editor) .app-header-actions { margin-left:32px; }
-.app-shell:has(.effectcraft-editor) .app-workspace-shell { border:0; border-radius:0; box-shadow:none; }
-.app-shell:has(.effectcraft-editor) .app-icon-button { width:24px; height:24px; border-radius:3px; }
 .editor-menubar[data-slot=menubar] { display:flex; flex-shrink:0; height:27px; padding:0; gap:0; border:0; border-radius:0; }
 .editor-menubar [data-slot=menubar-trigger] { font:400 11px var(--l8-font-sans); color:var(--l8-text); padding:4px 6px; border-radius:0; }
 .reference-menu [data-slot=menubar-item] { font-size:11px; }
-.effectcraft-editor.editor { position:relative; padding-top:36px; font:400 11.5px/1.4 var(--l8-font-sans); color:var(--l8-text); }
+.effectcraft-editor > .editor-menubar { position:absolute; inset:0 0 auto; height:var(--editor-menu-height); padding:0 8px; border-bottom:1px solid var(--l8-border); background:var(--l8-panel); }
+.effectcraft-editor.editor { position:relative; padding-top:calc(var(--editor-menu-height) + var(--editor-tools-height)); font:400 11.5px/1.4 var(--l8-font-sans); color:var(--l8-text); }
 .effectcraft-editor .editor-workspace { grid-template-columns:clamp(200px,18vw,310px) minmax(0,1fr) clamp(250px,18vw,320px); grid-template-rows:minmax(280px,1.15fr) minmax(240px,1fr); gap:4px; padding:4px; }
 .effectcraft-editor :is(.project-panel,.composition-panel,.inspector,.timeline-workspace) { border:0; border-radius:4px; box-shadow:none; background:var(--l8-panel); }
 .effectcraft-editor .timeline-workspace { grid-column:1 / 3; grid-row:2; }
@@ -63,7 +49,7 @@
 .effectcraft-editor .composition-panel { border-top:1px solid var(--l8-accent); }
 .effectcraft-editor .viewer { background:var(--l8-viewer); min-height:160px; border:0; border-radius:0; margin:0; }
 .effectcraft-editor .viewer > img { filter:none; }
-.effectcraft-editor .canvas-toolbar { position:absolute; top:0; left:0; right:0; height:36px; padding:3px 10px; flex-wrap:nowrap; gap:8px; border:0; background:var(--l8-panel); }
+.effectcraft-editor .canvas-toolbar { position:absolute; top:var(--editor-menu-height); left:0; right:0; height:var(--editor-tools-height); padding:3px 10px; flex-wrap:nowrap; gap:8px; border:0; background:var(--l8-panel); }
 .effectcraft-editor .canvas-toolbar button { width:26px; height:26px; min-height:26px; padding:0; border:0; border-radius:3px; background:transparent; box-shadow:none; color:var(--l8-secondary); }
 .effectcraft-editor .canvas-toolbar button[aria-pressed=true] { background:var(--l8-accent); color:var(--l8-accent-ink); }
 .effectcraft-editor .canvas-color { font-size:10px; }
@@ -161,10 +147,10 @@
 .effectcraft-editor .layer-switches-extended button { width:13px; }
 .effectcraft-editor .layer-feature-headings { grid-template-columns:repeat(4,15px); }
 .effectcraft-editor .layer-switch-headings { grid-template-columns:repeat(8,13px); }
-@media (min-width:951px) { .app-workspace-shell .effectcraft-editor.editor { height:calc(100dvh - var(--app-header-height)); min-height:0; } .app-workspace-shell .effectcraft-editor .editor-workspace { min-height:0; } }
-@media (max-width:1150px) { .editor-menubar [data-slot=menubar-trigger] { padding-inline:4px; font-size:10px; } .effectcraft-editor .editor-workspace { grid-template-columns:190px minmax(0,1fr) 240px; } .app-shell:has(.effectcraft-editor) .editor-toolbar-actions > button[data-variant=ghost] { display:none; } }
+@media (min-width:951px) { .app-workspace-shell .effectcraft-editor.editor { height:calc(100dvh - var(--app-header-height) - 1px); min-height:0; } .app-workspace-shell .effectcraft-editor .editor-workspace { min-height:0; } }
+@media (max-width:1150px) { .editor-menubar [data-slot=menubar-trigger] { padding-inline:4px; font-size:10px; } .effectcraft-editor .editor-workspace { grid-template-columns:190px minmax(0,1fr) 240px; } }
 @media (max-width:950px) { .effectcraft-editor .editor-workspace { grid-template-columns:200px minmax(0,1fr); grid-template-rows:400px 300px auto; } .effectcraft-editor .timeline-workspace { grid-row:2; } .effectcraft-editor .editor-inspector-column { grid-column:1 / -1; grid-row:3; display:grid; grid-template-columns:240px minmax(0,1fr); } .effectcraft-editor .inspector { min-height:300px; } .editor-menubar [data-slot=menubar-trigger] { padding-inline:3px; font-size:9px; } }
-@media (max-width:650px) { .effectcraft-editor .editor-workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:250px 340px 300px auto; } .effectcraft-editor .project-workspace { grid-row:1; } .effectcraft-editor .composition-panel { grid-column:1; grid-row:2; } .effectcraft-editor .timeline-workspace { grid-column:1; grid-row:3; } .effectcraft-editor .editor-inspector-column { grid-column:1; grid-row:4; display:flex; } .editor-menubar { display:none!important; } .effectcraft-editor .canvas-toolbar { overflow-x:auto; } .effectcraft-editor .canvas-color { display:none; } .effectcraft-editor .canvas-tool-group { flex-shrink:0; } .effectcraft-editor .canvas-context { overflow:hidden; } }
+@media (max-width:650px) { .effectcraft-editor { --editor-menu-height:0px; } .effectcraft-editor .editor-workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:250px 340px 300px auto; } .effectcraft-editor .project-workspace { grid-row:1; } .effectcraft-editor .composition-panel { grid-column:1; grid-row:2; } .effectcraft-editor .timeline-workspace { grid-column:1; grid-row:3; } .effectcraft-editor .editor-inspector-column { grid-column:1; grid-row:4; display:flex; } .editor-menubar { display:none!important; } .effectcraft-editor .canvas-toolbar { overflow-x:auto; } .effectcraft-editor .canvas-color { display:none; } .effectcraft-editor .canvas-tool-group { flex-shrink:0; } .effectcraft-editor .canvas-context { overflow:hidden; } }
 .effectcraft-editor .layer-timeline :is(.layer-parent,.layer-modes) [data-slot=select-trigger] { display:flex; height:17px; min-height:17px; width:100%; min-width:0; gap:0; padding:0 2px; border:1px solid var(--l8-border); border-radius:2px; background:var(--l8-control); color:var(--l8-secondary); font:10px var(--l8-font-sans); }
 .effectcraft-editor .layer-timeline :is(.layer-parent,.layer-modes) [data-slot=select-trigger] > svg { width:9px; height:9px; }
 .effectcraft-editor .layer-property-value [data-slot=select-trigger] { width:100%; height:18px; min-height:18px; padding:0; border:0; border-radius:0; background:transparent; color:var(--l8-accent); font-size:10px; }

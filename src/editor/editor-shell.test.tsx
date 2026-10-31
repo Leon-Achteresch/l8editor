@@ -1,0 +1,43 @@
+import { QueryClient } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { AppProviders } from "@/providers/app-providers";
+import { AppShell } from "@/features/shell/app-shell";
+import { Editor } from "./editor";
+
+const editorState = {
+  snapshot: null, commands: [], bindings: [], frame: null, busy: false,
+  error: null, result: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true),
+};
+
+vi.mock("./hooks/use-editor", () => ({ useEditor: () => editorState }));
+
+function renderEditor() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<AppProviders queryClient={queryClient}><AppShell><Editor /></AppShell></AppProviders>);
+}
+
+it("keeps project actions in the AppShell header and the editor menu in the workspace", async () => {
+  editorState.execute.mockClear();
+  const user = userEvent.setup();
+  renderEditor();
+  const header = screen.getByRole("banner");
+  expect(within(header).getByRole("navigation", { name: "Projektpfad" })).toBeTruthy();
+  expect(within(header).getByRole("button", { name: "Arbeitsbereich durchsuchen …" })).toBeTruthy();
+  expect(within(header).queryByRole("menubar", { name: "Editormenü" })).toBeNull();
+  expect(within(screen.getByRole("main")).getByRole("menubar", { name: "Editormenü" })).toBeTruthy();
+  await user.click(within(header).getByRole("button", { name: "Komposition" }));
+  expect(editorState.execute).toHaveBeenCalledExactlyOnceWith("comp.new", { name: "Composition", width: 1280, height: 720, frameRate: 30, duration: 5 });
+});
+
+it("focuses the new timeline through the restored navigation rail and opens workspace search", async () => {
+  const user = userEvent.setup();
+  Element.prototype.scrollIntoView = vi.fn();
+  const { container } = renderEditor();
+  const navigation = screen.getByRole("navigation", { name: "Arbeitsbereiche" });
+  await user.click(within(navigation).getByRole("button", { name: "Timeline" }));
+  expect(document.activeElement).toBe(container.querySelector(".timeline-workspace"));
+  await user.click(screen.getByRole("button", { name: "Arbeitsbereich durchsuchen …" }));
+  expect(await screen.findByRole("dialog", { name: "Command palette" })).toBeTruthy();
+});

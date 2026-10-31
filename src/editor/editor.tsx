@@ -19,6 +19,7 @@ import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation
 import { Inspector } from "./inspector";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { EditorToolbar } from "./editor-toolbar";
+import { EditorMenubar } from "./EditorMenubar";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
 import { PreviewPanel } from "./PreviewPanel";
 import { EditorToolsPlaceholder } from "./EditorToolsPlaceholder";
@@ -62,17 +63,17 @@ export function Editor() {
   return <div className="editor effectcraft-editor" aria-busy={busy}>
     <EditorToolbar name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"} busy={busy} active={active}
       canUndo={commands.some((command) => command.id === "edit.undo" && command.enabled)} canRedo={commands.some((command) => command.id === "edit.redo" && command.enabled)}
-      menu={{ commands, busy, onShortcuts: openShortcuts, onCommand: (command) => {
-        if (command.id === "file.openDemoProject") { demo(); return; }
-        if (command.id === "file.newProject" || command.id === "comp.close") { action(command.id); return; }
-        if (command.id === "renderQueue.add") { openExport(); action(command.id); return; }
-        const binding = bindings.find((item) => item.command === command.id);
-        if (binding) { runShortcut(binding); return; }
-        if (command.id === "comp.new") { create(); return; }
-        if (/^(edit\.|keys\.|layer\.new|effect\.)/.test(command.id)) { action(command.id); return; }
-        requestShortcut({ key: command.id, command: command.id, label: command.label, keys: [], scope: "Editor" });
-      } }}
       onShortcuts={() => setShortcutListOpen(true)} onCreate={create} onDemo={demo} onUndo={() => action("edit.undo")} onRedo={() => action("edit.redo")} onExport={openExport} />
+    <EditorMenubar commands={commands} busy={busy} onShortcuts={openShortcuts} onCommand={(command) => {
+      if (command.id === "file.openDemoProject") { demo(); return; }
+      if (command.id === "file.newProject" || command.id === "comp.close") { action(command.id); return; }
+      if (command.id === "renderQueue.add") { openExport(); action(command.id); return; }
+      const binding = bindings.find((item) => item.command === command.id);
+      if (binding) { runShortcut(binding); return; }
+      if (command.id === "comp.new") { create(); return; }
+      if (/^(edit\.|keys\.|layer\.new|effect\.)/.test(command.id)) { action(command.id); return; }
+      requestShortcut({ key: command.id, command: command.id, label: command.label, keys: [], scope: "Editor" });
+    }} />
     {!active && <EditorToolsPlaceholder />}
     <CommandPalette shortcut="?" open={shortcutListOpen} onOpenChange={setShortcutListOpen} placeholder="Tastaturbefehle suchen ..." items={bindings.map((binding) => ({ id: binding.key, label: binding.label, hint: binding.keys.join(" / "), group: binding.scope, keywords: [binding.command, ...binding.keys], onSelect: () => runShortcut(binding) }))} />
     {request && <ShortcutDialog key={request.key} binding={request} busy={busy} execute={execute} onClose={() => setRequest(null)} />}
