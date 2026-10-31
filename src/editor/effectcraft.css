@@ -1,0 +1,189 @@
+@font-face { font-family:Effectcraft Inter; src:url('../../src-tauri/engine/assets/fonts/Inter-Regular.ttf') format('truetype'); font-weight:400; font-display:swap; }
+@font-face { font-family:Effectcraft Inter; src:url('../../src-tauri/engine/assets/fonts/Inter-Medium.ttf') format('truetype'); font-weight:500; font-display:swap; }
+@font-face { font-family:Effectcraft Inter; src:url('../../src-tauri/engine/assets/fonts/Inter-SemiBold.ttf') format('truetype'); font-weight:600; font-display:swap; }
+@font-face { font-family:Effectcraft Mono; src:url('../../src-tauri/engine/assets/fonts/JetBrainsMono-Regular.ttf') format('truetype'); font-display:swap; }
+:root:has(.effectcraft-editor) {
+  --l8-font-sans:'Effectcraft Inter',sans-serif; --l8-font-mono:'Effectcraft Mono',monospace;
+  --l8-ground:#b4b4b4; --l8-plate:#e6e6e6; --l8-well:#fafafa; --l8-stage:#a8a8a8;
+  --l8-key:#fafafa; --l8-key-hover:#d0d0d0; --l8-key-active:#c0c0c0; --l8-raised:#e6e6e6; --l8-float:#e6e6e6;
+  --l8-line:#c8c8c8; --l8-line-strong:#aaaaaa; --l8-line-input:#aaaaaa;
+  --l8-ink:#222222; --l8-ink-2:#5a5a5a; --l8-ink-3:#686868; --l8-ink-faint:#888888;
+  --l8-primary:#2d8ceb; --l8-primary-hover:#4aa0f5; --l8-primary-ink:#ffffff; --l8-primary-sheen:none;
+  --l8-accent:#005a9c; --l8-accent-hover:#2d8ceb; --l8-accent-ink:#ffffff; --l8-accent-soft:#b0cfec; --l8-selection:#aac8f0;
+  --l8-shadow-plate:none; --l8-shadow-key:none; --l8-shadow-well:none; --l8-shadow-primary:none;
+  --l8-radius-xs:3px; --l8-radius-sm:3px; --l8-radius-md:4px; --l8-radius-lg:6px; --l8-control-sm:22px; --l8-control-md:24px;
+  --l8-canvas:var(--l8-ground); --l8-panel:var(--l8-plate); --l8-elevated:var(--l8-float); --l8-control:var(--l8-key); --l8-hover:var(--l8-key-hover); --l8-pressed:var(--l8-key-active); --l8-viewer:var(--l8-stage);
+  --l8-border:var(--l8-line); --l8-border-input:var(--l8-line-input); --l8-text:var(--l8-ink); --l8-secondary:var(--l8-ink-2); --l8-muted:var(--l8-ink-3); --l8-action:var(--l8-primary); --l8-action-ink:var(--l8-primary-ink);
+  --l8-radius-small:3px; --l8-radius-control:3px; --l8-radius-panel:4px; --l8-type-body:12px; --l8-type-caption:11px; --l8-type-micro:10px;
+  --ec-timeline-bg:#d2d2d2; --ec-ruler-tick:#707070; --ec-work-area:#949494; --ec-navigator:#9a9a9a; --ec-row-alt:#dedede; --ec-graph-selected:#c2c2c2; --ec-selected-name:#aac8f0; --ec-selected-name-ink:#222222;
+}
+:root.dark:has(.effectcraft-editor) {
+  --l8-ground:#121212; --l8-plate:#232323; --l8-well:#171717; --l8-stage:#1a1a1a;
+  --l8-key:#171717; --l8-key-hover:#303030; --l8-key-active:#454545; --l8-raised:#292929; --l8-float:#232323;
+  --l8-line:#343434; --l8-line-strong:#454545; --l8-line-input:#3a3a3a;
+  --l8-ink:#c8c8c8; --l8-ink-2:#b4b4b4; --l8-ink-3:#9a9a9a; --l8-ink-faint:#8c8c8c;
+  --l8-accent:#2d8ceb; --l8-accent-hover:#4aa0f5; --l8-accent-ink:#ffffff; --l8-accent-soft:#2f3a52; --l8-selection:#3a3a3a;
+  --ec-timeline-bg:#1b1b1b; --ec-ruler-tick:#707070; --ec-work-area:#5c5c5c; --ec-navigator:#555555; --ec-row-alt:#272727; --ec-graph-selected:#2a2a2a; --ec-selected-name:#a6a6a6; --ec-selected-name-ink:#171717;
+}
+.app-shell:has(.effectcraft-editor) { --app-header-height:30px; font-family:var(--l8-font-sans); background:var(--l8-ground); }
+.app-shell:has(.effectcraft-editor) .app-header { height:30px; padding-inline:6px; gap:6px; background:var(--l8-plate); border-bottom:1px solid var(--l8-border); }
+.app-shell:has(.effectcraft-editor) .app-header-mac { padding-left:86px; }
+.app-shell:has(.effectcraft-editor) .app-header-brand { width:24px; height:24px; padding:2px; }
+.app-shell:has(.effectcraft-editor) .app-header-brand img { width:21px; height:21px; }
+.app-shell:has(.effectcraft-editor) .editor-breadcrumb { display:none; }
+.app-shell:has(.effectcraft-editor) .app-header-search { display:none; }
+.app-shell:has(.effectcraft-editor) .editor-toolbar-actions { gap:2px; }
+.app-shell:has(.effectcraft-editor) .editor-toolbar-actions > button { min-height:22px; height:22px; font-size:10px; border-radius:3px; }
+.app-shell:has(.effectcraft-editor) .editor-history button { min-height:22px; height:22px; width:24px; }
+.app-shell:has(.effectcraft-editor) .app-nav-rail { display:contents; }
+.app-shell:has(.effectcraft-editor) .app-nav-rail > button { display:none; }
+.app-shell:has(.effectcraft-editor) .app-nav-account { position:fixed; z-index:22; top:0; right:36px; min-height:30px; width:30px; padding:3px; }
+.app-shell:has(.app-nav-account):has(.effectcraft-editor) .app-header-actions { margin-left:32px; }
+.app-shell:has(.effectcraft-editor) .app-workspace-shell { border:0; border-radius:0; box-shadow:none; }
+.app-shell:has(.effectcraft-editor) .app-icon-button { width:24px; height:24px; border-radius:3px; }
+.editor-menubar[data-slot=menubar] { display:flex; flex-shrink:0; height:27px; padding:0; gap:0; border:0; border-radius:0; }
+.editor-menubar [data-slot=menubar-trigger] { font:400 11px var(--l8-font-sans); color:var(--l8-text); padding:4px 6px; border-radius:0; }
+.reference-menu [data-slot=menubar-item] { font-size:11px; }
+.effectcraft-editor.editor { position:relative; padding-top:36px; font:400 11.5px/1.4 var(--l8-font-sans); color:var(--l8-text); }
+.effectcraft-editor .editor-workspace { grid-template-columns:clamp(200px,18vw,310px) minmax(0,1fr) clamp(250px,18vw,320px); grid-template-rows:minmax(280px,1.15fr) minmax(240px,1fr); gap:4px; padding:4px; }
+.effectcraft-editor :is(.project-panel,.composition-panel,.inspector,.timeline-workspace) { border:0; border-radius:4px; box-shadow:none; background:var(--l8-panel); }
+.effectcraft-editor .timeline-workspace { grid-column:1 / 3; grid-row:2; }
+.effectcraft-editor .editor-inspector-column { grid-column:3; grid-row:1 / 3; min-height:0; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.effectcraft-editor .inspector { flex:1; overflow:hidden; padding:0; }
+.effectcraft-editor .inspector-tabs { height:100%; min-height:0; gap:0; }
+.effectcraft-editor .inspector [data-slot=tabs-list] { justify-content:flex-start; min-height:30px; height:30px; gap:2px; margin:0; padding:0 6px; border:0; border-radius:0; background:transparent; }
+.effectcraft-editor .inspector [data-slot=tabs-trigger] { flex:0 1 auto; height:29px; padding:0 6px; border:0; border-radius:0; background:transparent; box-shadow:none; font:400 10px var(--l8-font-sans); color:var(--l8-muted); }
+.effectcraft-editor .inspector [data-slot=tabs-trigger][data-state=active] { color:var(--l8-text); text-decoration:underline; text-underline-offset:6px; }
+.effectcraft-editor .inspector [data-studio-count] { font-size:8px; min-width:0; height:auto; padding:0; background:transparent; }
+.effectcraft-editor .inspector [data-slot=tabs-content] { border-top:1px solid var(--l8-border); padding:0 10px 10px; }
+.effectcraft-editor .panel-heading,.effectcraft-editor .composition-heading,.effectcraft-editor .reference-panel-heading { min-height:30px; padding:0 12px; border:0; }
+.effectcraft-editor h2 { font-size:11px; font-weight:400; color:var(--l8-text); }
+.effectcraft-editor .composition-heading h2 { text-decoration:underline; text-underline-offset:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.effectcraft-editor .composition-heading > span { border:0; padding:0; font-size:9px; background:transparent; color:var(--l8-muted); }
+.effectcraft-editor .composition-panel { border-top:1px solid var(--l8-accent); }
+.effectcraft-editor .viewer { background:var(--l8-viewer); min-height:160px; border:0; border-radius:0; margin:0; }
+.effectcraft-editor .viewer > img { filter:none; }
+.effectcraft-editor .canvas-toolbar { position:absolute; top:0; left:0; right:0; height:36px; padding:3px 10px; flex-wrap:nowrap; gap:8px; border:0; background:var(--l8-panel); }
+.effectcraft-editor .canvas-toolbar button { width:26px; height:26px; min-height:26px; padding:0; border:0; border-radius:3px; background:transparent; box-shadow:none; color:var(--l8-secondary); }
+.effectcraft-editor .canvas-toolbar button[aria-pressed=true] { background:var(--l8-accent); color:var(--l8-accent-ink); }
+.effectcraft-editor .canvas-color { font-size:10px; }
+.effectcraft-editor .canvas-color input { height:20px; width:22px; }
+.effectcraft-editor .canvas-zoom { font-size:10px; }
+.effectcraft-editor .canvas-context { min-height:24px; height:24px; padding:2px 8px; flex-wrap:nowrap; border:0; }
+.effectcraft-editor .canvas-context > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.effectcraft-editor .canvas-context select { height:19px; min-height:19px; font-size:9px; border-radius:2px; }
+.effectcraft-editor .transport { min-height:26px; height:26px; padding:2px 8px; border-top:1px solid var(--l8-border); justify-content:flex-start; gap:6px; }
+.effectcraft-editor .transport > button { height:20px; min-height:20px; padding:0 4px; border:0; background:transparent; font-size:9px; }
+.effectcraft-editor .transport > button[data-slot=button] { width:22px; }
+.effectcraft-editor .transport-label { display:none; }
+.effectcraft-editor .transport output { background:transparent; border:0; box-shadow:none; color:var(--l8-accent); border-radius:0; min-width:70px; padding:0; font:10px var(--l8-font-mono); }
+.effectcraft-editor .preview-quality { margin-left:auto; font-size:9px; color:var(--l8-muted); }
+.effectcraft-editor .empty-view { padding:20px; background:transparent; gap:0; }
+.effectcraft-editor .empty-view strong { font:400 13px var(--l8-font-sans); color:var(--l8-muted); }
+.effectcraft-editor .empty-view p { font-size:11px; }
+.effectcraft-editor .empty-view-actions { gap:6px; margin-top:16px; }
+.effectcraft-editor .empty-view-actions button { height:24px; padding-inline:8px; font-size:10px; }
+.effectcraft-editor [data-studio-control=field] { min-height:24px; padding:3px 6px; border-radius:3px; box-shadow:none; font-size:11px; }
+.effectcraft-editor .editor-status { min-height:22px; height:22px; padding:0 8px; border-top:1px solid var(--l8-border); background:var(--l8-panel); font-size:9px; }
+.effectcraft-editor .engine-status { padding:0; background:transparent; border:0; font-size:9px; }
+.effectcraft-editor .legal-notices-button[data-studio-control=button] { height:20px; min-height:20px; font-size:9px; }
+.effectcraft-editor .editor-error { margin:0; padding:6px 12px; border:0; border-bottom:1px solid var(--l8-border); border-radius:0; font-size:11px; }
+.preview-panel { flex-shrink:0; border-radius:4px; background:var(--l8-panel); overflow:hidden; }
+.reference-panel-heading { display:flex; align-items:center; }
+.reference-panel-heading h2 { display:flex; align-items:center; gap:5px; text-decoration:underline; text-underline-offset:5px; }
+.preview-panel-transport { display:flex; justify-content:center; align-items:center; gap:4px; padding:4px 0 10px; }
+.effectcraft-editor .preview-panel-transport button { width:25px; min-height:24px; height:24px; padding:0; border:0; background:transparent; color:var(--l8-secondary); }
+.preview-panel-settings { display:grid; grid-template-columns:88px minmax(0,1fr); gap:6px 10px; margin:0; padding:0 10px 10px; font-size:10px; }
+.preview-panel-settings dt { color:var(--l8-muted); }
+.preview-panel-settings dd { min-width:0; margin:0; color:var(--l8-secondary); }
+.preview-panel-settings label { display:flex; gap:5px; align-items:center; white-space:nowrap; }
+.preview-panel-settings input { margin:0; width:11px; height:11px; accent-color:var(--l8-accent); }
+.preview-panel-settings select { width:100%; border:0; background:transparent; color:var(--l8-secondary); font-size:10px; appearance:none; cursor:pointer; text-overflow:ellipsis; }
+.preview-panel-settings select:focus { appearance:auto; }
+.preview-cache-progress { height:5px; margin:0 10px; border-radius:3px; background:var(--l8-control); overflow:hidden; }
+.preview-cache-progress > span { display:block; height:100%; background:#3ca64c; }
+.effectcraft-editor .preview-cache-label { padding:5px 10px; font-size:9px; color:var(--l8-muted); }
+.preview-settings-error { padding:0 10px 5px; font-size:9px; }
+.effectcraft-editor .project-workspace { display:flex; flex-direction:column; overflow:hidden; padding:0; }
+.project-workspace-tabs { display:flex; flex-shrink:0; align-items:center; height:30px; gap:8px; padding:0 10px; }
+.effectcraft-editor .project-workspace-tabs > button { height:29px; min-height:29px; padding:0 2px; border:0; border-radius:0; background:transparent; color:var(--l8-muted); box-shadow:none; font-size:10px; font-weight:400; }
+.effectcraft-editor .project-workspace-tabs > button[aria-selected=true] { color:var(--l8-text); text-decoration:underline; text-underline-offset:5px; }
+.project-workspace-content { flex:1; min-height:0; overflow:auto; scrollbar-width:thin; }
+.project-item-preview { height:72px; display:flex; align-items:center; justify-content:center; gap:10px; padding:8px 12px; color:var(--l8-muted); font-size:10px; }
+.project-item-preview > div { min-width:0; display:flex; flex-direction:column; gap:3px; }
+.project-item-preview strong { color:var(--l8-text); font-size:10px; font-weight:400; overflow:hidden; text-overflow:ellipsis; }
+.project-item-preview svg { flex-shrink:0; }
+.reference-project-search { display:flex; align-items:center; gap:5px; min-width:0; height:21px; margin:0 8px 7px; padding:0 5px; border:1px solid var(--l8-border); border-radius:12px; color:var(--l8-muted); background:var(--l8-control); }
+.reference-project-search input { height:18px; width:100%; min-width:0; border:0; background:transparent; font-size:10px; color:var(--l8-text); }
+.reference-asset-columns { display:grid; grid-template-columns:minmax(0,1fr) 20px 78px; align-items:center; height:20px; padding-left:10px; border-bottom:1px solid var(--l8-border); color:var(--l8-muted); font-size:9px; }
+.reference-asset-list { list-style:none; margin:0; padding:0; }
+.reference-asset-list li:nth-child(even) { background:var(--ec-row-alt); }
+.effectcraft-editor .reference-asset-list button { display:grid; grid-template-columns:minmax(0,1fr) 20px 78px; justify-content:start; gap:0; width:100%; min-height:22px; height:22px; padding:0; border:0; border-radius:0; background:transparent; color:var(--l8-text); font-size:10px; text-align:left; font-weight:400; }
+.effectcraft-editor .reference-asset-list button[aria-pressed=true] { background:var(--l8-selection); }
+.reference-asset-name { display:flex; align-items:center; min-width:0; gap:5px; }
+.reference-asset-name svg { flex-shrink:0; color:var(--l8-muted); }
+.reference-asset-name > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.reference-asset-list i { width:9px; height:9px; border-radius:2px; margin-left:2px; }
+.reference-asset-type { color:var(--l8-muted); font-size:9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.effectcraft-editor .reference-project-empty { padding:16px 12px; color:var(--l8-muted); font-size:10px; }
+.project-workspace-footer { display:flex; align-items:center; justify-content:space-between; height:25px; padding:0 8px; border-top:1px solid var(--l8-border); color:var(--l8-muted); font-size:9px; }
+.effectcraft-editor .project-workspace-footer button { height:22px; min-height:22px; padding:0 3px; font-size:9px; }
+.effectcraft-editor .project-workspace-content > .project-panel { border:0; padding:8px 12px; border-radius:0; }
+.project-workspace-content > .project-panel > :is(.panel-heading,input,.asset-list,.project-empty) { display:none; }
+.effectcraft-editor .project-workspace-content .creation-buttons { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+.effectcraft-editor .project-workspace-content .creation-buttons > button { flex-direction:row; justify-content:flex-start; height:26px; min-height:26px; border-radius:2px; gap:5px; font-size:10px; padding:0 6px; }
+.effectcraft-editor .project-workspace-content .creation-buttons svg { width:12px; height:12px; }
+.effectcraft-editor .property-panel > h2 { padding:10px 0; font-size:11px; }
+.effectcraft-editor .property-panel > h2 span { margin-left:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.effectcraft-editor .property-panel > .muted { font-size:10px; padding:6px 0; }
+.effectcraft-editor .property-panel:has(.property-group) > .muted { display:none; }
+.effectcraft-editor .property-group > .motion-disclosure { border-top:1px solid var(--l8-border); }
+.effectcraft-editor .motion-disclosure-trigger[data-studio-control=button] { min-height:28px; height:28px; padding:0; background:transparent; border:0; font-size:11px; }
+.effectcraft-editor .motion-disclosure-body { padding:2px 0; }
+.effectcraft-editor .property-field { padding:3px 0; }
+.effectcraft-editor .property-field form { grid-template-columns:minmax(82px,1fr) minmax(90px,1fr); gap:3px 5px; }
+.effectcraft-editor .property-label > span { grid-column:1; grid-row:1; font-size:10px; font-weight:400; }
+.effectcraft-editor .property-label small { display:none; }
+.effectcraft-editor .property-label > :not(span) { grid-column:2; grid-row:1; }
+.effectcraft-editor .property-actions { grid-column:1 / -1; grid-row:2; max-height:0; opacity:0; overflow:hidden; justify-content:flex-end; }
+.effectcraft-editor .property-field:is(:hover,:focus-within) .property-actions { max-height:24px; opacity:1; }
+.effectcraft-editor .property-actions > button { height:20px; min-height:20px; padding:0 4px; font-size:9px; }
+.effectcraft-editor .property-field :is(input,select) { min-height:20px; height:20px; padding:0 2px; border:0; border-bottom:1px solid transparent; border-radius:0; box-shadow:none; background:transparent; color:var(--l8-accent); font-size:10px; }
+.effectcraft-editor .property-field :is(input,select):is(:hover,:focus) { border-bottom-color:var(--l8-accent); background:var(--l8-control); }
+.effectcraft-editor .property-field input::-webkit-inner-spin-button { appearance:none; }
+.effectcraft-editor .property-field .numeric-vector { gap:4px; }
+.effectcraft-editor .property-field .numeric-vector small { display:none; }
+.effectcraft-editor .property-field textarea { font-size:10px; max-height:50px; }
+.effectcraft-editor .layer-timeline .layer-property-value input[data-studio-control=field] { padding:0 2px; min-height:18px; height:18px; font-size:10px; }
+.effectcraft-editor .timeline-panel-tabs > button { font-size:10px; }
+.effectcraft-editor .layer-timeline { --layer-header-width:clamp(410px,35vw,590px); --layer-columns:60px 15px 20px 16px minmax(60px,1fr) 104px 96px; --layer-row-height:22px; }
+.effectcraft-editor .layer-switches button { width:15px; }
+.effectcraft-editor .layer-switches-extended button { width:13px; }
+.effectcraft-editor .layer-feature-headings { grid-template-columns:repeat(4,15px); }
+.effectcraft-editor .layer-switch-headings { grid-template-columns:repeat(8,13px); }
+@media (min-width:951px) { .app-workspace-shell .effectcraft-editor.editor { height:calc(100dvh - var(--app-header-height)); min-height:0; } .app-workspace-shell .effectcraft-editor .editor-workspace { min-height:0; } }
+@media (max-width:1150px) { .editor-menubar [data-slot=menubar-trigger] { padding-inline:4px; font-size:10px; } .effectcraft-editor .editor-workspace { grid-template-columns:190px minmax(0,1fr) 240px; } .app-shell:has(.effectcraft-editor) .editor-toolbar-actions > button[data-variant=ghost] { display:none; } }
+@media (max-width:950px) { .effectcraft-editor .editor-workspace { grid-template-columns:200px minmax(0,1fr); grid-template-rows:400px 300px auto; } .effectcraft-editor .timeline-workspace { grid-row:2; } .effectcraft-editor .editor-inspector-column { grid-column:1 / -1; grid-row:3; display:grid; grid-template-columns:240px minmax(0,1fr); } .effectcraft-editor .inspector { min-height:300px; } .editor-menubar [data-slot=menubar-trigger] { padding-inline:3px; font-size:9px; } }
+@media (max-width:650px) { .effectcraft-editor .editor-workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:250px 340px 300px auto; } .effectcraft-editor .project-workspace { grid-row:1; } .effectcraft-editor .composition-panel { grid-column:1; grid-row:2; } .effectcraft-editor .timeline-workspace { grid-column:1; grid-row:3; } .effectcraft-editor .editor-inspector-column { grid-column:1; grid-row:4; display:flex; } .editor-menubar { display:none!important; } .effectcraft-editor .canvas-toolbar { overflow-x:auto; } .effectcraft-editor .canvas-color { display:none; } .effectcraft-editor .canvas-tool-group { flex-shrink:0; } .effectcraft-editor .canvas-context { overflow:hidden; } }
+.effectcraft-editor .layer-timeline :is(.layer-parent,.layer-modes) [data-slot=select-trigger] { display:flex; height:17px; min-height:17px; width:100%; min-width:0; gap:0; padding:0 2px; border:1px solid var(--l8-border); border-radius:2px; background:var(--l8-control); color:var(--l8-secondary); font:10px var(--l8-font-sans); }
+.effectcraft-editor .layer-timeline :is(.layer-parent,.layer-modes) [data-slot=select-trigger] > svg { width:9px; height:9px; }
+.effectcraft-editor .layer-property-value [data-slot=select-trigger] { width:100%; height:18px; min-height:18px; padding:0; border:0; border-radius:0; background:transparent; color:var(--l8-accent); font-size:10px; }
+.effectcraft-editor .preview-panel-settings [data-slot=select-trigger] { width:100%; height:15px; min-height:15px; padding:0; gap:2px; border:0; border-radius:0; background:transparent; font-size:10px; color:var(--l8-secondary); }
+.effectcraft-editor .preview-panel-settings [data-slot=select-trigger] > svg { width:9px; height:9px; opacity:0; }
+.effectcraft-editor .preview-panel-settings [data-slot=select-trigger]:is(:hover,:focus-visible) > svg { opacity:1; }
+.layer-playhead-area { z-index:9; }
+.effectcraft-editor .layer-work-area { position:relative; margin:1px 0 0; border:0; background:transparent; }
+.effectcraft-editor .layer-work-area > span { position:absolute; top:0; height:7px; background:var(--ec-work-area); border-inline:3px solid var(--l8-muted); }
+.effectcraft-editor .timeline-workspace { gap:0; }
+.effectcraft-editor .timeline-panel-tabs[data-slot=tabs-list] { width:100%; min-height:30px; height:30px; padding:0 8px; gap:16px; border-radius:0; background:transparent; }
+.effectcraft-editor .timeline-panel-tabs > button { flex:0 0 auto; box-shadow:none; }
+.effectcraft-editor .timeline-panel-tabs > .timeline-tracks-tab { margin-left:auto; }
+.effectcraft-editor .timeline-tab-panel[hidden],.effectcraft-editor .project-workspace-content[hidden] { display:none; }
+.effectcraft-editor .timeline-panel-tabs > button::after { border-radius:0; }
+.project-workspace-layout { flex:1; display:flex; flex-direction:column; gap:0; min-height:0; }
+.effectcraft-editor .project-workspace-tabs[data-slot=tabs-list] { justify-content:flex-start; width:100%; min-height:30px; height:30px; margin:0; padding:0 10px; gap:8px; border-radius:0; background:transparent; }
+.effectcraft-editor .project-workspace-tabs > button { flex:0 1 auto; box-shadow:none; }
+.effectcraft-editor .canvas-context [data-slot=select-trigger] { width:auto; max-width:160px; min-width:0; min-height:19px; height:19px; padding:0 5px; gap:5px; font-size:9px; border-radius:2px; }
+.effectcraft-editor .canvas-context [data-slot=select-trigger] > svg { width:10px; height:10px; }
+.effectcraft-editor .property-field [data-slot=select-trigger] { width:100%; min-height:20px; height:20px; padding:0 2px; border:0; border-bottom:1px solid transparent; border-radius:0; background:transparent; box-shadow:none; color:var(--l8-accent); font-size:10px; }
+.effectcraft-editor .property-field [data-slot=select-trigger]:is(:hover,:focus-visible) { border-bottom-color:var(--l8-accent); }

@@ -8,4 +8,5 @@ export interface ProjectMenuOptions {
   execute: ExecuteCommand;
   onRequest: (binding: ShortcutBinding) => void;
   onShortcuts: () => void;
+  onExport?: () => void;
 }

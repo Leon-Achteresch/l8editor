@@ -1,0 +1,140 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { expect, it, vi } from "vitest";
+import { LayerTimeline } from "./LayerTimeline";
+import type { LayerTimelineProps } from "./types/row";
+import type { PropertyGroup } from "../types/properties";
+
+const tree: PropertyGroup = { uid: 1, path: "", name: "Layer", children: [
+  { uid: 2, path: "transform", name: "Transform", children: [
+    { uid: 3, path: "transform/opacity", name: "Opacity", type: "scalar", value: 80, keys: [{ time: .5, value: 80, in: "linear", out: "linear" }] },
+  ] },
+] };
+const comp: NonNullable<LayerTimelineProps["comp"]> = { id: 1, name: "Intro", width: 640, height: 360, duration: 5, frameRate: 30, layers: [
+  { id: 7, name: "Title", type: "Text", in: 0, out: 4, start: 1, stretch: 200, parent: null, label: "Red", switches: { video: true, locked: false } },
+  { id: 8, name: "Shape", type: "Shape", in: 1, out: 5, start: 0, stretch: 100, label: "Blue", switches: { shy: true } },
+  { id: 9, name: "Background", type: "Solid", in: 0, out: 5, start: 0, stretch: 100 },
+] };
+
+function setup(overrides: Partial<LayerTimelineProps> = {}) {
+  const execute = vi.fn().mockResolvedValue(true);
+  const props = { comp, time: 1, selectedLayers: [7], propertyTree: tree, busy: false, execute, ...overrides };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><LayerTimeline {...props} /></QueryClientProvider>);
+  return { ...view, execute, user: userEvent.setup(), props };
+}
+
+it("selects, extends and toggles the original layer stack selection", () => {
+  const { execute } = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Shape" }), { metaKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [7, 8] });
+  fireEvent.click(screen.getByRole("button", { name: "Background" }), { shiftKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [7, 8, 9] });
+  fireEvent.click(screen.getByRole("button", { name: "Title" }), { ctrlKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [] });
+});
+
+it("sends layer switches for the selected layers and supports Alt isolation", () => {
+  const { execute } = setup({ selectedLayers: [7, 8] });
+  fireEvent.click(screen.getByRole("button", { name: "Sichtbarkeit: Title" }));
+  expect(execute).toHaveBeenLastCalledWith("layer.setSwitch", { layers: [7, 8], switch: "video", value: false });
+  fireEvent.click(screen.getByRole("button", { name: "Solo: Title" }), { altKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.setSwitch", { layers: [7, 8], switch: "solo", others: true });
+});
+
+it("changes parents and blending modes through engine commands", async () => {
+  const { user, execute } = setup();
+  await user.click(screen.getByRole("combobox", { name: "Title übergeordnete Ebene" }));
+  await user.click(screen.getByRole("option", { name: "2. Shape" }));
+  expect(execute).toHaveBeenLastCalledWith("layer.setParent", { layers: [7], parent: 8 });
+  await user.click(screen.getByRole("button", { name: "Schalter / Modi", pressed: false }));
+  await user.click(screen.getByRole("combobox", { name: "Title Füllmethode" }));
+  await user.click(screen.getByRole("option", { name: "Multiply" }));
+  expect(execute).toHaveBeenLastCalledWith("layer.setBlendMode", { layers: [7], mode: "Multiply" });
+});
+
+it("filters layers and hides shy rows without changing the layer stack", async () => {
+  const { user, execute } = setup();
+  await user.click(screen.getByRole("button", { name: "Schüchterne Ebenen ausblenden" }));
+  expect(screen.queryByRole("button", { name: "Shape" })).toBeNull();
+  await user.type(screen.getByRole("searchbox", { name: "Ebenen suchen" }), "missing");
+  expect(screen.getByText("Keine passenden Ebenen.")).toBeTruthy();
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("expands editable properties and locates stretched keyframes in composition time", async () => {
+  const { user, execute } = setup();
+  await user.click(screen.getByRole("button", { name: "Title Eigenschaften" }));
+  const field = screen.getByRole("spinbutton", { name: "Opacity" });
+  fireEvent.change(field, { target: { value: "50" } });
+  fireEvent.submit(field.closest("form") ?? field);
+  expect(execute).toHaveBeenLastCalledWith("prop.set", { comp: 1, layer: 7, path: "transform/opacity", time: 1, timeBase: "comp", value: 50 });
+  await user.click(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }));
+  expect(execute).toHaveBeenLastCalledWith("engine.batch", { label: "Select Keyframe", steps: [
+    { command: "keys.select", params: { comp: 1, keys: [{ layer: 7, prop: "transform/opacity", time: .5 }], timeBase: "layer" } },
+    { command: "time.set", params: { comp: 1, time: 2 } },
+  ] });
+});
+
+it("previews scrubbing and commits pointer and keyboard navigation once", () => {
+  const { execute } = setup();
+  const slider = screen.getByRole("slider", { name: "Zeitposition" });
+  fireEvent.change(slider, { target: { value: "2.5" } });
+  expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:02:15");
+  expect(execute).not.toHaveBeenCalled();
+  fireEvent.pointerUp(slider);
+  expect(execute).toHaveBeenCalledExactlyOnceWith("time.set", { time: 2.5 });
+  fireEvent.change(slider, { target: { value: "3" } });
+  fireEvent.keyUp(slider, { key: "ArrowRight" });
+  expect(execute).toHaveBeenLastCalledWith("time.set", { time: 3 });
+});
+
+it("allows keyboard clip moves and clamps trim handles to a valid frame", () => {
+  const { execute } = setup();
+  fireEvent.keyDown(screen.getByRole("button", { name: "Title verschieben" }), { key: "ArrowRight" });
+  expect(execute).toHaveBeenLastCalledWith("layer.timing", { layers: [7], delta: 1 / 30 });
+  fireEvent.keyDown(screen.getByRole("slider", { name: "Title Anfang" }), { key: "ArrowLeft" });
+  expect(execute).toHaveBeenLastCalledWith("layer.timing", { layers: [7], in: 0 });
+});
+
+it("keeps locked layer trims inert and exposes zoom limits", () => {
+  const first = comp.layers[0];
+  const { execute } = setup({ comp: { ...comp, layers: [{ ...first, switches: { locked: true } }] } });
+  expect(screen.getByRole("button", { name: "Title verschieben" }).hasAttribute("disabled")).toBe(true);
+  fireEvent.keyDown(screen.getByRole("slider", { name: "Title Ende" }), { key: "ArrowLeft" });
+  expect(execute).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Timeline verkleinern" }).hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Timeline vergrößern" }));
+  expect(screen.getByRole("slider", { name: "Timeline-Zoom" }).getAttribute("value")).toBe("2");
+});
+
+it("adds a property keyframe at the current composition time", async () => {
+  const { user, execute } = setup();
+  await user.click(screen.getByRole("button", { name: "Title Eigenschaften" }));
+  await user.click(screen.getByRole("button", { name: "Opacity Keyframe setzen" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("prop.addKey", { comp: 1, layer: 7, path: "transform/opacity", time: 1, timeBase: "comp", value: 80 }));
+});
+
+it("commits vector properties with Enter as well as when leaving the field", async () => {
+  const vectorTree: PropertyGroup = { uid: 1, path: "", name: "Layer", children: [
+    { uid: 2, path: "transform", name: "Transform", children: [
+      { uid: 4, path: "transform/position", name: "Position", type: "vec3", value: [960, 540, 0], keys: [] },
+    ] },
+  ] };
+  const { user, execute } = setup({ propertyTree: vectorTree });
+  await user.click(screen.getByRole("button", { name: "Title Eigenschaften" }));
+  const x = screen.getByRole("spinbutton", { name: "Position X" });
+  await user.clear(x);
+  await user.type(x, "1000{Enter}");
+  expect(execute).toHaveBeenCalledWith("prop.set", { comp: 1, layer: 7, path: "transform/position", time: 1, timeBase: "comp", value: [1000, 540, 0] });
+});
+
+it("reveals filtered properties for selected layers and still allows collapsing them", async () => {
+  const { user } = setup({ propertyFilter: "opacity" });
+  expect(screen.getByRole("spinbutton", { name: "Opacity" })).toBeTruthy();
+  const disclosure = screen.getByRole("button", { name: "Title Eigenschaften" });
+  expect(disclosure.getAttribute("aria-expanded")).toBe("true");
+  await user.click(disclosure);
+  expect(screen.queryByRole("spinbutton", { name: "Opacity" })).toBeNull();
+});

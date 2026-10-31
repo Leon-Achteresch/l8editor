@@ -1,0 +1,38 @@
+import { StudioSelect } from "@/components/interaction/StudioSelect";
+import { Diamond } from "lucide-react";
+import { EffectcraftIcon } from "../icons/EffectcraftIcon";
+import { IconButton } from "@/components/interaction/IconButton";
+import { MotionInput } from "@/components/interaction/MotionInput";
+import { NumericVector } from "../numeric-vector";
+import { usePropertyDraft } from "../hooks/use-property-draft";
+import { isKeyAtPlayhead, keyCompTime, keySelectionParams, propertyToDraft } from "../lib/properties";
+import type { TimelinePropertyRowProps } from "./types/row";
+
+export function TimelinePropertyRow({ property, context, depth }: TimelinePropertyRowProps) {
+  const { draft, setDraft, error, save } = usePropertyDraft(property, context);
+  const vector = Array.isArray(property.value) && property.value.every((value): value is number => typeof value === "number") ? property.value : null;
+  return <div className="layer-property-row">
+    <form className="layer-property-cell" style={{ paddingLeft: 116 + depth * 12 }} onSubmit={(event) => { event.preventDefault(); void save(); }}
+      onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) { event.preventDefault(); void save(); } }}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyToDraft(property.value)) void save(); }}>
+      <IconButton icon={<EffectcraftIcon kind="stopwatch" size={12} />} title={`${property.name} Keyframe setzen`} tooltip="Am Abspielkopf einen Keyframe setzen" aria-pressed={property.keys.length > 0} disabled={context.busy} onClick={() => { void save(true); }} />
+      <span className="layer-property-name" title={property.name}>{property.name}</span>
+      <div className="layer-property-value">{vector ? <NumericVector name={property.name} value={vector} busy={context.busy} onChange={setDraft} />
+        : property.options?.length ? <StudioSelect aria-label={property.name} value={draft} disabled={context.busy} onValueChange={setDraft} options={property.options} />
+        : property.type === "bool" ? <StudioSelect aria-label={property.name} value={draft} disabled={context.busy} onValueChange={setDraft} options={[{ value: "true", label: "An" }, { value: "false", label: "Aus" }]} />
+        : <MotionInput aria-label={property.name} type={property.type === "scalar" ? "number" : "text"} step="any" disabled={context.busy} value={draft} onChange={(event) => setDraft(event.target.value)} />}</div>
+      <IconButton className="property-current-key" icon={<Diamond size={10} fill={isKeyAtPlayhead(property, context) ? "currentColor" : "none"} />} title={`${property.name} Keyframe hinzufügen`} tooltip="Keyframe am aktuellen Frame hinzufügen" disabled={context.busy} onClick={() => { void save(true); }} />
+      {error && <span role="alert" className="layer-property-error">{error}</span>}
+    </form>
+    <div className="layer-time-cell layer-property-keys" aria-label={`${property.name} Keyframes`}>
+      {property.keys.map((key) => {
+        const time = keyCompTime(key.time, context);
+        if (time < 0 || time >= context.duration) return null;
+        return <IconButton key={key.time} icon={<Diamond size={10} fill="currentColor" />} title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`} tooltip={`${key.in} / ${key.out}`}
+          disabled={context.busy} style={{ left: `${time / context.duration * 100}%` }} onClick={() => { void context.execute("engine.batch", { label: "Select Keyframe", steps: [
+            { command: "keys.select", params: keySelectionParams(property, context, key.time) }, { command: "time.set", params: { comp: context.comp, time } },
+          ] }); }} />;
+      })}
+    </div>
+  </div>;
+}

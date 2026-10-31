@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Point } from "../types/scene";
 
-const CANVAS_PADDING = 40;
+const CANVAS_PADDING = 16;
 
 export function useCanvasLayout(width: number, height: number) {
   const viewportRef = useRef<HTMLDivElement>(null);

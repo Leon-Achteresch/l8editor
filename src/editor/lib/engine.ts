@@ -2,19 +2,21 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { z } from "zod";
 import { layerPropertiesSchema } from "./properties";
 import { viewerLayersSchema } from "../viewer/lib/scene";
+import { timelineLayerDetails } from "../timeline/lib/layer-schema";
+import { projectItemDetails } from "../project/lib/project-item-schema";
 
 export async function engineCall(command: string, params: Record<string, unknown> = {}): Promise<unknown> {
   if (!isTauri()) throw new Error("Die L8 Engine läuft in der Desktop-App. Starte sie mit bun run tauri dev.");
   return invoke<unknown>("l8engine_call", { command, params });
 }
 
-const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), audioOnly: z.boolean().optional(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number() });
+const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), audioOnly: z.boolean().optional(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number(), ...timelineLayerDetails });
 export const snapshotSchema = z.object({
   project: z.object({ path: z.string().nullable(), dirty: z.boolean(), time: z.number(), selectedLayers: z.array(z.number()),
-    items: z.array(z.object({ id: z.number(), name: z.string(), type: z.string() })) }),
+    items: z.array(z.object({ id: z.number(), name: z.string(), type: z.string(), ...projectItemDetails })) }),
   layer: layerPropertiesSchema.nullable(),
   viewer: viewerLayersSchema.default([]),
-  comp: z.object({ id: z.number(), name: z.string(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), layers: z.array(layerSchema), timelineTracks: z.array(z.object({
+  comp: z.object({ id: z.number(), name: z.string(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), workArea: z.tuple([z.number(), z.number()]).optional(), layers: z.array(layerSchema), timelineTracks: z.array(z.object({
       id: z.string(), name: z.string(), kind: z.enum(["video", "audio"]), layers: z.array(z.number()),
     })).optional() }).nullable(),
 });

@@ -1,0 +1,73 @@
+import type { CSSProperties } from "react";
+import type { Snapshot } from "../../types/editor";
+import type { ExecuteCommand, PropertyGroup, PropertyContext, PropertyNode, PropertyValue } from "../../types/properties";
+import type { TimelineProps } from "../../types/timeline";
+
+export type TimelineLayer = NonNullable<Snapshot["comp"]>["layers"][number];
+
+export interface LayerTimelineProps extends TimelineProps {
+  propertyTree?: PropertyGroup;
+  revision?: number;
+  propertyFilter?: string;
+}
+
+export interface TimelineLayerRowProps {
+  layer: TimelineLayer;
+  index: number;
+  layers: TimelineLayer[];
+  selectedLayers: number[];
+  expanded: boolean;
+  modes: boolean;
+  duration: number;
+  frameRate: number;
+  busy: boolean;
+  execute: ExecuteCommand;
+  onExpand: () => void;
+}
+
+export interface TimelineSwitchProps {
+  layer: TimelineLayer;
+  selectedLayers: number[];
+  busy: boolean;
+  execute: ExecuteCommand;
+  extended?: boolean;
+}
+
+export interface TimelineLayerBarProps {
+  layer: TimelineLayer;
+  duration: number;
+  frameRate: number;
+  selected: boolean;
+  busy: boolean;
+  execute: ExecuteCommand;
+}
+
+export interface TimelinePropertiesProps {
+  layer: TimelineLayer;
+  comp: number;
+  time: number;
+  duration: number;
+  frameRate: number;
+  busy: boolean;
+  revision: number;
+  execute: ExecuteCommand;
+  tree?: PropertyGroup;
+  filter?: string;
+}
+
+export interface TimelinePropertyGroupProps {
+  nodes: PropertyNode[];
+  context: PropertyContext;
+  depth: number;
+  expanded?: boolean;
+}
+
+export interface TimelinePropertyRowProps {
+  property: PropertyValue;
+  context: PropertyContext;
+  depth: number;
+}
+
+export interface TimelineRowStyle extends CSSProperties {
+  "--layer-color": string;
+}

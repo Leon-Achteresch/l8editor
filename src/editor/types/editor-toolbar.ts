@@ -1,3 +1,5 @@
+import type { EditorMenubarProps } from "./editor-menubar";
+
 export interface EditorToolbarProps {
   name: string;
   busy: boolean;
@@ -10,4 +12,5 @@ export interface EditorToolbarProps {
   onRedo: () => void;
   onShortcuts?: () => void;
   onExport: () => void;
+  menu?: EditorMenubarProps;
 }
