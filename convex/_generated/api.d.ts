@@ -10,6 +10,8 @@
 
 import type * as account from "../account.js";
 import type * as health from "../health.js";
+import type * as lib_profile from "../lib/profile.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -20,6 +22,8 @@ import type {
 declare const fullApi: ApiFromModules<{
   account: typeof account;
   health: typeof health;
+  "lib/profile": typeof lib_profile;
+  users: typeof users;
 }>;
 
 /**

@@ -26,3 +26,22 @@ Browser sign in is verified; OAuth redirects and cookie persistence inside the
 Tauri webview require a separate native runtime check.
 
 Validation: `bun run typecheck`, `bun run test src/auth convex`, `bun run build`.
+
+## Convex user profiles
+
+After Convex authenticates the session, the app upserts a `users` document before
+opening the editor. The index uses the verified token identifier (issuer and
+subject), so retries and repeated logins reuse the same profile. Name, primary
+email and Clerk-hosted avatar URL are synchronized on login and when they change
+in the open app. Users can upload or change their image through the account menu.
+
+Profile fields are client-supplied display metadata, validated on the server.
+They are not proof of email ownership and must never grant permissions. Ownership
+is derived exclusively from `ctx.auth`; callers cannot supply a target user ID.
+There is no Clerk webhook: changes made outside the running app sync on the next
+login, and deleting a Clerk account does not automatically delete its Convex row.
+
+Clerk development branding is configured in the dashboard: application name
+`l8 editor`, the repository logo and favicon, violet initial avatars, and matching
+light/dark Account Portal colors. The embedded account menu inherits the same
+Clerk appearance variables as the login.

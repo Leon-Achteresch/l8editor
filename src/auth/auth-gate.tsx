@@ -1,11 +1,12 @@
 import { SignIn, UserButton, useAuth } from "@clerk/react";
 import { useConvexAuth } from "convex/react";
 import type { AuthProviderProps } from "./types/auth-provider";
+import { ProfileSync } from "./profile-sync";
 import { AuthShell } from "./auth-shell";
 import { clerkAppearance } from "./lib/clerk-appearance";
 
 export function AuthGate({ children }: AuthProviderProps) {
-  const { isLoaded, isSignedIn, signOut } = useAuth();
+  const { isLoaded, isSignedIn, signOut, userId } = useAuth();
   const { isLoading, isAuthenticated } = useConvexAuth();
   if (!isLoaded) return <AuthShell><p className="auth-state" role="status">Loading your studio…</p></AuthShell>;
   if (!isSignedIn) return <AuthShell><SignIn routing="hash" appearance={clerkAppearance} /></AuthShell>;
@@ -13,5 +14,5 @@ export function AuthGate({ children }: AuthProviderProps) {
   if (!isAuthenticated) {
     return <AuthShell><section className="auth-state" role="alert"><h2>Let’s reconnect.</h2><p>Your account could not connect to the backend. Please try signing in again.</p><button onClick={() => void signOut()}>Sign out</button></section></AuthShell>;
   }
-  return <><div className="auth-account"><UserButton /></div>{children}</>;
+  return <ProfileSync key={userId}><div className="auth-account"><UserButton userProfileMode="modal" /></div>{children}</ProfileSync>;
 }

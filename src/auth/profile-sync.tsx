@@ -1,0 +1,15 @@
+import "./profile-sync.css";
+import { AuthShell } from "./auth-shell";
+import { useProfileSync } from "./hooks/use-profile-sync";
+import type { AuthProviderProps } from "./types/auth-provider";
+
+export function ProfileSync({ children }: AuthProviderProps) {
+  const { ready, error, retry } = useProfileSync();
+  if (!ready) {
+    return <AuthShell><section className="auth-state" aria-label="Profile setup" role={error ? "alert" : "status"}>
+      <p>{error ? "Your profile could not be saved. Please try again." : "Preparing your profile…"}</p>
+      {error && <button onClick={retry}>Try again</button>}
+    </section></AuthShell>;
+  }
+  return <>{error && <div className="auth-profile-error" role="alert">Profile changes could not be saved. <button onClick={retry}>Try again</button></div>}{children}</>;
+}

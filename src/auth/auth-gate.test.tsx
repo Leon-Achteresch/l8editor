@@ -1,6 +1,9 @@
+import type { AuthProviderProps } from "./types/auth-provider";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthGate } from "./auth-gate";
+
+vi.mock("./profile-sync", () => ({ ProfileSync: ({ children }: AuthProviderProps) => children }));
 
 const state = vi.hoisted(() => ({ loaded: true, signedIn: false, loading: false, authenticated: false }));
 vi.mock("@clerk/react", () => ({
