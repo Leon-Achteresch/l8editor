@@ -1,13 +1,21 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
+import { z } from "zod";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(() => ({
+export default defineConfig(({ command, mode }) => {
+  if (command === "build") {
+    const env = { ...loadEnv(mode, process.cwd(), "VITE_"), ...process.env };
+    if (!z.url().safeParse(env.VITE_CONVEX_URL).success || !/^pk_(test|live)_[A-Za-z0-9+/=-]+$/.test(env.VITE_CLERK_PUBLISHABLE_KEY ?? "")) {
+      throw new Error("Production builds require VITE_CONVEX_URL and VITE_CLERK_PUBLISHABLE_KEY.");
+    }
+  }
+  return ({
   plugins: [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
@@ -38,4 +46,5 @@ export default defineConfig(() => ({
       ignored: ["**/src-tauri/**"],
     },
   },
-}));
+  });
+});

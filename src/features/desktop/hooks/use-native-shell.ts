@@ -1,0 +1,60 @@
+import { isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { message } from "@tauri-apps/plugin-dialog";
+import { exit } from "@tauri-apps/plugin-process";
+import { useEffect, useRef } from "react";
+import { z } from "zod";
+import { dispatchDesktopCommand } from "../lib/editor-commands";
+import { protectUnsavedProject } from "../lib/project-safety";
+
+const actionSchema = z.enum(["file.open", "file.save", "file.saveAs", "file.import", "desktop.quit", "desktop.settings", "desktop.updates"]);
+
+export function useNativeShell(checkUpdates: () => Promise<void>, installing: boolean) {
+  const check = useRef(checkUpdates);
+  const blocked = useRef(installing);
+  check.current = checkUpdates;
+  blocked.current = installing;
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let disposed = false;
+    let quitting = false;
+    const subscriptions: (() => void)[] = [];
+    const report = () => { void message("Die Desktop-Aktion ist fehlgeschlagen. Projekt prüfen und erneut versuchen.", { title: "L8 Editor", kind: "error" })
+      .catch(() => console.error("Die native Fehlermeldung konnte nicht angezeigt werden.")); };
+    const quit = async () => {
+      if (quitting || blocked.current) return;
+      quitting = true;
+      try { if (await protectUnsavedProject("Beenden", true)) await exit(0); }
+      catch { report(); }
+      finally { quitting = false; }
+    };
+    const subscribe = async (subscription: Promise<() => void>) => {
+      try { const unlisten = await subscription; if (disposed) unlisten(); else subscriptions.push(unlisten); }
+      catch { if (!disposed) report(); }
+    };
+    void subscribe(listen<unknown>("desktop:action", ({ payload }) => {
+      const action = actionSchema.safeParse(payload);
+      if (!action.success || blocked.current) return;
+      if (action.data === "desktop.quit") { void quit(); return; }
+      if (action.data === "desktop.settings" || action.data === "desktop.updates") {
+        window.location.hash = "/settings/desktop";
+        if (action.data === "desktop.updates") void check.current();
+        return;
+      }
+      dispatchDesktopCommand(action.data);
+    }));
+    void subscribe(getCurrentWindow().onCloseRequested((event) => { event.preventDefault(); void quit(); }));
+    void subscribe(getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type !== "drop" || blocked.current) return;
+      const paths = z.array(z.string().min(1)).min(1).safeParse(payload.paths);
+      if (!paths.success) return;
+      if (paths.data.length === 1 && paths.data[0].toLowerCase().endsWith(".ecproj")) {
+        dispatchDesktopCommand("file.open", { path: paths.data[0] });
+      } else dispatchDesktopCommand("file.import", { paths: paths.data });
+    }));
+    return () => { disposed = true; subscriptions.forEach((unlisten) => unlisten()); };
+  }, []);
+}

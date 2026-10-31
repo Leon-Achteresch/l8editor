@@ -8,12 +8,16 @@ import { clerkAppearance } from "./lib/clerk-appearance";
 import { clerkLocalization } from "./lib/clerk-localization";
 import { AuthGate } from "./auth-gate";
 import type { AuthProviderProps } from "./types/auth-provider";
+import { DesktopSession } from "./desktop-session";
+import { BackendErrorBoundary } from "@/convex/backend-error-boundary";
+import { BackendHeartbeat } from "@/convex/backend-heartbeat";
 
 export function AuthProvider({ children }: AuthProviderProps) {
+  if (!convexClient) {
+    return <AuthShell><section className="auth-state" role="alert"><h2>Convex-Verbindung einrichten</h2><p>Die App benötigt ein konfiguriertes Convex-Backend. VITE_CONVEX_URL prüfen und die App neu starten.</p></section></AuthShell>;
+  }
   if (!AUTH_ENABLED) {
-    return convexClient
-      ? <ConvexProvider client={convexClient}>{children}</ConvexProvider>
-      : <>{children}</>;
+    return <ConvexProvider client={convexClient}><BackendErrorBoundary><BackendHeartbeat /></BackendErrorBoundary>{children}</ConvexProvider>;
   }
 
   const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
@@ -23,7 +27,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   return (
     <ClerkProvider appearance={{ variables: clerkAppearance.variables }} localization={clerkLocalization} publishableKey={publishableKey} signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/">
       <ConvexProviderWithClerk client={convexClient} useAuth={useAuth}>
-        <AuthGate>{children}</AuthGate>
+        <BackendErrorBoundary><BackendHeartbeat /></BackendErrorBoundary>
+        <AuthGate><DesktopSession>{children}</DesktopSession></AuthGate>
       </ConvexProviderWithClerk>
     </ClerkProvider>
   );

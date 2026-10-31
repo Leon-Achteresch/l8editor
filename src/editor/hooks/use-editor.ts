@@ -3,6 +3,10 @@ import { commandsSchema, engineCall, frameSchema, snapshotSchema } from "../lib/
 import { shortcutTableSchema } from "../lib/shortcuts";
 import type { ShortcutBinding } from "../types/shortcuts";
 import type { EngineCommand, Snapshot } from "../types/editor";
+import { isTauri } from "@tauri-apps/api/core";
+import { resolveFileCommand } from "@/features/desktop/lib/file-dialogs";
+import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
+import { registerDesktopCommands } from "@/features/desktop/lib/editor-commands";
 
 export function useEditor() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -14,12 +18,14 @@ export function useEditor() {
   const [previewRevision, setPreviewRevision] = useState(0);
   const [result, setResult] = useState<unknown>(null);
   const locked = useRef(false);
+  const currentSnapshot = useRef<Snapshot | null>(null);
   const renderedComp = useRef<number | undefined>(undefined);
   const refresh = useCallback(async () => {
     const next = snapshotSchema.parse(await engineCall("l8.snapshot"));
     if (renderedComp.current !== next.comp?.id) setFrame(null);
     renderedComp.current = next.comp?.id;
     setSnapshot(next);
+    currentSnapshot.current = next;
     setCommands(commandsSchema.parse(await engineCall("command.list")));
     setBindings(shortcutTableSchema.parse(await engineCall("shortcuts.list", { assigned: true })).commands);
     if (!next.comp) return;
@@ -35,7 +41,11 @@ export function useEditor() {
     setBusy(true);
     setError(null);
     try {
-      setResult(await engineCall(command, params));
+      const resolved = isTauri() ? await resolveFileCommand(command, params, currentSnapshot.current?.project.path) : params;
+      if (!resolved) return false;
+      if (isTauri() && ["file.open", "file.openDemoProject", "file.newProject", "file.revert"].includes(command) && !await protectUnsavedProject("Projekt wechseln", true)) return false;
+      const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
+      setResult(await engineCall(command, importParams));
       await refresh();
       return true;
     } catch (cause) {
@@ -46,5 +56,9 @@ export function useEditor() {
     } finally { locked.current = false; setBusy(false); }
   }, [refresh]);
   useEffect(() => { void execute("project.summary"); }, [execute]);
+  useEffect(() => {
+    if (!snapshot || busy) return;
+    return registerDesktopCommands((command, params) => { void execute(command, params); });
+  }, [execute, snapshot, busy]);
   return { snapshot, commands, bindings, frame, error, busy, result, execute, previewRevision };
 }

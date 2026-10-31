@@ -31,6 +31,7 @@ export function AppHeader({ editorSlotRef }: AppHeaderProps) {
         <label>Appearance <MotionSelect aria-label="Appearance" value={theme} onChange={(event) => setTheme(uiPreferencesSchema.shape.theme.parse(event.currentTarget.value))}>
           <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
         </MotionSelect></label>
+        <a className="mt-4 block text-xs text-foreground" href="#/settings/desktop" onClick={() => setSettingsOpen(false)}>App & Updates</a>
       </div>
     </nav>
     {customControls && <WindowControls />}

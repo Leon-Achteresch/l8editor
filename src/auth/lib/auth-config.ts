@@ -1,2 +1,2 @@
-// Temporarily allow direct access to the studio without an account.
-export const AUTH_ENABLED = false;
+// Development can use a local Convex deployment without a Clerk session.
+export const AUTH_ENABLED = import.meta.env.PROD || import.meta.env.VITE_REQUIRE_AUTH === "true";

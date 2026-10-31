@@ -9,8 +9,13 @@
  */
 
 import type * as account from "../account.js";
+import type * as desktopUpdates from "../desktopUpdates.js";
 import type * as health from "../health.js";
+import type * as http from "../http.js";
+import type * as lib_desktop_release from "../lib/desktop_release.js";
+import type * as lib_github_releases from "../lib/github_releases.js";
 import type * as lib_profile from "../lib/profile.js";
+import type * as types_desktop_release from "../types/desktop_release.js";
 import type * as users from "../users.js";
 
 import type {
@@ -21,8 +26,13 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   account: typeof account;
+  desktopUpdates: typeof desktopUpdates;
   health: typeof health;
+  http: typeof http;
+  "lib/desktop_release": typeof lib_desktop_release;
+  "lib/github_releases": typeof lib_github_releases;
   "lib/profile": typeof lib_profile;
+  "types/desktop_release": typeof types_desktop_release;
   users: typeof users;
 }>;
 

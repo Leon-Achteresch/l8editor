@@ -8,11 +8,11 @@ export function WorkspaceSearch({ open, onOpenChange }: WorkspaceSearchProps) {
     onOpenChange={onOpenChange}
     placeholder="Arbeitsbereich durchsuchen …"
     emptyMessage="Keine passenden Bereiche gefunden."
-    items={WORKSPACE_SECTIONS.map((section) => ({
+    items={[...WORKSPACE_SECTIONS.map((section) => ({
       id: section.selector,
       label: section.label,
       group: "Arbeitsbereiche",
       onSelect: () => focusWorkspaceSection(section.selector),
-    }))}
+    })), { id: "app.updates", label: "App & Updates", group: "Einstellungen", onSelect: () => { window.location.hash = "/settings/desktop"; } }]}
   />;
 }

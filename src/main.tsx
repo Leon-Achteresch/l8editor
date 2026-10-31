@@ -7,6 +7,7 @@ import { AppProviders } from "@/providers/app-providers";
 import { createAppRouter } from "@/router";
 import { AuthProvider } from "@/auth/auth-provider";
 import "./App.css";
+import { DesktopProvider } from "@/features/desktop/desktop-provider";
 
 const queryClient = createQueryClient();
 const router = createAppRouter(queryClient);
@@ -16,7 +17,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <MotionProvider>
       <AuthProvider>
         <AppProviders queryClient={queryClient}>
-          <RouterProvider router={router} />
+          <DesktopProvider><RouterProvider router={router} /></DesktopProvider>
         </AppProviders>
       </AuthProvider>
     </MotionProvider>

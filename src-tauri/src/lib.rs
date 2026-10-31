@@ -1,3 +1,4 @@
+mod desktop;
 mod l8engine;
 mod viewer;
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -9,13 +10,38 @@ fn greet(name: &str) -> String {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            desktop::show_main_window(app)
+        }))
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             use tauri::Manager;
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
+            if app.config().plugins.0.contains_key("updater") {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
+            app.set_menu(desktop::menu(app.handle())?)?;
             Ok(())
         })
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet, l8engine::l8engine_call])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
+        .invoke_handler(tauri::generate_handler![
+            greet,
+            l8engine::l8engine_call,
+            desktop::desktop_info
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::ExitRequested {
+                api, code: None, ..
+            } = event
+            {
+                api.prevent_exit();
+                desktop::emit_action(app, "desktop.quit");
+            }
+        });
 }

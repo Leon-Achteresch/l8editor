@@ -48,7 +48,7 @@ bun run typecheck       # Routen generieren, App und Konfigurationen typprüfen
 bun run test            # Vitest-Tests einmal ausführen
 bun run test:watch      # Tests im Watch-Modus
 bun run build           # Typprüfung und Frontend-Produktionsbuild
-bun run tauri build     # Nativer Produktionsbuild inklusive Frontend
+bun run desktop:build   # Signierter Desktop-Release, siehe docs/desktop-releases.md
 ```
 
 Vitest verwendet jsdom und React Testing Library. Die Tests prüfen Routing und Hash-History, Query-Caching und Offline-IPC, Zod-Datengrenzen, Pacer-Debouncing, Shortcut-Lebenszyklen, Fehleranzeige und Zustand-Persistenz einschließlich ungültiger gespeicherter Daten. Native IPC-Aufrufe werden dabei gemockt; die Tests starten keine Desktop-App.
@@ -68,15 +68,17 @@ gehören niemals in `VITE_*`-Variablen. Für ein lokales Deployment muss `convex
 während der Nutzung laufen.
 
 `src/convex/` enthält den pro Fenster geteilten React-Client, den Provider und die
-Verbindungsanzeige. Fehlende Konfiguration deaktiviert Convex; ungültige Konfiguration
-und fehlgeschlagene Backend-Abfragen werden angezeigt. Verbindungsabbrüche behandelt
-der Convex-Client mit automatischem Wiederverbinden. Der native Editor bleibt unabhängig.
+Verbindungsanzeige. Convex-Konfiguration ist erforderlich. Eine globale Health-
+Subscription hält die Verbindung unabhängig von der Route aktiv. Unterbrechungen
+behandelt der Client mit automatischem Wiederverbinden; lokale Projekte bleiben
+während Netzwerkausfällen bearbeitbar. Produktionsbuilds verlangen Clerk-Anmeldung,
+in der Entwicklung ist sie mit `VITE_REQUIRE_AUTH=true` zuschaltbar.
 
-`convex/schema.ts` definiert zunächst ein leeres Schema. `health.check` ist eine
+`convex/schema.ts` definiert die benutzerspezifischen Profile. `health.check` ist eine
 öffentliche, lesende Abfrage mit validierten Argumenten und Rückgabewerten; sie
 bestätigt die Verbindung zum bereitgestellten Backend. Es werden keine Projekte
-oder Benutzerdaten hochgeladen. Persistenz und Zugriffsschutz müssen gemeinsam
-mit dem jeweiligen Cloud-Feature ergänzt werden.
+hochgeladen. Profilinformationen werden für angemeldete Nutzer separat gespeichert.
+Projektpersistenz und Zugriffsschutz müssen mit dem jeweiligen Cloud-Feature ergänzt werden.
 
 Frontend-Abfragen importieren `api` aus `convex/_generated/api`; Datenmodelltypen
 kommen aus `convex/_generated/dataModel`. Generierte Dateien einchecken, aber nicht
@@ -84,3 +86,11 @@ manuell bearbeiten. `bun run convex:codegen` aktualisiert sie. `bun run typechec
 prüft auch das Backend. `bun run test` umfasst Backend-Tests mit `convex-test` sowie
 Konfigurations- und UI-Tests. Ein echter Verbindungstest ist
 `bunx convex run health:check '{}'` gegen das konfigurierte Dev-Deployment.
+
+## Desktop und Updates
+
+Native Dateidialoge, Drag-and-drop, Fensterzustand, Einzelinstanz und Schutz
+ungespeicherter Projekte sind integriert. „App & Updates“ ist im Projektmenü
+und im nativen App-Menü erreichbar. Signierte Updates aus einem privaten
+GitHub-Repository werden über authentifizierte Convex-Endpunkte ausgeliefert.
+Einrichtung, Secrets und Release-Ablauf: [Desktop-Releases](docs/desktop-releases.md).

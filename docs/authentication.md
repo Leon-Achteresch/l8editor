@@ -6,6 +6,11 @@ account management and sign out. Missing configuration blocks editor access.
 
 Local setup:
 
+Production builds always require sign-in. Development keeps direct studio
+access with a required Convex connection; set `VITE_REQUIRE_AUTH=true` to
+exercise Clerk locally. Private desktop updates require an authenticated
+release build; see [desktop-releases.md](desktop-releases.md).
+
 1. Copy `.env.example` to `.env.local` and fill in the Convex deployment URL and
    Clerk publishable key. Never add a Clerk secret key to Vite variables.
 2. Enable the Convex integration in Clerk → Configure → Developers → Integrations.

@@ -1,0 +1,23 @@
+import { message } from "@tauri-apps/plugin-dialog";
+import { z } from "zod";
+import { engineCall } from "@/editor/lib/engine";
+import { resolveFileCommand } from "./file-dialogs";
+
+const projectSafetySchema = z.object({ dirty: z.boolean(), path: z.string().nullable() });
+
+export async function protectUnsavedProject(action: string, allowDiscard = false) {
+  const project = projectSafetySchema.parse(await engineCall("project.summary"));
+  if (!project.dirty) return true;
+  const choice = await message(`Das Projekt enthält ungespeicherte Änderungen. Vor „${action}“ speichern?`, {
+    title: "Ungespeicherte Änderungen", kind: "warning",
+    buttons: allowDiscard ? { yes: "Speichern", no: "Verwerfen", cancel: "Abbrechen" } : { ok: "Speichern", cancel: "Abbrechen" },
+  });
+  if (allowDiscard && choice === "Verwerfen") return true;
+  if (!["Speichern", "Ok", "Yes"].includes(choice)) return false;
+  const params = await resolveFileCommand("file.save", {}, project.path);
+  if (!params) return false;
+  await engineCall("file.save", params);
+  const saved = projectSafetySchema.parse(await engineCall("project.summary"));
+  if (saved.dirty) throw new Error("Das Projekt konnte nicht vollständig gespeichert werden.");
+  return true;
+}

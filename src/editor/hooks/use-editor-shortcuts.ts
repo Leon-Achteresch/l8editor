@@ -1,6 +1,8 @@
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { editorOwnsKeyboard, toReactHotkey } from "../lib/shortcuts";
 import type { EditorShortcutsOptions } from "../types/shortcuts";
+import { isTauri } from "@tauri-apps/api/core";
+import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
 
 const PROPERTY_KEYS = { A: "anchor", P: "position", S: "scale", R: "rotation", T: "opacity", U: "animated", E: "effects" };
 
@@ -15,6 +17,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
     if (binding.command.startsWith("editor.")) { onRequest(binding); return; }
     const command = commands.find((item) => item.id === binding.command);
     if (!command?.enabled) return;
+    if (isTauri() && isFileDialogCommand(binding.command)) { void execute(binding.command, binding.params ?? {}); return; }
     if (binding.command.startsWith("view.") || binding.command.startsWith("app.") || /\bname[,}]|\bpath[,}]|\bpaths[,}]/.test(command.params) || ["file.open", "file.import", "file.saveAs", "layer.rename", "comp.settings", "time.set"].includes(binding.command) || (binding.command === "file.save" && !snapshot?.project.path)) {
       onRequest(binding);
       return;

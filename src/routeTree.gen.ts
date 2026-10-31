@@ -10,33 +10,43 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
+import { Route as SettingsDesktopRouteImport } from "./routes/settings.desktop";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
   path: "/",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SettingsDesktopRoute = SettingsDesktopRouteImport.update({
+  id: "/settings/desktop",
+  path: "/settings/desktop",
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/settings/desktop": typeof SettingsDesktopRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
+  "/settings/desktop": typeof SettingsDesktopRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
+  "/settings/desktop": typeof SettingsDesktopRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/";
+  fullPaths: "/" | "/settings/desktop";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/";
-  id: "__root__" | "/";
+  to: "/" | "/settings/desktop";
+  id: "__root__" | "/" | "/settings/desktop";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
+  SettingsDesktopRoute: typeof SettingsDesktopRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -48,11 +58,19 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof IndexRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/settings/desktop": {
+      id: "/settings/desktop";
+      path: "/settings/desktop";
+      fullPath: "/settings/desktop";
+      preLoaderRoute: typeof SettingsDesktopRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SettingsDesktopRoute: SettingsDesktopRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
