@@ -28,3 +28,11 @@
 .workspace-search nav button { text-align:left; }
 .workspace-search button:hover { background:var(--accent); }
 @media(max-width:600px) { .app-nav-rail { width:44px; padding:8px 4px; } .app-header .app-header-search { width:38%; } }
+.app-header-custom-controls { padding-right:150px; }
+.window-controls { position:absolute; inset:0 0 0 auto; display:flex; }
+.app-shell .window-controls button { display:flex; align-items:center; justify-content:center; width:46px; height:100%; padding:0; border:0; border-radius:0; background:transparent; color:var(--muted-foreground); }
+.app-shell .window-controls button:hover { background:var(--muted); color:var(--foreground); }
+.app-shell .window-controls button:last-child:hover { background:var(--destructive); color:white; }
+.app-header-custom-controls .app-header-search { max-width:calc(100% - 440px); }
+.app-header-custom-controls .app-settings { right:150px; }
+.window-action-error { position:absolute; top:46px; right:12px; padding:12px; border:1px solid var(--destructive); border-radius:6px; background:var(--popover); color:var(--popover-foreground); font-size:12px; }
