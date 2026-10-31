@@ -11,6 +11,9 @@ it("executes selected engine commands with parsed parameters and rejects invalid
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
   render(<CommandPanel commands={commands} busy={false} execute={execute} />);
+  expect(screen.getByRole("listbox")).toHaveProperty("value", "");
+  await user.type(screen.getByRole("textbox", { name: "Befehle suchen" }), "comp.new");
+  expect(screen.getByRole("listbox")).toHaveProperty("value", "");
   await user.selectOptions(screen.getByRole("listbox"), "comp.new");
   const input = screen.getByRole("textbox", { name: "Befehlsparameter" });
   await user.clear(input);
@@ -22,6 +25,10 @@ it("executes selected engine commands with parsed parameters and rejects invalid
   await user.click(screen.getByRole("button", { name: "Befehl ausführen" }));
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(execute).toHaveBeenCalledTimes(1);
+  await user.clear(screen.getByRole("textbox", { name: "Befehle suchen" }));
+  await user.type(screen.getByRole("textbox", { name: "Befehle suchen" }), "Undo");
+  expect(screen.getByRole("button", { name: "Befehl ausführen" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("listbox")).toHaveProperty("value", "");
   await user.selectOptions(screen.getByRole("listbox"), "edit.undo");
   expect(screen.getByRole("button", { name: "Befehl ausführen" }).hasAttribute("disabled")).toBe(true);
 });

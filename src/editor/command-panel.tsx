@@ -14,13 +14,14 @@ export function CommandPanel({ commands, busy, execute }: CommandPanelProps) {
   const [id, setId] = useState("");
   const [params, setParams] = useState("{}");
   const [error, setError] = useState<string | null>(null);
-  const selected = commands.find((command) => command.id === id);
   const matches = commands.filter((command) => `${command.id} ${command.label}`.toLowerCase().includes(filter.toLowerCase()));
+  const selected = matches.find((command) => command.id === id);
   return <m.section {...reveal} className="command-panel">
     <h2>Engine-Befehle <span>{commands.length}</span></h2>
     <p>Alle registrierten Befehle. UI-gebundene Aktionen können im Headless-Modus eine Fehlermeldung liefern.</p>
     <MotionInput aria-label="Befehle suchen" placeholder="Effekte, Keyframes, 3D, Export …" value={filter} onChange={(event) => setFilter(event.target.value)} />
-    <MotionSelect aria-label="Engine-Befehl" size={7} value={id} onChange={(event) => setId(event.target.value)}>
+    <MotionSelect aria-label="Engine-Befehl" size={7} value={selected?.id ?? ""} onChange={(event) => setId(event.target.value)}>
+      <option value="" disabled>Befehl auswählen</option>
       {matches.map((command) => <option key={command.id} value={command.id}>{command.enabled ? "" : "⦸ "}{command.label} · {command.id}</option>)}
     </MotionSelect>
     <code className="params-doc">{selected?.params || "Befehl auswählen"}</code>

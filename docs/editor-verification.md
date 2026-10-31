@@ -60,7 +60,7 @@ GPU-Pfade, Langzeitstabilität und alle ursprünglichen Codec-/Effektkombination
 wurden in diesem Schritt nicht vollständig geprüft. Der Funktionsumfang und
 die noch offenen grafischen Werkzeuge stehen in `engine-integration.md`.
 
-## Nachprüfung nach erfolgreicher Anmeldung
+## Zwischenstand: Hintergrundprüfung nach erfolgreicher Anmeldung
 
 Der angemeldete Editor wurde anschließend direkt über die native
 Bedienungshilfe geprüft (agent-desktop, Hintergrundsteuerung):
@@ -91,3 +91,56 @@ ausgeführten nativen Datei- und Exporttests bleiben davon getrennte Nachweise.
 Mehrere parallele Entwicklungsänderungen lösten während des Tests App-Neustarts
 und Hot Reloads aus. Das Demo blieb zuletzt in der 3D-Ansicht geöffnet; es wurde
 keine Projektdatei geschrieben und keine Konto-/Anmeldeeinstellung geändert.
+
+## Abgeschlossene Eingabe-, Datei- und Exportprüfung mit Computer Use
+
+Nach der Freigabe sichtbarer Maus-/Tastatureingaben wurden die Abläufe mit
+`cua_repl` durchgeführt. Damit Computer Use den Entwicklungsprozess auswählen
+konnte, wurde derselbe lokal gebaute Debug-Binärcode als temporäres, ad hoc
+signiertes macOS-App-Bundle unter `/tmp/l8-desktop-qa/L8 Editor.app` vorbereitet.
+Die Testoberfläche verwendete den laufenden lokalen Entwicklungsserver. Es
+wurden keine Anmeldedaten ausgelesen oder Sicherheitseinstellungen verändert.
+
+Erfolgreich unmittelbar in der Oberfläche geprüft:
+
+- Eigene Komposition `Desktop QA`, 320 × 180 Pixel, 30 fps, eine Sekunde Dauer.
+- Texteingabe `L8 QA` und Positionswerte über echte Tastatureingabe übernommen.
+- Positions-Keyframes bei 0 und 0,467 s gesetzt, Easy Ease angewendet und
+  `Bezier / Bezier` im Inspector bestätigt.
+- Zweiten Key gelöscht und per Undo mit Wert und Bezier-Interpolation restauriert.
+- Projekt nach `/tmp/l8-desktop-qa/desktop-qa.ecproj` gespeichert.
+- Positionswert anschließend von 40 auf 120 verändert; erneutes Öffnen der Datei
+  stellte den gespeicherten Wert 40 und beide Keyframes wieder her.
+- Export über die UI nach `/tmp/l8-desktop-qa/desktop-qa.mp4` ausgeführt.
+- Der externe Decoder `ffprobe -count_frames` bestätigte H.264, 320 × 180,
+  30/1 fps, 30 decodierbare Frames und genau 1,000000 s Dauer.
+- Exportierten Clip über die UI als Video-Footage importiert und gerendert.
+- Am Ende wieder die gespeicherte Projektdatei geöffnet; zusätzliche Testebenen
+  und Importversuche wurden nicht in die ursprüngliche Testdatei geschrieben.
+
+Gefundene und korrigierte Fehler:
+
+1. Befehls- und Effektlisten zeigten implizit den ersten Eintrag als ausgewählt,
+   während der React-Zustand leer blieb. Dadurch ließ sich der erste einzelne
+   Suchtreffer durch bloßes Anklicken nicht aktivieren. Ein expliziter leerer
+   Eintrag hält beide Zustände synchron. Nicht mehr sichtbare Befehle sind nicht
+   ausführbar. Die Regressionstests schlugen vor der Korrektur in beiden Panels
+   fehl und sind danach grün. Beide ersten Suchtreffer wurden anschließend per
+   Computer Use angeklickt und erfolgreich ausgeführt.
+2. Der Projektbereich erstellte Text immer bei [640,360]. In der kleinen
+   Testkomposition lag er damit außerhalb des Bildes. Die feste Vorgabe wurde
+   entfernt: Die Engine setzt die Position anhand der aktiven Komposition.
+   Eine neue Textebene zeigte im UI anschließend [160,90,0]. Diese kleine
+   Korrektur liegt in `src/editor/project-panel.tsx`, das parallel im Rahmen
+   eines noch offenen UI-Refaktors neu angelegt wurde. Der fremde Refaktor
+   wird deshalb nicht zusammen mit dem isolierten Auswahl-Fix committed.
+
+Nach den Codeänderungen erfolgreich: `bun run typecheck` und
+`bun run test src/editor` (18 Tests in neun Dateien). Die Rust-Engine wurde in
+diesem Schritt nicht verändert. Die Produktions-/Native-Gesamtprüfungen aus dem
+vorherigen Abschnitt wurden daher nicht ohne Anlass erneut ausgeführt.
+
+Diese Nachprüfung ersetzt die zuvor offenen Eingabe-, Speichern/Laden- und
+Exportnachweise für das beschriebene Testprojekt. Sie ist kein Nachweis für
+sämtliche Dateiformate, Audiopipelines, GPU-Pfade oder komplette professionelle
+Produktionsprojekte.

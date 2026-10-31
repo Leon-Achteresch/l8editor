@@ -23,6 +23,7 @@ export function EffectsPanel({ context }: EffectsPanelProps) {
       {effects.isError && <p role="alert">{effects.error.message}<MotionButton onClick={() => { void effects.refetch(); }}>Erneut laden</MotionButton></p>}
       {!effects.isLoading && !effects.isError && !visible.length && <p>Keine passenden Effekte.</p>}
       {visible.length > 0 && <MotionSelect aria-label="Effekt auswählen" size={5} value={selection?.id ?? ""} onChange={(event) => setSelected(event.target.value)}>
+        <option value="" disabled>Effekt auswählen</option>
         {visible.map((effect) => <option key={effect.id} value={effect.id}>{effect.name} · {effect.category}</option>)}
       </MotionSelect>}
       <MotionButton disabled={context.busy || !selection} onClick={() => { void context.execute("effect.apply", { comp: context.comp, layers: [context.layer], effect: selected }); }}>Effekt anwenden</MotionButton>

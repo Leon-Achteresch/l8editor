@@ -18,6 +18,8 @@ it("filters the effect registry and applies an effect to the explicit selected l
   render(<QueryClientProvider client={client}><EffectsPanel context={{ ...context, execute }} /></QueryClientProvider>);
   await user.type(screen.getByRole("textbox", { name: "Effekte suchen" }), "blur");
   expect(screen.queryByRole("option", { name: "Tint · Color" })).toBeNull();
+  expect(screen.getByRole("listbox", { name: "Effekt auswählen" })).toHaveProperty("value", "");
+  expect(screen.getByRole("button", { name: "Effekt anwenden" }).hasAttribute("disabled")).toBe(true);
   await user.selectOptions(screen.getByRole("listbox", { name: "Effekt auswählen" }), "ec.blur.gaussian");
   await user.click(screen.getByRole("button", { name: "Effekt anwenden" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("effect.apply", { comp: 1, layers: [2], effect: "ec.blur.gaussian" });
