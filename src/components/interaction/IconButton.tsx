@@ -12,7 +12,7 @@ export function IconButton({
           <span aria-hidden="true" className="inline-flex">{icon}</span>
         </Button>
       </TooltipTrigger>
-      <TooltipContent side={tooltipSide} sideOffset={6} className="flex-col items-start gap-0.5">
+      <TooltipContent side={tooltipSide} sideOffset={8} className="studio-tooltip flex-col items-start gap-1">
         <strong className="font-semibold">{title}</strong>
         {tooltip !== title && <span>{tooltip}</span>}
       </TooltipContent>

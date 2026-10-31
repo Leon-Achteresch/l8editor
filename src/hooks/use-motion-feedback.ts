@@ -3,18 +3,18 @@ import type { MotionProps } from "motion/react";
 
 export function useMotionFeedback() {
   const reducedMotion = useReducedMotion();
-  const duration = reducedMotion ? 0 : 0.16;
+  const duration = reducedMotion ? 0 : 0.18;
   const reveal = {
-    initial: reducedMotion ? false : { opacity: 0, y: 6 },
-    animate: { opacity: 1, y: 0 },
-    exit: { opacity: 0, y: reducedMotion ? 0 : -4 },
+    initial: reducedMotion ? false : { opacity: 0 },
+    animate: { opacity: 1 },
+    exit: { opacity: 0 },
     transition: { duration, ease: "easeOut" },
   } satisfies MotionProps;
   return {
     reveal,
     duration,
     reducedMotion,
-    hover: reducedMotion ? undefined : { filter: "brightness(1.08)" },
-    press: reducedMotion ? undefined : { filter: "brightness(0.92)" },
+    feedbackDuration: reducedMotion ? 0 : 0.12,
+    press: reducedMotion ? undefined : { opacity: 0.8 },
   };
 }
