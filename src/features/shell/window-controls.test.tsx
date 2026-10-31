@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { WindowControls } from "./window-controls";
-import { usesCustomWindowControls } from "./lib/window-platform";
+import { usesCustomWindowControls, usesMacWindowHeader } from "./lib/window-platform";
 
 const actions = vi.hoisted(() => ({ minimize: vi.fn(), toggleMaximize: vi.fn(), close: vi.fn() }));
 const runtime = vi.hoisted(() => ({ desktop: true }));
@@ -13,8 +13,10 @@ beforeEach(() => { vi.resetAllMocks(); runtime.desktop = true; });
 it.each(["Win32", "Linux x86_64", "MacIntel"])("shows custom controls only on desktop Windows and Linux: %s", (platform) => {
   vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
   expect(usesCustomWindowControls()).toBe(platform !== "MacIntel");
+  expect(usesMacWindowHeader()).toBe(platform === "MacIntel");
   runtime.desktop = false;
   expect(usesCustomWindowControls()).toBe(false);
+  expect(usesMacWindowHeader()).toBe(false);
   vi.restoreAllMocks();
 });
 

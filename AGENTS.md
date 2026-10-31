@@ -54,6 +54,8 @@ anpassen; keine ungefragten umfassenden Refactorings.
 - Memoisierung nur bei begründetem Bedarf einsetzen.
 - Semantisches HTML, zugängliche Beschriftungen und Tastaturbedienung beachten.
 - Vorhandene UI-Bausteine, Design-Tokens und Styling-Konventionen verwenden.
+- Vor neuen UI-Komponenten gezielt nach vorhandenen Komponenten suchen und diese
+  wiederverwenden, insbesondere die bestehende CommandPalette für Befehlssuchen.
 
 ## Design und UI-Texte
 

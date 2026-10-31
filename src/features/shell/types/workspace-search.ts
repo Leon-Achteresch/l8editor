@@ -1,3 +1,4 @@
 export interface WorkspaceSearchProps {
-  onClose: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }

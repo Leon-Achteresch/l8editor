@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AppShell } from "./app-shell";
@@ -19,12 +19,24 @@ it("navigates to editor panels and exposes appearance settings", async () => {
 
 it("filters workspace search results and handles empty results", async () => {
   const user = userEvent.setup();
-  Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value: function (this: HTMLDialogElement) { this.open = true; } });
+  Element.prototype.scrollIntoView = vi.fn();
   render(<AppShell>Editor</AppShell>);
   await user.click(screen.getByRole("button", { name: "Arbeitsbereich durchsuchen …" }));
-  await user.type(screen.getByRole("textbox", { name: "Arbeitsbereich durchsuchen" }), "xyz");
-  expect(screen.getByRole("status").textContent).toContain("Keine passenden Bereiche");
-  await user.click(screen.getByRole("button", { name: "Suche schließen" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  await user.type(screen.getByRole("combobox"), "xyz");
+  expect(screen.getByText("Keine passenden Bereiche gefunden.").textContent).toContain("Keine passenden Bereiche");
+  await user.click(screen.getByRole("button", { name: "Close command palette" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+});
+
+it("opens the existing command palette with Ctrl+K and navigates with the keyboard", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const user = userEvent.setup();
+  render(<AppShell><section className="project-panel" aria-label="Projektinhalt">Medien</section></AppShell>);
+  await user.keyboard("{Control>}k{/Control}");
+  expect(await screen.findByRole("dialog", { name: "Command palette" })).toBeTruthy();
+  await user.click(screen.getByRole("combobox"));
+  await user.type(screen.getByRole("combobox"), "Projekt");
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(document.activeElement).toBe(screen.getByRole("region", { name: "Projektinhalt" }));
 });

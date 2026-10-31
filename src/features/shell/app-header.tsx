@@ -6,17 +6,18 @@ import { Search, Settings } from "lucide-react";
 import { useState } from "react";
 import { uiPreferencesSchema, useUiStore } from "@/stores/ui-store";
 import { WindowControls } from "./window-controls";
-import { usesCustomWindowControls } from "./lib/window-platform";
+import { usesMacWindowHeader, usesCustomWindowControls } from "./lib/window-platform";
 import { WorkspaceSearch } from "./workspace-search";
 
 export function AppHeader() {
+  const macHeader = usesMacWindowHeader();
   const customControls = usesCustomWindowControls();
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const theme = useUiStore((state) => state.theme);
   const setTheme = useUiStore((state) => state.setTheme);
 
-  return <header className={`app-header${customControls ? " app-header-custom-controls" : ""}`} data-tauri-drag-region>
+  return <header className={`app-header${customControls ? " app-header-custom-controls" : ""}${macHeader ? " app-header-mac" : ""}`} data-tauri-drag-region>
     <a className="app-header-brand" href="#/" aria-label="l8 editor"><BrandLogo compact /></a>
     <MotionButton className="app-header-search" onClick={() => setSearchOpen(true)} aria-haspopup="dialog">
       <Search size={14} strokeWidth={1.75} /><span>Arbeitsbereich durchsuchen …</span>
@@ -30,6 +31,6 @@ export function AppHeader() {
       </div>
     </nav>
     {customControls && <WindowControls />}
-    {searchOpen && <WorkspaceSearch onClose={() => setSearchOpen(false)} />}
+    <WorkspaceSearch open={searchOpen} onOpenChange={setSearchOpen} />
   </header>;
 }

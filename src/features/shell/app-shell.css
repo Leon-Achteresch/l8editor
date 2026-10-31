@@ -19,14 +19,6 @@
 .app-settings { position:absolute; right:12px; top:40px; width:210px; padding:16px; background:var(--popover); color:var(--popover-foreground); border:1px solid var(--border); border-radius:8px; box-shadow:0 8px 24px #0002; }
 .app-settings label { display:flex; flex-direction:column; gap:8px; font-size:12px; }
 .app-settings select { background:var(--background); color:var(--foreground); border:1px solid var(--border); font-size:12px; padding:6px; }
-.workspace-search { position:fixed; inset:15vh 0 auto; margin:0 auto; width:min(480px,calc(100vw - 32px)); padding:16px; border:1px solid var(--border); border-radius:12px; color:var(--popover-foreground); background:var(--popover); box-shadow:0 20px 60px #0004; }
-.workspace-search::backdrop { background:#0006; }
-.workspace-search-close { text-align:right; margin-bottom:12px; }
-.workspace-search input { width:100%; background:var(--background); color:var(--foreground); border:1px solid var(--border); }
-.workspace-search button { background:transparent; color:inherit; border:0; font-size:12px; }
-.workspace-search nav { display:flex; flex-direction:column; margin-top:12px; }
-.workspace-search nav button { text-align:left; }
-.workspace-search button:hover { background:var(--accent); }
 @media(max-width:600px) { .app-nav-rail { width:44px; padding:8px 4px; } .app-header .app-header-search { width:38%; } }
 .app-header-custom-controls { padding-right:150px; }
 .window-controls { position:absolute; inset:0 0 0 auto; display:flex; }
@@ -36,3 +28,5 @@
 .app-header-custom-controls .app-header-search { max-width:calc(100% - 440px); }
 .app-header-custom-controls .app-settings { right:150px; }
 .window-action-error { position:absolute; top:46px; right:12px; padding:12px; border:1px solid var(--destructive); border-radius:6px; background:var(--popover); color:var(--popover-foreground); font-size:12px; }
+
+.app-header-mac { padding-left:72px; }
