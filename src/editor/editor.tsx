@@ -1,3 +1,13 @@
+import { useState } from "react";
+import { Play, Square } from "lucide-react";
+import { IconButton } from "@/components/interaction/IconButton";
+import { CommandPalette } from "@/components/motion/command-palette";
+import { useEditorShortcuts } from "./hooks/use-editor-shortcuts";
+import { usePlayback } from "./hooks/use-playback";
+import { activateViewerShortcut } from "./lib/viewer-shortcut-actions";
+import { filterProperties } from "./lib/filter-properties";
+import { ShortcutDialog } from "./shortcut-dialog";
+import type { ShortcutBinding } from "./types/shortcuts";
 import { AnimatePresence, m } from "motion/react";
 import { AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { MotionButton } from "@/components/interaction/MotionButton";
@@ -18,7 +28,18 @@ import "../brand/editor-theme.css";
 
 export function Editor() {
   const { reveal } = useMotionFeedback();
-  const { snapshot, commands, frame, busy, error, result, execute } = useEditor();
+  const { snapshot, commands, bindings, frame, busy, error, result, execute } = useEditor();
+  const [request, setRequest] = useState<ShortcutBinding | null>(null);
+  const [shortcutListOpen, setShortcutListOpen] = useState(false);
+  const [propertyFilter, setPropertyFilter] = useState("");
+  const { playing, playbackError, togglePlayback } = usePlayback({ snapshot, busy, execute });
+  const requestShortcut = (binding: ShortcutBinding) => {
+    if (activateViewerShortcut(binding.command)) return;
+    if (["app.keyboardShortcuts", "app.commandPalette"].includes(binding.command)) setShortcutListOpen(true);
+    else if (binding.command === "app.find") focusWorkspaceSection(".project-panel input");
+    else setRequest(binding);
+  };
+  const runShortcut = useEditorShortcuts({ snapshot, commands, bindings, busy, execute, onPlayback: togglePlayback, onRequest: requestShortcut, onReveal: (filter) => { setPropertyFilter((current) => current === filter ? "" : filter); focusWorkspaceSection(".property-panel"); } });
   const comp = snapshot?.comp;
   const active = Boolean(comp);
   const selectedLayer = comp?.layers.find((layer) => layer.id === snapshot?.project.selectedLayers[0]);
@@ -32,15 +53,18 @@ export function Editor() {
   return <div className="editor" aria-busy={busy}>
     <EditorToolbar name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"} busy={busy} active={active}
       canUndo={commands.some((command) => command.id === "edit.undo" && command.enabled)} canRedo={commands.some((command) => command.id === "edit.redo" && command.enabled)}
-      onCreate={create} onDemo={demo} onUndo={() => action("edit.undo")} onRedo={() => action("edit.redo")} onExport={() => focusWorkspaceSection(".export-panel")} />
+      onShortcuts={() => setShortcutListOpen(true)} onCreate={create} onDemo={demo} onUndo={() => action("edit.undo")} onRedo={() => action("edit.redo")} onExport={() => focusWorkspaceSection(".export-panel")} />
+    <CommandPalette shortcut="?" open={shortcutListOpen} onOpenChange={setShortcutListOpen} placeholder="Tastaturbefehle suchen ..." items={bindings.map((binding) => ({ id: binding.key, label: binding.label, hint: binding.keys.join(" / "), group: binding.scope, keywords: [binding.command, ...binding.keys], onSelect: () => runShortcut(binding) }))} />
+    {request && <ShortcutDialog key={request.key} binding={request} busy={busy} execute={execute} onClose={() => setRequest(null)} />}
+    {playbackError && <p role="alert" className="editor-error">{playbackError}</p>}
     <AnimatePresence initial={false}>{error && <m.div {...reveal} key="engine-error" role="alert" className="editor-error"><AlertCircle size={16} aria-hidden="true" /><span>{error}</span></m.div>}</AnimatePresence>
     <div className="editor-workspace">
       <ProjectPanel project={snapshot?.project ?? null} active={active} busy={busy} execute={execute} />
       <section className="composition-panel">
         <CompositionViewer comp={comp ?? null} frame={frame} busy={busy} onCreate={create} onDemo={demo} />
-        <div className="transport"><span className="transport-label">Frame</span><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.previousFrame")}><ChevronLeft size={13} aria-hidden="true" />Zurück</MotionButton><output>{(snapshot?.project.time || 0).toFixed(3)}<span>s</span></output><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.nextFrame")}>Weiter<ChevronRight size={13} aria-hidden="true" /></MotionButton><span className="preview-quality">Vorschau · 960 px</span></div>
+        <div className="transport"><span className="transport-label">Frame</span><IconButton icon={playing ? <Square size={13} /> : <Play size={13} />} title={playing ? "Vorschau stoppen" : "Vorschau starten"} tooltip="Leertaste: Wiedergabe starten / stoppen" disabled={!active || (busy && !playing)} onClick={() => togglePlayback()} /><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.previousFrame")}><ChevronLeft size={13} aria-hidden="true" />Zurück</MotionButton><output>{(snapshot?.project.time || 0).toFixed(3)}<span>s</span></output><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.nextFrame")}>Weiter<ChevronRight size={13} aria-hidden="true" /></MotionButton><span className="preview-quality">Vorschau · 960 px</span></div>
       </section>
-      <aside className="inspector"><PropertyPanel tree={snapshot?.layer?.properties ?? null} context={propertyContext} name={selectedLayer?.name} />
+      <aside className="inspector"><PropertyPanel tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)} context={propertyContext} name={selectedLayer?.name} expanded={Boolean(propertyFilter)} />
         <EffectsPanel context={propertyContext} />
         <MotionDisclosure className="advanced-commands" title="Engine-Befehle"><CommandPanel commands={commands} busy={busy} execute={execute} /></MotionDisclosure>
         <MotionDisclosure title="Letzte Antwort"><pre>{JSON.stringify(result, null, 2)}</pre></MotionDisclosure>

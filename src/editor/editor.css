@@ -199,3 +199,8 @@
 .timeline-layers > button[data-layer-type=Text] .track i { background: var(--l8-danger); border-color: var(--l8-danger); }
 .timeline-layers > button[data-layer-type=Composition] .track i { background: var(--l8-warning); border-color: var(--l8-warning); }
 .timeline-layers > button[data-layer-type=Null] .track i { background: var(--l8-success); border-color: var(--l8-success); }
+.shortcut-dialog { width: min(480px, calc(100vw - 32px)); margin: auto; padding: 24px; border: 1px solid var(--l8-border); border-radius: var(--l8-radius-control); background: var(--l8-panel); color: var(--l8-text); }
+.shortcut-dialog::backdrop { background: var(--l8-overlay); }
+.shortcut-dialog h2 { margin-bottom: 20px; }
+.shortcut-dialog label { display: grid; gap: 8px; font-size: 12px; }
+.shortcut-dialog .button-row { margin-top: 20px; }

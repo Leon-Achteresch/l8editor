@@ -12,6 +12,7 @@ it("does not display the old composition image when rendering a new composition 
       project: { path: null, dirty: false, time: 0, selectedLayers: [], items: [] }, layer: null,
       comp: { id: current, name: `Comp ${current}`, width: 64, height: 36, duration: 5, frameRate: 30, layers: [] },
     };
+    if (command === "shortcuts.list") return { preset: "Default", commands: [] };
     if (command === "command.list") return [];
     if (command === "comp.new") { current = 2; return {}; }
     if (command === "l8.frame") {

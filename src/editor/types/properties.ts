@@ -39,6 +39,7 @@ export interface PropertyContext {
 }
 
 export interface PropertyGroupProps {
+  expanded?: boolean;
   group: PropertyGroup;
   context: PropertyContext;
 }
@@ -51,6 +52,7 @@ export interface PropertyFieldProps {
 export type KeyframeStripProps = PropertyFieldProps;
 
 export interface PropertyPanelProps {
+  expanded?: boolean;
   tree: PropertyGroup | null;
   context: PropertyContext | null;
   name?: string;
