@@ -24,6 +24,7 @@ it("renders the index route, applies preferences, and recovers from unknown rout
   render(<AppProviders queryClient={client}><RouterProvider router={router} /></AppProviders>);
   expect(await screen.findByRole("button", { name: "+ Komposition" })).toBeTruthy();
   expect(router.options.context?.queryClient).toBe(client);
+  await user.click(screen.getByRole("button", { name: "Einstellungen" }));
   await user.selectOptions(screen.getByRole("combobox", { name: "Appearance" }), "dark");
   expect(document.documentElement.dataset.theme).toBe("dark");
 

@@ -1,7 +1,8 @@
 import { BackendIndicator } from "@/convex/backend-indicator";
 import { Outlet } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect } from "react";
-import { uiPreferencesSchema, useUiStore } from "@/stores/ui-store";
+import { AppShell } from "@/features/shell/app-shell";
+import { useUiStore } from "@/stores/ui-store";
 
 const Devtools = import.meta.env.DEV
   ? lazy(() => import("@/components/devtools"))
@@ -9,7 +10,6 @@ const Devtools = import.meta.env.DEV
 
 function App() {
   const theme = useUiStore((state) => state.theme);
-  const setTheme = useUiStore((state) => state.setTheme);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -23,19 +23,13 @@ function App() {
   }, [theme]);
 
   return (
-    <main>
+    <AppShell>
       <Outlet />
       <BackendIndicator />
-      <label className="editor-theme">
-        Appearance
-        <select aria-label="Appearance" value={theme} onChange={(event) => setTheme(uiPreferencesSchema.shape.theme.parse(event.currentTarget.value))}>
-          <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-        </select>
-      </label>
       <Suspense fallback={null}>
         <Devtools />
       </Suspense>
-    </main>
+    </AppShell>
   );
 }
 
