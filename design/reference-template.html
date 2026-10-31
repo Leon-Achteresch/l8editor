@@ -6,7 +6,7 @@
   -->
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>l8 editor — Studio System</title>
+  <title>l8 editor — Console System</title>
   <style>
     @font-face { font-family: 'Geist Variable'; font-style: normal; font-weight: 100 900; src: url(data:font/woff2;base64,{{FONT}}) format('woff2'); font-display: swap; }
     {{TOKENS}}
@@ -14,127 +14,174 @@
     {{REFERENCE_CSS}}
   </style>
 </head>
-<body>
-<main id="studio-system" class="dark">
-  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
-    <symbol id="ds-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
-    <symbol id="ds-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3V7Z"/></symbol>
-    <symbol id="ds-play" viewBox="0 0 24 24"><path d="m8 4 12 8-12 8V4Z"/></symbol>
-    <symbol id="ds-sliders" viewBox="0 0 24 24"><path d="M4 4v5m0 6v5M12 4v10m0 6v0M20 4v1m0 6v9M1 9h6m2 5h6m2-9h6"/></symbol>
-    <symbol id="ds-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3M12 4v16m-4 0h8"/></symbol>
-    <symbol id="ds-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
-    <symbol id="ds-arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
-    <symbol id="ds-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
-    <symbol id="ds-command" viewBox="0 0 24 24"><path d="M8 8V5a3 3 0 1 0-3 3h14a3 3 0 1 0-3-3v14a3 3 0 1 0 3-3H5a3 3 0 1 0 3 3V8Z"/></symbol>
-    <symbol id="ds-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-  </defs></svg>
-  <section class="ds-section">
-    <div class="ds-top">
-      <div class="ds-identity">{{LOGO}}<span>editor <small>STUDIO SYSTEM / 01</small></span></div>
-      <div class="ds-theme" role="group" aria-label="Erscheinungsbild">
-        <button data-studio-control="button" data-variant="ghost" id="theme-toggle" type="button" aria-pressed="true">Hell anzeigen ↗</button>
-      </div>
+<body class="dark" id="ds-body">
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <symbol id="ds-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="ds-film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4"/></symbol>
+  <symbol id="ds-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3M12 4v16m-4 0h8"/></symbol>
+  <symbol id="ds-square" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></symbol>
+  <symbol id="ds-shapes" viewBox="0 0 24 24"><path d="M8.3 10a.7.7 0 0 1-.6-1L11.4 3a.7.7 0 0 1 1.2 0L16.3 9a.7.7 0 0 1-.6 1Z"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/></symbol>
+  <symbol id="ds-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="ds-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="ds-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="ds-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+  <symbol id="ds-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="ds-sparkle" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.5 2.5M15.2 15.2l2.5 2.5M6.3 17.7l2.5-2.5M15.2 8.8l2.5-2.5"/></symbol>
+</defs></svg>
+<main id="console-system">
+  <header class="ds-top">
+    <div class="ds-identity">{{LOGO}}<span>Console System <small>v2 · 2026</small></span></div>
+    <div data-studio-control="segmented" role="group" aria-label="Erscheinungsbild">
+      <button type="button" data-theme-choice="dark" aria-pressed="true">Dunkel</button>
+      <button type="button" data-theme-choice="light" aria-pressed="false">Hell</button>
     </div>
-    <div class="ds-intro">
-      <div><span class="ds-eyebrow">Eine klare visuelle Sprache.</span><h1>Ruhe im System.<br /><em>Raum für Ideen.</em></h1></div>
-      <div><p>Ein präziser Arbeitsbereich für Motion Design. Neutrale Materialien, klare Hierarchie und Details, die sich wie aus einem Guss anfühlen.</p><p class="ds-tagline">Foundations · Komponenten · Zustände · Anwendung</p></div>
-    </div>
-    <nav class="ds-index" aria-label="Designsystem-Kapitel"><a href="#experience">01 / Erlebnis</a><a href="#color">02 / Farbe</a><a href="#type">03 / Typografie</a><a href="#components">04 / Komponenten</a><a href="#geometry">05 / Material</a><a href="#rules">06 / Regeln</a></nav>
+  </header>
+
+  <section class="ds-hero">
+    <span class="ds-eyebrow">Plate · Well · Key</span>
+    <h1>Tiefe statt Dekoration.</h1>
+    <p>Drei Materialebenen ordnen jede Oberfläche. Plates tragen, Wells nehmen Inhalte auf, Keys reagieren auf Eingaben. Farbe markiert nur Auswahl, Status und Ebenentypen.</p>
+    <nav class="ds-index" aria-label="Kapitel"><a href="#application">Anwendung</a><a href="#material">Material</a><a href="#color">Farbe</a><a href="#type">Typografie</a><a href="#components">Komponenten</a><a href="#pattern">Muster</a><a href="#rules">Regeln</a></nav>
   </section>
 
-  <section class="ds-section" id="experience">
-    <div class="ds-section-head"><h2><span>01</span>Das System in Anwendung.</h2><p>Der echte React-Editor, mit Beispieldaten gerendert. Die AppShell und ihre Rundungen bleiben erhalten.</p></div>
-    <img class="ds-editor-image" id="editor-preview" src="{{EDITOR_DARK}}" data-light="{{EDITOR_LIGHT}}" alt="l8 Editor mit Projektbereich, Kompositionsvorschau, Timeline und Inspector im neuen Designsystem" width="1440" height="1000" />
-    <div class="ds-caption"><span>Form Studies / 008 · Beispieldaten</span><span>Hell und Dunkel über den Schalter oben vergleichen.</span></div>
+  <section class="ds-section" id="application">
+    <div class="ds-head"><h2>Anwendung</h2><p>Der echte React-Editor mit Beispieldaten. Die AppShell bleibt unverändert.</p></div>
+    <img class="ds-shot" id="editor-preview" src="{{EDITOR_DARK}}" data-dark="{{EDITOR_DARK}}" data-light="{{EDITOR_LIGHT}}" alt="l8 Editor im Console System: Projekt, Viewer, Timeline und Inspector mit Tabs" width="1440" height="960" />
     <div class="ds-principles">
-      <div><h3>01 / Klarer Schwerpunkt</h3><p>Die Komposition bekommt Raum. Werkzeuge sind kompakt und logisch gruppiert.</p></div>
-      <div><h3>02 / Material statt Dekoration</h3><p>Feine Konturen und abgestufte Flächen. Schatten zeigen ausschließlich echte Ebenen.</p></div>
-      <div><h3>03 / Ausdruck durch Zurückhaltung</h3><p>Neutrale Hauptaktionen. Violett markiert Auswahl, aktive Werte und Tastaturfokus.</p></div>
+      <article><span data-studio-tile><svg class="ds-icon"><use href="#ds-layers"/></svg></span><h3>Drei Materialebenen</h3><p>Viewer, Spuren und Werte liegen vertieft im Well. Bedienelemente sind erhaben. Schatten zeigen nur echte Tiefe.</p></article>
+      <article><span data-studio-tile><svg class="ds-icon"><use href="#ds-sparkle"/></svg></span><h3>Eine helle Hauptaktion</h3><p>Pro Kontext genau eine Pill mit Glanzverlauf. Alle anderen Aktionen bleiben neutral oder ghost.</p></article>
+      <article><span data-studio-tile><svg class="ds-icon"><use href="#ds-film"/></svg></span><h3>Farbe mit Bedeutung</h3><p>Violett für Auswahl, Fokus und Playhead. Label-Farben für Ebenentypen. Status immer mit Punkt und Text.</p></article>
+    </div>
+  </section>
+
+  <section class="ds-section" id="material">
+    <div class="ds-head"><h2>Material</h2><p>Jede Fläche hat genau eine Rolle. Werte wechseln mit dem Erscheinungsbild.</p></div>
+    <div class="ds-stack" aria-label="Materialebenen ineinander">
+      <div class="ds-stack-ground"><span class="ds-stack-label">ground</span>
+        <div class="ds-stack-plate"><span class="ds-stack-label">plate</span>
+          <div class="ds-stack-well"><span class="ds-stack-label">well</span>
+            <div class="ds-row"><button type="button" data-studio-control="button">Key</button><div data-studio-control="segmented" role="group" aria-label="Beispiel"><button type="button" aria-pressed="true">Raised</button><button type="button" aria-pressed="false">Segment</button></div><button type="button" data-studio-control="button" data-variant="primary">Primary</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ds-swatches">
+      <div class="ds-swatch" data-token="--l8-ground"><i style="--swatch:var(--l8-ground)"></i><strong>Ground</strong><code>--l8-ground</code><output></output></div>
+      <div class="ds-swatch" data-token="--l8-plate"><i style="--swatch:var(--l8-plate)"></i><strong>Plate</strong><code>--l8-plate</code><output></output></div>
+      <div class="ds-swatch" data-token="--l8-well"><i style="--swatch:var(--l8-well)"></i><strong>Well</strong><code>--l8-well</code><output></output></div>
+      <div class="ds-swatch" data-token="--l8-stage"><i style="--swatch:var(--l8-stage)"></i><strong>Stage</strong><code>--l8-stage</code><output></output></div>
+      <div class="ds-swatch" data-token="--l8-key"><i style="--swatch:var(--l8-key)"></i><strong>Key</strong><code>--l8-key</code><output></output></div>
+      <div class="ds-swatch" data-token="--l8-raised"><i style="--swatch:var(--l8-raised)"></i><strong>Raised</strong><code>--l8-raised</code><output></output></div>
+      <div class="ds-swatch" data-token="--l8-float"><i style="--swatch:var(--l8-float)"></i><strong>Float</strong><code>--l8-float</code><output></output></div>
     </div>
   </section>
 
   <section class="ds-section" id="color">
-    <div class="ds-section-head"><h2><span>02</span>Farbe hat eine Aufgabe.</h2><p>Semantische Rollen bleiben gleich. Ihr Farbwert passt sich dem Erscheinungsbild an.</p></div>
-    <div class="ds-swatches">
-      <div class="ds-swatch" data-token="--l8-canvas"><div class="ds-swatch-sample" style="--swatch:var(--l8-canvas)"></div><h3>Canvas</h3><code>--l8-canvas</code><output></output></div>
-      <div class="ds-swatch" data-token="--l8-panel"><div class="ds-swatch-sample" style="--swatch:var(--l8-panel)"></div><h3>Panel</h3><code>--l8-panel</code><output></output></div>
-      <div class="ds-swatch" data-token="--l8-elevated"><div class="ds-swatch-sample" style="--swatch:var(--l8-elevated)"></div><h3>Elevated</h3><code>--l8-elevated</code><output></output></div>
-      <div class="ds-swatch" data-token="--l8-text"><div class="ds-swatch-sample" style="--swatch:var(--l8-text)"></div><h3>Text</h3><code>--l8-text</code><output></output></div>
-      <div class="ds-swatch" data-token="--l8-accent"><div class="ds-swatch-sample" style="--swatch:var(--l8-accent)"></div><h3>Accent</h3><code>--l8-accent</code><output></output></div>
-      <div class="ds-swatch" data-token="--l8-action"><div class="ds-swatch-sample" style="--swatch:var(--l8-action)"></div><h3>Action</h3><code>--l8-action</code><output></output></div>
+    <div class="ds-head"><h2>Farbe</h2><p>Drei Textstufen, ein Akzent, vier Status, sieben Labels.</p></div>
+    <div class="ds-color-grid">
+      <div class="ds-ink"><p style="color:var(--l8-ink)">Ink · Inhalte und Werte</p><p style="color:var(--l8-ink-2)">Ink 2 · Beschriftungen</p><p style="color:var(--l8-ink-3)">Ink 3 · Metadaten und Hinweise</p><p style="color:var(--l8-accent)">Accent · Auswahl, Fokus, Playhead</p></div>
+      <div>
+        <div class="ds-row"><span data-studio-badge="success">Gespeichert</span><span data-studio-badge="warning">Änderungen offen</span><span data-studio-badge="danger">Export fehlgeschlagen</span><span data-studio-badge="accent">Ausgewählt</span><span data-studio-badge="neutral">Entwurf</span></div>
+        <div class="ds-labels">
+          <span style="--label:var(--l8-label-violet)">Form</span><span style="--label:var(--l8-label-coral)">Text</span><span style="--label:var(--l8-label-teal)">Null</span><span style="--label:var(--l8-label-amber)">Komposition</span><span style="--label:var(--l8-label-blue)">Footage</span><span style="--label:var(--l8-label-rose)">Kamera · Licht</span><span style="--label:var(--l8-label-slate)">Fläche</span>
+        </div>
+        <div class="ds-contrast"><span>Ink 3 auf Plate</span><strong id="contrast-value">—</strong><span data-studio-badge="success" id="contrast-result">Wird geprüft</span></div>
+      </div>
     </div>
-    <div class="ds-state-colors"><span class="ds-badge success"><i></i>Gespeichert</span><span class="ds-badge warning"><i></i>Änderungen offen</span><span class="ds-badge danger"><i></i>Export fehlgeschlagen</span><span class="ds-badge accent"><i></i>Ausgewählt</span><span class="ds-badge">Entwurf</span></div>
-    <p class="ds-note">Farbe ergänzt immer eine Beschriftung oder Form. Erfolg, Warnung und Fehler sind eigene Rollen. Der Akzent wird weder für Fließtext noch als pauschale Hover-Farbe verwendet.</p>
-    <div class="ds-contrast"><span>Kontrast auf Panel</span><strong id="contrast-value">—</strong><span id="contrast-detail">Sekundärtext / Panel · Ziel ≥ 4,5 : 1</span><span class="ds-badge success" id="contrast-result">Wird geprüft</span></div>
   </section>
 
   <section class="ds-section" id="type">
-    <div class="ds-section-head"><h2><span>03</span>Eine Schrift. Klare Rollen.</h2><p>Geist Variable für Oberfläche und Inhalte. Monospace ausschließlich für Zeit, Werte und technische Daten.</p></div>
-    <div class="ds-type-grid">
-      <div><div class="ds-type-display">Aa</div><div class="ds-type-meta"><span>Geist Variable</span><span>400 / 500 / 550</span></div><p class="ds-note">Ruhige Gewichte, kurze Zeilen, optisch abgestimmte Abstände. Tabellarische Ziffern halten Werte beim Bearbeiten stabil.</p></div>
-      <table class="ds-table"><thead><tr><th>Rolle</th><th>Anwendung</th><th>Größe / Gewicht</th></tr></thead><tbody>
-        <tr><td style="font-size:28px;font-weight:500;letter-spacing:-.04em">Ein neuer Frame.</td><td>Titel / Leerzustand</td><td>28 / 500</td></tr>
-        <tr><td style="font-size:20px;font-weight:500;letter-spacing:-.035em">Komposition</td><td>Dialogtitel</td><td>20 / 500</td></tr>
-        <tr><td style="font-size:15px;font-weight:550">Arbeitsbereich</td><td>Abschnitt</td><td>15 / 550</td></tr>
-        <tr><td style="font-size:13px">Bewegung gestalten</td><td>Fließtext</td><td>13 / 400</td></tr>
-        <tr><td style="font-size:12px;font-weight:550">Eigenschaften</td><td>UI / Paneltitel</td><td>12 / 550</td></tr>
-        <tr><td style="font-size:11px;color:var(--l8-muted)">1280 × 720 · 30 fps</td><td>Metadaten</td><td>11 / 400</td></tr>
-      </tbody></table>
-    </div>
+    <div class="ds-head"><h2>Typografie</h2><p>Geist für die Oberfläche. Monospace nur für Zeit, Werte und Technik.</p></div>
+    <table class="ds-table"><tbody>
+      <tr><td style="font-size:40px;font-weight:600;letter-spacing:-.04em">Tiefe statt Dekoration.</td><td>Display</td><td>clamp 36–64 / 600</td></tr>
+      <tr><td style="font-size:28px;font-weight:600;letter-spacing:-.035em">Alles beginnt mit einem Frame.</td><td>Leerzustand</td><td>28 / 600</td></tr>
+      <tr><td style="font-size:20px;font-weight:600;letter-spacing:-.025em">Lizenzen und Quellen</td><td>Dialog</td><td>20 / 600</td></tr>
+      <tr><td style="font-size:13px;font-weight:600">Orbital form</td><td>Abschnitt</td><td>13 / 600</td></tr>
+      <tr><td style="font-size:12px;font-weight:600">Projekt</td><td>Paneltitel</td><td>12 / 600</td></tr>
+      <tr><td style="font-size:12px">Werte bei 1.600 s</td><td>Oberfläche</td><td>12 / 400</td></tr>
+      <tr><td style="font-size:11px;color:var(--l8-ink-3)">Ausgabepfad</td><td>Feldbeschriftung</td><td>11 / 500</td></tr>
+      <tr><td style="font:500 12px var(--l8-font-mono)">00:00:01:18 · 1280 × 720</td><td>Zeit und Werte</td><td>mono 10–13</td></tr>
+    </tbody></table>
   </section>
 
   <section class="ds-section" id="components">
-    <div class="ds-section-head"><h2><span>04</span>Komponenten zum Ausprobieren.</h2><p>Dieselben Tokens und Control-Styles wie im Produkt. Beispiele sind bedienbar.</p></div>
-    <div class="ds-row" style="justify-content:space-between;margin-bottom:24px"><span class="ds-eyebrow">Control-Dichte</span><div class="ds-segmented" role="group" aria-label="Control-Dichte"><button type="button" data-density-choice="standard" aria-pressed="true">Standard</button><button type="button" data-density-choice="compact" aria-pressed="false">Kompakt</button></div></div>
-    <div class="ds-components">
-      <div>
-        <div class="ds-specimen"><h3 class="ds-component-title">Aktionen</h3><div class="ds-row"><button type="button" data-studio-control="button" data-variant="primary" data-open-export>Exportieren<svg class="ds-icon" aria-hidden="true"><use href="#ds-arrow"/></svg></button><button type="button" data-studio-control="button" id="preview-action"><svg class="ds-icon" aria-hidden="true"><use href="#ds-play"/></svg>Vorschau</button><button type="button" data-studio-control="button" data-variant="ghost" id="reset-action">Zurücksetzen</button></div><div class="ds-row"><button type="button" data-studio-control="button" data-variant="danger" id="remove-action">Auswahl entfernen</button><button type="button" data-studio-control="button" disabled>Veröffentlichen</button></div><p class="ds-help">Eine Hauptaktion pro Kontext. Zustandswechsel ohne Layoutsprung.</p></div>
-        <div class="ds-specimen"><h3 class="ds-component-title">Segmentierte Navigation</h3><div class="ds-segmented" role="tablist" aria-label="Medienbibliothek"><button role="tab" type="button" id="layers-tab" aria-selected="true" aria-controls="layers-panel" tabindex="0">Ebenen <span aria-hidden="true">3</span></button><button role="tab" type="button" id="assets-tab" aria-selected="false" aria-controls="assets-panel" tabindex="-1">Medien <span aria-hidden="true">2</span></button></div>
-          <div class="ds-tabs-panel" id="layers-panel" role="tabpanel" aria-labelledby="layers-tab"><ul><li><span class="ds-dot"></span>Orbital form<span>Shape</span></li><li><span class="ds-dot" style="background:var(--l8-secondary)"></span>Typography<span>Text</span></li><li><span class="ds-dot" style="background:var(--l8-muted)"></span>Background<span>Solid</span></li></ul></div>
-          <div class="ds-tabs-panel" id="assets-panel" role="tabpanel" aria-labelledby="assets-tab" hidden><ul><li><svg class="ds-icon" aria-hidden="true"><use href="#ds-layers"/></svg>Form Studies<span>Comp</span></li><li><svg class="ds-icon" aria-hidden="true"><use href="#ds-folder"/></svg>Orbit study<span>SVG</span></li></ul></div>
-          <p class="ds-help">Pfeiltasten wechseln den Tab. Auswahl bleibt deutlich sichtbar.</p>
-        </div>
-        <div class="ds-specimen"><h3 class="ds-component-title">Icons & Beschriftung</h3><div class="ds-icon-strip" aria-label="Beispiele: Ebenen, Projekt, Abspielen, Eigenschaften, Text, Suche, Befehl"><svg class="ds-icon" aria-hidden="true"><use href="#ds-layers"/></svg><svg class="ds-icon" aria-hidden="true"><use href="#ds-folder"/></svg><svg class="ds-icon" aria-hidden="true"><use href="#ds-play"/></svg><svg class="ds-icon" aria-hidden="true"><use href="#ds-sliders"/></svg><svg class="ds-icon" aria-hidden="true"><use href="#ds-type"/></svg><svg class="ds-icon" aria-hidden="true"><use href="#ds-search"/></svg><svg class="ds-icon" aria-hidden="true"><use href="#ds-command"/></svg></div><p class="ds-help">Lucide · 16–18 px · 1,5–1,75 px Strich. Reine Icon-Aktionen nutzen im Produkt IconButton mit Titel und Fokus-Tooltip.</p></div>
+    <div class="ds-head"><h2>Komponenten</h2><p>Dieselben Styles wie im Produkt. Alles ist bedienbar.</p></div>
+    <div class="ds-grid">
+      <div class="ds-card"><h3>Aktionen</h3>
+        <div class="ds-row"><button type="button" data-studio-control="button" data-variant="primary" data-open-export>Rendern<svg class="ds-icon"><use href="#ds-arrow"/></svg></button><button type="button" data-studio-control="button"><svg class="ds-icon"><use href="#ds-plus"/></svg>Komposition</button><button type="button" data-studio-control="button" data-variant="ghost">Demo öffnen</button></div>
+        <div class="ds-row"><button type="button" data-studio-control="button" data-variant="danger">Ebene löschen</button><button type="button" data-studio-control="button" disabled>Gesperrt</button><button type="button" data-slot="button" data-variant="ghost" data-size="icon" aria-label="Rückgängig"><svg class="ds-icon"><use href="#ds-undo"/></svg></button></div>
+        <div class="ds-row"><button type="button" data-studio-control="button" data-size="small">Klein</button><button type="button" data-studio-control="button">Standard</button><button type="button" data-studio-control="button" data-size="large">Groß</button></div>
       </div>
-      <div>
-        <form class="ds-specimen" id="project-form" novalidate><h3 class="ds-component-title">Eingaben & Validierung</h3><label class="ds-label" for="project-name">Projektname<input data-studio-control="field" id="project-name" name="project-name" placeholder="z. B. Form Studies" aria-describedby="name-help form-feedback" /></label><p id="name-help" class="ds-help">Kurzer, eindeutiger Name für deinen Arbeitsbereich.</p><label class="ds-label" for="project-format">Format<select data-studio-control="field" id="project-format"><option>1920 × 1080 · Full HD</option><option>3840 × 2160 · 4K</option><option>1080 × 1920 · Portrait</option></select></label><p class="ds-feedback" id="form-feedback" role="status" aria-live="polite"></p><button data-studio-control="button" data-variant="primary" type="submit">Änderungen speichern</button></form>
-        <div class="ds-specimen"><h3 class="ds-component-title">Inspector / Präzise Werte</h3><label class="ds-label" for="scale-control">Skalierung <span><output id="scale-output">100</output> %</span><input data-studio-control="field" id="scale-control" type="range" min="25" max="200" value="100" /></label><div class="ds-row" style="margin-top:16px"><label class="ds-label" style="flex:1">X<input data-studio-control="field" type="number" value="640" aria-label="Position X" /></label><label class="ds-label" style="flex:1;margin:0">Y<input data-studio-control="field" type="number" value="360" aria-label="Position Y" /></label></div><label class="ds-label" style="flex-direction:row;align-items:center;margin-top:16px"><input type="checkbox" id="layer-visible" checked />Ebene sichtbar</label><div id="inspector-preview" style="display:flex;align-items:center;justify-content:center;height:96px;margin-top:16px;background:var(--l8-canvas);border-radius:8px;overflow:hidden"><svg id="inspector-shape" width="48" height="48" viewBox="0 0 48 48" aria-label="Live-Vorschau der Form"><rect x="8" y="8" width="32" height="32" rx="9" fill="var(--l8-accent)" transform="rotate(-15 24 24)"/></svg></div><p class="ds-help">Skalierung und Sichtbarkeit wirken direkt auf die Vorschau.</p></div>
+      <div class="ds-card"><h3>Tabs mit Zählern</h3>
+        <div data-studio-control="segmented" role="tablist" aria-label="Inspector" class="ds-full">
+          <button type="button" role="tab" id="tab-props" aria-selected="true" aria-controls="panel-props" tabindex="0">Eigenschaften</button>
+          <button type="button" role="tab" id="tab-fx" aria-selected="false" aria-controls="panel-fx" tabindex="-1">Effekte <span data-studio-count>4</span></button>
+          <button type="button" role="tab" id="tab-engine" aria-selected="false" aria-controls="panel-engine" tabindex="-1">Engine <span data-studio-count>128</span></button>
+        </div>
+        <div class="ds-tabpanel" id="panel-props" role="tabpanel" aria-labelledby="tab-props"><p>Position, Skalierung, Drehung und Deckkraft der gewählten Ebene.</p></div>
+        <div class="ds-tabpanel" id="panel-fx" role="tabpanel" aria-labelledby="tab-fx" hidden><p>Gaussian Blur, Glow, Curves, Fractal Noise.</p></div>
+        <div class="ds-tabpanel" id="panel-engine" role="tabpanel" aria-labelledby="tab-engine" hidden><p>Alle registrierten Engine-Befehle mit Parametern.</p></div>
+      </div>
+      <div class="ds-card"><h3>Felder</h3>
+        <form id="project-form" novalidate>
+          <label class="ds-label">Projektname<input data-studio-control="field" id="project-name" placeholder="z. B. Form Studies" /></label>
+          <label class="ds-label">Format<select data-studio-control="field"><option>1920 × 1080 · Full HD</option><option>3840 × 2160 · 4K</option><option>1080 × 1920 · Hochformat</option></select></label>
+          <div class="ds-vector"><label><small>X</small><input data-studio-control="field" type="number" value="913" aria-label="Position X" /></label><label><small>Y</small><input data-studio-control="field" type="number" value="355" aria-label="Position Y" /></label></div>
+          <label class="ds-label">Deckkraft <output id="opacity-output">100 %</output><input data-studio-control="field" id="opacity" type="range" min="0" max="100" value="100" /></label>
+          <p class="ds-feedback" id="form-feedback" role="status" aria-live="polite"></p>
+          <button data-studio-control="button" data-variant="primary" type="submit">Speichern</button>
+        </form>
+      </div>
+      <div class="ds-card"><h3>Chips, Zähler und Tasten</h3>
+        <div class="ds-row" role="group" aria-label="Kategorien"><button type="button" data-studio-control="chip" aria-pressed="true"><svg class="ds-icon"><use href="#ds-check"/></svg>Blur</button><button type="button" data-studio-control="chip" aria-pressed="true"><svg class="ds-icon"><use href="#ds-check"/></svg>Farbe</button><button type="button" data-studio-control="chip" aria-pressed="false"><svg class="ds-icon"><use href="#ds-plus"/></svg>Rauschen</button><button type="button" data-studio-control="chip" aria-pressed="false"><svg class="ds-icon"><use href="#ds-plus"/></svg>Stil</button></div>
+        <div class="ds-row"><span>Ebenen <span data-studio-count>5</span></span><span>Suche <kbd>⌘</kbd> <kbd>K</kbd></span><span>Abspielen <kbd>Leertaste</kbd></span></div>
+        <h3 class="ds-subhead">Kacheln</h3>
+        <div class="ds-tiles"><button type="button" data-studio-control="button"><svg class="ds-icon"><use href="#ds-type"/></svg>Text</button><button type="button" data-studio-control="button"><svg class="ds-icon"><use href="#ds-square"/></svg>Fläche</button><button type="button" data-studio-control="button"><svg class="ds-icon"><use href="#ds-shapes"/></svg>Form</button><button type="button" data-studio-control="button"><svg class="ds-icon"><use href="#ds-camera"/></svg>Kamera</button></div>
       </div>
     </div>
-    <div class="ds-toast" id="component-feedback" role="status" aria-live="polite"></div>
   </section>
 
-  <section class="ds-section" id="geometry">
-    <div class="ds-section-head"><h2><span>05</span>Ein Material mit Maß.</h2><p>Die Dichte wechselt mit der Aufgabe. Die geometrische Sprache bleibt konsistent.</p></div>
-    <div class="ds-settings-preview"><div><h3 class="ds-component-title">Raster & Abstände</h3><div class="ds-spacing"><div><i style="--step:4px"></i>4</div><div><i style="--step:8px"></i>8</div><div><i style="--step:12px"></i>12</div><div><i style="--step:16px"></i>16</div><div><i style="--step:24px"></i>24</div><div><i style="--step:32px"></i>32</div><div><i style="--step:48px"></i>48</div><div><i style="--step:64px"></i>64</div></div><div class="ds-metric-row"><span>Innerhalb einer Control-Gruppe</span><code>4–8 px</code></div><div class="ds-metric-row"><span>Zwischen zusammengehörigen Feldern</span><code>12–16 px</code></div><div class="ds-metric-row"><span>Panel-Innenabstand</span><code>16–24 px</code></div><div class="ds-metric-row"><span>Zwischen Inhaltsabschnitten</span><code>24–32 px</code></div><p class="ds-note">Desktop: kompakte Controls ab 28 px. Standard: 34 px. Bei Touch: mindestens 44 px. Außenstruktur und Rundungen der bestehenden AppShell bleiben unverändert.</p></div>
-      <div><h3 class="ds-component-title">Radien & Ebenen</h3><div class="ds-radius"><div style="--r:4px">4 / small</div><div style="--r:8px">8 / control</div><div style="--r:12px">12 / panel</div><div style="--r:16px">16 / dialog</div></div><div class="ds-elevation"><div style="--elevation:var(--l8-shadow-control)">Control</div><div style="--elevation:var(--l8-shadow-panel)">Panel</div><div style="--elevation:var(--l8-shadow-floating)">Overlay</div></div><p class="ds-note">Schatten dienen der Orientierung. Kontaktschatten an Bedienelementen, weiche Tiefe bei freistehenden Panels, stärkste Trennung bei Menüs und Dialogen. Keine flächigen Glows hinter Werkzeugen.</p></div>
-    </div>
+  <section class="ds-section" id="pattern">
+    <div class="ds-head"><h2>Muster: Render-Karte</h2><p>Plate mit Kopf, Well für Inhalte, Formularzeilen und eine Hauptaktion.</p></div>
+    <article class="ds-render">
+      <header><span data-studio-tile><svg class="ds-icon"><use href="#ds-film"/></svg></span><div><h3>Form Studies rendern</h3><p>1280 × 720 · 30 fps · 5,0 s</p></div><span data-studio-badge="accent">Bereit</span></header>
+      <div class="ds-render-well" aria-hidden="true">
+        <div class="ds-render-track" style="--from:0%;--to:100%;--label:var(--l8-label-violet)"></div>
+        <div class="ds-render-track" style="--from:12%;--to:100%;--label:var(--l8-label-coral)"></div>
+        <div class="ds-render-track" style="--from:24%;--to:76%;--label:var(--l8-label-teal)"></div>
+        <i class="ds-render-range"></i><i class="ds-render-head"></i>
+        <span data-studio-badge="success" class="ds-render-chip">150 Frames</span>
+      </div>
+      <dl>
+        <dt>Format</dt><dd><select data-studio-control="field" aria-label="Format"><option>MP4 · H.264</option><option>ProRes 4444</option><option>PNG-Sequenz</option></select></dd>
+        <dt>Bereich</dt><dd><div data-studio-control="segmented" role="group" aria-label="Bereich"><button type="button" aria-pressed="true">Arbeitsbereich</button><button type="button" aria-pressed="false">Gesamt</button><button type="button" aria-pressed="false">Auswahl</button></div></dd>
+        <dt>Optionen</dt><dd class="ds-row" role="group" aria-label="Optionen"><button type="button" data-studio-control="chip" aria-pressed="true"><svg class="ds-icon"><use href="#ds-check"/></svg>Alpha</button><button type="button" data-studio-control="chip" aria-pressed="false"><svg class="ds-icon"><use href="#ds-plus"/></svg>Audio</button><button type="button" data-studio-control="chip" aria-pressed="false"><svg class="ds-icon"><use href="#ds-plus"/></svg>Proxy</button></dd>
+      </dl>
+      <footer><span>Etwa <strong>40 s</strong> für 150 Frames</span><button type="button" data-studio-control="button">Zur Warteschlange</button><button type="button" data-studio-control="button" data-variant="primary" data-open-export>Rendern</button></footer>
+    </article>
   </section>
 
   <section class="ds-section" id="rules">
-    <div class="ds-section-head"><h2><span>06</span>Regeln, die das System zusammenhalten.</h2><p>Vom Fokuszustand bis zum Fehlerfall. Gestaltung umfasst auch Verhalten.</p></div>
+    <div class="ds-head"><h2>Regeln</h2><p>Gestaltung umfasst auch Verhalten.</p></div>
     <div class="ds-rules">
-      <div class="ds-rule"><h3>Hierarchie</h3><p>Pro Kontext eine Hauptaktion. Werkzeuggruppen bleiben neutral. Metadaten sind kleiner und leiser, aber weiterhin lesbar.</p></div>
-      <div class="ds-rule"><h3>Navigation & Suche</h3><p>Bestehende CommandPalette verwenden. Klare Gruppen, sichtbare Auswahl, Tastaturführung und Escape zum Schließen. Kein zweiter Suchmechanismus.</p></div>
-      <div class="ds-rule"><h3>Bewegung</h3><p>Feedback 120 ms, Öffnen 180 ms. Kurze Überblendungen statt fliegender Panels. Timeline und gerenderte Frames bleiben direkt. Reduzierte Bewegung wird respektiert.</p></div>
-      <div class="ds-rule"><h3>Fokus & Bedienung</h3><p>2-px-Fokus mit 3 px Abstand. Geschlossene Bereiche werden inert; Entwürfe bleiben erhalten. Native Formulare und Dialoge behalten ihre Tastatursemantik.</p></div>
-      <div class="ds-rule"><h3>Laden, Leerzustand, Fehler</h3><p>Aktivität benennen, doppelte Aktionen verhindern. Ein Leerzustand bietet einen nächsten Schritt. Fehler erscheinen im Kontext und geben einen konkreten Hinweis.</p></div>
-      <div class="ds-rule"><h3>Sprache</h3><p>Kurz, ruhig und konkret. „Speichern“ statt „Änderungen jetzt erfolgreich abspeichern“. Keine Marketingtexte in Werkzeuggruppen.</p></div>
-      <div class="ds-rule"><h3>Responsive Verhalten</h3><p>Die Vorschau behält Priorität. Unter 950 px wandert der Inspector nach unten, unter 650 px werden die Inhaltsbereiche gestapelt. Die AppShell bleibt bestehen.</p></div>
-      <div class="ds-rule"><h3>Marke</h3><p>Reduziertes l8-Monogramm ohne zusätzlichen Rahmen. Als App-Icon in einer neutralen Kachel, als Wortmarke mit „editor“. Mindestgröße 24 px, Schutzraum ¼ der Zeichenhöhe.</p></div>
+      <div><h3>Hierarchie</h3><p>Eine Primary-Pill pro Kontext. Werkzeuge sind Keys oder ghost. Metadaten sind leiser, bleiben aber lesbar (≥ 4,5 : 1).</p></div>
+      <div><h3>Tiefe</h3><p>Ground → Plate → Well. Inhalte und Eingaben liegen im Well, Auswahl wird zu Raised. Keine dekorativen Glows.</p></div>
+      <div><h3>Form</h3><p>Aktionen, Tabs und Chips sind Pills. Felder 8 px, Panels 10 px, Karten 14 px, Dialoge 20 px. Icon-Buttons sind Quadrate mit 8 px.</p></div>
+      <div><h3>Fokus</h3><p>2 px Akzent mit 2 px Abstand. Felder zeigen Akzentkante und weichen Halo. Feldkanten erreichen 3 : 1.</p></div>
+      <div><h3>Bewegung</h3><p>Feedback 110 ms, Öffnen 180 ms. Frames und Timeline bleiben direkt. Reduzierte Bewegung wird respektiert.</p></div>
+      <div><h3>Zustände</h3><p>Laden benennen, Leerzustand mit nächstem Schritt, Fehler im Kontext. Status immer als Punkt mit Text.</p></div>
     </div>
-    <div class="ds-source-files"><strong>Implementiert</strong><br />src/brand/tokens.css · Semantik, Hell/Dunkel, Geometrie, Tiefe<br />src/brand/controls.css · Controls, Varianten, Fokus, Validierung<br />src/editor/ · Vorschau, Projekt, Inspector, Timeline, Status<br />design/reference-template.html · Diese Referenz<br />scripts/build-design-system.mjs · Referenz aus denselben Quellen erzeugen</div>
-    <div class="ds-sources"><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum">W3C / Textkontrast</a><a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast">W3C / Nicht-Text-Kontrast</a><a href="https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum">W3C / Zielgrößen</a><a href="https://motion.dev/docs/react-accessibility">Motion / Accessibility</a></div>
-    <div class="ds-footer"><span>l8 editor / Studio System</span><span>Version 01 · 2026</span></div>
+    <p class="ds-files">src/brand/tokens.css · Material, Farbe, Typografie, Geometrie<br />src/brand/controls.css · Buttons, Felder, Tabs, Chips, Badges, Kacheln (@layer studio)<br />src/editor/editor.css · Anwendung im Editor<br />design/reference-template.html · Diese Referenz, erzeugt mit bun run design:build</p>
   </section>
 
   <dialog class="ds-modal" id="export-dialog" aria-labelledby="export-title">
-    <span class="ds-eyebrow">KOMPONENTEN-BEISPIEL</span><h2 id="export-title">Bereit für den nächsten Frame.</h2><p>Ein Testexport zeigt Ladezustand und Rückmeldung. Es wird keine Datei erzeugt.</p>
-    <label class="ds-label" for="export-name">Dateiname<input data-studio-control="field" id="export-name" value="Form Studies" /></label>
-    <label class="ds-label" for="export-format">Format<select data-studio-control="field" id="export-format"><option>MP4 · H.264</option><option>PNG-Sequenz</option></select></label>
-    <progress id="export-progress" max="100" value="0" aria-label="Testexport-Fortschritt" hidden></progress>
-    <p id="export-state" role="status" aria-live="polite" style="margin-top:12px;font-size:11px"></p>
-    <div class="ds-modal-actions"><button type="button" data-studio-control="button" data-variant="ghost" id="export-cancel">Abbrechen</button><button type="button" data-studio-control="button" data-variant="primary" id="export-start">Testexport starten</button></div>
+    <span class="ds-eyebrow">Beispiel</span>
+    <h2 id="export-title">Testexport</h2>
+    <p>Zeigt Fortschritt und Rückmeldung. Es wird keine Datei erzeugt.</p>
+    <label class="ds-label">Dateiname<input data-studio-control="field" id="export-name" value="Form Studies" /></label>
+    <progress id="export-progress" max="100" value="0" aria-label="Fortschritt" hidden></progress>
+    <p id="export-state" role="status" aria-live="polite"></p>
+    <div class="ds-modal-actions"><button type="button" data-studio-control="button" data-variant="ghost" id="export-cancel">Abbrechen</button><button type="button" data-studio-control="button" data-variant="primary" id="export-start">Starten</button></div>
   </dialog>
 </main>
 <script>{{REFERENCE_SCRIPT}}</script>

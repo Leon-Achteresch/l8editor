@@ -1,10 +1,8 @@
 (() => {
-  const root = document.getElementById("studio-system");
+  const body = document.getElementById("ds-body");
+  const root = document.getElementById("console-system");
   const element = (id) => document.getElementById(id);
   const preview = element("editor-preview");
-  const imageSources = { dark: preview.getAttribute("src"), light: preview.dataset.light };
-  const themeToggle = element("theme-toggle");
-  const feedback = element("component-feedback");
   const dialog = element("export-dialog");
   const start = element("export-start");
   const progress = element("export-progress");
@@ -18,30 +16,41 @@
   }
 
   function refreshColorSamples() {
-    const style = getComputedStyle(root);
+    const style = getComputedStyle(body);
     root.querySelectorAll("[data-token]").forEach((swatch) => {
       swatch.querySelector("output").textContent = style.getPropertyValue(swatch.dataset.token).trim().toUpperCase();
     });
-    const a = luminance(style.getPropertyValue("--l8-muted"));
-    const b = luminance(style.getPropertyValue("--l8-panel"));
+    const a = luminance(style.getPropertyValue("--l8-ink-3"));
+    const b = luminance(style.getPropertyValue("--l8-plate"));
     const contrast = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
     element("contrast-value").textContent = contrast.toFixed(2) + " : 1";
-    element("contrast-result").textContent = contrast >= 4.5 ? "AA Text erfüllt" : "Kontrast prüfen";
+    element("contrast-result").textContent = contrast >= 4.5 ? "AA erfüllt" : "Kontrast prüfen";
+    element("contrast-result").dataset.studioBadge = contrast >= 4.5 ? "success" : "danger";
   }
 
-  themeToggle.addEventListener("click", () => {
-    const dark = root.classList.toggle("dark");
-    document.documentElement.style.colorScheme = dark ? "dark" : "light";
-    themeToggle.setAttribute("aria-pressed", String(dark));
-    themeToggle.textContent = dark ? "Hell anzeigen ↗" : "Dunkel anzeigen ↗";
-    preview.src = dark ? imageSources.dark : imageSources.light;
-    refreshColorSamples();
+  function pressExclusive(group, button) {
+    group.querySelectorAll(":scope > button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+  }
+
+  root.querySelectorAll('[data-studio-control=segmented][role=group]').forEach((group) => {
+    group.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button || !group.contains(button)) return;
+      pressExclusive(group, button);
+      if (!button.dataset.themeChoice) return;
+      const dark = button.dataset.themeChoice === "dark";
+      body.classList.toggle("dark", dark);
+      document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      preview.src = dark ? preview.dataset.dark : preview.dataset.light;
+      refreshColorSamples();
+    });
   });
 
-  root.querySelectorAll("[data-density-choice]").forEach((button) => {
-    button.addEventListener("click", () => {
-      root.dataset.density = button.dataset.densityChoice;
-      root.querySelectorAll("[data-density-choice]").forEach((choice) => choice.setAttribute("aria-pressed", String(choice === button)));
+  root.querySelectorAll("[data-studio-control=chip]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const pressed = chip.getAttribute("aria-pressed") !== "true";
+      chip.setAttribute("aria-pressed", String(pressed));
+      chip.querySelector("use").setAttribute("href", pressed ? "#ds-check" : "#ds-plus");
     });
   });
 
@@ -57,11 +66,8 @@
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => selectTab(tab));
     tab.addEventListener("keydown", (event) => {
-      let next;
-      if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
-      if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
-      if (event.key === "Home") next = tabs[0];
-      if (event.key === "End") next = tabs[tabs.length - 1];
+      const targets = { ArrowRight: tabs[(index + 1) % tabs.length], ArrowLeft: tabs[(index - 1 + tabs.length) % tabs.length], Home: tabs[0], End: tabs[tabs.length - 1] };
+      const next = targets[event.key];
       if (!next) return;
       event.preventDefault();
       selectTab(next);
@@ -69,6 +75,7 @@
     });
   });
 
+  element("opacity").addEventListener("input", (event) => { element("opacity-output").textContent = event.target.value + " %"; });
   element("project-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const input = element("project-name");
@@ -76,38 +83,8 @@
     const valid = Boolean(input.value.trim());
     input.setAttribute("aria-invalid", String(!valid));
     message.dataset.state = valid ? "success" : "error";
-    message.textContent = valid ? "Projekt gespeichert: " + input.value.trim() : "Gib deinem Projekt einen Namen.";
+    message.textContent = valid ? "Gespeichert: " + input.value.trim() : "Gib dem Projekt einen Namen.";
     if (!valid) input.focus();
-  });
-
-  function updateShape() {
-    element("scale-output").textContent = element("scale-control").value;
-    element("inspector-shape").style.transform = `scale(${Number(element("scale-control").value) / 100})`;
-    element("inspector-shape").style.visibility = element("layer-visible").checked ? "visible" : "hidden";
-  }
-  element("scale-control").addEventListener("input", updateShape);
-  element("layer-visible").addEventListener("change", updateShape);
-  element("preview-action").addEventListener("click", () => {
-    feedback.textContent = "Vorschau aktualisiert. Die Werte im Inspector werden direkt übernommen.";
-    element("inspector-preview").scrollIntoView({ block: "nearest" });
-  });
-  element("remove-action").addEventListener("click", () => {
-    element("layers-panel").querySelector("li").hidden = true;
-    element("layers-tab").querySelector("span").textContent = "2";
-    element("remove-action").disabled = true;
-    feedback.textContent = "Orbital form wurde aus dem Komponenten-Beispiel entfernt. Mit Zurücksetzen wiederherstellen.";
-  });
-  element("reset-action").addEventListener("click", () => {
-    element("project-form").reset();
-    element("project-name").removeAttribute("aria-invalid");
-    element("form-feedback").textContent = "";
-    element("scale-control").value = "100";
-    element("layer-visible").checked = true;
-    element("layers-panel").querySelector("li").hidden = false;
-    element("layers-tab").querySelector("span").textContent = "3";
-    element("remove-action").disabled = false;
-    updateShape();
-    feedback.textContent = "Komponenten-Beispiele zurückgesetzt.";
   });
 
   root.querySelectorAll("[data-open-export]").forEach((button) => button.addEventListener("click", () => {
@@ -119,7 +96,7 @@
   dialog.addEventListener("close", () => {
     clearInterval(exportTimer);
     start.disabled = false;
-    start.textContent = "Testexport starten";
+    start.textContent = "Starten";
   });
   start.addEventListener("click", () => {
     if (!element("export-name").value.trim()) {
@@ -130,15 +107,15 @@
     progress.value = 0;
     progress.hidden = false;
     start.disabled = true;
-    start.textContent = "Wird exportiert …";
+    start.textContent = "Wird gerendert …";
     exportState.textContent = "Testexport läuft.";
     exportTimer = setInterval(() => {
       progress.value += 10;
       if (progress.value < 100) return;
       clearInterval(exportTimer);
       start.disabled = false;
-      start.textContent = "Erneut testen";
-      exportState.textContent = "Testexport abgeschlossen. Es wurde keine Datei erzeugt.";
+      start.textContent = "Erneut starten";
+      exportState.textContent = "Fertig. Es wurde keine Datei erzeugt.";
     }, 100);
   });
   window.addEventListener("pagehide", () => clearInterval(exportTimer));
