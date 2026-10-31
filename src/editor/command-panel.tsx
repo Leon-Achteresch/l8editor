@@ -17,7 +17,6 @@ export function CommandPanel({ commands, busy, execute }: CommandPanelProps) {
   const matches = commands.filter((command) => `${command.id} ${command.label}`.toLowerCase().includes(filter.toLowerCase()));
   const selected = matches.find((command) => command.id === id);
   return <m.section {...reveal} className="command-panel">
-    <h2>Engine-Befehle <span>{commands.length}</span></h2>
     <p>Alle registrierten Befehle. UI-gebundene Aktionen können im Headless-Modus eine Fehlermeldung liefern.</p>
     <MotionInput aria-label="Befehle suchen" placeholder="Effekte, Keyframes, 3D, Export …" value={filter} onChange={(event) => setFilter(event.target.value)} />
     <MotionSelect aria-label="Engine-Befehl" size={7} value={selected?.id ?? ""} onChange={(event) => setId(event.target.value)}>

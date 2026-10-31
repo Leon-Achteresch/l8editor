@@ -11,6 +11,8 @@ const themes = {
   dark: css.slice(css.indexOf(".dark {"), css.indexOf(":root, .dark")),
 };
 
+const surfaces = ["ground", "plate", "well", "key", "key-hover", "float"];
+
 for (const [theme, rules] of Object.entries(themes)) {
   const colors = new Map([...rules.matchAll(/--l8-([\w-]+):\s*(#[\da-f]{6});/gi)].map((match) => [match[1], match[2]]));
   const color = (name: string) => {
@@ -19,19 +21,24 @@ for (const [theme, rules] of Object.entries(themes)) {
     return value;
   };
   describe(`${theme} theme contrast`, () => {
-    it.each(["panel", "control", "elevated", "canvas", "hover"])("keeps primary and secondary text legible on %s", (background) => {
-      for (const foreground of ["text", "secondary", "muted"]) {
+    it.each(surfaces)("keeps every text tier legible on %s", (background) => {
+      for (const foreground of ["ink", "ink-2", "ink-3"]) {
+        expect(contrastRatio(color(foreground), color(background))).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+    it.each(["key-active", "raised"])("keeps primary and secondary text legible on selected %s", (background) => {
+      for (const foreground of ["ink", "ink-2"]) {
         expect(contrastRatio(color(foreground), color(background))).toBeGreaterThanOrEqual(4.5);
       }
     });
     it.each([
-      ["action-ink", "action"], ["action-ink", "action-hover"], ["accent", "panel"],
-      ["success", "success-surface"], ["warning", "warning-surface"], ["danger", "danger-surface"],
+      ["primary-ink", "primary"], ["primary-ink", "primary-hover"], ["accent", "plate"], ["accent", "accent-soft"],
+      ["accent-ink", "accent"], ["success", "success-surface"], ["warning", "warning-surface"], ["danger", "danger-surface"],
     ])("keeps %s legible on %s", (foreground, background) => {
       expect(contrastRatio(color(foreground), color(background))).toBeGreaterThanOrEqual(4.5);
     });
-    it("distinguishes input boundaries from their fill", () => {
-      expect(contrastRatio(color("border-input"), color("control"))).toBeGreaterThanOrEqual(3);
+    it.each(["plate", "well"])("distinguishes input boundaries on %s", (background) => {
+      expect(contrastRatio(color("line-input"), color(background))).toBeGreaterThanOrEqual(3);
     });
   });
 }

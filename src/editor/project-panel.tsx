@@ -1,9 +1,18 @@
 import { useState } from "react";
-import { File, FolderOpen, Layers3, Plus, Upload } from "lucide-react";
+import { Camera, Crosshair, File, FolderOpen, Layers3, Lightbulb, Plus, Shapes, Square, Type, Upload } from "lucide-react";
 import { MotionInput } from "@/components/interaction/MotionInput";
 import { MotionButton } from "@/components/interaction/MotionButton";
 import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import type { ProjectPanelProps } from "./types/project-panel";
+
+const LAYER_TYPES = [
+  { label: "Text", command: "layer.newText", icon: Type },
+  { label: "Farbfläche", command: "layer.newSolid", icon: Square },
+  { label: "Form", command: "layer.newShape", icon: Shapes },
+  { label: "Null", command: "layer.newNull", icon: Crosshair },
+  { label: "Kamera", command: "layer.newCamera", icon: Camera },
+  { label: "Licht", command: "layer.newLight", icon: Lightbulb },
+] as const;
 
 export function ProjectPanel({ project, active, busy, execute }: ProjectPanelProps) {
   const [search, setSearch] = useState("");
@@ -16,7 +25,7 @@ export function ProjectPanel({ project, active, busy, execute }: ProjectPanelPro
     <MotionInput type="search" aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen …" value={search} onChange={(event) => setSearch(event.target.value)} />
     {search && !items.length && <p className="project-search-empty">Keine Treffer.</p>}
     <ul className="asset-list">{items.map((item) => <li key={item.id}>
-      <MotionButton variant="ghost" disabled={busy || item.type !== "Composition"} onClick={() => { void execute("comp.open", { comp: item.id }); }}>
+      <MotionButton variant="ghost" data-item-type={item.type} disabled={busy || item.type !== "Composition"} onClick={() => { void execute("comp.open", { comp: item.id }); }}>
         {item.type === "Composition" ? <Layers3 size={16} aria-hidden="true" /> : <File size={16} aria-hidden="true" />}
         <span>{item.name}<small>{item.type}</small></span>
       </MotionButton>
@@ -29,7 +38,7 @@ export function ProjectPanel({ project, active, busy, execute }: ProjectPanelPro
     </MotionDisclosure>
     <section className="layer-creation"><h2><Plus size={13} aria-hidden="true" />Ebene hinzufügen</h2>
       <MotionInput aria-label="Neuer Text" value={text} onChange={(event) => setText(event.target.value)} />
-      <div className="creation-buttons">{[["Text", "layer.newText"], ["Farbfläche", "layer.newSolid"], ["Form", "layer.newShape"], ["Null", "layer.newNull"], ["Kamera", "layer.newCamera"], ["Licht", "layer.newLight"]].map(([label, id]) => <MotionButton size="small" key={id} disabled={busy || !active} onClick={() => { void execute(id, id === "layer.newText" ? { text, size: 80 } : id === "layer.newSolid" ? { color: "#7065ee" } : {}); }}>{label}</MotionButton>)}</div>
+      <div className="creation-buttons">{LAYER_TYPES.map(({ label, command, icon: Icon }) => <MotionButton size="small" key={command} disabled={busy || !active} onClick={() => { void execute(command, command === "layer.newText" ? { text, size: 80 } : command === "layer.newSolid" ? { color: "#7065ee" } : {}); }}><Icon size={16} strokeWidth={1.75} aria-hidden="true" />{label}</MotionButton>)}</div>
     </section>
     <section className="export-panel"><h2>Ausgabe</h2>
       <label className="studio-field-label">Ausgabepfad<MotionInput aria-label="Ausgabepfad" value={outputPath} placeholder="/…/film.mp4" onChange={(event) => setOutputPath(event.target.value)} /></label>

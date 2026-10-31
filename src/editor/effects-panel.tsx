@@ -16,7 +16,6 @@ export function EffectsPanel({ context }: EffectsPanelProps) {
   const visible = effects.data?.filter((effect) => `${effect.name} ${effect.category} ${effect.id}`.toLowerCase().includes(filter.toLowerCase())) ?? [];
   const selection = visible.find((effect) => effect.id === selected);
   return <m.section {...reveal} className="effects-panel" aria-label="Effektbibliothek">
-    <h2>Effekte hinzufügen <span>{effects.data?.length ?? 0}</span></h2>
     {!context ? <p className="muted">Wähle zuerst eine Ebene.</p> : <>
       <MotionInput aria-label="Effekte suchen" placeholder="Effekt oder Kategorie suchen" value={filter} onChange={(event) => setFilter(event.target.value)} />
       {effects.isLoading && <p role="status">Effekte werden geladen …</p>}

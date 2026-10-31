@@ -1,8 +1,8 @@
-.auth-shell { display: flex; flex-direction: column; min-height: 100dvh; padding: var(--l8-space-8) var(--l8-space-10) var(--l8-space-6); font-family: var(--l8-font-sans); font-size: var(--l8-type-body); line-height: 1.5; color: var(--l8-text); background: var(--l8-panel); }
+.auth-shell { display: flex; flex-direction: column; min-height: 100dvh; padding: var(--l8-space-8) var(--l8-space-10) var(--l8-space-6); font-family: var(--l8-font-sans); font-size: var(--l8-type-md); line-height: 1.5; color: var(--l8-ink); background: var(--l8-plate); }
 .auth-header, .auth-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--l8-space-6); }
-.auth-brand { display: inline-flex; align-items: center; gap: var(--l8-space-3); color: var(--l8-text); font-size: 18px; font-weight: 500; text-decoration: none; letter-spacing: -.045em; }
+.auth-brand { display: inline-flex; align-items: center; gap: var(--l8-space-3); color: var(--l8-ink); font-size: 18px; font-weight: 500; text-decoration: none; letter-spacing: -.045em; }
 .auth-brand img { display: block; width: 34px; height: 34px; }
-.auth-header-note, .auth-footer { color: var(--l8-muted); font-size: var(--l8-type-micro); }
+.auth-header-note, .auth-footer { color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
 .auth-entry { display: flex; flex: 1; align-items: center; justify-content: center; padding-block: var(--l8-space-16); }
 .auth-entry-content { width: 100%; max-width: 320px; }
 .auth-shell .studio-clerk-logo { display: none; }
@@ -11,17 +11,17 @@
 .auth-shell .studio-clerk-root { width: 100%; max-width: 320px; }
 .auth-shell .studio-clerk-box { width: 100%; box-shadow: none; border: 0; background: transparent; overflow: visible; }
 .auth-shell .studio-clerk-card { padding: 0; background: transparent; box-shadow: none; border: 0; gap: 28px; }
-.auth-shell .studio-clerk-title { color: var(--l8-text); font-size: 32px; line-height: 1.15; letter-spacing: -.045em; font-weight: 500; }
-.auth-shell .studio-clerk-subtitle { color: var(--l8-secondary); margin-top: 0; font-size: 13px; line-height: 1.6; }
-.auth-shell .studio-clerk-social { min-height: 42px; color: var(--l8-text); background: var(--l8-control); border: 1px solid var(--l8-border-input); border-radius: var(--l8-radius-control); box-shadow: var(--l8-shadow-control); font-weight: 500; }
-.auth-shell .studio-clerk-social:hover { background: var(--l8-hover); }
-.auth-shell .studio-clerk-input { min-height: 42px; border: 1px solid var(--l8-border-input); border-radius: var(--l8-radius-control); color: var(--l8-text); background: var(--l8-control); box-shadow: none; }
-.auth-shell .studio-clerk-card .studio-clerk-submit { min-height: 42px; color: var(--l8-action-ink); background: var(--l8-action); border-radius: var(--l8-radius-control); background-image: none; box-shadow: none; text-transform: none; font-size: 13px; font-weight: 500; }
-.auth-shell .studio-clerk-card .studio-clerk-submit:hover { background: var(--l8-action-hover); }
-.auth-shell .studio-clerk-footer { margin-top: 24px; color: var(--l8-muted); background: transparent; border-top: 1px solid var(--l8-border); border-radius: 0; }
+.auth-shell .studio-clerk-title { color: var(--l8-ink); font-size: 32px; line-height: 1.15; letter-spacing: -.045em; font-weight: 500; }
+.auth-shell .studio-clerk-subtitle { color: var(--l8-ink-2); margin-top: 0; font-size: 13px; line-height: 1.6; }
+.auth-shell .studio-clerk-social { min-height: 42px; color: var(--l8-ink); background: var(--l8-key); border: 1px solid var(--l8-line-input); border-radius: var(--l8-radius-sm); box-shadow: var(--l8-shadow-key); font-weight: 500; }
+.auth-shell .studio-clerk-social:hover { background: var(--l8-key-hover); }
+.auth-shell .studio-clerk-input { min-height: 42px; border: 1px solid var(--l8-line-input); border-radius: var(--l8-radius-sm); color: var(--l8-ink); background: var(--l8-key); box-shadow: none; }
+.auth-shell .studio-clerk-card .studio-clerk-submit { min-height: 42px; color: var(--l8-primary-ink); background: var(--l8-primary); border-radius: var(--l8-radius-sm); background-image: none; box-shadow: none; text-transform: none; font-size: 13px; font-weight: 500; }
+.auth-shell .studio-clerk-card .studio-clerk-submit:hover { background: var(--l8-primary-hover); }
+.auth-shell .studio-clerk-footer { margin-top: 24px; color: var(--l8-ink-3); background: transparent; border-top: 1px solid var(--l8-line); border-radius: 0; }
 .auth-shell .studio-clerk-link { color: var(--l8-accent); font-weight: 500; }
-.auth-state { max-width: 360px; color: var(--l8-secondary); font-size: 13px; line-height: 1.8; }
-.auth-state h2 { color: var(--l8-text); font-size: 28px; font-weight: 500; letter-spacing: -.04em; line-height: 1.15; margin-bottom: 20px; }
+.auth-state { max-width: 360px; color: var(--l8-ink-2); font-size: 13px; line-height: 1.8; }
+.auth-state h2 { color: var(--l8-ink); font-size: 28px; font-weight: 500; letter-spacing: -.04em; line-height: 1.15; margin-bottom: 20px; }
 .auth-state button { margin-top: 20px; }
 @media (max-width: 480px) {
   .auth-shell { padding: var(--l8-space-6); }

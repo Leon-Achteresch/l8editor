@@ -9,23 +9,20 @@ import { activateViewerShortcut } from "./lib/viewer-shortcut-actions";
 import { filterProperties } from "./lib/filter-properties";
 import { ShortcutDialog } from "./shortcut-dialog";
 import type { ShortcutBinding } from "./types/shortcuts";
+import type { InspectorTab } from "./types/inspector";
 import { AnimatePresence, m } from "motion/react";
 import { AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { MotionButton } from "@/components/interaction/MotionButton";
-import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation";
-import { EffectsPanel } from "./effects-panel";
-import { PropertyPanel } from "./property-panel";
+import { Inspector } from "./inspector";
 import { Timeline } from "./timeline";
-import { CommandPanel } from "./command-panel";
 import { EditorToolbar } from "./editor-toolbar";
 import { ProjectPanel } from "./project-panel";
 import { CompositionViewer } from "./composition-viewer";
 import { EditorStatus } from "./editor-status";
 import { useEditor } from "./hooks/use-editor";
 import "./editor.css";
-import "../brand/editor-theme.css";
 
 export function Editor() {
   const { reveal } = useMotionFeedback();
@@ -33,6 +30,7 @@ export function Editor() {
   const [request, setRequest] = useState<ShortcutBinding | null>(null);
   const [shortcutListOpen, setShortcutListOpen] = useState(false);
   const [propertyFilter, setPropertyFilter] = useState("");
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
   const { playing, playbackError, togglePlayback } = usePlayback({ snapshot, busy, execute });
   const requestShortcut = (binding: ShortcutBinding) => {
     if (activateViewerShortcut(binding.command)) return;
@@ -40,7 +38,7 @@ export function Editor() {
     else if (binding.command === "app.find") focusWorkspaceSection(".project-panel input");
     else setRequest(binding);
   };
-  const runShortcut = useEditorShortcuts({ snapshot, commands, bindings, busy, execute, onPlayback: togglePlayback, onRequest: requestShortcut, onReveal: (filter) => { setPropertyFilter((current) => current === filter ? "" : filter); focusWorkspaceSection(".property-panel"); } });
+  const runShortcut = useEditorShortcuts({ snapshot, commands, bindings, busy, execute, onPlayback: togglePlayback, onRequest: requestShortcut, onReveal: (filter) => { setPropertyFilter((current) => current === filter ? "" : filter); setInspectorTab("properties"); focusWorkspaceSection(".property-panel"); } });
   const comp = snapshot?.comp;
   const active = Boolean(comp);
   const openShortcuts = useCallback(() => setShortcutListOpen(true), []);
@@ -67,11 +65,7 @@ export function Editor() {
         <CompositionViewer comp={comp ?? null} frame={frame} busy={busy} onCreate={create} onDemo={demo} />
         <div className="transport"><span className="transport-label">Frame</span><IconButton icon={playing ? <Square size={13} /> : <Play size={13} />} title={playing ? "Vorschau stoppen" : "Vorschau starten"} tooltip="Leertaste: Wiedergabe starten / stoppen" disabled={!active || (busy && !playing)} onClick={() => togglePlayback()} /><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.previousFrame")}><ChevronLeft size={13} aria-hidden="true" />Zurück</MotionButton><output>{(snapshot?.project.time || 0).toFixed(3)}<span>s</span></output><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.nextFrame")}>Weiter<ChevronRight size={13} aria-hidden="true" /></MotionButton><span className="preview-quality">Vorschau · 960 px</span></div>
       </section>
-      <aside className="inspector"><PropertyPanel tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)} context={propertyContext} name={selectedLayer?.name} expanded={Boolean(propertyFilter)} />
-        <EffectsPanel context={propertyContext} />
-        <MotionDisclosure className="advanced-commands" title="Engine-Befehle"><CommandPanel commands={commands} busy={busy} execute={execute} /></MotionDisclosure>
-        <MotionDisclosure title="Letzte Antwort"><pre>{JSON.stringify(result, null, 2)}</pre></MotionDisclosure>
-      </aside>
+      <Inspector tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)} context={propertyContext} name={selectedLayer?.name} expanded={Boolean(propertyFilter)} tab={inspectorTab} onTabChange={setInspectorTab} commands={commands} busy={busy} execute={execute} result={result} />
       <Timeline key={comp?.id ?? "empty"} comp={comp ?? null} time={snapshot?.project.time ?? 0} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} />
     </div>
     <EditorStatus connected={Boolean(snapshot)} busy={busy} dirty={snapshot?.project.dirty ?? false} frameRate={comp?.frameRate} />
