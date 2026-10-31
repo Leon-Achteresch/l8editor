@@ -2,6 +2,8 @@ import { useState } from "react";
 import { CommandPanel } from "./command-panel";
 import { useEditor } from "./hooks/use-editor";
 import "./editor.css";
+import { BrandLogo } from "../brand/BrandLogo";
+import "../brand/editor-theme.css";
 
 export function Editor() {
   const { snapshot, commands, frame, busy, error, result, execute } = useEditor();
@@ -12,7 +14,7 @@ export function Editor() {
   const active = Boolean(comp);
   const action = (id: string, params: Record<string, unknown> = {}) => { void execute(id, params); };
   return <div className="editor" aria-busy={busy}>
-    <header className="editor-toolbar"><div><strong>L8</strong><span>Motion studio</span></div>
+    <header className="editor-toolbar"><div><BrandLogo /></div>
       <button disabled={busy} onClick={() => action("comp.new", { name: "Composition", width: 1280, height: 720, frameRate: 30, duration: 5 })}>+ Komposition</button>
       <button disabled={busy} onClick={() => action("file.openDemoProject")}>Demo öffnen</button>
       <button disabled={busy || !commands.find((c) => c.id === "edit.undo")?.enabled} onClick={() => action("edit.undo")}>Undo</button>

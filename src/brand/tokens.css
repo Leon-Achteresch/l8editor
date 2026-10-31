@@ -1,0 +1,32 @@
+/* Semantic roles: surfaces → content → interaction → feedback. */
+.editor {
+  --l8-canvas: #101116;
+  --l8-panel: #17181e;
+  --l8-control: #22232c;
+  --l8-hover: #2c2d39;
+  --l8-border: #363844;
+  --l8-text: #f5f5f7;
+  --l8-secondary: #b3b6c6;
+  --l8-muted: #969bad;
+  --l8-accent: #a99cff;
+  --l8-accent-ink: #171126;
+  --l8-selection: #34304b;
+  --l8-success: #83d5b0;
+  --l8-warning: #edc281;
+  --l8-danger: #ff9aaa;
+  --l8-danger-surface: #442631;
+  --l8-space-1: 4px;
+  --l8-space-2: 8px;
+  --l8-space-3: 12px;
+  --l8-space-4: 16px;
+  --l8-space-6: 24px;
+  --l8-radius-control: 6px;
+  --l8-radius-panel: 10px;
+  --l8-type-caption: 11px;
+  --l8-type-body: 12px;
+  --l8-type-heading: 14px;
+  --l8-type-title: 24px;
+  --surface: var(--l8-panel);
+  --line: var(--l8-border);
+  --ink: var(--l8-text);
+}
