@@ -8,17 +8,17 @@
 //! `settings.cancel`, `settings.previous`, `settings.next`.
 
 use crate::i18n::{tr, tr_args};
+use egui::{Color32, RichText, vec2};
 use l8engine_engine::prefs::{APPEARANCE_MODES, DARK_THEMES, Item, Kind, LIGHT_THEMES, Page, pages};
 use l8engine_engine::segment::Task;
-use egui::{Color32, RichText, vec2};
 use serde_json::{Value, json};
 
 use crate::a11y;
 use crate::theme::{ThemeKind, Tokens};
-use crate::{Dialog, EffectcraftApp};
+use crate::{Dialog, L8App};
 
 /// Open the dialog on a page, remembering the settings for Cancel.
-pub fn open(app: &mut EffectcraftApp, page: &str) {
+pub fn open(app: &mut L8App, page: &str) {
     if app.dialog != Some(Dialog::Settings) {
         app.dialog_state.prefs_snapshot = Some(app.session.prefs.clone());
     }
@@ -45,12 +45,12 @@ fn srgb_bytes(c: [f32; 3]) -> [u8; 3] {
     [col.r(), col.g(), col.b()]
 }
 
-fn reg(app: &mut EffectcraftApp, id: &str, r: &egui::Response, label: &str) {
+fn reg(app: &mut L8App, id: &str, r: &egui::Response, label: &str) {
     app.auto.add(id, r.rect, label);
 }
 
 /// One page's rows.
-fn page_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, page: &Page, cur: &Value, t: &Tokens, acts: &mut Vec<Act>) {
+fn page_ui(app: &mut L8App, ui: &mut egui::Ui, page: &Page, cur: &Value, t: &Tokens, acts: &mut Vec<Act>) {
     let get = |key: &str| cur.pointer(&format!("/{}", key.replace('.', "/"))).cloned().unwrap_or(Value::Null);
     let label_w = 250.0;
     for item in &page.items {
@@ -338,7 +338,7 @@ struct ThemeFamily<'a> {
 
 /// One theme family's card: its (translated) name, Active when the appearance shows it now, a preview of the
 /// chosen theme and a radio button per theme.
-fn theme_card(app: &mut EffectcraftApp, ui: &mut egui::Ui, t: &Tokens, fam: ThemeFamily, acts: &mut Vec<Act>) {
+fn theme_card(app: &mut L8App, ui: &mut egui::Ui, t: &Tokens, fam: ThemeFamily, acts: &mut Vec<Act>) {
     let ThemeFamily { key, title, active, cur, options } = fam;
     egui::Frame::new()
         .fill(t.field_bg)
@@ -397,7 +397,7 @@ fn theme_card(app: &mut EffectcraftApp, ui: &mut egui::Ui, t: &Tokens, fam: Them
 
 /// Settings ▸ Appearance: Appearance Mode (Sync with System, Dark, Light) above the light and dark
 /// theme cards.
-fn appearance_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, cur: &Value, t: &Tokens, acts: &mut Vec<Act>) {
+fn appearance_ui(app: &mut L8App, ui: &mut egui::Ui, cur: &Value, t: &Tokens, acts: &mut Vec<Act>) {
     let get = |key: &str| cur.pointer(&format!("/appearance/{key}")).and_then(Value::as_str).unwrap_or_default().to_string();
     let (mode, light, dark) = (get("appearanceMode"), get("lightTheme"), get("darkTheme"));
     ui.horizontal(|ui| {
@@ -455,7 +455,7 @@ pub fn human_bytes(b: u64) -> String {
 /// Settings ▸ Roto Brush and Settings ▸ Face Tracking: a task's models (`roto.models`,
 /// `face.models`): choose one; download, install from a file or remove the trained ones; who made
 /// them, their licence, size and source.
-fn models_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, t: &Tokens, acts: &mut Vec<Act>, task: Task) {
+fn models_ui(app: &mut L8App, ui: &mut egui::Ui, t: &Tokens, acts: &mut Vec<Act>, task: Task) {
     let (prefix, user) = match task {
         Task::Mask => ("roto", "Roto Brush"),
         Task::Face => ("face", "Face tracking"),
@@ -563,7 +563,7 @@ fn models_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, t: &Tokens, acts: &mut
 
 /// Settings ▸ Disk ▸ Browser Storage (the web app's storage manager, `storage.*`): where the
 /// data lives, the origin's usage and quota, persistent storage, and Clear buttons.
-fn browser_storage_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, t: &Tokens, acts: &mut Vec<Act>) {
+fn browser_storage_ui(app: &mut L8App, ui: &mut egui::Ui, t: &Tokens, acts: &mut Vec<Act>) {
     let Some(host) = app.session.storage.clone() else { return };
     let info = host.info();
     let u = |v: &Value| v.as_u64().unwrap_or(0);
@@ -638,7 +638,7 @@ fn browser_storage_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, t: &Tokens, a
 }
 
 /// Draw the editable label colors and names in Settings.
-fn labels_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, cur: &Value, acts: &mut Vec<Act>) {
+fn labels_ui(app: &mut L8App, ui: &mut egui::Ui, cur: &Value, acts: &mut Vec<Act>) {
     ui.label(tr("Label Colors and Names:"));
     ui.add_space(4.0);
     let labels = cur.get("labels").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -674,7 +674,7 @@ fn labels_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, cur: &Value, acts: &mu
 }
 
 /// Draw the Settings dialog, including its translated page list and the selected page's controls.
-pub fn show(app: &mut EffectcraftApp, ctx: &egui::Context, t: &Tokens) {
+pub fn show(app: &mut L8App, ctx: &egui::Context, t: &Tokens) {
     let all = pages();
     let mut page = app.dialog_state.settings_page.clone();
     if !all.iter().any(|p| p.id == page) {
@@ -865,7 +865,7 @@ pub fn show(app: &mut EffectcraftApp, ctx: &egui::Context, t: &Tokens) {
 }
 
 /// Crash recovery: the previous session didn't exit cleanly; offer its latest auto-save.
-pub fn recovery(app: &mut EffectcraftApp, ctx: &egui::Context, t: &Tokens) {
+pub fn recovery(app: &mut L8App, ctx: &egui::Context, t: &Tokens) {
     let Some(r) = app.recovery.clone() else {
         app.dialog = None;
         return;
@@ -939,7 +939,7 @@ mod tests {
     /// Install-only models must not offer a download that the command will reject.
     #[test]
     fn sam2_settings_offer_file_installation_without_downloads() {
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         let ctx = egui::Context::default();
         let tokens = app.tokens;
         let mut actions = vec![];

@@ -1,8 +1,8 @@
 use super::common::{Actions, gesture_key};
-use super::{Align2, Color32, EffectcraftApp, EvalCtx, Layer, PropGroup, Rect, Sense, Tokens, Value, fw, json, pos2, vec2, widgets};
+use super::{Align2, Color32, EvalCtx, L8App, Layer, PropGroup, Rect, Sense, Tokens, Value, fw, json, pos2, vec2, widgets};
 
 /// Warp Stabilizer's Analyze / Cancel buttons and analysis status.
-pub(super) fn warp_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, r: Rect, actions: &mut Actions) {
+pub(super) fn warp_editor(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, r: Rect, actions: &mut Actions) {
     let t = app.tokens;
     let running = app.session.warp_target().is_some_and(|(_, l, u)| l == layer.id && u == g.uid) && app.session.is_warp_analyzing();
     let busy = app.session.is_warp_analyzing();
@@ -29,7 +29,7 @@ pub(super) fn warp_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui:
 }
 
 /// Roto Brush & Refine Edge: Freeze / Unfreeze and Propagate buttons and the segmentation status.
-pub(super) fn roto_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, r: Rect, actions: &mut Actions) {
+pub(super) fn roto_editor(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, r: Rect, actions: &mut Actions) {
     use l8engine_engine::effects::roto as fx;
     let t = app.tokens;
     let params = l8engine_engine::effects::flatten_params(g, &mut |pr| pr.value.clone());
@@ -59,15 +59,7 @@ pub(super) fn roto_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui:
 
 /// Object Matte: Freeze / Unfreeze and Track / Stop buttons (the background job that computes
 /// the matte over the tracked frames) and its status.
-pub(super) fn object_matte_editor(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    p: &egui::Painter,
-    layer: &Layer,
-    g: &PropGroup,
-    r: Rect,
-    actions: &mut Actions,
-) {
+pub(super) fn object_matte_editor(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, r: Rect, actions: &mut Actions) {
     use l8engine_engine::effects::object_matte as om;
     let t = app.tokens;
     let params = l8engine_engine::effects::flatten_params(g, &mut |pr| pr.value.clone());
@@ -127,7 +119,7 @@ fn curves_size(width: f32) -> f32 {
 }
 
 /// Cached histogram of the displayed frame (recomputed when the frame changes).
-fn frame_histogram(app: &mut EffectcraftApp, ctx: &egui::Context) -> Option<std::sync::Arc<[[u32; 256]; 5]>> {
+fn frame_histogram(app: &mut L8App, ctx: &egui::Context) -> Option<std::sync::Arc<[[u32; 256]; 5]>> {
     let img = app.viewer_pixels()?;
     let key = std::sync::Arc::as_ptr(&img) as usize;
     let id = egui::Id::unique("ec-histogram");
@@ -154,7 +146,7 @@ fn channel_color(ch: usize) -> Color32 {
 /// A "Channel: [RGB ▾]" popup; returns the chosen channel.
 #[allow(clippy::too_many_arguments)]
 fn channel_popup(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     p: &egui::Painter,
     x: f32,
@@ -180,7 +172,7 @@ fn channel_popup(
 /// hidden point-list parameter.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn curves_editor(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     p: &egui::Painter,
     layer: &Layer,
@@ -269,7 +261,7 @@ fn levels_ids(effect: &str, ch: usize) -> [String; 5] {
 /// black/white triangles.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn levels_editor(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     p: &egui::Painter,
     layer: &Layer,
@@ -360,7 +352,7 @@ pub(super) fn levels_editor(
 }
 
 /// Auto Levels / Auto Contrast / Auto Color: the histogram they work from.
-pub(super) fn histogram_only(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, g: &PropGroup, r: Rect) {
+pub(super) fn histogram_only(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, g: &PropGroup, r: Rect) {
     let t = app.tokens;
     let x0 = r.min.x + 30.0;
     p.text(pos2(x0, r.min.y + 12.0), Align2::LEFT_CENTER, crate::i18n::tr("Histogram"), Tokens::ui(12.0), t.text_dim);

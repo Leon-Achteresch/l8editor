@@ -9,9 +9,9 @@ use std::io::Cursor;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use filmcraft_aac::{AudioSpecificConfig, Encoder, EncoderConfig, ProgramConfig};
 use l8engine_media::{MediaPool, probe, probe_bytes};
 use l8engine_time::Tick;
-use filmcraft_aac::{AudioSpecificConfig, Encoder, EncoderConfig, ProgramConfig};
 
 const RATE: u32 = 48_000;
 /// Tone frequencies by channel; an LFE gets [`LFE_TONE`], which its element can carry.

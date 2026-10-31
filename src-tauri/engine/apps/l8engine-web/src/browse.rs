@@ -97,7 +97,7 @@ fn to_value(v: &JsValue) -> Value {
 }
 
 /// Run a promise; on success, `then` gets its value (as JSON) on the UI thread.
-fn spawn(p: js_sys::Promise, what: &'static str, then: impl FnOnce(&mut l8engine_ui_egui::EffectcraftApp, Value) + 'static) {
+fn spawn(p: js_sys::Promise, what: &'static str, then: impl FnOnce(&mut l8engine_ui_egui::L8App, Value) + 'static) {
     wasm_bindgen_futures::spawn_local(async move {
         match wasm_bindgen_futures::JsFuture::from(p).await {
             Ok(v) => {
@@ -115,7 +115,7 @@ fn spawn(p: js_sys::Promise, what: &'static str, then: impl FnOnce(&mut l8engine
     });
 }
 
-fn go(app: &mut l8engine_ui_egui::EffectcraftApp, path: &str) {
+fn go(app: &mut l8engine_ui_egui::L8App, path: &str) {
     if let Err(e) = app.session.execute("mediaBrowser.go", json!({"path": path})) {
         app.ui.status = e.to_string();
     }

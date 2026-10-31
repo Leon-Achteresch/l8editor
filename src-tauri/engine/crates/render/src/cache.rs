@@ -747,8 +747,7 @@ fn reads_comp_scene(layer: &Layer) -> bool {
     layer.switches.effects
         && layer.effects().is_some_and(|fx| {
             fx.groups().any(|g| {
-                g.enabled
-                    && matches!(&g.kind, l8engine_project::GroupKind::Effect { effect } if l8engine_effects::READS_COMP_SCENE.contains(&effect.as_str()))
+                g.enabled && matches!(&g.kind, l8engine_project::GroupKind::Effect { effect } if l8engine_effects::READS_COMP_SCENE.contains(&effect.as_str()))
             })
         })
 }

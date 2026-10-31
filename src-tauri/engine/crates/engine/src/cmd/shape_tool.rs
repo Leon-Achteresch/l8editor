@@ -222,16 +222,7 @@ pub fn mask_path(kind: &str, centre: [f64; 2], size: [f64; 2]) -> Option<ShapePa
         "rounded" | "roundedRect" => l8engine_path::rect(size, centre, roundness()),
         k => {
             let (star, points, outer, inner) = polystar_of(k, size)?;
-            l8engine_path::polystar(l8engine_path::Polystar {
-                star,
-                points,
-                pos: centre,
-                rotation: 0.0,
-                inner,
-                outer,
-                inner_round: 0.0,
-                outer_round: 0.0,
-            })
+            l8engine_path::polystar(l8engine_path::Polystar { star, points, pos: centre, rotation: 0.0, inner, outer, inner_round: 0.0, outer_round: 0.0 })
         }
     };
     l8engine_path::from_kurbo(&bez).into_iter().next()
@@ -275,14 +266,7 @@ pub(crate) fn new_shape_layer(
 
 /// Put `g` on top of the shape layer's Contents with a name unique there ("Rectangle 2"…) and
 /// its Transform's Position at `position` (layer space). Returns its uid.
-pub(crate) fn add_to_contents(
-    proj: &mut Project,
-    cid: ItemId,
-    lid: LayerId,
-    mut g: PropGroup,
-    position: [f64; 2],
-    cmd: &str,
-) -> Result<l8engine_project::Uid> {
+pub(crate) fn add_to_contents(proj: &mut Project, cid: ItemId, lid: LayerId, mut g: PropGroup, position: [f64; 2], cmd: &str) -> Result<l8engine_project::Uid> {
     let contents = layer_mut(proj, cid, lid)?.props.sub_mut("contents").ok_or_else(|| bad(cmd, "the layer has no contents"))?;
     g.name = super::effect::unique_name(contents, &g.name);
     if let Some(pr) = g.sub_mut("transform").and_then(|t| t.get_mut("position")) {

@@ -6,11 +6,11 @@
 //! Values stay gamma-encoded: like After Effects, footage pixels enter the working space as they
 //! are encoded in the file. Alpha follows the footage's [`AlphaMode`] interpretation.
 
+use filmcraft_color::{Matrix, Range};
+use filmcraft_frame::{Chroma, PixelData, VideoFrame};
 use l8engine_project::{AlphaMode, Footage};
 use l8engine_raster::{Image, Px};
 use l8engine_render::FloatCurve;
-use filmcraft_color::{Matrix, Range};
-use filmcraft_frame::{Chroma, PixelData, VideoFrame};
 use rayon::prelude::*;
 
 /// How to turn a (colour, alpha) sample into a premultiplied pixel.

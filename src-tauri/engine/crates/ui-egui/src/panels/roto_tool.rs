@@ -2,15 +2,15 @@
 //! background strokes, Refine Edge strokes along soft edges; the matte overlay (Alpha Boundary in
 //! pink, Alpha, Alpha Overlay), the segmentation span bar and the Freeze button.
 
+use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use l8engine_engine::effects::roto as fx;
 use l8engine_engine::project::{Comp, Layer};
 use l8engine_engine::render::{EvalCtx, RenderOpts, Renderer};
-use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use serde_json::json;
 
 use crate::i18n::{tr, tr_args};
 use crate::theme::Tokens;
-use crate::{EffectcraftApp, widgets};
+use crate::{L8App, widgets};
 
 /// Position of the layer's first Roto Brush & Refine Edge effect.
 pub fn roto_index(layer: &Layer) -> Option<usize> {
@@ -78,7 +78,7 @@ fn c32(c: [f64; 3], a: u8) -> Color32 {
 
 /// Draw the matte overlay of the Roto Brush on `layer` (the panel shows the effect's input).
 pub fn draw_overlay(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ctx: &egui::Context,
     painter: &egui::Painter,
     comp: &Comp,
@@ -223,7 +223,7 @@ pub struct LayerXform<'a> {
 }
 
 /// Pointer handling for the Roto Brush / Refine Edge tools. Returns true when it handled input.
-pub fn interact(app: &mut EffectcraftApp, ui: &mut egui::Ui, painter: &egui::Painter, area: Rect, layer: &Layer, zoom: f64, xf: LayerXform) -> bool {
+pub fn interact(app: &mut L8App, ui: &mut egui::Ui, painter: &egui::Painter, area: Rect, layer: &Layer, zoom: f64, xf: LayerXform) -> bool {
     let LayerXform { to_screen, to_layer } = xf;
     let ctx = ui.ctx().clone();
     let mods = ui.input(|i| i.modifiers);
@@ -308,7 +308,7 @@ pub fn interact(app: &mut EffectcraftApp, ui: &mut egui::Ui, painter: &egui::Pai
     true
 }
 
-fn run_stroke(app: &mut EffectcraftApp, layer: u64, kind: &str, points: &[[f64; 2]], radius: f64) {
+fn run_stroke(app: &mut L8App, layer: u64, kind: &str, points: &[[f64; 2]], radius: f64) {
     let r = app.session.execute("roto.stroke", json!({"layer": layer, "kind": kind, "points": points, "radius": radius}));
     if let Err(e) = r {
         app.ui.status = e.to_string();
@@ -332,7 +332,7 @@ pub(crate) fn trust_color(confidence: f32, occluded: bool) -> Color32 {
 /// The segmentation span bar (above the panel's bottom bar): the layer's frames, the span, the
 /// base frame (yellow), computed frames (green) and stroke frames. Click to go to a frame; drag
 /// the span's ends to change it.
-pub fn span_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, r: Rect, comp: &Comp, layer: &Layer) {
+pub fn span_bar(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, r: Rect, comp: &Comp, layer: &Layer) {
     let t = app.tokens;
     let Some(g) = roto_group(layer) else { return };
     let Some(cid) = app.session.active_comp_id() else { return };
@@ -415,7 +415,7 @@ pub fn span_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, 
 }
 
 /// View-mode toggles and Freeze / Propagate buttons in the Layer panel's bottom bar, from `x`.
-pub fn bar_buttons(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, bar: Rect, x: f32, layer: &Layer) {
+pub fn bar_buttons(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, bar: Rect, x: f32, layer: &Layer) {
     let t = app.tokens;
     let mut x = x;
     let view = app.session.state.roto.view.clone();

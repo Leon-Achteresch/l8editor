@@ -6,6 +6,7 @@
 //! keyframe navigator, scrubbable values). Right: time navigator, ruler with work area and cache
 //! bar, layer duration bars, keyframes, the CTI, and the value graph editor.
 
+use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use l8engine_engine::color::BlendMode;
 use l8engine_engine::keyframe::{Interp, Value};
 use l8engine_engine::project::{
@@ -13,14 +14,13 @@ use l8engine_engine::project::{
 };
 use l8engine_engine::render::EvalCtx;
 use l8engine_engine::time::Tick;
-use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use serde_json::json;
 use std::sync::Arc;
 
 use crate::i18n::tr;
 use crate::icons::{self, Icon};
 use crate::theme::Tokens;
-use crate::{EffectcraftApp, widgets};
+use crate::{L8App, widgets};
 
 #[derive(Clone, Debug)]
 enum RowKind {
@@ -186,14 +186,7 @@ struct WhipText<'a> {
 
 /// A pick whip at `rect`: dragging it starts a pick whip of `kind` from `layer`'s `prop` (0 for
 /// the layer's own), drawn and dropped at the end of [`show`].
-fn pick_whip(
-    app: &mut EffectcraftApp,
-    ui: &egui::Ui,
-    p: &egui::Painter,
-    rect: Rect,
-    (kind, layer, prop): (u8, u64, u64),
-    text: WhipText<'_>,
-) -> egui::Response {
+fn pick_whip(app: &mut L8App, ui: &egui::Ui, p: &egui::Painter, rect: Rect, (kind, layer, prop): (u8, u64, u64), text: WhipText<'_>) -> egui::Response {
     let WhipText { auto, label, hint } = text;
     let resp = ui.interact(rect, egui::Id::unique(("pick-whip", kind, layer, prop)), Sense::drag()).on_hover_text(hint);
     icons::paint(p, rect.shrink(1.0), Icon::PickWhip, if resp.hovered() || resp.dragged() { app.tokens.text } else { app.tokens.text_dim });
@@ -535,7 +528,7 @@ fn snap_candidates(comp: &Comp, rows: &[Row]) -> Vec<f64> {
 /// Shift-dragging the work area or one of its ends (#252): the correction (seconds) that puts
 /// the nearest of the `moving` times on the current time, a key, a layer in / out point or a
 /// marker within 8 px (the work area's own ends are no targets).
-fn work_area_snap(app: &EffectcraftApp, comp: &Comp, moving: &[f64], pps: f64) -> f64 {
+fn work_area_snap(app: &L8App, comp: &Comp, moving: &[f64], pps: f64) -> f64 {
     let (a, b) = (comp.work_area.0.seconds(), comp.work_area.1.seconds());
     let mut cands = snap_candidates(comp, &build_rows(app, comp));
     cands.retain(|c| (c - a).abs() > 1e-9 && (c - b).abs() > 1e-9);
@@ -624,7 +617,7 @@ pub(crate) fn set_zoom(tl: &mut crate::state::TimelineState, comp: &Comp, pps: f
 }
 
 /// `;`: from the whole comp, zoom in to frame level around the CTI; otherwise show the whole comp.
-pub fn toggle_frame_zoom(app: &mut EffectcraftApp, ctx: &egui::Context) {
+pub fn toggle_frame_zoom(app: &mut L8App, ctx: &egui::Context) {
     let Some((_, w)) = ctx.data(|d| d.get_temp::<(f32, f32)>(egui::Id::unique("timeline-graph-area"))) else { return };
     let Some(comp) = app.session.active_comp_arc() else { return };
     let fit = fit_pps(w, &comp);
@@ -637,7 +630,7 @@ pub fn toggle_frame_zoom(app: &mut EffectcraftApp, ctx: &egui::Context) {
 }
 
 /// `Shift+;`: show the whole comp; from there, go back to the span it was pressed in.
-pub fn toggle_fit_zoom(app: &mut EffectcraftApp, ctx: &egui::Context) {
+pub fn toggle_fit_zoom(app: &mut L8App, ctx: &egui::Context) {
     let tl = &mut app.ui.timeline;
     if let Some(pps) = tl.pps {
         tl.before_fit = Some((tl.start, pps));
@@ -652,7 +645,7 @@ pub fn toggle_fit_zoom(app: &mut EffectcraftApp, ctx: &egui::Context) {
 }
 
 /// Zoom the time ruler around the CTI.
-pub fn zoom(app: &mut EffectcraftApp, ctx: &egui::Context, k: f64) {
+pub fn zoom(app: &mut L8App, ctx: &egui::Context, k: f64) {
     let Some((_, w)) = ctx.data(|d| d.get_temp::<(f32, f32)>(egui::Id::unique("timeline-graph-area"))) else { return };
     let Some(comp) = app.session.active_comp_arc() else { return };
     let fit = fit_pps(w, &comp);
@@ -663,7 +656,7 @@ pub fn zoom(app: &mut EffectcraftApp, ctx: &egui::Context, k: f64) {
 }
 
 /// Screen point of a layer bar (centre, or at a comp time).
-pub fn locate(app: &EffectcraftApp, layer: u64, time: Option<f64>) -> Option<(f32, f32)> {
+pub fn locate(app: &L8App, layer: u64, time: Option<f64>) -> Option<(f32, f32)> {
     let e = app.auto.find(&format!("timeline.layer.{layer}.bar"))?;
     let y = e.rect[1] + e.rect[3] / 2.0;
     match time {
@@ -678,7 +671,7 @@ pub fn locate(app: &EffectcraftApp, layer: u64, time: Option<f64>) -> Option<(f3
 }
 
 /// Start renaming the first selected layer (Enter in the Timeline).
-pub fn begin_rename(app: &mut EffectcraftApp, ctx: &egui::Context) {
+pub fn begin_rename(app: &mut L8App, ctx: &egui::Context) {
     // A selected effect, mask, shape group or text animator renames before its layer (as in
     // After Effects, #1061).
     let group = app.session.state.selected_props.iter().rev().find_map(|(lid, uid)| {
@@ -797,7 +790,7 @@ fn reveal_matches(p: &Property, path_matches: &[&str], kind: &str) -> bool {
 }
 
 /// The name shown for a layer: its name, or its source's name (Source Name column).
-fn display_name(app: &EffectcraftApp, l: &Layer) -> String {
+fn display_name(app: &L8App, l: &Layer) -> String {
     if app.ui.timeline.source_name
         && let Some(item) = l.source.item().and_then(|i| app.session.project.item(i))
     {
@@ -892,7 +885,7 @@ fn reveal_targets(kind: &str) -> Option<(&'static str, &'static [&'static str])>
 
 /// The properties the Timeline shows (revealed rows), as `{layer, prop}`: J / K and Select All
 /// Keyframes act on these, as in After Effects.
-pub(crate) fn visible_props(app: &EffectcraftApp, comp: &Comp) -> Vec<serde_json::Value> {
+pub(crate) fn visible_props(app: &L8App, comp: &Comp) -> Vec<serde_json::Value> {
     build_rows(app, comp)
         .iter()
         .filter_map(|r| match r.kind {
@@ -902,7 +895,7 @@ pub(crate) fn visible_props(app: &EffectcraftApp, comp: &Comp) -> Vec<serde_json
         .collect()
 }
 
-fn build_rows(app: &EffectcraftApp, comp: &Comp) -> Vec<Row> {
+fn build_rows(app: &L8App, comp: &Comp) -> Vec<Row> {
     let tl = &app.ui.timeline;
     let search = tl.search.trim().to_lowercase();
     let mut rows = Vec::new();
@@ -1004,7 +997,7 @@ fn build_rows(app: &EffectcraftApp, comp: &Comp) -> Vec<Row> {
 /// Rows of a twirled-open layer under the reveal shortcuts (one, or several added with Shift):
 /// masks, effects, the revealed properties in property-tree order, the Reveal Properties
 /// selection, then the waveform.
-fn reveal_rows(app: &EffectcraftApp, l: &Layer, kinds: &[String], rows: &mut Vec<Row>) {
+fn reveal_rows(app: &L8App, l: &Layer, kinds: &[String], rows: &mut Vec<Row>) {
     let tl = &app.ui.timeline;
     let has = |k: &str| kinds.iter().any(|r| r == k);
     // Groups shown with their whole contents: the revealed properties inside aren't listed again.
@@ -1195,7 +1188,7 @@ fn enclosing_groups(l: &Layer, uid: u64) -> Vec<u64> {
 
 /// Twirl open the groups holding `props` of `layer` that sit inside effects, so their rows show
 /// (a U reveal, an EE reveal, a puppet pin placed or moved in the viewer).
-pub(crate) fn open_effect_paths(app: &mut EffectcraftApp, layer: u64, props: &[u64]) {
+pub(crate) fn open_effect_paths(app: &mut L8App, layer: u64, props: &[u64]) {
     let Some(l) = app.session.active_comp().and_then(|c| c.layer(LayerId(layer))) else { return };
     let Some(fx) = l.effects().map(|g| g.uid) else { return };
     let mut open = vec![];
@@ -1210,7 +1203,7 @@ pub(crate) fn open_effect_paths(app: &mut EffectcraftApp, layer: u64, props: &[u
 
 /// After a reveal shortcut that picks properties by state (EE expressions): those inside effects
 /// on `layers` show under their effect, twirled open.
-pub(crate) fn open_revealed(app: &mut EffectcraftApp, layers: &[u64], kinds: &[String]) {
+pub(crate) fn open_revealed(app: &mut L8App, layers: &[u64], kinds: &[String]) {
     for kind in kinds.iter().filter(|k| matches!(k.as_str(), "animated" | "expressions")) {
         for id in layers {
             let Some(l) = app.session.active_comp().and_then(|c| c.layer(LayerId(*id))) else { continue };
@@ -1224,7 +1217,7 @@ pub(crate) fn open_revealed(app: &mut EffectcraftApp, layers: &[u64], kinds: &[S
 /// After the viewer edits a property (a puppet pin placed, moved or recorded): when `layer` is
 /// twirled open, its groups open, and a U reveal of the layer takes it in, so its keyframes show
 /// (#273). A collapsed layer stays collapsed, as in After Effects.
-pub fn keep_in_view(app: &mut EffectcraftApp, layer: LayerId, prop: u64) {
+pub fn keep_in_view(app: &mut L8App, layer: LayerId, prop: u64) {
     if !app.ui.timeline.open_layers.contains(&layer.0) {
         return;
     }
@@ -1571,7 +1564,7 @@ fn replaceable_item(it: &l8engine_engine::project::Item) -> bool {
 
 /// The Alt/Option-drag target: the layer under the pointer can take this item as its source, and
 /// the item wouldn't put the composition inside itself.
-pub(crate) fn replace_source_target(app: &EffectcraftApp, cid: ItemId, item: ItemId, lid: LayerId, comp: &Comp) -> bool {
+pub(crate) fn replace_source_target(app: &L8App, cid: ItemId, item: ItemId, lid: LayerId, comp: &Comp) -> bool {
     app.session.project.item(item).is_some_and(replaceable_item)
         && !app.session.project.comp_contains(item, cid)
         && comp
@@ -1675,7 +1668,7 @@ struct KeyHit<'a> {
 }
 
 /// Computes this frame's layout: zoom, scroll and the panel's regions.
-fn layout(app: &mut EffectcraftApp, ui: &egui::Ui, rect: Rect, cid: ItemId, comp: &Arc<Comp>) -> Tl {
+fn layout(app: &mut L8App, ui: &egui::Ui, rect: Rect, cid: ItemId, comp: &Arc<Comp>) -> Tl {
     let t = app.tokens;
     let ctx = ui.ctx().clone();
     let p = ui.painter().clone();
@@ -1769,7 +1762,7 @@ fn layout(app: &mut EffectcraftApp, ui: &egui::Ui, rect: Rect, cid: ItemId, comp
 }
 
 /// Without an active composition: a hint, and dropping footage creates the first composition.
-fn empty_timeline(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
+fn empty_timeline(app: &mut L8App, ui: &mut egui::Ui, rect: Rect) {
     let t = app.tokens;
     let ctx = ui.ctx().clone();
     ui.painter().text(rect.center(), Align2::CENTER_CENTER, crate::i18n::tr("(no composition)"), Tokens::ui(12.0), t.text_faint);
@@ -1804,7 +1797,7 @@ fn empty_timeline(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
 }
 
 /// Starts the rows pass: the clipped painters and the background responses.
-fn begin_rows(app: &mut EffectcraftApp, ui: &mut egui::Ui, tl: Tl) -> Rw {
+fn begin_rows(app: &mut L8App, ui: &mut egui::Ui, tl: Tl) -> Rw {
     let rows_rect = tl.rows_rect;
     let graph_x0 = tl.graph_x0;
     let rect = tl.rect;
@@ -1849,7 +1842,7 @@ fn begin_rows(app: &mut EffectcraftApp, ui: &mut egui::Ui, tl: Tl) -> Rw {
 /// directly and ignore errors. Reported failures go to `app.ui.status`. UI state (scroll, zoom,
 /// open rows and the drags in progress) lives in
 /// `app.ui.timeline` and egui's temp data.
-pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut L8App, ui: &mut egui::Ui, rect: Rect) {
     let Some(cid) = app.session.active_comp_id() else {
         empty_timeline(app, ui, rect);
         return;
@@ -1915,7 +1908,7 @@ pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
 }
 
 /// Applies the UI-only changes the frame collected (twirls, time, ending an undo merge).
-fn apply_ui_acts(app: &mut EffectcraftApp, comp: &Comp, ui_actions: Vec<UiAct>) {
+fn apply_ui_acts(app: &mut L8App, comp: &Comp, ui_actions: Vec<UiAct>) {
     for a in ui_actions {
         match a {
             UiAct::ToggleLayer(id, all) => {
@@ -1970,7 +1963,7 @@ fn apply_ui_acts(app: &mut EffectcraftApp, comp: &Comp, ui_actions: Vec<UiAct>) 
 }
 
 /// Runs the commands the frame collected through [`crate::menus::invoke`].
-fn apply_actions(app: &mut EffectcraftApp, ui: &mut egui::Ui, ctx: &egui::Context, actions: Vec<(String, serde_json::Value)>) {
+fn apply_actions(app: &mut L8App, ui: &mut egui::Ui, ctx: &egui::Context, actions: Vec<(String, serde_json::Value)>) {
     if ui.input(|i| i.pointer.primary_down()) && actions.iter().any(|(id, _)| id == "prop.set") {
         app.ui.viewer.property_interacting = true;
         ctx.request_repaint();
@@ -1987,7 +1980,7 @@ fn apply_actions(app: &mut EffectcraftApp, ui: &mut egui::Ui, ctx: &egui::Contex
 }
 
 /// Draws the visible rows, top to bottom, each by its kind.
-fn draw_rows(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, ectx: &EvalCtx<'_>) {
+fn draw_rows(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, ectx: &EvalCtx<'_>) {
     let comp = g.tl.comp.clone();
     let rows = g.tl.rows.clone();
     let (rect, rows_rect, rh, cw_name) = (g.tl.rect, g.tl.rows_rect, g.tl.rh, g.tl.cw.name);
@@ -2034,7 +2027,7 @@ fn draw_rows(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, ectx: &Eva
 }
 
 /// A layer row: switches, label, name, cells and the layer bar.
-fn layer_row(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn layer_row(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     layer_row_background(g, rc);
     layer_av_switches(app, ui, g, rc);
     layer_label_swatch(app, ui, g, rc);
@@ -2057,7 +2050,7 @@ fn layer_row(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCt
 }
 
 /// The layer's duration bar: source extent, move and trim, markers.
-fn layer_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn layer_bar(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let (bar, lc) = layer_bar_paint(g, rc);
     layer_source_extent(app, ui, g, rc, bar, lc);
     let bars = layer_bar_hits(app, ui, g, rc, bar);
@@ -2067,7 +2060,7 @@ fn layer_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCt
 }
 
 /// A group row (effect, mask, shape group, layer style).
-fn group_row(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn group_row(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let shown = group_background(app, g, rc);
     group_switches(app, ui, g, rc);
     group_name(app, ui, g, rc, &shown);
@@ -2077,7 +2070,7 @@ fn group_row(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCt
 }
 
 /// An expression row: its controls and the editor.
-fn expr_row(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn expr_row(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let RowKind::Expr { uid, .. } = &rc.row.kind else { return };
     let Some(prop) = rc.layer.props.find(*uid) else { return };
     let Some(ex) = prop.expr.as_ref() else { return };
@@ -2088,7 +2081,7 @@ fn expr_row(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx
 }
 
 /// A property row: keyframe navigator, stopwatch, name, value editors and the keyframes.
-fn prop_row(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, ectx: &EvalCtx<'_>) {
+fn prop_row(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, ectx: &EvalCtx<'_>) {
     let RowKind::Prop { uid } = &rc.row.kind else { return };
     let Some(prop) = rc.layer.props.find(*uid) else { return };
     prop_background(app, g, rc, prop);
@@ -2105,7 +2098,7 @@ fn prop_row(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx
 }
 
 /// One keyframe marker: its look, selection, menu and drag.
-fn key_marker(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property, k: &l8engine_engine::keyframe::Keyframe) {
+fn key_marker(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property, k: &l8engine_engine::keyframe::Keyframe) {
     let RowKind::Prop { uid } = &rc.row.kind else { return };
     let ct = rc.layer.comp_time(k.time);
     let x = g.tl.tm.x(ct.seconds());
@@ -2126,7 +2119,7 @@ fn key_marker(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowC
 }
 
 /// Drop targets: effects and presets on a layer, footage and files into the stack.
-fn drop_targets(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw) {
+fn drop_targets(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw) {
     let ctx = g.tl.ctx.clone();
     let rows_rect = g.tl.rows_rect;
     if let Some(payload) = egui::DragAndDrop::payload::<crate::panels::DragPayload>(&ctx)
@@ -2151,7 +2144,7 @@ fn drop_targets(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw) {
 }
 
 /// The header's time display: click to switch style, drag to scrub, double-click to type a time.
-fn header_timecode(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Tl) {
+fn header_timecode(app: &mut L8App, ui: &mut egui::Ui, g: &Tl) {
     let t = g.t;
     let time = g.time;
     let fr = g.fr;
@@ -2204,7 +2197,7 @@ fn header_timecode(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Tl) {
 }
 
 /// The header's search field and the composition switches.
-fn header_search_and_switches(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Tl) {
+fn header_search_and_switches(app: &mut L8App, ui: &mut egui::Ui, g: &Tl) {
     let t = g.t;
     let rect = g.rect;
     let left_w = g.left_w;
@@ -2242,7 +2235,7 @@ fn header_search_and_switches(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &T
 }
 
 /// The time navigator: the visible span as a bar with end handles.
-fn time_navigator(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Tl) {
+fn time_navigator(app: &mut L8App, ui: &mut egui::Ui, g: &Tl) {
     let t = g.t;
     let graph_x0 = g.graph_x0;
     let graph_x1 = g.graph_x1;
@@ -2295,7 +2288,7 @@ fn time_navigator(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Tl) {
     }
 }
 
-fn ruler_background(app: &mut EffectcraftApp, g: &Tl) {
+fn ruler_background(app: &mut L8App, g: &Tl) {
     let t = g.t;
     let tm = g.tm;
     let ruler = g.ruler;
@@ -2305,7 +2298,7 @@ fn ruler_background(app: &mut EffectcraftApp, g: &Tl) {
 }
 
 /// The work area bar beside the column headers, with its begin / end handles.
-fn work_area_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Tl) {
+fn work_area_bar(app: &mut L8App, ui: &mut egui::Ui, g: &mut Tl) {
     let t = g.t;
     let fr = g.fr;
     let pps = g.pps;
@@ -2376,7 +2369,7 @@ fn work_area_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Tl) {
 }
 
 /// The RAM (green) and disk (blue) cache bars under the work area.
-fn cache_bars(app: &mut EffectcraftApp, g: &Tl) {
+fn cache_bars(app: &mut L8App, g: &Tl) {
     let t = g.t;
     let cid = g.cid;
     let tm = g.tm;
@@ -2438,7 +2431,7 @@ fn cache_bars(app: &mut EffectcraftApp, g: &Tl) {
 }
 
 /// The ruler's tick marks and labels.
-fn ruler_ticks(app: &mut EffectcraftApp, g: &Tl) {
+fn ruler_ticks(app: &mut L8App, g: &Tl) {
     let t = g.t;
     let fr = g.fr;
     let graph_x0 = g.graph_x0;
@@ -2480,7 +2473,7 @@ fn ruler_ticks(app: &mut EffectcraftApp, g: &Tl) {
 }
 
 /// Scrubbing in the ruler: the current time follows the pointer.
-fn ruler_scrub(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Tl) {
+fn ruler_scrub(app: &mut L8App, ui: &mut egui::Ui, g: &Tl) {
     let graph_x0 = g.graph_x0;
     let graph_x1 = g.graph_x1;
     let pps = g.pps;
@@ -2549,7 +2542,7 @@ fn ruler_scrub(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Tl) {
 }
 
 /// The column headers' background, icons and titles.
-fn column_header_icons(app: &mut EffectcraftApp, g: &Tl) {
+fn column_header_icons(app: &mut L8App, g: &Tl) {
     let t = g.t;
     let rect = g.rect;
     let header_h = g.header_h;
@@ -2611,7 +2604,7 @@ fn column_header_icons(app: &mut EffectcraftApp, g: &Tl) {
 }
 
 /// Column header clicks, automation ids and the right-click column menu.
-fn column_header_interact(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Tl) {
+fn column_header_interact(app: &mut L8App, ui: &mut egui::Ui, g: &mut Tl) {
     let rect = g.rect;
     let header_h = g.header_h;
     let colhdr_h = g.colhdr_h;
@@ -2679,7 +2672,7 @@ fn column_header_interact(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut T
 }
 
 /// Scrolls an expression editor or the requested layer / property into view.
-fn reveal_scroll(app: &mut EffectcraftApp, g: &Tl) {
+fn reveal_scroll(app: &mut L8App, g: &Tl) {
     let scroll_to = g.scroll_to;
     let rows_rect = g.rows_rect;
     let rh = g.rh;
@@ -2714,7 +2707,7 @@ fn reveal_scroll(app: &mut EffectcraftApp, g: &Tl) {
 }
 
 /// Mouse wheel and pinch over the rows: zoom time or scroll.
-fn wheel_zoom_scroll(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Tl) {
+fn wheel_zoom_scroll(app: &mut L8App, ui: &mut egui::Ui, g: &Tl) {
     let overflow = g.overflow;
     let graph_x0 = g.graph_x0;
     let fit_pps = g.fit_pps;
@@ -2751,7 +2744,7 @@ fn wheel_zoom_scroll(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Tl) {
 }
 
 /// A held pick whip near the top or bottom scrolls the rows.
-fn pick_whip_edge_scroll(app: &mut EffectcraftApp, g: &Tl) {
+fn pick_whip_edge_scroll(app: &mut L8App, g: &Tl) {
     let rect = g.rect;
     let rows_rect = g.rows_rect;
     let rh = g.rh;
@@ -2787,7 +2780,7 @@ fn layer_row_background(g: &Rw, rc: &RowCtx<'_>) {
 }
 
 /// The A/V feature switches (video, audio, solo, lock).
-fn layer_av_switches(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn layer_av_switches(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let vis = g.tl.vis;
     let comp = g.tl.comp.clone();
@@ -2828,7 +2821,7 @@ fn layer_av_switches(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc
 }
 
 /// The label swatch and its colour menu.
-fn layer_label_swatch(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn layer_label_swatch(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let vis = g.tl.vis;
     let cw = &g.tl.cw;
@@ -2854,7 +2847,7 @@ fn layer_label_swatch(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, r
     }
 }
 
-fn layer_number_and_cells(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn layer_number_and_cells(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let vis = g.tl.vis;
     let comp = g.tl.comp.clone();
@@ -2870,7 +2863,7 @@ fn layer_number_and_cells(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut R
 }
 
 /// The row's click target, twirl, icon and guide mark; returns the row response and the name's x.
-fn layer_twirl_and_icon(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) -> (egui::Response, f32) {
+fn layer_twirl_and_icon(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) -> (egui::Response, f32) {
     let t = g.tl.t;
     let vis = g.tl.vis;
     let cw = &g.tl.cw;
@@ -2905,7 +2898,7 @@ fn layer_twirl_and_icon(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw,
 }
 
 /// The layer name: the rename field or the (selected) name cell.
-fn layer_name(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, name_x: f32) {
+fn layer_name(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, name_x: f32) {
     let t = g.tl.t;
     let ctx = g.tl.ctx.clone();
     let cw = &g.tl.cw;
@@ -2952,7 +2945,7 @@ fn layer_name(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowC
 }
 
 /// Row click, drag, double-click and context menu.
-fn layer_row_actions(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, row_resp: &egui::Response) {
+fn layer_row_actions(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, row_resp: &egui::Response) {
     let cid = g.tl.cid;
     let ctx = g.tl.ctx.clone();
     let comp = g.tl.comp.clone();
@@ -2989,7 +2982,7 @@ fn layer_row_actions(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc
 }
 
 /// The eight layer switches.
-fn layer_switches(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn layer_switches(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let vis = g.tl.vis;
     let comp = g.tl.comp.clone();
@@ -3036,7 +3029,7 @@ fn layer_switches(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &
 }
 
 /// The blend mode dropdown and Preserve Transparency.
-fn layer_mode_cell(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn layer_mode_cell(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let comp = g.tl.comp.clone();
     let cw = &g.tl.cw;
@@ -3073,7 +3066,7 @@ fn layer_mode_cell(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: 
 }
 
 /// The track matte picker.
-fn layer_matte_cell(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn layer_matte_cell(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let comp = g.tl.comp.clone();
     let cw = &g.tl.cw;
@@ -3137,7 +3130,7 @@ fn layer_matte_cell(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc:
 }
 
 /// The parent pick whip and dropdown.
-fn layer_parent_cell(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn layer_parent_cell(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let comp = g.tl.comp.clone();
     let cw = &g.tl.cw;
@@ -3203,7 +3196,7 @@ fn layer_bar_paint(g: &Rw, rc: &RowCtx<'_>) -> (Rect, Color32) {
 }
 
 /// Dragging the source bar outside the in/out span slips the source.
-fn slip_source_handles(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, ghost: Rect, bar: Rect) {
+fn slip_source_handles(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, ghost: Rect, bar: Rect) {
     let pps = g.tl.pps;
     let fd = g.tl.fd;
     let ctx = g.tl.ctx.clone();
@@ -3244,7 +3237,7 @@ fn slip_source_handles(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, 
 }
 
 /// The source extent behind the bar (striped past its ends).
-fn layer_source_extent(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, bar: Rect, lc: Color32) {
+fn layer_source_extent(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, bar: Rect, lc: Color32) {
     let tm = g.tl.tm;
     let gp = g.gp.clone();
     let layer = rc.layer;
@@ -3275,7 +3268,7 @@ fn layer_source_extent(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, 
 }
 
 /// The bar's move body and trim edges, click selection.
-fn layer_bar_hits(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, bar: Rect) -> BarResps {
+fn layer_bar_hits(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, bar: Rect) -> BarResps {
     let cid = g.tl.cid;
     let ctx = g.tl.ctx.clone();
     let comp = g.tl.comp.clone();
@@ -3378,7 +3371,7 @@ fn layer_bar_drag(g: &mut Rw, rc: &RowCtx<'_>, bars: &BarResps, quick: bool) {
     }
 }
 
-fn layer_bar_markers(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw, rc: &RowCtx<'_>) {
+fn layer_bar_markers(app: &mut L8App, ui: &mut egui::Ui, g: &Rw, rc: &RowCtx<'_>) {
     let graph_x0 = g.tl.graph_x0;
     let tm = g.tl.tm;
     let rows_rect = g.tl.rows_rect;
@@ -3390,7 +3383,7 @@ fn layer_bar_markers(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw, rc: &R
 }
 
 /// The group row's background and effect label bar; returns the name to draw.
-fn group_background(app: &mut EffectcraftApp, g: &Rw, rc: &RowCtx<'_>) -> String {
+fn group_background(app: &mut L8App, g: &Rw, rc: &RowCtx<'_>) -> String {
     let t = g.tl.t;
     let graph_x0 = g.tl.graph_x0;
     let lp = g.lp.clone();
@@ -3425,8 +3418,7 @@ fn group_background(app: &mut EffectcraftApp, g: &Rw, rc: &RowCtx<'_>) -> String
     gp.rect_filled(Rect::from_min_max(pos2(graph_x0, r.min.y), r.max), 0.0, t.tl_bg);
     // An effect's colour label (26.5): the same bar the Effect Controls header wears,
     // on the row's left edge.
-    if let Some(lab) =
-        group.filter(|g| matches!(g.kind, GroupKind::Effect { .. })).and_then(|g| g.label).filter(|l| *l != l8engine_engine::color::Label::None)
+    if let Some(lab) = group.filter(|g| matches!(g.kind, GroupKind::Effect { .. })).and_then(|g| g.label).filter(|l| *l != l8engine_engine::color::Label::None)
     {
         let [lr, lg, lb] = app.session.prefs.label_rgb(lab);
         let bar = Rect::from_min_size(left.min, vec2(4.0, left.height()));
@@ -3437,7 +3429,7 @@ fn group_background(app: &mut EffectcraftApp, g: &Rw, rc: &RowCtx<'_>) -> String
 }
 
 /// The group's twirl, effect switch and style eye.
-fn group_switches(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn group_switches(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let cw = &g.tl.cw;
     let actions = &mut g.tl.actions;
@@ -3479,7 +3471,7 @@ fn group_switches(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &
 }
 
 /// The group name, or its rename field.
-fn group_name(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, shown: &str) {
+fn group_name(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, shown: &str) {
     let t = g.tl.t;
     let ctx = g.tl.ctx.clone();
     let cw = &g.tl.cw;
@@ -3514,7 +3506,7 @@ fn group_name(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowC
 }
 
 /// Add / animate popups, Change Renderer and dash buttons.
-fn group_popups(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn group_popups(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let ctx = g.tl.ctx.clone();
     let cw = &g.tl.cw;
@@ -3573,7 +3565,7 @@ fn group_mask_mode(ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
 }
 
 /// Group row click and double-click.
-fn group_row_click(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
+fn group_row_click(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>) {
     let cid = g.tl.cid;
     let cw = &g.tl.cw;
     let actions = &mut g.tl.actions;
@@ -3613,7 +3605,7 @@ fn group_row_click(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: 
     }
 }
 
-fn waveform_row(app: &mut EffectcraftApp, g: &Rw, rc: &RowCtx<'_>) {
+fn waveform_row(app: &mut L8App, g: &Rw, rc: &RowCtx<'_>) {
     let t = g.tl.t;
     let graph_x0 = g.tl.graph_x0;
     let tm = g.tl.tm;
@@ -3649,7 +3641,7 @@ fn waveform_row(app: &mut EffectcraftApp, g: &Rw, rc: &RowCtx<'_>) {
 }
 
 /// The expression row's outline side: enable, pick whip and syntax warning.
-fn expr_controls(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, st: &ExprRow<'_>) {
+fn expr_controls(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, st: &ExprRow<'_>) {
     let ExprRow { prop, ex, buf_id, edit_id, .. } = *st;
     let t = g.tl.t;
     let ctx = g.tl.ctx.clone();
@@ -3729,7 +3721,7 @@ fn expr_controls(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &R
 }
 
 /// The Expression Language menu inserts at the cursor.
-fn expr_language_menu(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, st: &ExprRow<'_>) {
+fn expr_language_menu(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, st: &ExprRow<'_>) {
     let ExprRow { ex, buf_id, edit_id, .. } = *st;
     let t = g.tl.t;
     let ctx = g.tl.ctx.clone();
@@ -3776,7 +3768,7 @@ fn expr_language_menu(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, r
 }
 
 /// The expression editor in the time-graph area.
-fn expr_editor_cell(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, st: &ExprRow<'_>) {
+fn expr_editor_cell(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, st: &ExprRow<'_>) {
     let ExprRow { prop, ex, buf_id, edit_id, .. } = *st;
     let t = g.tl.t;
     let rect = g.tl.rect;
@@ -3843,7 +3835,7 @@ fn expr_editor_cell(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc:
     }
 }
 
-fn prop_background(app: &mut EffectcraftApp, g: &Rw, rc: &RowCtx<'_>, prop: &Property) {
+fn prop_background(app: &mut L8App, g: &Rw, rc: &RowCtx<'_>, prop: &Property) {
     let t = g.tl.t;
     let graph_x0 = g.tl.graph_x0;
     let lp = g.lp.clone();
@@ -3871,7 +3863,7 @@ fn prop_background(app: &mut EffectcraftApp, g: &Rw, rc: &RowCtx<'_>, prop: &Pro
 }
 
 /// The keyframe navigator (previous, toggle, next).
-fn prop_key_navigator(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property) {
+fn prop_key_navigator(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property) {
     let t = g.tl.t;
     let time = g.tl.time;
     let fr = g.tl.fr;
@@ -3919,7 +3911,7 @@ fn prop_key_navigator(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, r
 }
 
 /// The stopwatch.
-fn prop_stopwatch(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property) {
+fn prop_stopwatch(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property) {
     let t = g.tl.t;
     let ctx = g.tl.ctx.clone();
     let actions = &mut g.tl.actions;
@@ -3967,7 +3959,7 @@ fn prop_stopwatch(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &
 }
 
 /// The property name; returns its x.
-fn prop_name(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property) -> f32 {
+fn prop_name(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property) -> f32 {
     let t = g.tl.t;
     let cid = g.tl.cid;
     let ctx = g.tl.ctx.clone();
@@ -4004,7 +3996,7 @@ fn prop_name(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCt
 }
 
 /// The value editors and the property pick whip.
-fn prop_value_cell(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, ectx: &EvalCtx<'_>, prop: &Property, name_x: f32) {
+fn prop_value_cell(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, rc: &RowCtx<'_>, ectx: &EvalCtx<'_>, prop: &Property, name_x: f32) {
     let vis = g.tl.vis;
     let cw = &g.tl.cw;
     let actions = &mut g.tl.actions;
@@ -4040,7 +4032,7 @@ fn prop_value_cell(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, rc: 
 }
 
 /// The one-line expression hint when its editor is closed.
-fn prop_expression_hint(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw, rc: &RowCtx<'_>, prop: &Property) {
+fn prop_expression_hint(app: &mut L8App, ui: &mut egui::Ui, g: &Rw, rc: &RowCtx<'_>, prop: &Property) {
     let t = g.tl.t;
     let graph_x0 = g.tl.graph_x0;
     let right_clip = g.right_clip;
@@ -4098,7 +4090,7 @@ fn key_double_click(g: &mut Rw, rc: &RowCtx<'_>, prop: &Property, kh: &KeyHit<'_
 }
 
 /// The keyframe right-click menu.
-fn key_context_menu(app: &mut EffectcraftApp, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property, kh: &KeyHit<'_>) {
+fn key_context_menu(app: &mut L8App, g: &mut Rw, rc: &RowCtx<'_>, prop: &Property, kh: &KeyHit<'_>) {
     let KeyHit { k, ks, ref kresp, .. } = *kh;
     let actions = &mut g.tl.actions;
     let layer = rc.layer;
@@ -4110,7 +4102,7 @@ fn key_context_menu(app: &mut EffectcraftApp, g: &mut Rw, rc: &RowCtx<'_>, prop:
 /// can still be copied and selected, but not edited.
 pub(crate) fn key_menu(
     ui: &mut egui::Ui,
-    app: &EffectcraftApp,
+    app: &L8App,
     layer: &Layer,
     prop: &Property,
     k: &l8engine_engine::keyframe::Keyframe,
@@ -4188,7 +4180,7 @@ pub(crate) fn key_menu(
 }
 
 /// Starts a key drag (or Alt-scale).
-fn key_drag_begin(app: &mut EffectcraftApp, g: &Rw, kh: &KeyHit<'_>) {
+fn key_drag_begin(app: &mut L8App, g: &Rw, kh: &KeyHit<'_>) {
     let KeyHit { ct, ks, mods, ref kresp, .. } = *kh;
     let ctx = g.tl.ctx.clone();
     let comp = g.tl.comp.clone();
@@ -4243,15 +4235,7 @@ fn key_paint(g: &Rw, rc: &RowCtx<'_>, k: &l8engine_engine::keyframe::Keyframe, x
 }
 
 /// The key's hit target and automation ids.
-fn key_hit(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    g: &Rw,
-    rc: &RowCtx<'_>,
-    prop: &Property,
-    k: &l8engine_engine::keyframe::Keyframe,
-    kr: Rect,
-) -> egui::Response {
+fn key_hit(app: &mut L8App, ui: &mut egui::Ui, g: &Rw, rc: &RowCtx<'_>, prop: &Property, k: &l8engine_engine::keyframe::Keyframe, kr: Rect) -> egui::Response {
     let fr = g.tl.fr;
     let layer = rc.layer;
     let uid = &prop.uid;
@@ -4264,7 +4248,7 @@ fn key_hit(
 }
 
 /// Right-click menus on the empty outline and graph areas.
-fn background_menus(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw) {
+fn background_menus(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw) {
     let actions = &mut g.tl.actions;
     let graph_on = g.graph_on;
     let full_clip = g.full_clip;
@@ -4430,7 +4414,7 @@ fn pick_whip_drag(g: &mut Rw) {
     // Alt-drag key group scaling (follows the pointer until release).
 }
 
-fn alt_scale_and_graph(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw, ectx: &EvalCtx<'_>) {
+fn alt_scale_and_graph(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw, ectx: &EvalCtx<'_>) {
     let graph_x0 = g.tl.graph_x0;
     let tm = g.tl.tm;
     let rows_rect = g.tl.rows_rect;
@@ -4608,7 +4592,7 @@ fn quick_offset_follow(g: &mut Rw) {
 }
 
 /// The key drag moves the selected keys by whole frames.
-fn key_drag_follow(app: &mut EffectcraftApp, g: &mut Rw) {
+fn key_drag_follow(app: &mut L8App, g: &mut Rw) {
     let t = g.tl.t;
     let time = g.tl.time;
     let pps = g.tl.pps;
@@ -4662,7 +4646,7 @@ fn key_drag_follow(app: &mut EffectcraftApp, g: &mut Rw) {
 }
 
 /// Releasing the key marquee selects the keys inside it.
-fn key_box_select(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw) {
+fn key_box_select(app: &mut L8App, ui: &mut egui::Ui, g: &mut Rw) {
     let tm = g.tl.tm;
     let rows_rect = g.tl.rows_rect;
     let rh = g.tl.rh;
@@ -4704,7 +4688,7 @@ fn key_box_select(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &mut Rw) {
     }
 }
 
-fn current_time_indicator(app: &mut EffectcraftApp, g: &Rw) {
+fn current_time_indicator(app: &mut L8App, g: &Rw) {
     let t = g.tl.t;
     let time = g.tl.time;
     let rect = g.tl.rect;
@@ -4729,7 +4713,7 @@ fn current_time_indicator(app: &mut EffectcraftApp, g: &Rw) {
 }
 
 /// The footer: scroll bars, the switches / modes toggle and render time.
-fn footer_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw) -> Rect {
+fn footer_bar(app: &mut L8App, ui: &mut egui::Ui, g: &Rw) -> Rect {
     let t = g.tl.t;
     let rect = g.tl.rect;
     let footer_h = g.tl.footer_h;
@@ -4778,7 +4762,7 @@ fn footer_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw) -> Rect {
 }
 
 /// The zoom buttons and slider.
-fn footer_zoom(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw, footer: Rect) {
+fn footer_zoom(app: &mut L8App, ui: &mut egui::Ui, g: &Rw, footer: Rect) {
     let t = g.tl.t;
     let time = g.tl.time;
     let rect = g.tl.rect;
@@ -4821,7 +4805,7 @@ fn footer_zoom(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw, footer: Rect
     }
 }
 
-fn comp_markers_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw) {
+fn comp_markers_ui(app: &mut L8App, ui: &mut egui::Ui, g: &Rw) {
     let graph_x0 = g.tl.graph_x0;
     let tm = g.tl.tm;
     let rows_rect = g.tl.rows_rect;
@@ -4836,7 +4820,7 @@ fn comp_markers_ui(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw) {
 }
 
 /// Spacebar held: the Hand tool.
-fn hand_tool_pan(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw) {
+fn hand_tool_pan(app: &mut L8App, ui: &mut egui::Ui, g: &Rw) {
     let rect = g.tl.rect;
     let graph_x0 = g.tl.graph_x0;
     let graph_x1 = g.tl.graph_x1;
@@ -4867,7 +4851,7 @@ fn hand_tool_pan(app: &mut EffectcraftApp, ui: &mut egui::Ui, g: &Rw) {
 }
 
 /// Alt-drag of an item over a layer: replace its source.
-fn drop_replace_source(app: &mut EffectcraftApp, g: &mut Rw, payload: &std::sync::Arc<crate::panels::DragPayload>, ptr: Pos2, released: bool) {
+fn drop_replace_source(app: &mut L8App, g: &mut Rw, payload: &std::sync::Arc<crate::panels::DragPayload>, ptr: Pos2, released: bool) {
     let t = g.tl.t;
     let cid = g.tl.cid;
     let rows_rect = g.tl.rows_rect;
@@ -4894,7 +4878,7 @@ fn drop_replace_source(app: &mut EffectcraftApp, g: &mut Rw, payload: &std::sync
 }
 
 /// Effects and presets drop onto the layer under the pointer.
-fn drop_on_layer(app: &mut EffectcraftApp, g: &mut Rw, payload: &std::sync::Arc<crate::panels::DragPayload>, ptr: Pos2, released: bool) {
+fn drop_on_layer(app: &mut L8App, g: &mut Rw, payload: &std::sync::Arc<crate::panels::DragPayload>, ptr: Pos2, released: bool) {
     let t = g.tl.t;
     let rows_rect = g.tl.rows_rect;
     let p = g.tl.p.clone();
@@ -4925,7 +4909,7 @@ fn drop_on_layer(app: &mut EffectcraftApp, g: &mut Rw, payload: &std::sync::Arc<
 }
 
 /// Footage and files drop into the stack: a line shows the place.
-fn drop_insert_layers(app: &mut EffectcraftApp, g: &mut Rw, payload: &std::sync::Arc<crate::panels::DragPayload>, ptr: Pos2, released: bool) {
+fn drop_insert_layers(app: &mut L8App, g: &mut Rw, payload: &std::sync::Arc<crate::panels::DragPayload>, ptr: Pos2, released: bool) {
     let t = g.tl.t;
     let time = g.tl.time;
     let rect = g.tl.rect;
@@ -4979,7 +4963,7 @@ fn drop_insert_layers(app: &mut EffectcraftApp, g: &mut Rw, payload: &std::sync:
 /// The optional per-layer cells: Comment (double-click to edit), In / Out / Duration (drag to
 /// change by frames), Stretch (click: Time Stretch dialog).
 fn layer_cells(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     lp: &egui::Painter,
     cw: &Cols,
@@ -5101,15 +5085,7 @@ fn find_group(g: &PropGroup, uid: u64) -> Option<&PropGroup> {
 }
 
 /// A stroke's Dashes "+" / "−" buttons (add or remove a Dash/Gap pair).
-fn dash_buttons(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    p: &egui::Painter,
-    layer: &Layer,
-    uid: u64,
-    at: Pos2,
-    actions: &mut Vec<(String, serde_json::Value)>,
-) {
+fn dash_buttons(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, uid: u64, at: Pos2, actions: &mut Vec<(String, serde_json::Value)>) {
     let (x, cy) = (at.x, at.y);
     if !matches!(layer.source, LayerSource::Shape) || layer.props.find_group(uid).is_none_or(|g| g.match_id != "dashes") {
         return;
@@ -5164,15 +5140,7 @@ const SHAPE_ADD_ITEMS: &[(&str, &str)] = &[
 
 /// A shape layer's Contents "Add:" pop-up menu: adds a shape, paint or path operation to the
 /// selected shape group, else to the layer's contents.
-fn shape_add_popup(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    p: &egui::Painter,
-    layer: &Layer,
-    uid: u64,
-    at: Pos2,
-    actions: &mut Vec<(String, serde_json::Value)>,
-) {
+fn shape_add_popup(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, uid: u64, at: Pos2, actions: &mut Vec<(String, serde_json::Value)>) {
     let (x, cy) = (at.x, at.y);
     if !matches!(layer.source, LayerSource::Shape) || layer.props.sub("contents").is_none_or(|c| c.uid != uid) {
         return;
@@ -5206,15 +5174,7 @@ fn shape_add_popup(
 }
 
 /// The Text group's "Animate:" and an animator's "Add:" pop-up menus (AE's twirl-down menus).
-fn text_anim_popups(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    p: &egui::Painter,
-    layer: &Layer,
-    uid: u64,
-    at: Pos2,
-    actions: &mut Vec<(String, serde_json::Value)>,
-) {
+fn text_anim_popups(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, uid: u64, at: Pos2, actions: &mut Vec<(String, serde_json::Value)>) {
     let (x, cy) = (at.x, at.y);
     use l8engine_engine::project::build::TEXT_ANIMATOR_KINDS;
     if !matches!(layer.source, LayerSource::Text) {
@@ -5621,7 +5581,7 @@ impl<'a> ValueEdit<'a> {
 
 /// Inline value editor for a property row; pushes `prop.set` actions. Returns the rects of a
 /// multi-dimension value's fields, one per dimension (none for other values).
-fn value_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, value: &Value, actions: &mut Vec<(String, serde_json::Value)>) -> Vec<Rect> {
+fn value_editor(app: &mut L8App, ui: &mut egui::Ui, ve: &ValueEdit<'_>, value: &Value, actions: &mut Vec<(String, serde_json::Value)>) -> Vec<Rect> {
     match value {
         Value::Scalar(_) => scalar_editor(app, ui, ve, actions, value),
         Value::Vec2(_) | Value::Vec3(_) => return vector_editor(app, ui, ve, actions, value),
@@ -5642,7 +5602,7 @@ fn value_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>,
 }
 
 /// A number: scrubbable hot text, or the angle field.
-fn scalar_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
+fn scalar_editor(app: &mut L8App, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
     let Value::Scalar(v) = value else { return };
     let (layer, prop, at, uid) = (ve.layer, ve.prop, ve.at, ve.uid);
     // The values themselves: red while an expression drives the property (#1306).
@@ -5680,7 +5640,7 @@ fn scalar_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>
 }
 
 /// A multi-dimension value: one hot-text field per dimension, with the link chain. Returns their rects.
-fn vector_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) -> Vec<Rect> {
+fn vector_editor(app: &mut L8App, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) -> Vec<Rect> {
     let (p, layer, prop, at, uid) = (ve.p, ve.layer, ve.prop, ve.at, ve.uid);
     let t = app.tokens;
     let vt = t.for_value(prop.has_expression());
@@ -5758,7 +5718,7 @@ fn vector_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>
 }
 
 /// A colour: swatch, eyedropper and picker.
-fn color_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
+fn color_editor(app: &mut L8App, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
     let Value::Color(c) = value else { return };
     let (layer, prop, at, uid) = (ve.layer, ve.prop, ve.at, ve.uid);
     let t = app.tokens;
@@ -5788,7 +5748,7 @@ fn color_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>,
 }
 
 /// A checkbox.
-fn bool_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
+fn bool_editor(app: &mut L8App, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
     let Value::Bool(b) = value else { return };
     let (prop, at, uid) = (ve.prop, ve.at, ve.uid);
     let t = app.tokens;
@@ -5801,7 +5761,7 @@ fn bool_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, 
 }
 
 /// A popup (or the number when the property has no options).
-fn enum_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
+fn enum_editor(app: &mut L8App, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
     let Value::Enum(i) = value else { return };
     let (p, layer, prop, at, uid) = (ve.p, ve.layer, ve.prop, ve.at, ve.uid);
     let t = app.tokens;
@@ -5823,7 +5783,7 @@ fn enum_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, 
 }
 
 /// A layer reference picker.
-fn layer_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
+fn layer_editor(app: &mut L8App, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>, value: &Value) {
     let Value::Layer(l) = value else { return };
     let (prop, at, uid) = (ve.prop, ve.at, ve.uid);
     let t = app.tokens;
@@ -5841,7 +5801,7 @@ fn layer_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>,
 }
 
 /// Opens the Gradient Editor at the current time (#612).
-fn gradient_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>) {
+fn gradient_editor(app: &mut L8App, ui: &mut egui::Ui, ve: &ValueEdit<'_>, actions: &mut Vec<(String, serde_json::Value)>) {
     let (p, layer, prop, at, uid) = (ve.p, ve.layer, ve.prop, ve.at, ve.uid);
     let t = app.tokens;
     let x = at.x;

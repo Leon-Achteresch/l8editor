@@ -18,7 +18,7 @@ use std::hash::{Hash, Hasher};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::EffectcraftApp;
+use crate::L8App;
 use l8engine_engine::menus::{MenuNode, menu_bar};
 
 /// What macOS performs itself (no command dispatch).
@@ -130,8 +130,8 @@ impl NativeMenu {
 /// takes ([`edits_text`]) enabled while one has the keyboard ([`text_field_window`]). Paste
 /// otherwise follows the project clipboard and would be greyed out with nothing copied there,
 /// while the field can paste.
-pub fn build_now(app: &EffectcraftApp, ctx: &egui::Context) -> NativeMenu {
-    fn enable(app: &EffectcraftApp, nodes: &mut [NativeNode]) {
+pub fn build_now(app: &L8App, ctx: &egui::Context) -> NativeMenu {
+    fn enable(app: &L8App, nodes: &mut [NativeNode]) {
         for node in nodes {
             match node {
                 NativeNode::Item(item) if edits_text(&item.command) => {
@@ -158,9 +158,9 @@ pub fn build_now(app: &EffectcraftApp, ctx: &egui::Context) -> NativeMenu {
 }
 
 /// Build the native menu spec for the app's current state.
-pub fn build(app: &EffectcraftApp) -> NativeMenu {
+pub fn build(app: &L8App) -> NativeMenu {
     /// Append the native nodes of `nodes` to `out`; item ids start with `path`.
-    fn rec(app: &EffectcraftApp, nodes: &[MenuNode], path: &str, out: &mut Vec<NativeNode>) {
+    fn rec(app: &L8App, nodes: &[MenuNode], path: &str, out: &mut Vec<NativeNode>) {
         let mut services_added = false;
         for (i, n) in nodes.iter().enumerate() {
             let id = format!("{path}.{i}");
@@ -340,7 +340,7 @@ pub fn accelerator(shortcut: &str) -> Option<String> {
 
 /// Cheap per-frame fingerprint of everything menu labels, check marks and enabled state depend
 /// on (project revision, selection, history, settings, executed commands, viewer toggles).
-pub fn state_key(app: &EffectcraftApp) -> u64 {
+pub fn state_key(app: &L8App) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     let s = &app.session;
     s.revision.hash(&mut h);
@@ -419,7 +419,7 @@ fn text_field_event(command: &str) -> Option<Vec<egui::Event>> {
 /// main window gets the clipboard text itself and the events through the synthetic queue; a
 /// floating panel's OS window gets each key pressed and released, and asks for the clipboard
 /// text on Cmd+V (`craft_ui::docking::send_keys`).
-fn send_to_text_field(app: &mut EffectcraftApp, ctx: &egui::Context, window: egui::ViewportId, events: Vec<egui::Event>) {
+fn send_to_text_field(app: &mut L8App, ctx: &egui::Context, window: egui::ViewportId, events: Vec<egui::Event>) {
     if window == egui::ViewportId::ROOT {
         for event in events {
             match event {
@@ -452,7 +452,7 @@ fn send_to_text_field(app: &mut EffectcraftApp, ctx: &egui::Context, window: egu
 /// Run a native menu item (by id) the way the in-window menu bar does. While a text field has
 /// the keyboard ([`text_field_window`]), Edit ▸ Cut/Copy/Paste/Select All/Undo/Redo edit the
 /// text instead.
-pub fn activate(app: &mut EffectcraftApp, ctx: &egui::Context, menu: &NativeMenu, id: &str) -> Result<Value, String> {
+pub fn activate(app: &mut L8App, ctx: &egui::Context, menu: &NativeMenu, id: &str) -> Result<Value, String> {
     let item = menu.find(id).ok_or_else(|| format!("no native menu item `{id}`"))?;
     let (command, params) = (item.command.clone(), item.params.clone());
     // The menu bar takes Cmd+D and Cmd+R before the window sees them: while a confirmation that
@@ -487,10 +487,10 @@ pub fn activate(app: &mut EffectcraftApp, ctx: &egui::Context, menu: &NativeMenu
 mod tests {
     use super::*;
 
-    fn app() -> EffectcraftApp {
+    fn app() -> L8App {
         let mut s = l8engine_engine::Session::default();
         s.execute("file.openDemoProject", json!({})).unwrap();
-        EffectcraftApp::new(s)
+        L8App::new(s)
     }
 
     #[test]
@@ -539,7 +539,7 @@ mod tests {
         app.session.config = Some(std::sync::Arc::new(l8engine_engine::config::MemoryConfig::default()));
         let ctx = egui::Context::default();
         crate::menus::invoke(&mut app, &ctx, "window.saveWorkspaceAs", json!({"name": "My Layout"})).unwrap();
-        let entry = |app: &EffectcraftApp| build(app).items().into_iter().find(|i| i.label == "My Layout").cloned();
+        let entry = |app: &L8App| build(app).items().into_iter().find(|i| i.label == "My Layout").cloned();
         let it = entry(&app).expect("the saved workspace is listed");
         assert_eq!((it.command.as_str(), &it.params, it.checked), ("window.workspace", &json!({"name": "My Layout"}), Some(true)));
         crate::menus::invoke(&mut app, &ctx, "window.workspace", json!({"name": "Default"})).unwrap();
@@ -551,7 +551,7 @@ mod tests {
         if !cfg!(target_os = "macos") {
             return;
         }
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         app.session.execute("prefs.set", json!({"key": "general.language", "value": "uk"})).unwrap();
         fn labels(nodes: &[NativeNode], out: &mut Vec<String>) {
             for node in nodes {
@@ -572,7 +572,7 @@ mod tests {
         if !cfg!(target_os = "macos") {
             return;
         }
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         app.session.execute("prefs.set", json!({"key": "general.language", "value": "sv"})).unwrap();
         fn labels(nodes: &[NativeNode], out: &mut Vec<String>) {
             for node in nodes {
@@ -593,7 +593,7 @@ mod tests {
         if !cfg!(target_os = "macos") {
             return;
         }
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         app.session.execute("prefs.set", json!({"key": "general.language", "value": "cs"})).unwrap();
         fn labels(nodes: &[NativeNode], out: &mut Vec<String>) {
             for node in nodes {
@@ -614,7 +614,7 @@ mod tests {
         if !cfg!(target_os = "macos") {
             return;
         }
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         app.session.execute("prefs.set", json!({"key": "general.language", "value": "pl"})).unwrap();
         fn labels(nodes: &[NativeNode], out: &mut Vec<String>) {
             for node in nodes {
@@ -635,7 +635,7 @@ mod tests {
         if !cfg!(target_os = "macos") {
             return;
         }
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         app.session.execute("prefs.set", json!({"key": "general.language", "value": "ka"})).unwrap();
         fn labels(nodes: &[NativeNode], out: &mut Vec<String>) {
             for node in nodes {
@@ -732,7 +732,7 @@ mod tests {
     fn window_menu_checks_the_panels_on_screen() {
         use crate::dock::PanelKind;
         let mut app = app();
-        let checked = |app: &EffectcraftApp, panel: &str| {
+        let checked = |app: &L8App, panel: &str| {
             build(app).items().into_iter().find(|i| i.command == "window.panel" && i.params["panel"] == panel).and_then(|i| i.checked)
         };
         assert_eq!(checked(&app, "timeline"), Some(true));
@@ -798,7 +798,7 @@ mod tests {
         use crate::dock::PanelKind;
         let mut app = app();
         let ctx = egui::Context::default();
-        let choose = |app: &mut EffectcraftApp| {
+        let choose = |app: &mut L8App| {
             let spec = build(app);
             let id = spec.items().into_iter().find(|i| i.command == "window.panel" && i.params["panel"] == "align").unwrap().id.clone();
             activate(app, &ctx, &spec, &id).unwrap();

@@ -3,7 +3,7 @@
 //! blend modes). Empty command keys identify submenus. Dynamic filenames, user names and effect
 //! plug-in names remain verbatim; these catalogs only translate the fixed menu tree.
 
-use crate::EffectcraftApp;
+use crate::L8App;
 
 /// Effect names, keyed by effect id (#821).
 pub(crate) mod effects;
@@ -19,7 +19,7 @@ const CATALOG_CODES: [&str; 13] = ["cs", "de", "es", "fr", "pl", "pt-br", "sv", 
 
 /// The active interface language: the stored preference when it names a catalog, otherwise `en`
 /// (English is the source of every label and needs no lookup).
-pub(crate) fn language(app: &EffectcraftApp) -> &'static str {
+pub(crate) fn language(app: &L8App) -> &'static str {
     match app.session.prefs.general.language.as_str() {
         "system" => system_language(),
         stored => code(stored),
@@ -32,52 +32,52 @@ fn code(stored: &str) -> &'static str {
 }
 
 /// The UI is in Japanese: the fast path for the menu builders.
-pub(crate) fn japanese(app: &EffectcraftApp) -> bool {
+pub(crate) fn japanese(app: &L8App) -> bool {
     language(app) == "ja"
 }
 
 /// The UI is in Simplified Chinese.
-pub(crate) fn simplified(app: &EffectcraftApp) -> bool {
+pub(crate) fn simplified(app: &L8App) -> bool {
     language(app) == "zh-hans"
 }
 
 /// The UI is in Traditional Chinese.
-pub(crate) fn traditional(app: &EffectcraftApp) -> bool {
+pub(crate) fn traditional(app: &L8App) -> bool {
     language(app) == "zh-hant"
 }
 
 /// The UI is in Ukrainian.
-pub(crate) fn ukrainian(app: &EffectcraftApp) -> bool {
+pub(crate) fn ukrainian(app: &L8App) -> bool {
     language(app) == "uk"
 }
 
 /// The UI is in Spanish.
-pub(crate) fn spanish(app: &EffectcraftApp) -> bool {
+pub(crate) fn spanish(app: &L8App) -> bool {
     language(app) == "es"
 }
 
 /// The UI is in Brazilian Portuguese.
-pub(crate) fn brazilian_portuguese(app: &EffectcraftApp) -> bool {
+pub(crate) fn brazilian_portuguese(app: &L8App) -> bool {
     language(app) == "pt-br"
 }
 
 /// The UI is in Czech.
-pub(crate) fn czech(app: &EffectcraftApp) -> bool {
+pub(crate) fn czech(app: &L8App) -> bool {
     language(app) == "cs"
 }
 
 /// The UI is in Polish.
-pub(crate) fn polish(app: &EffectcraftApp) -> bool {
+pub(crate) fn polish(app: &L8App) -> bool {
     language(app) == "pl"
 }
 
 /// The UI is in Georgian.
-pub(crate) fn georgian(app: &EffectcraftApp) -> bool {
+pub(crate) fn georgian(app: &L8App) -> bool {
     language(app) == "ka"
 }
 
 /// The UI is in Swedish.
-pub(crate) fn swedish(app: &EffectcraftApp) -> bool {
+pub(crate) fn swedish(app: &L8App) -> bool {
     language(app) == "sv"
 }
 
@@ -178,7 +178,7 @@ const REVEAL_FINDER: &[(&str, &str, &str)] = &[
     ("ru", "Показать в Проводнике", "Показать в файловом менеджере"),
 ];
 
-pub(crate) fn label<'a>(app: &EffectcraftApp, command: &str, source: &'a str) -> &'a str {
+pub(crate) fn label<'a>(app: &L8App, command: &str, source: &'a str) -> &'a str {
     let language = language(app);
     // The engine names the platform's file manager before the catalog sees the label, so on
     // Windows and Linux the source is no longer "Finder" and the catalog's row misses. Every
@@ -268,7 +268,7 @@ pub(crate) fn context_item(command: &str, params: &serde_json::Value, source: &s
         .map_or_else(|| tr(source).to_string(), |(_, _, translated)| (*translated).to_string())
 }
 
-pub(crate) fn entry(app: &EffectcraftApp, e: &MenuEntry, shown: String) -> String {
+pub(crate) fn entry(app: &L8App, e: &MenuEntry, shown: String) -> String {
     // The generated Effect menu's entries label themselves with the effect's registry name; the
     // catalog replaces it with the interface language's (#821). The entry keeps its command and
     // its `{"effect": <id>}` params, so a script, an expression or the control channel is
@@ -344,7 +344,7 @@ fn polish_assign_shortcut(source: &str, shown: &str) -> Option<String> {
     }
 }
 
-pub(crate) fn submenu(app: &EffectcraftApp, source: &str, shown: String) -> String {
+pub(crate) fn submenu(app: &L8App, source: &str, shown: String) -> String {
     match language(app) {
         "pl" => {
             if let Some(label) = polish_assign_shortcut(source, &shown) {
@@ -8814,7 +8814,7 @@ mod tests {
 
     #[test]
     fn swedish_translates_menus_without_changing_bindings_or_user_names() {
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         app.session.execute("prefs.set", json!({"key": "general.language", "value": "en"})).unwrap();
         app.session.prefs.push_recent("File.ecproj");
         let en = crate::native_menu::build(&app);
@@ -8962,7 +8962,7 @@ mod tests {
     /// Windows/Linux catalog miss, while filenames and unrelated commands stay untouched.
     #[test]
     fn ukrainian_reveal_labels_follow_the_platform_file_manager() {
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         app.session.execute("prefs.set", json!({"key": "general.language", "value": "uk"})).unwrap();
         for command in ["file.revealInFinder", "layer.revealInFinder"] {
             for (source, translated) in [
@@ -8985,7 +8985,7 @@ mod tests {
 
     #[test]
     fn language_changes_native_labels_without_changing_commands_or_parameters() {
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         app.session.execute("prefs.set", json!({"key":"general.language", "value":"en"})).unwrap();
         let en = crate::native_menu::build(&app);
         let state = crate::native_menu::state_key(&app);
@@ -9008,7 +9008,7 @@ mod tests {
     /// English (#1450).
     #[test]
     fn the_reveal_command_names_the_file_manager_in_every_catalog() {
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         for (code, explorer, manager) in REVEAL_FINDER {
             app.session.execute("prefs.set", json!({"key":"general.language", "value": code})).unwrap();
             assert_eq!(label(&app, "file.revealInFinder", "Reveal in Explorer"), *explorer, "{code}");
@@ -9042,9 +9042,9 @@ mod tests {
             ("fr", "Annuler", "Impossible d'annuler", "Rétablir", "Impossible de rétablir"),
             ("de", "Rückgängig", "Rückgängig nicht möglich", "Wiederholen", "Wiederholen nicht möglich"),
         ] {
-            let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+            let mut app = L8App::new(l8engine_engine::Session::default());
             app.session.execute("prefs.set", json!({"key": "general.language", "value": language})).unwrap();
-            let entry_of = |app: &EffectcraftApp, command: &str| {
+            let entry_of = |app: &L8App, command: &str| {
                 let (_, e) = l8engine_engine::menus::entries().into_iter().find(|(_, e)| e.command == command).unwrap();
                 entry(app, e, e.label.clone())
             };
@@ -9115,7 +9115,7 @@ mod tests {
         ] {
             assert_eq!(supported(locale), language, "{locale:?}");
         }
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         assert_eq!(app.session.prefs.general.language, "system", "the default");
         assert_eq!(japanese(&app), system_language() == "ja");
         assert_eq!(simplified(&app), system_language() == "zh-hans");
@@ -9206,7 +9206,7 @@ mod tests {
     /// English (#1449).
     #[test]
     fn every_catalog_language_translates_menu_entries() {
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         let menu_entry = |command: &str, label: &str| MenuEntry {
             label: label.into(),
             command: command.into(),
@@ -9232,7 +9232,7 @@ mod tests {
 
     #[test]
     fn general_settings_exposes_the_language_automation_id() {
-        let mut app = EffectcraftApp::new(l8engine_engine::Session::default());
+        let mut app = L8App::new(l8engine_engine::Session::default());
         let ctx = egui::Context::default();
         let tokens = crate::theme::Tokens::for_kind(crate::theme::ThemeKind::Dark);
         crate::theme::install(&ctx, &tokens, language(&app));

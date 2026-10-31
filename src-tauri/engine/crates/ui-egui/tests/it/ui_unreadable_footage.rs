@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
+use egui_kittest::Harness;
 use l8engine_engine::Session;
 use l8engine_engine::project::{Footage, FootageKind, ItemId, ItemKind, Proxy};
 use l8engine_engine::render::FootageSource;
 use l8engine_render::Image;
 use l8engine_time::Tick;
-use l8engine_ui_egui::EffectcraftApp;
-use egui_kittest::Harness;
+use l8engine_ui_egui::L8App;
 use serde_json::json;
 
 const WHY: &str = "H.264 (High 4:2:2) isn't supported by the built-in decoder: chroma_format_idc 2 (only 4:2:0 is implemented)";
@@ -27,7 +27,7 @@ impl FootageSource for Stub {
     }
 }
 
-fn harness(broken: fn(&Footage) -> bool, proxy: Option<Footage>) -> (Harness<'static, EffectcraftApp>, ItemId) {
+fn harness(broken: fn(&Footage) -> bool, proxy: Option<Footage>) -> (Harness<'static, L8App>, ItemId) {
     let mut s = Session { footage: Arc::new(Stub(broken)), ..Default::default() };
     s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "duration": 4})).unwrap();
     let footage = Footage {
@@ -48,9 +48,9 @@ fn harness(broken: fn(&Footage) -> bool, proxy: Option<Footage>) -> (Harness<'st
     (open(s), clip)
 }
 
-fn open(mut s: Session) -> Harness<'static, EffectcraftApp> {
+fn open(mut s: Session) -> Harness<'static, L8App> {
     s.execute("project.select", json!({"items": []})).unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|_| L8App::new(s));
     h.run_steps(4);
     h
 }

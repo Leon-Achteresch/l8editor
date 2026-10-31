@@ -2,9 +2,7 @@ use std::ops::ControlFlow;
 
 use super::common::{Actions, effect_active, gesture_key};
 use super::rows::FxScope;
-use super::{
-    Align2, Color32, EffectcraftApp, EvalCtx, GroupKind, Layer, Mat3, Node, ParamUi, PropGroup, Property, Rect, Sense, Stroke, Tokens, fw, json, vec2,
-};
+use super::{Align2, Color32, EvalCtx, GroupKind, L8App, Layer, Mat3, Node, ParamUi, PropGroup, Property, Rect, Sense, Stroke, Tokens, fw, json, vec2};
 
 // ---------------------------------------------------------------------------------------------
 // Viewer hook
@@ -29,7 +27,7 @@ fn visible_points<'a>(g: &'a PropGroup, scope: &FxScope<'_>, layer: &Layer, ectx
 /// An armed crosshair / eyedropper pick: the hint chip, the cursor preview, and the click that
 /// sets or samples. `Break` when the picked layer is gone; `Continue` carries the point preview.
 fn fx_pick_session(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     map: &crate::panels::viewer::ViewerMap,
@@ -120,7 +118,7 @@ fn fx_pick_session(
 }
 
 /// Shared hint chip and sampled-color swatch for text and popup eyedroppers.
-fn color_pick_preview(app: &EffectcraftApp, painter: &egui::Painter, map: &crate::panels::viewer::ViewerMap, hint: &str, pointer: Option<egui::Pos2>) {
+fn color_pick_preview(app: &L8App, painter: &egui::Painter, map: &crate::panels::viewer::ViewerMap, hint: &str, pointer: Option<egui::Pos2>) {
     let chip = Rect::from_min_size(map.area.min + vec2(10.0, 10.0), vec2(220.0, 22.0));
     painter.rect_filled(chip, 11.0, Color32::from_black_alpha(180));
     painter.text(chip.center(), Align2::CENTER_CENTER, hint, Tokens::ui(11.5), app.tokens.text);
@@ -134,14 +132,7 @@ fn color_pick_preview(app: &EffectcraftApp, painter: &egui::Painter, map: &crate
 }
 
 /// An armed text-colour pick: sample the shown frame on click, Esc cancels.
-fn text_color_pick(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    painter: &egui::Painter,
-    map: &crate::panels::viewer::ViewerMap,
-    ectx: &EvalCtx,
-    actions: &mut Actions,
-) {
+fn text_color_pick(app: &mut L8App, ui: &mut egui::Ui, painter: &egui::Painter, map: &crate::panels::viewer::ViewerMap, ectx: &EvalCtx, actions: &mut Actions) {
     let ctx = ui.ctx().clone();
     let Some(pick) = app.ui.text_color_pick.clone() else {
         return;
@@ -182,7 +173,7 @@ fn text_color_pick(
 /// A colour picker's eyedropper is armed (its popup stays open): the viewer shows the colour under
 /// the pointer, and the next press on it samples the frame into the picker. The press is read from
 /// the pointer, since a modal dialog over the viewer takes its clicks.
-fn popup_eyedropper(app: &mut EffectcraftApp, ui: &mut egui::Ui, painter: &egui::Painter, map: &crate::panels::viewer::ViewerMap) {
+fn popup_eyedropper(app: &mut L8App, ui: &mut egui::Ui, painter: &egui::Painter, map: &crate::panels::viewer::ViewerMap) {
     let ctx = ui.ctx().clone();
     if !crate::color_picker::eyedropper_armed(&ctx) {
         return;
@@ -210,7 +201,7 @@ fn popup_eyedropper(app: &mut EffectcraftApp, ui: &mut egui::Ui, painter: &egui:
 ///
 /// `l2c` is the viewer's layer→comp matrix (it knows the 3D view).
 pub fn viewer_hook(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     map: &crate::panels::viewer::ViewerMap,

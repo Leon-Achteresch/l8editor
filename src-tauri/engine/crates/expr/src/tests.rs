@@ -1299,12 +1299,8 @@ fn sample_image_huge_point_is_transparent() {
 }
 
 fn data_item(p: &mut Project, name: &str, text: &str) {
-    let f = l8engine_project::Footage {
-        path: format!("/data/{name}"),
-        kind: l8engine_project::FootageKind::Data,
-        data: Some(text.into()),
-        ..Default::default()
-    };
+    let f =
+        l8engine_project::Footage { path: format!("/data/{name}"), kind: l8engine_project::FootageKind::Data, data: Some(text.into()), ..Default::default() };
     p.add_item(name, Label::Sandstone, None, ItemKind::Footage(f));
 }
 

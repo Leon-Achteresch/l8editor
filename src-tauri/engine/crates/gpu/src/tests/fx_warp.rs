@@ -91,8 +91,7 @@ fn direct_with_masks(id: &str, vals: &[(&str, Value)]) {
     let spec = l8engine_effects::find(id).unwrap();
     let size = [70.0, 44.0];
     let masks = outlines();
-    let mut params =
-        l8engine_effects::Params { values: spec.params.iter().map(|ps| (ps.id.to_string(), l8engine_effects::default_value(ps, size))).collect() };
+    let mut params = l8engine_effects::Params { values: spec.params.iter().map(|ps| (ps.id.to_string(), l8engine_effects::default_value(ps, size))).collect() };
     for (k, v) in vals {
         params.values.insert(k.to_string(), v.clone());
     }
@@ -109,8 +108,7 @@ fn direct_with_masks(id: &str, vals: &[(&str, Value)]) {
                 env: l8engine_effects::EffectEnv { masks: &masks, ..Default::default() },
             };
             let cpu = (spec.render)(&ctx(), buf.clone());
-            let out =
-                l8engine_render::Accelerator::effects(g, &[l8engine_render::FxStep { spec, ctx: ctx() }], &buf, None).expect("the GPU runs the effect");
+            let out = l8engine_render::Accelerator::effects(g, &[l8engine_render::FxStep { spec, ctx: ctx() }], &buf, None).expect("the GPU runs the effect");
             assert_eq!((out.offset, out.scale), (cpu.offset, cpu.scale), "{id}: geometry");
             assert!(cpu.img.data != buf.img.data, "{id} {vals:?}: the case changes the picture");
             let d = diff(&cpu.img, &out.img, 1.0 / 255.0);

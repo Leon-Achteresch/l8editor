@@ -2,16 +2,16 @@
 //! Tab stop worked with the arrow keys, Home and End; every control on a page has the name its
 //! label shows, with its value; Escape still cancels.
 
-use l8engine_engine::Session;
-use l8engine_ui_egui::EffectcraftApp;
 use egui::accesskit::{Role, Toggled};
 use egui::{Event, Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use l8engine_engine::Session;
+use l8engine_ui_egui::L8App;
 use serde_json::json;
 
-fn harness(page: &str) -> Harness<'static, EffectcraftApp> {
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|_| EffectcraftApp::new(Session::default()));
+fn harness(page: &str) -> Harness<'static, L8App> {
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|_| L8App::new(Session::default()));
     h.run_steps(3);
     let ctx = h.ctx.clone();
     l8engine_ui_egui::menus::invoke(h.state_mut(), &ctx, "app.settings", json!({"page": page})).unwrap();
@@ -19,7 +19,7 @@ fn harness(page: &str) -> Harness<'static, EffectcraftApp> {
     h
 }
 
-fn key(h: &mut Harness<'_, EffectcraftApp>, key: Key, modifiers: Modifiers) {
+fn key(h: &mut Harness<'_, L8App>, key: Key, modifiers: Modifiers) {
     for pressed in [true, false] {
         h.input_mut().events.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers });
         h.step();
@@ -27,7 +27,7 @@ fn key(h: &mut Harness<'_, EffectcraftApp>, key: Key, modifiers: Modifiers) {
     h.run_steps(3);
 }
 
-fn focused(h: &Harness<'_, EffectcraftApp>) -> Option<(Role, String)> {
+fn focused(h: &Harness<'_, L8App>) -> Option<(Role, String)> {
     h.root().children_recursive().find(|n| n.is_focused()).map(|n| (n.accesskit_node().role(), n.accesskit_node().label().unwrap_or_default()))
 }
 

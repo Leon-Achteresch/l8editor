@@ -414,11 +414,7 @@ impl<'a> FrameSource<'a> {
         let buf = if (buf.scale - 1.0).abs() > 1e-9 && buf.scale > 0.0 {
             let w = (buf.img.width as f64 / buf.scale).round().max(1.0) as u32;
             let h = (buf.img.height as f64 / buf.scale).round().max(1.0) as u32;
-            l8engine_effects::Buf {
-                img: l8engine_raster::resample(&buf.img, w, h),
-                offset: [buf.offset[0] / buf.scale, buf.offset[1] / buf.scale],
-                scale: 1.0,
-            }
+            l8engine_effects::Buf { img: l8engine_raster::resample(&buf.img, w, h), offset: [buf.offset[0] / buf.scale, buf.offset[1] / buf.scale], scale: 1.0 }
         } else {
             (*buf).clone()
         };

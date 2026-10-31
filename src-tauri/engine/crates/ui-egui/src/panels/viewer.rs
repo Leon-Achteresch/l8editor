@@ -4,6 +4,7 @@
 //! 3D views (Active Camera / Front / … / Custom View 3), camera tools (orbit, pan, dolly) and
 //! camera/light wireframes.
 
+use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use l8engine_engine::commands::shape_tool::PaintKind;
 use l8engine_engine::effects::puppet::PinKind;
 use l8engine_engine::geom::{Mat3, vec2 as gv2};
@@ -11,12 +12,11 @@ use l8engine_engine::project::{Comp, Layer, LayerId, LayerSource};
 use l8engine_engine::render::EvalCtx;
 use l8engine_engine::render::three_d::{self, CameraState, View3D};
 use l8engine_engine::time::Tick;
-use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use serde_json::json;
 
 use crate::state::Tool;
 use crate::theme::Tokens;
-use crate::{EffectcraftApp, widgets};
+use crate::{L8App, widgets};
 
 /// A 3D view's name in the interface's language: the View menu's row for its `view.3d.*` command,
 /// else the panel catalog, else the English source. The menu's rows carry After Effects' words —
@@ -139,7 +139,7 @@ struct Vw<'a> {
     puppet_layers: Vec<(&'a Layer, super::puppet_tool::Overlay)>,
 }
 
-pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut L8App, ui: &mut egui::Ui, rect: Rect) {
     let t = app.tokens;
     let ctx = ui.ctx().clone();
     let Some(cid) = app.session.active_comp_id() else {
@@ -224,7 +224,7 @@ pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
     phase_tail(app, ui, &ectx, &mut v);
 }
 
-fn phase_nav(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect, v: &mut Vw<'_>) {
+fn phase_nav(app: &mut L8App, ui: &mut egui::Ui, rect: Rect, v: &mut Vw<'_>) {
     let t = v.t;
     let cid = v.cid;
     let p = v.p.clone();
@@ -263,7 +263,7 @@ fn phase_nav(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect, v: &mut Vw
     v.nav = nav;
 }
 
-fn phase_layout(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect, v: &mut Vw<'_>) {
+fn phase_layout(app: &mut L8App, ui: &mut egui::Ui, rect: Rect, v: &mut Vw<'_>) {
     let t = v.t;
     let cid = v.cid;
     let nav = v.nav;
@@ -320,7 +320,7 @@ fn phase_layout(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect, v: &mut
     v.painter = painter;
 }
 
-fn phase_frame(app: &mut EffectcraftApp, v: &mut Vw<'_>) {
+fn phase_frame(app: &mut L8App, v: &mut Vw<'_>) {
     let cid = v.cid;
     let comp_rect = v.comp_rect;
     let zoom = v.zoom;
@@ -363,7 +363,7 @@ fn phase_frame(app: &mut EffectcraftApp, v: &mut Vw<'_>) {
     v.time = time;
 }
 
-fn phase_guides(app: &mut EffectcraftApp, ectx: &EvalCtx, v: &mut Vw<'_>) {
+fn phase_guides(app: &mut L8App, ectx: &EvalCtx, v: &mut Vw<'_>) {
     let cid = v.cid;
     let area = v.area;
     let comp_rect = v.comp_rect;
@@ -463,7 +463,7 @@ fn phase_guides(app: &mut EffectcraftApp, ectx: &EvalCtx, v: &mut Vw<'_>) {
     v.overlays = overlays;
 }
 
-fn phase_layers(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, v: &mut Vw<'_>) {
+fn phase_layers(app: &mut L8App, ui: &mut egui::Ui, ectx: &EvalCtx, v: &mut Vw<'_>) {
     let t = v.t;
     let zoom = v.zoom;
     let cw = v.cw;
@@ -637,7 +637,7 @@ fn phase_layers(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, v: 
     v.sel_vertices = sel_vertices;
 }
 
-fn phase_scene(app: &mut EffectcraftApp, ectx: &EvalCtx, v: &mut Vw<'_>) {
+fn phase_scene(app: &mut L8App, ectx: &EvalCtx, v: &mut Vw<'_>) {
     let t = v.t;
     let cid = v.cid;
     let area = v.area;
@@ -743,7 +743,7 @@ fn phase_scene(app: &mut EffectcraftApp, ectx: &EvalCtx, v: &mut Vw<'_>) {
 
 /// Up to three layers active at `time` whose footage, or the proxy in use for footage or a
 /// precomp, can't be decoded, each with the reason.
-fn footage_problems<'c>(app: &EffectcraftApp, ectx: &EvalCtx, comp: &'c Comp, time: Tick) -> Vec<(&'c Layer, String)> {
+fn footage_problems<'c>(app: &L8App, ectx: &EvalCtx, comp: &'c Comp, time: Tick) -> Vec<(&'c Layer, String)> {
     comp.layers
         .iter()
         .filter(|l| l.is_active_at(time) && l.switches.video)
@@ -755,7 +755,7 @@ fn footage_problems<'c>(app: &EffectcraftApp, ectx: &EvalCtx, comp: &'c Comp, ti
         .collect()
 }
 
-fn phase_rigs(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, v: &mut Vw<'_>) {
+fn phase_rigs(app: &mut L8App, ui: &mut egui::Ui, ectx: &EvalCtx, v: &mut Vw<'_>) {
     let t = v.t;
     let cid = v.cid;
     let area = v.area;
@@ -813,7 +813,7 @@ fn phase_rigs(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, v: &m
     v.ft = ft;
 }
 
-fn phase_menu(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, v: &mut Vw<'_>) -> egui::Response {
+fn phase_menu(app: &mut L8App, ui: &mut egui::Ui, ectx: &EvalCtx, v: &mut Vw<'_>) -> egui::Response {
     let cid = v.cid;
     let area = v.area;
     let map = v.map;
@@ -909,7 +909,7 @@ fn wheel_scrub_frames(ctx: &egui::Context, pref: bool, scroll: &super::ViewerScr
     scrub.then_some((scroll.wheel_lines.round() as i64).clamp(-30, 30))
 }
 
-fn phase_hover(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
+fn phase_hover(app: &mut L8App, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
     let area = v.area;
     let zoom = v.zoom;
     let cw = v.cw;
@@ -1027,7 +1027,7 @@ fn phase_hover(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, resp
     v.gid = gid;
 }
 
-fn phase_press(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
+fn phase_press(app: &mut L8App, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
     let map = v.map;
     let ctx = v.ctx.clone();
     let painter = v.painter.clone();
@@ -1064,7 +1064,7 @@ fn phase_press(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, resp
     v.text_owns = text_owns;
 }
 
-fn phase_dragstart(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
+fn phase_dragstart(app: &mut L8App, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
     let comp_rect = v.comp_rect;
     let zoom = v.zoom;
     let map = v.map;
@@ -1088,7 +1088,7 @@ fn phase_dragstart(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, 
         let reach = vertex_grab_radius(pos, handle_hits.iter().map(|(_, _, h, _)| *h));
         vertex_hits.iter().rev().filter(|h| h.tangent.is_some() == tangents).find(|h| h.pos.distance(pos) < reach).copied()
     };
-    let puppet_layer = |app: &mut EffectcraftApp, cpt: [f64; 2]| -> Option<LayerId> {
+    let puppet_layer = |app: &mut L8App, cpt: [f64; 2]| -> Option<LayerId> {
         if puppet_layers.is_empty() {
             return pick(app, ectx, cpt, false);
         }
@@ -1321,7 +1321,7 @@ fn phase_dragstart(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, 
 /// Auto-pan (#999): a mask vertex, tangent or Pen drag held at (or past) the edge of the view
 /// pans it, as in After Effects, so the point moves on past what was visible. Returns the map
 /// of the panned view.
-fn edge_pan(app: &mut EffectcraftApp, ctx: &egui::Context, g: &Gesture, map: ViewerMap, pos: Pos2) -> ViewerMap {
+fn edge_pan(app: &mut L8App, ctx: &egui::Context, g: &Gesture, map: ViewerMap, pos: Pos2) -> ViewerMap {
     if !matches!(g, Gesture::Vertices { .. } | Gesture::Tangent { .. } | Gesture::Pen { .. }) {
         return map;
     }
@@ -1351,7 +1351,7 @@ fn edge_pan_speed(area: Rect, pos: Pos2) -> egui::Vec2 {
     vec2(axis(pos.x, area.min.x, area.max.x), axis(pos.y, area.min.y, area.max.y))
 }
 
-fn phase_drag(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
+fn phase_drag(app: &mut L8App, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
     let t = v.t;
     let zoom = v.zoom;
     let map = v.map;
@@ -1474,7 +1474,7 @@ fn phase_drag(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, resp:
                     painter.rect_stroke(r, 0.0, Stroke::new(1.0, Color32::WHITE), StrokeKind::Middle);
                 }
                 d => {
-                    let mut snapper = |a: &EffectcraftApp, p: [f64; 2], l: LayerId| vt::snap(a, &ctx, ectx, &map, &[l], &[p], mods);
+                    let mut snapper = |a: &L8App, p: [f64; 2], l: LayerId| vt::snap(a, &ctx, ectx, &map, &[l], &[p], mods);
                     if let Some(nd) = ov::update(app, &d, cpt, pos, mods, &merge, zoom, &mut snapper) {
                         ui.data_mut(|dd| dd.insert_temp(gid, Gesture::Overlay(nd)));
                     }
@@ -1558,7 +1558,7 @@ fn phase_drag(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, resp:
     v.gesture = gesture;
 }
 
-fn phase_stopped(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
+fn phase_stopped(app: &mut L8App, ui: &mut egui::Ui, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
     let area = v.area;
     let comp_rect = v.comp_rect;
     let map = v.map;
@@ -1654,7 +1654,7 @@ fn phase_stopped(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, re
     v.pin_hits = pin_hits;
 }
 
-fn phase_clicked(app: &mut EffectcraftApp, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
+fn phase_clicked(app: &mut L8App, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
     let area = v.area;
     let zoom = v.zoom;
     let cw = v.cw;
@@ -1676,7 +1676,7 @@ fn phase_clicked(app: &mut EffectcraftApp, ectx: &EvalCtx, resp: &egui::Response
         let reach = vertex_grab_radius(pos, handle_hits.iter().map(|(_, _, h, _)| *h));
         vertex_hits.iter().rev().filter(|h| h.tangent.is_some() == tangents).find(|h| h.pos.distance(pos) < reach).copied()
     };
-    let puppet_layer = |app: &mut EffectcraftApp, cpt: [f64; 2]| -> Option<LayerId> {
+    let puppet_layer = |app: &mut L8App, cpt: [f64; 2]| -> Option<LayerId> {
         if puppet_layers.is_empty() {
             return pick(app, ectx, cpt, false);
         }
@@ -1792,7 +1792,7 @@ fn phase_clicked(app: &mut EffectcraftApp, ectx: &EvalCtx, resp: &egui::Response
     v.puppet_layers = puppet_layers;
 }
 
-fn phase_dblclick(app: &mut EffectcraftApp, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
+fn phase_dblclick(app: &mut L8App, ectx: &EvalCtx, resp: &egui::Response, v: &mut Vw<'_>) {
     let map = v.map;
     let text_owns = v.text_owns;
     let ctx = v.ctx.clone();
@@ -1846,7 +1846,7 @@ fn phase_dblclick(app: &mut EffectcraftApp, ectx: &EvalCtx, resp: &egui::Respons
     v.paths = paths;
 }
 
-fn phase_tail(app: &mut EffectcraftApp, ui: &mut egui::Ui, ectx: &EvalCtx, v: &mut Vw<'_>) {
+fn phase_tail(app: &mut L8App, ui: &mut egui::Ui, ectx: &EvalCtx, v: &mut Vw<'_>) {
     let t = v.t;
     let cid = v.cid;
     let bar = v.bar;

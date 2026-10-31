@@ -1868,10 +1868,7 @@ const SIMPLIFIED_CHINESE: &[(&str, &str)] = &[
     ("Expression Pick Whip Writes Compact English", "表达式拾取器写入紧凑型英语"),
     ("Create Split Layers Above Original Layer", "在原始图层上方创建拆分图层"),
     ("Use System Color Picker", "使用系统拾色器"),
-    (
-        "L8 Engine always uses its own colour picker (the same on every platform and the web).",
-        "L8 Engine 始终使用自己的拾色器（在所有平台和网页版中都相同）。",
-    ),
+    ("L8 Engine always uses its own colour picker (the same on every platform and the web).", "L8 Engine 始终使用自己的拾色器（在所有平台和网页版中都相同）。"),
     ("Startup & Repair", "启动和修复"),
     ("Show Home Screen When Launching", "启动时显示主屏幕"),
     ("Show Home Screen When Opening a Project", "打开项目时显示主屏幕"),
@@ -4088,10 +4085,7 @@ const TRADITIONAL_CHINESE: &[(&str, &str)] = &[
     ("Expression Pick Whip Writes Compact English", "運算式拾取線寫入精簡英文"),
     ("Create Split Layers Above Original Layer", "在原始圖層上方建立分割圖層"),
     ("Use System Color Picker", "使用系統檢色器"),
-    (
-        "L8 Engine always uses its own colour picker (the same on every platform and the web).",
-        "L8 Engine 一律使用自己的檢色器（在所有平台和網頁版中皆相同）。",
-    ),
+    ("L8 Engine always uses its own colour picker (the same on every platform and the web).", "L8 Engine 一律使用自己的檢色器（在所有平台和網頁版中皆相同）。"),
     ("Startup & Repair", "啟動和修復"),
     ("Show Home Screen When Launching", "啟動時顯示首頁畫面"),
     ("Show Home Screen When Opening a Project", "開啟專案時顯示首頁畫面"),

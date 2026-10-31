@@ -14,7 +14,7 @@ use crate::a11y;
 use crate::icons::{self, Icon};
 use crate::panels::{DragPayload, PresetRef};
 use crate::theme::Tokens;
-use crate::{EffectcraftApp, widgets};
+use crate::{L8App, widgets};
 
 const ROW_H: f32 = 21.0;
 const RECENT_MAX: usize = 8;
@@ -175,7 +175,7 @@ fn folder_name(label: &str) -> &str {
 /// A folder row; returns whether it is open.
 #[allow(clippy::too_many_arguments)]
 fn folder_row(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     lp: &egui::Painter,
     list: Rect,
@@ -232,7 +232,7 @@ fn folder_row(
 
 /// What every row does with the keyboard focus: the focus ring, the panel taking the focus, the
 /// list owning its keys, and moving the focus here when the arrow keys asked for it.
-fn row_focus(app: &mut EffectcraftApp, ui: &egui::Ui, lp: &egui::Painter, resp: &egui::Response, r: Rect, id: egui::Id) {
+fn row_focus(app: &mut L8App, ui: &egui::Ui, lp: &egui::Painter, resp: &egui::Response, r: Rect, id: egui::Id) {
     let ctx = ui.ctx();
     if a11y::take_pending_focus(ctx, "fx", id) {
         resp.request_focus();
@@ -246,7 +246,7 @@ fn row_focus(app: &mut EffectcraftApp, ui: &egui::Ui, lp: &egui::Painter, resp: 
 }
 
 /// A click on a row moves the cursor there and gives the panel the keyboard.
-fn nav_click(ctx: &egui::Context, app: &mut EffectcraftApp, id: egui::Id) {
+fn nav_click(ctx: &egui::Context, app: &mut L8App, id: egui::Id) {
     ctx.data_mut(|d| d.insert_temp(cursor_id(), id));
     app.ui.focused = crate::dock::PanelKind::EffectsPresets;
 }
@@ -272,7 +272,7 @@ fn rows_before_presets(favorites: usize, recent: usize, searching: bool, favorit
 /// An effect row (fx icon, highlighted name, favourite star, 32 bpc badge).
 #[allow(clippy::too_many_arguments)]
 fn effect_row(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     lp: &egui::Painter,
     list: Rect,
@@ -352,7 +352,7 @@ fn effect_row(
 /// A preset row: double-click applies to the selected layers; drag it onto a layer to apply it there.
 #[allow(clippy::too_many_arguments)]
 fn preset_row(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     lp: &egui::Painter,
     list: Rect,
@@ -401,7 +401,7 @@ fn preset_row(
 /// close the folder. With the mouse's last click in the panel and no widget focused, the arrows
 /// and Enter work the same, so the list is operable without a mouse either way. The focus follows
 /// the cursor, so a screen reader reads each row as it is reached. Returns what to apply.
-fn list_keys(app: &mut EffectcraftApp, ctx: &egui::Context, nav: &Nav, list: Rect) -> Option<Apply> {
+fn list_keys(app: &mut L8App, ctx: &egui::Context, nav: &Nav, list: Rect) -> Option<Apply> {
     use egui::Key;
     // A cursor whose row is gone (a search hid it): the first row is the Tab stop again.
     if let Some(c) = nav.cursor
@@ -444,7 +444,7 @@ fn list_keys(app: &mut EffectcraftApp, ctx: &egui::Context, nav: &Nav, list: Rec
             Key::PageUp if on_row => Some(at.map_or(last, |a| a.saturating_sub(page))),
             Key::ArrowRight | Key::ArrowLeft | Key::Enter | Key::Space if at.is_some() => {
                 let row = at.and_then(|a| nav.rows.get(a))?;
-                let toggle = |app: &mut EffectcraftApp, open: bool| {
+                let toggle = |app: &mut L8App, open: bool| {
                     if let Some((k, _, forced)) = &row.folder
                         && !forced
                     {
@@ -526,7 +526,7 @@ fn user_presets(ctx: &egui::Context, force: bool, scan: impl FnOnce() -> Vec<Pre
 
 /// The "Effects & Presets options" hamburger menu beside the search field; returns whether
 /// "Refresh List" was picked.
-fn contents_menu(app: &mut EffectcraftApp, ui: &mut egui::Ui, ctx: &egui::Context, rect: Rect, sr: Rect, t: &Tokens) -> bool {
+fn contents_menu(app: &mut L8App, ui: &mut egui::Ui, ctx: &egui::Context, rect: Rect, sr: Rect, t: &Tokens) -> bool {
     // Contents menu.
     let mr = Rect::from_center_size(pos2(rect.max.x - 18.0, sr.center().y), vec2(22.0, 22.0));
     let mpop = egui::Id::unique("fx-contents-menu");
@@ -616,7 +616,7 @@ fn contents_menu(app: &mut EffectcraftApp, ui: &mut egui::Ui, ctx: &egui::Contex
 /// (`effect.apply` or the preset's own command); applying an effect also records it as recently
 /// used and opens Effect Controls. Without a selected layer it only reports that in
 /// `app.ui.status`.
-pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut L8App, ui: &mut egui::Ui, rect: Rect) {
     let t = app.tokens;
     let ctx = ui.ctx().clone();
     let p = ui.painter().clone();

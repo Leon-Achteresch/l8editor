@@ -119,7 +119,7 @@ fn collapse_switch_shows_for_vector_footage_only() {
 }
 
 /// A comp with two solids; "Box" has an animated Position and a Gaussian Blur.
-fn app() -> EffectcraftApp {
+fn app() -> L8App {
     let mut s = l8engine_engine::Session::default();
     s.execute("comp.new", json!({"name": "T", "width": 320, "height": 180, "duration": 4})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Plate", "color": "#406080", "width": 320, "height": 180})).unwrap();
@@ -130,10 +130,10 @@ fn app() -> EffectcraftApp {
     s.execute("effect.apply", json!({"effect": "ec.blur.gaussian"})).unwrap();
     let pos = s.active_comp().unwrap().layer(LayerId(bx)).unwrap().transform().unwrap().get("position").unwrap().uid;
     s.execute("prop.toggleAnimation", json!({"layer": bx, "prop": pos})).unwrap();
-    EffectcraftApp::new(s)
+    L8App::new(s)
 }
 
-fn labels(app: &EffectcraftApp) -> Vec<String> {
+fn labels(app: &L8App) -> Vec<String> {
     let comp = app.session.active_comp().unwrap().clone();
     build_rows(app, &comp)
         .into_iter()
@@ -183,7 +183,7 @@ fn shape_group_inner_contents_is_elided() {
     let mut s = l8engine_engine::Session::default();
     s.execute("comp.new", json!({"name": "T", "width": 320, "height": 180, "duration": 4})).unwrap();
     s.execute("layer.newShape", json!({"kind": "rect"})).unwrap();
-    let mut app = EffectcraftApp::new(s);
+    let mut app = L8App::new(s);
     app.ui.timeline.search = "rect".into();
     assert_eq!(
         labels(&app),
@@ -302,7 +302,7 @@ fn reveal_shortcuts_leave_unselected_layers_alone() {
     let comp = app.session.active_comp().unwrap().clone();
     let id = |n: &str| comp.layers.iter().find(|l| l.name == n).unwrap().id.0;
     let (plate, bx) = (id("Plate"), id("Box"));
-    let select = |app: &mut EffectcraftApp, l: u64| app.session.execute("layer.select", json!({"layers": [l]})).unwrap();
+    let select = |app: &mut L8App, l: u64| app.session.execute("layer.select", json!({"layers": [l]})).unwrap();
     // Plate shows Scale (S); then U on Box.
     select(&mut app, plate);
     crate::menus::invoke(&mut app, &ctx, "timeline.reveal.scale", json!({})).unwrap();
@@ -359,7 +359,7 @@ fn u_and_uu_reveal_time_remap() {
     let inner = s.execute("comp.new", json!({"name": "Inner", "width": 32, "height": 32, "duration": 2})).unwrap()["comp"].as_u64().unwrap();
     s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "duration": 4})).unwrap();
     let nested = s.execute("layer.addItem", json!({"item": inner})).unwrap()["layer"].as_u64().unwrap();
-    let mut app = EffectcraftApp::new(s);
+    let mut app = L8App::new(s);
     let ctx = egui::Context::default();
     crate::menus::invoke(&mut app, &ctx, "layer.enableTimeRemap", json!({"layers": [nested]})).unwrap();
     app.session.execute("layer.select", json!({"layers": [nested]})).unwrap();
@@ -382,7 +382,7 @@ fn u_reveals_keyless_time_remap() {
     let inner = s.execute("comp.new", json!({"name": "Inner", "width": 32, "height": 32, "duration": 2})).unwrap()["comp"].as_u64().unwrap();
     s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "duration": 4})).unwrap();
     let nested = s.execute("layer.addItem", json!({"item": inner})).unwrap()["layer"].as_u64().unwrap();
-    let mut app = EffectcraftApp::new(s);
+    let mut app = L8App::new(s);
     let ctx = egui::Context::default();
     crate::menus::invoke(&mut app, &ctx, "layer.enableTimeRemap", json!({"layers": [nested]})).unwrap();
     let uid = app.session.active_comp().unwrap().layer(LayerId(nested)).unwrap().props.prop("timeRemap").unwrap().uid;
@@ -409,7 +409,7 @@ fn enabling_time_remapping_reveals_time_remap() {
     s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64, "duration": 4})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Other"})).unwrap();
     let nested = s.execute("layer.addItem", json!({"item": inner})).unwrap()["layer"].as_u64().unwrap();
-    let mut app = EffectcraftApp::new(s);
+    let mut app = L8App::new(s);
     let ctx = egui::Context::default();
     crate::menus::invoke(&mut app, &ctx, "layer.enableTimeRemap", json!({"layers": [nested]})).unwrap();
     assert_eq!(app.ui.timeline.layer_reveal.get(&nested), Some(&vec!["timeRemap".to_string()]));
@@ -553,7 +553,7 @@ fn the_key_menu_is_translated_and_cannot_edit_a_locked_layers_keys() {
     for (t, v) in [(0.0, 0), (1.0, 50)] {
         s.execute("prop.addKey", json!({"layer": id, "path": "transform/opacity", "time": t, "value": v})).unwrap();
     }
-    let app = EffectcraftApp::new(s);
+    let app = L8App::new(s);
     let layer = app.session.active_comp().unwrap().layer(LayerId(id)).unwrap().clone();
     let prop = layer.props.prop("transform/opacity").unwrap().clone();
     let key = prop.keys[0].clone();
@@ -609,7 +609,7 @@ fn a_key_menu_edit_selects_the_clicked_key_before_applying_the_command() {
     let layer = s.active_comp().unwrap().layer(LayerId(id)).unwrap().clone();
     let prop = layer.props.prop("transform/opacity").unwrap().clone();
     s.execute("keys.select", json!({"keys": [{"layer": id, "prop": prop.uid, "time": 1.0}]})).unwrap();
-    let mut app = EffectcraftApp::new(s);
+    let mut app = L8App::new(s);
     let mut actions = vec![];
     {
         let mut h = Harness::new_ui(|ui| key_menu(ui, &app, &layer, &prop, &prop.keys[0], false, &mut actions));

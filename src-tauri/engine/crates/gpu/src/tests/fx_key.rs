@@ -237,8 +237,7 @@ fn arithmetic_preserves_positive_subepsilon_alpha() {
     let Some(g) = crate::tests::gpu() else { return };
     let spec = l8engine_effects::find("ec.channel.arithmetic").unwrap();
     let size = [1.0, 1.0];
-    let mut params =
-        l8engine_effects::Params { values: spec.params.iter().map(|p| (p.id.to_string(), l8engine_effects::default_value(p, size))).collect() };
+    let mut params = l8engine_effects::Params { values: spec.params.iter().map(|p| (p.id.to_string(), l8engine_effects::default_value(p, size))).collect() };
     params.values.insert("operator".into(), Value::Enum(3));
     for key in ["redValue", "greenValue", "blueValue"] {
         params.values.insert(key.into(), n(0.0));

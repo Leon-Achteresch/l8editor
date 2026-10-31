@@ -16,6 +16,7 @@
 use crate::i18n::{tr, tr_args};
 use std::sync::Arc;
 
+use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use l8engine_engine::Session;
 use l8engine_engine::effects::camera_tracker as ct;
 use l8engine_engine::geom::{Mat3, vec2 as gv2};
@@ -23,12 +24,11 @@ use l8engine_engine::keyframe::Value;
 use l8engine_engine::project::{Comp, Layer, LayerId, PropGroup, Uid};
 use l8engine_engine::render::EvalCtx;
 use l8engine_engine::track::camtrack::{CameraSolve, CameraTracks, Target, point_color};
-use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, pos2, vec2};
 use serde_json::json;
 
 use super::viewer::ViewerMap;
 use crate::theme::Tokens;
-use crate::{EffectcraftApp, widgets};
+use crate::{L8App, widgets};
 
 /// The tracker whose points the viewer shows.
 struct Active {
@@ -147,7 +147,7 @@ fn triangle_at(hits: &[Hit], hp: Pos2) -> Option<[u32; 3]> {
     None
 }
 
-fn run(app: &mut EffectcraftApp, ctx: &egui::Context, cmd: &str, p: serde_json::Value) {
+fn run(app: &mut L8App, ctx: &egui::Context, cmd: &str, p: serde_json::Value) {
     if let Err(e) = crate::menus::invoke(app, ctx, cmd, p) {
         app.ui.status = e;
     }
@@ -155,14 +155,7 @@ fn run(app: &mut EffectcraftApp, ctx: &egui::Context, cmd: &str, p: serde_json::
 
 /// The viewer overlay and its interaction (call after the viewer's own gestures so it takes
 /// the clicks while a 3D Camera Tracker is selected).
-pub fn viewer_hook(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    painter: &egui::Painter,
-    map: &ViewerMap,
-    ectx: &EvalCtx,
-    l2c: &dyn Fn(&EvalCtx, &Layer) -> Mat3,
-) {
+pub fn viewer_hook(app: &mut L8App, ui: &mut egui::Ui, painter: &egui::Painter, map: &ViewerMap, ectx: &EvalCtx, l2c: &dyn Fn(&EvalCtx, &Layer) -> Mat3) {
     let ctx = ui.ctx().clone();
     let comp = ectx.comp;
     banner(app, painter, map, ectx, l2c);
@@ -355,11 +348,11 @@ pub fn viewer_hook(
 
 /// "Analyzing in background (step 1 of 2)" / "Solving camera" over the analysed layer, and a
 /// warning when the solve failed (unless Hide Warning Banner).
-fn banner(app: &mut EffectcraftApp, painter: &egui::Painter, map: &ViewerMap, ectx: &EvalCtx, l2c: &dyn Fn(&EvalCtx, &Layer) -> Mat3) {
+fn banner(app: &mut L8App, painter: &egui::Painter, map: &ViewerMap, ectx: &EvalCtx, l2c: &dyn Fn(&EvalCtx, &Layer) -> Mat3) {
     let comp = ectx.comp;
     let time = ectx.time;
     let cid = ectx.comp_id;
-    let draw = |app: &mut EffectcraftApp, layer: &Layer, text: String, color: Color32, id: &str| {
+    let draw = |app: &mut L8App, layer: &Layer, text: String, color: Color32, id: &str| {
         let m = l2c(ectx, layer);
         let (w, h) = l8engine_engine::render::source_size(&app.session.project, layer);
         let c = m.apply(gv2(w as f64 / 2.0, h as f64 / 2.0));
@@ -397,15 +390,7 @@ fn banner(app: &mut EffectcraftApp, painter: &egui::Painter, map: &ViewerMap, ec
 
 /// Effect Controls: Analyze / Cancel, Create Camera and the solve report.
 #[allow(clippy::too_many_arguments)]
-pub fn editor(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    p: &egui::Painter,
-    layer: &Layer,
-    g: &PropGroup,
-    r: Rect,
-    actions: &mut Vec<(String, serde_json::Value)>,
-) {
+pub fn editor(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, r: Rect, actions: &mut Vec<(String, serde_json::Value)>) {
     let t = app.tokens;
     let running = app.session.camera_target().is_some_and(|(_, l, u)| l == layer.id && u == g.uid) && app.session.is_camera_analyzing();
     let busy = app.session.is_camera_analyzing();

@@ -145,8 +145,8 @@ fn blender_export_bakes_reverse_time_remap_and_footage_loops() {
     s.edit("retimed fixture", None, |p, _| {
         let layer = p.comp(cid).unwrap().layer(lid).unwrap();
         let item = layer.source.item().unwrap();
-        let keys = [(60, 8.0), (61, 6.0), (62, -1.0)]
-            .map(|(frame, time)| l8engine_keyframe::Keyframe::new(layer.layer_time(rate.tick_of(frame)), KV::Scalar(time)));
+        let keys =
+            [(60, 8.0), (61, 6.0), (62, -1.0)].map(|(frame, time)| l8engine_keyframe::Keyframe::new(layer.layer_time(rate.tick_of(frame)), KV::Scalar(time)));
         let mut remap = build::Ids(&mut p.next_id).prop("timeRemap", "Time Remap", KV::Scalar(8.0));
         remap.keys = keys.to_vec();
         p.comp_mut(cid).unwrap().layer_mut(lid).unwrap().props.children.push(remap.into());

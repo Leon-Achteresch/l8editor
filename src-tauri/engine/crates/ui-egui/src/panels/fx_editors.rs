@@ -19,18 +19,18 @@
 //! handle registers an automation id.
 
 use crate::i18n::{tr, tr_args};
+use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use l8engine_engine::effects::{ColoramaPalette, OffsetCurve};
 use l8engine_engine::geom::Mat3;
 use l8engine_engine::keyframe::Value;
 use l8engine_engine::project::{GroupKind, Layer, PropGroup};
 use l8engine_engine::render::EvalCtx;
-use egui::{Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use serde_json::json;
 
 use super::effect_controls::gesture_key;
 use super::fx_widgets as fw;
 use crate::theme::Tokens;
-use crate::{EffectcraftApp, widgets};
+use crate::{L8App, widgets};
 
 type Actions = Vec<(String, serde_json::Value)>;
 
@@ -58,7 +58,7 @@ fn set_str(actions: &mut Actions, layer: &Layer, g: &PropGroup, id: &str, v: Str
 }
 
 /// Register automation ids for a curve's control points (`<prefix>.point.<i>`).
-fn register_points(app: &mut EffectcraftApp, prefix: &str, gr: Rect, pts: &[[f32; 2]]) {
+fn register_points(app: &mut L8App, prefix: &str, gr: Rect, pts: &[[f32; 2]]) {
     for (i, q) in pts.iter().enumerate() {
         let s = pos2(gr.min.x + q[0] * gr.width(), gr.max.y - q[1] * gr.height());
         app.auto.add(&format!("{prefix}.point.{i}"), Rect::from_center_size(s, vec2(9.0, 9.0)), &format!("Point {}", i + 1));
@@ -66,7 +66,7 @@ fn register_points(app: &mut EffectcraftApp, prefix: &str, gr: Rect, pts: &[[f32
 }
 
 /// Small coloured tabs (`names[i]`, swatch `cols[i]`); returns the clicked one.
-fn tabs(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, at: Pos2, cur: usize, (names, cols): (&[&str], &[Color32]), id: &str) -> Option<usize> {
+fn tabs(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, at: Pos2, cur: usize, (names, cols): (&[&str], &[Color32]), id: &str) -> Option<usize> {
     let t = app.tokens;
     let (mut x, cy) = (at.x, at.y);
     let mut out = None;
@@ -103,7 +103,7 @@ fn tabs(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, at: Pos2
 
 /// A small "Reset" link centred in `r`, registered under the automation id `id`; returns whether
 /// it was clicked.
-fn reset_link(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, r: Rect, id: &str) -> bool {
+fn reset_link(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, r: Rect, id: &str) -> bool {
     let t = app.tokens;
     let resp = ui.interact(r, egui::Id::unique(id), Sense::click());
     p.text(r.center(), Align2::CENTER_CENTER, tr("Reset"), Tokens::ui(11.5), if resp.hovered() { t.hot_text } else { t.text_dim });
@@ -132,7 +132,7 @@ pub fn inline_height(effect: &str, path: &str, width: f32) -> f32 {
 /// Draw the editor of group `g` (at `path`) in `r`. `root`: the effect's group.
 #[allow(clippy::too_many_arguments)]
 pub fn inline_editor(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     p: &egui::Painter,
     layer: &Layer,
@@ -160,7 +160,7 @@ const RGB_CURVES: [(&str, &str); 4] = [("master", "Master"), ("red", "Red"), ("g
 /// curve string; the visible channel is remembered in `app.ui.fx_curve_channel` per group.
 #[allow(clippy::too_many_arguments)]
 fn rgb_curves(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     p: &egui::Painter,
     layer: &Layer,
@@ -272,7 +272,7 @@ fn hue_color(h: f32) -> Color32 {
 /// in `app.ui.fx_curve_channel` per group.
 #[allow(clippy::too_many_arguments)]
 fn huesat_curves(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     p: &egui::Painter,
     layer: &Layer,
@@ -450,7 +450,7 @@ fn wheel_point(c: Pos2, radius: f32, phase: f32) -> Pos2 {
 /// custom palette in the same undo step.
 #[allow(clippy::too_many_arguments)]
 fn colorama_wheel(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     p: &egui::Painter,
     layer: &Layer,
@@ -636,7 +636,7 @@ pub fn header_height(effect: &str, g: &PropGroup, width: f32) -> f32 {
 
 #[allow(clippy::too_many_arguments)]
 pub fn header_editor(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     p: &egui::Painter,
     layer: &Layer,
@@ -669,7 +669,7 @@ pub fn join_map(m: &[fw::CurvePoints; 3]) -> String {
 /// RGB curve tabs and the selected channel's graph with a Reset; edits queue a `prop.set` of
 /// `arbitraryMap` on `actions`.
 #[allow(clippy::too_many_arguments)]
-fn glow_map(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, ectx: &EvalCtx, r: Rect, actions: &mut Actions) {
+fn glow_map(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, ectx: &EvalCtx, r: Rect, actions: &mut Actions) {
     let t = app.tokens;
     let euid = g.uid;
     let prefix = format!("effectControls.effect.{euid}.glow");
@@ -785,16 +785,7 @@ pub fn add_pair(v: &[(f64, f64)]) -> (f64, f64) {
 /// all pairs. A status line says whether points are automatic. Each change
 /// queues a `prop.set` of the `correspondencePoints` string on `actions`.
 #[allow(clippy::too_many_arguments)]
-fn reshape_buttons(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    p: &egui::Painter,
-    layer: &Layer,
-    g: &PropGroup,
-    ectx: &EvalCtx,
-    r: Rect,
-    actions: &mut Actions,
-) {
+fn reshape_buttons(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, ectx: &EvalCtx, r: Rect, actions: &mut Actions) {
     let t = app.tokens;
     let euid = g.uid;
     let pairs = parse_pairs(&str_value(layer, ectx, g, "correspondencePoints"));
@@ -850,16 +841,7 @@ fn extractor_layer(vals: &[String; 4]) -> Option<&str> {
 /// (`diffuse`, `ViewLayer.Combined`, …) shows its channels in red, green, blue and alpha in one
 /// undo step, as After Effects' EXtractoR dialog does.
 #[allow(clippy::too_many_arguments)]
-fn extractor_layers(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    p: &egui::Painter,
-    layer: &Layer,
-    g: &PropGroup,
-    ectx: &EvalCtx,
-    r: Rect,
-    actions: &mut Actions,
-) {
+fn extractor_layers(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, layer: &Layer, g: &PropGroup, ectx: &EvalCtx, r: Rect, actions: &mut Actions) {
     let t = app.tokens;
     let euid = g.uid;
     let vals = EXTRACTOR_CHANNELS.map(|id| str_value(layer, ectx, g, id));
@@ -902,15 +884,7 @@ fn extractor_layers(
 
 /// An EXtractoR channel popup (in place of a text field): the layer's own R, G, B and A, then
 /// every channel of its OpenEXR footage, and (none).
-pub fn channel_popup(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    layer: &Layer,
-    prop: &l8engine_engine::project::Property,
-    cur: &str,
-    r: Rect,
-    actions: &mut Actions,
-) {
+pub fn channel_popup(app: &mut L8App, ui: &mut egui::Ui, layer: &Layer, prop: &l8engine_engine::project::Property, cur: &str, r: Rect, actions: &mut Actions) {
     let t = app.tokens;
     let uid = prop.uid;
     let label = if cur.trim().is_empty() { NO_CHANNEL } else { cur };
@@ -964,7 +938,7 @@ pub fn nearest_fraction(pts: &[[f64; 2]], closed: bool, q: [f64; 2]) -> f64 {
 /// handles; dragging a handle slides it along its outline (one undo step per drag).
 #[allow(clippy::too_many_arguments)]
 pub fn reshape_overlay(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     map: &super::viewer::ViewerMap,
@@ -1065,7 +1039,7 @@ fn format_mesh(offs: &[(f64, f64)]) -> String {
 /// space to comp.
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_warp_overlay(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     map: &super::viewer::ViewerMap,

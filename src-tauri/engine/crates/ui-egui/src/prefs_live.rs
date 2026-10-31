@@ -8,24 +8,24 @@ use serde_json::Value;
 #[cfg(not(target_arch = "wasm32"))]
 use serde_json::json;
 
-use crate::EffectcraftApp;
+use crate::L8App;
 use crate::frames::FrameKey;
 
 /// Settings read once per tick, before any paint (they must keep working while hidden).
-pub fn tick(app: &mut EffectcraftApp, ctx: &egui::Context, now: f64) {
+pub fn tick(app: &mut L8App, ctx: &egui::Context, now: f64) {
     memory_watch(app, ctx, now);
     home_on_open(app, ctx);
 }
 
 /// Settings that show or draw something: run in the UI pass, before the panels draw.
-pub fn frame(app: &mut EffectcraftApp, ctx: &egui::Context) {
+pub fn frame(app: &mut L8App, ctx: &egui::Context) {
     video_preview(app, ctx);
 }
 
 /// Import native file drops through the same command as the file picker. Run after the dock
 /// layout to use the current viewer rectangle for drops that also add layers.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn dropped_files(app: &mut EffectcraftApp, ui: &egui::Ui, bounds: Rect) {
+pub fn dropped_files(app: &mut L8App, ui: &egui::Ui, bounds: Rect) {
     use egui::{Align2, Stroke, StrokeKind, vec2};
 
     let ctx = ui.ctx().clone();
@@ -139,7 +139,7 @@ pub fn dropped_files(app: &mut EffectcraftApp, ui: &egui::Ui, bounds: Rect) {
 
 /// Re-read the system's free memory every 30 s (cache budgets follow it; on Windows each
 /// reading starts PowerShell in the background, so it isn't done more often).
-pub(crate) fn memory_watch(app: &mut EffectcraftApp, ctx: &egui::Context, now: f64) {
+pub(crate) fn memory_watch(app: &mut L8App, ctx: &egui::Context, now: f64) {
     let id = egui::Id::unique("prefs-memory-watch");
     let last = ctx.data(|d| d.get_temp::<f64>(id));
     if last.is_some_and(|t| now - t < 30.0) {
@@ -153,7 +153,7 @@ pub(crate) fn memory_watch(app: &mut EffectcraftApp, ctx: &egui::Context, now: f
 }
 
 /// Startup ▸ Show Home Screen When Opening a Project.
-pub(crate) fn home_on_open(app: &mut EffectcraftApp, ctx: &egui::Context) {
+pub(crate) fn home_on_open(app: &mut L8App, ctx: &egui::Context) {
     let id = egui::Id::unique("prefs-last-project");
     let path = app.session.path.clone();
     let last = ctx.data(|d| d.get_temp::<Option<String>>(id));
@@ -167,13 +167,13 @@ pub(crate) fn home_on_open(app: &mut EffectcraftApp, ctx: &egui::Context) {
 
 /// Video ▸ Mirror on Computer Monitor off: during playback the Composition panel leaves the
 /// frame to the Video Preview window.
-pub fn main_viewer_hidden(app: &EffectcraftApp) -> bool {
+pub fn main_viewer_hidden(app: &L8App) -> bool {
     let v = &app.session.prefs.video;
     v.enable_output && !v.mirror_on_monitor && app.playback.playing
 }
 
 /// Whether the Video Preview window shows now (Disable Video Output When in Background).
-pub fn video_preview_active(app: &EffectcraftApp, focused: bool) -> bool {
+pub fn video_preview_active(app: &L8App, focused: bool) -> bool {
     let v = &app.session.prefs.video;
     v.enable_output && (focused || !v.disable_when_background)
 }
@@ -181,7 +181,7 @@ pub fn video_preview_active(app: &EffectcraftApp, focused: bool) -> bool {
 /// Video ▸ Enable Video Preview Output: a second native window with the current composition
 /// frame, letterboxed on black. Video Device "Full Screen" opens it full screen (move it to the
 /// external display first); Video Output During Playback off holds the last frame while playing.
-fn video_preview(app: &mut EffectcraftApp, ctx: &egui::Context) {
+fn video_preview(app: &mut L8App, ctx: &egui::Context) {
     let focused = ctx.input(|i| i.focused);
     if !video_preview_active(app, focused) {
         return;

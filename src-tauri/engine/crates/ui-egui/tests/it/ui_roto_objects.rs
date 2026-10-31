@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
+use egui_kittest::Harness;
 use l8engine_engine::Session;
 use l8engine_segment::{ClipFrame, MaskModel, ModelInfo, ObjectTracker, Prompt, TrackRequest, TrackedFrame};
-use l8engine_ui_egui::EffectcraftApp;
+use l8engine_ui_egui::L8App;
 use l8engine_ui_egui::dock::PanelKind;
-use egui_kittest::Harness;
 use serde_json::json;
 
 /// Follows two fixed regions of the layer: object 0 on the left, object 1 on the right.
@@ -74,7 +74,7 @@ fn the_boundary_view_outlines_each_object_and_show_object_picks_one() {
 
     // object 0 keeps the boundary colour (pink by default), object 1 is the first palette colour (blue-green)
     let (pink, cyan) = ([255, 64, 191], [60, 200, 255]);
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(move |_| L8App::new(s));
     h.run_steps(3);
     h.state_mut().session.execute("layer.select", json!({"layers": [id]})).unwrap();
     let ctx = h.ctx.clone();

@@ -4,13 +4,13 @@
 //! maths is `l8engine_raster::scopes`; agents read the same numbers with `scopes.analyze`.
 
 use crate::i18n::tr;
+use egui::{Align2, Color32, Rect, Stroke, pos2, vec2};
 use l8engine_engine::commands::panels_cmds::scope_frame;
 use l8engine_engine::raster::scopes::{self, ColorStandard, Scope, ScopeKind, ScopeOpts};
-use egui::{Align2, Color32, Rect, Stroke, pos2, vec2};
 use serde::{Deserialize, Serialize};
 
 use super::panel_kit as kit;
-use crate::EffectcraftApp;
+use crate::L8App;
 use crate::theme::Tokens;
 
 /// Panel options (serde in the UI state).
@@ -42,7 +42,7 @@ struct Cached {
 /// then the chosen scope for the active comp's frame at the current time, cached per revision,
 /// comp, time, settings and plot size (drawn as a texture, or bars for the histogram) over its
 /// graticule. The controls update `app.ui.scopes`; the scope itself is only computed and drawn.
-pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut L8App, ui: &mut egui::Ui, rect: Rect) {
     let t = app.tokens;
     let p = ui.painter().with_clip_rect(rect);
     p.rect_filled(rect, 0.0, t.panel_bg);

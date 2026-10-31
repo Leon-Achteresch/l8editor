@@ -537,8 +537,7 @@ impl<'a> Renderer<'a> {
         }
         let mut adjusted = self.apply_effects(ctx, layer, below, true);
         // An effect that changed the frame (Motion Tile's Output size): back onto the canvas.
-        if let Some((dx, dy)) =
-            l8engine_effects::adjustment_crop(adjusted.offset, o, (adjusted.img.width, adjusted.img.height), (canvas.width, canvas.height))
+        if let Some((dx, dy)) = l8engine_effects::adjustment_crop(adjusted.offset, o, (adjusted.img.width, adjusted.img.height), (canvas.width, canvas.height))
         {
             adjusted.img = adjusted.img.crop(dx, dy, canvas.width, canvas.height);
         }

@@ -12,18 +12,18 @@
 //! key frame interval, Make Template) open a form that runs the same command.
 
 use crate::i18n::{tr, tr_args};
+use egui::{Align2, Color32, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use l8engine_engine::project::render_queue::{
     AlphaMode, AudioFormat, AudioOutput, Channels, ColorDepth, CurrentOrOff, EffectsMode, FieldRender, OpusApplication, OutputFormat, PostRenderAction,
     ProResProfile, Pulldown, RESIZE_PRESETS, RenderLog, RenderQuality, RenderQueueItem, RenderStatus, ResizeQuality, SwitchOverride, TimeSpan, WebmVideoCodec,
 };
 use l8engine_engine::project::render_templates::RenderTemplates;
-use egui::{Align2, Color32, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
 use serde_json::{Value, json};
 
 use crate::a11y;
 use crate::theme::Tokens;
 use crate::widgets::check_label as mark;
-use crate::{EffectcraftApp, widgets};
+use crate::{L8App, widgets};
 
 const TOP_H: f32 = 74.0;
 const HEAD_H: f32 = 22.0;
@@ -316,7 +316,7 @@ fn codec_menu(o: &l8engine_engine::project::render_queue::OutputModule, v: &mut 
 }
 
 /// Open the form behind a `{"form": …}` menu entry.
-fn open_menu_form(app: &mut EffectcraftApp, it: &RenderQueueItem, form: &str) {
+fn open_menu_form(app: &mut L8App, it: &RenderQueueItem, form: &str) {
     use crate::panels::forms::{Field, form as open};
     let id = it.id;
     let o = &it.output;
@@ -417,7 +417,7 @@ fn output_to_menu(it: &RenderQueueItem) -> Vec<(String, Value)> {
 /// Output To's save dialog, as After Effects' Output Movie To: it opens at the current output
 /// (folder and name, which ends in the format's extension) and offers that extension. `None`
 /// when the host has no save dialog; `Some(None)` when the dialog was cancelled.
-fn pick_output(app: &EffectcraftApp, it: &RenderQueueItem) -> Option<Option<String>> {
+fn pick_output(app: &L8App, it: &RenderQueueItem) -> Option<Option<String>> {
     app.hooks.save_dialog(&app.session.resolve_output(it).unwrap_or_default())
 }
 
@@ -434,7 +434,7 @@ struct RqView<'a> {
 }
 
 /// Comps dragged from the Project over the panel: an outline while hovering, queued on release.
-fn queue_drop(app: &EffectcraftApp, ui: &egui::Ui, rect: Rect, p: &egui::Painter, rendering: bool, actions: &mut Vec<Action>) {
+fn queue_drop(app: &L8App, ui: &egui::Ui, rect: Rect, p: &egui::Painter, rendering: bool, actions: &mut Vec<Action>) {
     let t = app.tokens;
     if !rendering
         && let Some(crate::panels::DragPayload::Item(id)) = egui::DragAndDrop::payload::<crate::panels::DragPayload>(ui.ctx()).as_deref()
@@ -475,7 +475,7 @@ fn live_times(ctx: &egui::Context, pr: &l8engine_engine::render_queue::JobState,
 
 /// The Current Render strip inside `top`: title, elapsed / remaining time, Render, Stop, Notify
 /// and the progress bar.
-fn current_render_strip(app: &mut EffectcraftApp, ui: &mut egui::Ui, p: &egui::Painter, top: Rect, rq: &RqView, actions: &mut Vec<Action>) {
+fn current_render_strip(app: &mut L8App, ui: &mut egui::Ui, p: &egui::Painter, top: Rect, rq: &RqView, actions: &mut Vec<Action>) {
     let t = app.tokens;
     let RqView { queue, progress, rendering, available } = *rq;
     let x0 = top.min.x + 12.0;
@@ -596,7 +596,7 @@ fn row_menu(ui: &mut egui::Ui, actions: &mut Vec<Action>, item_id: u64, k: usize
 }
 
 /// Log: Errors Only / Plus Settings / Plus Per Frame Info.
-fn log_dropdown(app: &mut EffectcraftApp, ui: &mut egui::Ui, row: &ItemRow, it: &RenderQueueItem, actions: &mut Vec<Action>) {
+fn log_dropdown(app: &mut L8App, ui: &mut egui::Ui, row: &ItemRow, it: &RenderQueueItem, actions: &mut Vec<Action>) {
     let ItemRow { lp, r, n, rendering, .. } = *row;
     let t = app.tokens;
     let aid = |s: &str| format!("renderQueue.item.{n}.{s}");
@@ -632,7 +632,7 @@ struct ItemRow<'a> {
 /// The expanded "Output To" line: the template menu, and the file name (click to choose it or
 /// edit the template in place).
 fn output_to(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     row: &ItemRow,
     it: &RenderQueueItem,
@@ -716,7 +716,7 @@ fn output_to(
 
 /// Delete removes the selected item when the panel has focus (`allowed`: not editing a path and
 /// not rendering).
-fn delete_selected(app: &EffectcraftApp, ui: &egui::Ui, allowed: bool, on_row: bool, selected: &mut Option<u64>, actions: &mut Vec<Action>) {
+fn delete_selected(app: &L8App, ui: &egui::Ui, allowed: bool, on_row: bool, selected: &mut Option<u64>, actions: &mut Vec<Action>) {
     if app.ui.focused == crate::dock::PanelKind::RenderQueue
         && allowed
         && let Some(id) = *selected
@@ -737,7 +737,7 @@ fn delete_selected(app: &EffectcraftApp, ui: &egui::Ui, allowed: bool, on_row: b
 ///
 /// Returns whether a queue row has keyboard focus.
 fn list_keys(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ctx: &egui::Context,
     queue: &[RenderQueueItem],
     (open, selected): (&mut Vec<u64>, &mut Option<u64>),
@@ -828,7 +828,7 @@ fn render_time_text(it: &RenderQueueItem, progress: Option<&l8engine_engine::ren
 /// status and timings, and the footer totals. Comps dragged from the Project are queued on
 /// release. The open items and the selected item are kept in egui temp data; output-template forms
 /// open through a small form, and every change runs a `renderQueue.*` command.
-pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut L8App, ui: &mut egui::Ui, rect: Rect) {
     let t = app.tokens;
     let p = ui.painter().with_clip_rect(rect);
     let queue: Vec<RenderQueueItem> = app.session.project.render_queue.clone();
@@ -1062,14 +1062,8 @@ mod tests {
     #[test]
     fn render_times_tick_between_reports() {
         let ctx = egui::Context::default();
-        let mut pr = l8engine_engine::render_queue::JobState {
-            current: Some(1),
-            done: 2,
-            total: 10,
-            item_elapsed: 20.0,
-            remaining: Some(80.0),
-            ..Default::default()
-        };
+        let mut pr =
+            l8engine_engine::render_queue::JobState { current: Some(1), done: 2, total: 10, item_elapsed: 20.0, remaining: Some(80.0), ..Default::default() };
         assert_eq!(super::live_times(&ctx, &pr, 100.0), (20.0, Some(80.0)));
         assert_eq!(super::live_times(&ctx, &pr, 103.0), (23.0, Some(77.0)));
         assert_eq!(super::live_times(&ctx, &pr, 300.0).1, Some(0.0), "never below zero");

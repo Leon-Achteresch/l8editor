@@ -2,7 +2,7 @@ use super::clipboard::copy_image;
 use super::window::fit_window;
 use super::*;
 
-impl EffectcraftApp {
+impl L8App {
     /// Completed, non-discarded UI passes since launch.
     pub fn ui_passes(&self) -> u64 {
         self.ui_pass_seq
@@ -496,7 +496,7 @@ impl EffectcraftApp {
     }
 }
 
-impl EffectcraftApp {
+impl L8App {
     /// Scripts' `app.scheduleTask` tasks that are due (repeating ones keep a ScriptUI panel
     /// fresh): errors as a toast, the last line printed in the status bar, and a repaint when
     /// the next one is due.

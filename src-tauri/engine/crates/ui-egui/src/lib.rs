@@ -9,13 +9,13 @@
 
 pub(crate) mod a11y;
 
-/// L8 Engine as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
+/// Product metadata for the optional native frontend. No release repository is configured:
+/// its updater must stay disabled until L8 has its own signed release distribution.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.l8engine.png")),
-    accent: Some([0xe0, 0x36, 0x8f]),
-    ..craft_update::suite::L8ENGINE
+    accent: Some([0x8f, 0x88, 0xff]),
+    developer: "L8",
+    ..craft_update::app::App::new("l8editor", "L8 Editor", "Motion graphics and compositing", "")
 };
 
 pub mod audio;
@@ -49,11 +49,11 @@ use std::sync::mpsc::{Receiver, Sender};
 
 pub use control::ControlRequest;
 use dock::{PanelKind, WorkspaceExt as _};
+use frames::{FrameKey, Frames, RenderSource};
 use l8engine_engine::Session;
 use l8engine_engine::project::ItemId;
 use l8engine_engine::render::RenderOpts;
 use l8engine_engine::time::Tick;
-use frames::{FrameKey, Frames, RenderSource};
 use serde_json::json;
 use state::UiState;
 use theme::Tokens;
@@ -102,7 +102,7 @@ struct PendingShot {
     issued: Option<DrawGeometry>,
     /// The shared completion slot; dropping it cancels a late callback.
     slot: Option<craft_ui::capture::CaptureSlot>,
-    /// Bytes reserved against [`EffectcraftApp::shot_bytes`].
+    /// Bytes reserved against [`L8App::shot_bytes`].
     reserved_bytes: usize,
     /// Geometry retries used.
     attempts: u32,
@@ -138,7 +138,7 @@ pub enum Dialog {
     TrackTarget,
     /// Tracker ▸ Apply (Transform / Stabilize): Apply Dimensions.
     TrackApply,
-    /// Crash recovery: offer the latest auto-save (`EffectcraftApp::recovery`).
+    /// Crash recovery: offer the latest auto-save (`L8App::recovery`).
     Recovery,
     /// Composition/Layer Marker (double-click a marker).
     Marker,
@@ -245,7 +245,7 @@ impl Playback {
     }
 }
 
-pub struct EffectcraftApp {
+pub struct L8App {
     pub session: Session,
     pub ui: UiState,
     workspace_store: workspace_state::WorkspaceStore,
@@ -256,7 +256,7 @@ pub struct EffectcraftApp {
     pub dialog: Option<Dialog>,
     pub hooks: Hooks,
     pub fps: f32,
-    /// The app clock and the value it had at the last [`EffectcraftApp::tick`].
+    /// The app clock and the value it had at the last [`L8App::tick`].
     clock: AppClock,
     now: f64,
     last_time: f64,
@@ -313,7 +313,7 @@ pub struct EffectcraftApp {
     /// The texture the viewer draws and its frame key (CPU or GPU frame).
     pub(crate) viewer_shown: Option<(egui::TextureId, FrameKey)>,
     /// Last displayed image (Info panel colour, eyedroppers, histograms). GPU frames fill it on
-    /// demand ([`EffectcraftApp::viewer_pixels`]).
+    /// demand ([`L8App::viewer_pixels`]).
     pub(crate) viewer_image: Option<Arc<egui::ColorImage>>,
     /// wasm32: an asynchronous readback of a GPU viewer frame (key asked for, result).
     viewer_readback: (Option<FrameKey>, Arc<std::sync::Mutex<Option<(FrameKey, Arc<egui::ColorImage>)>>>),
@@ -450,9 +450,9 @@ pub(crate) struct ForwardedInput {
 
 /// Record the scale the viewer drew at (called by the viewer panel each pass).
 ///
-/// Playback itself advances in [`EffectcraftApp::tick`], so it keeps running while the window is
+/// Playback itself advances in [`L8App::tick`], so it keeps running while the window is
 /// hidden; using the last drawn scale keeps prefetch keys consistent with the visible viewer.
-pub(crate) fn note_viewer_scale(app: &mut EffectcraftApp, scale: f64) {
+pub(crate) fn note_viewer_scale(app: &mut L8App, scale: f64) {
     app.last_viewer_scale = Some(scale);
 }
 

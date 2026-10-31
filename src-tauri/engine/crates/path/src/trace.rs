@@ -15,8 +15,8 @@
 
 use std::collections::HashMap;
 
-use l8engine_keyframe::ShapePath;
 use kurbo::{Point, Vec2};
+use l8engine_keyframe::ShapePath;
 
 use crate::fit::{fit_single, unit};
 

@@ -1,13 +1,13 @@
 //! The viewer on the GPU compositor (egui_kittest with wgpu): frames composited on the GPU match
 //! the CPU viewer. Skips without a GPU adapter (CI). Set `EC_SNAPSHOT_DIR` to keep PNGs.
 
-use l8engine_engine::Session;
-use l8engine_ui_egui::EffectcraftApp;
 use egui_kittest::Harness;
+use l8engine_engine::Session;
+use l8engine_ui_egui::L8App;
 use serde_json::json;
 
 /// Step until the GPU compositor's worker is done and a frame has landed in the viewer.
-fn settle(h: &mut Harness<'_, EffectcraftApp>) {
+fn settle(h: &mut Harness<'_, L8App>) {
     for _ in 0..3000 {
         h.step();
         if !h.state().gpu_initializing() && h.state().frames.inflight() == 0 && h.state().frames.last_ms.lock().map(|v| *v > 0.0).unwrap_or(false) {
@@ -22,7 +22,7 @@ fn settle(h: &mut Harness<'_, EffectcraftApp>) {
 
 /// Step until the GPU compositor's worker has handed its result over (attached, or why not).
 /// The first step starts the build.
-pub(crate) fn wait_for_compositor(h: &mut Harness<'_, EffectcraftApp>) {
+pub(crate) fn wait_for_compositor(h: &mut Harness<'_, L8App>) {
     h.step();
     for _ in 0..3000 {
         if !h.state().gpu_initializing() {
@@ -61,7 +61,7 @@ fn the_interface_draws_and_composites_on_the_cpu_while_the_gpu_compositor_is_bui
     let (release, gate) = std::sync::mpsc::channel::<()>();
     let s = small_session();
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).wgpu().build_eframe(move |_| {
-        let mut app = EffectcraftApp::new(s);
+        let mut app = L8App::new(s);
         // The status line's 5 s expiry reads the app clock: a manual one makes the steps below
         // stand for a known span of time.
         app.use_manual_clock();
@@ -119,7 +119,7 @@ fn a_compositor_build_that_panics_leaves_the_viewer_on_the_cpu() {
     }
     let s = small_session();
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).wgpu().build_eframe(move |_| {
-        let mut app = EffectcraftApp::new(s);
+        let mut app = L8App::new(s);
         app.hooks.before_gpu_build = Some(Box::new(|| panic!("synthetic shader compiler panic")));
         app
     });
@@ -169,7 +169,7 @@ fn viewer_draws_gpu_frames_that_match_the_cpu() {
         .with_size(egui::vec2(1400.0, 900.0))
         .with_pixels_per_point(1.0)
         .wgpu_setup(same_adapter(adapter))
-        .build_eframe(|_| EffectcraftApp::new(Session::default()));
+        .build_eframe(|_| L8App::new(Session::default()));
     // The project opens once the compositor (built on a worker thread) is attached. A frame the
     // CPU composited while it was being built has the GPU frame's key, so the viewer would keep
     // showing it, and the comparison below would be the CPU against itself.
@@ -215,7 +215,7 @@ fn a_lost_device_draws_nothing_autosaves_and_closes() {
     let mut s = Session { autosave_folder_override: Some(dir.clone()), ..Default::default() };
     s.execute("comp.new", json!({"name": "Unsaved", "width": 64, "height": 64, "duration": 1})).unwrap();
     assert!(s.is_dirty());
-    let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|_| L8App::new(s));
     let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let log = told.clone();
     h.state_mut().hooks.device_lost = Some(Box::new(move |saved| log.borrow_mut().push(saved)));

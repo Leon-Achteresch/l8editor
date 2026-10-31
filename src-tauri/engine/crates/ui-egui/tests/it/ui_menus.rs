@@ -2,27 +2,27 @@
 //! (egui_kittest, UI logic only).
 
 use crate::gpu_test::RenderSerial;
-use l8engine_engine::Session;
-use l8engine_ui_egui::EffectcraftApp;
 use egui::{Event, Key, Modifiers, Pos2, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use l8engine_engine::Session;
+use l8engine_ui_egui::L8App;
 use serde_json::json;
 
-fn harness() -> Harness<'static, EffectcraftApp> {
+fn harness() -> Harness<'static, L8App> {
     let mut s = Session::default();
     s.execute("file.openDemoProject", json!({})).unwrap();
-    let mut h = Harness::builder().with_size(vec2(1400.0, 900.0)).build_eframe(|_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(vec2(1400.0, 900.0)).build_eframe(|_| L8App::new(s));
     h.run_steps(3);
     h
 }
 
-pub(crate) fn rect(h: &Harness<'_, EffectcraftApp>, id: &str) -> Rect {
+pub(crate) fn rect(h: &Harness<'_, L8App>, id: &str) -> Rect {
     let e = h.state().auto.find(id).unwrap_or_else(|| panic!("no {id}"));
     Rect::from_min_size(pos2(e.rect[0], e.rect[1]), vec2(e.rect[2], e.rect[3]))
 }
 
-pub(crate) fn click_at(h: &mut Harness<'_, EffectcraftApp>, p: Pos2) {
+pub(crate) fn click_at(h: &mut Harness<'_, L8App>, p: Pos2) {
     h.input_mut().events.push(Event::PointerMoved(p));
     h.input_mut().events.push(Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
     h.step();
@@ -31,26 +31,26 @@ pub(crate) fn click_at(h: &mut Harness<'_, EffectcraftApp>, p: Pos2) {
 }
 
 /// Press the primary button at `p` and keep it down.
-pub(crate) fn press(h: &mut Harness<'_, EffectcraftApp>, p: Pos2) {
+pub(crate) fn press(h: &mut Harness<'_, L8App>, p: Pos2) {
     h.input_mut().events.push(Event::PointerMoved(p));
     h.input_mut().events.push(Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
     h.run_steps(2);
 }
 
 /// Move the pointer to `p` (press or no press, whichever is held).
-pub(crate) fn move_to(h: &mut Harness<'_, EffectcraftApp>, p: Pos2) {
+pub(crate) fn move_to(h: &mut Harness<'_, L8App>, p: Pos2) {
     h.input_mut().events.push(Event::PointerMoved(p));
     h.run_steps(2);
 }
 
 /// Release the primary button at `p`.
-fn release(h: &mut Harness<'_, EffectcraftApp>, p: Pos2) {
+fn release(h: &mut Harness<'_, L8App>, p: Pos2) {
     h.input_mut().events.push(Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
     h.run_steps(2);
 }
 
 /// Press and release `key` (one frame each), then let the UI settle.
-fn key(h: &mut Harness<'_, EffectcraftApp>, key: Key) {
+fn key(h: &mut Harness<'_, L8App>, key: Key) {
     h.input_mut().events.push(Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE });
     h.step();
     h.input_mut().events.push(Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE });
@@ -58,11 +58,11 @@ fn key(h: &mut Harness<'_, EffectcraftApp>, key: Key) {
 }
 
 /// The label of the widget with keyboard focus (the highlighted menu entry).
-fn focused(h: &Harness<'_, EffectcraftApp>) -> String {
+fn focused(h: &Harness<'_, L8App>) -> String {
     h.query_by(|n| n.is_focused()).and_then(|n| n.accesskit_node().label()).unwrap_or_default().trim().to_string()
 }
 
-fn shown(h: &Harness<'_, EffectcraftApp>, label: &str) -> bool {
+fn shown(h: &Harness<'_, L8App>, label: &str) -> bool {
     h.query_by_label_contains(label).is_some()
 }
 
@@ -187,7 +187,7 @@ fn relink_menu_uses_engine_availability_and_folder_picker_cancel_is_a_noop() {
     use std::cell::Cell;
     use std::rc::Rc;
 
-    let mut app = EffectcraftApp::new(Session::default());
+    let mut app = L8App::new(Session::default());
     let menu = l8engine_ui_egui::menus::menu_items(&app);
     let entry = menu.iter().find(|e| e.id == "file.relinkFootage").unwrap();
     assert_eq!(entry.path, ["File", "Dependencies"]);
@@ -273,7 +273,7 @@ fn import_and_proxy_dialogs_offer_every_movie_type() {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    let mut app = EffectcraftApp::new(Session::default());
+    let mut app = L8App::new(Session::default());
     let offered = Rc::new(RefCell::new(Vec::<String>::new()));
     let seen = offered.clone();
     app.hooks.pick_files = Some(Box::new(move |exts: &[&str]| {
@@ -297,7 +297,7 @@ fn import_and_proxy_dialogs_offer_every_movie_type() {
 fn space_previews_after_opening_the_demo_from_home() {
     let mut h = {
         let s = Session::default();
-        let mut app = EffectcraftApp::new(s);
+        let mut app = L8App::new(s);
         app.ui.start_screen = true;
         Harness::builder().with_size(vec2(1400.0, 900.0)).build_eframe(|_| app)
     };

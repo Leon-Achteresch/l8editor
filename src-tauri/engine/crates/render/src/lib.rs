@@ -27,6 +27,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use auto::{AutoKey, AutoPick};
 pub use cache::{CacheStats, LayerCache, LayerStore, PrefetchStore};
+pub use eval::{EvalCtx, ExprHost, effect_bounds, source_size};
 use l8engine_color::BlendMode;
 use l8engine_effects::{Buf, EffectCtx, EffectEnv, EffectHost, LayerPixels, Params};
 use l8engine_geom::{Mat3, Mat4, vec2};
@@ -34,7 +35,6 @@ use l8engine_project::{Comp, Footage, FootageKind, FrameBlend, GroupKind, ItemId
 pub use l8engine_raster::Image;
 use l8engine_raster::{WarpOpts, composite_warp_changed};
 use l8engine_time::{FrameRate, TICKS_PER_SECOND, Tick};
-pub use eval::{EvalCtx, ExprHost, effect_bounds, source_size};
 use rayon::prelude::*;
 
 mod accel;

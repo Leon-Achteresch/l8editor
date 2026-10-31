@@ -3,27 +3,27 @@
 //! File ▸ Scripts menus listing scripts (egui_kittest, UI logic only).
 
 use crate::gpu_test::RenderSerial;
-use l8engine_ui_egui::EffectcraftApp;
-use l8engine_ui_egui::dock::PanelKind;
-use l8engine_ui_egui::dock::WorkspaceExt as _;
 use egui::{Event, Rect, pos2, vec2};
 use egui_kittest::Harness;
+use l8engine_ui_egui::L8App;
+use l8engine_ui_egui::dock::PanelKind;
+use l8engine_ui_egui::dock::WorkspaceExt as _;
 use serde_json::json;
 
-fn harness() -> Harness<'static, EffectcraftApp> {
+fn harness() -> Harness<'static, L8App> {
     let mut s = l8engine_host::session();
     s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "duration": 4})).unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_| L8App::new(s));
     h.run_steps(3);
     h
 }
 
-fn rect(h: &Harness<'_, EffectcraftApp>, id: &str) -> Rect {
+fn rect(h: &Harness<'_, L8App>, id: &str) -> Rect {
     let e = h.state().auto.find(id).unwrap_or_else(|| panic!("no {id}"));
     Rect::from_min_size(pos2(e.rect[0], e.rect[1]), vec2(e.rect[2], e.rect[3]))
 }
 
-fn click(h: &mut Harness<'_, EffectcraftApp>, id: &str) {
+fn click(h: &mut Harness<'_, L8App>, id: &str) {
     let c = rect(h, id).center();
     h.input_mut().events.push(Event::PointerMoved(c));
     for pressed in [true, false] {
@@ -32,7 +32,7 @@ fn click(h: &mut Harness<'_, EffectcraftApp>, id: &str) {
     h.run_steps(3);
 }
 
-fn layer_names(h: &Harness<'_, EffectcraftApp>) -> Vec<String> {
+fn layer_names(h: &Harness<'_, L8App>) -> Vec<String> {
     h.state().session.active_comp().map(|c| c.layers.iter().map(|l| l.name.clone()).collect()).unwrap_or_default()
 }
 
@@ -103,7 +103,7 @@ fn panels_open_at_quit_dock_again_at_launch() {
     let mut s = l8engine_host::session();
     s.config = Some(store.clone());
     s.execute("window.restoreScriptPanels", json!({})).unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_| L8App::new(s));
     h.run_steps(3);
     let panel = h.state().session.script_ui.windows.iter().find(|w| w.script == "Hello Panel.jsx").expect("the panel's window").id;
     assert!(h.state().ui.dock.is_docked(PanelKind::ScriptPanel(panel)), "the panel docks");
@@ -123,7 +123,7 @@ fn a_key_given_to_a_script_runs_it() {
     let store = std::sync::Arc::new(MemoryConfig::default());
     let mut s = l8engine_host::session();
     s.config = Some(store.clone());
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_| L8App::new(s));
     h.run_steps(3);
     assert!(h.state().session.shortcuts().find(r#"file.runScript {"name":"Rename Layers.jsx"}"#).is_some(), "the shortcut table is built");
     store.write("Scripts/Add Comp.jsx", "app.project.items.addComp('From Key', 64, 64, 1, 1, 25);").unwrap();
@@ -141,7 +141,7 @@ fn a_key_given_to_a_script_runs_it() {
         .into_iter()
         .find(|b| b.2 == "file.runScript" && b.3 == script)
         .expect("the key is bound to the script");
-    let made = |h: &Harness<'_, EffectcraftApp>| h.state().session.project.items.values().filter(|i| i.name == "From Key").count();
+    let made = |h: &Harness<'_, L8App>| h.state().session.project.items.values().filter(|i| i.name == "From Key").count();
     assert_eq!(made(&h), 0);
     for pressed in [true, false] {
         h.event(Event::Key { key: k, physical_key: Some(k), pressed, repeat: false, modifiers: m });
@@ -154,8 +154,8 @@ fn a_key_given_to_a_script_runs_it() {
 /// preset in its list eases the selected keyframes in one undo step.
 #[test]
 fn ease_presets_panel_eases_the_selected_keys_from_its_list() {
-    use l8engine_engine::keyframe::{Ease, Interp};
     use egui_kittest::kittest::Queryable;
+    use l8engine_engine::keyframe::{Ease, Interp};
     let mut h = harness();
     let s = &mut h.state_mut().session;
     let l = s.execute("layer.newSolid", json!({"name": "Box", "color": "#e04020", "width": 80, "height": 80})).unwrap()["layer"].as_u64().unwrap();
@@ -219,7 +219,7 @@ fn on_draw_concave_fills_and_images_render() {
     let png = png.to_string_lossy().replace('\\', "/");
     let mut s = l8engine_host::session();
     s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "duration": 4})).unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_pixels_per_point(1.0).wgpu().build_eframe(|_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_pixels_per_point(1.0).wgpu().build_eframe(|_| L8App::new(s));
     h.run_steps(3);
     let code = format!(
         r#"
@@ -290,7 +290,7 @@ fn script_windows_send_mouse_events_to_listeners() {
     assert_eq!(r["ok"], true, "{r}");
     h.run_steps(3);
     let win = h.state().session.script_ui.windows[0].id;
-    let text = |h: &Harness<'_, EffectcraftApp>, name: &str| h.state().session.script_ui.windows[0].root.lookup(&json!(name)).cloned().unwrap();
+    let text = |h: &Harness<'_, L8App>, name: &str| h.state().session.script_ui.windows[0].root.lookup(&json!(name)).cloned().unwrap();
     let pad = rect(&h, &format!("scriptui.{win}.pad"));
     let at = pad.min + vec2(10.0, 20.0);
     click_at(&mut h, at);
@@ -375,7 +375,7 @@ fn script_windows_learn_the_size_they_are_given() {
     h.run_steps(2);
 }
 
-fn click_at(h: &mut Harness<'_, EffectcraftApp>, c: egui::Pos2) {
+fn click_at(h: &mut Harness<'_, L8App>, c: egui::Pos2) {
     h.input_mut().events.push(Event::PointerMoved(c));
     h.run_steps(1);
     for pressed in [true, false] {
@@ -388,7 +388,7 @@ fn scheduled_import_reveals_its_composition_without_manual_clicks() {
     let mut s = l8engine_host::session();
     let result = s.execute("script.run", json!({"code": "var w=new Window('palette','Automatic import');var b=w.add('button',undefined,'Open');b.onClick=function(){app.scheduleTask(\"var c=app.project.items.addComp('Imported',64,64,1,1,25);c.openInViewer();\",0,false);};w.show();"})).unwrap();
     assert_eq!(result["ok"], true, "{result}");
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_| L8App::new(s));
     h.state_mut().ui.start_screen = true;
     h.run_steps(2);
     h.state_mut().session.execute("scriptui.click", json!({"window":"Automatic import","widget":"Open"})).unwrap();

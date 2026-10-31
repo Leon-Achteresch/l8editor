@@ -130,8 +130,7 @@ fn proxy_and_frame_blending_keep_a_precomp_on_the_flattened_path() {
     p.comp_mut(cid).unwrap().layers[0].switches.frame_blend = FrameBlend::Off;
     // A composition proxy stands in for the precomp's pixels.
     let LayerSource::Comp { item } = p.comp(cid).unwrap().layers[0].source else { panic!("a precomp layer") };
-    let proxy =
-        l8engine_project::Proxy { footage: l8engine_project::Footage { has_video: true, width: 32, height: 32, ..Default::default() }, enabled: true };
+    let proxy = l8engine_project::Proxy { footage: l8engine_project::Footage { has_video: true, width: 32, height: 32, ..Default::default() }, enabled: true };
     p.item_mut(item).unwrap().proxy = Some(Box::new(proxy));
     assert!(!collapses(&p), "a proxy keeps the flattened path");
 }

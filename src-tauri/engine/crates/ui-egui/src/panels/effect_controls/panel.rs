@@ -1,7 +1,7 @@
 use super::common::{Actions, PARAM_NAME_X, ROW, effect_active, selected_layer};
 use super::editors::{curves_editor, editor_height, histogram_only, levels_editor, object_matte_editor, roto_editor, warp_editor};
 use super::rows::{FxScope, group_rows, toggle_closed};
-use super::{Align2, Color32, EffectcraftApp, EvalCtx, GroupKind, Icon, Layer, PropGroup, Rect, Sense, Stroke, Tokens, json, pos2, vec2, widgets};
+use super::{Align2, Color32, EvalCtx, GroupKind, Icon, L8App, Layer, PropGroup, Rect, Sense, Stroke, Tokens, json, pos2, vec2, widgets};
 
 // ---------------------------------------------------------------------------------------------
 
@@ -25,7 +25,7 @@ struct EffectHdr<'a> {
 }
 
 /// The effect header's name field while renaming: Enter or blur commits, Escape cancels.
-fn rename_field(app: &mut EffectcraftApp, ui: &mut egui::Ui, h: &EffectHdr, mut value: String, actions: &mut Actions) {
+fn rename_field(app: &mut L8App, ui: &mut egui::Ui, h: &EffectHdr, mut value: String, actions: &mut Actions) {
     let EffectHdr { g, shown, r, tw, reset, rename_id, layer_id } = *h;
     let ctx = ui.ctx().clone();
     let name_rect = Rect::from_min_max(pos2(tw.max.x + 6.0, r.min.y + 2.0), pos2(reset.min.x - 6.0, r.max.y - 2.0));
@@ -62,7 +62,7 @@ struct EditorCx<'a> {
 }
 
 /// An effect's custom editor (curves, levels, roto...), or the histogram-only fallback.
-fn effect_editor(app: &mut EffectcraftApp, ui: &mut egui::Ui, cx: &EditorCx, g: &PropGroup, er: Rect, actions: &mut Actions) {
+fn effect_editor(app: &mut L8App, ui: &mut egui::Ui, cx: &EditorCx, g: &PropGroup, er: Rect, actions: &mut Actions) {
     let GroupKind::Effect { effect } = &g.kind else { return };
     match effect.as_str() {
         "ec.color.curves" => curves_editor(app, ui, cx.bp, cx.layer, g, cx.ectx, er, actions),
@@ -127,7 +127,7 @@ fn drop_payload(ui: &egui::Ui, rect: Rect, p: &egui::Painter, t: &Tokens, layer_
     }
 }
 
-fn about_button(app: &mut EffectcraftApp, ui: &mut egui::Ui, bp: &egui::Painter, t: &Tokens, effect: &str, g: &PropGroup, r: Rect) {
+fn about_button(app: &mut L8App, ui: &mut egui::Ui, bp: &egui::Painter, t: &Tokens, effect: &str, g: &PropGroup, r: Rect) {
     // About…: the effect's name and category (AE's About dialog).
     let about = Rect::from_min_size(pos2(r.max.x - 50.0, r.center().y - 9.0), vec2(44.0, 18.0));
     let aresp = ui.interact(about, egui::Id::unique(("ec-about", g.uid)), Sense::click());
@@ -153,7 +153,7 @@ fn about_button(app: &mut EffectcraftApp, ui: &mut egui::Ui, bp: &egui::Painter,
 /// effects or presets onto the panel applies them; a right-click on empty space opens the Effect
 /// menu. The rows read from a snapshot of the project, and every edit is queued and run through
 /// [`crate::menus::invoke`], with failures reported in `app.ui.status`.
-pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, rect: Rect) {
+pub fn show(app: &mut L8App, ui: &mut egui::Ui, rect: Rect) {
     let t = app.tokens;
     let p = ui.painter().with_clip_rect(rect);
     let ctx = ui.ctx().clone();

@@ -828,14 +828,7 @@ pub fn popup_menu(ui: &mut Ui, id: egui::Id, pos: egui::Pos2, options: &[String]
 /// index and name rather than its internal id. Returns `Some(chosen)` when the user picked —
 /// the layer's id, or `None` for "None" — and `None` while nothing is chosen; the caller writes
 /// it as an undoable `prop.set` (id, or null for "None").
-pub fn layer_picker(
-    ui: &mut Ui,
-    rect: Rect,
-    layers: &l8engine_engine::project::Layers,
-    current: Option<u64>,
-    t: &Tokens,
-    id: egui::Id,
-) -> Option<Option<u64>> {
+pub fn layer_picker(ui: &mut Ui, rect: Rect, layers: &l8engine_engine::project::Layers, current: Option<u64>, t: &Tokens, id: egui::Id) -> Option<Option<u64>> {
     let index_of = |wanted: u64| layers.iter().position(|l| l.id.0 == wanted);
     let entry = |i: usize| layers.get(i).map(|l| format!("{}. {}", i + 1, l.name));
     let current_index = current.and_then(index_of);

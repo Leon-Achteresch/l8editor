@@ -1,6 +1,6 @@
 use super::*;
 
-impl EffectcraftApp {
+impl L8App {
     // ---------------------------------------------------------------- playback
 
     pub fn play(&mut self, now: f64) {

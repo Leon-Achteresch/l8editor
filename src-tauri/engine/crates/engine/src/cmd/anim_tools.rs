@@ -284,8 +284,7 @@ fn run_on_selection(
             if times.len() < min || !pr.value.interpolates() {
                 continue;
             }
-            let (Some(a), Some(b)) =
-                (l8engine_keyframe::key_at(&pr.keys, times[0]), l8engine_keyframe::key_at(&pr.keys, *times.last().unwrap_or(&times[0])))
+            let (Some(a), Some(b)) = (l8engine_keyframe::key_at(&pr.keys, times[0]), l8engine_keyframe::key_at(&pr.keys, *times.last().unwrap_or(&times[0])))
             else {
                 continue;
             };

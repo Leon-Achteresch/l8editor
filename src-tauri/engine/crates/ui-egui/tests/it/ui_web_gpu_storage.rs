@@ -13,16 +13,16 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use egui_kittest::Harness;
 use l8engine_engine::Session;
 use l8engine_engine::remote::{FrameMsg, FrameReply, FrameServer, Mirror};
 use l8engine_engine::render::RenderOpts;
 use l8engine_engine::render::disk_cache;
 use l8engine_engine::storage::StorageHost;
 use l8engine_gpu::Gpu;
-use l8engine_ui_egui::EffectcraftApp;
+use l8engine_ui_egui::L8App;
 use l8engine_ui_egui::control::{self, ControlRequest, Outcome};
 use l8engine_ui_egui::frames::{FrameImage, FrameKey, Frames, RemoteDone, RemoteFrame, RemoteFrames, RemoteJob, RenderSource};
-use egui_kittest::Harness;
 use serde_json::{Value, json};
 
 fn rt<T: serde::Serialize + for<'de> serde::Deserialize<'de>>(v: &T) -> T {
@@ -209,7 +209,7 @@ impl StorageHost for Storage {
     }
 }
 
-fn send(h: &mut Harness<'_, EffectcraftApp>, method: &str, params: Value) {
+fn send(h: &mut Harness<'_, L8App>, method: &str, params: Value) {
     let ctx = h.ctx.clone();
     let (req, _rx) = ControlRequest::new(method, params);
     let now = h.state().now();
@@ -228,7 +228,7 @@ fn settings_disk_page_shows_the_browser_storage_manager() {
     let mut s = Session::default();
     let host = Arc::new(Storage::default());
     s.storage = Some(host.clone());
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|_| L8App::new(s));
     h.run_steps(2);
     l8engine_ui_egui::panels::settings::open(h.state_mut(), "disk");
     h.run_steps(3);
@@ -249,7 +249,7 @@ fn settings_disk_page_shows_the_browser_storage_manager() {
     assert_eq!(*host.cleared.lock().unwrap(), vec!["diskCache".to_string()]);
     assert!(*host.persist_asked.lock().unwrap());
     // Without a host (the desktop) the section is not there.
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|_| EffectcraftApp::new(Session::default()));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|_| L8App::new(Session::default()));
     h.run_steps(2);
     l8engine_ui_egui::panels::settings::open(h.state_mut(), "disk");
     h.run_steps(3);

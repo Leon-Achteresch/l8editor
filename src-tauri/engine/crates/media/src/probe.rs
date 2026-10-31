@@ -3,9 +3,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use image::metadata::Orientation;
 use l8engine_project::{AlphaMode, Footage, FootageKind};
 use l8engine_time::{FrameRate, Tick};
-use image::metadata::Orientation;
 
 use crate::{MediaError, Result, ext_of, rate_from_fc};
 
@@ -205,8 +205,8 @@ pub(crate) fn footage_from_info(path: &str, info: &filmcraft_media::MediaInfo) -
 /// The colour profile a video stream declares (H.273 primaries / transfer from the bitstream or
 /// container). `None` (interpreted as sRGB) for Rec. 709 primaries with an sRGB curve.
 fn profile_of(c: &filmcraft_color::ColorInfo) -> Option<l8engine_project::ColorSpace> {
-    use l8engine_project::ColorSpace;
     use filmcraft_color::{Primaries, Transfer};
+    use l8engine_project::ColorSpace;
     match (c.primaries, c.transfer) {
         (Primaries::Bt2020, _) => Some(ColorSpace::Rec2020),
         (Primaries::P3D65, _) => Some(ColorSpace::DisplayP3),

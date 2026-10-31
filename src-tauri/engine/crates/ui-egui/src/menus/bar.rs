@@ -1,7 +1,7 @@
 use super::entries::{entry_checked, entry_enabled, entry_label, entry_shortcut, menu_choice};
 use super::invoke::invoke;
 use super::shortcuts::shortcut_text;
-use super::{EffectcraftApp, MenuEntry, MenuNode, Value, json};
+use super::{L8App, MenuEntry, MenuNode, Value, json};
 
 /// The id under which [`menu_bar`] remembers which of its menus was open at the end of the last
 /// frame (its title's open look, and the hover that switches between the titles).
@@ -30,7 +30,7 @@ fn last_pointer_id() -> egui::Id {
 /// egui (only the cursor leaving), so there is no click to close on and a graze must not drop the
 /// menu. The closing press itself still reaches the widget under it, as a click does in After
 /// Effects.
-pub fn menu_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui) {
+pub fn menu_bar(app: &mut L8App, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let mut clicked: Option<(String, Value)> = None;
     let mut nav = crate::menu_keys::Nav::default();
@@ -131,7 +131,7 @@ pub fn menu_bar(app: &mut EffectcraftApp, ui: &mut egui::Ui) {
 
 /// The entries of top-level menu `name` (the Effect menu is the Effect Controls panel's context
 /// menu); returns the chosen command and its params.
-pub(crate) fn menu_contents(app: &mut EffectcraftApp, ui: &mut egui::Ui, name: &str) -> Option<(String, Value)> {
+pub(crate) fn menu_contents(app: &mut L8App, ui: &mut egui::Ui, name: &str) -> Option<(String, Value)> {
     let mut clicked = None;
     if let Some(MenuNode::Submenu { children, .. }) =
         l8engine_engine::menus::menu_bar().iter().find(|n| matches!(n, MenuNode::Submenu { label, .. } if label == name))
@@ -142,14 +142,7 @@ pub(crate) fn menu_contents(app: &mut EffectcraftApp, ui: &mut egui::Ui, name: &
 }
 
 /// The entries `nodes` of a menu `depth` submenus deep, registered with `nav` for the keyboard.
-fn menu_nodes(
-    app: &mut EffectcraftApp,
-    ui: &mut egui::Ui,
-    nodes: &[MenuNode],
-    clicked: &mut Option<(String, Value)>,
-    nav: &mut crate::menu_keys::Nav,
-    depth: usize,
-) {
+fn menu_nodes(app: &mut L8App, ui: &mut egui::Ui, nodes: &[MenuNode], clicked: &mut Option<(String, Value)>, nav: &mut crate::menu_keys::Nav, depth: usize) {
     for n in nodes {
         match n {
             MenuNode::Separator => {
@@ -252,7 +245,7 @@ fn browse_pick(nav: &crate::menu_keys::Nav, ui: &egui::Ui, r: &egui::Response) -
 
 /// The menu bar's submenu at `path` (`["File", "Interpret Footage"]`) in a panel's context menu,
 /// with the menu bar's labels, shortcuts and enabled state; a chosen entry goes to `clicked`.
-pub(crate) fn submenu_at(app: &mut EffectcraftApp, ui: &mut egui::Ui, path: &[&str], clicked: &mut Option<(String, Value)>) {
+pub(crate) fn submenu_at(app: &mut L8App, ui: &mut egui::Ui, path: &[&str], clicked: &mut Option<(String, Value)>) {
     let mut nodes = l8engine_engine::menus::menu_bar();
     let mut found = None;
     for label in path {
@@ -273,7 +266,7 @@ pub(crate) fn submenu_at(app: &mut EffectcraftApp, ui: &mut egui::Ui, path: &[&s
 }
 
 /// The menu bar's entry for `command` in a panel's context menu (see [`submenu_at`]).
-pub(crate) fn entry_for(app: &EffectcraftApp, ui: &mut egui::Ui, command: &str, clicked: &mut Option<(String, Value)>) {
+pub(crate) fn entry_for(app: &L8App, ui: &mut egui::Ui, command: &str, clicked: &mut Option<(String, Value)>) {
     if let Some((_, e)) = l8engine_engine::menus::entries().into_iter().find(|(_, e)| e.command == command)
         && menu_entry(app, ui, e).clicked()
     {
@@ -293,7 +286,7 @@ fn gutter(checked: bool) -> egui::Atom<'static> {
     (if checked { "✔" } else { "" }).atom_size(egui::vec2(14.0, 14.0))
 }
 
-fn menu_entry(app: &EffectcraftApp, ui: &mut egui::Ui, e: &MenuEntry) -> egui::Response {
+fn menu_entry(app: &L8App, ui: &mut egui::Ui, e: &MenuEntry) -> egui::Response {
     let (label, check, enabled) = (entry_label(app, e), gutter(entry_checked(app, e) == Some(true)), entry_enabled(app, e));
     // Edit ▸ Label's entries show the label's colour before its name.
     if e.command == "edit.label"

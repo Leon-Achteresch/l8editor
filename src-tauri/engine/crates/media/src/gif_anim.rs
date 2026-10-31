@@ -7,9 +7,9 @@
 
 use std::io::Cursor;
 
+use image::{AnimationDecoder, DynamicImage, codecs::gif::GifDecoder};
 use l8engine_project::{AlphaMode, Footage, FootageKind};
 use l8engine_time::{FrameRate, Tick};
-use image::{AnimationDecoder, DynamicImage, codecs::gif::GifDecoder};
 
 use crate::{MediaError, Result};
 

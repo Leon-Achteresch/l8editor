@@ -12,25 +12,25 @@
 //!
 //! Automation ids: `viewer.textRange.<uid>` (the Start / End property's uid).
 
+use egui::{Color32, Pos2, Rect, Sense, Stroke, Vec2};
 use l8engine_engine::geom::Mat3;
 use l8engine_engine::project::{Layer, LayerSource, PropGroup};
 use l8engine_engine::render::EvalCtx;
 use l8engine_engine::render::text::{range_bars, range_value_of, source_text};
 use l8engine_engine::text::kurbo::Point;
 use l8engine_engine::text::layout_doc;
-use egui::{Color32, Pos2, Rect, Sense, Stroke, Vec2};
 use serde_json::json;
 
 use super::fx_widgets as fw;
 use super::gradient_handles::selected_in;
-use crate::EffectcraftApp;
+use crate::L8App;
 use crate::state::Tool;
 
 /// Draw the selected Range Selectors' bars and, with the Selection tool, drag them. `l2c` is the
 /// viewer's layer→comp matrix. Called after the viewer's own gestures, so a bar takes the press
 /// before the layer would move.
 pub fn viewer_hook(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     painter: &egui::Painter,
     map: &super::viewer::ViewerMap,

@@ -665,16 +665,16 @@ pub fn hsv_to_rgb([h, s, v]: [f32; 3]) -> [f32; 3] {
 mod tests {
     use super::*;
 
-    fn sampling_viewer() -> egui_kittest::Harness<'static, crate::EffectcraftApp> {
+    fn sampling_viewer() -> egui_kittest::Harness<'static, crate::L8App> {
         let mut session = l8engine_engine::Session::default();
         session.execute("comp.new", serde_json::json!({"width": 320, "height": 180, "duration": 2})).unwrap();
         session.execute("layer.newSolid", serde_json::json!({"color": "#204060"})).unwrap();
-        let mut harness = egui_kittest::Harness::builder().with_size(vec2(1200.0, 800.0)).build_eframe(|_| crate::EffectcraftApp::new(session));
+        let mut harness = egui_kittest::Harness::builder().with_size(vec2(1200.0, 800.0)).build_eframe(|_| crate::L8App::new(session));
         settle_sampling_viewer(&mut harness);
         harness
     }
 
-    fn settle_sampling_viewer(harness: &mut egui_kittest::Harness<'_, crate::EffectcraftApp>) {
+    fn settle_sampling_viewer(harness: &mut egui_kittest::Harness<'_, crate::L8App>) {
         for _ in 0..200 {
             harness.step();
             if harness.state().frames.inflight() == 0 && harness.state().viewer_image.is_some() {
@@ -686,7 +686,7 @@ mod tests {
         panic!("the synthetic viewer frame did not arrive");
     }
 
-    fn press_sampling_viewer(harness: &mut egui_kittest::Harness<'_, crate::EffectcraftApp>) -> Option<[f32; 3]> {
+    fn press_sampling_viewer(harness: &mut egui_kittest::Harness<'_, crate::L8App>) -> Option<[f32; 3]> {
         let ctx = harness.ctx.clone();
         arm(&ctx, egui::Id::unique("test-popup"));
         let point = crate::panels::viewer::comp_to_screen(&ctx, [20.0, 20.0]).unwrap();

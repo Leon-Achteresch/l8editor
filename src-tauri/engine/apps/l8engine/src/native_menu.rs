@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, channel};
 
-use l8engine_ui_egui::EffectcraftApp;
+use l8engine_ui_egui::L8App;
 use l8engine_ui_egui::native_menu::{self, NativeMenu, NativeNode, Role};
 use muda::{CheckMenuItem, Menu, MenuEvent, PredefinedMenuItem, Submenu};
 
@@ -42,7 +42,7 @@ impl NativeBar {
     }
 
     /// Run activations and keep the native menu in step with the app (call once per frame).
-    pub fn update(&mut self, app: &mut EffectcraftApp, ctx: &egui::Context) {
+    pub fn update(&mut self, app: &mut L8App, ctx: &egui::Context) {
         let in_window = app.session.prefs.appearance.in_window_menu_bar_mac;
         if self.in_window != Some(in_window) {
             self.in_window = Some(in_window);
@@ -192,7 +192,7 @@ mod tests {
     fn every_accelerator_parses_with_muda() {
         let mut s = l8engine_engine::Session::default();
         s.execute("file.openDemoProject", json!({})).unwrap();
-        let app = EffectcraftApp::new(s);
+        let app = L8App::new(s);
         let spec = native_menu::build(&app);
         let mut n = 0;
         for i in spec.items() {

@@ -1,9 +1,9 @@
 //! Opt-in visual review of every built-in panel, workspaces and common dialogs.
 //! Original fixture; captures are review outputs, not shipped assets.
 use crate::gpu_test::RenderSerial;
-use l8engine_engine::Session;
-use l8engine_ui_egui::{Dialog, EffectcraftApp, dock::PanelKind};
 use egui_kittest::Harness;
+use l8engine_engine::Session;
+use l8engine_ui_egui::{Dialog, L8App, dock::PanelKind};
 use serde_json::json;
 
 #[test]
@@ -18,7 +18,7 @@ fn all_ui_review_captures() {
         s.execute("layer.newSolid", json!({"name":"Plate","color":"#406080","width":160,"height":120})).unwrap();
         s.execute("renderQueue.add", json!({"format":"png","output":"review-[#####].png"})).unwrap();
         std::sync::Arc::make_mut(&mut s.project).settings.gpu_acceleration = false;
-        let mut h = Harness::builder().with_size(size).build_eframe(|_| EffectcraftApp::new(s));
+        let mut h = Harness::builder().with_size(size).build_eframe(|_| L8App::new(s));
         h.run_steps(4);
         h.render_serialized().unwrap().save(out.join(format!("{label}-workspace.png"))).unwrap();
         let ctx = h.ctx.clone();

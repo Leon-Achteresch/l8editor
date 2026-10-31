@@ -281,7 +281,7 @@ fn restored_viewer_slots_do_not_reuse_ids_or_restore_document_links() {
     ui.saved_workspaces.insert("Two views".into(), two(5));
     ui.viewers.insert(2, Some(42));
     assert!(store.save(Some(&config), &ui).unwrap());
-    let mut app = crate::EffectcraftApp::new(l8engine_engine::Session::default());
+    let mut app = crate::L8App::new(l8engine_engine::Session::default());
     WorkspaceStore::load(Some(&config), &mut app.ui);
     assert_eq!(app.ui.viewers.get(&2), Some(&None));
     assert_eq!(app.ui.viewers.get(&5), Some(&None));

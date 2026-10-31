@@ -1,8 +1,8 @@
 //! The VP9 intra encoder (`l8engine-vp9enc`) round-trips through FilmCraft's VP9 decoder (and
 //! ffmpeg as an external oracle when installed): sizes, lossless exactness, PSNR.
 
-use l8engine_vp9enc::{EncoderConfig, Vp9Encoder};
 use filmcraft_vp9::{Decoder, Plane};
+use l8engine_vp9enc::{EncoderConfig, Vp9Encoder};
 
 fn plane_u8(p: &Plane) -> Vec<u8> {
     match p {

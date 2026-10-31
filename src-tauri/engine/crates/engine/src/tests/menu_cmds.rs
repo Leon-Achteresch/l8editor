@@ -653,12 +653,7 @@ fn label_group_purge_and_edit_original() {
     // A footage source that counts purges (the media pool drops its decoded frames).
     struct Counting(std::sync::atomic::AtomicUsize);
     impl crate::render::FootageSource for Counting {
-        fn frame(
-            &self,
-            _: l8engine_project::ItemId,
-            _: &l8engine_project::Footage,
-            _: l8engine_time::Tick,
-        ) -> Option<std::sync::Arc<crate::render::Image>> {
+        fn frame(&self, _: l8engine_project::ItemId, _: &l8engine_project::Footage, _: l8engine_time::Tick) -> Option<std::sync::Arc<crate::render::Image>> {
             None
         }
         fn purge(&self) {

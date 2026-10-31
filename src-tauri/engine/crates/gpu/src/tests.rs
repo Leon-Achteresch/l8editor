@@ -526,8 +526,7 @@ pub(crate) fn effect_direct(id: &str, vals: &[(&str, Value)], adjustment: bool) 
     let Some(g) = gpu() else { return };
     let spec = l8engine_effects::find(id).unwrap();
     let size = [70.0, 44.0];
-    let mut params =
-        l8engine_effects::Params { values: spec.params.iter().map(|ps| (ps.id.to_string(), l8engine_effects::default_value(ps, size))).collect() };
+    let mut params = l8engine_effects::Params { values: spec.params.iter().map(|ps| (ps.id.to_string(), l8engine_effects::default_value(ps, size))).collect() };
     for (k, v) in vals {
         params.values.insert(k.to_string(), v.clone());
     }
@@ -1118,9 +1117,8 @@ fn adjustment_footprint_uploads_once_under_time_dependent_effects() {
     // The key itself (no GPU needed): stable across time.
     let comp = s.p.comp(s.cid).expect("the scene's comp");
     let adj = comp.layers.last().expect("the adjustment layer");
-    let key = |k: f64| {
-        l8engine_render::cache::footprint_key(&l8engine_render::EvalCtx::new(&s.p, s.cid, comp, Tick::from_seconds_f64(k)), adj, 1.0, false, false)
-    };
+    let key =
+        |k: f64| l8engine_render::cache::footprint_key(&l8engine_render::EvalCtx::new(&s.p, s.cid, comp, Tick::from_seconds_f64(k)), adj, 1.0, false, false);
     assert!(key(0.0).is_some());
     assert_eq!(key(0.0), key(0.5), "the footprint key changes with time");
     let Some(g) = gpu() else { return };

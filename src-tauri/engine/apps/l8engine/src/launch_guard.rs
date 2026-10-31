@@ -16,8 +16,8 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use l8engine_engine::prefs::{PREFS_FILE, Prefs};
 use eframe::wgpu::Backends;
+use l8engine_engine::prefs::{PREFS_FILE, Prefs};
 
 /// Left in the settings folder from a launch until its window has settled.
 const MARKER: &str = "launch-pending";

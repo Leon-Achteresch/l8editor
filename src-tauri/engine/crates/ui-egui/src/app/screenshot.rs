@@ -1,4 +1,4 @@
-use super::{DrawGeometry, EffectcraftApp, PendingShot, Sender, ShotTarget, control, json};
+use super::{DrawGeometry, L8App, PendingShot, Sender, ShotTarget, control, json};
 
 /// How long a screenshot request waits for a frame, from admission (app clock seconds).
 pub(crate) const SCREENSHOT_TIMEOUT_S: f64 = 8.0;
@@ -37,7 +37,7 @@ fn shot_image_matches(image: &egui::ColorImage, rect: egui::Rect, ppp: f32) -> b
     (got - want).abs() <= 0.02 * want.max(1.0)
 }
 
-impl EffectcraftApp {
+impl L8App {
     /// The geometry of the last completed UI pass, if one ran.
     pub fn draw_geometry(&self) -> Option<DrawGeometry> {
         self.draw_geom
@@ -349,7 +349,7 @@ mod tests {
         for kind in ["footage", "project", "free"] {
             let path = dir.join(format!("{kind}.png"));
             let text = path.to_string_lossy().into_owned();
-            let mut app = EffectcraftApp::new(Session::default());
+            let mut app = L8App::new(Session::default());
             let ctx = egui::Context::default();
             let geom = DrawGeometry { rect: egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(2.0, 2.0)), ppp: 1.0, epoch: 0 };
             app.draw_geom = Some(geom);

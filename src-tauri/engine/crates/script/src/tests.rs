@@ -568,8 +568,7 @@ fn layers_items_and_markers() {
     assert!(
         c.layers
             .iter()
-            .any(|l| l.name == "Key"
-                && matches!(l.source, l8engine_engine::project::LayerSource::Light { kind: l8engine_engine::project::LightKind::Spot }))
+            .any(|l| l.name == "Key" && matches!(l.source, l8engine_engine::project::LayerSource::Light { kind: l8engine_engine::project::LightKind::Spot }))
     );
 }
 

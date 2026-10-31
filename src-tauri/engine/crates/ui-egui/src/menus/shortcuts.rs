@@ -1,6 +1,6 @@
 use super::frontend::run_engine;
 use super::invoke::invoke;
-use super::{EffectcraftApp, PanelKind, Value, json};
+use super::{L8App, PanelKind, Value, json};
 
 /// Shortcut text in this OS's notation (`⇧⌘K` on macOS, `Ctrl+Shift+K` elsewhere).
 pub fn shortcut_text(s: &str) -> String {
@@ -185,20 +185,20 @@ fn only_shift(m: egui::Modifiers) -> bool {
 }
 
 /// Dispatch keyboard shortcuts (skipped while typing in a text field).
-pub fn handle_shortcuts(app: &mut EffectcraftApp, ctx: &egui::Context) {
+pub fn handle_shortcuts(app: &mut L8App, ctx: &egui::Context) {
     handle_shortcuts_impl(app, ctx, false);
 }
 
 /// Tab can acquire widget focus while the current frame is drawn. Dispatch its application
 /// binding only afterward, and only when no widget owned focus before or after layout.
-pub fn handle_tab_shortcut(app: &mut EffectcraftApp, ctx: &egui::Context) {
+pub fn handle_tab_shortcut(app: &mut L8App, ctx: &egui::Context) {
     if ctx.input(|i| i.key_pressed(egui::Key::Tab)) {
         handle_shortcuts_impl(app, ctx, true);
     }
 }
 
 /// Escape with a dialog open: close the popup/picker first, else cancel the dialog.
-fn escape_dialog(app: &mut EffectcraftApp, ctx: &egui::Context) {
+fn escape_dialog(app: &mut L8App, ctx: &egui::Context) {
     // A popup or colour picker takes Escape first (the picker goes back to its original colour).
     if crate::panels::shortcut_editor::recording(app)
         || crate::panels::shortcut_editor::confirming(app)
@@ -233,7 +233,7 @@ fn escape_dialog(app: &mut EffectcraftApp, ctx: &egui::Context) {
 
 /// Escape with a dialog open: it is Cancel. Escape while recording a shortcut cancels the
 /// recording, not the editor; so does Escape in its Delete Preset prompt.
-fn cancel_dialog(app: &mut EffectcraftApp, ctx: &egui::Context) {
+fn cancel_dialog(app: &mut L8App, ctx: &egui::Context) {
     if crate::panels::shortcut_editor::recording(app) || crate::panels::shortcut_editor::confirming(app) {
         return;
     }
@@ -304,7 +304,7 @@ fn collect_key_events(ctx: &egui::Context, start: Option<egui::Modifiers>, clipb
 
 /// Numpad * (or `*` typed with Shift+8): Add Marker (#275). egui has no key for it, so it
 /// comes as text.
-fn numpad_star_marker(app: &mut EffectcraftApp, ctx: &egui::Context) {
+fn numpad_star_marker(app: &mut L8App, ctx: &egui::Context) {
     if !ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t == "*"))) {
         return;
     }
@@ -329,7 +329,7 @@ fn panel_owns_enter(kind: PanelKind) -> bool {
     matches!(kind, PanelKind::Project | PanelKind::EffectsPresets | PanelKind::RenderQueue)
 }
 
-fn handle_shortcuts_impl(app: &mut EffectcraftApp, ctx: &egui::Context, tab_only: bool) {
+fn handle_shortcuts_impl(app: &mut L8App, ctx: &egui::Context, tab_only: bool) {
     let start = modifiers_at_start(ctx);
     if !tab_only && app.dialog.is_some() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         escape_dialog(app, ctx);

@@ -521,8 +521,7 @@ fn offloaded_conflict_preserves_state_and_reports_completion_failure() {
     let before = s.project.clone();
     let state = serde_json::to_value(&s.state).unwrap();
     let steps = |s: &Session| {
-        let entries =
-            |v: &[(String, std::sync::Arc<l8engine_project::Project>)]| v.iter().map(|(label, p)| (label.clone(), p.to_json())).collect::<Vec<_>>();
+        let entries = |v: &[(String, std::sync::Arc<l8engine_project::Project>)]| v.iter().map(|(label, p)| (label.clone(), p.to_json())).collect::<Vec<_>>();
         (
             entries(&s.history.undo),
             entries(&s.history.redo),

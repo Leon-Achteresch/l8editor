@@ -1,13 +1,13 @@
-use super::{Arc, EffectcraftApp, RenderSource, gpu_failure, menus, panels};
+use super::{Arc, L8App, RenderSource, gpu_failure, menus, panels};
 
 /// The status line while the GPU compositor's worker thread is still building its pipelines
-/// (see [`EffectcraftApp::init_gpu`]).
+/// (see [`L8App::init_gpu`]).
 pub const GPU_PREPARING: &str = "Preparing the GPU compositor… (compositing on the CPU until it is ready)";
 /// What the compositor's worker thread hands back: the compositor, why the device can't run it,
 /// or the payload of a panic in the graphics backend.
 pub type GpuBuild = std::thread::Result<Result<l8engine_gpu::Gpu, String>>;
 
-impl EffectcraftApp {
+impl L8App {
     pub fn render_source(&self) -> RenderSource {
         RenderSource {
             project: self.session.project.clone(),
@@ -302,7 +302,7 @@ mod gpu_failure_tests {
         let project = session.project.clone();
         let revision = session.revision;
         let prefs = serde_json::to_value(&session.prefs).unwrap();
-        let mut app = EffectcraftApp::new(session);
+        let mut app = L8App::new(session);
         let ctx = egui::Context::default();
         let bridge = gpu_failure::GpuFailureBridge::new(&ctx);
         app.set_gpu_failure_bridge(bridge.clone());

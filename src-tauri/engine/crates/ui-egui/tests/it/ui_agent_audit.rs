@@ -6,12 +6,12 @@
 //!   it draws: egui's interactive widget rects of the frame are matched against the registered
 //!   automation elements, and any widget no element covers is a gap.
 
-use l8engine_engine::Session;
-use l8engine_ui_egui::EffectcraftApp;
-use l8engine_ui_egui::control::{self, ControlRequest, Outcome};
-use l8engine_ui_egui::dock::PanelKind;
 use egui::Rect;
 use egui_kittest::Harness;
+use l8engine_engine::Session;
+use l8engine_ui_egui::L8App;
+use l8engine_ui_egui::control::{self, ControlRequest, Outcome};
+use l8engine_ui_egui::dock::PanelKind;
 use serde_json::{Value, json};
 
 fn session() -> Session {
@@ -20,13 +20,13 @@ fn session() -> Session {
     s
 }
 
-fn harness(s: Session) -> Harness<'static, EffectcraftApp> {
-    let mut h = Harness::builder().with_size(egui::vec2(1680.0, 1020.0)).build_eframe(|_| EffectcraftApp::new(s));
+fn harness(s: Session) -> Harness<'static, L8App> {
+    let mut h = Harness::builder().with_size(egui::vec2(1680.0, 1020.0)).build_eframe(|_| L8App::new(s));
     h.run_steps(3);
     h
 }
 
-fn send(h: &mut Harness<'_, EffectcraftApp>, method: &str, params: Value) -> Value {
+fn send(h: &mut Harness<'_, L8App>, method: &str, params: Value) -> Value {
     let ctx = h.ctx.clone();
     let (req, _rx) = ControlRequest::new(method, params);
     let now = h.state().now();
@@ -96,7 +96,7 @@ fn covered(w: Rect, elements: &[Rect]) -> bool {
 
 /// (panel, widget rect, label) of every interactive widget no automation element covers, for
 /// one panel shown maximized.
-fn gaps_of(h: &mut Harness<'_, EffectcraftApp>, p: PanelKind) -> Vec<String> {
+fn gaps_of(h: &mut Harness<'_, L8App>, p: PanelKind) -> Vec<String> {
     h.state_mut().show_panel(p);
     h.state_mut().ui.maximized = Some(p);
     h.run_steps(4);

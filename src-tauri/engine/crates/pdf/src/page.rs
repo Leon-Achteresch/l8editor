@@ -7,10 +7,8 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use l8engine_svg::{
-    Affine, BezPath, BlendMode, Cap, FillRule, Gradient, GradientKind, Group, Image as SvgImage, Join, Node, Paint, SoftMask, Spread, Stroke,
-};
 use kurbo::{Point, Shape as _};
+use l8engine_svg::{Affine, BezPath, BlendMode, Cap, FillRule, Gradient, GradientKind, Group, Image as SvgImage, Join, Node, Paint, SoftMask, Spread, Stroke};
 
 use crate::build::{Builder, MAX_PATH};
 use crate::color::{Cs, Func, color_space, text_string};

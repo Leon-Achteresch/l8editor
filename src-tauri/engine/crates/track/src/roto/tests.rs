@@ -477,9 +477,7 @@ fn a_model_prior_shapes_the_cut_and_bad_models_are_ignored() {
 #[test]
 fn mobilesam_segments_and_propagates_the_disk() {
     let Ok(path) = std::env::var("L8ENGINE_MOBILESAM") else { return };
-    let l8engine_segment::Loaded::Mask(model) = l8engine_segment::load("mobilesam", &std::fs::read(path).unwrap()).unwrap() else {
-        panic!("not a mask model")
-    };
+    let l8engine_segment::Loaded::Mask(model) = l8engine_segment::load("mobilesam", &std::fs::read(path).unwrap()).unwrap() else { panic!("not a mask model") };
     let m = Some(model.as_ref());
     let (img0, gt0) = frame_at(center(0));
     let st = base_strokes(0);

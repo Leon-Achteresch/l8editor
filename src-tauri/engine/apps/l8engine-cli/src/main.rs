@@ -760,8 +760,7 @@ fn run(cmd: &str, args: &Args, json_out: bool) -> Result<(), Failure> {
             }
             let server = McpServer::new(b);
             let mut server = if args.flag("--autosave") {
-                let root =
-                    l8engine_host::config_dir().ok_or_else(|| Failure::Error("--autosave: no config directory; set L8ENGINE_CONFIG_DIR".into()))?;
+                let root = l8engine_host::config_dir().ok_or_else(|| Failure::Error("--autosave: no config directory; set L8ENGINE_CONFIG_DIR".into()))?;
                 server.with_autosave(&root)?
             } else {
                 server
@@ -1038,12 +1037,11 @@ fn bench_roto(args: &Args) -> Result<(), Failure> {
     let session = l8engine_host::session();
     // `--mobilesam FILE` uses the weights at FILE (a file that cannot be used is an error);
     // otherwise the installed ones.
-    let mobilesam: Option<std::sync::Arc<dyn MaskModel>> = bench_weights("--mobilesam", args.opt("--mobilesam"), session.model_path(&MOBILE_SAM), |bytes| {
-        match l8engine_segment::load(MOBILE_SAM.id, bytes)? {
+    let mobilesam: Option<std::sync::Arc<dyn MaskModel>> =
+        bench_weights("--mobilesam", args.opt("--mobilesam"), session.model_path(&MOBILE_SAM), |bytes| match l8engine_segment::load(MOBILE_SAM.id, bytes)? {
             Loaded::Mask(m) => Ok(m),
             _ => Err("not a mask model".to_string()),
-        }
-    })?;
+        })?;
     if mobilesam.is_none() {
         note!("bench --roto: MobileSAM is not installed; comparing the classical engine only");
     }

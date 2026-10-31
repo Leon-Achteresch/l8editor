@@ -1,6 +1,6 @@
-use super::{Dialog, EffectcraftApp};
+use super::{Dialog, L8App};
 
-impl EffectcraftApp {
+impl L8App {
     /// Show the crash-recovery dialog for a previous run that didn't exit cleanly.
     pub fn offer_recovery(&mut self, r: l8engine_engine::autosave::Recovery) {
         if r.autosave.is_some() {

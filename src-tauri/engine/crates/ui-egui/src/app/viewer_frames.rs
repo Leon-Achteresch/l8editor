@@ -1,6 +1,6 @@
 use super::*;
 
-impl EffectcraftApp {
+impl L8App {
     /// The size of the viewer frame's texture (CPU frames; fitted to the GPU's texture limit).
     pub fn viewer_texture_size(&self) -> Option<[usize; 2]> {
         self.viewer_tex.as_ref().map(|(t, _, _)| t.size())

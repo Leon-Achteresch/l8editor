@@ -27,8 +27,7 @@ pub(crate) fn direct(id: &str, vals: &[(&str, Value)], t: f64, allow: f64) {
     let Some(g) = gpu() else { return };
     let spec = l8engine_effects::find(id).unwrap();
     let size = [70.0, 44.0];
-    let mut params =
-        l8engine_effects::Params { values: spec.params.iter().map(|ps| (ps.id.to_string(), l8engine_effects::default_value(ps, size))).collect() };
+    let mut params = l8engine_effects::Params { values: spec.params.iter().map(|ps| (ps.id.to_string(), l8engine_effects::default_value(ps, size))).collect() };
     for (k, v) in vals {
         params.values.insert(k.to_string(), v.clone());
     }
@@ -124,8 +123,7 @@ fn bubbles_on_padded_buffers() {
             buf.pad(6);
             let ctx = || l8engine_effects::EffectCtx { params: &params, time: 0.5, layer_size: size, seed: 11, adjustment: false, env: Default::default() };
             let cpu = (spec.render)(&ctx(), buf.clone());
-            let out =
-                l8engine_render::Accelerator::effects(g, &[l8engine_render::FxStep { spec, ctx: ctx() }], &buf, None).expect("the GPU runs the effect");
+            let out = l8engine_render::Accelerator::effects(g, &[l8engine_render::FxStep { spec, ctx: ctx() }], &buf, None).expect("the GPU runs the effect");
             assert_eq!((out.offset, out.scale), (cpu.offset, cpu.scale), "geometry");
             let d = diff(&cpu.img, &out.img, 1e-3);
             assert!(d.over == 0, "reflection {reflection} scale {scale}: {} of {} pixels over 1e-3 (max {}); worst {:?}", d.over, d.total, d.max, d.worst);

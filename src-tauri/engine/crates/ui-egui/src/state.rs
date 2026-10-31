@@ -231,7 +231,7 @@ impl Tool {
 
 use super::*;
 /// The viewer's Resolution: each composition keeps its own in the project
-/// ([`l8engine_engine::project::Comp::resolution`], `EffectcraftApp::viewer_res`).
+/// ([`l8engine_engine::project::Comp::resolution`], `L8App::viewer_res`).
 pub use l8engine_engine::project::Resolution;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -1,36 +1,36 @@
 //! Headless checks for on-canvas text editing in the viewer and the Character / Paragraph panels
 //! acting on the selection (egui_kittest, UI logic only: no GPU needed).
 
-use l8engine_engine::Session;
-use l8engine_engine::commands::text_edit::layer_doc;
-use l8engine_engine::project::LayerId;
-use l8engine_ui_egui::EffectcraftApp;
-use l8engine_ui_egui::dock::PanelKind;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use l8engine_engine::Session;
+use l8engine_engine::commands::text_edit::layer_doc;
+use l8engine_engine::project::LayerId;
+use l8engine_ui_egui::L8App;
+use l8engine_ui_egui::dock::PanelKind;
 use serde_json::json;
 
-fn app() -> EffectcraftApp {
+fn app() -> L8App {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
-    EffectcraftApp::new(s)
+    L8App::new(s)
 }
 
 /// A headless window at the size and frame step the viewer tests here are written for.
-fn harness(a: EffectcraftApp) -> Harness<'static, EffectcraftApp> {
+fn harness(a: L8App) -> Harness<'static, L8App> {
     Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
-        EffectcraftApp::install_ime_reset_hooks(&cc.egui_ctx);
+        L8App::install_ime_reset_hooks(&cc.egui_ctx);
         a
     })
 }
 
-fn rect(h: &Harness<'_, EffectcraftApp>, id: &str) -> egui::Rect {
+fn rect(h: &Harness<'_, L8App>, id: &str) -> egui::Rect {
     let e = h.state().auto.find(id).unwrap_or_else(|| panic!("no {id}"));
     egui::Rect::from_min_size(egui::pos2(e.rect[0], e.rect[1]), egui::vec2(e.rect[2], e.rect[3]))
 }
 
-fn click(h: &mut Harness<'_, EffectcraftApp>, p: Pos2, modifiers: Modifiers) {
+fn click(h: &mut Harness<'_, L8App>, p: Pos2, modifiers: Modifiers) {
     h.input_mut().events.push(Event::PointerMoved(p));
     h.input_mut().events.push(Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: true, modifiers });
     h.run_steps(1);
@@ -38,7 +38,7 @@ fn click(h: &mut Harness<'_, EffectcraftApp>, p: Pos2, modifiers: Modifiers) {
     h.run_steps(2);
 }
 
-fn drag(h: &mut Harness<'_, EffectcraftApp>, from: Pos2, to: Pos2) {
+fn drag(h: &mut Harness<'_, L8App>, from: Pos2, to: Pos2) {
     h.input_mut().events.push(Event::PointerMoved(from));
     h.input_mut().events.push(Event::PointerButton { pos: from, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
     h.run_steps(1);
@@ -50,18 +50,18 @@ fn drag(h: &mut Harness<'_, EffectcraftApp>, from: Pos2, to: Pos2) {
     h.run_steps(2);
 }
 
-fn key(h: &mut Harness<'_, EffectcraftApp>, key: Key, modifiers: Modifiers) {
+fn key(h: &mut Harness<'_, L8App>, key: Key, modifiers: Modifiers) {
     h.input_mut().events.push(Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers });
     h.input_mut().events.push(Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers });
     h.run_steps(2);
 }
 
-fn type_text(h: &mut Harness<'_, EffectcraftApp>, t: &str) {
+fn type_text(h: &mut Harness<'_, L8App>, t: &str) {
     h.input_mut().events.push(Event::Text(t.into()));
     h.run_steps(2);
 }
 
-fn edited(h: &Harness<'_, EffectcraftApp>) -> (u64, String, usize, usize) {
+fn edited(h: &Harness<'_, L8App>) -> (u64, String, usize, usize) {
     let s = &h.state().session;
     let e = s.state.text_edit.clone().expect("editing");
     (e.layer.0, layer_doc(s, e.layer).unwrap().text, e.anchor, e.caret)
@@ -82,7 +82,7 @@ fn type_tool_skips_hidden_and_unsoloed_text_layers() {
         let (target, value) = if switch == "video" { (ids[1], false) } else { (ids[0], true) };
         s.execute("layer.setSwitch", json!({"layers": [target], "switch": switch, "value": value})).unwrap();
         s.execute("edit.deselectAll", json!({})).unwrap();
-        let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(move |_| EffectcraftApp::new(s));
+        let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(move |_| L8App::new(s));
         h.state_mut().ui.tool = l8engine_ui_egui::state::Tool::Type;
         h.run_steps(3);
         let comp = rect(&h, "viewer.comp");
@@ -181,12 +181,12 @@ fn clicking_another_panel_stops_typing_into_text() {
         let solid = s.execute("layer.newSolid", json!({"name": "Plate", "color": "#406080"})).unwrap()["layer"].as_u64().unwrap();
         let title =
             s.execute("layer.newText", json!({"text": "Title", "size": 80, "position": [100, 120], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-        let mut h = harness(EffectcraftApp::new(s));
+        let mut h = harness(L8App::new(s));
         h.state_mut().show_panel(PanelKind::Composition);
         h.run_steps(3);
-        let layers = |h: &Harness<'_, EffectcraftApp>| h.state().session.active_comp().unwrap().layers.len();
+        let layers = |h: &Harness<'_, L8App>| h.state().session.active_comp().unwrap().layers.len();
         // (Its row moves down as text layers are added.)
-        let row = |h: &Harness<'_, EffectcraftApp>| rect(h, &format!("timeline.layer.{solid}.row")).center();
+        let row = |h: &Harness<'_, L8App>| rect(h, &format!("timeline.layer.{solid}.row")).center();
         if type_tool {
             h.state_mut().ui.tool = l8engine_ui_egui::state::Tool::Type;
             h.run_steps(1);
@@ -240,7 +240,7 @@ fn opening_a_formatting_tab_keeps_the_text_selection() {
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let lid =
         s.execute("layer.newText", json!({"text": "Hello world", "size": 80, "position": [60, 200], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = harness(EffectcraftApp::new(s));
+    let mut h = harness(L8App::new(s));
     h.run_steps(3);
     let ctx = h.ctx.clone();
     // Effects & Presets shown, Properties, Character and Paragraph behind it.
@@ -270,7 +270,7 @@ fn keys_after_a_click_away_in_the_same_frame_skip_the_text() {
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let solid = s.execute("layer.newSolid", json!({"name": "Plate", "color": "#406080"})).unwrap()["layer"].as_u64().unwrap();
     let lid = s.execute("layer.newText", json!({"text": "Hello", "size": 80, "position": [60, 200], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = harness(EffectcraftApp::new(s));
+    let mut h = harness(L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     h.state_mut().session.execute("text.edit", json!({"layer": lid, "caret": 5})).unwrap();
@@ -290,7 +290,7 @@ fn keys_after_a_click_away_in_the_same_frame_skip_the_text() {
         key(Key::Delete, false),
     ]);
     h.run_steps(3);
-    let comp = |h: &Harness<'_, EffectcraftApp>| h.state().session.active_comp().unwrap().layers.len();
+    let comp = |h: &Harness<'_, L8App>| h.state().session.active_comp().unwrap().layers.len();
     assert_eq!(layer_doc(&h.state().session, LayerId(lid)).unwrap().text, "HelloA", "only the key before the click");
     assert!(h.state().session.state.text_edit.is_none(), "the click ended the edit");
     assert_eq!((comp(&h), h.state().playback.playing), (2, false), "the keys after it ran no shortcut");
@@ -312,9 +312,8 @@ fn switching_from_type_to_selection_commits_and_moves_text_layer() {
     click(&mut h, comp.min + egui::vec2(320.0 * k, 180.0 * k), Modifiers::NONE);
     type_text(&mut h, "Move me");
     let layer_id = h.state().session.state.text_edit.as_ref().unwrap().layer;
-    let layer_position = |h: &Harness<'_, EffectcraftApp>| {
-        h.state().session.active_comp().unwrap().layer(layer_id).unwrap().props.prop("transform/position").unwrap().value.as_vec3()
-    };
+    let layer_position =
+        |h: &Harness<'_, L8App>| h.state().session.active_comp().unwrap().layer(layer_id).unwrap().props.prop("transform/position").unwrap().value.as_vec3();
     let original_text = layer_doc(&h.state().session, layer_id).unwrap().text;
     let before = layer_position(&h);
 
@@ -336,7 +335,7 @@ fn double_click_enters_editing_and_selects_words() {
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let lid =
         s.execute("layer.newText", json!({"text": "alpha beta", "size": 80, "position": [100, 200], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = harness(EffectcraftApp::new(s));
+    let mut h = harness(L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     // A point inside "beta" (comp space → window).
@@ -427,7 +426,7 @@ fn layer_new_text_menu_and_shortcut_start_typing_into_source_text() {
         let mut s = Session::default();
         s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
         s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap();
-        let mut h = harness(EffectcraftApp::new(s));
+        let mut h = harness(L8App::new(s));
         h.state_mut().show_panel(PanelKind::Composition);
         h.run_steps(3);
         if via_shortcut {
@@ -456,7 +455,7 @@ fn timeline_double_click_on_a_text_layer_edits_its_text() {
         let mut s = Session::default();
         s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
         let lid = s.execute("layer.newText", json!({"text": "alpha beta"})).unwrap()["layer"].as_u64().unwrap();
-        let mut h = harness(EffectcraftApp::new(s));
+        let mut h = harness(L8App::new(s));
         h.state_mut().show_panel(PanelKind::Composition);
         h.run_steps(3);
         let p = rect(&h, &format!("timeline.layer.{lid}.{target}")).center();
@@ -582,7 +581,7 @@ fn type_tool_selected_text_preference_skips_ineligible_layers_and_falls_back_to_
 
 /// Opens a fresh Type-tool edit holding `text` and returns the harness with the new layer id,
 /// so the Deselect All and Duplicate tests start from the same state.
-fn type_tool_edit(a: EffectcraftApp, text: &str) -> (Harness<'static, EffectcraftApp>, u64) {
+fn type_tool_edit(a: L8App, text: &str) -> (Harness<'static, L8App>, u64) {
     let mut h = harness(a);
     h.run_steps(3);
     h.state_mut().ui.tool = l8engine_ui_egui::state::Tool::Type;
@@ -687,7 +686,7 @@ fn bare_letter_rebinding_stays_typing_but_a_function_key_rebinding_forwards() {
 /// Opens a text edit the way a user does from the Project panel — Layer ▸ New ▸ Text's shortcut
 /// while that panel is focused — so the insertion point lives in the comp while focus stays on
 /// Project. Returns the harness and the new layer id.
-fn project_focused_text_edit(text: &str) -> (Harness<'static, EffectcraftApp>, u64) {
+fn project_focused_text_edit(text: &str) -> (Harness<'static, L8App>, u64) {
     let mut h = harness(app());
     h.run_steps(3);
     h.state_mut().ui.focused = PanelKind::Project;
@@ -713,9 +712,8 @@ fn deselect_all_chords_end_an_edit_started_while_the_project_panel_is_focused() 
 
 #[test]
 fn deselect_all_menu_item_follows_the_edit_while_the_project_panel_is_focused() {
-    let enabled = |h: &Harness<'_, EffectcraftApp>| {
-        l8engine_ui_egui::menus::menu_items(h.state()).into_iter().find(|m| m.id == "edit.deselectAll").is_some_and(|m| m.enabled)
-    };
+    let enabled =
+        |h: &Harness<'_, L8App>| l8engine_ui_egui::menus::menu_items(h.state()).into_iter().find(|m| m.id == "edit.deselectAll").is_some_and(|m| m.enabled);
     let (mut h, _) = project_focused_text_edit("Hi");
     h.state_mut().session.execute("project.select", json!({"items": []})).unwrap();
     h.run_steps(1);
@@ -730,7 +728,7 @@ fn deselect_all_menu_item_follows_the_edit_while_the_project_panel_is_focused() 
 }
 
 /// Layer ids of the active comp, bottom to top.
-fn layer_ids(h: &Harness<'_, EffectcraftApp>) -> Vec<u64> {
+fn layer_ids(h: &Harness<'_, L8App>) -> Vec<u64> {
     h.state().session.active_comp().map_or(vec![], |c| c.layers.iter().map(|l| l.id.0).collect())
 }
 
@@ -878,7 +876,7 @@ fn click_away_clears_the_canvas_ime_descriptor_in_the_final_pass() {
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let solid = s.execute("layer.newSolid", json!({"name": "Plate", "color": "#406080"})).unwrap()["layer"].as_u64().unwrap();
     let title = s.execute("layer.newText", json!({"text": "Title", "size": 80, "position": [100, 120], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     h.state_mut().session.execute("text.edit", json!({"layer": title, "caret": 5})).unwrap();
@@ -900,7 +898,7 @@ fn switching_text_targets_interrupts_and_rejects_a_delayed_commit() {
     let second = s.execute("layer.newText", json!({"text": "B", "size": 80, "position": [80, 240], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
     // The delayed commit carries a multi-byte accent Inter draws: no broad missing-glyph
     // allowance, and the stale-composition path is still exercised with real IME events.
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     h.state_mut().session.execute("text.edit", json!({"layer": first, "caret": 1})).unwrap();
@@ -932,7 +930,7 @@ fn a_delayed_preedit_after_a_target_switch_cannot_rearm_the_stale_guard() {
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let first = s.execute("layer.newText", json!({"text": "A", "size": 80, "position": [80, 120], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
     let second = s.execute("layer.newText", json!({"text": "B", "size": 80, "position": [80, 240], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     h.state_mut().session.execute("text.edit", json!({"layer": first, "caret": 1})).unwrap();
@@ -958,7 +956,7 @@ fn late_preedit_and_commit_split_across_idle_frames_cannot_retarget() {
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let first = s.execute("layer.newText", json!({"text": "A", "size": 80, "position": [80, 120], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
     let second = s.execute("layer.newText", json!({"text": "B", "size": 80, "position": [80, 240], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     h.state_mut().session.execute("text.edit", json!({"layer": first, "caret": 1})).unwrap();
@@ -996,7 +994,7 @@ fn late_preedit_and_delete_split_across_idle_frames_cannot_retarget() {
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let first = s.execute("layer.newText", json!({"text": "A", "size": 80, "position": [80, 120], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
     let second = s.execute("layer.newText", json!({"text": "B", "size": 80, "position": [80, 240], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     h.state_mut().session.execute("text.edit", json!({"layer": first, "caret": 1})).unwrap();
@@ -1031,7 +1029,7 @@ fn empty_preedit_keeps_the_old_target_until_the_pending_commit_arrives() {
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let first = s.execute("layer.newText", json!({"text": "A", "size": 80, "position": [80, 120], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
     let second = s.execute("layer.newText", json!({"text": "B", "size": 80, "position": [80, 240], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     h.state_mut().session.execute("text.edit", json!({"layer": first, "caret": 1})).unwrap();
@@ -1060,7 +1058,7 @@ fn a_matching_fence_after_old_terminals_admits_the_next_preedit_in_the_same_batc
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let first = s.execute("layer.newText", json!({"text": "A", "size": 80, "position": [80, 120], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
     let second = s.execute("layer.newText", json!({"text": "B", "size": 80, "position": [80, 240], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     h.state_mut().session.execute("text.edit", json!({"layer": first, "caret": 1})).unwrap();
@@ -1091,7 +1089,7 @@ fn delete_surrounding_bytes_through_the_app_replaces_the_emoji() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let lid = s.execute("layer.newText", json!({"text": "café😀", "size": 80, "position": [80, 120], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |_| L8App::new(s));
     h.state_mut().show_panel(PanelKind::Composition);
     h.run_steps(3);
     h.state_mut().session.execute("text.edit", json!({"layer": lid, "caret": 5})).unwrap();
@@ -1105,14 +1103,14 @@ fn delete_surrounding_bytes_through_the_app_replaces_the_emoji() {
 }
 
 /// Use the real viewer's outgoing caret geometry to aim the interruption at a known position.
-fn ime_interruption_editor() -> (Harness<'static, EffectcraftApp>, Pos2) {
+fn ime_interruption_editor() -> (Harness<'static, L8App>, Pos2) {
     crate::add_canonical_test_fonts();
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let lid = s.execute("layer.newText", json!({"text": "abcd", "size": 80, "position": [80, 120], "justify": "left"})).unwrap()["layer"].as_u64().unwrap();
     let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
-        EffectcraftApp::install_ime_reset_hooks(&cc.egui_ctx);
-        EffectcraftApp::new(s)
+        L8App::install_ime_reset_hooks(&cc.egui_ctx);
+        L8App::new(s)
     });
     h.state_mut().show_panel(PanelKind::Composition);
     h.state_mut().ui.tool = l8engine_ui_egui::state::Tool::Type;
@@ -1128,7 +1126,7 @@ fn ime_interruption_editor() -> (Harness<'static, EffectcraftApp>, Pos2) {
 }
 
 /// Real viewer geometry and raw eframe input, without the split-frame `click` helper.
-fn native_text_pointer_editor() -> (Harness<'static, EffectcraftApp>, u64, Pos2, Pos2) {
+fn native_text_pointer_editor() -> (Harness<'static, L8App>, u64, Pos2, Pos2) {
     let (h, caret1) = ime_interruption_editor();
     let caret4 = h.output().platform_output.ime.as_ref().expect("the viewer drew caret4").cursor_rect.center();
     let area = rect(&h, "viewer.area");
@@ -1342,8 +1340,8 @@ fn ime_interruption_delete(bytes: bool) -> Event {
     })
 }
 
-fn begin_interrupted_composition(h: &mut Harness<'_, EffectcraftApp>, terminal_pending: bool) {
-    EffectcraftApp::install_ime_reset_hooks(&h.ctx);
+fn begin_interrupted_composition(h: &mut Harness<'_, L8App>, terminal_pending: bool) {
+    L8App::install_ime_reset_hooks(&h.ctx);
     h.input_mut().events.push(Event::Ime(egui::ImeEvent::Preedit { text: "é".into(), active_range_chars: None }));
     h.run_steps(1);
     if terminal_pending {
@@ -1353,13 +1351,13 @@ fn begin_interrupted_composition(h: &mut Harness<'_, EffectcraftApp>, terminal_p
     assert_eq!(edited(h).1, "abcd", "neither visible nor cleared preedit changes committed text");
 }
 
-fn request_at_caret(h: &mut Harness<'_, EffectcraftApp>, caret: usize) -> egui::ImeResetId {
+fn request_at_caret(h: &mut Harness<'_, L8App>, caret: usize) -> egui::ImeResetId {
     h.state_mut().session.execute("text.setSelection", json!({"caret": caret})).unwrap();
     h.run_steps(1);
     ime_reset_request(h)
 }
 
-fn ime_reset_request(h: &Harness<'_, EffectcraftApp>) -> egui::ImeResetId {
+fn ime_reset_request(h: &Harness<'_, L8App>) -> egui::ImeResetId {
     h.output()
         .platform_output
         .ime
@@ -1497,7 +1495,7 @@ fn a_noncomposing_direct_commit_can_follow_a_pointer_caret_change_in_the_same_ba
     assert_eq!(edited(&h).1, "abcd");
 }
 
-fn draws_ime_preview(h: &Harness<'_, EffectcraftApp>) -> bool {
+fn draws_ime_preview(h: &Harness<'_, L8App>) -> bool {
     fn contains_preview(shape: &egui::Shape) -> bool {
         match shape {
             egui::Shape::Text(text) => text.galley.text() == "é",
@@ -1508,7 +1506,7 @@ fn draws_ime_preview(h: &Harness<'_, EffectcraftApp>) -> bool {
     h.output().shapes.iter().any(|shape| contains_preview(&shape.shape))
 }
 
-fn replacement_ime_edit(h: &mut Harness<'_, EffectcraftApp>) -> u64 {
+fn replacement_ime_edit(h: &mut Harness<'_, L8App>) -> u64 {
     let replacement =
         h.state_mut().session.execute("layer.newText", json!({"text": "wxyz", "size": 80, "position": [80, 240], "justify": "left"})).unwrap()["layer"]
             .as_u64()
@@ -1846,10 +1844,10 @@ fn character_panel_line_join_buttons_set_the_join() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let lid = s.execute("layer.newText", json!({"text": "Join", "size": 80, "applyStroke": true, "strokeWidth": 8})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = harness(EffectcraftApp::new(s));
+    let mut h = harness(L8App::new(s));
     h.state_mut().show_panel(PanelKind::Character);
     h.run_steps(3);
-    let join = |h: &Harness<'_, EffectcraftApp>| layer_doc(&h.state().session, LayerId(lid)).unwrap().line_join;
+    let join = |h: &Harness<'_, L8App>| layer_doc(&h.state().session, LayerId(lid)).unwrap().line_join;
     assert_eq!(join(&h), l8engine_engine::keyframe::LineJoin::Miter);
     let bevel = rect(&h, "character.lineJoin.bevel").center();
     click(&mut h, bevel, Modifiers::NONE);
@@ -1862,7 +1860,7 @@ fn character_panel_stroke_width_presets_set_the_width() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Type", "width": 640, "height": 360, "duration": 2})).unwrap();
     let lid = s.execute("layer.newText", json!({"text": "Stroke", "size": 80, "applyStroke": true, "strokeWidth": 8})).unwrap()["layer"].as_u64().unwrap();
-    let mut h = harness(EffectcraftApp::new(s));
+    let mut h = harness(L8App::new(s));
     h.state_mut().show_panel(PanelKind::Character);
     h.run_steps(3);
     let arrow = rect(&h, "character.strokeWidth.presets").center();

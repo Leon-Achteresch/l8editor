@@ -1,7 +1,7 @@
-use super::{EffectcraftApp, FrameKey, FrameWindow, ItemId, PlaybackPass, audio, frames};
+use super::{FrameKey, FrameWindow, ItemId, L8App, PlaybackPass, audio, frames};
 
 /// Seconds without a project change before paused prefetch resumes (see
-/// [`EffectcraftApp::editing`]).
+/// [`L8App::editing`]).
 const EDIT_QUIET: f64 = 0.3;
 
 /// Longest a preview with sound holds its first frame, once that frame is cached, waiting for the
@@ -27,7 +27,7 @@ fn startup_frames(ahead: i64, window: i64, budget: usize, frame_bytes: usize) ->
     ahead.min(window).min(fit).max(1)
 }
 
-impl EffectcraftApp {
+impl L8App {
     /// RAM preview: advance at the preview's frame rate when frames are cached; otherwise hold
     /// and keep rendering ahead (the green cache bar fills, then playback runs in real time).
     pub(super) fn advance_playback(&mut self, ctx: &egui::Context, scale: f64, now: f64, input_active: bool, cid: ItemId) {

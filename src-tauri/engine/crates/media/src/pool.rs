@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
+use filmcraft_media::{FrameRequest, SharedSource};
+use image::metadata::Orientation;
 use l8engine_project::{AlphaMode, Footage, FootageKind, ItemId};
 use l8engine_raster::{Image, Px};
 use l8engine_render::{FloatCurve, FootageSource};
 use l8engine_time::{FrameRate, TICKS_PER_SECOND, Tick};
-use filmcraft_media::{FrameRequest, SharedSource};
-use image::metadata::Orientation;
 
 use crate::convert::{AlphaOp, dynamic_to_image, frame_to_image_in, frame_to_image_scaled, turned};
 use crate::downmix::Order;

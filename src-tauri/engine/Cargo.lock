@@ -1401,585 +1401,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "effectcraft"
-version = "0.19.0"
-dependencies = [
- "cpal",
- "craft-update",
- "effectcraft-engine",
- "effectcraft-host",
- "effectcraft-ui-egui",
- "eframe",
- "egui",
- "fmv-macos-events",
- "log",
- "muda",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "pollster 1.0.1",
- "rfd",
- "serde",
- "serde_json",
- "winit",
- "winresource",
- "zbus",
-]
-
-[[package]]
-name = "effectcraft-automation"
-version = "0.19.0"
-dependencies = [
- "effectcraft-engine",
- "effectcraft-host",
- "effectcraft-model",
- "effectcraft-script",
- "image",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "effectcraft-av1enc"
-version = "0.19.0"
-dependencies = [
- "filmcraft-av1",
-]
-
-[[package]]
-name = "effectcraft-cli"
-version = "0.19.0"
-dependencies = [
- "cpu-time",
- "effectcraft-automation",
- "effectcraft-engine",
- "effectcraft-gpu",
- "effectcraft-host",
- "effectcraft-render",
- "effectcraft-sam2",
- "effectcraft-segment",
- "effectcraft-time",
- "effectcraft-track",
- "effectcraft-ui-egui",
- "image",
- "serde_json",
-]
-
-[[package]]
-name = "effectcraft-color"
-version = "0.19.0"
-dependencies = [
- "proptest",
- "serde",
-]
-
-[[package]]
-name = "effectcraft-effects"
-version = "0.19.0"
-dependencies = [
- "chrono",
- "effectcraft-color",
- "effectcraft-geom",
- "effectcraft-keyframe",
- "effectcraft-project",
- "effectcraft-raster",
- "effectcraft-segment",
- "effectcraft-track",
- "log",
- "rayon",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "effectcraft-engine"
-version = "0.19.0"
-dependencies = [
- "chrono",
- "craft-docpath",
- "effectcraft-color",
- "effectcraft-effects",
- "effectcraft-geom",
- "effectcraft-interchange",
- "effectcraft-keyframe",
- "effectcraft-lottie",
- "effectcraft-model",
- "effectcraft-path",
- "effectcraft-pdf",
- "effectcraft-project",
- "effectcraft-psd",
- "effectcraft-raster",
- "effectcraft-render",
- "effectcraft-sam2",
- "effectcraft-segment",
- "effectcraft-svg",
- "effectcraft-text",
- "effectcraft-time",
- "effectcraft-track",
- "exr",
- "image",
- "kurbo",
- "log",
- "rayon",
- "same-file",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "web-time",
-]
-
-[[package]]
-name = "effectcraft-export"
-version = "0.19.0"
-dependencies = [
- "effectcraft-av1enc",
- "effectcraft-color",
- "effectcraft-effects",
- "effectcraft-hevcenc",
- "effectcraft-keyframe",
- "effectcraft-media",
- "effectcraft-opusenc",
- "effectcraft-project",
- "effectcraft-raster",
- "effectcraft-render",
- "effectcraft-time",
- "effectcraft-vp9enc",
- "filmcraft-aac",
- "filmcraft-h264enc",
- "filmcraft-isobmff",
- "filmcraft-opus",
- "filmcraft-prores",
- "filmcraft-vp9",
- "gif",
- "image",
- "log",
- "rayon",
- "thiserror 2.0.21",
- "web-time",
-]
-
-[[package]]
-name = "effectcraft-expr"
-version = "0.19.0"
-dependencies = [
- "boa_engine",
- "effectcraft-color",
- "effectcraft-effects",
- "effectcraft-geom",
- "effectcraft-keyframe",
- "effectcraft-path",
- "effectcraft-project",
- "effectcraft-render",
- "effectcraft-text",
- "effectcraft-time",
- "serde_json",
-]
-
-[[package]]
-name = "effectcraft-geom"
-version = "0.19.0"
-dependencies = [
- "proptest",
- "serde",
-]
-
-[[package]]
-name = "effectcraft-gpu"
-version = "0.19.0"
-dependencies = [
- "bytemuck",
- "effectcraft-color",
- "effectcraft-effects",
- "effectcraft-geom",
- "effectcraft-keyframe",
- "effectcraft-project",
- "effectcraft-raster",
- "effectcraft-render",
- "effectcraft-text",
- "effectcraft-time",
- "js-sys",
- "log",
- "pollster 1.0.1",
- "wasm-bindgen",
- "web-time",
- "wgpu",
-]
-
-[[package]]
-name = "effectcraft-hevcenc"
-version = "0.19.0"
-dependencies = [
- "filmcraft-hevc",
-]
-
-[[package]]
-name = "effectcraft-host"
-version = "0.19.0"
-dependencies = [
- "effectcraft-engine",
- "effectcraft-export",
- "effectcraft-expr",
- "effectcraft-interchange",
- "effectcraft-media",
- "effectcraft-pdf",
- "effectcraft-plugin",
- "effectcraft-project",
- "effectcraft-psd",
- "effectcraft-raster",
- "effectcraft-script",
- "effectcraft-svg",
- "effectcraft-time",
- "exr",
- "gif",
- "image",
- "log",
- "rayon",
- "serde_json",
-]
-
-[[package]]
-name = "effectcraft-interchange"
-version = "0.19.0"
-dependencies = [
- "effectcraft-color",
- "effectcraft-keyframe",
- "effectcraft-project",
- "effectcraft-time",
- "filmcraft-color",
- "filmcraft-geom",
- "filmcraft-interchange",
- "filmcraft-media",
- "filmcraft-project",
- "filmcraft-time",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "effectcraft-keyframe"
-version = "0.19.0"
-dependencies = [
- "effectcraft-color",
- "effectcraft-geom",
- "effectcraft-time",
- "proptest",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "effectcraft-lottie"
-version = "0.19.0"
-dependencies = [
- "craft-docpath",
- "effectcraft-color",
- "effectcraft-effects",
- "effectcraft-keyframe",
- "effectcraft-path",
- "effectcraft-project",
- "effectcraft-render",
- "effectcraft-text",
- "effectcraft-time",
- "kurbo",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "effectcraft-media"
-version = "0.19.0"
-dependencies = [
- "craft-docpath",
- "effectcraft-color",
- "effectcraft-model",
- "effectcraft-pdf",
- "effectcraft-project",
- "effectcraft-psd",
- "effectcraft-raster",
- "effectcraft-render",
- "effectcraft-svg",
- "effectcraft-time",
- "exr",
- "filmcraft-aac",
- "filmcraft-codecs",
- "filmcraft-color",
- "filmcraft-frame",
- "filmcraft-isobmff",
- "filmcraft-matroska",
- "filmcraft-media",
- "filmcraft-mpegts",
- "filmcraft-time",
- "gif",
- "image",
- "log",
- "rayon",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "effectcraft-model"
-version = "0.19.0"
-dependencies = [
- "effectcraft-geom",
- "image",
- "log",
- "miniz_oxide 0.9.1",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "effectcraft-opusenc"
-version = "0.19.0"
-dependencies = [
- "filmcraft-opus",
-]
-
-[[package]]
-name = "effectcraft-path"
-version = "0.19.0"
-dependencies = [
- "effectcraft-geom",
- "effectcraft-keyframe",
- "effectcraft-raster",
- "kurbo",
- "linesweeper",
- "tiny-skia",
-]
-
-[[package]]
-name = "effectcraft-pdf"
-version = "0.19.0"
-dependencies = [
- "craft-pdf",
- "effectcraft-raster",
- "effectcraft-svg",
- "effectcraft-text",
- "image",
- "kurbo",
- "miniz_oxide 0.9.1",
- "skrifa",
- "wasm-bindgen-test",
- "zune-jpeg",
-]
-
-[[package]]
-name = "effectcraft-plugin"
-version = "0.19.0"
-dependencies = [
- "effectcraft-effects",
- "effectcraft-keyframe",
- "effectcraft-project",
- "effectcraft-raster",
- "serde_json",
- "wasmi",
-]
-
-[[package]]
-name = "effectcraft-project"
-version = "0.19.0"
-dependencies = [
- "effectcraft-color",
- "effectcraft-geom",
- "effectcraft-keyframe",
- "effectcraft-time",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "effectcraft-psd"
-version = "0.19.0"
-dependencies = [
- "miniz_oxide 0.9.1",
-]
-
-[[package]]
-name = "effectcraft-raster"
-version = "0.19.0"
-dependencies = [
- "effectcraft-color",
- "effectcraft-geom",
- "rayon",
-]
-
-[[package]]
-name = "effectcraft-render"
-version = "0.19.0"
-dependencies = [
- "effectcraft-color",
- "effectcraft-effects",
- "effectcraft-geom",
- "effectcraft-keyframe",
- "effectcraft-model",
- "effectcraft-path",
- "effectcraft-project",
- "effectcraft-raster",
- "effectcraft-text",
- "effectcraft-time",
- "kurbo",
- "log",
- "lz4_flex",
- "rayon",
- "serde",
- "web-time",
-]
-
-[[package]]
-name = "effectcraft-sam2"
-version = "0.19.0"
-dependencies = [
- "bytemuck",
- "candle-core",
- "candle-nn",
- "effectcraft-segment",
- "half",
- "log",
- "pollster 1.0.1",
- "rayon",
- "wgpu",
-]
-
-[[package]]
-name = "effectcraft-script"
-version = "0.19.0"
-dependencies = [
- "boa_engine",
- "effectcraft-engine",
- "effectcraft-expr",
- "effectcraft-keyframe",
- "effectcraft-path",
- "effectcraft-project",
- "effectcraft-psd",
- "effectcraft-render",
- "effectcraft-time",
- "serde_json",
- "socket2",
- "web-time",
-]
-
-[[package]]
-name = "effectcraft-segment"
-version = "0.19.0"
-dependencies = [
- "miniz_oxide 0.9.1",
- "ndarray",
- "rayon",
-]
-
-[[package]]
-name = "effectcraft-svg"
-version = "0.19.0"
-dependencies = [
- "effectcraft-geom",
- "effectcraft-path",
- "effectcraft-raster",
- "kurbo",
- "rayon",
- "roxmltree",
-]
-
-[[package]]
-name = "effectcraft-text"
-version = "0.19.0"
-dependencies = [
- "effectcraft-keyframe",
- "harfrust",
- "kurbo",
- "skrifa",
- "unicode-bidi",
- "unicode-linebreak",
-]
-
-[[package]]
-name = "effectcraft-time"
-version = "0.19.0"
-dependencies = [
- "proptest",
- "serde",
-]
-
-[[package]]
-name = "effectcraft-track"
-version = "0.19.0"
-dependencies = [
- "effectcraft-raster",
- "effectcraft-segment",
- "rayon",
- "serde",
- "serde_json",
- "web-time",
-]
-
-[[package]]
-name = "effectcraft-ui-egui"
-version = "0.19.0"
-dependencies = [
- "chrono",
- "craft-quit",
- "craft-ui",
- "craft-update",
- "effectcraft-color",
- "effectcraft-engine",
- "effectcraft-geom",
- "effectcraft-gpu",
- "effectcraft-host",
- "effectcraft-keyframe",
- "effectcraft-path",
- "effectcraft-project",
- "effectcraft-render",
- "effectcraft-segment",
- "effectcraft-text",
- "effectcraft-time",
- "eframe",
- "egui",
- "egui_kittest",
- "exr",
- "image",
- "kurbo",
- "log",
- "pollster 1.0.1",
- "rayon",
- "serde",
- "serde_json",
- "sys-locale",
- "toml",
- "web-time",
-]
-
-[[package]]
-name = "effectcraft-vp9enc"
-version = "0.19.0"
-
-[[package]]
-name = "effectcraft-web"
-version = "0.19.0"
-dependencies = [
- "effectcraft-engine",
- "effectcraft-export",
- "effectcraft-expr",
- "effectcraft-gpu",
- "effectcraft-host",
- "effectcraft-media",
- "effectcraft-ui-egui",
- "eframe",
- "egui",
- "js-sys",
- "log",
- "serde",
- "serde_json",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
-]
-
-[[package]]
 name = "eframe"
 version = "0.37.0"
 source = "git+https://github.com/storytold/egui.git?rev=6d518fc799681571963842f95b55a6b68431b15a#6d518fc799681571963842f95b55a6b68431b15a"
@@ -3682,6 +3103,585 @@ dependencies = [
  "polycool",
  "serde",
  "smallvec",
+]
+
+[[package]]
+name = "l8engine"
+version = "0.19.0"
+dependencies = [
+ "cpal",
+ "craft-update",
+ "eframe",
+ "egui",
+ "fmv-macos-events",
+ "l8engine-engine",
+ "l8engine-host",
+ "l8engine-ui-egui",
+ "log",
+ "muda",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "pollster 1.0.1",
+ "rfd",
+ "serde",
+ "serde_json",
+ "winit",
+ "winresource",
+ "zbus",
+]
+
+[[package]]
+name = "l8engine-automation"
+version = "0.19.0"
+dependencies = [
+ "image",
+ "l8engine-engine",
+ "l8engine-host",
+ "l8engine-model",
+ "l8engine-script",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "l8engine-av1enc"
+version = "0.19.0"
+dependencies = [
+ "filmcraft-av1",
+]
+
+[[package]]
+name = "l8engine-cli"
+version = "0.19.0"
+dependencies = [
+ "cpu-time",
+ "image",
+ "l8engine-automation",
+ "l8engine-engine",
+ "l8engine-gpu",
+ "l8engine-host",
+ "l8engine-render",
+ "l8engine-sam2",
+ "l8engine-segment",
+ "l8engine-time",
+ "l8engine-track",
+ "l8engine-ui-egui",
+ "serde_json",
+]
+
+[[package]]
+name = "l8engine-color"
+version = "0.19.0"
+dependencies = [
+ "proptest",
+ "serde",
+]
+
+[[package]]
+name = "l8engine-effects"
+version = "0.19.0"
+dependencies = [
+ "chrono",
+ "l8engine-color",
+ "l8engine-geom",
+ "l8engine-keyframe",
+ "l8engine-project",
+ "l8engine-raster",
+ "l8engine-segment",
+ "l8engine-track",
+ "log",
+ "rayon",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "l8engine-engine"
+version = "0.19.0"
+dependencies = [
+ "chrono",
+ "craft-docpath",
+ "exr",
+ "image",
+ "kurbo",
+ "l8engine-color",
+ "l8engine-effects",
+ "l8engine-geom",
+ "l8engine-interchange",
+ "l8engine-keyframe",
+ "l8engine-lottie",
+ "l8engine-model",
+ "l8engine-path",
+ "l8engine-pdf",
+ "l8engine-project",
+ "l8engine-psd",
+ "l8engine-raster",
+ "l8engine-render",
+ "l8engine-sam2",
+ "l8engine-segment",
+ "l8engine-svg",
+ "l8engine-text",
+ "l8engine-time",
+ "l8engine-track",
+ "log",
+ "rayon",
+ "same-file",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "web-time",
+]
+
+[[package]]
+name = "l8engine-export"
+version = "0.19.0"
+dependencies = [
+ "filmcraft-aac",
+ "filmcraft-h264enc",
+ "filmcraft-isobmff",
+ "filmcraft-opus",
+ "filmcraft-prores",
+ "filmcraft-vp9",
+ "gif",
+ "image",
+ "l8engine-av1enc",
+ "l8engine-color",
+ "l8engine-effects",
+ "l8engine-hevcenc",
+ "l8engine-keyframe",
+ "l8engine-media",
+ "l8engine-opusenc",
+ "l8engine-project",
+ "l8engine-raster",
+ "l8engine-render",
+ "l8engine-time",
+ "l8engine-vp9enc",
+ "log",
+ "rayon",
+ "thiserror 2.0.21",
+ "web-time",
+]
+
+[[package]]
+name = "l8engine-expr"
+version = "0.19.0"
+dependencies = [
+ "boa_engine",
+ "l8engine-color",
+ "l8engine-effects",
+ "l8engine-geom",
+ "l8engine-keyframe",
+ "l8engine-path",
+ "l8engine-project",
+ "l8engine-render",
+ "l8engine-text",
+ "l8engine-time",
+ "serde_json",
+]
+
+[[package]]
+name = "l8engine-geom"
+version = "0.19.0"
+dependencies = [
+ "proptest",
+ "serde",
+]
+
+[[package]]
+name = "l8engine-gpu"
+version = "0.19.0"
+dependencies = [
+ "bytemuck",
+ "js-sys",
+ "l8engine-color",
+ "l8engine-effects",
+ "l8engine-geom",
+ "l8engine-keyframe",
+ "l8engine-project",
+ "l8engine-raster",
+ "l8engine-render",
+ "l8engine-text",
+ "l8engine-time",
+ "log",
+ "pollster 1.0.1",
+ "wasm-bindgen",
+ "web-time",
+ "wgpu",
+]
+
+[[package]]
+name = "l8engine-hevcenc"
+version = "0.19.0"
+dependencies = [
+ "filmcraft-hevc",
+]
+
+[[package]]
+name = "l8engine-host"
+version = "0.19.0"
+dependencies = [
+ "exr",
+ "gif",
+ "image",
+ "l8engine-engine",
+ "l8engine-export",
+ "l8engine-expr",
+ "l8engine-interchange",
+ "l8engine-media",
+ "l8engine-pdf",
+ "l8engine-plugin",
+ "l8engine-project",
+ "l8engine-psd",
+ "l8engine-raster",
+ "l8engine-script",
+ "l8engine-svg",
+ "l8engine-time",
+ "log",
+ "rayon",
+ "serde_json",
+]
+
+[[package]]
+name = "l8engine-interchange"
+version = "0.19.0"
+dependencies = [
+ "filmcraft-color",
+ "filmcraft-geom",
+ "filmcraft-interchange",
+ "filmcraft-media",
+ "filmcraft-project",
+ "filmcraft-time",
+ "l8engine-color",
+ "l8engine-keyframe",
+ "l8engine-project",
+ "l8engine-time",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "l8engine-keyframe"
+version = "0.19.0"
+dependencies = [
+ "l8engine-color",
+ "l8engine-geom",
+ "l8engine-time",
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "l8engine-lottie"
+version = "0.19.0"
+dependencies = [
+ "craft-docpath",
+ "kurbo",
+ "l8engine-color",
+ "l8engine-effects",
+ "l8engine-keyframe",
+ "l8engine-path",
+ "l8engine-project",
+ "l8engine-render",
+ "l8engine-text",
+ "l8engine-time",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "l8engine-media"
+version = "0.19.0"
+dependencies = [
+ "craft-docpath",
+ "exr",
+ "filmcraft-aac",
+ "filmcraft-codecs",
+ "filmcraft-color",
+ "filmcraft-frame",
+ "filmcraft-isobmff",
+ "filmcraft-matroska",
+ "filmcraft-media",
+ "filmcraft-mpegts",
+ "filmcraft-time",
+ "gif",
+ "image",
+ "l8engine-color",
+ "l8engine-model",
+ "l8engine-pdf",
+ "l8engine-project",
+ "l8engine-psd",
+ "l8engine-raster",
+ "l8engine-render",
+ "l8engine-svg",
+ "l8engine-time",
+ "log",
+ "rayon",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "l8engine-model"
+version = "0.19.0"
+dependencies = [
+ "image",
+ "l8engine-geom",
+ "log",
+ "miniz_oxide 0.9.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "l8engine-opusenc"
+version = "0.19.0"
+dependencies = [
+ "filmcraft-opus",
+]
+
+[[package]]
+name = "l8engine-path"
+version = "0.19.0"
+dependencies = [
+ "kurbo",
+ "l8engine-geom",
+ "l8engine-keyframe",
+ "l8engine-raster",
+ "linesweeper",
+ "tiny-skia",
+]
+
+[[package]]
+name = "l8engine-pdf"
+version = "0.19.0"
+dependencies = [
+ "craft-pdf",
+ "image",
+ "kurbo",
+ "l8engine-raster",
+ "l8engine-svg",
+ "l8engine-text",
+ "miniz_oxide 0.9.1",
+ "skrifa",
+ "wasm-bindgen-test",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "l8engine-plugin"
+version = "0.19.0"
+dependencies = [
+ "l8engine-effects",
+ "l8engine-keyframe",
+ "l8engine-project",
+ "l8engine-raster",
+ "serde_json",
+ "wasmi",
+]
+
+[[package]]
+name = "l8engine-project"
+version = "0.19.0"
+dependencies = [
+ "l8engine-color",
+ "l8engine-geom",
+ "l8engine-keyframe",
+ "l8engine-time",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "l8engine-psd"
+version = "0.19.0"
+dependencies = [
+ "miniz_oxide 0.9.1",
+]
+
+[[package]]
+name = "l8engine-raster"
+version = "0.19.0"
+dependencies = [
+ "l8engine-color",
+ "l8engine-geom",
+ "rayon",
+]
+
+[[package]]
+name = "l8engine-render"
+version = "0.19.0"
+dependencies = [
+ "kurbo",
+ "l8engine-color",
+ "l8engine-effects",
+ "l8engine-geom",
+ "l8engine-keyframe",
+ "l8engine-model",
+ "l8engine-path",
+ "l8engine-project",
+ "l8engine-raster",
+ "l8engine-text",
+ "l8engine-time",
+ "log",
+ "lz4_flex",
+ "rayon",
+ "serde",
+ "web-time",
+]
+
+[[package]]
+name = "l8engine-sam2"
+version = "0.19.0"
+dependencies = [
+ "bytemuck",
+ "candle-core",
+ "candle-nn",
+ "half",
+ "l8engine-segment",
+ "log",
+ "pollster 1.0.1",
+ "rayon",
+ "wgpu",
+]
+
+[[package]]
+name = "l8engine-script"
+version = "0.19.0"
+dependencies = [
+ "boa_engine",
+ "l8engine-engine",
+ "l8engine-expr",
+ "l8engine-keyframe",
+ "l8engine-path",
+ "l8engine-project",
+ "l8engine-psd",
+ "l8engine-render",
+ "l8engine-time",
+ "serde_json",
+ "socket2",
+ "web-time",
+]
+
+[[package]]
+name = "l8engine-segment"
+version = "0.19.0"
+dependencies = [
+ "miniz_oxide 0.9.1",
+ "ndarray",
+ "rayon",
+]
+
+[[package]]
+name = "l8engine-svg"
+version = "0.19.0"
+dependencies = [
+ "kurbo",
+ "l8engine-geom",
+ "l8engine-path",
+ "l8engine-raster",
+ "rayon",
+ "roxmltree",
+]
+
+[[package]]
+name = "l8engine-text"
+version = "0.19.0"
+dependencies = [
+ "harfrust",
+ "kurbo",
+ "l8engine-keyframe",
+ "skrifa",
+ "unicode-bidi",
+ "unicode-linebreak",
+]
+
+[[package]]
+name = "l8engine-time"
+version = "0.19.0"
+dependencies = [
+ "proptest",
+ "serde",
+]
+
+[[package]]
+name = "l8engine-track"
+version = "0.19.0"
+dependencies = [
+ "l8engine-raster",
+ "l8engine-segment",
+ "rayon",
+ "serde",
+ "serde_json",
+ "web-time",
+]
+
+[[package]]
+name = "l8engine-ui-egui"
+version = "0.19.0"
+dependencies = [
+ "chrono",
+ "craft-quit",
+ "craft-ui",
+ "craft-update",
+ "eframe",
+ "egui",
+ "egui_kittest",
+ "exr",
+ "image",
+ "kurbo",
+ "l8engine-color",
+ "l8engine-engine",
+ "l8engine-geom",
+ "l8engine-gpu",
+ "l8engine-host",
+ "l8engine-keyframe",
+ "l8engine-path",
+ "l8engine-project",
+ "l8engine-render",
+ "l8engine-segment",
+ "l8engine-text",
+ "l8engine-time",
+ "log",
+ "pollster 1.0.1",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sys-locale",
+ "toml",
+ "web-time",
+]
+
+[[package]]
+name = "l8engine-vp9enc"
+version = "0.19.0"
+
+[[package]]
+name = "l8engine-web"
+version = "0.19.0"
+dependencies = [
+ "eframe",
+ "egui",
+ "js-sys",
+ "l8engine-engine",
+ "l8engine-export",
+ "l8engine-expr",
+ "l8engine-gpu",
+ "l8engine-host",
+ "l8engine-media",
+ "l8engine-ui-egui",
+ "log",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
 ]
 
 [[package]]

@@ -5,11 +5,11 @@
 
 use std::sync::Arc;
 
+use egui_kittest::Harness;
 use l8engine_engine::Session;
 use l8engine_segment::{ClipFrame, MaskModel, ModelInfo, ObjectTracker, Prompt, TrackRequest, TrackedFrame};
-use l8engine_ui_egui::EffectcraftApp;
+use l8engine_ui_egui::L8App;
 use l8engine_ui_egui::dock::PanelKind;
-use egui_kittest::Harness;
 use serde_json::json;
 
 /// Follows a fixed disc; its confidence per frame is scripted.
@@ -75,7 +75,7 @@ fn the_span_bar_shows_the_trackers_confidence() {
     // the model stays loaded while the panel draws (its id is part of the cache keys)
     s.execute("roto.propagate", json!({"layer": id, "direction": "both", "wait": true})).unwrap();
 
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(move |_| EffectcraftApp::new(s));
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(move |_| L8App::new(s));
     h.run_steps(3);
     h.state_mut().session.execute("layer.select", json!({"layers": [id]})).unwrap();
     let ctx = h.ctx.clone();

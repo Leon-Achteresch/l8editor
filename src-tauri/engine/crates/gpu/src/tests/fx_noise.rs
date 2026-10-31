@@ -277,8 +277,7 @@ fn dust_strict_threshold_boundaries() {
     let Some(g) = crate::tests::gpu() else { return };
     let spec = l8engine_effects::find("ec.noise.dustscratches").unwrap();
     let size = [7.0, 7.0];
-    let mut params =
-        l8engine_effects::Params { values: spec.params.iter().map(|p| (p.id.to_string(), l8engine_effects::default_value(p, size))).collect() };
+    let mut params = l8engine_effects::Params { values: spec.params.iter().map(|p| (p.id.to_string(), l8engine_effects::default_value(p, size))).collect() };
     let exact = 63.75_f32;
     let half_colour = [128.0 / 511.0, 128.0 / 511.0, 128.0 / 511.0, 256.0 / 511.0];
     let cases = [
@@ -320,8 +319,7 @@ fn dust_threshold_on_quantized_input() {
     let Some(g) = crate::tests::gpu() else { return };
     let spec = l8engine_effects::find("ec.noise.dustscratches").unwrap();
     let size = [70.0, 44.0];
-    let mut params =
-        l8engine_effects::Params { values: spec.params.iter().map(|p| (p.id.to_string(), l8engine_effects::default_value(p, size))).collect() };
+    let mut params = l8engine_effects::Params { values: spec.params.iter().map(|p| (p.id.to_string(), l8engine_effects::default_value(p, size))).collect() };
     params.values.insert("radius".into(), n(3.0));
     params.values.insert("threshold".into(), n(10.0));
     let ctx = || l8engine_effects::EffectCtx { params: &params, time: 0.25, layer_size: size, seed: 11, adjustment: false, env: Default::default() };

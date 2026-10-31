@@ -3,18 +3,18 @@
 
 use std::path::PathBuf;
 
+use egui_kittest::Harness;
 use l8engine_engine::Session;
 use l8engine_engine::color::Label;
 use l8engine_engine::project::{Footage, FootageKind, ItemKind};
-use l8engine_ui_egui::EffectcraftApp;
+use l8engine_ui_egui::L8App;
 use l8engine_ui_egui::control::{self, ControlRequest, Outcome};
-use egui_kittest::Harness;
 use serde_json::{Value, json};
 
 const SOURCE: &[u8] = b"SOURCE FOOTAGE";
 
 struct Rig {
-    h: Harness<'static, EffectcraftApp>,
+    h: Harness<'static, L8App>,
     dir: PathBuf,
 }
 
@@ -37,7 +37,7 @@ impl Rig {
             ..Default::default()
         };
         std::sync::Arc::make_mut(&mut s.project).add_item("clip.png", Label::Aqua, None, ItemKind::Footage(clip));
-        let mut app = Some(EffectcraftApp::new(s));
+        let mut app = Some(L8App::new(s));
         let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|_| app.take().expect("app"));
         h.run_steps(2);
         Rig { h, dir }

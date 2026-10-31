@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use crate::EffectcraftApp;
+use crate::L8App;
 use crate::dock::{PanelKind, WorkspaceExt as _};
 use crate::state::{Resolution, Tool};
 use l8engine_engine::menus::{MenuEntry, MenuNode};

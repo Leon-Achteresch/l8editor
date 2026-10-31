@@ -1,6 +1,6 @@
 use super::geometry::{cam_state, l2c, parent_inverse};
 use super::gesture::{Gesture, pen_id};
-use super::{CameraState, Color32, EffectcraftApp, EvalCtx, Layer, LayerId, Mat3, Pos2, Rect, Stroke, Tool, ViewerMap, gv2, json, ov, three_d, vec2, vt};
+use super::{CameraState, Color32, EvalCtx, L8App, Layer, LayerId, Mat3, Pos2, Rect, Stroke, Tool, ViewerMap, gv2, json, ov, three_d, vec2, vt};
 
 /// The position change per comp pixel of drag (x, y) that moves a layer by `dir` when the
 /// pointer covers the axis' on-screen vector `s` (comp px); drag across the axis is ignored.
@@ -54,7 +54,7 @@ pub(super) fn drag_axes(ctx: &EvalCtx, l: &Layer) -> ([f64; 3], [f64; 3]) {
 /// (`viewer.view.<view>.camera.<id>`).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw_rigs(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     painter: &egui::Painter,
     map: &ViewerMap,
     ectx: &EvalCtx,
@@ -136,7 +136,7 @@ pub(super) fn draw_rigs(
 /// Mask), a shape path (Shape n group with the Tools bar's Fill and Stroke) on the selected shape
 /// layer, or a new shape layer when nothing is selected. The placed point snaps.
 /// Add a Position keyframe at a motion path's frame, keeping the path where it is.
-pub(super) fn add_motion_key(app: &mut EffectcraftApp, f: ov::PathFrame) {
+pub(super) fn add_motion_key(app: &mut L8App, f: ov::PathFrame) {
     // Separated dimensions: the key goes on X and Y Position.
     for prop in f.axes.map_or_else(|| vec![f.prop], Vec::from) {
         if let Err(e) = app.session.execute("prop.addKey", json!({"layer": f.layer.0, "prop": prop, "time": f.time.seconds()})) {
@@ -147,7 +147,7 @@ pub(super) fn add_motion_key(app: &mut EffectcraftApp, f: ov::PathFrame) {
 
 /// Select only the motion path's keyframe `k` (what the vertex tools act on; with separated
 /// dimensions, the X and Y Position keys at its time).
-pub(super) fn select_motion_key(app: &mut EffectcraftApp, k: &ov::KeyHit) -> bool {
+pub(super) fn select_motion_key(app: &mut L8App, k: &ov::KeyHit) -> bool {
     app.session.execute("keys.select", json!({"keys": k.select_entries()})).is_ok()
 }
 
@@ -188,7 +188,7 @@ pub(super) fn pen_cursor(ctx: &egui::Context, at: Pos2, icon: crate::icons::Icon
 /// path id and tangent gesture in context data for the drag that follows.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn pen_press(
-    app: &mut EffectcraftApp,
+    app: &mut L8App,
     ui: &mut egui::Ui,
     ectx: &EvalCtx,
     map: &ViewerMap,

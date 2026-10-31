@@ -129,8 +129,7 @@ fn sync_polystar_type(layer: &mut Layer, uid: Uid, time: Tick, next: &mut Uid) -
             let uid = *next;
             *next = next.checked_add(1).ok_or_else(|| bad("prop", "property ids exhausted"))?;
             let prop = Property::new(uid, inner, name, l8engine_keyframe::Value::Scalar(value)).with_ui(ui);
-            let index =
-                group.children.iter().position(|n| matches!(n, l8engine_project::Node::Prop(p) if p.match_id == outer)).unwrap_or(group.children.len());
+            let index = group.children.iter().position(|n| matches!(n, l8engine_project::Node::Prop(p) if p.match_id == outer)).unwrap_or(group.children.len());
             group.children.insert(index, l8engine_project::Node::Prop(prop));
         }
     }
@@ -1025,12 +1024,7 @@ pub(crate) fn edit_keys(s: &mut Session, label: &str, merge: Option<&str>, f: im
 /// The keys a key drag's step applies to, the drag's total and the project as it was before the
 /// drag. Steps of one drag (one `merge` key) start again from the keys as they were then, so a key
 /// passed over survives; `d` adds to the drag's total, or is that total (`absolute`).
-pub(crate) fn key_gesture(
-    s: &Session,
-    merge: Option<&str>,
-    d: Tick,
-    absolute: bool,
-) -> (Vec<KeyRef>, Tick, Option<std::sync::Arc<l8engine_project::Project>>) {
+pub(crate) fn key_gesture(s: &Session, merge: Option<&str>, d: Tick, absolute: bool) -> (Vec<KeyRef>, Tick, Option<std::sync::Arc<l8engine_project::Project>>) {
     let gesture = merge.is_some_and(|m| s.history.merge_key.as_deref() == Some(m)) && s.key_move.as_ref().map(|g| g.merge.as_str()) == merge;
     match (&s.key_move, s.history.undo.last()) {
         (Some(g), Some((_, base))) if gesture => (g.from.clone(), if absolute { d } else { g.total + d }, Some(base.clone())),

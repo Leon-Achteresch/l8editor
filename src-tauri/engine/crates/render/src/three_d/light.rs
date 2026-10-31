@@ -122,10 +122,7 @@ pub fn lights_at(ctx: &EvalCtx) -> Vec<LightState> {
         .layers
         .iter()
         .filter(|l| {
-            l.is_light()
-                && l.switches.video
-                && l.is_active_at(ctx.time)
-                && l.source != (l8engine_project::LayerSource::Light { kind: LightKind::Environment })
+            l.is_light() && l.switches.video && l.is_active_at(ctx.time) && l.source != (l8engine_project::LayerSource::Light { kind: LightKind::Environment })
         })
         .filter_map(|l| LightState::from_layer(ctx, l))
         .collect()

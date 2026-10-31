@@ -9,11 +9,11 @@
 use crate::i18n::tr;
 use std::sync::Arc;
 
-use l8engine_engine::project::ItemId;
 use egui::{Align2, Color32, Rect, Sense, pos2, vec2};
+use l8engine_engine::project::ItemId;
 use serde_json::json;
 
-use crate::EffectcraftApp;
+use crate::L8App;
 use crate::dock::{PanelKind, WorkspaceExt as _};
 use crate::frames::{FrameImage, FrameKey};
 use crate::theme::Tokens;
@@ -48,22 +48,22 @@ pub fn id_of(p: PanelKind) -> Option<u32> {
 }
 
 /// The active viewer's panel.
-pub fn active_panel(app: &EffectcraftApp) -> PanelKind {
+pub fn active_panel(app: &L8App) -> PanelKind {
     panel(app.ui.active_viewer)
 }
 
-pub fn locked(app: &EffectcraftApp, id: u32) -> bool {
+pub fn locked(app: &L8App, id: u32) -> bool {
     app.ui.locked_tabs.contains(&panel(id).id())
 }
 
 /// Viewer `id`'s panel is docked or floating.
-fn open(app: &EffectcraftApp, id: u32) -> bool {
+fn open(app: &L8App, id: u32) -> bool {
     let p = panel(id);
     app.ui.dock.is_open(p)
 }
 
 /// The comp viewer `id` shows: the active comp in the active viewer, else its own.
-pub fn comp_of(app: &EffectcraftApp, id: u32) -> Option<ItemId> {
+pub fn comp_of(app: &L8App, id: u32) -> Option<ItemId> {
     if id == app.ui.active_viewer {
         return app.session.active_comp_id();
     }
@@ -72,7 +72,7 @@ pub fn comp_of(app: &EffectcraftApp, id: u32) -> Option<ItemId> {
 
 /// Draw viewer `id`: the active one is the full viewer; another shows its comp's frame and
 /// becomes the active viewer when clicked.
-pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, id: u32, rect: Rect) {
+pub fn show(app: &mut L8App, ui: &mut egui::Ui, id: u32, rect: Rect) {
     if id == app.ui.active_viewer {
         // A comp opened earlier this frame (the Project panel) is routed next frame by
         // `on_open_comp`, which needs the comp this viewer showed (to keep it when locked).
@@ -128,15 +128,7 @@ pub fn show(app: &mut EffectcraftApp, ui: &mut egui::Ui, id: u32, rect: Rect) {
 }
 
 /// Keep the frame viewer `id` shows in its texture.
-fn set_texture(
-    app: &mut EffectcraftApp,
-    ctx: &egui::Context,
-    id: u32,
-    key: FrameKey,
-    img: FrameImage,
-    dc: Option<l8engine_engine::viewer::DisplayColor>,
-    dkey: u64,
-) {
+fn set_texture(app: &mut L8App, ctx: &egui::Context, id: u32, key: FrameKey, img: FrameImage, dc: Option<l8engine_engine::viewer::DisplayColor>, dkey: u64) {
     let dc_id = egui::Id::unique(("passive-viewer-display", id));
     let same_display = ctx.data(|d| d.get_temp::<u64>(dc_id)) == Some(dkey);
     if let Some((k, _)) = app.passive_tex.get_mut(&id)
@@ -198,14 +190,14 @@ fn display_hash(key: &str) -> u64 {
 }
 
 /// Give a passive viewer's texture back (GPU textures are registered with the renderer).
-fn free(app: &EffectcraftApp, tex: Option<PassiveTexture>) {
+fn free(app: &L8App, tex: Option<PassiveTexture>) {
     if let (Some(PassiveTexture::Gpu(id, _)), Some(rs)) = (tex, &app.wgpu) {
         rs.renderer.write().free_texture(&id);
     }
 }
 
 /// Make viewer `id` the active one: its comp becomes the active comp.
-pub fn activate(app: &mut EffectcraftApp, ctx: &egui::Context, id: u32) {
+pub fn activate(app: &mut L8App, ctx: &egui::Context, id: u32) {
     if id == app.ui.active_viewer || !open(app, id) {
         return;
     }
@@ -227,7 +219,7 @@ pub fn activate(app: &mut EffectcraftApp, ctx: &egui::Context, id: u32) {
 
 /// A comp was opened (comp.open, a Timeline tab, a precomp double-click): it shows in the active
 /// viewer, unless that one is locked to another comp: then in an unlocked viewer, or a new one.
-pub fn on_open_comp(app: &mut EffectcraftApp, comp: ItemId) {
+pub fn on_open_comp(app: &mut L8App, comp: ItemId) {
     let av = app.ui.active_viewer;
     let shown = app.ui.viewers.get(&av).copied().flatten().filter(|s| app.session.project.comp(ItemId(*s)).is_some());
     if locked(app, av) && shown.is_some_and(|s| s != comp.0) {
@@ -250,7 +242,7 @@ pub fn on_open_comp(app: &mut EffectcraftApp, comp: ItemId) {
 
 /// View ▸ New Viewer: a new viewer of the active comp next to the one in use, which is locked
 /// (so it keeps its comp). Returns the new viewer's id.
-pub fn new_viewer(app: &mut EffectcraftApp) -> u32 {
+pub fn new_viewer(app: &mut L8App) -> u32 {
     let prev = app.ui.active_viewer;
     let active = app.session.active_comp_id().map(|c| c.0);
     app.ui.viewers.insert(prev, active);
@@ -263,7 +255,7 @@ pub fn new_viewer(app: &mut EffectcraftApp) -> u32 {
 }
 
 /// Dock a new viewer panel as a tab next to viewer `near`.
-fn add_viewer(app: &mut EffectcraftApp, near: u32) -> u32 {
+fn add_viewer(app: &mut L8App, near: u32) -> u32 {
     let id = app.ui.viewers.keys().copied().max().unwrap_or(0).saturating_add(1).max(1);
     app.ui.viewers.insert(id, None);
     let p = panel(id);
@@ -274,7 +266,7 @@ fn add_viewer(app: &mut EffectcraftApp, near: u32) -> u32 {
 
 /// A viewer panel was closed: forget it (the Composition panel keeps its slot), and if it was the
 /// active viewer another open one takes over.
-pub fn on_close(app: &mut EffectcraftApp, p: PanelKind) {
+pub fn on_close(app: &mut L8App, p: PanelKind) {
     let Some(id) = id_of(p) else { return };
     let tex = app.passive_tex.remove(&id).map(|(_, t)| t);
     free(app, tex);
@@ -295,7 +287,7 @@ pub fn on_close(app: &mut EffectcraftApp, p: PanelKind) {
 }
 
 /// The tab label of viewer `id` ("Composition Intro").
-pub fn title(app: &EffectcraftApp, id: u32) -> Option<String> {
+pub fn title(app: &L8App, id: u32) -> Option<String> {
     let c = comp_of(app, id)?;
     Some(format!("{} {}", crate::i18n::command_label("window.panel", "Composition"), app.session.project.item(c)?.name))
 }

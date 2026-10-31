@@ -1,15 +1,15 @@
 //! The window title the shared app reports (project name, ` *` while modified), which hosts that
 //! cannot use `ViewportCommand::Title` (the browser tab) read through `window_title`.
 
-use l8engine_engine::Session;
-use l8engine_ui_egui::EffectcraftApp;
 use egui::vec2;
 use egui_kittest::Harness;
+use l8engine_engine::Session;
+use l8engine_ui_egui::L8App;
 use serde_json::json;
 
 #[test]
 fn the_reported_title_follows_the_open_document() {
-    let mut h = Harness::builder().with_size(vec2(800.0, 600.0)).build_eframe(|_| EffectcraftApp::new(Session::default()));
+    let mut h = Harness::builder().with_size(vec2(800.0, 600.0)).build_eframe(|_| L8App::new(Session::default()));
     h.run_steps(3);
     let clean = h.state().window_title().to_owned();
     assert!(clean.starts_with("L8 Engine - ") && !clean.ends_with(" *"), "{clean}");

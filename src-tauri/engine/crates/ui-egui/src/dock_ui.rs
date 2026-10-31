@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use crate::dock::{self, DocAction, DocTab, PanelKind, Workspace, WorkspaceExt as _};
 use crate::icons::{self, Icon};
 use crate::theme::Tokens;
-use crate::{EffectcraftApp, panels};
+use crate::{L8App, panels};
 
 /// The dock area's egui id; `DockArea::hit_rects` and `float_space` read by it.
 pub fn area_id() -> egui::Id {
@@ -95,7 +95,7 @@ fn check_raw_action(action: &Action<PanelKind>) -> Result<(), String> {
 
 /// The docking commands: `window.dockAction {action}`, craft-ui's `window.panel.*` commands,
 /// `ui.dock` and `ui.dock.reset`. `None` for any other id.
-pub(crate) fn route(app: &mut EffectcraftApp, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn route(app: &mut L8App, ctx: &egui::Context, id: &str, params: &Value) -> Option<Result<Value, String>> {
     match id {
         "window.dockAction" => Some((|| {
             let value = params.get("action").cloned().ok_or("missing docking action")?;
@@ -147,7 +147,7 @@ pub(crate) fn route(app: &mut EffectcraftApp, ctx: &egui::Context, id: &str, par
     }
 }
 
-impl EffectcraftApp {
+impl L8App {
     /// A layout action from the dock area or a menu, through the command path the control
     /// channel uses.
     pub(crate) fn dock_command(&mut self, ctx: &egui::Context, action: Action<PanelKind>) -> Result<(), String> {
@@ -526,7 +526,7 @@ impl EffectcraftApp {
     }
 
     /// Keys and dropped files that reach a floating panel's own OS window go to the main
-    /// window's next frame ([`crate::EffectcraftApp::raw_input_hook`]), so its shortcuts and
+    /// window's next frame ([`crate::L8App::raw_input_hook`]), so its shortcuts and
     /// file import handle them. Text is not forwarded, and nothing is while a text field in
     /// the main window has the keyboard.
     fn forward_window_input(&mut self, ctx: &egui::Context, events: Vec<egui::Event>, files: Vec<craft_ui::docking::WindowFiles<PanelKind>>) {
@@ -646,7 +646,7 @@ fn has_lock(panel: PanelKind) -> bool {
 
 /// L8 Engine's side of the dock area for one frame.
 struct EffectContent<'a> {
-    app: &'a mut EffectcraftApp,
+    app: &'a mut L8App,
     tokens: Tokens,
     titles: Vec<(PanelKind, String)>,
     swatches: Vec<(PanelKind, egui::Color32)>,

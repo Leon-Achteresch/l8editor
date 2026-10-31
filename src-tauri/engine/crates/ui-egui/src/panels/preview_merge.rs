@@ -15,7 +15,7 @@ use std::sync::Arc;
 use l8engine_engine::commands::text_edit::active_editor_snapshot;
 use l8engine_engine::project::{Comp, Item, ItemId, ItemKind, Layer, LayerId, Project};
 
-use crate::EffectcraftApp;
+use crate::L8App;
 use crate::panels::layer_styles_dialog::{Checkpoint, restore};
 
 /// The project right after a preview was applied, and the undo depth then.
@@ -32,13 +32,13 @@ impl std::fmt::Debug for Applied {
 }
 
 /// Note the project as the preview that has just been applied left it.
-pub(crate) fn applied(app: &EffectcraftApp) -> Applied {
+pub(crate) fn applied(app: &L8App) -> Applied {
     Applied { project: app.session.project.clone(), undo_len: app.session.history.undo.len() }
 }
 
 /// Put the project back as `checkpoint` has it, minus nothing but the preview: when the project is
 /// still what the preview made (or nothing says what that was) the checkpoint is simply restored.
-pub(crate) fn rollback(app: &mut EffectcraftApp, checkpoint: Checkpoint, applied: Option<&Applied>) {
+pub(crate) fn rollback(app: &mut L8App, checkpoint: Checkpoint, applied: Option<&Applied>) {
     let Some(applied) = applied.filter(|a| !Arc::ptr_eq(&a.project, &app.session.project)) else {
         restore(app, checkpoint);
         return;
@@ -136,18 +136,18 @@ mod tests {
     use l8engine_engine::Session;
     use serde_json::json;
 
-    fn app_with_light() -> (EffectcraftApp, u64) {
+    fn app_with_light() -> (L8App, u64) {
         let mut s = Session::default();
         s.execute("comp.new", json!({"name": "Scene", "width": 320, "height": 180, "duration": 1})).unwrap();
         let light = s.execute("layer.newLight", json!({"kind": "Point"})).unwrap()["layer"].as_u64().unwrap();
-        (EffectcraftApp::new(s), light)
+        (L8App::new(s), light)
     }
 
-    fn name_of(app: &EffectcraftApp, layer: u64) -> String {
+    fn name_of(app: &L8App, layer: u64) -> String {
         app.session.active_comp().unwrap().layer(LayerId(layer)).unwrap().name.clone()
     }
 
-    fn layer_count(app: &EffectcraftApp) -> usize {
+    fn layer_count(app: &L8App) -> usize {
         app.session.active_comp().unwrap().layers.len()
     }
 

@@ -8,7 +8,7 @@ use l8engine_engine::Session;
 
 use crate::startup::Startup;
 use crate::{api, audio, browse, config_file, diskcache, files, frames, persist, storage, worker};
-use l8engine_ui_egui::EffectcraftApp;
+use l8engine_ui_egui::L8App;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 
@@ -21,7 +21,7 @@ extern "C" {
 }
 
 /// Work for the UI thread with access to the app (posted by async tasks: picked files…).
-type Action = Box<dyn FnOnce(&mut EffectcraftApp)>;
+type Action = Box<dyn FnOnce(&mut L8App)>;
 
 static WORKER: AtomicBool = AtomicBool::new(false);
 
@@ -47,7 +47,7 @@ thread_local! {
 }
 
 /// Run `f` on the UI thread at the next frame.
-pub fn post(f: impl FnOnce(&mut EffectcraftApp) + 'static) {
+pub fn post(f: impl FnOnce(&mut L8App) + 'static) {
     ACTIONS.with(|a| a.borrow_mut().push(Box::new(f)));
     repaint();
 }
@@ -62,7 +62,7 @@ pub fn repaint() {
 }
 
 /// Open a project or import media from table paths (picked or dropped files).
-pub(crate) fn open_or_import(app: &mut EffectcraftApp, paths: Vec<String>) {
+pub(crate) fn open_or_import(app: &mut L8App, paths: Vec<String>) {
     let (projects, media): (Vec<String>, Vec<String>) = paths.into_iter().partition(|p| p.to_ascii_lowercase().ends_with(".ecproj"));
     if let Some(p) = projects.last()
         && let Err(e) = app.session.execute("file.open", json!({"path": p}))
@@ -83,7 +83,7 @@ pub(crate) fn open_or_import(app: &mut EffectcraftApp, paths: Vec<String>) {
 
 /// The eframe app: the shared L8 Engine UI plus the browser host's per-frame duties.
 pub struct WebApp {
-    pub app: EffectcraftApp,
+    pub app: L8App,
     /// Keep the session snapshot (off with `?empty`; off with an explicit `"demo"` startup until
     /// the user's own work begins, see `demo_start`).
     pub persist: bool,
@@ -198,7 +198,7 @@ pub fn session() -> Session {
 }
 
 /// Browser file pickers in place of the desktop's file dialogs.
-fn install_hooks(app: &mut EffectcraftApp) {
+fn install_hooks(app: &mut L8App) {
     app.hooks.pick_files = Some(Box::new(|exts: &[&str]| {
         let accept = exts.iter().map(|e| format!(".{e}")).collect::<Vec<_>>().join(",");
         if let Err(e) = files::pick(&accept, true, |paths| post(move |app| open_or_import(app, paths))) {
@@ -261,7 +261,7 @@ pub async fn start(canvas_id: String) -> Result<(), JsValue> {
             canvas,
             eframe::WebOptions::default(),
             Box::new(move |cc| {
-                EffectcraftApp::install_ime_reset_hooks(&cc.egui_ctx);
+                L8App::install_ime_reset_hooks(&cc.egui_ctx);
                 CTX.with(|c| *c.borrow_mut() = Some(cc.egui_ctx.clone()));
                 // The page owns this shared presentation device; worker devices retain their
                 // separate owned-device handlers. No browser error-scope future is blocked on.
@@ -299,7 +299,7 @@ pub async fn start(canvas_id: String) -> Result<(), JsValue> {
                 api::set_info("restored", json!(restored));
                 // The ScriptUI panels open on the last visit open again.
                 let _ = session.execute("window.restoreScriptPanels", json!({}));
-                let mut app = EffectcraftApp::new(session);
+                let mut app = L8App::new(session);
                 app.set_gpu_failure_bridge(gpu_failures);
                 app.ui.start_screen = home;
                 if let Some(r) = recovery.filter(|r| !restored && r.autosave.is_some()) {
