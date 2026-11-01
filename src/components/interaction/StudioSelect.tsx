@@ -5,8 +5,11 @@ import type { StudioSelectProps } from "./types/studio-select";
 const OPTION_PREFIX = "option:";
 
 export function StudioSelect({ options, value, disabled, onValueChange, "aria-label": label }: StudioSelectProps) {
-  return <Select value={`${OPTION_PREFIX}${value}`} disabled={disabled} onValueChange={(next) => onValueChange(next.slice(OPTION_PREFIX.length))}>
-    <SelectTrigger aria-label={label} data-studio-control="field" size="sm"><SelectValue /></SelectTrigger>
+  // These controlled fields have no native form name. Disable the actual
+  // trigger rather than Radix's hidden form proxy: toggling that select also
+  // invalidates every option's :disabled styles in WebKit during editor updates.
+  return <Select value={`${OPTION_PREFIX}${value}`} onValueChange={(next) => { if (!disabled) onValueChange(next.slice(OPTION_PREFIX.length)); }}>
+    <SelectTrigger disabled={disabled} aria-label={label} data-studio-control="field" size="sm"><SelectValue /></SelectTrigger>
     <SelectContent>
       {options.map((option) => {
         const optionValue = String(option.value);

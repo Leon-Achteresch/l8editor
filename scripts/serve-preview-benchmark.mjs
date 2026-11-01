@@ -4,20 +4,44 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve, sep } from "node:path";
+import { execFileSync } from "node:child_process";
+import tailwindcss from "@tailwindcss/vite";
+import { pruneUnusedUiStyles } from "./lib/tailwind-sources.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const directory = await mkdtemp(join(tmpdir(), "l8-preview-benchmark-"));
+const entry = process.argv.includes("--editor") ? "editor-benchmark.html" : "preview-benchmark.html";
+// Rebuild the same UI harness against the specified pre-optimization sources
+// without changing the working tree or other in-progress user edits.
+const baselineRef = process.argv.find((argument) => argument.startsWith("--baseline-ref="))?.slice("--baseline-ref=".length);
+const baselineFiles = new Map(baselineRef ? ["src/editor/hooks/use-editor.ts", "src/editor/hooks/use-property-draft.ts",
+  "src/editor/property-group.tsx", "src/editor/project/lib/project-items.ts", "src/editor/lib/editor-command-actions.ts",
+  "src/features/shell/workspace-search.tsx", "src/components/interaction/StudioSelect.tsx"].map((path) => [
+  join(root, path), execFileSync("git", ["show", `${baselineRef}:${path}`], { cwd: root, encoding: "utf8" }),
+]) : []);
 await build({
   configFile: false, root, base: "/",
-  resolve: { alias: { "@": join(root, "src") } },
-  build: { outDir: directory, emptyOutDir: true, rollupOptions: { input: join(root, "scripts/preview-benchmark.html") } },
+  define: { __L8_BENCHMARK_BASELINE__: JSON.stringify(baselineRef ?? null) },
+  plugins: [
+    { name: "editor-benchmark-baseline", enforce: "pre", load: (id) => baselineFiles.get(id) },
+    ...(!baselineRef && entry === "editor-benchmark.html" ? [pruneUnusedUiStyles(root)] : []),
+    { name: "editor-benchmark-profile", enforce: "pre", transform(code, id) {
+      if (!process.argv.includes("--profile") || id !== join(root, "src/editor/lib/engine.ts")) return;
+      return code.replace('return invoke<unknown>("l8engine_call", { command, params });',
+        'const started = performance.now(); try { return await invoke<unknown>("l8engine_call", { command, params }); } finally { window.dispatchEvent(new CustomEvent("editor-benchmark-ipc", { detail: { command, ms: performance.now() - started } })); }');
+    } },
+    ...(entry === "editor-benchmark.html" ? [tailwindcss()] : []),
+  ],
+  resolve: { alias: { "@": join(root, "src"), ...(process.argv.includes("--profile")
+    ? { "react-dom/client": fileURLToPath(import.meta.resolve("react-dom/profiling")) } : {}) } },
+  build: { outDir: directory, emptyOutDir: true, rollupOptions: { input: join(root, `scripts/${entry}`) } },
 });
 const server = Bun.serve({
   hostname: "127.0.0.1", port: 1422,
   async fetch(request) {
     const pathname = decodeURIComponent(new URL(request.url).pathname);
-    const entry = pathname === "/" || pathname === "/index.html";
-    const path = resolve(directory, `.${entry ? "/scripts/preview-benchmark.html" : pathname}`);
+    const isEntry = pathname === "/" || pathname === "/index.html";
+    const path = resolve(directory, `.${isEntry ? `/scripts/${entry}` : pathname}`);
     if (!path.startsWith(directory + sep)) return new Response(null, { status: 404 });
     const file = Bun.file(path);
     return await file.exists() ? new Response(file) : new Response(null, { status: 404 });

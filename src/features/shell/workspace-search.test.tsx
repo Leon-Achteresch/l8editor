@@ -41,3 +41,13 @@ it("reserves Ctrl+K for composition settings and restores focus when dismissing"
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.activeElement).toBe(trigger);
 });
+
+it("loads current commands when reopening after updates while closed", async () => {
+  const run = vi.fn();
+  const { rerender } = render(<ProjectMenuContext value={[]}><WorkspaceSearch open={false} onOpenChange={vi.fn()} /></ProjectMenuContext>);
+  rerender(<ProjectMenuContext value={[
+    { id: "layer.newText", label: "Neue Textebene", group: "Ebene", onSelect: run },
+  ]}><WorkspaceSearch open onOpenChange={vi.fn()} /></ProjectMenuContext>);
+  await userEvent.click(await screen.findByRole("option", { name: /Neue Textebene/ }));
+  expect(run).toHaveBeenCalledOnce();
+});

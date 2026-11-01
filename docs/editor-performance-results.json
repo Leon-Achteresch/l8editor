@@ -1,0 +1,1708 @@
+{
+  "date": "2026-11-01",
+  "baselineCommit": "f43f4eb18879364b7adc46d215d98429d0b7ce4c",
+  "hardware": {
+    "cpu": "Apple M3",
+    "logicalCpus": 8,
+    "memoryGiB": 16,
+    "os": "macOS 27.0.1",
+    "rayonThreads": 1
+  },
+  "conditions": {
+    "nativeSession": "separate disposable session",
+    "frontend": "frozen production React build, real Editor and AppShell, compiled Tailwind CSS",
+    "authenticationAndRouting": "not included",
+    "displayCallback": "requestAnimationFrame before paint, includes image decode; not physical display latency",
+    "contention": "Final baseline and final light/dark runs had unrelated CPU-intensive work active, roughly 4–6+ logical cores plus other processes. Those jobs were not paused. No own build or test was active in these final runs. Foreign load was uncontrolled; timings are not a universal hardware guarantee."
+  },
+  "fullShell": {
+    "earlierBaseline": {
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": false,
+      "demoOpenMs": 212,
+      "platform": "MacIntel",
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 286,
+          "medianMs": 268,
+          "samples": [
+            185,
+            285,
+            281,
+            277,
+            286,
+            268,
+            268,
+            264,
+            274,
+            260,
+            262,
+            265
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 445,
+          "medianMs": 408,
+          "samples": [
+            408,
+            411,
+            399,
+            418,
+            395,
+            399,
+            389,
+            417,
+            445,
+            429,
+            397,
+            407
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 322,
+          "medianMs": 291,
+          "samples": [
+            314,
+            316,
+            315,
+            299,
+            284,
+            322,
+            282,
+            290,
+            281,
+            291,
+            289,
+            277
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 340,
+          "medianMs": 305,
+          "samples": [
+            340,
+            315,
+            299,
+            314,
+            308,
+            295,
+            292,
+            286,
+            319,
+            284,
+            293,
+            305
+          ]
+        }
+      ],
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "loadedBaseline": {
+      "baselineRef": "f43f4eb18879364b7adc46d215d98429d0b7ce4c",
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": false,
+      "demoOpenMs": 542,
+      "experiments": {
+        "noHasDisabled": false
+      },
+      "platform": "MacIntel",
+      "profiling": false,
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 548,
+          "medianMs": 506,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 21,
+              "updateMs": 327
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 33,
+              "updateMs": 473
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 22,
+              "updateMs": 491
+            },
+            {
+              "decodeMs": 1,
+              "paintMs": 34,
+              "updateMs": 493
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 493
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 463
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 22,
+              "updateMs": 526
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 36,
+              "updateMs": 455
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 21,
+              "updateMs": 464
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 501
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 18,
+              "updateMs": 438
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 36,
+              "updateMs": 462
+            }
+          ],
+          "samples": [
+            350,
+            506,
+            514,
+            528,
+            519,
+            498,
+            548,
+            491,
+            485,
+            536,
+            456,
+            498
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 755,
+          "medianMs": 663,
+          "phases": [
+            {
+              "decodeMs": 34,
+              "paintMs": 5,
+              "updateMs": 716
+            },
+            {
+              "decodeMs": 35,
+              "paintMs": 9,
+              "updateMs": 679
+            },
+            {
+              "decodeMs": 29,
+              "paintMs": 6,
+              "updateMs": 618
+            },
+            {
+              "decodeMs": 27,
+              "paintMs": 9,
+              "updateMs": 575
+            },
+            {
+              "decodeMs": 26,
+              "paintMs": 6,
+              "updateMs": 601
+            },
+            {
+              "decodeMs": 29,
+              "paintMs": 6,
+              "updateMs": 694
+            },
+            {
+              "decodeMs": 39,
+              "paintMs": 9,
+              "updateMs": 609
+            },
+            {
+              "decodeMs": 24,
+              "paintMs": 9,
+              "updateMs": 657
+            },
+            {
+              "decodeMs": 27,
+              "paintMs": 7,
+              "updateMs": 586
+            },
+            {
+              "decodeMs": 26,
+              "paintMs": 9,
+              "updateMs": 636
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 9,
+              "updateMs": 558
+            },
+            {
+              "decodeMs": 35,
+              "paintMs": 9,
+              "updateMs": 619
+            }
+          ],
+          "samples": [
+            755,
+            724,
+            653,
+            611,
+            633,
+            729,
+            658,
+            691,
+            620,
+            671,
+            590,
+            663
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 646,
+          "medianMs": 570,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 31,
+              "updateMs": 610
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 33,
+              "updateMs": 502
+            },
+            {
+              "decodeMs": 1,
+              "paintMs": 30,
+              "updateMs": 503
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 34,
+              "updateMs": 528
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 556
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 30,
+              "updateMs": 544
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 34,
+              "updateMs": 495
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 38,
+              "updateMs": 537
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 31,
+              "updateMs": 549
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 30,
+              "updateMs": 537
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 535
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 33,
+              "updateMs": 528
+            }
+          ],
+          "samples": [
+            646,
+            536,
+            534,
+            563,
+            592,
+            575,
+            530,
+            575,
+            580,
+            567,
+            570,
+            561
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 610,
+          "medianMs": 575,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 42,
+              "updateMs": 567
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 33,
+              "updateMs": 542
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 572
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 31,
+              "updateMs": 537
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 31,
+              "updateMs": 506
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 526
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 33,
+              "updateMs": 551
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 525
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 32,
+              "updateMs": 546
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 36,
+              "updateMs": 542
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 34,
+              "updateMs": 540
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 34,
+              "updateMs": 532
+            }
+          ],
+          "samples": [
+            610,
+            575,
+            607,
+            568,
+            538,
+            561,
+            584,
+            560,
+            578,
+            578,
+            574,
+            566
+          ]
+        }
+      ],
+      "theme": "light",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "finalLight": {
+      "baselineRef": null,
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": false,
+      "demoOpenMs": 302,
+      "experiments": {
+        "noHasDisabled": false
+      },
+      "platform": "MacIntel",
+      "profiling": false,
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 187,
+          "medianMs": 158,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 19,
+              "updateMs": 99
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 32,
+              "updateMs": 140
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 21,
+              "updateMs": 136
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 29,
+              "updateMs": 128
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 20,
+              "updateMs": 129
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 31,
+              "updateMs": 115
+            },
+            {
+              "decodeMs": 1,
+              "paintMs": 15,
+              "updateMs": 96
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 30,
+              "updateMs": 130
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 24,
+              "updateMs": 138
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 34,
+              "updateMs": 139
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 19,
+              "updateMs": 122
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 33,
+              "updateMs": 154
+            }
+          ],
+          "samples": [
+            118,
+            172,
+            158,
+            158,
+            149,
+            146,
+            112,
+            160,
+            162,
+            173,
+            141,
+            187
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 268,
+          "medianMs": 215,
+          "phases": [
+            {
+              "decodeMs": 20,
+              "paintMs": 14,
+              "updateMs": 141
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 5,
+              "updateMs": 162
+            },
+            {
+              "decodeMs": 43,
+              "paintMs": 1,
+              "updateMs": 171
+            },
+            {
+              "decodeMs": 42,
+              "paintMs": 5,
+              "updateMs": 186
+            },
+            {
+              "decodeMs": 18,
+              "paintMs": 9,
+              "updateMs": 240
+            },
+            {
+              "decodeMs": 18,
+              "paintMs": 12,
+              "updateMs": 151
+            },
+            {
+              "decodeMs": 17,
+              "paintMs": 9,
+              "updateMs": 197
+            },
+            {
+              "decodeMs": 27,
+              "paintMs": 7,
+              "updateMs": 163
+            },
+            {
+              "decodeMs": 19,
+              "paintMs": 9,
+              "updateMs": 170
+            },
+            {
+              "decodeMs": 42,
+              "paintMs": 4,
+              "updateMs": 170
+            },
+            {
+              "decodeMs": 18,
+              "paintMs": 9,
+              "updateMs": 220
+            },
+            {
+              "decodeMs": 18,
+              "paintMs": 9,
+              "updateMs": 165
+            }
+          ],
+          "samples": [
+            176,
+            188,
+            215,
+            233,
+            268,
+            182,
+            223,
+            198,
+            198,
+            217,
+            247,
+            193
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 227,
+          "medianMs": 192,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 31,
+              "updateMs": 192
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 182
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 147
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 166
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 156
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 148
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 174
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 24,
+              "updateMs": 181
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 24,
+              "updateMs": 152
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 28,
+              "updateMs": 170
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 24,
+              "updateMs": 136
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 154
+            }
+          ],
+          "samples": [
+            227,
+            218,
+            173,
+            192,
+            182,
+            174,
+            200,
+            205,
+            176,
+            199,
+            161,
+            180
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 214,
+          "medianMs": 180,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 153
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 164
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 30,
+              "updateMs": 183
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 186
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 28,
+              "updateMs": 147
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 24,
+              "updateMs": 142
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 27,
+              "updateMs": 157
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 33,
+              "updateMs": 157
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 151
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 153
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 152
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 24,
+              "updateMs": 142
+            }
+          ],
+          "samples": [
+            180,
+            199,
+            214,
+            212,
+            176,
+            166,
+            184,
+            190,
+            177,
+            179,
+            177,
+            167
+          ]
+        }
+      ],
+      "theme": "light",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "finalDark": {
+      "baselineRef": null,
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": false,
+      "demoOpenMs": 214,
+      "experiments": {
+        "noHasDisabled": false
+      },
+      "platform": "MacIntel",
+      "profiling": false,
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 229,
+          "medianMs": 167,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 21,
+              "updateMs": 157
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 34,
+              "updateMs": 127
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 23,
+              "updateMs": 131
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 33,
+              "updateMs": 195
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 22,
+              "updateMs": 128
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 30,
+              "updateMs": 137
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 22,
+              "updateMs": 151
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 33,
+              "updateMs": 129
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 21,
+              "updateMs": 152
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 32,
+              "updateMs": 119
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 23,
+              "updateMs": 158
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 34,
+              "updateMs": 125
+            }
+          ],
+          "samples": [
+            178,
+            161,
+            155,
+            229,
+            150,
+            167,
+            174,
+            163,
+            173,
+            152,
+            181,
+            159
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 252,
+          "medianMs": 230,
+          "phases": [
+            {
+              "decodeMs": 19,
+              "paintMs": 14,
+              "updateMs": 199
+            },
+            {
+              "decodeMs": 19,
+              "paintMs": 9,
+              "updateMs": 191
+            },
+            {
+              "decodeMs": 18,
+              "paintMs": 9,
+              "updateMs": 169
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 6,
+              "updateMs": 185
+            },
+            {
+              "decodeMs": 18,
+              "paintMs": 10,
+              "updateMs": 169
+            },
+            {
+              "decodeMs": 18,
+              "paintMs": 9,
+              "updateMs": 203
+            },
+            {
+              "decodeMs": 19,
+              "paintMs": 10,
+              "updateMs": 223
+            },
+            {
+              "decodeMs": 31,
+              "paintMs": 6,
+              "updateMs": 194
+            },
+            {
+              "decodeMs": 18,
+              "paintMs": 9,
+              "updateMs": 209
+            },
+            {
+              "decodeMs": 19,
+              "paintMs": 9,
+              "updateMs": 167
+            },
+            {
+              "decodeMs": 18,
+              "paintMs": 9,
+              "updateMs": 170
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 6,
+              "updateMs": 205
+            }
+          ],
+          "samples": [
+            233,
+            220,
+            196,
+            213,
+            197,
+            230,
+            252,
+            231,
+            237,
+            195,
+            198,
+            232
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 286,
+          "medianMs": 231,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 257
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 212
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 27,
+              "updateMs": 167
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 217
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 206
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 165
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 204
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 180
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 27,
+              "updateMs": 169
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 165
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 202
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 234
+            }
+          ],
+          "samples": [
+            286,
+            239,
+            195,
+            243,
+            231,
+            192,
+            231,
+            206,
+            197,
+            191,
+            228,
+            259
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 240,
+          "medianMs": 200,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 28,
+              "updateMs": 207
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 166
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 27,
+              "updateMs": 170
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 27,
+              "updateMs": 179
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 24,
+              "updateMs": 213
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 27,
+              "updateMs": 173
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 190
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 26,
+              "updateMs": 214
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 170
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 27,
+              "updateMs": 166
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 31,
+              "updateMs": 146
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 25,
+              "updateMs": 164
+            }
+          ],
+          "samples": [
+            236,
+            192,
+            197,
+            206,
+            238,
+            200,
+            216,
+            240,
+            195,
+            193,
+            177,
+            189
+          ]
+        }
+      ],
+      "theme": "dark",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    }
+  },
+  "projectRows": {
+    "baseline": {
+      "items": 10000,
+      "baselineRef": "f43f4eb18879364b7adc46d215d98429d0b7ce4c",
+      "samples": [
+        119.899959,
+        117.47787499999998,
+        116.77066599999998,
+        115.748625,
+        115.12841600000002,
+        114.874417,
+        114.96066699999994,
+        114.73512500000004,
+        114.94462499999986,
+        115.49279200000001,
+        114.8873329999999,
+        115.01712499999985
+      ],
+      "medianMs": 115.12841600000002,
+      "maxMs": 119.899959
+    },
+    "optimized": {
+      "items": 10000,
+      "baselineRef": null,
+      "samples": [
+        1.3504579999999997,
+        1.1667500000000004,
+        1.2490420000000002,
+        0.7307079999999999,
+        0.7998329999999996,
+        1.1863339999999987,
+        0.5685000000000002,
+        0.802999999999999,
+        0.449917000000001,
+        0.515708,
+        0.7279999999999998,
+        0.4271250000000002
+      ],
+      "medianMs": 0.7998329999999996,
+      "maxMs": 1.3504579999999997
+    },
+    "scope": "Pure row computation only, not 10,000 rendered DOM rows or thumbnails."
+  },
+  "experiments": {
+    "pngFilters": [
+      {
+        "side": 640,
+        "filter": "Adaptive",
+        "medianMs": 8.2,
+        "maxMs": 8.313,
+        "bytes": 118388
+      },
+      {
+        "side": 640,
+        "filter": "NoFilter",
+        "medianMs": 18.286,
+        "maxMs": 18.473,
+        "bytes": 922098
+      },
+      {
+        "side": 640,
+        "filter": "Sub",
+        "medianMs": 8.41,
+        "maxMs": 8.588,
+        "bytes": 170984
+      },
+      {
+        "side": 640,
+        "filter": "Up",
+        "medianMs": 6.576,
+        "maxMs": 6.754,
+        "bytes": 123738
+      },
+      {
+        "side": 960,
+        "filter": "Adaptive",
+        "medianMs": 15.263,
+        "maxMs": 15.279,
+        "bytes": 199981
+      },
+      {
+        "side": 960,
+        "filter": "NoFilter",
+        "medianMs": 41.225,
+        "maxMs": 42.038,
+        "bytes": 2074363
+      },
+      {
+        "side": 960,
+        "filter": "Sub",
+        "medianMs": 14.85,
+        "maxMs": 14.99,
+        "bytes": 294121
+      },
+      {
+        "side": 960,
+        "filter": "Up",
+        "medianMs": 11.599,
+        "maxMs": 11.624,
+        "bytes": 209141
+      },
+      {
+        "side": 1920,
+        "filter": "Adaptive",
+        "medianMs": 46.429,
+        "maxMs": 47.652,
+        "bytes": 473851
+      },
+      {
+        "side": 1920,
+        "filter": "NoFilter",
+        "medianMs": 166.268,
+        "maxMs": 166.801,
+        "bytes": 8296178
+      },
+      {
+        "side": 1920,
+        "filter": "Sub",
+        "medianMs": 39.762,
+        "maxMs": 39.884,
+        "bytes": 713488
+      },
+      {
+        "side": 1920,
+        "filter": "Up",
+        "medianMs": 32.481,
+        "maxMs": 33.256,
+        "bytes": 497359
+      }
+    ],
+    "pngProductChange": "Fixed Up filter was tried and reverted: no reliable full UI advantage. NoFilter was slower and much larger. Existing Adaptive PNG path retained.",
+    "noHasDisabledDiagnostic": {
+      "result": {
+        "budgetMetric": "inputToNextPaintIncludingImageDecode",
+        "budgetMs": 100,
+        "budgetPassed": false,
+        "demoOpenMs": 135,
+        "platform": "MacIntel",
+        "results": [
+          {
+            "interaction": "selection",
+            "maxMs": 102,
+            "medianMs": 93,
+            "phases": [
+              {
+                "decodeMs": 0,
+                "paintMs": 23,
+                "updateMs": 55
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 20,
+                "updateMs": 81
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 14,
+                "updateMs": 86
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 21,
+                "updateMs": 72
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 16,
+                "updateMs": 80
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 22,
+                "updateMs": 71
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 11,
+                "updateMs": 63
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 18,
+                "updateMs": 60
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 14,
+                "updateMs": 80
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 20,
+                "updateMs": 61
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 10,
+                "updateMs": 59
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 18,
+                "updateMs": 56
+              }
+            ],
+            "samples": [
+              78,
+              102,
+              100,
+              93,
+              96,
+              93,
+              75,
+              78,
+              94,
+              81,
+              69,
+              74
+            ]
+          },
+          {
+            "interaction": "nextFrame",
+            "maxMs": 115,
+            "medianMs": 103,
+            "phases": [
+              {
+                "decodeMs": 17,
+                "paintMs": 4,
+                "updateMs": 82
+              },
+              {
+                "decodeMs": 28,
+                "paintMs": 4,
+                "updateMs": 74
+              },
+              {
+                "decodeMs": 25,
+                "paintMs": 5,
+                "updateMs": 68
+              },
+              {
+                "decodeMs": 27,
+                "paintMs": 3,
+                "updateMs": 70
+              },
+              {
+                "decodeMs": 38,
+                "paintMs": 5,
+                "updateMs": 72
+              },
+              {
+                "decodeMs": 24,
+                "paintMs": 3,
+                "updateMs": 78
+              },
+              {
+                "decodeMs": 24,
+                "paintMs": 4,
+                "updateMs": 76
+              },
+              {
+                "decodeMs": 24,
+                "paintMs": 3,
+                "updateMs": 62
+              },
+              {
+                "decodeMs": 23,
+                "paintMs": 3,
+                "updateMs": 74
+              },
+              {
+                "decodeMs": 16,
+                "paintMs": 2,
+                "updateMs": 75
+              },
+              {
+                "decodeMs": 23,
+                "paintMs": 4,
+                "updateMs": 64
+              },
+              {
+                "decodeMs": 23,
+                "paintMs": 4,
+                "updateMs": 86
+              }
+            ],
+            "samples": [
+              103,
+              106,
+              98,
+              100,
+              115,
+              105,
+              104,
+              89,
+              100,
+              93,
+              91,
+              113
+            ]
+          },
+          {
+            "interaction": "layerTiming",
+            "maxMs": 110,
+            "medianMs": 86,
+            "phases": [
+              {
+                "decodeMs": 0,
+                "paintMs": 16,
+                "updateMs": 86
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 16,
+                "updateMs": 66
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 17,
+                "updateMs": 64
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 16,
+                "updateMs": 76
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 17,
+                "updateMs": 88
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 20,
+                "updateMs": 66
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 16,
+                "updateMs": 94
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 20,
+                "updateMs": 64
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 14,
+                "updateMs": 88
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 13,
+                "updateMs": 59
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 14,
+                "updateMs": 56
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 14,
+                "updateMs": 55
+              }
+            ],
+            "samples": [
+              104,
+              82,
+              81,
+              92,
+              105,
+              86,
+              110,
+              85,
+              102,
+              72,
+              70,
+              70
+            ]
+          },
+          {
+            "interaction": "undo",
+            "maxMs": 103,
+            "medianMs": 87,
+            "phases": [
+              {
+                "decodeMs": 0,
+                "paintMs": 20,
+                "updateMs": 73
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 15,
+                "updateMs": 58
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 17,
+                "updateMs": 67
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 16,
+                "updateMs": 71
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 16,
+                "updateMs": 70
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 18,
+                "updateMs": 70
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 16,
+                "updateMs": 73
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 18,
+                "updateMs": 69
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 16,
+                "updateMs": 70
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 14,
+                "updateMs": 88
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 15,
+                "updateMs": 56
+              },
+              {
+                "decodeMs": 0,
+                "paintMs": 20,
+                "updateMs": 61
+              }
+            ],
+            "samples": [
+              93,
+              73,
+              84,
+              87,
+              86,
+              88,
+              89,
+              87,
+              86,
+              103,
+              72,
+              81
+            ]
+          }
+        ],
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+      },
+      "validProductBudgetEvidence": false
+    },
+    "earlyIncompleteHarness": {
+      "result": {
+        "budgetMetric": "inputToNextPaintIncludingImageDecode",
+        "budgetMs": 100,
+        "budgetPassed": true,
+        "demoOpenMs": 132,
+        "platform": "MacIntel",
+        "results": [
+          {
+            "interaction": "selection",
+            "maxMs": 87,
+            "medianMs": 64,
+            "samples": [
+              51,
+              87,
+              64,
+              72,
+              55,
+              62,
+              64,
+              67,
+              62,
+              71,
+              62,
+              68
+            ]
+          },
+          {
+            "interaction": "nextFrame",
+            "maxMs": 85,
+            "medianMs": 83,
+            "samples": [
+              78,
+              83,
+              84,
+              83,
+              83,
+              74,
+              76,
+              85,
+              82,
+              83,
+              84,
+              83
+            ]
+          },
+          {
+            "interaction": "layerTiming",
+            "maxMs": 73,
+            "medianMs": 66,
+            "samples": [
+              72,
+              69,
+              65,
+              62,
+              66,
+              68,
+              68,
+              63,
+              66,
+              73,
+              62,
+              64
+            ]
+          },
+          {
+            "interaction": "undo",
+            "maxMs": 73,
+            "medianMs": 66,
+            "samples": [
+              64,
+              73,
+              63,
+              66,
+              67,
+              68,
+              69,
+              64,
+              66,
+              66,
+              68,
+              65
+            ]
+          }
+        ],
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+      },
+      "validFullApplicationEvidence": false,
+      "reason": "No AppShell and incomplete Tailwind compilation. Explicitly superseded by full-shell runs."
+    }
+  },
+  "validation": {
+    "frontendTests": {
+      "files": 94,
+      "passed": 417
+    },
+    "rustTests": {
+      "passed": 44,
+      "ignored": 5
+    },
+    "typecheck": "passed",
+    "build": "passed; existing >500 kB chunk warning remains",
+    "nativeExampleBuild": "passed",
+    "visualReview": "Baseline and optimized light screenshots compared; optimized dark screenshot inspected. Native session, 1440x960 window. Existing timeline parent-control overflow is also present in baseline.",
+    "notTested": [
+      "Windows/Linux",
+      "physical low-end hardware",
+      "arbitrary large media projects",
+      "sign-in/network",
+      "whole application startup",
+      "full-HD playback performance rerun (pipeline unchanged)"
+    ]
+  },
+  "budgetConclusion": "100 ms is not met across the full application. The final full-shell runs under CPU contention exceed the budget; the failing budget check is preserved."
+}

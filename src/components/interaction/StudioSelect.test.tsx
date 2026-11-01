@@ -29,3 +29,14 @@ it("disables the trigger without submitting its form", async () => {
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(submit).not.toHaveBeenCalled();
 });
+
+it("blocks selection when a field becomes disabled with its menu already open", async () => {
+  const user = userEvent.setup();
+  const change = vi.fn();
+  const { rerender } = render(<form><StudioSelect aria-label="Ebene" value="" options={options} onValueChange={change} /></form>);
+  await user.click(screen.getByRole("combobox"));
+  expect(screen.getByRole("listbox")).toBeTruthy();
+  rerender(<form><StudioSelect aria-label="Ebene" value="" options={options} disabled onValueChange={change} /></form>);
+  await user.click(screen.getByRole("option", { name: "Ebene" }));
+  expect(change).not.toHaveBeenCalled();
+});

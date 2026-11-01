@@ -5,6 +5,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
 import { z } from "zod";
+import { pruneUnusedUiStyles } from "./scripts/lib/tailwind-sources.mjs";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
@@ -19,6 +20,7 @@ export default defineConfig(({ command, mode }) => {
   plugins: [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
+    pruneUnusedUiStyles(fileURLToPath(new URL(".", import.meta.url))),
     tailwindcss(),
   ],
   resolve: {
