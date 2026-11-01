@@ -3,31 +3,171 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { EffectsPanel } from "./effects-panel";
-import type { PropertyContext } from "./types/properties";
+import { engineCall } from "./lib/engine";
+import type { EffectsPanelProps, PropertyContext, PropertyGroup } from "./types/properties";
+
+vi.mock("./lib/engine", () => ({ engineCall: vi.fn() }));
 
 const context: PropertyContext = { comp: 1, layer: 2, time: 0, frameRate: 30, duration: 5, start: 0, stretch: 100, busy: false, execute: async () => true };
+const tree: PropertyGroup = { path: "", name: "Layer", uid: 0, children: [{ path: "transform/opacity", name: "Opacity", uid: 1, type: "scalar", value: 75, keys: [] }] };
 
-it("filters the effect registry and applies an effect to the explicit selected layer", async () => {
-  const user = userEvent.setup();
-  const client = new QueryClient();
+function renderLibrary(props: Partial<EffectsPanelProps> = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(["engine", "effects"], [
     { id: "ec.blur.gaussian", name: "Gaussian Blur", category: "Blur" },
     { id: "ec.color.tint", name: "Tint", category: "Color" },
   ]);
+  client.setQueryData(["engine", "builtinPresets"], [
+    { id: "wipeInFromLeft", name: "Wipe In from Left", category: "Transitions", description: "A soft edge reveals the layer." },
+    { id: "drift", name: "Drift", category: "Behaviors", description: "Gentle movement." },
+  ]);
+  return { client, ...render(<QueryClientProvider client={client}><EffectsPanel context={context} tree={tree} {...props} /></QueryClientProvider>) };
+}
+
+it("searches the registry, previews the selection and applies to the explicit layer", async () => {
+  const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
-  render(<QueryClientProvider client={client}><EffectsPanel context={{ ...context, execute }} /></QueryClientProvider>);
-  await user.type(screen.getByRole("textbox", { name: "Effekte suchen" }), "blur");
-  expect(screen.queryByRole("option", { name: "Tint · Color" })).toBeNull();
-  expect(screen.getByRole("combobox", { name: "Effekt auswählen" })).toHaveProperty("textContent", "Effekt auswählen");
-  expect(screen.getByRole("button", { name: "Effekt anwenden" }).hasAttribute("disabled")).toBe(true);
-  await user.click(screen.getByRole("combobox", { name: "Effekt auswählen" }));
-  expect(screen.queryByRole("option", { name: "Tint · Color" })).toBeNull();
-  await user.click(screen.getByRole("option", { name: "Gaussian Blur · Blur" }));
+  const onShowProperties = vi.fn();
+  renderLibrary({ context: { ...context, execute }, onShowProperties });
+  await user.type(screen.getByRole("textbox", { name: "Effekte und Animationen suchen" }), "gaussian blur");
+  expect(screen.queryByRole("button", { name: "Tint" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Effekt anwenden" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Gaussian Blur" }));
+  expect(execute).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Effekt anwenden" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("effect.apply", { comp: 1, layers: [2], effect: "ec.blur.gaussian" });
-  await user.clear(screen.getByRole("textbox", { name: "Effekte suchen" }));
-  await user.type(screen.getByRole("textbox", { name: "Effekte suchen" }), "not-found");
-  expect(screen.getByText("Keine passenden Effekte.")).toBeTruthy();
+  expect(await screen.findByRole("status")).toHaveProperty("textContent", expect.stringContaining("Gaussian Blur hinzugefügt"));
+  await user.click(screen.getByRole("button", { name: "Parameter bearbeiten" }));
+  expect(onShowProperties).toHaveBeenCalledOnce();
+  await user.type(screen.getByRole("textbox", { name: "Effekte und Animationen suchen" }), "not-found");
+  expect(screen.getByText("Keine passenden Effekte oder Vorlagen.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Effekt anwenden" })).toBeNull();
+});
+
+it("filters categories and resets filters from the empty state", async () => {
+  const user = userEvent.setup();
+  renderLibrary();
+  await user.click(screen.getByRole("combobox", { name: "Kategorie" }));
+  await user.click(screen.getByRole("option", { name: "Color" }));
+  expect(screen.queryByRole("button", { name: "Gaussian Blur" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Tint" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Favoriten" }));
+  expect(screen.getByText("Noch keine passenden Favoriten.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Alle anzeigen" }));
+  expect(screen.getByRole("button", { name: "Gaussian Blur" })).toBeTruthy();
+});
+
+it("remembers favorites across remounts without applying them", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  const first = renderLibrary({ context: { ...context, execute } });
+  await user.click(screen.getByRole("button", { name: "Tint merken" }));
+  first.unmount();
+  renderLibrary({ context: { ...context, execute } });
+  await user.click(screen.getByRole("button", { name: "Favoriten" }));
+  expect(screen.getByRole("button", { name: "Tint" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Gaussian Blur" })).toBeNull();
+  expect(execute).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Tint aus Favoriten entfernen" }));
+  expect(screen.getByText("Noch keine passenden Favoriten.")).toBeTruthy();
+});
+
+it("applies by double-click and records only successful applications in recency order", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  renderLibrary({ context: { ...context, execute } });
+  await user.dblClick(screen.getByRole("button", { name: "Tint" }));
+  await user.dblClick(screen.getByRole("button", { name: "Gaussian Blur" }));
+  expect(execute).toHaveBeenCalledTimes(2);
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Gaussian Blur konnte nicht angewendet werden.");
+  await user.click(screen.getByRole("button", { name: "Zuletzt" }));
+  expect(screen.queryByRole("button", { name: "Gaussian Blur" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Tint" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Alle" }));
+  await user.dblClick(screen.getByRole("button", { name: "Gaussian Blur" }));
+  await user.click(screen.getByRole("button", { name: "Zuletzt" }));
+  expect(screen.getAllByRole("button", { name: /^(Tint|Gaussian Blur)$/ }).map((button) => button.textContent)).toEqual(["Gaussian BlurBlur", "TintColor"]);
+});
+
+it("browses without a target layer and blocks application while busy", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  const first = renderLibrary({ context: null });
+  await user.click(screen.getByRole("button", { name: "Tint" }));
   expect(screen.getByRole("button", { name: "Effekt anwenden" }).hasAttribute("disabled")).toBe(true);
-  client.clear();
+  first.unmount();
+  renderLibrary({ context: { ...context, busy: true, execute } });
+  await user.dblClick(screen.getByRole("button", { name: "Tint" }));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("exposes the engine's builtin animation presets with descriptions and explicit targets", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  renderLibrary({ context: { ...context, execute } });
+  await user.click(screen.getByRole("button", { name: "Animationen" }));
+  expect(screen.getByRole("region", { name: "Animationsvorlagen" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Wipe In from Left" }));
+  expect(screen.getByText("A soft edge reveals the layer.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Vorlage anwenden" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("anim.applyBuiltinPreset", { comp: 1, layers: [2], preset: "wipeInFromLeft" });
+});
+
+it("protects existing transform animation from builtin presets", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  const animated: PropertyGroup = { ...tree, children: [{ path: "transform/opacity", name: "Opacity", uid: 1, type: "scalar", value: 75, expression: "time * 10", keys: [] }] };
+  renderLibrary({ context: { ...context, execute }, tree: animated });
+  await user.click(screen.getByRole("button", { name: "Animationen" }));
+  await user.dblClick(screen.getByRole("button", { name: "Drift" }));
+  expect(screen.getByRole("alert")).toHaveProperty("textContent", expect.stringContaining("Vorhandene Keyframes"));
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("recovers from malformed stored preferences", async () => {
+  localStorage.setItem("l8editor:effect-library", '{"favorites":42}');
+  const user = userEvent.setup();
+  renderLibrary();
+  await user.click(screen.getByRole("button", { name: "Favoriten" }));
+  expect(screen.getByText("Noch keine passenden Favoriten.")).toBeTruthy();
+});
+
+it("shows a registry error and retries loading", async () => {
+  const user = userEvent.setup();
+  vi.mocked(engineCall).mockRejectedValueOnce(new Error("Bibliothek nicht erreichbar.")).mockResolvedValueOnce([{ id: "ec.color.tint", name: "Tint", category: "Color" }]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><EffectsPanel context={context} /></QueryClientProvider>);
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringContaining("Bibliothek nicht erreichbar."));
+  await user.click(screen.getByRole("button", { name: "Erneut laden" }));
+  expect(await screen.findByRole("button", { name: "Tint" })).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("prevents duplicate application while a command is pending", async () => {
+  const user = userEvent.setup();
+  let complete: (value: boolean) => void = () => {};
+  const execute = vi.fn(() => new Promise<boolean>((resolve) => { complete = resolve; }));
+  renderLibrary({ context: { ...context, execute } });
+  await user.dblClick(screen.getByRole("button", { name: "Tint" }));
+  expect(screen.getByRole("button", { name: "Wird angewendet …" }).hasAttribute("disabled")).toBe(true);
+  await user.dblClick(screen.getByRole("button", { name: "Tint" }));
+  expect(execute).toHaveBeenCalledOnce();
+  complete(true);
+  expect(await screen.findByRole("status")).toHaveProperty("textContent", expect.stringContaining("Tint hinzugefügt"));
+});
+
+it("keeps the searched preset when the selected layer changes and clears old feedback", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const view = renderLibrary({ context: { ...context, execute } });
+  await user.click(screen.getByRole("button", { name: "Animationen" }));
+  await user.type(screen.getByRole("textbox", { name: "Effekte und Animationen suchen" }), "wipe");
+  await user.dblClick(screen.getByRole("button", { name: "Wipe In from Left" }));
+  expect(await screen.findByRole("status")).toBeTruthy();
+  view.rerender(<QueryClientProvider client={view.client}><EffectsPanel context={{ ...context, layer: 3, execute }} tree={tree} /></QueryClientProvider>);
+  expect(screen.getByRole("textbox", { name: "Effekte und Animationen suchen" })).toHaveProperty("value", "wipe");
+  expect(screen.getByRole("button", { name: "Animationen" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("status")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Vorlage anwenden" }));
+  expect(execute).toHaveBeenLastCalledWith("anim.applyBuiltinPreset", { comp: 1, layers: [3], preset: "wipeInFromLeft" });
 });

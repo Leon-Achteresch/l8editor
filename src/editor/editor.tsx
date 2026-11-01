@@ -157,6 +157,7 @@ export function Editor() {
         <aside className="editor-inspector-column">
           <CompositionSettingsPanel comp={comp ?? null} busy={busy} execute={execute} />
           <Inspector
+            libraryTree={snapshot?.layer?.properties ?? null}
             tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)}
             context={propertyContext}
             name={selectedLayer?.name}

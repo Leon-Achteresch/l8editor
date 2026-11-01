@@ -1,0 +1,39 @@
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import type { LibraryPreferences } from "../types/effect-library";
+
+const STORAGE_KEY = "l8editor:effect-library";
+const RECENT_LIMIT = 12;
+const preferencesSchema = z.object({ favorites: z.array(z.string()).max(2000), recent: z.array(z.string()).max(RECENT_LIMIT) });
+const EMPTY_PREFERENCES: LibraryPreferences = { favorites: [], recent: [] };
+
+function readPreferences(): LibraryPreferences {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return EMPTY_PREFERENCES;
+    const parsed = preferencesSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : EMPTY_PREFERENCES;
+  } catch {
+    return EMPTY_PREFERENCES;
+  }
+}
+
+export function useLibraryPreferences() {
+  const [preferences, setPreferences] = useState(readPreferences);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+      setStorageError(null);
+    } catch {
+      setStorageError("Favoriten und Verlauf können gerade nicht gespeichert werden.");
+    }
+  }, [preferences]);
+  function toggleFavorite(key: string) {
+    setPreferences((current) => ({ ...current, favorites: current.favorites.includes(key) ? current.favorites.filter((item) => item !== key) : [...current.favorites, key] }));
+  }
+  function remember(key: string) {
+    setPreferences((current) => ({ ...current, recent: [key, ...current.recent.filter((item) => item !== key)].slice(0, RECENT_LIMIT) }));
+  }
+  return { preferences, toggleFavorite, remember, storageError };
+}

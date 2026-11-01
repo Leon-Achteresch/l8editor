@@ -1,28 +1,54 @@
-import { MotionInput } from "@/components/interaction/MotionInput";
-import { StudioSelect } from "@/components/interaction/StudioSelect";
+import { Clock3, Search, SlidersHorizontal, Sparkles, Star, WandSparkles } from "lucide-react";
 import { m } from "motion/react";
-import { useMotionFeedback } from "@/hooks/use-motion-feedback";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { effectsQueryOptions } from "./lib/effects";
+import { StudioSelect } from "@/components/interaction/StudioSelect";
+import { SharedTooltipProvider } from "@/components/interaction/SharedTooltipProvider";
+import { useMotionFeedback } from "@/hooks/use-motion-feedback";
+import { MotionPresets } from "./animation/MotionPresets";
+import { LibraryRow } from "./effects/LibraryRow";
+import { LibraryDetail } from "./effects/LibraryDetail";
+import { useEffectLibrary } from "./effects/hooks/use-effect-library";
+import { useLibraryApply } from "./effects/hooks/use-library-apply";
 import type { EffectsPanelProps } from "./types/properties";
+import "./effects/effect-library.css";
 
-export function EffectsPanel({ context }: EffectsPanelProps) {
+export function EffectsPanel({ context, tree = null, name, onShowProperties }: EffectsPanelProps) {
   const { reveal } = useMotionFeedback();
-  const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState("");
-  const effects = useQuery({ ...effectsQueryOptions, enabled: context !== null });
-  const visible = effects.data?.filter((effect) => `${effect.name} ${effect.category} ${effect.id}`.toLowerCase().includes(filter.toLowerCase())) ?? [];
-  const selection = visible.find((effect) => effect.id === selected);
-  return <m.section {...reveal} className="effects-panel" aria-label="Effektbibliothek">
-    {!context ? <p className="muted">Wähle zuerst eine Ebene.</p> : <>
-      <MotionInput aria-label="Effekte suchen" placeholder="Effekt oder Kategorie suchen" value={filter} onChange={(event) => setFilter(event.target.value)} />
-      {effects.isLoading && <p role="status">Effekte werden geladen …</p>}
-      {effects.isError && <p role="alert">{effects.error.message}<Button variant="secondary" onClick={() => { void effects.refetch(); }}>Erneut laden</Button></p>}
-      {!effects.isLoading && !effects.isError && !visible.length && <p>Keine passenden Effekte.</p>}
-      {visible.length > 0 && <StudioSelect aria-label="Effekt auswählen" value={selection?.id ?? ""} onValueChange={(value) => setSelected(value)} options={[({ value: "", label: <>Effekt auswählen</>, disabled: true }), ...visible.map((effect) => ({ value: effect.id, label: <>{effect.name} · {effect.category}</> }))]} />}
-      <Button variant="secondary" disabled={context.busy || !selection} onClick={() => { void context.execute("effect.apply", { comp: context.comp, layers: [context.layer], effect: selected }); }}>Effekt anwenden</Button>
-    </>}
+  const library = useEffectLibrary();
+  const { apply, pending, message, error } = useLibraryApply({ context, tree, onApplied: library.remember });
+  const quickMotion = library.kind === "preset" && !library.search.trim() && !library.category && library.collection === "all";
+  return <m.section {...reveal} className="effects-panel effect-library" aria-label="Effektbibliothek">
+    <header className="effect-library-heading"><span>Bibliothek</span><small>{name ?? "Effekte & Bewegung"}</small></header>
+    <div className="effect-library-kinds" role="group" aria-label="Bibliotheksbereich">
+      <Button variant={library.kind === "effect" ? "secondary" : "ghost"} size="sm" aria-pressed={library.kind === "effect"} onClick={() => library.changeKind("effect")}><Sparkles size={13} aria-hidden="true" />Effekte</Button>
+      <Button variant={library.kind === "preset" ? "secondary" : "ghost"} size="sm" aria-pressed={library.kind === "preset"} onClick={() => library.changeKind("preset")}><WandSparkles size={13} aria-hidden="true" />Animationen</Button>
+    </div>
+    <label className="effect-library-search"><Search size={13} aria-hidden="true" /><Input data-studio-control="field" aria-label="Effekte und Animationen suchen" placeholder="Suchen …" value={library.search} onChange={(event) => library.setSearch(event.target.value)} /></label>
+    <div className="effect-library-collections" role="group" aria-label="Bibliothek filtern">
+      <Button size="xs" variant={library.collection === "all" ? "secondary" : "ghost"} aria-pressed={library.collection === "all"} onClick={() => library.setCollection("all")}>Alle</Button>
+      <Button size="xs" variant={library.collection === "favorites" ? "secondary" : "ghost"} aria-pressed={library.collection === "favorites"} onClick={() => library.setCollection("favorites")}><Star size={12} aria-hidden="true" />Favoriten</Button>
+      <Button size="xs" variant={library.collection === "recent" ? "secondary" : "ghost"} aria-pressed={library.collection === "recent"} onClick={() => library.setCollection("recent")}><Clock3 size={12} aria-hidden="true" />Zuletzt</Button>
+    </div>
+    <StudioSelect aria-label="Kategorie" value={library.category} onValueChange={library.setCategory} options={[{ value: "", label: "Alle Kategorien" }, ...library.categories.map((category) => ({ value: category, label: category }))]} />
+    {quickMotion && context && tree && <MotionPresets key={`${context.comp}:${context.layer}`} context={context} tree={tree} />}
+    <div className="effect-library-results">
+      <header><span>{library.kind === "effect" ? "Effekte" : "Vorlagen"}</span><small>{library.visible.length}</small></header>
+      {library.query.isLoading && <p role="status">Bibliothek wird geladen …</p>}
+      {library.query.isError && <div role="alert" className="effect-library-empty"><p>{library.query.error.message}</p><Button variant="outline" size="sm" onClick={() => void library.query.refetch()}>Erneut laden</Button></div>}
+      {!library.query.isLoading && !library.query.isError && !library.visible.length && <div className="effect-library-empty"><Search size={20} aria-hidden="true" /><p>{library.collection === "favorites" ? "Noch keine passenden Favoriten." : library.collection === "recent" ? "Noch keine passenden Anwendungen." : "Keine passenden Effekte oder Vorlagen."}</p><Button variant="ghost" size="sm" onClick={library.resetFilters}>Alle anzeigen</Button></div>}
+      <SharedTooltipProvider><ul aria-label={library.kind === "effect" ? "Effekte" : "Animationsbibliothek"}>
+        {library.visible.map((entry) => <LibraryRow key={entry.key} entry={entry} selected={library.selection?.key === entry.key}
+          favorite={library.preferences.favorites.includes(entry.key)} disabled={!context || context.busy || pending}
+          onSelect={() => library.setSelected(entry.key)} onApply={() => void apply(entry)} onFavorite={() => library.toggleFavorite(entry.key)} />)}
+      </ul></SharedTooltipProvider>
+    </div>
+    <div className="effect-library-footer" data-selected={Boolean(library.selection)}>
+      {library.selection ? <LibraryDetail entry={library.selection} context={context} pending={pending} onApply={() => { if (library.selection) void apply(library.selection); }} />
+        : <p className="effect-library-hint">{context ? "Auswählen zum Entdecken. Doppelklick zum Anwenden." : "Bibliothek entdecken. Zum Anwenden eine Ebene wählen."}</p>}
+      {message && <div className="effect-library-feedback"><p role="status">{message}</p>{onShowProperties && <Button variant="ghost" size="sm" onClick={onShowProperties}><SlidersHorizontal size={13} aria-hidden="true" />Parameter bearbeiten</Button>}</div>}
+      {error && <p role="alert" className="effect-library-error">{error}</p>}
+      {library.storageError && <p role="alert" className="effect-library-error">{library.storageError}</p>}
+    </div>
   </m.section>;
 }
