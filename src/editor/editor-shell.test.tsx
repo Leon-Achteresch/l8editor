@@ -52,3 +52,13 @@ it("shows editing tabs without a technical command console", () => {
   expect(screen.queryByText("Letzte Antwort")).toBeNull();
   expect(screen.queryByText(/Engine (verbunden|offline|nicht verbunden)/)).toBeNull();
 });
+
+it("places playback in the viewer and composition settings in the inspector column", () => {
+  renderEditor();
+  const viewer = screen.getByRole("region", { name: "Kompositionsvorschau" });
+  expect(within(viewer).getByRole("toolbar", { name: "Wiedergabe und Vorschau" })).toBeTruthy();
+  expect(within(viewer).getByRole("button", { name: "Vorschauoptionen" })).toBeTruthy();
+  const settings = screen.getByRole("region", { name: "Kompositionseinstellungen" });
+  expect(within(settings).queryByRole("toolbar")).toBeNull();
+  expect(viewer.contains(settings)).toBe(false);
+});

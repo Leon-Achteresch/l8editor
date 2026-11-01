@@ -1,0 +1,41 @@
+import { z } from "zod";
+import type { CompositionSettingsDraft, CompositionSettingsFormProps } from "../types/composition-settings";
+
+export const COMPOSITION_SETTING_FIELDS = ["name", "width", "height", "frameRate", "duration"] as const;
+
+export const COMPOSITION_FORMATS = [
+  { value: "hd", label: "16:9 · HD", width: 1280, height: 720 },
+  { value: "full-hd", label: "16:9 · Full HD", width: 1920, height: 1080 },
+  { value: "4k", label: "16:9 · 4K", width: 3840, height: 2160 },
+  { value: "vertical", label: "9:16 · Hochformat", width: 1080, height: 1920 },
+  { value: "square", label: "1:1 · Quadrat", width: 1080, height: 1080 },
+  { value: "portrait", label: "4:5 · Portrait", width: 1080, height: 1350 },
+];
+
+// Match the native composition limits; invalid sizes must not be silently clamped.
+const dimension = z.number().int().min(4).max(30_000);
+const settingsSchema = z.object({
+  name: z.string().trim().min(1),
+  width: dimension,
+  height: dimension,
+  frameRate: z.number().min(0.001).max(1000),
+  duration: z.number().positive(),
+}).refine((value) => value.duration * value.frameRate >= 1 - 1e-7, "Mindestens ein Frame erforderlich.");
+
+export function compositionSettingsDraft(comp: CompositionSettingsFormProps["comp"]): CompositionSettingsDraft {
+  return { name: comp.name, width: String(comp.width), height: String(comp.height),
+    frameRate: String(Number(comp.frameRate.toFixed(3))), duration: String(Number(comp.duration.toFixed(6))) };
+}
+
+export function compositionSettingsChanges(draft: CompositionSettingsDraft, comp: CompositionSettingsFormProps["comp"]) {
+  const initial = compositionSettingsDraft(comp);
+  const parsed = settingsSchema.safeParse({ name: draft.name, width: Number(draft.width), height: Number(draft.height),
+    frameRate: draft.frameRate === initial.frameRate ? comp.frameRate : Number(draft.frameRate),
+    duration: draft.duration === initial.duration ? comp.duration : Number(draft.duration) });
+  if (!parsed.success) throw new Error("Name und Werte prüfen: 4–30.000 px, 0,001–1.000 fps, mindestens ein Frame.");
+  const changes: Record<string, unknown> = {};
+  for (const field of COMPOSITION_SETTING_FIELDS) {
+    if (draft[field] !== initial[field]) changes[field] = parsed.data[field];
+  }
+  return changes;
+}

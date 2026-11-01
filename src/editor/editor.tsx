@@ -1,25 +1,21 @@
 import { ExportDialog } from "./export/ExportDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 
-import { Play, Square } from "lucide-react";
-import { IconButton } from "@/components/interaction/IconButton";
 import { CommandPalette } from "@/components/motion/command-palette";
-
-import { PlaybackTime } from "./playback/PlaybackTime";
 
 import { filterProperties } from "./lib/filter-properties";
 import { ShortcutDialog } from "./shortcut-dialog";
 
 import { AnimatePresence, m } from "motion/react";
-import { AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertCircle } from "lucide-react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 
 import { Inspector } from "./inspector";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { EditorToolbar } from "./editor-toolbar";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
-import { PreviewPanel } from "./PreviewPanel";
+import { PreviewControls } from "./PreviewControls";
+import { CompositionSettingsPanel } from "./composition/CompositionSettingsPanel";
 import { EditorToolsPlaceholder } from "./EditorToolsPlaceholder";
 
 import { CompositionViewer } from "./composition-viewer";
@@ -66,7 +62,7 @@ export function Editor() {
     demo,
   } = useEditorWorkspace();
   return (
-    <div className="editor studio-editor" aria-busy={busy}>
+    <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
       <EditorToolbar
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
         busy={busy}
@@ -126,7 +122,7 @@ export function Editor() {
           busy={busy}
           execute={execute}
         />
-        <section className="composition-panel">
+        <section className="composition-panel" aria-label="Kompositionsvorschau">
           <CompositionViewer
             comp={comp ?? null}
             frame={frame}
@@ -139,47 +135,19 @@ export function Editor() {
             time={snapshot?.project.time ?? 0}
             execute={execute}
           />
-          <div className="transport">
-            <span className="transport-label">Frame</span>
-            <IconButton
-              icon={playing ? <Square size={13} /> : <Play size={13} />}
-              title={playing ? "Vorschau stoppen" : "Vorschau starten"}
-              tooltip="Leertaste: Wiedergabe starten / stoppen"
-              disabled={!active || (busy && !playing)}
-              onClick={() => togglePlayback()}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy || !active}
-              onClick={() => action("time.previousFrame")}
-            >
-              <ChevronLeft size={13} aria-hidden="true" />
-              Zurück
-            </Button>
-            <PlaybackTime time={snapshot?.project.time ?? 0} clock={clock} />
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy || !active}
-              onClick={() => action("time.nextFrame")}
-            >
-              Weiter
-              <ChevronRight size={13} aria-hidden="true" />
-            </Button>
-            <span className="preview-quality">RAM-Vorschau</span>
-          </div>
-        </section>
-        <aside className="editor-inspector-column">
-          <PreviewPanel
+          <PreviewControls
             comp={comp ?? null}
             time={snapshot?.project.time ?? 0}
+            clock={clock}
             busy={busy}
             playing={playing}
             surface={surface}
             execute={execute}
             onPlayback={togglePlayback}
           />
+        </section>
+        <aside className="editor-inspector-column">
+          <CompositionSettingsPanel comp={comp ?? null} busy={busy} execute={execute} />
           <Inspector
             tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)}
             context={propertyContext}

@@ -20,8 +20,8 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
           : <MotionInput type={property.type === "scalar" || property.type === "enum" ? "number" : "text"} step="any" aria-label={property.name} disabled={context.busy} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />}
       </div>
       <div className="property-actions">
-        <Button variant="secondary" type="submit" disabled={context.busy}>Übernehmen</Button>
-        <Button variant="secondary" type="button" disabled={context.busy} aria-label={`${property.name} Keyframe setzen`} onClick={() => { void save(true); }}>{hasKey ? "◆ Aktualisieren" : "◇ Keyframe"}</Button>
+        <Button variant="secondary" size="xs" type="submit" disabled={context.busy}>Übernehmen</Button>
+        <Button variant="secondary" size="xs" type="button" disabled={context.busy} aria-label={`${property.name} Keyframe setzen`} onClick={() => { void save(true); }}>{hasKey ? "◆ Aktualisieren" : "◇ Keyframe"}</Button>
       </div>
     </form>
     {error && <p role="alert">{error}</p>}
