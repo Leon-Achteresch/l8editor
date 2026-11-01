@@ -16,7 +16,7 @@ export function WorkspaceSearch({ open, onOpenChange }: WorkspaceSearchProps) {
     { id: "app.updates", label: "App & Updates", group: "Hilfe", onSelect: () => { window.location.hash = "/settings/desktop"; } },
   ] : [];
   return <CommandPalette open={open} onOpenChange={onOpenChange} shortcut="shift+p"
-    label="Befehlszentrale" className="l8-command-center" backdropClassName="l8-command-center-backdrop" placeholder="Befehl suchen …"
+    label="Befehlszentrale" placeholder="Befehl suchen …"
     emptyMessage="Keine passenden Befehle gefunden."
     categories={[...new Set(items.map((item) => item.group).filter((group) => group !== undefined))]}
     items={items.map((item) => ({ ...item, icon: commandIcon(item.id, item.group), hint: formatCommandShortcut("hint" in item ? item.hint : undefined) }))} />;

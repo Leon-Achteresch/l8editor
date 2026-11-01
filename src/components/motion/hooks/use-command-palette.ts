@@ -11,12 +11,15 @@ import { usePaletteFocus } from "./use-palette-focus";
 import { matchesPaletteShortcut } from "../lib/palette-shortcut";
 import type { CommandItem, CommandPaletteProps } from "../types/command-palette";
 
+const UNGROUPED = "Befehle";
+
 export function useCommandPalette({
   items,
+  categories,
   shortcut = "k",
   open: controlledOpen,
   onOpenChange,
-}: Pick<CommandPaletteProps, "items" | "shortcut" | "open" | "onOpenChange">) {
+}: Pick<CommandPaletteProps, "items" | "categories" | "shortcut" | "open" | "onOpenChange">) {
   const [internalOpen, setInternalOpen] = useState(false);
   const controlled = controlledOpen !== undefined;
   const open = controlled ? controlledOpen : internalOpen;
@@ -70,10 +73,16 @@ export function useCommandPalette({
     };
   }, [open]);
 
+  const matches = useMemo(() => searchCommands(items, query), [items, query]);
   const filtered = useMemo(
-    () => searchCommands(category ? items.filter((item) => item.group === category) : items, query),
-    [items, query, category],
+    () => (category ? matches.filter((item) => item.group === category) : matches),
+    [matches, category],
   );
+  const counts = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const item of matches) if (item.group) result.set(item.group, (result.get(item.group) ?? 0) + 1);
+    return result;
+  }, [matches]);
 
   // Reserve the icon column only when at least one item brings an icon, so
   // icon-less lists don't render a dead gap before every label.
@@ -82,7 +91,7 @@ export function useCommandPalette({
   const grouped = useMemo(() => {
     const map = new Map<string, CommandItem[]>();
     filtered.forEach((it) => {
-      const g = it.group ?? "Results";
+      const g = it.group ?? UNGROUPED;
       const groupItems = map.get(g) ?? [];
       groupItems.push(it);
       map.set(g, groupItems);
@@ -96,7 +105,7 @@ export function useCommandPalette({
   // array, so they cannot drift apart.
   const rows = useMemo(() => grouped.flatMap(([, list]) => list), [grouped]);
 
-  const { activeIndex: active, moveTo, moveActive } = useRowCursor(rows, query);
+  const { activeIndex: active, moveTo, moveActive } = useRowCursor(rows, `${category}\u0000${query}`);
 
   // Clearing the query would drop the cursor on its own, but only if it had
   // changed; `moveTo(null)` covers reopening on an already-empty query.
@@ -112,8 +121,16 @@ export function useCommandPalette({
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
+  const cycleCategory = (step: number) => {
+    const scopes = ["", ...(categories ?? [])];
+    const next = (scopes.indexOf(category) + step + scopes.length) % scopes.length;
+    setCategory(scopes[next]);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target instanceof HTMLElement && e.target.closest("[data-command-categories]")) return;
+    if (e.nativeEvent.isComposing) return;
+    const fromInput = e.target === inputRef.current;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       moveActive(1);
@@ -127,13 +144,19 @@ export function useCommandPalette({
         it.onSelect();
         setOpen(false);
       }
+    } else if (e.key === "Tab" && fromInput && categories?.length) {
+      e.preventDefault();
+      cycleCategory(e.shiftKey ? -1 : 1);
+    } else if (e.key === "Backspace" && fromInput && !query && category) {
+      e.preventDefault();
+      setCategory("");
     }
   };
 
   useEffect(() => {
     if (!open) return;
     const el = listRef.current?.querySelector<HTMLButtonElement>(`[data-index="${active}"]`);
-    el?.scrollIntoView({ block: "nearest" });
+    el?.scrollIntoView?.({ block: "nearest" });
   }, [active, open]);
 
   return {
@@ -144,6 +167,8 @@ export function useCommandPalette({
     setQuery,
     category,
     setCategory,
+    counts,
+    total: matches.length,
     panelRef,
     uid,
     reduce,

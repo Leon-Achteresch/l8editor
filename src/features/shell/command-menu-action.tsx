@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { EASE_OUT } from "@/lib/ease";
 import { Button } from "@/components/ui/button";
+import { CommandKeys } from "@/components/motion/command-palette/CommandKeys";
 import { commandIcon } from "./lib/command-icon";
 import { formatCommandShortcut } from "./lib/command-shortcut";
 import type { CommandMenuActionProps } from "./types/command-menu-action";
@@ -33,10 +34,10 @@ export function CommandMenuAction({ action, onSelect }: CommandMenuActionProps) 
           variants={{ rest: { x: 0 }, hover: { x: ICON_HOVER_OFFSET } }}
           transition={{ duration: feedbackDuration, ease: EASE_OUT }}
         >
-          <Icon size={16} strokeWidth={1.6} />
+          <Icon size={16} strokeWidth={1.75} />
         </motion.span>
         <span>{action.label}</span>
-        {action.hint && <kbd>{formatCommandShortcut(action.hint)}</kbd>}
+        {action.hint && <CommandKeys hint={formatCommandShortcut(action.hint) ?? action.hint} />}
       </Button>
     </motion.div>
   );

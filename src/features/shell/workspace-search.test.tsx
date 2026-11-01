@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { ProjectMenuContext } from "./lib/project-menu-context";
@@ -50,4 +50,34 @@ it("loads current commands when reopening after updates while closed", async () 
   ]}><WorkspaceSearch open onOpenChange={vi.fn()} /></ProjectMenuContext>);
   await userEvent.click(await screen.findByRole("option", { name: /Neue Textebene/ }));
   expect(run).toHaveBeenCalledOnce();
+});
+
+it("cycles scopes with Tab, counts matches per scope and widens an empty scope", async () => {
+  const user = userEvent.setup();
+  render(<ProjectMenuContext value={[
+    { id: "edit.undo", label: "Rückgängig", group: "Bearbeiten", onSelect: vi.fn() },
+    { id: "layer.newText", label: "Textebene", group: "Ebene", onSelect: vi.fn() },
+  ]}><WorkspaceSearch open onOpenChange={vi.fn()} /></ProjectMenuContext>);
+  const input = await screen.findByRole("combobox");
+  await waitFor(() => expect(document.activeElement).toBe(input));
+  const scopes = within(screen.getByRole("group", { name: "Befehlskategorien" }));
+  const pressed = () => scopes.getAllByRole("button").find((button) => button.getAttribute("aria-pressed") === "true")?.textContent;
+  expect(pressed()).toMatch(/^Alle/);
+  expect(scopes.getByRole("button", { name: "Bearbeiten" }).textContent).toBe("Bearbeiten1");
+  await user.keyboard("{Tab}");
+  expect(pressed()).toBe("Bearbeiten1");
+  expect(document.activeElement).toBe(input);
+  expect(screen.queryByRole("option", { name: /Textebene/ })).toBeNull();
+  await user.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(pressed()).toMatch(/^Alle/);
+  await user.click(scopes.getByRole("button", { name: "Ebene" }));
+  expect(screen.queryByRole("option", { name: /Rückgängig/ })).toBeNull();
+  await user.keyboard("{Backspace}");
+  expect(pressed()).toMatch(/^Alle/);
+  await user.click(scopes.getByRole("button", { name: "Ebene" }));
+  await user.type(input, "Rück");
+  expect(screen.getByText("Keine passenden Befehle gefunden.")).toBeTruthy();
+  expect(scopes.getByRole("button", { name: "Bearbeiten" }).textContent).toBe("Bearbeiten1");
+  await user.click(screen.getByRole("button", { name: "In allen Bereichen suchen" }));
+  expect(screen.getByRole("option", { name: /Rückgängig/ })).toBeTruthy();
 });
