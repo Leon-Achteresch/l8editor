@@ -1,0 +1,7 @@
+.motion-presets { padding:10px 0; border-bottom:1px solid var(--l8-line); }
+.motion-presets > div { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.motion-presets > div + div { margin-top:8px; justify-content:flex-start; flex-wrap:wrap; }
+.motion-presets > div > span { color:var(--l8-ink-2); font-size:var(--l8-type-xs); font-weight:500; }
+.motion-presets small { color:var(--l8-ink-3); font-size:var(--l8-type-2xs); }
+.motion-presets p { margin-top:8px; color:var(--l8-ink-3); font-size:var(--l8-type-xs); }
+.motion-presets [role=alert] { color:var(--l8-danger); }
