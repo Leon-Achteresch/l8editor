@@ -178,9 +178,9 @@
   kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border: 1px solid var(--l8-line-strong); border-radius: 5px; background: var(--l8-key); box-shadow: var(--l8-shadow-key); color: var(--l8-ink-3); font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); }
 
   :where(button, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--l8-accent); outline-offset: 2px; }
-  .studio-tooltip { padding: 7px 10px; max-width: 240px; color: var(--l8-ink); background: var(--l8-float); border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); box-shadow: var(--l8-shadow-float); font-size: var(--l8-type-xs); line-height: 1.5; }
+  .studio-tooltip { padding: 7px 10px; max-width: 240px; color: var(--l8-primary-ink); background: var(--l8-primary); border: 1px solid var(--l8-primary); border-radius: var(--l8-radius-sm); box-shadow: var(--l8-shadow-float); font-size: var(--l8-type-sm); line-height: 1.5; }
   .studio-tooltip strong { font-weight: 600; }
-  .studio-tooltip > span { color: var(--l8-ink-3); }
+  .studio-tooltip > svg { display: none; }
 
   .motion-disclosure { margin: 0; }
   .motion-disclosure-trigger[data-studio-control=button] { width: 100%; justify-content: flex-start; gap: 6px; height: 32px; padding: 0; border-radius: 0; color: var(--l8-ink-2); font-size: var(--l8-type-xs); font-weight: 600; }

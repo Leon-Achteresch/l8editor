@@ -8,13 +8,12 @@ export function IconButton({
   return <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button {...props} type={type} variant={variant} size={size} aria-label={title}>
+        <Button {...props} type={type} variant={variant} size={size} aria-label={title} aria-description={tooltip !== title ? tooltip : undefined}>
           <span aria-hidden="true" className="inline-flex">{icon}</span>
         </Button>
       </TooltipTrigger>
-      <TooltipContent side={tooltipSide} sideOffset={8} className="studio-tooltip flex-col items-start gap-1">
+      <TooltipContent side={tooltipSide} sideOffset={8} className="studio-tooltip">
         <strong className="font-semibold">{title}</strong>
-        {tooltip !== title && <span>{tooltip}</span>}
       </TooltipContent>
     </Tooltip>
   </TooltipProvider>;

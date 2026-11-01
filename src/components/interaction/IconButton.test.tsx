@@ -14,7 +14,8 @@ it("shows a titled tooltip on keyboard focus and preserves click behavior", asyn
   expect(document.activeElement).toBe(button);
   const tooltip = await screen.findByRole("tooltip");
   expect(tooltip.textContent).toContain("Einstellungen");
-  expect(tooltip.textContent).toContain("Darstellung anpassen");
+  expect(tooltip.textContent).toBe("Einstellungen");
+  expect(button.getAttribute("aria-description")).toBe("Darstellung anpassen");
   expect(document.querySelector('[data-slot="tooltip-content"]')?.getAttribute("data-side")).toBe("bottom");
   await user.keyboard("{Enter}");
   expect(click).toHaveBeenCalledOnce();
