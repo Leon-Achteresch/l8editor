@@ -75,3 +75,65 @@ it("reserves the command center chord instead of dispatching an engine shortcut 
   fireEvent.keyDown(document, { key: "P", ctrlKey: true, shiftKey: true });
   expect(props.execute).not.toHaveBeenCalled();
 });
+
+it("keeps select menus and focused timeline sliders isolated from editor shortcuts", () => {
+  const props = options();
+  renderHook(() => useEditorShortcuts(props));
+  const listbox = document.createElement("div");
+  listbox.setAttribute("role", "listbox");
+  document.body.append(listbox);
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "d", ctrlKey: true });
+  listbox.remove();
+  const slider = document.createElement("div");
+  slider.setAttribute("role", "slider");
+  slider.tabIndex = 0;
+  document.body.append(slider);
+  slider.focus();
+  fireEvent.keyDown(slider, { key: " ", code: "Space" });
+  fireEvent.keyUp(slider, { key: " ", code: "Space" });
+  slider.remove();
+  expect(props.execute).not.toHaveBeenCalled();
+  expect(props.onPlayback).not.toHaveBeenCalled();
+});
+
+it("opens composition setup from the engine shortcut without creating it immediately", () => {
+  const props = options();
+  props.commands.push({ id: "comp.new", label: "New composition", enabled: true, params: "{name,width,height}", why: null });
+  props.bindings = [{ key: "new", command: "comp.new", label: "Neue Komposition", scope: "Composition", keys: ["Cmd+N"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "n", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "n", ctrlKey: true });
+  expect(props.onRequest).toHaveBeenCalledWith(props.bindings[0]);
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("accepts the Mac backspace key for deletion without deleting layers while typing", () => {
+  const props = options();
+  props.commands.push({ id: "edit.clear", label: "Clear", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "clear", command: "edit.clear", label: "Löschen", scope: "Edit", keys: ["Delete"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const input = document.createElement("input");
+  document.body.append(input);
+  input.focus();
+  fireEvent.keyDown(input, { key: "Backspace" });
+  fireEvent.keyUp(input, { key: "Backspace" });
+  expect(props.execute).not.toHaveBeenCalled();
+  input.remove();
+  fireEvent.keyDown(document, { key: "Backspace" });
+  fireEvent.keyUp(document, { key: "Backspace" });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.clear", {});
+});
+
+it("respects an explicit backspace binding instead of aliasing it to deletion", () => {
+  const props = options();
+  props.commands.push({ id: "edit.clear", label: "Clear", enabled: true, params: "{}", why: null });
+  props.bindings = [
+    { key: "clear", command: "edit.clear", label: "Löschen", scope: "Edit", keys: ["Delete"] },
+    { ...props.bindings[1], keys: ["Backspace"] },
+  ];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "Backspace" });
+  fireEvent.keyUp(document, { key: "Backspace" });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+});

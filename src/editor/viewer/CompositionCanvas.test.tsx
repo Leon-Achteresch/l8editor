@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { activateViewerShortcut } from "../lib/viewer-shortcut-actions";
+import { act } from "@testing-library/react";
 import { CompositionCanvas } from "./CompositionCanvas";
 import { viewerLayer } from "./test/fixtures";
 import type { CompositionCanvasProps } from "./types/canvas";
@@ -203,4 +205,26 @@ it("keeps view settings available with the tool menu closed", async () => {
   expect(document.activeElement).toBe(stage);
   drag([50, 50], [100, 100]);
   await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.newShape", expect.objectContaining({ fill: "#ff0000" })));
+});
+
+it("switches tools and toggles the grid through shortcuts with the tool menu closed", () => {
+  const { viewport } = setup();
+  expect(screen.queryByRole("menu")).toBeNull();
+  act(() => { expect(activateViewerShortcut("editor.textTool")).toBe(true); });
+  expect(viewport.getAttribute("data-tool")).toBe("text");
+  act(() => { activateViewerShortcut("editor.shapeTool"); });
+  expect(viewport.getAttribute("data-tool")).toBe("rect");
+  act(() => { activateViewerShortcut("editor.shapeTool"); });
+  expect(viewport.getAttribute("data-tool")).toBe("ellipse");
+  act(() => { activateViewerShortcut("view.grid"); });
+  expect(screen.getByRole("button", { name: "Raster" }).getAttribute("aria-pressed")).toBe("true");
+});
+
+it("lets Escape reach playback controls while the focused canvas is playing", () => {
+  const { stage } = setup({ busy: true, playback: { active: true, preparing: false, progress: 1, canvasRef: { current: null } } });
+  const stop = vi.fn();
+  document.addEventListener("keydown", stop);
+  fireEvent.keyDown(stage, { key: "Escape" });
+  document.removeEventListener("keydown", stop);
+  expect(stop).toHaveBeenCalledOnce();
 });

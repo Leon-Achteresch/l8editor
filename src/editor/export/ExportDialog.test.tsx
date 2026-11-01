@@ -132,15 +132,13 @@ it("shows live progress, prevents concurrent starts and stops the job", async ()
   await waitFor(() =>
     expect(client.getQueryData(["engine", "render-queue"])).toBeDefined(),
   );
-  await client.setQueryData(["engine", "render-queue"], {
-    items: [],
-    rendering: true,
-    progress: { done: 3, total: 12, elapsed: 1, remaining: 3 },
-  });
+  const rendering = { items: [], rendering: true, progress: { done: 3, total: 12, elapsed: 1, remaining: 3 } };
+  vi.mocked(engineCall).mockResolvedValue(rendering);
+  client.setQueryData(["engine", "render-queue"], rendering);
   const progress = await screen.findByRole("region", { name: "Exportstatus" });
   expect(within(progress).getByRole("status").textContent).toContain("25 %");
   await user.click(screen.getByRole("button", { name: "Stoppen" }));
-  expect(execute).toHaveBeenCalledWith("renderQueue.stop");
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("renderQueue.stop"));
 });
 
 it("reveals every supported format without losing previously selected ones", async () => {

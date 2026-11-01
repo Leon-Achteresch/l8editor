@@ -129,7 +129,10 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
   };
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,button")) return;
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancel(); return; }
+    if (event.key === "Escape") {
+      if (options.playback?.active) return;
+      event.preventDefault(); event.stopPropagation(); cancel(); return;
+    }
     if (active.current) { event.preventDefault(); event.stopPropagation(); return; }
     if (busy || textEdit || event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key.toLowerCase();

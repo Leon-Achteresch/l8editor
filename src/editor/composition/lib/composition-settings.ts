@@ -22,6 +22,13 @@ const settingsSchema = z.object({
   duration: z.number().positive(),
 }).refine((value) => value.duration * value.frameRate >= 1 - 1e-7, "Mindestens ein Frame erforderlich.");
 
+export function parseCompositionSettings(draft: CompositionSettingsDraft) {
+  const parsed = settingsSchema.safeParse({ name: draft.name, width: Number(draft.width), height: Number(draft.height),
+    frameRate: Number(draft.frameRate), duration: Number(draft.duration) });
+  if (!parsed.success) throw new Error("Name und Werte prüfen: 4–30.000 px, 0,001–1.000 fps, mindestens ein Frame.");
+  return parsed.data;
+}
+
 export function compositionSettingsDraft(comp: CompositionSettingsFormProps["comp"]): CompositionSettingsDraft {
   return { name: comp.name, width: String(comp.width), height: String(comp.height),
     frameRate: String(Number(comp.frameRate.toFixed(3))), duration: String(Number(comp.duration.toFixed(6))) };
@@ -29,13 +36,12 @@ export function compositionSettingsDraft(comp: CompositionSettingsFormProps["com
 
 export function compositionSettingsChanges(draft: CompositionSettingsDraft, comp: CompositionSettingsFormProps["comp"]) {
   const initial = compositionSettingsDraft(comp);
-  const parsed = settingsSchema.safeParse({ name: draft.name, width: Number(draft.width), height: Number(draft.height),
-    frameRate: draft.frameRate === initial.frameRate ? comp.frameRate : Number(draft.frameRate),
-    duration: draft.duration === initial.duration ? comp.duration : Number(draft.duration) });
-  if (!parsed.success) throw new Error("Name und Werte prüfen: 4–30.000 px, 0,001–1.000 fps, mindestens ein Frame.");
+  const values = parseCompositionSettings({ ...draft,
+    frameRate: draft.frameRate === initial.frameRate ? String(comp.frameRate) : draft.frameRate,
+    duration: draft.duration === initial.duration ? String(comp.duration) : draft.duration });
   const changes: Record<string, unknown> = {};
   for (const field of COMPOSITION_SETTING_FIELDS) {
-    if (draft[field] !== initial[field]) changes[field] = parsed.data[field];
+    if (draft[field] !== initial[field]) changes[field] = values[field];
   }
   return changes;
 }

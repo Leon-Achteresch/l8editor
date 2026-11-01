@@ -19,7 +19,7 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       callbacks.current.onRequest({ key: command, command, label, scope: "Projekt", keys: [] });
     };
     const fileActions = [
-      { id: "new", label: "Neue Komposition", disabled: busy, onSelect: () => { void execute("comp.new", { name: "Composition", width: 1280, height: 720, frameRate: 30, duration: 5 }); } },
+      { id: "new", label: "Neue Komposition", disabled: busy, onSelect: () => { callbacks.current.onRequest({ key: "comp.new", command: "comp.new", label: "Neue Komposition", keys: [], scope: "Komposition" }); } },
       { id: "open", label: "Projekt öffnen …", disabled: busy, onSelect: () => requestFile("file.open", "Projekt öffnen") },
       { id: "save", label: "Speichern", disabled: busy, onSelect: () => { if (path) void execute("file.save"); else requestFile("file.save", "Projekt speichern"); } },
       { id: "saveAs", label: "Speichern unter …", disabled: busy, onSelect: () => requestFile("file.saveAs", "Speichern unter") },

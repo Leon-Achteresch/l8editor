@@ -9,6 +9,7 @@ import { CanvasSelection } from "./CanvasSelection";
 import { CanvasOverlays } from "./CanvasOverlays";
 import { CanvasTextEditor } from "./CanvasTextEditor";
 import { CanvasTrackingPanel } from "./CanvasTrackingPanel";
+import { useViewerShortcuts } from "./hooks/use-viewer-shortcuts";
 import { useCanvasTracking } from "./hooks/use-canvas-tracking";
 import { useCanvasLayout } from "./hooks/use-canvas-layout";
 import { useCanvasInteraction } from "./hooks/use-canvas-interaction";
@@ -27,6 +28,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   const { viewportRef, layout, pan, setPan, changeZoom } = useCanvasLayout(comp.width, comp.height);
   const tracking = useCanvasTracking({ comp, layers, selected: selectedLayers, time: props.time, execute });
   const interaction = useCanvasInteraction({ ...props, tool, setTool, color, snapping, stageRef, viewportRef, layout, pan, setPan, onFit: () => changeZoom(null), onTrackPoint: tracking.choosePoint });
+  useViewerShortcuts({ stageRef, busy, tool, setTool, cancel: interaction.cancel, onZoom: changeZoom, onGrid: () => setGrid((current) => !current) });
   const displayFrame = interaction.previewFrame ?? frame;
   const selected = layers.filter((layer) => selectedLayers.includes(layer.id));
   const hint = tool === "hand" ? "Ziehen, um die Ansicht zu verschieben. F: einpassen."

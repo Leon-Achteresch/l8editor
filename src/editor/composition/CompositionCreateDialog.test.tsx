@@ -1,0 +1,44 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { CompositionCreateDialog } from "./CompositionCreateDialog";
+
+it("creates a named vertical composition from a preset with custom timing", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const onClose = vi.fn();
+  render(<CompositionCreateDialog busy={false} execute={execute} onClose={onClose} />);
+  const name = screen.getByRole("textbox", { name: "Kompositionsname" });
+  await user.clear(name);
+  await user.type(name, "Studio Launch");
+  await user.click(screen.getByRole("combobox", { name: "Bildformat" }));
+  await user.click(screen.getByRole("option", { name: "9:16 · Hochformat" }));
+  const duration = screen.getByRole("spinbutton", { name: "Kompositionsdauer" });
+  await user.clear(duration);
+  await user.type(duration, "8");
+  await user.click(screen.getByRole("button", { name: "Komposition erstellen" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("comp.new", { name: "Studio Launch", width: 1080, height: 1920, frameRate: 30, duration: 8 });
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
+it("keeps the draft after engine failure and allows retry", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const onClose = vi.fn();
+  render(<CompositionCreateDialog busy={false} execute={execute} onClose={onClose} />);
+  await user.click(screen.getByRole("button", { name: "Komposition erstellen" }));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Komposition erstellen" }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
+it("cancels without writing to the engine", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  const onClose = vi.fn();
+  render(<CompositionCreateDialog busy={false} execute={execute} onClose={onClose} />);
+  await user.click(screen.getByRole("button", { name: "Abbrechen" }));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(execute).not.toHaveBeenCalled();
+});

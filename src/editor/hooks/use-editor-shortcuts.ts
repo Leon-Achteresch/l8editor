@@ -21,6 +21,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
       onPlayback(key.includes("Num") ? (key.includes("Shift") ? "shiftNumpad0" : key.includes("Alt") ? "altNumpad0" : "numpad0") : key.includes("Shift") ? "shiftSpacebar" : "spacebar");
       return;
     }
+    if (binding.command === "comp.new") { onRequest(binding); return; }
     if (binding.command.startsWith("editor.")) { onRequest(binding); return; }
     const command = commandIndex.get(binding.command);
     if (!command?.enabled) return;
@@ -34,11 +35,16 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
   // One registration per chord avoids dispatching two conflicting commands for one key.
   const chords = useMemo(() => {
     const keys = new Set<string>();
-    return bindings.flatMap((binding) => binding.keys.flatMap((key) => {
-      if (/^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key) || keys.has(key) || !commandIndex.get(binding.command)?.enabled) return [];
-      keys.add(key);
-      return [{ binding, key, hotkey: toReactHotkey(key) }];
-    }));
+    const backspaceAssigned = bindings.some((binding) => binding.keys.some((key) => /^Backspace$/i.test(key)));
+    return bindings.flatMap((binding) => {
+      const bindingKeys = binding.command === "edit.clear" && binding.keys.includes("Delete") && !backspaceAssigned
+        ? [...binding.keys, "Backspace"] : binding.keys;
+      return bindingKeys.flatMap((key) => {
+        if (/^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key) || keys.has(key) || !commandIndex.get(binding.command)?.enabled) return [];
+        keys.add(key);
+        return [{ binding, key, hotkey: toReactHotkey(key) }];
+      });
+    });
   }, [bindings, commandIndex]);
   useHotkeys([
     ...chords.map(({ binding, key, hotkey }) => ({ hotkey, callback: () => dispatch(binding, key), options: { enabled: enabled || binding.command === "playback.toggle", requireReset: !/^(time\.|layer.move)/.test(binding.command), meta: { name: binding.label } } })),

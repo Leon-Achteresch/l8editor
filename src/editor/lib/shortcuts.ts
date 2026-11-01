@@ -20,6 +20,6 @@ export function toReactHotkey(shortcut: string) {
 
 export function editorOwnsKeyboard() {
   const active = document.activeElement;
-  if (document.querySelector('[role="dialog"], dialog[open], [role="alertdialog"]')) return false;
-  return !(active instanceof HTMLElement && (active.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]') || active.isContentEditable));
+  if (document.querySelector('[role="dialog"], dialog[open], [role="alertdialog"], [role="menu"], [role="listbox"]')) return false;
+  return !(active instanceof HTMLElement && (active.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],[role="combobox"],[role="slider"],[role="spinbutton"]') || active.isContentEditable));
 }

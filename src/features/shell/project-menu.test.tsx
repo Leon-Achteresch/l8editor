@@ -15,13 +15,15 @@ function MenuEditor({ execute, path = null, busy = false, active = true, onReque
   return null;
 }
 
-it("opens the logo menu, creates a composition and dismisses after selection", async () => {
+it("opens the logo menu, requests composition setup and dismisses after selection", async () => {
   const execute = vi.fn();
-  render(<AppShell><MenuEditor execute={execute} /></AppShell>);
+  const onRequest = vi.fn();
+  render(<AppShell><MenuEditor execute={execute} onRequest={onRequest} /></AppShell>);
   await userEvent.click(screen.getByRole("button", { name: "L8-Menü" }));
   await userEvent.click(screen.getByRole("tab", { name: "Komposition" }));
   await userEvent.click(screen.getByRole("button", { name: "Neue Komposition" }));
-  expect(execute).toHaveBeenCalledWith("comp.new", expect.objectContaining({ width: 1280, height: 720 }));
+  expect(onRequest).toHaveBeenCalledWith(expect.objectContaining({ command: "comp.new" }));
+  expect(execute).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "L8-Menü" })).toBeNull());
 });
 

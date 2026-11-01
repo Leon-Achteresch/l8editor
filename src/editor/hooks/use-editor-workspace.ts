@@ -86,14 +86,7 @@ export function useEditorWorkspace() {
   const action = (id: string, params: Record<string, unknown> = {}) => {
     void execute(id, params);
   };
-  const create = () =>
-    action("comp.new", {
-      name: "Composition",
-      width: 1280,
-      height: 720,
-      frameRate: 30,
-      duration: 5,
-    });
+  const create = () => setRequest({ key: "comp.new", command: "comp.new", label: "Neue Komposition", keys: [], scope: "Komposition" });
   const demo = () => action("file.openDemoProject");
   useProjectMenu({
     commands,

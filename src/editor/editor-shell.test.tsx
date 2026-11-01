@@ -29,7 +29,10 @@ it("keeps project actions and the compact L8 menu in the header", async () => {
   expect(screen.queryByRole("menubar")).toBeNull();
   expect(within(header).getByRole("button", { name: "L8-Menü" })).toBeTruthy();
   await user.click(within(header).getByRole("button", { name: "Komposition" }));
-  expect(editorState.execute).toHaveBeenCalledExactlyOnceWith("comp.new", { name: "Composition", width: 1280, height: 720, frameRate: 30, duration: 5 });
+  expect(screen.getByRole("dialog", { name: "Neue Komposition" })).toBeTruthy();
+  expect(editorState.execute).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Komposition erstellen" }));
+  expect(editorState.execute).toHaveBeenCalledExactlyOnceWith("comp.new", { name: "Neue Komposition", width: 1920, height: 1080, frameRate: 30, duration: 5 });
 });
 
 it("focuses the new timeline through the restored navigation rail and opens workspace search", async () => {

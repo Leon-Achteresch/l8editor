@@ -1,3 +1,4 @@
+import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { ExportDialog } from "./export/ExportDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 
@@ -93,7 +94,8 @@ export function Editor() {
           onSelect: () => runShortcut(binding),
         }))}
       />
-      {request && (
+      {request?.command === "comp.new" && <CompositionCreateDialog busy={busy} execute={execute} onClose={() => setRequest(null)} />}
+      {request && request.command !== "comp.new" && (
         <ShortcutDialog
           key={request.key}
           binding={request}

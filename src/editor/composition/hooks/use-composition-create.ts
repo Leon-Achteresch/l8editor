@@ -1,0 +1,34 @@
+import { useState } from "react";
+import { COMPOSITION_FORMATS, parseCompositionSettings } from "../lib/composition-settings";
+import type { CompositionSettingsDraft } from "../types/composition-settings";
+import type { CompositionCreateDialogProps } from "../types/composition-create";
+
+export function useCompositionCreate({ execute, onClose }: CompositionCreateDialogProps) {
+  const [draft, setDraft] = useState<CompositionSettingsDraft>({ name: "Neue Komposition", width: "1920", height: "1080", frameRate: "30", duration: "5" });
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const format = COMPOSITION_FORMATS.find((item) => String(item.width) === draft.width && String(item.height) === draft.height)?.value ?? "custom";
+  function change(field: keyof CompositionSettingsDraft, value: string) {
+    setDraft((current) => ({ ...current, [field]: value }));
+    setError(null);
+  }
+  function changeFormat(value: string) {
+    const preset = COMPOSITION_FORMATS.find((item) => item.value === value);
+    if (!preset) return;
+    setDraft((current) => ({ ...current, width: String(preset.width), height: String(preset.height) }));
+    setError(null);
+  }
+  async function create() {
+    if (pending) return;
+    setError(null);
+    try {
+      const params = parseCompositionSettings(draft);
+      setPending(true);
+      if (await execute("comp.new", params)) onClose();
+      else setError("Komposition konnte nicht erstellt werden. Bitte erneut versuchen.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Komposition konnte nicht erstellt werden.");
+    } finally { setPending(false); }
+  }
+  return { draft, format, change, changeFormat, error, pending, create };
+}
