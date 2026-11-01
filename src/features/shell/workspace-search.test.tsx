@@ -1,0 +1,43 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { ProjectMenuContext } from "./lib/project-menu-context";
+import { AppShell } from "./app-shell";
+import { WorkspaceSearch } from "./workspace-search";
+
+it("filters shared commands by category and query and prevents disabled execution", async () => {
+  const user = userEvent.setup();
+  const undo = vi.fn(); const redo = vi.fn(); const close = vi.fn();
+  render(<ProjectMenuContext value={[
+    { id: "edit.undo", label: "Rückgängig", group: "Bearbeiten", hint: "Ctrl+Z", onSelect: undo },
+    { id: "edit.redo", label: "Wiederholen", group: "Bearbeiten", disabled: true, reason: "Nichts zu wiederholen", onSelect: redo },
+    { id: "layer.newText", label: "Textebene", group: "Ebene", onSelect: vi.fn() },
+  ]}><WorkspaceSearch open onOpenChange={close} /></ProjectMenuContext>);
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("combobox")));
+  screen.getByRole("button", { name: "Bearbeiten" }).focus();
+  await user.keyboard("{Enter}");
+  expect(undo).not.toHaveBeenCalled();
+  expect(screen.queryByRole("option", { name: /Textebene/ })).toBeNull();
+  await user.click(screen.getByRole("option", { name: /Wiederholen/ }));
+  expect(redo).not.toHaveBeenCalled(); expect(close).not.toHaveBeenCalled();
+  await user.type(screen.getByRole("combobox"), "Rückgängig");
+  await user.keyboard("{Enter}");
+  expect(undo).toHaveBeenCalledOnce(); expect(close).toHaveBeenCalledWith(false);
+});
+
+it("reserves Ctrl+K for composition settings and restores focus when dismissing", async () => {
+  const user = userEvent.setup();
+  render(<AppShell>Editor</AppShell>);
+  const trigger = screen.getByRole("button", { name: "Befehle suchen …" });
+  trigger.focus();
+  await user.keyboard("{Control>}k{/Control}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.keyboard("{Control>}{Shift>}p{/Shift}{/Control}");
+  const input = await screen.findByRole("combobox");
+  await waitFor(() => expect(document.activeElement).toBe(input));
+  await user.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(screen.getByRole("dialog", { name: "Befehlszentrale" }).contains(document.activeElement)).toBe(true);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(trigger);
+});

@@ -67,3 +67,11 @@ it("toggles transform keys and follows changed shortcut presets", () => {
   fireEvent.keyDown(document, { key: "F6" });
   expect(props.execute).toHaveBeenLastCalledWith("edit.duplicate", {});
 });
+
+it("reserves the command center chord instead of dispatching an engine shortcut twice", () => {
+  const props = options();
+  props.bindings = [{ ...props.bindings[1], keys: ["Cmd+Shift+P"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "P", ctrlKey: true, shiftKey: true });
+  expect(props.execute).not.toHaveBeenCalled();
+});

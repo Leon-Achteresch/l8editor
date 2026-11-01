@@ -27,6 +27,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
   // One registration per chord avoids dispatching two conflicting commands for one key.
   const chords = new Map<string, { binding: (typeof bindings)[number]; key: string }>();
   for (const binding of bindings) for (const key of binding.keys) {
+    if (/^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key)) continue;
     const command = commands.find((item) => item.id === binding.command);
     if (command?.enabled && !chords.has(key)) chords.set(key, { binding, key });
   }

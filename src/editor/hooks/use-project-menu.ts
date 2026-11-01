@@ -2,9 +2,11 @@ import { useContext, useEffect } from "react";
 import { ProjectMenuRegistrationContext } from "@/features/shell/lib/project-menu-context";
 import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation";
 import type { ProjectMenuOptions } from "../types/project-menu";
+import { editorCommandActions } from "../lib/editor-command-actions";
+import { EDITOR_PANELS, focusEditorPanel, openEditorNotices } from "../lib/editor-panels";
 import { isTauri } from "@tauri-apps/api/core";
 
-export function useProjectMenu({ busy, active, path, execute, onRequest, onShortcuts, onExport }: ProjectMenuOptions) {
+export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport }: ProjectMenuOptions) {
   const register = useContext(ProjectMenuRegistrationContext);
   useEffect(() => {
     if (!register) return;
@@ -12,7 +14,7 @@ export function useProjectMenu({ busy, active, path, execute, onRequest, onShort
       if (isTauri()) { void execute(command); return; }
       onRequest({ key: command, command, label, scope: "Projekt", keys: [] });
     };
-    register([
+    const fileActions = [
       { id: "new", label: "Neue Komposition", disabled: busy, onSelect: () => { void execute("comp.new", { name: "Composition", width: 1280, height: 720, frameRate: 30, duration: 5 }); } },
       { id: "open", label: "Projekt öffnen …", disabled: busy, onSelect: () => requestFile("file.open", "Projekt öffnen") },
       { id: "save", label: "Speichern", disabled: busy, onSelect: () => { if (path) void execute("file.save"); else requestFile("file.save", "Projekt speichern"); } },
@@ -21,7 +23,16 @@ export function useProjectMenu({ busy, active, path, execute, onRequest, onShort
       { id: "export", label: "Export …", disabled: busy || !active, onSelect: onExport ?? (() => focusWorkspaceSection(".export-panel")) },
       { id: "demo", label: "Demo öffnen", disabled: busy, onSelect: () => { void execute("file.openDemoProject"); } },
       { id: "shortcuts", label: "Tastaturbefehle", onSelect: onShortcuts },
+    ];
+    const engineActions = commands && onCommand ? editorCommandActions(commands, bindings ?? [], busy, onCommand) : [];
+    const fallbackGroups: Record<string, string> = { new: "Komposition", export: "Komposition", shortcuts: "Hilfe" };
+    const fallbackActions = fileActions.map((action) => ({ ...action, group: fallbackGroups[action.id] ?? "Datei", menuGroup: fallbackGroups[action.id] ?? "Datei" }));
+    register([
+      ...(engineActions.length ? engineActions : fallbackActions),
+      ...(engineActions.length ? [{ id: "app.shortcuts", label: "Tastaturbefehle", group: "Hilfe", menuGroup: "Hilfe", onSelect: onShortcuts }] : []),
+      ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
+      { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openEditorNotices },
     ]);
     return () => register([]);
-  }, [register, busy, active, path, execute, onRequest, onShortcuts, onExport]);
+  }, [register, commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport]);
 }

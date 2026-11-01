@@ -2,9 +2,8 @@
 // beui.dev/components/blocks/command-palette
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Search, type LucideIcon } from "lucide-react";
+import { Search } from "lucide-react";
 import {
-  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -18,29 +17,11 @@ import { useOnOpen } from "@/lib/hooks/use-on-open";
 import { useRowCursor } from "@/lib/hooks/use-row-cursor";
 import { useTouchCapable } from "@/lib/hooks/use-touch-capable";
 import { PresenceGate } from "@/lib/presence-gate";
+import type { CommandItem, CommandPaletteProps } from "./types/command-palette";
+import { matchesPaletteShortcut } from "./lib/palette-shortcut";
+import { usePaletteFocus } from "./hooks/use-palette-focus";
 import { cn } from "@/lib/utils";
 import { searchCommands } from "@/lib/command-search";
-
-export type CommandItem = {
-  id: string;
-  label: string;
-  group?: string;
-  hint?: string;
-  keywords?: string[];
-  icon?: LucideIcon;
-  badge?: ReactNode;
-  onSelect: () => void;
-};
-
-export interface CommandPaletteProps {
-  items: CommandItem[];
-  /** Opens with Cmd/Ctrl + this key. Default: "k" */
-  shortcut?: string;
-  placeholder?: string;
-  emptyMessage?: string;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}
 
 // Opened via a keyboard shortcut many times a day — entrance must read as
 // instant. Tight spring, even faster exit.
@@ -53,6 +34,10 @@ const PANEL_SPRING = {
 
 export function CommandPalette({
   items,
+  label = "Command palette",
+  categories,
+  className,
+  backdropClassName,
   shortcut = "k",
   placeholder = "Type a command or search…",
   emptyMessage = "No results found.",
@@ -71,6 +56,9 @@ export function CommandPalette({
   );
 
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const panelRef = useRef<HTMLDivElement>(null);
+  usePaletteFocus(open, panelRef);
   // Portal target only exists client-side; render nothing during SSR/hydration.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -83,8 +71,7 @@ export function CommandPalette({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
-        (e.metaKey || e.ctrlKey) &&
-        e.key.toLowerCase() === shortcut.toLowerCase()
+        matchesPaletteShortcut(e, shortcut)
       ) {
         e.preventDefault();
         setOpen(!open);
@@ -112,7 +99,7 @@ export function CommandPalette({
     };
   }, [open]);
 
-  const filtered = useMemo(() => searchCommands(items, query), [items, query]);
+  const filtered = useMemo(() => searchCommands(category ? items.filter((item) => item.group === category) : items, query), [items, query, category]);
 
   // Reserve the icon column only when at least one item brings an icon, so
   // icon-less lists don't render a dead gap before every label.
@@ -141,6 +128,7 @@ export function CommandPalette({
   // changed; `moveTo(null)` covers reopening on an already-empty query.
   useOnOpen(open, () => {
     setQuery("");
+    setCategory("");
     moveTo(null);
   });
 
@@ -151,6 +139,7 @@ export function CommandPalette({
   }, [open]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target instanceof HTMLElement && e.target.closest("[data-command-categories]")) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       moveActive(1);
@@ -160,7 +149,7 @@ export function CommandPalette({
     } else if (e.key === "Enter") {
       e.preventDefault();
       const it = rows[active];
-      if (it) {
+      if (it && !it.disabled) {
         it.onSelect();
         setOpen(false);
       }
@@ -191,7 +180,7 @@ export function CommandPalette({
           {({ gate }) => (
             <motion.button
               type="button"
-              aria-label="Close command palette"
+              aria-label={`Schließen: ${label}`}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{
@@ -201,7 +190,7 @@ export function CommandPalette({
               transition={{ duration: 0.18, ease: EASE_OUT }}
               {...gate}
               onClick={() => setOpen(false)}
-              className="pointer-events-auto fixed inset-0 z-[100] bg-background/5 [backdrop-filter:blur(12px)_saturate(140%)] [-webkit-backdrop-filter:blur(12px)_saturate(140%)]"
+              className={cn("pointer-events-auto fixed inset-0 z-[100] bg-background/5 [backdrop-filter:blur(12px)_saturate(140%)] [-webkit-backdrop-filter:blur(12px)_saturate(140%)]", backdropClassName)}
             />
           )}
         </PresenceGate>
@@ -217,9 +206,10 @@ export function CommandPalette({
               className="pointer-events-none fixed inset-x-4 bottom-4 top-[18vh] z-[100] flex items-start justify-center"
             >
               <motion.div
+                ref={panelRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Command palette"
+                aria-label={label}
                 initial={{
                   opacity: 0,
                   y: reduce ? 0 : -8,
@@ -235,7 +225,7 @@ export function CommandPalette({
                 transition={reduce ? { duration: 0.1 } : PANEL_SPRING}
                 {...gate}
                 onKeyDown={onKeyDown}
-                className="pointer-events-auto w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-background shadow-2xl will-change-transform"
+                className={cn("pointer-events-auto w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-background shadow-2xl will-change-transform", className)}
               >
                 <div className="flex items-center gap-3 border-b border-border px-4">
                   <Search className="h-4 w-4 text-muted-foreground" />
@@ -266,11 +256,14 @@ export function CommandPalette({
                     ESC
                   </kbd>
                 </div>
+                {categories && <div className="command-palette-categories" data-command-categories role="group" aria-label="Befehlskategorien">
+                  {["", ...categories].map((group) => <button key={group} type="button" aria-pressed={category === group} onClick={() => setCategory(group)}>{group || "Alle"}</button>)}
+                </div>}
                 <div
                   ref={listRef}
                   id={`${uid}-list`}
                   role="listbox"
-                  aria-label="Commands"
+                  aria-label={label}
                   className="max-h-[60vh] overflow-y-auto overscroll-contain p-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
                   {rows.length === 0 ? (
@@ -297,15 +290,20 @@ export function CommandPalette({
                               type="button"
                               id={`${uid}-opt-${idx}`}
                               role="option"
+                              tabIndex={-1}
                               aria-selected={isActive}
+                              aria-disabled={it.disabled || undefined}
+                              title={it.reason}
                               data-index={idx}
                               onMouseEnter={() => moveTo(it.id)}
                               onClick={() => {
+                                if (it.disabled) return;
                                 it.onSelect();
                                 setOpen(false);
                               }}
                               className={cn(
                                 "relative isolate flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors",
+                                it.disabled && "opacity-50 cursor-not-allowed",
                                 isActive
                                   ? "text-foreground"
                                   : "text-muted-foreground",
@@ -335,6 +333,7 @@ export function CommandPalette({
                               ) : null}
                               <span className="relative z-10 flex-1 truncate">
                                 {it.label}
+                                {it.disabled && it.reason && <span className="block truncate text-xs text-muted-foreground">{it.reason}</span>}
                               </span>
                               {it.badge ? (
                                 <span className="relative z-10 shrink-0">

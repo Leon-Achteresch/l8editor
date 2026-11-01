@@ -1,0 +1,28 @@
+import { expect, it, vi } from "vitest";
+import { editorCommandActions } from "./editor-command-actions";
+
+it("shares enabled state, categories and shortcuts without dispatching unavailable commands", () => {
+  const run = vi.fn();
+  const undo = { id: "edit.undo", label: "Rückgängig", enabled: true, params: "{}", why: null };
+  const redo = { ...undo, id: "edit.redo", label: "Wiederholen", enabled: false, why: "Keine Änderung vorhanden" };
+  const actions = editorCommandActions([undo, redo], [{ key: "undo", command: "edit.undo", label: "Rückgängig", scope: "Editor", keys: ["Ctrl+Z"] }], false, run);
+  expect(actions[0]).toMatchObject({ group: "Bearbeiten", menuGroup: "Bearbeiten", hint: "Ctrl+Z", disabled: false });
+  actions[0].onSelect(); actions[1].onSelect();
+  expect(run).toHaveBeenCalledExactlyOnceWith(undo);
+  expect(actions[1]).toMatchObject({ disabled: true, reason: "Keine Änderung vorhanden" });
+  const busy = editorCommandActions([undo], [], true, run);
+  busy[0].onSelect();
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+it("makes commands beyond the curated menus searchable without duplicating them", () => {
+  const actions = editorCommandActions([{ id: "layer.custom", label: "Custom", enabled: true, params: "{}", why: null }], [], false, vi.fn());
+  expect(actions).toHaveLength(1);
+  expect(actions[0]).toMatchObject({ group: "Ebene", keywords: ["layer.custom", "Custom"] });
+  expect(actions[0].menuGroup).toBeUndefined();
+});
+
+it("uses concise German menu labels while retaining the engine label for search", () => {
+  const actions = editorCommandActions([{ id: "comp.new", label: "New Composition...", enabled: true, params: "{}", why: null }], [], false, vi.fn());
+  expect(actions[0]).toMatchObject({ label: "Neue Komposition …", keywords: ["comp.new", "New Composition..."] });
+});

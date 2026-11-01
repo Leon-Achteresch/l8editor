@@ -18,15 +18,16 @@ function renderEditor() {
   return render(<AppProviders queryClient={queryClient}><AppShell><Editor /></AppShell></AppProviders>);
 }
 
-it("keeps project actions in the AppShell header and the editor menu in the workspace", async () => {
+it("keeps project actions and the compact L8 menu in the header", async () => {
   editorState.execute.mockClear();
   const user = userEvent.setup();
   renderEditor();
   const header = screen.getByRole("banner");
   expect(within(header).getByRole("navigation", { name: "Projektpfad" })).toBeTruthy();
-  expect(within(header).getByRole("button", { name: "Arbeitsbereich durchsuchen …" })).toBeTruthy();
+  expect(within(header).getByRole("button", { name: "Befehle suchen …" })).toBeTruthy();
   expect(within(header).queryByRole("menubar", { name: "Editormenü" })).toBeNull();
-  expect(within(screen.getByRole("main")).getByRole("menubar", { name: "Editormenü" })).toBeTruthy();
+  expect(screen.queryByRole("menubar")).toBeNull();
+  expect(within(header).getByRole("button", { name: "L8-Menü" })).toBeTruthy();
   await user.click(within(header).getByRole("button", { name: "Komposition" }));
   expect(editorState.execute).toHaveBeenCalledExactlyOnceWith("comp.new", { name: "Composition", width: 1280, height: 720, frameRate: 30, duration: 5 });
 });
@@ -38,8 +39,8 @@ it("focuses the new timeline through the restored navigation rail and opens work
   const navigation = screen.getByRole("navigation", { name: "Arbeitsbereiche" });
   await user.click(within(navigation).getByRole("button", { name: "Timeline" }));
   expect(document.activeElement).toBe(container.querySelector(".timeline-workspace"));
-  await user.click(screen.getByRole("button", { name: "Arbeitsbereich durchsuchen …" }));
-  expect(await screen.findByRole("dialog", { name: "Command palette" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Befehle suchen …" }));
+  expect(await screen.findByRole("dialog", { name: "Befehlszentrale" })).toBeTruthy();
 });
 
 

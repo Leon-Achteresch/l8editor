@@ -1,7 +1,11 @@
+import type { EngineCommand } from "./editor";
 import type { ExecuteCommand } from "./properties";
 import type { ShortcutBinding } from "./shortcuts";
 
 export interface ProjectMenuOptions {
+  commands?: EngineCommand[];
+  bindings?: ShortcutBinding[];
+  onCommand?: (command: EngineCommand) => void;
   busy: boolean;
   active: boolean;
   path: string | null | undefined;

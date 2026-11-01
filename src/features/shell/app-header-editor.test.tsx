@@ -11,7 +11,7 @@ it("places project actions in the app header and removes them when the editor un
   const header = screen.getByRole("banner");
   expect(within(header).getByText("Testprojekt")).toBeTruthy();
   expect(within(screen.getByRole("main")).queryByRole("group", { name: "Projektaktionen" })).toBeNull();
-  expect(within(header).getByRole("button", { name: "Arbeitsbereich durchsuchen …" })).toBeTruthy();
+  expect(within(header).getByRole("button", { name: "Befehle suchen …" })).toBeTruthy();
   await userEvent.click(within(header).getByRole("button", { name: "Komposition" }));
   expect(onCreate).toHaveBeenCalledOnce();
   rerender(<AppShell>Andere Seite</AppShell>);
