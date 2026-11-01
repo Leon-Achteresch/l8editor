@@ -3,10 +3,17 @@ import { editorOwnsKeyboard, toReactHotkey } from "../lib/shortcuts";
 import type { EditorShortcutsOptions } from "../types/shortcuts";
 import { isTauri } from "@tauri-apps/api/core";
 import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
+import { useMemo } from "react";
+import type { EngineCommand } from "../types/editor";
 
 const PROPERTY_KEYS = { A: "anchor", P: "position", S: "scale", R: "rotation", T: "opacity", U: "animated", E: "effects" };
 
 export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute, onPlayback, onRequest, onReveal }: EditorShortcutsOptions) {
+  const commandIndex = useMemo(() => {
+    const index = new Map<string, EngineCommand>();
+    for (const command of commands) if (!index.has(command.id)) index.set(command.id, command);
+    return index;
+  }, [commands]);
   const enabled = Boolean(snapshot) && !busy;
   const dispatch = (binding: (typeof bindings)[number], key: string, fromPalette = false) => {
     if (!fromPalette && !editorOwnsKeyboard()) return;
@@ -15,7 +22,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
       return;
     }
     if (binding.command.startsWith("editor.")) { onRequest(binding); return; }
-    const command = commands.find((item) => item.id === binding.command);
+    const command = commandIndex.get(binding.command);
     if (!command?.enabled) return;
     if (isTauri() && isFileDialogCommand(binding.command)) { void execute(binding.command, binding.params ?? {}); return; }
     if (binding.command.startsWith("view.") || binding.command.startsWith("app.") || /\bname[,}]|\bpath[,}]|\bpaths[,}]/.test(command.params) || ["file.open", "file.import", "file.saveAs", "layer.rename", "comp.settings", "time.set"].includes(binding.command) || (binding.command === "file.save" && !snapshot?.project.path)) {
@@ -25,14 +32,16 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
     void execute(binding.command, binding.params ?? {});
   };
   // One registration per chord avoids dispatching two conflicting commands for one key.
-  const chords = new Map<string, { binding: (typeof bindings)[number]; key: string }>();
-  for (const binding of bindings) for (const key of binding.keys) {
-    if (/^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key)) continue;
-    const command = commands.find((item) => item.id === binding.command);
-    if (command?.enabled && !chords.has(key)) chords.set(key, { binding, key });
-  }
+  const chords = useMemo(() => {
+    const keys = new Set<string>();
+    return bindings.flatMap((binding) => binding.keys.flatMap((key) => {
+      if (/^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key) || keys.has(key) || !commandIndex.get(binding.command)?.enabled) return [];
+      keys.add(key);
+      return [{ binding, key, hotkey: toReactHotkey(key) }];
+    }));
+  }, [bindings, commandIndex]);
   useHotkeys([
-    ...Array.from(chords.values(), ({ binding, key }) => ({ hotkey: toReactHotkey(key), callback: () => dispatch(binding, key), options: { enabled: enabled || binding.command === "playback.toggle", requireReset: !/^(time\.|layer.move)/.test(binding.command), meta: { name: binding.label } } })),
+    ...chords.map(({ binding, key, hotkey }) => ({ hotkey, callback: () => dispatch(binding, key), options: { enabled: enabled || binding.command === "playback.toggle", requireReset: !/^(time\.|layer.move)/.test(binding.command), meta: { name: binding.label } } })),
     ...["Shift+Space", "[Numpad0]", "Shift+[Numpad0]", "Alt+[Numpad0]"].map((key, index) => ({ hotkey: toReactHotkey(key), callback: () => { if (editorOwnsKeyboard()) onPlayback(["shiftSpacebar", "numpad0", "shiftNumpad0", "altNumpad0"][index]); }, options: { enabled: Boolean(snapshot?.comp), requireReset: true } })),
     ...Object.entries(PROPERTY_KEYS).map(([key, filter]) => ({ hotkey: toReactHotkey(key), callback: () => { if (editorOwnsKeyboard()) onReveal(filter); }, options: { enabled: enabled && Boolean(snapshot?.project.selectedLayers.length) } })),
     ...Object.entries(PROPERTY_KEYS).filter(([, filter]) => !["animated", "effects"].includes(filter)).map(([key, prop]) => ({ hotkey: toReactHotkey(`Alt+Shift+${key}`), callback: () => { if (editorOwnsKeyboard()) void execute("keys.toggleTransform", { prop }); }, options: { enabled: enabled && Boolean(snapshot?.project.selectedLayers.length) } })),

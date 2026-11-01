@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PlaybackCanvas } from "../playback/PlaybackCanvas";
 import { CanvasToolbar } from "./CanvasToolbar";
+import { CompositionFrame } from "./CompositionFrame";
 import { CanvasToolMenu } from "./CanvasToolMenu";
 import { CanvasSelection } from "./CanvasSelection";
 import { CanvasOverlays } from "./CanvasOverlays";
@@ -26,6 +27,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   const { viewportRef, layout, pan, setPan, changeZoom } = useCanvasLayout(comp.width, comp.height);
   const tracking = useCanvasTracking({ comp, layers, selected: selectedLayers, time: props.time, execute });
   const interaction = useCanvasInteraction({ ...props, tool, setTool, color, snapping, stageRef, viewportRef, layout, pan, setPan, onFit: () => changeZoom(null), onTrackPoint: tracking.choosePoint });
+  const displayFrame = interaction.previewFrame ?? frame;
   const selected = layers.filter((layer) => selectedLayers.includes(layer.id));
   const hint = tool === "hand" ? "Ziehen, um die Ansicht zu verschieben. F: einpassen."
     : tool === "track" ? "Ein markantes Detail im Video anklicken. Die ausgewählte Ebene folgt ihm."
@@ -42,7 +44,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
       <div ref={stageRef} className="canvas-stage" role="region" aria-label="Komposition bearbeiten" aria-describedby={hintId} tabIndex={0}
         style={{ width: layout.width, height: layout.height, left: layout.left, top: layout.top }} onKeyDown={interaction.keyDown}
         onDoubleClick={() => interaction.openText()}>
-        {(interaction.previewFrame || frame) && <img src={interaction.previewFrame ?? frame ?? undefined} alt="Kompositionsvorschau" draggable={false} />}
+        {displayFrame && <CompositionFrame frame={displayFrame} />}
         {!frame && !interaction.previewFrame && <div className="canvas-frame-status">{busy ? "Vorschau wird vorbereitet …" : "Keine Vorschau verfügbar"}</div>}
         {playback && <PlaybackCanvas {...playback} />}
         {grid && <div className="canvas-grid" aria-hidden="true" />}

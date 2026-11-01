@@ -8,6 +8,7 @@ pub(crate) enum Request {
         command: String,
         params: Value,
         reply: Sender<Result<Value, String>>,
+        frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>,
     },
     Preview {
         request: crate::preview::PreviewRequest,
@@ -24,6 +25,8 @@ impl Engine {
         let (sender, receiver) = mpsc::channel::<Request>();
         std::thread::Builder::new().name("l8engine-session".into()).spawn(move || {
             let mut backend = Backend::headless(l8engine_host::session());
+            let mut commands = editor_commands::CommandCache::default();
+            let mut frames = editor_pixels::FrameCache::default();
             for request in receiver {
                 match request {
                     Request::Preview { request, reply } => {
@@ -31,9 +34,18 @@ impl Engine {
                             .and_then(|session| crate::preview::PreviewSource::capture(session, &request));
                         let _ = reply.send(source);
                     }
-                    Request::Call { command, params, reply } => {
+                    Request::Call { command, params, reply, frame } => {
                         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            dispatch(&mut backend, &command, params)
+                            let known_revision = params.get("commandsRevision").and_then(Value::as_u64);
+                            let result = match (command.as_str(), frame) {
+                                ("l8.editorUpdate", Some(channel)) => editor_state::update_pixels(&mut backend, params, channel, &mut frames),
+                                _ => dispatch(&mut backend, &command, params),
+                            };
+                            if backend.session().is_none_or(|session| session.active_comp_id().is_none()) { frames.clear(); }
+                            result.map(|mut response| {
+                                if command == "l8.editorUpdate" { commands.compact(&mut response, known_revision); }
+                                response
+                            })
                         })).unwrap_or_else(|_| Err("L8 Engine hat den Auftrag abgebrochen. Projekt bitte speichern und erneut öffnen.".into()));
                         let _ = reply.send(result);
                     }
@@ -44,12 +56,17 @@ impl Engine {
     }
 
     fn call(&self, command: String, params: Value) -> Result<Value, String> {
+        self.call_with_frame(command, params, None)
+    }
+
+    fn call_with_frame(&self, command: String, params: Value, frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>) -> Result<Value, String> {
         let (reply, receiver) = mpsc::channel();
         self.sender
             .send(Request::Call {
                 command,
                 params,
                 reply,
+                frame,
             })
             .map_err(|_| "Engine ist nicht verfügbar".to_string())?;
         receiver
@@ -82,6 +99,10 @@ impl Engine {
 mod project_thumbnail;
 #[path = "editor_state.rs"]
 mod editor_state;
+#[path = "editor_commands.rs"]
+mod editor_commands;
+#[path = "editor_pixels.rs"]
+mod editor_pixels;
 
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
     if command == "l8.editorUpdate" {
@@ -150,6 +171,17 @@ pub async fn l8engine_call(
         .map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
 }
 
+#[tauri::command]
+pub async fn l8engine_editor_update(
+    engine: tauri::State<'_, Engine>,
+    params: Value,
+    on_frame: tauri::ipc::Channel<tauri::ipc::Response>,
+) -> Result<Value, String> {
+    let sender = engine.sender.clone();
+    tauri::async_runtime::spawn_blocking(move || Engine { sender }.call_with_frame("l8.editorUpdate".into(), params, Some(on_frame)))
+        .await.map_err(|error| format!("Engine-Auftrag fehlgeschlagen: {error}"))?
+}
+
 #[cfg(test)]
 #[path = "export_tests.rs"]
 mod export_tests;
@@ -160,6 +192,25 @@ mod editor_benchmark;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn editor_command_revisions_work_across_owner_thread_requests_and_clients() {
+        let engine = Engine::start().unwrap();
+        let update = |command, params, revision| engine.call("l8.editorUpdate".into(),
+            json!({"command":command,"params":params,"bindings":false,"render":false,"commandsRevision":revision})).unwrap();
+        let first = update("project.summary", json!({}), Value::Null);
+        assert!(first["commands"].is_array());
+        let revision = first["commandsRevision"].clone();
+        let same = update("project.summary", json!({}), revision.clone());
+        assert!(same.get("commands").is_none());
+        let changed = update("comp.new", json!({"width":64,"height":36}), revision.clone());
+        assert!(changed["commands"].is_array());
+        assert_ne!(changed["commandsRevision"], revision);
+        let other_client = update("project.summary", json!({}), revision);
+        assert!(other_client["commands"].is_array());
+        let remount = update("project.summary", json!({}), Value::Null);
+        assert!(remount["commands"].is_array());
+    }
 
     #[test]
     fn preview_frames_use_the_requested_resolution_without_changing_editor_time() {

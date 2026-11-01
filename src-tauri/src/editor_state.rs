@@ -22,6 +22,40 @@ pub fn read(backend: &mut Backend, params: Value) -> Result<Value, String> {
 }
 
 pub fn update(backend: &mut Backend, params: Value) -> Result<Value, String> {
+    update_frame(backend, params, |backend, time| {
+        super::dispatch(backend, "l8.frame", json!({"time":time})).map(|frame| ("frame", frame))
+    })
+}
+
+pub fn update_pixels(
+    backend: &mut Backend,
+    params: Value,
+    channel: tauri::ipc::Channel<tauri::ipc::Response>,
+    frames: &mut super::editor_pixels::FrameCache,
+) -> Result<Value, String> {
+    let known_revision = params.get("frameRevision").and_then(Value::as_u64);
+    let response = update_frame(backend, params, |backend, time| {
+        let time = time.as_f64().ok_or("Ungültige Vorschauzeit")?;
+        let (metadata, bitmap) = super::editor_pixels::render(backend, time)?;
+        let (metadata, transfer) = frames.prepare(metadata, bitmap, known_revision);
+        if let Some(bitmap) = transfer {
+            channel
+                .send(tauri::ipc::Response::new(bitmap))
+                .map_err(|error| error.to_string())?;
+        }
+        Ok(("raster", metadata))
+    })?;
+    if response["snapshot"]["comp"].is_null() {
+        frames.clear();
+    }
+    Ok(response)
+}
+
+fn update_frame(
+    backend: &mut Backend,
+    params: Value,
+    render_frame: impl FnOnce(&mut Backend, Value) -> Result<(&'static str, Value), String>,
+) -> Result<Value, String> {
     let command = params["command"]
         .as_str()
         .filter(|command| !command.starts_with("l8."))
@@ -51,8 +85,8 @@ pub fn update(backend: &mut Backend, params: Value) -> Result<Value, String> {
         || params["previous"]["time"].as_f64() != snapshot["project"]["time"].as_f64();
     if !snapshot["comp"].is_null() && (render || source_changed || error.is_some()) {
         let time = snapshot["project"]["time"].clone();
-        match super::dispatch(backend, "l8.frame", json!({"time": time})) {
-            Ok(frame) => result["frame"] = frame,
+        match render_frame(backend, time) {
+            Ok((key, frame)) => result[key] = frame,
             Err(frame_error) => result["error"] = json!(error.unwrap_or(frame_error)),
         }
     }

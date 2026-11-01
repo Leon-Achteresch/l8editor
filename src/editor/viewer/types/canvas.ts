@@ -1,12 +1,13 @@
 import type { PointerEvent, RefObject } from "react";
 import type { Snapshot } from "../../types/editor";
+import type { EditorFrame } from "../../types/frame";
 import type { ExecuteCommand } from "../../types/properties";
 import type { PlaybackSurface } from "../../playback/types/preview";
 import type { CanvasGesture, CanvasLayout, Point, TextEdit, TransformMode, ViewerLayer, ViewerTool } from "./scene";
 
 export interface CompositionCanvasProps {
   comp: NonNullable<Snapshot["comp"]>;
-  frame: string | null;
+  frame: EditorFrame | null;
   layers: ViewerLayer[];
   selectedLayers: number[];
   time: number;

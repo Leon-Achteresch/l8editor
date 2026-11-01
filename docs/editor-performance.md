@@ -6,7 +6,83 @@ Vorschaubilds. Exportdauer, vollständiges Hintergrundrendern, Anmeldung und
 Projektladen sind eigene Messgrößen. Ein bestandener Demolauf garantiert keine
 100 ms für beliebige Projekte, Betriebssysteme oder Hardware.
 
-**Das 100-ms-Ziel ist im vollständigen UI-Lauf noch nicht erreicht.** Die finalen
+## Aktueller Stand: 108 gemessene Aktionen unter 100 ms
+
+Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem
+Apple M3: **108 Aktionen, maximal 98 ms**. Der helle Lauf verwendet die anfangs
+geschlossenen Eigenschaftsgruppen. Der dunkle Lauf misst zusätzlich das erste
+Öffnen und weitere Umschalten der Textgruppe und lässt sie für Framewechsel,
+Ebenentiming und Undo geöffnet. Der Nachweis gilt für diese Demo und diesen Mac.
+
+Maximalwerte je zwölf Aktionen, einschließlich fertigem UI-Zustand und nächstem
+`requestAnimationFrame` vor dem Paint:
+
+| Aktion | Vor dieser Runde, dev opt0 | PNG-Kontrolle, dev opt1 | Aktuell, hell | Aktuell, dunkel mit Textgruppe |
+| --- | ---: | ---: | ---: | ---: |
+| Auswahl | 138 ms | 103 ms | 74 ms | 76 ms |
+| Nächster Frame | 119 ms | 109 ms | 74 ms | 98 ms |
+| Ebenentiming | 106 ms | 89 ms | 63 ms | 60 ms |
+| Undo | 98 ms | 93 ms | 60 ms | 62 ms |
+| Textgruppe öffnen/schließen | – | – | – | 11 ms |
+
+Die PNG-Kontrolle lädt die Frontendquellen von `223e21a` mit derselben aktuellen
+nativen Binary und demselben optimierten Dev-Profil wie die finalen Läufe.
+Damit bleibt der Fortschritt auch ohne den Compilerwechsel sichtbar. Die erste
+Spalte verwendet die vorherige Dev-Binary. Die Läufe erfolgten nacheinander auf
+einem ruhigen Rechner ohne parallele eigene Builds oder Tests; daraus folgt
+keine universelle Beschleunigungsquote. Demo-Öffnen: 153 ms vorher, 107 ms in der
+PNG-Kontrolle, 94/78 ms aktuell hell/dunkel; kein vollständiger App-Kaltstart.
+
+Die wesentlichen Änderungen dieser Runde:
+
+- Normale Editorupdates übertragen native RGBA-Pixel binär über einen
+  Tauri-Channel und zeichnen sie vor dem Paint direkt in ein Canvas. PNG-
+  Kodierung, Base64 und der asynchrone Bilddecoder entfallen für diesen Pfad.
+  Das Frontend validiert Header, Größe und Metadaten und verwendet eine
+  ArrayBuffer-Ansicht ohne weitere JavaScript-Pixelkopie.
+- Ein einziger nativer Framecache vergleicht die vollständigen Pixelbytes.
+  Unveränderte Pixel oder Befehlslisten werden nur bei einer vom Client
+  bestätigten Revision ausgelassen. Remounts, verlorene Antworten und andere
+  Clients erhalten die vollständigen Daten. Dynamische Befehlsverfügbarkeit
+  wird weiterhin nach jeder Aktion berechnet.
+- Noch nie geöffnete Eigenschaftsgruppen mounten ihren Inhalt erst beim
+  Öffnen. Danach bleibt er für Eingaben und Schließanimationen gemountet.
+  Allgemeine Disclosure- und Formularinhalte bleiben standardmäßig sofort
+  gemountet. Das reduziert besonders die Arbeit beim Ebenenwechsel.
+- Tooltip-Provider werden geteilt, unveränderte Icon-Darstellungen übersprungen,
+  Menücallbacks stabil gehalten und Shortcut-Indizes wiederverwendet.
+  Unveränderte Teilbäume des Editorzustands behalten ihre Referenzen.
+- Gewöhnliche Edits starten die native Arbeit vor dem React-Busy-Commit.
+  Datei-Dialoge und der Schutz ungespeicherter Projekte werden weiter abgewartet.
+- Das Dev-Profil optimiert auch die App-Crate mit `opt-level = 1`.
+  Release verwendet bereits `opt-level = 3`; dessen Laufzeit wurde nicht neu
+  gemessen. Die Änderung ist kein gemessener Release-Compilergewinn.
+
+Die Komposition bleibt 1920 × 1080, die interaktive Vorschau unverändert maximal
+960 px an der langen Seite. Der Cache hält nur ein Paket, höchstens 3.686.412
+Byte (etwa 3,52 MiB), und wird ohne aktive Komposition geleert. Dies ist keine
+Grenze für den gesamten Speicherverbrauch: Render-, Transfer-, IPC-, JavaScript-
+und Canvas-Puffer kommen hinzu. Der vorhandene PNG-Pfad bleibt für temporäre
+Drag-Vorschauen und die Fehlerwiederherstellung verfügbar; die Full-HD-
+Wiedergabepipeline und Exporte bleiben unverändert.
+
+Die Rohpixel stimmen in Rust bei 0,0/0,4/4,8 Sekunden exakt mit dem decodierten
+bisherigen PNG überein. Beide finalen WebView-Läufe vergleichen zusätzlich am
+Ende die tatsächlichen Canvas-Pixel mit dem Referenz-PNG. Nicht jeder einzelne
+Zeitmessungssample wurde ausgelesen. Ein ausprobierter binärer BMP-Pfad war
+ebenfalls pixelgleich, behielt aber den Bilddecoder und verfehlte das Budget;
+er wurde durch das direkte RGBA-Canvas ersetzt.
+
+Prüfungen: Typecheck, Production-Build, **438 Frontend-Tests in 99 Dateien**,
+**49 Rust-Tests** und nativer Beispielbuild bestanden. Fünf explizite Rust-
+Profilingtests bleiben ignoriert. Aktuellen nativen Screenshot mit geöffneter
+Textgruppe visuell geprüft. Die bestehende Chunkwarnung über 500 kB bleibt.
+Rohdaten, Samples und Grenzen:
+[editor-performance-round2-results.json](editor-performance-round2-results.json).
+
+## Historischer Stand: erste Runde unter fremder CPU-Last
+
+**In der ersten Runde wurde das 100-ms-Ziel noch verfehlt.** Die damaligen finalen
 Läufe auf dem Apple M3 mit 16 GiB RAM liefen bei starker fremder CPU-Last
 (zeitweise etwa vier bis über sechs belegte logische Kerne, zusätzlich weitere
 Arbeit). Diese Prozesse wurden nicht pausiert; die Last war nicht kontrolliert.
@@ -40,7 +116,7 @@ der Baseline verglichen. Die bereits zuvor vorhandene leichte Überlappung der
 Timeline-Elternauswahl ist in beiden Ständen vorhanden. Die Buildwarnung für
 Chunks über 500 kB bleibt bestehen; der Anwendungsstart wurde nicht gemessen.
 
-## Änderungen
+### Änderungen der ersten Runde
 
 - `l8.editorUpdate` führt Befehl, dynamische Befehlsverfügbarkeit,
   Projektzustand und benötigtes Vorschaubild in einem Engine-Thread-Durchlauf
@@ -96,9 +172,14 @@ bun scripts/serve-preview-benchmark.mjs --editor
 L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/' RAYON_NUM_THREADS=1 \
   cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
 
-# Zweiter Lauf in Dunkel; ?inspect hält das Fenster zur Sichtprüfung offen.
-L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?dark&inspect' RAYON_NUM_THREADS=1 \
+# Zweiter Lauf in Dunkel mit geöffneten Texteigenschaften.
+# ?inspect hält das Fenster nach der Messung zur Sichtprüfung offen.
+L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?dark&expandedProperties&inspect' RAYON_NUM_THREADS=1 \
   src-tauri/target/debug/examples/preview-benchmark --inspect
+
+# Kontrolle dieser Runde, bisheriges Frontend mit aktueller nativer Binary:
+# Zuerst den aktuellen Server beenden. Der Arbeitsbaum wird nicht verändert.
+bun scripts/serve-preview-benchmark.mjs --editor --baseline-ref=223e21a
 
 # Vergleichsserver mit den ursprünglichen Quellen und der damaligen CSS-Erfassung:
 # Zuerst den aktuellen Server beenden. Der Arbeitsbaum wird nicht verändert.
@@ -119,7 +200,8 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib editor_png_filters -- --ig
 ```
 
 Der Benchmark wartet per MutationObserver auf den abgeschlossenen UI-Zustand,
-decodiert das aktuelle Bild und wartet auf den nächsten `requestAnimationFrame`.
+decodiert ein aktuelles PNG-Bild, falls vorhanden, und wartet auf den nächsten
+`requestAnimationFrame`. RGBA-Pixel werden vorher im Layout-Effect gezeichnet.
 Der Callback liegt unmittelbar vor dem Browser-Paint; der Timer misst keine
 physische Display-/Scanout-Latenz. `phases` trennt Zustandsupdate, Decoder und
 letztes Display-Callback. Das maximale gemessene Sample entscheidet über das
@@ -137,8 +219,9 @@ langsamer und speicherintensiver.
 
 Der feste Up-Filter senkte die reine 960-px-Kodierung auf 11,60 ms bei
 209.141 Byte. Ein temporärer Produktversuch zeigte jedoch keinen verlässlichen
-Vorteil bis zum dargestellten Bild und wurde zurückgenommen. Der produktive
-PNG-Pfad und seine Bildqualität bleiben erhalten.
+Vorteil bis zum dargestellten Bild und wurde zurückgenommen. Der damalige
+produktive PNG-Pfad blieb erhalten; in der zweiten Runde wird er für normale
+Editorupdates durch pixelgleiches RGBA ersetzt.
 
 Das Profiling trennte außerdem reine React-Renderdauer und native IPC-Zeit von
 den Kosten des DOM-Commits. Ein fünfsekündiges WebContent-Sampling zeigte
@@ -160,7 +243,8 @@ von 10.000 DOM-Zeilen oder deren Vorschaubildern.
 
 Frühe Versuche mit dem Editor ohne AppShell beziehungsweise ohne vollständige
 Tailwind-Kompilierung sind Diagnosewerte und kein Nachweis für die gesamte
-Anwendung. Die abschließenden Ergebnisse und Bedingungen stehen in
-[editor-performance-results.json](editor-performance-results.json).
+Anwendung. Die historischen Ergebnisse und Bedingungen der ersten Runde stehen
+in [editor-performance-results.json](editor-performance-results.json), die
+aktuellen in [editor-performance-round2-results.json](editor-performance-round2-results.json).
 Windows/Linux, physische Low-End-Geräte, Anmeldung/Netzwerk, umfangreiche
 Medienprojekte und die gesamte Anwendungsstartzeit sind nicht gemessen.

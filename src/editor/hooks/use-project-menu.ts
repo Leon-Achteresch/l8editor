@@ -1,4 +1,4 @@
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { ProjectMenuRegistrationContext } from "@/features/shell/lib/project-menu-context";
 import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation";
 import type { ProjectMenuOptions } from "../types/project-menu";
@@ -8,11 +8,15 @@ import { isTauri } from "@tauri-apps/api/core";
 
 export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport }: ProjectMenuOptions) {
   const register = useContext(ProjectMenuRegistrationContext);
+  const callbacks = useRef({ onCommand, onRequest, onShortcuts, onExport });
+  useLayoutEffect(() => { callbacks.current = { onCommand, onRequest, onShortcuts, onExport }; });
+  const hasEngineActions = Boolean(commands && onCommand);
+  const hasExport = Boolean(onExport);
   useEffect(() => {
     if (!register) return;
     const requestFile = (command: string, label: string) => {
       if (isTauri()) { void execute(command); return; }
-      onRequest({ key: command, command, label, scope: "Projekt", keys: [] });
+      callbacks.current.onRequest({ key: command, command, label, scope: "Projekt", keys: [] });
     };
     const fileActions = [
       { id: "new", label: "Neue Komposition", disabled: busy, onSelect: () => { void execute("comp.new", { name: "Composition", width: 1280, height: 720, frameRate: 30, duration: 5 }); } },
@@ -20,19 +24,19 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       { id: "save", label: "Speichern", disabled: busy, onSelect: () => { if (path) void execute("file.save"); else requestFile("file.save", "Projekt speichern"); } },
       { id: "saveAs", label: "Speichern unter …", disabled: busy, onSelect: () => requestFile("file.saveAs", "Speichern unter") },
       { id: "import", label: "Medium importieren …", disabled: busy, onSelect: () => requestFile("file.import", "Medium importieren") },
-      { id: "export", label: "Export …", disabled: busy || !active, onSelect: onExport ?? (() => focusWorkspaceSection(".export-panel")) },
+      { id: "export", label: "Export …", disabled: busy || !active, onSelect: hasExport ? () => callbacks.current.onExport?.() : () => focusWorkspaceSection(".export-panel") },
       { id: "demo", label: "Demo öffnen", disabled: busy, onSelect: () => { void execute("file.openDemoProject"); } },
-      { id: "shortcuts", label: "Tastaturbefehle", onSelect: onShortcuts },
+      { id: "shortcuts", label: "Tastaturbefehle", onSelect: () => callbacks.current.onShortcuts() },
     ];
-    const engineActions = commands && onCommand ? editorCommandActions(commands, bindings ?? [], busy, onCommand) : [];
+    const engineActions = commands && hasEngineActions ? editorCommandActions(commands, bindings ?? [], busy, (command) => callbacks.current.onCommand?.(command)) : [];
     const fallbackGroups: Record<string, string> = { new: "Komposition", export: "Komposition", shortcuts: "Hilfe" };
     const fallbackActions = fileActions.map((action) => ({ ...action, group: fallbackGroups[action.id] ?? "Datei", menuGroup: fallbackGroups[action.id] ?? "Datei" }));
     register([
       ...(engineActions.length ? engineActions : fallbackActions),
-      ...(engineActions.length ? [{ id: "app.shortcuts", label: "Tastaturbefehle", group: "Hilfe", menuGroup: "Hilfe", onSelect: onShortcuts }] : []),
+      ...(engineActions.length ? [{ id: "app.shortcuts", label: "Tastaturbefehle", group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
       { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openEditorNotices },
     ]);
-    return () => register([]);
-  }, [register, commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport]);
+  }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport]);
+  useEffect(() => () => register?.([]), [register]);
 }

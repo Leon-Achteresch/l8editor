@@ -25,6 +25,7 @@ function Tooltip({
 function TooltipTrigger({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
+  if (props.asChild) return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
   return <Button asChild variant="ghost"><TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} /></Button>
 }
 

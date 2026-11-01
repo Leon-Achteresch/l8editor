@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
 import { changesShortcutBindings, editorStateSchema, preservesEditorFrame } from "../lib/editor-state";
 import type { ShortcutBinding } from "../types/shortcuts";
 import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
 import { isTauri } from "@tauri-apps/api/core";
-import { resolveFileCommand } from "@/features/desktop/lib/file-dialogs";
+import { isFileDialogCommand, resolveFileCommand } from "@/features/desktop/lib/file-dialogs";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
 import { registerDesktopCommands } from "@/features/desktop/lib/editor-commands";
+import type { EditorFrame, EditorPixels } from "../types/frame";
+import { updateEditor } from "../lib/editor-update";
 
 export function useEditor() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [commands, setCommands] = useState<EngineCommand[]>([]);
   const [bindings, setBindings] = useState<ShortcutBinding[]>([]);
-  const [frame, setFrame] = useState<string | null>(null);
+  const [frame, setFrame] = useState<EditorFrame | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
@@ -20,18 +23,34 @@ export function useEditor() {
   const currentSnapshot = useRef<Snapshot | null>(null);
   const frameCurrent = useRef(false);
   const bindingsLoaded = useRef(false);
-  const applyState = useCallback((state: EditorState) => {
-    const next = state.snapshot;
+  const commandsRevision = useRef<number | undefined>(undefined);
+  const frameRevision = useRef<number | undefined>(undefined);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; frameCurrent.current = false; }; }, []);
+  const applyState = useCallback((state: EditorState, pixels?: EditorPixels) => {
+    if (!state.commands && (state.commandsRevision === undefined || state.commandsRevision !== commandsRevision.current)) {
+      throw new Error("Die Befehlsliste ist nicht synchron. Bitte erneut versuchen.");
+    }
+    if (state.raster?.reused && (!frameCurrent.current || state.raster.revision === undefined || state.raster.revision !== frameRevision.current)) {
+      throw new Error("Die Editorvorschau ist nicht synchron. Bitte erneut versuchen.");
+    }
+    const next = replaceEqualDeep(currentSnapshot.current, state.snapshot);
     const compChanged = currentSnapshot.current?.comp?.id !== next.comp?.id;
-    if (compChanged) { setFrame(null); frameCurrent.current = false; }
+    if (compChanged && !state.raster?.reused) { setFrame(null); frameCurrent.current = false; frameRevision.current = undefined; }
     setSnapshot(next);
     currentSnapshot.current = next;
-    setCommands(state.commands);
+    if (state.commands) {
+      const nextCommands = state.commands;
+      setCommands((previous) => replaceEqualDeep(previous, nextCommands));
+      commandsRevision.current = state.commandsRevision;
+    }
     if (state.bindings) {
-      setBindings(state.bindings.commands);
+      const nextBindings = state.bindings.commands;
+      setBindings((previous) => replaceEqualDeep(previous, nextBindings));
       bindingsLoaded.current = true;
     }
-    if (state.frame) { setFrame(state.frame.src); frameCurrent.current = true; }
+    if (pixels || state.frame) { setFrame(pixels ?? state.frame?.src ?? null); frameCurrent.current = true; frameRevision.current = state.raster?.revision; }
+    else if (state.raster?.reused) frameCurrent.current = true;
     else if (state.error) frameCurrent.current = false;
     if (state.error) setError(state.error);
   }, []);
@@ -42,6 +61,7 @@ export function useEditor() {
     const image = frameSchema.parse(await engineCall("l8.frame", { time: state.snapshot.project.time }));
     setFrame(image.src);
     frameCurrent.current = true;
+    frameRevision.current = undefined;
   }, [applyState]);
   const execute = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
     if (locked.current) return false;
@@ -53,18 +73,23 @@ export function useEditor() {
     setBusy(true);
     setError(null);
     try {
-      const resolved = isTauri() ? await resolveFileCommand(command, params, currentSnapshot.current?.project.path) : params;
+      // Dispatch ordinary edits before yielding to React's busy render so the
+      // native work can overlap that commit. Only file dialogs need this await.
+      const resolved = isTauri() && isFileDialogCommand(command) ? await resolveFileCommand(command, params, currentSnapshot.current?.project.path) : params;
       if (!resolved) return false;
       if (isTauri() && ["file.open", "file.openDemoProject", "file.newProject", "file.revert"].includes(command) && !await protectUnsavedProject("Projekt wechseln", true)) return false;
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
       const previous = currentSnapshot.current;
-      const state = editorStateSchema.parse(await engineCall("l8.editorUpdate", {
+      const update = await updateEditor({
         command, params: importParams, render: !preservePreview || !frameCurrent.current,
         bindings: !bindingsLoaded.current || changesShortcutBindings(command),
+        commandsRevision: commandsRevision.current ?? null,
+        frameRevision: frameCurrent.current ? frameRevision.current ?? null : null,
         previous: { comp: previous?.comp?.id ?? null, time: previous?.project.time ?? null },
-      }));
-      applyState(state);
-      return !state.error;
+      });
+      if (!mounted.current) return false;
+      applyState(update.state, update.pixels);
+      return !update.state.error;
     } catch (cause) {
       frameCurrent.current = false;
       setError(cause instanceof Error ? cause.message : String(cause));

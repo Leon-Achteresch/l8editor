@@ -2,9 +2,12 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useEditor } from "./use-editor";
 import type { Snapshot } from "../types/editor";
+import { editorPixelsPacket } from "../test/editor-pixels";
 
-const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => true }));
+const { invoke, deliver } = vi.hoisted(() => ({ invoke: vi.fn(), deliver: { current: (_packet: unknown) => {} } }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => true,
+  Channel: class { constructor(callback: (packet: unknown) => void) { deliver.current = callback; } },
+}));
 
 function mockEditor() {
   const snapshot: Snapshot = {
@@ -19,6 +22,7 @@ function mockEditor() {
   const state = (bindings: unknown) => ({ snapshot, commands: [],
     ...(bindings ? { bindings: { preset: "Default", commands: [] } } : {}) });
   invoke.mockImplementation(async (_method: string, { command, params }: { command: string; params: Record<string, unknown> }) => {
+    if (_method === "l8engine_editor_update") command = "l8.editorUpdate";
     if (command === "l8.editorState") return state(params.bindings);
     if (command === "l8.frame") return frame();
     if (command !== "l8.editorUpdate") throw new Error(`Unexpected command: ${command}`);
@@ -49,7 +53,7 @@ it("updates selection in one IPC call without rendering pixels or reloading unch
   expect(result.current.bindings).toBe(bindings);
   expect(invoke).toHaveBeenCalledTimes(3);
   for (const [, { command, params }] of invoke.mock.calls) {
-    expect(command).toBe("l8.editorUpdate");
+    expect(command).toBeUndefined();
     expect(params).toMatchObject({ render: false, bindings: false });
   }
 });
@@ -61,7 +65,7 @@ it("still requests new pixels after seeking, editing, undo, or an unknown comman
   for (const command of ["time.set", "prop.set", "edit.undo", "plugin.change"]) {
     invoke.mockClear();
     await act(async () => { expect(await result.current.execute(command)).toBe(true); });
-    expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_call", { command: "l8.editorUpdate",
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_editor_update", { onFrame: expect.anything(),
       params: expect.objectContaining({ command, render: true }) });
   }
   expect(result.current.frame).toBe("data:image/png;base64,frame1");
@@ -71,12 +75,12 @@ it("refreshes shortcut bindings on startup, after direct changes, and after arbi
   mockEditor();
   const { result } = renderHook(useEditor);
   await waitFor(() => expect(result.current.frame).not.toBeNull());
-  expect(invoke).toHaveBeenCalledWith("l8engine_call", { command: "l8.editorUpdate",
+  expect(invoke).toHaveBeenCalledWith("l8engine_editor_update", { onFrame: expect.anything(),
     params: expect.objectContaining({ command: "project.summary", bindings: true }) });
   for (const command of ["shortcuts.set", "shortcuts.reset", "shortcuts.preset", "engine.batch"]) {
     invoke.mockClear();
     await act(async () => { await result.current.execute(command); });
-    expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_call", { command: "l8.editorUpdate",
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_editor_update", { onFrame: expect.anything(),
       params: expect.objectContaining({ command, bindings: true }) });
   }
 });
@@ -111,7 +115,7 @@ it("resynchronizes the editor if the combined request fails to deliver its respo
   await act(async () => { expect(await result.current.execute("prop.set")).toBe(false); });
   expect(result.current.frame).toBe("data:image/png;base64,frame3");
   expect(result.current.error).toBe("Connection lost");
-  expect(invoke.mock.calls.map(([, args]) => args.command)).toEqual(["l8.editorUpdate", "l8.editorState", "l8.frame"]);
+  expect(invoke.mock.calls.map(([method, args]) => method === "l8engine_editor_update" ? "l8.editorUpdate" : args.command)).toEqual(["l8.editorUpdate", "l8.editorState", "l8.frame"]);
 });
 
 it("discards the old composition image when rendering a new composition fails", async () => {
@@ -135,7 +139,7 @@ it("retries a failed preview before reusing it for a later selection", async () 
   recoverRender();
   invoke.mockClear();
   await act(async () => { expect(await result.current.execute("layer.select")).toBe(true); });
-  expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_call", { command: "l8.editorUpdate",
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_editor_update", { onFrame: expect.anything(),
     params: expect.objectContaining({ render: true }) });
   expect(result.current.error).toBeNull();
 });
@@ -179,4 +183,110 @@ it("keeps one command in flight rather than submitting overlapping mutations", a
     expect(await first).toBe(true);
   });
   expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+it("dispatches an ordinary edit immediately instead of waiting for a file-dialog microtask", async () => {
+  mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  invoke.mockClear();
+  await act(async () => {
+    const pending = result.current.execute("time.set");
+    expect(invoke).toHaveBeenCalledWith("l8engine_editor_update", expect.objectContaining({ params: expect.objectContaining({ command: "time.set" }) }));
+    expect(await pending).toBe(true);
+  });
+});
+
+it("preserves unchanged composition data while publishing the new selection and playhead", async () => {
+  mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  const before = result.current.snapshot;
+  await act(async () => { await result.current.execute("layer.select"); });
+  expect(result.current.snapshot?.comp).toBe(before?.comp);
+  expect(result.current.snapshot?.project.selectedLayers).toEqual([2]);
+  expect(before?.project.selectedLayers).toEqual([]);
+  await act(async () => { await result.current.execute("time.set"); });
+  expect(result.current.snapshot?.comp).toBe(before?.comp);
+  expect(result.current.snapshot?.project.time).toBe(1);
+  expect(before?.project.time).toBe(0);
+});
+
+it("keeps the confirmed command list when a compact update omits unchanged commands", async () => {
+  const { snapshot } = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  const commands = [{ id: "edit.undo", label: "Undo", params: "{}", enabled: true, why: null }];
+  invoke.mockResolvedValueOnce({ snapshot, commands, commandsRevision: 7 });
+  await act(async () => { expect(await result.current.execute("layer.select")).toBe(true); });
+  const confirmed = result.current.commands;
+  invoke.mockClear();
+  invoke.mockResolvedValueOnce({ snapshot, commandsRevision: 7 });
+  await act(async () => { expect(await result.current.execute("layer.select")).toBe(true); });
+  expect(result.current.commands).toBe(confirmed);
+  expect(result.current.commands[0].enabled).toBe(true);
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_editor_update", { onFrame: expect.anything(),
+    params: expect.objectContaining({ commandsRevision: 7 }) });
+});
+
+it("resynchronizes instead of accepting a command revision whose data was never received", async () => {
+  const { snapshot } = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  invoke.mockClear();
+  invoke.mockResolvedValueOnce({ snapshot, commandsRevision: 99 });
+  await act(async () => { expect(await result.current.execute("layer.select")).toBe(false); });
+  expect(result.current.error).toContain("Befehlsliste ist nicht synchron");
+  expect(invoke.mock.calls.map(([method, args]) => method === "l8engine_editor_update" ? "l8.editorUpdate" : args.command)).toEqual(["l8.editorUpdate", "l8.editorState", "l8.frame"]);
+});
+
+it("ignores raw pixels delivered after the editor has unmounted", async () => {
+  const { snapshot } = mockEditor();
+  const { result, unmount } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  let finish: (value: unknown) => void = () => {};
+  invoke.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  let pending: Promise<boolean> = Promise.resolve(true);
+  await act(async () => { pending = result.current.execute("time.set"); });
+  unmount();
+  deliver.current(editorPixelsPacket());
+  await act(async () => {
+    finish({ snapshot, commands: [], raster: { format: "rgba", width: 2, height: 1, time: 0 } });
+    expect(await pending).toBe(false);
+  });
+});
+
+it("reuses confirmed pixels without replacing the frame object", async () => {
+  const { snapshot } = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  const raster = { format: "rgba", width: 2, height: 1, time: 0, revision: 4 };
+  invoke.mockImplementationOnce(async () => { deliver.current(editorPixelsPacket()); return { snapshot, commands: [], raster }; });
+  await act(async () => { await result.current.execute("time.set"); });
+  const pixels = result.current.frame;
+  expect(pixels).toMatchObject({ width: 2, height: 1 });
+  invoke.mockClear();
+  invoke.mockResolvedValueOnce({ snapshot, commands: [], raster: { ...raster, reused: true } });
+  await act(async () => { expect(await result.current.execute("prop.set")).toBe(true); });
+  expect(result.current.frame).toBe(pixels);
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_editor_update", { onFrame: expect.anything(),
+    params: expect.objectContaining({ frameRevision: 4 }) });
+});
+
+it("invalidates the raw-pixel revision after resynchronizing through the PNG fallback", async () => {
+  const { snapshot } = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  invoke.mockImplementationOnce(async () => {
+    deliver.current(editorPixelsPacket());
+    return { snapshot, commands: [], raster: { format: "rgba", width: 2, height: 1, time: 0, revision: 4 } };
+  });
+  await act(async () => { await result.current.execute("time.set"); });
+  invoke.mockRejectedValueOnce(new Error("Connection lost"));
+  await act(async () => { expect(await result.current.execute("prop.set")).toBe(false); });
+  expect(result.current.frame).toMatch(/^data:image\/png/);
+  invoke.mockClear();
+  await act(async () => { await result.current.execute("layer.select"); });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_editor_update", { onFrame: expect.anything(),
+    params: expect.objectContaining({ frameRevision: null }) });
 });

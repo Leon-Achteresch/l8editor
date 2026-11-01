@@ -4,6 +4,7 @@ export interface MotionDisclosureProps {
   title: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
+  lazy?: boolean;
   disabled?: boolean;
   className?: string;
 }

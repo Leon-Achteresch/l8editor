@@ -4,9 +4,13 @@ import { shortcutTableSchema } from "./shortcuts";
 
 export const editorStateSchema = z.object({
   snapshot: snapshotSchema,
-  commands: commandsSchema,
+  commands: commandsSchema.optional(),
+  commandsRevision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   bindings: shortcutTableSchema.optional(),
   frame: frameSchema.optional(),
+  raster: z.object({ format: z.literal("rgba"), width: z.number().int().min(1).max(960),
+    height: z.number().int().min(1).max(960), time: z.number().finite().nonnegative(),
+    revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(), reused: z.boolean().default(false) }).optional(),
   error: z.string().optional(),
 });
 

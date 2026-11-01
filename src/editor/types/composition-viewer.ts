@@ -2,10 +2,11 @@ import type { Snapshot } from "./editor";
 import type { ExecuteCommand } from "./properties";
 import type { ViewerLayer } from "../viewer/types/scene";
 import type { PlaybackSurface } from "../playback/types/preview";
+import type { EditorFrame } from "./frame";
 
 export interface CompositionViewerProps {
   comp: Snapshot["comp"];
-  frame: string | null;
+  frame: EditorFrame | null;
   busy: boolean;
   onCreate: () => void;
   onDemo: () => void;

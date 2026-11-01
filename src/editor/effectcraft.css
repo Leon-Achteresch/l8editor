@@ -45,7 +45,7 @@
 .effectcraft-editor .composition-heading > span { border:0; padding:0; font-size:9px; background:transparent; color:var(--l8-muted); }
 .effectcraft-editor .composition-panel { border-top:1px solid var(--l8-accent); }
 .effectcraft-editor .viewer { background:var(--l8-viewer); min-height:160px; border:0; border-radius:0; margin:0; }
-.effectcraft-editor .viewer > img { filter:none; }
+.effectcraft-editor .viewer > .composition-frame { filter:none; }
 .effectcraft-editor .canvas-toolbar { position:absolute; top:0; left:0; right:0; height:var(--editor-tools-height); padding:3px 10px; flex-wrap:nowrap; gap:8px; border:0; background:var(--l8-panel); }
 .effectcraft-editor .canvas-toolbar button { width:26px; height:26px; min-height:26px; padding:0; border:0; border-radius:3px; background:transparent; box-shadow:none; color:var(--l8-secondary); }
 .effectcraft-editor .canvas-toolbar button[aria-pressed=true] { background:var(--l8-accent); color:var(--l8-accent-ink); }

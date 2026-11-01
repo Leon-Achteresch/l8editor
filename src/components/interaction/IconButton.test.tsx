@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { Settings } from "lucide-react";
 import { expect, it, vi } from "vitest";
 import { IconButton } from "./IconButton";
+import { SharedTooltipProvider } from "./SharedTooltipProvider";
+import type { ComponentProps } from "react";
 
 it("shows a titled tooltip on keyboard focus and preserves click behavior", async () => {
   const user = userEvent.setup();
@@ -41,4 +43,30 @@ it("preserves disabled behavior", () => {
   render(<IconButton title="Einstellungen" tooltip="Einstellungen" icon={<Settings />} disabled onClick={click} />);
   fireEvent.click(screen.getByRole("button", { name: "Einstellungen" }));
   expect(click).not.toHaveBeenCalled();
+});
+
+it("shares tooltip timing while preserving the focused button's title and action", async () => {
+  const user = userEvent.setup();
+  const click = vi.fn();
+  render(<SharedTooltipProvider>
+    <IconButton title="Erste Aktion" tooltip="Erste Aktion" icon={<Settings />} />
+    <IconButton title="Zweite Aktion" tooltip="Details" icon={<Settings />} onClick={click} />
+  </SharedTooltipProvider>);
+  await user.tab();
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Erste Aktion");
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Zweite Aktion" }));
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Zweite Aktion");
+  await user.keyboard("{Enter}");
+  expect(click).toHaveBeenCalledOnce();
+});
+
+it("does not redraw unchanged icons during busy updates but applies actual icon changes", () => {
+  const Graphic = vi.fn((props: ComponentProps<"svg">) => <svg {...props} data-testid="graphic" />);
+  const { rerender } = render(<IconButton title="Aktion" tooltip="Aktion" icon={<Graphic width={16} />} />);
+  rerender(<IconButton title="Aktion" tooltip="Aktion" disabled icon={<Graphic width={16} />} />);
+  expect(Graphic).toHaveBeenCalledTimes(1);
+  rerender(<IconButton title="Aktion" tooltip="Aktion" icon={<Graphic width={20} />} />);
+  expect(screen.getByTestId("graphic").getAttribute("width")).toBe("20");
+  expect(Graphic).toHaveBeenCalledTimes(2);
 });

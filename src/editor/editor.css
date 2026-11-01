@@ -54,7 +54,7 @@
 .composition-heading { flex-shrink: 0; }
 .composition-heading > span { padding: 4px 8px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-pill); color: var(--l8-ink-3); font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); white-space: nowrap; }
 .viewer { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 220px; overflow: hidden; background: radial-gradient(circle at 1px 1px, var(--l8-line-strong) 1px, transparent 0) 0 0 / 18px 18px, var(--l8-stage); }
-.viewer > img { width: 100%; height: 100%; min-height: 0; padding: 28px; object-fit: contain; filter: drop-shadow(0 18px 40px rgb(0 0 0 / .3)); }
+.viewer > .composition-frame { width: 100%; height: 100%; min-height: 0; padding: 28px; object-fit: contain; filter: drop-shadow(0 18px 40px rgb(0 0 0 / .3)); }
 .empty-view { display: flex; flex-direction: column; align-items: center; max-width: 460px; padding: 40px 32px; background: radial-gradient(closest-side, var(--l8-stage) 62%, transparent); text-align: center; }
 .empty-view > svg { margin-bottom: 14px; color: var(--l8-ink-3); }
 .empty-view-symbol { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin-bottom: 20px; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-lg); background: var(--l8-key); color: var(--l8-ink); box-shadow: var(--l8-shadow-key); }

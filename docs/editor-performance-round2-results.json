@@ -1,0 +1,2215 @@
+{
+  "date": "2026-11-01",
+  "iteration": 2,
+  "previousFrontendCommit": "223e21a",
+  "hardware": {
+    "cpu": "Apple M3",
+    "logicalCpus": 8,
+    "memoryGiB": 16,
+    "os": "macOS 27.0.1",
+    "rayonThreads": 1
+  },
+  "conditions": {
+    "viewportCssPixels": [
+      1440,
+      960
+    ],
+    "compositionPixels": [
+      1920,
+      1080
+    ],
+    "interactiveFramePixels": [
+      960,
+      540
+    ],
+    "nativeSession": "separate disposable native session; no user projects modified",
+    "frontend": "frozen production React build, real Editor/AppShell/providers/menus, compiled Tailwind CSS",
+    "nativeBuild": "dev opt-level=1 for current app crate; dependencies already optimized. Initial baseline used dev opt-level=0. Release already uses opt-level=3 and was not benchmarked.",
+    "control": "223e21a frontend sources overlaid without modifying the working tree, current native binary/profile and legacy PNG handler. This isolates the frontend/transport change from the dev-profile improvement; it is not the historical native binary.",
+    "excluded": "authentication, routing, network, complete app startup, arbitrary media projects, low-end hardware, Windows/Linux, physical display scanout; Full-HD playback was not remeasured",
+    "measurement": "synthetic DOM actions, completed editor update and image decode if any, then next requestAnimationFrame callback before paint; no physical input/scanout measurement",
+    "contention": "quiet machine, no own build or test running concurrently in these measurements; sequential runs, not a controlled statistical population",
+    "selectionAndProperties": "light run uses default unopened property groups; dark run measures 12 Text group toggles including first mount, then leaves Text expanded for frame/timing/undo samples; 300ms disclosure settling outside measured action duration"
+  },
+  "finalSummary": {
+    "measuredActions": 108,
+    "maxMs": 98,
+    "budgetMs": 100,
+    "allMeasuredActionsWithinBudget": true,
+    "pixelEquality": "Native RGBA vs decoded legacy PNG at 0.0, 0.4 and 4.8 seconds; exact end-of-run WebView canvas readback vs legacy PNG in both final runs. Individual benchmark samples are not all read back."
+  },
+  "implementation": {
+    "frameTransport": "12-byte LE header plus opaque RGBA over a Tauri binary Channel; validated ArrayBuffer view, ImageData putImageData before paint. No PNG encode/Base64/image decoder on ordinary editor updates.",
+    "cache": "one native raw frame packet; byte equality and client-confirmed safe integer revision. Clear when project has no active comp; stale/remounted clients receive full pixels. Command metadata follows the same explicit confirmation rule; availability is still recomputed.",
+    "maxCachedPacketBytes": 3686412,
+    "cacheLimitScope": "only the one retained native packet, not total process memory. Transfer clones, render buffers, IPC/JS/canvas buffers and legacy PNG paths require additional memory.",
+    "unchangedResolution": "960px maximum interactive side retained; 1920x1080 composition and Full-HD playback pipeline unchanged",
+    "legacyPng": "retained for transient drag previews, recovery and existing export paths",
+    "ui": "unopened property bodies mount on first expansion and stay mounted afterwards; shared tooltip provider, memoized icon visuals, stable menu callbacks, indexed shortcuts and structurally shared editor state",
+    "dispatch": "ordinary edits start native work synchronously before React busy render; file dialogs and unsaved-project protection still awaited"
+  },
+  "validation": {
+    "typecheck": "passed",
+    "productionBuild": "passed; existing chunk >500kB warning remains",
+    "frontendTests": {
+      "passed": 438,
+      "files": 99
+    },
+    "rustTests": {
+      "passed": 49,
+      "ignoredProfilingTests": 5
+    },
+    "nativeExampleBuild": "passed",
+    "nativeScreenshot": "dark editor with Text properties expanded visually checked; /tmp/l8-editor-round2-expanded-dark.png"
+  },
+  "runs": {
+    "initialPngDevOpt0": {
+      "baselineRef": null,
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": false,
+      "demoOpenMs": 153,
+      "experiments": {
+        "noHasDisabled": false
+      },
+      "platform": "MacIntel",
+      "profiling": false,
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 138,
+          "medianMs": 72,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 57
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 20,
+              "updateMs": 118
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 87
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 20,
+              "updateMs": 82
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 54
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 15,
+              "updateMs": 51
+            },
+            {
+              "decodeMs": 1,
+              "paintMs": 8,
+              "updateMs": 58
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 59
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 15,
+              "updateMs": 64
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 57
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 56
+            }
+          ],
+          "samples": [
+            70,
+            138,
+            101,
+            102,
+            64,
+            66,
+            67,
+            73,
+            68,
+            79,
+            71,
+            72
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 119,
+          "medianMs": 104,
+          "phases": [
+            {
+              "decodeMs": 15,
+              "paintMs": 3,
+              "updateMs": 77
+            },
+            {
+              "decodeMs": 27,
+              "paintMs": 4,
+              "updateMs": 78
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 5,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 25,
+              "paintMs": 4,
+              "updateMs": 78
+            },
+            {
+              "decodeMs": 41,
+              "paintMs": 5,
+              "updateMs": 73
+            },
+            {
+              "decodeMs": 27,
+              "paintMs": 1,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 26,
+              "paintMs": 5,
+              "updateMs": 66
+            },
+            {
+              "decodeMs": 20,
+              "paintMs": 5,
+              "updateMs": 72
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 1,
+              "updateMs": 81
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 3,
+              "updateMs": 86
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 79
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 78
+            }
+          ],
+          "samples": [
+            95,
+            110,
+            97,
+            107,
+            119,
+            97,
+            98,
+            97,
+            104,
+            112,
+            104,
+            103
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 106,
+          "medianMs": 80,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 61
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 70
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 92
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 61
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 86
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 56
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 56
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 61
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 15,
+              "updateMs": 65
+            }
+          ],
+          "samples": [
+            87,
+            83,
+            74,
+            85,
+            106,
+            75,
+            100,
+            69,
+            69,
+            74,
+            78,
+            80
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 98,
+          "medianMs": 76,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 84
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 59
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 73
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 58
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 15,
+              "updateMs": 72
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 21,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 18,
+              "updateMs": 57
+            }
+          ],
+          "samples": [
+            98,
+            74,
+            76,
+            74,
+            87,
+            76,
+            75,
+            87,
+            81,
+            74,
+            76,
+            75
+          ]
+        }
+      ],
+      "theme": "light",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "controlPngDevOpt1": {
+      "baselineRef": "223e21a",
+      "binaryFrame": false,
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": false,
+      "demoOpenMs": 107,
+      "expandedProperties": false,
+      "experiments": {
+        "noHasDisabled": false
+      },
+      "pixelMatch": true,
+      "platform": "MacIntel",
+      "profiling": false,
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 103,
+          "medianMs": 86,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 58
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 86
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 12,
+              "updateMs": 90
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 78
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 72
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 76
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 88
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 18,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 56
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 18,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 70
+            }
+          ],
+          "samples": [
+            72,
+            103,
+            102,
+            95,
+            83,
+            93,
+            101,
+            78,
+            67,
+            78,
+            70,
+            86
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 109,
+          "medianMs": 100,
+          "phases": [
+            {
+              "decodeMs": 22,
+              "paintMs": 4,
+              "updateMs": 70
+            },
+            {
+              "decodeMs": 29,
+              "paintMs": 1,
+              "updateMs": 66
+            },
+            {
+              "decodeMs": 31,
+              "paintMs": 2,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 27,
+              "paintMs": 5,
+              "updateMs": 71
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 4,
+              "updateMs": 82
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 4,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 24,
+              "paintMs": 5,
+              "updateMs": 71
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 3,
+              "updateMs": 76
+            },
+            {
+              "decodeMs": 30,
+              "paintMs": 4,
+              "updateMs": 72
+            },
+            {
+              "decodeMs": 26,
+              "paintMs": 1,
+              "updateMs": 66
+            },
+            {
+              "decodeMs": 31,
+              "paintMs": 3,
+              "updateMs": 68
+            },
+            {
+              "decodeMs": 28,
+              "paintMs": 2,
+              "updateMs": 53
+            }
+          ],
+          "samples": [
+            96,
+            97,
+            93,
+            103,
+            109,
+            97,
+            100,
+            102,
+            106,
+            93,
+            102,
+            83
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 89,
+          "medianMs": 78,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 70
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 12,
+              "updateMs": 53
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 19,
+              "updateMs": 68
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 57
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 66
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 63
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 19,
+              "updateMs": 59
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 15,
+              "updateMs": 56
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 15,
+              "updateMs": 58
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 15,
+              "updateMs": 56
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 59
+            }
+          ],
+          "samples": [
+            89,
+            65,
+            87,
+            74,
+            86,
+            84,
+            79,
+            78,
+            71,
+            74,
+            71,
+            77
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 93,
+          "medianMs": 78,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 18,
+              "updateMs": 75
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 63
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 65
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 48
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 54
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 62
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 66
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 21,
+              "updateMs": 58
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 64
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 51
+            }
+          ],
+          "samples": [
+            93,
+            79,
+            62,
+            82,
+            64,
+            70,
+            78,
+            82,
+            79,
+            61,
+            78,
+            64
+          ]
+        }
+      ],
+      "theme": "light",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "finalLight": {
+      "baselineRef": null,
+      "binaryFrame": true,
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": true,
+      "demoOpenMs": 94,
+      "expandedProperties": false,
+      "experiments": {
+        "noHasDisabled": false
+      },
+      "pixelMatch": true,
+      "platform": "MacIntel",
+      "profiling": false,
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 74,
+          "medianMs": 63,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 19,
+              "updateMs": 54
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 63
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 18,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 59
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 49
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 41
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 42
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 12,
+              "updateMs": 57
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 62
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 45
+            }
+          ],
+          "samples": [
+            73,
+            74,
+            63,
+            70,
+            61,
+            50,
+            51,
+            55,
+            69,
+            54,
+            71,
+            55
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 74,
+          "medianMs": 55,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 59
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 41
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 54
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 48
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 47
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 39
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 41
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 47
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 39
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 37
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 40
+            }
+          ],
+          "samples": [
+            74,
+            51,
+            64,
+            57,
+            58,
+            50,
+            50,
+            58,
+            48,
+            55,
+            46,
+            48
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 63,
+          "medianMs": 48,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 7,
+              "updateMs": 37
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 7,
+              "updateMs": 40
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 52
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 36
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 48
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 37
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 37
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 36
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 33
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 45
+            }
+          ],
+          "samples": [
+            46,
+            48,
+            63,
+            45,
+            58,
+            47,
+            55,
+            48,
+            55,
+            46,
+            44,
+            54
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 60,
+          "medianMs": 46,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 49
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 36
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 40
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 32
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 52
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 34
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 40
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 7,
+              "updateMs": 35
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 37
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 43
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 37
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 36
+            }
+          ],
+          "samples": [
+            57,
+            45,
+            51,
+            41,
+            60,
+            42,
+            48,
+            42,
+            46,
+            53,
+            45,
+            45
+          ]
+        }
+      ],
+      "theme": "light",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "finalExpandedDark": {
+      "baselineRef": null,
+      "binaryFrame": true,
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": true,
+      "demoOpenMs": 78,
+      "expandedProperties": true,
+      "experiments": {
+        "noHasDisabled": false
+      },
+      "pixelMatch": true,
+      "platform": "MacIntel",
+      "profiling": false,
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 76,
+          "medianMs": 61,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 27,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 65
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 47
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 43
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 49
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 51
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 39
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 12,
+              "updateMs": 54
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 43
+            }
+          ],
+          "samples": [
+            72,
+            76,
+            64,
+            52,
+            62,
+            61,
+            51,
+            56,
+            56,
+            66,
+            54,
+            52
+          ]
+        },
+        {
+          "interaction": "propertyExpansion",
+          "maxMs": 11,
+          "medianMs": 9,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 7,
+              "updateMs": 3
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 4,
+              "updateMs": 1
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 2
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 6,
+              "updateMs": 2
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 5,
+              "updateMs": 3
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 7,
+              "updateMs": 2
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 2
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 2,
+              "updateMs": 1
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 5,
+              "updateMs": 1
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 4,
+              "updateMs": 1
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 5,
+              "updateMs": 1
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 6,
+              "updateMs": 3
+            }
+          ],
+          "samples": [
+            10,
+            5,
+            11,
+            9,
+            8,
+            9,
+            10,
+            4,
+            7,
+            5,
+            7,
+            9
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 98,
+          "medianMs": 54,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 35,
+              "updateMs": 61
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 7,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 43
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 7,
+              "updateMs": 45
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 7,
+              "updateMs": 39
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 40
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 56
+            }
+          ],
+          "samples": [
+            98,
+            56,
+            55,
+            59,
+            52,
+            52,
+            53,
+            54,
+            52,
+            47,
+            49,
+            69
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 60,
+          "medianMs": 53,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 14,
+              "updateMs": 44
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 42
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 39
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 41
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 38
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 44
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 41
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 41
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 42
+            }
+          ],
+          "samples": [
+            60,
+            56,
+            53,
+            49,
+            51,
+            48,
+            56,
+            56,
+            55,
+            50,
+            51,
+            52
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 62,
+          "medianMs": 51,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 47
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 39
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 43
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 41
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 36
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 10,
+              "updateMs": 44
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 52
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 43
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 8,
+              "updateMs": 37
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 33
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 47
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 35
+            }
+          ],
+          "samples": [
+            56,
+            48,
+            55,
+            49,
+            46,
+            54,
+            62,
+            51,
+            45,
+            43,
+            56,
+            44
+          ]
+        }
+      ],
+      "theme": "dark",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "rejectedBmpDevOpt0": {
+      "baselineRef": null,
+      "binaryFrame": true,
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": false,
+      "demoOpenMs": 139,
+      "experiments": {
+        "noHasDisabled": false
+      },
+      "pixelMatch": true,
+      "platform": "MacIntel",
+      "profiling": false,
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 102,
+          "medianMs": 88,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 49
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 80
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 12,
+              "updateMs": 73
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 19,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 58
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 20,
+              "updateMs": 82
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 80
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 21,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 11,
+              "updateMs": 55
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 16,
+              "updateMs": 74
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 12,
+              "updateMs": 53
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 54
+            }
+          ],
+          "samples": [
+            62,
+            97,
+            85,
+            88,
+            69,
+            102,
+            92,
+            90,
+            66,
+            91,
+            66,
+            71
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 131,
+          "medianMs": 110,
+          "phases": [
+            {
+              "decodeMs": 28,
+              "paintMs": 2,
+              "updateMs": 100
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 1,
+              "updateMs": 79
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 94
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 82
+            },
+            {
+              "decodeMs": 20,
+              "paintMs": 5,
+              "updateMs": 77
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 85
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 3,
+              "updateMs": 84
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 4,
+              "updateMs": 87
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 3,
+              "updateMs": 85
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 1,
+              "updateMs": 87
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 83
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 3,
+              "updateMs": 87
+            }
+          ],
+          "samples": [
+            131,
+            103,
+            119,
+            107,
+            103,
+            110,
+            108,
+            114,
+            109,
+            111,
+            109,
+            111
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 123,
+          "medianMs": 106,
+          "phases": [
+            {
+              "decodeMs": 24,
+              "paintMs": 4,
+              "updateMs": 94
+            },
+            {
+              "decodeMs": 28,
+              "paintMs": 19,
+              "updateMs": 75
+            },
+            {
+              "decodeMs": 26,
+              "paintMs": 4,
+              "updateMs": 76
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 2,
+              "updateMs": 76
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 2,
+              "updateMs": 80
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 2,
+              "updateMs": 81
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 2,
+              "updateMs": 89
+            },
+            {
+              "decodeMs": 11,
+              "paintMs": 2,
+              "updateMs": 79
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 2,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 20,
+              "paintMs": 3,
+              "updateMs": 80
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 2,
+              "updateMs": 84
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 3,
+              "updateMs": 83
+            }
+          ],
+          "samples": [
+            123,
+            123,
+            106,
+            100,
+            104,
+            104,
+            113,
+            92,
+            92,
+            103,
+            110,
+            108
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 112,
+          "medianMs": 103,
+          "phases": [
+            {
+              "decodeMs": 20,
+              "paintMs": 1,
+              "updateMs": 81
+            },
+            {
+              "decodeMs": 13,
+              "paintMs": 2,
+              "updateMs": 76
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 1,
+              "updateMs": 69
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 2,
+              "updateMs": 77
+            },
+            {
+              "decodeMs": 13,
+              "paintMs": 2,
+              "updateMs": 76
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 2,
+              "updateMs": 57
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 3,
+              "updateMs": 77
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 2,
+              "updateMs": 78
+            },
+            {
+              "decodeMs": 25,
+              "paintMs": 3,
+              "updateMs": 82
+            },
+            {
+              "decodeMs": 20,
+              "paintMs": 4,
+              "updateMs": 80
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 3,
+              "updateMs": 80
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 4,
+              "updateMs": 87
+            }
+          ],
+          "samples": [
+            103,
+            91,
+            92,
+            101,
+            91,
+            81,
+            101,
+            103,
+            110,
+            104,
+            104,
+            112
+          ]
+        }
+      ],
+      "theme": "light",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "rejectedBmpDevOpt1": {
+      "baselineRef": null,
+      "binaryFrame": true,
+      "budgetMetric": "inputToNextPaintIncludingImageDecode",
+      "budgetMs": 100,
+      "budgetPassed": false,
+      "demoOpenMs": 116,
+      "experiments": {
+        "noHasDisabled": false
+      },
+      "pixelMatch": true,
+      "platform": "MacIntel",
+      "profiling": false,
+      "results": [
+        {
+          "interaction": "selection",
+          "maxMs": 101,
+          "medianMs": 75,
+          "phases": [
+            {
+              "decodeMs": 0,
+              "paintMs": 19,
+              "updateMs": 46
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 17,
+              "updateMs": 84
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 12,
+              "updateMs": 73
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 20,
+              "updateMs": 71
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 13,
+              "updateMs": 84
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 18,
+              "updateMs": 58
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 12,
+              "updateMs": 55
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 15,
+              "updateMs": 55
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 61
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 15,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 0,
+              "paintMs": 9,
+              "updateMs": 64
+            },
+            {
+              "decodeMs": 1,
+              "paintMs": 15,
+              "updateMs": 53
+            }
+          ],
+          "samples": [
+            65,
+            101,
+            85,
+            91,
+            97,
+            76,
+            67,
+            70,
+            70,
+            75,
+            73,
+            69
+          ]
+        },
+        {
+          "interaction": "nextFrame",
+          "maxMs": 108,
+          "medianMs": 103,
+          "phases": [
+            {
+              "decodeMs": 27,
+              "paintMs": 1,
+              "updateMs": 80
+            },
+            {
+              "decodeMs": 24,
+              "paintMs": 5,
+              "updateMs": 67
+            },
+            {
+              "decodeMs": 24,
+              "paintMs": 4,
+              "updateMs": 78
+            },
+            {
+              "decodeMs": 26,
+              "paintMs": 5,
+              "updateMs": 71
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 4,
+              "updateMs": 77
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 82
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 77
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 4,
+              "updateMs": 65
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 3,
+              "updateMs": 73
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 5,
+              "updateMs": 78
+            },
+            {
+              "decodeMs": 20,
+              "paintMs": 4,
+              "updateMs": 79
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 81
+            }
+          ],
+          "samples": [
+            108,
+            96,
+            106,
+            102,
+            103,
+            107,
+            102,
+            92,
+            99,
+            104,
+            103,
+            106
+          ]
+        },
+        {
+          "interaction": "layerTiming",
+          "maxMs": 118,
+          "medianMs": 102,
+          "phases": [
+            {
+              "decodeMs": 36,
+              "paintMs": 6,
+              "updateMs": 63
+            },
+            {
+              "decodeMs": 29,
+              "paintMs": 20,
+              "updateMs": 68
+            },
+            {
+              "decodeMs": 26,
+              "paintMs": 2,
+              "updateMs": 60
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 2,
+              "updateMs": 73
+            },
+            {
+              "decodeMs": 25,
+              "paintMs": 4,
+              "updateMs": 66
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 3,
+              "updateMs": 65
+            },
+            {
+              "decodeMs": 32,
+              "paintMs": 4,
+              "updateMs": 74
+            },
+            {
+              "decodeMs": 35,
+              "paintMs": 13,
+              "updateMs": 64
+            },
+            {
+              "decodeMs": 20,
+              "paintMs": 2,
+              "updateMs": 64
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 3,
+              "updateMs": 76
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 2,
+              "updateMs": 90
+            },
+            {
+              "decodeMs": 20,
+              "paintMs": 1,
+              "updateMs": 68
+            }
+          ],
+          "samples": [
+            106,
+            118,
+            88,
+            98,
+            96,
+            92,
+            110,
+            112,
+            87,
+            102,
+            114,
+            89
+          ]
+        },
+        {
+          "interaction": "undo",
+          "maxMs": 122,
+          "medianMs": 97,
+          "phases": [
+            {
+              "decodeMs": 25,
+              "paintMs": 4,
+              "updateMs": 73
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 3,
+              "updateMs": 75
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 71
+            },
+            {
+              "decodeMs": 29,
+              "paintMs": 18,
+              "updateMs": 75
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 61
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 3,
+              "updateMs": 68
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 1,
+              "updateMs": 70
+            },
+            {
+              "decodeMs": 24,
+              "paintMs": 2,
+              "updateMs": 78
+            },
+            {
+              "decodeMs": 20,
+              "paintMs": 4,
+              "updateMs": 72
+            },
+            {
+              "decodeMs": 21,
+              "paintMs": 1,
+              "updateMs": 86
+            },
+            {
+              "decodeMs": 23,
+              "paintMs": 3,
+              "updateMs": 68
+            },
+            {
+              "decodeMs": 22,
+              "paintMs": 4,
+              "updateMs": 70
+            }
+          ],
+          "samples": [
+            103,
+            99,
+            97,
+            122,
+            86,
+            93,
+            92,
+            104,
+            96,
+            108,
+            94,
+            97
+          ]
+        }
+      ],
+      "theme": "light",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    }
+  },
+  "experiments": [
+    {
+      "idea": "binary BMP image through Blob URL",
+      "outcome": "rejected; pixel-equal but browser image decoding retained, no reliable end-to-end improvement; both measured runs fail 100ms"
+    },
+    {
+      "idea": "raw RGBA direct canvas with confirmed frame reuse",
+      "outcome": "retained; removes codec/decoder path without reducing preview resolution"
+    },
+    {
+      "idea": "leave never-opened property controls unmounted",
+      "outcome": "retained only for property groups; default disclosure/form behavior stays eager, drafts remain after first open"
+    }
+  ]
+}

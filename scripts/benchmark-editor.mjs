@@ -7,6 +7,7 @@ import { AppProviders } from "../src/providers/app-providers";
 import { MotionProvider } from "../src/providers/motion-provider";
 import { Editor } from "../src/editor/editor";
 import { AppShell } from "../src/features/shell/app-shell";
+import { engineCall } from "../src/editor/lib/engine";
 import "../src/App.css";
 
 const paint = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -39,9 +40,9 @@ async function ready() {
   });
   const error = document.querySelector(".editor-error");
   if (error) throw new Error(error.textContent);
-  const image = document.querySelector(".canvas-stage img");
+  const image = document.querySelector(".canvas-stage .composition-frame, .canvas-stage img");
   const updated = performance.now();
-  if (image) await image.decode();
+  if (image instanceof HTMLImageElement) await image.decode();
   const decoded = performance.now();
   await paint();
   return { updateMs: updated - started, decodeMs: decoded - updated, paintMs: performance.now() - decoded };
@@ -75,7 +76,9 @@ try {
   const demoOpenMs = performance.now() - coldStart;
   await until(() => document.querySelectorAll(".layer-name").length >= 2);
   const results = [];
-  for (const interaction of ["selection", "nextFrame", "layerTiming", "undo"]) {
+  const interactions = ["selection", ...(parameters.has("expandedProperties") ? ["propertyExpansion"] : []), "nextFrame", "layerTiming", "undo"];
+  const propertyTrigger = () => [...document.querySelectorAll(".property-panel .motion-disclosure-trigger")].find((button) => button.textContent.endsWith("Text"));
+  for (const interaction of interactions) {
     const samples = [];
     const phases = [];
     const renderStart = renders.length;
@@ -92,19 +95,45 @@ try {
         document.querySelector(".layer-duration-bar").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
       }
       if (interaction === "undo") click('button[aria-label="Rückgängig"]');
+      if (interaction === "propertyExpansion") {
+        const trigger = propertyTrigger();
+        if (!trigger || trigger.disabled) throw new Error("Text properties unavailable");
+        trigger.click();
+      }
       phases.push(await ready());
       samples.push(performance.now() - started);
+      if (interaction === "propertyExpansion") await new Promise((resolve) => setTimeout(resolve, 300));
     }
     const sorted = [...samples].sort((a, b) => a - b);
     const result = { interaction, samples, phases, ...(renders.length ? { renders: renders.slice(renderStart), calls: calls.slice(callStart) } : {}),
       medianMs: sorted[Math.floor(sorted.length / 2)], maxMs: sorted.at(-1) };
     results.push(result);
     await invoke("benchmark_progress", { result });
+    if (interaction === "propertyExpansion") { propertyTrigger().click(); await ready(); await new Promise((resolve) => setTimeout(resolve, 300)); }
   }
+  const displayedImage = document.querySelector(".canvas-stage .composition-frame, .canvas-stage img");
+  const snapshot = await engineCall("l8.snapshot");
+  const reference = await engineCall("l8.frame", { time: snapshot.project.time });
+  const expectedImage = new Image();
+  expectedImage.src = reference.src;
+  await expectedImage.decode();
+  const pixels = (image) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = image instanceof HTMLCanvasElement ? image.width : image.naturalWidth;
+    canvas.height = image instanceof HTMLCanvasElement ? image.height : image.naturalHeight;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, 0, canvas.width, canvas.height).data;
+  };
+  const actual = pixels(displayedImage);
+  const expected = pixels(expectedImage);
+  if (actual.length !== expected.length || !actual.every((value, index) => value === expected[index])) throw new Error("Editor pixels differ from the reference PNG");
   const budgetMs = 100;
   const result = { platform: navigator.platform, userAgent: navigator.userAgent, demoOpenMs,
     baselineRef: __L8_BENCHMARK_BASELINE__, theme: parameters.has("dark") ? "dark" : "light",
     profiling: renders.length > 0, experiments: { noHasDisabled: parameters.has("noHasDisabled") },
+    expandedProperties: parameters.has("expandedProperties"),
+    pixelMatch: true, binaryFrame: displayedImage instanceof HTMLCanvasElement,
     budgetMs, budgetMetric: "inputToNextPaintIncludingImageDecode", budgetPassed: results.every((entry) => entry.maxMs <= budgetMs), results };
   if (parameters.has("inspect")) {
     await invoke("benchmark_progress", { result });
