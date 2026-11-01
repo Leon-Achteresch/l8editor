@@ -6,7 +6,7 @@ export type PreviewSettings = z.infer<typeof previewSettingsSchema>;
 export type PreviewPlan = PreviewSettings["plan"];
 
 export interface PreviewBuffer {
-  frames: Map<number, ImageBitmap>;
+  frames: Map<number, ImageData>;
   width: number;
   height: number;
   dispose: () => void;
@@ -26,6 +26,7 @@ export interface PlaybackSurface {
 }
 
 export interface PreviewBufferOptions {
+  comp: number;
   settings: PreviewSettings;
   width: number;
   height: number;

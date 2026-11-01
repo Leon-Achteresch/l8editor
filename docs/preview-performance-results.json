@@ -1,0 +1,176 @@
+{
+  "date": "2026-11-01",
+  "rendererWorkers": 1,
+  "engineGpu": false,
+  "baseline": {
+    "platform": "MacIntel",
+    "results": [
+      {
+        "bitmapMs": 1077,
+        "completedWhileHidden": true,
+        "frames": 30,
+        "height": 180,
+        "hiddenMs": 787,
+        "legacyMs": 2801,
+        "nativeMs": 1195,
+        "pixelMatch": true,
+        "pixelPresentationMs": 1,
+        "speedupSameBuild": 2.3439330543933052,
+        "warmedNativeMs": 893,
+        "width": 320
+      },
+      {
+        "bitmapMs": 2773,
+        "completedWhileHidden": true,
+        "frames": 30,
+        "height": 360,
+        "hiddenMs": 2828,
+        "legacyMs": 5882,
+        "nativeMs": 3508,
+        "pixelMatch": true,
+        "pixelPresentationMs": 3,
+        "speedupSameBuild": 1.6767388825541618,
+        "warmedNativeMs": 2822,
+        "width": 640
+      },
+      {
+        "bitmapMs": null,
+        "completedWhileHidden": true,
+        "frames": 300,
+        "height": 354,
+        "hiddenMs": 38326,
+        "legacyMs": 74705,
+        "nativeMs": 41346,
+        "pixelMatch": true,
+        "pixelPresentationMs": 53,
+        "speedupSameBuild": 1.8068253277221498,
+        "warmedNativeMs": 37023,
+        "width": 630
+      }
+    ],
+    "static": {
+      "frames": 300,
+      "height": 354,
+      "legacyMs": 21901,
+      "ms": 76,
+      "speedupSameBuild": 288.17105263157896,
+      "uniqueImages": 1,
+      "width": 630
+    },
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+  },
+  "optimized": {
+    "platform": "MacIntel",
+    "results": [
+      {
+        "bitmapMs": 46,
+        "completedWhileHidden": true,
+        "frames": 30,
+        "height": 180,
+        "hiddenMs": 40,
+        "legacyMs": 641,
+        "nativeMs": 36,
+        "pixelMatch": true,
+        "pixelPresentationMs": 1,
+        "speedupSameBuild": 17.805555555555557,
+        "warmedNativeMs": 34,
+        "width": 320
+      },
+      {
+        "bitmapMs": 88,
+        "completedWhileHidden": true,
+        "frames": 30,
+        "height": 360,
+        "hiddenMs": 96,
+        "legacyMs": 403,
+        "nativeMs": 77,
+        "pixelMatch": true,
+        "pixelPresentationMs": 4,
+        "speedupSameBuild": 5.233766233766234,
+        "warmedNativeMs": 78,
+        "width": 640
+      },
+      {
+        "bitmapMs": null,
+        "completedWhileHidden": true,
+        "frames": 300,
+        "height": 354,
+        "hiddenMs": 1085,
+        "legacyMs": 9754,
+        "nativeMs": 989,
+        "pixelMatch": true,
+        "pixelPresentationMs": 24,
+        "speedupSameBuild": 9.862487360970677,
+        "warmedNativeMs": 972,
+        "width": 630
+      }
+    ],
+    "static": {
+      "frames": 300,
+      "height": 354,
+      "legacyMs": 1177,
+      "ms": 4,
+      "speedupSameBuild": 294.25,
+      "uniqueImages": 1,
+      "width": 630
+    },
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+  },
+  "optimizedRepeat": {
+    "platform": "MacIntel",
+    "results": [
+      {
+        "bitmapMs": 39,
+        "completedWhileHidden": true,
+        "frames": 30,
+        "height": 180,
+        "hiddenMs": 33,
+        "legacyMs": 526,
+        "nativeMs": 30,
+        "pixelMatch": true,
+        "pixelPresentationMs": 1,
+        "speedupSameBuild": 17.533333333333335,
+        "warmedNativeMs": 29,
+        "width": 320
+      },
+      {
+        "bitmapMs": 84,
+        "completedWhileHidden": true,
+        "frames": 30,
+        "height": 360,
+        "hiddenMs": 78,
+        "legacyMs": 367,
+        "nativeMs": 76,
+        "pixelMatch": true,
+        "pixelPresentationMs": 3,
+        "speedupSameBuild": 4.828947368421052,
+        "warmedNativeMs": 80,
+        "width": 640
+      },
+      {
+        "bitmapMs": null,
+        "completedWhileHidden": true,
+        "frames": 300,
+        "height": 354,
+        "hiddenMs": 972,
+        "legacyMs": 4087,
+        "nativeMs": 1093,
+        "pixelMatch": true,
+        "pixelPresentationMs": 23,
+        "speedupSameBuild": 3.739249771271729,
+        "warmedNativeMs": 1082,
+        "width": 630
+      }
+    ],
+    "static": {
+      "frames": 300,
+      "height": 354,
+      "legacyMs": 1171,
+      "ms": 3,
+      "speedupSameBuild": 390.3333333333333,
+      "uniqueImages": 1,
+      "width": 630
+    },
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+  }
+}

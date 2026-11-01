@@ -13,9 +13,9 @@ export function playPreview({ settings, buffer, canvas, frameRate, clock, onEnd,
   let stopped = false;
   let lastClock = -Infinity;
   const draw = (index: number) => {
-    const bitmap = buffer.frames.get(index);
-    if (!bitmap) throw new Error(`Vorschaubild ${index} fehlt.`);
-    context.drawImage(bitmap, 0, 0);
+    const image = buffer.frames.get(index);
+    if (!image) throw new Error(`Vorschaubild ${index} fehlt.`);
+    context.putImageData(image, 0, 0);
     frame = index;
   };
   draw(frame);
@@ -25,7 +25,14 @@ export function playPreview({ settings, buffer, canvas, frameRate, clock, onEnd,
     if (stopped) return;
     try {
       const next = previewFrameAt(settings, now - started);
-      if (next === null) { stopped = true; onEnd(frame); return; }
+      if (next === null) {
+        const last = settings.plan.first + Math.floor((settings.plan.end - settings.plan.first) / settings.plan.step) * settings.plan.step;
+        if (frame !== last) draw(last);
+        clock.update(frame / frameRate);
+        stopped = true;
+        onEnd(frame);
+        return;
+      }
       if (next !== frame) draw(next);
       if (now - lastClock >= CLOCK_INTERVAL_MS) { clock.update(frame / frameRate); lastClock = now; }
       animation = requestAnimationFrame(tick);

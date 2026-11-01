@@ -46,5 +46,14 @@ export function previewSize(width: number, height: number, count: number, settin
   const factors = { auto: 1, full: 1, half: 2, third: 3, quarter: 4, custom: settings.customResolution };
   const scale = Math.min(1 / factors[settings.resolution], PREVIEW_MAX_SIDE / Math.max(width, height),
     Math.sqrt(PREVIEW_MEMORY_BYTES / (count * width * height * RGBA_BYTES_PER_PIXEL)));
-  return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+  const longest = Math.max(width, height);
+  let side = Math.max(1, Math.floor(longest * scale));
+  const dimensions = () => ({ width: Math.max(1, Math.round(width * side / longest)), height: Math.max(1, Math.round(height * side / longest)) });
+  let size = dimensions();
+  // Match the native renderer's rounded dimensions, including very narrow comps.
+  while (side > 1 && size.width * size.height * count * RGBA_BYTES_PER_PIXEL > PREVIEW_MEMORY_BYTES) {
+    side--;
+    size = dimensions();
+  }
+  return size;
 }

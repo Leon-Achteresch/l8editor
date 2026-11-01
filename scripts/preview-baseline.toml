@@ -1,0 +1,21 @@
+# Reproduce the desktop dependency profile from before the preview optimization.
+# Only use with the disposable preview-benchmark example, never for distribution.
+[profile.dev.package."*"]
+opt-level = 0
+debug = true
+
+[profile.dev.package.l8engine-render]
+opt-level = 0
+debug-assertions = true
+
+[profile.dev.package.l8engine-raster]
+opt-level = 0
+
+[profile.dev.package.l8engine-effects]
+opt-level = 0
+
+[profile.dev.package.l8engine-path]
+opt-level = 0
+
+[profile.dev.package.l8engine-media]
+opt-level = 0

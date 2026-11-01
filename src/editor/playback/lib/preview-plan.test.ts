@@ -34,3 +34,12 @@ it("rejects invalid ranges and bounds the amount of preparation work", () => {
   }
   expect(() => previewFrames({ ...settings, plan: { start: 0, first: 0, end: 100_000, step: 1, fps: 30 } })).toThrow("Arbeitsbereich");
 });
+
+it("matches native rounding and keeps narrow or long previews inside the pixel budget", () => {
+  for (const [width, height, count] of [[1920, 1080, 300], [1, 30_000, 20_000], [4096, 2160, 20_000], [333, 191, 1]]) {
+    const size = previewSize(width, height, count, settings);
+    const scale = Math.min(1, Math.max(size.width, size.height) / Math.max(width, height));
+    expect(size).toEqual({ width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) });
+    expect(size.width * size.height * count * 4).toBeLessThanOrEqual(PREVIEW_MEMORY_BYTES);
+  }
+});

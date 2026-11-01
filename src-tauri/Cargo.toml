@@ -38,6 +38,33 @@ opt-level = 3
 panic = "unwind"
 strip = true
 
+# This crate is a separate workspace root: the engine workspace's pixel-loop
+# optimizations are otherwise ignored by `tauri dev` and desktop tests.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.dev.package.l8engine-raster]
+opt-level = 3
+
+[profile.dev.package.l8engine-render]
+opt-level = 3
+# Full-canvas invariant scans after every layer dominate interactive previews.
+# Keep them in the test profile, as well as the renderer's normal unit tests.
+debug-assertions = false
+
+[profile.test.package.l8engine-render]
+debug-assertions = true
+
+[profile.dev.package.l8engine-effects]
+opt-level = 3
+
+[profile.dev.package.l8engine-path]
+opt-level = 3
+
+[profile.dev.package.l8engine-media]
+opt-level = 3
+
 [dependencies.l8engine-host]
 path = "engine/crates/host"
 
@@ -53,4 +80,5 @@ hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "92d392c
 hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0", version = "=0.3.0" }
 
 [dev-dependencies]
+rayon = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }

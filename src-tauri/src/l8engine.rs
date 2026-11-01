@@ -3,10 +3,16 @@ use l8engine_automation::{Backend, base64};
 use serde_json::{Value, json};
 use std::sync::mpsc::{self, Sender};
 
-struct Request {
-    command: String,
-    params: Value,
-    reply: Sender<Result<Value, String>>,
+pub(crate) enum Request {
+    Call {
+        command: String,
+        params: Value,
+        reply: Sender<Result<Value, String>>,
+    },
+    Preview {
+        request: crate::preview::PreviewRequest,
+        reply: Sender<Result<crate::preview::PreviewSource, String>>,
+    },
 }
 
 pub struct Engine {
@@ -19,10 +25,19 @@ impl Engine {
         std::thread::Builder::new().name("l8engine-session".into()).spawn(move || {
             let mut backend = Backend::headless(l8engine_host::session());
             for request in receiver {
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    dispatch(&mut backend, &request.command, request.params)
-                })).unwrap_or_else(|_| Err("L8 Engine hat den Auftrag abgebrochen. Projekt bitte speichern und erneut öffnen.".into()));
-                let _ = request.reply.send(result);
+                match request {
+                    Request::Preview { request, reply } => {
+                        let source = backend.session().ok_or("Keine lokale Engine-Sitzung".into())
+                            .and_then(|session| crate::preview::PreviewSource::capture(session, &request));
+                        let _ = reply.send(source);
+                    }
+                    Request::Call { command, params, reply } => {
+                        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            dispatch(&mut backend, &command, params)
+                        })).unwrap_or_else(|_| Err("L8 Engine hat den Auftrag abgebrochen. Projekt bitte speichern und erneut öffnen.".into()));
+                        let _ = reply.send(result);
+                    }
+                }
             }
         }).map_err(|e| format!("Engine konnte nicht gestartet werden: {e}"))?;
         Ok(Self { sender })
@@ -31,7 +46,7 @@ impl Engine {
     fn call(&self, command: String, params: Value) -> Result<Value, String> {
         let (reply, receiver) = mpsc::channel();
         self.sender
-            .send(Request {
+            .send(Request::Call {
                 command,
                 params,
                 reply,
@@ -40,6 +55,26 @@ impl Engine {
         receiver
             .recv()
             .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+    }
+
+    pub(crate) fn clone_sender(&self) -> Sender<Request> {
+        self.sender.clone()
+    }
+
+    pub(crate) fn preview_source(
+        sender: Sender<Request>,
+        request: &crate::preview::PreviewRequest,
+    ) -> Result<crate::preview::PreviewSource, String> {
+        let (reply, receiver) = mpsc::channel();
+        sender
+            .send(Request::Preview {
+                request: request.clone(),
+                reply,
+            })
+            .map_err(|_| "Engine ist nicht verfügbar")?;
+        receiver
+            .recv()
+            .map_err(|_| "Engine-Verbindung unterbrochen")?
     }
 }
 

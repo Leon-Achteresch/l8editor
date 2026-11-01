@@ -54,7 +54,7 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
       if (cache.current?.key !== key) {
         cache.current?.buffer.dispose();
         cache.current = null;
-        const buffer = await preparePreview({ settings, width: comp.width, height: comp.height,
+        const buffer = await preparePreview({ comp: comp.id, settings, width: comp.width, height: comp.height,
           frameRate: comp.frameRate, signal: run.controller.signal,
           onProgress: (next) => { if (current.current === run && !run.controller.signal.aborted) setProgress(next); } });
         if (run.controller.signal.aborted) { buffer.dispose(); run.controller.signal.throwIfAborted(); }
@@ -88,20 +88,14 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
   }, [snapshot?.comp?.id, source, clock]);
 
   useEffect(() => {
-    const stopWhenHidden = () => { if (document.hidden) void stop(); };
-    const stopOnBlur = () => { void stop(); };
-    document.addEventListener("visibilitychange", stopWhenHidden);
-    window.addEventListener("blur", stopOnBlur);
     return () => {
-      document.removeEventListener("visibilitychange", stopWhenHidden);
-      window.removeEventListener("blur", stopOnBlur);
       current.current?.controller.abort();
       current.current?.stopPlayer?.();
       current.current = null;
       cache.current?.buffer.dispose();
       cache.current = null;
     };
-  }, [stop]);
+  }, []);
 
   return { playing: phase !== "idle", playbackError: error, clock,
     surface: { canvasRef, active: phase === "playing" || phase === "stopping", preparing: phase === "preparing", progress },

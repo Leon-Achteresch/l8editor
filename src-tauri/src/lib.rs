@@ -1,6 +1,11 @@
 mod desktop;
 mod l8engine;
 mod viewer;
+mod preview;
+mod preview_batch;
+mod preview_reuse;
+#[cfg(test)]
+mod preview_benchmark;
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -19,6 +24,7 @@ pub fn run() {
         .setup(|app| {
             use tauri::Manager;
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
+            app.manage(preview::PreviewJobs::default());
             if app.config().plugins.0.contains_key("updater") {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -31,6 +37,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             greet,
             l8engine::l8engine_call,
+            preview::l8engine_preview,
+            preview::l8engine_preview_cancel,
             desktop::desktop_info
         ])
         .build(tauri::generate_context!())

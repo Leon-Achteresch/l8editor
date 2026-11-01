@@ -3191,6 +3191,7 @@ dependencies = [
  "l8engine-automation",
  "l8engine-engine",
  "l8engine-host",
+ "rayon",
  "serde",
  "serde_json",
  "tauri",
