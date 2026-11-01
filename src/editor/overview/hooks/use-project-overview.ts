@@ -6,6 +6,7 @@ import type { ProjectOverviewProps } from "../types/project-overview";
 export function useProjectOverview(props: ProjectOverviewProps) {
   const { projects, storageError } = useRecentProjects(props.snapshot?.project.path);
   const [search, setSearch] = useState("");
+  const [tab, setTab] = useState("projects");
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const locked = useRef(false);
@@ -14,6 +15,10 @@ export function useProjectOverview(props: ProjectOverviewProps) {
   const filter = search.trim().toLocaleLowerCase();
   const compositions = (props.snapshot?.project.items ?? []).filter((item) => item.type === "Composition");
   const disabled = props.busy || pending || !props.snapshot;
+  const selectTab = (value: string) => {
+    setTab(value);
+    setSearch("");
+  };
 
   const run = async (command: string, params: Record<string, unknown> = {}, close = false) => {
     if (disabled || locked.current) return;
@@ -23,6 +28,7 @@ export function useProjectOverview(props: ProjectOverviewProps) {
     try {
       const success = await props.execute(command, params);
       if (success && close) props.onOpenChange(false);
+      if (success && (command === "file.open" || command === "file.newProject")) selectTab("compositions");
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : "Die Aktion konnte nicht ausgeführt werden.");
     } finally {
@@ -42,7 +48,7 @@ export function useProjectOverview(props: ProjectOverviewProps) {
   };
 
   return {
-    search, setSearch, pending, disabled, opener, searchInput,
+    search, setSearch, tab, selectTab, pending, disabled, opener, searchInput,
     error: actionError ?? props.engineError,
     storageError,
     compositions,

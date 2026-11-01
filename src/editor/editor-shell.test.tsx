@@ -67,7 +67,7 @@ it("opens the project overview from the app rail and restores focus when dismiss
   renderEditor();
   const trigger = within(screen.getByRole("navigation", { name: "Arbeitsbereiche" })).getByRole("button", { name: "Projekte & Kompositionen" });
   await user.click(trigger);
-  expect(screen.getByRole("dialog", { name: "Dein nächster Schnitt." })).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Projekte" })).toBeTruthy();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.activeElement).toBe(trigger);
@@ -78,14 +78,14 @@ it("offers the project overview in the L8 menu and the existing command palette"
   renderEditor();
   await user.click(screen.getByRole("button", { name: "L8-Menü" }));
   await user.click(within(screen.getByRole("dialog", { name: "L8-Menü" })).getByRole("button", { name: "Projekte & Kompositionen" }));
-  expect(await screen.findByRole("dialog", { name: "Dein nächster Schnitt." })).toBeTruthy();
+  expect(await screen.findByRole("dialog", { name: "Projekte" })).toBeTruthy();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await user.click(screen.getByRole("button", { name: "Befehle suchen …" }));
   const palette = await screen.findByRole("dialog", { name: "Befehlszentrale" });
   await user.type(within(palette).getByRole("combobox"), "Projekte & Kompositionen");
   await user.keyboard("{Enter}");
-  expect(await screen.findByRole("dialog", { name: "Dein nächster Schnitt." })).toBeTruthy();
+  expect(await screen.findByRole("dialog", { name: "Projekte" })).toBeTruthy();
 });
 
 it("places playback in the viewer and composition settings in the inspector column", () => {

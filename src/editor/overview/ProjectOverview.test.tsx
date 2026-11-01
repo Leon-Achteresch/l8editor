@@ -25,12 +25,13 @@ function setup(overrides: Partial<ProjectOverviewProps> = {}) {
     execute: vi.fn().mockResolvedValue(true), onCreate: vi.fn(), onRequest: vi.fn(), ...overrides };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(<QueryClientProvider client={client}><ProjectOverview {...props} /></QueryClientProvider>);
-  return { ...view, props, user: userEvent.setup() };
+  return { ...view, props, client, user: userEvent.setup() };
 }
 
 it("shows all compositions, filters them and opens the chosen composition", async () => {
   const { props, user } = setup();
   expect(screen.getByText("Ungespeicherte Änderungen")).toBeTruthy();
+  await user.click(screen.getByRole("tab", { name: /Kompositionen/ }));
   expect(screen.getByText("Im Editor")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Musik öffnen" })).toBeNull();
   await user.type(screen.getByRole("searchbox"), "absp");
@@ -42,6 +43,7 @@ it("shows all compositions, filters them and opens the chosen composition", asyn
 
 it("keeps the overview open if opening a composition is cancelled or fails", async () => {
   const { props, user } = setup({ execute: vi.fn().mockResolvedValue(false), engineError: "Datei nicht gefunden" });
+  await user.click(screen.getByRole("tab", { name: /Kompositionen/ }));
   await user.click(screen.getByRole("button", { name: "Abspann öffnen" }));
   expect(props.onOpenChange).not.toHaveBeenCalled();
   expect(screen.getByRole("alert").textContent).toBe("Datei nicht gefunden");
@@ -69,12 +71,15 @@ it("remembers saved projects and sends recent and new projects through the edito
   const { user, props } = setup();
   await user.click(screen.getByRole("tab", { name: /Projekte/ }));
   const projects = screen.getByRole("list", { name: "Zuletzt verwendete Projekte" });
-  expect(within(projects).getByRole("button", { name: "Film.ecproj öffnen" }).hasAttribute("disabled")).toBe(true);
+  expect(within(projects).getByRole("button", { name: "Film.ecproj öffnen" }).hasAttribute("disabled")).toBe(false);
   await user.click(within(projects).getByRole("button", { name: "Trailer.ecproj öffnen" }));
   expect(props.execute).toHaveBeenCalledWith("file.open", { path: "/studio/Trailer.ecproj" });
   expect(props.onOpenChange).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Projekt öffnen …" }));
+  expect(screen.getByRole("tab", { name: /Kompositionen/ }).getAttribute("aria-selected")).toBe("true");
+  await user.click(screen.getByRole("tab", { name: /Projekte/ }));
+  await user.click(screen.getByRole("button", { name: "Öffnen …" }));
   expect(props.execute).toHaveBeenLastCalledWith("file.open", {});
+  await user.click(screen.getByRole("tab", { name: /Projekte/ }));
   await user.click(screen.getByRole("button", { name: "Neues Projekt" }));
   expect(props.execute).toHaveBeenLastCalledWith("file.newProject", {});
   expect(JSON.parse(localStorage.getItem(RECENT_PROJECTS_KEY) ?? "[]")[0].path).toBe(snapshot.project.path);
@@ -82,8 +87,9 @@ it("remembers saved projects and sends recent and new projects through the edito
 
 it("shows empty search results and opens composition setup", async () => {
   const { props, user } = setup();
+  await user.click(screen.getByRole("tab", { name: /Kompositionen/ }));
   await user.type(screen.getByRole("searchbox"), "xyz");
-  expect(screen.getByText("Keine passenden Kompositionen")).toBeTruthy();
+  expect(screen.getByText("Keine Treffer")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Neue Komposition" }));
   expect(props.onOpenChange).toHaveBeenCalledWith(false);
   expect(props.onCreate).toHaveBeenCalledOnce();
@@ -91,7 +97,26 @@ it("shows empty search results and opens composition setup", async () => {
 
 it("keeps unavailable project actions disabled and reports a disconnected engine", () => {
   setup({ snapshot: null, engineError: "Verbindung nicht verfügbar" });
-  expect(screen.getByText("Kein Projekt verbunden")).toBeTruthy();
+  expect(screen.getByText("Kein Projekt geöffnet")).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toBe("Verbindung nicht verfügbar");
   expect(screen.getByRole("button", { name: "Speichern" }).hasAttribute("disabled")).toBe(true);
+});
+
+it("prioritizes projects every time the overview opens and offers the current project as a composition entry", async () => {
+  const { user, props, client, rerender } = setup();
+  expect(screen.getByRole("dialog", { name: "Projekte" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: /Projekte/ }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.queryByText("Dein nächster Schnitt.")).toBeNull();
+  expect(screen.queryByText("Ungespeicherte Änderungen werden vor einem Projektwechsel abgefragt.")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Film.ecproj öffnen" }));
+  expect(screen.getByRole("dialog", { name: "Kompositionen" })).toBeTruthy();
+  expect(props.execute).not.toHaveBeenCalled();
+  await user.type(screen.getByRole("searchbox"), "Intro");
+  await user.click(screen.getByRole("tab", { name: /Projekte/ }));
+  expect(screen.getByRole("searchbox")).toHaveProperty("value", "");
+  await user.click(screen.getByRole("tab", { name: /Kompositionen/ }));
+  rerender(<QueryClientProvider client={client}><ProjectOverview {...props} open={false} /></QueryClientProvider>);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  rerender(<QueryClientProvider client={client}><ProjectOverview {...props} open /></QueryClientProvider>);
+  expect(await screen.findByRole("dialog", { name: "Projekte" })).toBeTruthy();
 });
