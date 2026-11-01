@@ -1,5 +1,9 @@
 # Vorschau-Rendering
 
+Die konstante Bildrate wird getrennt von der Startzeit geprüft. Der aktuelle
+[60-FPS-Dauerlauf](playback-fps.md) zeigt Aussetzer; eine dauerhafte
+60-FPS-Garantie ist damit noch nicht erfüllt.
+
 Die Wiedergabe beginnt mit dem ersten fertigen Startbild. Der übrige Bereich wird
 als nativer Auftrag aus einem unveränderlichen Projektstand weiter vorbereitet.
 Der gewählte Startframe kommt zuerst, auch bei einem Start mitten im Bereich.

@@ -10,7 +10,8 @@ import { pruneUnusedUiStyles } from "./lib/tailwind-sources.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const directory = await mkdtemp(join(tmpdir(), "l8-preview-benchmark-"));
-const entry = process.argv.includes("--editor") ? "editor-benchmark.html" : "preview-benchmark.html";
+const entry = process.argv.includes("--fps") ? "playback-fps-benchmark.html"
+  : process.argv.includes("--editor") ? "editor-benchmark.html" : "preview-benchmark.html";
 // Rebuild the same UI harness against the specified pre-optimization sources
 // without changing the working tree or other in-progress user edits.
 const baselineRef = process.argv.find((argument) => argument.startsWith("--baseline-ref="))?.slice("--baseline-ref=".length);

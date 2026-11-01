@@ -1,0 +1,970 @@
+{
+  "date": "2026-11-01",
+  "sourceCommit": "8be84a9",
+  "purpose": "Measure sustained 60fps delivery separately from editor interaction latency and playback startup",
+  "hardware": {
+    "cpu": "Apple M3",
+    "logicalCpus": 8,
+    "memoryGiB": 16,
+    "os": "macOS 27.0.1",
+    "rayonWorkers": 4
+  },
+  "calculation": {
+    "targetFps": 60,
+    "frameBudgetMs": 16.666666666666668,
+    "fullHdPixels": [
+      1920,
+      1080
+    ],
+    "rgbaBytesPerFrame": 8294400,
+    "oneFullFrameCopyBytesPerSecond": 497664000,
+    "oneFullFrameCopyMiBPerSecond": 474.609375
+  },
+  "conditions": {
+    "fixture": "L8 Engine Intro demo, composition explicitly set to 60fps, Full-HD output unchanged; looping 30-frame RAM cache and 300-frame temporary file cache",
+    "frontend": "frozen production bundle, real native renderer/binary IPC/bounded cache/production canvas player; no React Editor/AppShell",
+    "native": "current optimized dev binary (app opt1, dependencies optimized); not a release measurement",
+    "timing": "3 consecutive 60-second cases; counts actual putImageData submissions and WebKit requestAnimationFrame callbacks, not physical display scanout",
+    "timer": "observed 1ms minimum performance.now increment; raw 17ms readings cannot by themselves prove a 16.667ms deadline miss. definiteOverBudget uses frame budget plus observed timer quantum; this is not calibrated physical instrumentation.",
+    "windows": "non-overlapping complete wall-clock seconds from player start; minimumOneSecondFps counts canvas submissions per window",
+    "skips": "sum of forward frame-index gaps modulo loop length; does not quantify whole loops lost in a very long suspension. All long intervals are retained in gap metrics.",
+    "preparation": "progressive cases start from first available frame, rendering continues in parallel; cached case uses the same completed temporary file and still loads blocks on demand",
+    "startupMs": "first onReady buffer callback, before initial player draw; differs from the first-visible-image startup metric in earlier benchmarks",
+    "contention": "user applications left running, no own builds or tests concurrent with final measurement; sequential single-machine run, uncontrolled external load",
+    "limitations": "60-second observations are not an indefinite hardware/project guarantee; no actual monitor/GPU scanout or whole app UI FPS captured; no new pixel-by-pixel readback in this FPS run"
+  },
+  "summary": {
+    "strict60FpsBudgetPassed": false,
+    "cases": 3,
+    "measuredSeconds": 180.008,
+    "canvasSubmissions": 10441,
+    "skippedSourceFrames": 336,
+    "unavailableFrameCallbacks": 23,
+    "worstGapMs": 50,
+    "minimumOneSecondFps": 40,
+    "interpretation": "Rendering average throughput exceeds 60fps in these fixtures, but source availability, callback cadence and time-to-frame selection do not maintain 60 unique submissions per second. Low player CPU work alone is insufficient."
+  },
+  "validation": {
+    "targetedTestsPassed": 13,
+    "testFiles": 2,
+    "typecheck": "passed via bun run build",
+    "productionBuild": "passed, existing >500kB chunk warning remains",
+    "frozenFpsBenchmarkBuild": "passed",
+    "fpsBudgetExitCode": 1,
+    "fpsBudgetExitMeaning": "expected failure of the measured performance requirement; unit tests passed",
+    "rustChecks": "not rerun; Rust code unchanged",
+    "productChanges": "none; adds measurement harness and report only"
+  },
+  "result": {
+    "budgetPassed": false,
+    "frameBudgetMs": 16.666666666666668,
+    "results": [
+      {
+        "drawWork": {
+          "count": 3598,
+          "definiteOverBudget": 0,
+          "maxMs": 3,
+          "medianMs": 1,
+          "overBudget": 0,
+          "p95Ms": 2,
+          "p99Ms": 2
+        },
+        "elapsedMs": 60003,
+        "focused": true,
+        "frameBudgetMs": 16.666666666666668,
+        "frames": 30,
+        "gaps": {
+          "count": 3597,
+          "definiteOverBudget": 251,
+          "maxMs": 40,
+          "medianMs": 17,
+          "overBudget": 2255,
+          "p95Ms": 18,
+          "p99Ms": 18
+        },
+        "gapsOverOneAndAHalfFrames": 3,
+        "height": 1080,
+        "minimumOneSecondFps": 59,
+        "mode": "ram",
+        "oneSecondWindows": [
+          {
+            "second": 0,
+            "submittedFrames": 60
+          },
+          {
+            "second": 1,
+            "submittedFrames": 60
+          },
+          {
+            "second": 2,
+            "submittedFrames": 60
+          },
+          {
+            "second": 3,
+            "submittedFrames": 60
+          },
+          {
+            "second": 4,
+            "submittedFrames": 60
+          },
+          {
+            "second": 5,
+            "submittedFrames": 60
+          },
+          {
+            "second": 6,
+            "submittedFrames": 60
+          },
+          {
+            "second": 7,
+            "submittedFrames": 60
+          },
+          {
+            "second": 8,
+            "submittedFrames": 60
+          },
+          {
+            "second": 9,
+            "submittedFrames": 60
+          },
+          {
+            "second": 10,
+            "submittedFrames": 60
+          },
+          {
+            "second": 11,
+            "submittedFrames": 60
+          },
+          {
+            "second": 12,
+            "submittedFrames": 60
+          },
+          {
+            "second": 13,
+            "submittedFrames": 60
+          },
+          {
+            "second": 14,
+            "submittedFrames": 60
+          },
+          {
+            "second": 15,
+            "submittedFrames": 60
+          },
+          {
+            "second": 16,
+            "submittedFrames": 60
+          },
+          {
+            "second": 17,
+            "submittedFrames": 60
+          },
+          {
+            "second": 18,
+            "submittedFrames": 60
+          },
+          {
+            "second": 19,
+            "submittedFrames": 60
+          },
+          {
+            "second": 20,
+            "submittedFrames": 60
+          },
+          {
+            "second": 21,
+            "submittedFrames": 60
+          },
+          {
+            "second": 22,
+            "submittedFrames": 60
+          },
+          {
+            "second": 23,
+            "submittedFrames": 60
+          },
+          {
+            "second": 24,
+            "submittedFrames": 60
+          },
+          {
+            "second": 25,
+            "submittedFrames": 60
+          },
+          {
+            "second": 26,
+            "submittedFrames": 60
+          },
+          {
+            "second": 27,
+            "submittedFrames": 60
+          },
+          {
+            "second": 28,
+            "submittedFrames": 60
+          },
+          {
+            "second": 29,
+            "submittedFrames": 60
+          },
+          {
+            "second": 30,
+            "submittedFrames": 59
+          },
+          {
+            "second": 31,
+            "submittedFrames": 60
+          },
+          {
+            "second": 32,
+            "submittedFrames": 60
+          },
+          {
+            "second": 33,
+            "submittedFrames": 60
+          },
+          {
+            "second": 34,
+            "submittedFrames": 60
+          },
+          {
+            "second": 35,
+            "submittedFrames": 60
+          },
+          {
+            "second": 36,
+            "submittedFrames": 60
+          },
+          {
+            "second": 37,
+            "submittedFrames": 60
+          },
+          {
+            "second": 38,
+            "submittedFrames": 60
+          },
+          {
+            "second": 39,
+            "submittedFrames": 60
+          },
+          {
+            "second": 40,
+            "submittedFrames": 60
+          },
+          {
+            "second": 41,
+            "submittedFrames": 60
+          },
+          {
+            "second": 42,
+            "submittedFrames": 60
+          },
+          {
+            "second": 43,
+            "submittedFrames": 60
+          },
+          {
+            "second": 44,
+            "submittedFrames": 60
+          },
+          {
+            "second": 45,
+            "submittedFrames": 60
+          },
+          {
+            "second": 46,
+            "submittedFrames": 60
+          },
+          {
+            "second": 47,
+            "submittedFrames": 60
+          },
+          {
+            "second": 48,
+            "submittedFrames": 60
+          },
+          {
+            "second": 49,
+            "submittedFrames": 60
+          },
+          {
+            "second": 50,
+            "submittedFrames": 59
+          },
+          {
+            "second": 51,
+            "submittedFrames": 60
+          },
+          {
+            "second": 52,
+            "submittedFrames": 60
+          },
+          {
+            "second": 53,
+            "submittedFrames": 60
+          },
+          {
+            "second": 54,
+            "submittedFrames": 60
+          },
+          {
+            "second": 55,
+            "submittedFrames": 60
+          },
+          {
+            "second": 56,
+            "submittedFrames": 60
+          },
+          {
+            "second": 57,
+            "submittedFrames": 60
+          },
+          {
+            "second": 58,
+            "submittedFrames": 60
+          },
+          {
+            "second": 59,
+            "submittedFrames": 60
+          }
+        ],
+        "phase": "progressive",
+        "productionFps": 177.5147928994083,
+        "productionMs": 169,
+        "repeatedTicks": 3,
+        "skippedFrames": 2,
+        "startupMs": 22,
+        "strictBudgetPassed": false,
+        "submittedFps": 59.96366848324251,
+        "submittedFrames": 3598,
+        "targetFps": 60,
+        "tickGaps": {
+          "count": 3599,
+          "definiteOverBudget": 105,
+          "maxMs": 40,
+          "medianMs": 17,
+          "overBudget": 2351,
+          "p95Ms": 17,
+          "p99Ms": 18
+        },
+        "tickWork": {
+          "count": 3600,
+          "definiteOverBudget": 0,
+          "maxMs": 3,
+          "medianMs": 1,
+          "overBudget": 0,
+          "p95Ms": 2,
+          "p99Ms": 2
+        },
+        "timerQuantumMs": 1,
+        "unavailableTicks": 0,
+        "visible": true,
+        "width": 1920
+      },
+      {
+        "drawWork": {
+          "count": 3537,
+          "definiteOverBudget": 0,
+          "maxMs": 3,
+          "medianMs": 1,
+          "overBudget": 0,
+          "p95Ms": 2,
+          "p99Ms": 2
+        },
+        "elapsedMs": 60003,
+        "focused": true,
+        "frameBudgetMs": 16.666666666666668,
+        "frames": 300,
+        "gaps": {
+          "count": 3536,
+          "definiteOverBudget": 476,
+          "maxMs": 50,
+          "medianMs": 17,
+          "overBudget": 2390,
+          "p95Ms": 19,
+          "p99Ms": 32
+        },
+        "gapsOverOneAndAHalfFrames": 63,
+        "height": 1080,
+        "minimumOneSecondFps": 44,
+        "mode": "temporary",
+        "oneSecondWindows": [
+          {
+            "second": 0,
+            "submittedFrames": 54
+          },
+          {
+            "second": 1,
+            "submittedFrames": 57
+          },
+          {
+            "second": 2,
+            "submittedFrames": 54
+          },
+          {
+            "second": 3,
+            "submittedFrames": 52
+          },
+          {
+            "second": 4,
+            "submittedFrames": 44
+          },
+          {
+            "second": 5,
+            "submittedFrames": 58
+          },
+          {
+            "second": 6,
+            "submittedFrames": 57
+          },
+          {
+            "second": 7,
+            "submittedFrames": 60
+          },
+          {
+            "second": 8,
+            "submittedFrames": 56
+          },
+          {
+            "second": 9,
+            "submittedFrames": 58
+          },
+          {
+            "second": 10,
+            "submittedFrames": 58
+          },
+          {
+            "second": 11,
+            "submittedFrames": 60
+          },
+          {
+            "second": 12,
+            "submittedFrames": 60
+          },
+          {
+            "second": 13,
+            "submittedFrames": 60
+          },
+          {
+            "second": 14,
+            "submittedFrames": 60
+          },
+          {
+            "second": 15,
+            "submittedFrames": 59
+          },
+          {
+            "second": 16,
+            "submittedFrames": 60
+          },
+          {
+            "second": 17,
+            "submittedFrames": 60
+          },
+          {
+            "second": 18,
+            "submittedFrames": 60
+          },
+          {
+            "second": 19,
+            "submittedFrames": 60
+          },
+          {
+            "second": 20,
+            "submittedFrames": 59
+          },
+          {
+            "second": 21,
+            "submittedFrames": 60
+          },
+          {
+            "second": 22,
+            "submittedFrames": 60
+          },
+          {
+            "second": 23,
+            "submittedFrames": 60
+          },
+          {
+            "second": 24,
+            "submittedFrames": 60
+          },
+          {
+            "second": 25,
+            "submittedFrames": 59
+          },
+          {
+            "second": 26,
+            "submittedFrames": 60
+          },
+          {
+            "second": 27,
+            "submittedFrames": 60
+          },
+          {
+            "second": 28,
+            "submittedFrames": 60
+          },
+          {
+            "second": 29,
+            "submittedFrames": 60
+          },
+          {
+            "second": 30,
+            "submittedFrames": 59
+          },
+          {
+            "second": 31,
+            "submittedFrames": 60
+          },
+          {
+            "second": 32,
+            "submittedFrames": 60
+          },
+          {
+            "second": 33,
+            "submittedFrames": 60
+          },
+          {
+            "second": 34,
+            "submittedFrames": 60
+          },
+          {
+            "second": 35,
+            "submittedFrames": 58
+          },
+          {
+            "second": 36,
+            "submittedFrames": 60
+          },
+          {
+            "second": 37,
+            "submittedFrames": 60
+          },
+          {
+            "second": 38,
+            "submittedFrames": 60
+          },
+          {
+            "second": 39,
+            "submittedFrames": 60
+          },
+          {
+            "second": 40,
+            "submittedFrames": 59
+          },
+          {
+            "second": 41,
+            "submittedFrames": 60
+          },
+          {
+            "second": 42,
+            "submittedFrames": 60
+          },
+          {
+            "second": 43,
+            "submittedFrames": 60
+          },
+          {
+            "second": 44,
+            "submittedFrames": 60
+          },
+          {
+            "second": 45,
+            "submittedFrames": 59
+          },
+          {
+            "second": 46,
+            "submittedFrames": 60
+          },
+          {
+            "second": 47,
+            "submittedFrames": 60
+          },
+          {
+            "second": 48,
+            "submittedFrames": 60
+          },
+          {
+            "second": 49,
+            "submittedFrames": 60
+          },
+          {
+            "second": 50,
+            "submittedFrames": 59
+          },
+          {
+            "second": 51,
+            "submittedFrames": 60
+          },
+          {
+            "second": 52,
+            "submittedFrames": 60
+          },
+          {
+            "second": 53,
+            "submittedFrames": 60
+          },
+          {
+            "second": 54,
+            "submittedFrames": 59
+          },
+          {
+            "second": 55,
+            "submittedFrames": 59
+          },
+          {
+            "second": 56,
+            "submittedFrames": 60
+          },
+          {
+            "second": 57,
+            "submittedFrames": 60
+          },
+          {
+            "second": 58,
+            "submittedFrames": 60
+          },
+          {
+            "second": 59,
+            "submittedFrames": 60
+          }
+        ],
+        "phase": "progressive",
+        "productionFps": 118.67088607594937,
+        "productionMs": 2528,
+        "repeatedTicks": 64,
+        "skippedFrames": 51,
+        "startupMs": 24,
+        "strictBudgetPassed": false,
+        "submittedFps": 58.947052647367634,
+        "submittedFrames": 3537,
+        "targetFps": 60,
+        "tickGaps": {
+          "count": 3599,
+          "definiteOverBudget": 338,
+          "maxMs": 32,
+          "medianMs": 17,
+          "overBudget": 2288,
+          "p95Ms": 19,
+          "p99Ms": 21
+        },
+        "tickWork": {
+          "count": 3600,
+          "definiteOverBudget": 0,
+          "maxMs": 5,
+          "medianMs": 1,
+          "overBudget": 0,
+          "p95Ms": 2,
+          "p99Ms": 3
+        },
+        "timerQuantumMs": 1,
+        "unavailableTicks": 12,
+        "visible": true,
+        "width": 1920
+      },
+      {
+        "drawWork": {
+          "count": 3306,
+          "definiteOverBudget": 0,
+          "maxMs": 3,
+          "medianMs": 1,
+          "overBudget": 0,
+          "p95Ms": 2,
+          "p99Ms": 2
+        },
+        "elapsedMs": 60002,
+        "focused": true,
+        "frameBudgetMs": 16.666666666666668,
+        "frames": 300,
+        "gaps": {
+          "count": 3305,
+          "definiteOverBudget": 704,
+          "maxMs": 49,
+          "medianMs": 17,
+          "overBudget": 2366,
+          "p95Ms": 33,
+          "p99Ms": 34
+        },
+        "gapsOverOneAndAHalfFrames": 293,
+        "height": 1080,
+        "minimumOneSecondFps": 40,
+        "mode": "temporary",
+        "oneSecondWindows": [
+          {
+            "second": 0,
+            "submittedFrames": 42
+          },
+          {
+            "second": 1,
+            "submittedFrames": 40
+          },
+          {
+            "second": 2,
+            "submittedFrames": 40
+          },
+          {
+            "second": 3,
+            "submittedFrames": 41
+          },
+          {
+            "second": 4,
+            "submittedFrames": 41
+          },
+          {
+            "second": 5,
+            "submittedFrames": 43
+          },
+          {
+            "second": 6,
+            "submittedFrames": 40
+          },
+          {
+            "second": 7,
+            "submittedFrames": 41
+          },
+          {
+            "second": 8,
+            "submittedFrames": 40
+          },
+          {
+            "second": 9,
+            "submittedFrames": 44
+          },
+          {
+            "second": 10,
+            "submittedFrames": 46
+          },
+          {
+            "second": 11,
+            "submittedFrames": 42
+          },
+          {
+            "second": 12,
+            "submittedFrames": 40
+          },
+          {
+            "second": 13,
+            "submittedFrames": 42
+          },
+          {
+            "second": 14,
+            "submittedFrames": 40
+          },
+          {
+            "second": 15,
+            "submittedFrames": 57
+          },
+          {
+            "second": 16,
+            "submittedFrames": 58
+          },
+          {
+            "second": 17,
+            "submittedFrames": 59
+          },
+          {
+            "second": 18,
+            "submittedFrames": 58
+          },
+          {
+            "second": 19,
+            "submittedFrames": 60
+          },
+          {
+            "second": 20,
+            "submittedFrames": 59
+          },
+          {
+            "second": 21,
+            "submittedFrames": 60
+          },
+          {
+            "second": 22,
+            "submittedFrames": 60
+          },
+          {
+            "second": 23,
+            "submittedFrames": 60
+          },
+          {
+            "second": 24,
+            "submittedFrames": 60
+          },
+          {
+            "second": 25,
+            "submittedFrames": 59
+          },
+          {
+            "second": 26,
+            "submittedFrames": 60
+          },
+          {
+            "second": 27,
+            "submittedFrames": 60
+          },
+          {
+            "second": 28,
+            "submittedFrames": 60
+          },
+          {
+            "second": 29,
+            "submittedFrames": 60
+          },
+          {
+            "second": 30,
+            "submittedFrames": 59
+          },
+          {
+            "second": 31,
+            "submittedFrames": 60
+          },
+          {
+            "second": 32,
+            "submittedFrames": 60
+          },
+          {
+            "second": 33,
+            "submittedFrames": 60
+          },
+          {
+            "second": 34,
+            "submittedFrames": 60
+          },
+          {
+            "second": 35,
+            "submittedFrames": 59
+          },
+          {
+            "second": 36,
+            "submittedFrames": 60
+          },
+          {
+            "second": 37,
+            "submittedFrames": 60
+          },
+          {
+            "second": 38,
+            "submittedFrames": 60
+          },
+          {
+            "second": 39,
+            "submittedFrames": 60
+          },
+          {
+            "second": 40,
+            "submittedFrames": 59
+          },
+          {
+            "second": 41,
+            "submittedFrames": 60
+          },
+          {
+            "second": 42,
+            "submittedFrames": 60
+          },
+          {
+            "second": 43,
+            "submittedFrames": 60
+          },
+          {
+            "second": 44,
+            "submittedFrames": 60
+          },
+          {
+            "second": 45,
+            "submittedFrames": 59
+          },
+          {
+            "second": 46,
+            "submittedFrames": 60
+          },
+          {
+            "second": 47,
+            "submittedFrames": 60
+          },
+          {
+            "second": 48,
+            "submittedFrames": 60
+          },
+          {
+            "second": 49,
+            "submittedFrames": 60
+          },
+          {
+            "second": 50,
+            "submittedFrames": 59
+          },
+          {
+            "second": 51,
+            "submittedFrames": 60
+          },
+          {
+            "second": 52,
+            "submittedFrames": 60
+          },
+          {
+            "second": 53,
+            "submittedFrames": 60
+          },
+          {
+            "second": 54,
+            "submittedFrames": 60
+          },
+          {
+            "second": 55,
+            "submittedFrames": 59
+          },
+          {
+            "second": 56,
+            "submittedFrames": 60
+          },
+          {
+            "second": 57,
+            "submittedFrames": 60
+          },
+          {
+            "second": 58,
+            "submittedFrames": 60
+          },
+          {
+            "second": 59,
+            "submittedFrames": 60
+          }
+        ],
+        "phase": "cached",
+        "repeatedTicks": 295,
+        "skippedFrames": 283,
+        "strictBudgetPassed": false,
+        "submittedFps": 55.09816339455352,
+        "submittedFrames": 3306,
+        "targetFps": 60,
+        "tickGaps": {
+          "count": 3599,
+          "definiteOverBudget": 335,
+          "maxMs": 23,
+          "medianMs": 17,
+          "overBudget": 2305,
+          "p95Ms": 18,
+          "p99Ms": 20
+        },
+        "tickWork": {
+          "count": 3600,
+          "definiteOverBudget": 0,
+          "maxMs": 4,
+          "medianMs": 1,
+          "overBudget": 0,
+          "p95Ms": 2,
+          "p99Ms": 3
+        },
+        "timerQuantumMs": 1,
+        "unavailableTicks": 11,
+        "visible": true,
+        "width": 1920
+      }
+    ],
+    "scope": "real native renderer, binary IPC, bounded cache and production canvas player; no Editor/AppShell/React UI; canvas submissions, not physical display scanout",
+    "secondsPerCase": 60,
+    "targetFps": 60
+  }
+}
