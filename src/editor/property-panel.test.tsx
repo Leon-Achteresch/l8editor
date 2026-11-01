@@ -60,3 +60,16 @@ it("shows an empty selection state and prevents changes while an operation runs"
   const panel = screen.getByRole("region", { name: "Ebeneneigenschaften" });
   for (const button of within(panel).getAllByRole("button")) expect(button.hasAttribute("disabled")).toBe(true);
 });
+
+it("resets unsaved scalar drafts on a seek without replacing their input or closing keyframe controls", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(<PropertyPanel tree={tree} context={base} />);
+  const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
+  await user.clear(opacity);
+  await user.type(opacity, "72");
+  await user.click(screen.getByText("1 Keyframes bearbeiten"));
+  rerender(<PropertyPanel tree={tree} context={{ ...base, time: 3 }} />);
+  expect(screen.getByRole("spinbutton", { name: "Opacity" })).toBe(opacity);
+  expect(opacity).toHaveProperty("value", "50");
+  expect(screen.getByRole("button", { name: /1 Keyframes bearbeiten/ }).getAttribute("aria-expanded")).toBe("true");
+});

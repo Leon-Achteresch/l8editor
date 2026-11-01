@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { commandsSchema, engineCall, frameSchema, snapshotSchema } from "../lib/engine";
-import { shortcutTableSchema } from "../lib/shortcuts";
+import { engineCall, frameSchema } from "../lib/engine";
+import { changesShortcutBindings, editorStateSchema, preservesEditorFrame } from "../lib/editor-state";
 import type { ShortcutBinding } from "../types/shortcuts";
-import type { EngineCommand, Snapshot } from "../types/editor";
+import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
 import { isTauri } from "@tauri-apps/api/core";
 import { resolveFileCommand } from "@/features/desktop/lib/file-dialogs";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
@@ -18,23 +18,35 @@ export function useEditor() {
   const [previewRevision, setPreviewRevision] = useState(0);
   const locked = useRef(false);
   const currentSnapshot = useRef<Snapshot | null>(null);
-  const renderedComp = useRef<number | undefined>(undefined);
-  const refresh = useCallback(async (renderPreview = true) => {
-    const next = snapshotSchema.parse(await engineCall("l8.snapshot"));
-    if (renderedComp.current !== next.comp?.id) setFrame(null);
-    renderedComp.current = next.comp?.id;
+  const frameCurrent = useRef(false);
+  const bindingsLoaded = useRef(false);
+  const applyState = useCallback((state: EditorState) => {
+    const next = state.snapshot;
+    const compChanged = currentSnapshot.current?.comp?.id !== next.comp?.id;
+    if (compChanged) { setFrame(null); frameCurrent.current = false; }
     setSnapshot(next);
     currentSnapshot.current = next;
-    setCommands(commandsSchema.parse(await engineCall("command.list")));
-    setBindings(shortcutTableSchema.parse(await engineCall("shortcuts.list", { assigned: true })).commands);
-    if (!next.comp || !renderPreview) return;
-    const image = frameSchema.parse(await engineCall("l8.frame", { time: next.project.time }));
-    setFrame(image.src);
+    setCommands(state.commands);
+    if (state.bindings) {
+      setBindings(state.bindings.commands);
+      bindingsLoaded.current = true;
+    }
+    if (state.frame) { setFrame(state.frame.src); frameCurrent.current = true; }
+    else if (state.error) frameCurrent.current = false;
+    if (state.error) setError(state.error);
   }, []);
+  const refresh = useCallback(async (refreshBindings: boolean) => {
+    const state = editorStateSchema.parse(await engineCall("l8.editorState", { bindings: !bindingsLoaded.current || refreshBindings }));
+    applyState(state);
+    if (!state.snapshot.comp) return;
+    const image = frameSchema.parse(await engineCall("l8.frame", { time: state.snapshot.project.time }));
+    setFrame(image.src);
+    frameCurrent.current = true;
+  }, [applyState]);
   const execute = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
     if (locked.current) return false;
     locked.current = true;
-    const preservePreview = command === "renderQueue.export" || command === "renderQueue.stop" || (command === "renderQueue.render" && params.wait === false);
+    const preservePreview = preservesEditorFrame(command, params);
     if (!preservePreview && !/^(time\.|layer\.select$|keys\.select$|project\.summary$)/.test(command)) {
       setPreviewRevision((revision) => revision + 1);
     }
@@ -45,16 +57,22 @@ export function useEditor() {
       if (!resolved) return false;
       if (isTauri() && ["file.open", "file.openDemoProject", "file.newProject", "file.revert"].includes(command) && !await protectUnsavedProject("Projekt wechseln", true)) return false;
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
-      await engineCall(command, importParams);
-      await refresh(!preservePreview);
-      return true;
+      const previous = currentSnapshot.current;
+      const state = editorStateSchema.parse(await engineCall("l8.editorUpdate", {
+        command, params: importParams, render: !preservePreview || !frameCurrent.current,
+        bindings: !bindingsLoaded.current || changesShortcutBindings(command),
+        previous: { comp: previous?.comp?.id ?? null, time: previous?.project.time ?? null },
+      }));
+      applyState(state);
+      return !state.error;
     } catch (cause) {
+      frameCurrent.current = false;
       setError(cause instanceof Error ? cause.message : String(cause));
       // A failed operation can still have produced an engine-side change.
-      try { await refresh(!preservePreview); } catch { /* The original failure remains visible. */ }
+      try { await refresh(changesShortcutBindings(command)); } catch { /* The original failure remains visible. */ }
       return false;
     } finally { locked.current = false; setBusy(false); }
-  }, [refresh]);
+  }, [applyState, refresh]);
   useEffect(() => { void execute("project.summary"); }, [execute]);
   useEffect(() => {
     if (!snapshot || busy) return;

@@ -80,8 +80,16 @@ impl Engine {
 
 #[path = "project_thumbnail.rs"]
 mod project_thumbnail;
+#[path = "editor_state.rs"]
+mod editor_state;
 
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
+    if command == "l8.editorUpdate" {
+        return editor_state::update(backend, params);
+    }
+    if command == "l8.editorState" {
+        return editor_state::read(backend, params);
+    }
     if command == "l8.thumbnail" {
         return project_thumbnail::thumbnail(backend, params);
     }
@@ -145,6 +153,9 @@ pub async fn l8engine_call(
 #[cfg(test)]
 #[path = "export_tests.rs"]
 mod export_tests;
+#[cfg(test)]
+#[path = "editor_benchmark.rs"]
+mod editor_benchmark;
 
 #[cfg(test)]
 mod tests {

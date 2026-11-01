@@ -26,3 +26,10 @@ it("uses concise German menu labels while retaining the engine label for search"
   const actions = editorCommandActions([{ id: "comp.new", label: "New Composition...", enabled: true, params: "{}", why: null }], [], false, vi.fn());
   expect(actions[0]).toMatchObject({ label: "Neue Komposition …", keywords: ["comp.new", "New Composition..."] });
 });
+
+it("keeps the first assigned shortcut when a command has several parameterized bindings", () => {
+  const binding = { key: "first", command: "comp.new", label: "New", scope: "Editor", keys: ["Ctrl+N"] };
+  const actions = editorCommandActions([{ id: "comp.new", label: "New", enabled: true, params: "{}", why: null }],
+    [binding, { ...binding, key: "second", keys: ["F2"] }], false, vi.fn());
+  expect(actions[0].hint).toBe("Ctrl+N");
+});

@@ -1,0 +1,181 @@
+//! Read related editor state in one owner-thread turn and one IPC response.
+use l8engine_automation::Backend;
+use serde_json::{Value, json};
+
+pub fn read(backend: &mut Backend, params: Value) -> Result<Value, String> {
+    let bindings = match params.get("bindings") {
+        None => false,
+        Some(Value::Bool(value)) => *value,
+        _ => return Err("Ungültige Shortcut-Abfrage".into()),
+    };
+    let snapshot = super::dispatch(backend, "l8.snapshot", json!({}))?;
+    let commands = backend
+        .exec("command.list", json!({}))
+        .map_err(|e| e.to_string())?;
+    let mut result = json!({ "snapshot": snapshot, "commands": commands });
+    if bindings {
+        result["bindings"] = backend
+            .exec("shortcuts.list", json!({"assigned": true}))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(result)
+}
+
+pub fn update(backend: &mut Backend, params: Value) -> Result<Value, String> {
+    let command = params["command"]
+        .as_str()
+        .filter(|command| !command.starts_with("l8."))
+        .ok_or("Ungültiger Editorbefehl")?;
+    let arguments = params
+        .get("params")
+        .filter(|value| value.is_object())
+        .ok_or("Ungültige Editorparameter")?;
+    let render = params["render"]
+        .as_bool()
+        .ok_or("Ungültige Vorschauabfrage")?;
+    let bindings = params["bindings"]
+        .as_bool()
+        .ok_or("Ungültige Shortcut-Abfrage")?;
+    let error = backend
+        .exec(command, arguments.clone())
+        .err()
+        .map(|error| error.to_string());
+    // Even a failed command may have changed state. Return its original error
+    // alongside the current snapshot instead of leaving the frontend stale.
+    let mut result = read(backend, json!({"bindings": bindings}))?;
+    if let Some(error) = &error {
+        result["error"] = json!(error);
+    }
+    let snapshot = &result["snapshot"];
+    let source_changed = params["previous"]["comp"].as_u64() != snapshot["comp"]["id"].as_u64()
+        || params["previous"]["time"].as_f64() != snapshot["project"]["time"].as_f64();
+    if !snapshot["comp"].is_null() && (render || source_changed || error.is_some()) {
+        let time = snapshot["project"]["time"].clone();
+        match super::dispatch(backend, "l8.frame", json!({"time": time})) {
+            Ok(frame) => result["frame"] = frame,
+            Err(frame_error) => result["error"] = json!(error.unwrap_or(frame_error)),
+        }
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn includes_dynamic_command_availability_and_only_requested_bindings() {
+        let mut backend = Backend::headless(l8engine_host::session());
+        let initial = read(&mut backend, json!({"bindings": true})).unwrap();
+        assert!(initial["snapshot"]["comp"].is_null());
+        assert!(initial["bindings"]["commands"].is_array());
+        backend
+            .exec("comp.new", json!({"width":64,"height":36}))
+            .unwrap();
+        backend
+            .exec("layer.newSolid", json!({"color":"#ff0000"}))
+            .unwrap();
+        let current = read(&mut backend, json!({})).unwrap();
+        assert!(current["snapshot"]["comp"].is_object());
+        assert!(current["snapshot"]["layer"].is_object());
+        assert!(current.get("bindings").is_none());
+        assert_eq!(
+            current["commands"],
+            backend.exec("command.list", json!({})).unwrap()
+        );
+        assert_ne!(current["commands"], initial["commands"]);
+        assert!(read(&mut backend, json!({"bindings":"true"})).is_err());
+    }
+
+    #[test]
+    fn reports_shortcut_changes_without_restarting_the_session() {
+        let mut backend = Backend::headless(l8engine_host::session());
+        backend
+            .exec(
+                "shortcuts.set",
+                json!({"command":"layer.newNull","keys":"F2"}),
+            )
+            .unwrap();
+        let current = read(&mut backend, json!({"bindings": true})).unwrap();
+        let assigned = current["bindings"]["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|binding| binding["command"] == "layer.newNull")
+            .unwrap();
+        assert!(assigned["keys"].as_array().unwrap().contains(&json!("F2")));
+    }
+
+    #[test]
+    fn combined_updates_keep_selection_pixels_and_render_time_changes() {
+        let mut backend = Backend::headless(l8engine_host::session());
+        let run = |backend: &mut Backend, command, arguments, render, previous| {
+            update(backend, json!({"command":command,"params":arguments,"render":render,"bindings":false,"previous":previous})).unwrap()
+        };
+        let created = run(
+            &mut backend,
+            "comp.new",
+            json!({"width":64,"height":36,"frameRate":30}),
+            false,
+            Value::Null,
+        );
+        assert!(
+            created["frame"]["src"]
+                .as_str()
+                .unwrap()
+                .starts_with("data:image/png;base64,")
+        );
+        let comp = created["snapshot"]["comp"]["id"].clone();
+        let previous = json!({"comp":comp,"time":0});
+        run(
+            &mut backend,
+            "layer.newSolid",
+            json!({"color":"#ff0000"}),
+            true,
+            previous.clone(),
+        );
+        let selected = run(
+            &mut backend,
+            "layer.select",
+            json!({"layers":[]}),
+            false,
+            previous.clone(),
+        );
+        assert!(selected.get("frame").is_none());
+        assert_eq!(selected["snapshot"]["project"]["selectedLayers"], json!([]));
+        // A changed source overrides the caller's request to reuse the old image.
+        let moved = run(
+            &mut backend,
+            "time.set",
+            json!({"time":1}),
+            false,
+            previous.clone(),
+        );
+        assert_eq!(moved["frame"]["time"], json!(1.0));
+        let reference =
+            super::super::dispatch(&mut backend, "l8.frame", json!({"time":1})).unwrap();
+        assert_eq!(moved["frame"]["time"], reference["time"]);
+        assert_eq!(moved["frame"]["width"], reference["width"]);
+        let failed = run(&mut backend, "not.a.command", json!({}), false, previous);
+        assert!(failed["error"].is_string());
+        assert!(failed["snapshot"]["comp"].is_object());
+        assert!(failed["frame"].is_object());
+        let closed = run(&mut backend, "comp.close", json!({}), true, Value::Null);
+        assert!(closed["snapshot"]["comp"].is_null());
+        assert!(closed.get("frame").is_none());
+    }
+
+    #[test]
+    fn validates_combined_requests_before_mutating_the_session() {
+        let mut backend = Backend::headless(l8engine_host::session());
+        for params in [
+            json!({"command":"l8.editorUpdate","params":{},"render":true,"bindings":false}),
+            json!({"command":"comp.new","params":[],"render":true,"bindings":false}),
+            json!({"command":"comp.new","params":{},"render":"yes","bindings":false}),
+            json!({"command":"comp.new","params":{},"render":true,"bindings":"yes"}),
+        ] {
+            assert!(update(&mut backend, params).is_err());
+            assert!(backend.session().unwrap().active_comp_id().is_none());
+        }
+    }
+}

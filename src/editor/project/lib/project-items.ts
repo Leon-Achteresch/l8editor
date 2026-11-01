@@ -4,15 +4,28 @@ export function projectItemRows(items: ProjectItem[], expanded: number[], search
   const filter = search.trim().toLocaleLowerCase();
   if (filter) return items.filter((item) => item.name.toLocaleLowerCase().includes(filter)).map((item) => ({ item, depth: 0 }));
   const visited = new Set<number>();
+  const open = new Set(expanded);
+  const children = new Map<number | null, ProjectItem[]>();
+  for (const item of items) {
+    const parent = item.parent ?? null;
+    const siblings = children.get(parent);
+    if (siblings) siblings.push(item);
+    else children.set(parent, [item]);
+  }
   const rows: ProjectItemRow[] = [];
-  const append = (parent: number | null, depth: number) => {
-    for (const item of items.filter((entry) => (entry.parent ?? null) === parent)) {
-      if (visited.has(item.id)) continue;
-      visited.add(item.id);
-      rows.push({ item, depth });
-      if (expanded.includes(item.id)) append(item.id, depth + 1);
+  // An explicit stack also handles deeply nested imported folders without
+  // exhausting the JavaScript call stack. Reverse pushes preserve sibling order.
+  const pending: ProjectItemRow[] = (children.get(null) ?? []).map((item) => ({ item, depth: 0 })).reverse();
+  while (pending.length) {
+    const row = pending.pop();
+    if (!row || visited.has(row.item.id)) continue;
+    visited.add(row.item.id);
+    rows.push(row);
+    if (!open.has(row.item.id)) continue;
+    const nested = children.get(row.item.id) ?? [];
+    for (let index = nested.length - 1; index >= 0; index--) {
+      pending.push({ item: nested[index], depth: row.depth + 1 });
     }
-  };
-  append(null, 0);
+  }
   return rows;
 }
