@@ -26,7 +26,7 @@ import { CompositionViewer } from "./composition-viewer";
 import { EditorStatus } from "./editor-status";
 
 import "./editor.css";
-import "./effectcraft.css";
+import "./studio-workspace.css";
 
 export function Editor() {
   const { reveal } = useMotionFeedback();
@@ -66,7 +66,7 @@ export function Editor() {
     demo,
   } = useEditorWorkspace();
   return (
-    <div className="editor effectcraft-editor" aria-busy={busy}>
+    <div className="editor studio-editor" aria-busy={busy}>
       <EditorToolbar
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
         busy={busy}

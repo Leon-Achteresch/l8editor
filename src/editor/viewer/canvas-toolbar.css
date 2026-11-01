@@ -1,4 +1,4 @@
-.effectcraft-editor.editor { --editor-tools-height:0px; }
+.studio-editor.editor { --editor-tools-height:0px; }
 .app-header:has(.canvas-tool-menu-trigger) .editor-breadcrumb { flex:0 1 300px; max-width:300px; }
 .app-shell .app-header:has(.canvas-tool-menu-trigger) .app-header-search { position:static; transform:none; flex:1 1 180px; width:auto; min-width:34px; max-width:460px; margin-inline:auto; justify-content:flex-start; }
 .app-header:has(.canvas-tool-menu-trigger) .app-header-search > svg { flex-shrink:0; }
@@ -8,10 +8,11 @@
 .canvas-tool-menu [data-slot=dropdown-menu-radio-item] { min-height:32px; gap:10px; font-size:11px; }
 .canvas-tool-menu [data-state=checked] { background:var(--accent); color:var(--accent-foreground); }
 .canvas-tool-menu [data-slot=dropdown-menu-shortcut] { font-size:10px; }
-.effectcraft-editor .composition-panel .canvas-toolbar { position:static; height:auto; min-height:34px; flex-shrink:0; padding:3px 8px; gap:8px; border-bottom:1px solid var(--l8-border); }
+.studio-editor .composition-panel .canvas-toolbar { position:static; height:auto; min-height:34px; flex-shrink:0; padding:3px 8px; gap:8px; border-bottom:1px solid var(--l8-border); }
 .composition-panel .canvas-toolbar .canvas-color { padding-left:0; border-left:0; }
 .composition-panel .canvas-toolbar .canvas-view-tools { flex-wrap:nowrap; }
 @media (max-width:650px) {
-  .effectcraft-editor .composition-panel .canvas-toolbar { flex-wrap:wrap; overflow:visible; }
-  .effectcraft-editor .composition-panel .canvas-color { display:flex; }
+  .studio-editor .composition-panel .canvas-toolbar { flex-wrap:wrap; overflow:visible; }
+  .studio-editor .composition-panel .canvas-color { display:flex; }
+  .app-header:has(.canvas-tool-menu-trigger) { gap:3px; padding-inline:6px; }
 }
