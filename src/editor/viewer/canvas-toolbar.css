@@ -1,5 +1,7 @@
 .effectcraft-editor.editor { --editor-tools-height:0px; }
-.app-header:has(.canvas-tool-menu-trigger) .editor-breadcrumb { max-width:calc(50% - 344px); }
+.app-header:has(.canvas-tool-menu-trigger) .editor-breadcrumb { flex:0 1 300px; max-width:300px; }
+.app-shell .app-header:has(.canvas-tool-menu-trigger) .app-header-search { position:static; transform:none; flex:1 1 180px; width:auto; min-width:34px; max-width:460px; margin-inline:auto; justify-content:flex-start; }
+.app-header:has(.canvas-tool-menu-trigger) .app-header-search > svg { flex-shrink:0; }
 .canvas-tool-menu-trigger { flex-shrink:0; }
 .app-shell .canvas-tool-menu-trigger[data-state=open] { background:var(--sidebar-accent); color:var(--foreground); }
 .canvas-tool-menu { width:230px; }
