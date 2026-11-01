@@ -24,11 +24,11 @@
   --l8-space-10: 40px;
   --l8-space-12: 48px;
   --l8-space-16: 64px;
-  --l8-radius-xs: 4px;
-  --l8-radius-sm: 6px;
-  --l8-radius-md: 8px;
-  --l8-radius-lg: 12px;
-  --l8-radius-xl: 12px;
+  --l8-radius-xs: 6px;
+  --l8-radius-sm: 8px;
+  --l8-radius-md: 12px;
+  --l8-radius-lg: 16px;
+  --l8-radius-xl: 20px;
   --l8-radius-pill: 999px;
   --l8-control-sm: 24px;
   --l8-control-md: 28px;
