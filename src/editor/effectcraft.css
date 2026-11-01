@@ -96,8 +96,9 @@
 .project-item-preview > div { min-width:0; display:flex; flex-direction:column; gap:3px; }
 .project-item-preview strong { color:var(--l8-text); font-size:10px; font-weight:400; overflow:hidden; text-overflow:ellipsis; }
 .project-item-preview svg { flex-shrink:0; }
-.reference-project-search { display:flex; align-items:center; gap:5px; min-width:0; height:21px; margin:0 8px 7px; padding:0 5px; border:1px solid var(--l8-border); border-radius:12px; color:var(--l8-muted); background:var(--l8-control); }
-.reference-project-search input { height:18px; width:100%; min-width:0; border:0; background:transparent; font-size:10px; color:var(--l8-text); }
+.reference-project-search { position:relative; display:flex; align-items:center; min-width:0; height:21px; margin:0 8px 7px; color:var(--l8-muted); }
+.reference-project-search > svg { position:absolute; left:6px; pointer-events:none; }
+.reference-project-search input { height:21px; padding-left:23px; font-size:10px; }
 .reference-asset-columns { display:grid; grid-template-columns:minmax(0,1fr) 20px 78px; align-items:center; height:20px; padding-left:10px; border-bottom:1px solid var(--l8-border); color:var(--l8-muted); font-size:9px; }
 .reference-asset-list { list-style:none; margin:0; padding:0; }
 .reference-asset-list li:nth-child(even) { background:var(--ec-row-alt); }

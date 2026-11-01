@@ -16,8 +16,9 @@
 .layer-time-display { display:flex; flex-direction:column; flex-shrink:0; gap:2px; }
 .layer-time-display output { color:var(--l8-accent); font-size:19px; line-height:1.15; font-weight:500; font-variant-numeric:tabular-nums; letter-spacing:-.03em; }
 .layer-time-display > span { font-size:9px; color:var(--l8-muted); }
-.layer-timeline .layer-search { min-width:60px; flex:1; display:flex; align-items:center; gap:4px; height:22px; padding:0 6px; border:1px solid var(--l8-border); border-radius:12px; background:var(--l8-control); color:var(--l8-muted); }
-.layer-search input { width:100%; min-width:0; font-size:11px; background:transparent; border:0; color:var(--l8-text); outline-offset:4px; }
+.layer-timeline .layer-search { position:relative; min-width:60px; flex:1; display:flex; align-items:center; height:22px; color:var(--l8-muted); }
+.layer-search > svg { position:absolute; left:6px; pointer-events:none; }
+.layer-search input { height:22px; padding-left:23px; font-size:11px; }
 .layer-timeline-options { display:flex; align-items:center; gap:6px; }
 .editor .layer-timeline-options button { width:24px; height:24px; min-height:24px; padding:0; border:0; color:var(--l8-muted); background:transparent; }
 .editor .layer-timeline-options button[aria-pressed=true] { color:var(--l8-accent-ink); background:var(--l8-accent); }

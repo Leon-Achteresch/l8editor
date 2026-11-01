@@ -55,7 +55,7 @@
     transition: border-color var(--l8-duration-fast), box-shadow var(--l8-duration-fast);
   }
   [data-studio-control=field]:hover:not(:disabled, :focus) { border-color: var(--l8-ink-3); }
-  [data-studio-control=field]:focus { outline: none; border-color: var(--l8-accent); box-shadow: 0 0 0 3px var(--l8-accent-soft); }
+  [data-studio-control=field]:focus { outline: none; border-color: var(--l8-accent); box-shadow: 0 0 0 1px var(--l8-accent-soft); }
   [data-studio-control=field]::placeholder { color: var(--l8-ink-3); }
   [data-studio-control=field]:disabled { opacity: .45; cursor: not-allowed; }
   [data-studio-control=field][aria-invalid=true] { border-color: var(--l8-danger); }
