@@ -12,9 +12,9 @@ it("navigates to editor panels and exposes appearance settings", async () => {
   await user.click(screen.getByRole("button", { name: "Projekt und Medien" }));
   expect(document.activeElement).toBe(panel);
   expect(scroll).toHaveBeenCalled();
-  expect(screen.queryByRole("combobox", { name: "Appearance" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Einstellungen" }));
-  expect(screen.getByRole("combobox", { name: "Appearance" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: "Erscheinungsbild" })).toBeTruthy();
 });
 
 it("filters workspace search results and handles empty results", async () => {
