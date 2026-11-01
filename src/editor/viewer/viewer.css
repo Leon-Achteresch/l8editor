@@ -1,6 +1,6 @@
 .canvas-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--l8-space-2); padding: 5px var(--l8-space-2); border-bottom: 1px solid var(--l8-line); }
 .canvas-tool-group { display: flex; align-items: center; gap: 2px; }
-.canvas-toolbar button { width: 28px; height: 28px; min-height: 28px; padding: 0; border-radius: var(--l8-radius-xs); color: var(--l8-ink-2); }
+.canvas-toolbar button { width: var(--l8-control-sm); height: var(--l8-control-sm); min-height: var(--l8-control-sm); padding: 0; border-radius: var(--l8-radius-xs); color: var(--l8-ink-2); }
 .canvas-toolbar button[aria-pressed=true] { color: var(--l8-accent); background: var(--l8-selection); }
 .canvas-color { display: flex; align-items: center; gap: 6px; padding-left: var(--l8-space-2); border-left: 1px solid var(--l8-line); font-size: 10px; color: var(--l8-ink-3); }
 .canvas-color input { width: 24px; height: 24px; padding: 2px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); background: var(--l8-key); cursor: pointer; }

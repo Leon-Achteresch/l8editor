@@ -20,7 +20,7 @@ export function PreviewControls(props: PreviewControlsProps) {
     <span className="preview-controls-status">{surface.preparing ? `${Math.round(surface.progress * 100)} % vorbereitet` : playing ? "Wiedergabe" : "RAM-Vorschau"}</span>
     <Popover>
       <PopoverTrigger asChild><IconButton size="icon-xs" icon={<Settings2 size={14} />} title="Vorschauoptionen" tooltip="Bereich, Auflösung und Wiederholung" /></PopoverTrigger>
-      <PopoverContent align="end" side="top" sideOffset={8} className="preview-options-popover" aria-label="Vorschauoptionen">
+      <PopoverContent align="end" side="top" sideOffset={8} className="preview-options-popover" data-density="compact" aria-label="Vorschauoptionen">
         <PreviewPanel {...props} />
       </PopoverContent>
     </Popover>

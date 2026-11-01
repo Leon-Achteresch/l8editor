@@ -1,7 +1,8 @@
 import { MotionInput } from "@/components/interaction/MotionInput";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
-import { Button } from "@/components/ui/button";
+import { Check, Diamond } from "lucide-react";
+import { IconButton } from "@/components/interaction/IconButton";
 import { usePropertyDraft } from "./hooks/use-property-draft";
 import { NumericVector } from "./numeric-vector";
 import { KeyframeStrip } from "./keyframe-strip";
@@ -20,8 +21,8 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
           : <MotionInput type={property.type === "scalar" || property.type === "enum" ? "number" : "text"} step="any" aria-label={property.name} disabled={context.busy} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />}
       </div>
       <div className="property-actions">
-        <Button variant="secondary" size="xs" type="submit" disabled={context.busy}>Übernehmen</Button>
-        <Button variant="secondary" size="xs" type="button" disabled={context.busy} aria-label={`${property.name} Keyframe setzen`} onClick={() => { void save(true); }}>{hasKey ? "◆ Aktualisieren" : "◇ Keyframe"}</Button>
+        <IconButton size="icon-xs" type="submit" icon={<Check size={13} />} title={`${property.name} übernehmen`} tooltip="Wert übernehmen" disabled={context.busy} />
+        <IconButton size="icon-xs" icon={<Diamond size={12} fill={hasKey ? "currentColor" : "none"} />} title={`${property.name} Keyframe setzen`} tooltip={hasKey ? "Keyframe aktualisieren" : "Keyframe am Abspielkopf setzen"} disabled={context.busy} onClick={() => { void save(true); }} />
       </div>
     </form>
     {error && <p role="alert">{error}</p>}

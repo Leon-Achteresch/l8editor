@@ -73,3 +73,17 @@ it("resets unsaved scalar drafts on a seek without replacing their input or clos
   expect(opacity).toHaveProperty("value", "50");
   expect(screen.getByRole("button", { name: /1 Keyframes bearbeiten/ }).getAttribute("aria-expanded")).toBe("true");
 });
+
+it("applies values through the compact field action and keeps Enter-to-save working", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  render(<PropertyPanel tree={tree} context={{ ...base, execute }} />);
+  const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
+  await user.clear(opacity);
+  await user.type(opacity, "64");
+  await user.click(screen.getByRole("button", { name: "Opacity übernehmen" }));
+  expect(execute).toHaveBeenLastCalledWith("prop.set", { comp: 8, layer: 9, path: "transform/opacity", value: 64, time: 2, timeBase: "comp" });
+  await user.clear(opacity);
+  await user.type(opacity, "72{Enter}");
+  expect(execute).toHaveBeenLastCalledWith("prop.set", { comp: 8, layer: 9, path: "transform/opacity", value: 72, time: 2, timeBase: "comp" });
+});

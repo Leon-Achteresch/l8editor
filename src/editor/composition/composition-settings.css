@@ -1,11 +1,11 @@
 .composition-settings-panel { flex-shrink:0; }
-.composition-settings-form { display:flex; flex-direction:column; gap:6px; padding:10px; }
+.composition-settings-form { display:flex; flex-direction:column; gap:4px; padding:8px; }
 .composition-settings-form > label, .composition-size-row { display:grid; grid-template-columns:62px minmax(0,1fr); align-items:center; gap:8px; color:var(--l8-ink-3); font-size:var(--l8-type-xs); }
 .composition-size-row > div { display:flex; align-items:center; gap:5px; min-width:0; }
-.composition-settings-form input[data-slot=input], .composition-settings-form [data-slot=select-trigger] { width:100%; min-width:0; height:var(--l8-control-sm); min-height:var(--l8-control-sm); padding:0 7px; color:var(--l8-ink); font-size:var(--l8-type-xs); }
+.composition-settings-form input[data-slot=input], .composition-settings-form [data-slot=select-trigger] { width:100%; min-width:0; height:24px; min-height:24px; padding:0 7px; color:var(--l8-ink); font-size:var(--l8-type-xs); }
 .composition-settings-form input[type=number] { font-family:var(--l8-font-mono); font-variant-numeric:tabular-nums; appearance:textfield; }
 .composition-settings-form input::-webkit-inner-spin-button { appearance:none; }
-.composition-setting-unit { position:relative; min-width:0; }
+.composition-setting-unit { position:relative; min-width:0; max-width:100px; }
 .composition-settings-form .composition-setting-unit input { padding-right:30px; }
 .composition-setting-unit > span { position:absolute; right:8px; top:50%; transform:translateY(-50%); pointer-events:none; color:var(--l8-ink-3); font:var(--l8-type-2xs)/1 var(--l8-font-mono); }
 .composition-settings-form footer { display:flex; justify-content:flex-end; padding-top:2px; }
