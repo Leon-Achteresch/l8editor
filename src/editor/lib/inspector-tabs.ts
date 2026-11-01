@@ -1,1 +1,1 @@
-export const INSPECTOR_TABS = ["properties", "effects", "engine"] as const;
+export const INSPECTOR_TABS = ["properties", "effects"] as const;

@@ -16,7 +16,6 @@ export function useEditor() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
-  const [result, setResult] = useState<unknown>(null);
   const locked = useRef(false);
   const currentSnapshot = useRef<Snapshot | null>(null);
   const renderedComp = useRef<number | undefined>(undefined);
@@ -45,7 +44,7 @@ export function useEditor() {
       if (!resolved) return false;
       if (isTauri() && ["file.open", "file.openDemoProject", "file.newProject", "file.revert"].includes(command) && !await protectUnsavedProject("Projekt wechseln", true)) return false;
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
-      setResult(await engineCall(command, importParams));
+      await engineCall(command, importParams);
       await refresh();
       return true;
     } catch (cause) {
@@ -60,5 +59,5 @@ export function useEditor() {
     if (!snapshot || busy) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });
   }, [execute, snapshot, busy]);
-  return { snapshot, commands, bindings, frame, error, busy, result, execute, previewRevision };
+  return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision };
 }

@@ -41,3 +41,13 @@ it("focuses the new timeline through the restored navigation rail and opens work
   await user.click(screen.getByRole("button", { name: "Arbeitsbereich durchsuchen …" }));
   expect(await screen.findByRole("dialog", { name: "Command palette" })).toBeTruthy();
 });
+
+
+it("shows editing tabs without a technical command console", () => {
+  renderEditor();
+  const tabs = screen.getByRole("tablist", { name: "Inspector-Bereiche" });
+  expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Eigenschaften", "Effekte"]);
+  expect(screen.queryByRole("combobox", { name: "Engine-Befehl" })).toBeNull();
+  expect(screen.queryByText("Letzte Antwort")).toBeNull();
+  expect(screen.queryByText(/Engine (verbunden|offline|nicht verbunden)/)).toBeNull();
+});

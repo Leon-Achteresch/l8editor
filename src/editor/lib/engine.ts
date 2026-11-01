@@ -6,7 +6,7 @@ import { timelineLayerDetails } from "../timeline/lib/layer-schema";
 import { projectItemDetails } from "../project/lib/project-item-schema";
 
 export async function engineCall(command: string, params: Record<string, unknown> = {}): Promise<unknown> {
-  if (!isTauri()) throw new Error("Die L8 Engine läuft in der Desktop-App. Starte sie mit bun run tauri dev.");
+  if (!isTauri()) throw new Error("Diese Funktion ist in der Desktop-App verfügbar.");
   return invoke<unknown>("l8engine_call", { command, params });
 }
 

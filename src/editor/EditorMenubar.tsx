@@ -7,7 +7,7 @@ export function EditorMenubar({ commands, busy, onCommand, onShortcuts }: Editor
   return <Menubar className="editor-menubar" aria-label="Editormenü">{EDITOR_MENUS.map((menu) => <MenubarMenu key={menu.label}>
     <MenubarTrigger>{menu.label}</MenubarTrigger><MenubarContent className="reference-menu" sideOffset={4}>
       {menu.commands.map((id) => commands.find((command) => command.id === id)).filter((command) => command !== undefined).map((command) => <MenubarItem key={command.id} disabled={busy || !command.enabled} onSelect={() => onCommand(command)}>{command.label}</MenubarItem>)}
-      {!commands.length && <MenubarItem disabled>Engine nicht verbunden</MenubarItem>}
+      {!commands.length && <MenubarItem disabled>Editor nicht verfügbar</MenubarItem>}
     </MenubarContent>
   </MenubarMenu>)}
     <MenubarMenu><MenubarTrigger>Fenster</MenubarTrigger><MenubarContent className="reference-menu" sideOffset={4}>

@@ -115,9 +115,8 @@
 .keyframe-row { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .keyframe-row > span { flex: 1; color: var(--l8-ink-2); font: var(--l8-type-2xs) var(--l8-font-mono); }
 .keyframe-row button[data-studio-control=button] { height: 22px; padding: 0 8px; font-size: var(--l8-type-2xs); }
-.effects-panel, .command-panel { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
-.effects-panel > p, .command-panel > p { color: var(--l8-ink-3); font-size: var(--l8-type-xs); line-height: 1.6; }
-.command-panel label { display: flex; flex-direction: column; gap: 6px; color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
+.effects-panel { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
+.effects-panel > p { color: var(--l8-ink-3); font-size: var(--l8-type-xs); line-height: 1.6; }
 .params-doc, .inspector pre { display: block; overflow: auto; padding: 8px 10px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); background: var(--l8-well); color: var(--l8-ink-2); font: var(--l8-type-2xs)/1.6 var(--l8-font-mono); overflow-wrap: anywhere; }
 .params-doc { max-height: 120px; }
 .inspector pre { max-height: 260px; }

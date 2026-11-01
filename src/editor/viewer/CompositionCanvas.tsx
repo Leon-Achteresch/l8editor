@@ -40,7 +40,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
       <div ref={stageRef} className="canvas-stage" role="region" aria-label="Komposition bearbeiten" aria-describedby={hintId} tabIndex={0}
         style={{ width: layout.width, height: layout.height, left: layout.left, top: layout.top }} onKeyDown={interaction.keyDown}
         onDoubleClick={() => interaction.openText()}>
-        {(interaction.previewFrame || frame) && <img src={interaction.previewFrame ?? frame ?? undefined} alt="Von L8 Engine gerenderte Komposition" draggable={false} />}
+        {(interaction.previewFrame || frame) && <img src={interaction.previewFrame ?? frame ?? undefined} alt="Kompositionsvorschau" draggable={false} />}
         {!frame && !interaction.previewFrame && <div className="canvas-frame-status">{busy ? "Vorschau wird vorbereitet …" : "Keine Vorschau verfügbar"}</div>}
         {playback && <PlaybackCanvas {...playback} />}
         {grid && <div className="canvas-grid" aria-hidden="true" />}
