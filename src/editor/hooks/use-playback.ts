@@ -63,7 +63,11 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
         if (!canvas) throw new Error("Die Videovorschau ist nicht verfügbar.");
         run.stopPlayer = playPreview({ settings, buffer, canvas, frameRate: comp.frameRate,
           clock, onEnd: () => { void stop(); },
-          onError: (cause) => { setError(cause instanceof Error ? cause.message : String(cause)); void stop(); } });
+          onError: (cause) => {
+            cache.current?.buffer.dispose();
+            cache.current = null;
+            setError(cause instanceof Error ? cause.message : String(cause)); void stop();
+          } });
         setPhase("playing");
       };
       if (cache.current?.key !== key) {
@@ -86,6 +90,9 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
           } });
         if (run.controller.signal.aborted) { buffer.dispose(); run.controller.signal.throwIfAborted(); }
         cache.current = { key, buffer };
+      } else {
+        await cache.current.buffer.waitForFrame?.(settings.plan.first, run.controller.signal);
+        run.controller.signal.throwIfAborted();
       }
       setProgress(1);
       start(cache.current.buffer);

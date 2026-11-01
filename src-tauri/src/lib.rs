@@ -5,6 +5,7 @@ mod preview;
 mod preview_activity;
 mod preview_encoding;
 mod preview_pool;
+mod preview_store;
 mod preview_batch;
 mod preview_reuse;
 #[cfg(test)]
@@ -28,6 +29,7 @@ pub fn run() {
             use tauri::Manager;
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(preview::PreviewJobs::default());
+            app.manage(preview_store::PreviewStores::default());
             if app.config().plugins.0.contains_key("updater") {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -42,11 +44,14 @@ pub fn run() {
             l8engine::l8engine_call,
             preview::l8engine_preview,
             preview::l8engine_preview_cancel,
+            preview_store::l8engine_preview_read_block,
+            preview_store::l8engine_preview_release,
             desktop::desktop_info
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            preview_store::cleanup_on_exit(app, &event);
             if let tauri::RunEvent::ExitRequested {
                 api, code: None, ..
             } = event

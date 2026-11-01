@@ -66,7 +66,7 @@ it("cancels native work promptly without waiting for a paused decoder or another
   expect(invoke).toHaveBeenCalledWith("l8engine_preview_cancel", { id: expect.any(String) });
 });
 
-it.each([null, [1, 2, 3], new ArrayBuffer(3), packet(99), packet(0, 0), packet(0, 961)])("rejects malformed or unexpected packets and cancels native work (%#)", async (data) => {
+it.each([null, [1, 2, 3], new ArrayBuffer(3), packet(99), packet(0, 0), packet(0, 1921)])("rejects malformed or unexpected packets and cancels native work (%#)", async (data) => {
   const { options } = setup();
   const prepared = streamPreview(options);
   deliver.current(data);

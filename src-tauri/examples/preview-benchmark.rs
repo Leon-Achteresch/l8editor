@@ -16,6 +16,8 @@ mod preview_encoding;
 mod preview_pool;
 #[path = "../src/preview_reuse.rs"]
 mod preview_reuse;
+#[path = "../src/preview_store.rs"]
+mod preview_store;
 #[path = "../src/viewer.rs"]
 mod viewer;
 
@@ -74,6 +76,7 @@ fn main() {
         .setup(move |app| {
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(preview::PreviewJobs::default());
+            app.manage(preview_store::PreviewStores::default());
             if inspect {
                 if let Some(window) = app.get_webview_window("main") {
                     window.set_title("L8 Preview Verification")?;
@@ -85,6 +88,8 @@ fn main() {
             l8engine::l8engine_call,
             preview::l8engine_preview,
             preview::l8engine_preview_cancel,
+            preview_store::l8engine_preview_read_block,
+            preview_store::l8engine_preview_release,
             benchmark_result,
             benchmark_baseline,
             benchmark_progress,
@@ -102,6 +107,7 @@ fn main() {
                     .expect("start WebView benchmark");
             }
         })
-        .run(context)
-        .expect("run preview benchmark");
+        .build(context)
+        .expect("build preview benchmark")
+        .run(|app, event| preview_store::cleanup_on_exit(app, &event));
 }

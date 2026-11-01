@@ -118,8 +118,8 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
         }
         let max_side = match params.get("maxSide") {
             None => 960,
-            Some(value) => value.as_u64().filter(|side| (1..=960).contains(side))
-                .ok_or("Ungültige Vorschauauflösung (1–960 px)")? as u32,
+            Some(value) => value.as_u64().filter(|side| (1..=1920).contains(side))
+                .ok_or("Ungültige Vorschauauflösung (1–1920 px)")? as u32,
         };
         let frame = backend.render(None, time, max_side).map_err(|e| e.to_string())?;
         return Ok(
@@ -166,7 +166,7 @@ mod tests {
             assert_eq!(pixels.get_pixel(80, 45).0, [255, 0, 0, 255]);
         }
         assert_eq!(call("project.summary", json!({})), before);
-        for max_side in [json!(0), json!(-1), json!(961), json!(1.5), json!("160")] {
+        for max_side in [json!(0), json!(-1), json!(1921), json!(1.5), json!("160")] {
             assert!(engine.call("l8.frame".into(), json!({"maxSide":max_side})).is_err());
         }
         assert_eq!(call("l8.frame", json!({}))["width"], 640);

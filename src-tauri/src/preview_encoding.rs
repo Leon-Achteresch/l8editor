@@ -15,6 +15,7 @@ struct PreviousFrame {
 pub struct PreviewEncoder {
     enabled: bool,
     encoded: usize,
+    interval: usize,
     previous: Option<PreviousFrame>,
 }
 
@@ -23,8 +24,23 @@ impl PreviewEncoder {
         Self {
             enabled: frames >= MIN_DELTA_FRAMES,
             encoded: 0,
+            interval: KEYFRAME_INTERVAL,
             previous: None,
         }
+    }
+
+    pub fn stored() -> Self {
+        Self {
+            enabled: true,
+            encoded: 0,
+            interval: crate::preview_store::BLOCK_FRAMES,
+            previous: None,
+        }
+    }
+
+    pub fn restart_block(&mut self) {
+        self.encoded = 0;
+        self.previous = None;
     }
 
     pub fn encode(&mut self, frame: u32, width: u32, height: u32, rgba: Vec<u8>) -> Vec<u8> {
@@ -35,7 +51,7 @@ impl PreviewEncoder {
                 p.width == width
                     && p.height == height
                     && p.frame < frame
-                    && !self.encoded.is_multiple_of(KEYFRAME_INTERVAL)
+                    && !self.encoded.is_multiple_of(self.interval)
             })
             .and_then(|previous| {
                 let spans = l8engine_raster::changed_rgba_rows(&previous.rgba, &rgba, width)?;

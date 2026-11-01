@@ -26,10 +26,12 @@ export function playPreview({ settings, buffer, canvas, frameRate, clock, onEnd,
   const tick = (now: number) => {
     if (stopped) return;
     try {
+      if (buffer.error !== undefined) throw buffer.error;
       if (waitingSince !== null) pausedMs += Math.max(0, now - waitingSince);
       const next = previewFrameAt(settings, now - started - pausedMs);
       const last = settings.plan.first + Math.floor((settings.plan.end - settings.plan.first) / settings.plan.step) * settings.plan.step;
-      if (!buffer.frames.has(next ?? last) && buffer.pending) {
+      buffer.preload?.(next ?? last);
+      if (!buffer.frames.has(next ?? last) && (buffer.pending || buffer.preload)) {
         waitingSince = now;
         animation = requestAnimationFrame(tick);
         return;

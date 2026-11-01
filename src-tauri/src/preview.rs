@@ -16,7 +16,8 @@ use std::sync::{
 use tauri::ipc::{Channel, Response};
 
 const MAX_FRAMES: usize = 20_000;
-const MAX_SIDE: u32 = 960;
+const MAX_SIDE: u32 = 1920;
+const MAX_PIXELS: u64 = 1920 * 1080;
 const MAX_BYTES: usize = 256 * 1024 * 1024;
 const LAYER_CACHE_BYTES: usize = 128 * 1024 * 1024;
 const RECENT_CANCELLATIONS: usize = 32;
@@ -75,6 +76,7 @@ pub struct PreviewSource {
     accel: Option<Arc<dyn Accelerator>>,
     cache: Arc<LayerCache>,
     opts: RenderOpts,
+    stored: bool,
 }
 
 impl PreviewSource {
@@ -88,12 +90,17 @@ impl PreviewSource {
             .project
             .comp(comp)
             .ok_or("Keine aktive Komposition")?;
-        let scale = (request.max_side as f64 / c.width.max(c.height).max(1) as f64).min(1.0);
-        let (width, height) = frame_size(c.width, c.height, scale);
+        let longest = c.width.max(c.height).max(1);
+        let mut side = request.max_side.min(longest);
+        let (scale, width, height) = loop {
+            let scale = side as f64 / longest as f64;
+            let (width, height) = frame_size(c.width, c.height, scale);
+            if width as u64 * height as u64 <= MAX_PIXELS {
+                break (scale, width, height);
+            }
+            side -= 1;
+        };
         let bytes = width as usize * height as usize * 4;
-        if request.frames.len() > MAX_BYTES / bytes {
-            return Err("Vorschau überschreitet das Speicherbudget. Bitte Auflösung oder Bereich verkleinern.".into());
-        }
         Ok(Self {
             project: session.project.clone(),
             comp,
@@ -102,6 +109,7 @@ impl PreviewSource {
             accel: session.accel.clone(),
             // A cancelled snapshot must not repopulate the live cache after an edit/purge.
             cache: Arc::new(LayerCache::new(LAYER_CACHE_BYTES)),
+            stored: request.frames.len() > MAX_BYTES / bytes,
             opts: session.render_opts(RenderOpts {
                 scale,
                 backend: l8engine_engine::render::Backend::Auto,
@@ -149,10 +157,14 @@ impl PreviewSource {
         if !reuse && rayon::current_num_threads() > 1 {
             return self.produce_parallel(request, &frames, cancelled, send);
         }
-        let mut encoder = PreviewEncoder::new(request.frames.len());
+        let mut encoder = if self.stored {
+            PreviewEncoder::stored()
+        } else {
+            PreviewEncoder::new(request.frames.len())
+        };
         let mut rendered = HashMap::new();
         let mut previous_frame = None;
-        for &frame in &frames {
+        for (position, &frame) in frames.iter().enumerate() {
             if cancelled.load(Ordering::Relaxed) {
                 return Ok(());
             }
@@ -162,6 +174,10 @@ impl PreviewSource {
                 rendered.clear();
             }
             previous_frame = Some(frame);
+            if self.stored && position.is_multiple_of(crate::preview_store::BLOCK_FRAMES) {
+                rendered.clear();
+                encoder.restart_block();
+            }
             let signature = if reuse {
                 let time = Tick::from_seconds_f64(frame as f64 / request.frame_rate);
                 self.project.comp(self.comp).map(|comp| {
@@ -202,7 +218,11 @@ impl PreviewSource {
     ) -> Result<(), String> {
         // Bound in-flight pixel buffers independently of range length. Parallel
         // frames amortize row scheduling while sharing the processed-layer cache.
-        let mut encoder = PreviewEncoder::new(request.frames.len());
+        let mut encoder = if self.stored {
+            PreviewEncoder::stored()
+        } else {
+            PreviewEncoder::new(request.frames.len())
+        };
         let Some((&first, rest)) = frames.split_first() else {
             return Ok(());
         };
@@ -298,6 +318,7 @@ impl PreviewJobs {
 pub async fn l8engine_preview(
     engine: tauri::State<'_, crate::l8engine::Engine>,
     jobs: tauri::State<'_, PreviewJobs>,
+    stores: tauri::State<'_, crate::preview_store::PreviewStores>,
     request: PreviewRequest,
     on_frame: Channel<Response>,
 ) -> Result<(), String> {
@@ -305,24 +326,50 @@ pub async fn l8engine_preview(
     let cancelled = jobs.start(&request.id)?;
     let sender = engine.clone_sender();
     let id = request.id.clone();
+    let cache_stores = stores.inner().clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         if cancelled.load(Ordering::Relaxed) {
             return Err("Vorschau abgebrochen".into());
         }
         let source = crate::l8engine::Engine::preview_source(sender, &request)?;
+        let store = if source.stored {
+            Some(cache_stores.start(&request.id, &cancelled)?)
+        } else {
+            None
+        };
         let mut batch = crate::preview_batch::PreviewBatch::default();
         let mut startup_packets = 0;
+        let mut emitted: usize = 0;
         let send = |bytes| {
             on_frame
                 .send(Response::new(bytes))
                 .map_err(|e| e.to_string())
         };
         source.produce(&request, &cancelled, |packet| {
+            let block_ready = store.is_some()
+                && ((emitted + 1).is_multiple_of(crate::preview_store::BLOCK_FRAMES)
+                    || emitted + 1 == request.frames.len());
+            let packet = if let Some(store) = &store {
+                let notification = store.append(&packet, emitted + 1 == request.frames.len())?;
+                if emitted < STARTUP_PACKETS {
+                    packet
+                } else {
+                    notification
+                }
+            } else {
+                packet
+            };
+            emitted += 1;
             if let Some(bytes) = batch.push(packet) {
                 send(bytes)?;
             }
-            if startup_packets < STARTUP_PACKETS {
+            let startup = startup_packets < STARTUP_PACKETS;
+            if startup {
                 startup_packets += 1;
+            }
+            // Readers can prefetch each sealed block immediately; waiting for
+            // another progress batch would introduce avoidable playback stalls.
+            if startup || block_ready {
                 if let Some(bytes) = batch.take() {
                     send(bytes)?;
                 }
@@ -340,15 +387,20 @@ pub async fn l8engine_preview(
     .await
     .map_err(|e| format!("Vorschau fehlgeschlagen: {e}"));
     jobs.finish(&id)?;
+    if !matches!(&result, Ok(Ok(()))) {
+        stores.release(&id)?;
+    }
     result?
 }
 
 #[tauri::command]
 pub fn l8engine_preview_cancel(
     jobs: tauri::State<'_, PreviewJobs>,
+    stores: tauri::State<'_, crate::preview_store::PreviewStores>,
     id: String,
 ) -> Result<(), String> {
-    jobs.cancel(&id)
+    jobs.cancel(&id)?;
+    stores.release(&id)
 }
 
 #[cfg(test)]

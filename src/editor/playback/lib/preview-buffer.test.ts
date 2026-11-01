@@ -4,7 +4,9 @@ import { previewSettingsSchema } from "./preview-plan";
 import type { PreviewStreamOptions } from "../types/preview-stream";
 
 const { streamPreview } = vi.hoisted(() => ({ streamPreview: vi.fn() }));
+const { storageInvoke } = vi.hoisted(() => ({ storageInvoke: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("./preview-stream", () => ({ streamPreview }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: storageInvoke, Channel: class { constructor(_callback: (data: unknown) => void) {} } }));
 afterEach(() => vi.unstubAllGlobals());
 
 function setup() {
@@ -122,4 +124,23 @@ it("announces the requested start frame before the remaining range has finished"
   expect(buffer).toBe(live);
   expect(buffer.pending).toBe(false);
   expect(onReady).toHaveBeenCalledOnce();
+});
+
+it("keeps Full HD for a long range and counts stored frames independently of resident pixels", async () => {
+  const { options } = setup();
+  const settings = previewSettingsSchema.parse({ loop: true, plan: { start: 0, first: 0, end: 39, step: 1, fps: 30 } });
+  streamPreview.mockImplementationOnce(async ({ onFrame }: PreviewStreamOptions) => {
+    await onFrame({ frame: 0, width: 1920, height: 1080, rgba: new Uint8ClampedArray(1920 * 1080 * 4) });
+    for (let frame = 1; frame < 4; frame++) await onFrame({ frame, sourceFrame: 0 });
+    for (let frame = 4; frame < 40; frame++) await onFrame({ frame, block: Math.floor(frame / 8), sealed: (frame + 1) % 8 === 0 });
+  });
+  const onReady = vi.fn();
+  const buffer = await preparePreview({ ...options, settings, width: 1920, height: 1080, onReady });
+  expect(streamPreview).toHaveBeenCalledWith(expect.objectContaining({ maxSide: 1920 }));
+  expect(buffer).toMatchObject({ width: 1920, height: 1080, preparedFrames: 40, pending: false });
+  expect(buffer.frames.size).toBe(4);
+  expect(onReady).toHaveBeenCalledOnce();
+  expect(options.onProgress).toHaveBeenLastCalledWith(1);
+  buffer.dispose();
+  expect(storageInvoke).toHaveBeenCalledWith("l8engine_preview_release", { id: expect.any(String) });
 });

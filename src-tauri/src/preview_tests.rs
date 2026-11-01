@@ -372,7 +372,7 @@ fn respects_cancellation_before_and_between_frames_and_reports_send_errors() {
 }
 
 #[test]
-fn rejects_invalid_requests_and_over_budget_buffers() {
+fn rejects_invalid_requests_and_spills_long_ranges_without_reducing_resolution() {
     let (mut backend, request) = setup();
     for patch in [
         json!({"frames":[]}),
@@ -381,7 +381,7 @@ fn rejects_invalid_requests_and_over_budget_buffers() {
         json!({"frames":[-1]}),
         json!({"firstFrame":99}),
         json!({"maxSide":0}),
-        json!({"maxSide":961}),
+        json!({"maxSide":1921}),
         json!({"frameRate":0}),
         json!({"frameRate":-1}),
     ] {
@@ -408,12 +408,107 @@ fn rejects_invalid_requests_and_over_budget_buffers() {
         frames: (0..MAX_FRAMES as u32).collect(),
         ..request.clone()
     };
-    assert!(PreviewSource::capture(backend.session().unwrap(), &over_budget).is_err());
+    assert!(
+        PreviewSource::capture(backend.session().unwrap(), &over_budget)
+            .unwrap()
+            .stored
+    );
+    let too_many = PreviewRequest {
+        frames: (0..=MAX_FRAMES as u32).collect(),
+        ..over_budget
+    };
+    assert!(PreviewSource::capture(backend.session().unwrap(), &too_many).is_err());
     let wrong_comp = PreviewRequest {
         comp: u64::MAX,
         ..request
     };
     assert!(PreviewSource::capture(backend.session().unwrap(), &wrong_comp).is_err());
+}
+
+#[test]
+fn full_hd_keeps_exact_pixels_and_spills_only_long_ranges() {
+    let (mut backend, request) = setup();
+    let comp = backend
+        .exec(
+            "comp.new",
+            json!({"width":1920,"height":1080,"duration":10,"frameRate":30}),
+        )
+        .unwrap();
+    backend
+        .exec("layer.newSolid", json!({"color":"#ff8000"}))
+        .unwrap();
+    let request = PreviewRequest {
+        comp: comp["comp"].as_u64().unwrap(),
+        frames: (0..300).collect(),
+        max_side: 1920,
+        ..request
+    };
+    let source = PreviewSource::capture(backend.session().unwrap(), &request).unwrap();
+    assert!(source.stored);
+    let short = PreviewRequest {
+        frames: (0..30).collect(),
+        ..request.clone()
+    };
+    assert!(
+        !PreviewSource::capture(backend.session().unwrap(), &short)
+            .unwrap()
+            .stored
+    );
+    let cancelled = AtomicBool::new(false);
+    let mut sent = 0;
+    source
+        .produce(&request, &cancelled, |packet| {
+            assert_eq!(u32::from_le_bytes(packet[8..12].try_into().unwrap()), 1920);
+            assert_eq!(u32::from_le_bytes(packet[12..16].try_into().unwrap()), 1080);
+            assert_eq!(packet.len(), 16 + 1920 * 1080 * 4);
+            assert_eq!(&packet[16..20], &[255, 128, 0, 255]);
+            sent += 1;
+            cancelled.store(true, Ordering::Relaxed);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(sent, 1);
+}
+
+#[test]
+fn stored_static_frames_restart_references_at_each_independent_block() {
+    let (mut backend, request) = setup();
+    let comp = backend
+        .exec(
+            "comp.new",
+            json!({"width":640,"height":360,"duration":10,"frameRate":30}),
+        )
+        .unwrap();
+    backend
+        .exec("layer.newSolid", json!({"color":"#123456"}))
+        .unwrap();
+    let request = PreviewRequest {
+        comp: comp["comp"].as_u64().unwrap(),
+        frames: (0..300).collect(),
+        max_side: 640,
+        first_frame: Some(270),
+        ..request
+    };
+    let source = PreviewSource::capture(backend.session().unwrap(), &request).unwrap();
+    assert!(source.stored);
+    let mut count: usize = 0;
+    let mut local = std::collections::HashSet::new();
+    source
+        .produce(&request, &AtomicBool::new(false), |packet| {
+            let word = |offset| u32::from_le_bytes(packet[offset..offset + 4].try_into().unwrap());
+            if count.is_multiple_of(crate::preview_store::BLOCK_FRAMES) {
+                local.clear();
+                assert_eq!(word(0), PACKET_MAGIC);
+            }
+            if word(0) == REFERENCE_MAGIC {
+                assert!(local.contains(&word(8)));
+            }
+            local.insert(word(4));
+            count += 1;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(count, 300);
 }
 
 #[test]

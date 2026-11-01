@@ -1,10 +1,9 @@
 import { z } from "zod";
 import type { PreviewPlan, PreviewSettings } from "../types/preview";
+import { PREVIEW_MAX_PIXELS, PREVIEW_MAX_SIDE } from "./preview-limits";
+export { PREVIEW_MAX_SIDE, PREVIEW_MEMORY_BYTES } from "./preview-limits";
 
 const MAX_PREVIEW_FRAMES = 20_000;
-export const PREVIEW_MAX_SIDE = 960;
-export const PREVIEW_MEMORY_BYTES = 256 * 1024 * 1024;
-const RGBA_BYTES_PER_PIXEL = 4;
 
 export const previewSettingsSchema = z.object({
   loop: z.boolean(),
@@ -42,16 +41,16 @@ export function previewFrames(settings: PreviewSettings): number[] {
   return [...frames].sort((a, b) => a - b);
 }
 
-export function previewSize(width: number, height: number, count: number, settings: PreviewSettings) {
+export function previewSize(width: number, height: number, settings: PreviewSettings) {
   const factors = { auto: 1, full: 1, half: 2, third: 3, quarter: 4, custom: settings.customResolution };
   const scale = Math.min(1 / factors[settings.resolution], PREVIEW_MAX_SIDE / Math.max(width, height),
-    Math.sqrt(PREVIEW_MEMORY_BYTES / (count * width * height * RGBA_BYTES_PER_PIXEL)));
+    Math.sqrt(PREVIEW_MAX_PIXELS / (width * height)));
   const longest = Math.max(width, height);
   let side = Math.max(1, Math.floor(longest * scale));
   const dimensions = () => ({ width: Math.max(1, Math.round(width * side / longest)), height: Math.max(1, Math.round(height * side / longest)) });
   let size = dimensions();
-  // Match the native renderer's rounded dimensions, including very narrow comps.
-  while (side > 1 && size.width * size.height * count * RGBA_BYTES_PER_PIXEL > PREVIEW_MEMORY_BYTES) {
+  // Match native rounding without reducing resolution for a longer range.
+  while (side > 1 && size.width * size.height > PREVIEW_MAX_PIXELS) {
     side--;
     size = dimensions();
   }

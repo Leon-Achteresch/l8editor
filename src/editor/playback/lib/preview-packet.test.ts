@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parsePreviewPackets } from "./preview-packet";
+import { parsePreviewBlock, parsePreviewPackets } from "./preview-packet";
 
 function image(frame: number) {
   const packet = new ArrayBuffer(24);
@@ -68,7 +68,7 @@ it("parses lossless changed rows as views into the received packet", () => {
 });
 
 it("rejects invalid delta references, dimensions, rows, alignment and lengths", () => {
-  for (const [offset, value] of [[8, 3], [12, 0], [16, 961], [20, 0], [20, 4], [24, 5], [28, 3], [36, 4], [36, 48], [40, 8]]) {
+  for (const [offset, value] of [[8, 3], [12, 0], [16, 1921], [20, 0], [20, 4], [24, 5], [28, 3], [36, 4], [36, 48], [40, 8]]) {
     const packet = delta();
     new DataView(packet).setUint32(offset, value, true);
     expect(() => parsePreviewPackets(packet)).toThrow("Vorschauänderung");
@@ -78,4 +78,26 @@ it("rejects invalid delta references, dimensions, rows, alignment and lengths", 
   const trailing = new ArrayBuffer(49);
   new Uint8Array(trailing).set(new Uint8Array(delta()));
   expect(() => parsePreviewPackets(trailing)).toThrow("Vorschauänderungslänge");
+});
+
+it("accepts exact Full HD and keeps disk block limits separate from live channel limits", () => {
+  const frame = new ArrayBuffer(16 + 1920 * 1080 * 4);
+  [0x38505256, 0, 1920, 1080].forEach((value, index) => new DataView(frame).setUint32(index * 4, value, true));
+  expect(parsePreviewPackets(frame)[0]).toMatchObject({ width: 1920, height: 1080 });
+  const blocks = batch([frame, frame]);
+  expect(() => parsePreviewPackets(blocks)).toThrow("Vorschaupaket");
+  const frames = parsePreviewBlock(blocks);
+  expect(frames).toHaveLength(2);
+  for (const frame of frames) {
+    if (!("rgba" in frame)) throw new Error("Expected pixels");
+    expect(frame.rgba.buffer).toBe(blocks);
+    expect(frame.rgba.byteLength).toBe(1920 * 1080 * 4);
+  }
+});
+
+it("parses bounded storage notifications and rejects them inside pixel blocks", () => {
+  const notification = new ArrayBuffer(16);
+  [0x38505354, 15, 1, 1].forEach((value, index) => new DataView(notification).setUint32(index * 4, value, true));
+  expect(parsePreviewPackets(notification)).toEqual([{ frame: 15, block: 1, sealed: true }]);
+  expect(() => parsePreviewBlock(batch([notification]))).toThrow("Cacheblock");
 });

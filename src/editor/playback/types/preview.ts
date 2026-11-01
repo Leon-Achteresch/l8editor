@@ -13,6 +13,10 @@ export interface PreviewBuffer {
   width: number;
   height: number;
   readonly pending: boolean;
+  readonly preparedFrames: number;
+  readonly error?: unknown;
+  preload?: (frame: number) => void;
+  waitForFrame?: (frame: number, signal: AbortSignal) => Promise<void>;
   dispose: () => void;
 }
 

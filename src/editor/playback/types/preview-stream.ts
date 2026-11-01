@@ -6,6 +6,7 @@ export interface PreviewPixels {
 }
 
 export interface PreviewStreamOptions {
+  requestId?: string;
   comp: number;
   frames: number[];
   frameRate: number;
@@ -31,4 +32,11 @@ export interface PreviewDelta extends PreviewReference {
   patches: PreviewPatch[];
 }
 
-export type PreviewFrame = PreviewPixels | PreviewReference | PreviewDelta;
+export interface PreviewStoredFrame {
+  frame: number;
+  block: number;
+  sealed: boolean;
+}
+
+export type PreviewDecodedFrame = PreviewPixels | PreviewReference | PreviewDelta;
+export type PreviewFrame = PreviewDecodedFrame | PreviewStoredFrame;

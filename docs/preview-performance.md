@@ -14,18 +14,47 @@ Er setzt fort, sobald die Daten da sind. Verzögerte Bildschirm-Callbacks nach
 einem Fokuswechsel verwenden weiterhin die Medienzeit; beim Zurückkehren kann
 der Player direkt zum passenden bereits gerenderten Bild springen.
 
-Rust überträgt RGBA-Pixel über einen binären Tauri-Channel, gebündelt in höchstens
+Der Live-Channel überträgt RGBA-Pixel binär, gebündelt in höchstens
 16 Frames beziehungsweise 8 MiB pro Nachricht. Das Frontend zeichnet mit
-`putImageData`. Ab 64 Frames speichert und überträgt die Pipeline verlustfrei nur
+`putImageData`. Die Ausgabe erreicht **1920 × 1080**, unabhängig von der Länge
+des Bereichs. Explizit gewählte kleinere Auflösungen bleiben erhalten. Die
+längste Seite ist auf 1920 und die Fläche auf 1920 × 1080 Pixel begrenzt; andere
+Seitenverhältnisse werden proportional angepasst.
+
+Bis zu 256 MiB roher Pixel bleibt der Bereich im RAM. Größere Bereiche landen
+in einer nativen temporären Datei mit höchstens 4 GiB tatsächlichen Paketdaten.
+Die ersten vier Frames werden direkt übertragen. Anschließend erhält die
+WebView kleine Fertigmeldungen und lädt nur den aktuellen und nächsten Block
+mit jeweils höchstens acht Frames. Jeder Block beginnt unabhängig von früheren
+Blöcken mit einem Vollbild; die Antwort bleibt unter 64 MiB. Fertige Blöcke
+werden sofort gemeldet. Lesen und Schreiben haben getrennte Dateizeiger;
+das Rendern wartet auf keine
+WebView-Bestätigung. Die Blockdaten kommen ebenfalls über binäre Channels,
+damit große Antworten auf macOS nicht zu JSON-Zahlenlisten werden.
+
+Der Frontend-Cache hält höchstens zwei geladene Blöcke, also maximal 128 MiB
+Paketdaten. Arbeitsbild, laufende Übertragungen, Renderer, Ebenencache und
+JavaScript-Objekte benötigen zusätzlichen Speicher. Das ist keine Obergrenze
+für den gesamten Prozess. Ein Neustart lädt fehlende Startbilder aus der Datei;
+Lesefehler werden dem Player gemeldet. Der Fortschritt zählt alle vorbereiteten
+Frames, auch wenn ihre Pixel gerade nicht im RAM liegen. Verwerfen, Abbruch,
+Bearbeitung und reguläres Beenden geben die temporäre Datei frei. Die
+Beenden-Behandlung schließt die Datei ausdrücklich, auch wenn noch ein
+Render-Worker auf den Cache verweist. Ein voller Datenträger oder Cache führt
+zu einer Fehlermeldung.
+
+Ab 64 Frames speichert und überträgt die RAM-Pipeline verlustfrei nur
 die geänderten Zeilenbereiche zwischen Vollbildern. Spätestens nach 32 kodierten
-Frames folgt ein neues Vollbild. Bei zu großen Änderungen bleibt das rohe
+Frames folgt ein neues Vollbild. Die Dateivariante verwendet diese Kodierung
+auch bei kürzeren Bereichen mit acht Frames pro unabhängigem Block.
+Bei zu großen Änderungen bleibt das rohe
 Vollbild günstiger und wird direkt verwendet. Beim Abspielen werden die Pixel
 in einem einzigen Arbeitsbild rekonstruiert; Sprünge und Schleifen beginnen beim
 passenden Vollbild. Die gespeicherten Quellen werden dabei nicht verändert.
 PNG-Kompression, Base64, pro Frame ausgelöste
 Renderbefehle, Bilddecoder und einzelne GPU-Bitmaps entfallen. Die gewählte
-Auflösung und alle geplanten Frames bleiben erhalten; der bestehende
-256-MiB-Pixelrahmen und die Begrenzung auf 20.000 Frames gelten weiterhin.
+Auflösung und alle geplanten Frames bleiben innerhalb der genannten Grenzen
+erhalten. Ein Auftrag umfasst weiterhin höchstens 20.000 Frames.
 Verarbeitete Ebenen bleiben in einem eigenen, auf 128 MiB begrenzten Cache.
 Dadurch kann ein abgebrochener Projektstand nach einer Bearbeitung oder einem
 Purge keine alten Daten in den Cache des laufenden Editors zurückschreiben.
@@ -65,8 +94,16 @@ lassen.
 bun scripts/serve-preview-benchmark.mjs
 
 # Echte WebView/IPC/Player/Canvas; 500-ms-Budget für den Wiedergabestart
-L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?nativeOnly' RAYON_NUM_THREADS=1 \
+L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?nativeOnly&fullHd' RAYON_NUM_THREADS=1 \
   cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
+
+# Derselbe Full-HD-Lauf mit vier Workern
+L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?nativeOnly&fullHd' RAYON_NUM_THREADS=4 \
+  cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
+
+# macOS: fertiges Binary mit reduzierter Prozesspriorität, ohne parallelen Build
+L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?nativeOnly&fullHd' RAYON_NUM_THREADS=1 \
+  /usr/sbin/taskpolicy -c utility src-tauri/target/debug/examples/preview-benchmark
 
 # Zusätzlich den alten PNG-Weg vergleichen
 L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/' \
@@ -94,13 +131,19 @@ cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark -- --
 `warmedNativeMs`, `bitmapMs` (verworfener Bitmap-Ansatz), `hiddenMs`,
 `pixelPresentationMs` und `pixelMatch`. `startupMs`, `warmedStartupMs` und
 `hiddenStartupMs` messen zusätzlich den echten Playerstart einschließlich
-Settings-IPC und erstem Canvas-Bild. `framesAtStart` und `completedFrames` zeigen
+Settings-IPC und erstem Canvas-Bild. `cachedStartupMs` enthält außerdem den
+Neustart aus dem fertigen Cache nach einem Sprung, einschließlich des Nachladens
+eines ausgelagerten Startblocks. `framesAtStart` und `completedFrames` zeigen
 den frühen Start und den nachträglichen Abschluss. Gemessen werden Startframes
 0 und 270; das Budget gilt auch mit ausgeblendetem Fenster. `budgetPassed`
 verlangt höchstens 500 ms Startzeit, alle geplanten Frames, identische geprüfte
 Pixel und erfolgreichen Hintergrundabschluss. Bei einem Verstoß endet der
-Benchmark mit Exitcode 1. `storedPixelBytes` zählt die tatsächlich gespeicherten
-Pixel beziehungsweise Zeilenänderungen ohne Paket-Metadaten.
+Benchmark mit Exitcode 1. `fullHd` verlangt zusätzlich exakt 1920 × 1080 in allen
+animierten Fällen. `cacheMode` unterscheidet RAM und temporäre Datei.
+`storedPixelBytes` zählt die zum Messzeitpunkt im Frontend gehaltenen Pixel
+beziehungsweise Zeilenänderungen ohne Paket-Metadaten. Bei Dateicaches ist das
+ein Ausschnitt; der Wert misst weder die ganze Datei noch den gesamten
+Prozessspeicher.
 Für den Vergleich zum Ausgangszustand
 `legacyMs` des ursprünglichen Profils durch `nativeMs` des neuen Profils teilen.
 `speedupSameBuild` misst dagegen nur den Pipeline-Gewinn innerhalb desselben
@@ -113,7 +156,55 @@ Render-/PNG-/Base64-/Decoder-Weg, ohne zusätzlich 300 GPU-Bitmaps dauerhaft zu
 belegen. Der damalige neue Weg hielt dagegen den vollständigen RAM-Pixelspeicher;
 die aktuelle Variante hält Vollbilder und verlustfreie Zeilenänderungen.
 
-## Sofortstart: 500-ms-Ziel (1. November 2026)
+## Full HD: 500-ms-Ziel (1. November 2026)
+
+Die abschließenden drei WebView-Läufe verwenden durchgehend **1920 × 1080**.
+Auf einem Apple M3 mit 8 logischen CPUs und 16 GiB RAM unter macOS 27.0.1
+beginnen **30 neue Wiedergaben nach 15–68 ms**. Neun zusätzliche Neustarts
+aus fertigen Caches benötigen **2–19 ms**, einschließlich des Nachladens
+ausgelagerter Startbilder. Alle Budgetprüfungen und alle neun vollständigen
+animierten Hintergrundläufe bestehen. Andere Nutzeranwendungen bleiben offen;
+eigene Builds und Benchmarks laufen während der Messung nicht parallel.
+
+Schlechtester neuer Wiedergabestart je Fall, jeweils erster Start / Wiederholung /
+unsichtbares Fenster; alle Größen sind 1920 × 1080:
+
+| Bereich | Startframe | 1 Worker | 4 Worker | 1 Worker, Utility-Priorität |
+| --- | ---: | ---: | ---: | ---: |
+| 30 animierte Frames | 0 | 42 ms | 25 ms | 40 ms |
+| 300 animierte Frames | 0 | 41 ms | 37 ms | 51 ms |
+| 300 animierte Frames | 270 | 54 ms | 33 ms | 68 ms |
+| 300 statische Frames | 0 | 15 ms | 15 ms | 18 ms |
+
+Die Wiedergabe beginnt jeweils nach einem empfangenen Frame. Anschließend
+werden alle geplanten Frames vorbereitet. Der vollständige animierte
+300-Frame-Bereich benötigt mit einem Worker 5,78–6,10 s, mit vier Workern
+2,31–2,53 s und unter Utility-Priorität 6,61–7,69 s. Die Wiedergabe läuft in
+dieser Zeit bereits. Die 300 rohen Full-HD-Frames würden allein 2,32 GiB
+beanspruchen; die neue Pipeline lädt ihre Pixel blockweise aus der Datei.
+Alle geprüften Canvas-/PNG-Pixel stimmen überein, auch nach Sprüngen und
+Nachladen aus dem Dateicache. Die Utility-Priorität begrenzt die Prozesspriorität;
+sie simuliert keine langsamere CPU.
+
+Die Desktop-Sichtprüfung zeigt Wiedergabe bei unvollständigem Fortschritt und
+später den fertigen Cache. Der native Dateikopf bestätigt 1920 × 1080 auch beim
+Start mitten im Bereich. Nach Stoppen, Sprung zum Anfang und Neustart wird
+dieselbe Datei wiederverwendet. Beim regulären Beenden verschwindet die
+964.580.324 Byte große Prüfdatei vollständig. Tests sichern zusätzlich das
+Freigeben bei noch laufenden Workern, Lese-/Schreibfehler, unabhängige Blöcke,
+begrenzte parallele Lesezugriffe, Abbruch und Cache-Invalidierung ab.
+
+Prüfungen: `bun run typecheck`, `bun run test --maxWorkers=2` (397 Tests in
+92 Dateien), `bun run build`, `cargo test --manifest-path src-tauri/Cargo.toml
+--lib` (40 Tests) und der Build des nativen Benchmark-Beispiels bestehen.
+Drei optionale Rust-Profilingtests bleiben ignoriert. Physische Low-End-PCs und
+Windows/Linux wurden nicht geprüft; diese Messungen garantieren keine 500 ms
+für beliebig aufwendige Projekte auf jeder Hardware.
+
+Die vollständigen Rohdaten und Bedingungen stehen in
+[`preview-fullhd-performance-results.json`](preview-fullhd-performance-results.json).
+
+## Frühere Sofortstart-Messung unter Full HD (1. November 2026)
 
 Das präzisierte Ziel ist der Wiedergabestart innerhalb von 500 ms; der Rest
 rendert im Hintergrund. Drei getrennte WebView-Läufe auf einem Apple M3 mit

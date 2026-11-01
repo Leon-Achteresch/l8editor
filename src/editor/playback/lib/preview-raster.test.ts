@@ -21,7 +21,7 @@ it("restores exact pixels for sequential playback, skipped frames, seeks and loo
       frame, sourceFrame: frame - 1, width: 4, height: 2, patches: [{ offset, rgba: changed }],
     });
   }
-  const buffer: PreviewBuffer = { frames, width: 4, height: 2, pending: false, dispose: () => frames.clear() };
+  const buffer: PreviewBuffer = { frames, width: 4, height: 2, pending: false, preparedFrames: frames.size, dispose: () => frames.clear() };
   const raster = createPreviewRaster(buffer);
   for (const frame of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 7, 2, 9, 1, 1]) {
     expect(raster(frame).data).toEqual(expected.get(frame));
@@ -40,7 +40,7 @@ it("rejects missing and cyclic frame dependencies", () => {
   const frames = new Map<number, PreviewBufferFrame>([[1, {
     frame: 1, sourceFrame: 0, width: 1, height: 1, patches: [],
   }]]);
-  const raster = createPreviewRaster({ frames, width: 1, height: 1, pending: false, dispose: vi.fn() });
+  const raster = createPreviewRaster({ frames, width: 1, height: 1, pending: false, preparedFrames: frames.size, dispose: vi.fn() });
   expect(() => raster(1)).toThrow("Referenzbild");
   frames.set(0, { frame: 0, sourceFrame: 1, width: 1, height: 1, patches: [] });
   expect(() => raster(1)).toThrow("Vorschauverknüpfung");
