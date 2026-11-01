@@ -82,6 +82,13 @@ anpassen; keine ungefragten umfassenden Refactorings.
 
 ## Animationen
 
+- Nutzerpräferenz: Motion für React (`motion/react`, MotionJS) intensiv und
+  gezielt für die UI einsetzen. Layout-Übergänge, Zustandswechsel,
+  Auswahlindikatoren und Interaktionsfeedback als Teil der Gestaltung planen;
+  Animationen kurz, funktional und mit dem ruhigen visuellen Stil abstimmen.
+- Vorhandene Motion-Provider, `LazyMotion` und gemeinsame Motion-Helfer nutzen.
+  Die zentralen Button- und Input-Komponenten auch für animierte Controls
+  beibehalten; keine parallelen `motion.button`-/`motion.input`-Basen einführen.
 - Projektweit transitions.dev als Referenz für UI-Animationen verwenden:
   https://github.com/Jakubantalik/transitions.dev.
 - Vor neuen Animationen das passende Muster in `skills/transitions-dev/` des
