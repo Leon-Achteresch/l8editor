@@ -1,10 +1,55 @@
 import { z } from "zod";
 import { engineCall } from "../../lib/engine";
 
-const renderQueueSchema = z.object({ items: z.array(z.object({
-  id: z.number(), compName: z.string().nullable(), statusLabel: z.string(), outputPath: z.string().nullable(),
-  renderSettingsSummary: z.string(), outputModuleSummary: z.string(),
-})), rendering: z.boolean() });
+const labels: Record<string, string> = {
+  Done: "Export abgeschlossen",
+  Failed: "Export fehlgeschlagen",
+  Rendering: "Wird exportiert",
+  Queued: "Wartet",
+  UserStopped: "Gestoppt",
+  Unqueued: "Pausiert",
+  NeedsOutput: "Ziel fehlt",
+};
+const itemSchema = z
+  .object({
+    id: z.number(),
+    compName: z.string().nullable(),
+    status: z.union([z.string(), z.object({ Failed: z.string() })]).optional(),
+    statusLabel: z.string(),
+    outputPath: z.string().nullable(),
+    renderSettingsSummary: z.string(),
+    outputModuleSummary: z.string(),
+    extraOutputs: z
+      .array(
+        z.object({ summary: z.string(), outputPath: z.string().nullable() }),
+      )
+      .default([]),
+  })
+  .transform((item) => ({
+    ...item,
+    status:
+      typeof item.status === "string"
+        ? item.status
+        : item.status
+          ? "Failed"
+          : undefined,
+    failure: typeof item.status === "object" ? item.status.Failed : undefined,
+    statusLabel: labels[item.statusLabel] ?? item.statusLabel,
+  }));
+
+export const renderQueueSchema = z.object({
+  items: z.array(itemSchema),
+  rendering: z.boolean(),
+  progress: z
+    .object({
+      done: z.number(),
+      total: z.number(),
+      elapsed: z.number(),
+      remaining: z.number().nullable(),
+    })
+    .nullable()
+    .optional(),
+});
 
 export async function loadRenderQueue() {
   return renderQueueSchema.parse(await engineCall("renderQueue.list"));

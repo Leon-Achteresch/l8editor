@@ -1,3 +1,4 @@
+import { ExportDialog } from "./export/ExportDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 
 import { Play, Square } from "lucide-react";
@@ -56,6 +57,8 @@ export function Editor() {
     comp,
     active,
     openExport,
+    exportOpen,
+    setExportOpen,
     selectedLayer,
     propertyContext,
     action,
@@ -77,6 +80,8 @@ export function Editor() {
         onRedo={() => action("edit.redo")}
         onExport={openExport}
       />
+      {comp && <ExportDialog key={comp.id} open={exportOpen} onOpenChange={setExportOpen}
+        engineError={error} project={snapshot?.project ?? null} comp={comp} busy={busy} execute={execute} />}
       {!active && <EditorToolsPlaceholder />}
       <CommandPalette
         shortcut="?"

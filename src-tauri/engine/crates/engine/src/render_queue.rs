@@ -17,6 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Event, Session};
 
+mod export_modules;
+
 /// One export handed to the [`Exporter`].
 pub struct ExportJob<'a> {
     pub project: &'a Project,
@@ -33,6 +35,8 @@ pub struct ExportJob<'a> {
     pub label: String,
     /// Settings ▸ General ▸ Switches Affect Nested Comps.
     pub nested_switches: bool,
+    /// Memory-bounded layer buffers shared by the output modules of one item.
+    pub cache: Option<Arc<l8engine_render::LayerCache>>,
 }
 
 /// What an export wrote.
@@ -159,6 +163,7 @@ struct Work {
     /// Per queue item: one (item with that output module, resolved path) per output module
     /// (and per segment, see [`Session::segments`]).
     items: Vec<Vec<(RenderQueueItem, String)>>,
+    parallel_outputs: bool,
     /// Settings ▸ General ▸ Switches Affect Nested Comps.
     nested_switches: bool,
 }
@@ -253,6 +258,7 @@ pub(crate) async fn run_items(
         exporter,
         storage: s.storage_quota.clone(),
         items,
+        parallel_outputs: false,
         nested_switches: s.prefs.general.switches_affect_nested_comps,
     };
     run_work(work, shared, notify).await;
@@ -281,47 +287,7 @@ async fn run_work(w: Work, shared: &JobShared, notify: &mut dyn FnMut(&JobShared
             s.remaining = None;
         }
         notify(shared);
-        // Every output module encodes the same frames (Composition ▸ Add Output Module); the
-        // first module's file is the item's output.
-        let mut r: Result<ExportResult, String> = Err("no output module".into());
-        for (mi, (mitem, path)) in modules.iter().enumerate() {
-            let name = w.project.item(mitem.comp).map(|i| i.name.clone()).unwrap_or_default();
-            let index = w.project.render_queue.iter().position(|i| i.id == mitem.id).map_or(0, |i| i + 1);
-            let job = ExportJob {
-                project: &w.project,
-                footage: w.footage.as_ref(),
-                expr: w.expr.as_deref(),
-                accel: w.accel.as_deref(),
-                item: mitem,
-                path,
-                storage: w.storage.as_deref(),
-                label: format!("#{index} {name} (output module {})", mi + 1),
-                nested_switches: w.nested_switches,
-            };
-            let rr = w
-                .exporter
-                .export_async(&job, &mut |done, total| {
-                    {
-                        let mut s = lock(&shared.state);
-                        s.done = done;
-                        s.total = total;
-                        s.elapsed = t0.elapsed().as_secs_f64();
-                        s.item_elapsed = t1.elapsed().as_secs_f64();
-                        s.remaining = (done > 0).then(|| s.item_elapsed / done as f64 * total.saturating_sub(done) as f64);
-                    }
-                    notify(shared);
-                    !shared.cancel.load(Ordering::Relaxed)
-                })
-                .await;
-            match rr {
-                Ok(res) if mi == 0 => r = Ok(res),
-                Ok(_) => {}
-                Err(e) => {
-                    r = Err(e);
-                    break;
-                }
-            }
-        }
+        let r = export_modules::run(&w, modules, shared, notify, t0, t1).await;
         let seconds = t1.elapsed().as_secs_f64();
         let up = match r {
             Ok(res) => ItemUpdate::Finished { id: item.id, status: RenderStatus::Done, seconds, output: Some(res.path) },
@@ -489,6 +455,10 @@ impl Session {
     /// the project file. Other existing outputs keep the exporter's usual replacement policy.
     /// `wait`: block until done, otherwise render in the background and poll regularly.
     pub fn start_render(&mut self, wait: bool) -> Result<Vec<u64>, String> {
+        self.start_render_items(wait, None)
+    }
+
+    pub(crate) fn start_render_items(&mut self, wait: bool, only: Option<u64>) -> Result<Vec<u64>, String> {
         let offload = self.offload.clone().filter(|_| !wait);
         let wait = wait || (cfg!(target_arch = "wasm32") && offload.is_none());
         if self.is_rendering() {
@@ -498,6 +468,10 @@ impl Session {
         let exporter = self.exporter.clone().ok_or("export is not available in this build")?;
         let formats = exporter.formats();
         let (mut items, mut problems) = self.queued_outputs(&formats);
+        if let Some(id) = only {
+            items.retain(|modules| modules.first().is_some_and(|(item, _)| item.id == id));
+            problems.retain(|(item, _)| *item == id);
+        }
         let refused = self.check_outputs(&items);
         // Two outputs of this job on one file: the render would replace its own output, so it is
         // refused before anything is written (the items refused above take no part).
@@ -555,6 +529,7 @@ impl Session {
             exporter,
             storage: self.storage_quota.clone(),
             items,
+            parallel_outputs: only.is_some(),
             nested_switches: self.prefs.general.switches_affect_nested_comps,
         };
         let shared = Arc::new(JobShared::default());
@@ -623,8 +598,10 @@ impl Session {
     pub fn poll_render(&mut self) -> bool {
         self.drain_remote_render();
         let Some(job) = &self.render_job else { return false };
-        let updates = std::mem::take(&mut *lock(&job.shared.updates));
+        // Read completion before draining: a worker finishing between these reads must not
+        // have its final status discarded when the completed job is dropped.
         let finished = job.is_finished();
+        let updates = std::mem::take(&mut *lock(&job.shared.updates));
         let changed = !updates.is_empty();
         let mut post: Vec<(u64, String)> = vec![];
         if changed {

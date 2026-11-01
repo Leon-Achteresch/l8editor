@@ -65,7 +65,7 @@ impl Exporter for FileExporter {
                 },
                 nested_switches: job.nested_switches,
             };
-            match l8engine_export::export_async(&j, &mut |p| progress(p.done, p.total)).await {
+            match l8engine_export::export_async_with_cache(&j, job.cache.clone(), &mut |p| progress(p.done, p.total)).await {
                 Ok(r) => Ok(ExportResult {
                     path: r.path,
                     frames: r.frames,

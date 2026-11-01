@@ -19,7 +19,7 @@ export function useEditor() {
   const locked = useRef(false);
   const currentSnapshot = useRef<Snapshot | null>(null);
   const renderedComp = useRef<number | undefined>(undefined);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (renderPreview = true) => {
     const next = snapshotSchema.parse(await engineCall("l8.snapshot"));
     if (renderedComp.current !== next.comp?.id) setFrame(null);
     renderedComp.current = next.comp?.id;
@@ -27,14 +27,15 @@ export function useEditor() {
     currentSnapshot.current = next;
     setCommands(commandsSchema.parse(await engineCall("command.list")));
     setBindings(shortcutTableSchema.parse(await engineCall("shortcuts.list", { assigned: true })).commands);
-    if (!next.comp) return;
+    if (!next.comp || !renderPreview) return;
     const image = frameSchema.parse(await engineCall("l8.frame", { time: next.project.time }));
     setFrame(image.src);
   }, []);
   const execute = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
     if (locked.current) return false;
     locked.current = true;
-    if (!/^(time\.|layer\.select$|keys\.select$|project\.summary$)/.test(command)) {
+    const preservePreview = command === "renderQueue.export" || command === "renderQueue.stop" || (command === "renderQueue.render" && params.wait === false);
+    if (!preservePreview && !/^(time\.|layer\.select$|keys\.select$|project\.summary$)/.test(command)) {
       setPreviewRevision((revision) => revision + 1);
     }
     setBusy(true);
@@ -45,12 +46,12 @@ export function useEditor() {
       if (isTauri() && ["file.open", "file.openDemoProject", "file.newProject", "file.revert"].includes(command) && !await protectUnsavedProject("Projekt wechseln", true)) return false;
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
       await engineCall(command, importParams);
-      await refresh();
+      await refresh(!preservePreview);
       return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
       // A failed operation can still have produced an engine-side change.
-      try { await refresh(); } catch { /* The original failure remains visible. */ }
+      try { await refresh(!preservePreview); } catch { /* The original failure remains visible. */ }
       return false;
     } finally { locked.current = false; setBusy(false); }
   }, [refresh]);

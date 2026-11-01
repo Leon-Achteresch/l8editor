@@ -169,7 +169,7 @@ pub(crate) struct Cx<'a> {
     /// Processed layer buffers shared by the job's frames, as the viewer's layer cache: static
     /// and transform-only layers render once per job (the GPU compositor then uploads them
     /// once). Dropped with the job.
-    cache: LayerCache,
+    cache: std::sync::Arc<LayerCache>,
     /// (output frame, seconds) of every rendered frame (Plus Per Frame Info logs).
     pub frame_times: Option<Mutex<Vec<(u64, f64)>>>,
     /// Files written to an overflow folder.
@@ -216,13 +216,16 @@ pub(crate) fn apply_overrides(p: &mut Project, job: &Job) {
 
 impl<'a> Cx<'a> {
     pub fn new(job: &'a Job<'a>) -> Cx<'a> {
+        Self::with_cache(job, std::sync::Arc::new(LayerCache::default()))
+    }
+
+    pub fn with_cache(job: &'a Job<'a>, cache: std::sync::Arc<LayerCache>) -> Cx<'a> {
         let mut project = job.project.clone();
         apply_overrides(&mut project, job);
         // Render Settings ▸ Color Depth overrides the project's depth for the whole render (every
         // layer and effect quantises at it), not just the finished frame (#2022).
         project.settings.bit_depth = job.settings.color_depth.resolve(project.settings.bit_depth);
         let frame_times = (job.options.log == RenderLog::PlusPerFrameInfo).then(|| Mutex::new(Vec::new()));
-        let cache = LayerCache::default();
         // With deferred readbacks, buffers computed from a missed pass's placeholders are not kept.
         cache.set_gate(job.accel.and_then(|a| a.miss_gate()));
         Cx { job, project, cache, frame_times, overflowed: Mutex::new(vec![]), written: Mutex::new(vec![]) }

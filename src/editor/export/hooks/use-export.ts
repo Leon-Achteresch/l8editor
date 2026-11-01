@@ -1,0 +1,100 @@
+import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { loadRenderQueue } from "../../timeline/lib/render-queue";
+import { chooseExportFolder } from "../lib/export-destination";
+import {
+  DEFAULT_EXPORT_OPTIONS,
+  exportFileName,
+  exportRequest,
+  exportValidation,
+} from "../lib/export-settings";
+import type { ExportDialogProps } from "../types/export";
+
+export function useExport({
+  project,
+  comp,
+  execute,
+  busy,
+}: Pick<ExportDialogProps, "project" | "comp" | "execute" | "busy">) {
+  const [selectedComp, setSelectedComp] = useState(comp?.id ?? 0);
+  const [name, setName] = useState(exportFileName(comp?.name ?? "Komposition"));
+  const [folder, setFolder] = useState("");
+  const [formats, setFormats] = useState<string[]>(["h264"]);
+  const [options, setOptions] = useState(DEFAULT_EXPORT_OPTIONS);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const locked = useRef(false);
+  const queryClient = useQueryClient();
+  const queue = useQuery({
+    queryKey: ["engine", "render-queue"],
+    queryFn: loadRenderQueue,
+    retry: false,
+    refetchInterval: (query) => (query.state.data?.rendering ? 400 : false),
+  });
+  const compositions =
+    project?.items.filter((item) => item.type === "Composition") ?? [];
+  const chosen = compositions.find((item) => item.id === selectedComp);
+  const duration = selectedComp === comp?.id ? comp.duration : chosen?.duration;
+  const validation = exportValidation(name, formats, options, duration);
+  const disabled = busy || pending || Boolean(queue.data?.rendering);
+  const selectComposition = (id: number) => {
+    setSelectedComp(id);
+    const next = compositions.find((item) => item.id === id);
+    setName(exportFileName(next?.name ?? "Komposition"));
+    setOptions((current) => ({ ...current, start: "0", end: "" }));
+  };
+  const chooseFolder = async () => {
+    setError(null);
+    try {
+      const path = await chooseExportFolder();
+      if (path) setFolder(path);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+  const start = async () => {
+    if (locked.current || disabled || !chosen || validation || !folder.trim())
+      return;
+    locked.current = true;
+    setPending(true);
+    setError(null);
+    try {
+      const ok = await execute(
+        "renderQueue.export",
+        exportRequest(selectedComp, folder, name, formats, options),
+      );
+      if (!ok)
+        setError(
+          "Export konnte nicht gestartet werden. Bitte die Fehlermeldung im Editor prüfen.",
+        );
+      await queryClient.invalidateQueries({
+        queryKey: ["engine", "render-queue"],
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      locked.current = false;
+      setPending(false);
+    }
+  };
+  return {
+    selectedComp,
+    selectComposition,
+    compositions,
+    name,
+    setName,
+    folder,
+    setFolder,
+    formats,
+    setFormats,
+    options,
+    setOptions,
+    pending,
+    error,
+    queue,
+    disabled,
+    validation,
+    chooseFolder,
+    start,
+  };
+}

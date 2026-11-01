@@ -143,6 +143,10 @@ pub async fn l8engine_call(
 }
 
 #[cfg(test)]
+#[path = "export_tests.rs"]
+mod export_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

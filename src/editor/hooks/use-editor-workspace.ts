@@ -64,7 +64,8 @@ export function useEditorWorkspace() {
   const comp = snapshot?.comp;
   const active = Boolean(comp);
   const openShortcuts = useCallback(() => setShortcutListOpen(true), []);
-  const openExport = useCallback(() => setTimelineView("render"), []);
+  const [exportOpen, setExportOpen] = useState(false);
+  const openExport = useCallback(() => setExportOpen(true), []);
   const selectedLayer = comp?.layers.find(
     (layer) => layer.id === snapshot?.project.selectedLayers[0],
   );
@@ -166,6 +167,8 @@ export function useEditorWorkspace() {
     comp,
     active,
     openExport,
+    exportOpen,
+    setExportOpen,
     selectedLayer,
     propertyContext,
     action,

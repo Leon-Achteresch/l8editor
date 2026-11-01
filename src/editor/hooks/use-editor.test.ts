@@ -53,3 +53,53 @@ it("invalidates buffered preview content on edits while preserving it for seekin
   await act(async () => { await result.current.execute("edit.undo"); });
   expect(result.current.previewRevision).toBe(2);
 });
+
+it("starts and stops exports without re-rendering or discarding the preview", async () => {
+  invoke.mockImplementation(
+    async (_method: string, { command }: { command: string }) => {
+      if (command === "l8.snapshot")
+        return {
+          project: {
+            path: null,
+            dirty: false,
+            time: 0,
+            selectedLayers: [],
+            items: [],
+          },
+          layer: null,
+          comp: {
+            id: 1,
+            name: "Main",
+            width: 64,
+            height: 36,
+            duration: 5,
+            frameRate: 30,
+            layers: [],
+          },
+        };
+      if (command === "shortcuts.list")
+        return { preset: "Default", commands: [] };
+      if (command === "command.list") return [];
+      if (command === "l8.frame")
+        return { src: "data:image/png;base64,frame", time: 0 };
+      return {};
+    },
+  );
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  invoke.mockClear();
+  for (const command of [
+    "renderQueue.export",
+    "renderQueue.stop",
+    "renderQueue.render",
+  ]) {
+    await act(async () => {
+      expect(await result.current.execute(command, { wait: false })).toBe(true);
+    });
+  }
+  expect(
+    invoke.mock.calls.some(([, args]) => args.command === "l8.frame"),
+  ).toBe(false);
+  expect(result.current.frame).toBe("data:image/png;base64,frame");
+  expect(result.current.previewRevision).toBe(0);
+});

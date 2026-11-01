@@ -1,0 +1,162 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { LazyMotion, domAnimation } from "motion/react";
+import { expect, it, vi } from "vitest";
+import { ExportDialog } from "./ExportDialog";
+import { engineCall } from "../lib/engine";
+import { chooseExportFolder } from "./lib/export-destination";
+
+vi.mock("../lib/engine", () => ({ engineCall: vi.fn() }));
+vi.mock("./lib/export-destination", () => ({ chooseExportFolder: vi.fn() }));
+const comp = {
+  id: 1,
+  name: "Intro",
+  width: 640,
+  height: 360,
+  duration: 5,
+  frameRate: 30,
+  layers: [],
+};
+const project = {
+  path: null,
+  dirty: false,
+  time: 0,
+  selectedLayers: [],
+  items: [
+    { id: 1, name: "Intro", type: "Composition", duration: 5 },
+    { id: 2, name: "Outro", type: "Composition", duration: 3 },
+  ],
+};
+function setup(execute = vi.fn().mockResolvedValue(true)) {
+  vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <LazyMotion features={domAnimation}>
+      <QueryClientProvider client={client}>
+        <ExportDialog
+          open
+          onOpenChange={vi.fn()}
+          project={project}
+          comp={comp}
+          busy={false}
+          execute={execute}
+        />
+      </QueryClientProvider>
+    </LazyMotion>,
+  );
+  return { execute, user: userEvent.setup(), client };
+}
+
+it("chooses a folder and exports multiple formats in one background request", async () => {
+  vi.mocked(chooseExportFolder).mockResolvedValue("/tmp/Meine Exporte");
+  const { execute, user } = setup();
+  await user.click(screen.getByRole("button", { name: "Ordner wählen" }));
+  await user.click(screen.getByRole("button", { name: /MOV · ProRes/ }));
+  await user.click(
+    screen.getByRole("button", { name: "2 Formate exportieren" }),
+  );
+  await waitFor(() => expect(execute).toHaveBeenCalledOnce());
+  expect(execute).toHaveBeenCalledWith(
+    "renderQueue.export",
+    expect.objectContaining({
+      comp: 1,
+      settings: expect.objectContaining({
+        timeSpan: "comp",
+        resolution: "full",
+      }),
+      outputs: [
+        expect.objectContaining({
+          format: "h264",
+          output: "/tmp/Meine Exporte/Intro_h264.mp4",
+        }),
+        expect.objectContaining({
+          format: "prores",
+          output: "/tmp/Meine Exporte/Intro_prores.mov",
+        }),
+      ],
+    }),
+  );
+});
+
+it("allows choosing a different composition and keeps an export destination after picker cancellation", async () => {
+  vi.mocked(chooseExportFolder).mockResolvedValue(null);
+  const { execute, user } = setup();
+  await user.type(
+    screen.getByRole("textbox", { name: "Export Zielordner" }),
+    "/tmp/out",
+  );
+  await user.click(screen.getByRole("button", { name: "Ordner wählen" }));
+  expect(
+    screen
+      .getByRole("textbox", { name: "Export Zielordner" })
+      .getAttribute("value"),
+  ).toBe("/tmp/out");
+  await user.click(
+    screen.getByRole("combobox", { name: "Export Komposition" }),
+  );
+  await user.click(await screen.findByRole("option", { name: "Outro" }));
+  await user.click(
+    screen.getByRole("button", { name: "Komposition exportieren" }),
+  );
+  await waitFor(() =>
+    expect(execute).toHaveBeenCalledWith(
+      "renderQueue.export",
+      expect.objectContaining({ comp: 2 }),
+    ),
+  );
+});
+
+it("prevents empty format selection and reports a failed start", async () => {
+  const { execute, user } = setup(vi.fn().mockResolvedValue(false));
+  await user.type(
+    screen.getByRole("textbox", { name: "Export Zielordner" }),
+    "/tmp/out",
+  );
+  await user.click(screen.getByRole("button", { name: /MP4 · H.264/ }));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Bitte mindestens ein Format",
+  );
+  await user.click(screen.getByRole("button", { name: /MP4 · H.264/ }));
+  await user.click(
+    screen.getByRole("button", { name: "Komposition exportieren" }),
+  );
+  await screen.findByText(/Export konnte nicht gestartet werden/);
+  expect(execute).toHaveBeenCalledOnce();
+});
+
+it("shows live progress, prevents concurrent starts and stops the job", async () => {
+  const { execute, user, client } = setup();
+  await waitFor(() =>
+    expect(client.getQueryData(["engine", "render-queue"])).toBeDefined(),
+  );
+  await client.setQueryData(["engine", "render-queue"], {
+    items: [],
+    rendering: true,
+    progress: { done: 3, total: 12, elapsed: 1, remaining: 3 },
+  });
+  const progress = await screen.findByRole("region", { name: "Exportstatus" });
+  expect(within(progress).getByRole("status").textContent).toContain("25 %");
+  await user.click(screen.getByRole("button", { name: "Stoppen" }));
+  expect(execute).toHaveBeenCalledWith("renderQueue.stop");
+});
+
+it("reveals every supported format without losing previously selected ones", async () => {
+  const { user } = setup();
+  expect(screen.queryByRole("button", { name: /MP4 · HEVC/ })).toBeNull();
+  await user.click(
+    screen.getByRole("button", { name: "Alle 14 Formate anzeigen" }),
+  );
+  expect(
+    screen
+      .getByRole("button", { name: /MP4 · H.264/ })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  await user.click(screen.getByRole("button", { name: /MP4 · HEVC/ }));
+  await user.click(screen.getByRole("button", { name: "Weniger Formate" }));
+  expect(
+    screen.getByRole("button", { name: "2 Formate exportieren" }),
+  ).toBeDefined();
+});

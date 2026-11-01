@@ -21,5 +21,5 @@ it("queues a composition at the given destination and renders the queue", async 
   expect(execute).toHaveBeenCalledWith("renderQueue.add", { comp: 1, output: "/tmp/intro.mp4" });
   await screen.findByRole("cell", { name: "Intro" });
   await user.click(screen.getByRole("button", { name: "Rendern" }));
-  await waitFor(() => expect(execute).toHaveBeenCalledWith("renderQueue.render", { wait: true }));
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("renderQueue.render", { wait: false }));
 });

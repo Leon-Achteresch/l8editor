@@ -173,8 +173,17 @@ pub fn export(job: &Job, progress: &mut dyn FnMut(&Progress) -> bool) -> Result<
 /// ([`l8engine_render::passes`]); otherwise it never waits and frames render in parallel
 /// batches as in [`export`].
 pub async fn export_async(job: &Job<'_>, progress: &mut dyn FnMut(&Progress) -> bool) -> Result<Report> {
+    export_async_with_cache(job, None, progress).await
+}
+
+/// Export with a shared, memory-bounded layer cache for simultaneous output modules.
+pub async fn export_async_with_cache(
+    job: &Job<'_>,
+    cache: Option<std::sync::Arc<l8engine_render::LayerCache>>,
+    progress: &mut dyn FnMut(&Progress) -> bool,
+) -> Result<Report> {
     let t0 = Instant::now();
-    let cx = Cx::new(job);
+    let cx = match cache { Some(cache) => Cx::with_cache(job, cache), None => Cx::new(job) };
     let mut r = export_with(&cx, progress, t0).await;
     if matches!(r, Err(ExportError::Cancelled)) {
         cx.remove_cancelled_outputs()?;
