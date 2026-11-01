@@ -81,3 +81,45 @@ it("rejects missing references and mismatched dimensions", async () => {
   });
   await expect(preparePreview(options)).rejects.toThrow("Vorschauauflösung");
 });
+
+it("retains changed rows and shares identical states without allocating full frames", async () => {
+  const { options } = setup();
+  const change = { frame: 1, sourceFrame: 0, width: 64, height: 36,
+    patches: [{ offset: 4, rgba: new Uint8ClampedArray([1, 2, 3, 255]) }] };
+  streamPreview.mockImplementationOnce(async ({ onFrame }: PreviewStreamOptions) => {
+    await onFrame({ frame: 0, width: 64, height: 36, rgba: new Uint8ClampedArray(64 * 36 * 4) });
+    await onFrame(change);
+    await onFrame({ frame: 2, sourceFrame: 1 });
+  });
+  const buffer = await preparePreview(options);
+  expect(buffer.frames.get(1)).toBe(change);
+  expect(buffer.frames.get(2)).toBe(change);
+  expect(options.onProgress).toHaveBeenLastCalledWith(1);
+  buffer.dispose();
+});
+
+it("announces the requested start frame before the remaining range has finished", async () => {
+  const { options } = setup();
+  let publish: PreviewStreamOptions["onFrame"] = async () => {};
+  let finish = () => {};
+  streamPreview.mockImplementationOnce(async ({ onFrame }: PreviewStreamOptions) => {
+    publish = onFrame;
+    await new Promise<void>((resolve) => { finish = resolve; });
+  });
+  const onReady = vi.fn();
+  const prepared = preparePreview({ ...options, onReady });
+  const frame = (frame: number) => ({ frame, width: 64, height: 36, rgba: new Uint8ClampedArray(64 * 36 * 4) });
+  await publish(frame(0));
+  expect(onReady).not.toHaveBeenCalled();
+  await publish(frame(1));
+  const live = onReady.mock.calls[0]?.[0];
+  expect(live.pending).toBe(true);
+  expect(live.frames.size).toBe(2);
+  expect(streamPreview).toHaveBeenCalledWith(expect.objectContaining({ firstFrame: 1 }));
+  await publish(frame(2));
+  finish();
+  const buffer = await prepared;
+  expect(buffer).toBe(live);
+  expect(buffer.pending).toBe(false);
+  expect(onReady).toHaveBeenCalledOnce();
+});

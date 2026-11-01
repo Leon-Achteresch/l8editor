@@ -1,4 +1,5 @@
 use super::*;
+use crate::preview_encoding::{PACKET_MAGIC, REFERENCE_MAGIC};
 use l8engine_automation::Backend;
 use serde_json::json;
 
@@ -19,6 +20,7 @@ fn setup() -> (Backend, PreviewRequest) {
         frames: vec![0, 1, 2],
         frame_rate: 30.0,
         max_side: 64,
+        first_frame: None,
     };
     (backend, request)
 }
@@ -82,6 +84,32 @@ fn reuses_identical_pixels_but_keeps_layer_in_and_out_boundaries() {
     );
     assert_ne!(&packets[0][16..], &packets[1][16..]);
     assert_eq!(u32::from_le_bytes(packets[2][8..12].try_into().unwrap()), 1);
+}
+
+#[test]
+fn static_preview_prioritizes_the_start_frame_and_keeps_valid_references_after_wrapping() {
+    let (mut backend, mut request) = setup();
+    request.first_frame = Some(2);
+    let source = PreviewSource::capture(backend.session().unwrap(), &request).unwrap();
+    let mut packets = vec![];
+    source
+        .produce(&request, &AtomicBool::new(false), |packet| {
+            packets.push(packet);
+            Ok(())
+        })
+        .unwrap();
+    let word =
+        |packet: &[u8], offset| u32::from_le_bytes(packet[offset..offset + 4].try_into().unwrap());
+    assert_eq!(
+        packets.iter().map(|p| word(p, 4)).collect::<Vec<_>>(),
+        [2, 0, 1]
+    );
+    assert_eq!(
+        packets.iter().map(|p| word(p, 0)).collect::<Vec<_>>(),
+        [PACKET_MAGIC, PACKET_MAGIC, REFERENCE_MAGIC]
+    );
+    assert_eq!(word(&packets[2], 8), 0);
+    assert_eq!(&packets[0][16..], &packets[1][16..]);
 }
 
 #[test]
@@ -164,12 +192,24 @@ fn animated_demo_pixels_match_the_reference_renderer_at_distant_times() {
         frames: vec![0, 15, 60, 150, 270],
         frame_rate: 30.0,
         max_side: 160,
+        first_frame: None,
     };
     let source = PreviewSource::capture(backend.session().unwrap(), &request).unwrap();
     let mut previous = None;
     let mut changes = 0;
-    for &frame in &request.frames {
-        let (width, height, rgba) = source.render(frame, request.frame_rate);
+    let mut packets = vec![];
+    source
+        .produce(&request, &AtomicBool::new(false), |packet| {
+            packets.push(packet);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(packets.len(), request.frames.len());
+    for (&frame, packet) in request.frames.iter().zip(packets) {
+        let width = u32::from_le_bytes(packet[8..12].try_into().unwrap());
+        let height = u32::from_le_bytes(packet[12..16].try_into().unwrap());
+        let rgba = packet[16..].to_vec();
+        backend.session().unwrap().layer_cache.clear();
         let legacy = backend
             .render(
                 None,
@@ -189,6 +229,104 @@ fn animated_demo_pixels_match_the_reference_renderer_at_distant_times() {
         previous = Some(rgba);
     }
     assert!(changes > 0, "fixture must exercise changing frames");
+}
+
+#[test]
+fn parallel_preview_keeps_frame_order_pixels_and_cancellation() {
+    let (mut backend, mut request) = setup();
+    backend
+        .exec(
+            "prop.addKey",
+            json!({"path":"transform/opacity","time":0,"value":0}),
+        )
+        .unwrap();
+    backend
+        .exec(
+            "prop.addKey",
+            json!({"path":"transform/opacity","time":1,"value":100}),
+        )
+        .unwrap();
+    request.frames = (0..13).collect();
+    request.first_frame = Some(9);
+    let source = PreviewSource::capture(backend.session().unwrap(), &request).unwrap();
+    let mut expected = None;
+    for workers in [1, 4] {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(workers)
+            .build()
+            .unwrap();
+        let mut packets = vec![];
+        pool.install(|| {
+            source.produce(&request, &AtomicBool::new(false), |packet| {
+                packets.push(packet);
+                Ok(())
+            })
+        })
+        .unwrap();
+        assert_eq!(packets.len(), request.frames.len());
+        for (frame, packet) in (9..13).chain(0..9).zip(&packets) {
+            assert_eq!(u32::from_le_bytes(packet[4..8].try_into().unwrap()), frame);
+        }
+        if let Some(expected) = &expected {
+            assert_eq!(&packets, expected);
+        } else {
+            expected = Some(packets);
+        }
+        let cancelled = AtomicBool::new(false);
+        let mut sent = 0;
+        pool.install(|| {
+            source.produce(&request, &cancelled, |_| {
+                sent += 1;
+                cancelled.store(true, Ordering::Relaxed);
+                Ok(())
+            })
+        })
+        .unwrap();
+        assert_eq!(sent, 1);
+    }
+}
+
+fn orbit_ring_key_at(backend: &mut Backend, time: f64) -> u64 {
+    let session = backend.session().unwrap();
+    let comp = session.active_comp().unwrap();
+    let id = session.active_comp_id().unwrap();
+    let layer = comp
+        .layers
+        .iter()
+        .find(|layer| layer.name == "Orbit Rings")
+        .unwrap();
+    let ctx = l8engine_engine::render::EvalCtx::new(
+        &session.project,
+        id,
+        comp,
+        Tick::from_seconds_f64(time),
+    );
+    l8engine_engine::render::cache::layer_key(&ctx, layer, 0.5, false, false).unwrap()
+}
+
+#[test]
+fn full_shape_trim_reuses_pixels_but_partial_trim_still_tracks_animated_offset() {
+    let mut backend = Backend::headless(l8engine_host::session());
+    backend.exec("file.openDemoProject", json!({})).unwrap();
+    assert_eq!(
+        orbit_ring_key_at(&mut backend, 3.0),
+        orbit_ring_key_at(&mut backend, 4.0)
+    );
+    let comp = backend.exec("comp.info", json!({})).unwrap();
+    let layer = comp["layers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|layer| layer["name"] == "Orbit Rings")
+        .unwrap()["id"]
+        .clone();
+    for (time, value) in [(3, 100), (4, 50), (5, 50)] {
+        backend.exec("prop.addKey", json!({"layer":layer,"path":"contents/group#2/contents/trim/end","time":time,"timeBase":"comp","value":value})).unwrap();
+    }
+    assert_ne!(
+        orbit_ring_key_at(&mut backend, 4.0),
+        orbit_ring_key_at(&mut backend, 4.5)
+    );
 }
 
 #[test]
@@ -241,6 +379,7 @@ fn rejects_invalid_requests_and_over_budget_buffers() {
         json!({"frames":[1,1]}),
         json!({"frames":[2,1]}),
         json!({"frames":[-1]}),
+        json!({"firstFrame":99}),
         json!({"maxSide":0}),
         json!({"maxSide":961}),
         json!({"frameRate":0}),
@@ -257,7 +396,12 @@ fn rejects_invalid_requests_and_over_budget_buffers() {
             .is_some_and(|r| r.validate().is_ok());
         assert!(!valid, "accepted {patch}");
     }
-    let large_comp = backend.exec("comp.new", json!({"width":640,"height":360,"duration":1000})).unwrap();
+    let large_comp = backend
+        .exec(
+            "comp.new",
+            json!({"width":640,"height":360,"duration":1000}),
+        )
+        .unwrap();
     let over_budget = PreviewRequest {
         comp: large_comp["comp"].as_u64().unwrap(),
         max_side: 640,

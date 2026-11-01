@@ -10,6 +10,7 @@ export interface PreviewStreamOptions {
   frames: number[];
   frameRate: number;
   maxSide: number;
+  firstFrame?: number;
   signal: AbortSignal;
   onFrame: (frame: PreviewFrame) => Promise<void>;
 }
@@ -19,4 +20,15 @@ export interface PreviewReference {
   sourceFrame: number;
 }
 
-export type PreviewFrame = PreviewPixels | PreviewReference;
+export interface PreviewPatch {
+  offset: number;
+  rgba: Uint8ClampedArray<ArrayBuffer>;
+}
+
+export interface PreviewDelta extends PreviewReference {
+  width: number;
+  height: number;
+  patches: PreviewPatch[];
+}
+
+export type PreviewFrame = PreviewPixels | PreviewReference | PreviewDelta;

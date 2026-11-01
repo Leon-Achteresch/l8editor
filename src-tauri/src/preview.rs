@@ -1,10 +1,12 @@
 //! Native preview production is independent of WebView timers and window focus.
+use crate::preview_encoding::{PreviewEncoder, reference_packet};
 use l8engine_engine::{
     Session,
     project::{ItemId, Project},
     render::{Accelerator, ExprHost, FootageSource, LayerCache, RenderOpts, Renderer, frame_size},
     time::Tick,
 };
+use rayon::prelude::*;
 use serde::Deserialize;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{
@@ -17,9 +19,9 @@ const MAX_FRAMES: usize = 20_000;
 const MAX_SIDE: u32 = 960;
 const MAX_BYTES: usize = 256 * 1024 * 1024;
 const LAYER_CACHE_BYTES: usize = 128 * 1024 * 1024;
-const PACKET_MAGIC: u32 = 0x38505256;
-const REFERENCE_MAGIC: u32 = 0x38505252;
 const RECENT_CANCELLATIONS: usize = 32;
+const PARALLEL_FRAMES: usize = 4;
+const STARTUP_PACKETS: usize = 4;
 
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +31,8 @@ pub struct PreviewRequest {
     pub frames: Vec<u32>,
     pub frame_rate: f64,
     pub max_side: u32,
+    #[serde(default)]
+    pub first_frame: Option<u32>,
 }
 
 impl PreviewRequest {
@@ -41,10 +45,24 @@ impl PreviewRequest {
             || !self.frame_rate.is_finite()
             || self.frame_rate <= 0.0
             || !(1..=MAX_SIDE).contains(&self.max_side)
+            || self
+                .first_frame
+                .is_some_and(|frame| self.frames.binary_search(&frame).is_err())
         {
             return Err("Ungültiger Vorschauauftrag".into());
         }
         Ok(())
+    }
+
+    fn ordered_frames(&self) -> Vec<u32> {
+        let mut frames = self.frames.clone();
+        if let Some(first) = self
+            .first_frame
+            .and_then(|frame| frames.binary_search(&frame).ok())
+        {
+            frames.rotate_left(first);
+        }
+        frames
     }
 }
 
@@ -112,14 +130,38 @@ impl PreviewSource {
         &self,
         request: &PreviewRequest,
         cancelled: &AtomicBool,
+        send: impl FnMut(Vec<u8>) -> Result<(), String> + Send,
+    ) -> Result<(), String> {
+        let _activity = crate::preview_activity::PreviewActivity::begin();
+        // The compositor contains many small parallel passes. Enter the pool once,
+        // rather than waking a worker and waiting on a latch for every pass.
+        crate::preview_pool::run(|| self.produce_frames(request, cancelled, send))?
+    }
+
+    fn produce_frames(
+        &self,
+        request: &PreviewRequest,
+        cancelled: &AtomicBool,
         mut send: impl FnMut(Vec<u8>) -> Result<(), String>,
     ) -> Result<(), String> {
         let reuse = crate::preview_reuse::reusable_comp(&self.project, self.comp);
+        let frames = request.ordered_frames();
+        if !reuse && rayon::current_num_threads() > 1 {
+            return self.produce_parallel(request, &frames, cancelled, send);
+        }
+        let mut encoder = PreviewEncoder::new(request.frames.len());
         let mut rendered = HashMap::new();
-        for &frame in &request.frames {
+        let mut previous_frame = None;
+        for &frame in &frames {
             if cancelled.load(Ordering::Relaxed) {
                 return Ok(());
             }
+            // Wrapping to the beginning starts a new reference chain, so wire
+            // references always point to an earlier numeric frame as well.
+            if previous_frame.is_some_and(|previous| previous > frame) {
+                rendered.clear();
+            }
+            previous_frame = Some(frame);
             let signature = if reuse {
                 let time = Tick::from_seconds_f64(frame as f64 / request.frame_rate);
                 self.project.comp(self.comp).map(|comp| {
@@ -136,25 +178,59 @@ impl PreviewSource {
                 .and_then(|key| rendered.get(key))
                 .copied()
             {
-                let mut packet = Vec::with_capacity(16);
-                for value in [REFERENCE_MAGIC, frame, previous, 0] {
-                    packet.extend_from_slice(&value.to_le_bytes());
-                }
-                send(packet)?;
+                send(reference_packet(frame, previous))?;
                 continue;
             }
             let (width, height, rgba) = self.render(frame, request.frame_rate);
             if cancelled.load(Ordering::Relaxed) {
                 return Ok(());
             }
-            let mut packet = Vec::with_capacity(16 + rgba.len());
-            for value in [PACKET_MAGIC, frame, width, height] {
-                packet.extend_from_slice(&value.to_le_bytes());
-            }
-            packet.extend_from_slice(&rgba);
-            send(packet)?;
+            send(encoder.encode(frame, width, height, rgba))?;
             if let Some(key) = signature {
                 rendered.insert(key, frame);
+            }
+        }
+        Ok(())
+    }
+
+    fn produce_parallel(
+        &self,
+        request: &PreviewRequest,
+        frames: &[u32],
+        cancelled: &AtomicBool,
+        mut send: impl FnMut(Vec<u8>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        // Bound in-flight pixel buffers independently of range length. Parallel
+        // frames amortize row scheduling while sharing the processed-layer cache.
+        let mut encoder = PreviewEncoder::new(request.frames.len());
+        let Some((&first, rest)) = frames.split_first() else {
+            return Ok(());
+        };
+        if cancelled.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        let (width, height, rgba) = self.render(first, request.frame_rate);
+        if cancelled.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        send(encoder.encode(first, width, height, rgba))?;
+        for frames in rest.chunks(PARALLEL_FRAMES) {
+            let rendered: Vec<_> = frames
+                .par_iter()
+                .map(|&frame| {
+                    if cancelled.load(Ordering::Relaxed) {
+                        return None;
+                    }
+                    Some((frame, self.render(frame, request.frame_rate)))
+                })
+                .collect();
+            for image in rendered {
+                if cancelled.load(Ordering::Relaxed) {
+                    return Ok(());
+                }
+                if let Some((frame, (width, height, rgba))) = image {
+                    send(encoder.encode(frame, width, height, rgba))?;
+                }
             }
         }
         Ok(())
@@ -235,6 +311,7 @@ pub async fn l8engine_preview(
         }
         let source = crate::l8engine::Engine::preview_source(sender, &request)?;
         let mut batch = crate::preview_batch::PreviewBatch::default();
+        let mut startup_packets = 0;
         let send = |bytes| {
             on_frame
                 .send(Response::new(bytes))
@@ -243,6 +320,12 @@ pub async fn l8engine_preview(
         source.produce(&request, &cancelled, |packet| {
             if let Some(bytes) = batch.push(packet) {
                 send(bytes)?;
+            }
+            if startup_packets < STARTUP_PACKETS {
+                startup_packets += 1;
+                if let Some(bytes) = batch.take() {
+                    send(bytes)?;
+                }
             }
             Ok(())
         })?;

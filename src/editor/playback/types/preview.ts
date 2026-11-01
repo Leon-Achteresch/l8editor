@@ -1,14 +1,18 @@
 import type { RefObject } from "react";
 import type { z } from "zod";
 import type { previewSettingsSchema } from "../lib/preview-plan";
+import type { PreviewDelta } from "./preview-stream";
 
 export type PreviewSettings = z.infer<typeof previewSettingsSchema>;
 export type PreviewPlan = PreviewSettings["plan"];
 
+export type PreviewBufferFrame = ImageData | PreviewDelta;
+
 export interface PreviewBuffer {
-  frames: Map<number, ImageData>;
+  frames: Map<number, PreviewBufferFrame>;
   width: number;
   height: number;
+  readonly pending: boolean;
   dispose: () => void;
 }
 
@@ -33,6 +37,7 @@ export interface PreviewBufferOptions {
   frameRate: number;
   signal: AbortSignal;
   onProgress: (progress: number) => void;
+  onReady?: (buffer: PreviewBuffer) => void;
 }
 
 export interface PreviewPlayerOptions {

@@ -1,16 +1,26 @@
 import { previewFrames, previewSize } from "./preview-plan";
 import { streamPreview } from "./preview-stream";
-import type { PreviewBuffer, PreviewBufferOptions } from "../types/preview";
+import type { PreviewBuffer, PreviewBufferFrame, PreviewBufferOptions } from "../types/preview";
 
 export async function preparePreview(options: PreviewBufferOptions): Promise<PreviewBuffer> {
   const { settings, signal, frameRate, onProgress } = options;
   const indices = previewFrames(settings);
   const size = previewSize(options.width, options.height, indices.length, settings);
-  const frames = new Map<number, ImageData>();
+  const frames = new Map<number, PreviewBufferFrame>();
   let disposed = false;
+  let ready = false;
+  let complete = false;
   const dispose = () => { disposed = true; frames.clear(); };
+  const buffer: PreviewBuffer = { ...size, frames, dispose, get pending() { return !disposed && !complete; } };
+  const received = () => {
+    onProgress(frames.size / indices.length);
+    if (!ready && frames.has(settings.plan.first)) {
+      ready = true;
+      options.onReady?.(buffer);
+    }
+  };
   try {
-    await streamPreview({ comp: options.comp, frames: indices, frameRate,
+    await streamPreview({ comp: options.comp, frames: indices, frameRate, firstFrame: settings.plan.first,
       maxSide: Math.max(size.width, size.height), signal,
       onFrame: async (pixels) => {
         signal.throwIfAborted();
@@ -18,16 +28,22 @@ export async function preparePreview(options: PreviewBufferOptions): Promise<Pre
         if ("sourceFrame" in pixels) {
           const image = frames.get(pixels.sourceFrame);
           if (!image) throw new Error("Referenzbild der Vorschau fehlt.");
-          frames.set(pixels.frame, image);
-          onProgress(frames.size / indices.length);
+          if ("patches" in pixels) {
+            if (pixels.width !== size.width || pixels.height !== size.height) throw new Error("Ungültige Vorschauauflösung.");
+            frames.set(pixels.frame, pixels);
+          } else {
+            frames.set(pixels.frame, image);
+          }
+          received();
           return;
         }
         const { frame, width, height, rgba } = pixels;
         if (width !== size.width || height !== size.height) throw new Error("Ungültige Vorschauauflösung.");
         frames.set(frame, new ImageData(rgba, width, height));
-        onProgress(frames.size / indices.length);
+        received();
       } });
-    return { ...size, frames, dispose };
+    complete = true;
+    return buffer;
   } catch (error) {
     dispose();
     throw error;

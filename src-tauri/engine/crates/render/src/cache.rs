@@ -26,6 +26,8 @@ use l8engine_project::{FootageKind, ItemKind, Layer, LayerSource, Node, PropGrou
 
 use crate::eval::EvalCtx;
 
+const TRIM_FRACTION_EPSILON: f64 = 1e-9;
+
 mod dependencies;
 
 /// Thread-safe, memory-budgeted cache of processed layer buffers, optionally backed by the
@@ -493,15 +495,31 @@ fn hash_overrides(h: &mut KeyHasher, ctx: &EvalCtx, id: l8engine_project::LayerI
 }
 
 fn hash_values(h: &mut KeyHasher, ctx: &EvalCtx, layer: &Layer, g: &PropGroup) {
+    hash_group_values(h, ctx, layer, g, false);
+}
+
+fn hash_group_values(h: &mut KeyHasher, ctx: &EvalCtx, layer: &Layer, g: &PropGroup, shape_contents: bool) {
+    let shape_contents =
+        shape_contents || (matches!(layer.source, LayerSource::Shape) && layer.props.sub("contents").is_some_and(|contents| std::ptr::eq(contents, g)));
+    // Full Trim Paths returns the original geometry regardless of its offset
+    // (path::ops::trim_intervals). An animated offset must not rerasterize it.
+    let full_trim = shape_contents && g.match_id == "trim" && {
+        let start = (ctx.f(layer, g, "start", 0.0) / 100.0).clamp(0.0, 1.0);
+        let end = (ctx.f(layer, g, "end", 100.0) / 100.0).clamp(0.0, 1.0);
+        (end - start).abs() >= 1.0 - TRIM_FRACTION_EPSILON
+    };
     for c in &g.children {
         match c {
             Node::Prop(p) => {
+                if full_trim && p.match_id == "offset" {
+                    continue;
+                }
                 if !p.keys.is_empty() || p.has_expression() {
                     p.uid.hash(h);
                     hash_debug(h, &ctx.value(layer, p));
                 }
             }
-            Node::Group(sub) => hash_values(h, ctx, layer, sub),
+            Node::Group(sub) => hash_group_values(h, ctx, layer, sub, shape_contents),
         }
     }
 }

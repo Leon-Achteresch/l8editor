@@ -4,8 +4,16 @@
 mod l8engine;
 #[path = "../src/preview.rs"]
 mod preview;
+#[path = "../src/preview_activity.rs"]
+mod preview_activity;
 #[path = "../src/preview_batch.rs"]
 mod preview_batch;
+#[path = "../src/preview_benchmark.rs"]
+mod preview_benchmark;
+#[path = "../src/preview_encoding.rs"]
+mod preview_encoding;
+#[path = "../src/preview_pool.rs"]
+mod preview_pool;
 #[path = "../src/preview_reuse.rs"]
 mod preview_reuse;
 #[path = "../src/viewer.rs"]
@@ -18,7 +26,13 @@ use tauri::Manager;
 #[tauri::command]
 fn benchmark_result(app: tauri::AppHandle, result: Value) {
     println!("PREVIEW_WEBVIEW {result}");
-    app.exit(if result.get("error").is_some() { 1 } else { 0 });
+    app.exit(
+        if result.get("error").is_some() || result["budgetPassed"] == false {
+            1
+        } else {
+            0
+        },
+    );
 }
 
 #[tauri::command]
@@ -44,8 +58,17 @@ fn benchmark_foreground(window: tauri::WebviewWindow) -> Result<bool, String> {
 }
 
 fn main() {
+    if std::env::args().any(|arg| arg == "--profile-native") {
+        preview_benchmark::profile_full_range();
+        return;
+    }
     let started = AtomicBool::new(false);
     let inspect = std::env::args().any(|arg| arg == "--inspect");
+    let mut context = tauri::generate_context!();
+    let standalone = std::env::var("L8_PREVIEW_BENCHMARK_URL").ok();
+    if let Some(url) = &standalone {
+        context.config_mut().build.dev_url = Some(url.parse().expect("benchmark URL"));
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
@@ -70,6 +93,7 @@ fn main() {
         ])
         .on_page_load(move |window, payload| {
             if !inspect
+                && standalone.is_none()
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
                 && !started.swap(true, Ordering::Relaxed)
             {
@@ -78,6 +102,6 @@ fn main() {
                     .expect("start WebView benchmark");
             }
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("run preview benchmark");
 }

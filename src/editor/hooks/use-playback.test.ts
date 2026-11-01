@@ -94,11 +94,39 @@ it("reuses pixel buffers on restart and invalidates them after a content edit", 
   act(() => result.current.togglePlayback());
   await waitFor(() => expect(result.current.surface.active).toBe(true));
   expect(streamPreview).toHaveBeenCalledOnce();
+  expect(result.current.surface.progress).toBe(1);
   rerender({ previewRevision: 1 });
   expect(result.current.playing).toBe(false);
   act(() => result.current.togglePlayback());
   await waitFor(() => expect(result.current.surface.active).toBe(true));
   expect(streamPreview).toHaveBeenCalledTimes(2);
+});
+
+it("coalesces progress updates while publishing the completed buffer immediately", async () => {
+  engineCall.mockResolvedValueOnce({ ...settings, plan: { ...settings.plan, first: 0, end: 3 } });
+  let publish: PreviewStreamOptions["onFrame"] = async () => {};
+  let complete = () => {};
+  streamPreview.mockImplementationOnce(async ({ onFrame }: PreviewStreamOptions) => {
+    publish = onFrame;
+    await new Promise<void>((resolve) => { complete = resolve; });
+  });
+  const { result } = setup();
+  act(() => result.current.togglePlayback());
+  await waitFor(() => expect(streamPreview).toHaveBeenCalledOnce());
+  const frame = (index: number) => ({ frame: index, width: 64, height: 36, rgba: new Uint8ClampedArray(64 * 36 * 4) });
+  await act(async () => publish(frame(0)));
+  expect(result.current.surface.progress).toBe(0.25);
+  now = 10;
+  await act(async () => publish(frame(1)));
+  expect(result.current.surface.progress).toBe(0.25);
+  now = 110;
+  await act(async () => publish(frame(2)));
+  expect(result.current.surface.progress).toBe(0.75);
+  now = 120;
+  await act(async () => publish(frame(3)));
+  expect(result.current.surface.progress).toBe(1);
+  await act(async () => complete());
+  expect(result.current.surface.active).toBe(true);
 });
 
 it("ignores late settings after cancellation and does not start stale playback", async () => {
@@ -158,6 +186,68 @@ it("keeps preparation alive while the window is hidden", async () => {
   await waitFor(() => expect(result.current.surface.active).toBe(true));
 });
 
+it("starts immediately and finishes the remaining cache while already playing in the background", async () => {
+  let publish: PreviewStreamOptions["onFrame"] = async () => {};
+  let finish = () => {};
+  streamPreview.mockImplementationOnce(async ({ onFrame }: PreviewStreamOptions) => {
+    publish = onFrame;
+    await new Promise<void>((resolve) => { finish = resolve; });
+  });
+  const { result } = setup();
+  act(() => result.current.togglePlayback());
+  await waitFor(() => expect(streamPreview).toHaveBeenCalledOnce());
+  const frame = (frame: number) => ({ frame, width: 64, height: 36, rgba: new Uint8ClampedArray(64 * 36 * 4) });
+  await act(async () => publish(frame(1)));
+  expect(result.current.surface.active).toBe(true);
+  expect(result.current.surface.preparing).toBe(false);
+  expect(result.current.surface.progress).toBeCloseTo(1 / 3);
+  act(() => window.dispatchEvent(new Event("blur")));
+  vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(streamPreview.mock.calls[0][0].signal.aborted).toBe(false);
+  await act(async () => { await publish(frame(2)); await publish(frame(0)); finish(); });
+  expect(result.current.surface.progress).toBe(1);
+  expect(result.current.surface.active).toBe(true);
+  await act(async () => result.current.togglePlayback("stop"));
+});
+
+it("reports native failures that occur after playback has already started", async () => {
+  let publish: PreviewStreamOptions["onFrame"] = async () => {};
+  let fail = (_error: Error) => {};
+  streamPreview.mockImplementationOnce(async ({ onFrame }: PreviewStreamOptions) => {
+    publish = onFrame;
+    await new Promise<void>((_resolve, reject) => { fail = reject; });
+  });
+  const { result } = setup();
+  act(() => result.current.togglePlayback());
+  await waitFor(() => expect(streamPreview).toHaveBeenCalledOnce());
+  await act(async () => publish({ frame: 1, width: 64, height: 36, rgba: new Uint8ClampedArray(64 * 36 * 4) }));
+  expect(result.current.surface.active).toBe(true);
+  await act(async () => fail(new Error("Background render failed")));
+  expect(result.current.playbackError).toBe("Background render failed");
+  expect(result.current.playing).toBe(false);
+  expect(callbacks.size).toBe(0);
+});
+
+it("cancels an unfinished background cache on stop and renders a fresh cache on restart", async () => {
+  streamPreview.mockImplementationOnce(async ({ onFrame, signal }: PreviewStreamOptions) => {
+    await onFrame({ frame: 1, width: 64, height: 36, rgba: new Uint8ClampedArray(64 * 36 * 4) });
+    await new Promise<void>((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    });
+  });
+  const { result } = setup();
+  act(() => result.current.togglePlayback());
+  await waitFor(() => expect(result.current.surface.active).toBe(true));
+  expect(result.current.surface.progress).toBeLessThan(1);
+  await act(async () => result.current.togglePlayback("stop"));
+  expect(streamPreview.mock.calls[0][0].signal.aborted).toBe(true);
+  act(() => result.current.togglePlayback());
+  await waitFor(() => expect(result.current.surface.active).toBe(true));
+  expect(streamPreview).toHaveBeenCalledTimes(2);
+  expect(result.current.playbackError).toBeNull();
+});
+
 it("stops on composition changes and releases all resources on unmount", async () => {
   const { result, rerender, unmount } = setup();
   act(() => result.current.togglePlayback());
@@ -209,4 +299,12 @@ it("ignores playback without a composition or while an edit is pending", () => {
   rerender({ snapshot: null });
   act(() => result.current.togglePlayback());
   expect(engineCall).not.toHaveBeenCalled();
+});
+
+it("starts from button click events using the default playback shortcut", async () => {
+  const { result } = setup();
+  act(() => result.current.togglePlayback(new MouseEvent("click")));
+  await waitFor(() => expect(result.current.surface.active).toBe(true));
+  expect(engineCall).toHaveBeenCalledWith("playback.settings.get", { shortcut: "spacebar" });
+  expect(result.current.playbackError).toBeNull();
 });

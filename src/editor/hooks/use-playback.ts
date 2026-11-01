@@ -7,6 +7,8 @@ import { playPreview } from "../playback/lib/preview-player";
 import type { PlaybackRun, PreviewBuffer } from "../playback/types/preview";
 import type { PlaybackOptions } from "../types/shortcuts";
 
+const PROGRESS_INTERVAL_MS = 100;
+
 export function usePlayback({ snapshot, busy, execute, previewRevision }: PlaybackOptions) {
   const [phase, setPhase] = useState<"idle" | "preparing" | "playing" | "stopping">("idle");
   const [progress, setProgress] = useState(0);
@@ -24,6 +26,10 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
     run.finishing = true;
     run.controller.abort();
     const frame = run.stopPlayer?.();
+    if (cache.current?.buffer.pending) {
+      cache.current.buffer.dispose();
+      cache.current = null;
+    }
     if (frame !== undefined && run.settings?.moveTimeToPreviewTime) {
       setPhase("stopping");
       // Synchronize the editor once, while the last displayed frame stays on screen.
@@ -51,23 +57,43 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
       run.settings = settings;
       const key = JSON.stringify([comp.id, comp.frameRate, comp.width, comp.height, settings.resolution,
         settings.customResolution, previewFrames(settings)]);
+      const start = (buffer: PreviewBuffer) => {
+        if (run.stopPlayer || run.controller.signal.aborted || current.current !== run) return;
+        const canvas = canvasRef.current;
+        if (!canvas) throw new Error("Die Videovorschau ist nicht verfügbar.");
+        run.stopPlayer = playPreview({ settings, buffer, canvas, frameRate: comp.frameRate,
+          clock, onEnd: () => { void stop(); },
+          onError: (cause) => { setError(cause instanceof Error ? cause.message : String(cause)); void stop(); } });
+        setPhase("playing");
+      };
       if (cache.current?.key !== key) {
         cache.current?.buffer.dispose();
         cache.current = null;
+        let lastProgressAt = -Infinity;
         const buffer = await preparePreview({ comp: comp.id, settings, width: comp.width, height: comp.height,
           frameRate: comp.frameRate, signal: run.controller.signal,
-          onProgress: (next) => { if (current.current === run && !run.controller.signal.aborted) setProgress(next); } });
+          onReady: (buffer) => {
+            if (current.current !== run || run.controller.signal.aborted) return;
+            cache.current = { key, buffer };
+            start(buffer);
+          },
+          onProgress: (next) => {
+            if (current.current !== run || run.controller.signal.aborted) return;
+            const now = performance.now();
+            if (next < 1 && now - lastProgressAt < PROGRESS_INTERVAL_MS) return;
+            lastProgressAt = now;
+            setProgress(next);
+          } });
         if (run.controller.signal.aborted) { buffer.dispose(); run.controller.signal.throwIfAborted(); }
         cache.current = { key, buffer };
       }
-      const canvas = canvasRef.current;
-      if (!canvas) throw new Error("Die Videovorschau ist nicht verfügbar.");
-      run.stopPlayer = playPreview({ settings, buffer: cache.current.buffer, canvas, frameRate: comp.frameRate,
-        clock, onEnd: () => { void stop(); },
-        onError: (cause) => { setError(cause instanceof Error ? cause.message : String(cause)); void stop(); } });
-      setPhase("playing");
+      setProgress(1);
+      start(cache.current.buffer);
     } catch (cause) {
       if (current.current !== run || run.controller.signal.aborted) return;
+      run.stopPlayer?.();
+      cache.current?.buffer.dispose();
+      cache.current = null;
       current.current = null;
       clock.update(null);
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -99,5 +125,5 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
 
   return { playing: phase !== "idle", playbackError: error, clock,
     surface: { canvasRef, active: phase === "playing" || phase === "stopping", preparing: phase === "preparing", progress },
-    togglePlayback: (shortcut?: string) => { void toggle(shortcut); } };
+    togglePlayback: (shortcut?: unknown) => { void toggle(typeof shortcut === "string" ? shortcut : "spacebar"); } };
 }

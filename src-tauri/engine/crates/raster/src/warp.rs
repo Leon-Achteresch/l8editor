@@ -141,10 +141,9 @@ impl ClearTiles {
     }
 }
 
-/// Bilinear sample with an unchecked interior fast path; `None` when every interior tap is in a
-/// [`ClearTiles`] tile (the sample would have zero alpha).
+/// Bilinear sample with an unchecked interior fast path, or the transparent run ahead.
 #[inline(always)]
-fn sample_bilinear_fast(img: &Image, clear: &ClearTiles, x: f64, y: f64) -> Option<Px> {
+fn sample_bilinear_fast(img: &Image, clear: &ClearTiles, x: f64, y: f64, step: [f64; 2]) -> BilinearSample {
     let fx = x - 0.5;
     let fy = y - 0.5;
     let x0 = fx.floor();
@@ -153,16 +152,34 @@ fn sample_bilinear_fast(img: &Image, clear: &ClearTiles, x: f64, y: f64) -> Opti
     let (w, h) = (img.width as i64, img.height as i64);
     if xi >= 0 && yi >= 0 && xi + 1 < w && yi + 1 < h {
         if clear.is_clear(xi as usize, yi as usize) {
-            return None;
+            // Jump over the transparent tile along this scanline. Every skipped
+            // sample uses the same four transparent taps as the per-pixel path.
+            let run = tile_exit_steps(fx, step[0], (w - 1) as f64).min(tile_exit_steps(fy, step[1], (h - 1) as f64));
+            return BilinearSample::Clear(run);
         }
         let tx = (fx - x0) as f32;
         let ty = (fy - y0) as f32;
         let i = yi as usize * w as usize + xi as usize;
         let row0 = &img.data[i..i + 2];
         let row1 = &img.data[i + w as usize..i + w as usize + 2];
-        return Some(bilerp(row0[0], row0[1], row1[0], row1[1], tx, ty));
+        return BilinearSample::Pixel(bilerp(row0[0], row0[1], row1[0], row1[1], tx, ty));
     }
-    Some(img.sample_bilinear(x, y))
+    BilinearSample::Pixel(img.sample_bilinear(x, y))
+}
+
+enum BilinearSample {
+    Pixel(Px),
+    Clear(usize),
+}
+
+/// Conservative number of samples before an affine ray leaves its current tile.
+fn tile_exit_steps(position: f64, step: f64, limit: f64) -> usize {
+    if step == 0.0 {
+        return usize::MAX;
+    }
+    let low = (position / TILE as f64).floor() * TILE as f64;
+    let edge = if step > 0.0 { (low + TILE as f64).min(limit) } else { low };
+    ((edge - position) / step).floor().max(1.0) as usize
 }
 
 /// Index range `[lo, hi)` of `i` in `0..n` for which `p0 + i·s` may lie in `[min, max]`
@@ -209,11 +226,12 @@ struct AffineRows {
     opacity: f32,
     quantize: Option<f32>,
     bounds: [usize; 4],
+    replace_opaque: bool,
 }
 
 /// Blend visible source samples and return the rectangle of changed pixels.
 fn affine_rows(dst: &mut Image, img: &Image, inv: &Mat3, rows: AffineRows, blend: impl Fn(Px, Px, u32, u32) -> Px + Sync) -> [usize; 4] {
-    let AffineRows { sampling, opacity: op, quantize, bounds: [x0, x1, y0, y1] } = rows;
+    let AffineRows { sampling, opacity: op, quantize, bounds: [x0, x1, y0, y1], replace_opaque } = rows;
     let levels = quantize.map(|l| (l, 1.0 / l));
     let w = dst.width as usize;
     let m = inv.0;
@@ -251,6 +269,14 @@ fn affine_rows(dst: &mut Image, img: &Image, inv: &Mat3, rows: AffineRows, blend
                 let srow = &img.data[sy as usize * img.width as usize..(sy as usize + 1) * img.width as usize];
                 let xa = (x0 as i64 + lo as i64).max(-dx).max(0) as usize;
                 let xb = ((x0 + hi) as i64).min(img.width as i64 - dx).max(0) as usize;
+                if replace_opaque && xa < xb && sampling != Sampling::Bicubic && op == 1.0 && levels.is_none() {
+                    let source = &srow[(xa as i64 + dx) as usize..(xb as i64 + dx) as usize];
+                    if source.iter().all(|p| p[3] == 1.0) {
+                        // Normal blending of an opaque row replaces the destination.
+                        row[xa..xb].copy_from_slice(source);
+                        return [xa, y, xb, y + 1];
+                    }
+                }
                 for x in xa..xb.max(xa) {
                     let mut s = srow[(x as i64 + dx) as usize];
                     if sampling == Sampling::Bicubic {
@@ -271,17 +297,22 @@ fn affine_rows(dst: &mut Image, img: &Image, inv: &Mat3, rows: AffineRows, blend
                     changed.add(x);
                 }
             } else {
-                for i in lo..hi {
+                let mut i = lo;
+                while i < hi {
                     let x = x0 + i;
                     let p = vec2(p0.x + step.x * i as f64, p0.y + step.y * i as f64);
+                    i += 1;
                     if p.x < -1.0 || p.y < -1.0 || p.x > iw + 1.0 || p.y > ih + 1.0 {
                         continue;
                     }
                     let mut s = match (sampling, &clear) {
                         (Sampling::Nearest, _) => img.get(p.x.floor() as i64, p.y.floor() as i64),
-                        (Sampling::Bilinear, Some(clear)) => match sample_bilinear_fast(img, clear, p.x, p.y) {
-                            Some(s) => s,
-                            None => continue,
+                        (Sampling::Bilinear, Some(clear)) => match sample_bilinear_fast(img, clear, p.x, p.y, [step.x, step.y]) {
+                            BilinearSample::Pixel(s) => s,
+                            BilinearSample::Clear(run) => {
+                                i += (run - 1).min(hi - i);
+                                continue;
+                            }
                         },
                         (Sampling::Bilinear, None) => img.sample_bilinear(p.x, p.y),
                         (Sampling::Bicubic, _) => img.sample_bicubic(p.x, p.y),
@@ -358,28 +389,44 @@ fn composite_warp_impl(
     if let Some(k) = accumulate
         && affine
     {
-        let r = affine_rows(dst, img, &inv, AffineRows { sampling: opts.sampling, opacity: 1.0, quantize: None, bounds: [x0, x1, y0, y1] }, |d, s, _, _| {
-            [d[0] + s[0] * k, d[1] + s[1] * k, d[2] + s[2] * k, d[3] + s[3] * k]
-        });
+        let r = affine_rows(
+            dst,
+            img,
+            &inv,
+            AffineRows { sampling: opts.sampling, opacity: 1.0, quantize: None, bounds: [x0, x1, y0, y1], replace_opaque: false },
+            |d, s, _, _| [d[0] + s[0] * k, d[1] + s[1] * k, d[2] + s[2] * k, d[3] + s[3] * k],
+        );
         return changed(r);
     }
     if allow_fast && affine && !mode.is_stencil() {
         let r = match mode {
-            BlendMode::Normal => {
-                affine_rows(dst, img, &inv, AffineRows { sampling: opts.sampling, opacity: op, quantize, bounds: [x0, x1, y0, y1] }, |d, s, _, _| {
+            BlendMode::Normal => affine_rows(
+                dst,
+                img,
+                &inv,
+                AffineRows { sampling: opts.sampling, opacity: op, quantize, bounds: [x0, x1, y0, y1], replace_opaque: true },
+                |d, s, _, _| {
                     let k = 1.0 - s[3];
                     [s[0] + d[0] * k, s[1] + d[1] * k, s[2] + d[2] * k, s[3] + d[3] * k]
-                })
-            }
+                },
+            ),
             BlendMode::Dissolve | BlendMode::DancingDissolve => {
                 let seed = opts.seed;
-                affine_rows(dst, img, &inv, AffineRows { sampling: opts.sampling, opacity: op, quantize, bounds: [x0, x1, y0, y1] }, |d, s, x, y| {
-                    blend_pixel(mode, d, s, hash_noise(x, y, seed))
-                })
+                affine_rows(
+                    dst,
+                    img,
+                    &inv,
+                    AffineRows { sampling: opts.sampling, opacity: op, quantize, bounds: [x0, x1, y0, y1], replace_opaque: false },
+                    |d, s, x, y| blend_pixel(mode, d, s, hash_noise(x, y, seed)),
+                )
             }
-            _ => affine_rows(dst, img, &inv, AffineRows { sampling: opts.sampling, opacity: op, quantize, bounds: [x0, x1, y0, y1] }, |d, s, _, _| {
-                blend_pixel(mode, d, s, 0.5)
-            }),
+            _ => affine_rows(
+                dst,
+                img,
+                &inv,
+                AffineRows { sampling: opts.sampling, opacity: op, quantize, bounds: [x0, x1, y0, y1], replace_opaque: false },
+                |d, s, _, _| blend_pixel(mode, d, s, 0.5),
+            ),
         };
         return changed(r);
     }
@@ -546,6 +593,51 @@ mod tests {
             }
         }
         assert!(skipped > 100 * 70, "the ring's empty middle is skipped: {skipped}");
+    }
+
+    #[test]
+    fn transparent_runs_preserve_rotated_reflected_and_clipped_pixels() {
+        let src = sparse_image(150, 97);
+        for angle in (0..360).step_by(15) {
+            for scale in [vec2(1.1, 0.7), vec2(-0.8, 1.3)] {
+                let m = Mat3::translate(vec2(80.25, 65.5)) * Mat3::rotate_deg(angle as f64) * Mat3::scale(scale) * Mat3::translate(vec2(-75.0, -48.5));
+                let opts = WarpOpts { mode: BlendMode::Add, opacity: 0.6, clip: Some(Rect::new(3.5, 7.0, 150.0, 120.25)), ..Default::default() };
+                let mut fast = test_image(173, 141, 7);
+                let mut reference = fast.clone();
+                composite_warp(&mut fast, &src, &m, &opts);
+                composite_warp_reference(&mut reference, &src, &m, &opts);
+                for (i, (p, q)) in fast.data.iter().zip(&reference.data).enumerate() {
+                    for c in 0..4 {
+                        assert!((p[c] - q[c]).abs() < 1e-4, "angle {angle}, scale {scale:?}, pixel {i}: {p:?} vs {q:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn opaque_translation_preserves_other_blends_and_quantization() {
+        let src = Image::filled(67, 43, [0.137, 0.391, 0.711, 1.0]);
+        for mode in [BlendMode::Normal, BlendMode::Add, BlendMode::Multiply, BlendMode::Screen] {
+            for opacity in [1.0, 0.6] {
+                for quantize in [None, Some(255.0), Some(32768.0)] {
+                    let m = Mat3::translate(vec2(3.0, -5.0));
+                    let opts = WarpOpts { mode, opacity, ..Default::default() };
+                    let mut fast = test_image(73, 51, 9);
+                    let mut reference = fast.clone();
+                    composite_warp_changed(&mut fast, &src, &m, &opts, quantize);
+                    composite_warp_reference(&mut reference, &src, &m, &opts);
+                    if let Some(levels) = quantize {
+                        for y in 0..38 {
+                            for x in 3..70 {
+                                crate::quantize_px(&mut reference.data[y * 73 + x], levels, 1.0 / levels);
+                            }
+                        }
+                    }
+                    assert_eq!(fast.data, reference.data, "{mode:?}, opacity {opacity}, levels {quantize:?}");
+                }
+            }
+        }
     }
 
     /// The changed rectangle holds every pixel a warp changed, and the skipped transparent

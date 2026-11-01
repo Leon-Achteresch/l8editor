@@ -2,6 +2,9 @@ mod desktop;
 mod l8engine;
 mod viewer;
 mod preview;
+mod preview_activity;
+mod preview_encoding;
+mod preview_pool;
 mod preview_batch;
 mod preview_reuse;
 #[cfg(test)]

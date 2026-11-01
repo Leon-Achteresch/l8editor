@@ -2,7 +2,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { parsePreviewPackets } from "./preview-packet";
 import type { PreviewStreamOptions } from "../types/preview-stream";
 
-export async function streamPreview({ comp, frames, frameRate, maxSide, signal, onFrame }: PreviewStreamOptions): Promise<void> {
+export async function streamPreview({ comp, frames, frameRate, maxSide, firstFrame, signal, onFrame }: PreviewStreamOptions): Promise<void> {
   signal.throwIfAborted();
   if (!isTauri()) throw new Error("Die L8 Engine läuft in der Desktop-App. Starte sie mit bun run tauri dev.");
   const id = crypto.randomUUID();
@@ -42,7 +42,8 @@ export async function streamPreview({ comp, frames, frameRate, maxSide, signal, 
   signal.addEventListener("abort", abort, { once: true });
   try {
     await Promise.all([
-      invoke("l8engine_preview", { request: { id, comp, frames, frameRate, maxSide }, onFrame: channel }),
+      invoke("l8engine_preview", { request: { id, comp, frames, frameRate, maxSide,
+        ...(firstFrame === undefined ? {} : { firstFrame }) }, onFrame: channel }),
       received,
     ]);
   } catch (cause) {

@@ -33,7 +33,7 @@ function player(fps = 30, loop = true) {
   const onEnd = vi.fn();
   const onError = vi.fn();
   const settings = previewSettingsSchema.parse({ loop, plan: { start: 0, first: 0, end: 149, step: 1, fps } });
-  const stop = playPreview({ canvas, settings, buffer: { frames, width: 1, height: 1, dispose: vi.fn() }, frameRate: fps, clock, onEnd, onError });
+  const stop = playPreview({ canvas, settings, buffer: { frames, width: 1, height: 1, pending: false, dispose: vi.fn() }, frameRate: fps, clock, onEnd, onError });
   return { frames, stop, clock, onEnd, onError };
 }
 
@@ -83,5 +83,34 @@ it("limits UI clock notifications while presenting video frames independently", 
   for (let sample = 1; sample <= 60; sample++) tick(sample * 1000 / 60 + 0.001);
   expect(putImageData.mock.calls.length).toBeGreaterThan(55);
   expect(listener.mock.calls.length).toBeLessThanOrEqual(10);
+  stop();
+});
+
+it("holds the media clock through a render underrun and resumes as frames arrive", () => {
+  const canvas = document.createElement("canvas");
+  Object.defineProperty(canvas, "getContext", { value: () => ({ putImageData }) });
+  const image = (value: number) => new ImageData(new Uint8ClampedArray([value, value, value, 255]), 1, 1);
+  const frames = new Map([[0, image(0)]]);
+  let pending = true;
+  const clock = createPreviewClock();
+  const onEnd = vi.fn();
+  const onError = vi.fn();
+  const settings = previewSettingsSchema.parse({ loop: false, plan: { start: 0, first: 0, end: 2, step: 1, fps: 30 } });
+  const stop = playPreview({ canvas, settings, buffer: { frames, width: 1, height: 1,
+    get pending() { return pending; }, dispose: vi.fn() }, frameRate: 30, clock, onEnd, onError });
+  tick(34);
+  tick(80);
+  expect(putImageData).toHaveBeenCalledOnce();
+  expect(clock.getTime()).toBe(0);
+  frames.set(1, image(1));
+  tick(100);
+  expect(putImageData).toHaveBeenLastCalledWith(frames.get(1), 0, 0);
+  frames.set(2, image(2));
+  pending = false;
+  tick(134);
+  expect(putImageData).toHaveBeenLastCalledWith(frames.get(2), 0, 0);
+  tick(168);
+  expect(onEnd).toHaveBeenCalledExactlyOnceWith(2);
+  expect(onError).not.toHaveBeenCalled();
   stop();
 });

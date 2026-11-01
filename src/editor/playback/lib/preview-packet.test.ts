@@ -47,3 +47,35 @@ it("rejects empty, oversized, truncated and trailing batch data", () => {
   new DataView(corrupt).setUint32(8, 1, true);
   expect(() => parsePreviewPackets(corrupt)).toThrow("Vorschaudaten");
 });
+
+function delta() {
+  const data = new ArrayBuffer(48);
+  const header = new DataView(data);
+  [0x3850444c, 3, 1, 4, 3, 2, 4, 4, 0xff336699, 44, 4, 0xff112233]
+    .forEach((value, index) => header.setUint32(index * 4, value, true));
+  return data;
+}
+
+it("parses lossless changed rows as views into the received packet", () => {
+  const packet = batch([image(0), delta()]);
+  const frames = parsePreviewPackets(packet);
+  const frame = frames[1];
+  if (!frame || !("patches" in frame)) throw new Error("Expected changes");
+  expect(frame).toMatchObject({ frame: 3, sourceFrame: 1, width: 4, height: 3 });
+  expect(frame.patches.map((patch) => patch.offset)).toEqual([4, 44]);
+  expect(frame.patches[0]?.rgba).toEqual(new Uint8ClampedArray([0x99, 0x66, 0x33, 0xff]));
+  for (const patch of frame.patches) expect(patch.rgba.buffer).toBe(packet);
+});
+
+it("rejects invalid delta references, dimensions, rows, alignment and lengths", () => {
+  for (const [offset, value] of [[8, 3], [12, 0], [16, 961], [20, 0], [20, 4], [24, 5], [28, 3], [36, 4], [36, 48], [40, 8]]) {
+    const packet = delta();
+    new DataView(packet).setUint32(offset, value, true);
+    expect(() => parsePreviewPackets(packet)).toThrow("Vorschauänderung");
+  }
+  expect(() => parsePreviewPackets(delta().slice(0, 16))).toThrow("Vorschauänderung");
+  expect(() => parsePreviewPackets(delta().slice(0, -1))).toThrow("Vorschauänderung");
+  const trailing = new ArrayBuffer(49);
+  new Uint8Array(trailing).set(new Uint8Array(delta()));
+  expect(() => parsePreviewPackets(trailing)).toThrow("Vorschauänderungslänge");
+});
