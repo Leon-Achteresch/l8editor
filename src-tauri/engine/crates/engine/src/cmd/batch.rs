@@ -108,25 +108,27 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
                     s.bump();
                     "; the batch was rolled back (nothing changed)".to_string()
                 } else {
-                    fold(s, &project, &label);
+                    fold(s, &project, &history, &label);
                     format!("; steps 1–{i} were applied")
                 };
                 return Err(EngineError::Other(format!("step {} ({id}): {e}{note}", i + 1)));
             }
         }
     }
-    fold(s, &project, &label);
+    fold(s, &project, &history, &label);
     Ok(json!({"steps": results.len(), "results": results}))
 }
 
 /// Fold the undo steps recorded since the project was `snap` into one step called `label`.
-fn fold(s: &mut Session, snap: &Arc<l8engine_project::Project>, label: &str) {
-    let h = &mut s.history;
-    let Some(start) = h.undo.iter().rposition(|(_, p)| Arc::ptr_eq(p, snap)) else { return };
-    let first = h.undo[start].1.clone();
-    h.undo.truncate(start);
-    h.undo.push((label.to_string(), first));
-    h.merge_key = None;
+fn fold(s: &mut Session, snap: &Arc<l8engine_project::Project>, before: &crate::History, label: &str) {
+    if Arc::ptr_eq(&s.project, snap) || s.history.undo.is_empty() {
+        return;
+    }
+    // Individual edits may already have evicted the batch's first snapshot and earlier undo
+    // steps. Build the single entry from the saved history, then apply the user's limit once.
+    let mut history = before.clone();
+    history.record(label, snap.clone(), s.prefs.general.undo_levels.max(1) as usize);
+    s.history = history;
 }
 
 pub fn specs() -> Vec<CommandSpec> {
@@ -149,6 +151,42 @@ mod tests {
     use serde_json::json;
 
     use crate::Session;
+
+    #[test]
+    fn long_batches_preserve_the_original_undo_boundary_and_prior_steps() {
+        let mut s = Session::default();
+        s.prefs.general.undo_levels = 4;
+        s.execute("comp.new", json!({"width": 100, "height": 100})).unwrap();
+        for _ in 0..2 {
+            s.execute("layer.newNull", json!({})).unwrap();
+        }
+        let before = s.project.clone();
+        let steps: Vec<_> = (0..20).map(|_| json!({"command": "layer.newNull"})).collect();
+        s.execute_checked("engine.batch", json!({"label": "Long Batch", "steps": steps})).unwrap();
+        assert_eq!(s.history.undo.len(), 4);
+        assert_eq!(s.history.undo.last().unwrap().0, "Long Batch");
+        assert!(s.undo());
+        assert!(s.project.same_content(&before));
+        assert!(s.redo());
+        assert_eq!(s.active_comp().unwrap().layers.len(), 22);
+        assert!(s.undo());
+        assert!(s.undo());
+        assert_eq!(s.active_comp().unwrap().layers.len(), 1);
+    }
+
+    #[test]
+    fn partial_long_batches_fold_applied_edits_into_one_step() {
+        let mut s = Session::default();
+        s.prefs.general.undo_levels = 2;
+        s.execute("comp.new", json!({"width": 100, "height": 100})).unwrap();
+        let before = s.project.clone();
+        let mut steps: Vec<_> = (0..10).map(|_| json!({"command": "layer.newNull"})).collect();
+        steps.push(json!({"command": "no.suchCommand"}));
+        assert!(s.execute_checked("engine.batch", json!({"atomic": false, "steps": steps})).is_err());
+        assert_eq!(s.active_comp().unwrap().layers.len(), 10);
+        assert!(s.undo());
+        assert!(s.project.same_content(&before));
+    }
 
     /// Failed atomic steps discard their UI events while preserving events queued beforehand.
     #[test]
