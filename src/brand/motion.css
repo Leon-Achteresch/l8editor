@@ -10,18 +10,19 @@
   --dropdown-ease: var(--ease-smooth-out);
 }
 
-.l8-dropdown[data-slot="dropdown-menu-content"] {
-  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+.l8-dropdown[data-slot="dropdown-menu-content"],
+.l8-select[data-slot="select-content"] {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin));
   animation-timing-function: var(--dropdown-ease);
   animation-fill-mode: both;
 }
 
-.l8-dropdown[data-state="open"] {
+.l8-dropdown[data-state="open"], .l8-select[data-state="open"] {
   animation-name: l8-dropdown-open;
   animation-duration: var(--dropdown-open-dur);
 }
 
-.l8-dropdown[data-state="closed"] {
+.l8-dropdown[data-state="closed"], .l8-select[data-state="closed"] {
   pointer-events: none;
   animation-name: l8-dropdown-close;
   animation-duration: var(--dropdown-close-dur);
@@ -38,5 +39,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .l8-dropdown[data-slot="dropdown-menu-content"] { animation: none; }
+  .l8-dropdown[data-slot="dropdown-menu-content"], .l8-select[data-slot="select-content"] { animation: none; }
 }

@@ -75,7 +75,7 @@ function DialogContent({
               variant="ghost"
               className="absolute top-2 right-2"
               size="icon-sm"
-             title="Close" tooltip="Close" icon={<XIcon />} />
+             title="Schließen" tooltip="Schließen" icon={<XIcon />} />
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
@@ -113,7 +113,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">Schließen</Button>
         </DialogPrimitive.Close>
       )}
     </div>

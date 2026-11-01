@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import userEvent from "@testing-library/user-event";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/button";
@@ -20,4 +21,14 @@ it("composes a single accessible link through asChild", () => {
   expect(link.getAttribute("href")).toBe("/settings");
   expect(link.getAttribute("data-slot")).toBe("button");
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("requires an explicit submit action inside a form", async () => {
+  const user = userEvent.setup();
+  const submit = vi.fn((event: FormEvent) => event.preventDefault());
+  render(<form onSubmit={submit}><Button>Abbrechen</Button><Button type="submit">Speichern</Button></form>);
+  await user.click(screen.getByRole("button", { name: "Abbrechen" }));
+  expect(submit).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  expect(submit).toHaveBeenCalledOnce();
 });
