@@ -1,6 +1,9 @@
+import { useId } from "react";
 import { Button } from "@/components/ui/button";
-import { Monitor, Moon, Sun, Check } from "lucide-react";
+import { SelectionIndicator } from "@/components/motion/selection-indicator";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useUiStore } from "@/stores/ui-store";
+import type { AppearanceSettingsProps } from "./types/appearance-settings";
 
 const THEMES = [
   { value: "light", label: "Hell", icon: Sun },
@@ -8,13 +11,14 @@ const THEMES = [
   { value: "system", label: "System", icon: Monitor },
 ] as const;
 
-export function AppearanceSettings() {
+export function AppearanceSettings({ label = "Erscheinungsbild" }: AppearanceSettingsProps) {
   const theme = useUiStore((state) => state.theme);
   const setTheme = useUiStore((state) => state.setTheme);
-  return <div className="appearance-options" role="group" aria-label="Erscheinungsbild">
-    {THEMES.map(({ value, label, icon: Icon }) => <Button variant="ghost" key={value} type="button" className="appearance-option" aria-pressed={theme === value} onClick={() => setTheme(value)}>
-      <span className={`appearance-preview appearance-preview-${value}`} aria-hidden="true"><span /><span><i /><i /><i /></span></span>
-      <span className="appearance-label"><Icon size={14} /><span>{label}</span>{theme === value && <Check size={13} />}</span>
+  const indicatorId = useId();
+  return <div className="appearance-options" role="group" aria-label={label} data-studio-control="segmented">
+    {THEMES.map(({ value, label: name, icon: Icon }) => <Button variant="ghost" key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>
+      {theme === value && <SelectionIndicator layoutId={indicatorId} />}
+      <Icon size={13} strokeWidth={1.75} aria-hidden="true" />{name}
     </Button>)}
   </div>;
 }

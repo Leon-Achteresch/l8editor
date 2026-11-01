@@ -1,14 +1,15 @@
 import { SettingsLayout } from "@/features/preferences/settings-layout";
+import { SettingsGroup } from "@/features/preferences/settings-group";
+import { SettingsRow } from "@/features/preferences/settings-row";
 import { AppearanceSettings } from "@/features/preferences/appearance-settings";
 import { UpdateSettings } from "./update-settings";
 import { NativeSettings } from "./native-settings";
 
 export function DesktopSettingsPage() {
-  return <SettingsLayout section="desktop" title="Mach L8 zu deinem Studio." description="Dein Erscheinungsbild, deine App. Alles an einem Ort.">
-    <section className="preferences-appearance" aria-labelledby="appearance-title">
-      <div><h2 id="appearance-title">Erscheinungsbild</h2><p>Wähle das Design für deinen Arbeitsbereich.</p></div>
-      <AppearanceSettings />
-    </section>
+  return <SettingsLayout section="desktop" title="App & Updates" description="Darstellung, Version und Desktop-Funktionen.">
+    <SettingsGroup id="appearance-title" title="Darstellung">
+      <SettingsRow title="Erscheinungsbild" description="Hell, dunkel oder wie das System." control={<AppearanceSettings />} />
+    </SettingsGroup>
     <UpdateSettings />
     <NativeSettings />
   </SettingsLayout>;

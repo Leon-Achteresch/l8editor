@@ -10,5 +10,6 @@ it("shows the active settings section, backend status and runtime", () => {
   expect(screen.getByRole("link", { name: "Systemstatus" }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("status").textContent).toBe("Verbindung wird geprüft");
   expect(screen.getByText("Browser")).toBeTruthy();
-  expect(screen.getByRole("link", { name: /Design, Version/ }).getAttribute("href")).toBe("#/settings/desktop");
+  expect(screen.getByRole("link", { name: "App & Updates" }).getAttribute("href")).toBe("#/settings/desktop");
+  expect(screen.getByRole("link", { name: "App & Updates" }).hasAttribute("aria-current")).toBe(false);
 });

@@ -9,14 +9,15 @@ export function SettingsPopover() {
   const [open, setOpen] = useState(false);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><IconButton className="app-icon-button" title="Einstellungen" tooltip="Einstellungen" icon={<Settings size={16} strokeWidth={1.75} />} /></PopoverTrigger>
-    <PopoverContent align="end" sideOffset={10} className="settings-popover" aria-label="Einstellungen">
-      <header><span className="settings-eyebrow">DEIN ARBEITSBEREICH</span><h2>Einstellungen</h2></header>
-      <section aria-labelledby="quick-appearance"><h3 id="quick-appearance">Erscheinungsbild</h3><AppearanceSettings /></section>
-      <div className="settings-quick-links">
-        <a href="#/settings/desktop" onClick={() => setOpen(false)}><RefreshCw size={17} /><span><strong>App & Updates</strong><small>Version und Desktop-Funktionen</small></span><ArrowUpRight size={15} /></a>
-        <a href="#/settings/health" onClick={() => setOpen(false)}><Activity size={17} /><span><strong>Systemstatus</strong><small>Verbindungen im Überblick</small></span><ArrowUpRight size={15} /></a>
-      </div>
-      <footer>Dein Design wird automatisch gespeichert.</footer>
+    <PopoverContent align="end" sideOffset={8} className="settings-popover" aria-label="Einstellungen">
+      <section className="settings-popover-section" aria-labelledby="quick-appearance">
+        <h2 id="quick-appearance">Erscheinungsbild</h2>
+        <AppearanceSettings />
+      </section>
+      <nav className="settings-popover-links" aria-label="Einstellungsbereiche">
+        <a href="#/settings/desktop" onClick={() => setOpen(false)}><RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" /><span>App & Updates</span><ArrowUpRight size={13} aria-hidden="true" /></a>
+        <a href="#/settings/health" onClick={() => setOpen(false)}><Activity size={14} strokeWidth={1.75} aria-hidden="true" /><span>Systemstatus</span><ArrowUpRight size={13} aria-hidden="true" /></a>
+      </nav>
     </PopoverContent>
   </Popover>;
 }

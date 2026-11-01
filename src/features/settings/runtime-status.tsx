@@ -1,13 +1,18 @@
-import { Monitor } from "lucide-react";
+import { SettingsGroup } from "@/features/preferences/settings-group";
+import { SettingsRow } from "@/features/preferences/settings-row";
 import { useDesktopInfo } from "@/features/desktop/hooks/use-desktop-info";
 
 export function RuntimeStatus() {
   const { data: info, isPending, isError } = useDesktopInfo();
-  return <section className="health-runtime" aria-labelledby="health-runtime-title">
-    <div className="health-section-heading"><span className="health-service-icon"><Monitor size={20} aria-hidden="true" /></span><div><span className="settings-eyebrow">UMGEBUNG</span><h2 id="health-runtime-title">Deine App</h2></div></div>
-    {isPending ? <p role="status" className="health-description">App-Informationen werden geladen …</p> : isError ? <p role="alert" className="health-description">App-Informationen konnten nicht geladen werden.</p> : <dl className="health-facts">
-      <div><dt>Laufzeit</dt><dd>{info ? "Desktop-App" : "Browser"}</dd></div>
-      {info && <><div><dt>Version</dt><dd>v{info.version}</dd></div><div><dt>Plattform</dt><dd>{info.platform} · {info.arch}</dd></div></>}
-    </dl>}
-  </section>;
+  return <SettingsGroup id="health-runtime-title" title="Umgebung">
+    {isPending ? <SettingsRow title="Laufzeit" description={<span role="status">App-Informationen werden geladen …</span>} />
+      : isError ? <SettingsRow title="Laufzeit" description={<span role="alert">App-Informationen konnten nicht geladen werden.</span>} />
+      : <>
+        <SettingsRow title="Laufzeit" control={<span className="settings-value">{info ? "Desktop-App" : "Browser"}</span>} />
+        {info && <>
+          <SettingsRow title="Version" control={<span className="settings-value mono">v{info.version}</span>} />
+          <SettingsRow title="Plattform" control={<span className="settings-value mono">{info.platform} · {info.arch}</span>} />
+        </>}
+      </>}
+  </SettingsGroup>;
 }

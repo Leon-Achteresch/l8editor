@@ -1,15 +1,14 @@
-import { Files, PanelsTopLeft, ShieldCheck } from "lucide-react";
+import { Check } from "lucide-react";
+import { SettingsGroup } from "@/features/preferences/settings-group";
+import { SettingsRow } from "@/features/preferences/settings-row";
 import { useDesktopInfo } from "./hooks/use-desktop-info";
+
+const FEATURES = ["Dateidialoge & Drag-and-drop", "Fensterzustand speichern", "Schutz ungespeicherter Projekte"] as const;
 
 export function NativeSettings() {
   const { data: info } = useDesktopInfo();
   if (!info) return null;
-  return <section className="desktop-settings" aria-labelledby="desktop-features-title">
-    <h2 id="desktop-features-title">Desktop</h2>
-    <ul className="desktop-features">
-      <li><Files size={15} aria-hidden="true" />Dateidialoge & Drag-and-drop</li>
-      <li><PanelsTopLeft size={15} aria-hidden="true" />Fensterzustand wird gespeichert</li>
-      <li><ShieldCheck size={15} aria-hidden="true" />Schutz ungespeicherter Projekte</li>
-    </ul>
-  </section>;
+  return <SettingsGroup id="desktop-features-title" title="Desktop">
+    {FEATURES.map((feature) => <SettingsRow key={feature} title={feature} control={<span className="settings-feature-state"><Check size={13} aria-hidden="true" />Aktiv</span>} />)}
+  </SettingsGroup>;
 }
