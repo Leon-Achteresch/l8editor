@@ -1,0 +1,15 @@
+.effectcraft-editor.editor { --editor-tools-height:0px; }
+.app-header:has(.canvas-tool-menu-trigger) .editor-breadcrumb { max-width:calc(50% - 344px); }
+.canvas-tool-menu-trigger { flex-shrink:0; }
+.app-shell .canvas-tool-menu-trigger[data-state=open] { background:var(--sidebar-accent); color:var(--foreground); }
+.canvas-tool-menu { width:230px; }
+.canvas-tool-menu [data-slot=dropdown-menu-radio-item] { min-height:32px; gap:10px; font-size:11px; }
+.canvas-tool-menu [data-state=checked] { background:var(--accent); color:var(--accent-foreground); }
+.canvas-tool-menu [data-slot=dropdown-menu-shortcut] { font-size:10px; }
+.effectcraft-editor .composition-panel .canvas-toolbar { position:static; height:auto; min-height:34px; flex-shrink:0; padding:3px 8px; gap:8px; border-bottom:1px solid var(--l8-border); }
+.composition-panel .canvas-toolbar .canvas-color { padding-left:0; border-left:0; }
+.composition-panel .canvas-toolbar .canvas-view-tools { flex-wrap:nowrap; }
+@media (max-width:650px) {
+  .effectcraft-editor .composition-panel .canvas-toolbar { flex-wrap:wrap; overflow:visible; }
+  .effectcraft-editor .composition-panel .canvas-color { display:flex; }
+}

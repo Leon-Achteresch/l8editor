@@ -16,10 +16,6 @@ export interface CompositionCanvasProps {
 }
 
 export interface CanvasToolbarProps {
-  canTrack: boolean;
-  tool: ViewerTool;
-  onTool: (tool: ViewerTool) => void;
-  busy: boolean;
   color: string;
   onColor: (color: string) => void;
   scale: number;

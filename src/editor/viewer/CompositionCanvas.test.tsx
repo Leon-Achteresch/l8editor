@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CompositionCanvas } from "./CompositionCanvas";
 import { viewerLayer } from "./test/fixtures";
@@ -33,6 +34,11 @@ function setup(overrides: Partial<CompositionCanvasProps> = {}) {
     fireEvent.pointerUp(viewport, { ...point(...to), ...modifiers });
   };
   return { ...result, props, execute, stage, viewport, point, drag };
+}
+
+async function chooseTool(name: string) {
+  await userEvent.click(screen.getByRole("button", { name: "Werkzeuge" }));
+  await userEvent.click(screen.getByRole("menuitemradio", { name }));
 }
 
 it("keeps the selection aligned when the committed engine snapshot arrives during a drag", async () => {
@@ -93,14 +99,14 @@ it("scales with a corner handle and preserves the aspect ratio with Shift", asyn
 
 it("creates a new coloured rectangle from a backwards Shift drag", async () => {
   const { drag, execute } = setup();
-  fireEvent.click(screen.getByRole("button", { name: "Rechteck" }));
+  await chooseTool("Rechteck");
   drag([150, 100], [90, 60], { shiftKey: true });
   await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.newShape", { comp: 10, kind: "rect", name: "Rechteck", size: [60, 60], position: [expect.closeTo(120), expect.closeTo(70)], fill: "#7065ee" }));
 });
 
-it("ignores clicks, thin drags, and pointer cancellation in a shape tool", () => {
+it("ignores clicks, thin drags, and pointer cancellation in a shape tool", async () => {
   const { drag, execute, viewport, point } = setup();
-  fireEvent.click(screen.getByRole("button", { name: "Ellipse" }));
+  await chooseTool("Ellipse");
   drag([100, 60], [100, 60]);
   drag([100, 60], [180, 60]);
   fireEvent.pointerDown(viewport, point(100, 60));
@@ -130,7 +136,7 @@ it("lets any editable layer follow a clicked video detail through an atomic trac
       { id: 1, name: "Follow", type: "Text", in: 0, out: 5, start: 0, stretch: 100 },
       { id: 2, name: "Clip", type: "Footage", in: 0, out: 5, start: 0, stretch: 100 },
     ] } });
-  fireEvent.click(screen.getByRole("button", { name: "Bewegung verfolgen" }));
+  await chooseTool("Bewegung verfolgen");
   drag([100, 60], [100, 60]);
   expect(screen.getByRole("form", { name: "Bewegung verfolgen" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Bewegung übernehmen" }));
@@ -158,16 +164,43 @@ it("moves a selected layer by one or ten pixels from the keyboard", async () => 
   ]) })));
 });
 
-it("pans and zooms the view without changing the project", () => {
+it("pans and zooms the view without changing the project", async () => {
   const { stage, drag, execute } = setup();
   const width = parseFloat(stage.style.width);
   fireEvent.click(screen.getByRole("button", { name: "Vergrößern" }));
   expect(parseFloat(stage.style.width)).toBeGreaterThan(width);
-  fireEvent.click(screen.getByRole("button", { name: "Hand" }));
+  fireEvent.click(screen.getByRole("button", { name: "Verkleinern" }));
+  expect(parseFloat(stage.style.width)).toBe(width);
+  fireEvent.click(screen.getByRole("button", { name: "Vergrößern" }));
+  await chooseTool("Hand");
   const left = parseFloat(stage.style.left);
   drag([100, 60], [130, 90]);
   expect(parseFloat(stage.style.left)).toBeGreaterThan(left);
   fireEvent.click(screen.getByRole("button", { name: "Einpassen" }));
   expect(parseFloat(stage.style.width)).toBe(width);
   expect(execute).not.toHaveBeenCalled();
+});
+
+it("keeps view settings available with the tool menu closed", async () => {
+  const { stage, drag, execute } = setup();
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.getByRole("toolbar", { name: "Vorschau-Einstellungen" })).toBeTruthy();
+  const color = screen.getByLabelText("Füllfarbe für neue Elemente");
+  fireEvent.change(color, { target: { value: "#ff0000" } });
+  const snapping = screen.getByRole("button", { name: "Einrasten" });
+  expect(snapping.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(snapping);
+  expect(snapping.getAttribute("aria-pressed")).toBe("false");
+  const grid = screen.getByRole("button", { name: "Raster" });
+  fireEvent.click(grid);
+  expect(grid.getAttribute("aria-pressed")).toBe("true");
+  expect(stage.querySelector(".canvas-grid")).toBeTruthy();
+  expect(screen.getByLabelText("Vergrößerung").textContent).toContain("%");
+  expect(screen.getByRole("button", { name: "Verkleinern" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Vergrößern" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Einpassen" })).toBeTruthy();
+  await chooseTool("Rechteck");
+  expect(document.activeElement).toBe(stage);
+  drag([50, 50], [100, 100]);
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.newShape", expect.objectContaining({ fill: "#ff0000" })));
 });

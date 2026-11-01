@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import { MotionButton } from "@/components/interaction/MotionButton";
 import { PlaybackCanvas } from "../playback/PlaybackCanvas";
 import { CanvasToolbar } from "./CanvasToolbar";
+import { CanvasToolMenu } from "./CanvasToolMenu";
 import { CanvasSelection } from "./CanvasSelection";
 import { CanvasOverlays } from "./CanvasOverlays";
 import { CanvasTextEditor } from "./CanvasTextEditor";
@@ -33,7 +34,8 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     : selected.some((layer) => !layer.editable) ? "Diese Ebene über die Eigenschaften bearbeiten."
     : "Ziehen: verschieben · Shift: einschränken · Esc: abbrechen";
   return <>
-    <CanvasToolbar tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); setTool(next); stageRef.current?.focus(); }} busy={busy} color={color} onColor={setColor} scale={layout.scale} onZoom={changeZoom} canTrack={tracking.canTrack}
+    <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); setTool(next); stageRef.current?.focus(); }} busy={busy} canTrack={tracking.canTrack} />
+    <CanvasToolbar color={color} onColor={setColor} scale={layout.scale} onZoom={changeZoom}
       grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)} />
     <div ref={viewportRef} className="viewer canvas-viewport" data-tool={tool} data-dragging={Boolean(interaction.gesture)} aria-busy={busy}
       onPointerDown={(event) => interaction.begin(event)} onPointerMove={interaction.move} onPointerUp={(event) => { void interaction.end(event); }} onPointerCancel={interaction.cancel} onLostPointerCapture={interaction.lostCapture}>

@@ -1,0 +1,11 @@
+import { Circle, Crosshair, Hand, MousePointer2, Square, Type } from "lucide-react";
+import type { CanvasToolDefinition } from "../types/canvas-tool-definition";
+
+export const CANVAS_TOOLS: readonly CanvasToolDefinition[] = [
+  { value: "select", title: "Auswählen", icon: MousePointer2, shortcut: "V" },
+  { value: "hand", title: "Hand", icon: Hand, shortcut: "H" },
+  { value: "text", title: "Text", icon: Type, shortcut: "T" },
+  { value: "rect", title: "Rechteck", icon: Square, shortcut: "Q" },
+  { value: "ellipse", title: "Ellipse", icon: Circle },
+  { value: "track", title: "Bewegung verfolgen", icon: Crosshair },
+];
