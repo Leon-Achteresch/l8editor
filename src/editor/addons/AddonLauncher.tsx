@@ -15,15 +15,13 @@ export function AddonLauncher({ busy, execute }: AddonsProps) {
   return <Dialog open={open} onOpenChange={(next) => { if (!busy) setOpen(next); }}>
     <span className="addons-launcher"><DialogTrigger asChild><IconButton disabled={busy} icon={<Puzzle size={15} />} title="Addons" tooltip="Zusätzliche Werkzeuge öffnen" size="icon-sm" /></DialogTrigger></span>
     <DialogContent className="addons-dialog" showCloseButton={!busy}>
-      <DialogHeader><DialogTitle>Addons</DialogTitle><DialogDescription>Zusätzliche Werkzeuge für deine Timeline.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>Addons</DialogTitle><DialogDescription className="sr-only">{selected?.description ?? "Zusätzliche Werkzeuge für deine Timeline."}</DialogDescription></DialogHeader>
       <div className="addons-workspace">
-        <nav className="addons-catalog" aria-label="Verfügbare Addons">
-          <span className="addons-catalog-label">Werkzeuge <small>{ADDONS.length}</small></span>
-          {ADDONS.map((addon) => <Button key={addon.id} className="addons-catalog-item" variant={addon.id === selected?.id ? "secondary" : "ghost"} size="sm" aria-label={addon.name} aria-pressed={addon.id === selected?.id} disabled={busy} onClick={() => setSelectedId(addon.id)}><addon.Icon size={15} aria-hidden="true" /><span>{addon.name}<small>Generator</small></span></Button>)}
-          <p>Direkt im Editor.<br />Ohne Installation.</p>
-        </nav>
+        {ADDONS.length > 1 && <nav className="addons-catalog" aria-label="Verfügbare Addons">
+          {ADDONS.map((addon) => <Button key={addon.id} className="addons-catalog-item" variant={addon.id === selected?.id ? "secondary" : "ghost"} size="sm" aria-label={addon.name} aria-pressed={addon.id === selected?.id} disabled={busy} onClick={() => setSelectedId(addon.id)}><addon.Icon size={15} aria-hidden="true" />{addon.name}</Button>)}
+        </nav>}
         {selected && Tool ? <section className="addons-detail" aria-label={selected.name}>
-          <header><span className="addons-eyebrow">{selected.category}</span><h2>{selected.name}</h2><p>{selected.description}</p></header>
+          <header><h2>{selected.name}</h2></header>
           <Tool key={selected.id} busy={busy} execute={execute} onCreated={() => setOpen(false)} />
         </section> : <p>Keine Addons verfügbar.</p>}
       </div>

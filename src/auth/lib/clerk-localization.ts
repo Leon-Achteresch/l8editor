@@ -1,10 +1,10 @@
 export const clerkLocalization = {
   signIn: {
     start: {
-      title: "Back to your flow.",
-      titleCombined: "Back to your flow.",
-      subtitle: "Your next frame starts here.",
-      subtitleCombined: "Your next frame starts here.",
+      title: "Sign in",
+      titleCombined: "Sign in",
+      subtitle: "Continue to l8 editor.",
+      subtitleCombined: "Continue to l8 editor.",
     },
   },
 };

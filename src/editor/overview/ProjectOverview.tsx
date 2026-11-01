@@ -34,12 +34,6 @@ export function ProjectOverview(props: ProjectOverviewProps) {
       <header className="studio-overview-heading">
         <DialogTitle>{state.tab === "projects" ? "Projekte" : "Kompositionen"}</DialogTitle>
         <DialogDescription className="sr-only">Projekt oder Komposition auswählen.</DialogDescription>
-        <div className="studio-project-actions">
-          {state.tab === "projects" ? <>
-            <Button variant="outline" disabled={state.disabled} onClick={() => state.fileAction("file.open", "Projekt öffnen")}><FolderOpen size={16} aria-hidden="true" />Öffnen …</Button>
-            <Button disabled={state.disabled} onClick={() => { void state.run("file.newProject"); }}><Plus size={16} aria-hidden="true" />Neues Projekt</Button>
-          </> : <Button disabled={state.disabled} onClick={() => { props.onOpenChange(false); props.onCreate(); }}><Plus size={16} aria-hidden="true" />Neue Komposition</Button>}
-        </div>
       </header>
       <Tabs value={state.tab} onValueChange={state.selectTab} className="studio-library">
         <div className="studio-library-toolbar">
@@ -71,6 +65,12 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         </TabsContent>
       </Tabs>
       <footer className="studio-overview-footer">
+        <div className="studio-project-actions">
+          {state.tab === "projects" ? <>
+            <Button variant="secondary" disabled={state.disabled} onClick={() => state.fileAction("file.open", "Projekt öffnen")}><FolderOpen size={16} aria-hidden="true" />Öffnen …</Button>
+            <Button disabled={state.disabled} onClick={() => { void state.run("file.newProject"); }}><Plus size={16} aria-hidden="true" />Neues Projekt</Button>
+          </> : <Button disabled={state.disabled} onClick={() => { props.onOpenChange(false); props.onCreate(); }}><Plus size={16} aria-hidden="true" />Neue Komposition</Button>}
+        </div>
         <section className="studio-current-project" aria-label="Aktuelles Projekt">
           <span className="studio-save-status" role="status" data-dirty={project?.dirty || !project?.path} title={project?.dirty ? "Ungespeicherte Änderungen" : project?.path ? "Gespeichert" : "Noch nicht gespeichert"}><i /><span className="sr-only">{project?.dirty ? "Ungespeicherte Änderungen" : project?.path ? "Gespeichert" : "Noch nicht gespeichert"}</span></span>
           <span className="studio-current-name" title={project?.path ?? undefined}>{project ? projectFileName(project.path) : "Kein Projekt geöffnet"}</span>
