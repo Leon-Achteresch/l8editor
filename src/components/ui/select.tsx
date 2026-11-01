@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import * as React from "react"
 import { cn } from "cn"
 import { Select as SelectPrimitive } from "radix-ui"
@@ -37,7 +38,7 @@ function SelectTrigger({
   size?: "sm" | "default"
 }) {
   return (
-    <SelectPrimitive.Trigger
+    <Button asChild variant="ghost"><SelectPrimitive.Trigger
       data-slot="select-trigger"
       data-size={size}
       className={cn(
@@ -50,7 +51,7 @@ function SelectTrigger({
       <SelectPrimitive.Icon asChild>
         <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
       </SelectPrimitive.Icon>
-    </SelectPrimitive.Trigger>
+    </SelectPrimitive.Trigger></Button>
   )
 }
 

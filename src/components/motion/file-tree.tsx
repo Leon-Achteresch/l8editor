@@ -1,4 +1,6 @@
 "use client";
+
+import { Button } from "@/components/ui/button";
 // beui.dev/components/motion/file-tree
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -341,7 +343,7 @@ export function FileTree({
               }}
               transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
             >
-              <button
+              <Button variant="ghost"
                 ref={(node) => {
                   if (node) rowRefs.current.set(row.item.value, node);
                   else rowRefs.current.delete(row.item.value);
@@ -363,7 +365,7 @@ export function FileTree({
                   if (isFolder) toggleFolder(row.item.value);
                 }}
                 className={cn(
-                  "group/file-tree relative flex h-9 w-full items-center gap-2 overflow-hidden rounded-lg pr-2 text-left text-sm text-muted-foreground outline-none",
+                  "group/file-tree relative flex h-9 w-full items-center justify-start gap-2 overflow-hidden rounded-lg pr-2 text-left text-sm text-muted-foreground outline-none",
                   "transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                   "aria-disabled:cursor-not-allowed",
                   isSelected && "bg-muted font-medium text-foreground",
@@ -421,7 +423,7 @@ export function FileTree({
                 >
                   {row.item.name}
                 </span>
-              </button>
+              </Button>
             </motion.div>
           );
         })}

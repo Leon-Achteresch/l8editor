@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import { DesktopUpdateContext } from "./lib/update-context";
 import { DesktopSessionContext } from "./lib/session-context";
 import { useDesktopInfo } from "./hooks/use-desktop-info";
@@ -28,10 +28,10 @@ export function UpdateSettings() {
     {phase === "downloading" && <progress className="desktop-update-progress" aria-label="Update herunterladen" value={updates?.total ? updates.downloaded : undefined} max={updates?.total ?? undefined} />}
     {updates?.notes && <details className="desktop-release-notes"><summary>Was ist neu?</summary><pre>{updates.notes}</pre></details>}
     {info && <div className="desktop-update-actions">
-      <MotionButton size="small" disabled={!enabled || busy || ["downloaded", "installed"].includes(phase)} onClick={() => void updates?.check()}>{phase === "checking" ? "Prüfen …" : "Nach Updates suchen"}</MotionButton>
-      {phase === "available" && <MotionButton size="small" onClick={() => void updates?.download()}>Update laden</MotionButton>}
-      {phase === "downloaded" && <MotionButton size="small" onClick={() => void updates?.install()}>Speichern & installieren</MotionButton>}
-      {phase === "installed" && <MotionButton size="small" onClick={() => void updates?.restart()}>Jetzt neu starten</MotionButton>}
+      <Button variant="secondary" size="sm" disabled={!enabled || busy || ["downloaded", "installed"].includes(phase)} onClick={() => void updates?.check()}>{phase === "checking" ? "Prüfen …" : "Nach Updates suchen"}</Button>
+      {phase === "available" && <Button variant="secondary" size="sm" onClick={() => void updates?.download()}>Update laden</Button>}
+      {phase === "downloaded" && <Button variant="secondary" size="sm" onClick={() => void updates?.install()}>Speichern & installieren</Button>}
+      {phase === "installed" && <Button variant="secondary" size="sm" onClick={() => void updates?.restart()}>Jetzt neu starten</Button>}
     </div>}
     {updates?.checkedAt && <p className="mt-4">Zuletzt geprüft: {new Date(updates.checkedAt).toLocaleString("de-DE")}</p>}
   </section>;

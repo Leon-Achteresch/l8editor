@@ -1,5 +1,5 @@
 @layer studio {
-  :is([data-studio-control=button], [data-slot=button]) {
+  [data-slot=button] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -19,27 +19,27 @@
     cursor: pointer;
     transition: background var(--l8-duration-fast), border-color var(--l8-duration-fast), color var(--l8-duration-fast), box-shadow var(--l8-duration-fast);
   }
-  :is([data-studio-control=button], [data-slot=button]):hover:not(:disabled) { background: var(--l8-key-hover); }
-  :is([data-studio-control=button], [data-slot=button]):active:not(:disabled) { background: var(--l8-key-active); }
-  :is([data-studio-control=button], [data-slot=button])[aria-pressed=true] { background: var(--l8-key-active); border-color: transparent; color: var(--l8-ink); }
-  :is([data-studio-control=button][data-variant=primary], [data-slot=button][data-variant=default]) {
+  [data-slot=button]:hover:not(:disabled) { background: var(--l8-key-hover); }
+  [data-slot=button]:active:not(:disabled) { background: var(--l8-key-active); }
+  [data-slot=button][aria-pressed=true] { background: var(--l8-key-active); border-color: transparent; color: var(--l8-ink); }
+  [data-slot=button][data-variant=default] {
     color: var(--l8-primary-ink);
     background: var(--l8-primary-sheen);
     border-color: transparent;
     box-shadow: var(--l8-shadow-primary);
   }
-  :is([data-studio-control=button][data-variant=primary], [data-slot=button][data-variant=default]):hover:not(:disabled) { background: var(--l8-primary-hover); }
-  :is([data-studio-control=button], [data-slot=button])[data-variant=ghost] { background: transparent; border-color: transparent; box-shadow: none; color: var(--l8-ink-2); }
-  :is([data-studio-control=button], [data-slot=button])[data-variant=ghost]:hover:not(:disabled) { background: var(--l8-key-hover); color: var(--l8-ink); }
-  :is([data-studio-control=button], [data-slot=button]):is([data-variant=danger], [data-variant=destructive]) { color: var(--l8-danger); background: var(--l8-danger-surface); border-color: transparent; box-shadow: none; }
-  [data-studio-control=button][data-size=small] { height: var(--l8-control-sm); padding-inline: 10px; font-size: var(--l8-type-xs); }
-  [data-studio-control=button][data-size=large] { height: var(--l8-control-lg); padding-inline: var(--l8-space-4); font-size: var(--l8-type-md); }
+  [data-slot=button][data-variant=default]:hover:not(:disabled) { background: var(--l8-primary-hover); }
+  [data-slot=button][data-variant=ghost] { background: transparent; border-color: transparent; box-shadow: none; color: var(--l8-ink-2); }
+  [data-slot=button][data-variant=ghost]:hover:not(:disabled) { background: var(--l8-key-hover); color: var(--l8-ink); }
+  [data-slot=button][data-variant=destructive] { color: var(--l8-danger); background: var(--l8-danger-surface); border-color: transparent; box-shadow: none; }
+  [data-slot=button][data-size=sm] { height: var(--l8-control-sm); padding-inline: 10px; font-size: var(--l8-type-xs); }
+  [data-slot=button][data-size=lg] { height: var(--l8-control-lg); padding-inline: var(--l8-space-4); font-size: var(--l8-type-md); }
   [data-slot=button]:is([data-size=icon], [data-size=icon-sm], [data-size=icon-xs], [data-size=icon-lg]) { width: var(--l8-control-md); height: var(--l8-control-md); padding: 0; border-radius: var(--l8-radius-sm); }
   [data-slot=button][data-size=icon-sm] { width: var(--l8-control-sm); height: var(--l8-control-sm); }
   [data-slot=button][data-size=icon-xs] { width: 22px; height: 22px; border-radius: var(--l8-radius-xs); }
   [data-slot=button][data-size=icon-lg] { width: var(--l8-control-lg); height: var(--l8-control-lg); }
-  :is([data-studio-control=button], [data-slot=button]):disabled { cursor: not-allowed; opacity: .4; box-shadow: none; }
-  :is([data-studio-control=button], [data-slot=button]) svg { flex-shrink: 0; }
+  [data-slot=button]:disabled { cursor: not-allowed; opacity: .4; box-shadow: none; }
+  [data-slot=button] svg { flex-shrink: 0; }
 
   [data-studio-control=field] {
     height: var(--l8-control-md);

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 "use client"
 
 import { Collapsible as CollapsiblePrimitive } from "radix-ui"
@@ -12,10 +13,10 @@ function CollapsibleTrigger({
   ...props
 }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleTrigger>) {
   return (
-    <CollapsiblePrimitive.CollapsibleTrigger
+    <Button asChild variant="ghost"><CollapsiblePrimitive.CollapsibleTrigger
       data-slot="collapsible-trigger"
       {...props}
-    />
+    /></Button>
   )
 }
 

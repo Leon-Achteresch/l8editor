@@ -1,8 +1,8 @@
-import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { MotionInput } from "@/components/interaction/MotionInput";
+import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { m } from "motion/react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { effectsQueryOptions } from "./lib/effects";
@@ -19,10 +19,10 @@ export function EffectsPanel({ context }: EffectsPanelProps) {
     {!context ? <p className="muted">Wähle zuerst eine Ebene.</p> : <>
       <MotionInput aria-label="Effekte suchen" placeholder="Effekt oder Kategorie suchen" value={filter} onChange={(event) => setFilter(event.target.value)} />
       {effects.isLoading && <p role="status">Effekte werden geladen …</p>}
-      {effects.isError && <p role="alert">{effects.error.message}<MotionButton onClick={() => { void effects.refetch(); }}>Erneut laden</MotionButton></p>}
+      {effects.isError && <p role="alert">{effects.error.message}<Button variant="secondary" onClick={() => { void effects.refetch(); }}>Erneut laden</Button></p>}
       {!effects.isLoading && !effects.isError && !visible.length && <p>Keine passenden Effekte.</p>}
       {visible.length > 0 && <StudioSelect aria-label="Effekt auswählen" value={selection?.id ?? ""} onValueChange={(value) => setSelected(value)} options={[({ value: "", label: <>Effekt auswählen</>, disabled: true }), ...visible.map((effect) => ({ value: effect.id, label: <>{effect.name} · {effect.category}</> }))]} />}
-      <MotionButton disabled={context.busy || !selection} onClick={() => { void context.execute("effect.apply", { comp: context.comp, layers: [context.layer], effect: selected }); }}>Effekt anwenden</MotionButton>
+      <Button variant="secondary" disabled={context.busy || !selection} onClick={() => { void context.execute("effect.apply", { comp: context.comp, layers: [context.layer], effect: selected }); }}>Effekt anwenden</Button>
     </>}
   </m.section>;
 }

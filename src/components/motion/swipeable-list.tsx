@@ -1,4 +1,6 @@
 "use client";
+
+import { IconButton } from "@/components/interaction/IconButton";
 // beui.dev/components/blocks/swipeable-list
 
 import { Ellipsis } from "lucide-react";
@@ -165,12 +167,10 @@ function SwipeActionButton({
   onAction: (action: SwipeAction, side: SwipeSide) => void;
   className?: string;
 }) {
-  return (
-    <button
+  return (<IconButton variant="ghost"
       type="button"
       disabled={action.disabled}
       tabIndex={focusable ? 0 : -1}
-      aria-label={typeof action.label === "string" ? action.label : undefined}
       onClick={() => onAction(action, side)}
       className={cn(
         "group flex h-full shrink-0 items-center justify-center outline-none",
@@ -179,7 +179,7 @@ function SwipeActionButton({
         className,
       )}
       style={{ width: actionWidth }}
-    >
+     title={typeof action.label === "string" ? action.label : "Action"} tooltip={typeof action.label === "string" ? action.label : "Action"} icon={<>
       <span
         className={cn(
           "grid h-9 w-9 place-items-center rounded-full transition-[background-color,color,transform] duration-150 group-hover:bg-background group-active:scale-95",
@@ -189,7 +189,7 @@ function SwipeActionButton({
         {action.icon}
       </span>
       <span className="sr-only">{action.label}</span>
-    </button>
+    </>} />
   );
 }
 
@@ -525,16 +525,9 @@ function SwipeableListRow({
         )}
       >
         {renderItem ? renderItem(item) : item.content ?? defaultContent}
-        {hasActions && !item.disabled ? (
-          // Only visible while focused from the keyboard; pointers swipe.
-          <button
+        {hasActions && !item.disabled ? (<IconButton variant="ghost"
             ref={toggleRef}
             type="button"
-            aria-label={
-              typeof item.title === "string"
-                ? `Actions for ${item.title}`
-                : "Show actions"
-            }
             aria-expanded={openSide !== null}
             aria-controls={railId}
             onClick={() =>
@@ -547,9 +540,17 @@ function SwipeableListRow({
               "sr-only grid place-items-center rounded-full bg-muted text-muted-foreground outline-none",
               "focus-visible:not-sr-only focus-visible:absolute focus-visible:right-3 focus-visible:top-1/2 focus-visible:h-8 focus-visible:w-8 focus-visible:-translate-y-1/2 focus-visible:ring-2 focus-visible:ring-ring",
             )}
-          >
+           title={
+              typeof item.title === "string"
+                ? `Actions for ${item.title}`
+                : "Show actions"
+            } tooltip={
+              typeof item.title === "string"
+                ? `Actions for ${item.title}`
+                : "Show actions"
+            } icon={<>
             <Ellipsis aria-hidden className="h-4 w-4" />
-          </button>
+          </>} />
         ) : null}
       </motion.div>
     </div>

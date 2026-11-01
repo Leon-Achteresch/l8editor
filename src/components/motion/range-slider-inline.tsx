@@ -1,4 +1,6 @@
 "use client";
+
+import { Button } from "@/components/ui/button";
 // beui.dev/components/motion/range-slider
 
 import {
@@ -321,7 +323,7 @@ export function InlineSlider({
         <motion.span className="absolute inset-y-0 w-1 rounded-full bg-current" style={{ opacity: stemOpacity }} />
         <motion.span className="absolute bottom-0 size-1 rounded-full bg-current" style={{ y: reduce ? 0 : capBottom }} />
       </motion.div>
-      <button
+      <Button variant="ghost"
         type="button"
         {...sliderProps}
         onKeyDown={(event) => {

@@ -1,5 +1,5 @@
 import { Aperture, Menu, Plus } from "lucide-react";
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import type { CompositionViewerProps } from "./types/composition-viewer";
 import { CompositionCanvas } from "./viewer/CompositionCanvas";
 
@@ -9,7 +9,7 @@ export function CompositionViewer({ comp, frame, busy, onCreate, onDemo, layers 
     {comp && execute ? <CompositionCanvas key={comp.id} comp={comp} frame={frame} busy={busy} layers={layers} selectedLayers={selectedLayers} time={time} execute={execute} playback={playback} /> : <div className="viewer" aria-busy={busy}>
       {frame ? <img src={frame} alt="Kompositionsvorschau" /> : comp ? <div className="empty-view"><Aperture size={28} strokeWidth={1.25} aria-hidden="true" /><strong>{busy ? "Vorschau wird vorbereitet …" : "Keine Vorschau verfügbar"}</strong><p>{busy ? "Einen Moment bitte." : "Ändere eine Eigenschaft oder navigiere zu einem anderen Frame."}</p></div> : <div className="empty-view">
         <strong>Keine Komposition geöffnet</strong>
-        <div className="empty-view-actions"><MotionButton variant="primary" disabled={busy} onClick={onCreate}><Plus size={14} aria-hidden="true" />Neue Komposition</MotionButton><MotionButton variant="ghost" disabled={busy} onClick={onDemo}>Demo entdecken</MotionButton></div>
+        <div className="empty-view-actions"><Button variant="default" disabled={busy} onClick={onCreate}><Plus size={14} aria-hidden="true" />Neue Komposition</Button><Button variant="ghost" disabled={busy} onClick={onDemo}>Demo entdecken</Button></div>
       </div>}
     </div>}
   </>;

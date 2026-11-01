@@ -13,7 +13,7 @@ import type { ShortcutBinding } from "./types/shortcuts";
 import type { InspectorTab } from "./types/inspector";
 import { AnimatePresence, m } from "motion/react";
 import { AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation";
 import { Inspector } from "./inspector";
@@ -83,7 +83,7 @@ export function Editor() {
       <section className="composition-panel">
         <CompositionViewer comp={comp ?? null} frame={frame} busy={busy} playback={surface} onCreate={create} onDemo={demo}
           layers={snapshot?.viewer ?? []} selectedLayers={snapshot?.project.selectedLayers ?? []} time={snapshot?.project.time ?? 0} execute={execute} />
-        <div className="transport"><span className="transport-label">Frame</span><IconButton icon={playing ? <Square size={13} /> : <Play size={13} />} title={playing ? "Vorschau stoppen" : "Vorschau starten"} tooltip="Leertaste: Wiedergabe starten / stoppen" disabled={!active || (busy && !playing)} onClick={() => togglePlayback()} /><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.previousFrame")}><ChevronLeft size={13} aria-hidden="true" />Zurück</MotionButton><PlaybackTime time={snapshot?.project.time ?? 0} clock={clock} /><MotionButton size="small" variant="ghost" disabled={busy || !active} onClick={() => action("time.nextFrame")}>Weiter<ChevronRight size={13} aria-hidden="true" /></MotionButton><span className="preview-quality">RAM-Vorschau</span></div>
+        <div className="transport"><span className="transport-label">Frame</span><IconButton icon={playing ? <Square size={13} /> : <Play size={13} />} title={playing ? "Vorschau stoppen" : "Vorschau starten"} tooltip="Leertaste: Wiedergabe starten / stoppen" disabled={!active || (busy && !playing)} onClick={() => togglePlayback()} /><Button size="sm" variant="ghost" disabled={busy || !active} onClick={() => action("time.previousFrame")}><ChevronLeft size={13} aria-hidden="true" />Zurück</Button><PlaybackTime time={snapshot?.project.time ?? 0} clock={clock} /><Button size="sm" variant="ghost" disabled={busy || !active} onClick={() => action("time.nextFrame")}>Weiter<ChevronRight size={13} aria-hidden="true" /></Button><span className="preview-quality">RAM-Vorschau</span></div>
       </section>
       <aside className="editor-inspector-column"><PreviewPanel comp={comp ?? null} time={snapshot?.project.time ?? 0} busy={busy} playing={playing} surface={surface} execute={execute} onPlayback={togglePlayback} />
         <Inspector tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)} context={propertyContext} name={selectedLayer?.name} expanded={Boolean(propertyFilter)} tab={inspectorTab} onTabChange={setInspectorTab} />

@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Blend, Diamond, Search, ZoomIn, ZoomOut } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import { usePreviewTime } from "../playback/hooks/use-preview-time";
 import { timelineTimecode } from "../lib/timeline-timecode";
 import { TimelineLayerRow } from "./TimelineLayerRow";
@@ -59,10 +59,10 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, ex
         <div className="layer-playhead-area" aria-hidden="true"><i style={{ left: `${position / duration * 100}%` }} /></div>
       </div>
     </div>
-    <footer className="layer-timeline-footer"><MotionButton size="small" variant="ghost" onClick={() => setModes(!modes)}>Schalter / Modi</MotionButton>
+    <footer className="layer-timeline-footer"><Button size="sm" variant="ghost" onClick={() => setModes(!modes)}>Schalter / Modi</Button>
       <span>{layers.length} Ebenen</span><span className="layer-footer-spacer" />
-      <MotionButton size="small" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "begin" }); }}>Anfang setzen</MotionButton>
-      <MotionButton size="small" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "end" }); }}>Ende setzen</MotionButton>
+      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "begin" }); }}>Anfang setzen</Button>
+      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "end" }); }}>Ende setzen</Button>
       <div className="layer-timeline-zoom"><IconButton icon={<ZoomOut size={12} />} title="Timeline verkleinern" tooltip="Mehr Zeit in der Timeline anzeigen" disabled={zoom === 1} onClick={() => setZoom(Math.max(1, zoom - 1))} />
         <input aria-label="Timeline-Zoom" type="range" min={1} max={8} step={1} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
         <IconButton icon={<ZoomIn size={12} />} title="Timeline vergrößern" tooltip="Einzelne Frames genauer bearbeiten" disabled={zoom === 8} onClick={() => setZoom(Math.min(8, zoom + 1))} /></div>

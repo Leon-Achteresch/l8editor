@@ -1,8 +1,9 @@
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/interaction/IconButton";
 import * as React from "react"
 import { cn } from "cn"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
-import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
@@ -12,13 +13,13 @@ function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
 function SheetTrigger({
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
+  return <Button asChild variant="ghost"><SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} /></Button>
 }
 
 function SheetClose({
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Close>) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
+  return <Button asChild variant="ghost"><SheetPrimitive.Close data-slot="sheet-close" {...props} /></Button>
 }
 
 function SheetPortal({
@@ -68,15 +69,11 @@ function SheetContent({
         {children}
         {showCloseButton && (
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
-            <Button
+            <IconButton
               variant="ghost"
               className="absolute top-3 right-3"
               size="icon-sm"
-            >
-              <XIcon
-              />
-              <span className="sr-only">Close</span>
-            </Button>
+             title="Close" tooltip="Close" icon={<XIcon />} />
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Content>

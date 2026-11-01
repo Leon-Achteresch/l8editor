@@ -1,8 +1,12 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import React, { useState, useRef, useEffect, useId } from "react";
 import { motion, AnimatePresence, LayoutGroup, Transition } from "motion/react";
 import { cn } from "@/lib/utils";
+
+const AnimatedButton = motion.create(Button);
 
 export interface MenuItemOption {
   id: string;
@@ -637,9 +641,10 @@ export function FloatingDockMenu({
                                 {solidIcons.arrowRight}
                               </div>
                             ) : (
-                              <button
+                              <Button variant="ghost"
                                 type="button"
                                 role="switch"
+                                aria-label={item.label}
                                 aria-checked={isChecked}
                                 onClick={(e) => {
                                   e.stopPropagation();
@@ -664,7 +669,7 @@ export function FloatingDockMenu({
                                       : "bg-white dark:bg-neutral-400",
                                   )}
                                 />
-                              </button>
+                              </Button>
                             )}
                           </motion.div>
                         );
@@ -687,7 +692,7 @@ export function FloatingDockMenu({
               const showLabel = isAnyActive ? isActive : true;
 
               return (
-                <motion.button
+                <AnimatedButton variant="ghost"
                   layout
                   key={tab.id}
                   type="button"
@@ -753,7 +758,7 @@ export function FloatingDockMenu({
                       )}
                     </AnimatePresence>
                   </div>
-                </motion.button>
+                </AnimatedButton>
               );
             })}
           </motion.div>

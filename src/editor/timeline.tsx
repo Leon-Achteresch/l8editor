@@ -1,11 +1,11 @@
+import { MotionInput } from "@/components/interaction/MotionInput";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { timelineTimecode } from "./lib/timeline-timecode";
 import "./timeline.css";
-import { MotionInput } from "@/components/interaction/MotionInput";
 import { m } from "motion/react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import { TimelineTrack } from "./TimelineTrack";
 import { TimelineClipSettings } from "./TimelineClipSettings";
 import { timelineTrackLabel } from "./lib/timeline-tracks";
@@ -27,12 +27,12 @@ export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute
   const selected = comp?.layers.find((clip) => selectedLayers.includes(clip.id));
   return <m.section {...reveal} className="timeline" aria-label="Timeline"><div className="timeline-heading"><h2>{comp?.name ?? "Timeline"}<span>{comp?.layers.length ?? 0} Ebenen</span></h2><output aria-label="Timeline-Zeit">{timelineTimecode(position, frameRate)}</output>
       <div className="timeline-zoom"><IconButton icon={<ZoomOut size={14} />} title="Timeline verkleinern" tooltip="Timeline verkleinern" disabled={zoom === 1} onClick={() => setZoom(Math.max(1, zoom - 1))} />
-        <label><span className="sr-only">Timeline-Zoom</span><input aria-label="Timeline-Zoom" type="range" min={1} max={8} step={1} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
+        <label><span className="sr-only">Timeline-Zoom</span><MotionInput aria-label="Timeline-Zoom" type="range" min={1} max={8} step={1} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
         <IconButton icon={<ZoomIn size={14} />} title="Timeline vergrößern" tooltip="Timeline vergrößern" disabled={zoom === 8} onClick={() => setZoom(Math.min(8, zoom + 1))} /></div></div>
     <div className="timeline-track-actions">
-      <MotionButton size="small" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}>+ Videospur</MotionButton>
-      <MotionButton size="small" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}>+ Audiospur</MotionButton>
-      <MotionButton size="small" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("layer.newText", { text: "Text", size: 80 }); }}>+ Text</MotionButton>
+      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}>+ Videospur</Button>
+      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}>+ Audiospur</Button>
+      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("layer.newText", { text: "Text", size: 80 }); }}>+ Text</Button>
     </div>
     <div className="timeline-scroll"><div className="timeline-content" style={{ width: `${zoom * 100}%` }}>
     <label className="timeline-scrubber"><span className="sr-only">Zeitposition</span><MotionInput aria-label="Zeitposition" type="range" min={0} max={maxTime} step={1 / (comp?.frameRate || 30)} disabled={busy || !comp} value={position}

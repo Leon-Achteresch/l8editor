@@ -1,8 +1,8 @@
+import { IconButton } from "@/components/interaction/IconButton";
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
-import { Button } from "@/components/ui/button"
 import { CheckIcon, CopyIcon } from "lucide-react"
 
 const codeBlockVariants = cva(
@@ -89,7 +89,7 @@ function CodeBlockCopyButton({
   className,
   onClick,
   ...props
-}: React.ComponentProps<typeof Button> & { value: string }) {
+}: Omit<React.ComponentProps<typeof IconButton>, "icon" | "title" | "tooltip"> & { value: string }) {
   const [copied, setCopied] = React.useState(false)
 
   React.useEffect(() => {
@@ -103,12 +103,11 @@ function CodeBlockCopyButton({
 
   return (
     <>
-      <Button
+      <IconButton
         data-slot="code-block-copy-button"
         data-copied={copied || undefined}
         variant={variant}
         size={size}
-        aria-label={copied ? "Copied" : "Copy"}
         className={cn(className)}
         onClick={(event) => {
           onClick?.(event)
@@ -118,7 +117,7 @@ function CodeBlockCopyButton({
             .catch(() => {})
         }}
         {...props}
-      >
+       title={copied ? "Copied" : "Copy"} tooltip={copied ? "Copied" : "Copy"} icon={<>
         {copied ? (
           <CheckIcon
           />
@@ -126,7 +125,7 @@ function CodeBlockCopyButton({
           <CopyIcon
           />
         )}
-      </Button>
+      </>} />
       <span aria-live="polite" className="sr-only">
         {copied ? "Copied" : ""}
       </span>

@@ -1,7 +1,7 @@
+import { MotionInput } from "@/components/interaction/MotionInput";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
-import { MotionInput } from "@/components/interaction/MotionInput";
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import { usePropertyDraft } from "./hooks/use-property-draft";
 import { NumericVector } from "./numeric-vector";
 import { KeyframeStrip } from "./keyframe-strip";
@@ -20,8 +20,8 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
           : <MotionInput type={property.type === "scalar" || property.type === "enum" ? "number" : "text"} step="any" aria-label={property.name} disabled={context.busy} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />}
       </div>
       <div className="property-actions">
-        <MotionButton type="submit" disabled={context.busy}>Übernehmen</MotionButton>
-        <MotionButton type="button" disabled={context.busy} aria-label={`${property.name} Keyframe setzen`} onClick={() => { void save(true); }}>{hasKey ? "◆ Aktualisieren" : "◇ Keyframe"}</MotionButton>
+        <Button variant="secondary" type="submit" disabled={context.busy}>Übernehmen</Button>
+        <Button variant="secondary" type="button" disabled={context.busy} aria-label={`${property.name} Keyframe setzen`} onClick={() => { void save(true); }}>{hasKey ? "◆ Aktualisieren" : "◇ Keyframe"}</Button>
       </div>
     </form>
     {error && <p role="alert">{error}</p>}

@@ -1,8 +1,12 @@
 "use client";
 
+import { IconButton } from "@/components/interaction/IconButton";
+
 import React, { useState, useId, useRef } from "react";
 import { motion, useMotionValue, useSpring } from "motion/react";
 import { cn } from "@/lib/utils";
+
+const AnimatedIconButton = motion.create(IconButton);
 
 export interface RadialGooeyMenuItem {
   id?: string;
@@ -137,8 +141,7 @@ export function RadialGooeyMenu({
           const targetX = Math.cos(rad) * radius;
           const targetY = Math.sin(rad) * radius;
 
-          return (
-            <motion.button
+          return (<AnimatedIconButton variant="ghost"
               key={item.id || item.name || index}
               initial={false}
               animate={{
@@ -156,27 +159,25 @@ export function RadialGooeyMenu({
                 if (item.onClick) item.onClick();
                 if (onItemSelect) onItemSelect(item, index);
               }}
-              aria-label={item.name}
               className={cn(
                 "absolute flex size-14 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-600 shadow-md transition-colors hover:text-neutral-950 focus:outline-none dark:bg-neutral-800 dark:text-neutral-400 dark:hover:text-white",
                 itemClassName,
               )}
-            >
+             title={item.name} tooltip={item.name} icon={<>
               {item.icon}
-            </motion.button>
+            </>} />
           );
         })}
 
         {/* Center Button */}
-        <motion.button
+        <AnimatedIconButton variant="ghost"
           onClick={toggleMenu}
           style={{ x: springX, y: springY }}
-          aria-label="Toggle menu"
           className={cn(
             "relative z-10 flex size-16 cursor-pointer items-center justify-center rounded-full bg-white text-neutral-600 shadow-md transition-colors hover:text-neutral-950 focus:outline-none dark:bg-neutral-800 dark:text-neutral-400 dark:hover:text-white",
             buttonClassName,
           )}
-        >
+         title="Toggle menu" tooltip="Toggle menu" icon={<>
           <motion.div
             initial={false}
             animate={{ rotate: isOpen ? 180 : 0 }}
@@ -216,7 +217,7 @@ export function RadialGooeyMenu({
               </svg>
             )}
           </motion.div>
-        </motion.button>
+        </>} />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { useId, useRef, useState } from "react";
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import { PlaybackCanvas } from "../playback/PlaybackCanvas";
 import { CanvasToolbar } from "./CanvasToolbar";
 import { CanvasToolMenu } from "./CanvasToolMenu";
@@ -55,7 +55,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     </div>
     <div className="canvas-context">
       <StudioSelect aria-label="Ebene in der Vorschau auswählen" value={selectedLayers.length === 1 ? selectedLayers[0] : ""} disabled={busy || !comp.layers.length} onValueChange={(value) => { void execute("layer.select", { comp: comp.id, layers: value ? [Number(value)] : [] }); }} options={[({ value: "", label: <>{selectedLayers.length > 1 ? `${selectedLayers.length} Ebenen` : "Ebene auswählen"}</> }), ...comp.layers.map((layer) => ({ value: layer.id, label: <>{layer.name}</> }))]} />
-      {selected.length === 1 && selected[0].isText && !selected[0].locked && <MotionButton size="small" variant="ghost" disabled={busy} onClick={interaction.openText}>Text bearbeiten</MotionButton>}
+      {selected.length === 1 && selected[0].isText && !selected[0].locked && <Button size="sm" variant="ghost" disabled={busy} onClick={interaction.openText}>Text bearbeiten</Button>}
       <span id={hintId}>{hint}</span>
     </div>
   </>;

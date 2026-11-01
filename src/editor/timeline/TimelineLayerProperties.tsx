@@ -1,4 +1,4 @@
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import { useTimelineProperties } from "./hooks/use-timeline-properties";
 import { filterProperties } from "../lib/filter-properties";
 import { TimelinePropertyGroup } from "./TimelinePropertyGroup";
@@ -7,7 +7,7 @@ import type { TimelinePropertiesProps } from "./types/row";
 export function TimelineLayerProperties(props: TimelinePropertiesProps) {
   const properties = useTimelineProperties(props);
   if (!properties.data) return <div className="layer-properties-status" role={properties.isError ? "alert" : "status"}>
-    {properties.isError ? <>{properties.error?.message}<MotionButton size="small" onClick={() => { void properties.refetch(); }}>Erneut laden</MotionButton></> : "Eigenschaften werden geladen …"}
+    {properties.isError ? <>{properties.error?.message}<Button variant="secondary" size="sm" onClick={() => { void properties.refetch(); }}>Erneut laden</Button></> : "Eigenschaften werden geladen …"}
   </div>;
   const tree = filterProperties(properties.data, props.filter ?? "");
   return <TimelinePropertyGroup key={props.filter} nodes={tree?.children ?? []} depth={0} expanded={Boolean(props.filter)} context={{

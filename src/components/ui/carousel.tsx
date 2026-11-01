@@ -1,10 +1,10 @@
+import { IconButton } from "@/components/interaction/IconButton";
 import * as React from "react"
 import { cn } from "cn"
 import useEmblaCarousel, {
   type UseEmblaCarouselType,
 } from "embla-carousel-react"
 
-import { Button } from "@/components/ui/button"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
 type CarouselApi = UseEmblaCarouselType[1]
@@ -174,11 +174,11 @@ function CarouselPrevious({
   variant = "outline",
   size = "icon-sm",
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: Omit<React.ComponentProps<typeof IconButton>, "icon" | "title" | "tooltip">) {
   const { orientation, scrollPrev, canScrollPrev } = useCarousel()
 
   return (
-    <Button
+    <IconButton
       data-slot="carousel-previous"
       variant={variant}
       size={size}
@@ -192,10 +192,7 @@ function CarouselPrevious({
       disabled={!canScrollPrev}
       onClick={scrollPrev}
       {...props}
-    >
-      <ChevronLeftIcon />
-      <span className="sr-only">Previous slide</span>
-    </Button>
+     title="Previous slide" tooltip="Previous slide" icon={<ChevronLeftIcon />} />
   )
 }
 
@@ -204,11 +201,11 @@ function CarouselNext({
   variant = "outline",
   size = "icon-sm",
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: Omit<React.ComponentProps<typeof IconButton>, "icon" | "title" | "tooltip">) {
   const { orientation, scrollNext, canScrollNext } = useCarousel()
 
   return (
-    <Button
+    <IconButton
       data-slot="carousel-next"
       variant={variant}
       size={size}
@@ -222,10 +219,7 @@ function CarouselNext({
       disabled={!canScrollNext}
       onClick={scrollNext}
       {...props}
-    >
-      <ChevronRightIcon />
-      <span className="sr-only">Next slide</span>
-    </Button>
+     title="Next slide" tooltip="Next slide" icon={<ChevronRightIcon />} />
   )
 }
 

@@ -1,10 +1,16 @@
 "use client";
 
+import { IconButton } from "@/components/interaction/IconButton";
+import { Button } from "@/components/ui/button";
+
 import { AnimatePresence, type HTMLMotionProps, motion, useReducedMotion, type Variants } from "motion/react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useState } from "react";
 import { EASE_OUT, SPRING_LAYOUT, SPRING_PRESS, SPRING_SWAP } from "@/lib/ease";
 import { cn } from "@/lib/utils";
+
+const AnimatedButton = motion.create(Button);
+const AnimatedIconButton = motion.create(IconButton);
 
 export type ActionSwapItem = {
   id: string;
@@ -146,20 +152,6 @@ const ICON_VARIANTS: Record<CoreAnimation, Variants> = {
       transition: ROLL_EXIT_TRANSITION,
     },
   },
-};
-
-const VARIANT_CLASS: Record<ActionSwapButtonVariant, string> = {
-  primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-  secondary: "border border-border bg-card text-foreground hover:border-border",
-  outline: "border border-border bg-transparent text-foreground hover:bg-muted/60",
-  ghost: "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-};
-
-const SIZE_CLASS: Record<ActionSwapButtonSize, string> = {
-  sm: "h-8 gap-1.5 rounded-full px-3 text-xs",
-  md: "h-10 gap-2 rounded-full px-4 text-sm",
-  lg: "h-12 gap-2.5 rounded-full px-5 text-base",
-  icon: "h-10 w-10 rounded-full",
 };
 
 export function ActionSwapText({
@@ -315,61 +307,41 @@ export function ActionSwapButton({
   const accessibleLabel = activeItem.ariaLabel ?? (iconOnly && typeof activeItem.label === "string" ? activeItem.label : undefined);
   const layoutTransition = reduce ? { duration: 0 } : SPRING_LAYOUT;
 
-  return (
-    <motion.button
-      type="button"
-      disabled={disabled}
-      // A label of a different length resizes the button: glide the width on
-      // the soft layout spring, and only when the value changes, so unrelated
-      // page reflow never animates the button.
-      layout
-      layoutDependency={activeItem.id}
-      whileTap={reduce || disabled ? undefined : { scale: 0.97 }}
-      transition={{ ...SPRING_PRESS, layout: layoutTransition }}
-      // Layout animations only correct a radius set inline.
-      style={{ borderRadius: 9999, ...style }}
-      className={cn(
-        "inline-flex items-center justify-center overflow-hidden font-medium transition-colors",
-        "disabled:pointer-events-none disabled:opacity-50",
-        VARIANT_CLASS[variant],
-        SIZE_CLASS[size],
-        className,
-      )}
-      aria-label={accessibleLabel}
-      onClick={(event) => {
-        onClick?.(event);
-        if (event.defaultPrevented || disabled || !cycle || !nextItem) return;
-        if (value === undefined) setInternalValue(nextItem.id);
-        onValueChange?.(nextItem.id, nextItem);
-      }}
-      {...rest}
-    >
-      {/* Position-only layout keeps the contents from stretching with the
-          button while its width glides. */}
-      {hasIcon ? (
-        <motion.span
-          layout="position"
-          layoutDependency={activeItem.id}
-          transition={layoutTransition}
-          className="inline-flex shrink-0"
-        >
-          <ActionSwapIcon value={activeItem.id} animation={animation} className="h-4 w-4">
-            {activeItem.icon ?? null}
-          </ActionSwapIcon>
-        </motion.span>
-      ) : null}
-      {!iconOnly ? (
-        <motion.span
-          layout="position"
-          layoutDependency={activeItem.id}
-          transition={layoutTransition}
-          className="inline-flex min-w-0 max-w-full"
-        >
-          <ActionSwapText value={activeItem.id} animation={animation}>
-            {activeItem.label}
-          </ActionSwapText>
-        </motion.span>
-      ) : null}
-    </motion.button>
-  );
+  const buttonProps = {
+    ...rest,
+    disabled,
+    layout: true,
+    layoutDependency: activeItem.id,
+    whileTap: reduce || disabled ? undefined : { scale: 0.97 },
+    transition: { ...SPRING_PRESS, layout: layoutTransition },
+    style: { borderRadius: 9999, ...style },
+    className: cn("overflow-hidden", className),
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      onClick?.(event);
+      if (event.defaultPrevented || disabled || !cycle || !nextItem) return;
+      if (value === undefined) setInternalValue(nextItem.id);
+      onValueChange?.(nextItem.id, nextItem);
+    },
+  };
+  const icon = <motion.span layout="position" layoutDependency={activeItem.id}
+    transition={layoutTransition} className="inline-flex shrink-0">
+    <ActionSwapIcon value={activeItem.id} animation={animation} className="h-4 w-4">
+      {activeItem.icon ?? null}
+    </ActionSwapIcon>
+  </motion.span>;
+  const buttonVariant = variant === "primary" ? "default" : variant;
+
+  if (iconOnly) {
+    const title = accessibleLabel ?? "Action";
+    return <AnimatedIconButton {...buttonProps} variant={buttonVariant} title={title} tooltip={title} icon={icon} />;
+  }
+
+  return <AnimatedButton {...buttonProps} type="button" variant={buttonVariant}
+    size={size === "md" ? "default" : size} aria-label={accessibleLabel}>
+    {hasIcon && icon}
+    <motion.span layout="position" layoutDependency={activeItem.id}
+      transition={layoutTransition} className="inline-flex min-w-0 max-w-full">
+      <ActionSwapText value={activeItem.id} animation={animation}>{activeItem.label}</ActionSwapText>
+    </motion.span>
+  </AnimatedButton>;
 }

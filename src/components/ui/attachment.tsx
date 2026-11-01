@@ -1,7 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
-import { Slot } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 
@@ -166,10 +165,12 @@ function AttachmentTrigger({
 }: React.ComponentProps<"button"> & {
   asChild?: boolean
 }) {
-  const Comp = asChild ? Slot.Root : "button"
+  const Comp = Button
 
   return (
     <Comp
+      asChild={asChild}
+      variant="ghost"
       data-slot="attachment-trigger"
       type={asChild ? undefined : (type ?? "button")}
       className={cn("absolute inset-0 z-10 outline-none", className)}

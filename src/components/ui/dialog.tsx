@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/interaction/IconButton";
+
 import * as React from "react"
 import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -16,7 +18,7 @@ function Dialog({
 function DialogTrigger({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
+  return <Button asChild variant="ghost"><DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} /></Button>
 }
 
 function DialogPortal({
@@ -28,7 +30,7 @@ function DialogPortal({
 function DialogClose({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
+  return <Button asChild variant="ghost"><DialogPrimitive.Close data-slot="dialog-close" {...props} /></Button>
 }
 
 function DialogOverlay({
@@ -69,15 +71,11 @@ function DialogContent({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button
+            <IconButton
               variant="ghost"
               className="absolute top-2 right-2"
               size="icon-sm"
-            >
-              <XIcon
-              />
-              <span className="sr-only">Close</span>
-            </Button>
+             title="Close" tooltip="Close" icon={<XIcon />} />
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>

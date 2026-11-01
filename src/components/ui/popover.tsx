@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 "use client"
 
 import * as React from "react"
@@ -13,7 +14,7 @@ function Popover({
 function PopoverTrigger({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+  return <Button asChild variant="ghost"><PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} /></Button>
 }
 
 function PopoverContent({

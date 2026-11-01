@@ -59,6 +59,10 @@ anpassen; keine ungefragten umfassenden Refactorings.
 
 ## Design und UI-Texte
 
+- Alle Buttons über `src/components/ui/button.tsx` rendern; reine Icon-Aktionen
+  über `src/components/interaction/IconButton.tsx`. Keine direkten `<button>`,
+  Motion-Buttons oder parallelen Button-Basiskomponenten außerhalb von `ui/button`.
+
 - Niemals NativeSelect, native `<select>`-Felder oder Wrapper darum verwenden.
   Bestehende Vorkommen immer ersetzen. Für Auswahllisten die gemeinsame
   `StudioSelect`-Komponente auf Basis von `src/components/ui/select.tsx` nutzen.

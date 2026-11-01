@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { AuthShell } from "./auth-shell";
@@ -17,7 +18,7 @@ it("preserves loading and error content inside the focused account region", () =
   const { rerender } = render(<AuthShell><p role="status">Connecting your account…</p></AuthShell>);
   expect(screen.getByRole("status").textContent).toBe("Connecting your account…");
 
-  rerender(<AuthShell><section role="alert"><h2>Let’s reconnect.</h2><button>Sign out</button></section></AuthShell>);
+  rerender(<AuthShell><section role="alert"><h2>Let’s reconnect.</h2><Button variant="ghost">Sign out</Button></section></AuthShell>);
   const account = screen.getByRole("region", { name: "Your studio account" });
   expect(within(account).getByRole("alert")).toBeTruthy();
   expect(within(account).getByRole("button", { name: "Sign out" })).toBeTruthy();

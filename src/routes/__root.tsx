@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import {
   createRootRouteWithContext,
   Link,
@@ -25,13 +26,13 @@ function RouteError({ reset }: ErrorComponentProps) {
   return (
     <section className="container" role="alert">
       <h1>Something went wrong</h1>
-      <button
+      <Button variant="ghost"
         onClick={() => {
           void router.invalidate().then(reset);
         }}
       >
         Try again
-      </button>
+      </Button>
     </section>
   );
 }

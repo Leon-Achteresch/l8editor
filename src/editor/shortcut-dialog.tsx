@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { MotionButton } from "@/components/interaction/MotionButton";
 import { MotionInput } from "@/components/interaction/MotionInput";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
 import { parseParams } from "./lib/engine";
 import type { ShortcutDialogProps } from "./types/shortcut-dialog";
@@ -28,7 +28,7 @@ export function ShortcutDialog({ binding, busy, execute, onClose }: ShortcutDial
         {simple ? <MotionInput autoFocus required value={value} onChange={(event) => setValue(event.target.value)} /> : <MotionTextarea autoFocus rows={5} value={value} placeholder="{}" onChange={(event) => setValue(event.target.value)} />}
       </label>
       {error && <p role="alert">{error}</p>}
-      <div className="button-row"><MotionButton type="button" onClick={onClose}>Abbrechen</MotionButton><MotionButton type="submit" variant="primary" disabled={busy}>Ausführen</MotionButton></div>
+      <div className="button-row"><Button variant="secondary" type="button" onClick={onClose}>Abbrechen</Button><Button type="submit" variant="default" disabled={busy}>Ausführen</Button></div>
     </form>
   </dialog>;
 }

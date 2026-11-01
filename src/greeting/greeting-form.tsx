@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { formatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
 import { useDebouncer } from "@tanstack/react-pacer";
 import { useQuery } from "@tanstack/react-query";
@@ -61,9 +62,9 @@ export function GreetingForm() {
             aria-invalid={validationError !== null}
             aria-describedby={validationError ? "greet-error" : undefined}
           />
-          <button type="submit" disabled={greeting.isFetching}>
+          <Button variant="ghost" type="submit" disabled={greeting.isFetching}>
             {greeting.isFetching ? "Greeting…" : "Greet"}
-          </button>
+          </Button>
         </div>
       </form>
       {validationError && <p id="greet-error" role="alert">{validationError}</p>}

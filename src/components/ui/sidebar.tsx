@@ -1,5 +1,7 @@
 "use client"
 
+import { IconButton } from "@/components/interaction/IconButton";
+
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
@@ -254,11 +256,11 @@ function SidebarTrigger({
   className,
   onClick,
   ...props
-}: React.ComponentProps<typeof Button>) {
+}: Omit<React.ComponentProps<typeof IconButton>, "icon" | "title" | "tooltip">) {
   const { toggleSidebar } = useSidebar()
 
   return (
-    <Button
+    <IconButton
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       variant="ghost"
@@ -269,10 +271,7 @@ function SidebarTrigger({
         toggleSidebar()
       }}
       {...props}
-    >
-      <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
-    </Button>
+     title="Toggle Sidebar" tooltip="Toggle Sidebar" icon={<PanelLeftIcon />} />
   )
 }
 
@@ -280,7 +279,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   const { toggleSidebar } = useSidebar()
 
   return (
-    <button
+    <Button variant="ghost"
       data-sidebar="rail"
       data-slot="sidebar-rail"
       aria-label="Toggle Sidebar"
@@ -414,10 +413,12 @@ function SidebarGroupAction({
   asChild = false,
   ...props
 }: React.ComponentProps<"button"> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "button"
+  const Comp = Button
 
   return (
     <Comp
+      asChild={asChild}
+      variant="ghost"
       data-slot="sidebar-group-action"
       data-sidebar="group-action"
       className={cn(
@@ -500,11 +501,13 @@ function SidebarMenuButton({
   isActive?: boolean
   tooltip?: string | React.ComponentProps<typeof TooltipContent>
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const Comp = asChild ? Slot.Root : "button"
+  const Comp = Button
   const { isMobile, state } = useSidebar()
 
   const button = (
     <Comp
+      asChild={asChild}
+      variant="ghost"
       data-slot="sidebar-menu-button"
       data-sidebar="menu-button"
       data-size={size}
@@ -546,10 +549,12 @@ function SidebarMenuAction({
   asChild?: boolean
   showOnHover?: boolean
 }) {
-  const Comp = asChild ? Slot.Root : "button"
+  const Comp = Button
 
   return (
     <Comp
+      asChild={asChild}
+      variant="ghost"
       data-slot="sidebar-menu-action"
       data-sidebar="menu-action"
       className={cn(

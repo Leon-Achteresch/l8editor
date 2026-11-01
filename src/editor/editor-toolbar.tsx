@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { AppHeaderSlotContext } from "@/features/shell/lib/app-header-slot";
 import { Keyboard, ArrowUpRight, ChevronRight, Plus, Redo2, Undo2 } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
-import { MotionButton } from "@/components/interaction/MotionButton";
+import { Button } from "@/components/ui/button";
 import type { EditorToolbarProps } from "./types/editor-toolbar";
 
 export function EditorToolbar({ name, busy, active, canUndo, canRedo, onCreate, onDemo, onUndo, onRedo, onShortcuts, onExport }: EditorToolbarProps) {
@@ -16,9 +16,9 @@ export function EditorToolbar({ name, busy, active, canUndo, canRedo, onCreate, 
         <IconButton icon={<Undo2 size={15} />} title="Rückgängig" tooltip="Letzte Änderung rückgängig machen" disabled={busy || !canUndo} onClick={onUndo} />
         <IconButton icon={<Redo2 size={15} />} title="Wiederholen" tooltip="Letzte Änderung wiederholen" disabled={busy || !canRedo} onClick={onRedo} />
       </div>
-      <MotionButton variant="ghost" disabled={busy} onClick={onDemo}>Demo öffnen</MotionButton>
-      <MotionButton disabled={busy} onClick={onCreate}><Plus size={14} aria-hidden="true" />Komposition</MotionButton>
-      <MotionButton variant="primary" disabled={busy || !active} onClick={onExport}>Export<ArrowUpRight size={14} aria-hidden="true" /></MotionButton>
+      <Button variant="ghost" disabled={busy} onClick={onDemo}>Demo öffnen</Button>
+      <Button variant="secondary" disabled={busy} onClick={onCreate}><Plus size={14} aria-hidden="true" />Komposition</Button>
+      <Button variant="default" disabled={busy || !active} onClick={onExport}>Export<ArrowUpRight size={14} aria-hidden="true" /></Button>
     </div>
   </div>;
   return headerSlot ? createPortal(toolbar, headerSlot) : toolbar;
