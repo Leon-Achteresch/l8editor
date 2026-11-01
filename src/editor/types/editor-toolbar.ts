@@ -1,3 +1,5 @@
+import type { ExecuteCommand } from "./properties";
+
 export interface EditorToolbarProps {
   name: string;
   busy: boolean;
@@ -10,4 +12,5 @@ export interface EditorToolbarProps {
   onRedo: () => void;
   onShortcuts?: () => void;
   onExport: () => void;
+  execute?: ExecuteCommand;
 }

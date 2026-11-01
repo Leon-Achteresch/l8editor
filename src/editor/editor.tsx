@@ -80,6 +80,7 @@ export function Editor() {
         onUndo={() => action("edit.undo")}
         onRedo={() => action("edit.redo")}
         onExport={openExport}
+        execute={execute}
       />
       {comp && <ExportDialog key={comp.id} open={exportOpen} onOpenChange={setExportOpen}
         engineError={error} project={snapshot?.project ?? null} comp={comp} busy={busy} execute={execute} />}
