@@ -43,10 +43,9 @@ it("keeps categories and actions immediately usable with reduced motion", async 
     ),
   );
   const action = screen.getByRole("button", { name: "Rückgängig" });
-  expect(action.closest(".l8-command-panel-motion")?.getAttribute("style")).toContain("opacity: 1");
-  expect(action.closest(".l8-command-panel-motion")?.getAttribute("style")).not.toContain(
-    "translate",
-  );
+  const panel = action.closest("[data-slot=tabs-content]");
+  expect(panel?.getAttribute("style")).toContain("opacity: 1");
+  expect(panel?.getAttribute("style")).not.toContain("translate");
   await user.click(action);
-  expect(execute).toHaveBeenCalledOnce();
+  await waitFor(() => expect(execute).toHaveBeenCalledOnce());
 });

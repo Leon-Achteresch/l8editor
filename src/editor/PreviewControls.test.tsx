@@ -1,6 +1,6 @@
 import { createRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { PreviewControls } from "./PreviewControls";
@@ -31,5 +31,5 @@ it("keeps navigation on the preview and opens its settings on demand", async () 
   await user.click(screen.getByRole("option", { name: "Halb" }));
   expect(execute).toHaveBeenCalledWith("playback.settings.set", { shortcut: "spacebar", resolution: "half" });
   await user.keyboard("{Escape}");
-  expect(screen.queryByRole("dialog", { name: "Vorschauoptionen" })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Vorschauoptionen" })).toBeNull());
 });

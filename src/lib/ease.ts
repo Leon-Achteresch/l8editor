@@ -51,3 +51,11 @@ export const SPRING_GLIDE = {
   damping: 50,
   mass: 0.5,
 } as const;
+
+export const EASE_SMOOTH_OUT = [0.22, 1, 0.36, 1] as const;
+
+export const MENU_ENTER = { duration: 0.25, ease: EASE_SMOOTH_OUT } as const;
+
+export const MENU_EXIT = { duration: 0.15, ease: EASE_SMOOTH_OUT } as const;
+
+export const OVERLAY_EXIT = { duration: 0.12, ease: EASE_OUT } as const;

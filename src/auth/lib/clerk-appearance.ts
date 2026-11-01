@@ -8,7 +8,7 @@ export const clerkAppearance = {
     colorInputBackground: "var(--l8-key)",
     colorInputText: "var(--l8-ink)",
     colorDanger: "var(--l8-danger)",
-    fontFamily: '"Geist Variable", sans-serif',
+    fontFamily: '"Inter Variable", sans-serif',
     borderRadius: "8px",
   },
   elements: {

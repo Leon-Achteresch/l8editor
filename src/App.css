@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter";
 @import "./brand/tokens.css";
 @import "./brand/motion.css";
 @import "./brand/controls.css";
@@ -12,6 +12,9 @@
   --font-sans: var(--l8-font-sans);
   --font-heading: var(--l8-font-sans);
   --font-mono: var(--l8-font-mono);
+  --font-weight-medium: 510;
+  --font-weight-semibold: 590;
+  --font-weight-bold: 590;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -54,7 +57,7 @@
 
 @layer base {
   * { box-sizing: border-box; border-color: var(--l8-line); }
-  html { font-family: var(--l8-font-sans); background: var(--l8-ground); color: var(--l8-ink); font-synthesis: none; -webkit-font-smoothing: antialiased; }
+  html { font-family: var(--l8-font-sans); font-feature-settings: var(--l8-font-features); letter-spacing: var(--l8-tracking); background: var(--l8-ground); color: var(--l8-ink); font-synthesis: none; -webkit-font-smoothing: antialiased; }
   body { margin: 0; font-size: var(--l8-type-md); line-height: 1.5; }
   button, input, textarea, select { font: inherit; }
   button { cursor: pointer; }
@@ -62,7 +65,8 @@
   a { color: inherit; text-decoration: none; }
   h1, h2, h3, p { margin: 0; }
   ::selection { background: var(--l8-selection); color: var(--l8-ink); }
-  code, pre { font-family: var(--l8-font-mono); }
+  code, pre, kbd, samp, output.mono, .mono { font-family: var(--l8-font-mono); letter-spacing: 0; }
+  strong, b, th { font-weight: var(--l8-weight-strong); }
   * { scrollbar-width: thin; scrollbar-color: var(--l8-line-strong) transparent; }
 }
 .container { max-width: 720px; margin: 80px auto; padding: 24px; }

@@ -22,7 +22,7 @@ it("opens the logo menu, requests composition setup and dismisses after selectio
   await userEvent.click(screen.getByRole("button", { name: "L8-Menü" }));
   await userEvent.click(screen.getByRole("tab", { name: "Komposition" }));
   await userEvent.click(screen.getByRole("button", { name: "Neue Komposition" }));
-  expect(onRequest).toHaveBeenCalledWith(expect.objectContaining({ command: "comp.new" }));
+  await waitFor(() => expect(onRequest).toHaveBeenCalledWith(expect.objectContaining({ command: "comp.new" })));
   expect(execute).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "L8-Menü" })).toBeNull());
 });
@@ -33,11 +33,12 @@ it("requests a path for an unsaved project and saves an existing path directly",
   const { rerender } = render(<AppShell><MenuEditor execute={execute} onRequest={onRequest} /></AppShell>);
   await userEvent.click(screen.getByRole("button", { name: "L8-Menü" }));
   await userEvent.click(screen.getByRole("button", { name: /^Speichern$/ }));
-  expect(onRequest).toHaveBeenCalledWith(expect.objectContaining({ command: "file.save" }));
+  await waitFor(() => expect(onRequest).toHaveBeenCalledWith(expect.objectContaining({ command: "file.save" })));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   rerender(<AppShell><MenuEditor execute={execute} path="/project.ecproj" /></AppShell>);
   await userEvent.click(screen.getByRole("button", { name: "L8-Menü" }));
   await userEvent.click(screen.getByRole("button", { name: /^Speichern$/ }));
-  expect(execute).toHaveBeenCalledWith("file.save");
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("file.save"));
 });
 
 it("disables export without a composition and removes actions when leaving the editor", async () => {
@@ -46,6 +47,7 @@ it("disables export without a composition and removes actions when leaving the e
   await userEvent.click(screen.getByRole("tab", { name: "Komposition" }));
   expect(screen.getByRole("button", { name: "Export …" }).hasAttribute("disabled")).toBe(true);
   await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   rerender(<AppShell>Andere Seite</AppShell>);
   await userEvent.click(screen.getByRole("button", { name: "L8-Menü" }));
   expect(screen.queryByRole("button", { name: /^Speichern$/ })).toBeNull();
@@ -62,11 +64,11 @@ it("offers all nine categories, disables unavailable engine actions and opens th
   await user.click(screen.getByRole("tab", { name: "Bearbeiten" }));
   expect(screen.getByRole("button", { name: "Wiederholen" }).hasAttribute("disabled")).toBe(true);
   await user.click(screen.getByRole("button", { name: "Rückgängig" }));
-  expect(onCommand).toHaveBeenCalledExactlyOnceWith(undo);
+  await waitFor(() => expect(onCommand).toHaveBeenCalledExactlyOnceWith(undo));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await user.click(screen.getByRole("button", { name: "L8-Menü" }));
   await user.click(screen.getByRole("button", { name: "Alle Befehle" }));
-  expect(onSearch).toHaveBeenCalledOnce();
+  await waitFor(() => expect(onSearch).toHaveBeenCalledOnce());
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 

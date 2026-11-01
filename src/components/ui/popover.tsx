@@ -1,14 +1,35 @@
 import { Button } from "@/components/ui/button";
 "use client"
 
+import { MENU_ENTER, MENU_EXIT } from "@/lib/ease"
+import { AnimatePresence, motion } from "motion/react"
 import * as React from "react"
 import { cn } from "cn"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
+const PopoverOpen = React.createContext(false)
+
 function Popover({
+  open,
+  defaultOpen = false,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+  const [uncontrolled, setUncontrolled] = React.useState(defaultOpen)
+  const current = open ?? uncontrolled
+  return (
+    <PopoverOpen.Provider value={current}>
+      <PopoverPrimitive.Root
+        data-slot="popover"
+        open={current}
+        onOpenChange={(next) => {
+          setUncontrolled(next)
+          onOpenChange?.(next)
+        }}
+        {...props}
+      />
+    </PopoverOpen.Provider>
+  )
 }
 
 function PopoverTrigger({
@@ -21,21 +42,37 @@ function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  children,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  const open = React.useContext(PopoverOpen)
   return (
-    <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          "z-50 flex w-72 origin-(--radix-popover-content-transform-origin) flex-col gap-2.5 rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          className
-        )}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
+    <AnimatePresence>
+      {open && (
+        <PopoverPrimitive.Portal forceMount key="popover">
+          <PopoverPrimitive.Content
+            data-slot="popover-content"
+            forceMount
+            asChild
+            align={align}
+            sideOffset={sideOffset}
+            {...props}
+          >
+            <motion.div
+              className={cn(
+                "z-50 flex w-72 origin-(--radix-popover-content-transform-origin) flex-col gap-2.5 rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden",
+                className
+              )}
+              initial={{ opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1, transition: MENU_ENTER }}
+              exit={{ opacity: 0, scale: 0.99, transition: MENU_EXIT }}
+            >
+              {children}
+            </motion.div>
+          </PopoverPrimitive.Content>
+        </PopoverPrimitive.Portal>
+      )}
+    </AnimatePresence>
   )
 }
 
