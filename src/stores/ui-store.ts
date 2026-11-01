@@ -1,3 +1,4 @@
+import type { UiState } from "@/types/ui-store";
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import { z } from "zod";
@@ -5,12 +6,6 @@ import { z } from "zod";
 export const uiPreferencesSchema = z.object({
   theme: z.enum(["system", "light", "dark"]),
 });
-
-export type UiPreferences = z.infer<typeof uiPreferencesSchema>;
-
-type UiState = UiPreferences & {
-  setTheme: (theme: UiPreferences["theme"]) => void;
-};
 
 export const useUiStore = create<UiState>()(
   devtools(
@@ -33,3 +28,5 @@ export const useUiStore = create<UiState>()(
     { name: "l8editor/ui", enabled: import.meta.env.DEV },
   ),
 );
+
+export type { UiPreferences } from "@/types/ui-store";

@@ -1,34 +1,60 @@
-import { MotionInput } from "@/components/interaction/MotionInput";
-import { useEffect, useRef, useState } from "react";
+import { useShortcutDialog } from "./hooks/use-shortcut-dialog";
+import { Input } from "@/components/ui/input";
+
 import { Button } from "@/components/ui/button";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
-import { parseParams } from "./lib/engine";
 import type { ShortcutDialogProps } from "./types/shortcut-dialog";
 
 export function ShortcutDialog({ binding, busy, execute, onClose }: ShortcutDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [value, setValue] = useState("");
-  const [error, setError] = useState("");
-  const isPath = binding.command.startsWith("file.");
-  const isName = binding.command === "layer.rename";
-  const isTime = binding.command === "time.set";
-  const simple = isPath || isName || isTime;
-  useEffect(() => { dialog.current?.showModal(); }, []);
-  return <dialog ref={dialog} className="shortcut-dialog" onCancel={onClose} onClose={onClose} aria-labelledby="shortcut-dialog-title">
-    <form onSubmit={async (event) => {
-      event.preventDefault();
-      setError("");
-      try {
-        const params = isPath ? binding.command === "file.import" ? { paths: [value], addToComp: true } : { path: value } : isName ? { name: value } : isTime ? { timecode: value } : parseParams(value || "{}");
-        if (await execute(binding.command, { ...binding.params, ...params })) onClose();
-      } catch (cause) { setError(String(cause)); }
-    }}>
-      <h2 id="shortcut-dialog-title">{binding.label}</h2>
-      <label>{isPath ? "Dateipfad" : isName ? "Name" : isTime ? "Zeitcode / Frame" : "Parameter (JSON)"}
-        {simple ? <MotionInput autoFocus required value={value} onChange={(event) => setValue(event.target.value)} /> : <MotionTextarea autoFocus rows={5} value={value} placeholder="{}" onChange={(event) => setValue(event.target.value)} />}
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <div className="button-row"><Button variant="secondary" type="button" onClick={onClose}>Abbrechen</Button><Button type="submit" variant="default" disabled={busy}>Ausführen</Button></div>
-    </form>
-  </dialog>;
+  const { dialog, value, setValue, error, handleSubmit, isPath, isName, isTime, simple } =
+    useShortcutDialog({ binding, execute, onClose });
+
+  return (
+    <dialog
+      ref={dialog}
+      className="shortcut-dialog"
+      onCancel={onClose}
+      onClose={onClose}
+      aria-labelledby="shortcut-dialog-title"
+    >
+      <form onSubmit={handleSubmit}>
+        <h2 id="shortcut-dialog-title">{binding.label}</h2>
+        <label>
+          {isPath
+            ? "Dateipfad"
+            : isName
+              ? "Name"
+              : isTime
+                ? "Zeitcode / Frame"
+                : "Parameter (JSON)"}
+          {simple ? (
+            <Input
+              data-studio-control="field"
+              autoFocus
+              required
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          ) : (
+            <MotionTextarea
+              autoFocus
+              rows={5}
+              value={value}
+              placeholder="{}"
+              onChange={(event) => setValue(event.target.value)}
+            />
+          )}
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <div className="button-row">
+          <Button variant="secondary" type="button" onClick={onClose}>
+            Abbrechen
+          </Button>
+          <Button type="submit" variant="default" disabled={busy}>
+            Ausführen
+          </Button>
+        </div>
+      </form>
+    </dialog>
+  );
 }

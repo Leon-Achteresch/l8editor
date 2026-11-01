@@ -1,53 +1,10 @@
 "use client";
-// beui.dev/components/motion/number
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
-
-export type DigitSwapDirection = "up" | "down";
-
-export interface DigitSwapProps {
-  /** Numeric or masked value rendered in fixed character slots. */
-  value: string | number;
-  /** Replays every glyph when the value itself contains unchanged characters. */
-  animationKey?: string | number;
-  /** Direction the next glyph enters from. */
-  direction?: DigitSwapDirection;
-  /** Per-glyph transition duration in seconds. */
-  duration?: number;
-  /** Delay in seconds between neighboring glyphs. */
-  stagger?: number;
-  /** Number of final characters that receive `suffixClassName`. */
-  suffixLength?: number;
-  className?: string;
-  glyphClassName?: string;
-  suffixClassName?: string;
-}
-
-type GlyphMotionContext = {
-  direction: DigitSwapDirection;
-  reduceMotion: boolean;
-};
-
-const GLYPH_VARIANTS = {
-  enter: ({ direction, reduceMotion }: GlyphMotionContext) => ({
-    opacity: 0,
-    transform: reduceMotion
-      ? "none"
-      : `translateY(${direction === "up" ? "45%" : "-45%"})`,
-  }),
-  visible: {
-    opacity: 1,
-    transform: "translateY(0%)",
-  },
-  exit: ({ direction, reduceMotion }: GlyphMotionContext) => ({
-    opacity: 0,
-    transform: reduceMotion
-      ? "none"
-      : `translateY(${direction === "up" ? "-45%" : "45%"})`,
-  }),
-};
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { GLYPH_VARIANTS } from "./lib/digit-swap";
+import type { DigitSwapProps, GlyphMotionContext } from "./types/digit-swap";
 
 /**
  * Fixed-slot digits and mask glyphs that roll when their value changes.
@@ -136,3 +93,4 @@ export function DigitSwap({
     </span>
   );
 }
+export type { DigitSwapDirection, DigitSwapProps } from "./types/digit-swap";

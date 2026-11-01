@@ -1,3 +1,4 @@
+import type { GreetingInput } from "@/greeting/types/greeting";
 import { queryOptions, skipToken } from "@tanstack/react-query";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { z } from "zod";
@@ -5,8 +6,6 @@ import { z } from "zod";
 export const greetingInputSchema = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(80, "Use at most 80 characters."),
 });
-
-export type GreetingInput = z.infer<typeof greetingInputSchema>;
 
 export async function greet(input: GreetingInput) {
   const args = greetingInputSchema.parse(input);
@@ -36,3 +35,5 @@ export function greetingQueryOptions(name: string | null) {
     staleTime: Infinity,
   });
 }
+
+export type { GreetingInput } from "@/greeting/types/greeting";

@@ -20,11 +20,11 @@ it("renders the index route, applies preferences, and recovers from unknown rout
   await router.load();
 
   render(<AppProviders queryClient={client}><RouterProvider router={router} /></AppProviders>);
-  expect(await screen.findByRole("button", { name: "+ Komposition" })).toBeTruthy();
+  expect(await screen.findAllByRole("button", { name: "Komposition" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /tanstack|devtools/i })).toBeNull();
   expect(router.options.context?.queryClient).toBe(client);
   await user.click(screen.getByRole("button", { name: "Einstellungen" }));
-  await user.selectOptions(screen.getByRole("combobox", { name: "Appearance" }), "dark");
+  await user.click(screen.getByRole("button", { name: "Dunkel" }));
   expect(document.documentElement.dataset.theme).toBe("dark");
 
   await act(async () => {
@@ -32,7 +32,7 @@ it("renders the index route, applies preferences, and recovers from unknown rout
   });
   expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Back to home" }));
-  expect(await screen.findByRole("button", { name: "+ Komposition" })).toBeTruthy();
+  expect(await screen.findAllByRole("button", { name: "Komposition" })).toBeTruthy();
 });
 
 it("reads desktop routes from the URL hash", () => {

@@ -1,8 +1,4 @@
-export type SearchableCommand = {
-  label: string;
-  group?: string;
-  keywords?: string[];
-};
+import type { SearchableCommand } from "@/types/command-search";
 
 function normalize(value: string) {
   return value
@@ -44,10 +40,12 @@ export function searchCommands<T extends SearchableCommand>(items: T[], query: s
       const fields = [label, normalize(item.group ?? ""), ...(item.keywords ?? []).map(normalize)];
       let score = label === normalized ? 10000 : label.startsWith(normalized) ? 2000 : 0;
       for (const token of tokens) {
-        const best = Math.max(...fields.map((field, index) => {
-          const match = tokenScore(token, field);
-          return match ? match + (index === 0 ? 40 : 0) : 0;
-        }));
+        const best = Math.max(
+          ...fields.map((field, index) => {
+            const match = tokenScore(token, field);
+            return match ? match + (index === 0 ? 40 : 0) : 0;
+          }),
+        );
         if (!best) return { item, score: 0 };
         score += best;
       }
@@ -57,3 +55,5 @@ export function searchCommands<T extends SearchableCommand>(items: T[], query: s
     .sort((a, b) => b.score - a.score)
     .map(({ item }) => item);
 }
+
+export type { SearchableCommand } from "@/types/command-search";

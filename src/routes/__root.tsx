@@ -1,7 +1,8 @@
+import { RoutePending } from "@/components/routing/RoutePending";
+import { RouteNotFound } from "@/components/routing/RouteNotFound";
 import { Button } from "@/components/ui/button";
 import {
   createRootRouteWithContext,
-  Link,
   useRouter,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
@@ -10,13 +11,8 @@ import App from "@/App";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: App,
-  pendingComponent: () => <p role="status">Loading…</p>,
-  notFoundComponent: () => (
-    <section className="container">
-      <h1>Page not found</h1>
-      <Link to="/">Back to home</Link>
-    </section>
-  ),
+  pendingComponent: RoutePending,
+  notFoundComponent: RouteNotFound,
   errorComponent: RouteError,
 });
 

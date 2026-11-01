@@ -1,34 +1,23 @@
-"use client";
+import { AnimatedButton } from "@/components/interaction/AnimatedButton";
+import { useCommandPalette } from "./hooks/use-command-palette";
 
 import { Button } from "@/components/ui/button";
-
+import { Input } from "@/components/ui/input";
 // beui.dev/components/blocks/command-palette
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Search } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { createPortal } from "react-dom";
 import { EASE_OUT } from "@/lib/ease";
-import { useOnOpen } from "@/lib/hooks/use-on-open";
-import { useRowCursor } from "@/lib/hooks/use-row-cursor";
-import { useTouchCapable } from "@/lib/hooks/use-touch-capable";
-import { PresenceGate } from "@/lib/presence-gate";
-import type { CommandItem, CommandPaletteProps } from "./types/command-palette";
-import { matchesPaletteShortcut } from "./lib/palette-shortcut";
-import { usePaletteFocus } from "./hooks/use-palette-focus";
+
+import { PresenceGate } from "@/components/interaction/PresenceGate";
 import { cn } from "@/lib/utils";
-import { searchCommands } from "@/lib/command-search";
+import { Search } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+
+import { createPortal } from "react-dom";
+
+import type { CommandPaletteProps } from "./types/command-palette";
 
 // Opened via a keyboard shortcut many times a day — entrance must read as
 // instant. Tight spring, even faster exit.
-const AnimatedButton = motion.create(Button);
 
 const PANEL_SPRING = {
   type: "spring",
@@ -49,127 +38,27 @@ export function CommandPalette({
   open: controlledOpen,
   onOpenChange,
 }: CommandPaletteProps) {
-  const [internalOpen, setInternalOpen] = useState(false);
-  const controlled = controlledOpen !== undefined;
-  const open = controlled ? controlledOpen : internalOpen;
-  const setOpen = useCallback(
-    (v: boolean) => {
-      if (!controlled) setInternalOpen(v);
-      onOpenChange?.(v);
-    },
-    [controlled, onOpenChange],
-  );
-
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const panelRef = useRef<HTMLDivElement>(null);
-  usePaletteFocus(open, panelRef);
-  // Portal target only exists client-side; render nothing during SSR/hydration.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const uid = useId();
-  const reduce = useReducedMotion();
-  const canTouch = useTouchCapable();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (
-        matchesPaletteShortcut(e, shortcut)
-      ) {
-        e.preventDefault();
-        setOpen(!open);
-        return;
-      }
-      if (e.key === "Escape" && open) {
-        e.preventDefault();
-        setOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, shortcut, setOpen]);
-
-  useEffect(() => {
-    if (!open) return;
-    const root = document.documentElement;
-    const previousRootOverflow = root.style.overflow;
-    const previousBodyOverflow = document.body.style.overflow;
-    root.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-    return () => {
-      root.style.overflow = previousRootOverflow;
-      document.body.style.overflow = previousBodyOverflow;
-    };
-  }, [open]);
-
-  const filtered = useMemo(() => searchCommands(category ? items.filter((item) => item.group === category) : items, query), [items, query, category]);
-
-  // Reserve the icon column only when at least one item brings an icon, so
-  // icon-less lists don't render a dead gap before every label.
-  const hasIcons = useMemo(() => items.some((it) => it.icon), [items]);
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, CommandItem[]>();
-    filtered.forEach((it) => {
-      const g = it.group ?? "Results";
-      const groupItems = map.get(g) ?? [];
-      groupItems.push(it);
-      map.set(g, groupItems);
-    });
-    return Array.from(map.entries());
-  }, [filtered]);
-
-  // Grouping reorders the list, so the rendered order is not the filtered
-  // order whenever two groups interleave. Everything that has to agree on
-  // "which row" — the highlight, the ids, Enter, the scroll — reads this one
-  // array, so they cannot drift apart.
-  const rows = useMemo(() => grouped.flatMap(([, list]) => list), [grouped]);
-
-  const { activeIndex: active, moveTo, moveActive } = useRowCursor(rows, query);
-
-  // Clearing the query would drop the cursor on its own, but only if it had
-  // changed; `moveTo(null)` covers reopening on an already-empty query.
-  useOnOpen(open, () => {
-    setQuery("");
-    setCategory("");
-    moveTo(null);
-  });
-
-  useEffect(() => {
-    if (!open) return;
-    const frame = requestAnimationFrame(() => inputRef.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.target instanceof HTMLElement && e.target.closest("[data-command-categories]")) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      moveActive(1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      moveActive(-1);
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      const it = rows[active];
-      if (it && !it.disabled) {
-        it.onSelect();
-        setOpen(false);
-      }
-    }
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    const el = listRef.current?.querySelector<HTMLButtonElement>(
-      `[data-index="${active}"]`,
-    );
-    el?.scrollIntoView({ block: "nearest" });
-  }, [active, open]);
-
-  if (!mounted) return null;
+  const {
+    mounted,
+    open,
+    setOpen,
+    query,
+    setQuery,
+    category,
+    setCategory,
+    panelRef,
+    uid,
+    reduce,
+    canTouch,
+    inputRef,
+    listRef,
+    hasIcons,
+    grouped,
+    rows,
+    active,
+    moveTo,
+    onKeyDown,
+  } = useCommandPalette({ items, shortcut, open: controlledOpen, onOpenChange });
 
   // Portaled to <body> so ancestors with transforms, filters, or fixed
   // positioning can't trap the overlay in their stacking context, and mounted
@@ -178,12 +67,15 @@ export function CommandPalette({
   // layer positioning the panel is inset off every edge. Both hang off
   // `PresenceGate`, so interaction releases in the same commit that starts the
   // exit rather than when it ends — `open` is already false for those frames.
+  if (!mounted) return null;
+
   return createPortal(
     <AnimatePresence initial={false}>
       {open ? (
         <PresenceGate key="backdrop">
           {({ gate }) => (
-            <AnimatedButton variant="ghost"
+            <AnimatedButton
+              variant="ghost"
               type="button"
               aria-label={`Schließen: ${label}`}
               initial={{ opacity: 0 }}
@@ -194,9 +86,19 @@ export function CommandPalette({
               }}
               transition={{ duration: 0.18, ease: EASE_OUT }}
               {...gate}
-              style={{ ...gate.style, width: "100%", height: "100%", padding: 0, border: 0, borderRadius: 0 }}
+              style={{
+                ...gate.style,
+                width: "100%",
+                height: "100%",
+                padding: 0,
+                border: 0,
+                borderRadius: 0,
+              }}
               onClick={() => setOpen(false)}
-              className={cn("pointer-events-auto fixed inset-0 z-[100] bg-background/5 [backdrop-filter:blur(12px)_saturate(140%)] [-webkit-backdrop-filter:blur(12px)_saturate(140%)]", backdropClassName)}
+              className={cn(
+                "pointer-events-auto fixed inset-0 z-[100] bg-background/5 [backdrop-filter:blur(12px)_saturate(140%)] [-webkit-backdrop-filter:blur(12px)_saturate(140%)]",
+                backdropClassName,
+              )}
             />
           )}
         </PresenceGate>
@@ -231,11 +133,14 @@ export function CommandPalette({
                 transition={reduce ? { duration: 0.1 } : PANEL_SPRING}
                 {...gate}
                 onKeyDown={onKeyDown}
-                className={cn("pointer-events-auto w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-background shadow-2xl will-change-transform", className)}
+                className={cn(
+                  "pointer-events-auto w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-background shadow-2xl will-change-transform",
+                  className,
+                )}
               >
                 <div className="flex items-center gap-3 border-b border-border px-4">
                   <Search className="h-4 w-4 text-muted-foreground" />
-                  <input
+                  <Input
                     ref={inputRef}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
@@ -244,9 +149,7 @@ export function CommandPalette({
                     // The field only exists while the palette is open.
                     aria-expanded="true"
                     aria-controls={`${uid}-list`}
-                    aria-activedescendant={
-                      rows.length > 0 ? `${uid}-opt-${active}` : undefined
-                    }
+                    aria-activedescendant={rows.length > 0 ? `${uid}-opt-${active}` : undefined}
                     aria-autocomplete="list"
                     className={cn(
                       "h-12 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none",
@@ -262,9 +165,26 @@ export function CommandPalette({
                     ESC
                   </kbd>
                 </div>
-                {categories && <div className="command-palette-categories" data-command-categories role="group" aria-label="Befehlskategorien">
-                  {["", ...categories].map((group) => <Button variant="ghost" key={group} type="button" aria-pressed={category === group} onClick={() => setCategory(group)}>{group || "Alle"}</Button>)}
-                </div>}
+                {categories && (
+                  <div
+                    className="command-palette-categories"
+                    data-command-categories
+                    role="group"
+                    aria-label="Befehlskategorien"
+                  >
+                    {["", ...categories].map((group) => (
+                      <Button
+                        variant="ghost"
+                        key={group}
+                        type="button"
+                        aria-pressed={category === group}
+                        onClick={() => setCategory(group)}
+                      >
+                        {group || "Alle"}
+                      </Button>
+                    ))}
+                  </div>
+                )}
                 <div
                   ref={listRef}
                   id={`${uid}-list`}
@@ -291,7 +211,8 @@ export function CommandPalette({
                           const isActive = idx === active;
                           const Icon = it.icon;
                           return (
-                            <Button variant="ghost"
+                            <Button
+                              variant="ghost"
                               key={it.id}
                               type="button"
                               id={`${uid}-opt-${idx}`}
@@ -310,9 +231,7 @@ export function CommandPalette({
                               className={cn(
                                 "relative isolate flex h-auto w-full items-center justify-start gap-3 rounded-md px-2 py-2 text-left text-sm transition-colors",
                                 it.disabled && "opacity-50 cursor-not-allowed",
-                                isActive
-                                  ? "text-foreground"
-                                  : "text-muted-foreground",
+                                isActive ? "text-foreground" : "text-muted-foreground",
                               )}
                             >
                               {isActive ? (
@@ -339,12 +258,14 @@ export function CommandPalette({
                               ) : null}
                               <span className="relative z-10 flex-1 truncate">
                                 {it.label}
-                                {it.disabled && it.reason && <span className="block truncate text-xs text-muted-foreground">{it.reason}</span>}
+                                {it.disabled && it.reason && (
+                                  <span className="block truncate text-xs text-muted-foreground">
+                                    {it.reason}
+                                  </span>
+                                )}
                               </span>
                               {it.badge ? (
-                                <span className="relative z-10 shrink-0">
-                                  {it.badge}
-                                </span>
+                                <span className="relative z-10 shrink-0">{it.badge}</span>
                               ) : null}
                               {it.hint ? (
                                 <kbd className="relative z-10 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground">

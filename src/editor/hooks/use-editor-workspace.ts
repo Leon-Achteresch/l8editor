@@ -1,0 +1,175 @@
+import { useProjectMenu } from "../hooks/use-project-menu";
+import { useCallback, useState } from "react";
+
+import { useEditorShortcuts } from "../hooks/use-editor-shortcuts";
+import { usePlayback } from "../hooks/use-playback";
+
+import { activateViewerShortcut } from "../lib/viewer-shortcut-actions";
+
+import type { ShortcutBinding } from "../types/shortcuts";
+import type { InspectorTab } from "../types/inspector";
+
+import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation";
+
+import type { TimelineView } from "../timeline/types/workspace";
+
+import { useEditor } from "../hooks/use-editor";
+
+export function useEditorWorkspace() {
+  const {
+    snapshot,
+    commands,
+    bindings,
+    frame,
+    busy: engineBusy,
+    error,
+    execute,
+    previewRevision,
+  } = useEditor();
+  const [request, setRequest] = useState<ShortcutBinding | null>(null);
+  const [shortcutListOpen, setShortcutListOpen] = useState(false);
+  const [propertyFilter, setPropertyFilter] = useState("");
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
+  const [timelineView, setTimelineView] = useState<TimelineView>("layers");
+  const { playing, playbackError, togglePlayback, surface, clock } = usePlayback({
+    snapshot,
+    busy: engineBusy,
+    execute,
+    previewRevision,
+  });
+  const busy = engineBusy || playing;
+  const requestShortcut = (binding: ShortcutBinding) => {
+    if (activateViewerShortcut(binding.command)) return;
+    if (binding.command === "app.commandPalette")
+      document.querySelector<HTMLButtonElement>(".app-header-search")?.click();
+    else if (binding.command === "app.keyboardShortcuts") setShortcutListOpen(true);
+    else if (binding.command === "app.find") focusWorkspaceSection(".project-panel input");
+    else setRequest(binding);
+  };
+  const runShortcut = useEditorShortcuts({
+    snapshot,
+    commands,
+    bindings,
+    busy,
+    execute,
+    onPlayback: togglePlayback,
+    onRequest: requestShortcut,
+    onReveal: (filter) => {
+      setPropertyFilter((current) => (current === filter ? "" : filter));
+      setInspectorTab("properties");
+      setTimelineView("layers");
+      focusWorkspaceSection(".timeline-workspace");
+    },
+  });
+  const comp = snapshot?.comp;
+  const active = Boolean(comp);
+  const openShortcuts = useCallback(() => setShortcutListOpen(true), []);
+  const openExport = useCallback(() => setTimelineView("render"), []);
+  const selectedLayer = comp?.layers.find(
+    (layer) => layer.id === snapshot?.project.selectedLayers[0],
+  );
+  const propertyContext =
+    comp && selectedLayer && snapshot
+      ? {
+          comp: comp.id,
+          layer: selectedLayer.id,
+          time: snapshot.project.time,
+          frameRate: comp.frameRate,
+          duration: comp.duration,
+          start: selectedLayer.start,
+          stretch: selectedLayer.stretch,
+          busy,
+          execute,
+        }
+      : null;
+  const action = (id: string, params: Record<string, unknown> = {}) => {
+    void execute(id, params);
+  };
+  const create = () =>
+    action("comp.new", {
+      name: "Composition",
+      width: 1280,
+      height: 720,
+      frameRate: 30,
+      duration: 5,
+    });
+  const demo = () => action("file.openDemoProject");
+  useProjectMenu({
+    commands,
+    bindings,
+    busy,
+    active,
+    path: snapshot?.project.path,
+    execute,
+    onRequest: setRequest,
+    onShortcuts: openShortcuts,
+    onExport: openExport,
+    onCommand: (command) => {
+      if (command.id === "file.openDemoProject") {
+        demo();
+        return;
+      }
+      if (command.id === "file.newProject" || command.id === "comp.close") {
+        action(command.id);
+        return;
+      }
+      if (command.id === "renderQueue.add") {
+        openExport();
+        return;
+      }
+      const binding = bindings.find((item) => item.command === command.id);
+      if (binding) {
+        runShortcut(binding);
+        return;
+      }
+      if (command.id === "comp.new") {
+        create();
+        return;
+      }
+      if (/^(edit\.|keys\.|layer\.new|effect\.)/.test(command.id)) {
+        action(command.id);
+        return;
+      }
+      requestShortcut({
+        key: command.id,
+        command: command.id,
+        label: command.label,
+        keys: [],
+        scope: "Editor",
+      });
+    },
+  });
+  return {
+    execute,
+    snapshot,
+    commands,
+    bindings,
+    frame,
+    error,
+    previewRevision,
+    request,
+    setRequest,
+    shortcutListOpen,
+    setShortcutListOpen,
+    propertyFilter,
+    inspectorTab,
+    setInspectorTab,
+    timelineView,
+    setTimelineView,
+    playing,
+    playbackError,
+    togglePlayback,
+    surface,
+    clock,
+    busy,
+    runShortcut,
+    comp,
+    active,
+    openExport,
+    selectedLayer,
+    propertyContext,
+    action,
+    create,
+    demo,
+  };
+}

@@ -2,7 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/lib/query-client";
-import { greet, greetingQueryOptions } from "./greeting";
+import { greet, greetingQueryOptions } from "./lib/greeting";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 
