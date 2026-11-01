@@ -64,7 +64,7 @@
 .studio-library-empty p { font-size:12px; }
 .studio-overview-footer { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 40px; border-top:1px solid var(--l8-line); color:var(--muted-foreground); font-size:11px; }
 .studio-overview-footer button { font-size:11px; }
-.studio-overview-footer kbd { margin-left:8px; padding:1px 4px; border:1px solid var(--l8-line); border-radius:4px; font:10px var(--l8-font-sans); color:var(--muted-foreground); }
+.studio-overview-footer kbd { margin-left:8px; padding:1px 4px; border:1px solid var(--l8-line); border-radius:var(--l8-radius-xs); font:10px var(--l8-font-sans); color:var(--muted-foreground); }
 @media(max-height:760px) {
   .studio-overview-heading { padding-top:24px; padding-bottom:20px; }
   .studio-overview-eyebrow { margin-bottom:8px; }

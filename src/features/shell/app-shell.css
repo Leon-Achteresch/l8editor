@@ -6,12 +6,12 @@
 .app-header .app-header-search:hover { border-color:var(--l8-field-line-hover); background:var(--l8-key-hover); color:var(--l8-ink-2); }
 .app-header-search span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .app-header-actions { margin-left:auto; display:flex; align-items:center; }
-.app-shell .app-icon-button { display:inline-flex; justify-content:center; align-items:center; width:28px; height:28px; min-height:0; flex-shrink:0; padding:0; border:0; border-radius:6px; background:transparent; color:var(--muted-foreground); }
+.app-shell .app-icon-button { display:inline-flex; justify-content:center; align-items:center; width:28px; height:28px; min-height:0; flex-shrink:0; padding:0; border:0; border-radius:var(--l8-radius-sm); background:transparent; color:var(--muted-foreground); }
 .app-shell .app-icon-button:hover { background:var(--sidebar-accent); color:var(--foreground); }
 .app-shell :is(button,a,select):focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
 .app-frame { display:flex; flex:1; min-width:0; min-height:0; }
 .app-nav-rail { display:flex; flex-direction:column; align-items:center; flex-shrink:0; width:52px; gap:4px; padding:8px; }
-.app-nav-rail .app-icon-button { width:36px; height:36px; border-radius:8px; }
+.app-nav-rail .app-icon-button { width:36px; height:36px; border-radius:var(--l8-radius-md); }
 .app-workspace-shell { position:relative; flex:1; min-width:0; overflow:hidden; border-top:1px solid var(--l8-line); border-left:1px solid var(--l8-line); border-top-left-radius:var(--l8-radius-lg); background:var(--l8-plate); }
 .app-workspace-shell .editor { min-height:calc(100dvh - var(--app-header-height)); padding:0; }
 .app-workspace-shell .editor .editor-workspace { min-height:calc(100dvh - 200px); }
@@ -26,7 +26,7 @@
 .app-shell .window-controls button:last-child:hover { background:var(--destructive); color:white; }
 .app-header-custom-controls .app-header-search { max-width:calc(100% - 440px); }
 .app-header-custom-controls .app-settings { right:150px; }
-.window-action-error { position:absolute; top:46px; right:12px; padding:12px; border:1px solid var(--destructive); border-radius:6px; background:var(--popover); color:var(--popover-foreground); font-size:12px; }
+.window-action-error { position:absolute; top:46px; right:12px; padding:12px; border:1px solid var(--destructive); border-radius:var(--l8-radius-sm); background:var(--popover); color:var(--popover-foreground); font-size:12px; }
 
 .app-header-mac { padding-left:88px; }
 
@@ -39,7 +39,7 @@
 .app-header-editor .editor-breadcrumb strong { color:var(--foreground); }
 .app-header-editor .editor-toolbar-actions { order:2; margin-left:auto; gap:4px; flex-shrink:0; }
 .app-header:has(.editor-toolbar) .app-header-actions { order:3; margin-left:0; }
-.app-header-editor .editor-toolbar-actions > button { height:26px; min-height:26px; padding:0 8px; font-size:11px; gap:4px; border-radius:5px; }
+.app-header-editor .editor-toolbar-actions > button { height:26px; min-height:26px; padding:0 8px; font-size:11px; gap:4px; border-radius:var(--l8-radius-sm); }
 .app-header-editor .editor-history { padding-right:6px; margin-right:2px; }
 .app-header-editor .editor-history button { width:26px; height:26px; min-height:26px; }
 .app-header:has(.editor-toolbar) .app-header-search { width:clamp(180px, calc(100% - 950px), 460px); }

@@ -35,7 +35,7 @@
 .timeline-track-header span { font: 9px var(--l8-font-mono); color: var(--l8-ink-3); }
 .timeline-track-header strong { font-size: 10px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-track-clips { position: relative; flex: 1; min-width: 0; margin-right: 12px; background: var(--l8-well); }
-.editor .timeline .timeline-track-clip { position: absolute; top: 3px; height: 31px; min-height: 31px; min-width: 0; justify-content: flex-start; display: block; padding: 3px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 2px; background: var(--timeline-clip); border: 1px solid color-mix(in srgb, var(--timeline-clip), white 20%); color: white; font-size: 10px; text-align: left; box-shadow: none; cursor: grab; }
+.editor .timeline .timeline-track-clip { position: absolute; top: 3px; height: 31px; min-height: 31px; min-width: 0; justify-content: flex-start; display: block; padding: 3px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--l8-radius-xs); background: var(--timeline-clip); border: 1px solid color-mix(in srgb, var(--timeline-clip), white 20%); color: white; font-size: 10px; text-align: left; box-shadow: none; cursor: grab; }
 .editor .timeline [data-track-kind=audio] .timeline-track-clip { background: var(--timeline-audio); }
 .editor .timeline .timeline-track-clip[aria-pressed=true] { outline: 2px solid var(--l8-accent); outline-offset: -2px; filter: brightness(1.2); }
 .editor .timeline .timeline-track-clip:focus-visible { outline: 2px solid var(--l8-ink); outline-offset: -2px; }

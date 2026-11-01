@@ -22,7 +22,7 @@
 .dev-tooltip-title { display: flex; gap: 24px; align-items: center; justify-content: space-between; }
 .dev-tooltip-title strong { font-weight: 600; }
 .dev-tooltip-design p { margin: 5px 0 0; color: var(--l8-ink-3); font-size: 11px; }
-.dev-tooltip-design kbd { white-space: nowrap; font: 10px var(--l8-font-mono); border: 1px solid var(--l8-line-strong); border-radius: 4px; padding: 2px 5px; color: var(--l8-ink-2); }
+.dev-tooltip-design kbd { white-space: nowrap; font: 10px var(--l8-font-mono); border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-xs); padding: 2px 5px; color: var(--l8-ink-2); }
 .dev-tooltip-compact { background: var(--l8-primary); color: var(--l8-primary-ink); border-color: var(--l8-primary); padding: 7px 10px; }
 .dev-tooltip-shortcut { border-radius: var(--l8-radius-xs); }
 .dev-tooltip-meta { display: block; font: 9px var(--l8-font-mono); letter-spacing: .04em; color: var(--l8-accent); margin-bottom: 10px; }
