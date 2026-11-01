@@ -6,12 +6,13 @@ import { editorCommandActions } from "../lib/editor-command-actions";
 import { EDITOR_PANELS, focusEditorPanel, openEditorNotices } from "../lib/editor-panels";
 import { isTauri } from "@tauri-apps/api/core";
 
-export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport }: ProjectMenuOptions) {
+export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport, onOverview }: ProjectMenuOptions) {
   const register = useContext(ProjectMenuRegistrationContext);
-  const callbacks = useRef({ onCommand, onRequest, onShortcuts, onExport });
-  useLayoutEffect(() => { callbacks.current = { onCommand, onRequest, onShortcuts, onExport }; });
+  const callbacks = useRef({ onCommand, onRequest, onShortcuts, onExport, onOverview });
+  useLayoutEffect(() => { callbacks.current = { onCommand, onRequest, onShortcuts, onExport, onOverview }; });
   const hasEngineActions = Boolean(commands && onCommand);
   const hasExport = Boolean(onExport);
+  const hasOverview = Boolean(onOverview);
   useEffect(() => {
     if (!register) return;
     const requestFile = (command: string, label: string) => {
@@ -32,11 +33,12 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
     const fallbackGroups: Record<string, string> = { new: "Komposition", export: "Komposition", shortcuts: "Hilfe" };
     const fallbackActions = fileActions.map((action) => ({ ...action, group: fallbackGroups[action.id] ?? "Datei", menuGroup: fallbackGroups[action.id] ?? "Datei" }));
     register([
+      ...(hasOverview ? [{ id: "app.projects", label: "Projekte & Kompositionen", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Studio", "Übersicht", "Projekt wechseln"], onSelect: () => { if (!busy) callbacks.current.onOverview?.(); } }] : []),
       ...(engineActions.length ? engineActions : fallbackActions),
       ...(engineActions.length ? [{ id: "app.shortcuts", label: "Tastaturbefehle", group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
       { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openEditorNotices },
     ]);
-  }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport]);
+  }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview]);
   useEffect(() => () => register?.([]), [register]);
 }

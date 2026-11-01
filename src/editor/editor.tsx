@@ -15,6 +15,7 @@ import { Inspector } from "./inspector";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { EditorToolbar } from "./editor-toolbar";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
+import { ProjectOverview } from "./overview/ProjectOverview";
 import { PreviewControls } from "./PreviewControls";
 import { CompositionSettingsPanel } from "./composition/CompositionSettingsPanel";
 import { EditorToolsPlaceholder } from "./EditorToolsPlaceholder";
@@ -29,6 +30,8 @@ export function Editor() {
   const { reveal } = useMotionFeedback();
   const {
     execute,
+    overviewOpen,
+    setOverviewOpen,
     snapshot,
     commands,
     bindings,
@@ -64,6 +67,7 @@ export function Editor() {
   } = useEditorWorkspace();
   return (
     <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
+      <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
       <EditorToolbar
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
         busy={busy}

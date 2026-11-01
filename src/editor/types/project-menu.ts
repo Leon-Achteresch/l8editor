@@ -13,4 +13,5 @@ export interface ProjectMenuOptions {
   onRequest: (binding: ShortcutBinding) => void;
   onShortcuts: () => void;
   onExport?: () => void;
+  onOverview?: () => void;
 }

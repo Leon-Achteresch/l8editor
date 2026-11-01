@@ -28,6 +28,8 @@ export function useEditorWorkspace() {
     previewRevision,
   } = useEditor();
   const [request, setRequest] = useState<ShortcutBinding | null>(null);
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const openOverview = useCallback(() => setOverviewOpen(true), []);
   const [shortcutListOpen, setShortcutListOpen] = useState(false);
   const [propertyFilter, setPropertyFilter] = useState("");
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
@@ -102,6 +104,7 @@ export function useEditorWorkspace() {
     onRequest: setRequest,
     onShortcuts: openShortcuts,
     onExport: openExport,
+    onOverview: openOverview,
     onCommand: (command) => {
       if (command.id === "file.openDemoProject") {
         demo();
@@ -139,6 +142,8 @@ export function useEditorWorkspace() {
   });
   return {
     execute,
+    overviewOpen,
+    setOverviewOpen,
     snapshot,
     commands,
     bindings,

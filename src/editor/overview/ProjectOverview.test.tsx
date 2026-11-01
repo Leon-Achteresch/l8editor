@@ -1,0 +1,97 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { ProjectOverview } from "./ProjectOverview";
+import { RECENT_PROJECTS_KEY } from "./lib/recent-projects";
+import type { Snapshot } from "../types/editor";
+import type { ProjectOverviewProps } from "./types/project-overview";
+
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
+vi.mock("../lib/engine", () => ({ engineCall: vi.fn().mockResolvedValue(null), frameSchema: { parse: vi.fn() } }));
+
+const snapshot: Snapshot = {
+  project: { path: "/studio/Film.ecproj", dirty: true, time: 0, selectedLayers: [], items: [
+    { id: 1, name: "Intro", type: "Composition", size: [1920, 1080], duration: 5, frameRate: 30 },
+    { id: 2, name: "Abspann", type: "Composition", size: [1080, 1920], duration: 3, frameRate: 24 },
+    { id: 3, name: "Musik", type: "Audio" },
+  ] },
+  comp: { id: 1, name: "Intro", width: 1920, height: 1080, duration: 5, frameRate: 30, layers: [] },
+  viewer: [], layer: null,
+};
+
+function setup(overrides: Partial<ProjectOverviewProps> = {}) {
+  const props: ProjectOverviewProps = { open: true, onOpenChange: vi.fn(), snapshot, busy: false, engineError: null,
+    execute: vi.fn().mockResolvedValue(true), onCreate: vi.fn(), onRequest: vi.fn(), ...overrides };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(<QueryClientProvider client={client}><ProjectOverview {...props} /></QueryClientProvider>);
+  return { ...view, props, user: userEvent.setup() };
+}
+
+it("shows all compositions, filters them and opens the chosen composition", async () => {
+  const { props, user } = setup();
+  expect(screen.getByText("Ungespeicherte Änderungen")).toBeTruthy();
+  expect(screen.getByText("Im Editor")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Musik öffnen" })).toBeNull();
+  await user.type(screen.getByRole("searchbox"), "absp");
+  expect(screen.queryByRole("button", { name: "Intro öffnen" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Abspann öffnen" }));
+  expect(props.execute).toHaveBeenCalledWith("comp.open", { comp: 2 });
+  await waitFor(() => expect(props.onOpenChange).toHaveBeenCalledWith(false));
+});
+
+it("keeps the overview open if opening a composition is cancelled or fails", async () => {
+  const { props, user } = setup({ execute: vi.fn().mockResolvedValue(false), engineError: "Datei nicht gefunden" });
+  await user.click(screen.getByRole("button", { name: "Abspann öffnen" }));
+  expect(props.onOpenChange).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toBe("Datei nicht gefunden");
+});
+
+it("saves in place and keeps controls locked until the command finishes", async () => {
+  let finish: (value: boolean) => void = () => {};
+  const execute = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const { user, props } = setup({ execute });
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("file.save", {});
+  expect(screen.getByRole("button", { name: "Speichern" }).hasAttribute("disabled")).toBe(true);
+  await user.keyboard("{Escape}");
+  expect(props.onOpenChange).not.toHaveBeenCalled();
+  finish(true);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Speichern" }).hasAttribute("disabled")).toBe(false));
+  expect(props.onOpenChange).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Speichern unter …" }));
+  expect(execute).toHaveBeenLastCalledWith("file.saveAs", {});
+  finish(true);
+});
+
+it("remembers saved projects and sends recent and new projects through the editor command handler", async () => {
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: "/studio/Trailer.ecproj", openedAt: 1 }]));
+  const { user, props } = setup();
+  await user.click(screen.getByRole("tab", { name: /Projekte/ }));
+  const projects = screen.getByRole("list", { name: "Zuletzt verwendete Projekte" });
+  expect(within(projects).getByRole("button", { name: "Film.ecproj öffnen" }).hasAttribute("disabled")).toBe(true);
+  await user.click(within(projects).getByRole("button", { name: "Trailer.ecproj öffnen" }));
+  expect(props.execute).toHaveBeenCalledWith("file.open", { path: "/studio/Trailer.ecproj" });
+  expect(props.onOpenChange).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Projekt öffnen …" }));
+  expect(props.execute).toHaveBeenLastCalledWith("file.open", {});
+  await user.click(screen.getByRole("button", { name: "Neues Projekt" }));
+  expect(props.execute).toHaveBeenLastCalledWith("file.newProject", {});
+  expect(JSON.parse(localStorage.getItem(RECENT_PROJECTS_KEY) ?? "[]")[0].path).toBe(snapshot.project.path);
+});
+
+it("shows empty search results and opens composition setup", async () => {
+  const { props, user } = setup();
+  await user.type(screen.getByRole("searchbox"), "xyz");
+  expect(screen.getByText("Keine passenden Kompositionen")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Neue Komposition" }));
+  expect(props.onOpenChange).toHaveBeenCalledWith(false);
+  expect(props.onCreate).toHaveBeenCalledOnce();
+});
+
+it("keeps unavailable project actions disabled and reports a disconnected engine", () => {
+  setup({ snapshot: null, engineError: "Verbindung nicht verfügbar" });
+  expect(screen.getByText("Kein Projekt verbunden")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toBe("Verbindung nicht verfügbar");
+  expect(screen.getByRole("button", { name: "Speichern" }).hasAttribute("disabled")).toBe(true);
+});
