@@ -28,7 +28,10 @@ exception messages are safe; avoid embedding private content in errors.
 
 Checks performed locally: TypeScript, Vite production build, telemetry delivery
 and privacy tests, existing auth/editor tests, Chrome visual inspection, and
-PostHog ingestion of pageviews and a caught desktop-only engine error.
+PostHog ingestion of pageviews and a caught desktop-only engine error. A real
+35-second recording was received and played back in Chrome; rendered text was
+visually verified as masked. Short test recordings require lowering the default
+replay list filter of more than five active seconds.
 
 Deployment limits: the browser test cannot validate native Rust panics, process
 crashes, or the packaged Tauri runtime. Those are not captured by this JavaScript
