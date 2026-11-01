@@ -1,4 +1,3 @@
-import { initializeTelemetry, reportError } from "@/features/telemetry/lib/telemetry";
 import { MotionProvider } from "./providers/motion-provider";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -10,15 +9,10 @@ import { AuthProvider } from "@/auth/auth-provider";
 import "./App.css";
 import { DesktopProvider } from "@/features/desktop/desktop-provider";
 
-initializeTelemetry();
-
 const queryClient = createQueryClient();
 const router = createAppRouter(queryClient);
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement, {
-  onCaughtError: (error, info) => reportError(error, "react_boundary", { component_stack: info.componentStack }),
-  onUncaughtError: (error, info) => reportError(error, "react_root", { component_stack: info.componentStack }),
-}).render(
+ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <MotionProvider>
       <AuthProvider>

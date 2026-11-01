@@ -1,4 +1,3 @@
-import { reportError, trackEvent } from "@/features/telemetry/lib/telemetry";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { commandsSchema, engineCall, frameSchema, snapshotSchema } from "../lib/engine";
 import { shortcutTableSchema } from "../lib/shortcuts";
@@ -39,22 +38,17 @@ export function useEditor() {
     if (!preservePreview && !/^(time\.|layer\.select$|keys\.select$|project\.summary$)/.test(command)) {
       setPreviewRevision((revision) => revision + 1);
     }
-    const started = performance.now();
-    trackEvent("editor_command_started", { command });
     setBusy(true);
     setError(null);
     try {
       const resolved = isTauri() ? await resolveFileCommand(command, params, currentSnapshot.current?.project.path) : params;
-      if (!resolved) { trackEvent("editor_command_cancelled", { command }); return false; }
+      if (!resolved) return false;
       if (isTauri() && ["file.open", "file.openDemoProject", "file.newProject", "file.revert"].includes(command) && !await protectUnsavedProject("Projekt wechseln", true)) return false;
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
       await engineCall(command, importParams);
       await refresh(!preservePreview);
-      trackEvent("editor_command_completed", { command, duration_ms: Math.round(performance.now() - started) });
       return true;
     } catch (cause) {
-      reportError(cause, "editor_command", { command, duration_ms: Math.round(performance.now() - started) });
-      trackEvent("editor_command_failed", { command });
       setError(cause instanceof Error ? cause.message : String(cause));
       // A failed operation can still have produced an engine-side change.
       try { await refresh(!preservePreview); } catch { /* The original failure remains visible. */ }

@@ -16,7 +16,6 @@ export default defineConfig(({ command, mode }) => {
     }
   }
   return ({
-  define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? "0.1.0") },
   plugins: [
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
