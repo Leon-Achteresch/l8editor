@@ -1,3 +1,8 @@
+[data-slot="dialog-overlay"]:has(+ .studio-overview) {
+  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);
+}
+
 .studio-overview[data-slot="dialog-content"] {
   display:flex; flex-direction:column; gap:0; width:calc(100vw - 80px); max-width:1320px;
   height:min(880px, calc(100dvh - 64px)); padding:0; overflow:hidden;
