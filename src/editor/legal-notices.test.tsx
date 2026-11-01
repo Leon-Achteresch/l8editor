@@ -13,4 +13,7 @@ it("ships the original copyright and license and opens the native legal dialog",
   expect(document.querySelector("dialog")?.textContent).toContain("Copyright (c) 2026 ArtCraft Team and the EffectCraft contributors");
   expect(document.querySelector("dialog")?.textContent).toContain("Permission is hereby granted, free of charge");
   expect(screen.getByRole("dialog", { name: "L8 Editor · Lizenzen und Quellen" })).toBeTruthy();
+  const close = screen.getByRole("button", { name: "Schließen" });
+  expect(close.getAttribute("type")).toBe("submit");
+  expect(close.closest("form")?.getAttribute("method")).toBe("dialog");
 });

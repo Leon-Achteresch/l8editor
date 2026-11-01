@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, FolderOpen } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { ExportAdvancedOptions } from "./ExportAdvancedOptions";
 import { ExportProgress } from "./ExportProgress";
+import { SPRING_PRESS } from "@/lib/ease";
 import { useExport } from "./hooks/use-export";
 import { EXPORT_FORMATS, exportPaths } from "./lib/export-settings";
 import type { ExportDialogProps } from "./types/export";
@@ -96,7 +98,7 @@ export function ExportDialog(props: ExportDialogProps) {
               {visibleFormats.map((format) => (
                 <Button
                   key={format.id}
-                  variant={state.formats.includes(format.id) ? "default" : "outline"}
+                  variant={state.formats.includes(format.id) ? "secondary" : "outline"}
                   type="button"
                   aria-pressed={state.formats.includes(format.id)}
                   onClick={() =>
@@ -108,7 +110,19 @@ export function ExportDialog(props: ExportDialogProps) {
                   }
                 >
                   <span className="export-format-check" aria-hidden="true">
-                    {state.formats.includes(format.id) && <Check size={12} />}
+                    <AnimatePresence initial={false}>
+                      {state.formats.includes(format.id) && (
+                        <motion.span
+                          key="check"
+                          initial={{ opacity: 0, scale: 0.4 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.4, transition: { duration: 0.1 } }}
+                          transition={SPRING_PRESS}
+                        >
+                          <Check size={11} strokeWidth={2.5} />
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
                   </span>
                   <span>
                     <strong>{format.label}</strong>

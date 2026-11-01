@@ -94,7 +94,9 @@ export function Editor() {
           onSelect: () => runShortcut(binding),
         }))}
       />
-      {request?.command === "comp.new" && <CompositionCreateDialog busy={busy} execute={execute} onClose={() => setRequest(null)} />}
+      <AnimatePresence>
+        {request?.command === "comp.new" && <CompositionCreateDialog key="comp-new" busy={busy} execute={execute} onClose={() => setRequest(null)} />}
+      </AnimatePresence>
       {request && request.command !== "comp.new" && (
         <ShortcutDialog
           key={request.key}

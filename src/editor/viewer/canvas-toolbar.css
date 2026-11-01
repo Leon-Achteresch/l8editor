@@ -8,7 +8,7 @@
 .canvas-tool-menu [data-slot=dropdown-menu-radio-item] { min-height:32px; gap:10px; font-size:11px; }
 .canvas-tool-menu [data-state=checked] { background:var(--accent); color:var(--accent-foreground); }
 .canvas-tool-menu [data-slot=dropdown-menu-shortcut] { font-size:10px; }
-.studio-editor .composition-panel .canvas-toolbar { position:static; height:auto; min-height:28px; flex-shrink:0; padding:2px 6px; gap:8px; border-bottom:1px solid var(--l8-border); }
+.studio-editor .composition-panel .canvas-toolbar { position:static; height:var(--l8-panel-bar); min-height:0; flex-shrink:0; flex-wrap:nowrap; padding:0 8px; gap:12px; border-bottom:1px solid var(--l8-border); }
 .composition-panel .canvas-toolbar .canvas-color { padding-left:0; border-left:0; }
 .composition-panel .canvas-toolbar .canvas-view-tools { flex-wrap:nowrap; }
 @media (max-width:650px) {

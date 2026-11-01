@@ -16,7 +16,7 @@ export function LegalNotices() {
   return <>
     <Button variant="ghost" size="xs" className="legal-notices-button" onClick={() => { dialog.current?.showModal(); setOpen(true); }}>Lizenzen &amp; Quellen</Button>
     <m.dialog initial={false} animate={{ opacity: open ? 1 : 0, y: reducedMotion || open ? 0 : 6 }} transition={{ duration }} onClose={() => setOpen(false)} className="legal-notices" ref={dialog} aria-labelledby="legal-title">
-      <form method="dialog"><Button variant="secondary" autoFocus>Schließen</Button></form>
+      <form method="dialog"><Button type="submit" variant="secondary" autoFocus>Schließen</Button></form>
       <BrandLogo />
       <h2 id="legal-title">L8 Editor · Lizenzen und Quellen</h2>
       <p>Die Bildverarbeitung basiert auf EffectCraft, Commit a926aa9182582b3f77966659faa0ef3fa90a81f8. L8 enthält Änderungen an Integration, Oberfläche und Produktnamen. Die ursprünglichen Rechte- und Asset-Hinweise folgen unverändert; die Asset-Liste dokumentiert den ursprünglichen Quellstand.</p>

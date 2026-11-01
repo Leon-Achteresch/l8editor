@@ -1,5 +1,5 @@
 .editor { min-height: 100%; display: flex; flex-direction: column; color: var(--l8-ink); font: 400 var(--l8-type-md)/1.5 var(--l8-font-sans); background: var(--l8-ground); }
-.editor h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--l8-ink); font-size: var(--l8-type-sm); line-height: 1.4; font-weight: 600; letter-spacing: -.01em; }
+.editor h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--l8-ink); font-size: var(--l8-type-sm); line-height: 1.4; font-weight:590; letter-spacing: -.01em; }
 .editor h2 > span { color: var(--l8-ink-3); font-weight: 400; }
 .editor p { margin: 0; }
 .editor .muted { color: var(--l8-ink-3); font-size: var(--l8-type-xs); line-height: 1.6; overflow-wrap: anywhere; }
@@ -59,8 +59,8 @@
 .empty-view > svg { margin-bottom: 14px; color: var(--l8-ink-3); }
 .empty-view-symbol { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin-bottom: 20px; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-lg); background: var(--l8-key); color: var(--l8-ink); box-shadow: var(--l8-shadow-key); }
 .studio-eyebrow { display: block; color: var(--l8-ink-3); font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: .14em; }
-.empty-view h1 { margin: 12px 0 8px; color: var(--l8-ink); font-size: clamp(24px, 2.4vw, 32px); line-height: 1.12; font-weight: 600; letter-spacing: -.035em; }
-.empty-view > strong { display: block; color: var(--l8-ink); font-size: var(--l8-type-lg); font-weight: 600; letter-spacing: -.015em; }
+.empty-view h1 { margin: 12px 0 8px; color: var(--l8-ink); font-size: clamp(24px, 2.4vw, 32px); line-height: 1.12; font-weight:590; letter-spacing: -.035em; }
+.empty-view > strong { display: block; color: var(--l8-ink); font-size: var(--l8-type-lg); font-weight:590; letter-spacing: -.015em; }
 .empty-view p { margin-top: 6px; color: var(--l8-ink-3); font-size: var(--l8-type-sm); }
 .empty-view-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 22px; }
 
@@ -122,12 +122,12 @@
 .save-status { display: inline-flex; align-items: center; gap: 6px; }
 .status-spacer { flex: 1; }
 .legal-notices { width: min(760px, calc(100% - 48px)); max-height: 80dvh; margin: auto; padding: 28px; overflow: auto; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xl); background: var(--l8-float); color: var(--l8-ink); box-shadow: var(--l8-shadow-float); }
-.legal-notices::backdrop { background: var(--l8-overlay); backdrop-filter: blur(2px); }
+.legal-notices::backdrop { background: var(--l8-overlay); }
 .legal-notices form { float: right; }
-.editor .legal-notices h2 { margin: 20px 0 10px; font-size: var(--l8-type-xl); font-weight: 600; letter-spacing: -.025em; }
+.editor .legal-notices h2 { margin: 20px 0 10px; font-size: var(--l8-type-xl); font-weight:590; letter-spacing: -.025em; }
 .legal-notices > p { color: var(--l8-ink-2); font-size: var(--l8-type-sm); line-height: 1.7; }
 .shortcut-dialog { width: min(480px, calc(100vw - 32px)); margin: auto; padding: 24px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xl); background: var(--l8-float); color: var(--l8-ink); box-shadow: var(--l8-shadow-float); }
-.shortcut-dialog::backdrop { background: var(--l8-overlay); backdrop-filter: blur(2px); }
+.shortcut-dialog::backdrop { background: var(--l8-overlay); }
 .editor .shortcut-dialog h2 { margin-bottom: 16px; font-size: var(--l8-type-lg); }
 .shortcut-dialog label { display: grid; gap: 6px; color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-weight: 500; }
 .shortcut-dialog .button-row { justify-content: flex-end; margin-top: 20px; }
