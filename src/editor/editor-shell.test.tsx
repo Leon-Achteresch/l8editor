@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AppProviders } from "@/providers/app-providers";
@@ -64,4 +64,29 @@ it("places playback in the viewer and composition settings in the inspector colu
   const settings = screen.getByRole("region", { name: "Kompositionseinstellungen" });
   expect(within(settings).queryByRole("toolbar")).toBeNull();
   expect(viewer.contains(settings)).toBe(false);
+});
+
+it("returns focus to the header action after dismissing composition setup", async () => {
+  const user = userEvent.setup();
+  renderEditor();
+  const trigger = within(screen.getByRole("banner")).getByRole("button", { name: "Komposition" });
+  await user.click(trigger);
+  expect(screen.getByRole("dialog", { name: "Neue Komposition" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Neue Komposition" })).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+});
+
+it("returns focus to workspace search after dismissing setup opened from the palette", async () => {
+  const user = userEvent.setup();
+  renderEditor();
+  const search = screen.getByRole("button", { name: "Befehle suchen …" });
+  await user.click(search);
+  const palette = await screen.findByRole("dialog", { name: "Befehlszentrale" });
+  await user.type(within(palette).getByRole("combobox"), "Neue Komposition");
+  await user.keyboard("{Enter}");
+  expect(await screen.findByRole("dialog", { name: "Neue Komposition" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Neue Komposition" })).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(search));
 });

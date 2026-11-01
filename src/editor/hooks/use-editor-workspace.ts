@@ -1,5 +1,6 @@
 import { useProjectMenu } from "../hooks/use-project-menu";
 import { useCallback, useState } from "react";
+import type { MouseEvent } from "react";
 
 import { useEditorShortcuts } from "../hooks/use-editor-shortcuts";
 import { usePlayback } from "../hooks/use-playback";
@@ -86,7 +87,10 @@ export function useEditorWorkspace() {
   const action = (id: string, params: Record<string, unknown> = {}) => {
     void execute(id, params);
   };
-  const create = () => setRequest({ key: "comp.new", command: "comp.new", label: "Neue Komposition", keys: [], scope: "Komposition" });
+  const create = (event?: MouseEvent<HTMLButtonElement>) => {
+    event?.currentTarget.focus();
+    setRequest({ key: "comp.new", command: "comp.new", label: "Neue Komposition", keys: [], scope: "Komposition" });
+  };
   const demo = () => action("file.openDemoProject");
   useProjectMenu({
     commands,

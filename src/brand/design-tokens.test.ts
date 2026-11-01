@@ -37,8 +37,8 @@ for (const [theme, rules] of Object.entries(themes)) {
     ])("keeps %s legible on %s", (foreground, background) => {
       expect(contrastRatio(color(foreground), color(background))).toBeGreaterThanOrEqual(4.5);
     });
-    it.each(["plate", "well"])("distinguishes input boundaries on %s", (background) => {
-      expect(contrastRatio(color("line-input"), color(background))).toBeGreaterThanOrEqual(3);
+    it.each(["plate", "well"])("distinguishes focused input boundaries on %s", (background) => {
+      expect(contrastRatio(color("focus"), color(background))).toBeGreaterThanOrEqual(3);
     });
   });
 }

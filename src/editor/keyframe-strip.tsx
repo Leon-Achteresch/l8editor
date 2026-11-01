@@ -12,7 +12,7 @@ export function KeyframeStrip({ property, context }: KeyframeStripProps) {
       {property.keys.map((key) => {
         const time = keyCompTime(key.time, context);
         const outside = time < 0 || time >= context.duration;
-        return <IconButton icon={<Diamond size={10} fill="currentColor" />} key={key.time} type="button" disabled={context.busy || outside}
+        return <IconButton icon={<Diamond size={10} fill="currentColor" />} key={key.time} type="button" size="icon-xs" disabled={context.busy || outside}
           title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`}
           tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : ""}`}
           style={{ left: `${Math.min(100, Math.max(0, 100 * time / context.duration))}%` }}

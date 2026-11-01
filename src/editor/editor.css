@@ -103,8 +103,8 @@
 .numeric-vector label { position: relative; flex: 1; min-width: 0; }
 .numeric-vector small { position: absolute; top: 50%; left: 9px; z-index: 1; transform: translateY(-50%); color: var(--l8-ink-3); font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); pointer-events: none; }
 .numeric-vector input[data-studio-control=field] { padding-left: 22px; }
-.keyframe-track { position: relative; height: 16px; margin: 10px 8px 2px; background: linear-gradient(var(--l8-line-strong), var(--l8-line-strong)) center / 100% 1px no-repeat; }
-.keyframe-track button[data-studio-control=button] { position: absolute; top: 0; width: 16px; height: 16px; padding: 0; transform: translateX(-50%); border: 0; background: transparent; box-shadow: none; color: var(--l8-ink); font-size: 11px; }
+.keyframe-track { position: relative; height: 24px; margin: 8px 12px 2px; background: linear-gradient(var(--l8-line-strong), var(--l8-line-strong)) center / 100% 1px no-repeat; }
+.keyframe-track > button { position: absolute; top: 50%; transform: translate(-50%, -50%); }
 .keyframe-playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--l8-accent); pointer-events: none; }
 .keyframe-strip .motion-disclosure-trigger[data-studio-control=button] { height: 26px; color: var(--l8-ink-3); font-weight: 500; }
 .keyframe-row { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
