@@ -43,7 +43,13 @@ impl Engine {
     }
 }
 
+#[path = "project_thumbnail.rs"]
+mod project_thumbnail;
+
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
+    if command == "l8.thumbnail" {
+        return project_thumbnail::thumbnail(backend, params);
+    }
     if command == "l8.preview" {
         return crate::viewer::preview(backend, params);
     }

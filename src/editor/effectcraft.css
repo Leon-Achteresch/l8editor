@@ -173,3 +173,18 @@
 .effectcraft-editor .canvas-context [data-slot=select-trigger] > svg { width:10px; height:10px; }
 .effectcraft-editor .property-field [data-slot=select-trigger] { width:100%; min-height:20px; height:20px; padding:0 2px; border:0; border-bottom:1px solid transparent; border-radius:0; background:transparent; box-shadow:none; color:var(--l8-accent); font-size:10px; }
 .effectcraft-editor .property-field [data-slot=select-trigger]:is(:hover,:focus-visible) { border-bottom-color:var(--l8-accent); }
+
+/* Media stays recognizable even in the narrow project workspace. */
+.project-thumbnail { position:relative; display:flex; align-items:center; justify-content:center; width:52px; height:34px; flex-shrink:0; overflow:hidden; border:1px solid var(--l8-border); border-radius:4px; background:var(--l8-control); color:var(--l8-muted); }
+.project-thumbnail img { width:100%; height:100%; object-fit:contain; }
+.project-thumbnail-status { position:absolute; inset:auto 0 0; padding:1px; background:var(--l8-panel); font-size:7px; text-align:center; }
+.project-item-preview { justify-content:flex-start; height:98px; }
+.project-item-preview > .project-thumbnail { width:112px; height:72px; }
+.project-item-preview strong { font-weight:500; white-space:nowrap; }
+.effectcraft-editor .reference-asset-list button { min-height:48px; height:48px; padding-top:5px; padding-bottom:5px; }
+.reference-asset-name { gap:8px; }
+.reference-asset-columns { grid-template-columns:minmax(0,1fr) 12px; padding-right:8px; }
+.reference-asset-columns > :last-child, .reference-asset-type { display:none; }
+.effectcraft-editor .reference-asset-list button { grid-template-columns:minmax(0,1fr) 12px; padding-right:8px; }
+.reference-asset-name > span { display:flex; flex-direction:column; gap:4px; }
+.reference-asset-name small { overflow:hidden; text-overflow:ellipsis; font-size:9px; color:var(--l8-muted); }

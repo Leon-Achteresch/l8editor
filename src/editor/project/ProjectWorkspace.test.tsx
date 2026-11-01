@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProjectWorkspace } from "./ProjectWorkspace";
 
 const project = { path: null, dirty: false, time: 0, selectedLayers: [], items: [
@@ -12,7 +13,7 @@ const project = { path: null, dirty: false, time: 0, selectedLayers: [], items: 
 it("opens folders, previews item details and opens compositions with Enter", async () => {
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
-  render(<ProjectWorkspace project={project} active busy={false} execute={execute} />);
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);
   expect(screen.queryByRole("button", { name: /Lower Third/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: /Precomps/ }));
   const item = screen.getByRole("button", { name: /Lower Third/ });
@@ -26,7 +27,7 @@ it("opens folders, previews item details and opens compositions with Enter", asy
 it("finds compositions inside collapsed folders and supports double click", async () => {
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
-  render(<ProjectWorkspace project={project} active busy={false} execute={execute} />);
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);
   await user.type(screen.getByRole("searchbox", { name: "Projekt durchsuchen" }), "lower");
   expect(screen.queryByRole("button", { name: /Intro/ })).toBeNull();
   await user.dblClick(screen.getByRole("button", { name: /Lower Third/ }));
@@ -36,7 +37,7 @@ it("finds compositions inside collapsed folders and supports double click", asyn
 it("keeps file import and layer creation available from the project actions tab", async () => {
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
-  render(<ProjectWorkspace project={project} active busy={false} execute={execute} />);
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);
   await user.click(screen.getByRole("button", { name: "Importieren …" }));
   await user.type(screen.getByRole("textbox", { name: "Dateipfad" }), "/tmp/video.mov");
   await user.click(screen.getByRole("button", { name: "Medium importieren" }));
