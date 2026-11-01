@@ -56,6 +56,8 @@
 .editor .layer-name[aria-pressed=true] { background:var(--ec-selected-name,var(--l8-selection)); color:var(--ec-selected-name-ink,var(--l8-text)); }
 .layer-timeline .layer-parent { display:flex; align-items:center; min-width:0; gap:3px; padding:0 3px; color:var(--l8-muted); }
 .layer-parent > svg { flex-shrink:0; }
+/* The shared button does not shrink; reserve room for the pick whip here. */
+.layer-timeline .layer-parent [data-slot=select-trigger] { flex:1; width:0; }
 .layer-timeline :is(.layer-parent,.layer-modes) [data-slot=select-trigger] { display:flex; min-height:0; height:17px; width:100%; min-width:0; padding:0 1px; border:1px solid var(--l8-border); border-radius:2px; background:var(--l8-control); color:var(--l8-secondary); font:10px var(--l8-font-sans); text-overflow:ellipsis; }
 .layer-modes { padding:0 3px; }
 .layer-time-cell { position:relative; min-width:0; background:var(--ec-timeline-bg,var(--l8-canvas)); border-bottom:1px solid color-mix(in srgb,var(--l8-border),transparent 65%); }
