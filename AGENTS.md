@@ -62,6 +62,8 @@ anpassen; keine ungefragten umfassenden Refactorings.
 - Alle Buttons über `src/components/ui/button.tsx` rendern; reine Icon-Aktionen
   über `src/components/interaction/IconButton.tsx`. Keine direkten `<button>`,
   Motion-Buttons oder parallelen Button-Basiskomponenten außerhalb von `ui/button`.
+  Aussehen und Zustände über dessen `variant`-/`size`-Props steuern; keine globale
+  zweite Button-Definition oder lokalen Ersatz für deren Standarddarstellung.
 
 - Niemals NativeSelect, native `<select>`-Felder oder Wrapper darum verwenden.
   Bestehende Vorkommen immer ersetzen. Für Auswahllisten die gemeinsame

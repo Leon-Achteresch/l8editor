@@ -126,8 +126,6 @@
 .engine-status[data-studio-badge] { border-color: transparent; }
 .save-status { display: inline-flex; align-items: center; gap: 6px; }
 .status-spacer { flex: 1; }
-.legal-notices-button[data-studio-control=button] { height: 22px; padding: 0 8px; border-color: transparent; background: transparent; box-shadow: none; color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
-.legal-notices-button[data-studio-control=button]:hover:not(:disabled) { background: var(--l8-key-hover); color: var(--l8-ink); }
 .legal-notices { width: min(760px, calc(100% - 48px)); max-height: 80dvh; margin: auto; padding: 28px; overflow: auto; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xl); background: var(--l8-float); color: var(--l8-ink); box-shadow: var(--l8-shadow-float); }
 .legal-notices::backdrop { background: var(--l8-overlay); backdrop-filter: blur(2px); }
 .legal-notices form { float: right; }

@@ -14,7 +14,7 @@ export function LegalNotices() {
   const { duration, reducedMotion } = useMotionFeedback();
   const dialog = useRef<HTMLDialogElement>(null);
   return <>
-    <Button variant="secondary" className="legal-notices-button" onClick={() => { dialog.current?.showModal(); setOpen(true); }}>Lizenzen &amp; Quellen</Button>
+    <Button variant="ghost" size="xs" className="legal-notices-button" onClick={() => { dialog.current?.showModal(); setOpen(true); }}>Lizenzen &amp; Quellen</Button>
     <m.dialog initial={false} animate={{ opacity: open ? 1 : 0, y: reducedMotion || open ? 0 : 6 }} transition={{ duration }} onClose={() => setOpen(false)} className="legal-notices" ref={dialog} aria-labelledby="legal-title">
       <form method="dialog"><Button variant="secondary" autoFocus>Schließen</Button></form>
       <BrandLogo />

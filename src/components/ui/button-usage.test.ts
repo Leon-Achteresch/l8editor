@@ -32,3 +32,13 @@ it("keeps native button creation inside the shared Button component", () => {
   }
   expect(violations, "Use ui/button or IconButton instead of creating a button").toEqual([]);
 });
+
+
+it("leaves shared button appearance to ui/button instead of global brand overrides", () => {
+  const styles = import.meta.glob<string>("/src/brand/*.css", {
+    query: "?raw", import: "default", eager: true,
+  });
+  const overrides = Object.entries(styles).filter(([, css]) =>
+    /\[data-slot\s*=\s*["']?button["']?\s*\]/.test(css));
+  expect(overrides.map(([path]) => path), "Define button variants in ui/button").toEqual([]);
+});

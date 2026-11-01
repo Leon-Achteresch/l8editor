@@ -67,9 +67,8 @@
 .effectcraft-editor .empty-view-actions { gap:6px; margin-top:16px; }
 .effectcraft-editor .empty-view-actions button { height:24px; padding-inline:8px; font-size:10px; }
 .effectcraft-editor [data-studio-control=field] { min-height:24px; padding:3px 6px; border-radius:3px; box-shadow:none; font-size:11px; }
-.effectcraft-editor .editor-status { min-height:22px; height:22px; padding:0 8px; border-top:1px solid var(--l8-border); background:var(--l8-panel); font-size:9px; }
+.effectcraft-editor .editor-status { min-height:32px; padding:4px 8px; border-top:1px solid var(--l8-border); background:var(--l8-panel); font-size:9px; }
 .effectcraft-editor .engine-status { padding:0; background:transparent; border:0; font-size:9px; }
-.effectcraft-editor .legal-notices-button[data-studio-control=button] { height:20px; min-height:20px; font-size:9px; }
 .effectcraft-editor .editor-error { margin:0; padding:6px 12px; border:0; border-bottom:1px solid var(--l8-border); border-radius:0; font-size:11px; }
 .preview-panel { flex-shrink:0; border-radius:4px; background:var(--l8-panel); overflow:hidden; }
 .reference-panel-heading { display:flex; align-items:center; }
