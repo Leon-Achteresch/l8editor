@@ -35,10 +35,12 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
   // One registration per chord avoids dispatching two conflicting commands for one key.
   const chords = useMemo(() => {
     const keys = new Set<string>();
+    const cutAssigned = bindings.some((binding) => binding.keys.some((key) => /^(Physical\+)?C$/i.test(key)));
     const backspaceAssigned = bindings.some((binding) => binding.keys.some((key) => /^Backspace$/i.test(key)));
     return bindings.flatMap((binding) => {
+      const cutKeys = binding.command === "edit.splitLayer" && !cutAssigned ? [...binding.keys, "C"] : binding.keys;
       const bindingKeys = binding.command === "edit.clear" && binding.keys.includes("Delete") && !backspaceAssigned
-        ? [...binding.keys, "Backspace"] : binding.keys;
+        ? [...cutKeys, "Backspace"] : cutKeys;
       return bindingKeys.flatMap((key) => {
         if (/^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key) || keys.has(key) || !commandIndex.get(binding.command)?.enabled) return [];
         keys.add(key);
