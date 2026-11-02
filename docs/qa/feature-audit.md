@@ -65,11 +65,11 @@ Quellbereiche: `project`.
 | F023 | Verschachtelte Ordner | offen | — |
 | F024 | Suche | offen | — |
 | F025 | Suche ohne Treffer | offen | — |
-| F026 | Komposition per Doppelklick | offen | — |
-| F027 | Komposition per Enter | offen | — |
+| F026 | Komposition per Doppelklick | Test | ProjectWorkspace: Suche und Doppelklick |
+| F027 | Komposition per Enter | Test | ProjectWorkspace: Enter öffnet verschachtelte Komposition |
 | F028 | Vorschau/Thumbnail | offen | — |
 | F029 | Fehlerhaftes Thumbnail | offen | — |
-| F030 | Auswahl bei laufendem Befehl | offen | — |
+| F030 | Auswahl bei laufendem Befehl | Test | Lokale Suche/Auswahl erlaubt; mutationsabhängige Aktionen gesperrt |
 | F031 | Projekt ohne aktive Komposition | offen | — |
 
 ### Komposition
@@ -89,7 +89,7 @@ Quellbereiche: `composition`.
 | F040 | Übernehmen | offen | — |
 | F041 | Abbrechen | offen | — |
 | F042 | Wechsel A/B/A | offen | — |
-| F043 | Letzte Komposition schließen | offen | — |
+| F043 | Letzte Komposition schließen | Nativ | ux-qa: Projektpanel bleibt gemountet |
 
 ### Arbeitsbereich und Navigation
 
@@ -177,7 +177,7 @@ Quellbereiche: `timeline`.
 | F093 | Ebenensuche | offen | — |
 | F094 | Keine Treffer | offen | — |
 | F095 | Zoomgrenzen | offen | — |
-| F096 | Zoom nach Reiterwechsel | offen | — |
+| F096 | Zoom nach Reiterwechsel | Nativ | ux-qa: Zoom bleibt 2 |
 | F097 | Timecode | offen | — |
 | F098 | Frame vor/zurück | offen | — |
 | F099 | Anfang/Ende | offen | — |
@@ -337,7 +337,7 @@ Quellbereiche: `playback,use-playback`.
 | F197 | Wiederholen | offen | — |
 | F198 | Vorschaubereich | offen | — |
 | F199 | Abspielen ab | offen | — |
-| F200 | Auflösung | offen | — |
+| F200 | Auflösung | Teilprüfung: Test + Nativ | Halb sowie benutzerdefinierte Faktoren 1 und 40 |
 | F201 | Cache-Wiederverwendung | offen | — |
 | F202 | Cache nach Edit | offen | — |
 | F203 | Cache nach Save | offen | — |
@@ -441,7 +441,7 @@ Quellbereiche: `interaction,motion`.
 | F266 | Ladezustand | offen | — |
 | F267 | Leerer Zustand | offen | — |
 | F268 | Fehlerzustand | offen | — |
-| F269 | Keine redundanten Aktionen | offen | — |
+| F269 | Keine redundanten Aktionen | Teilprüfung: Test + Visuell | Projektpanel und Vorschau-Popup; andere Bereiche offen |
 
 ### Technische Grenzen
 
