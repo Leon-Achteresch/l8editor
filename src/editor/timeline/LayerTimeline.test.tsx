@@ -142,7 +142,7 @@ it("reveals filtered properties for selected layers and still allows collapsing 
 it("cuts at the clicked frame in cut mode without selecting, dragging or showing trim handles", () => {
   const onCut = vi.fn();
   setup({ cutMode: true, onCut });
-  const bar = screen.getByRole("button", { name: "Title verschieben" });
+  const bar = screen.getByRole("button", { name: "Title schneiden" });
   const cell = bar.closest(".layer-time-cell");
   if (!cell) throw new Error("Missing timeline cell");
   vi.spyOn(cell, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 0, 1000, 30));

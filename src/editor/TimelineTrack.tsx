@@ -1,8 +1,11 @@
-import { cutTime } from "./timeline/lib/cut-time";
+import { useTimelineCutPreview } from "./timeline/hooks/use-timeline-cut-preview";
+import { TimelineCutPreview } from "./timeline/TimelineCutPreview";
 import { Button } from "@/components/ui/button";
 import type { TimelineTrackProps } from "./types/timeline-track";
 
-export function TimelineTrack({ track, label, clips, duration, busy, selectedLayers, execute, cutMode, onCut, frameRate, onDropClip }: TimelineTrackProps) {
+export function TimelineTrack({ track, label, clips, duration, busy, selectedLayers, execute, cutMode, pendingCut, onCut, frameRate, onDropClip }: TimelineTrackProps) {
+  const cut = useTimelineCutPreview({ duration, frameRate, cutMode, pendingCut, onCut });
+  const preview = cut.preview && clips.some((clip) => clip.id === cut.preview?.layer) ? cut.preview : null;
   return <section className="timeline-track" data-track-kind={track.kind} aria-label={`${label} ${track.name}`}>
     <div className="timeline-track-header"><span>{label}</span><strong title={track.name}>{track.name}</strong></div>
     <div className="timeline-track-clips" onDragOver={(event) => {
@@ -16,8 +19,9 @@ export function TimelineTrack({ track, label, clips, duration, busy, selectedLay
       if (!Number.isSafeInteger(layer) || layer <= 0 || !Number.isFinite(offset)) return;
       onDropClip(layer, track.id, Math.max(0, (event.clientX - rect.left) / rect.width * duration - offset));
     }}>
-      {clips.map((clip) => <Button className="timeline-track-clip" key={clip.id} data-clip-type={clip.type} aria-label={clip.name} title={clip.name} aria-pressed={selectedLayers.includes(clip.id)} disabled={busy || clip.switches?.locked} draggable={!busy && !cutMode}
+      {clips.map((clip) => <Button className="timeline-track-clip" key={clip.id} data-clip-type={clip.type} aria-label={clip.name} title={cutMode ? undefined : clip.name} data-cut-hover={preview?.layer === clip.id} aria-pressed={selectedLayers.includes(clip.id)} disabled={(!cutMode && busy) || clip.switches?.locked} aria-disabled={busy || clip.switches?.locked} draggable={!busy && !cutMode}
         style={{ left: `${Math.max(0, clip.in) / duration * 100}%`, width: `${Math.max(0, Math.min(duration, clip.out) - Math.max(0, clip.in)) / duration * 100}%` }}
+        onPointerEnter={(event) => cut.locate(clip, event)} onPointerMove={(event) => cut.locate(clip, event)} onPointerLeave={cut.leave}
         onDragStart={(event) => {
           const row = event.currentTarget.parentElement;
           if (!row) { event.preventDefault(); return; }
@@ -27,14 +31,11 @@ export function TimelineTrack({ track, label, clips, duration, busy, selectedLay
         }}
         onClick={(event) => {
           if (cutMode) {
-            const rect = event.currentTarget.parentElement?.getBoundingClientRect();
-            if (rect && event.detail > 0) {
-              const at = cutTime(event.clientX, rect.left, rect.width, duration, frameRate);
-              if (at !== null) onCut?.(clip.id, at);
-            }
+            if (!busy && event.detail > 0) cut.cut(clip, event.clientX, event.currentTarget);
             return;
           }
           void execute("layer.select", { layers: [clip.id] }); }}>{clip.type === "Text" && <span aria-hidden="true" className="timeline-text-symbol">T</span>}{clip.name}</Button>)}
+      {preview && <TimelineCutPreview time={preview.time} duration={duration} frameRate={frameRate} valid={preview.valid} pending={pendingCut?.layer === preview.layer && pendingCut.time === preview.time} />}
     </div>
   </section>;
 }

@@ -1,6 +1,6 @@
-import { IconButton } from "@/components/interaction/IconButton";
+import { TimelineTools } from "./TimelineTools";
 import { useTimelineCutTool } from "./hooks/use-timeline-cut-tool";
-import { Film, List, Menu, Scissors } from "lucide-react";
+import { Film, List, Menu } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Timeline } from "../timeline";
 import { LayerTimeline } from "./LayerTimeline";
@@ -16,11 +16,11 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, ...props }:
       <TabsTrigger value="layers">{props.comp?.name ?? "Timeline"}<Menu size={12} aria-hidden="true" /></TabsTrigger>
       <TabsTrigger value="render">Renderliste</TabsTrigger>
       <TabsTrigger className="timeline-tracks-tab" value="tracks"><Film size={12} aria-hidden="true" />Spuren</TabsTrigger>
-      <IconButton className="timeline-cut-tool" icon={<Scissors size={14} />} title="Schneiden" tooltip="C: Schneiden · V / Escape: Auswahl" aria-pressed={tool.cutMode} disabled={props.busy || !props.comp || tab === "render"} onClick={tool.toggle} />
       <List size={12} aria-hidden="true" className="timeline-panel-icon" />
     </TabsList>
-    <TabsContent className="timeline-tab-panel" value="layers"><LayerTimeline {...props} cutMode={tool.cutMode} onCut={tool.onCut} /></TabsContent>
-    <TabsContent className="timeline-tab-panel" value="tracks"><Timeline {...props} cutMode={tool.cutMode} onCut={tool.onCut} /></TabsContent>
+    <TimelineTools cutMode={tool.cutMode} disabled={!props.comp || tab === "render"} pending={Boolean(tool.pendingCut)} error={tool.error} onSelect={tool.select} onCut={tool.activate} />
+    <TabsContent className="timeline-tab-panel" value="layers"><LayerTimeline {...props} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
+    <TabsContent className="timeline-tab-panel" value="tracks"><Timeline {...props} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
     <TabsContent className="timeline-tab-panel" value="render"><RenderQueuePanel comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} /></TabsContent>
   </Tabs>;
 }

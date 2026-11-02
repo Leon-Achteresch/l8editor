@@ -1,29 +1,35 @@
+import { timelineCutBatch } from "../lib/cut-batch";
 import { useRef, useState } from "react";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import { editorOwnsKeyboard } from "../../lib/shortcuts";
+import type { TimelineCutPosition } from "../types/cut-tool";
 import type { TimelineWorkspaceProps } from "../types/workspace";
 
 export function useTimelineCutTool({ comp, busy, execute, time, view }: TimelineWorkspaceProps) {
   const [activeComp, setActiveComp] = useState<number | null>(null);
+  const [pendingCut, setPendingCut] = useState<TimelineCutPosition | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const cutting = useRef(false);
   const available = Boolean(comp) && view !== "render";
   const cutMode = available && activeComp === comp?.id;
-  const activate = () => { if (comp && !busy) setActiveComp(comp.id); };
+  const activate = () => { if (comp && available) { setActiveComp(comp.id); setError(null); } };
+  const select = () => { setActiveComp(null); setError(null); };
   useHotkeys([
-    { hotkey: "C", callback: () => { if (editorOwnsKeyboard()) activate(); }, options: { enabled: available && !busy } },
-    ...(["V", "Escape"] as const).map((hotkey) => ({ hotkey, callback: () => { if (editorOwnsKeyboard()) setActiveComp(null); }, options: { enabled: cutMode } })),
+    { hotkey: "C", callback: () => { if (editorOwnsKeyboard()) activate(); }, options: { enabled: available } },
+    ...(["V", "Escape"] as const).map((hotkey) => ({ hotkey, callback: () => { if (editorOwnsKeyboard()) select(); }, options: { enabled: cutMode } })),
   ], { ignoreInputs: true, preventDefault: true });
   const onCut = async (id: number, at: number) => {
     const layer = comp?.layers.find((item) => item.id === id);
-    if (!cutMode || busy || cutting.current || !layer || layer.switches?.locked || !Number.isFinite(at) || at <= layer.in || at >= layer.out) return;
+    if (!comp || !cutMode || busy || cutting.current || !layer || layer.switches?.locked || !Number.isFinite(at) || at <= layer.in || at >= layer.out) return;
     cutting.current = true;
+    setPendingCut({ layer: id, time: at });
+    setError(null);
     try {
-      await execute("engine.batch", { label: "Clip schneiden", atomic: true, steps: [
-        { command: "time.set", params: { time: at } },
-        { command: "edit.splitLayer", params: { layers: [id] } },
-        { command: "time.set", params: { time } },
-      ] });
-    } finally { cutting.current = false; }
+      const success = await execute("engine.batch", timelineCutBatch(comp, id, at, time));
+      if (!success) setError("Schnitt fehlgeschlagen. Erneut versuchen.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Schnitt fehlgeschlagen. Erneut versuchen.");
+    } finally { cutting.current = false; setPendingCut(null); }
   };
-  return { cutMode, onCut: (id: number, at: number) => { void onCut(id, at); }, toggle: () => { if (cutMode) setActiveComp(null); else activate(); } };
+  return { cutMode, pendingCut, error, activate, select, onCut: (id: number, at: number) => { void onCut(id, at); } };
 }

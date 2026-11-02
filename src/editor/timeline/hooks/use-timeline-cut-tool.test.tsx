@@ -23,9 +23,13 @@ it("enters a persistent cut mode without splitting, cuts repeatedly, and exits w
   expect(props.execute).not.toHaveBeenCalled();
   await act(async () => result.current.onCut(7, 2));
   expect(props.execute).toHaveBeenCalledExactlyOnceWith("engine.batch", { label: "Clip schneiden", atomic: true, steps: [
-    { command: "time.set", params: { time: 2 } },
-    { command: "edit.splitLayer", params: { layers: [7] } },
-    { command: "time.set", params: { time: 1 } },
+    { command: "time.set", params: { comp: 1, time: 2 } },
+    { command: "edit.splitLayer", params: { comp: 1, layers: [7] } },
+    { command: "time.set", params: { comp: 1, time: 1 } },
+    { command: "comp.setTimelineTracks", params: { comp: 1, tracks: [
+      { id: "layer-7", name: "Clip", kind: "video", layers: [7, "$2.0"] },
+      { id: "layer-8", name: "Locked", kind: "video", layers: [8] },
+    ] } },
   ] });
   await act(async () => result.current.onCut(7, 3));
   expect(props.execute).toHaveBeenCalledTimes(2);
@@ -54,7 +58,7 @@ it("ignores locked clips, boundaries, invalid positions and concurrent cuts", as
   });
   expect(props.execute).toHaveBeenCalledTimes(1);
 });
-it("keeps typing and dialogs isolated and disables cutting while busy or in the render list", () => {
+it("keeps typing and dialogs isolated and switches tools immediately even while busy", () => {
   const props = options();
   const { result, rerender } = renderHook((p) => useTimelineCutTool(p), { initialProps: props });
   const input = document.createElement("input");
@@ -72,8 +76,29 @@ it("keeps typing and dialogs isolated and disables cutting while busy or in the 
   dialog.remove();
   rerender({ ...props, busy: true });
   press("c");
+  expect(result.current.cutMode).toBe(true);
+  result.current.onCut(7, 2);
+  expect(props.execute).not.toHaveBeenCalled();
+  press("v");
   expect(result.current.cutMode).toBe(false);
   rerender({ ...props, view: "render" });
   press("c");
   expect(result.current.cutMode).toBe(false);
+});
+
+it("gives immediate feedback before the engine finishes and clears it on failure without leaving cut mode", async () => {
+  const props = options();
+  let finish: (success: boolean) => void = () => {};
+  props.execute = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const { result } = renderHook(() => useTimelineCutTool(props));
+  press("c");
+  act(() => result.current.onCut(7, 2));
+  expect(result.current.pendingCut).toEqual({ layer: 7, time: 2 });
+  expect(result.current.cutMode).toBe(true);
+  await act(async () => { finish(false); });
+  expect(result.current.pendingCut).toBeNull();
+  expect(result.current.error).toContain("Schnitt fehlgeschlagen");
+  expect(result.current.cutMode).toBe(true);
+  press("Escape");
+  expect(result.current.error).toBeNull();
 });

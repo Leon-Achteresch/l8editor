@@ -15,7 +15,7 @@ import { useState } from "react";
 import type { TimelineProps } from "./types/timeline";
 import { usePreviewTime } from "./playback/hooks/use-preview-time";
 
-export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, scrub, cutMode, onCut }: TimelineProps) {
+export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, scrub, cutMode, pendingCut, onCut }: TimelineProps) {
   const time = usePreviewTime(clock, editorTime);
   const { reveal } = useMotionFeedback();
   const [zoom, setZoom] = useState(1);
@@ -41,7 +41,7 @@ export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute
     </label>
 
     <div className="timeline-ruler" aria-hidden="true">{Array.from({ length: 9 }, (_, tick) => <span key={tick}>{timelineTimecode(duration * tick / 8, frameRate)}</span>)}</div>
-    <div className="timeline-tracks">{tracks.map((track, index) => <TimelineTrack cutMode={cutMode} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={timelineTrackLabel(tracks, index)} clips={comp?.layers.filter((clip) => track.layers.includes(clip.id)) ?? []} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} />)}</div>
+    <div className="timeline-tracks">{tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={timelineTrackLabel(tracks, index)} clips={comp?.layers.filter((clip) => track.layers.includes(clip.id)) ?? []} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} />)}</div>
     <div className="timeline-cursor-area" aria-hidden="true"><b className="timeline-cursor" style={{ left: `${100 * position / duration}%` }} /></div>
     {!comp?.layers.length && <p className="timeline-empty">Deine Ebenen erscheinen hier.</p>}
     </div></div>
