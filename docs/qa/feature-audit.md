@@ -11,7 +11,7 @@ Funktionen bekommen einen eindeutigen Ort. Zusätzliche Tiefe über benannte Men
 ## Ablauf
 
 - [x] Featurebereiche und einzelne Prüfpunkte aufschreiben.
-- [ ] Vollständige Testsuite und Typecheck als Ausgangsbasis ausführen.
+- [x] Vollständige Testsuite und Typecheck als Ausgangsbasis ausführen.
 - [ ] Je Bereich Code, vorhandene Tests und native Bedienung prüfen.
 - [ ] Bugs mit reproduzierbarem Fall und Schweregrad erfassen.
 - [ ] Unklare Bedienung und Doppelungen erfassen.
@@ -489,3 +489,14 @@ Inventar: 279 einzelne Prüfpunkte in 23 Bereichen.
 Ergänzende Listen: [Testdateien](test-inventory.md), [deklarierte Engine-Befehle](engine-command-inventory.md). Die offenen Fälle werden durch diese erste Runde nicht pauschal als bestanden markiert.
 
 Build: `bun run build` erfolgreich; Warnung zum großen Hauptbundle bleibt als Performance-Befund offen. Zusätzliche Screenshotversuche am gehaltenen nativen Testfenster scheiterten zweimal mit `screencapture: timed out draining stderr`; dafür wird kein visueller Prüferfolg behauptet. Die vorher betrachtete aktuelle Aufnahme ist `/tmp/l8-solo-native.png`.
+
+## Verifizierter Stand nach Runde 1
+
+- `bun run test --maxWorkers=4 --testTimeout=20000`: **629/629 Tests in 136 Dateien erfolgreich**, 53,22 s. Das Test-Timeout wurde für die ausgelastete Entwicklungsmaschine nur im Aufruf erhöht; keine Projektkonfiguration geändert. Dies sind Funktionstests, kein Performance-Nachweis.
+- `bun run typecheck`: erfolgreich.
+- `bun run build`: erfolgreich; Bundlegrößenwarnung offen.
+- Nativer Testlauf: **6/6 Abläufe erfolgreich** (siehe oben).
+- Die zuvor beanstandete Beschriftung im Einstellungslayout ist nun konsistent mit dem Routertest; der vollständige Lauf wurde nach dieser Testkorrektur erneut erfolgreich ausgeführt.
+- Solo-Commits: `9e0b658` Inventar, `19ae937` erste Korrekturen, `da08e20` Nachweise.
+
+**Weiter offen:** vollständige manuelle und native Einzelprüfung der übrigen Features und Edge Cases, dynamische Engine-/Effektfunktionen, weitere Doppelungen, mehrere Fenstergrößen sowie echte Login-/Offline-/Windows-Bedingungen. Grüne automatisierte Tests ersetzen diese Arbeit nicht. Vorhandene noch uncommittete Änderungen aus dem vorausgehenden Umbau wurden nicht pauschal mitgesichert.
