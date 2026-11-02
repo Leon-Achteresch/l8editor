@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Blend, Diamond, Search, ZoomIn, ZoomOut } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { LAYER_SWITCHES } from "./lib/layer-switches";
 import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import type { LayerTimelineProps } from "./types/row";
 
-export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, cutMode, onCut, propertyTree, revision = 0, propertyFilter = "" }: LayerTimelineProps) {
+export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, scrub, cutMode, onCut, propertyTree, revision = 0, propertyFilter = "" }: LayerTimelineProps) {
   const time = usePreviewTime(clock, editorTime);
   const [zoom, setZoom] = useState(1);
   const [draft, setDraft] = useState<number | null>(null);
@@ -23,7 +23,18 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, ex
   const frameRate = comp?.frameRate ?? 30;
   const position = Math.max(0, Math.min(duration - 1 / frameRate, draft ?? time));
   const layers = comp?.layers ?? [];
-  const visible = layers.filter((layer) => layer.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) && !(hideShy && layer.switches?.shy));
+  const visible = useMemo(() => layers.filter((layer) => layer.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) && !(hideShy && layer.switches?.shy)), [layers, search, hideShy]);
+  // Scrubbing changes the ruler at pointer frequency; the unchanged layer stack
+  // (including its many switches and menus) does not need to render each time.
+  const rows = useMemo(() => visible.map((layer) => {
+    const key = `${propertyFilter}:${layer.id}`;
+    const open = expanded[key] ?? Boolean(propertyFilter && selectedLayers.includes(layer.id));
+    return <Fragment key={layer.id}>
+      <TimelineLayerRow cutMode={cutMode} onCut={onCut} layer={layer} index={layers.indexOf(layer)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
+        onExpand={() => setExpanded((current) => ({ ...current, [key]: !open }))} />
+      {comp && open && <TimelineLayerProperties layer={layer} comp={comp.id} time={time} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
+    </Fragment>;
+  }), [visible, propertyFilter, expanded, selectedLayers, layers, modes, duration, frameRate, busy, execute, cutMode, onCut, comp, time, revision, propertyTree]);
   return <section className="layer-timeline" data-cut-mode={cutMode} aria-label="Timeline">
     <div className="layer-timeline-scroll">
       <div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
@@ -35,7 +46,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, ex
               <IconButton icon={<Blend size={14} />} title="Schalter / Modi" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} /></div>
           </div>
           <div className="layer-time-navigation"><div className="layer-time-navigator" aria-hidden="true"><span /></div>
-            <TimelineRuler duration={duration} frameRate={frameRate} position={position} busy={busy} active={Boolean(comp)} execute={execute} onDraft={setDraft} />
+            <TimelineRuler duration={duration} frameRate={frameRate} position={position} busy={busy} active={Boolean(comp)} execute={execute} onDraft={setDraft} scrub={scrub} />
           </div>
         </div>
         <div className="layer-timeline-columns">
@@ -45,15 +56,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, ex
           <div className="layer-work-area" aria-label="Arbeitsbereich"><span style={{ left: `${(comp?.workArea?.[0] ?? 0) / duration * 100}%`, width: `${((comp?.workArea?.[1] ?? duration) - (comp?.workArea?.[0] ?? 0)) / duration * 100}%` }} /></div>
         </div>
         <div className="layer-timeline-body">
-          {visible.map((layer) => {
-            const key = `${propertyFilter}:${layer.id}`;
-            const open = expanded[key] ?? Boolean(propertyFilter && selectedLayers.includes(layer.id));
-            return <Fragment key={layer.id}>
-              <TimelineLayerRow cutMode={cutMode} onCut={onCut} layer={layer} index={layers.indexOf(layer)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
-                onExpand={() => setExpanded((current) => ({ ...current, [key]: !open }))} />
-              {comp && open && <TimelineLayerProperties layer={layer} comp={comp.id} time={time} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
-            </Fragment>;
-          })}
+          {rows}
           {visible.length === 0 && <div className="layer-timeline-empty">{search ? "Keine passenden Ebenen." : comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</div>}
         </div>
         <div className="layer-playhead-area" aria-hidden="true"><i style={{ left: `${position / duration * 100}%` }} /></div>

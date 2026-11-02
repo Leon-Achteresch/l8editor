@@ -38,6 +38,8 @@ export function Editor() {
     frame,
     error,
     previewRevision,
+    scrub,
+    timelineBusy,
     request,
     setRequest,
     shortcutListOpen,
@@ -52,6 +54,7 @@ export function Editor() {
     togglePlayback,
     surface,
     clock,
+    previewClock,
     busy,
     runShortcut,
     comp,
@@ -141,7 +144,7 @@ export function Editor() {
             playback={surface}
             onCreate={create}
             onDemo={demo}
-            layers={snapshot?.viewer ?? []}
+            layers={scrub?.active ? [] : snapshot?.viewer ?? []}
             selectedLayers={snapshot?.project.selectedLayers ?? []}
             time={snapshot?.project.time ?? 0}
             execute={execute}
@@ -149,7 +152,7 @@ export function Editor() {
           <PreviewControls
             comp={comp ?? null}
             time={snapshot?.project.time ?? 0}
-            clock={clock}
+            clock={previewClock ?? clock}
             busy={busy}
             playing={playing}
             surface={surface}
@@ -179,7 +182,8 @@ export function Editor() {
           comp={comp ?? null}
           time={snapshot?.project.time ?? 0}
           selectedLayers={snapshot?.project.selectedLayers ?? []}
-          busy={busy}
+          busy={timelineBusy ?? busy}
+          scrub={scrub}
           execute={execute}
           clock={clock}
         />

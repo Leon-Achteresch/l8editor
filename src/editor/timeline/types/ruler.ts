@@ -1,11 +1,7 @@
-import type { ExecuteCommand } from "../../types/properties";
+import type { TimelineScrubberProps } from "./scrubber";
 
-export interface TimelineRulerProps {
+export interface TimelineRulerProps extends Omit<TimelineScrubberProps, "max" | "disabled"> {
   duration: number;
-  frameRate: number;
-  position: number;
   busy: boolean;
   active: boolean;
-  execute: ExecuteCommand;
-  onDraft: (time: number | null) => void;
 }

@@ -4,6 +4,11 @@ use serde_json::{Value, json};
 use std::sync::mpsc::{self, Sender};
 
 pub(crate) enum Request {
+    Scrub {
+        comp: u64,
+        time: f64,
+        reply: Sender<Result<Vec<u8>, String>>,
+    },
     Call {
         command: String,
         params: Value,
@@ -29,6 +34,12 @@ impl Engine {
             let mut frames = editor_pixels::FrameCache::default();
             for request in receiver {
                 match request {
+                    Request::Scrub { comp, time, reply } => {
+                        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            scrub_frame::render(&mut backend, comp, time)
+                        })).unwrap_or_else(|_| Err("L8 Engine hat die Vorschau abgebrochen.".into()));
+                        let _ = reply.send(result);
+                    }
                     Request::Preview { request, reply } => {
                         let source = backend.session().ok_or("Keine lokale Engine-Sitzung".into())
                             .and_then(|session| crate::preview::PreviewSource::capture(session, &request));
@@ -103,6 +114,8 @@ mod editor_state;
 mod editor_commands;
 #[path = "editor_pixels.rs"]
 mod editor_pixels;
+#[path = "scrub_frame.rs"]
+mod scrub_frame;
 
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
     if command == "l8.editorUpdate" {
@@ -180,6 +193,22 @@ pub async fn l8engine_editor_update(
     let sender = engine.sender.clone();
     tauri::async_runtime::spawn_blocking(move || Engine { sender }.call_with_frame("l8.editorUpdate".into(), params, Some(on_frame)))
         .await.map_err(|error| format!("Engine-Auftrag fehlgeschlagen: {error}"))?
+}
+
+/// Render only pixels, preserving editor time, history and command availability.
+#[tauri::command]
+pub async fn l8engine_scrub_frame(
+    engine: tauri::State<'_, Engine>,
+    comp: u64,
+    time: f64,
+) -> Result<tauri::ipc::Response, String> {
+    let sender = engine.sender.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (reply, receiver) = mpsc::channel();
+        sender.send(Request::Scrub { comp, time, reply }).map_err(|_| "Engine ist nicht verfügbar")?;
+        let packet = receiver.recv().map_err(|_| "Engine-Verbindung unterbrochen")??;
+        Ok(tauri::ipc::Response::new(packet))
+    }).await.map_err(|error| format!("Vorschau fehlgeschlagen: {error}"))?
 }
 
 #[cfg(test)]

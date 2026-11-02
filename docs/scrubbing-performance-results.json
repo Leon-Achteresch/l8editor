@@ -1,0 +1,97 @@
+{
+  "date": "2026-11-02",
+  "hardware": {
+    "cpu": "Apple M3",
+    "memoryGiB": 16
+  },
+  "runs": [
+    {
+      "renderWorkers": 4,
+      "budgetPassed": true,
+      "platform": "MacIntel",
+      "resolution": "960 × 540 preview of 1920 × 1080 animated demo",
+      "results": [
+        {
+          "burstRequests": 1,
+          "commitMs": 63,
+          "durationMs": 4291,
+          "editorUnchangedDuringDrag": true,
+          "finalTime": 3.3,
+          "inputEvents": 342,
+          "latencyMaxMs": 49,
+          "latencyMedianMs": 16,
+          "latencyP95Ms": 28,
+          "nativeRequests": 159,
+          "pixelMatch": true,
+          "presentedFrames": 162,
+          "submissionGapMedianMs": 27,
+          "submissionGapP95Ms": 40,
+          "view": "layers"
+        },
+        {
+          "burstRequests": 1,
+          "commitMs": 38,
+          "durationMs": 4191,
+          "editorUnchangedDuringDrag": true,
+          "finalTime": 3.3,
+          "inputEvents": 342,
+          "latencyMaxMs": 42,
+          "latencyMedianMs": 19,
+          "latencyP95Ms": 23,
+          "nativeRequests": 158,
+          "pixelMatch": true,
+          "presentedFrames": 162,
+          "submissionGapMedianMs": 23,
+          "submissionGapP95Ms": 37,
+          "view": "tracks"
+        }
+      ],
+      "scope": "production Editor/AppShell/React, real native renderer, binary IPC and canvas submissions; synthetic input events; not physical scanout",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "renderWorkers": 1,
+      "budgetPassed": true,
+      "platform": "MacIntel",
+      "resolution": "960 × 540 preview of 1920 × 1080 animated demo",
+      "results": [
+        {
+          "burstRequests": 1,
+          "commitMs": 57,
+          "durationMs": 4250,
+          "editorUnchangedDuringDrag": true,
+          "finalTime": 3.3,
+          "inputEvents": 342,
+          "latencyMaxMs": 45,
+          "latencyMedianMs": 16,
+          "latencyP95Ms": 27,
+          "nativeRequests": 160,
+          "pixelMatch": true,
+          "presentedFrames": 163,
+          "submissionGapMedianMs": 25,
+          "submissionGapP95Ms": 35,
+          "view": "layers"
+        },
+        {
+          "burstRequests": 1,
+          "commitMs": 40,
+          "durationMs": 4278,
+          "editorUnchangedDuringDrag": true,
+          "finalTime": 3.3,
+          "inputEvents": 342,
+          "latencyMaxMs": 191,
+          "latencyMedianMs": 19,
+          "latencyP95Ms": 33,
+          "nativeRequests": 149,
+          "pixelMatch": true,
+          "presentedFrames": 153,
+          "submissionGapMedianMs": 28,
+          "submissionGapP95Ms": 43,
+          "view": "tracks"
+        }
+      ],
+      "scope": "production Editor/AppShell/React, real native renderer, binary IPC and canvas submissions; synthetic input events; not physical scanout",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    }
+  ]
+}

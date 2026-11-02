@@ -10,7 +10,8 @@ import { pruneUnusedUiStyles } from "./lib/tailwind-sources.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const directory = await mkdtemp(join(tmpdir(), "l8-preview-benchmark-"));
-const entry = process.argv.includes("--fps") ? "playback-fps-benchmark.html"
+const editorUi = process.argv.includes("--editor") || process.argv.includes("--scrub");
+const entry = process.argv.includes("--scrub") ? "scrub-benchmark.html" : process.argv.includes("--fps") ? "playback-fps-benchmark.html"
   : process.argv.includes("--editor") ? "editor-benchmark.html" : "preview-benchmark.html";
 // Rebuild the same UI harness against the specified pre-optimization sources
 // without changing the working tree or other in-progress user edits.
@@ -31,8 +32,16 @@ await build({
   define: { __L8_BENCHMARK_BASELINE__: JSON.stringify(baselineRef ?? null) },
   plugins: [
     { name: "editor-benchmark-baseline", enforce: "pre", load: (id) => baselineFiles.get(id) },
-    ...(baselinePrunesUi && entry === "editor-benchmark.html" ? [pruneUnusedUiStyles(root)] : []),
+    ...(baselinePrunesUi && editorUi ? [pruneUnusedUiStyles(root)] : []),
     { name: "editor-benchmark-profile", enforce: "pre", transform(code, id) {
+      if (process.argv.includes("--scrub")) {
+        if (id === join(root, "src/editor/hooks/use-editor.ts")) return code.replace('    if (locked.current) return false;', '    window.dispatchEvent(new CustomEvent("scrub-benchmark-command", { detail: { command, params } })); if (locked.current) return false;');
+        if (id === join(root, "src/editor/hooks/use-scrub-preview.ts")) return code.replace('context.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);',
+          'window.dispatchEvent(new CustomEvent("scrub-benchmark-present", { detail: { time: target } })); context.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);');
+        if (id === join(root, "src/editor/lib/scrub-frame.ts")) return code.replace(
+          'const packet = await invoke<unknown>("l8engine_scrub_frame", { comp, time });',
+          'window.dispatchEvent(new CustomEvent("scrub-benchmark-request", { detail: { time } })); const packet = await invoke<unknown>("l8engine_scrub_frame", { comp, time });');
+      }
       if (!process.argv.includes("--profile")) return;
       if (id === join(root, "src/editor/lib/editor-update.ts")) return code.replace(
         'const state = editorStateSchema.parse(await invoke<unknown>("l8engine_editor_update", { params, onFrame }));',
@@ -41,7 +50,7 @@ await build({
       return code.replace('return invoke<unknown>("l8engine_call", { command, params });',
         'const started = performance.now(); try { return await invoke<unknown>("l8engine_call", { command, params }); } finally { window.dispatchEvent(new CustomEvent("editor-benchmark-ipc", { detail: { command, ms: performance.now() - started } })); }');
     } },
-    ...(entry === "editor-benchmark.html" ? [tailwindcss()] : []),
+    ...(editorUi ? [tailwindcss()] : []),
   ],
   resolve: { alias: { "@": join(root, "src"), ...(process.argv.includes("--profile")
     ? { "react-dom/client": fileURLToPath(import.meta.resolve("react-dom/profiling")) } : {}) } },

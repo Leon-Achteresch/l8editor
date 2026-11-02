@@ -43,6 +43,7 @@ pub fn run() {
             greet,
             l8engine::l8engine_call,
             l8engine::l8engine_editor_update,
+            l8engine::l8engine_scrub_frame,
             preview::l8engine_preview,
             preview::l8engine_preview_cancel,
             preview_store::l8engine_preview_read_block,

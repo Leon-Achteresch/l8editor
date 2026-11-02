@@ -6,6 +6,7 @@ import "./timeline.css";
 import { m } from "motion/react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Button } from "@/components/ui/button";
+import { TimelineScrubber } from "./timeline/TimelineScrubber";
 import { TimelineTrack } from "./TimelineTrack";
 import { TimelineClipSettings } from "./TimelineClipSettings";
 import { timelineTrackLabel } from "./lib/timeline-tracks";
@@ -14,7 +15,7 @@ import { useState } from "react";
 import type { TimelineProps } from "./types/timeline";
 import { usePreviewTime } from "./playback/hooks/use-preview-time";
 
-export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, cutMode, onCut }: TimelineProps) {
+export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, scrub, cutMode, onCut }: TimelineProps) {
   const time = usePreviewTime(clock, editorTime);
   const { reveal } = useMotionFeedback();
   const [zoom, setZoom] = useState(1);
@@ -35,11 +36,8 @@ export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("layer.newText", { text: "Text", size: 80 }); }}>+ Text</Button>
     </div>
     <div className="timeline-scroll"><div className="timeline-content" style={{ width: `${zoom * 100}%` }}>
-    <label className="timeline-scrubber"><span className="sr-only">Zeitposition</span><MotionInput aria-label="Zeitposition" type="range" min={0} max={maxTime} step={1 / (comp?.frameRate || 30)} disabled={busy || !comp} value={position}
-      onChange={(event) => setDraft(Number(event.target.value))}
-      onBlur={() => setDraft(null)}
-      onPointerUp={(event) => { void execute("time.set", { time: Number(event.currentTarget.value) }); setDraft(null); }}
-      onKeyUp={(event) => { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(event.key)) { void execute("time.set", { time: Number(event.currentTarget.value) }); setDraft(null); } }} />
+    <label className="timeline-scrubber"><span className="sr-only">Zeitposition</span><TimelineScrubber max={maxTime} frameRate={frameRate} position={position} disabled={busy || !comp}
+      execute={execute} onDraft={setDraft} scrub={scrub} />
     </label>
 
     <div className="timeline-ruler" aria-hidden="true">{Array.from({ length: 9 }, (_, tick) => <span key={tick}>{timelineTimecode(duration * tick / 8, frameRate)}</span>)}</div>

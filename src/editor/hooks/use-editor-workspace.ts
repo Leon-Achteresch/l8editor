@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import type { MouseEvent } from "react";
 
 import { useEditorShortcuts } from "../hooks/use-editor-shortcuts";
+import { useScrubPreview } from "./use-scrub-preview";
 import { usePlayback } from "../hooks/use-playback";
 
 import { activateViewerShortcut } from "../lib/viewer-shortcut-actions";
@@ -41,7 +42,9 @@ export function useEditorWorkspace() {
     execute,
     previewRevision,
   });
-  const busy = engineBusy || playing;
+  const scrub = useScrubPreview({ comp: snapshot?.comp ?? null, revision: previewRevision, execute });
+  const timelineBusy = engineBusy || playing;
+  const busy = timelineBusy || scrub.active;
   const requestShortcut = (binding: ShortcutBinding) => {
     if (activateViewerShortcut(binding.command)) return;
     if (binding.command === "app.commandPalette")
@@ -154,7 +157,9 @@ export function useEditorWorkspace() {
     commands,
     bindings,
     frame,
-    error,
+    error: scrub.error ?? error,
+    scrub,
+    timelineBusy,
     previewRevision,
     request,
     setRequest,
@@ -168,8 +173,9 @@ export function useEditorWorkspace() {
     playing,
     playbackError,
     togglePlayback,
-    surface,
+    surface: scrub.active ? scrub.surface : surface,
     clock,
+    previewClock: scrub.active ? scrub.clock : clock,
     busy,
     runShortcut,
     comp,
