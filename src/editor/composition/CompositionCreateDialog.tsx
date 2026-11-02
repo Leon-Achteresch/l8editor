@@ -14,7 +14,7 @@ export function CompositionCreateDialog(props: CompositionCreateDialogProps) {
     <DialogContent className="composition-create-dialog" showCloseButton={!state.pending} onCloseAutoFocus={restoreFocus}>
       <DialogHeader>
         <DialogTitle>Neue Komposition</DialogTitle>
-        <DialogDescription>Wähle das Format für dein Video.</DialogDescription>
+        <DialogDescription>Ein weiterer Abschnitt in deinem aktuellen Projekt – mit eigener Timeline und eigenem Format.</DialogDescription>
       </DialogHeader>
       <form className="composition-settings-form" onSubmit={(event) => { event.preventDefault(); if (!disabled) void state.create(); }}>
         <CompositionSettingsFields {...state} busy={disabled} autoFocus />

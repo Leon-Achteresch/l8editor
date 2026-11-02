@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import type { EditorToolbarProps } from "./types/editor-toolbar";
 import { AddonLauncher } from "./addons/AddonLauncher";
 
-export function EditorToolbar({ name, busy, active, canUndo, canRedo, onCreate, onDemo, onUndo, onRedo, onShortcuts, onExport, execute }: EditorToolbarProps) {
+export function EditorToolbar({ name, onProjects, busy, active, canUndo, canRedo, onCreate, onDemo, onUndo, onRedo, onShortcuts, onExport, execute }: EditorToolbarProps) {
   const headerSlot = useContext(AppHeaderSlotContext);
   const toolbar = <div className="editor-toolbar" role="group" aria-label="Projektaktionen">
-    <nav aria-label="Projektpfad" className="editor-breadcrumb"><span>Arbeitsbereich</span><ChevronRight size={13} aria-hidden="true" /><strong>{name}</strong></nav>
+    <nav aria-label="Projektpfad" className="editor-breadcrumb"><Button variant="ghost" size="sm" disabled={busy} onClick={onProjects}>Projekte</Button><ChevronRight size={13} aria-hidden="true" /><strong>{name}</strong></nav>
     <div className="editor-toolbar-actions">
       {execute && <AddonLauncher busy={busy} execute={execute} />}
       <IconButton icon={<Keyboard size={15} />} title="Tastaturbefehle" tooltip="After-Effects-Tastaturbelegung durchsuchen" onClick={onShortcuts} disabled={!onShortcuts} />

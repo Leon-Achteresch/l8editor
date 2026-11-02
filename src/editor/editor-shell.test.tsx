@@ -82,7 +82,7 @@ it("shows editing tabs without a technical command console", () => {
 it("opens the project overview from the app rail and restores focus when dismissed", async () => {
   const user = userEvent.setup();
   renderEditor();
-  const trigger = within(screen.getByRole("navigation", { name: "Arbeitsbereiche" })).getByRole("button", { name: "Projekte & Kompositionen" });
+  const trigger = within(screen.getByRole("navigation", { name: "Arbeitsbereiche" })).getByRole("button", { name: "Projekte" });
   await user.click(trigger);
   expect(screen.getByRole("dialog", { name: "Projekte" })).toBeTruthy();
   await user.keyboard("{Escape}");
@@ -94,13 +94,13 @@ it("offers the project overview in the L8 menu and the existing command palette"
   const user = userEvent.setup();
   renderEditor();
   await user.click(screen.getByRole("button", { name: "L8-Menü" }));
-  await user.click(within(screen.getByRole("dialog", { name: "L8-Menü" })).getByRole("button", { name: "Projekte & Kompositionen" }));
+  await user.click(within(screen.getByRole("dialog", { name: "L8-Menü" })).getByRole("button", { name: "Projekte" }));
   expect(await screen.findByRole("dialog", { name: "Projekte" })).toBeTruthy();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await user.click(screen.getByRole("button", { name: "Befehle suchen …" }));
   const palette = await screen.findByRole("dialog", { name: "Befehlszentrale" });
-  await user.type(within(palette).getByRole("combobox"), "Projekte & Kompositionen");
+  await user.type(within(palette).getByRole("combobox"), "Projekte");
   await user.keyboard("{Enter}");
   expect(await screen.findByRole("dialog", { name: "Projekte" })).toBeTruthy();
 });
@@ -130,22 +130,20 @@ it("shows the welcome screen only while no composition is selected", async () =>
   expect(await screen.findByRole("heading", { name: "Gib deiner Idee Bewegung." })).toBeTruthy();
 });
 
-it("opens existing project browsing and composition setup from the welcome screen", async () => {
+it("opens projects and starts a ready-to-edit project from welcome", async () => {
   const user = userEvent.setup();
   renderEditor();
   const welcome = screen.getByRole("region", { name: "Gib deiner Idee Bewegung." });
-  const browse = within(welcome).getByRole("button", { name: "Projekte & Kompositionen" });
+  const browse = within(welcome).getByRole("button", { name: "Projekte öffnen" });
   await user.click(browse);
   expect(screen.getByRole("dialog", { name: "Projekte" })).toBeTruthy();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.activeElement).toBe(browse);
-  const create = within(welcome).getByRole("button", { name: "Neue Komposition" });
-  await user.click(create);
-  expect(screen.getByRole("dialog", { name: "Neue Komposition" })).toBeTruthy();
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(document.activeElement).toBe(create);
+  await user.click(within(welcome).getByRole("button", { name: "Neues Projekt" }));
+  await waitFor(() => expect(editorState.execute).toHaveBeenLastCalledWith("comp.new", { name: "Hauptkomposition", width: 1920, height: 1080, frameRate: 30, duration: 5 }));
+  expect(editorState.execute).toHaveBeenCalledWith("file.newProject", {});
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("opens the demo from welcome and prevents actions while the editor is busy", async () => {

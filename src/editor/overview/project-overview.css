@@ -64,3 +64,9 @@
   .studio-current-project [data-slot="button"] { flex-shrink:0; }
   .studio-composition-preview { width:48px; height:34px; }
 }
+
+.studio-overview-description { padding:0 24px 16px; font-size:12px; line-height:1.5; color:var(--muted-foreground); }
+.studio-library { flex:1; min-height:0; overflow:auto; }
+.studio-project-entry { padding:0 0 16px; margin-bottom:16px; border-bottom:1px solid var(--l8-line); }
+.studio-project-entry > strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+.studio-project-entry-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }

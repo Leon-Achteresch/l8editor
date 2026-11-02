@@ -33,7 +33,7 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
     const fallbackGroups: Record<string, string> = { new: "Komposition", export: "Komposition", shortcuts: "Hilfe" };
     const fallbackActions = fileActions.map((action) => ({ ...action, group: fallbackGroups[action.id] ?? "Datei", menuGroup: fallbackGroups[action.id] ?? "Datei" }));
     register([
-      ...(hasOverview ? [{ id: "app.projects", label: "Projekte & Kompositionen", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Studio", "Übersicht", "Projekt wechseln"], onSelect: () => { if (!busy) callbacks.current.onOverview?.(); } }] : []),
+      ...(hasOverview ? [{ id: "app.projects", label: "Projekte", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Studio", "Übersicht", "Projekt wechseln"], onSelect: () => { if (!busy) callbacks.current.onOverview?.(); } }] : []),
       ...(engineActions.length ? engineActions : fallbackActions),
       ...(engineActions.length ? [{ id: "app.shortcuts", label: "Tastaturbefehle", group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),

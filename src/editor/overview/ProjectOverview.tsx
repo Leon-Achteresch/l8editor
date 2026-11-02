@@ -1,9 +1,8 @@
-import { Film, FolderOpen, Plus, Save, SaveAll, Search } from "lucide-react";
+import { ArrowLeft, Film, FolderOpen, Plus, Save, SaveAll, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CompositionCard } from "./CompositionCard";
 import { RecentProjectCard } from "./RecentProjectCard";
 import { useProjectOverview } from "./hooks/use-project-overview";
@@ -32,16 +31,13 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         if (target?.isConnected) { event.preventDefault(); target.focus({ preventScroll: true }); }
       }}>
       <header className="studio-overview-heading">
-        <DialogTitle>{state.tab === "projects" ? "Projekte" : "Kompositionen"}</DialogTitle>
-        <DialogDescription className="sr-only">Projekt oder Komposition auswählen.</DialogDescription>
+        <DialogTitle>{state.tab === "projects" ? "Projekte" : projectFileName(project?.path)}</DialogTitle>
       </header>
-      <Tabs value={state.tab} onValueChange={state.selectTab} className="studio-library">
+      <DialogDescription className="studio-overview-description">{state.tab === "projects" ? "Ein Projekt bündelt deine Medien und deine Arbeit." : "Kompositionen teilen dieses Projekt in Abschnitte mit eigener Timeline auf."}</DialogDescription>
+      <div className="studio-library">
         <div className="studio-library-toolbar">
-          <TabsList aria-label="Studio-Bereiche">
-            <TabsTrigger value="projects"><FolderOpen size={15} aria-hidden="true" />Projekte<span className="studio-tab-count">{state.projects.length}</span></TabsTrigger>
-            <TabsTrigger value="compositions"><Film size={15} aria-hidden="true" />Kompositionen<span className="studio-tab-count">{state.compositions.length}</span></TabsTrigger>
-          </TabsList>
-          <label className="studio-library-search"><Search size={16} aria-hidden="true" /><Input ref={state.searchInput} type="search" aria-label="Projekte und Kompositionen suchen" placeholder="Suchen …" value={state.search} onChange={(event) => state.setSearch(event.target.value)} /></label>
+          {state.tab === "compositions" && <Button variant="ghost" size="sm" onClick={() => state.selectTab("projects")}><ArrowLeft size={15} aria-hidden="true" />Alle Projekte</Button>}
+          <label className="studio-library-search"><Search size={16} aria-hidden="true" /><Input ref={state.searchInput} type="search" aria-label={state.tab === "projects" ? "Projekte suchen" : "Kompositionen im Projekt suchen"} placeholder={state.tab === "projects" ? "Projekte suchen …" : "Im Projekt suchen …"} value={state.search} onChange={(event) => state.setSearch(event.target.value)} /></label>
         </div>
 
         <div className="studio-library-feedback" aria-live="polite">
@@ -50,20 +46,29 @@ export function ProjectOverview(props: ProjectOverviewProps) {
           {state.pending && <p role="status">Wird ausgeführt …</p>}
         </div>
 
-        <TabsContent value="compositions" className="studio-library-content">
-          <h2 className="studio-section-heading">{projectFileName(project?.path)}</h2>
+        {state.tab === "compositions" && <section className="studio-library-content" aria-label="Kompositionen im Projekt">
+          <h2 className="studio-section-heading">Kompositionen im Projekt</h2>
           {state.filteredCompositions.length > 0 ? <ul className="studio-composition-grid" aria-label="Kompositionen">
             {state.filteredCompositions.map((item) => <CompositionCard key={item.id} item={item} active={props.snapshot?.comp?.id === item.id} disabled={state.disabled} onOpen={() => { void state.run("comp.open", { comp: item.id }, true); }} />)}
           </ul> : <div className="studio-library-empty"><Film size={28} strokeWidth={1.2} aria-hidden="true" /><p>{state.search.trim() ? "Keine Treffer" : "Noch keine Kompositionen"}</p></div>}
-        </TabsContent>
+        </section>}
 
-        <TabsContent value="projects" className="studio-library-content">
+        {state.tab === "projects" && <section className="studio-library-content" aria-label="Projekte">
+          {project && <section className="studio-project-entry" aria-label="Aktuelles Projekt">
+            <h2 className="studio-section-heading">Aktuelles Projekt</h2>
+            <strong>{projectFileName(project.path)}</strong>
+            <div className="studio-project-entry-actions">
+              <Button variant="secondary" size="sm" disabled={state.disabled} onClick={state.resumeProject}>Projekt fortsetzen</Button>
+              <Button variant="ghost" size="sm" disabled={state.disabled} onClick={() => state.selectTab("compositions")}><Film size={14} aria-hidden="true" />Kompositionen verwalten<span className="studio-tab-count">{state.compositions.length}</span></Button>
+            </div>
+          </section>}
+
           <h2 className="studio-section-heading">Zuletzt geöffnet</h2>
           {state.filteredProjects.length > 0 ? <ul className="studio-recent-list" aria-label="Zuletzt verwendete Projekte">
-            {state.filteredProjects.map((recent) => <RecentProjectCard key={recent.path} project={recent} current={recent.path === project?.path} disabled={state.disabled} onOpen={() => { if (recent.path === project?.path) state.selectTab("compositions"); else void state.run("file.open", { path: recent.path }); }} />)}
+            {state.filteredProjects.map((recent) => <RecentProjectCard key={recent.path} project={recent} current={recent.path === project?.path} disabled={state.disabled} onOpen={() => { if (recent.path === project?.path) state.resumeProject(); else void state.run("file.open", { path: recent.path }); }} />)}
           </ul> : <div className="studio-library-empty"><FolderOpen size={28} strokeWidth={1.2} aria-hidden="true" /><p>{state.search.trim() ? "Keine Treffer" : "Noch keine Projekte"}</p>{!state.search.trim() && <Button variant="outline" disabled={state.disabled} onClick={() => state.fileAction("file.open", "Projekt öffnen")}>Projekt öffnen …</Button>}</div>}
-        </TabsContent>
-      </Tabs>
+        </section>}
+      </div>
       <footer className="studio-overview-footer">
         <div className="studio-project-actions">
           {state.tab === "projects" ? <>
@@ -71,7 +76,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
             <Button disabled={state.disabled} onClick={() => { void state.run("file.newProject"); }}><Plus size={16} aria-hidden="true" />Neues Projekt</Button>
           </> : <Button disabled={state.disabled} onClick={() => { props.onOpenChange(false); props.onCreate(); }}><Plus size={16} aria-hidden="true" />Neue Komposition</Button>}
         </div>
-        <section className="studio-current-project" aria-label="Aktuelles Projekt">
+        <section className="studio-current-project" aria-label="Projekt speichern">
           <span className="studio-save-status" role="status" data-dirty={project?.dirty || !project?.path} title={project?.dirty ? "Ungespeicherte Änderungen" : project?.path ? "Gespeichert" : "Noch nicht gespeichert"}><i /><span className="sr-only">{project?.dirty ? "Ungespeicherte Änderungen" : project?.path ? "Gespeichert" : "Noch nicht gespeichert"}</span></span>
           <span className="studio-current-name" title={project?.path ?? undefined}>{project ? projectFileName(project.path) : "Kein Projekt geöffnet"}</span>
           <IconButton size="icon-sm" disabled={state.disabled} icon={<SaveAll size={15} />} title="Speichern unter …" tooltip="Speichern unter …" onClick={() => state.fileAction("file.saveAs", "Speichern unter")} />

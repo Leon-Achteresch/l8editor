@@ -64,11 +64,13 @@ export function Editor() {
     action,
     create,
     demo,
+    newProject,
   } = useEditorWorkspace();
   return (
     <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
       <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
       <EditorToolbar
+        onProjects={() => setOverviewOpen(true)}
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
         busy={busy}
         active={active}
@@ -124,7 +126,7 @@ export function Editor() {
         )}
       </AnimatePresence>
       <AnimatePresence mode="wait">
-      {!active ? <CompositionWelcome key="welcome" busy={busy} onCreate={create} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key="workspace" className="editor-workspace">
+      {!active ? <CompositionWelcome key="welcome" busy={busy} hasProject={Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty)} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key="workspace" className="editor-workspace">
         <ProjectWorkspace
           project={snapshot?.project ?? null}
           active={active}

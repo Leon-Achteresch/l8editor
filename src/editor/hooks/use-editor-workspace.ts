@@ -1,3 +1,4 @@
+import { startProject } from "../lib/start-project";
 import { useProjectMenu } from "../hooks/use-project-menu";
 import { useCallback, useState } from "react";
 import type { MouseEvent } from "react";
@@ -93,6 +94,7 @@ export function useEditorWorkspace() {
     event?.currentTarget.focus();
     setRequest({ key: "comp.new", command: "comp.new", label: "Neue Komposition", keys: [], scope: "Komposition" });
   };
+  const newProject = () => { void startProject(execute); };
   const demo = () => action("file.openDemoProject");
   useProjectMenu({
     commands,
@@ -110,7 +112,11 @@ export function useEditorWorkspace() {
         demo();
         return;
       }
-      if (command.id === "file.newProject" || command.id === "comp.close") {
+      if (command.id === "file.newProject") {
+        newProject();
+        return;
+      }
+      if (command.id === "comp.close") {
         action(command.id);
         return;
       }
@@ -176,5 +182,6 @@ export function useEditorWorkspace() {
     action,
     create,
     demo,
+    newProject,
   };
 }

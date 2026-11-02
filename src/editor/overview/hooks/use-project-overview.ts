@@ -1,3 +1,4 @@
+import { startProject } from "../../lib/start-project";
 import { useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { useRecentProjects } from "./use-recent-projects";
@@ -26,15 +27,29 @@ export function useProjectOverview(props: ProjectOverviewProps) {
     setPending(true);
     setActionError(null);
     try {
-      const success = await props.execute(command, params);
-      if (success && close) props.onOpenChange(false);
-      if (success && (command === "file.open" || command === "file.newProject")) selectTab("compositions");
+      const success = await (command === "file.newProject" ? startProject(props.execute) : props.execute(command, params));
+      if (success && (close || command === "file.open" || command === "file.newProject")) props.onOpenChange(false);
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : "Die Aktion konnte nicht ausgeführt werden.");
     } finally {
       locked.current = false;
       setPending(false);
     }
+  };
+
+  const resumeProject = () => {
+    if (disabled) return;
+    if (props.snapshot?.comp) {
+      props.onOpenChange(false);
+      return;
+    }
+    const firstComposition = compositions[0];
+    if (firstComposition) {
+      void run("comp.open", { comp: firstComposition.id }, true);
+      return;
+    }
+    props.onOpenChange(false);
+    props.onCreate();
   };
 
   const fileAction = (command: string, label: string) => {
@@ -55,6 +70,6 @@ export function useProjectOverview(props: ProjectOverviewProps) {
     filteredCompositions: compositions.filter((item) => item.name.toLocaleLowerCase().includes(filter)),
     projects,
     filteredProjects: projects.filter((project) => project.path.toLocaleLowerCase().includes(filter)),
-    run, fileAction,
+    run, fileAction, resumeProject,
   };
 }

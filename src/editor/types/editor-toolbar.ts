@@ -2,6 +2,7 @@ import type { ExecuteCommand } from "./properties";
 
 export interface EditorToolbarProps {
   name: string;
+  onProjects?: () => void;
   busy: boolean;
   active: boolean;
   canUndo: boolean;
