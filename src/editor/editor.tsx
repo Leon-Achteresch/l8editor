@@ -18,7 +18,7 @@ import { ProjectWorkspace } from "./project/ProjectWorkspace";
 import { ProjectOverview } from "./overview/ProjectOverview";
 import { PreviewControls } from "./PreviewControls";
 import { CompositionSettingsPanel } from "./composition/CompositionSettingsPanel";
-import { EditorToolsPlaceholder } from "./EditorToolsPlaceholder";
+import { CompositionWelcome } from "./welcome/CompositionWelcome";
 
 import { CompositionViewer } from "./composition-viewer";
 import { EditorStatus } from "./editor-status";
@@ -84,7 +84,6 @@ export function Editor() {
       />
       {comp && <ExportDialog key={comp.id} open={exportOpen} onOpenChange={setExportOpen}
         engineError={error} project={snapshot?.project ?? null} comp={comp} busy={busy} execute={execute} />}
-      {!active && <EditorToolsPlaceholder />}
       <CommandPalette
         shortcut="?"
         open={shortcutListOpen}
@@ -124,7 +123,8 @@ export function Editor() {
           </m.div>
         )}
       </AnimatePresence>
-      <div className="editor-workspace">
+      <AnimatePresence mode="wait">
+      {!active ? <CompositionWelcome key="welcome" busy={busy} onCreate={create} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key="workspace" className="editor-workspace">
         <ProjectWorkspace
           project={snapshot?.project ?? null}
           active={active}
@@ -181,7 +181,8 @@ export function Editor() {
           execute={execute}
           clock={clock}
         />
-      </div>
+      </m.div>}
+      </AnimatePresence>
       <EditorStatus
         connected={Boolean(snapshot)}
         busy={busy}

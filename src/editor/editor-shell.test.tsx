@@ -1,21 +1,36 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "./editor";
+import type { Snapshot } from "./types/editor";
+
+const activeSnapshot: Snapshot = {
+  project: { path: null, dirty: false, time: 0, selectedLayers: [], items: [] },
+  comp: { id: 1, name: "Intro", width: 1920, height: 1080, duration: 5, frameRate: 30, layers: [] },
+  viewer: [], layer: null,
+};
 
 const editorState = {
-  snapshot: null, commands: [], bindings: [], frame: null, busy: false,
+  snapshot: null as Snapshot | null, commands: [], bindings: [], frame: null, busy: false,
   error: null, result: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true),
 };
 
 vi.mock("./hooks/use-editor", () => ({ useEditor: () => editorState }));
 
+beforeEach(() => {
+  editorState.snapshot = null;
+  editorState.busy = false;
+  editorState.execute.mockClear();
+});
+
 function renderEditor() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<AppProviders queryClient={queryClient}><AppShell><Editor /></AppShell></AppProviders>);
+  const editor = () => <AppProviders queryClient={queryClient}><AppShell><Editor /></AppShell></AppProviders>;
+  const view = render(editor());
+  return { ...view, rerenderEditor: () => view.rerender(editor()) };
 }
 
 function getAppHeader() {
@@ -42,6 +57,7 @@ it("keeps project actions and the compact L8 menu in the header", async () => {
 });
 
 it("focuses the new timeline through the restored navigation rail and opens workspace search", async () => {
+  editorState.snapshot = activeSnapshot;
   const user = userEvent.setup();
   Element.prototype.scrollIntoView = vi.fn();
   const { container } = renderEditor();
@@ -54,6 +70,7 @@ it("focuses the new timeline through the restored navigation rail and opens work
 
 
 it("shows editing tabs without a technical command console", () => {
+  editorState.snapshot = activeSnapshot;
   renderEditor();
   const tabs = screen.getByRole("tablist", { name: "Inspector-Bereiche" });
   expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Eigenschaften", "Effekte"]);
@@ -89,6 +106,7 @@ it("offers the project overview in the L8 menu and the existing command palette"
 });
 
 it("places playback in the viewer and composition settings in the inspector column", () => {
+  editorState.snapshot = activeSnapshot;
   renderEditor();
   const viewer = screen.getByRole("region", { name: "Kompositionsvorschau" });
   expect(within(viewer).getByRole("toolbar", { name: "Wiedergabe und Vorschau" })).toBeTruthy();
@@ -96,6 +114,54 @@ it("places playback in the viewer and composition settings in the inspector colu
   const settings = screen.getByRole("region", { name: "Kompositionseinstellungen" });
   expect(within(settings).queryByRole("toolbar")).toBeNull();
   expect(viewer.contains(settings)).toBe(false);
+});
+
+it("shows the welcome screen only while no composition is selected", async () => {
+  const { rerenderEditor } = renderEditor();
+  expect(screen.getByRole("heading", { name: "Gib deiner Idee Bewegung." })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Kompositionsvorschau" })).toBeNull();
+  expect(screen.queryByRole("tablist", { name: "Inspector-Bereiche" })).toBeNull();
+  editorState.snapshot = activeSnapshot;
+  rerenderEditor();
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Gib deiner Idee Bewegung." })).toBeNull());
+  expect(screen.getByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
+  editorState.snapshot = { ...activeSnapshot, comp: null };
+  rerenderEditor();
+  expect(await screen.findByRole("heading", { name: "Gib deiner Idee Bewegung." })).toBeTruthy();
+});
+
+it("opens existing project browsing and composition setup from the welcome screen", async () => {
+  const user = userEvent.setup();
+  renderEditor();
+  const welcome = screen.getByRole("region", { name: "Gib deiner Idee Bewegung." });
+  const browse = within(welcome).getByRole("button", { name: "Projekte & Kompositionen" });
+  await user.click(browse);
+  expect(screen.getByRole("dialog", { name: "Projekte" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(browse);
+  const create = within(welcome).getByRole("button", { name: "Neue Komposition" });
+  await user.click(create);
+  expect(screen.getByRole("dialog", { name: "Neue Komposition" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(create);
+});
+
+it("opens the demo from welcome and prevents actions while the editor is busy", async () => {
+  const user = userEvent.setup();
+  const { rerenderEditor } = renderEditor();
+  const welcome = screen.getByRole("region", { name: "Gib deiner Idee Bewegung." });
+  await user.click(within(welcome).getByRole("button", { name: "Demo entdecken" }));
+  expect(editorState.execute).toHaveBeenCalledExactlyOnceWith("file.openDemoProject", {});
+  editorState.busy = true;
+  rerenderEditor();
+  for (const button of within(welcome).getAllByRole("button")) {
+    expect(button.hasAttribute("disabled")).toBe(true);
+    await user.click(button);
+  }
+  expect(editorState.execute).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("returns focus to the header action after dismissing composition setup", async () => {
