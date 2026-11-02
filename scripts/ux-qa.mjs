@@ -1,0 +1,146 @@
+// Disposable engine session: run with the preview-benchmark example, never a user's project.
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient } from "@tanstack/react-query";
+import { invoke } from "@tauri-apps/api/core";
+import { AppProviders } from "../src/providers/app-providers";
+import { MotionProvider } from "../src/providers/motion-provider";
+import { AppShell } from "../src/features/shell/app-shell";
+import { Editor } from "../src/editor/editor";
+import { engineCall } from "../src/editor/lib/engine";
+import "../src/App.css";
+
+const results = [];
+const assert = (condition, message) => { if (!condition) throw new Error(message); };
+async function until(check) {
+  const start = performance.now();
+  while (!check()) {
+    if (performance.now() - start > 20000) throw new Error("UX verification timed out");
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+}
+async function ready() {
+  await Promise.resolve();
+  await until(() => document.querySelector('.editor[aria-busy="false"]'));
+  assert(!document.querySelector(".editor-error"), document.querySelector(".editor-error")?.textContent);
+}
+function button(name) {
+  const target = [...document.querySelectorAll("button")].find((item) => (item.getAttribute("aria-label") ?? item.textContent).trim() === name && !item.closest('[hidden], [inert]'));
+  assert(target && !target.disabled, `Missing control: ${name}`);
+  return target;
+}
+function click(target) {
+  target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse", ctrlKey: false }));
+  target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+  target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerType: "mouse" }));
+  target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+  target.click();
+}
+function input(target, value) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(target, value);
+  target.dispatchEvent(new Event("input", { bubbles: true }));
+}
+async function record(name, check) {
+  await check();
+  results.push(name);
+  await invoke("benchmark_progress", { result: { check: name, passed: true } });
+}
+try {
+  await engineCall("file.newProject");
+  await engineCall("comp.new", { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
+  await engineCall("layer.newText", { text: "Title", size: 60 });
+  createRoot(document.getElementById("root")).render(createElement(MotionProvider, null,
+    createElement(AppProviders, { queryClient: new QueryClient() }, createElement(AppShell, null, createElement(Editor)))));
+  await until(() => document.querySelector('.layer-name'));
+  await ready();
+  await record("preview options have one transport and editable custom resolution", async () => {
+    click(button("Vorschauoptionen"));
+    await until(() => document.querySelector('[aria-label="Vorschauauflösung"]')?.disabled === false);
+    assert(document.querySelectorAll('button[aria-label="Erster Frame"]').length === 1, "Duplicate transport");
+    click(document.querySelector('[aria-label="Vorschauauflösung"]'));
+    await until(() => [...document.querySelectorAll('[role="option"]')].some((option) => option.textContent === "Benutzerdefiniert"));
+    click([...document.querySelectorAll('[role="option"]')].find((option) => option.textContent === "Benutzerdefiniert"));
+    await until(() => document.querySelector('[aria-label="Benutzerdefinierte Vorschauskalierung"]')?.disabled === false);
+    await ready();
+    click(document.querySelector('[aria-label="Benutzerdefinierte Vorschauskalierung"]'));
+    await until(() => [...document.querySelectorAll('[role="option"]')].some((option) => option.textContent === "1:40"));
+    click([...document.querySelectorAll('[role="option"]')].find((option) => option.textContent === "1:40"));
+    await ready();
+    const settings = await engineCall("playback.settings.get", { shortcut: "spacebar" });
+    assert(settings.customResolution === 40, "Custom factor not saved");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await until(() => !document.querySelector('[role="dialog"][aria-label="Vorschauoptionen"]'));
+    assert(!document.querySelector('.project-workspace [role="tab"]'), "Duplicate project action tabs");
+  });
+  await record("inspector input survives edit and seek", async () => {
+    click(document.querySelector('.layer-name'));
+    await ready();
+    await until(() => document.querySelector('.property-panel input[aria-label="Opacity"]'));
+    const field = document.querySelector('.property-panel input[aria-label="Opacity"]');
+    field.focus();
+    input(field, "64");
+    await Promise.resolve();
+    field.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await ready();
+    assert(field === document.querySelector('.property-panel input[aria-label="Opacity"]'), "Opacity remounted on edit");
+    assert(field.value === "64", "Opacity did not save");
+    click(button("Nächster Frame"));
+    await ready();
+    assert(field === document.querySelector('.property-panel input[aria-label="Opacity"]'), "Opacity remounted on seek");
+  });
+  await record("timeline tabs preserve zoom and search", async () => {
+    const search = document.querySelector('input[aria-label="Ebenen suchen"]');
+    input(search, "Title");
+    await Promise.resolve();
+    click(button("Timeline vergrößern"));
+    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Spuren"));
+    await until(() => [...document.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "Spuren" && tab.getAttribute("aria-selected") === "true"));
+    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "UX verification"));
+    await until(() => [...document.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "UX verification" && tab.getAttribute("aria-selected") === "true"));
+    assert(document.querySelector('input[aria-label="Ebenen suchen"]') === search && search.value === "Title", "Timeline search lost");
+    assert(document.querySelector('input[aria-label="Timeline-Zoom"]').value === "2", "Timeline zoom lost");
+    input(search, "");
+  });
+  await record("layer creation menu dispatches to native engine", async () => {
+    click(button("Neue Ebene"));
+    await until(() => document.querySelector('[role="menuitem"]'));
+    click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === "Form"));
+    await ready();
+    await until(() => document.querySelectorAll('.layer-name').length === 2);
+    const snapshot = await engineCall("l8.snapshot");
+    assert(snapshot.comp.layers.some((layer) => layer.type === "Shape"), "Shape missing from engine");
+  });
+  await record("undo and redo preserve the editor workspace", async () => {
+    const workspace = document.querySelector(".editor-workspace");
+    click(button("Rückgängig"));
+    await ready();
+    await until(() => document.querySelectorAll(".layer-name").length === 1);
+    click(button("Wiederholen"));
+    await ready();
+    await until(() => document.querySelectorAll(".layer-name").length === 2);
+    assert(document.querySelector(".editor-workspace") === workspace, "Workspace remounted during history navigation");
+  });
+  if (new URLSearchParams(location.search).has("hold")) {
+    await invoke("benchmark_progress", { result: { suite: "ux", readyForScreenshot: true } });
+    await new Promise(() => {});
+  }
+  await record("project remains visible after closing composition", async () => {
+    const project = document.querySelector(".project-workspace");
+    click(button("L8-Menü"));
+    await until(() => document.querySelector('[role="dialog"][aria-label="L8-Menü"]'));
+    click([...document.querySelectorAll('.l8-command-menu [role="tab"]')].find((tab) => tab.textContent === "Komposition"));
+    await until(() => [...document.querySelectorAll('.l8-command-menu [role="tab"]')].some((tab) => tab.textContent === "Komposition" && tab.getAttribute("aria-selected") === "true"));
+    const close = [...document.querySelectorAll('.l8-command-menu button')].find((item) => item.textContent?.includes("Komposition schließen"));
+    assert(close && !close.disabled, "Close composition unavailable");
+    click(close);
+    await until(() => !document.querySelector(".canvas-stage"));
+    await ready();
+    assert(document.querySelector('.project-workspace') === project, "Project workspace disappeared or remounted");
+    assert(!document.querySelector('.composition-welcome'), "Unexpected welcome screen");
+  });
+  await invoke("benchmark_result", { result: { suite: "ux", passed: true, checks: results } });
+} catch (error) {
+  await invoke("benchmark_progress", { result: { suite: "ux", passed: false, checks: results, error: String(error), screen: document.body.innerText.slice(0, 1000) } });
+  if (new URLSearchParams(location.search).has("debug")) await new Promise(() => {});
+  await invoke("benchmark_result", { result: { suite: "ux", passed: false, checks: results, error: String(error) } });
+}

@@ -17,7 +17,7 @@ export function SettingsLayout({ title, description, section, children }: Settin
     <section className="preferences-window" aria-labelledby="preferences-window-title">
       <header className="preferences-window-heading">
         <h1 id="preferences-window-title">Einstellungen</h1>
-        <Button asChild variant="ghost" size="sm"><a href="#/">Fertig</a></Button>
+        <Button asChild variant="ghost" size="sm"><a href="#/">Zum Editor</a></Button>
       </header>
       <nav aria-label="Einstellungsbereiche">
         {SECTIONS.map(({ id, href, label, icon: Icon }) => <a key={id} href={href} aria-current={section === id ? "page" : undefined}>{section === id && <SelectionIndicator layoutId="settings-section" />}<Icon size={14} strokeWidth={1.75} aria-hidden="true" />{label}</a>)}

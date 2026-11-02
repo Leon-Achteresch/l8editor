@@ -464,13 +464,28 @@ Quellbereiche: `engine,queue`.
 
 | ID | Art | Priorität | Reproduktion / Problem | Ziel | Zustand |
 |---|---|---|---|---|---|
-| UX-001 | Doppelung | P1 | Transport im Viewer und nochmals im Vorschauoptionen-Popup | Ein Transport; Popup enthält Einstellungen | offen |
-| UX-002 | Doppelung | P1 | Projektaktionen bieten eigenen Export neben Exportdialog | Ein Exportablauf mit Fortschritt und Fehlerbehandlung | offen |
-| UX-003 | Doppelung | P1 | Projektaktionen bieten weitere Suche, Medienliste und Ebenenerstellung | Projektpanel für Medien, Timeline für neue Ebenen | offen |
-| BUG-001 | Befehle | P1 | Gespeicherte Preview-Auflösung „Benutzerdefiniert“ ohne Eingabe der benutzerdefinierten Größe | Vollständige Bedienung oder klar begrenzte Auswahl | offen |
+| UX-001 | Doppelung | P1 | Transport im Viewer und nochmals im Vorschauoptionen-Popup | Ein Transport; Popup enthält Einstellungen | korrigiert; Tests + Nativ |
+| UX-002 | Doppelung | P1 | Projektaktionen bieten eigenen Export neben Exportdialog | Ein Exportablauf mit Fortschritt und Fehlerbehandlung | aus Projektpanel entfernt; Tests + Visuell |
+| UX-003 | Doppelung | P1 | Projektaktionen bieten weitere Suche, Medienliste und Ebenenerstellung | Projektpanel für Medien, Timeline für neue Ebenen | korrigiert; Tests + Visuell |
+| BUG-001 | Befehle | P1 | Preview-Auflösung „Benutzerdefiniert“ ohne Eingabe des Skalierungsfaktors | Faktor 1–40 im Popup wählen | korrigiert; Tests + Nativ |
 
 ## Ergebnisgrenzen
 
 Nicht behaupten, dass jedes Feature sauber ist, solange hier offene Einträge bestehen. Windows, echte Auth-/Offline-Zustände und Betriebssystemdialoge benötigen passende Laufzeitbedingungen. Nicht vorhandene Funktionen werden nicht als getestet eingestuft.
 
 Inventar: 279 einzelne Prüfpunkte in 23 Bereichen.
+
+## Prüfrunde 1 — Projektpanel und Vorschauoptionen
+
+- 19 Tests in sechs Dateien erfolgreich (`PreviewPanel`, `PreviewControls`, `ProjectWorkspace`, native Importweiterleitung, Router und Einstellungslayout).
+- Separater nativer Lauf: sechs Abläufe erfolgreich. Neu geprüft: Vorschau-Popup ohne doppelten Transport, Faktor 1:40 über Dropdown speichern und mit der echten Engine zurücklesen.
+- Weitere native Abläufe: Property übernehmen/Seek ohne Remount, echte Timeline-Reiterwechsel, Formebene erstellen, Undo/Redo, letzte Komposition schließen bei erhaltenem Projektpanel.
+- Aktuelle Desktopaufnahme betrachtet: Projektpanel und Vorschau-Popup, Ausrichtung/Abstände/Überlagerungen geprüft. Die Aufnahme zeigt den Light-Modus. Weitere Fenstergrößen sind offen.
+- Zusätzlicher Bug korrigiert: abgelehnte oder geworfene Änderungen der Vorschauoptionen zeigen einen lokalen Fehler statt still zu scheitern.
+- Die Ausgangssuite wurde während laufender Vorarbeiten gestartet und hatte Timeouts; sie ist kein belastbarer Abschlussnachweis. Export und Schnitt bestanden anschließend isoliert (6 Tests). Frische Gesamtsuite auf unverändertem Stand läuft separat.
+- Typecheck nach dieser Runde erfolgreich. Der Router-Test deckt nun die klar benannte Rückkehr „Zum Editor“ ab.
+- Der alte `ProjectPanel`-Baustein bleibt als unbenutzte Altimplementierung im Repository, wird aber nicht mehr in der Anwendung eingebunden. Seine Entfernung samt alter Tests und Styles wird separat geprüft, damit vorhandene fremde Änderungen nicht verloren gehen.
+
+Ergänzende Listen: [Testdateien](test-inventory.md), [deklarierte Engine-Befehle](engine-command-inventory.md). Die offenen Fälle werden durch diese erste Runde nicht pauschal als bestanden markiert.
+
+Build: `bun run build` erfolgreich; Warnung zum großen Hauptbundle bleibt als Performance-Befund offen. Zusätzliche Screenshotversuche am gehaltenen nativen Testfenster scheiterten zweimal mit `screencapture: timed out draining stderr`; dafür wird kein visueller Prüferfolg behauptet. Die vorher betrachtete aktuelle Aufnahme ist `/tmp/l8-solo-native.png`.

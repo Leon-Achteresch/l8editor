@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { focusProjectSearch } from "./lib/project-search-event";
+import { fireEvent, act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -34,14 +35,32 @@ it("finds compositions inside collapsed folders and supports double click", asyn
   expect(execute).toHaveBeenCalledWith("comp.open", { comp: 2 });
 });
 
-it("keeps file import and layer creation available from the project actions tab", async () => {
+it("imports directly and has no duplicate search, layer creation or export controls", async () => {
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
   render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);
   await user.click(screen.getByRole("button", { name: "Importieren …" }));
-  await user.type(screen.getByRole("textbox", { name: "Dateipfad" }), "/tmp/video.mov");
-  await user.click(screen.getByRole("button", { name: "Medium importieren" }));
-  expect(execute).toHaveBeenCalledWith("file.import", { paths: ["/tmp/video.mov"], addToComp: true });
-  await user.click(screen.getByRole("button", { name: "Text" }));
-  expect(execute).toHaveBeenCalledWith("layer.newText", { text: "Motion starts here.", size: 80 });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("file.import");
+  expect(screen.getAllByRole("searchbox")).toHaveLength(1);
+  expect(screen.queryByRole("tab", { name: "Dateien & Ebenen" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Komposition exportieren" })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Neuer Text" })).toBeNull();
+});
+
+it("keeps search and local selection available while mutations are busy", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy execute={execute} /></QueryClientProvider>);
+  const search = screen.getByRole("searchbox", { name: "Projekt durchsuchen" });
+  await user.type(search, "Intro");
+  await user.dblClick(screen.getByRole("button", { name: /Intro/ }));
+  expect(search).toHaveProperty("value", "Intro");
+  expect(execute).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Importieren …" })).toHaveProperty("disabled", true);
+});
+
+it("focuses and selects the project search with the find command", async () => {
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  act(() => focusProjectSearch());
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Projekt durchsuchen" })));
 });

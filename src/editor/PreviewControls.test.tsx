@@ -26,6 +26,8 @@ it("keeps navigation on the preview and opens its settings on demand", async () 
   await user.click(screen.getByRole("button", { name: "Vorschau wiedergeben" }));
   expect(onPlayback).toHaveBeenCalledOnce();
   await user.click(screen.getByRole("button", { name: "Vorschauoptionen" }));
+  expect(screen.getAllByRole("button", { name: "Erster Frame" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Vorschau wiedergeben" })).toHaveLength(1);
   const resolution = await screen.findByRole("combobox", { name: "Vorschauauflösung" });
   await user.click(resolution);
   await user.click(screen.getByRole("option", { name: "Halb" }));

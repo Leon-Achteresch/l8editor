@@ -23,6 +23,6 @@ it("keeps both settings routes and the return to the editor reachable", () => {
   const navigation = screen.getByRole("navigation", { name: "Einstellungsbereiche" });
   expect(within(navigation).getByRole("link", { name: "App & Updates" }).getAttribute("href")).toBe("#/settings/desktop");
   expect(within(navigation).getByRole("link", { name: "Systemstatus" }).getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("link", { name: "Fertig" }).getAttribute("href")).toBe("#/");
+  expect(screen.getByRole("link", { name: "Zum Editor" }).getAttribute("href")).toBe("#/");
   expect(within(screen.getByRole("region", { name: "Systemstatus" })).getByText("Verbindungsstatus")).toBeTruthy();
 });
