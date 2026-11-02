@@ -12,7 +12,7 @@ import type { TimelineLayerRowProps, TimelineRowStyle } from "./types/row";
 const LAYER_ICONS: Record<string, LucideIcon> = { Text: Type, Shape: Star, Null: Square, Camera, Light: Lightbulb, Composition: Film, Audio: Volume2 };
 const BLEND_MODES = ["Normal", "Multiply", "Screen", "Overlay", "Add", "Difference", "Soft Light", "Hard Light"];
 
-export function TimelineLayerRow({ layer, index, layers, selectedLayers, expanded, modes, duration, frameRate, busy, execute, onExpand }: TimelineLayerRowProps) {
+export function TimelineLayerRow({ layer, index, layers, selectedLayers, expanded, modes, duration, frameRate, busy, execute, cutMode, onCut, onExpand }: TimelineLayerRowProps) {
   const selected = selectedLayers.includes(layer.id);
   const Icon = LAYER_ICONS[layer.type] ?? Box;
   const style: TimelineRowStyle = { "--layer-color": layerLabelColor(layer.label, layer.type) };
@@ -36,6 +36,6 @@ export function TimelineLayerRow({ layer, index, layers, selectedLayers, expande
       <label className="layer-parent"><EffectcraftIcon kind="pickWhip" size={11} /><StudioSelect aria-label={`${layer.name} übergeordnete Ebene`} value={layer.parent ?? ""} disabled={busy || layer.switches?.locked}
         onValueChange={(value) => { void execute("layer.setParent", { layers: [layer.id], parent: value ? Number(value) : null }); }} options={[{ value: "", label: "Keine" }, ...layers.filter((item) => item.id !== layer.id).map((item) => ({ value: item.id, label: `${layers.indexOf(item) + 1}. ${item.name}` }))]} /></label>
     </div>
-    <TimelineLayerBar layer={layer} duration={duration} frameRate={frameRate} selected={selected} busy={busy} execute={execute} />
+    <TimelineLayerBar cutMode={cutMode} onCut={onCut} layer={layer} duration={duration} frameRate={frameRate} selected={selected} busy={busy} execute={execute} />
   </div>;
 }

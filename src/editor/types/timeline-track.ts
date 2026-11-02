@@ -1,3 +1,4 @@
+import type { TimelineCutTool } from "../timeline/types/cut-tool";
 import type { Snapshot } from "./editor";
 import type { ExecuteCommand } from "./properties";
 
@@ -8,7 +9,8 @@ export interface TimelineTrack {
   layers: number[];
 }
 export type TimelineClip = NonNullable<Snapshot["comp"]>["layers"][number];
-export interface TimelineTrackProps {
+export interface TimelineTrackProps extends TimelineCutTool {
+  frameRate: number;
   track: TimelineTrack;
   label: string;
   clips: TimelineClip[];

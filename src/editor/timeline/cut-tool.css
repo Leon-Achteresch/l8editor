@@ -1,0 +1,8 @@
+.editor [data-cut-mode=true] .layer-duration-bar,
+.editor [data-cut-mode=true] .timeline-track-clip {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='none' stroke='white' stroke-width='4' stroke-linecap='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='22' r='3'/%3E%3Cpath d='M8 8L23 23M8 20L23 5'/%3E%3C/g%3E%3Cg fill='none' stroke='%23171717' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='6' cy='22' r='3'/%3E%3Cpath d='M8 8L23 23M8 20L23 5'/%3E%3C/g%3E%3C/svg%3E") 14 14, crosshair;
+}
+.editor .timeline-panel-tabs .timeline-cut-tool[aria-pressed=true] {
+  color: var(--l8-accent);
+  background: var(--l8-well);
+}

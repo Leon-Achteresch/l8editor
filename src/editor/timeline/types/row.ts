@@ -1,3 +1,4 @@
+import type { TimelineCutTool } from "./cut-tool";
 import type { CSSProperties } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand, PropertyGroup, PropertyContext, PropertyNode, PropertyValue } from "../../types/properties";
@@ -11,7 +12,7 @@ export interface LayerTimelineProps extends TimelineProps {
   propertyFilter?: string;
 }
 
-export interface TimelineLayerRowProps {
+export interface TimelineLayerRowProps extends TimelineCutTool {
   layer: TimelineLayer;
   index: number;
   layers: TimelineLayer[];
@@ -33,7 +34,7 @@ export interface TimelineSwitchProps {
   extended?: boolean;
 }
 
-export interface TimelineLayerBarProps {
+export interface TimelineLayerBarProps extends TimelineCutTool {
   layer: TimelineLayer;
   duration: number;
   frameRate: number;

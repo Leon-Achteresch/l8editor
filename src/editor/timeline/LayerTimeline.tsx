@@ -11,7 +11,7 @@ import { LAYER_SWITCHES } from "./lib/layer-switches";
 import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import type { LayerTimelineProps } from "./types/row";
 
-export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, propertyTree, revision = 0, propertyFilter = "" }: LayerTimelineProps) {
+export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, cutMode, onCut, propertyTree, revision = 0, propertyFilter = "" }: LayerTimelineProps) {
   const time = usePreviewTime(clock, editorTime);
   const [zoom, setZoom] = useState(1);
   const [draft, setDraft] = useState<number | null>(null);
@@ -24,7 +24,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, ex
   const position = Math.max(0, Math.min(duration - 1 / frameRate, draft ?? time));
   const layers = comp?.layers ?? [];
   const visible = layers.filter((layer) => layer.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) && !(hideShy && layer.switches?.shy));
-  return <section className="layer-timeline" aria-label="Timeline">
+  return <section className="layer-timeline" data-cut-mode={cutMode} aria-label="Timeline">
     <div className="layer-timeline-scroll">
       <div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
         <div className="layer-timeline-top">
@@ -49,7 +49,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, ex
             const key = `${propertyFilter}:${layer.id}`;
             const open = expanded[key] ?? Boolean(propertyFilter && selectedLayers.includes(layer.id));
             return <Fragment key={layer.id}>
-              <TimelineLayerRow layer={layer} index={layers.indexOf(layer)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
+              <TimelineLayerRow cutMode={cutMode} onCut={onCut} layer={layer} index={layers.indexOf(layer)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
                 onExpand={() => setExpanded((current) => ({ ...current, [key]: !open }))} />
               {comp && open && <TimelineLayerProperties layer={layer} comp={comp.id} time={time} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
             </Fragment>;

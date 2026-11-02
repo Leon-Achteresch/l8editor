@@ -138,3 +138,16 @@ it("reveals filtered properties for selected layers and still allows collapsing 
   await user.click(disclosure);
   expect(screen.queryByRole("spinbutton", { name: "Opacity" })).toBeNull();
 });
+
+it("cuts at the clicked frame in cut mode without selecting, dragging or showing trim handles", () => {
+  const onCut = vi.fn();
+  setup({ cutMode: true, onCut });
+  const bar = screen.getByRole("button", { name: "Title verschieben" });
+  const cell = bar.closest(".layer-time-cell");
+  if (!cell) throw new Error("Missing timeline cell");
+  vi.spyOn(cell, "getBoundingClientRect").mockReturnValue(new DOMRect(200, 0, 1000, 30));
+  fireEvent.click(bar, { clientX: 600, detail: 1 });
+  fireEvent.click(bar, { clientX: 800, detail: 1 });
+  expect(onCut.mock.calls).toEqual([[7, 2], [7, 3]]);
+  expect(screen.queryByRole("slider", { name: "Title Anfang" })).toBeNull();
+});

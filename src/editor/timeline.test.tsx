@@ -83,3 +83,18 @@ it("saves clip timing and explicit track assignment together", () => {
     comp: 1, tracks: [{ ...tracks[0], layers: [] }, { ...tracks[1], layers: [7] }], clip: { layer: 7, in: 2, out: 5 },
   });
 });
+
+it("cuts track clips at the clicked position and disables dragging in cut mode", () => {
+  const execute = vi.fn();
+  const onCut = vi.fn();
+  const layer = { id: 7, name: "Title", type: "Text", in: 0, out: 5, start: 0, stretch: 100 };
+  render(<Timeline comp={{ ...comp, layers: [layer] }} time={0} selectedLayers={[]} busy={false} execute={execute} cutMode onCut={onCut} />);
+  const clip = screen.getByRole("button", { name: "Title" });
+  const row = clip.parentElement;
+  if (!row) throw new Error("Missing clip row");
+  vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 0, 500, 40));
+  fireEvent.click(clip, { clientX: 350, detail: 1 });
+  expect(onCut).toHaveBeenCalledExactlyOnceWith(7, 2.5);
+  expect(clip.draggable).toBe(false);
+  expect(execute).not.toHaveBeenCalled();
+});
