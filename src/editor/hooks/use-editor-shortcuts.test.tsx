@@ -239,3 +239,15 @@ it.each([
   expect(props.execute).toHaveBeenCalledExactlyOnceWith(command, params);
   expect(props.onRequest).not.toHaveBeenCalled();
 });
+
+it("keeps Escape available when the engine assigns it to an unsupported 3D view command", () => {
+  const props = options();
+  props.commands.push({ id: "view.3d.last", label: "Last 3D view", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "last3d", command: "view.3d.last", label: "Last 3D view", scope: "Application", keys: ["Escape"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "Escape" });
+  fireEvent.keyUp(document, { key: "Escape" });
+  expect(props.onPlayback).toHaveBeenCalledExactlyOnceWith("stop");
+  expect(props.onRequest).toHaveBeenCalledWith(expect.objectContaining({ command: "editor.cancelCut" }));
+  expect(props.execute).not.toHaveBeenCalled();
+});

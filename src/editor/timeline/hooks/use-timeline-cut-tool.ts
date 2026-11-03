@@ -1,7 +1,7 @@
 import { timelineCutBatch } from "../lib/cut-batch";
-import { useRef, useState } from "react";
-import { useHotkeys } from "@tanstack/react-hotkeys";
-import { editorOwnsKeyboard } from "../../lib/shortcuts";
+import { useEffect, useRef, useState } from "react";
+import { TIMELINE_TOOL_EVENT } from "../lib/timeline-tool-event";
+import { useEditorVisible } from "../../hooks/use-editor-visible";
 import type { TimelineCutPosition } from "../types/cut-tool";
 import type { TimelineWorkspaceProps } from "../types/workspace";
 
@@ -10,14 +10,20 @@ export function useTimelineCutTool({ comp, busy, execute, time, view }: Timeline
   const [pendingCut, setPendingCut] = useState<TimelineCutPosition | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cutting = useRef(false);
+  const visible = useEditorVisible();
   const available = Boolean(comp) && view !== "render";
   const cutMode = available && activeComp === comp?.id;
   const activate = () => { if (comp && available) { setActiveComp(comp.id); setError(null); } };
   const select = () => { setActiveComp(null); setError(null); };
-  useHotkeys([
-    { hotkey: "C", callback: () => { if (editorOwnsKeyboard()) activate(); }, options: { enabled: available } },
-    ...(["V", "Escape"] as const).map((hotkey) => ({ hotkey, callback: () => { if (editorOwnsKeyboard()) select(); }, options: { enabled: cutMode } })),
-  ], { ignoreInputs: true, preventDefault: true });
+  useEffect(() => {
+    const handle = (event: Event) => {
+      if (!visible || !(event instanceof CustomEvent)) return;
+      if (event.detail === "editor.cutTool" && comp && available) { setActiveComp(comp.id); setError(null); }
+      if (event.detail === "editor.selectTool" || event.detail === "editor.cancelCut") { setActiveComp(null); setError(null); }
+    };
+    document.addEventListener(TIMELINE_TOOL_EVENT, handle);
+    return () => document.removeEventListener(TIMELINE_TOOL_EVENT, handle);
+  }, [visible, comp, available]);
   const onCut = async (id: number, at: number) => {
     const layer = comp?.layers.find((item) => item.id === id);
     if (!comp || !cutMode || busy || cutting.current || !layer || layer.switches?.locked || !Number.isFinite(at) || at <= layer.in || at >= layer.out) return;

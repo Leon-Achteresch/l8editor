@@ -8,7 +8,7 @@ import { useCanvasPreview } from "./use-canvas-preview";
 const DRAG_THRESHOLD = 3;
 
 export function useCanvasInteraction(options: CanvasInteractionOptions) {
-  const { comp, layers, selectedLayers, time, busy, execute, viewportRef, stageRef, layout, tool, setTool, color, snapping, pan, setPan, onFit } = options;
+  const { comp, layers, selectedLayers, time, busy, execute, viewportRef, stageRef, layout, tool, setTool, color, snapping, pan, setPan } = options;
   const [gesture, setGesture] = useState<CanvasGesture | null>(null);
   const active = useRef<CanvasGesture | null>(null);
   const startPan = useRef<Point>([0, 0]);
@@ -130,19 +130,11 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,button")) return;
     if (event.key === "Escape") {
-      if (options.playback?.active) return;
+      if (options.playback?.active || !active.current) return;
       event.preventDefault(); event.stopPropagation(); cancel(); return;
     }
     if (active.current) { event.preventDefault(); event.stopPropagation(); return; }
     if (busy || textEdit || event.metaKey || event.ctrlKey || event.altKey) return;
-    const key = event.key.toLowerCase();
-    const tools = { v: "select", h: "hand", t: "text", q: "rect" } as const;
-    if (key in tools) {
-      event.preventDefault(); event.stopPropagation();
-      const selected = Object.entries(tools).find(([letter]) => letter === key);
-      if (selected) setTool(selected[1]); return;
-    }
-    if (key === "f") { event.preventDefault(); event.stopPropagation(); onFit(); return; }
     const directions: Record<string, Point> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const direction = directions[event.key];
     if (!direction || !selectedLayers.length) return;

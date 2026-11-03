@@ -228,3 +228,18 @@ it("lets Escape reach playback controls while the focused canvas is playing", ()
   document.removeEventListener("keydown", stop);
   expect(stop).toHaveBeenCalledOnce();
 });
+
+it("lets idle tool keys and Escape reach the central keymap without changing tools locally", () => {
+  const { stage, viewport } = setup();
+  stage.focus();
+  const receive = vi.fn();
+  document.addEventListener("keydown", receive);
+  try {
+    for (const key of ["v", "h", "t", "q", "f", "Escape"]) {
+      fireEvent.keyDown(stage, { key });
+      fireEvent.keyUp(stage, { key });
+    }
+    expect(receive).toHaveBeenCalledTimes(6);
+    expect(viewport.getAttribute("data-tool")).toBe("select");
+  } finally { document.removeEventListener("keydown", receive); }
+});

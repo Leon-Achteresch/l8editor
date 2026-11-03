@@ -27,7 +27,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   const hintId = useId();
   const { viewportRef, layout, pan, setPan, changeZoom } = useCanvasLayout(comp.width, comp.height);
   const tracking = useCanvasTracking({ comp, layers, selected: selectedLayers, time: props.time, busy, execute });
-  const interaction = useCanvasInteraction({ ...props, tool, setTool, color, snapping, stageRef, viewportRef, layout, pan, setPan, onFit: () => changeZoom(null), onTrackPoint: tracking.choosePoint });
+  const interaction = useCanvasInteraction({ ...props, tool, setTool, color, snapping, stageRef, viewportRef, layout, pan, setPan, onTrackPoint: tracking.choosePoint });
   useViewerShortcuts({ stageRef, busy, tool, setTool, cancel: interaction.cancel, onZoom: changeZoom, onGrid: () => setGrid((current) => !current) });
   const displayFrame = interaction.previewFrame ?? frame;
   const selected = layers.filter((layer) => selectedLayers.includes(layer.id));

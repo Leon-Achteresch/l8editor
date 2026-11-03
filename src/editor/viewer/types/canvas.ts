@@ -56,7 +56,6 @@ export interface CanvasInteractionOptions extends CompositionCanvasProps {
   snapping: boolean;
   setPan: (pan: Point) => void;
   pan: Point;
-  onFit: () => void;
 }
 
 export interface CanvasOverlaysProps {

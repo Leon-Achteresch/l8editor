@@ -1,5 +1,8 @@
 import { fireEvent, renderHook, act } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { useEditorShortcuts } from "../../hooks/use-editor-shortcuts";
+import { snapshotSchema } from "../../lib/engine";
+import { activateTimelineTool } from "../lib/timeline-tool-event";
 import { useTimelineCutTool } from "./use-timeline-cut-tool";
 import type { TimelineWorkspaceProps } from "../types/workspace";
 
@@ -11,13 +14,18 @@ function options(): TimelineWorkspaceProps {
     ] }, time: 1, busy: false, selectedLayers: [], execute: vi.fn().mockResolvedValue(true), view: "layers", onViewChange: vi.fn(),
   };
 }
+function useTool(props: TimelineWorkspaceProps) {
+  const snapshot = snapshotSchema.parse({ project: { path: null, dirty: false, time: props.time, selectedLayers: props.selectedLayers, items: [] }, layer: null, viewer: [], comp: props.comp });
+  useEditorShortcuts({ snapshot, commands: [], bindings: [], busy: props.busy, execute: props.execute, onPlayback: vi.fn(), onReveal: vi.fn(), onRequest: (binding) => { activateTimelineTool(binding.command); } });
+  return useTimelineCutTool(props);
+}
 function press(key: string) {
   fireEvent.keyDown(document, { key });
   fireEvent.keyUp(document, { key });
 }
 it("enters a persistent cut mode without splitting, cuts repeatedly, and exits with V or Escape", async () => {
   const props = options();
-  const { result } = renderHook(() => useTimelineCutTool(props));
+  const { result } = renderHook(() => useTool(props));
   press("c");
   expect(result.current.cutMode).toBe(true);
   expect(props.execute).not.toHaveBeenCalled();
@@ -42,7 +50,7 @@ it("enters a persistent cut mode without splitting, cuts repeatedly, and exits w
 });
 it("ignores locked clips, boundaries, invalid positions and concurrent cuts", async () => {
   const props = options();
-  const { result } = renderHook(() => useTimelineCutTool(props));
+  const { result } = renderHook(() => useTool(props));
   press("c");
   await act(async () => {
     result.current.onCut(8, 2);
@@ -60,7 +68,7 @@ it("ignores locked clips, boundaries, invalid positions and concurrent cuts", as
 });
 it("keeps typing and dialogs isolated and switches tools immediately even while busy", () => {
   const props = options();
-  const { result, rerender } = renderHook((p) => useTimelineCutTool(p), { initialProps: props });
+  const { result, rerender } = renderHook((p) => useTool(p), { initialProps: props });
   const input = document.createElement("input");
   document.body.append(input);
   input.focus();
@@ -71,7 +79,8 @@ it("keeps typing and dialogs isolated and switches tools immediately even while 
   const dialog = document.createElement("div");
   dialog.setAttribute("role", "dialog");
   document.body.append(dialog);
-  press("c");
+  fireEvent.keyDown(document, { key: "c" });
+  fireEvent.keyUp(document, { key: "c" });
   expect(result.current.cutMode).toBe(false);
   dialog.remove();
   rerender({ ...props, busy: true });
@@ -90,7 +99,7 @@ it("gives immediate feedback before the engine finishes and clears it on failure
   const props = options();
   let finish: (success: boolean) => void = () => {};
   props.execute = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
-  const { result } = renderHook(() => useTimelineCutTool(props));
+  const { result } = renderHook(() => useTool(props));
   press("c");
   act(() => result.current.onCut(7, 2));
   expect(result.current.pendingCut).toEqual({ layer: 7, time: 2 });

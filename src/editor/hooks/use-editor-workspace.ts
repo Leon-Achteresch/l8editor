@@ -9,6 +9,7 @@ import { useEditorShortcuts } from "../hooks/use-editor-shortcuts";
 import { useScrubPreview } from "./use-scrub-preview";
 import { usePlayback } from "../hooks/use-playback";
 
+import { activateTimelineTool } from "../timeline/lib/timeline-tool-event";
 import { activateViewerShortcut } from "../lib/viewer-shortcut-actions";
 
 import type { ShortcutBinding } from "../types/shortcuts";
@@ -48,6 +49,7 @@ export function useEditorWorkspace() {
   const timelineBusy = engineBusy || playing;
   const busy = timelineBusy || scrub.active;
   const requestShortcut = (binding: ShortcutBinding) => {
+    if (activateTimelineTool(binding.command)) return;
     if (activateViewerShortcut(binding.command)) return;
     if (binding.command === "app.commandPalette")
       document.querySelector<HTMLButtonElement>(".app-header-search")?.click();

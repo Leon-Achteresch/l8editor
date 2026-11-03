@@ -66,8 +66,9 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
     ...["Shift+Space", "[Numpad0]", "Shift+[Numpad0]", "Alt+[Numpad0]"].map((key, index) => ({ hotkey: toReactHotkey(key), callback: () => { if (editorOwnsKeyboard()) onPlayback(["shiftSpacebar", "numpad0", "shiftNumpad0", "altNumpad0"][index]); }, options: { enabled: Boolean(snapshot?.comp), requireReset: true } })),
     ...Object.entries(PROPERTY_KEYS).map(([key, filter]) => ({ hotkey: toReactHotkey(key), callback: () => { if (editorOwnsKeyboard()) onReveal(filter); }, options: { enabled: enabled && Boolean(snapshot?.project.selectedLayers.length) } })),
     ...Object.entries(PROPERTY_KEYS).filter(([, filter]) => !["animated", "effects"].includes(filter)).map(([key, prop]) => ({ hotkey: toReactHotkey(`Alt+Shift+${key}`), callback: () => { if (editorOwnsKeyboard()) void execute("keys.toggleTransform", { prop }); }, options: { enabled: enabled && Boolean(snapshot?.project.selectedLayers.length) } })),
-    ...Object.entries({ V: "selectTool", H: "handTool", Q: "shapeTool", "Mod+T": "textTool", "Shift+/": "fit" }).map(([key, action]) => ({ hotkey: toReactHotkey(key), callback: () => { if (editorOwnsKeyboard()) onRequest({ key: action, command: `editor.${action}`, label: action, scope: "Composition", keys: [key] }); }, options: { enabled: enabled && Boolean(snapshot?.comp) } })),
-    { hotkey: toReactHotkey("Escape"), callback: () => onPlayback("stop"), options: { enabled: true } },
+    ...Object.entries({ C: "cutTool", V: "selectTool", H: "handTool", Q: "shapeTool", "Mod+T": "textTool", "Shift+/": "fit" }).map(([key, action]) => ({ hotkey: toReactHotkey(key), callback: () => { if (editorOwnsKeyboard()) onRequest({ key: action, command: `editor.${action}`, label: action, scope: "Composition", keys: [key] }); }, options: { enabled: (enabled || action === "cutTool" || action === "selectTool") && Boolean(snapshot?.comp) } })),
+    { hotkey: toReactHotkey("F"), callback: () => { if (editorOwnsKeyboard() && shortcutScopeActive("Composition")) onRequest({ key: "fit", command: "editor.fit", label: "Einpassen", scope: "Composition", keys: ["F"] }); }, options: { enabled: enabled && Boolean(snapshot?.comp) } },
+    { hotkey: toReactHotkey("Escape"), callback: () => { if (editorOwnsKeyboard()) { onPlayback("stop"); onRequest({ key: "cancelCut", command: "editor.cancelCut", label: "Schnitt beenden", scope: "Application", keys: ["Escape"] }); } }, options: { enabled: true } },
   ];
   const identity = (hotkey: ReturnType<typeof toReactHotkey>) => JSON.stringify(hotkey);
   const hotkeys: UseHotkeyDefinition[] = [
@@ -76,7 +77,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
       const fallback = fallbacks.find((item) => identity(item.hotkey) === identity(chord.hotkey));
       return { hotkey: chord.hotkey, callback: () => {
         const active = bindingFor(chord);
-        if (active) dispatch(active, chord.key);
+        if (active && !(unsupportedFrontendCommand(active.command) && fallback?.options.enabled)) dispatch(active, chord.key);
         else if (fallback?.options.enabled) fallback.callback();
       }, options: { enabled: enabled || binding?.command === "playback.toggle" || Boolean(snapshot && binding?.command.startsWith("time.")) || fallback?.options.enabled,
         requireReset: !/^(time\.|layer.move)/.test(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };
