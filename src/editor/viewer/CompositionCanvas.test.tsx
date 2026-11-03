@@ -89,6 +89,14 @@ it("cancels a drag with Escape without altering the engine", () => {
   expect(execute).not.toHaveBeenCalled();
 });
 
+it.each([[false, 160], [true, 158]])("temporarily bypasses snapping with Alt (%s)", async (altKey, expectedX) => {
+  const { drag, execute } = setup({ selectedLayers: [1] });
+  drag([100, 60], [158, 60], { altKey });
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ steps: expect.arrayContaining([
+    expect.objectContaining({ command: "prop.set", params: expect.objectContaining({ path: "transform/position", value: [expect.closeTo(expectedX), expect.closeTo(60), 0] }) }),
+  ]) })));
+});
+
 it("scales with a corner handle and preserves the aspect ratio with Shift", async () => {
   const { point, viewport, execute } = setup({ selectedLayers: [1] });
   fireEvent.pointerDown(screen.getByRole("button", { name: "Skalieren unten rechts" }), { ...point(140, 80), shiftKey: true });
