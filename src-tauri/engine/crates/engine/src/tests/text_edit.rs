@@ -1070,7 +1070,7 @@ fn variable_font_named_instances_are_styles() {
     s.execute("layer.setText", json!({"layer": t, "font": FAMILY, "style": "Black"})).unwrap();
     let by_style = wght(&s);
     assert!(!by_style.is_empty() && by_style.iter().all(|v| v == &black), "{by_style:?}");
-    s.execute("layer.setText", json!({"layer": t, "font": "L8 EngineNamedInstanceTest-Black", "style": "Regular"})).unwrap();
+    s.execute("layer.setText", json!({"layer": t, "font": "L8EngineNamedInstanceTest-Black", "style": "Regular"})).unwrap();
     let by_ps = wght(&s);
     assert!(!by_ps.is_empty() && by_ps.iter().all(|v| v == &black), "{by_ps:?}");
     s.execute("layer.setText", json!({"layer": t, "variations": {"wght": 650}})).unwrap();
