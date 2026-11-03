@@ -1,0 +1,167 @@
+{
+  "before": {
+    "contrastSamples": [
+      {
+        "background": "#fbfbfc",
+        "foreground": "#a1a1aa",
+        "name": "project-placeholder",
+        "ratio": 2.478255621634948,
+        "theme": "light"
+      },
+      {
+        "background": "#fbfbfc",
+        "foreground": "#a1a1aa",
+        "name": "timeline-placeholder",
+        "ratio": 2.478255621634948,
+        "theme": "light"
+      },
+      {
+        "background": "#ffffff",
+        "foreground": "#a1a1aa",
+        "name": "canvas-guidance",
+        "ratio": 2.562908108464821,
+        "theme": "light"
+      },
+      {
+        "background": "#fbfbfc",
+        "foreground": "#67676f",
+        "name": "command-search",
+        "ratio": 5.420306385060227,
+        "theme": "light"
+      },
+      {
+        "background": "#141516",
+        "foreground": "#62666d",
+        "name": "project-placeholder",
+        "ratio": 3.169702388998305,
+        "theme": "dark"
+      },
+      {
+        "background": "#141516",
+        "foreground": "#62666d",
+        "name": "timeline-placeholder",
+        "ratio": 3.169702388998305,
+        "theme": "dark"
+      },
+      {
+        "background": "#0f1011",
+        "foreground": "#62666d",
+        "name": "canvas-guidance",
+        "ratio": 3.302162870428404,
+        "theme": "dark"
+      },
+      {
+        "background": "#0d0e0f",
+        "foreground": "#8a8f98",
+        "name": "command-search",
+        "ratio": 5.946708546600204,
+        "theme": "dark"
+      }
+    ],
+    "failures": [
+      {
+        "background": "#fbfbfc",
+        "foreground": "#a1a1aa",
+        "name": "project-placeholder",
+        "ratio": 2.478255621634948,
+        "theme": "light"
+      },
+      {
+        "background": "#fbfbfc",
+        "foreground": "#a1a1aa",
+        "name": "timeline-placeholder",
+        "ratio": 2.478255621634948,
+        "theme": "light"
+      },
+      {
+        "background": "#ffffff",
+        "foreground": "#a1a1aa",
+        "name": "canvas-guidance",
+        "ratio": 2.562908108464821,
+        "theme": "light"
+      },
+      {
+        "background": "#141516",
+        "foreground": "#62666d",
+        "name": "project-placeholder",
+        "ratio": 3.169702388998305,
+        "theme": "dark"
+      },
+      {
+        "background": "#141516",
+        "foreground": "#62666d",
+        "name": "timeline-placeholder",
+        "ratio": 3.169702388998305,
+        "theme": "dark"
+      },
+      {
+        "background": "#0f1011",
+        "foreground": "#62666d",
+        "name": "canvas-guidance",
+        "ratio": 3.302162870428404,
+        "theme": "dark"
+      }
+    ]
+  },
+  "after": {
+    "contrastSamples": [
+      {
+        "background": "#fbfbfc",
+        "foreground": "#67676f",
+        "name": "project-placeholder",
+        "ratio": 5.420306385060227,
+        "theme": "light"
+      },
+      {
+        "background": "#fbfbfc",
+        "foreground": "#67676f",
+        "name": "timeline-placeholder",
+        "ratio": 5.420306385060227,
+        "theme": "light"
+      },
+      {
+        "background": "#ffffff",
+        "foreground": "#67676f",
+        "name": "canvas-guidance",
+        "ratio": 5.6054537164612075,
+        "theme": "light"
+      },
+      {
+        "background": "#fbfbfc",
+        "foreground": "#67676f",
+        "name": "command-search",
+        "ratio": 5.420306385060227,
+        "theme": "light"
+      },
+      {
+        "background": "#141516",
+        "foreground": "#8a8f98",
+        "name": "project-placeholder",
+        "ratio": 5.626902716272355,
+        "theme": "dark"
+      },
+      {
+        "background": "#141516",
+        "foreground": "#8a8f98",
+        "name": "timeline-placeholder",
+        "ratio": 5.626902716272355,
+        "theme": "dark"
+      },
+      {
+        "background": "#0f1011",
+        "foreground": "#8a8f98",
+        "name": "canvas-guidance",
+        "ratio": 5.862048528492697,
+        "theme": "dark"
+      },
+      {
+        "background": "#0d0e0f",
+        "foreground": "#8a8f98",
+        "name": "command-search",
+        "ratio": 5.946708546600204,
+        "theme": "dark"
+      }
+    ],
+    "failures": []
+  }
+}

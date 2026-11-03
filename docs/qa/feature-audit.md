@@ -436,7 +436,7 @@ Quellbereiche: `interaction,motion`.
 | F261 | Popup-Fokusrückgabe | Test + Nativ | Erstellung/Übersicht/Suche/Einstellungen: Escape und Fokus zurück; nicht auf jede externe OS-Oberfläche übertragen |
 | F262 | Dropdown-Tastatur | Test | StudioSelect: Arrow/Home/End/Enter, numerische/Nullauswahl, während offen deaktiviert; native Pointerauswahl in vielen Featureläufen |
 | F263 | Reduced Motion | Teilprüfung: Test | MotionProvider/Panel ohne räumlichen Eingang; CSS-Regeln für Popups/Separatoren geprüft. Native Systempräferenz weiter offen |
-| F264 | Kontrast | offen | — |
+| F264 | Kontrast | Teilprüfung: Test + Nativ + Visuell | Runde 44: acht reale Textpaare in Hell/Dunkel, sechs zu schwache korrigiert; Token-Paare zusätzlich Test. Kein vollständiges WCAG-Audit aller Zustände |
 | F265 | Scroll/Überlagerungen | Teilprüfung: Nativ + Visuell | Runden 39/41: Header/Panele/Popups bei vier Größen, neue Renderliste und Route; nicht jede verschachtelte Scrollposition |
 | F266 | Ladezustand | Test | Renderliste/Update/Editor: Ladezustände, gesperrte Aktionen und verspätete Antworten; tatsächliche langsame externe Auth-Verbindung separat |
 | F267 | Leerer Zustand | Test + Nativ + Visuell | Leeres Projekt, Projekt-/Effekt-/Befehlssuche, gefilterte Timeline und Renderliste über einzelne Prüfrunden |
@@ -1046,3 +1046,9 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 ## Prüfrunde 44 — Kontrast und verbleibende Werteingaben (in Arbeit)
 
 - Faint-Tokens werden bei Platzhaltern und fachlichen Canvas-Hinweisen verwendet. Tatsächlich gerenderte Farben in beiden Themes messen; Text muss lesbar bleiben. Maßstab: [WCAG 2.2, Kontrastminimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), 4,5:1 für normalen Text einschließlich Platzhaltern; inaktive Controls separat.
+
+- BUG-070 (P2, nativ gemessen): Aktive Projekt-/Timeline-Suchplatzhalter haben im hellen Theme nur 2,478:1, im dunklen 3,170:1. Der fachliche Canvas-Hinweis erreicht 2,563:1 beziehungsweise 3,302:1. Ursache ist der für dekorative Inhalte gedachte `ink-faint`-Token. Auf den vorhandenen Text-Token `ink-3` umstellen, nicht die gesamte Farbpalette verändern; tatsächliche Browserfarben gegen den zusammengesetzten Hintergrund erneut messen.
+
+- BUG-070 korrigiert. Acht native Messwerte nachher **5,420–5,947:1**, sechs vorher unzureichende Textpaare verbessert. [Vorher-/Nachher-Messwerte](round44-contrast-results.json) enthalten tatsächliche Vorder-/Hintergrundfarben und ungerundete Verhältnisse. Regression `scope=contrast&verify` lehnt Werte unter 4,5 ab.
+- **42 Input-/Design-Token-Tests in zwei Dateien** und Typecheck erfolgreich. Helle und dunkle Oberfläche frisch über CUA-Screenshots betrachtet: fachliche Hinweise lesbar, Abstände/Controls erhalten. Nur diese acht Textpaare gemessen; kein pauschales WCAG-Zertifikat und keine Prüfung jedes grafischen Elements behauptet.
+- Erster Kontrast-Harness ohne App-Theme-Brücke wechselte die DOM-Theme-Präferenz nicht. Auf tatsächlichem App-Router korrigiert, danach beide Themes gemessen. Ursprüngliche Präferenzen vor Halt restauriert und nach manueller Dark-Gegenprüfung nochmals per F8 mit bestätigtem `preferencesRestored` restauriert; eigene QA-App beendet.
