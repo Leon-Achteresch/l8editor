@@ -1,15 +1,21 @@
 import { useDocumentTheme } from "@/hooks/use-document-theme";
-import { Outlet } from "@tanstack/react-router";
+import { Outlet, useMatch } from "@tanstack/react-router";
 
 import { AppShell } from "@/features/shell/app-shell";
+import { EditorHost } from "@/editor/editor-host";
+import { EditorVisibilityContext } from "@/editor/lib/editor-visibility-context";
 
 function App() {
   useDocumentTheme();
+  const editorVisible = Boolean(useMatch({ from: "/", shouldThrow: false }));
 
   return (
-    <AppShell>
-      <Outlet />
-    </AppShell>
+    <EditorVisibilityContext value={editorVisible}>
+      <AppShell>
+        <EditorHost />
+        <Outlet />
+      </AppShell>
+    </EditorVisibilityContext>
   );
 }
 

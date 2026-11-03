@@ -6,6 +6,7 @@ import { useState } from "react";
 import { WindowControls } from "./window-controls";
 import { usesMacWindowHeader, usesCustomWindowControls } from "./lib/window-platform";
 import { WorkspaceSearch } from "./workspace-search";
+import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 
 import type { AppHeaderProps } from "./types/app-header";
 
@@ -13,10 +14,11 @@ export function AppHeader({ editorSlotRef }: AppHeaderProps) {
   const macHeader = usesMacWindowHeader();
   const customControls = usesCustomWindowControls();
   const [searchOpen, setSearchOpen] = useState(false);
+  const editorVisible = useEditorVisible();
 
   return <header className={`app-header${customControls ? " app-header-custom-controls" : ""}${macHeader ? " app-header-mac" : ""}`} data-tauri-drag-region>
     <ProjectMenu onSearch={() => setSearchOpen(true)} />
-    <div className="app-header-editor" ref={editorSlotRef} />
+    <div className="app-header-editor" ref={editorSlotRef} hidden={!editorVisible} inert={!editorVisible} />
     <Button variant="secondary" className="app-header-search" onClick={() => setSearchOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+P Meta+Shift+P" title="Befehlszentrale · Strg/Cmd + Umschalt + P">
       <Search size={14} strokeWidth={1.75} /><span>Befehle suchen …</span>
     </Button>

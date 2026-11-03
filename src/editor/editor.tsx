@@ -1,6 +1,7 @@
 import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { ExportDialog } from "./export/ExportDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
+import { useEditorVisible } from "./hooks/use-editor-visible";
 
 import { CommandPalette } from "@/components/motion/command-palette";
 
@@ -28,6 +29,7 @@ import "./studio-workspace.css";
 
 export function Editor() {
   const { reveal } = useMotionFeedback();
+  const visible = useEditorVisible();
   const {
     execute,
     overviewOpen,
@@ -90,7 +92,7 @@ export function Editor() {
       {comp && <ExportDialog key={comp.id} open={exportOpen} onOpenChange={setExportOpen}
         engineError={error} project={snapshot?.project ?? null} comp={comp} busy={busy} execute={execute} />}
       <CommandPalette
-        shortcut="?"
+        shortcut={visible ? "?" : ""}
         open={shortcutListOpen}
         onOpenChange={setShortcutListOpen}
         placeholder="Tastaturbefehle suchen ..."

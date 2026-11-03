@@ -2,7 +2,7 @@ import { focusCompositionSettings } from "../composition/lib/composition-setting
 import { focusEffectLibrary } from "../effects/lib/library-focus-event";
 import { startProject } from "../lib/start-project";
 import { useProjectMenu } from "../hooks/use-project-menu";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import type { MouseEvent } from "react";
 
 import { useEditorShortcuts } from "../hooks/use-editor-shortcuts";
@@ -20,6 +20,7 @@ import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation
 import type { TimelineView } from "../timeline/types/workspace";
 
 import { useEditor } from "../hooks/use-editor";
+import { useEditorVisible } from "./use-editor-visible";
 
 export function useEditorWorkspace() {
   const {
@@ -45,6 +46,9 @@ export function useEditorWorkspace() {
     execute,
     previewRevision,
   });
+  const visible = useEditorVisible();
+  const stopHiddenPlayback = useEffectEvent(() => { if (playing) togglePlayback("stop"); });
+  useEffect(() => { if (!visible) stopHiddenPlayback(); }, [visible]);
   const scrub = useScrubPreview({ comp: snapshot?.comp ?? null, revision: previewRevision, execute });
   const timelineBusy = engineBusy || playing;
   const busy = timelineBusy || scrub.active;
