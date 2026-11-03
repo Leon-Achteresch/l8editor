@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "./editor";
+import { mockResizeHitAreas } from "./layout/test/mock-resize-hit-areas";
 import type { Snapshot } from "./types/editor";
 
 const activeSnapshot: Snapshot = {
@@ -21,6 +22,7 @@ const editorState = {
 vi.mock("./hooks/use-editor", () => ({ useEditor: () => editorState }));
 
 beforeEach(() => {
+  mockResizeHitAreas();
   editorState.snapshot = null;
   editorState.busy = false;
   editorState.execute.mockClear();

@@ -13,6 +13,7 @@ import { EditorErrorNotice } from "./EditorErrorNotice";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 
 import { Inspector } from "./inspector";
+import { EditorLayout } from "./layout/EditorLayout";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { EditorToolbar } from "./editor-toolbar";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
@@ -128,64 +129,74 @@ export function Editor() {
           <EditorErrorNotice key="engine-error" error={error} />
         )}
       </AnimatePresence>
-      {!active ? <CompositionWelcome key="welcome" busy={busy} hasProject={Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty)} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace">
-        <ProjectWorkspace
-          project={snapshot?.project ?? null}
-          active={active}
-          busy={busy}
-          execute={execute}
-        />
-        <section className="composition-panel" aria-label="Kompositionsvorschau">
-          <CompositionViewer
-            comp={comp ?? null}
-            frame={frame}
-            busy={busy}
-            playback={surface}
-            onCreate={create}
-            onDemo={demo}
-            layers={scrub?.active ? [] : snapshot?.viewer ?? []}
-            selectedLayers={snapshot?.project.selectedLayers ?? []}
-            time={snapshot?.project.time ?? 0}
-            execute={execute}
-          />
-          <PreviewControls
-            comp={comp ?? null}
-            time={snapshot?.project.time ?? 0}
-            clock={previewClock ?? clock}
-            busy={busy}
-            playing={playing}
-            surface={surface}
-            execute={execute}
-            onPlayback={togglePlayback}
-          />
-        </section>
-        <aside className="editor-inspector-column">
-          <CompositionSettingsPanel comp={comp ?? null} busy={busy} execute={execute} />
-          <Inspector
-            libraryTree={snapshot?.layer?.properties ?? null}
-            tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)}
-            context={propertyContext}
-            name={selectedLayer?.name}
-            expanded={Boolean(propertyFilter)}
-            tab={inspectorTab}
-            onTabChange={setInspectorTab}
-          />
-        </aside>
-        <TimelineWorkspace
-          view={timelineView}
-          onViewChange={setTimelineView}
-          propertyTree={snapshot?.layer?.properties}
-          propertyFilter={propertyFilter}
-          revision={previewRevision}
-          key={comp?.id ?? "empty"}
-          comp={comp ?? null}
-          time={snapshot?.project.time ?? 0}
-          selectedLayers={snapshot?.project.selectedLayers ?? []}
-          selectedKeys={snapshot?.project.selectedKeys}
-          busy={timelineBusy ?? busy}
-          scrub={scrub}
-          execute={execute}
-          clock={clock}
+      {!active ? <CompositionWelcome key="welcome" busy={busy} hasProject={Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty)} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
+        <EditorLayout
+          project={
+            <ProjectWorkspace
+              project={snapshot?.project ?? null}
+              active={active}
+              busy={busy}
+              execute={execute}
+            />
+          }
+          viewer={
+            <section className="composition-panel" aria-label="Kompositionsvorschau">
+              <CompositionViewer
+                comp={comp ?? null}
+                frame={frame}
+                busy={busy}
+                playback={surface}
+                onCreate={create}
+                onDemo={demo}
+                layers={scrub?.active ? [] : snapshot?.viewer ?? []}
+                selectedLayers={snapshot?.project.selectedLayers ?? []}
+                time={snapshot?.project.time ?? 0}
+                execute={execute}
+              />
+              <PreviewControls
+                comp={comp ?? null}
+                time={snapshot?.project.time ?? 0}
+                clock={previewClock ?? clock}
+                busy={busy}
+                playing={playing}
+                surface={surface}
+                execute={execute}
+                onPlayback={togglePlayback}
+              />
+            </section>
+          }
+          inspector={
+            <aside className="editor-inspector-column">
+              <CompositionSettingsPanel comp={comp ?? null} busy={busy} execute={execute} />
+              <Inspector
+                libraryTree={snapshot?.layer?.properties ?? null}
+                tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)}
+                context={propertyContext}
+                name={selectedLayer?.name}
+                expanded={Boolean(propertyFilter)}
+                tab={inspectorTab}
+                onTabChange={setInspectorTab}
+              />
+            </aside>
+          }
+          timeline={
+            <TimelineWorkspace
+              view={timelineView}
+              onViewChange={setTimelineView}
+              propertyTree={snapshot?.layer?.properties}
+              propertyFilter={propertyFilter}
+              revision={previewRevision}
+              key={comp?.id ?? "empty"}
+              comp={comp ?? null}
+              time={snapshot?.project.time ?? 0}
+              selectedLayers={snapshot?.project.selectedLayers ?? []}
+              selectedKeys={snapshot?.project.selectedKeys}
+              busy={timelineBusy ?? busy}
+              scrub={scrub}
+              execute={execute}
+              clock={clock}
+            />
+          }
         />
       </m.div>}
       <EditorStatus

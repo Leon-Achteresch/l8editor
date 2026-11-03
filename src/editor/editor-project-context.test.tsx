@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "./editor";
+import { mockResizeHitAreas } from "./layout/test/mock-resize-hit-areas";
 import type { Snapshot } from "./types/editor";
 
 const snapshot: Snapshot = {
@@ -15,7 +16,7 @@ const snapshot: Snapshot = {
 const state = { snapshot, projectGeneration: 0, commands: [], bindings: [], frame: null, busy: false,
   error: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true) };
 vi.mock("./hooks/use-editor", () => ({ useEditor: () => state }));
-beforeEach(() => { state.snapshot = snapshot; state.projectGeneration = 0; });
+beforeEach(() => { mockResizeHitAreas(); state.snapshot = snapshot; state.projectGeneration = 0; });
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
