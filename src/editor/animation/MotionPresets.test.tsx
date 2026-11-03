@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { MotionPresets } from "./MotionPresets";
@@ -59,4 +59,19 @@ it("reports a failed command and lets the user retry", async () => {
   await user.click(screen.getByRole("button", { name: "Animation anwenden" }));
   expect(await screen.findByRole("status")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+
+it("keeps both changes when direction and duration are changed in one input batch", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  render(<MotionPresets tree={tree} context={{ ...context, execute }} />);
+  act(() => {
+    fireEvent.click(screen.getByRole("button", { name: "Ausblenden" }));
+    fireEvent.click(screen.getByRole("button", { name: "1 s" }));
+  });
+  await userEvent.click(screen.getByRole("button", { name: "Animation anwenden" }));
+  expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ steps: expect.arrayContaining([
+    { command: "prop.addKey", params: { comp: 1, layer: 2, timeBase: "comp", path: "transform/opacity", time: 0, value: 100 } },
+    { command: "prop.addKey", params: { comp: 1, layer: 2, timeBase: "comp", path: "transform/opacity", time: 1, value: 0 } },
+  ]) }));
 });
