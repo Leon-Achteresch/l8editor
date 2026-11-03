@@ -245,6 +245,14 @@ try {
     assert(folder?.startsWith("/tmp/l8-qa-"),"Owned draft project folder required");
     await engineCall("file.save",{path:`${folder}/${new URLSearchParams(location.search).get("scope") === "account-menu" ? "Account" : "Drafts"}.ecproj`});
   }
+  if (new URLSearchParams(location.search).get("scope") === "file-dialogs") {
+    const folder=new URLSearchParams(location.search).get("folder");
+    assert(folder?.startsWith("/tmp/l8-qa-"),"Owned native dialog folder required");
+    await engineCall("file.save",{path:`${folder}/Original.ecproj`});
+    await engineCall("prop.set",{path:"transform/opacity",value:17});
+    await engineCall("file.saveAs",{path:`${folder}/Bestehend.ecproj`});
+    await engineCall("file.open",{path:`${folder}/Original.ecproj`});
+  }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   if (["playback", "creation"].includes(new URLSearchParams(location.search).get("scope"))) {
     originalPlaybackPresets = await Promise.all(["spacebar","shiftSpacebar","numpad0","shiftNumpad0","altNumpad0"].map((shortcut) => engineCall("playback.settings.get", {shortcut})));
@@ -325,7 +333,7 @@ try {
   }
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
-  const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start", "jobs"].includes(new URLSearchParams(location.search).get("scope"));
+  const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start", "jobs", "file-dialogs"].includes(new URLSearchParams(location.search).get("scope"));
   const routeScope = desktopScope || ["routes", "contrast", "integrity"].includes(new URLSearchParams(location.search).get("scope"));
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
@@ -345,6 +353,11 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "file-dialogs") {
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{nativeFilesReady:true,path:(await engineCall("l8.snapshot")).project.path}});
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "jobs") {
     await runJobsQa({engineCall,button,click,input,ready,until,nextUiCheck,record,paletteCommand,report:async result=>invoke("benchmark_progress",{result})});
     await restorePreview();
