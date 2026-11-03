@@ -67,8 +67,8 @@ Quellbereiche: `project`.
 | F025 | Suche ohne Treffer | offen | — |
 | F026 | Komposition per Doppelklick | Test | ProjectWorkspace: Suche und Doppelklick |
 | F027 | Komposition per Enter | Test | ProjectWorkspace: Enter öffnet verschachtelte Komposition |
-| F028 | Vorschau/Thumbnail | offen | — |
-| F029 | Fehlerhaftes Thumbnail | offen | — |
+| F028 | Vorschau/Thumbnail | Teilprüfung: Test + Nativ | Normale Engine-Vorschau; Bilddaten-Fallback und Erholung bei neuer Quelle in Runde 9 |
+| F029 | Fehlerhaftes Thumbnail | Test + Nativ | API-Fehler und nicht dekodierbare Bilddaten; verständlicher Ersatz und Erholung |
 | F030 | Auswahl bei laufendem Befehl | Test | Lokale Suche/Auswahl erlaubt; mutationsabhängige Aktionen gesperrt |
 | F031 | Projekt ohne aktive Komposition | Nativ | Letzte Komposition schließen; Projektpanel bleibt erhalten |
 
@@ -103,7 +103,7 @@ Quellbereiche: `shell,layout`.
 | F047 | Kaputte gespeicherte Daten | offen | — |
 | F048 | Kleine Fenster | offen | — |
 | F049 | Fenster maximieren | offen | — |
-| F050 | Einstellungen und zurück | offen | — |
+| F050 | Einstellungen und zurück | Test + Nativ | Runde 11: drei Routenwechsel ohne Remount; Suche/Zoom bleiben; versteckte Shortcuts isoliert |
 | F051 | Unbekannte Route | offen | — |
 | F052 | Header-Überlauf | offen | — |
 
@@ -193,18 +193,18 @@ Quellbereiche: `use-layer-bar,use-timeline-cut`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F105 | Verschieben | Teilprüfung: Test | Pointer-ID, Pen-Up ohne Move, Drop mit Frame-Raster und Grenzen |
-| F106 | Trim In | offen | — |
-| F107 | Trim Out | offen | — |
+| F105 | Verschieben | offen | — |
+| F106 | Trim In | Teilprüfung: Test + Nativ | Runde 10: per Tastatur um ein Frame trimmen und Undo; weitere Pointer-Fälle offen |
+| F107 | Trim Out | Teilprüfung: Test + Nativ | Runde 10: per Tastatur um ein Frame trimmen und Undo; weitere Pointer-Fälle offen |
 | F108 | Ein-Frame-Grenze | offen | — |
 | F109 | Gesperrter Clip | Test | Gesperrten Clip weder speichern noch auf andere Spur verschieben |
 | F110 | Tastaturverschieben | offen | — |
-| F111 | Schnittmodus | offen | — |
-| F112 | Schnitt am Rand | offen | — |
-| F113 | Wiederholte Schnitte | offen | — |
-| F114 | Fehlgeschlagener Schnitt | offen | — |
+| F111 | Schnittmodus | Test + Nativ | Runde 8/10: C aktivieren, V/Escape beenden, nach Schnitt aktiv bleiben |
+| F112 | Schnitt am Rand | Test + Nativ | Schnitt direkt auf 0/5 s ohne Mutation; ungültige Geometrie abgelehnt |
+| F113 | Wiederholte Schnitte | Test + Nativ | Runde 10: zwei Schnitte an 2/3 s, Zeit und Spurzuordnung erhalten |
+| F114 | Fehlgeschlagener Schnitt | Teilprüfung: Test | Engine false/reject mit Rückmeldung und A/B/A-Kontextisolation |
 | F115 | Pending-Drag | offen | — |
-| F116 | Undo/Redo nach Schnitt | offen | — |
+| F116 | Undo/Redo nach Schnitt | Teilprüfung: Test + Nativ | Je ein Undo für zwei Schnitte; native Redo-Prüfung noch offen |
 
 ### Viewer
 
@@ -656,3 +656,28 @@ Runtime-Abgleich: Die native Engine registriert **745 Befehle**. Das ursprüngli
 - Native Prüfumgebung mit neu gebauter Engine: Klartext/Zeilenumbrüche speichern, Schriftgröße leer ohne Mutation ablehnen, gültigen Wert erneut speichern, Undo ohne Feld-Remount. Dekodierfehler im echten WebView durch kontrollierte Query-Cache-Daten erzeugt; neue valide Quelle erholt sich. Dabei wurden keine Projektdateien geändert.
 - Aufnahmen bei [1440×960](screenshots/round9-text.png) und [1100×760](screenshots/round9-text-compact.png) betrachtet: Textfeld, aufklappbare Formatierung und scrollbarer Inspector passen. Das kleine Thumbnail links unten ist ausschließlich die QA-Fixture, kein hinzugefügtes Produkt-Control; sie wird im Harness inzwischen wieder entfernt.
 - Offene Grenzen: visuelle Darstellung sämtlicher Emoji-/Schriftkombinationen, gemischte Zeichenformatierung in allen Editierfällen, Pfad-/Verlaufseingaben und die komplette native Text-Keyframe-Bedienung bleiben eigene Prüfpunkte. Aus gespeichertem Unicode wird keine vollständige Glyphenfreigabe abgeleitet.
+
+
+## Prüfrunde 10 — Schnitt, Trim und Kontextwechsel
+
+| ID | Priorität | Bestätigter Befund | Korrektur / Nachweis |
+|---|---|---|---|
+| BUG-032 | P2 | Verspäteter Schnittfehler und Pending-Markierung erscheinen nach Kompositionswechsel im neuen Kontext | Rückmeldungen an die ursprüngliche Kontextinstanz binden, einschließlich A/B/A; Regression vorher rot |
+| BUG-033 | P2 | Ungültige Schnittgeometrie/Bildrate ergibt NaN statt eines abgelehnten Vorschaupunkts | Endliche, positive Geometrie und Zeitbasis prüfen; sieben Regressionen vorher rot |
+
+- Native Engine: zwei Schnitte an 2 s und 3 s, unveränderte Abspielzeit, vollständige Spurzuordnung, dauerhafter Schneidemodus, zwei getrennte Undo-Schritte. Schnittklicks direkt auf 0 s und 5 s verändern die Ebene nicht.
+- Anfang und Ende per Tastatur um je 1/30 s kürzen und jeweils Undo zur Ausgangsgrenze: nativ erfolgreich.
+- Ein früher Harness-Lauf adressierte bei identischen Ebenennamen die erste statt der rechten Schnitthälfte. Die Prüfung wählt die Zeile jetzt anhand der Engine-ID und Reihenfolge; daraus wird kein Produktfehler abgeleitet.
+- Timeline-Bereichssuite: **58 Tests in 17 Dateien erfolgreich**, Typecheck erfolgreich; Korrektur in `23c48ac` gesichert. Weitere Pointer-, Mehrfachauswahl- und Projektwechsel-Fälle bleiben offen.
+
+
+## Prüfrunde 11 — Navigation ohne Editor-Remount
+
+Die zuvor vorbereitete Persistenzänderung wurde gezielt geprüft und in `02b28a5` gesichert. Im bisherigen committed Aufbau war der Editor die Index-Routenkomponente und wurde beim Wechsel zu Einstellungen ausgehängt. Der neue Host bleibt nach dem ersten Editorbesuch gemountet; unsichtbare Inhalte sind inert und von Tastatur und Headeraktionen getrennt.
+
+- Native Prüfung mit dem tatsächlichen Hash-Router: drei Wechsel zu Desktop-/Systemstatus-Einstellungen und jeweils über „Zum Editor“ zurück. Dieselbe Editor- und Suchfeldinstanz, Suchtext „Title“ und Zoom 2 bleiben erhalten. Verstecktes C verändert kein Werkzeug.
+- Zweiter nativer Ablauf: Wiedergabe starten, Einstellungen öffnen, Playback stoppt, Leertaste im versteckten Editor startet es nicht neu, Rückkehr ohne Remount.
+- **55 Tests in sechs Dateien** für Editor-Host, Router, Tastatur, Projektmenü, Editor-Shell und Playback sowie Typecheck erfolgreich.
+- [Aktuelle Aufnahme nach Rückkehr](screenshots/round11-routes.png) betrachtet: gespeicherte Suche und Zoom sichtbar, Controls ohne Überlagerung.
+- Der erste Routen-Harness wartete auf einen nicht vorhandenen CSS-Klassennamen. Korrekt ist `.preferences-page`; kein Produktbug daraus abgeleitet.
+- Diese Harness-Variante umgeht den Account-Gate und enthält keinen DesktopProvider. Die Tests bestätigen Routing-/Editorverhalten; reale Anmeldung und Desktop-Updateinstallation werden damit nicht als geprüft ausgegeben.

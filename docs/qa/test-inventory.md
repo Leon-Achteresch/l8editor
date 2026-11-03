@@ -1,7 +1,13 @@
 # Vorhandene automatisierte Tests
 
-Dateiliste, keine Coverage-Zusage.
+Stand: 3. November 2026. 154 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
+- `convex/account.test.ts`
+- `convex/desktopUpdates.test.ts`
+- `convex/users.test.ts`
+- `scripts/lib/desktop-release-config.test.js`
+- `scripts/lib/playback-metrics.test.mjs`
+- `scripts/lib/tailwind-sources.test.js`
 - `src/auth/auth-gate.test.tsx`
 - `src/auth/auth-provider.test.tsx`
 - `src/auth/auth-shell.test.tsx`
@@ -32,6 +38,7 @@ Dateiliste, keine Coverage-Zusage.
 - `src/editor/PanelBoundary.test.tsx`
 - `src/editor/PreviewControls.test.tsx`
 - `src/editor/PreviewPanel.test.tsx`
+- `src/editor/TimelineClipSettings.test.tsx`
 - `src/editor/addons/AddonLauncher.test.tsx`
 - `src/editor/addons/hooks/use-match-cut-preview.test.ts`
 - `src/editor/addons/lib/text-match-cut.test.ts`
@@ -42,10 +49,16 @@ Dateiliste, keine Coverage-Zusage.
 - `src/editor/composition-viewer.test.tsx`
 - `src/editor/composition/CompositionCreateDialog.test.tsx`
 - `src/editor/composition/CompositionSettingsPanel.test.tsx`
+- `src/editor/composition/hooks/use-composition-settings.test.ts`
 - `src/editor/composition/lib/composition-settings.test.ts`
+- `src/editor/editor-command-routing.test.tsx`
+- `src/editor/editor-host.test.tsx`
 - `src/editor/editor-shell.test.tsx`
 - `src/editor/effects-panel.test.tsx`
+- `src/editor/effects/EffectActions.test.tsx`
 - `src/editor/export/ExportDialog.test.tsx`
+- `src/editor/export/ExportProgress.test.tsx`
+- `src/editor/export/hooks/use-export.test.tsx`
 - `src/editor/export/lib/export-settings.test.ts`
 - `src/editor/hooks/use-editor-project-switch.test.ts`
 - `src/editor/hooks/use-editor-shortcuts.test.tsx`
@@ -53,7 +66,10 @@ Dateiliste, keine Coverage-Zusage.
 - `src/editor/hooks/use-playback-storage.test.ts`
 - `src/editor/hooks/use-playback.test.ts`
 - `src/editor/hooks/use-project-menu.test.tsx`
+- `src/editor/hooks/use-property-draft.test.ts`
 - `src/editor/hooks/use-scrub-preview.test.ts`
+- `src/editor/hooks/use-timeline-tracks.test.ts`
+- `src/editor/inspector/TextDocumentInput.test.tsx`
 - `src/editor/layout/EditorLayout.test.tsx`
 - `src/editor/legal-notices.test.tsx`
 - `src/editor/lib/editor-command-actions.test.ts`
@@ -67,10 +83,12 @@ Dateiliste, keine Coverage-Zusage.
 - `src/editor/lib/shortcut-params.test.ts`
 - `src/editor/lib/shortcuts.test.ts`
 - `src/editor/lib/start-project.test.ts`
+- `src/editor/lib/timeline-drop-time.test.ts`
 - `src/editor/lib/timeline-timecode.test.ts`
 - `src/editor/lib/timeline-tracks.test.ts`
 - `src/editor/lib/viewer-shortcut-actions.test.ts`
 - `src/editor/overview/ProjectOverview.test.tsx`
+- `src/editor/overview/hooks/use-recent-projects.test.ts`
 - `src/editor/overview/lib/recent-projects.test.ts`
 - `src/editor/playback/lib/preview-buffer.test.ts`
 - `src/editor/playback/lib/preview-packet.test.ts`
@@ -84,15 +102,18 @@ Dateiliste, keine Coverage-Zusage.
 - `src/editor/project/ProjectWorkspace.native.test.tsx`
 - `src/editor/project/ProjectWorkspace.test.tsx`
 - `src/editor/project/lib/project-items.test.ts`
+- `src/editor/property-panel.presets.test.tsx`
 - `src/editor/property-panel.test.tsx`
 - `src/editor/reduced-motion.test.tsx`
 - `src/editor/timeline.test.tsx`
 - `src/editor/timeline/LayerTimeline.test.tsx`
 - `src/editor/timeline/RenderQueuePanel.test.tsx`
 - `src/editor/timeline/TimelineLayerBar.pending.test.tsx`
+- `src/editor/timeline/TimelineLayerBar.pointer.test.tsx`
 - `src/editor/timeline/TimelineLayerProperties.test.tsx`
 - `src/editor/timeline/TimelineScrubber.test.tsx`
 - `src/editor/timeline/TimelineWorkspace.test.tsx`
+- `src/editor/timeline/hooks/cut-shortcut-conflicts.test.tsx`
 - `src/editor/timeline/hooks/use-timeline-cut-preview.test.tsx`
 - `src/editor/timeline/hooks/use-timeline-cut-tool.test.tsx`
 - `src/editor/timeline/lib/cut-batch.test.ts`
@@ -101,15 +122,18 @@ Dateiliste, keine Coverage-Zusage.
 - `src/editor/timeline/lib/scrub-time.test.ts`
 - `src/editor/timeline/lib/timeline-scale.test.ts`
 - `src/editor/viewer/CanvasToolMenu.test.tsx`
+- `src/editor/viewer/CanvasTrackingPanel.test.tsx`
 - `src/editor/viewer/CompositionCanvas.test.tsx`
 - `src/editor/viewer/CompositionFrame.test.tsx`
 - `src/editor/viewer/hooks/use-canvas-preview.test.ts`
+- `src/editor/viewer/hooks/use-canvas-tracking.test.ts`
 - `src/editor/viewer/lib/geometry.test.ts`
 - `src/editor/viewer/lib/tracking.test.ts`
 - `src/features/desktop/desktop-navigation.test.tsx`
 - `src/features/desktop/hooks/use-desktop-updates.test.tsx`
 - `src/features/desktop/lib/editor-commands.test.ts`
 - `src/features/desktop/lib/file-dialogs.test.ts`
+- `src/features/desktop/lib/project-copy-path.test.ts`
 - `src/features/desktop/lib/project-safety.test.ts`
 - `src/features/desktop/update-notice.test.tsx`
 - `src/features/dev/DevPage.test.tsx`

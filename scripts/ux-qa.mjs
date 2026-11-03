@@ -1,6 +1,8 @@
 // Disposable engine session: run with the preview-benchmark example, never a user's project.
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { RouterProvider } from "@tanstack/react-router";
+import { createAppRouter } from "../src/router";
 import { QueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { AppProviders } from "../src/providers/app-providers";
@@ -129,10 +131,118 @@ try {
   await engineCall("comp.new", { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
+  const queryClient = new QueryClient();
+  const routeScope = new URLSearchParams(location.search).get("scope") === "routes";
+  const router = routeScope ? createAppRouter(queryClient) : null;
+  if (router) await router.load();
   createRoot(document.getElementById("root")).render(createElement(MotionProvider, null,
-    createElement(AppProviders, { queryClient: new QueryClient() }, createElement(AppShell, null, createElement(Editor)))));
+    createElement(AppProviders, { queryClient }, router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor)))));
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (router) {
+    await record("settings routes preserve editor instances, timeline state and hidden shortcut isolation", async () => {
+      const editor = document.querySelector(".editor");
+      const search = document.querySelector('input[aria-label="Ebenen suchen"]');
+      input(search, "Title");
+      click(button("Timeline vergrößern"));
+      await until(() => document.querySelector('[aria-label="Timeline-Zoom"]').value === "2");
+      for (const path of ["/settings/desktop", "/settings/health", "/settings/desktop"]) {
+        await router.navigate({ to: path });
+        await until(() => document.querySelector('.editor-host[inert]') && document.querySelector('.preferences-page'));
+        assert(editor.isConnected, "Navigating to settings unmounted the editor");
+        document.activeElement?.blur();
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "c", code: "KeyC", bubbles: true }));
+        document.dispatchEvent(new KeyboardEvent("keyup", { key: "c", code: "KeyC", bubbles: true }));
+        await nextUiCheck();
+        assert(document.querySelector('button[aria-label="Schneiden"]').getAttribute("aria-pressed") === "false", "Hidden editor reacted to a shortcut");
+        const back = [...document.querySelectorAll('a')].find((link) => link.textContent.includes("Zum Editor"));
+        assert(back, "Return link missing");
+        click(back);
+        await until(() => document.querySelector('.editor-host:not([inert])'));
+        assert(document.querySelector(".editor") === editor && document.querySelector('input[aria-label="Ebenen suchen"]') === search, "Returning replaced editor controls");
+        assert(search.value === "Title" && document.querySelector('[aria-label="Timeline-Zoom"]').value === "2", "Settings navigation lost timeline state");
+      }
+    });
+    await record("leaving the editor stops playback and hidden Space does not restart it", async () => {
+      click(button("Vorschau wiedergeben"));
+      await until(() => document.querySelector('button[aria-label="Vorschau anhalten"]'));
+      await router.navigate({ to: "/settings/desktop" });
+      await until(() => document.querySelector('.editor-host[inert]') && document.querySelector('button[aria-label="Vorschau wiedergeben"]'));
+      document.activeElement?.blur();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: " ", code: "Space", bubbles: true }));
+      await nextUiCheck();
+      assert(!document.querySelector('button[aria-label="Vorschau anhalten"]'), "Hidden Space restarted playback");
+      click([...document.querySelectorAll('a')].find((link) => link.textContent.includes("Zum Editor")));
+      await until(() => document.querySelector('.editor-host:not([inert])'));
+      await ready();
+    });
+    await restorePreview();
+    if (new URLSearchParams(location.search).has("hold")) {
+      await invoke("benchmark_progress", { result: { routesScreenshot: true } });
+      await new Promise(() => {});
+    }
+    await invoke("benchmark_result", { result: { suite: "routes", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "timeline") {
+    await record("repeated timeline cuts preserve time and track membership and undo separately", async () => {
+      const initial = await engineCall("l8.snapshot");
+      const title = initial.comp.layers[0];
+      click(button("Schneiden"));
+      await until(() => document.querySelector(`button[aria-label="${title.name} schneiden"]`));
+      const cutAt = async (layer, time) => {
+        const index = (await engineCall("l8.snapshot")).comp.layers.findIndex((item) => item.id === layer.id);
+        const bar = document.querySelectorAll(".layer-timeline-row")[index]?.querySelector(`button[aria-label="${layer.name} schneiden"]`);
+        assert(bar, "Cut target missing");
+        const rect = bar.closest(".layer-time-cell").getBoundingClientRect();
+        bar.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: rect.left + time / initial.comp.duration * rect.width }));
+        await ready();
+      };
+      await cutAt(title, 0);
+      await cutAt(title, 5);
+      assert((await engineCall("l8.snapshot")).comp.layers.length === 1, "Boundary click split the layer");
+      await cutAt(title, 2);
+      let snapshot = await engineCall("l8.snapshot");
+      assert(snapshot.comp.layers.length === 2, "First cut did not split the layer");
+      const right = snapshot.comp.layers.find((layer) => layer.id !== title.id);
+      assert(snapshot.comp.layers.find((layer) => layer.id === title.id).out === 2 && right.in === 2 && right.out === 5, "Wrong first cut boundaries");
+      assert(snapshot.project.time === initial.project.time, "Cut moved the playhead");
+      assert(button("Schneiden").getAttribute("aria-pressed") === "true", "Cut mode ended after one cut");
+      await cutAt(right, 3);
+      snapshot = await engineCall("l8.snapshot");
+      assert(snapshot.comp.layers.length === 3 && snapshot.project.time === initial.project.time, "Second cut failed or changed time");
+      const members = snapshot.comp.timelineTracks.flatMap((track) => track.layers);
+      assert(new Set(members).size === 3 && snapshot.comp.layers.every((layer) => members.includes(layer.id)), "Cut lost track membership");
+      click(button("Rückgängig"));
+      await ready();
+      assert((await engineCall("l8.snapshot")).comp.layers.length === 2, "Second cut was not one undo step");
+      click(button("Rückgängig"));
+      await ready();
+      const restored = (await engineCall("l8.snapshot")).comp.layers;
+      assert(restored.length === 1 && restored[0].id === title.id && restored[0].in === title.in && restored[0].out === title.out, "First cut did not fully undo");
+      click(button("Auswahl"));
+    });
+    await record("keyboard trim moves each edge by one frame and undo restores it", async () => {
+      const initial = (await engineCall("l8.snapshot")).comp.layers[0];
+      for (const [edge, label, key, expected] of [["in", "Anfang", "ArrowRight", 1 / 30], ["out", "Ende", "ArrowLeft", 5 - 1 / 30]]) {
+        const handle = document.querySelector(`[role="slider"][aria-label="${initial.name} ${label}"]`);
+        assert(handle, "Trim handle missing");
+        handle.focus();
+        handle.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+        handle.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true }));
+        await ready();
+        const value = (await engineCall("l8.snapshot")).comp.layers.find((layer) => layer.id === initial.id)[edge];
+        assert(Math.abs(value - expected) < 1e-6, `Wrong keyboard trim ${edge}: ${value}`);
+        click(button("Rückgängig"));
+        await ready();
+        assert((await engineCall("l8.snapshot")).comp.layers.find((layer) => layer.id === initial.id)[edge] === initial[edge], "Trim did not undo");
+      }
+    });
+    await restorePreview();
+    await invoke("benchmark_result", { result: { suite: "timeline", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "inspector") {
     await record("source text edits preserve formatting and recover from invalid size", async () => {
       const snapshot = await engineCall("l8.snapshot");
