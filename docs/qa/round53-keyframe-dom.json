@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-03",
+  "scope": "keyframe-density",
+  "fixture": "9000 keys from native video motion tracking",
+  "beforeCollapsed": {
+    "allButtons": 36128,
+    "buttons": 36001,
+    "keys": 9000,
+    "rows": 9000
+  },
+  "afterCollapsed": {
+    "allButtons": 744,
+    "buttons": 1,
+    "keys": 9000,
+    "rows": 0
+  },
+  "afterOpen": {
+    "allButtons": 1040,
+    "buttons": 303,
+    "keys": 9000,
+    "rows": 100
+  },
+  "note": "Counts are rendered DOM nodes, not a latency or memory benchmark. The individual keyframe strip is the controlled comparison; total app buttons also include timeline state."
+}

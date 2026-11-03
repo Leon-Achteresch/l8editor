@@ -5,6 +5,8 @@ import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
+import { trackingBatch } from "../src/editor/viewer/lib/tracking";
+import { runKeyframeDensityQa } from "./qa/keyframe-density.mjs";
 import { runTrackingCancelQa } from "./qa/tracking-cancel.mjs";
 import { runPathInputQa } from "./qa/path-input.mjs";
 import { runGradientQa } from "./qa/gradient.mjs";
@@ -62,6 +64,14 @@ async function restorePreview() {
     else localStorage.setItem(key, value);
   }
 }
+// Theme check in the held, isolated dense-keyframe fixture; F8 restores its captured preference.
+window.addEventListener("keydown",(event)=>{
+  if (event.key!=="F7" || !event.ctrlKey || !event.altKey || !event.shiftKey || new URLSearchParams(location.search).get("scope")!=="keyframe-density") return;
+  event.preventDefault();event.stopImmediatePropagation();
+  const theme=useUiStore.getState().theme==="dark"?"light":"dark";
+  useUiStore.getState().setTheme(theme);
+  void invoke("benchmark_progress",{result:{keyframeTheme:theme}});
+},true);
 // Restore test preferences after manual native-dialog checks in a held session.
 window.addEventListener("keydown", (event) => {
   if (event.key !== "F8" || !event.ctrlKey || !event.altKey || !event.shiftKey) return;
@@ -217,6 +227,17 @@ try {
     const snapshot = await engineCall("l8.snapshot");
     await invoke("benchmark_progress", { result: { nativeInitial: { comp: snapshot.comp?.id, layers: snapshot.comp?.layers.length } } });
   }
+  if (new URLSearchParams(location.search).get("scope") === "keyframe-density") {
+    const title=(await engineCall("l8.snapshot")).layer.id;
+    const fixture=new URLSearchParams(location.search).get("fixture");
+    assert(fixture?.startsWith("/tmp/l8-qa-"),"Owned keyframe video required");
+    await engineCall("comp.settings",{duration:300});
+    await engineCall("file.import",{paths:[fixture],addToComp:true});
+    await engineCall("layer.select",{layers:[title]});
+    const state=await engineCall("l8.snapshot"),source=state.viewer.find(layer=>layer.id!==title),target=state.viewer.find(layer=>layer.id===title);
+    const point=source.quad.reduce((total,corner)=>[total[0]+corner[0]/4,total[1]+corner[1]/4],[0,0]);
+    await engineCall("engine.batch",trackingBatch(state.comp.id,0,300-1/state.comp.frameRate,{source,target,point},32));
+  }
   if (new URLSearchParams(location.search).get("scope") === "tracking-cancel") {
     const title=(await engineCall("l8.snapshot")).layer.id;
     const fixture=new URLSearchParams(location.search).get("fixture");
@@ -370,7 +391,7 @@ try {
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
   const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start", "jobs", "file-dialogs", "audio"].includes(new URLSearchParams(location.search).get("scope"));
-  const routeScope = desktopScope || ["routes", "contrast", "integrity"].includes(new URLSearchParams(location.search).get("scope"));
+  const routeScope = desktopScope || ["routes", "contrast", "integrity", "keyframe-density"].includes(new URLSearchParams(location.search).get("scope"));
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
   const accountFixture = new URLSearchParams(location.search).get("scope") === "account-menu" ? createAccountFixture() : null;
@@ -389,6 +410,12 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "keyframe-density") {
+    await runKeyframeDensityQa({engineCall,invoke,record,button,click,input,ready,until,nextUiCheck});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{keyframeDensityReady:true,checks:results}});
+    await new Promise(()=>{});
+  }
   if (new URLSearchParams(location.search).get("scope") === "tracking-cancel") {
     await runTrackingCancelQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
     await restorePreview();
