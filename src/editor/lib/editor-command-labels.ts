@@ -8,6 +8,7 @@ export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "renderQueue.add": "Zur Renderliste hinzufügen", "layer.newText": "Textebene", "layer.newSolid": "Farbfläche",
   "layer.newShape": "Formebene", "layer.newNull": "Null-Objekt", "layer.newCamera": "Kamera", "layer.newLight": "Licht",
   "layer.rename": "Umbenennen …", "layer.precompose": "Vorkomposition …", "edit.splitLayer": "Ebene teilen",
+  "effect.apply": "Effekt hinzufügen …", "anim.applyBuiltinPreset": "Animationsvorlage …",
   "effect.applyLast": "Letzten Effekt anwenden", "effect.copy": "Effekte kopieren", "effect.paste": "Effekte einfügen",
   "effect.removeAll": "Alle Effekte entfernen", "keys.easyEase": "Easy Ease", "keys.easyEaseIn": "Easy Ease In",
   "keys.easyEaseOut": "Easy Ease Out", "keys.delete": "Keyframes löschen", "keys.copy": "Keyframes kopieren",

@@ -1,3 +1,5 @@
+import { focusCompositionSettings } from "../composition/lib/composition-settings-focus";
+import { focusEffectLibrary } from "../effects/lib/library-focus-event";
 import { startProject } from "../lib/start-project";
 import { useProjectMenu } from "../hooks/use-project-menu";
 import { useCallback, useState } from "react";
@@ -50,6 +52,11 @@ export function useEditorWorkspace() {
     if (binding.command === "app.commandPalette")
       document.querySelector<HTMLButtonElement>(".app-header-search")?.click();
     else if (binding.command === "app.keyboardShortcuts") setShortcutListOpen(true);
+    else if (binding.command === "effect.apply" || binding.command === "anim.applyBuiltinPreset") {
+      setInspectorTab("effects");
+      focusEffectLibrary(binding.command === "effect.apply" ? "effect" : "preset");
+    }
+    else if (binding.command === "comp.settings") focusCompositionSettings();
     else if (binding.command === "app.find") focusWorkspaceSection(".project-panel input");
     else setRequest(binding);
   };

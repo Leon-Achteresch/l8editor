@@ -1,4 +1,5 @@
 import { Clock3, Search, SlidersHorizontal, Sparkles, Star, WandSparkles } from "lucide-react";
+import { useRef } from "react";
 import { m } from "motion/react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { MotionPresets } from "./animation/MotionPresets";
 import { LibraryRow } from "./effects/LibraryRow";
 import { LibraryDetail } from "./effects/LibraryDetail";
 import { useEffectLibrary } from "./effects/hooks/use-effect-library";
+import { useLibraryFocus } from "./effects/hooks/use-library-focus";
 import { useLibraryApply } from "./effects/hooks/use-library-apply";
 import type { EffectsPanelProps } from "./types/properties";
 import "./effects/effect-library.css";
@@ -16,6 +18,8 @@ import "./effects/effect-library.css";
 export function EffectsPanel({ context, tree = null, name, onShowProperties }: EffectsPanelProps) {
   const { reveal } = useMotionFeedback();
   const library = useEffectLibrary();
+  const searchInput = useRef<HTMLInputElement>(null);
+  useLibraryFocus({ input: searchInput, onFocus: (kind) => { library.changeKind(kind); library.resetFilters(); } });
   const { apply, pending, message, error } = useLibraryApply({ context, tree, onApplied: library.remember });
   const quickMotion = library.kind === "preset" && !library.search.trim() && !library.category && library.collection === "all";
   return <m.section {...reveal} className="effects-panel effect-library" aria-label="Effektbibliothek">
@@ -24,7 +28,7 @@ export function EffectsPanel({ context, tree = null, name, onShowProperties }: E
       <Button variant={library.kind === "effect" ? "secondary" : "ghost"} size="sm" aria-pressed={library.kind === "effect"} onClick={() => library.changeKind("effect")}><Sparkles size={13} aria-hidden="true" />Effekte</Button>
       <Button variant={library.kind === "preset" ? "secondary" : "ghost"} size="sm" aria-pressed={library.kind === "preset"} onClick={() => library.changeKind("preset")}><WandSparkles size={13} aria-hidden="true" />Animationen</Button>
     </div>
-    <label className="effect-library-search"><Search size={13} aria-hidden="true" /><Input data-studio-control="field" aria-label="Effekte und Animationen suchen" placeholder="Suchen …" value={library.search} onChange={(event) => library.setSearch(event.target.value)} /></label>
+    <label className="effect-library-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} data-studio-control="field" aria-label="Effekte und Animationen suchen" placeholder="Suchen …" value={library.search} onChange={(event) => library.setSearch(event.target.value)} /></label>
     <div className="effect-library-collections" role="group" aria-label="Bibliothek filtern">
       <Button size="xs" variant={library.collection === "all" ? "secondary" : "ghost"} aria-pressed={library.collection === "all"} onClick={() => library.setCollection("all")}>Alle</Button>
       <Button size="xs" variant={library.collection === "favorites" ? "secondary" : "ghost"} aria-pressed={library.collection === "favorites"} onClick={() => library.setCollection("favorites")}><Star size={12} aria-hidden="true" />Favoriten</Button>

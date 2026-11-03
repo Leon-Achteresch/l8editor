@@ -225,3 +225,17 @@ it("uses a scoped custom V inside the timeline and the default viewer V outside 
   expect(props.onRequest).toHaveBeenCalledOnce();
   panel.remove();
 });
+
+it.each([
+  ["effect.apply", { effect: "ec.blur.gaussian" }],
+  ["anim.applyBuiltinPreset", { preset: "drift" }],
+])("preserves configured parameters for expert shortcuts: %s", (command, params) => {
+  const props = options();
+  props.commands = [{ id: command, label: command, enabled: true, params: "{}", why: null }];
+  const binding = { key: command, command, label: command, scope: "Application", keys: ["F6"], params };
+  props.bindings = [binding];
+  const { result } = renderHook(() => useEditorShortcuts(props));
+  result.current(binding);
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith(command, params);
+  expect(props.onRequest).not.toHaveBeenCalled();
+});
