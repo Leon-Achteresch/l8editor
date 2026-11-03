@@ -839,3 +839,11 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Dieser Nachweis betrifft Standardparameter auf einer Textebene und dekodierbare Ausgabe; er ersetzt nicht die Effekt-Unit-Tests für mathematische Wirkung oder sämtliche möglichen Parameter-/Quellkombinationen. Die zuvor ausgeführte Effekt-Crate-Suite umfasst 542 erfolgreiche Tests und einen ignorierten Test.
 - [Frische Effektaufnahme](screenshots/round23-effects.png) betrachtet: Details und Anwenden erreichbar, keine Überlagerung. QA-Texte überlappen bewusst für die Kontextwechsel-Fixture. Einstellungen/Verlauf vor dem Halt wiederhergestellt, eigene Instanz beendet.
 - Der erste verdeckte Harness-Start blieb im Motion-Übergang des Welcome-Zustands hängen. Wiederholung mit dem vorhandenen nativen QA-Modus (Hintergrunddrosselung ausschließlich im Prüfharness deaktiviert) besteht vollständig. Daraus wird kein gesonderter Produktfehler behauptet.
+
+
+## Prüfrunde 24 — Pixelgleiche Rückkehr nach jedem Effekt-Undo
+
+- Screenshot aus Runde 23 zeigte eine schwarze Viewerfläche; eine spätere unbestätigte Aufnahme sogar das komplette Fenster schwarz. Als Verdacht untersucht, kein Produktfehler daraus behauptet.
+- Ergänzter nativer Lauf erneut **308 Effekte + drei Bibliotheksabläufe erfolgreich**: Nach jedem Undo ist das PNG bei 0 s und 160 px exakt identisch zum Ausgangsbild. Zusätzlich nach jedem Undo tatsächliche RGBA-Canvas auslesen; sichtbare Textpixel vorhanden. Damit ist die Wiederherstellung nicht nur im Property-Baum, sondern auch in gerenderten Pixeln bestätigt.
+- Explizites Fokussieren des eigenen QA-Fensters vor der Aufnahme liefert wieder die korrekte Textebene. [Frische fokussierte Aufnahme](screenshots/round24-effects-focused.png). Der Verdacht war anhand der geprüften Canvas-/Enginepixel und der erneuten Aufnahme nicht bestätigt; künftig vor visuellen Aufnahmen explizit fokussieren und verdächtige Capture-Zustände unabhängig prüfen.
+- Präferenzen/Verlauf wiederhergestellt und eigene Instanz beendet. Zusätzlicher Pixelpfad im bestehenden QA-Harness über `pixels` aktivierbar; keine Produktionsänderung aus dieser Runde.

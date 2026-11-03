@@ -304,6 +304,8 @@ try {
     await until(() => document.querySelector('.effect-library-search input'));
     const search = document.querySelector('.effect-library-search input');
     const baseline = await engineCall("l8.snapshot");
+    const pixelAudit = new URLSearchParams(location.search).has("pixels");
+    const baselineFrame = pixelAudit ? await engineCall("l8.frame", { time: 0, maxSide: 160 }) : null;
     await record("library favorites, empty search and category filtering do not mutate the project", async () => {
       input(search, "Gaussian Blur"); await nextUiCheck(); click(button("Gaussian Blur merken"));
       click(button("Favoriten")); await nextUiCheck(); assert(button("Gaussian Blur"), "Favorite missing");
@@ -339,6 +341,20 @@ try {
         assert(image.naturalWidth > 0 && image.naturalHeight > 0, "Preset frame did not decode");
         click(button("Rückgängig")); await ready();
         assert(JSON.stringify((await engineCall("l8.snapshot")).layer.properties) === JSON.stringify(baseline.layer.properties), "Preset undo did not restore properties");
+        if (pixelAudit) {
+          const restored = await engineCall("l8.frame", { time: 0, maxSide: 160 });
+          if (restored.src !== baselineFrame.src) {
+            await invoke("benchmark_progress", { result: { undoPixelsMismatch: { id: preset.id, before: baselineFrame.src, after: restored.src } } });
+            throw new Error(`Undo changed rendered baseline pixels after ${preset.id}`);
+          }
+          const canvas = document.querySelector('canvas.composition-frame');
+          if (canvas) {
+            const rgba = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+            let ink = 0;
+            for (let i=0;i<rgba.length;i+=4) if (rgba[i]>80 || rgba[i+1]>80 || rgba[i+2]>80) ink++;
+            assert(ink > 10, `Viewer is black after Undo of ${preset.id}`);
+          }
+        }
       });
     }
     await record("library A/B/A layer navigation does not revive old application feedback", async () => {
