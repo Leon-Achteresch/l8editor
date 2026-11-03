@@ -1,0 +1,4 @@
+.editor-error-body { flex:1; min-width:0; }
+.editor-error-body > p { margin:0; overflow-wrap:anywhere; }
+.editor-error-body .motion-disclosure-trigger { color:inherit; }
+.editor-error-body pre { max-height:140px; margin:0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; }

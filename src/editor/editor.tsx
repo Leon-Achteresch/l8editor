@@ -9,7 +9,7 @@ import { filterProperties } from "./lib/filter-properties";
 import { ShortcutDialog } from "./shortcut-dialog";
 
 import { AnimatePresence, m } from "motion/react";
-import { AlertCircle } from "lucide-react";
+import { EditorErrorNotice } from "./EditorErrorNotice";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 
 import { Inspector } from "./inspector";
@@ -124,10 +124,7 @@ export function Editor() {
       )}
       <AnimatePresence initial={false}>
         {error && (
-          <m.div {...reveal} key="engine-error" role="alert" className="editor-error">
-            <AlertCircle size={16} aria-hidden="true" />
-            <span>{error}</span>
-          </m.div>
+          <EditorErrorNotice key="engine-error" error={error} />
         )}
       </AnimatePresence>
       <AnimatePresence mode="wait">
