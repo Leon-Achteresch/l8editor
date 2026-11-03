@@ -4,17 +4,19 @@ import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import { IconButton } from "@/components/interaction/IconButton";
 import { MotionInput } from "@/components/interaction/MotionInput";
 import { NumericVector } from "../numeric-vector";
+import { useEditorDraftCommit } from "../hooks/use-editor-draft-commit";
 import { usePropertyDraft } from "../hooks/use-property-draft";
-import { isKeyAtPlayhead, keyCompTime, keySelectionParams, propertyToDraft } from "../lib/properties";
+import { isKeyAtPlayhead, keyCompTime, keySelectionParams, propertyDraft } from "../lib/properties";
 import type { TimelinePropertyRowProps } from "./types/row";
 
 export function TimelinePropertyRow({ property, context, depth }: TimelinePropertyRowProps) {
   const { draft, setDraft, error, save } = usePropertyDraft(property, context);
+  const formRef = useEditorDraftCommit(draft !== propertyDraft(property), save);
   const vector = Array.isArray(property.value) && property.value.every((value): value is number => typeof value === "number") ? property.value : null;
   return <div className="layer-property-row">
-    <form className="layer-property-cell" style={{ paddingLeft: 116 + depth * 12 }} onSubmit={(event) => { event.preventDefault(); void save(); }}
+    <form ref={formRef} data-editor-draft className="layer-property-cell" style={{ paddingLeft: 116 + depth * 12 }} onSubmit={(event) => { event.preventDefault(); void save(); }}
       onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) { event.preventDefault(); void save(); } }}
-      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyToDraft(property.value)) void save(); }}>
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }}>
       <IconButton icon={<EffectcraftIcon kind="stopwatch" size={12} />} title={`${property.name} Keyframe setzen`} tooltip="Am Abspielkopf einen Keyframe setzen" aria-pressed={property.keys.length > 0} disabled={context.busy} onClick={() => { void save(true); }} />
       <span className="layer-property-name" title={property.name}>{property.name}</span>
       <div className="layer-property-value">{vector ? <NumericVector name={property.name} value={vector} busy={context.busy} onChange={setDraft} />

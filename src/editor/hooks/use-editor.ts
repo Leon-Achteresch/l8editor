@@ -12,6 +12,7 @@ import { registerDesktopCommands } from "@/features/desktop/lib/editor-commands"
 import type { EditorFrame, EditorPixels } from "../types/frame";
 import { createEditorCommandQueue } from "../lib/editor-command-queue";
 import { updateEditor } from "../lib/editor-update";
+import { commitActiveEditorDraft } from "../lib/editor-draft-commit";
 
 const PROJECT_REPLACEMENT_COMMANDS = new Set(["file.open", "file.openDemoProject", "file.newProject", "file.revert"]);
 
@@ -25,6 +26,7 @@ export function useEditor() {
   const [busy, setBusy] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
   const [projectGeneration, setProjectGeneration] = useState(0);
+  const currentProjectGeneration = useRef(0);
   const currentSnapshot = useRef<Snapshot | null>(null);
   const frameCurrent = useRef(false);
   const bindingsLoaded = useRef(false);
@@ -94,7 +96,7 @@ export function useEditor() {
         setFrame(null); frameCurrent.current = false; frameRevision.current = undefined;
       }
       applyState(update.state, update.pixels);
-      if (projectReplaced) setProjectGeneration((generation) => generation + 1);
+      if (projectReplaced) { currentProjectGeneration.current += 1; setProjectGeneration(currentProjectGeneration.current); }
       if (!preservePreview && !command.startsWith("time.")) setPreviewRevision((revision) => revision + 1);
       return !update.state.error;
     } catch (cause) {
@@ -105,7 +107,16 @@ export function useEditor() {
       return false;
     } finally { if (mounted.current) setBusy(false); }
   }, [applyState, refresh]);
-  const [execute] = useState(() => createEditorCommandQueue(runCommand));
+  const [queue] = useState(() => createEditorCommandQueue(runCommand, () => currentProjectGeneration.current));
+  const execute = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
+    if (isFileDialogCommand(command) || PROJECT_REPLACEMENT_COMMANDS.has(command)) {
+      await queue.whenIdle();
+      if (!mounted.current) return false;
+      try { if (!await commitActiveEditorDraft()) return false; }
+      catch (cause) { setError(cause instanceof Error ? cause.message : "Die offene Eingabe konnte nicht übernommen werden."); return false; }
+    }
+    return queue(command, params);
+  }, [queue]);
   useEffect(() => { void execute("project.summary"); }, [execute]);
   const connected = snapshot !== null;
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { useEditorDraftCommit } from "./hooks/use-editor-draft-commit";
 import { Input } from "@/components/ui/input";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { useClipSettings } from "./hooks/use-clip-settings";
@@ -8,7 +9,8 @@ import type { TimelineClipSettingsProps } from "./types/timeline-track";
 export function TimelineClipSettings(props: TimelineClipSettingsProps) {
   const { clip, tracks, duration, frameRate } = props;
   const { track, setTrack, start, setStart, end, setEnd, compatibleTracks, valid, disabled, dirty, error, save } = useClipSettings(props);
-  return <form className="timeline-clip-settings" aria-label="Clip bearbeiten" onSubmit={(event) => {
+  const formRef = useEditorDraftCommit(dirty, save);
+  return <form ref={formRef} data-editor-draft className="timeline-clip-settings" aria-label="Clip bearbeiten" onSubmit={(event) => {
     event.preventDefault();
     void save();
   }}>

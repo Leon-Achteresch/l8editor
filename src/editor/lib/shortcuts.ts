@@ -21,6 +21,7 @@ export function toReactHotkey(shortcut: string) {
 export function editorOwnsKeyboard(command?: string) {
   const active = document.activeElement;
   if (document.querySelector('[role="dialog"], dialog[open], [role="alertdialog"], [role="menu"], [role="listbox"]')) return false;
+  if (command === "file.save" || command === "file.saveAs") return true;
   if (!(active instanceof HTMLElement)) return true;
   if (active.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],[role="combobox"]') || active.isContentEditable) return false;
   return command === "edit.undo" || command === "edit.redo" || !active.closest('[role="slider"],[role="spinbutton"]');

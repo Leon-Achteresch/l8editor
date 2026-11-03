@@ -120,12 +120,13 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     if (layer) editText({ layer: layer.id, text: layer.text ?? "", position: applyMatrix(layer.matrix, [layer.anchor[0], layer.anchor[1]]) });
   };
   const saveText = async (text: string) => {
-    if (!textEdit) return;
+    if (!textEdit) return false;
     preview.stop();
     const success = textEdit.layer === null
       ? await execute("layer.newText", { text, position: textEdit.position, size: 80, fill: color, justify: "left" })
       : await execute("layer.setText", { comp: comp.id, layer: textEdit.layer, text });
     if (success) { setTextEdit(null); setTool("select"); preview.clear(); stageRef.current?.focus(); }
+    return success;
   };
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,button")) return;

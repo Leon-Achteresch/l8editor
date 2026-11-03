@@ -13,8 +13,11 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saving = useRef(false);
-  const currentClip = useRef(clip.id);
-  currentClip.current = clip.id;
+  const currentClip = useRef({ source });
+  if (currentClip.current.source !== source) currentClip.current = { source };
+  const contextToken = currentClip.current;
+  const committed = useRef(new WeakMap<object, string>());
+  const draftKey = JSON.stringify([track, start, end]);
   if (previousSource !== source) {
     setPreviousSource(source);
     setTrack(assigned); setStart(clip.in); setEnd(clip.out); setError(null);
@@ -25,13 +28,20 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
   const disabled = busy || pending || Boolean(clip.switches?.locked);
   const dirty = track !== assigned || start !== clip.in || end !== clip.out;
   async function save() {
-    if (disabled || saving.current || !valid || !dirty) return;
-    const requestedClip = clip.id;
+    if (!dirty || committed.current.get(contextToken) === draftKey) return true;
+    if (!valid) { setError("Gültige Spur und einen Zeitraum von mindestens einem Frame wählen."); return false; }
+    if (disabled || saving.current) return false;
     saving.current = true; setPending(true); setError(null);
     try {
-      if (!await onChange(track, start, end) && currentClip.current === requestedClip) setError("Clip konnte nicht übernommen werden.");
+      const saved = await onChange(track, start, end);
+      if (currentClip.current === contextToken) {
+        if (saved) committed.current.set(contextToken, draftKey);
+        else setError("Clip konnte nicht übernommen werden.");
+      }
+      return saved;
     } catch (cause) {
-      if (currentClip.current === requestedClip) setError(cause instanceof Error ? cause.message : "Clip konnte nicht übernommen werden.");
+      if (currentClip.current === contextToken) setError(cause instanceof Error ? cause.message : "Clip konnte nicht übernommen werden.");
+      return false;
     } finally { saving.current = false; setPending(false); }
   }
   return { track, setTrack, start, setStart, end, setEnd, compatibleTracks, valid, disabled, dirty, error, save };

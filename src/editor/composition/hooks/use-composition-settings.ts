@@ -4,10 +4,12 @@ import type { CompositionSettingsDraft, CompositionSettingsFormProps } from "../
 
 export function useCompositionSettings({ comp, busy, execute }: CompositionSettingsFormProps) {
   const saving = useRef(false);
-  const activeComp = useRef(comp.id);
-  activeComp.current = comp.id;
+  const source = JSON.stringify([comp.id, compositionSettingsDraft(comp)]);
+  const activeComp = useRef({ source });
+  if (activeComp.current.source !== source) activeComp.current = { source };
+  const contextToken = activeComp.current;
+  const committed = useRef(new WeakMap<object, string>());
   const [draft, setDraft] = useState(() => compositionSettingsDraft(comp));
-  const source = JSON.stringify(compositionSettingsDraft(comp));
   const [draftSource, setDraftSource] = useState(source);
   const [error, setError] = useState<string | null>(null);
   if (draftSource !== source) {
@@ -29,16 +31,22 @@ export function useCompositionSettings({ comp, busy, execute }: CompositionSetti
     setError(null);
   }
   async function save() {
-    if (busy || saving.current) return;
+    if (!dirty || committed.current.get(contextToken) === JSON.stringify(draft)) return true;
+    if (busy || saving.current) return false;
     saving.current = true;
-    const requestedComp = comp.id;
     setError(null);
     try {
       const changes = compositionSettingsChanges(draft, comp);
-      if (!Object.keys(changes).length) return;
-      if (!await execute("comp.settings", { comp: comp.id, ...changes }) && activeComp.current === requestedComp) setError("Einstellungen konnten nicht übernommen werden.");
+      if (!Object.keys(changes).length) return true;
+      const saved = await execute("comp.settings", { comp: comp.id, ...changes });
+      if (activeComp.current === contextToken) {
+        if (saved) committed.current.set(contextToken, JSON.stringify(draft));
+        else setError("Einstellungen konnten nicht übernommen werden.");
+      }
+      return saved;
     } catch (cause) {
-      if (activeComp.current === requestedComp) setError(cause instanceof Error ? cause.message : "Einstellungen konnten nicht übernommen werden.");
+      if (activeComp.current === contextToken) setError(cause instanceof Error ? cause.message : "Einstellungen konnten nicht übernommen werden.");
+      return false;
     } finally { saving.current = false; }
   }
   return { draft, dirty, error, format, change, changeFormat, save };

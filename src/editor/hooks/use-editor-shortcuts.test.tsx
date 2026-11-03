@@ -4,6 +4,8 @@ import { snapshotSchema } from "../lib/engine";
 import { useEditorShortcuts } from "./use-editor-shortcuts";
 import type { EditorShortcutsOptions } from "../types/shortcuts";
 
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
+
 function options(): EditorShortcutsOptions {
   return {
     snapshot: snapshotSchema.parse({ project: { path: null, dirty: false, time: 0, selectedLayers: [1], items: [] }, layer: null, viewer: [], comp: { id: 1, name: "Main", width: 64, height: 36, frameRate: 30, duration: 5, layers: [] } }),
@@ -39,6 +41,23 @@ it("keeps typing and modal dialogs isolated from editor actions", () => {
   dialog.remove();
   expect(props.onPlayback).not.toHaveBeenCalled();
   expect(props.execute).not.toHaveBeenCalled();
+});
+
+it.each(["file.save", "file.saveAs"])("allows %s from focused fields while respecting dialogs", (command) => {
+  const props = options();
+  if (props.snapshot) props.snapshot.project.path = "/project.ecproj";
+  props.commands.push({ id: command, label: "Save", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: command, command, label: "Speichern", scope: "Application", keys: ["Cmd+S"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const field = document.createElement("input"); document.body.append(field); field.focus();
+  fireEvent.keyDown(field, { key: "s", ctrlKey: true });
+  fireEvent.keyUp(field, { key: "s", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith(command, {});
+  const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog);
+  fireEvent.keyDown(field, { key: "s", ctrlKey: true });
+  fireEvent.keyUp(field, { key: "s", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledTimes(1);
+  dialog.remove(); field.remove();
 });
 it("reveals transform properties and updates enabled commands after selection changes", () => {
   const props = options();

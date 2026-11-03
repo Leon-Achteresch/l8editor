@@ -40,7 +40,7 @@ export interface CanvasSelectionProps {
 export interface CanvasTextEditorProps {
   edit: TextEdit;
   busy: boolean;
-  onSave: (text: string) => Promise<void>;
+  onSave: (text: string) => Promise<boolean>;
   onPreview: (text: string) => void;
   onCancel: () => void;
 }

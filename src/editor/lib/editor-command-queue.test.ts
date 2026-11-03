@@ -23,3 +23,43 @@ it("continues after a rejected operation and isolates composition-specific seeks
   expect(await third).toBe(true);
   expect(run).toHaveBeenCalledTimes(3);
 });
+
+it("does not replay an old queued edit after the project was replaced", async () => {
+  let generation = 0;
+  let finishOpen = () => {};
+  const opening = new Promise<void>((resolve) => { finishOpen = resolve; });
+  const run = vi.fn(async (command: string) => {
+    if (command === "file.open") { await opening; generation += 1; }
+    return true;
+  });
+  const execute = createEditorCommandQueue(run, () => generation);
+  const opened = execute("file.open");
+  const oldEdit = execute("prop.set", { comp: 1, layer: 2, value: 42 });
+  finishOpen();
+  expect(await opened).toBe(true);
+  expect(await oldEdit).toBe(false);
+  expect(run).toHaveBeenCalledOnce();
+  expect(await execute("comp.new")).toBe(true);
+});
+
+
+it("waits until all pending writes settle, including after a failure", async () => {
+  let finish: (value: boolean) => void = () => {};
+  const run = vi.fn().mockImplementationOnce(() => new Promise<boolean>((resolve) => { finish = resolve; })).mockRejectedValueOnce(new Error("Rejected"));
+  const queue = createEditorCommandQueue(run);
+  const first = queue("prop.set");
+  const second = queue("prop.set").catch(() => false);
+  let settled = false;
+  const idle = queue.whenIdle().then(() => { settled = true; });
+  await Promise.resolve(); expect(settled).toBe(false);
+  finish(true); await Promise.all([first, second, idle]);
+  expect(settled).toBe(true);
+  await queue.whenIdle();
+});
+
+it("retains queued edits when a failed project replacement retains its generation", async () => {
+  const run = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  const queue = createEditorCommandQueue(run, () => 4);
+  expect(await Promise.all([queue("file.open"), queue("prop.set", { value: 42 })])).toEqual([false, true]);
+  expect(run).toHaveBeenCalledTimes(2);
+});

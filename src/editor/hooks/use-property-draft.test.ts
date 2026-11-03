@@ -27,3 +27,14 @@ it("does not show a delayed error after seeking to a different value", async () 
   expect(view.result.current.error).toBeNull();
   expect(view.result.current.draft).toBe("50");
 });
+
+it("does not revive an old write failure after returning to the same playhead", async () => {
+  let finish: (value: boolean) => void = () => {};
+  const execute = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const view = renderHook(({ time }) => usePropertyDraft(property, { ...context, time, execute }), { initialProps: { time: 0 } });
+  let save: Promise<boolean> = Promise.resolve(false);
+  act(() => { save = view.result.current.save(false, "64"); });
+  view.rerender({ time: 1 }); view.rerender({ time: 0 });
+  await act(async () => { finish(false); await save; });
+  expect(view.result.current.error).toBeNull();
+});

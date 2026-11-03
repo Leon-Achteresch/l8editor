@@ -80,6 +80,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
         if (active && !(unsupportedFrontendCommand(active.command) && fallback?.options.enabled)) dispatch(active, chord.key);
         else if (fallback?.options.enabled) fallback.callback();
       }, options: { enabled: enabled || binding?.command === "playback.toggle" || Boolean(snapshot && binding?.command.startsWith("time.")) || fallback?.options.enabled,
+        ignoreInputs: !chord.bindings.some((item) => item.command === "file.save" || item.command === "file.saveAs"),
         requireReset: !/^(time\.|layer.move)/.test(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };
     }),
     ...fallbacks.filter((fallback) => !chords.some((chord) => identity(chord.hotkey) === identity(fallback.hotkey))),
