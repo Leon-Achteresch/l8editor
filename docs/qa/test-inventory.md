@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 154 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 157 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -8,6 +8,7 @@ Stand: 3. November 2026. 154 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `scripts/lib/desktop-release-config.test.js`
 - `scripts/lib/playback-metrics.test.mjs`
 - `scripts/lib/tailwind-sources.test.js`
+- `src/auth/account-connection-control.test.tsx`
 - `src/auth/auth-gate.test.tsx`
 - `src/auth/auth-provider.test.tsx`
 - `src/auth/auth-shell.test.tsx`
@@ -22,6 +23,7 @@ Stand: 3. November 2026. 154 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/components/interaction/MotionDisclosure.lazy.test.tsx`
 - `src/components/interaction/MotionDisclosure.test.tsx`
 - `src/components/interaction/StudioSelect.test.tsx`
+- `src/components/interaction/dialog-tooltip.test.tsx`
 - `src/components/motion/action-swap.test.tsx`
 - `src/components/motion/lib/command-palette-parts.test.ts`
 - `src/components/motion/loader.test.tsx`
@@ -131,6 +133,7 @@ Stand: 3. November 2026. 154 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/viewer/lib/tracking.test.ts`
 - `src/features/desktop/desktop-navigation.test.tsx`
 - `src/features/desktop/hooks/use-desktop-updates.test.tsx`
+- `src/features/desktop/hooks/use-native-shell.test.ts`
 - `src/features/desktop/lib/editor-commands.test.ts`
 - `src/features/desktop/lib/file-dialogs.test.ts`
 - `src/features/desktop/lib/project-copy-path.test.ts`

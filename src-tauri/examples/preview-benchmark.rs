@@ -1,5 +1,7 @@
 //! Run alongside `bun run dev`: cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
 //! Uses a separate, disposable session and the real WebView/IPC/bitmap decoder.
+#[path = "../src/desktop.rs"]
+mod desktop;
 #[path = "../src/l8engine.rs"]
 mod l8engine;
 #[path = "../src/preview.rs"]
@@ -66,17 +68,29 @@ fn main() {
     }
     let started = AtomicBool::new(false);
     let inspect = std::env::args().any(|arg| arg == "--inspect");
+    let native_shell = std::env::args().any(|arg| arg == "--native-shell");
     let mut context = tauri::generate_context!();
     let standalone = std::env::var("L8_PREVIEW_BENCHMARK_URL").ok();
     if let Some(url) = &standalone {
         context.config_mut().build.dev_url = Some(url.parse().expect("benchmark URL"));
     }
+    if native_shell {
+        for window in &mut context.config_mut().app.windows {
+            window.background_throttling =
+                Some(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);
+        }
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
         .setup(move |app| {
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(preview::PreviewJobs::default());
             app.manage(preview_store::PreviewStores::default());
+            if native_shell {
+                app.set_menu(desktop::menu(app.handle())?)?;
+                desktop::show_main_window(app.handle());
+            }
             if inspect {
                 if let Some(window) = app.get_webview_window("main") {
                     window.set_title("L8 Preview Verification")?;
@@ -84,7 +98,9 @@ fn main() {
             }
             Ok(())
         })
+        .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
+            desktop::desktop_info,
             l8engine::l8engine_call,
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,

@@ -725,3 +725,30 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Native Wiederholung: drei Router-Abläufe erfolgreich, einschließlich Undo aus Einstellungen → sichtbarer Editor → Redo mit wiederhergestellter Ebene. [Aktuelle Aufnahme](screenshots/round14-native-route.png) betrachtet.
 - **702 Tests in 155 Dateien** und Typecheck erfolgreich; Implementierung in `b71c6d3` gesichert. **36 gezielte Tests in sechs Dateien**, danach zusätzlicher Busy-Empfänger-Test und **25 Tests in drei Dateien** erfolgreich.
 - Die nativen Menüereignisse wurden hier ab dem tatsächlichen Desktop-Dispatcher geprüft. Die OS-Menüauswahl, Input-/Popup-Priorität und Dateidrop-Fälle werden separat weitergeprüft.
+
+
+## Prüfrunde 15 — Native Eingabepriorität, Drops und Quit
+
+| ID | Priorität | Reproduzierter Befund | Bearbeitung |
+|---|---|---|---|
+| BUG-038 | P1 | XML-Projektdrop wird als Medienimport weitergeleitet | Gemeinsame Projektendungen und Groß-/Kleinschreibung berücksichtigen |
+| BUG-039 | P1 | Gemischter Drop mit Projekt-/Mediendatei startet Medienimport | Projekte einzeln öffnen; vor jeglicher Mutation verständlich abweisen |
+| BUG-040 | P1 | Nativer Undo kann das Projekt hinter einem Dialog verändern | Popup-/Input-Priorität mit zentraler Tastatursteuerung angleichen |
+| BUG-041 | P1 | Quit fährt nach Session-Unmount trotz überholtem Speichern-Hinweis fort | Nach asynchronem Dialog aktuelle Session/Installationssperre erneut prüfen |
+| BUG-042 | P2 | Cmd/Strg+Z funktioniert nach Keyboard-Trim nicht, solange der Slider fokussiert ist | Undo/Redo für Slider erlauben; Texteingaben behalten native Text-History |
+
+| UX-010 | P2 | Ein fokussierter Tooltip verbraucht Escape, der umgebende Dialog bleibt offen | Dieselbe Schließen-Aktion wie am sichtbaren Dialogbutton verwenden; deaktivierte Schließen-Controls respektieren. Native Reproduktion und UI-Regression vorher rot |
+
+| BUG-043 | P2 | Bereits eingereihte native Events dispatchen nach dem Unmount weiter | Disposed-Guard für Aktionen, Drops und Close; Regression vorher rot |
+
+- **718/718 Frontendtests in 157 Dateien**, Typecheck und Produktionsbuild erfolgreich. Bundlegrößenwarnung bleibt offen. **35 gezielte Tests** für native Aktionen, Shortcuts und Tooltip-/Dialogverhalten erfolgreich.
+- Tauri-Library: **50 erfolgreich, 5 ignoriert**. Nativer Prüfharness mit aktuellem Rust-Code neu gebaut; er kann jetzt das tatsächliche Menü und den Prozess-Plugin verwenden. Hintergrunddrosselung ist ausschließlich für dessen nativen QA-Modus deaktiviert.
+- Tatsächliches macOS-Menü: Rückgängig entfernt die Textebene, Wiederholen stellt sie wieder her; Engine-Snapshot bestätigt beide Zustände. Zusätzlich echtes Tauri-IPC: Undo hinter Addon-Dialog ohne Projektmutation, ein Escape schließt den Dialog trotz fokussiertem Tooltip, Keyboard-Trim und Undo bei fokussiertem Slider erfolgreich.
+- Physischer Drop einer eigenen XML-Kopie mit Leerzeichen/Umlaut: Dirty-Prompt abbrechen erhält Projekt und Pfad; erneut droppen und Verwerfen öffnet die Kopie. Physischer PNG-Drop importiert genau eine Medienebene. Gemischte und ungültige Drops sowie Großschreibung der Endung sind im Hook-Test geprüft, nicht zusätzlich per Finder-Multiselektion.
+- Echter Fensterschließen-Aufruf zeigt den Speichern-/Verwerfen-/Abbrechen-Dialog; Abbrechen erhält beide Ebenen. Anschließend „L8 Editor beenden“ über das OS-Menü und Verwerfen beendet den eigenen QA-Prozess. Nur temporäre Testdateien und die eigene Engine-Sitzung verwendet; Präferenzen und letzte Projekte vor dem Beenden wiederhergestellt.
+- Frische Aufnahmen [nach Medienimport](screenshots/round15-native-import.png) und [nativer Quit-Prompt](screenshots/round15-native-quit.png) betrachtet: keine überlagerten Controls, Dialog vollständig sichtbar.
+- Zwei frühe physische Drag-Versuche wurden vom Automationswerkzeug vor Ausführung abgewiesen (Timeout bzw. nicht adressierbares Pointerziel). Frisch ermittelte Bounds und explizit fokussierte, nicht überlappende QA-Fenster lieferten anschließend die tatsächlichen Drops; daraus wird kein Produktfehler behauptet.
+
+## Prüfrunde 16 — Beenden ohne aktive Anmeldung (in Arbeit)
+
+- [ ] BUG-044 / P1: `AuthProvider` hängt bei fehlender/abgemeldeter Sitzung seine Kinder einschließlich `DesktopProvider` aus. Damit fehlt der einzige native Quit-/Close-Empfänger, während Rust normales OS-Quit pauschal verhindert. Lebenszyklus außerhalb des Auth-Gates absichern und mit Regression sowie nativer Sitzung ohne DesktopProvider überprüfen.

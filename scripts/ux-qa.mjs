@@ -1,6 +1,9 @@
 // Disposable engine session: run with the preview-benchmark example, never a user's project.
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { DesktopProvider } from "../src/features/desktop/desktop-provider";
+import { emitTo, listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { dispatchDesktopCommand } from "../src/features/desktop/lib/editor-commands";
 import { RouterProvider } from "@tanstack/react-router";
 import { createAppRouter } from "../src/router";
@@ -35,6 +38,12 @@ window.addEventListener("keydown", (event) => {
   if (event.key !== "F8" || !event.ctrlKey || !event.altKey || !event.shiftKey) return;
   event.preventDefault(); event.stopImmediatePropagation();
   void restorePreview().then(() => invoke("benchmark_progress", { result: { preferencesRestored: true } }));
+}, true);
+window.addEventListener("keydown", (event) => {
+  if (!event.ctrlKey || !event.altKey || !event.shiftKey || !["F9", "F10"].includes(event.key)) return;
+  event.preventDefault(); event.stopImmediatePropagation();
+  if (event.key === "F10") { void getCurrentWindow().close(); return; }
+  void engineCall("l8.snapshot").then((snapshot) => invoke("benchmark_progress", { result: { manualState: { comp: snapshot.comp?.id, layers: snapshot.comp?.layers.map((layer) => ({ id: layer.id, name: layer.name, in: layer.in, out: layer.out })), dirty: snapshot.project.dirty, path: snapshot.project.path } } }));
 }, true);
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 function nextUiCheck() {
@@ -133,9 +142,16 @@ try {
     await invoke("benchmark_result", { result: { suite: "command-inventory", commands } });
     await new Promise(() => {});
   }
+  if (new URLSearchParams(location.search).get("scope") === "native") {
+    await listen("desktop:action", ({ payload }) => { void invoke("benchmark_progress", { result: { nativeAction: payload } }); });
+  }
   await engineCall("file.newProject");
   await engineCall("comp.new", { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
+  if (new URLSearchParams(location.search).get("scope") === "native") {
+    const snapshot = await engineCall("l8.snapshot");
+    await invoke("benchmark_progress", { result: { nativeInitial: { comp: snapshot.comp?.id, layers: snapshot.comp?.layers.length } } });
+  }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   if (new URLSearchParams(location.search).get("scope") === "signout") {
     let calls = 0;
@@ -204,13 +220,60 @@ try {
     await new Promise(() => {});
   }
   const queryClient = new QueryClient();
-  const routeScope = new URLSearchParams(location.search).get("scope") === "routes";
+  const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
+  const routeScope = nativeScope || new URLSearchParams(location.search).get("scope") === "routes";
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
+  const content = router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor));
   createRoot(document.getElementById("root")).render(createElement(MotionProvider, null,
-    createElement(AppProviders, { queryClient }, router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor)))));
+    createElement(AppProviders, { queryClient }, nativeScope ? createElement(DesktopProvider, null, content) : content)));
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (nativeScope) {
+    await record("native IPC actions reach the active editor and support undo and redo", async () => {
+      document.activeElement?.blur();
+      await emitTo("main", "desktop:action", "edit.undo");
+      await until(() => document.querySelectorAll('.layer-timeline-row').length === 0);
+      await emitTo("main", "desktop:action", "edit.redo");
+      await until(() => document.querySelectorAll('.layer-timeline-row').length === 1);
+      await ready();
+    });
+    await record("native IPC undo respects modal dialogs and trim-slider keyboard history", async () => {
+      const before = await engineCall("l8.snapshot");
+      click(button("Addons"));
+      await until(() => document.querySelector('.addons-dialog'));
+      document.querySelector('.addons-dialog button').focus();
+      await emitTo("main", "desktop:action", "edit.undo");
+      await nextUiCheck();
+      assert((await engineCall("l8.snapshot")).comp.layers.length === before.comp.layers.length, "Native undo mutated the project behind the addon dialog");
+      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await nextUiCheck();
+      const closing = document.querySelector('.addons-dialog');
+      await invoke("benchmark_progress", { result: { nativeDialogExit: { state: closing?.getAttribute("data-state"), opacity: closing && getComputedStyle(closing).opacity, focus: document.hasFocus(), tooltip: Boolean(document.querySelector('[role="tooltip"]')) } } });
+      await until(() => !document.querySelector('.addons-dialog'));
+      const handle = document.querySelector('[role="slider"][aria-label="Title Anfang"]');
+      handle.focus();
+      handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      handle.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowRight", bubbles: true }));
+      await until(() => Number(handle.getAttribute("aria-valuenow")) > 0);
+      await ready();
+      const shortcutState = await engineCall("l8.editorState", { bindings: true });
+      await invoke("benchmark_progress", { result: { nativeTrimShortcut: { platform: navigator.platform, agent: navigator.userAgent, focused: document.activeElement?.getAttribute("aria-label"), connected: handle.isConnected, bindings: shortcutState.bindings.commands.filter((binding) => binding.command === "edit.undo"), enabled: shortcutState.commands.find((command) => command.id === "edit.undo")?.enabled } } });
+      const mac = navigator.platform.includes("Mac");
+      handle.dispatchEvent(new KeyboardEvent("keydown", { key: "z", code: "KeyZ", metaKey: mac, ctrlKey: !mac, bubbles: true }));
+      handle.dispatchEvent(new KeyboardEvent("keyup", { key: "z", code: "KeyZ", metaKey: mac, ctrlKey: !mac, bubbles: true }));
+      await until(() => Number(handle.getAttribute("aria-valuenow")) === 0);
+      await ready();
+    });
+    const copy = new URLSearchParams(location.search).get("copy");
+    if (copy) {
+      await engineCall("file.saveCopyAsXml", { path: copy });
+      await invoke("benchmark_progress", { result: { nativeXmlCopy: copy } });
+    }
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { nativeShellReady: true } });
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "addons") {
     const initial = await engineCall("l8.snapshot");
     const choose = async (label, option) => {
