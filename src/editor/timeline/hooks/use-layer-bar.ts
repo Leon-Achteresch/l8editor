@@ -11,7 +11,7 @@ export function useLayerBar({ layer, duration, frameRate, busy, execute }: Timel
   const [delta, setDelta] = useState(0);
   const [operation, setOperation] = useState<LayerBarOperation>("move");
   const begin = (event: LayerBarPointerEvent, next: LayerBarOperation) => {
-    if (busy || layer.switches?.locked || event.button !== 0) return;
+    if (gesture.current || busy || layer.switches?.locked || event.button !== 0) return;
     const graph = event.currentTarget.closest(".layer-time-cell");
     if (!graph) return;
     event.stopPropagation();

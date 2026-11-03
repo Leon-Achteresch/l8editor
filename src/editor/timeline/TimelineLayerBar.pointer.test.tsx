@@ -12,6 +12,7 @@ it("ignores movement and release from a second pointer without losing the active
   fireEvent.pointerDown(bar, { pointerId: 1, clientX: 0, button: 0 });
   fireEvent.pointerMove(bar, { pointerId: 1, clientX: 100 });
   expect(bar.style.left).toBe("20%");
+  fireEvent.pointerDown(bar, { pointerId: 2, clientX: 200, button: 0 });
   fireEvent.pointerMove(bar, { pointerId: 2, clientX: 200 });
   expect(bar.style.left).toBe("20%");
   fireEvent.pointerUp(bar, { pointerId: 2, clientX: 200 });
