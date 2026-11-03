@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 171 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 172 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -143,6 +143,7 @@ Stand: 3. November 2026. 171 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/viewer/hooks/use-canvas-preview.test.ts`
 - `src/editor/viewer/hooks/use-canvas-tracking.test.ts`
 - `src/editor/viewer/lib/geometry.test.ts`
+- `src/editor/viewer/lib/tracking-cancellation.test.ts`
 - `src/editor/viewer/lib/tracking.test.ts`
 - `src/features/desktop/desktop-navigation.test.tsx`
 - `src/features/desktop/hooks/use-desktop-updates.test.tsx`

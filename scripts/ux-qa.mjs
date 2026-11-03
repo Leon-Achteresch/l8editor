@@ -5,6 +5,7 @@ import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
+import { runTrackingCancelQa } from "./qa/tracking-cancel.mjs";
 import { runPathInputQa } from "./qa/path-input.mjs";
 import { runGradientQa } from "./qa/gradient.mjs";
 import { runAudioQa } from "./qa/audio.mjs";
@@ -216,6 +217,14 @@ try {
     const snapshot = await engineCall("l8.snapshot");
     await invoke("benchmark_progress", { result: { nativeInitial: { comp: snapshot.comp?.id, layers: snapshot.comp?.layers.length } } });
   }
+  if (new URLSearchParams(location.search).get("scope") === "tracking-cancel") {
+    const title=(await engineCall("l8.snapshot")).layer.id;
+    const fixture=new URLSearchParams(location.search).get("fixture");
+    assert(fixture?.startsWith("/tmp/l8-qa-"),"Owned cancellation video required");
+    await engineCall("comp.settings",{duration:300});
+    await engineCall("file.import",{paths:[fixture],addToComp:true});
+    await engineCall("layer.select",{layers:[title]});
+  }
   if (new URLSearchParams(location.search).get("scope") === "tracking") {
     const title = (await engineCall("l8.snapshot")).layer.id;
     const fixture = new URLSearchParams(location.search).get("fixture");
@@ -380,6 +389,12 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "tracking-cancel") {
+    await runTrackingCancelQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{trackingCancelReady:true,checks:results}});
+    await new Promise(()=>{});
+  }
   if (new URLSearchParams(location.search).get("scope") === "path-input") {
     await runPathInputQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
     await restorePreview();
