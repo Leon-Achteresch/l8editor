@@ -1,5 +1,5 @@
 .app-shell { --app-header-height:2.875rem; display:flex; flex-direction:column; min-height:100dvh; background:var(--sidebar); color:var(--foreground); font-family:var(--l8-font-sans); }
-.app-header { position:relative; z-index:20; display:flex; align-items:center; flex-shrink:0; height:var(--app-header-height); padding:0 12px; gap:16px; user-select:none; }
+.app-header { position:sticky; top:0; z-index:20; background:var(--sidebar); display:flex; align-items:center; flex-shrink:0; height:var(--app-header-height); padding:0 12px; gap:16px; user-select:none; }
 .app-header-brand { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; line-height:1; color:inherit; font-size:14px; font-weight:590; letter-spacing:-.025em; padding:4px; }
 .app-header-search,.app-settings [data-slot=select-trigger] { box-shadow:none; }
 .app-header .app-header-search { position:absolute; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:8px; width:min(460px,45%); height:28px; min-height:0; padding:0 10px; border:1px solid var(--l8-line); border-radius:var(--l8-radius-sm); background:var(--l8-field); color:var(--l8-ink-3); font-size:12px; font-weight:400; text-align:left; }
@@ -29,7 +29,7 @@
 .app-header-custom-controls .app-settings { right:150px; }
 .window-action-error { position:absolute; top:46px; right:12px; padding:12px; border:1px solid var(--destructive); border-radius:var(--l8-radius-sm); background:var(--popover); color:var(--popover-foreground); font-size:12px; }
 
-.app-header-mac { padding-left:88px; }
+.app-header-mac { --app-window-inset:88px; padding-left:var(--app-window-inset); }
 
 .app-header-brand .l8-brand { display:inline-flex; align-items:center; }
 .app-header-brand .l8-brand img { display:block; width:28px; height:28px; }

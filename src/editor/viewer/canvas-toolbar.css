@@ -14,5 +14,5 @@
 @media (max-width:650px) {
   .studio-editor .composition-panel .canvas-toolbar { flex-wrap:wrap; overflow:visible; }
   .studio-editor .composition-panel .canvas-color { display:flex; }
-  .app-header:has(.canvas-tool-menu-trigger) { gap:3px; padding-inline:6px; }
+  .app-header:has(.canvas-tool-menu-trigger) { gap:3px; padding-inline:6px; padding-left:var(--app-window-inset,6px); }
 }

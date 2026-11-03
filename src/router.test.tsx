@@ -24,7 +24,12 @@ it("renders the index route, applies preferences, and recovers from unknown rout
   expect(screen.queryByRole("button", { name: /tanstack|devtools/i })).toBeNull();
   expect(router.options.context?.queryClient).toBe(client);
   await user.click(screen.getByRole("button", { name: "Einstellungen" }));
-  await user.click(screen.getByRole("button", { name: "Dunkel" }));
+  const settings = screen.getByRole("link", { name: "App & Updates" });
+  expect(settings.getAttribute("href")).toBe("#/settings/desktop");
+  await user.click(settings);
+  // Memory history does not consume the desktop hash link.
+  await act(async () => { history.push("/settings/desktop"); });
+  await user.click(await screen.findByRole("button", { name: "Dunkel" }));
   expect(document.documentElement.dataset.theme).toBe("dark");
 
   await act(async () => {

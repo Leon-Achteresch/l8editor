@@ -2,16 +2,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { SettingsPopover } from "./settings-popover";
-import { useUiStore } from "@/stores/ui-store";
 
-it("changes the appearance and closes with Escape, returning focus to the trigger", async () => {
+it("offers settings navigation once and closes with Escape, returning focus to the trigger", async () => {
   const user = userEvent.setup();
   render(<SettingsPopover />);
   const trigger = screen.getByRole("button", { name: "Einstellungen" });
   await user.click(trigger);
-  await user.click(screen.getByRole("button", { name: "Dunkel" }));
-  expect(useUiStore.getState().theme).toBe("dark");
-  expect(screen.getByRole("button", { name: "Dunkel" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
+  expect(screen.getAllByRole("link")).toHaveLength(2);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.activeElement).toBe(trigger);

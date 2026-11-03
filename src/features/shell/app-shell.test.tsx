@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AppShell } from "./app-shell";
 
-it("navigates to editor panels and exposes appearance settings", async () => {
+it("navigates to editor panels and exposes the central settings destinations", async () => {
   const user = userEvent.setup();
   const scroll = vi.fn();
   render(<AppShell><section className="project-panel" aria-label="Projektinhalt">Medien</section></AppShell>);
@@ -14,7 +14,8 @@ it("navigates to editor panels and exposes appearance settings", async () => {
   expect(scroll).toHaveBeenCalled();
   expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Einstellungen" }));
-  expect(screen.getByRole("group", { name: "Erscheinungsbild" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /App & Updates/ }).getAttribute("href")).toBe("#/settings/desktop");
+  expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
 });
 
 it("filters workspace search results and handles empty results", async () => {
