@@ -61,6 +61,7 @@ export interface PropertyPanelProps {
 export interface NumericVectorProps {
   name: string;
   value: number[];
+  resetKey?: string;
   busy: boolean;
   onChange: (draft: string) => void;
 }

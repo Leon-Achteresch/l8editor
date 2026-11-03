@@ -58,7 +58,10 @@ it("shows an empty selection state and prevents changes while an operation runs"
   expect(screen.getByText(/Wähle eine Ebene/)).toBeTruthy();
   rerender(<PropertyPanel tree={tree} context={{ ...base, busy: true }} />);
   const panel = screen.getByRole("region", { name: "Ebeneneigenschaften" });
-  for (const button of within(panel).getAllByRole("button")) expect(button.hasAttribute("disabled")).toBe(true);
+  for (const field of within(panel).getAllByRole("spinbutton")) expect(field).toHaveProperty("readOnly", true);
+  expect(within(panel).getByRole("button", { name: "Opacity übernehmen" })).toHaveProperty("disabled", true);
+  expect(within(panel).getByRole("button", { name: "Position Keyframe setzen" })).toHaveProperty("disabled", true);
+  expect(within(panel).getByRole("button", { name: "Transform" }).hasAttribute("disabled")).toBe(false);
 });
 
 it("resets unsaved scalar drafts on a seek without replacing their input or closing keyframe controls", async () => {
@@ -86,4 +89,73 @@ it("applies values through the compact field action and keeps Enter-to-save work
   await user.clear(opacity);
   await user.type(opacity, "72{Enter}");
   expect(execute).toHaveBeenLastCalledWith("prop.set", { comp: 8, layer: 9, path: "transform/opacity", value: 72, time: 2, timeBase: "comp" });
+});
+
+
+it("preserves scalar and vector inputs, focus and keyframe disclosures across engine updates", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(<PropertyPanel tree={tree} context={base} />);
+  const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
+  const x = screen.getByRole("spinbutton", { name: "Position X" });
+  await user.click(screen.getByText("1 Keyframes bearbeiten"));
+  await user.click(x);
+  const updated: PropertyGroup = { ...tree, children: [{ path: "transform", uid: 1, name: "Transform", children: [
+    { path: "transform/position", uid: 2, name: "Position", type: "vec2", value: [320,400], keys: [] },
+    { path: "transform/opacity", uid: 3, name: "Opacity", type: "scalar", value: 80, keys: [{ time: .5, value: 80, in: "Linear", out: "Linear" }] },
+  ] }] };
+  rerender(<PropertyPanel tree={updated} context={base} />);
+  expect(screen.getByRole("spinbutton", { name: "Position X" })).toBe(x);
+  expect(screen.getByRole("spinbutton", { name: "Opacity" })).toBe(opacity);
+  expect(document.activeElement).toBe(x);
+  expect(x).toHaveProperty("value", "320");
+  expect(opacity).toHaveProperty("value", "80");
+  expect(screen.getByRole("button", { name: "1 Keyframes bearbeiten" }).getAttribute("aria-expanded")).toBe("true");
+  await user.clear(x);
+  await user.type(x, "999");
+  rerender(<PropertyPanel tree={updated} context={{ ...base, time: 3 }} />);
+  expect(screen.getByRole("spinbutton", { name: "Position X" })).toBe(x);
+  expect(x).toHaveProperty("value", "320");
+});
+
+it("reports failed writes while retaining the entered value for retry", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(false);
+  render(<PropertyPanel tree={tree} context={{ ...base, execute }} />);
+  const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
+  await user.clear(opacity);
+  await user.type(opacity, "72{Enter}");
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Wert konnte nicht übernommen werden.");
+  expect(opacity).toHaveProperty("value", "72");
+});
+
+
+it("commits on field exit and keeps read-only inputs focused while saving", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const { rerender } = render(<PropertyPanel tree={tree} context={{ ...base, execute }} />);
+  const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
+  await user.clear(opacity);
+  await user.type(opacity, "64");
+  await user.click(screen.getByRole("spinbutton", { name: "Position X" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", { comp: 8, layer: 9, path: "transform/opacity", value: 64, time: 2, timeBase: "comp" });
+  await user.click(opacity);
+  rerender(<PropertyPanel tree={tree} context={{ ...base, busy: true, execute }} />);
+  expect(document.activeElement).toBe(opacity);
+  expect(opacity).toHaveProperty("readOnly", true);
+});
+
+it("discards scalar and incomplete vector drafts with Escape without writing", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  render(<PropertyPanel tree={tree} context={{ ...base, execute }} />);
+  const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
+  await user.clear(opacity);
+  await user.type(opacity, "72{Escape}");
+  expect(opacity).toHaveProperty("value", "50");
+  const x = screen.getByRole("spinbutton", { name: "Position X" });
+  await user.clear(x);
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("spinbutton", { name: "Position X" })).toBe(x);
+  expect(x).toHaveProperty("value", "100");
+  expect(execute).not.toHaveBeenCalled();
 });

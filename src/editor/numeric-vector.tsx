@@ -1,13 +1,19 @@
-import { MotionInput } from "@/components/interaction/MotionInput";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import type { NumericVectorProps } from "./types/properties";
 
-export function NumericVector({ name, value, busy, onChange }: NumericVectorProps) {
+export function NumericVector({ name, value, resetKey = "", busy, onChange }: NumericVectorProps) {
+  const source = JSON.stringify([resetKey, value]);
+  const [previousSource, setPreviousSource] = useState(source);
   const [parts, setParts] = useState(() => value.map(String));
+  if (previousSource !== source) {
+    setPreviousSource(source);
+    setParts(value.map(String));
+  }
   const axes = value.length === 4 ? ["R", "G", "B", "A"] : ["X", "Y", "Z"];
   return <div className="numeric-vector">
-    {parts.map((part, index) => <label key={index}><small>{axes[index]}</small><MotionInput
-      aria-label={`${name} ${axes[index]}`} type="number" step="any" value={part} disabled={busy}
+    {parts.map((part, index) => <label key={index}><small>{axes[index]}</small><Input data-studio-control="field"
+      aria-label={`${name} ${axes[index]}`} type="number" step="any" value={part} readOnly={busy}
       onChange={(event) => {
         const next = parts.map((current, axis) => axis === index ? event.target.value : current);
         setParts(next);
