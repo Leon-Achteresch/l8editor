@@ -18,8 +18,10 @@ export function toReactHotkey(shortcut: string) {
   return parseHotkey(parts.join("+"));
 }
 
-export function editorOwnsKeyboard() {
+export function editorOwnsKeyboard(command?: string) {
   const active = document.activeElement;
   if (document.querySelector('[role="dialog"], dialog[open], [role="alertdialog"], [role="menu"], [role="listbox"]')) return false;
-  return !(active instanceof HTMLElement && (active.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],[role="combobox"],[role="slider"],[role="spinbutton"]') || active.isContentEditable));
+  if (!(active instanceof HTMLElement)) return true;
+  if (active.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],[role="combobox"]') || active.isContentEditable) return false;
+  return command === "edit.undo" || command === "edit.redo" || !active.closest('[role="slider"],[role="spinbutton"]');
 }

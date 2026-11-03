@@ -54,8 +54,8 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .text("file.import", "Medien importieren …")
         .build()?;
     let edit = SubmenuBuilder::new(app, "Bearbeiten")
-        .undo()
-        .redo()
+        .text("edit.undo", "Rückgängig")
+        .text("edit.redo", "Wiederholen")
         .separator()
         .cut()
         .copy()

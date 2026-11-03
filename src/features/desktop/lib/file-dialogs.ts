@@ -1,7 +1,8 @@
+import { PROJECT_EXTENSIONS } from "./project-files";
 import { projectCopyPath } from "./project-copy-path";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
-const PROJECT_FILTERS = [{ name: "L8 Projekt", extensions: ["ecproj", "ecprojx"] }];
+const PROJECT_FILTERS = [{ name: "L8 Projekt", extensions: [...PROJECT_EXTENSIONS] }];
 const XML_PROJECT_FILTERS = [{ name: "XML-Projekt", extensions: ["ecprojx"] }];
 const FILE_COMMANDS = new Set(["file.open", "file.save", "file.saveAs", "file.saveCopy", "file.saveCopyAsXml", "file.import", "file.importMultiple"]);
 

@@ -251,3 +251,20 @@ it("keeps Escape available when the engine assigns it to an unsupported 3D view 
   expect(props.onRequest).toHaveBeenCalledWith(expect.objectContaining({ command: "editor.cancelCut" }));
   expect(props.execute).not.toHaveBeenCalled();
 });
+
+it("allows project undo from a focused trim slider while leaving text input undo native", () => {
+  const props = options();
+  props.commands.push({ id: "edit.undo", label: "Undo", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "undo", command: "edit.undo", label: "Undo", scope: "Application", keys: ["Cmd+Z"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const slider = document.createElement("span"); slider.setAttribute("role", "slider"); slider.tabIndex = 0; document.body.append(slider); slider.focus();
+  fireEvent.keyDown(slider, { key: "z", ctrlKey: true });
+  fireEvent.keyUp(slider, { key: "z", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.undo", {});
+  slider.remove();
+  const input = document.createElement("input"); document.body.append(input); input.focus();
+  fireEvent.keyDown(input, { key: "z", ctrlKey: true });
+  fireEvent.keyUp(input, { key: "z", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledTimes(1);
+  input.remove();
+});

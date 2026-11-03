@@ -24,7 +24,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
   const enabled = Boolean(snapshot) && !busy;
   const dispatch = (binding: (typeof bindings)[number], key: string, fromPalette = false) => {
     if (!visible || !snapshot || (busy && binding.command !== "playback.toggle" && !binding.command.startsWith("time."))) return;
-    if (!fromPalette && (!editorOwnsKeyboard() || !shortcutScopeActive(binding.scope))) return;
+    if (!fromPalette && (!editorOwnsKeyboard(binding.command) || !shortcutScopeActive(binding.scope))) return;
     if (unsupportedFrontendCommand(binding.command)) { toast.info("Dieser Befehl ist noch nicht verfügbar."); return; }
     if (binding.command === "playback.toggle") {
       onPlayback(key.includes("Num") ? (key.includes("Shift") ? "shiftNumpad0" : key.includes("Alt") ? "altNumpad0" : "numpad0") : key.includes("Shift") ? "shiftSpacebar" : "spacebar");

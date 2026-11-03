@@ -1,0 +1,148 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { EventCallback, UnlistenFn } from "@tauri-apps/api/event";
+import type { Webview } from "@tauri-apps/api/webview";
+import { CloseRequestedEvent } from "@tauri-apps/api/window";
+import type { Window as TauriWindow } from "@tauri-apps/api/window";
+import { dispatchDesktopCommand } from "../lib/editor-commands";
+import { protectUnsavedProject } from "../lib/project-safety";
+import { useNativeShell } from "./use-native-shell";
+
+const native = vi.hoisted(() => ({
+  listen: vi.fn<(event: string, callback: EventCallback<unknown>) => Promise<UnlistenFn>>(),
+  drop: vi.fn<Webview["onDragDropEvent"]>(),
+  close: vi.fn<TauriWindow["onCloseRequested"]>(),
+  message: vi.fn(), exit: vi.fn(), unlisten: vi.fn(),
+}));
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: native.listen }));
+vi.mock("@tauri-apps/api/window", async (original) => ({ ...await original<typeof import("@tauri-apps/api/window")>(), getCurrentWindow: () => ({ onCloseRequested: native.close }) }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: native.drop }) }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ message: native.message }));
+vi.mock("@tauri-apps/plugin-process", () => ({ exit: native.exit }));
+vi.mock("../lib/editor-commands", () => ({ dispatchDesktopCommand: vi.fn().mockReturnValue(true) }));
+vi.mock("../lib/project-safety", () => ({ protectUnsavedProject: vi.fn() }));
+
+beforeEach(() => {
+  native.listen.mockReset().mockResolvedValue(native.unlisten);
+  native.drop.mockReset().mockResolvedValue(native.unlisten);
+  native.close.mockReset().mockResolvedValue(native.unlisten);
+  native.message.mockReset().mockResolvedValue(undefined);
+  native.exit.mockReset().mockResolvedValue(undefined);
+  native.unlisten.mockClear();
+  vi.mocked(protectUnsavedProject).mockReset().mockResolvedValue(true);
+});
+afterEach(() => { window.location.hash = ""; });
+function action(payload: unknown) {
+  const callback = native.listen.mock.calls[0]?.[1];
+  if (!callback) throw new Error("Missing native action subscription");
+  callback({ event: "desktop:action", id: 1, payload });
+}
+function drop(payload: unknown) {
+  const callback = native.drop.mock.calls[0]?.[0];
+  if (!callback) throw new Error("Missing native drop subscription");
+  Reflect.apply(callback, undefined, [{ event: "tauri://drag-drop", id: 2, payload }]);
+}
+function close() {
+  const callback = native.close.mock.calls[0]?.[0];
+  if (!callback) throw new Error("Missing close subscription");
+  const event = new CloseRequestedEvent({ event: "tauri://close-requested", id: 3, payload: null });
+  callback(event);
+  return event;
+}
+
+it.each(["/tmp/QA project.ecproj", "/tmp/Grüße.ECPROJX"])("opens a dropped project instead of importing it as media: %s", (path) => {
+  renderHook(() => useNativeShell(vi.fn(), false));
+  act(() => { drop({ type: "drop", paths: [path] }); });
+  expect(dispatchDesktopCommand).toHaveBeenCalledExactlyOnceWith("file.open", { path });
+});
+it("imports multiple media paths and ignores malformed or non-drop events", () => {
+  renderHook(() => useNativeShell(vi.fn(), false));
+  act(() => { drop({ type: "over" }); drop({ type: "drop", paths: [] }); drop({ type: "drop", paths: [null] }); });
+  expect(dispatchDesktopCommand).not.toHaveBeenCalled();
+  act(() => { drop({ type: "drop", paths: ["/tmp/one.png", "/tmp/two.wav"] }); });
+  expect(dispatchDesktopCommand).toHaveBeenCalledExactlyOnceWith("file.import", { paths: ["/tmp/one.png", "/tmp/two.wav"] });
+});
+it("rejects mixed or multiple project drops before importing anything", async () => {
+  renderHook(() => useNativeShell(vi.fn(), false));
+  act(() => { drop({ type: "drop", paths: ["/tmp/one.ecprojx", "/tmp/two.png"] }); });
+  expect(dispatchDesktopCommand).not.toHaveBeenCalled();
+  await waitFor(() => expect(native.message).toHaveBeenCalledWith(expect.stringContaining("einzeln"), expect.anything()));
+});
+it("keeps native undo inside a focused input and outside the engine", () => {
+  const undo = vi.fn().mockReturnValue(true);
+  Object.defineProperty(document, "execCommand", { configurable: true, value: undo });
+  renderHook(() => useNativeShell(vi.fn(), false));
+  const input = document.createElement("input"); document.body.append(input); input.focus();
+  act(() => { action("edit.undo"); action("edit.redo"); });
+  expect(undo.mock.calls).toEqual([["undo"], ["redo"]]);
+  expect(dispatchDesktopCommand).not.toHaveBeenCalled();
+  input.remove();
+});
+it("does not undo the project behind a modal dialog", () => {
+  renderHook(() => useNativeShell(vi.fn(), false));
+  const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog);
+  act(() => { action("edit.undo"); });
+  expect(dispatchDesktopCommand).not.toHaveBeenCalled();
+  dialog.remove();
+});
+it("routes supported native actions and ignores unknown payloads", () => {
+  const check = vi.fn();
+  renderHook(() => useNativeShell(check, false));
+  act(() => { action("edit.undo"); action("file.save"); action("unsupported"); action(null); action("desktop.updates"); });
+  expect(vi.mocked(dispatchDesktopCommand).mock.calls).toEqual([["edit.undo"], ["file.save"]]);
+  expect(check).toHaveBeenCalledOnce();
+  expect(window.location.hash).toBe("#/settings/desktop");
+});
+it("blocks actions during installation and always intercepts closing", async () => {
+  renderHook(() => useNativeShell(vi.fn(), true));
+  act(() => { action("file.open"); drop({ type: "drop", paths: ["/tmp/a.png"] }); });
+  const event = close();
+  expect(event.isPreventDefault()).toBe(true);
+  expect(dispatchDesktopCommand).not.toHaveBeenCalled();
+  expect(protectUnsavedProject).not.toHaveBeenCalled();
+  expect(native.exit).not.toHaveBeenCalled();
+});
+it("keeps the window open after cancelling the dirty-project prompt", async () => {
+  vi.mocked(protectUnsavedProject).mockResolvedValue(false);
+  renderHook(() => useNativeShell(vi.fn(), false));
+  const event = close();
+  await act(async () => {});
+  expect(event.isPreventDefault()).toBe(true);
+  expect(native.exit).not.toHaveBeenCalled();
+});
+it("does not quit after the session unmounts while the save prompt is open", async () => {
+  let finish: (saved: boolean) => void = () => {};
+  vi.mocked(protectUnsavedProject).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  const { unmount } = renderHook(() => useNativeShell(vi.fn(), false));
+  close(); unmount();
+  await act(async () => { finish(true); });
+  expect(native.exit).not.toHaveBeenCalled();
+});
+it("reports a failed save prompt and prevents concurrent quit prompts", async () => {
+  let fail: (cause: unknown) => void = () => {};
+  vi.mocked(protectUnsavedProject).mockReturnValue(new Promise((_resolve, reject) => { fail = reject; }));
+  renderHook(() => useNativeShell(vi.fn(), false));
+  close(); close();
+  expect(protectUnsavedProject).toHaveBeenCalledOnce();
+  await act(async () => { fail(new Error("Disk unavailable")); });
+  expect(native.message).toHaveBeenCalledWith(expect.stringContaining("fehlgeschlagen"), expect.objectContaining({ kind: "error" }));
+  expect(native.exit).not.toHaveBeenCalled();
+});
+it("unsubscribes late native subscriptions after unmount", async () => {
+  let finish: (unlisten: UnlistenFn) => void = () => {};
+  native.listen.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  const { unmount } = renderHook(() => useNativeShell(vi.fn(), false));
+  await act(async () => {});
+  unmount();
+  await act(async () => { finish(native.unlisten); });
+  expect(native.unlisten).toHaveBeenCalledTimes(3);
+});
+
+it("ignores events delivered after the owning session has unmounted", () => {
+  const { unmount } = renderHook(() => useNativeShell(vi.fn(), false));
+  unmount();
+  act(() => { action("file.open"); drop({ type: "drop", paths: ["/tmp/late.png"] }); close(); });
+  expect(dispatchDesktopCommand).not.toHaveBeenCalled();
+  expect(protectUnsavedProject).not.toHaveBeenCalled();
+});
