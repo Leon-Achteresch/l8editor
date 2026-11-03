@@ -2,6 +2,8 @@
 import { createElement } from "react";
 import { runPlaybackQa } from "./qa/playback.mjs";
 import { runWorkspaceQa } from "./qa/workspace.mjs";
+import { useUiStore } from "../src/stores/ui-store";
+import { runLayoutQa } from "./qa/layout.mjs";
 import { runPropertiesQa } from "./qa/properties.mjs";
 import { runCreationQa } from "./qa/creation.mjs";
 import { runDraftQa } from "./qa/drafts.mjs";
@@ -34,8 +36,10 @@ import "../src/App.css";
 const results = [];
 let originalPreview = null;
 let originalPlaybackPresets = [];
-const originalStorage = ["l8editor:effect-library", RECENT_PROJECTS_KEY].map((key) => [key, localStorage.getItem(key)]);
+const originalUiTheme = useUiStore.getState().theme;
+const originalStorage = ["l8editor:effect-library", RECENT_PROJECTS_KEY, "l8editor:ui", ...["columns", "rows", "stage"].map(part=>`react-resizable-panels:l8-editor-layout-${part}`)].map((key) => [key, localStorage.getItem(key)]);
 async function restorePreview() {
+  useUiStore.getState().setTheme(originalUiTheme);
   for (const preset of originalPlaybackPresets) {
     const { shortcut, current, plan: _plan, ...values } = preset;
     await engineCall("playback.settings.set", { shortcut, current, values });
@@ -65,10 +69,10 @@ function nextUiCheck() {
     const frame = requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
   });
 }
-async function until(check) {
+async function until(check, timeout = 20000) {
   const start = performance.now();
   while (!check()) {
-    if (performance.now() - start > 20000) throw new Error(`UX verification timed out: ${String(check)}`);
+    if (performance.now() - start > timeout) throw new Error(`UX verification timed out: ${String(check)}`);
     await nextUiCheck();
   }
 }
@@ -168,6 +172,9 @@ try {
     ? { name: "UX verification", width: 128, height: 72, duration: 0.2, frameRate: 10 }
     : { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
+  if (new URLSearchParams(location.search).get("scope") === "layout") {
+    for(const [part,value] of [["columns","{broken"],["rows",'{"editor-layout-stage":-30,"editor-layout-timeline":130}'],["stage",'{"editor-layout-project":"wide"}']]) localStorage.setItem(`react-resizable-panels:l8-editor-layout-${part}`,value);
+  }
   if (new URLSearchParams(location.search).get("scope") === "properties") {
     for(const [time,value] of [[0,100],[1,60],[2,20]]) await engineCall("prop.addKey",{path:"transform/opacity",time,value,timeBase:"comp"});
     await engineCall("layer.newLight",{name:"QA Light",kind:"Point"});
@@ -223,7 +230,7 @@ try {
     }
     await engineCall("file.save", {path:`${folder}/Workspace.ecproj`});
   }
-  if (new URLSearchParams(location.search).get("scope") === "drafts") {
+  if (["drafts", "safety"].includes(new URLSearchParams(location.search).get("scope"))) {
     const folder=new URLSearchParams(location.search).get("folder");
     assert(folder?.startsWith("/tmp/l8-qa-"),"Owned draft project folder required");
     await engineCall("file.save",{path:`${folder}/Drafts.ecproj`});
@@ -308,7 +315,7 @@ try {
   }
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
-  const desktopScope = nativeScope || new URLSearchParams(location.search).get("scope") === "drafts";
+  const desktopScope = nativeScope || ["drafts", "layout", "safety"].includes(new URLSearchParams(location.search).get("scope"));
   const routeScope = desktopScope || new URLSearchParams(location.search).get("scope") === "routes";
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
@@ -318,6 +325,17 @@ try {
     createElement(AppProviders, { queryClient }, desktopScope ? createElement(NativeShellProvider, null, createElement(DesktopProvider, null, content)) : content)));
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "safety") {
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{safetyReady:true,path:(await engineCall("l8.snapshot")).project.path}});
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "layout") {
+    await runLayoutQa({engineCall,button,click,input,ready,until,nextUiCheck,record,report:async result=>invoke("benchmark_progress",{result})});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{layoutReady:true,checks:results}});
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "properties") {
     await runPropertiesQa({engineCall,button,click,input,ready,until,nextUiCheck,record,paletteCommand});
     await restorePreview();

@@ -97,15 +97,15 @@ Quellbereiche: `shell,layout`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F044 | Panelnavigation | offen | — |
-| F045 | Panelgrößen | offen | — |
-| F046 | Gespeichertes Layout | offen | — |
-| F047 | Kaputte gespeicherte Daten | offen | — |
-| F048 | Kleine Fenster | offen | — |
+| F044 | Panelnavigation | Test + Nativ | Runde 39: alle vier Rail-Aktionen fokussieren das sichtbare Panel; Viewer bleibt erhalten |
+| F045 | Panelgrößen | Test + Nativ + Visuell | Runde 39: drei Separatoren per Tastatur und tatsächlichem Pointer-Drag; Größen unabhängig nachgelesen |
+| F046 | Gespeichertes Layout | Test + Nativ | Runde 39: Größen speichern; erneutes Mounten stellt Proportionen im Test wieder her |
+| F047 | Kaputte gespeicherte Daten | Test + Nativ | Runde 39: ungültiges JSON, negative/zu große Werte, 0-Summe und Typfehler; nutzbarer Fallback. Quotenfehler im Test |
+| F048 | Kleine Fenster | Test + Nativ + Visuell | Runde 39: 1100, 900 und 640 px ohne Remount; QA-Override unter Produktionsminimum 1000 px |
 | F049 | Fenster maximieren | offen | — |
 | F050 | Einstellungen und zurück | Test + Nativ | Runde 11: drei Routenwechsel ohne Remount; Suche/Zoom bleiben; versteckte Shortcuts isoliert |
 | F051 | Unbekannte Route | offen | — |
-| F052 | Header-Überlauf | offen | — |
+| F052 | Header-Überlauf | Nativ + Visuell | Runde 39: sichtbare Header-Aktionen innerhalb Fenster; 640-px-macOS-Inset korrigiert |
 
 ### Befehle und Tastatur
 
@@ -411,15 +411,15 @@ Quellbereiche: `preferences,desktop`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F246 | Hell/Dunkel/System | offen | — |
-| F247 | Theme speichern | offen | — |
-| F248 | Systemstatus | offen | — |
-| F249 | Updateprüfung | offen | — |
-| F250 | Kein Update | offen | — |
-| F251 | Update verfügbar | offen | — |
-| F252 | Downloadfehler | offen | — |
-| F253 | Installation | offen | — |
-| F254 | Neustart mit Dirty-Projekt | offen | — |
+| F246 | Hell/Dunkel/System | Test + Nativ + Visuell | Runde 39: Hell/Dunkel/System anwenden, aktiver Zustand und System-Media-Query abgeglichen |
+| F247 | Theme speichern | Test + Nativ | Runde 39: alle drei Werte im tatsächlichen LocalStorage bestätigt; ursprüngliche Präferenz wiederhergestellt |
+| F248 | Systemstatus | Teilprüfung: Test + Nativ | Desktopinfos und nicht konfiguriertes Update nativ; Backenddiagnostik im Router-Test, echte Serverzyklen separat |
+| F249 | Updateprüfung | Test | Update-Hook: automatische/manuelle Prüfung, Authentifizierung, parallele Requests und Ressourcenfreigabe; kein echter Release-Endpunkt |
+| F250 | Kein Update | Test | Update-Hook: kein Update ergibt current mit Prüfzeitpunkt |
+| F251 | Update verfügbar | Test | Update-Hook: verfügbare Version ohne automatischen Download/Installation |
+| F252 | Downloadfehler | Test | Update-Hook: Signatur-/Downloadfehler blockiert Installation, Retry erfolgreich; Details enthalten keinen Token |
+| F253 | Installation | Teilprüfung: Test | Installation nur explizit nach erfolgreichem Download und Speicherschutz; echter signierter Release nicht installiert |
+| F254 | Neustart mit Dirty-Projekt | Test + Nativ | Runde 40: fünf offene Entwurfsformen vor Schutz übernehmen, laufende Befehle abwarten, ungültige blockieren. Natives Beenden mit Abbrechen/Save; echten Updateneustart nicht ausgeführt |
 | F255 | Native Menüs | Test + Nativ | Runde 15: tatsächliches macOS-Undo/Redo/Quit; Popup-Priorität und native IPC |
 | F256 | Fenster schließen | Test + Nativ | Runden 15/16: echter Close-Request mit Dirty-Prompt, mit/ohne Desktop-Sitzung |
 | F257 | Quit abbrechen | Test + Nativ | Abbrechen erhält Projekt; Verwerfen beendet QA-Prozess; Installation/Unmount im Test |
@@ -449,15 +449,15 @@ Quellbereiche: `engine,queue`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F270 | Parallele Befehle | offen | — |
-| F271 | Queue nach Fehler | offen | — |
-| F272 | Seek-Coalescing | offen | — |
-| F273 | Kaputte IPC-Antwort | offen | — |
-| F274 | Veraltete Antwort | offen | — |
-| F275 | Unmount während Request | offen | — |
-| F276 | Fehlende Engine | offen | — |
-| F277 | Batch teilweise fehlgeschlagen | offen | — |
-| F278 | Resynchronisierung | offen | — |
+| F270 | Parallele Befehle | Test | Queue und useEditor: parallele Befehle serialisiert; Save wartet auf laufende Änderungen |
+| F271 | Queue nach Fehler | Test | Queue setzt nach abgelehnter Operation fort; wartende Idle-Aufträge werden freigegeben |
+| F272 | Seek-Coalescing | Test | Nur benachbarte ausstehende Seeks derselben Komposition zusammenfassen; Writes und andere Kompositionen erhalten |
+| F273 | Kaputte IPC-Antwort | Test | Engine-/Pixel-/Update-Schemata: kaputte Snapshots, Parameter, Pakete und ausbleibende Binärlieferung ablehnen |
+| F274 | Veraltete Antwort | Test + Nativ | Kontextgenerationen und A/B/A bei Entwürfen, Effekten, Tracking/Vorschau; native Kontextwechsel in Runden 32/37/38 |
+| F275 | Unmount während Request | Test | Unmount-/Sitzungswechsel während Updates, Vorschau und Property-Anfragen; Ressourcen-/Kontextschutz separat abgesichert |
+| F276 | Fehlende Engine | Test | Browser ohne native Engine liefert verständlichen Desktop-Hinweis, keine vorgetäuschte Renderfunktion |
+| F277 | Batch teilweise fehlgeschlagen | Teilprüfung: Test + Nativ | useEditor synchronisiert teilweise geänderten Zustand nach Fehler; nativer Teilimport in Runde 20. Nicht jede Batch-Kombination abgedeckt |
+| F278 | Resynchronisierung | Test | Fehlgeschlagener kombinierter IPC-Auftrag holt Zustand und Frame separat; unbekannte Command-Revision löst Resynchronisierung aus |
 | F279 | Kein Secret im Fehlertext | offen | — |
 
 ## Befundregister
@@ -977,3 +977,37 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Zusätzlich echte native Eingaben: Cmd-Klick wählt zwei Keys, AX-Zustand in Inspector und Timeline jeweils checked; echtes U zeigt den Animiert-Filter nach der Korrektur. [Ausgewählte Keys](screenshots/round38-selected-keys.png) und [Animiert-Filter](screenshots/round38-animated-filter.png) betrachtet. Schwarz im zweiten Viewer stammt aus der bewusst negativen Ebene mit Out am aktuellen Frame, nicht aus einem behaupteten Renderfehler.
 - **802 Tests in 164 Dateien** vor der U-Korrektur und drei weiteren Fällen erfolgreich; danach **66 Bereichstests in fünf Dateien** und Typecheck erfolgreich. **63 Rust-Timeline-Tests** und **54 Tauri-Tests erfolgreich, fünf ignoriert**; native QA-Fixture neu gebaut. Neue Rust-Regression für die tatsächlich gemeldete Key-Auswahl erfolgreich. Kein kompletter neuer Gesamtstand aus den Bereichszahlen errechnet.
 - Natives U war ein Produktfehler mit tatsächlicher Engine-Belegung; keine pauschale Erklärung über Fokus oder physische Tastatur angenommen. Alle Präferenzen/Verlauf wiederhergestellt, eigene Instanzen beendet.
+
+
+## Prüfrunde 39 — Arbeitsbereich und Einstellungen
+
+- Panelnavigation, Größenänderung/Persistenz, beschädigte Layoutdaten, kleine Fenster/Header, Theme und Update-Lebenszyklus prüfen.
+- Codebefund: Eine bereits vorhandene, unversionierte `EditorLayout`-Komponente bietet verstellbare Panels, wird vom eigentlichen Editor aber nicht verwendet. Integration vorbereiten und nativ prüfen; bestehende fremde Dateien vor einem gemeinsamen Commit gesondert behandeln.
+
+- BUG-064 (P2): Layoutspeicher akzeptiert negative/über 100 liegende Größen und leere beziehungsweise auf 0 summierte Layouts. Ein fehlgeschlagener Schreibzugriff wirft statt die aktuelle Oberfläche benutzbar zu halten. Neue Speicherregressionen vorher rot; validierte Proportionen und temporären Sitzungszustand mit sichtbarer Meldung ergänzen.
+- UX-017 (P2): Theme-Auswahl erscheint im Einstellungs-Popup und erneut auf der Einstellungsseite. Einen verständlichen Ort auf der Seite behalten; Popup als kurze Navigation verwenden.
+
+- UX-018 (P2): Beim schmalen, vertikal scrollenden Layout bleibt die Seitenleiste stehen, die Kopfzeile mit Befehlen/Einstellungen scrollt jedoch weg. Aktuelle 900-/640-Aufnahmen bestätigen es unter dem QA-Mindestgrößen-Override. Kopfzeile ebenfalls anheften und bei beiden Größen nachprüfen.
+
+- BUG-065 (P2, responsive QA): Unter 650 px überschreibt die Canvas-Toolbar-Regel den macOS-Abstand der Kopfzeile mit 6 px. Logo/Befehle liegen dadurch unter nativen Fensterknöpfen. Nativ mit tatsächlichem Padding und Brand-Geometrie bestätigt; gemeinsamen Fenster-Inset auch im schmalen Header verwenden. Produktionsfenster hat weiterhin mindestens 1000 px.
+
+
+- BUG-064/065 und UX-017/018 korrigiert. Benutzerfreigabe für die sieben zuvor unversionierten Layout-Dateien erhalten; Integration separat in `ac059d0`, Einstellungen/Header in `8d73dad` gesichert.
+- **Zehn native Abläufe erfolgreich**: beschädigter Layoutspeicher, drei Keyboard-Separatoren, vier Rail-Ziele, Themes samt tatsächlicher Persistenz, 1100/900/640 px und Rückkehr auf 1440 px. Viewer und Eingabefeld bleiben dieselben DOM-Elemente. Drei zusätzliche echte Pointer-Drags verändern jeweils die separat nachgelesenen Splitterwerte.
+- [Desktop](screenshots/round39-layout-desktop.png), [1100 px](screenshots/round39-layout-compact.png), [900 px](screenshots/round39-layout-stacked.png), [640 px](screenshots/round39-layout-narrow.png), [zurück](screenshots/round39-layout-returned.png), [verschoben](screenshots/round39-layout-dragged.png), [Popup](screenshots/round39-settings-popup.png) und [Dunkel](screenshots/round39-settings-dark.png) betrachtet. Header bleibt sichtbar, Abstand zu nativen Fensterknöpfen stimmt. Unter 1000 px nur QA-Mindestgrößen-Override; Produktionsminimum unverändert.
+- Ein früher Resize-Versuch auf 900 px traf das Produktionsminimum, keinen App-Freeze. Zwischenaufnahmen zeigten die beiden anschließend korrigierten Headerfehler. Nur der vollständige abschließende Lauf wird gezählt. Theme, Layoutspeicher, Vorschaupräferenzen und Verlauf wiederhergestellt; eigene Instanz beendet.
+
+## Prüfrunde 40 — Offene Entwürfe vor Beenden/Update
+
+- BUG-066 (P1, Codebefund): Der Schutz vor Beenden/Update fragt nur den Engine-Dirty-Zustand ab. Ein fokussierter, noch nicht übernommener Entwurf kann bei zuvor sauberer Projektdatei deshalb ohne Speichern verloren gehen. Bereits laufende Editorbefehle, ungültige Entwürfe, Abbruch und Speichern prüfen; interne Projektwechsel dürfen dabei nicht auf ihre eigene Queue warten.
+
+- BUG-066 in `2512fce` korrigiert. Alle sichtbaren Formulare werden vor globalem Save beziehungsweise Beenden/Update übernommen; nicht nur das aktive Feld. Zwei gleichzeitig offene Entwürfe bleiben erhalten, ungültige Nachbarformulare blockieren Save. Der Speicherstatus wird nach dem nativen Speichern aktualisiert. Interner Projektwechsel vermeidet das Warten auf seinen eigenen Queue-Auftrag.
+- Vorher neun neue Entwurfsfälle und fünf Speicherstatusfälle rot; danach **71 Bereichstests in fünf Dateien** erfolgreich. Anschließend **823 Tests in 165 Dateien** und Typecheck erfolgreich (Runde 41, vor weiteren Änderungen).
+- Tatsächliche native Prüfung in isoliertem QA-App-Bundle: Deckkraft 42 eingeben, Schließen öffnet [Speicherhinweis](screenshots/round40-quit-draft-prompt.png). „Abbrechen“ entfernt den Dialog und erhält 42; gespeicherte Datei enthält weiter 100. Erneut schließen/„Speichern“ beendet ausschließlich diese QA-App mit Exit 0; unabhängiges Lesen der Datei bestätigt 42. Ungültiger Entwurf blockiert zuvor das Schließen mit lokaler Fehlermeldung.
+- Direkte CLI-Interaktion mit dem NSAlert der ungebündelten Example-Binary lieferte keine zuverlässig nachgewiesene Aktion. Ein bloß sichtbarer Hintergrundwert wird ausdrücklich nicht als erfolgreicher Abbruch gezählt. Abschließende Prüfung über das isolierte `.app`-Bundle, echten entfernten Dialog und unabhängig gelesene Datei. Präferenzen vor manueller Prüfung restauriert; eigene Instanzen beendet.
+- Abmelden über das Standard-Clerk-Menü ist separat offen; dafür wird kein Entwurfsschutz behauptet.
+
+## Prüfrunde 41 — Verbleibende Navigation, Fehlergrenzen und Funktionslücken (in Arbeit)
+
+- Noch offene Zeilen mit tatsächlich ausgeführten Tests abgleichen; ein Dateiname allein gilt nicht als Prüferfolg.
+- Befehlssuche, Popup-/Tastaturfokus, unbekannte Route, Demo/Erststart sowie Renderlisten-Retry und laufendes Tracking gezielt untersuchen.

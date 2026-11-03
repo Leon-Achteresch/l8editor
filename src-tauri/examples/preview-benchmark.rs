@@ -74,6 +74,13 @@ fn main() {
     if let Some(url) = &standalone {
         context.config_mut().build.dev_url = Some(url.parse().expect("benchmark URL"));
     }
+    if std::env::args().any(|arg| arg == "--responsive") {
+        // Exercise responsive layouts below the production desktop minimum.
+        for window in &mut context.config_mut().app.windows {
+            window.min_width = Some(400.0);
+            window.min_height = Some(400.0);
+        }
+    }
     if native_shell {
         for window in &mut context.config_mut().app.windows {
             window.background_throttling =
