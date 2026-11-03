@@ -352,20 +352,20 @@ Quellbereiche: `export,RenderQueue`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F208 | Komposition wählen | offen | — |
+| F208 | Komposition wählen | Test + Nativ | Runde 30: zweite Komposition exportieren, Maße 64×64; aktive Editorkomposition bleibt erhalten |
 | F209 | Ordner wählen | Teilprüfung: Test | Ordnerauswahl gegen parallelen Picker/Export gesperrt; Systemdialog offen |
-| F210 | Dateiname | offen | — |
-| F211 | Jedes Format einzeln | Teilprüfung: Rust-Test | 14 Ausgabeformate im nativen Backend mit echten Dateien; UI pro Format separat offen |
-| F212 | Mehrere Formate | Teilprüfung: Rust-Test | 14 gemeinsame Ausgaben, zwei simultane Ausgaben begrenzt und stoppbar |
-| F213 | Kein Format | offen | — |
-| F214 | Ungültiger Name | offen | — |
-| F215 | Konflikt/Überschreiben | offen | — |
-| F216 | Erweiterte Optionen | Teilprüfung: Test | Bildrate 0,5 wird entsprechend Formularminimum 1 zurückgewiesen |
+| F210 | Dateiname | Test + Nativ | Runde 29–31: Unicode-Dateiname, alle tatsächlichen Pfade entsprechen der Vorschau |
+| F211 | Jedes Format einzeln | Test + Nativ | Runden 29–31: alle 14 Formate über Exportdialog; Dateien mit FFprobe geprüft, Bild-/Videodateien vollständig dekodiert |
+| F212 | Mehrere Formate | Test + Nativ | Runde 30–31: alle 14 Formate gleichzeitig, alle Pfadvorschauen und tatsächlichen Dateien bestätigt |
+| F213 | Kein Format | Test + Nativ | Kein Renderjob, deaktivierter Export und verständlicher Hinweis |
+| F214 | Ungültiger Name | Test + Nativ | Ungültiger Name vor Jobstart blockiert; Zielpfad-/Windows-Namen zusätzlich Unit-Tests |
+| F215 | Konflikt/Überschreiben | Test + Nativ | Wiederholter Export überschreibt eigene Ausgaben; importierte Projektquelle geschützt, SHA256 unverändert |
+| F216 | Erweiterte Optionen | Teilprüfung: Test + Nativ | Halb, 20 fps, eigener Zeitbereich ergeben 64×36/2 Frames/0,1 s; Mono 96 kHz; ungültige FPS/Zeitgrenzen blockiert. Alle Alpha-/Blur-/Codecparameter-Kombinationen nicht vollständig geprüft |
 | F217 | Hintergrundexport | Teilprüfung: Nativ | Export läuft im Hintergrund, UI bleibt sichtbar |
-| F218 | Fortschritt | offen | — |
+| F218 | Fortschritt | Test + Nativ + Visuell | Status direkt bei Aktion; alte Erfolgsmeldung bei neuem Fehler verborgen, normales/kompaktes Fenster geprüft |
 | F219 | Abbruch | Teilprüfung: Test + Nativ | Nativer Export-Stopp; fehlgeschlagener Stopp mit Retry |
 | F220 | Wiederholen | offen | — |
-| F221 | Fehler | Teilprüfung: Test + Nativ | Ungültiger nativer Zielordner und abgelehnter Stopp |
+| F221 | Fehler | Test + Nativ + Visuell | Ungültiger Zielordner, abgelehnter Stopp, Quellschutz; verständliche Meldung mit optionalen technischen Details im Exportfooter |
 | F222 | Renderliste leer | offen | — |
 | F223 | Projektwechsel während Export | offen | — |
 
@@ -865,3 +865,19 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Ein erster Startup-Test unterband RAF erst nach Motion-Import und reproduzierte die Abhängigkeit deshalb nicht. Korrekte Testanordnung setzt den stillgelegten Scheduler vor dem Import; vorher rot, nach Entkopplung grün. Frühere native Starts/Abschlüsse werden nicht nachträglich als bestanden gezählt.
 - Frühere Metadatenabfrage `track.list` war ein Harness-Fehler; korrekt ist `track.status`. Eine kurzzeitig untersuchte Ausnahme für „Analyse am erwarteten Ende“ reicht bei früh beendetem Tracking nicht aus und wurde entfernt. Die endgültige Lösung erhält den Arbeitsabspielkopf und den Kontextschutz. Temporäre Diagnoseevents vollständig entfernt.
 - Noch gesondert offen: tatsächliches UI-Abbrechen einer laufenden Analyse (aktuell ist der Formular-Abbruch während Busy deaktiviert), verschiedene schwache/verschwindende Merkmale und lange Videodateien. Es wird keine vollständige Tracking-Freigabe aus der kurzen Fixture abgeleitet.
+
+
+## Prüfrunden 29–31 — Alle Exportformate und sichtbare Rückmeldungen
+
+| ID | Priorität | Reproduzierter Befund | Korrektur / Nachweis |
+|---|---|---|---|
+| BUG-053 | P2 | AIFF-Vorschau nennt `.aiff`, native Ausgabe verwendet `.aif` | Vorschau an tatsächliche Ausgabe angepasst; Regression vorher rot |
+| BUG-054 | P2 | Ein Backslash in einem POSIX-Ordnernamen schaltet die gesamte Pfadvorschau auf Windows-Trenner um | Absolute POSIX-Pfade beibehalten; Regression vorher rot |
+| UX-013 | P2 | Exportfehler/Fortschritt liegen nach vielen Formaten/Optionen unterhalb des sichtbaren Bereichs; rohe englische Quelle-Fehlermeldung erscheint zusätzlich hinter dem Dialog | Rückmeldungen im angehefteten Exportfooter, kurze Zusammenfassung plus Details, globalen Doppelbanner bei eigenem Dialog ausblenden |
+
+- **22 native Prüfungen** im letzten vollständigen Lauf erfolgreich: alle 14 Formate einzeln, alle 14 zusammen, andere Komposition, Unicode, eigener POSIX-Ordner mit literalem Backslash, Validierung ohne Job, Auflösung/Bildrate/Zeitbereich und Mono-Audio. Vorschau und native tatsächliche Ausgabepfade für jeden Export exakt verglichen.
+- 42 erzeugte Dateien unabhängig mit FFprobe geprüft. Video-/Bildausgaben aus dem Einzelformatlauf zusätzlich vollständig per FFmpeg dekodiert und auf sichtbare Pixel geprüft. Halbe Auflösung/20 fps/0,1–0,2 s liefern 64×36, zwei Frames, 0,1 s; Audio 96 kHz/Mono bestätigt. Keine Aussage über jede mögliche Kombination von Encoderparametern daraus abgeleitet.
+- Importierte MP4-Quelle als Exportziel wählen: Engine verweigert das Überschreiben, kein aktiver Renderjob; SHA256 vor/nach dem abschließenden Lauf identisch. Wiederholungen schreiben ausschließlich eigene temporäre Ausgaben.
+- **746 Tests in 160 Dateien**, Typecheck und Produktionsbuild erfolgreich. Zwei neue Pfadregressionen, zwei verständliche Fehlerfälle, sichtbarer Footerfehler statt altem Erfolg und schnelle Optionsänderungen geprüft. Der Test für schnelle Optionsänderungen bestand bereits vor einer erwogenen Änderung; daraus wird kein zusätzlicher Bug behauptet und die unnötige Produktionsänderung wurde verworfen.
+- [1440×960](screenshots/round31-export-source-protection.png) und [1100×760](screenshots/round31-export-compact.png) frisch fokussiert aufgenommen und betrachtet: Zusammenfassung und Exportaktion sichtbar, kein Doppelbanner. Präferenzen/History wiederhergestellt und eigene Instanz beendet.
+- Frühere Harness-Versuche betrachteten `disabled` direkt auf einem Input statt den geerbten Fieldset-Zustand (`:disabled`) und zählten den verborgenen Disclosure-Pfeil zum Buttonnamen. Harness korrigiert; daraus keine Produktfehler abgeleitet.

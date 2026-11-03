@@ -20,6 +20,7 @@ import { AccountControlContext } from "../src/auth/lib/account-control-context";
 import { Button } from "../src/components/ui/button";
 import { ProjectThumbnail } from "../src/editor/project/ProjectThumbnail";
 import { Editor } from "../src/editor/editor";
+import { EXPORT_FORMATS } from "../src/editor/export/lib/export-settings";
 import { engineCall } from "../src/editor/lib/engine";
 import { RECENT_PROJECTS_KEY } from "../src/editor/overview/lib/recent-projects";
 import "../src/App.css";
@@ -66,7 +67,12 @@ async function ready() {
   assert(!document.querySelector(".editor-error"), document.querySelector(".editor-error")?.textContent);
 }
 function button(name) {
-  const target = [...document.querySelectorAll("button")].find((item) => (item.getAttribute("aria-label") ?? item.textContent).trim() === name && !item.closest('[hidden], [inert]'));
+  const target = [...document.querySelectorAll("button")].find((item) => {
+    const label = item.getAttribute("aria-label");
+    const content = item.cloneNode(true);
+    content.querySelectorAll('[aria-hidden="true"],[hidden]').forEach((node) => node.remove());
+    return (label ?? content.textContent).trim() === name && !item.closest('[hidden], [inert]');
+  });
   assert(target && !target.disabled, `Missing control: ${name}`);
   return target;
 }
@@ -147,7 +153,9 @@ try {
     await listen("desktop:action", ({ payload }) => { void invoke("benchmark_progress", { result: { nativeAction: payload } }); });
   }
   await engineCall("file.newProject");
-  await engineCall("comp.new", { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
+  await engineCall("comp.new", new URLSearchParams(location.search).get("scope") === "export"
+    ? { name: "UX verification", width: 128, height: 72, duration: 0.2, frameRate: 10 }
+    : { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
   if (["library", "effects"].includes(new URLSearchParams(location.search).get("scope"))) {
     const first = (await engineCall("l8.snapshot")).layer.id;
@@ -164,6 +172,15 @@ try {
     assert(fixture?.startsWith("/tmp/l8-qa-"), "Owned video fixture required");
     await engineCall("file.import", { paths: [fixture], addToComp: true });
     await engineCall("layer.select", { layers: [title] });
+  }
+  if (new URLSearchParams(location.search).get("scope") === "export") {
+    const main = (await engineCall("l8.snapshot")).comp.id;
+    await engineCall("comp.new", { name:"Alternative",width:64,height:64,duration:0.1,frameRate:10 });
+    await engineCall("layer.newSolid", { color:"#3366ff" });
+    await engineCall("comp.open", { comp:main });
+    const folder = new URLSearchParams(location.search).get("folder");
+    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned export folder required");
+    await engineCall("file.import", { paths:[`${folder}/QA_Protected_h264.mp4`],addToComp:false });
   }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   if (new URLSearchParams(location.search).get("scope") === "signout") {
@@ -304,6 +321,117 @@ try {
       await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
     }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "export") {
+    const folder = new URLSearchParams(location.search).get("folder");
+    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned export folder required");
+    assert(EXPORT_FORMATS.length === 14, "Export format inventory changed");
+    const original = await engineCall("l8.snapshot");
+    click(button("Export"));
+    await until(() => document.querySelector('.export-dialog'));
+    const target = document.querySelector('[aria-label="Export Zielordner"]');
+    const name = document.querySelector('[aria-label="Export Dateiname"]');
+    input(target, folder); input(name, "QA_Überprüfung"); await nextUiCheck();
+    click(button("Alle 14 Formate anzeigen"));
+    await until(() => document.querySelectorAll('.export-formats button').length === 14);
+    const formatButton = (label) => [...document.querySelectorAll('.export-formats button')].find((item) => item.querySelector('strong')?.textContent === label);
+    const oneFormat = async (id) => {
+      await until(() => !document.querySelector('.export-format-fieldset').disabled);
+      const format = EXPORT_FORMATS.find((item) => item.id === id);
+      for (const item of [...document.querySelectorAll('.export-formats button[aria-pressed="true"]')]) if (item !== formatButton(format.label)) click(item);
+      if (formatButton(format.label).getAttribute("aria-pressed") !== "true") click(formatButton(format.label));
+      await nextUiCheck();
+      assert(document.querySelectorAll('.export-formats button[aria-pressed="true"]').length === 1 && formatButton(format.label).getAttribute("aria-pressed") === "true", `Format selection failed: ${id}`);
+    };
+    const select = async (label, option) => {
+      click(document.querySelector(`.export-dialog [aria-label="${label}"]`));
+      await until(() => document.querySelector('[role="option"]'));
+      click([...document.querySelectorAll('[role="option"]')].find((item) => item.textContent === option));
+      await until(() => !document.querySelector('[role="listbox"]'));
+      await nextUiCheck();
+    };
+    const runExport = async () => {
+      const expected = [...document.querySelectorAll('.export-file-preview p')].map((item) => item.textContent);
+      const count = (await engineCall("renderQueue.list")).items.length;
+      await until(() => [...document.querySelectorAll('.export-footer button[type="submit"]')].some((item) => !item.disabled));
+      click([...document.querySelectorAll('.export-footer button[type="submit"]')].find((item) => !item.disabled));
+      const start = performance.now();
+      let queue;
+      while (true) {
+        queue = await engineCall("renderQueue.list");
+        if (queue.items.length > count && !queue.rendering) break;
+        assert(performance.now()-start < 60000, "Export exceeded one minute");
+        await nextUiCheck();
+      }
+      const item = queue.items.at(-1);
+      assert(item.status === "Done", `Export failed: ${JSON.stringify(item.status)}`);
+      const actual = [item.outputPath,...item.extraOutputs.map((output) => output.outputPath)];
+      assert(JSON.stringify(actual) === JSON.stringify(expected), `Output path differs from preview: ${JSON.stringify({ expected,actual })}`);
+      await until(() => !document.querySelector('.export-progress progress'));
+      await until(() => !document.querySelector('[aria-label="Export Dateiname"]').matches(":disabled"));
+      return item;
+    };
+    await record("export refuses no formats and invalid names before starting a job", async () => {
+      const count = (await engineCall("renderQueue.list")).items.length;
+      click(formatButton(EXPORT_FORMATS[0].label)); await nextUiCheck();
+      assert(document.querySelector('.export-dialog [role="alert"]').textContent.includes("mindestens ein Format"), "Missing no-format warning");
+      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "No-format export enabled");
+      click(formatButton(EXPORT_FORMATS[0].label)); input(name,"bad/name"); await nextUiCheck();
+      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "Invalid filename export enabled");
+      assert((await engineCall("renderQueue.list")).items.length === count, "Validation created a job");
+      input(name,"QA_Überprüfung"); await nextUiCheck();
+    });
+    for (const format of EXPORT_FORMATS) await record(`native export format ${format.id} with matching path preview`, async () => {
+      await oneFormat(format.id); const item = await runExport();
+      assert(item.outputPath.includes(`_${format.id}.`) || item.outputPath.includes(`_${format.id}/`), `Wrong format output for ${format.id}`);
+      await invoke("benchmark_progress", { result: { exportedFormat:format.id,output:item.outputPath } });
+    });
+    await record("export selects another composition without changing the editor composition", async () => {
+      await select("Export Komposition","Alternative"); await oneFormat("png"); input(name,"QA_Alternative"); await nextUiCheck();
+      const item = await runExport(); assert(item.compName === "Alternative", "Wrong composition exported");
+      assert((await engineCall("l8.snapshot")).comp.id === original.comp.id, "Export selection changed editor composition");
+      await select("Export Komposition","UX verification"); input(name,"QA_Multi"); await nextUiCheck();
+    });
+    await record("export writes all 14 formats together and previews every actual output path", async () => {
+      for (const item of [...document.querySelectorAll('.export-formats button[aria-pressed="false"]')]) click(item);
+      await nextUiCheck(); const item = await runExport();
+      assert(item.extraOutputs.length === 13, "Missing output variants");
+    });
+    await record("export accepts a literal backslash inside an owned POSIX folder", async () => {
+      await oneFormat("h264"); input(target,folder+"/QA\\folder"); input(name,"QA_Path"); await nextUiCheck();
+      await runExport(); input(target,folder); await nextUiCheck();
+    });
+    click(button("Erweiterte Optionen"));
+    await until(() => document.querySelector('[aria-label="Export Bildrate"]')?.closest('[aria-hidden="false"]'));
+    await record("export validates numeric and custom-range options without a job", async () => {
+      const rate = document.querySelector('[aria-label="Export Bildrate"]'); input(rate,"0.5"); await nextUiCheck();
+      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "Invalid FPS accepted"); input(rate,""); await nextUiCheck();
+      await select("Zeitbereich","Eigener Bereich");
+      input(document.querySelector('[aria-label="Export Start"]'),"0.2"); input(document.querySelector('[aria-label="Export Ende"]'),"0.1"); await nextUiCheck();
+      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "Reversed custom range accepted");
+      input(document.querySelector('[aria-label="Export Start"]'),"0.1"); input(document.querySelector('[aria-label="Export Ende"]'),"0.2"); await nextUiCheck();
+    });
+    await record("export applies half resolution, custom frame rate and time range", async () => {
+      await select("Auflösung","½ · halbe Auflösung"); input(document.querySelector('[aria-label="Export Bildrate"]'),"20"); input(name,"QA_Options"); await nextUiCheck();
+      await runExport();
+    });
+    await record("export applies mono 96 kHz audio options", async () => {
+      await oneFormat("wav"); await select("Zeitbereich","Gesamte Komposition"); await select("Audio","Immer einschließen");
+      await select("Abtastrate","96 kHz"); await select("Audiokanäle","Mono"); input(name,"QA_Audio"); await nextUiCheck();
+      await runExport();
+    });
+    await record("export protects an imported source file against replacement", async () => {
+      await oneFormat("h264"); input(name,"QA_Protected"); await nextUiCheck();
+      const before = await engineCall("renderQueue.list");
+      click([...document.querySelectorAll('.export-footer button[type="submit"]')].find((item) => !item.disabled));
+      await until(() => document.querySelector('.export-dialog .export-error'));
+      await until(() => !document.querySelector('[aria-label="Export Dateiname"]').matches(":disabled"));
+      assert(!(await engineCall("renderQueue.list")).rendering, "Protected source export still running");
+      await invoke("benchmark_progress", { result: { sourceProtection:document.querySelector('.export-dialog .export-error').textContent,previousJobs:before.items.length } });
+    });
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { exportFormatsReady:true,checks:results } });
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "tracking") {
