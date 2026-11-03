@@ -268,3 +268,20 @@ fn duplicate_copies_selected_text_selector_not_the_layer() {
     assert_eq!(s.active_comp().unwrap().layers.len(), 1);
     assert_eq!(anims(&s).groups().count(), 2, "the animator is copied");
 }
+
+
+#[test]
+fn initial_text_size_fits_small_compositions_but_explicit_sizes_are_preserved() {
+    for (width, height, expected) in [(64, 36, 9.0), (36, 64, 9.0), (1920, 1080, 72.0), (4, 4096, 1.0)] {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"width":width,"height":height})).unwrap();
+        s.execute("layer.newText", json!({"text":"Text"})).unwrap();
+        let value = &s.active_comp().unwrap().layers[0].props.prop("text/sourceText").unwrap().value;
+        let KV::Text(doc) = value else { panic!("missing text document") };
+        assert_eq!(doc.size, expected);
+        s.execute("layer.newText", json!({"text":"Explicit","size":80})).unwrap();
+        let value = &s.active_comp().unwrap().layers[0].props.prop("text/sourceText").unwrap().value;
+        let KV::Text(doc) = value else { panic!("missing explicit text document") };
+        assert_eq!(doc.size, 80.0);
+    }
+}

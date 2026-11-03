@@ -31,7 +31,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
   const cancel = () => { update(null); setTextEdit(null); preview.clear(); stageRef.current?.focus(); };
   const previewText = (edit: TextEdit, text: string) => {
     const command = edit.layer === null ? "layer.newText" : "layer.setText";
-    const params = edit.layer === null ? { comp: comp.id, text, position: edit.position, size: 80, fill: color, justify: "left" }
+    const params = edit.layer === null ? { comp: comp.id, text, position: edit.position, fill: color, justify: "left" }
       : { comp: comp.id, layer: edit.layer, text };
     preview.request({ comp: comp.id, time, batch: { label: "Edit Text", steps: [{ command, params }] } });
   };
@@ -123,7 +123,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     if (!textEdit) return false;
     preview.stop();
     const success = textEdit.layer === null
-      ? await execute("layer.newText", { text, position: textEdit.position, size: 80, fill: color, justify: "left" })
+      ? await execute("layer.newText", { text, position: textEdit.position, fill: color, justify: "left" })
       : await execute("layer.setText", { comp: comp.id, layer: textEdit.layer, text });
     if (success) { setTextEdit(null); setTool("select"); preview.clear(); stageRef.current?.focus(); }
     return success;

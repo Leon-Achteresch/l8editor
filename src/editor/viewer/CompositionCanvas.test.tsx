@@ -251,3 +251,17 @@ it("lets idle tool keys and Escape reach the central keymap without changing too
     expect(viewport.getAttribute("data-tool")).toBe("select");
   } finally { document.removeEventListener("keydown", receive); }
 });
+
+
+it("uses the engine's composition-aware text default for both preview and creation", async () => {
+  const { viewport, point, execute } = setup({ layers: [], selectedLayers: [] });
+  await chooseTool("Text");
+  fireEvent.pointerDown(viewport, point(160, 90));
+  const field = screen.getByRole("textbox", { name: "Text in der Vorschau" });
+  fireEvent.change(field, { target: { value: "Small" } });
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("l8engine_call", { command: "l8.preview", params: expect.objectContaining({ batch: { label: "Edit Text", steps: [
+    { command: "layer.newText", params: { comp: 10, text: "Small", position: [160, 90], fill: "#7065ee", justify: "left" } },
+  ] } }) }));
+  fireEvent.submit(field.closest("form") ?? field);
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.newText", { text: "Small", position: [160, 90], fill: "#7065ee", justify: "left" }));
+});

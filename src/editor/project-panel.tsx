@@ -38,7 +38,7 @@ export function ProjectPanel({ project, active, busy, execute }: ProjectPanelPro
     </MotionDisclosure>
     <section className="layer-creation"><h2><Plus size={13} aria-hidden="true" />Ebene hinzufügen</h2>
       <MotionInput aria-label="Neuer Text" value={text} onChange={(event) => setText(event.target.value)} />
-      <div className="creation-buttons">{LAYER_TYPES.map(({ label, command, icon: Icon }) => <Button variant="secondary" size="sm" key={command} disabled={busy || !active} onClick={() => { void execute(command, command === "layer.newText" ? { text, size: 80 } : command === "layer.newSolid" ? { color: "#7065ee" } : {}); }}><Icon size={16} strokeWidth={1.75} aria-hidden="true" />{label}</Button>)}</div>
+      <div className="creation-buttons">{LAYER_TYPES.map(({ label, command, icon: Icon }) => <Button variant="secondary" size="sm" key={command} disabled={busy || !active} onClick={() => { void execute(command, command === "layer.newText" ? { text } : command === "layer.newSolid" ? { color: "#7065ee" } : {}); }}><Icon size={16} strokeWidth={1.75} aria-hidden="true" />{label}</Button>)}</div>
     </section>
     <section className="export-panel"><h2>Ausgabe</h2>
       <label className="studio-field-label">Ausgabepfad<MotionInput aria-label="Ausgabepfad" value={outputPath} placeholder="/…/film.mp4" onChange={(event) => setOutputPath(event.target.value)} /></label>

@@ -153,6 +153,8 @@ pub(super) fn text_range_p(p: &Value) -> Option<std::ops::Range<usize>> {
     Some(x.min(y)..x.max(y))
 }
 
+const INITIAL_TEXT_EDGE_FRACTION: f64 = 0.25;
+
 /// `layer.newText`: adds a Text layer to the comp at the CTI and returns `{layer}`.
 ///
 /// The document starts as centre-justified "Text", with the optional text parameters applied.
@@ -166,6 +168,9 @@ pub(super) fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let mut doc = TextDoc { text: "Text".into(), justify: Justify::Center, ..Default::default() };
+    // Keep the initial word readable inside even a tiny composition. Explicit attributes below
+    // still override this default, and existing documents keep their chosen size.
+    doc.size = doc.size.min((f64::from(comp.width.min(comp.height)) * INITIAL_TEXT_EDGE_FRACTION).max(1.0));
     // A paragraph box given in comp space: the layer sits at its centre.
     let bx = p.get("box").and_then(Value::as_array).map(|a| [0, 1, 2, 3].map(|i| a.get(i).and_then(Value::as_f64).unwrap_or(0.0)));
     let mut q = p.clone();

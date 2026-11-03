@@ -24,7 +24,8 @@ fn card() -> (Session, ItemId, u64, Value) {
     let card = s.active_comp_id().unwrap();
     let solid = s.execute("layer.newSolid", json!({"name": "BG", "color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
     s.execute("effect.apply", json!({"layer": solid, "effect": "Fill"})).unwrap();
-    let text = s.execute("layer.newText", json!({"text": "Hello"})).unwrap()["layer"].as_u64().unwrap();
+    // Fixed typography keeps the colour probe independent of composition-aware creation defaults.
+    let text = s.execute("layer.newText", json!({"text": "Hello", "size": 72})).unwrap()["layer"].as_u64().unwrap();
     let color = s.execute("essential.addProperty", json!({"layer": solid, "path": "effects/#1/color", "name": "Card Color"})).unwrap();
     let opacity = s.execute("essential.addProperty", json!({"layer": solid, "path": "transform/opacity"})).unwrap();
     let g = s.execute("essential.addGroup", json!({"name": "Words"})).unwrap()["control"].as_u64().unwrap();
