@@ -133,6 +133,10 @@ fn revert(s: &mut Session, _: &Value) -> Result<Value> {
 /// the file being read and how many are left (Window ▸ Progress, `jobs.list`), then adds them in
 /// one undo step, selects them and reports how many arrived ("Imported 3 items").
 fn import_cmd(s: &mut Session, p: &Value) -> Result<Value> {
+    super::app_more::grouped(s, "Import", |s| import_files(s, p))
+}
+
+fn import_files(s: &mut Session, p: &Value) -> Result<Value> {
     let target = s.active_comp_id();
     let mut pending = prepare_import(s, p)?;
     if b_p(p, "background").unwrap_or(false) && !pending.sources.is_empty() {
@@ -153,7 +157,7 @@ fn import_cmd(s: &mut Session, p: &Value) -> Result<Value> {
                 probed.push(pending.prober.probe(src));
             }
             ctl.progress(total as u64, total as u64);
-            let apply: crate::jobs::Apply = Box::new(move |s: &mut Session| {
+            let apply: crate::jobs::Apply = Box::new(move |s: &mut Session| super::app_more::grouped(s, "Import", |s| {
                 let made = pending.comps.len() + probed.iter().filter(|r| r.is_ok()).count();
                 let mut r = add_footage(s, pending, probed)?;
                 finish_import(s, &mut r, target, &p);
@@ -166,7 +170,7 @@ fn import_cmd(s: &mut Session, p: &Value) -> Result<Value> {
                 }
                 r["toast"] = json!(toast);
                 Ok(r)
-            });
+            }));
             Ok(apply)
         });
     }

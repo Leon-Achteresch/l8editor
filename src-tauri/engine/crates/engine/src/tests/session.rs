@@ -82,6 +82,7 @@ fn imported_files_go_into_the_comp_where_they_were_dropped() {
     let mut s = Session { importer: Some(std::sync::Arc::new(Probe)), ..Default::default() };
     s.execute("comp.new", json!({"name": "Main", "width": 320, "height": 180, "frameRate": 30, "duration": 4})).unwrap();
     s.execute("layer.newSolid", json!({"name": "Bg"})).unwrap();
+    let item_count = s.project.items.len();
     let params = json!({"paths": ["/drop/a.png", "/drop/b.png"], "addToComp": true, "position": [40.0, 50.0], "index": 1, "time": 1.0});
     s.execute("file.import", params).unwrap();
     let comp = s.active_comp().unwrap();
@@ -90,6 +91,11 @@ fn imported_files_go_into_the_comp_where_they_were_dropped() {
         assert_eq!(l.props.prop("transform/position").map(|p| p.value.clone()), Some(l8engine_keyframe::Value::Vec3([40.0, 50.0, 0.0])));
         assert_eq!(l.in_point, l8engine_time::Tick::from_seconds_f64(1.0));
     }
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.project.items.len(), item_count, "one undo removes the imported sources too");
+    assert_eq!(s.active_comp().unwrap().layers.len(), 1);
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(s.active_comp().unwrap().layers.len(), 3);
     // Without `addToComp` they only import.
     s.execute("file.import", json!({"paths": ["/drop/c.png"]})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), 3);
@@ -150,10 +156,16 @@ fn background_imports_report_progress_and_select_what_arrived() {
     assert_eq!((rec.status.as_str(), rec.message.as_str()), ("done", "Imported 3 items"));
     assert!(s.drain_events().iter().any(|e| matches!(e, crate::Event::Toast { message, .. } if message == "Imported 3 items")));
     // Dropped on the viewer: they become layers too; a file that can't be read is reported.
+    let item_count = s.project.items.len();
     s.execute("file.import", json!({"paths": ["/drop/c.png", "/drop/d.xyz"], "background": true, "addToComp": true, "position": [10.0, 20.0]})).unwrap();
     s.execute("jobs.wait", json!({})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["c.png"]);
     assert_eq!(s.job_log.last().unwrap().message, "Imported 1 item. /drop/d.xyz: unsupported file");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.project.items.len(), item_count, "one undo removes background-imported sources and layers");
+    assert!(s.active_comp().unwrap().layers.is_empty());
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(s.active_comp().unwrap().layers.len(), 1);
     // Agents and scripts import at once by default.
     let r = s.execute("file.import", json!({"paths": ["/drop/e.png"]})).unwrap();
     assert_eq!(r["items"].as_array().map(Vec::len), Some(1));

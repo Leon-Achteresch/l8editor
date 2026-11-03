@@ -70,10 +70,13 @@ fn update_frame(
     let bindings = params["bindings"]
         .as_bool()
         .ok_or("Ungültige Shortcut-Abfrage")?;
-    let error = backend
-        .exec(command, arguments.clone())
-        .err()
-        .map(|error| error.to_string());
+    let error = match backend.exec(command, arguments.clone()) {
+        Ok(response) if matches!(command, "file.import" | "file.importMultiple") => {
+            import_error(&response)
+        }
+        Ok(_) => None,
+        Err(error) => Some(error.to_string()),
+    };
     // Even a failed command may have changed state. Return its original error
     // alongside the current snapshot instead of leaving the frontend stale.
     let mut result = read(backend, json!({"bindings": bindings}))?;
@@ -91,6 +94,33 @@ fn update_frame(
         }
     }
     Ok(result)
+}
+
+fn import_error(response: &Value) -> Option<String> {
+    let errors: Vec<&str> = response["errors"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|message| !message.is_empty())
+        .collect();
+    if errors.is_empty() {
+        return None;
+    }
+    let shown = errors
+        .iter()
+        .take(3)
+        .copied()
+        .collect::<Vec<_>>()
+        .join("\n");
+    let remaining = errors.len().saturating_sub(3);
+    let more = if remaining > 0 {
+        format!("\nWeitere Fehler: {remaining}")
+    } else {
+        String::new()
+    };
+    Some(format!(
+        "Nicht alle Dateien konnten importiert werden:\n{shown}{more}"
+    ))
 }
 
 #[cfg(test)]
@@ -197,6 +227,104 @@ mod tests {
         let closed = run(&mut backend, "comp.close", json!({}), true, Value::Null);
         assert!(closed["snapshot"]["comp"].is_null());
         assert!(closed.get("frame").is_none());
+    }
+
+    #[test]
+    fn reports_failed_media_imports_without_replacing_the_project() {
+        let mut backend = Backend::headless(l8engine_host::session());
+        backend
+            .exec("comp.new", json!({"width":64,"height":36}))
+            .unwrap();
+        let before = read(&mut backend, json!({})).unwrap();
+        let current = update(
+            &mut backend,
+            json!({
+                "command":"file.import",
+                "params":{"paths":["/definitely-missing-l8-qa-media.png"]},
+                "render":false,"bindings":false,
+                "previous":{"comp":before["snapshot"]["comp"]["id"],"time":0}
+            }),
+        )
+        .unwrap();
+        assert!(
+            current["error"]
+                .as_str()
+                .is_some_and(|error| error.contains("definitely-missing-l8-qa-media.png"))
+        );
+        assert_eq!(current["snapshot"]["comp"], before["snapshot"]["comp"]);
+        assert_eq!(
+            current["snapshot"]["project"]["items"],
+            before["snapshot"]["project"]["items"]
+        );
+    }
+
+    #[test]
+    fn partial_media_import_keeps_successful_items_and_reports_the_failed_path() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("Valid image.png");
+        image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
+            .save(&path)
+            .unwrap();
+        let missing = directory.path().join("Missing image.png");
+        let mut backend = Backend::headless(l8engine_host::session());
+        backend
+            .exec("comp.new", json!({"width":64,"height":36}))
+            .unwrap();
+        let current = update(
+            &mut backend,
+            json!({
+                "command":"file.import",
+                "params":{"paths":[path,missing],"addToComp":true},
+                "render":false,"bindings":false,"previous":null
+            }),
+        )
+        .unwrap();
+        assert!(
+            current["error"]
+                .as_str()
+                .is_some_and(|error| error.contains("Missing image.png")),
+            "unexpected import result: {}",
+            current["error"]
+        );
+        assert_eq!(
+            current["snapshot"]["project"]["items"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        assert_eq!(
+            current["snapshot"]["comp"]["layers"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        backend.exec("edit.undo", json!({})).unwrap();
+        let undone = read(&mut backend, json!({})).unwrap();
+        assert_eq!(
+            undone["snapshot"]["project"]["items"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(
+            undone["snapshot"]["comp"]["layers"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn import_error_summaries_are_bounded_and_ignore_empty_messages() {
+        assert!(import_error(&json!({"errors":[]})).is_none());
+        assert!(import_error(&json!({"errors":[null,""]})).is_none());
+        let error = import_error(&json!({"errors":["one","two","three","four","five"]})).unwrap();
+        assert!(error.contains("one\ntwo\nthree"));
+        assert!(error.contains("Weitere Fehler: 2"));
+        assert!(!error.contains("four"));
     }
 
     #[test]
