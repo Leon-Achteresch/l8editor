@@ -85,7 +85,6 @@ export function Editor() {
         canRedo={commands.some((command) => command.id === "edit.redo" && command.enabled)}
         onShortcuts={() => setShortcutListOpen(true)}
         onCreate={create}
-        onDemo={demo}
         onUndo={() => action("edit.undo")}
         onRedo={() => action("edit.redo")}
         onExport={openExport}

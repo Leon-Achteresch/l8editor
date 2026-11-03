@@ -7,7 +7,7 @@ import { AppShell } from "./app-shell";
 it("places project actions in the app header and removes them when the editor unmounts", async () => {
   const onCreate = vi.fn();
   const { rerender } = render(<AppShell><EditorToolbar name="Testprojekt" busy={false} active canUndo canRedo
-    onCreate={onCreate} onDemo={vi.fn()} onUndo={vi.fn()} onRedo={vi.fn()} onExport={vi.fn()} /></AppShell>);
+    onCreate={onCreate} onUndo={vi.fn()} onRedo={vi.fn()} onExport={vi.fn()} /></AppShell>);
   const header = screen.getByRole("banner");
   expect(within(header).getByText("Testprojekt")).toBeTruthy();
   expect(within(screen.getByRole("main")).queryByRole("group", { name: "Projektaktionen" })).toBeNull();

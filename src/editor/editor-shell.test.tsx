@@ -151,6 +151,7 @@ it("opens projects and starts a ready-to-edit project from welcome", async () =>
 it("opens the demo from welcome and prevents actions while the editor is busy", async () => {
   const user = userEvent.setup();
   const { rerenderEditor } = renderEditor();
+  expect(within(getAppHeader()).queryByRole("button", { name: "Demo öffnen" })).toBeNull();
   const welcome = screen.getByRole("region", { name: "Gib deiner Idee Bewegung." });
   await user.click(within(welcome).getByRole("button", { name: "Demo entdecken" }));
   expect(editorState.execute).toHaveBeenCalledExactlyOnceWith("file.openDemoProject", {});

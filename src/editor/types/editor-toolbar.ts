@@ -8,7 +8,6 @@ export interface EditorToolbarProps {
   canUndo: boolean;
   canRedo: boolean;
   onCreate: () => void;
-  onDemo: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onShortcuts?: () => void;
