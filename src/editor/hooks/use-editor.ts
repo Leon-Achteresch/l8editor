@@ -1,3 +1,4 @@
+import { useEditorVisible } from "./use-editor-visible";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
@@ -9,9 +10,11 @@ import { isFileDialogCommand, resolveFileCommand } from "@/features/desktop/lib/
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
 import { registerDesktopCommands } from "@/features/desktop/lib/editor-commands";
 import type { EditorFrame, EditorPixels } from "../types/frame";
+import { createEditorCommandQueue } from "../lib/editor-command-queue";
 import { updateEditor } from "../lib/editor-update";
 
 export function useEditor() {
+  const visible = useEditorVisible();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [commands, setCommands] = useState<EngineCommand[]>([]);
   const [bindings, setBindings] = useState<ShortcutBinding[]>([]);
@@ -19,7 +22,6 @@ export function useEditor() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
-  const locked = useRef(false);
   const currentSnapshot = useRef<Snapshot | null>(null);
   const frameCurrent = useRef(false);
   const bindingsLoaded = useRef(false);
@@ -63,13 +65,9 @@ export function useEditor() {
     frameCurrent.current = true;
     frameRevision.current = undefined;
   }, [applyState]);
-  const execute = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
-    if (locked.current) return false;
-    locked.current = true;
+  const runCommand = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
+    if (!mounted.current) return false;
     const preservePreview = preservesEditorFrame(command, params);
-    if (!preservePreview && !/^(time\.|layer\.select$|keys\.select$|project\.summary$)/.test(command)) {
-      setPreviewRevision((revision) => revision + 1);
-    }
     setBusy(true);
     setError(null);
     try {
@@ -89,6 +87,7 @@ export function useEditor() {
       });
       if (!mounted.current) return false;
       applyState(update.state, update.pixels);
+      if (!preservePreview && !command.startsWith("time.")) setPreviewRevision((revision) => revision + 1);
       return !update.state.error;
     } catch (cause) {
       frameCurrent.current = false;
@@ -96,12 +95,14 @@ export function useEditor() {
       // A failed operation can still have produced an engine-side change.
       try { await refresh(changesShortcutBindings(command)); } catch { /* The original failure remains visible. */ }
       return false;
-    } finally { locked.current = false; setBusy(false); }
+    } finally { if (mounted.current) setBusy(false); }
   }, [applyState, refresh]);
+  const [execute] = useState(() => createEditorCommandQueue(runCommand));
   useEffect(() => { void execute("project.summary"); }, [execute]);
+  const connected = snapshot !== null;
   useEffect(() => {
-    if (!snapshot || busy) return;
+    if (!connected || !visible) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });
-  }, [execute, snapshot, busy]);
+  }, [execute, connected, visible]);
   return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision };
 }

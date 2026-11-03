@@ -15,7 +15,7 @@ export const editorStateSchema = z.object({
 });
 
 // Only these commands are known to leave rendered pixels unchanged.
-const PIXEL_PRESERVING_COMMANDS = new Set(["layer.select", "keys.select", "project.summary"]);
+const PIXEL_PRESERVING_COMMANDS = new Set(["layer.select", "keys.select", "project.summary", "file.save", "file.saveAs", "comp.miniFlowchart"]);
 
 export function preservesEditorFrame(command: string, params: Record<string, unknown>) {
   return PIXEL_PRESERVING_COMMANDS.has(command) || command === "renderQueue.export"

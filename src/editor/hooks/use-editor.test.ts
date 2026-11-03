@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { EditorVisibilityContext } from "../lib/editor-visibility-context";
+import { dispatchDesktopCommand } from "@/features/desktop/lib/editor-commands";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useEditor } from "./use-editor";
@@ -172,17 +175,17 @@ it("starts and stops exports without discarding or requesting a new preview", as
   expect(result.current.previewRevision).toBe(0);
 });
 
-it("keeps one command in flight rather than submitting overlapping mutations", async () => {
+it("serializes concurrent commands instead of losing the later edit", async () => {
   mockEditor();
   const { result } = renderHook(useEditor);
   await waitFor(() => expect(result.current.frame).not.toBeNull());
   invoke.mockClear();
   await act(async () => {
     const first = result.current.execute("time.set");
-    expect(await result.current.execute("prop.set")).toBe(false);
+    expect(await result.current.execute("prop.set")).toBe(true);
     expect(await first).toBe(true);
   });
-  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(invoke).toHaveBeenCalledTimes(2);
 });
 
 it("dispatches an ordinary edit immediately instead of waiting for a file-dialog microtask", async () => {
@@ -289,4 +292,53 @@ it("invalidates the raw-pixel revision after resynchronizing through the PNG fal
   await act(async () => { await result.current.execute("layer.select"); });
   expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_editor_update", { onFrame: expect.anything(),
     params: expect.objectContaining({ frameRevision: null }) });
+});
+
+
+it("preserves preview buffers when saving the project", async () => {
+  mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  const revision = result.current.previewRevision;
+  await act(async () => { await result.current.execute("file.save"); });
+  expect(result.current.previewRevision).toBe(revision);
+});
+
+
+it("defers native commands while hidden and consumes them when the editor becomes visible", async () => {
+  mockEditor();
+  let visible = true;
+  const before = window.location.hash;
+  const { result, rerender } = renderHook(useEditor, { wrapper: ({ children }) => createElement(EditorVisibilityContext, { value: visible }, children) });
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  try {
+    visible = false;
+    rerender();
+    invoke.mockClear();
+    act(() => { expect(dispatchDesktopCommand("edit.undo")).toBe(true); });
+    expect(invoke).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("#/");
+    visible = true;
+    rerender();
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("l8engine_editor_update", expect.objectContaining({ params: expect.objectContaining({ command: "edit.undo" }) })));
+  } finally { window.location.hash = before; }
+});
+
+it("keeps the native command receiver registered while another edit is pending", async () => {
+  mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  const respond = invoke.getMockImplementation();
+  if (!respond) throw new Error("Missing engine responder");
+  let release: () => void = () => {};
+  invoke.mockClear();
+  invoke.mockImplementationOnce((...args) => new Promise((resolve) => { release = () => { resolve(respond(...args)); }; }));
+  let first: Promise<boolean> = Promise.resolve(false);
+  act(() => { first = result.current.execute("prop.set", { value: 10 }); });
+  expect(result.current.busy).toBe(true);
+  act(() => { dispatchDesktopCommand("edit.undo"); });
+  expect(invoke).toHaveBeenCalledTimes(1);
+  await act(async () => { release(); expect(await first).toBe(true); });
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+  expect(invoke.mock.calls.map(([, payload]) => payload.params.command)).toEqual(["prop.set", "edit.undo"]);
 });
