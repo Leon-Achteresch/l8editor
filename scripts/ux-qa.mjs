@@ -5,6 +5,7 @@ import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
+import { runPathInputQa } from "./qa/path-input.mjs";
 import { runGradientQa } from "./qa/gradient.mjs";
 import { runAudioQa } from "./qa/audio.mjs";
 import { runJobsQa } from "./qa/jobs.mjs";
@@ -191,6 +192,12 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "layout") {
     for(const [part,value] of [["columns","{broken"],["rows",'{"editor-layout-stage":-30,"editor-layout-timeline":130}'],["stage",'{"editor-layout-project":"wide"}']]) localStorage.setItem(`react-resizable-panels:l8-editor-layout-${part}`,value);
   }
+  if (new URLSearchParams(location.search).get("scope") === "path-input") {
+    await engineCall("layer.newShape",{name:"Path QA",kind:"none"});
+    const added=await engineCall("layer.addShapeItem",{kind:"path"});
+    await engineCall("layer.addShapeItem",{kind:"fill"});
+    await engineCall("prop.set",{path:`${added.path}/path`,value:{t:"Path",v:{vertices:[[-100,-80],[120,-80],[0,110]],in_tangents:[[0,0],[-20,0],[0,-20]],out_tangents:[[20,0],[0,20],[0,0]],closed:true,feather:[{segment:1,t:.3,radius:10,tension:.5}]}}});
+  }
   if (new URLSearchParams(location.search).get("scope") === "gradient") {
     await engineCall("layer.newShape",{name:"Gradient QA",kind:"rect",fill:false});
     const added=await engineCall("layer.addShapeItem",{kind:"gfill",group:"contents/group"});
@@ -373,6 +380,12 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "path-input") {
+    await runPathInputQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{pathReady:true,checks:results}});
+    await new Promise(()=>{});
+  }
   if (new URLSearchParams(location.search).get("scope") === "gradient") {
     await runGradientQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
     await restorePreview();
