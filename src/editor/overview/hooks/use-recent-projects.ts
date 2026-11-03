@@ -11,8 +11,8 @@ export function useRecentProjects(path: string | null | undefined) {
       try {
         const stored = parseRecentProjects(localStorage.getItem(RECENT_PROJECTS_KEY));
         const next = path ? rememberProject(stored, path, Date.now()) : stored;
-        if (path) localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify(next));
         setProjects(next);
+        if (path) localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify(next));
         setStorageError(null);
       } catch {
         setStorageError("Zuletzt verwendete Projekte können nicht gespeichert werden.");
@@ -21,7 +21,7 @@ export function useRecentProjects(path: string | null | undefined) {
     sync();
     const onStorage = (event: StorageEvent) => {
       if (event.key === RECENT_PROJECTS_KEY || event.key === null) {
-        try { setProjects(parseRecentProjects(localStorage.getItem(RECENT_PROJECTS_KEY))); }
+        try { setProjects(parseRecentProjects(localStorage.getItem(RECENT_PROJECTS_KEY))); setStorageError(null); }
         catch { setStorageError("Zuletzt verwendete Projekte können nicht geladen werden."); }
       }
     };
