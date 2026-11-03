@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
@@ -22,4 +22,76 @@ it("queues a composition at the given destination and renders the queue", async 
   await screen.findByRole("cell", { name: "Intro" });
   await user.click(screen.getByRole("button", { name: "Rendern" }));
   await waitFor(() => expect(execute).toHaveBeenCalledWith("renderQueue.render", { wait: false }));
+});
+
+
+it("accepts only one queue addition while the command is still pending", async () => {
+  let finish: (success: boolean) => void = () => {};
+  const execute = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={execute} /></QueryClientProvider>);
+  const field = await screen.findByRole("textbox", { name: "Render-Ausgabepfad" });
+  await userEvent.type(field, "/tmp/intro.mp4");
+  const form = field.closest("form");
+  expect(form).not.toBeNull();
+  if (!form) return;
+  fireEvent.submit(form); fireEvent.submit(form);
+  expect(execute).toHaveBeenCalledOnce();
+  await act(async () => { finish(true); });
+  client.clear();
+});
+
+it.each(["Failed", "UserStopped"])("retries a %s item and removes it through its row menu", async (status) => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const item = { id: 7, compName: "Intro", status: status === "Failed" ? { Failed: "Disk full" } : status, statusLabel: status, outputPath: "/tmp/intro.mp4", renderSettingsSummary: "Best", outputModuleSummary: "H.264" };
+  vi.mocked(engineCall).mockResolvedValue({ items: [item], rendering: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={execute} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Renderauftrag Intro" }));
+  await user.click(screen.getByRole("menuitem", { name: "Erneut rendern" }));
+  await waitFor(() => expect(execute.mock.calls).toEqual([["renderQueue.setRender", { item: 7, render: true }], ["renderQueue.render", { wait: false }]]));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Renderauftrag Intro" }).hasAttribute("disabled")).toBe(false));
+  await user.click(screen.getByRole("button", { name: "Renderauftrag Intro" }));
+  await user.click(screen.getByRole("menuitem", { name: "Entfernen" }));
+  await waitFor(() => expect(execute).toHaveBeenLastCalledWith("renderQueue.remove", { item: 7 }));
+  client.clear();
+});
+
+it("shows a failed addition, releases its lock and permits retry", async () => {
+  const execute = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={execute} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: "Render-Ausgabepfad" }), "/tmp/intro.mp4");
+  await user.click(screen.getByRole("button", { name: "Zur Renderliste" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Renderaktion fehlgeschlagen");
+  await user.click(screen.getByRole("button", { name: "Zur Renderliste" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(execute).toHaveBeenCalledTimes(2);
+  client.clear();
+});
+
+it("stops a running queue and disables modifications while it is rendering", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  vi.mocked(engineCall).mockResolvedValue({ items: [{ id: 7, compName: "Intro", status: "Rendering", statusLabel: "Rendering", outputPath: "/tmp/intro.mp4", renderSettingsSummary: "Best", outputModuleSummary: "H.264" }], rendering: true });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={execute} /></QueryClientProvider>);
+  await userEvent.click(await screen.findByRole("button", { name: "Stoppen" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("renderQueue.stop", {}));
+  expect(screen.getByRole("textbox", { name: "Render-Ausgabepfad" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("button", { name: "Renderauftrag Intro" }).hasAttribute("disabled")).toBe(true);
+  client.clear();
+});
+
+it("can reload a queue after a failed initial request", async () => {
+  vi.mocked(engineCall).mockRejectedValueOnce(new Error("Queue unavailable")).mockResolvedValue({ items: [], rendering: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  await userEvent.click(await screen.findByRole("button", { name: "Erneut laden" }));
+  expect(await screen.findByText("Keine Komposition in der Renderliste.")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  client.clear();
 });
