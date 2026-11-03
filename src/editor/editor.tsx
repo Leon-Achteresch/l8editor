@@ -127,8 +127,7 @@ export function Editor() {
           <EditorErrorNotice key="engine-error" error={error} />
         )}
       </AnimatePresence>
-      <AnimatePresence mode="wait">
-      {!active ? <CompositionWelcome key="welcome" busy={busy} hasProject={Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty)} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key="workspace" className="editor-workspace">
+      {!active ? <CompositionWelcome key="welcome" busy={busy} hasProject={Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty)} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key="workspace" initial={false} className="editor-workspace">
         <ProjectWorkspace
           project={snapshot?.project ?? null}
           active={active}
@@ -187,7 +186,6 @@ export function Editor() {
           clock={clock}
         />
       </m.div>}
-      </AnimatePresence>
       <EditorStatus
         connected={Boolean(snapshot)}
         busy={busy}
