@@ -13,8 +13,11 @@ export function useTimelineTracks({ comp, execute }: Pick<TimelineProps, "comp" 
   const dropClip = (layer: number, target: string, time: number) => {
     const clip = comp?.layers.find((item) => item.id === layer);
     const track = tracks.find((item) => item.id === target);
-    if (!clip || !track) return;
-    void saveTracks(assignTimelineClip(tracks, layer, target), { layer, time });
+    if (!comp || !clip || !track || clip.switches?.locked || !Number.isFinite(time) || comp.frameRate <= 0) return;
+    if ((track.kind === "audio") !== Boolean(clip.audioOnly)) return;
+    const latestStart = Math.max(0, comp.duration - (clip.out - clip.in));
+    const snappedTime = Math.max(0, Math.min(latestStart, Math.round(time * comp.frameRate) / comp.frameRate));
+    void saveTracks(assignTimelineClip(tracks, layer, target), { layer, time: snappedTime });
   };
   const updateClip = (layer: number, target: string, start: number, end: number) =>
     saveTracks(assignTimelineClip(tracks, layer, target), { layer, in: start, out: end });

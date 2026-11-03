@@ -1,5 +1,6 @@
 import { useTimelineCutPreview } from "./timeline/hooks/use-timeline-cut-preview";
 import { TimelineCutPreview } from "./timeline/TimelineCutPreview";
+import { timelineDropTime } from "./lib/timeline-drop-time";
 import { Button } from "@/components/ui/button";
 import type { TimelineTrackProps } from "./types/timeline-track";
 
@@ -17,14 +18,15 @@ export function TimelineTrack({ track, label, clips, duration, busy, selectedLay
       const offset = Number(event.dataTransfer.getData("application/x-l8-offset"));
       const rect = event.currentTarget.getBoundingClientRect();
       if (!Number.isSafeInteger(layer) || layer <= 0 || !Number.isFinite(offset)) return;
-      onDropClip(layer, track.id, Math.max(0, (event.clientX - rect.left) / rect.width * duration - offset));
+      const time = timelineDropTime(event.clientX, rect.left, rect.width, duration, offset);
+      if (time !== null) onDropClip(layer, track.id, time);
     }}>
-      {clips.map((clip) => <Button className="timeline-track-clip" key={clip.id} data-clip-type={clip.type} aria-label={clip.name} title={cutMode ? undefined : clip.name} data-cut-hover={preview?.layer === clip.id} aria-pressed={selectedLayers.includes(clip.id)} disabled={(!cutMode && busy) || clip.switches?.locked} aria-disabled={busy || clip.switches?.locked} draggable={!busy && !cutMode}
+      {clips.map((clip) => <Button className="timeline-track-clip" key={clip.id} data-clip-type={clip.type} aria-label={clip.name} title={cutMode ? undefined : clip.name} data-cut-hover={preview?.layer === clip.id} aria-pressed={selectedLayers.includes(clip.id)} disabled={(!cutMode && busy) || clip.switches?.locked} aria-disabled={busy || clip.switches?.locked} draggable={!busy && !cutMode && !clip.switches?.locked}
         style={{ left: `${Math.max(0, clip.in) / duration * 100}%`, width: `${Math.max(0, Math.min(duration, clip.out) - Math.max(0, clip.in)) / duration * 100}%` }}
         onPointerEnter={(event) => cut.locate(clip, event)} onPointerMove={(event) => cut.locate(clip, event)} onPointerLeave={cut.leave}
         onDragStart={(event) => {
           const row = event.currentTarget.parentElement;
-          if (!row) { event.preventDefault(); return; }
+          if (!row || busy || cutMode || clip.switches?.locked || row.getBoundingClientRect().width <= 0) { event.preventDefault(); return; }
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData("application/x-l8-clip", String(clip.id));
           event.dataTransfer.setData("application/x-l8-offset", String((event.clientX - event.currentTarget.getBoundingClientRect().left) / row.getBoundingClientRect().width * duration));
