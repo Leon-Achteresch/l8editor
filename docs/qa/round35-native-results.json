@@ -1,0 +1,594 @@
+{
+  "sourceCommit": "afa4b74a13d46659bce250078af9368b54845882",
+  "nativeWorkspaceChecks": [
+    "every trim handle remains hit-testable at the composition edges",
+    "timeline single, additive, toggle and range selection use the actual layer order",
+    "layer search handles Unicode, whitespace and empty results without changing content",
+    "timeline video switch changes its engine value and undoes",
+    "timeline solo switch changes its engine value and undoes",
+    "timeline lock switch changes its engine value and undoes",
+    "timeline shy switch changes its engine value and undoes",
+    "timeline collapse switch changes its engine value and undoes",
+    "timeline quality switch changes its engine value and undoes",
+    "timeline fx switch changes its engine value and undoes",
+    "timeline frameBlend switch changes its engine value and undoes",
+    "timeline motionBlur switch changes its engine value and undoes",
+    "timeline adjustment switch changes its engine value and undoes",
+    "timeline threeD switch changes its engine value and undoes",
+    "audio switch works on imported audio while unsupported text audio is disabled",
+    "multi-layer switches and Alt solo isolation preserve unselected layers",
+    "shy empty state names the active filter and restores all rows",
+    "parents can be assigned and removed while descendants are never offered",
+    "timeline blending mode Multiply applies and undoes",
+    "timeline blending mode Screen applies and undoes",
+    "timeline blending mode Overlay applies and undoes",
+    "timeline blending mode Add applies and undoes",
+    "timeline blending mode Difference applies and undoes",
+    "timeline blending mode Soft Light applies and undoes",
+    "timeline blending mode Hard Light applies and undoes",
+    "timeline blending mode Normal applies and undoes",
+    "timeline zoom bounds and tab changes preserve local search and zoom",
+    "frame navigation, timecode and work-area boundaries stay frame-aligned",
+    "keyboard clip moves and trim each undo and redo as one edit"
+  ],
+  "pixelComparisons": [
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 145,
+            "ink": 8000,
+            "text": null
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 145,
+            "ink": 8000,
+            "text": null
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 3847,
+            "text": "Neu 🌿\nTitel"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 3847,
+            "text": "Neu 🌿\nTitel"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    },
+    {
+      "actual": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "equal": true,
+      "expected": {
+        "counts": [
+          {
+            "id": 80,
+            "ink": 725,
+            "text": "Third"
+          },
+          {
+            "id": 41,
+            "ink": 1245,
+            "text": "Second Ü"
+          },
+          {
+            "id": 2,
+            "ink": 1957,
+            "text": "Title"
+          }
+        ],
+        "height": 360,
+        "width": 640
+      },
+      "source": "CANVAS"
+    }
+  ],
+  "realPointerResults": {
+    "trimOut": {
+      "id": 2,
+      "in": 0,
+      "name": "Title",
+      "out": 4.133333333333334
+    },
+    "moveClip": {
+      "id": 2,
+      "in": 0.43333333333333335,
+      "name": "Title",
+      "out": 4.566666666666666
+    },
+    "minimumFrame": {
+      "id": 2,
+      "in": 4.966666666666667,
+      "name": "Title",
+      "out": 5
+    },
+    "expandSingleFrameAtEnd": {
+      "id": 2,
+      "in": 4.1,
+      "name": "Title",
+      "out": 5
+    },
+    "expandSingleFrameAtStart": {
+      "id": 2,
+      "in": 0,
+      "name": "Title",
+      "out": 0.9
+    }
+  },
+  "singleFrameHitTests": {
+    "start": {
+      "check": "every trim handle remains hit-testable at the composition edges",
+      "passed": true
+    },
+    "end": {
+      "check": "every trim handle remains hit-testable at the composition edges",
+      "passed": true
+    }
+  }
+}

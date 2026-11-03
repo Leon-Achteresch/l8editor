@@ -138,11 +138,11 @@ Quellbereiche: `LayerCreationMenu,timeline`.
 | F068 | Null | Nativ | Null über Menü erstellen und Undo |
 | F069 | Kamera | Nativ | Kamera über Menü erstellen und Undo |
 | F070 | Licht | Nativ | Licht über Menü erstellen und Undo |
-| F071 | Einzelauswahl | offen | — |
-| F072 | Mehrfachauswahl | offen | — |
-| F073 | Bereichsauswahl | offen | — |
+| F071 | Einzelauswahl | Test + Nativ | Runde 34: einzelne Timeline-Auswahl; Engine-IDs bestätigt |
+| F072 | Mehrfachauswahl | Test + Nativ | Runde 34: Cmd/Ctrl hinzufügen/entfernen; tatsächlicher Canvas-Auswahlrahmen über zwei Texte |
+| F073 | Bereichsauswahl | Test + Nativ | Shift-Bereich anhand realer Ebenenreihenfolge bestätigt |
 | F074 | Gesperrte Ebene | offen | — |
-| F075 | Auswahl aufheben | offen | — |
+| F075 | Auswahl aufheben | Test + Nativ | Ctrl auf einzige Auswahl führt zu leerer Engine-Auswahl |
 
 ### Ebenenschalter und Beziehungen
 
@@ -150,21 +150,21 @@ Quellbereiche: `TimelineSwitches,TimelineLayerRow`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F076 | Sichtbarkeit | Teilprüfung: Nativ | Sichtbarkeit ändern, Engine zurücklesen und Undo |
-| F077 | Audio | offen | — |
-| F078 | Solo | Teilprüfung: Nativ | Solo ändern, Engine zurücklesen und Undo |
-| F079 | Sperre | Teilprüfung: Test + Nativ | Sperre ändern/Undo; gesperrte Clip-Änderung blockiert |
-| F080 | Shy | Teilprüfung: Nativ | Shy ändern, Engine zurücklesen und Undo |
-| F081 | Qualität | Teilprüfung: Nativ | Qualität ändern, Engine zurücklesen und Undo |
-| F082 | Effekte | Teilprüfung: Nativ | Effektschalter ändern, Engine zurücklesen und Undo |
-| F083 | Frame Blend | Teilprüfung: Nativ | Frame Blend ändern, Engine zurücklesen und Undo |
-| F084 | Motion Blur | Teilprüfung: Nativ | Motion Blur ändern, Engine zurücklesen und Undo |
-| F085 | Adjustment | Teilprüfung: Nativ | Adjustment ändern, Engine zurücklesen und Undo |
-| F086 | 3D | Teilprüfung: Nativ | 3D ändern, Engine zurücklesen und Undo |
-| F087 | Parent | offen | — |
-| F088 | Ungültige Parent-Beziehung | offen | — |
-| F089 | Blend-Modus | offen | — |
-| F090 | Alt-Isolation | offen | — |
+| F076 | Sichtbarkeit | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F077 | Audio | Test + Nativ | Importiertes WAV: Audiowert toggeln und Undo, Textaudio deaktiviert. Kein Nachweis hörbarer Audioausgabe aus der stillen Fixture |
+| F078 | Solo | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F079 | Sperre | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F080 | Shy | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F081 | Qualität | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F082 | Effekte | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F083 | Frame Blend | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F084 | Motion Blur | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F085 | Adjustment | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F086 | 3D | Test + Nativ | Runde 34: tatsächlichen Schalterwert ändern und genau ein Undo; gesperrte Bearbeitung und ausgewählte Gruppen zusätzlich in UI-Tests |
+| F087 | Parent | Test + Nativ | Parent über Dropdown setzen/entfernen und beide einzeln rückgängig |
+| F088 | Ungültige Parent-Beziehung | Test + Nativ | Nachfahren fehlen im Dropdown; kaputte/zyklische und 20.000 tiefe Ketten im Helper-Test abgewiesen |
+| F089 | Blend-Modus | Test + Nativ | Alle acht sichtbaren Blend-Modi über Dropdown, Enginewert und je Undo |
+| F090 | Alt-Isolation | Test + Nativ | Alt-Solo isoliert Title, unselektierte Ebenen bleiben unverändert; Mehrfachsichtbarkeit separat bestätigt |
 
 ### Timeline und Zeit
 
@@ -172,19 +172,19 @@ Quellbereiche: `timeline`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F091 | Ebenenansicht | offen | — |
-| F092 | Spuransicht | offen | — |
-| F093 | Ebenensuche | offen | — |
-| F094 | Keine Treffer | offen | — |
-| F095 | Zoomgrenzen | offen | — |
+| F091 | Ebenenansicht | Test + Nativ | Ebenenansicht mit vier echten Ebenen, Filtern, Beziehungen und Schaltern |
+| F092 | Spuransicht | Test + Nativ | Ebenen/Spuren mehrfach wechseln; Inhalte und lokalen Zoom erhalten |
+| F093 | Ebenensuche | Test + Nativ | Unicode, Whitespace und Groß-/Kleinschreibung; Inhalt unverändert |
+| F094 | Keine Treffer | Test + Nativ | Keine passenden Ebenen; separater korrekter Shy-Leerzustand und Rückkehr |
+| F095 | Zoomgrenzen | Test + Nativ | Timeline-Zoom 1 bis 8, Buttons an Grenzen deaktiviert |
 | F096 | Zoom nach Reiterwechsel | Nativ | ux-qa: Zoom bleibt 2 |
-| F097 | Timecode | offen | — |
-| F098 | Frame vor/zurück | offen | — |
-| F099 | Anfang/Ende | offen | — |
-| F100 | Scrub schnell | offen | — |
-| F101 | Scrub abbrechen | offen | — |
-| F102 | Drag außerhalb | offen | — |
-| F103 | Arbeitsbereich Anfang/Ende | offen | — |
+| F097 | Timecode | Test + Nativ | 1,5 s bei 30 fps → 00:00:01:15; NTSC/Subframe zusätzlich reine Zeitcode-Tests |
+| F098 | Frame vor/zurück | Test + Nativ | Vorher/Nachher an beiden Kompositionsgrenzen bleibt auf gültigem Frame |
+| F099 | Anfang/Ende | Test + Nativ | Erster Frame 0, letzter Frame 5−1/30 s |
+| F100 | Scrub schnell | Test | Burst-Coalescing, neuestes Ziel, begrenzter Cache und framegenaue Quantisierung im Scrub-Hook |
+| F101 | Scrub abbrechen | Test | Escape/Pointercancel ohne Commit, verspätetes Release ignoriert, Unmount räumt auf |
+| F102 | Drag außerhalb | Test + Nativ | Runde 35: Capture über rechte Timelinegrenze bis Inspector; gültige Ein-Frame-Grenze erhalten |
+| F103 | Arbeitsbereich Anfang/Ende | Test + Nativ | Anfang 1,5 s; Ende am Frame 3 s setzt exklusiven Rand auf 3+1/30 s; beide Undo |
 | F104 | Sehr kurze Komposition | offen | — |
 
 ### Trimmen und Schneiden
@@ -193,17 +193,17 @@ Quellbereiche: `use-layer-bar,use-timeline-cut`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F105 | Verschieben | offen | — |
-| F106 | Trim In | Teilprüfung: Test + Nativ | Runde 10: per Tastatur um ein Frame trimmen und Undo; weitere Pointer-Fälle offen |
-| F107 | Trim Out | Teilprüfung: Test + Nativ | Runde 10: per Tastatur um ein Frame trimmen und Undo; weitere Pointer-Fälle offen |
-| F108 | Ein-Frame-Grenze | offen | — |
+| F105 | Verschieben | Test + Nativ | Echter Clip-Pointerdrag: [0;4,133333] → [0,433333;4,566667] s, Undo; fremde Pointer und Pen-Up zusätzlich Test |
+| F106 | Trim In | Test + Nativ | Keyboard und tatsächlicher In-Griff; Kompositionsrand und Ein-Frame-Mindestlänge bestätigt |
+| F107 | Trim Out | Test + Nativ | Tatsächlicher Out-Griff von 5 auf 4,133333 s, ein Undo; Ein-Frame-Startclip rechts auf 0,9 s erweitern |
+| F108 | Ein-Frame-Grenze | Test + Nativ | Genau ein Frame nach Ziehen über Endgrenze; getrennte Griffe an beiden Rändern hit-testbar und wieder erweiterbar |
 | F109 | Gesperrter Clip | Test | Gesperrten Clip weder speichern noch auf andere Spur verschieben |
-| F110 | Tastaturverschieben | offen | — |
+| F110 | Tastaturverschieben | Test + Nativ | Pfeil rechts ein Frame, Shift zehn Frames, Undo und Redo der tatsächlichen Clipzeiten |
 | F111 | Schnittmodus | Test + Nativ | Runde 8/10: C aktivieren, V/Escape beenden, nach Schnitt aktiv bleiben |
 | F112 | Schnitt am Rand | Test + Nativ | Schnitt direkt auf 0/5 s ohne Mutation; ungültige Geometrie abgelehnt |
 | F113 | Wiederholte Schnitte | Test + Nativ | Runde 10: zwei Schnitte an 2/3 s, Zeit und Spurzuordnung erhalten |
 | F114 | Fehlgeschlagener Schnitt | Teilprüfung: Test | Engine false/reject mit Rückmeldung und A/B/A-Kontextisolation |
-| F115 | Pending-Drag | offen | — |
+| F115 | Pending-Drag | Test | Clip bleibt während noch offenem Engineversprechen an seiner Vorschauposition |
 | F116 | Undo/Redo nach Schnitt | Teilprüfung: Test + Nativ | Je ein Undo für zwei Schnitte; native Redo-Prüfung noch offen |
 
 ### Viewer
@@ -212,23 +212,23 @@ Quellbereiche: `viewer`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F117 | Einpassen | offen | — |
-| F118 | Zoom min/max | offen | — |
-| F119 | Pan | offen | — |
-| F120 | Raster | offen | — |
-| F121 | Snapping | offen | — |
-| F122 | Auswahlrahmen | offen | — |
-| F123 | Verschieben | offen | — |
-| F124 | Skalieren | offen | — |
-| F125 | Drehen | offen | — |
-| F126 | Shift-Einschränkung | offen | — |
-| F127 | Alt | offen | — |
-| F128 | Escape | offen | — |
-| F129 | Text erstellen/bearbeiten | offen | — |
-| F130 | Form erstellen | offen | — |
-| F131 | Kein Frame | offen | — |
-| F132 | Renderfehler | offen | — |
-| F133 | Kompositionswechsel | offen | — |
+| F117 | Einpassen | Test + Nativ | Hand-Pan um 40×25 Bildschirmpixel, Einpassen stellt ursprüngliche Stagegrenzen wieder her |
+| F118 | Zoom min/max | Test | Zoom begrenzt auf 0,02 bis 8; Größenänderung, Verkleinern/Vergrößern und Fit im Canvas-Test |
+| F119 | Pan | Test + Nativ | Tatsächliche Hand-Mausgeste; keine Projekttransformation verändert |
+| F120 | Raster | Test + Nativ | Raster toggeln, bei Save erhalten und Projektwechsel zurücksetzen |
+| F121 | Snapping | Test | Kanten/Mitten und Bildschirmtoleranz in reiner Geometrie; Alt setzt Snapping aus. Native Gesten mit bewusst deaktiviertem Snapping |
+| F122 | Auswahlrahmen | Test + Nativ | Canvas-Marquee wählt Title und Second Ü, Third bleibt unselektiert |
+| F123 | Verschieben | Test + Nativ | Echte Mausgeste: [160,180] → [190,1914867;200,4522974]; ein Undo stellt exakt den Ausgangswert her |
+| F124 | Skalieren | Test + Nativ | Echte Griffgeste → [148,9344546;126,9860010;100] Prozent; ein Undo zurück auf [100,100,100]; Shift separat Test |
+| F125 | Drehen | Test + Nativ | Echter Drehgriff → 46,036393°; ein Undo zurück auf 0° |
+| F126 | Shift-Einschränkung | Test | Shift begrenzt Bewegung, hält Seitenverhältnis und zeichnet Quadrat in Geometrie-/Canvas-Tests |
+| F127 | Alt | Test | Alt-Auswahl durch Ebenen und deaktiviertes Snapping; kein pauschaler nativer Nachweis aller Modifikatoren |
+| F128 | Escape | Test + Nativ | Canvas-Textentwurf per Escape unverändert verwerfen; laufende Drag-Geste im Canvas-Test |
+| F129 | Text erstellen/bearbeiten | Test + Nativ | Mehrzeiliges Unicode im Canvas-Editor per echtem Cmd+Enter speichern, Engine-/Pixelvergleich und Undo; leere Eingabe gesperrt, Escape verwirft |
+| F130 | Form erstellen | Test + Nativ | Rechteck und Ellipse per tatsächlicher Mausgeste erzeugt, korrekte Bounds/Füllung und je Undo |
+| F131 | Kein Frame | Test | Kein Frame und rohe/PNG-Bilder im CompositionViewer/Frame-Test; keine simulierte erfolgreiche Browservorschau |
+| F132 | Renderfehler | Teilprüfung: Test | Temporäre Vorschaufehler, späte Antworten und Retry im Canvas-Preview-Hook; native erzwungene Bildfehler offen |
+| F133 | Kompositionswechsel | Test + Nativ | Neues Projekt trotz gleicher Kompositions-ID verwirft alten Canvaszustand; normale Wechsel im Hook/Canvas-Test |
 
 ### Tracking
 
@@ -905,3 +905,33 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Zu lange Komposition (2001 s × 10 fps) erzeugt bewusst den begrenzten Vorbereitungsfehler. Über das tatsächliche Formular auf 0,6 s verkürzen; veraltete Meldung verschwindet und neuer Start/Stopp gelingt. Der Harness wartet auf React-Commit und das Entfernen der Meldung; ein erster Gegenlauf prüfte das Entfernen zu früh und wird nicht als bestanden gezählt.
 - **75 Bereichstests in elf Dateien**, Typecheck erfolgreich. Cache nach Save ausdrücklich ergänzt; Fehlerbereinigung nach Quellrevision vor der Korrektur rot. Bestehende Bereichstests prüfen Hintergrundereignisse, Displayverzögerungen, Paket-/Referenzfehler, Speicherauslagerung, Cancellation, Fehlererholung und Ressourcenfreigabe. Kein reales Windows-/Linux-Hintergrundverhalten daraus abgeleitet.
 - [Vorschauoptionen bei 1100×760](screenshots/round33-playback-options-compact.png) und [erholte Vorschau](screenshots/round33-playback-recovered.png) betrachtet: Popup passt, kein alter Fehler, Controls erreichbar. Große Schrift ist die bewusst kleine 128×72-Fixture mit 60-px-Text. Alle fünf vollständigen Shortcut-Präferenzen und ursprüngliche aktuelle Auswahl sowie Verlauf vor Halt wiederhergestellt; eigene Instanz beendet.
+
+
+## Prüfrunde 34 — Timeline-Auswahl, Filter und Beziehungen
+
+- UX-014: „Schalter / Modi“ ist zweimal gleichzeitig sichtbar (Icon oben und Button im Footer). Einen Einstieg behalten.
+- UX-015: Sind alle Ebenen durch den Shy-Filter verborgen, behauptet die Timeline „Noch keine Ebenen“, obwohl welche existieren. Den aktiven Filter als Ursache nennen.
+- UX-016: Parent-Dropdown bietet Nachfahren an und ermöglicht damit die Auswahl zyklischer Beziehungen, die erst die Engine abweist. Ungültige Nachfahren gar nicht anbieten; „Keine“ und gültige Eltern beibehalten.
+- Zu prüfen: Einzel-/Mehrfach-/Bereichsauswahl, alle Schalter/Modi, Parent und Entfernung, Zoom, Zeitnavigation, Trimmen/Schnitt/Undo-Redo sowie tatsächliche Pointergesten.
+
+- UX-014/015/016 in `39d40e9` korrigiert. Alle drei neuen UI-Regressionen vorher rot; danach **64 Timeline-Tests in 18 Dateien** erfolgreich. Typecheck, anschließend **763 Gesamttests in 162 Dateien** erfolgreich.
+- **28 native Abläufe erfolgreich**: Auswahl, Unicode-/Leersuche, elf Textschalter, echter WAV-Audioschalter, Mehrfachsichtbarkeit/Alt-Solo, Shy-Leerzustand, Parent setzen/entfernen/ungültige Optionen ausschließen, acht Füllmethoden, Zoom-/Tabgrenzen, Zeitnavigation und Keyboard-Clipbewegung samt Undo/Redo.
+- Arbeitsbereichs-Ende enthält den angeklickten Frame. Der erste Harness erwartete fälschlich einen exklusiven Rand genau am CTI; auf CTI plus eine Frame-Dauer korrigiert. Kein Produktbug daraus abgeleitet.
+- Tatsächliche Mausgesten zusätzlich: Verschieben, Skalieren und Drehen mit nachgelesenen Enginewerten und einzelnem Undo; Hand-Pan/Einpassen, Marquee über zwei von drei Texten sowie Rechteck/Ellipse erzeugen und rückgängig. Text im Canvas per echtem Unicode-Input und Cmd+Enter speichern; leeren Text blockieren und mit Escape verwerfen.
+- [Timeline](screenshots/round34-timeline.png), [1100×760](screenshots/round34-timeline-compact.png), [Verschieben](screenshots/round34-viewer-moved.png), [Drehen](screenshots/round34-viewer-rotated.png) und [Ellipse](screenshots/round34-ellipse.png) betrachtet. Footer ohne doppelte Modi-Aktion; Controls passen. Eigene Instanz nach Wiederherstellung beendet.
+
+## Prüfrunde 35 — Unabhängige Viewerpixel und native Pointer-Randfälle
+
+- Verdächtige Aufnahmen nach einem fehlgeschlagenen nativen AX-Select auf dem benutzerdefinierten Werkzeugmenü: Texte scheinen zu fehlen, Framewechsel stellt Darstellung wieder her. Nicht vorschnell als Produktbug gezählt.
+- Neuer QA-Pixelvergleich liest tatsächliche Canvaspixel **vor** der Referenzabfrage und vergleicht sie bytegenau mit nativem PNG; zusätzlich Ink pro Textebene. Nach realer Rechteckerstellung und Undo, wiederholten Transformationen/Undo sowie nach erneutem AX-Select-Timeout: alle drei Texte vorhanden und Canvas/PNG exakt gleich. Damit kein bestätigter Daten-/Rendererfehler. Auch einzelne spätere Aufnahmen ohne AX-Select weichen von korrekten Canvas-/PNG-Pixeln ab; der Bildschirm-Capture-Prüfweg bleibt insoweit eingeschränkt, eine eindeutige Ursache ist nicht nachgewiesen. Werkzeugmenü mit echten Pointerklicks bedienen.
+- Canvas-Unicode nach Commit ebenfalls pixelidentisch zum PNG, korrekter Engine-Text; Undo und Escape stellen die Ausgangsdaten wieder her.
+- Native Trim-Gesten werden noch untersucht; ein als geliefert gemeldeter CLI-Drag allein ist kein fachlicher Erfolgsnachweis.
+
+- BUG-057 (P2): Am Kompositionsende liegt die Mitte des Trimgriffs außerhalb des scrollbaren Zeitbereichs. Echte Mausgeste in der Griffmitte trifft die Arbeitsfläche; nur wenige Pixel daneben trifft sie den Griff. Native `elementFromPoint`-Regression bestätigt den abgeschnittenen Griff vor der Korrektur. Hitflächen nach innen begrenzen und für Ein-Frame-Clips trennen; Gegenprüfung läuft.
+
+- BUG-057 in `71cc39a` korrigiert. **29 vollständige native Prüfungen erfolgreich**, einschließlich aller acht Griffmittelpunkte; zusätzlich Ein-Frame-Fixtures am Kompositionsanfang und -ende jeweils erfolgreich. CSS-Hitflächen bleiben getrennt und innerhalb der Zeitfläche.
+- Echte Pointer-Gegenprüfung: Out von 5 auf 4,133333 s; Clip um 13 Frames auf [0,433333; 4,566667] s verschieben; jeweils ein Undo zurück. In über den Kompositionsrand ziehen begrenzt auf [4,966667;5] s, genau ein Frame. Ein-Frame-Clip am Ende links auf 4,1 s erweitern, am Anfang rechts auf 0,9 s erweitern. Native Accessibility-Werte bzw. Enginewerte nach dem Commit bestätigen die Wirkung.
+- **82 Bereichstests in 19 Dateien** und Typecheck erfolgreich. Zwei zusätzliche Canvasfälle prüfen Snapping zur Mitte und dessen zeitweiliges Aussetzen mit Alt; vorher bereits funktionierendes Verhalten, kein zusätzlicher Bug behauptet. Letzte Gesamtsuite vor diesen zwei Fällen: 763 Tests/162 Dateien, nicht als neuer Gesamtstand ausgegeben.
+- Einige vorherige CLI-Gesten meldeten Lieferung, ohne bereits eine bestätigte Engineänderung zu liefern. Nur obige nachgelesene Ergebnisse werden gezählt. Native Pointer-Diagnose vorübergehend ergänzt und danach entfernt; die dauerhafte Regression prüft den tatsächlichen Browser-Hit-Test. Der erste vollständige Gegenlauf traf außerdem einen zu früh geschlossenen Dropdown-Fokus; Harness wartet jetzt auf dessen tatsächliche Fokusrückgabe.
+- [Ein-Frame-Trim](screenshots/round35-single-frame-trim.png), [am Ende erweitert](screenshots/round35-single-frame-expanded.png) und [am Anfang erweitert](screenshots/round35-single-frame-start-expanded.png) betrachtet. Texte außerhalb ihrer Clipzeit sind in diesen Fixtures bewusst unsichtbar. [Kompakte native Ergebnisse](round35-native-results.json) enthalten Pixelvergleiche, bestandene Abläufe und konkrete Pointerzeiten.
+- Präferenzen/Verlauf vor jedem Halt wiederhergestellt; sämtliche eigenen Instanzen beendet.

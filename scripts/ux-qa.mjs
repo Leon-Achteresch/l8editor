@@ -1,6 +1,8 @@
 // Disposable engine session: run with the preview-benchmark example, never a user's project.
 import { createElement } from "react";
 import { runPlaybackQa } from "./qa/playback.mjs";
+import { runWorkspaceQa } from "./qa/workspace.mjs";
+import { viewerPixelReport } from "./qa/viewer-pixels.mjs";
 import { createRoot } from "react-dom/client";
 import { NativeShellProvider } from "../src/features/desktop/native-shell-provider";
 import { DesktopProvider } from "../src/features/desktop/desktop-provider";
@@ -51,7 +53,7 @@ window.addEventListener("keydown", (event) => {
   if (!event.ctrlKey || !event.altKey || !event.shiftKey || !["F9", "F10"].includes(event.key)) return;
   event.preventDefault(); event.stopImmediatePropagation();
   if (event.key === "F10") { void getCurrentWindow().close(); return; }
-  void engineCall("l8.snapshot").then((snapshot) => invoke("benchmark_progress", { result: { manualState: { comp: snapshot.comp?.id, layers: snapshot.comp?.layers.map((layer) => ({ id: layer.id, name: layer.name, in: layer.in, out: layer.out })), dirty: snapshot.project.dirty, path: snapshot.project.path } } }));
+  void engineCall("l8.snapshot").then(async (snapshot) => invoke("benchmark_progress", { result: { manualState: { comp: snapshot.comp?.id,time:snapshot.project.time, layers: snapshot.comp?.layers.map((layer) => ({ id: layer.id, name: layer.name, in: layer.in, out: layer.out })), dirty: snapshot.project.dirty, path: snapshot.project.path, viewer:snapshot.viewer,selected:snapshot.project.selectedLayers,tool:document.querySelector('.canvas-viewport')?.dataset.tool,stage:document.querySelector('.canvas-stage')?.getBoundingClientRect().toJSON(),pixels:await viewerPixelReport(snapshot,engineCall) } } }));
 }, true);
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 function nextUiCheck() {
@@ -200,6 +202,20 @@ try {
     assert((await engineCall("l8.snapshot")).comp.id === first.comp.id, "Project fixture must reuse composition IDs");
     await engineCall("file.open", { path:`${folder}/Context A.ecproj` });
   }
+  if (new URLSearchParams(location.search).get("scope") === "workspace") {
+    const folder = new URLSearchParams(location.search).get("folder");
+    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned workspace folder required");
+    await engineCall("layer.setTransform", {prop:"position",value:[160,180,0]});
+    await engineCall("layer.newText", {text:"Second Ü",size:30,position:[320,180]});
+    await engineCall("layer.newText", {text:"Third",size:30,position:[480,180]});
+    await engineCall("file.import", {paths:[`${folder}/exports/QA_Audio_wav.wav`],addToComp:true});
+    if (new URLSearchParams(location.search).has("hitOnly")) {
+      const title=(await engineCall("l8.snapshot")).comp.layers.find((layer)=>layer.name==="Title").id;
+      const end=new URLSearchParams(location.search).get("edge")==="end";
+      await engineCall("layer.timing",{layers:[title],in:end?5-1/30:0,out:end?5:1/30});
+    }
+    await engineCall("file.save", {path:`${folder}/Workspace.ecproj`});
+  }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   if (new URLSearchParams(location.search).get("scope") === "playback") {
     originalPlaybackPresets = await Promise.all(["spacebar","shiftSpacebar","numpad0","shiftNumpad0","altNumpad0"].map((shortcut) => engineCall("playback.settings.get", {shortcut})));
@@ -344,6 +360,13 @@ try {
       await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
     }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "workspace") {
+    await runWorkspaceQa({ engineCall,button,click,input,ready,until,nextUiCheck,record,hitOnly:new URLSearchParams(location.search).has("hitOnly") });
+    await restorePreview();
+    const snapshot = await engineCall("l8.snapshot");
+    await invoke("benchmark_progress", {result:{ workspaceReady:true,checks:results,viewer:snapshot.viewer,stage:document.querySelector('.canvas-stage').getBoundingClientRect().toJSON() }});
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "playback") {

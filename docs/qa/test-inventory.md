@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 161 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 162 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -124,6 +124,7 @@ Stand: 3. November 2026. 161 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/timeline/hooks/use-timeline-cut-tool.test.tsx`
 - `src/editor/timeline/lib/cut-batch.test.ts`
 - `src/editor/timeline/lib/cut-time.test.ts`
+- `src/editor/timeline/lib/layer-parent-options.test.ts`
 - `src/editor/timeline/lib/render-queue.test.ts`
 - `src/editor/timeline/lib/scrub-time.test.ts`
 - `src/editor/timeline/lib/timeline-scale.test.ts`
