@@ -80,6 +80,7 @@ fn update_frame(
     // Even a failed command may have changed state. Return its original error
     // alongside the current snapshot instead of leaving the frontend stale.
     let mut result = read(backend, json!({"bindings": bindings}))?;
+    result["commandSucceeded"] = json!(error.is_none());
     if let Some(error) = &error {
         result["error"] = json!(error);
     }
@@ -227,6 +228,27 @@ mod tests {
         let closed = run(&mut backend, "comp.close", json!({}), true, Value::Null);
         assert!(closed["snapshot"]["comp"].is_null());
         assert!(closed.get("frame").is_none());
+    }
+
+    #[test]
+    fn distinguishes_command_success_from_a_failed_preview() {
+        let mut backend = Backend::headless(l8engine_host::session());
+        let created = update_frame(
+            &mut backend,
+            json!({"command":"comp.new","params":{"width":64,"height":36},"render":true,"bindings":false}),
+            |_, _| Err("QA preview failed".into()),
+        ).unwrap();
+        assert_eq!(created["commandSucceeded"], json!(true));
+        assert_eq!(created["error"], json!("QA preview failed"));
+        assert!(created["snapshot"]["comp"].is_object());
+        let failed = update_frame(
+            &mut backend,
+            json!({"command":"not.a.command","params":{},"render":true,"bindings":false}),
+            |_, _| Err("QA preview failed".into()),
+        )
+        .unwrap();
+        assert_eq!(failed["commandSucceeded"], json!(false));
+        assert_ne!(failed["error"], json!("QA preview failed"));
     }
 
     #[test]

@@ -1,0 +1,56 @@
+import { QueryClient } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it, vi } from "vitest";
+import { AppProviders } from "@/providers/app-providers";
+import { AppShell } from "@/features/shell/app-shell";
+import { Editor } from "./editor";
+import type { Snapshot } from "./types/editor";
+
+const snapshot: Snapshot = {
+  project: { path: "/first.ecproj", dirty: false, time: 0, selectedLayers: [], items: [{ id: 1, name: "Intro", type: "Composition" }] },
+  comp: { id: 1, name: "Intro", width: 640, height: 360, duration: 5, frameRate: 30, layers: [] },
+  viewer: [], layer: null,
+};
+const state = { snapshot, projectGeneration: 0, commands: [], bindings: [], frame: null, busy: false,
+  error: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true) };
+vi.mock("./hooks/use-editor", () => ({ useEditor: () => state }));
+beforeEach(() => { state.snapshot = snapshot; state.projectGeneration = 0; });
+
+function setup() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const content = () => <AppProviders queryClient={client}><AppShell><Editor /></AppShell></AppProviders>;
+  const view = render(content());
+  return { user: userEvent.setup(), rerender: () => view.rerender(content()) };
+}
+
+it("clears project-local search, canvas and export drafts when a replacement reuses composition IDs", async () => {
+  const { user, rerender } = setup();
+  await user.type(screen.getByRole("searchbox", { name: "Projekt durchsuchen" }), "old search");
+  await user.click(screen.getByRole("button", { name: "Raster" }));
+  await user.click(screen.getByRole("button", { name: "Export" }));
+  await user.clear(screen.getByRole("textbox", { name: "Export Dateiname" }));
+  await user.type(screen.getByRole("textbox", { name: "Export Dateiname" }), "Old output");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  state.snapshot = { ...snapshot, project: { ...snapshot.project, path: "/second.ecproj" } };
+  state.projectGeneration += 1;
+  rerender();
+  expect(screen.getByRole("searchbox", { name: "Projekt durchsuchen" })).toHaveProperty("value", "");
+  expect(screen.getByRole("button", { name: "Raster" }).getAttribute("aria-pressed")).toBe("false");
+  await user.click(screen.getByRole("button", { name: "Export" }));
+  expect(screen.getByRole("textbox", { name: "Export Dateiname" })).toHaveProperty("value", "Intro");
+});
+
+it("keeps local controls when saving the same project under another name", async () => {
+  const { user, rerender } = setup();
+  const search = screen.getByRole("searchbox", { name: "Projekt durchsuchen" });
+  await user.type(search, "Intro");
+  await user.click(screen.getByRole("button", { name: "Raster" }));
+  state.snapshot = { ...snapshot, project: { ...snapshot.project, path: "/saved-as.ecproj" } };
+  rerender();
+  expect(screen.getByRole("searchbox", { name: "Projekt durchsuchen" })).toBe(search);
+  expect(search).toHaveProperty("value", "Intro");
+  expect(screen.getByRole("button", { name: "Raster" }).getAttribute("aria-pressed")).toBe("true");
+  expect(within(screen.getByRole("complementary", { name: "Projekt und Medien" })).getByRole("button", { name: /Intro/ })).toBeTruthy();
+});

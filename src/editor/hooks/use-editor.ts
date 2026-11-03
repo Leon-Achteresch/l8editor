@@ -13,6 +13,8 @@ import type { EditorFrame, EditorPixels } from "../types/frame";
 import { createEditorCommandQueue } from "../lib/editor-command-queue";
 import { updateEditor } from "../lib/editor-update";
 
+const PROJECT_REPLACEMENT_COMMANDS = new Set(["file.open", "file.openDemoProject", "file.newProject", "file.revert"]);
+
 export function useEditor() {
   const visible = useEditorVisible();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -22,6 +24,7 @@ export function useEditor() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
+  const [projectGeneration, setProjectGeneration] = useState(0);
   const currentSnapshot = useRef<Snapshot | null>(null);
   const frameCurrent = useRef(false);
   const bindingsLoaded = useRef(false);
@@ -75,7 +78,7 @@ export function useEditor() {
       // native work can overlap that commit. Only file dialogs need this await.
       const resolved = isTauri() && isFileDialogCommand(command) ? await resolveFileCommand(command, params, currentSnapshot.current?.project.path) : params;
       if (!resolved) return false;
-      if (isTauri() && ["file.open", "file.openDemoProject", "file.newProject", "file.revert"].includes(command) && !await protectUnsavedProject("Projekt wechseln", true)) return false;
+      if (isTauri() && PROJECT_REPLACEMENT_COMMANDS.has(command) && !await protectUnsavedProject("Projekt wechseln", true)) return false;
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
       const previous = currentSnapshot.current;
       const update = await updateEditor({
@@ -86,7 +89,12 @@ export function useEditor() {
         previous: { comp: previous?.comp?.id ?? null, time: previous?.project.time ?? null },
       });
       if (!mounted.current) return false;
+      const projectReplaced = PROJECT_REPLACEMENT_COMMANDS.has(command) && (update.state.commandSucceeded ?? !update.state.error);
+      if (projectReplaced && !update.pixels && !update.state.frame && !update.state.raster?.reused) {
+        setFrame(null); frameCurrent.current = false; frameRevision.current = undefined;
+      }
       applyState(update.state, update.pixels);
+      if (projectReplaced) setProjectGeneration((generation) => generation + 1);
       if (!preservePreview && !command.startsWith("time.")) setPreviewRevision((revision) => revision + 1);
       return !update.state.error;
     } catch (cause) {
@@ -104,5 +112,5 @@ export function useEditor() {
     if (!connected || !visible) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });
   }, [execute, connected, visible]);
-  return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision };
+  return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision, projectGeneration };
 }

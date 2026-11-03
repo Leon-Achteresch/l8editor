@@ -66,3 +66,40 @@ it("replaces a dirty project only after explicit discard", async () => {
   expect(updateEditor).toHaveBeenCalledWith(expect.objectContaining({ command: "file.newProject" }));
   expect(engineCall).not.toHaveBeenCalledWith("file.save", expect.anything());
 });
+
+it.each(["file.open", "file.newProject", "file.openDemoProject", "file.revert"])("creates a fresh UI context after %s even when IDs and paths are unchanged", async (command) => {
+  const { result } = await setup();
+  expect(result.current).toMatchObject({ projectGeneration: 0 });
+  vi.mocked(message).mockResolvedValue("Verwerfen");
+  await act(async () => { expect(await result.current.execute(command, { path: "/other.ecproj" })).toBe(true); });
+  expect(result.current).toMatchObject({ projectGeneration: 1 });
+});
+
+it("retains the UI context after failed or cancelled project replacement", async () => {
+  const { result } = await setup();
+  vi.mocked(message).mockResolvedValue("Abbrechen");
+  await act(async () => { expect(await result.current.execute("file.open", { path: "/missing.ecproj" })).toBe(false); });
+  expect(result.current).toMatchObject({ projectGeneration: 0 });
+  vi.mocked(message).mockResolvedValue("Verwerfen");
+  vi.mocked(updateEditor).mockResolvedValue({ state: { snapshot, commands: [], error: "cannot read missing.ecproj" } });
+  await act(async () => { expect(await result.current.execute("file.open", { path: "/missing.ecproj" })).toBe(false); });
+  expect(result.current).toMatchObject({ projectGeneration: 0 });
+});
+
+it("keeps the UI context for edits, saves and save-as", async () => {
+  const { result } = await setup();
+  for (const command of ["file.save", "file.saveAs", "comp.new", "edit.undo"]) {
+    await act(async () => { expect(await result.current.execute(command, { path: "/saved.ecproj" })).toBe(true); });
+    expect(result.current).toMatchObject({ projectGeneration: 0 });
+  }
+});
+
+it("refreshes the project context and clears stale pixels when opening succeeded but preview rendering failed", async () => {
+  vi.mocked(updateEditor).mockResolvedValueOnce({ state: { snapshot, commands: [], frame: { src: "data:image/png;base64,b2xk", time: 0 } } });
+  const { result } = await setup();
+  expect(result.current.frame).toBe("data:image/png;base64,b2xk");
+  vi.mocked(message).mockResolvedValue("Verwerfen");
+  vi.mocked(updateEditor).mockResolvedValue({ state: { snapshot, commands: [], commandSucceeded: true, error: "Preview failed" } });
+  await act(async () => { expect(await result.current.execute("file.open", { path: "/other.ecproj" })).toBe(false); });
+  expect(result.current).toMatchObject({ projectGeneration: 1, frame: null, error: "Preview failed" });
+});

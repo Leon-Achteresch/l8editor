@@ -40,6 +40,7 @@ export function Editor() {
     frame,
     error,
     previewRevision,
+    projectGeneration,
     scrub,
     timelineBusy,
     request,
@@ -89,7 +90,7 @@ export function Editor() {
         onExport={openExport}
         execute={execute}
       />
-      {comp && <ExportDialog key={comp.id} open={exportOpen} onOpenChange={setExportOpen}
+      {comp && <ExportDialog key={`${projectGeneration}:${comp.id}`} open={exportOpen} onOpenChange={setExportOpen}
         engineError={error} project={snapshot?.project ?? null} comp={comp} busy={busy} execute={execute} />}
       <CommandPalette
         shortcut={visible ? "?" : ""}
@@ -127,7 +128,7 @@ export function Editor() {
           <EditorErrorNotice key="engine-error" error={error} />
         )}
       </AnimatePresence>
-      {!active ? <CompositionWelcome key="welcome" busy={busy} hasProject={Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty)} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key="workspace" initial={false} className="editor-workspace">
+      {!active ? <CompositionWelcome key="welcome" busy={busy} hasProject={Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty)} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace">
         <ProjectWorkspace
           project={snapshot?.project ?? null}
           active={active}
