@@ -5,6 +5,7 @@ import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
+import { runGradientQa } from "./qa/gradient.mjs";
 import { runAudioQa } from "./qa/audio.mjs";
 import { runJobsQa } from "./qa/jobs.mjs";
 import { runIntegrityQa } from "./qa/integrity.mjs";
@@ -190,6 +191,11 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "layout") {
     for(const [part,value] of [["columns","{broken"],["rows",'{"editor-layout-stage":-30,"editor-layout-timeline":130}'],["stage",'{"editor-layout-project":"wide"}']]) localStorage.setItem(`react-resizable-panels:l8-editor-layout-${part}`,value);
   }
+  if (new URLSearchParams(location.search).get("scope") === "gradient") {
+    await engineCall("layer.newShape",{name:"Gradient QA",kind:"rect",fill:false});
+    const added=await engineCall("layer.addShapeItem",{kind:"gfill",group:"contents/group"});
+    await engineCall("prop.set",{path:`${added.path}/colors`,value:{t:"Gradient",v:{colors:[[0,[1,0,0,.4]],[1,[0,0,1,1]]],opacities:[[0,.8],[1,1]]}}});
+  }
   if (new URLSearchParams(location.search).get("scope") === "properties") {
     for(const [time,value] of [[0,100],[1,60],[2,20]]) await engineCall("prop.addKey",{path:"transform/opacity",time,value,timeBase:"comp"});
     await engineCall("layer.newLight",{name:"QA Light",kind:"Point"});
@@ -367,6 +373,12 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "gradient") {
+    await runGradientQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{gradientReady:true,checks:results}});
+    await new Promise(()=>{});
+  }
   if (new URLSearchParams(location.search).get("scope") === "audio") {
     await runAudioQa({engineCall,button,click,ready,until,record,report:async result=>invoke("benchmark_progress",{result})});
     await restorePreview();

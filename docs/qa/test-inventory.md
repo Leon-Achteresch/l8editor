@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 168 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 169 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -78,6 +78,7 @@ Stand: 3. November 2026. 168 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/hooks/use-property-draft.test.ts`
 - `src/editor/hooks/use-scrub-preview.test.ts`
 - `src/editor/hooks/use-timeline-tracks.test.ts`
+- `src/editor/inspector/GradientInput.test.tsx`
 - `src/editor/inspector/TextDocumentInput.test.tsx`
 - `src/editor/layout/EditorLayout.test.tsx`
 - `src/editor/layout/lib/editor-layout-storage.test.ts`
