@@ -367,7 +367,7 @@ Quellbereiche: `export,RenderQueue`.
 | F220 | Wiederholen | Test + Nativ | Runde 41: echter fehlgeschlagener Export, Ausgabe korrigieren, Zeilenmenü-Retry; H.264-Datei unabhängig per ffprobe bestätigt |
 | F221 | Fehler | Test + Nativ + Visuell | Ungültiger Zielordner, abgelehnter Stopp, Quellschutz; verständliche Meldung mit optionalen technischen Details im Exportfooter |
 | F222 | Renderliste leer | Test + Nativ + Visuell | Runde 41: Leerzustand, Rendern deaktiviert, Whitespace-Ziel blockiert; Entfernen stellt Leerzustand wieder her |
-| F223 | Projektwechsel während Export | offen | — |
+| F223 | Projektwechsel während Export | Test + Nativ | Runde 46: real laufender Export über UI-Befehl Neues Projekt beendet; Worker/Queue/alte Ergebnisse gelangen nicht in den neuen Kontext |
 
 ### Addons / Text Match Cut
 
@@ -1060,3 +1060,14 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - BUG-071 korrigiert. Eine Tastatur-Regression vorher rot; Save/Save As/Find teilen die explizite Input-Ausnahme, modale Oberfläche bleibt vorrangig. Direktes Fokussieren eines nativen Suchfelds nimmt es nicht mehr aus der Tab-Reihenfolge. **28 Tests in drei Dateien** und Typecheck erfolgreich.
 - **Fünf native Abläufe erfolgreich**: unbekannter Befehl und Effekt ohne Änderung des Projekts/Propertybaums/der Auswahl, Cmd+F aus Kompositions-/Propertyfeld mit unverändertem Wert und Tab-Index, deaktiviertes Tracking ohne Videoquelle sowie bestehender Key beim Presetversuch erhalten. Nach Undo gelingt Anwenden und genau ein weiterer Undo entfernt das Preset.
 - Zusätzlich echte native Tastatur: im Kompositionsnamen klicken, Cmd+F → tatsächlicher Fokus im Projekt-Suchfeld. Frische CUA-Aufnahme betrachtet: Fokusrahmen passt, Nachbarcontrols bleiben erreichbar. Kein separat gespeichertes Screenshotartefakt behauptet. Präferenzen/Verlauf restauriert; eigene QA-App beendet.
+
+## Prüfrunde 46 — Laufender Export und Projektwechsel
+
+- Tatsächlich laufenden nativen Export aus der Renderliste stoppen; gesperrte Änderungen und anschließende Wiederbenutzbarkeit prüfen. Danach neues Projekt während Hintergrundexport: Worker muss enden, alte Queue/Resultate dürfen nicht im neuen Projekt landen. Alle Ziele liegen ausschließlich im eigenen temporären QA-Ordner.
+
+- BUG-072 (P3, nativ): Nach tatsächlichem Stoppen zeigt die Renderliste „User Stopped“ statt „Gestoppt“. Die Engine liefert einen lesbaren Statusnamen mit Leerzeichen, der Frontend-Parser erwartet den Enum-Namen ohne Leerzeichen. Fachlogik auf den stabilen Statuswert stützen und alle tatsächlichen Statuslabels übersetzen. Der erste Stop-Harness erwartete ebenfalls den falschen Labelwert; tatsächlicher Stop ist deshalb nicht als fertig gerenderter Job zu bewerten.
+
+- BUG-072 korrigiert. Zwei Statuslabel-Regressionen vorher rot; danach **zehn Renderlisten-Tests in zwei Dateien** und Typecheck erfolgreich. Stabilen Enum-Status bevorzugen, tatsächliche Labels mit Leerzeichen auch ohne optionalen Enum übersetzen.
+- **Zwei native Abläufe erfolgreich**: echte 512×288-/60-fps-/120-s-Komposition im Hintergrund rendern, im laufenden Zustand Änderungen gesperrt; Stop ergibt `UserStopped`, danach Entfernen/Leerzustand möglich. Zweiter laufender Export über tatsächlich bedienten Befehl „Neues Projekt“ abgelöst: neuer leerer Hauptkompositionskontext, kein alter Pfad/Queue/Job; vier weitere Abfragen ohne alte Ergebnisse.
+- Eigene laufende Projektdatei vor dem Wechsel gespeichert, sodass dieser Gegenlauf keinen Dirty-Abbruchdialog verlangt. Schutzdialoge sind separat in Runden 36/40/43 geprüft. Nur die eigenen temporären Exportziele verwendet.
+- Aktuellen Status „Gestoppt“ und freigegebene Felder/Aktionen in frischer CUA-Aufnahme betrachtet. Ein Rendern-Button bleibt bei ausschließlich gestopptem Eintrag bewusst deaktiviert; Retry liegt im Zeilenmenü. Kein separat gespeichertes Bildartefakt behauptet. Präferenzen/Verlauf restauriert, eigene QA-Instanzen beendet.

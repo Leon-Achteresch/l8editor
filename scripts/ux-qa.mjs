@@ -5,6 +5,7 @@ import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
+import { runJobsQa } from "./qa/jobs.mjs";
 import { runIntegrityQa } from "./qa/integrity.mjs";
 import { runContrastQa } from "./qa/contrast.mjs";
 import { runStartQa } from "./qa/start.mjs";
@@ -324,7 +325,7 @@ try {
   }
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
-  const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start"].includes(new URLSearchParams(location.search).get("scope"));
+  const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start", "jobs"].includes(new URLSearchParams(location.search).get("scope"));
   const routeScope = desktopScope || ["routes", "contrast", "integrity"].includes(new URLSearchParams(location.search).get("scope"));
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
@@ -344,6 +345,12 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "jobs") {
+    await runJobsQa({engineCall,button,click,input,ready,until,nextUiCheck,record,paletteCommand,report:async result=>invoke("benchmark_progress",{result})});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{jobsReady:true,checks:results}});
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "integrity") {
     await runIntegrityQa({engineCall,button,click,ready,until,nextUiCheck,record});
     await restorePreview();
