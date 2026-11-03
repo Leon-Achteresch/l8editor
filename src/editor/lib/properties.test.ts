@@ -31,3 +31,10 @@ it("decodes nested native property groups and supplies empty key lists", () => {
   expect(group.children).toHaveLength(1);
   expect(() => propertyGroupSchema.parse({ path: "", uid: 0, name: "Root", children: [{ invalid: true }] })).toThrow();
 });
+
+it("saves native plain Source Text literally, including quotes, line breaks and JSON-like text", () => {
+  const text: PropertyValue = { ...property, type: "text", value: "Title", keys: [] };
+  for (const value of ['Grüße 🌿\n"L8"', '{"text":"literal"}', "", "null", "100"]) {
+    expect(parsePropertyDraft(text, value)).toBe(value);
+  }
+});

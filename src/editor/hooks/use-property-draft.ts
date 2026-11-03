@@ -1,20 +1,20 @@
 import { useRef, useState } from "react";
-import { parsePropertyDraft, propertyToDraft } from "../lib/properties";
+import { parsePropertyDraft, propertyDraft } from "../lib/properties";
 import type { PropertyContext, PropertyValue } from "../types/properties";
 
 export function usePropertyDraft(property: PropertyValue, context: PropertyContext) {
   const saving = useRef(false);
   const [resetRevision, setResetRevision] = useState(0);
-  const [draft, setDraft] = useState(() => propertyToDraft(property.value));
+  const [draft, setDraft] = useState(() => propertyDraft(property));
   const [error, setError] = useState<string | null>(null);
-  const source = JSON.stringify([context.comp, context.layer, property.path, context.time, property.value]);
+  const source = JSON.stringify([context.comp, context.layer, property.path, context.time, property.value, property.document]);
   const currentSource = useRef(source);
   currentSource.current = source;
   const [draftSource, setDraftSource] = useState(source);
   // Synchronize engine edits and seeks without replacing the focused input.
   if (draftSource !== source) {
     setDraftSource(source);
-    setDraft(propertyToDraft(property.value));
+    setDraft(propertyDraft(property));
     setError(null);
   }
   async function save(addKey = false, nextDraft = draft) {
@@ -36,6 +36,6 @@ export function usePropertyDraft(property: PropertyValue, context: PropertyConte
       return false;
     } finally { saving.current = false; }
   }
-  const reset = () => { setDraft(propertyToDraft(property.value)); setError(null); setResetRevision((revision) => revision + 1); };
+  const reset = () => { setDraft(propertyDraft(property)); setError(null); setResetRevision((revision) => revision + 1); };
   return { draft, setDraft, error, save, reset, resetRevision };
 }

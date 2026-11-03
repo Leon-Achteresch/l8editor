@@ -1,3 +1,4 @@
+import { TextDocumentInput } from "./inspector/TextDocumentInput";
 import { Input } from "@/components/ui/input";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
@@ -6,7 +7,7 @@ import { IconButton } from "@/components/interaction/IconButton";
 import { usePropertyDraft } from "./hooks/use-property-draft";
 import { NumericVector } from "./numeric-vector";
 import { KeyframeStrip } from "./keyframe-strip";
-import { isKeyAtPlayhead, propertyToDraft } from "./lib/properties";
+import { isKeyAtPlayhead, propertyDraft } from "./lib/properties";
 import type { PropertyFieldProps } from "./types/properties";
 
 export function PropertyField({ property, context }: PropertyFieldProps) {
@@ -14,10 +15,10 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
   const hasKey = isKeyAtPlayhead(property, context);
   const vector = Array.isArray(property.value) && property.value.every((part): part is number => typeof part === "number") ? property.value : null;
   const complex = ["path", "text", "gradient"].includes(property.type);
-  return <div className="property-field">
-    <form onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); reset(); } }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyToDraft(property.value)) void save(); }} onSubmit={(event) => { event.preventDefault(); void save(); }}>
+  return <div className={`property-field${property.type === "text" ? " property-field-text" : ""}`}>
+    <form onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); reset(); } }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="property-label"><span>{property.name}<small>{property.type}{property.expression ? " · Expression" : ""}</small></span>
-        {vector ? <NumericVector name={property.name} value={vector} resetKey={`${context.comp}:${context.layer}:${context.time}:${resetRevision}`} busy={context.busy} onChange={setDraft} /> : property.options?.length ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={[...property.options.map((option) => ({ value: option.value, label: <>{option.label}</> }))]} /> : property.type === "bool" ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={[({ value: "true", label: <>An</> }), ({ value: "false", label: <>Aus</> })]} /> : complex ? <MotionTextarea aria-label={property.name} readOnly={context.busy} rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />
+        {vector ? <NumericVector name={property.name} value={vector} resetKey={`${context.comp}:${context.layer}:${context.time}:${resetRevision}`} busy={context.busy} onChange={setDraft} /> : property.options?.length ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={[...property.options.map((option) => ({ value: option.value, label: <>{option.label}</> }))]} /> : property.type === "bool" ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={[({ value: "true", label: <>An</> }), ({ value: "false", label: <>Aus</> })]} /> : property.type === "text" && property.document !== undefined ? <TextDocumentInput name={property.name} draft={draft} busy={context.busy} onChange={setDraft} /> : complex ? <MotionTextarea aria-label={property.name} readOnly={context.busy} rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />
           : <Input data-studio-control="field" type={property.type === "scalar" || property.type === "enum" ? "number" : "text"} step="any" aria-label={property.name} readOnly={context.busy} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />}
       </div>
       <div className="property-actions">

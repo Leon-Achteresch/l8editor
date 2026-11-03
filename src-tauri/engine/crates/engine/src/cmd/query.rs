@@ -117,7 +117,11 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                 let cpath = if path.is_empty() { seg } else { format!("{path}/{seg}") };
                 match c {
                     Node::Prop(p) => {
-                        let mut o = json!({"path": cpath, "uid": p.uid, "match": p.match_id, "name": p.name, "type": p.value.kind_name(), "value": p.value_at(l.layer_time(t)).to_json()});
+                        let value = p.value_at(l.layer_time(t));
+                        let mut o = json!({"path": cpath, "uid": p.uid, "match": p.match_id, "name": p.name, "type": p.value.kind_name(), "value": value.to_json()});
+                        if let l8engine_keyframe::Value::Text(document) = &value {
+                            o["document"] = json!(document);
+                        }
                         if !p.keys.is_empty() {
                             o["keys"] = json!(
                                 p.keys

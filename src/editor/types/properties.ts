@@ -11,6 +11,7 @@ export interface PropertyValue {
   name: string;
   type: string;
   value: unknown;
+  document?: unknown;
   keys: PropertyKey[];
   expression?: string;
   options?: { value: number; label: string }[];

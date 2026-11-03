@@ -1,9 +1,11 @@
+import { textDocumentSchema } from "../inspector/lib/text-document";
 import { z } from "zod";
 import type { PropertyContext, PropertyGroup, PropertyNode, PropertyValue } from "../types/properties";
 
 const keySchema = z.object({ time: z.number().finite(), value: z.unknown(), in: z.string(), out: z.string() });
 const propertyValueSchema: z.ZodType<PropertyValue> = z.object({
   path: z.string(), uid: z.number(), name: z.string(), type: z.string(), value: z.unknown(),
+  document: z.unknown().optional(),
   keys: z.array(keySchema).default([]), expression: z.string().optional(),
   options: z.array(z.object({ value: z.number(), label: z.string() })).optional(),
 });
@@ -17,10 +19,15 @@ export function propertyToDraft(value: unknown): string {
   return typeof value === "string" ? value : JSON.stringify(value) ?? "null";
 }
 
+export function propertyDraft(property: PropertyValue): string {
+  return propertyToDraft(property.type === "text" && property.document !== undefined ? property.document : property.value);
+}
+
 export function parsePropertyDraft(property: PropertyValue, draft: string): unknown {
-  if (property.type === "string") return draft;
+  if (property.type === "string" || (property.type === "text" && property.document === undefined)) return draft;
   const value: unknown = JSON.parse(draft);
   switch (property.type) {
+    case "text": return textDocumentSchema.parse(value);
     case "scalar": return z.number().finite().parse(value);
     case "enum": return z.number().int().nonnegative().parse(value);
     case "bool": return z.boolean().parse(value);

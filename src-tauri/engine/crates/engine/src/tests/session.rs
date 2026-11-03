@@ -861,3 +861,34 @@ fn reopening_a_project_restores_layer_times_and_current_time() {
     assert_eq!(s3.time(), c.frame_rate.snap_nearest(c.duration - c.frame_duration()));
     assert_eq!(s3.state.times.get(&b).copied(), Some(Tick::ZERO));
 }
+
+#[test]
+fn layer_tree_exposes_full_text_document_at_requested_time() {
+    fn source(node: &serde_json::Value) -> Option<&serde_json::Value> {
+        if node["type"] == "text" {
+            return Some(node);
+        }
+        node["children"].as_array()?.iter().find_map(source)
+    }
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name": "Text inspector", "width": 320, "height": 180, "duration": 5, "frameRate": 30})).unwrap();
+    s.execute("layer.newText", json!({"text": "Title", "size": 48, "fill": "#ff8000"})).unwrap();
+    let tree = s.execute("layer.tree", json!({"time": 0})).unwrap();
+    let initial = source(&tree["properties"]).unwrap();
+    assert_eq!(initial["value"], "Title");
+    assert_eq!(initial["document"]["text"], "Title");
+    assert_eq!(initial["document"]["size"], 48.0);
+    let mut document = initial["document"].clone();
+    document["text"] = json!("Grüße 🌿\nL8");
+    document["size"] = json!(96);
+    s.execute("prop.addKey", json!({"path": "text/sourceText", "time": 0, "value": initial["document"]})).unwrap();
+    s.execute("prop.addKey", json!({"path": "text/sourceText", "time": 2, "value": document})).unwrap();
+    let later = s.execute("layer.tree", json!({"time": 2})).unwrap();
+    let changed = source(&later["properties"]).unwrap();
+    assert_eq!(changed["value"], "Grüße 🌿\nL8");
+    assert_eq!(changed["document"]["size"], 96.0);
+    assert_eq!(changed["document"]["fill"], initial["document"]["fill"]);
+    s.execute("edit.undo", json!({})).unwrap();
+    let restored = s.execute("layer.tree", json!({"time": 2})).unwrap();
+    assert_eq!(source(&restored["properties"]).unwrap()["document"], initial["document"]);
+}
