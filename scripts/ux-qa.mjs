@@ -3,6 +3,9 @@ import { createElement } from "react";
 import { runPlaybackQa } from "./qa/playback.mjs";
 import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
+import { runStartQa } from "./qa/start.mjs";
+import { runRenderQueueQa } from "./qa/render-queue.mjs";
+import { runNavigationQa } from "./qa/navigation.mjs";
 import { runLayoutQa } from "./qa/layout.mjs";
 import { runPropertiesQa } from "./qa/properties.mjs";
 import { runCreationQa } from "./qa/creation.mjs";
@@ -111,7 +114,7 @@ async function paletteCommand(id, label) {
   const option = () => [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim().startsWith(label));
   await until(() => option() && option().getAttribute("aria-disabled") !== "true");
   click(option());
-  await until(() => !document.querySelector('.command-palette'));
+  await until(() => !document.querySelector('.command-palette-layer:not([inert]) .command-palette'));
 }
 async function purplePixelsAt(time) {
   const frame = await engineCall("l8.frame", { time, maxSide: 64 });
@@ -168,10 +171,12 @@ try {
     await listen("desktop:action", ({ payload }) => { void invoke("benchmark_progress", { result: { nativeAction: payload } }); });
   }
   await engineCall("file.newProject");
-  await engineCall("comp.new", ["export", "playback"].includes(new URLSearchParams(location.search).get("scope"))
-    ? { name: "UX verification", width: 128, height: 72, duration: 0.2, frameRate: 10 }
-    : { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
-  await engineCall("layer.newText", { text: "Title", size: 60 });
+  if (new URLSearchParams(location.search).get("scope") !== "start") {
+    await engineCall("comp.new", ["export", "playback", "queue"].includes(new URLSearchParams(location.search).get("scope"))
+      ? { name: "UX verification", width: 128, height: 72, duration: 0.2, frameRate: 10 }
+      : { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
+    await engineCall("layer.newText", { text: "Title", size: 60 });
+  } else localStorage.removeItem(RECENT_PROJECTS_KEY);
   if (new URLSearchParams(location.search).get("scope") === "layout") {
     for(const [part,value] of [["columns","{broken"],["rows",'{"editor-layout-stage":-30,"editor-layout-timeline":130}'],["stage",'{"editor-layout-project":"wide"}']]) localStorage.setItem(`react-resizable-panels:l8-editor-layout-${part}`,value);
   }
@@ -315,7 +320,7 @@ try {
   }
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
-  const desktopScope = nativeScope || ["drafts", "layout", "safety"].includes(new URLSearchParams(location.search).get("scope"));
+  const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start"].includes(new URLSearchParams(location.search).get("scope"));
   const routeScope = desktopScope || new URLSearchParams(location.search).get("scope") === "routes";
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
@@ -323,8 +328,32 @@ try {
   const editorRoot = createRoot(document.getElementById("root"));
   editorRoot.render(createElement(MotionProvider, null,
     createElement(AppProviders, { queryClient }, desktopScope ? createElement(NativeShellProvider, null, createElement(DesktopProvider, null, content)) : content)));
+  if (new URLSearchParams(location.search).get("scope") === "start") {
+    await ready();
+    await runStartQa({engineCall,button,click,input,ready,until,nextUiCheck,record,paletteCommand});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{startReady:true,checks:results}});
+    await new Promise(() => {});
+  }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "queue") {
+    await runRenderQueueQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
+    await restorePreview();
+    if (new URLSearchParams(location.search).get("show") === "completed") {
+      click([...document.querySelectorAll('.render-queue-panel button')].find(item=>item.getAttribute('aria-label')?.startsWith("Renderauftrag ")));
+      await until(()=>document.querySelector('[role="menu"]'));
+    }
+    await invoke("benchmark_progress",{result:{queueReady:true,checks:results}});
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "navigation") {
+    await runNavigationQa({engineCall,button,click,input,ready,until,nextUiCheck,record,paletteCommand,currentWindow:getCurrentWindow()});
+    await restorePreview();
+    if (new URLSearchParams(location.search).get("show") === "unknown") location.hash = "/qa-unknown-route";
+    await invoke("benchmark_progress",{result:{navigationReady:true,checks:results}});
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "safety") {
     await restorePreview();
     await invoke("benchmark_progress",{result:{safetyReady:true,path:(await engineCall("l8.snapshot")).project.path}});

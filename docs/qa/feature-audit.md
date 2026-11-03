@@ -26,9 +26,9 @@ Quellbereiche: `welcome,overview`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F001 | Erststart | offen | — |
+| F001 | Erststart | Teilprüfung: Test + Nativ + Visuell | Runde 42: lokales leeres Projekt ohne Verlauf, Startaktionen ohne Editing-Panels; echter Installations-/Login-Erststart separat |
 | F002 | Neues Projekt | Test + Nativ | Runde 19: Hauptkomposition erzeugen, genau eine Komposition; Dirty-Abbruch/Save/Verwerfen zusätzlich Test |
-| F003 | Demo | offen | — |
+| F003 | Demo | Test + Nativ + Visuell | Runde 42: Demo über Befehlssuche, Ebenen/aktive Komposition und natives PNG geprüft; Welcome-Button im UI-Test |
 | F004 | Projektübersicht öffnen/schließen | Test + Nativ | Runde 19: drei Wiederholungen, Suchfokus, Escape/Fokusrückgabe, gleicher Editor |
 | F005 | Letzte Projekte öffnen | Teilprüfung: Test + Nativ | Aktuelles Projekt fortsetzen und fehlender Pfad nativ; anderer gültiger Pfad per Dispatcher-Test |
 | F006 | Fehlende zuletzt verwendete Datei | Test + Nativ | Fehlermeldung, bestehende Komposition/Projektpfad erhalten, Controls wieder frei |
@@ -102,9 +102,9 @@ Quellbereiche: `shell,layout`.
 | F046 | Gespeichertes Layout | Test + Nativ | Runde 39: Größen speichern; erneutes Mounten stellt Proportionen im Test wieder her |
 | F047 | Kaputte gespeicherte Daten | Test + Nativ | Runde 39: ungültiges JSON, negative/zu große Werte, 0-Summe und Typfehler; nutzbarer Fallback. Quotenfehler im Test |
 | F048 | Kleine Fenster | Test + Nativ + Visuell | Runde 39: 1100, 900 und 640 px ohne Remount; QA-Override unter Produktionsminimum 1000 px |
-| F049 | Fenster maximieren | offen | — |
+| F049 | Fenster maximieren | Test + Nativ | Runde 41: tatsächliches macOS-Maximieren und Wiederherstellen, identischer Viewer |
 | F050 | Einstellungen und zurück | Test + Nativ | Runde 11: drei Routenwechsel ohne Remount; Suche/Zoom bleiben; versteckte Shortcuts isoliert |
-| F051 | Unbekannte Route | offen | — |
+| F051 | Unbekannte Route | Test + Nativ + Visuell | Runde 41: unbekannter Hashpfad, klare deutsche Rückkehraktion; Editor/Projekt ohne Remount erhalten |
 | F052 | Header-Überlauf | Nativ + Visuell | Runde 39: sichtbare Header-Aktionen innerhalb Fenster; 640-px-macOS-Inset korrigiert |
 
 ### Befehle und Tastatur
@@ -113,17 +113,17 @@ Quellbereiche: `shortcuts,command`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F053 | Befehlssuche | offen | — |
-| F054 | Suche ohne Treffer | offen | — |
+| F053 | Befehlssuche | Test + Nativ | Runde 41: Text-/Kategorie-Suche, Keyboardcursor, leere Queries, deaktivierte Aktion; Wiederöffnung und aktuelle Commands im Test |
+| F054 | Suche ohne Treffer | Test + Nativ | Runde 41: Unicode ohne Treffer, Enter ohne Aktion, Whitespace stellt Liste wieder her |
 | F055 | Deaktivierter Befehl | Teilprüfung: Test | Runde 2: Palette respektiert Busy und deaktiviertes comp.new |
 | F056 | Unbekannter Befehl | offen | — |
-| F057 | Tab-Fokus | offen | — |
-| F058 | Escape | offen | — |
-| F059 | Fokus in Eingabefeld | offen | — |
-| F060 | Fokus in Popup | offen | — |
+| F057 | Tab-Fokus | Teilprüfung: Test + Nativ | Runde 41: Tab/Shift-Tab in Befehlssuche; native Panel-Separatoren in Runde 39. Nicht jede Tabfolge aller Dialoge einzeln geprüft |
+| F058 | Escape | Test + Nativ | Escape in Suche, Erstellung, Übersicht, Viewer und Popups; Fokusrückgabe und Pending-Sperren separat abgesichert |
+| F059 | Fokus in Eingabefeld | Test + Nativ | Runden 33/36/41: Texteingaben isoliert; bewusst erlaubtes Cmd/Strg+S speichert gültige Entwürfe |
+| F060 | Fokus in Popup | Test + Nativ | Runde 41: Erstellung blockiert globale Suche; Editoraktionen in Menüs/Listboxen isoliert |
 | F061 | Panelscope | Test | Runde 2: Fokus im/außerhalb Panel; Standard-Fallback bleibt verfügbar |
 | F062 | Doppelte Tastenkürzel | Test | Runde 2: Panel/globaler Fallback und explizites V ohne Doppelaktion |
-| F063 | Schnelle Tastaturwiederholung | offen | — |
+| F063 | Schnelle Tastaturwiederholung | Test + Nativ | Runde 41: Suchshortcut bei repeat/IME ohne Toggle; zwölf Cursor-Schritte bleiben bei vorhandener Option. Befehlsqueue separat getestet |
 | F064 | Cmd/Strg+F | offen | — |
 
 ### Ebenen erstellen und auswählen
@@ -141,7 +141,7 @@ Quellbereiche: `LayerCreationMenu,timeline`.
 | F071 | Einzelauswahl | Test + Nativ | Runde 34: einzelne Timeline-Auswahl; Engine-IDs bestätigt |
 | F072 | Mehrfachauswahl | Test + Nativ | Runde 34: Cmd/Ctrl hinzufügen/entfernen; tatsächlicher Canvas-Auswahlrahmen über zwei Texte |
 | F073 | Bereichsauswahl | Test + Nativ | Shift-Bereich anhand realer Ebenenreihenfolge bestätigt |
-| F074 | Gesperrte Ebene | offen | — |
+| F074 | Gesperrte Ebene | Test + Nativ | Runde 38: gesperrte Ebene und Eigenschaftsfelder; Layerwechsel verwirft unzulässigen Kontext |
 | F075 | Auswahl aufheben | Test + Nativ | Ctrl auf einzige Auswahl führt zu leerer Engine-Auswahl |
 
 ### Ebenenschalter und Beziehungen
@@ -321,7 +321,7 @@ Quellbereiche: `animation`.
 | F188 | Gesperrte Ebene | Test + Nativ | Runde 22: Vorlagenaktion deaktiviert und kein Property-Write; Schnellanimation nutzt dieselbe Busy-Sperre |
 | F189 | Fehler | Test + Nativ | Runde 7: End-Frame-Fehler und anschließender erfolgreicher Retry |
 | F190 | Undo | Test + Nativ | Runde 7: Alle 24 Schnellanimationen mit einem Undo zurückgenommen |
-| F191 | Reduzierte Bewegung | offen | — |
+| F191 | Reduzierte Bewegung | Teilprüfung: Test | Vorhandene Reduced-Motion-Regression zeigt Panel sofort ohne räumlichen Eingang; nicht jede Animation unter nativer Betriebssystempräferenz geprüft |
 
 ### Wiedergabe
 
@@ -364,9 +364,9 @@ Quellbereiche: `export,RenderQueue`.
 | F217 | Hintergrundexport | Teilprüfung: Nativ | Export läuft im Hintergrund, UI bleibt sichtbar |
 | F218 | Fortschritt | Test + Nativ + Visuell | Status direkt bei Aktion; alte Erfolgsmeldung bei neuem Fehler verborgen, normales/kompaktes Fenster geprüft |
 | F219 | Abbruch | Teilprüfung: Test + Nativ | Nativer Export-Stopp; fehlgeschlagener Stopp mit Retry |
-| F220 | Wiederholen | offen | — |
+| F220 | Wiederholen | Test + Nativ | Runde 41: echter fehlgeschlagener Export, Ausgabe korrigieren, Zeilenmenü-Retry; H.264-Datei unabhängig per ffprobe bestätigt |
 | F221 | Fehler | Test + Nativ + Visuell | Ungültiger Zielordner, abgelehnter Stopp, Quellschutz; verständliche Meldung mit optionalen technischen Details im Exportfooter |
-| F222 | Renderliste leer | offen | — |
+| F222 | Renderliste leer | Test + Nativ + Visuell | Runde 41: Leerzustand, Rendern deaktiviert, Whitespace-Ziel blockiert; Entfernen stellt Leerzustand wieder her |
 | F223 | Projektwechsel während Export | offen | — |
 
 ### Addons / Text Match Cut
@@ -430,17 +430,17 @@ Quellbereiche: `interaction,motion`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F258 | Tastatur ohne Maus | offen | — |
-| F259 | Tooltip Hover/Fokus | offen | — |
-| F260 | Icon-Namen | offen | — |
-| F261 | Popup-Fokusrückgabe | offen | — |
-| F262 | Dropdown-Tastatur | offen | — |
-| F263 | Reduced Motion | offen | — |
+| F258 | Tastatur ohne Maus | Teilprüfung: Test + Nativ | Befehlssuche, Panel-Separatoren und viele Editorkürzel nativ; vollständiger mausloser Durchlauf aller Bereiche weiter offen |
+| F259 | Tooltip Hover/Fokus | Teilprüfung: Test | IconButton: Hover/Fokus, Titel, Platzierung, Disabled und geteilte Tooltip-Zeiten; nicht jede Instanz einzeln nativ durchlaufen |
+| F260 | Icon-Namen | Teilprüfung: Test | Gemeinsame IconButton-Pflichtprops und Komponentenregressionen; Vollständigkeit aller spezialisierten Controls separat |
+| F261 | Popup-Fokusrückgabe | Test + Nativ | Erstellung/Übersicht/Suche/Einstellungen: Escape und Fokus zurück; nicht auf jede externe OS-Oberfläche übertragen |
+| F262 | Dropdown-Tastatur | Test | StudioSelect: Arrow/Home/End/Enter, numerische/Nullauswahl, während offen deaktiviert; native Pointerauswahl in vielen Featureläufen |
+| F263 | Reduced Motion | Teilprüfung: Test | MotionProvider/Panel ohne räumlichen Eingang; CSS-Regeln für Popups/Separatoren geprüft. Native Systempräferenz weiter offen |
 | F264 | Kontrast | offen | — |
-| F265 | Scroll/Überlagerungen | offen | — |
-| F266 | Ladezustand | offen | — |
-| F267 | Leerer Zustand | offen | — |
-| F268 | Fehlerzustand | offen | — |
+| F265 | Scroll/Überlagerungen | Teilprüfung: Nativ + Visuell | Runden 39/41: Header/Panele/Popups bei vier Größen, neue Renderliste und Route; nicht jede verschachtelte Scrollposition |
+| F266 | Ladezustand | Test | Renderliste/Update/Editor: Ladezustände, gesperrte Aktionen und verspätete Antworten; tatsächliche langsame externe Auth-Verbindung separat |
+| F267 | Leerer Zustand | Test + Nativ + Visuell | Leeres Projekt, Projekt-/Effekt-/Befehlssuche, gefilterte Timeline und Renderliste über einzelne Prüfrunden |
+| F268 | Fehlerzustand | Test + Nativ | Native ungültige Medien/Pfade/Exporte/Playback, lokale Feldfehler und Retry; externe Auth-/Serverausfälle separat |
 | F269 | Keine redundanten Aktionen | Teilprüfung: Test + Visuell | Projektpanel, Vorschau, Text-Erstellung und Schnellanimationen konsolidiert; weitere Bereiche offen |
 
 ### Technische Grenzen
@@ -1007,7 +1007,33 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Direkte CLI-Interaktion mit dem NSAlert der ungebündelten Example-Binary lieferte keine zuverlässig nachgewiesene Aktion. Ein bloß sichtbarer Hintergrundwert wird ausdrücklich nicht als erfolgreicher Abbruch gezählt. Abschließende Prüfung über das isolierte `.app`-Bundle, echten entfernten Dialog und unabhängig gelesene Datei. Präferenzen vor manueller Prüfung restauriert; eigene Instanzen beendet.
 - Abmelden über das Standard-Clerk-Menü ist separat offen; dafür wird kein Entwurfsschutz behauptet.
 
-## Prüfrunde 41 — Verbleibende Navigation, Fehlergrenzen und Funktionslücken (in Arbeit)
+## Prüfrunde 41 — Navigation und Renderliste
 
 - Noch offene Zeilen mit tatsächlich ausgeführten Tests abgleichen; ein Dateiname allein gilt nicht als Prüferfolg.
 - Befehlssuche, Popup-/Tastaturfokus, unbekannte Route, Demo/Erststart sowie Renderlisten-Retry und laufendes Tracking gezielt untersuchen.
+
+- BUG-067 (P2): Globale Befehlssuche prüft weder `repeat` noch IME-Komposition und kann sich über einem anderen Dialog öffnen. Drei beobachtbare UI-Regressionen vor der Korrektur rot. Wiederholungs-/IME-/behandelte Ereignisse ignorieren und bestehende modale Oberfläche respektieren.
+- Funktionslücke Tracking: Analyse läuft derzeit blockierend als atomarer Batch (`wait:true`); „Abbrechen“ ist währenddessen deaktiviert. Noch kein erfolgreicher Analyseabbruch nachgewiesen.
+
+- UX-019 (P3): Unbekannte Route und Ladezustand sprechen Englisch („Page not found“, „Back to home“, „Loading…“), während Navigation/Editor Deutsch sprechen. Kurz und konsistent übersetzen; Rückweg zum Editor prüfen.
+
+- BUG-068 (P2): Renderliste schützt Hinzufügen/Rendern nur über den äußeren, verzögert aktualisierten Busy-State. Gleichzeitige Submits können doppelte Einträge erzeugen; fehlgeschlagene Einträge haben zudem keinen sichtbaren Retry. Doppel-Submit im UI-Test vorher rot. Laufende Aktion synchron sperren, Fehler/Retry/Stoppen behandeln und Retry/Entfernen im Zeilenmenü bündeln.
+
+- UX-020 (P2): „Demo öffnen“ in der dauerhaften Kopfzeile dupliziert die Einführung auf dem Startbildschirm und konkurriert beim Arbeiten mit Speichern/Export. Demo auf dem Startbildschirm und im bestehenden Befehlsmenü erreichbar halten; dauerhafte Toolbar-Aktion entfernen.
+
+- BUG-067 in `172ab0b` und BUG-068 in `314f7a3` korrigiert. Drei Suchregressionen und ein Doppel-Submit zunächst rot; danach **18 Tests in vier Dateien**, sieben abschließende Renderlisten-Tests und Typecheck erfolgreich.
+- **Sechs native Navigationsabläufe** und **vier native Renderlistenabläufe** erfolgreich. Reales fehlgeschlagenes Outputziel (Verzeichnis statt MP4), korrigierter Pfad, Retry ohne doppelten Auftrag, fertige H.264-Datei 128×72 per `ffprobe` bestätigt; Entfernen/Leerzustand erfolgreich. Stoppen zusätzlich im UI-Test, nativer laufender Stop separat offen.
+- [Navigation](screenshots/round41-navigation.png), [unbekannte Route](screenshots/round41-unknown-route.png), [leere Liste](screenshots/round41-render-queue-empty.png), [fertiger Auftrag](screenshots/round41-render-queue-completed.png) und [Zeilenmenü](screenshots/round41-render-queue-menu.png) betrachtet. Unauffälligen Rücklink in klare gemeinsame Button-Aktion geändert; zu schmales Menü nach erster Aufnahme verbreitert. Übergroßer Fixturetext ist explizit gesetzte Größe 60 auf 128×72, keine Prüfung einer angepassten Standardgröße.
+- Harness: synthetischer Klick fokussiert keinen Trigger, deshalb vor Fokusrückgabeprüfung ausdrücklich fokussieren. Ausblendende inert-Paletten sind bereits unbedienbar; auf aktive Oberfläche statt vollständigen Animations-Unmount warten. Ein Versuch, Fokus über die Tauri-QA-API zu erzwingen, war mangels Capability nicht erlaubt und wurde entfernt; keine Produktionsberechtigung erweitert. Nur die abschließenden vollständigen Läufe gezählt. Präferenzen/Verlauf restauriert, eigene Instanzen beendet.
+
+## Prüfrunde 42 — Start und Demo
+
+- UX-020 in `73cd9b7` korrigiert: keine dauerhafte Demo-Aktion in der Editor-Toolbar; Startfläche und bestehende Befehlssuche bleiben erreichbar. Fremde Save-/Toolbaränderungen separat belassen.
+- **Vier native Abläufe erfolgreich**: leeres lokales Projekt ohne Verlauf, Projektübersicht/Leersuche/Escape/Fokusrückgabe, genau eine Hauptkomposition mit 1920×1080 und Demo aus dem bestehenden Befehlssystem mit nativem PNG. Kein echter Erstlogin daraus abgeleitet.
+- **16 Start-/Menütests in zwei Dateien**, ein zusätzlicher Header-Test und Typecheck erfolgreich. [Startfläche](screenshots/round42-welcome.png) und [Demo](screenshots/round42-demo.png) betrachtet: Aktionen erreichbar, keine zweite Demo-Schaltfläche, Panels nicht überlagert.
+- Die ersten Start-Harnessläufe warteten fälschlich auf eine Ebene im leeren Projekt beziehungsweise auf ein direktes aria-label statt Dialogtitel. Weitere Gegenprüfung wartete auf tatsächliche Fokusrückgabe nach Radix-Unmount. Korrigierter vollständiger Lauf erfolgreich; diese Harnessfehler nicht als Produktbugs gezählt. Verlauf/Präferenzen restauriert, eigene Instanzen beendet.
+- Vollständige Rust-Engine-Suite: **1021 bestanden, fünf ignoriert**, keine fehlgeschlagenen Tests. Ignorierte Fälle nicht als geprüft gezählt.
+
+## Prüfrunde 43 — Kontomenü und Abmelden (in Arbeit)
+
+- BUG-069 (P1, Codebefund): Standard-Clerk-UserButton meldet unmittelbar ab; der Editor wird entfernt, ohne offene Entwürfe oder ungespeicherte Projekte zu schützen. Kontomenü auf die benötigten, klar benannten Profil-/Abmeldeaktionen begrenzen; vor Abmelden denselben geprüften Projektschutz anwenden. Abbruch, Fehler/Retry und parallele Aktionen testen. Echte externe Clerk-Sitzung bleibt ein separater Laufzeitnachweis.
