@@ -95,6 +95,28 @@ async function record(name, check) {
   results.push(name);
   await invoke("benchmark_progress", { result: { check: name, passed: true } });
 }
+async function checkTimelineToolKeys() {
+    document.activeElement?.blur();
+    const press = (key) => {
+      const target = document.activeElement ?? document;
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, code: key === "Escape" ? key : `Key${key.toUpperCase()}`, bubbles: true }));
+      target.dispatchEvent(new KeyboardEvent("keyup", { key, code: key === "Escape" ? key : `Key${key.toUpperCase()}`, bubbles: true }));
+    };
+    press("c");
+    await until(() => button("Schneiden").getAttribute("aria-pressed") === "true");
+    press("v");
+    await until(() => button("Auswahl").getAttribute("aria-pressed") === "true");
+    press("c");
+    await until(() => button("Schneiden").getAttribute("aria-pressed") === "true");
+    press("Escape");
+    await until(() => button("Auswahl").getAttribute("aria-pressed") === "true");
+    const name = document.querySelector('input[aria-label="Kompositionsname"]');
+    name.focus();
+    press("c");
+    await nextUiCheck();
+    assert(button("Auswahl").getAttribute("aria-pressed") === "true", "Typing changed the timeline tool");
+    name.blur();
+}
 try {
   if (new URLSearchParams(location.search).has("inventory")) {
     const commands = await engineCall("command.list", { schemas: true });
@@ -110,6 +132,17 @@ try {
     createElement(AppProviders, { queryClient: new QueryClient() }, createElement(AppShell, null, createElement(Editor)))));
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "keyboard") {
+    await record("timeline tool keys are centrally routed and isolated from text input", checkTimelineToolKeys);
+    await restorePreview();
+    if (new URLSearchParams(location.search).has("hold")) {
+      click(button("Schneiden"));
+      await invoke("benchmark_progress", { result: { keyboardScreenshot: true } });
+      await new Promise(() => {});
+    }
+    await invoke("benchmark_result", { result: { suite: "keyboard", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
   await record("preview options have one transport and editable custom resolution", async () => {
     click(button("Vorschauoptionen"));
     await until(() => document.querySelector('[aria-label="Vorschauauflösung"]')?.disabled === false);
@@ -446,6 +479,7 @@ try {
     await ready();
     assert((await engineCall("l8.snapshot")).comp.layers.length === initialLayers.length, "Animation fixture was not removed by undo");
   });
+  await record("timeline tool keys are centrally routed and isolated from text input", checkTimelineToolKeys);
   const fixture = new URLSearchParams(location.search).get("fixture");
   if (fixture) await record("tracking chooses a source, validates size, and cancels", async () => {
     await engineCall("file.import", { paths: [fixture], addToComp: true });

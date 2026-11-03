@@ -626,3 +626,18 @@ Runtime-Abgleich: Die native Engine registriert **745 Befehle**. Das ursprüngli
 - Palette nativ: Kompositionsformular, Effektbibliothek und Animationsbibliothek ohne leeren Engine-Aufruf erreichbar. Expertendefinitionen mit festen Parametern zusätzlich durch zwei Tests abgesichert.
 - Frische Aufnahmen betrachtet: [1440×960](screenshots/round7-animation.png), [1100×760](screenshots/round7-compact.png). Keine überlagerten Controls; Bibliothek und Timeline scrollbar. Kleinere Fenster und weitere Darstellungszustände bleiben offen.
 - QA-Wartebedingung gegen gedrosseltes `requestAnimationFrame` in einem verdeckten WebView abgesichert. Das war ein Harness-Warteproblem, kein bestätigter Produktstillstand. Präferenzen vor Screenshot-Halt wiederhergestellt.
+
+
+## Prüfrunde 8 — Timeline-/Canvas-Tastaturkonflikte
+
+| ID | Priorität | Bestätigter Befund | Korrektur / Nachweis |
+|---|---|---|---|
+| BUG-027 | P1 | Benutzerdefiniertes C führt seinen Befehl aus und aktiviert zusätzlich Schneiden | Zentrale Tastaturentscheidung; Timeline empfängt Werkzeugaktionen ohne eigene globale Hotkeys; Integrationstest vorher rot |
+| BUG-028 | P1 | Canvas fängt Werkzeugtasten unabhängig von der Keymap ab; Escape erreicht nach Canvas-Fokus die Timeline nicht | Lokale Werkzeugbelegung entfernt; laufende Geste wird weiterhin lokal abgebrochen; Idle-Tasten an zentrale Steuerung; Regression vorher rot |
+| BUG-029 | P1 | Im Engine-Default belegtes Escape für den nicht unterstützten 3D-View blockiert Abbruch/Playback-Stopp | Bei nicht unterstützter Belegung vorhandenen Frontend-Fallback ausführen; unterstützte Benutzerbefehle behalten Vorrang; Regression vorher rot |
+
+- **46 gezielte Tests** für Shortcuts, Timeline und Canvas erfolgreich; **677/677 Gesamttests in 152 Dateien**, Typecheck erfolgreich.
+- Nativer Tastaturlauf mit der tatsächlichen Engine-Keymap erfolgreich: C → Schneiden, V → Auswahl, C → Escape → Auswahl nach Canvas-Fokus, C im Kompositionsnamen ohne Werkzeugwechsel. Unterstützte benutzerdefinierte C-/V-Belegungen und Busy-Zustand zusätzlich im Integrationstest geprüft.
+- Zwei native Zwischenläufe fanden die Canvas-/3D-Escape-Folgefehler; sie werden nicht als bestandene Läufe gezählt. Der Harness hat nach beiden Fehlern Präferenzen wiederhergestellt.
+- [Aktuelle Aufnahme des Schneidemodus](screenshots/round8-cut.png) betrachtet: Werkzeugindikator, Hinweis und Esc-Beschriftung passen in die Toolbar; keine Überlagerung.
+- `c1fbd2c` sichert die Korrektur. Die Prüfung des tatsächlichen Schnitt-/Trim-Ablaufs und weiterer individuell geänderter Keymaps läuft weiter.
