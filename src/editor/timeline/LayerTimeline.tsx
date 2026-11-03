@@ -57,12 +57,12 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, busy, ex
         </div>
         <div className="layer-timeline-body">
           {rows}
-          {visible.length === 0 && <div className="layer-timeline-empty">{search ? "Keine passenden Ebenen." : comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</div>}
+          {visible.length === 0 && <div className="layer-timeline-empty">{search.trim() ? "Keine passenden Ebenen." : hideShy && layers.length ? "Schüchterne Ebenen sind ausgeblendet." : comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</div>}
         </div>
         <div className="layer-playhead-area" aria-hidden="true"><i style={{ left: `${position / duration * 100}%` }} /></div>
       </div>
     </div>
-    <footer className="layer-timeline-footer"><Button size="sm" variant="ghost" onClick={() => setModes(!modes)}>Schalter / Modi</Button>
+    <footer className="layer-timeline-footer">
       <span>{layers.length} Ebenen</span><span className="layer-footer-spacer" />
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "begin" }); }}>Anfang setzen</Button>
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "end" }); }}>Ende setzen</Button>

@@ -151,3 +151,26 @@ it("cuts at the clicked frame in cut mode without selecting, dragging or showing
   expect(onCut.mock.calls).toEqual([[7, 2], [7, 3]]);
   expect(screen.queryByRole("slider", { name: "Title Anfang" })).toBeNull();
 });
+
+it("offers one visible switch-mode action", () => {
+  setup();
+  expect(screen.getAllByRole("button", { name: "Schalter / Modi" })).toHaveLength(1);
+});
+
+it("explains when existing layers are hidden by the shy filter", async () => {
+  const { user } = setup({ comp: { ...comp, layers: comp.layers.map((layer) => ({ ...layer, switches: { shy: true } })) } });
+  await user.click(screen.getByRole("button", { name: "Schüchterne Ebenen ausblenden" }));
+  expect(screen.getByText("Schüchterne Ebenen sind ausgeblendet.")).toBeTruthy();
+  expect(screen.queryByText("Noch keine Ebenen.")).toBeNull();
+});
+
+it("does not offer descendants as a parent and still allows clearing an existing parent", async () => {
+  const { user, execute } = setup({ comp: { ...comp, layers: comp.layers.map((layer) => ({ ...layer, parent: layer.id === 7 ? 8 : layer.id === 9 ? 7 : null })) } });
+  await user.click(screen.getByRole("combobox", { name: "Shape übergeordnete Ebene" }));
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Keine"]);
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("combobox", { name: "Title übergeordnete Ebene" }));
+  expect(screen.queryByRole("option", { name: "3. Background" })).toBeNull();
+  await user.click(screen.getByRole("option", { name: "Keine" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.setParent", { layers: [7], parent: null });
+});
