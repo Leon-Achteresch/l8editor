@@ -641,3 +641,18 @@ Runtime-Abgleich: Die native Engine registriert **745 Befehle**. Das ursprüngli
 - Zwei native Zwischenläufe fanden die Canvas-/3D-Escape-Folgefehler; sie werden nicht als bestandene Läufe gezählt. Der Harness hat nach beiden Fehlern Präferenzen wiederhergestellt.
 - [Aktuelle Aufnahme des Schneidemodus](screenshots/round8-cut.png) betrachtet: Werkzeugindikator, Hinweis und Esc-Beschriftung passen in die Toolbar; keine Überlagerung.
 - `c1fbd2c` sichert die Korrektur. Die Prüfung des tatsächlichen Schnitt-/Trim-Ablaufs und weiterer individuell geänderter Keymaps läuft weiter.
+
+
+## Prüfrunde 9 — Medien-Fallback und Texteigenschaften
+
+| ID | Priorität | Reproduzierter Befund | Bearbeitung |
+|---|---|---|---|
+| BUG-030 | P2 | Bild-Element zeigt bei nicht dekodierbarer Thumbnail-Antwort dauerhaft ein kaputtes Bild | Ersatzanzeige bei Bildfehler, neue Quelle erholt sich; Regression vorher rot, danach grün |
+| UX-008 | P1 | Quelltext und Textformatierung im Inspector erfordern Bearbeiten eines kompletten JSON-Dokuments | Klartext direkt, Schrift/Schnitt/Größe/Ausrichtung unter „Textformat“, technische Daten eingeklappt; Tests und Nativ |
+| BUG-031 | P1 | Normaler Quelltext aus der Engine wird beim Speichern als JSON interpretiert und abgelehnt | Klartext unverändert speichern; zusätzliche Dokumentmetadaten für Formatfelder. Native Reproduktion und erfolgreicher Wiederholungslauf |
+
+- Frontend: **682 Tests in 153 Dateien erfolgreich**, Typecheck erfolgreich. Gezielte Property-/Projektprüfungen: **37 Tests** einschließlich Klartext mit Anführungszeichen, JSON-artigem Text, Leerstring und Unicode.
+- Engine: **1020 erfolgreich, 5 ignoriert**; zusätzlicher Test prüft vollständige Textmetadaten am angefragten Zeitpunkt und Undo. Der erste Testentwurf verwendete die NTSC-Standardbildrate und fragte vor dem tatsächlich gerasterten Keyframe ab; Testzeitbasis auf explizite 30 fps korrigiert, kein zusätzlicher Produktbug daraus abgeleitet.
+- Native Prüfumgebung mit neu gebauter Engine: Klartext/Zeilenumbrüche speichern, Schriftgröße leer ohne Mutation ablehnen, gültigen Wert erneut speichern, Undo ohne Feld-Remount. Dekodierfehler im echten WebView durch kontrollierte Query-Cache-Daten erzeugt; neue valide Quelle erholt sich. Dabei wurden keine Projektdateien geändert.
+- Aufnahmen bei [1440×960](screenshots/round9-text.png) und [1100×760](screenshots/round9-text-compact.png) betrachtet: Textfeld, aufklappbare Formatierung und scrollbarer Inspector passen. Das kleine Thumbnail links unten ist ausschließlich die QA-Fixture, kein hinzugefügtes Produkt-Control; sie wird im Harness inzwischen wieder entfernt.
+- Offene Grenzen: visuelle Darstellung sämtlicher Emoji-/Schriftkombinationen, gemischte Zeichenformatierung in allen Editierfällen, Pfad-/Verlaufseingaben und die komplette native Text-Keyframe-Bedienung bleiben eigene Prüfpunkte. Aus gespeichertem Unicode wird keine vollständige Glyphenfreigabe abgeleitet.

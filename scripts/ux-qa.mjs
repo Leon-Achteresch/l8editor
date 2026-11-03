@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppProviders } from "../src/providers/app-providers";
 import { MotionProvider } from "../src/providers/motion-provider";
 import { AppShell } from "../src/features/shell/app-shell";
+import { ProjectThumbnail } from "../src/editor/project/ProjectThumbnail";
 import { Editor } from "../src/editor/editor";
 import { engineCall } from "../src/editor/lib/engine";
 import { RECENT_PROJECTS_KEY } from "../src/editor/overview/lib/recent-projects";
@@ -132,6 +133,74 @@ try {
     createElement(AppProviders, { queryClient: new QueryClient() }, createElement(AppShell, null, createElement(Editor)))));
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "inspector") {
+    await record("source text edits preserve formatting and recover from invalid size", async () => {
+      const snapshot = await engineCall("l8.snapshot");
+      const findText = (node) => node?.type === "text" ? node : node?.children?.map(findText).find(Boolean);
+      const source = findText(snapshot.layer.properties);
+      assert(source, "Source Text property missing");
+      const trigger = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.endsWith("Text"));
+      click(trigger);
+      await until(() => document.querySelector(`textarea[aria-label="${source.name}"]`));
+      const text = document.querySelector(`textarea[aria-label="${source.name}"]`);
+      assert(text.value === "Title", "Inspector still exposes JSON instead of text");
+      const details = document.querySelector(`textarea[aria-label="${source.name} Dokumentdetails"]`);
+      assert(!details || details.closest('[inert]'), "Expert JSON is visible by default");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(text, 'Grüße 🌿\n"L8"');
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+      await nextUiCheck();
+      text.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await ready();
+      const changed = findText((await engineCall("l8.snapshot")).layer.properties);
+      assert(changed.document.text === 'Grüße 🌿\n"L8"', "Unicode text was not saved");
+      assert(changed.document.size === source.document.size && JSON.stringify(changed.document.fill) === JSON.stringify(source.document.fill), "Text edit changed existing formatting");
+      assert(document.querySelector(`textarea[aria-label="${source.name}"]`) === text, "Text field remounted after save");
+      click([...document.querySelectorAll('.text-document-input button')].find((item) => item.textContent.endsWith("Textformat")));
+      await until(() => document.querySelector(`input[aria-label="${source.name} Schriftgröße"]`));
+      const size = document.querySelector(`input[aria-label="${source.name} Schriftgröße"]`);
+      input(size, "");
+      await nextUiCheck();
+      size.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await until(() => document.querySelector('.property-field-text [role="alert"]'));
+      assert(findText((await engineCall("l8.snapshot")).layer.properties).document.size === source.document.size, "Invalid size mutated the engine");
+      input(size, "96");
+      await nextUiCheck();
+      size.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await ready();
+      assert(findText((await engineCall("l8.snapshot")).layer.properties).document.size === 96, "Valid size did not recover");
+      click(button("Rückgängig"));
+      await ready();
+      assert(size.value === String(source.document.size), "Size did not synchronize after undo");
+    });
+    await record("broken thumbnail data displays a fallback and a new source recovers", async () => {
+      const item = { id: -1, name: "QA thumbnail", type: "Footage" };
+      const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+      const key = ["project-thumbnail", item];
+      client.setQueryData(key, "data:image/png;base64,broken");
+      const fixture = document.createElement("div");
+      fixture.id = "qa-thumbnail";
+      fixture.style.cssText = "position:fixed;bottom:40px;left:80px;z-index:1000;background:var(--l8-plate);padding:12px;border:1px solid var(--l8-line)";
+      document.body.append(fixture);
+      const { QueryClientProvider } = await import("@tanstack/react-query");
+      const root = createRoot(fixture);
+      root.render(createElement(QueryClientProvider, { client }, createElement(ProjectThumbnail, { item })));
+      await until(() => fixture.textContent.includes("Keine Vorschau"));
+      assert(!fixture.querySelector("img"), "Broken image was not removed");
+      const frame = await engineCall("l8.frame", { time: 0, maxSide: 64 });
+      client.setQueryData(key, frame.src);
+      await until(() => fixture.querySelector("img")?.complete && fixture.querySelector("img")?.naturalWidth > 0);
+      assert(!fixture.textContent.includes("Keine Vorschau"), "Thumbnail did not recover for valid data");
+      root.unmount();
+      fixture.remove();
+    });
+    await restorePreview();
+    if (new URLSearchParams(location.search).has("hold")) {
+      await invoke("benchmark_progress", { result: { inspectorScreenshot: true } });
+      await new Promise(() => {});
+    }
+    await invoke("benchmark_result", { result: { suite: "inspector", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "keyboard") {
     await record("timeline tool keys are centrally routed and isolated from text input", checkTimelineToolKeys);
     await restorePreview();
