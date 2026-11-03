@@ -1571,3 +1571,26 @@ fn project_summary_exposes_selected_keys_with_owner_and_layer_time() {
     s.execute("keys.select", json!({"keys":[{"layer":layer,"prop":uid,"time":0.5}],"toggle":true})).unwrap();
     assert_eq!(s.execute("project.summary", json!({})).unwrap()["selectedKeys"], json!([{"layer":layer,"prop":uid,"time":1.0}]));
 }
+
+#[test]
+fn layer_summary_reports_audio_capability_for_media_and_nested_comps() {
+    use l8engine_project::{Footage, FootageKind, ItemKind};
+    let (mut s, solid) = setup();
+    let comp = s.active_comp_id().unwrap();
+    let mut expected = vec![(solid, false)];
+    for (name, kind, has_audio) in [("still.png", FootageKind::Still, false), ("silent.mp4", FootageKind::Video, false), ("sound.mp4", FootageKind::Video, true), ("sound.wav", FootageKind::Audio, true), ("legacy.wav", FootageKind::Audio, false)] {
+        let f = Footage { kind, has_audio, has_video: kind != FootageKind::Audio, width: 100, height: 100, duration: l8engine_time::Tick::from_seconds_f64(4.0), ..Default::default() };
+        let item = std::sync::Arc::make_mut(&mut s.project).add_item(name, l8engine_color::Label::None, None, ItemKind::Footage(f));
+        let layer = s.execute("layer.addItem", json!({"item": item.0})).unwrap()["layer"].as_u64().unwrap();
+        expected.push((layer, has_audio || kind == FootageKind::Audio));
+    }
+    let nested = s.execute("comp.new", json!({"name": "Nested", "width": 100, "height": 100, "duration": 4})).unwrap()["comp"].as_u64().unwrap();
+    s.execute("comp.open", json!({"comp": comp.0})).unwrap();
+    let layer = s.execute("layer.addItem", json!({"item": nested})).unwrap()["layer"].as_u64().unwrap();
+    expected.push((layer, true));
+    let summary = s.execute("comp.info", json!({})).unwrap();
+    for (id, has_audio) in expected {
+        let layer = summary["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == id).unwrap();
+        assert_eq!(layer["hasAudio"], has_audio, "{}", layer["name"]);
+    }
+}

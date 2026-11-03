@@ -189,3 +189,20 @@ it("exposes the actual engine key selection instead of marking every key identic
   setup({ propertyFilter: "animated", selectedKeys: [{ layer: 7, prop: 3, time: .5 }] });
   expect(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }).getAttribute("aria-pressed")).toBe("true");
 });
+
+it("disables audio for a silent image while enabling nested composition audio", () => {
+  const media = { ...comp, layers: [
+    { ...comp.layers[0], id: 11, type: "Footage", name: "Still.png", hasAudio: false, switches: { audio: true } },
+    { ...comp.layers[0], id: 12, type: "Composition", name: "Nested", hasAudio: true, switches: { audio: true } },
+    { ...comp.layers[0], id: 13, type: "Footage", name: "Audio.wav", hasAudio: true, audioOnly: true, switches: { audio: true } },
+  ] };
+  const { execute } = setup({ comp: media, selectedLayers: [13] });
+  const still = screen.getByRole("button", { name: "Audio: Still.png" });
+  expect(still.hasAttribute("disabled")).toBe(true);
+  expect(still.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(still); expect(execute).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Audio: Nested" }));
+  expect(execute).toHaveBeenLastCalledWith("layer.setSwitch", { layers: [12], switch: "audio", value: false });
+  fireEvent.click(screen.getByRole("button", { name: "Audio: Audio.wav" }));
+  expect(execute).toHaveBeenLastCalledWith("layer.setSwitch", { layers: [13], switch: "audio", value: false });
+});

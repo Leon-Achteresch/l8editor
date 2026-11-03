@@ -19,6 +19,7 @@ export const LAYER_SWITCHES = [
 ] as const;
 
 export function switchIsOn(layer: TimelineLayer, spec: (typeof FEATURE_SWITCHES)[number] | (typeof LAYER_SWITCHES)[number]) {
+  if (spec.command === "audio" && !switchApplies(layer, "audio")) return false;
   const value = layer.switches?.[spec.field] ?? spec.fallback;
   if (spec.field === "quality") return value === "Best";
   if (spec.field === "frame_blend") return value !== "Off";
@@ -26,7 +27,7 @@ export function switchIsOn(layer: TimelineLayer, spec: (typeof FEATURE_SWITCHES)
 }
 
 export function switchApplies(layer: TimelineLayer, command: string) {
-  if (command === "audio") return layer.audioOnly || ["Audio", "Footage", "Video"].includes(layer.type);
+  if (command === "audio") return layer.hasAudio ?? Boolean(layer.audioOnly || ["Audio", "Footage", "Video", "Composition"].includes(layer.type));
   if (["video", "lock", "shy"].includes(command)) return true;
   return !["Camera", "Light"].includes(layer.type);
 }

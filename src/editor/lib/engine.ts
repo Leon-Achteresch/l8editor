@@ -10,7 +10,7 @@ export async function engineCall(command: string, params: Record<string, unknown
   return invoke<unknown>("l8engine_call", { command, params });
 }
 
-const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), audioOnly: z.boolean().optional(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number(), ...timelineLayerDetails });
+const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), audioOnly: z.boolean().optional(), hasAudio: z.boolean().optional(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number(), ...timelineLayerDetails });
 export const snapshotSchema = z.object({
   project: z.object({ path: z.string().nullable(), dirty: z.boolean(), time: z.number(), selectedLayers: z.array(z.number()),
     selectedKeys: z.array(z.object({ layer: z.number(), prop: z.number(), time: z.number().finite() })).optional(),

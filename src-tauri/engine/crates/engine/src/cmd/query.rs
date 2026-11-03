@@ -1,6 +1,6 @@
 //! Read-only queries for agents (not journaled).
 
-use l8engine_project::{GroupKind, ItemKind, Layer, Node, PropGroup};
+use l8engine_project::{GroupKind, ItemKind, Layer, LayerSource, Node, PropGroup};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, comp_id, layer_p, str_p};
@@ -72,6 +72,7 @@ fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project) -> Val
     json!({
         "id": l.id.0, "index": idx, "name": l.name, "type": l.source.type_name(), "label": l.label.name(),
         "audioOnly": l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.kind == l8engine_project::FootageKind::Audio)),
+        "hasAudio": matches!(&l.source, LayerSource::Comp { .. }) || l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.has_audio || f.kind == l8engine_project::FootageKind::Audio)),
         "in": l.in_point.seconds(), "out": l.out_point.seconds(), "start": l.start_time.seconds(), "stretch": l.stretch,
         "blendMode": l.blend_mode.label(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.label()})),
