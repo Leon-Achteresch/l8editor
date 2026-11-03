@@ -1,3 +1,4 @@
+import { LayerCreationMenu } from "../LayerCreationMenu";
 import { TimelineTools } from "./TimelineTools";
 import { useTimelineCutTool } from "./hooks/use-timeline-cut-tool";
 import { Film, List, Menu } from "lucide-react";
@@ -18,9 +19,14 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, ...props }:
       <TabsTrigger className="timeline-tracks-tab" value="tracks"><Film size={12} aria-hidden="true" />Spuren</TabsTrigger>
       <List size={12} aria-hidden="true" className="timeline-panel-icon" />
     </TabsList>
+    <div className="timeline-workspace-tools">
     <TimelineTools cutMode={tool.cutMode} disabled={!props.comp || tab === "render"} pending={Boolean(tool.pendingCut)} error={tool.error} onSelect={tool.select} onCut={tool.activate} />
-    <TabsContent className="timeline-tab-panel" value="layers"><LayerTimeline {...props} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
-    <TabsContent className="timeline-tab-panel" value="tracks"><Timeline {...props} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
+    <div className="timeline-workspace-actions" role="toolbar" aria-label="Timeline-Aktionen">
+      <LayerCreationMenu busy={props.busy || !props.comp} execute={props.execute} />
+    </div>
+    </div>
+    <TabsContent className="timeline-tab-panel" value="layers" forceMount><LayerTimeline {...props} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
+    <TabsContent className="timeline-tab-panel" value="tracks" forceMount><Timeline {...props} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
     <TabsContent className="timeline-tab-panel" value="render"><RenderQueuePanel comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} /></TabsContent>
   </Tabs>;
 }

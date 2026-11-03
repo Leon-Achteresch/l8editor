@@ -101,13 +101,19 @@ function TabsContent({
   className,
   children,
   forceMount,
+  value,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Content>) {
   const reduce = useReducedMotion()
+  const selection = React.useContext(TabsSelection)
+  const inactive = Boolean(forceMount && selection?.value !== value)
   return (
-    <TabsPrimitive.Content data-slot="tabs-content" forceMount={forceMount} asChild {...props}>
+    <TabsPrimitive.Content data-slot="tabs-content" forceMount={forceMount} value={value} asChild {...props}>
       <motion.div
         className={cn("flex-1 text-sm outline-none", className)}
+        hidden={inactive}
+        inert={inactive}
+        style={inactive ? { display: "none" } : undefined}
         initial={forceMount || reduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.14, ease: EASE_OUT }}
