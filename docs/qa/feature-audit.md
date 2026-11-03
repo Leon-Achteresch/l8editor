@@ -254,20 +254,20 @@ Quellbereiche: `property`.
 |---|---|---|---|
 | F143 | Skalar | Teilprüfung: Test + Nativ | Deckkraft editieren; Speicherung und Seek ohne Feld-Remount |
 | F144 | Vektor X/Y/Z | Teilprüfung: Test | Vektor-Draft, unvollständige Zahl, Fokus und externe Aktualisierung |
-| F145 | Farbe RGBA | offen | — |
-| F146 | Boolean | offen | — |
-| F147 | Enum | offen | — |
+| F145 | Farbe RGBA | Test + Nativ | Runde 38: Alpha ändern, RGB erhalten, Undo, leeres Alpha ohne Mutation und Escape; RGBA-Draft im UI-Test |
+| F146 | Boolean | Test + Nativ | Runde 38: nativer Lichtschatten An/Aus unmittelbar übernehmen und Undo; kein doppelter Blur-Write |
+| F147 | Enum | Test + Nativ | Runde 38: natives Falloff-Dropdown, sofortige Übernahme und Undo; numerischer Fallback weist negative Werte ab |
 | F148 | Komplexer Wert | Teilprüfung: Test + Nativ | Runde 9: Textdokument, Unicode, Schriftgröße, Metadaten/Undo; Pfade/Verläufe offen |
-| F149 | Unvollständige Zahl | offen | — |
+| F149 | Unvollständige Zahl | Test + Nativ | Runde 36/38: leerer Skalar/Alpha wird nativ nicht als 0 geschrieben, Vektor zusätzlich im Test; Fehlerkorrektur/Save und Escape |
 | F150 | Enter | Test | Enter übernimmt Property-Wert |
 | F151 | Blur | Test | Verlassen des Property-Formulars übernimmt Draft genau einmal |
 | F152 | Escape | Test | Escape verwirft skalaren und unvollständigen Vektor-Draft |
 | F153 | Fehlgeschlagene Übernahme | Test | False-Rückgabe und Verbindungsfehler unterscheiden sich von ungültiger Eingabe; Retry bleibt möglich |
 | F154 | Fokus nach Update | Teilprüfung: Test + Nativ | Scalar-/Vektorfelder behalten DOM-Identität; Scalar nativ bei Edit/Seek |
-| F155 | Undo | offen | — |
+| F155 | Undo | Test + Nativ | Runde 38: Farbe, Bool, Enum und bestehender animierter Wert; aktualisierten Key zusätzlich Redo |
 | F156 | Seek | Nativ | Deckkraftfeld bleibt bei Frame-Navigation bestehen |
-| F157 | Gesperrte Ebene | offen | — |
-| F158 | Property-Filter | offen | — |
+| F157 | Gesperrte Ebene | Test + Nativ | Runde 38: Werte lesbar, Input readOnly und Apply/Key disabled; Submit ohne Mutation, Unlock stellt Bearbeitung wieder her |
+| F158 | Property-Filter | Test + Nativ | Runde 38: A/P/S/R/T/U/E mit aktueller Engine-Belegung und sichtbarem Reset; U nativ vorher wirkungslos, korrigiert |
 
 ### Keyframes
 
@@ -276,16 +276,16 @@ Quellbereiche: `keyframe,TimelineProperty`.
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
 | F159 | Key setzen | Teilprüfung: Nativ | Deckkraft-Key setzen und über animierte Wertänderung ergänzen |
-| F160 | Key aktualisieren | offen | — |
-| F161 | Zum Key springen | offen | — |
+| F160 | Key aktualisieren | Test + Nativ | Runde 38: Wert am vorhandenen Key ändern, Anzahl bleibt drei; Undo/Redo |
+| F161 | Zum Key springen | Test + Nativ | Runde 38: Klick navigiert und selektiert tatsächlichen Engine-Key; positives und negatives Stretch |
 | F162 | Key löschen | Teilprüfung: Nativ | Deckkraft-Key löschen und Undo |
-| F163 | Mehrfachauswahl | offen | — |
+| F163 | Mehrfachauswahl | Test + Nativ | Runde 38: Shift/Cmd/Strg toggeln Keys; tatsächliche Auswahl sichtbar und bei Ease/Löschen bestätigt |
 | F164 | Easy Ease | Teilprüfung: Nativ | Easy Ease über Keyframe-Popup |
-| F165 | Ease In/Out | offen | — |
-| F166 | Gestretchte Ebene | offen | — |
-| F167 | Negatives Stretch | offen | — |
-| F168 | Key außerhalb Komposition | offen | — |
-| F169 | Animierte Eigenschaften anzeigen | offen | — |
+| F165 | Ease In/Out | Test + Nativ | Runde 38: In/Out und beide Seiten über Befehlssuche; nur gewählte Keys ändern sich, jeweils ein Undo |
+| F166 | Gestretchte Ebene | Test + Nativ | Runde 38: 200 % Stretch, Navigation/Layerzeit-Selektion/Key löschen und Undo |
+| F167 | Negatives Stretch | Test + Nativ | Runde 38: −200 % Stretch, Navigation/Layerzeit-Selektion/Key löschen und Undo |
+| F168 | Key außerhalb Komposition | Test + Nativ | Runde 38: Sprungbuttons für Keys vor 0/nach Ende disabled; Timeline zeigt nur Keys innerhalb der Komposition |
+| F169 | Animierte Eigenschaften anzeigen | Test + Nativ | Runde 38: echte U-Belegung und umbelegtes F6 im Test; natives U zeigt Animiert und Reset |
 
 ### Effekte und Bibliothek
 
@@ -964,6 +964,16 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - [Erstellung](screenshots/round37-create.png), [1100×760](screenshots/round37-create-compact.png) und [Ein Frame](screenshots/round37-one-frame.png) frisch betrachtet: Dialog und Aktionen passen. Große Schrift im letzten Bild stammt aus der 64×36-Fixture mit Standardtextgröße 80; die Nutzbarkeit solcher Miniaturkompositionen bleibt ein zusätzlicher UX-Prüfpunkt.
 - Weitere Harness-Korrekturen: aktuellen Projektbaum statt alter Panel-Attribute verwenden, Typtext beim Namensvergleich beachten und vor Vorschauänderungen auf geladene/enabled Controls warten. Fehlversuche nicht als Produktbugs gezählt. Alle fünf vollständigen Vorschaupräferenzen/aktuelle Auswahl und Verlauf wiederhergestellt; eigene Instanzen beendet.
 
-## Prüfrunde 38 — Eigenschaftstypen und Keyframe-Randfälle (in Arbeit)
+## Prüfrunde 38 — Eigenschaftstypen und Keyframe-Randfälle
 
 - Boolean, Enum, RGBA, komplexes JSON, unvollständige Werte, gesperrte Ebenen und Property-Filter prüfen; Keyframes aktualisieren/navigieren/löschen/Undo-Redo, Ease-Varianten, Mehrfachauswahl sowie positives/negatives Stretch und Keys außerhalb der Komposition.
+
+- BUG-062 (P2): Timeline-Keyframes ignorieren Shift/Cmd/Strg beim Anklicken. Dadurch ist die erwartete Mehrfachauswahl nicht möglich; ausgewählte und nicht ausgewählte Keys sehen zudem gleich aus. Modifikatortests und tatsächlichen Enginezustand prüfen und anbinden.
+
+- BUG-063 (P2): Die echte Engine-Belegung von U (`anim.reveal`, `kind:keyframes`) verdrängt den Frontend-Fallback, aktualisiert aber nur den internen Engine-Zustand. Im sichtbaren Editor erscheinen keine animierten Eigenschaften. Nativ reproduziert, zusätzlich mit unveränderter und benutzerdefinierter Taste absichern.
+
+- BUG-062/063 korrigiert. Projektübersicht der Engine liefert ausgewählte Keys mit Layer, Property-UID und Layerzeit. Inspector und Timeline verwenden denselben Auswahlbefehl; sichtbare Auswahl und Tooltip zur Mehrfachauswahl ergänzt. Vorher vier Auswahltests sowie zwei echte U-/F6-Belegungstests rot.
+- **Zwölf native Abläufe erfolgreich**: RGBA/Undo/ungültige Alpha/Escape, Bool/Enum samt Undo, gesperrte Ebene, vorhandenen Key aktualisieren/Undo/Redo, Navigation/Mehrfachauswahl, drei Ease-Varianten, Mehrfachlöschung/Undo/Redo, ±200 % Stretch mit Keys außerhalb der Komposition sowie alle sieben Eigenschaftsfilter/Reset.
+- Zusätzlich echte native Eingaben: Cmd-Klick wählt zwei Keys, AX-Zustand in Inspector und Timeline jeweils checked; echtes U zeigt den Animiert-Filter nach der Korrektur. [Ausgewählte Keys](screenshots/round38-selected-keys.png) und [Animiert-Filter](screenshots/round38-animated-filter.png) betrachtet. Schwarz im zweiten Viewer stammt aus der bewusst negativen Ebene mit Out am aktuellen Frame, nicht aus einem behaupteten Renderfehler.
+- **802 Tests in 164 Dateien** vor der U-Korrektur und drei weiteren Fällen erfolgreich; danach **66 Bereichstests in fünf Dateien** und Typecheck erfolgreich. **63 Rust-Timeline-Tests** und **54 Tauri-Tests erfolgreich, fünf ignoriert**; native QA-Fixture neu gebaut. Neue Rust-Regression für die tatsächlich gemeldete Key-Auswahl erfolgreich. Kein kompletter neuer Gesamtstand aus den Bereichszahlen errechnet.
+- Natives U war ein Produktfehler mit tatsächlicher Engine-Belegung; keine pauschale Erklärung über Fokus oder physische Tastatur angenommen. Alle Präferenzen/Verlauf wiederhergestellt, eigene Instanzen beendet.

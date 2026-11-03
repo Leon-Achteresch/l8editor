@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 163 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 164 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -109,6 +109,7 @@ Stand: 3. November 2026. 163 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/project/ProjectWorkspace.native.test.tsx`
 - `src/editor/project/ProjectWorkspace.test.tsx`
 - `src/editor/project/lib/project-items.test.ts`
+- `src/editor/property-field-kinds.test.tsx`
 - `src/editor/property-panel.presets.test.tsx`
 - `src/editor/property-panel.test.tsx`
 - `src/editor/reduced-motion.test.tsx`

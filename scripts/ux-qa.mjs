@@ -2,6 +2,7 @@
 import { createElement } from "react";
 import { runPlaybackQa } from "./qa/playback.mjs";
 import { runWorkspaceQa } from "./qa/workspace.mjs";
+import { runPropertiesQa } from "./qa/properties.mjs";
 import { runCreationQa } from "./qa/creation.mjs";
 import { runDraftQa } from "./qa/drafts.mjs";
 import { viewerPixelReport } from "./qa/viewer-pixels.mjs";
@@ -167,6 +168,10 @@ try {
     ? { name: "UX verification", width: 128, height: 72, duration: 0.2, frameRate: 10 }
     : { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
+  if (new URLSearchParams(location.search).get("scope") === "properties") {
+    for(const [time,value] of [[0,100],[1,60],[2,20]]) await engineCall("prop.addKey",{path:"transform/opacity",time,value,timeBase:"comp"});
+    await engineCall("layer.newLight",{name:"QA Light",kind:"Point"});
+  }
   if (["library", "effects"].includes(new URLSearchParams(location.search).get("scope"))) {
     const first = (await engineCall("l8.snapshot")).layer.id;
     await engineCall("layer.newText", { text: "Second", size: 60 });
@@ -313,6 +318,12 @@ try {
     createElement(AppProviders, { queryClient }, desktopScope ? createElement(NativeShellProvider, null, createElement(DesktopProvider, null, content)) : content)));
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "properties") {
+    await runPropertiesQa({engineCall,button,click,input,ready,until,nextUiCheck,record,paletteCommand});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{propertiesReady:true,checks:results}});
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "creation") {
     await runCreationQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
     await restorePreview();
