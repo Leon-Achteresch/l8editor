@@ -1,3 +1,4 @@
+import { parsePathDraft } from "../inspector/lib/path-input";
 import { parseGradientDraft } from "../inspector/lib/gradient";
 import { textDocumentSchema } from "../inspector/lib/text-document";
 import { z } from "zod";
@@ -28,6 +29,7 @@ export function parsePropertyDraft(property: PropertyValue, draft: string): unkn
   if (property.type === "string" || (property.type === "text" && property.document === undefined)) return draft;
   const value: unknown = JSON.parse(draft);
   switch (property.type) {
+    case "path": return parsePathDraft(draft);
     case "gradient": return parseGradientDraft(draft);
     case "text": return textDocumentSchema.parse(value);
     case "scalar": return z.number().finite().parse(value);

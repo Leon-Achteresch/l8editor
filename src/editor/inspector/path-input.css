@@ -1,0 +1,12 @@
+.path-input { display: grid; gap: var(--l8-space-1); min-width: 0; }
+.path-input-preview { width: 100%; height: 64px; color: var(--l8-ink-2); background: var(--l8-well); border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); }
+.path-input-empty { padding: var(--l8-space-2); color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
+.path-input-fields, .path-input-tangents { display: grid; gap: var(--l8-space-2); }
+.path-input-fields > label { display: grid; grid-template-columns: 40px minmax(0,1fr); align-items: center; gap: var(--l8-space-2); }
+.path-point-input { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--l8-space-2); }
+.path-point-input label { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: var(--l8-space-1); min-width: 0; }
+.path-input label, .path-input-tangents > span { color: var(--l8-ink-2); font-size: var(--l8-type-2xs); }
+.path-input textarea { width: 100%; min-height: 80px; resize: vertical; }
+.studio-editor .property-field-path form { grid-template-columns: minmax(0,1fr) 48px; }
+.studio-editor .property-field-path .property-label > .path-input { grid-column: 1 / -1; grid-row: 2; }
+.studio-editor .property-field-path .property-actions { grid-column: 2; }
