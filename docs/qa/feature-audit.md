@@ -1169,7 +1169,7 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - BUG-085 (P2, Code): Die vorhandene, noch unversionierte View-State-Integration setzt ihren Cache bei „Speichern unter“ zurück, obwohl dasselbe Projekt weiterbearbeitet wird. Umgekehrt kann ein anderes ungespeichertes Projekt mit denselben IDs alten Cache erhalten. Tatsächliche `projectGeneration` aus der Befehlsgrenze statt Pfad-/Namensheuristik verwenden. Zoom, Suche und aufgeklappte Zeilen beim Speichern erhalten; bei neuem Projekt auch mit identischem Pfad/IDs isolieren.
 
 - BUG-085 korrigiert und vorab nativ reproduziert: Save As ersetzte Controls und verlor Suche/Zoom. Zwei neue Hook-Gegenläufe vorher rot, danach **49 Bereichstests in vier Dateien** und Typecheck erfolgreich. Drei native Abläufe bestätigen erhaltene DOM-Controls und Werte bei Save As/fehlgeschlagenem Öffnen sowie leeren Cache bei erfolgreichem Wechsel mit wiederverwendeten IDs. Aktuelle Oberfläche frisch betrachtet, keine Überlagerung.
-- Die vier vorgefundenen unversionierten View-State-Dateien samt Integration sind geprüft; ihre Commit-Freigabe wegen der Repository-Regel separat angefragt. Andere fremde Änderungen bleiben getrennt. Der nicht mehr verwendete vorgefundene `project-items-key.ts`-Entwurf wird nicht mit aufgenommen.
+- Die vier vorgefundenen View-State-Dateien samt Integration wurden nach ausdrücklicher Freigabe in `bb5e808` übernommen. Andere fremde Änderungen bleiben getrennt. Der nicht mehr verwendete vorgefundene `project-items-key.ts`-Entwurf wurde nicht mit aufgenommen.
 - Harness präzisiert: getrennte Renderzyklen zwischen zwei Zoomklicks, erwartete Fehler ohne allgemeine Fehlerfrei-Assertion und Abwarten des bestehenden Error-Exit-Übergangs vor Erfolgsprüfung. Die Meldung war nach dem Übergang verschwunden; kein weiterer Produktfehler daraus abgeleitet. Präferenzen nach den nativen Läufen restauriert.
 
 ## Prüfrunde 56 — Noch offene native Gegenläufe
@@ -1205,7 +1205,7 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Engine-Regression mit Quer-/Hochformat 64×36, 1920×1080 und schmalem 4×4096 vor Korrektur rot; explizite 80 px bleiben auch im kleinen Format erhalten. UI-Regression für gleiche Preview-/Commitparameter ebenfalls vorher rot. Danach **26 UI-Tests in zwei Dateien**, Typecheck, Produktionsbuild und **905 Frontendtests in 174 Dateien** erfolgreich. Gesamte Engine **1029 Unit- und 27 Integrationstests erfolgreich**, fünf ignoriert.
 - Zwei ältere Essential-Graphics-Farbproben wurden vom nun passenden kleineren weißen Beispieltext beeinflusst. Ihre Fixture gibt jetzt ausdrücklich die vorherigen 72 px an; strenge Farbgrenzen und eigentliche Override-/Templateprüfungen unverändert. Danach gesamte Engine erneut grün. Keine gelockerten Farberwartungen.
 - Zwei native Abläufe erfolgreich: Menü erstellt genau eine Textebene mit 9 px, sichtbare Pixel ohne Kontakt zum Bildrand, Undo/Redo erhält den Wert. Canvas erstellt ebenfalls 9 px und ist ein Undo-Schritt. Frische Aufnahme des tatsächlich passenden Texts in 64×36 betrachtet; die sichtbare Vergrößerungsunschärfe stammt aus der starken Darstellung der kleinen Pixelauflösung. Keine separate Screenshotdatei behauptet. Eigenes Testprojekt, Präferenzen restauriert und eigene Instanz beendet.
-- Vorhandenes unversioniertes Erstellmenü, Props/Test sowie benötigte Menü-/Tab-Integration und Styles sind geprüft; Commitübernahme separat angefragt. Andere fremde Zeilen bleiben getrennt.
+- Vorhandenes Erstellmenü, Props/Test sowie benötigte Menü-/Tab-Integration und Styles sind geprüft und nach ausdrücklicher Freigabe übernommen. Andere fremde Zeilen, insbesondere der Eigenschaftenfilter, bleiben getrennt.
 
 ### Nachweise zu Runde 59
 
@@ -1225,11 +1225,18 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 
 ### Verbleibende konkrete Voraussetzungen und Freigaben
 
-- [ ] Commitfreigabe für die vier vorgefundenen Timeline-Zustandsdateien samt geprüfter Integration; BUG-085 ist im Arbeitsverzeichnis korrigiert und geprüft.
-- [ ] Commitfreigabe für das vorgefundene Erstellmenü, Typ/Test sowie zugehörige Tab-/Toolbar-Integration; die Standardtext-Korrektur ist dort im Arbeitsverzeichnis integriert und geprüft. Andere fremde Änderungen bleiben getrennt.
+- [x] Timeline-Zustandsdateien samt geprüfter Save-As-Korrektur und Integration nach ausdrücklicher Freigabe committed (`bb5e808`).
+- [x] Erstellmenü, Typ/Test sowie zugehörige Tab-/Toolbar-Integration nach ausdrücklicher Freigabe committed (`59ae70a`); Standardtext-Korrektur integriert. Andere fremde Änderungen bleiben getrennt.
 - [ ] Echter Login/abgelehnter Login, externer Profil-/Tokenrefresh-/Benutzerwechsel-/Offlinezyklus mit geeignetem Testkonto und Backend. Kontrollierte Service-Fälle sind automatisiert geprüft; keine echte externe Sitzung verändert.
 - [ ] Signiertes Update tatsächlich herunterladen, installieren und neu starten sowie frischer Installationsstart in der Releaseumgebung. Entwicklungsprüfungen und Schutzlogik ersetzen diesen Lauf nicht.
 - [ ] Windows/Linux und native Betriebssystempräferenz für reduzierte Bewegung auf passenden Testsystemen. Auf dieser macOS-Laufzeit keine plattformfremde Prüfung behaupten.
 Weitere Prüfgrenzen: Die gemeinsamen Tastaturmechanismen und die benannten nativen Abläufe sind geprüft. Nicht jede Tabfolge jedes Dialogzustands wurde physisch wiederholt; Kontrastmessungen betreffen die dokumentierten Paare. Diese Grenzen bleiben bei den jeweiligen Inventarzeilen sichtbar.
 
 Die 279 Inventarzeilen behalten ihre konkreten Nachweise und Teilprüfungsgrenzen. Dieser Stand bedeutet nicht „jedes Feature und jede denkbare Kombination garantiert fehlerfrei“.
+
+
+### Abschluss der freigegebenen Integrationen
+
+- `bb5e808`: vier Timeline-Zustandsdateien, zugehörige Integration und Save-As-Regressionen übernommen.
+- `59ae70a`: Erstellmenü mit Typ/Test, Menü-/Toolbar-Integration und Erhalt inaktiver Tabs einschließlich zugänglicher Ausblendung und Regression übernommen.
+- Vor beiden Commits erneut **58 Tests in sieben Dateien** und Typecheck erfolgreich. Nur die freigegebenen Teiländerungen gestaged; Eigenschaftenfilter, Input-Migrationen und andere vorhandene Änderungen bleiben getrennt. Die bereits nativ und visuell geprüften Implementierungen wurden für diese Commits nicht verändert; kein erneuter nativer Lauf oder Build für die reine Commitübernahme ausgeführt.
