@@ -4,19 +4,21 @@
 //!
 //! ```xml
 //! <?xml version="1.0" encoding="UTF-8"?>
-//! <L8 EngineProject encoding="json" version="1">
+//! <L8EngineProject encoding="json" version="1">
 //!   <obj>
 //!     <m n="version"><num>3</num></m>
 //!     <m n="items"><arr>…</arr></m>
 //!   </obj>
-//! </L8 EngineProject>
+//! </L8EngineProject>
 //! ```
 //!
 //! `obj`/`m n="key"` (object members), `arr`, `str`, `num`, `bool`, `null`.
 
 use serde_json::{Map, Value};
 
-const ROOT: &str = "L8 EngineProject";
+const ROOT: &str = "L8EngineProject";
+const LEGACY_ROOT: &str = "EffectCraftProject";
+const SPACED_ROOT: &str = "L8 EngineProject";
 
 /// How deep `arr`/`obj` elements may nest: the JSON reader's own limit (`serde_json` stops at
 /// 128), so every project the JSON form can hold reads from XML too. Without a limit a deeply
@@ -26,7 +28,7 @@ const MAX_DEPTH: usize = 128;
 /// Whether `text` looks like an XML project.
 pub fn is_xml(text: &str) -> bool {
     let t = text.trim_start_matches('\u{feff}').trim_start();
-    t.starts_with("<?xml") || t.starts_with(&format!("<{ROOT}"))
+    t.starts_with("<?xml") || [ROOT, LEGACY_ROOT, SPACED_ROOT].iter().any(|root| t.starts_with(&format!("<{root}")))
 }
 
 /// Whether a path names an XML project copy.
@@ -247,12 +249,16 @@ fn unesc(s: &str) -> String {
 /// The project JSON of an XML project document.
 pub fn from_xml(text: &str) -> Result<String, String> {
     let mut p = P { s: text.trim_start_matches('\u{feff}'), i: 0 };
+    p.skip();
+    // Recover files written during the rebrand with a space in the root name.
+    let spaced_root = p.rest().strip_prefix(&format!("<{SPACED_ROOT}")).is_some_and(|rest| rest.starts_with('>') || rest.starts_with(char::is_whitespace));
     let (root, _, _) = p.open()?;
-    if root != ROOT {
+    let closing_root = if spaced_root { SPACED_ROOT } else { root.as_str() };
+    if !spaced_root && root != ROOT && root != LEGACY_ROOT {
         return Err(format!("not an L8 Engine XML project (root <{root}>)"));
     }
     let v = p.value(0)?;
-    p.close(ROOT)?;
+    p.close(closing_root)?;
     serde_json::to_string(&v).map_err(|e| e.to_string())
 }
 
@@ -266,9 +272,20 @@ mod tests {
         let xml = to_xml(&j.to_string()).unwrap();
         assert!(is_xml(&xml));
         assert!(xml.contains("<m n=\"a\">"));
+        assert!(xml.contains("<L8EngineProject encoding="));
         let back: Value = serde_json::from_str(&from_xml(&xml).unwrap()).unwrap();
         assert_eq!(back, j);
         assert!(from_xml("<Other/>").is_err());
+    }
+
+    #[test]
+    fn legacy_and_spaced_project_roots_remain_readable() {
+        for root in [LEGACY_ROOT, SPACED_ROOT] {
+            let xml = format!("<{root} encoding=\"json\" version=\"1\"><obj/></{root}>");
+            assert!(is_xml(&xml));
+            assert_eq!(from_xml(&xml).unwrap(), "{}");
+        }
+        assert!(from_xml("<L8 EngineProjectInvalid><obj/></L8 EngineProjectInvalid>").is_err());
     }
 
     /// #779 (found by the project-file fuzzer): a file of deeply nested elements overflowed the
