@@ -27,14 +27,14 @@ Quellbereiche: `welcome,overview`.
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
 | F001 | Erststart | offen | — |
-| F002 | Neues Projekt | offen | — |
+| F002 | Neues Projekt | Test + Nativ | Runde 19: Hauptkomposition erzeugen, genau eine Komposition; Dirty-Abbruch/Save/Verwerfen zusätzlich Test |
 | F003 | Demo | offen | — |
-| F004 | Projektübersicht öffnen/schließen | offen | — |
-| F005 | Letzte Projekte öffnen | offen | — |
-| F006 | Fehlende zuletzt verwendete Datei | offen | — |
-| F007 | Kompositionskarten | offen | — |
-| F008 | Leeres Projekt | offen | — |
-| F009 | Ungespeicherte Änderungen beim Wechsel | offen | — |
+| F004 | Projektübersicht öffnen/schließen | Test + Nativ | Runde 19: drei Wiederholungen, Suchfokus, Escape/Fokusrückgabe, gleicher Editor |
+| F005 | Letzte Projekte öffnen | Teilprüfung: Test + Nativ | Aktuelles Projekt fortsetzen und fehlender Pfad nativ; anderer gültiger Pfad per Dispatcher-Test |
+| F006 | Fehlende zuletzt verwendete Datei | Test + Nativ | Fehlermeldung, bestehende Komposition/Projektpfad erhalten, Controls wieder frei |
+| F007 | Kompositionskarten | Test + Nativ | Karten und Metadaten, Filter/Keine Treffer, öffnen; Audio nicht als Komposition |
+| F008 | Leeres Projekt | Test | Fortsetzen führt zur ersten Kompositionserstellung; fehlende Engine sperrt Aktionen |
+| F009 | Ungespeicherte Änderungen beim Wechsel | Test + Nativ | Save/Fehler/Verwerfen/Abbrechen im Hook; echter XML-Drop-Wechsel mit Abbruch/Verwerfen Runde 15 |
 
 ### Dateien und Medien
 
@@ -778,3 +778,15 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - **22 Kompositionstests in fünf Dateien erfolgreich**. Keine neue Produktkorrektur aus dieser Runde erforderlich. Die erste Harness-Auswertung verwendete versehentlich `checks` statt `results`; alle 21 Einzelprüfungen liefen bereits erfolgreich, aber erst der korrigierte zweite Lauf wird als erfolgreicher Gesamtlauf gezählt.
 - [Frische Aufnahme nach Undo](screenshots/round18-composition.png) betrachtet: ursprüngliche Werte wieder sichtbar, Controls vollständig erreichbar. Präferenzen vor Screenshot-Halt wiederhergestellt; eigene QA-Instanz anschließend beendet.
 - Gültige Extremgrößen bis 30.000 px, jede FPS-/Dauerkombination sowie alle Anlege-/Abbruchfälle bleiben gesondert offen. Daraus wird keine pauschale Kompositionsfreigabe abgeleitet.
+
+
+## Prüfrunde 19 — Projektübersicht und leere Historie
+
+| ID | Priorität | Reproduzierter Befund | Korrektur / Nachweis |
+|---|---|---|---|
+| UX-011 | P2 | Leere Historie zeigt zwei sichtbare Projekt-Öffnen-Aktionen im selben Dialog | Zusätzlichen Leerzustand-Button entfernen, Footer beibehalten; Regression vorher rot |
+
+- **21 Tests in vier Dateien** für Übersicht, History/Storage und Dirty-Projektwechsel sowie Typecheck erfolgreich. History prüft fehlerhafte Daten, maximale Anzahl, Duplikate, Windows-/Unix-Namen und Storage-Quota/-Recovery.
+- Fünf native Abläufe: Übersicht dreimal öffnen/mit Escape schließen, Suchfokus und Rückgabe an den Auslöser, gleicher Editor; Kompositionen nach Name filtern/keine Treffer/öffnen; eigene fehlende zuletzt verwendete Datei meldet Fehler ohne Projektverlust und ohne hängende Sperre; Kompositionserstellung abbrechen ohne Mutation; Neues Projekt erzeugt genau eine Hauptkomposition (1920×1080).
+- Zusätzlich native leere Historie mit genau einer Öffnen-Aktion. [1440×960](screenshots/round19-overview.png) und [1100×760](screenshots/round19-overview-compact.png) betrachtet: Dialog passt, Footer-/Schließen-Aktionen erreichbar, keine Überlagerung.
+- Frühere Harness-Versuche prüften Fokusrückgabe vor Radix-CloseAutoFocus bzw. Projektkarten vor dem Tab-Commit. Explizit auf den finalen Fokus und die zurückgesetzte Projekt-Suchansicht warten; kein zusätzlicher Produktfehler daraus behauptet. Letzter vollständiger Lauf erfolgreich, Präferenzen/History vor Halt wiederhergestellt, eigene Instanz anschließend beendet.

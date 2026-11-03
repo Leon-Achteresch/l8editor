@@ -220,6 +220,12 @@ try {
     await invoke("benchmark_result", { result: { suite: "account-layout", passed: true, checks: results } });
     await new Promise(() => {});
   }
+  if (new URLSearchParams(location.search).get("scope") === "overview") {
+    const path = new URLSearchParams(location.search).get("project");
+    assert(path && path.startsWith("/tmp/l8-qa-overview-"), "Owned temporary project path required");
+    await engineCall("file.save", { path });
+    localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: `${path}.missing`, openedAt: 1 }]));
+  }
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
   const routeScope = nativeScope || new URLSearchParams(location.search).get("scope") === "routes";
@@ -286,6 +292,67 @@ try {
       await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
     }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "overview") {
+    const path = new URLSearchParams(location.search).get("project");
+    const editor = document.querySelector('.editor');
+    const open = async () => { const opener = button("Projekte"); opener.focus(); click(opener); await until(() => document.querySelector('.studio-overview [aria-label="Projekte suchen"]')?.value === ""); };
+    const escape = async () => { (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await until(() => !document.querySelector('.studio-overview')); };
+    await record("overview repeated open, Escape and search focus preserve the editor", async () => {
+      for (let index=0; index<3; index++) {
+        await open();
+        await until(() => document.activeElement?.getAttribute("aria-label") === "Projekte suchen");
+        input(document.activeElement, "xyz"); await Promise.resolve();
+        assert(document.querySelector('.studio-overview').textContent.includes("Keine Treffer"), "Missing empty search state");
+        await escape();
+        assert(document.querySelector('.editor') === editor, "Overview remounted editor");
+        await until(() => document.activeElement === button("Projekte"));
+      }
+    });
+    await record("overview composition search, metadata and opening current composition", async () => {
+      await open(); click(button("Kompositionen verwalten1"));
+      await until(() => document.querySelector('[aria-label="Kompositionen im Projekt suchen"]'));
+      const search = document.querySelector('[aria-label="Kompositionen im Projekt suchen"]');
+      input(search, "verification"); await Promise.resolve();
+      assert(document.querySelectorAll('.studio-composition-grid li').length === 1, "Composition filter mismatch");
+      input(search, "absent"); await Promise.resolve();
+      assert(document.querySelector('.studio-overview').textContent.includes("Keine Treffer"), "Missing composition empty state");
+      input(search, ""); await Promise.resolve(); click(button("UX verification öffnen"));
+      await until(() => !document.querySelector('.studio-overview')); await ready();
+    });
+    await record("missing recent file reports an error and keeps the current project", async () => {
+      const before = await engineCall("l8.snapshot"); await open();
+      const recent = [...document.querySelectorAll('.studio-recent-project')].find((item) => item.textContent.includes(".missing"));
+      click(recent);
+      await until(() => document.querySelector('.studio-overview [role="alert"]'));
+      const after = await engineCall("l8.snapshot");
+      assert(after.project.path === before.project.path && JSON.stringify(after.comp) === JSON.stringify(before.comp), "Missing file replaced current project");
+      assert(!document.querySelector('.studio-overview button[disabled]'), "Failed open left controls locked");
+      await escape();
+    });
+    await record("overview hands off composition creation and cancellation without mutation", async () => {
+      await open(); click(button("Kompositionen verwalten1"));
+      await until(() => document.querySelector('[aria-label="Kompositionen im Projekt suchen"]'));
+      const before = await engineCall("l8.snapshot"); click(button("Neue Komposition"));
+      await until(() => document.querySelector('.composition-create-dialog') && !document.querySelector('.studio-overview'));
+      click(button("Abbrechen")); await until(() => !document.querySelector('.composition-create-dialog'));
+      assert(JSON.stringify((await engineCall("l8.snapshot")).comp) === JSON.stringify(before.comp), "Creation cancellation mutated project");
+    });
+    await record("overview new project creates one default composition", async () => {
+      await open(); click(button("Neues Projekt"));
+      await until(() => !document.querySelector('.studio-overview')); await ready();
+      const current = await engineCall("l8.snapshot");
+      assert(current.project.path === null && current.project.items.filter((item) => item.type === "Composition").length === 1, "New project structure mismatch");
+      assert(current.comp.name === "Hauptkomposition" && current.comp.width === 1920 && current.comp.height === 1080, "New project default missing");
+    });
+    await open();
+    localStorage.removeItem(RECENT_PROJECTS_KEY);
+    window.dispatchEvent(new StorageEvent("storage", { key: RECENT_PROJECTS_KEY }));
+    await until(() => document.querySelector('.studio-overview').textContent.includes("Noch keine Projekte"));
+    assert([...document.querySelectorAll('.studio-overview button')].filter((item) => /^(Projekt öffnen|Öffnen) …$/.test(item.textContent.trim())).length === 1, "Duplicate project-open action");
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { overviewReady: true, checks: results } });
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "composition") {
