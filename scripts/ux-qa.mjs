@@ -63,6 +63,12 @@ async function record(name, check) {
   await invoke("benchmark_progress", { result: { check: name, passed: true } });
 }
 try {
+  if (new URLSearchParams(location.search).has("inventory")) {
+    const commands = await engineCall("command.list", { schemas: true });
+    assert(Array.isArray(commands) && commands.every((command) => typeof command.id === "string" && command.schema), "Runtime command inventory is invalid");
+    await invoke("benchmark_result", { result: { suite: "command-inventory", commands } });
+    await new Promise(() => {});
+  }
   await engineCall("file.newProject");
   await engineCall("comp.new", { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });

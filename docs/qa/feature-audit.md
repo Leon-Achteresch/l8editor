@@ -604,6 +604,9 @@ Nachweise:
 - [ ] Alle vier Schnellanimationen mit beiden Richtungen und drei Dauern nativ durchgehen; Ende der Komposition, bestehende Animation und Undo prüfen.
 - [ ] Texte, Pfade und Verläufe im Inspector: Roh-JSON als Standardbedienung auf Anfänger-Verständlichkeit prüfen; notwendige Detailbedienung sinnvoll aufklappen.
 - [ ] Globales Speichern bei fokussiertem Eingabefeld einschließlich noch nicht übernommener Werte prüfen; derzeit bewusst nur ein Code-Prüfverdacht.
-- [ ] Runtime-Befehlsinventar mit der statischen Liste abgleichen; die Palette zeigte 755 Einträge einschließlich UI-Aktionen, das statische Inventar allein ist keine vollständige Abdeckung.
+- [x] Runtime-Befehlsinventar mit der statischen Liste abgleichen; die Palette zeigte 755 Einträge einschließlich UI-Aktionen, das statische Inventar allein ist keine vollständige Abdeckung.
 
 Frischer Integrationslauf nach Runde 6: **14 native Abläufe erfolgreich** einschließlich Effektinstanzen und Tracking-Punktauswahl, mit neu gebautem Tauri-Harness und wiederhergestellten Präferenzen. Die eigentliche Videoanalyse bleibt gesondert offen.
+
+
+Runtime-Abgleich: Die native Engine registriert **745 Befehle**. Das ursprüngliche statische Inventar erfasste 634 Deklarationen nur im Befehlsverzeichnis; 111 zusätzliche Abfragen/Registrierungen anderer Module fehlten dort. Die Palette ergänzt zehn UI-Aktionen. Das [Befehlsinventar](engine-command-inventory.md) enthält jetzt alle 745 IDs samt Quellbereich und 33 ausdrücklich begrenzten nativen Einzelnachweisen. [Runtime-Metadaten](runtime-command-inventory.json) halten Parameter und erforderliche Felder fest. Die 225 Schemas mit erforderlichen Parametern sind eine Priorisierung für weitere Bedienprüfungen, keine pauschale Bugliste; die Schema-Quelle enthält überwiegend noch keine Feldtypen.

@@ -1,640 +1,755 @@
 # Engine-Befehlsinventar
 
-Automatisch aus cmd!/fe!-Deklarationen extrahiert. Frontend-Platzhalter sind enthalten; eine Deklaration ist weder UI-Unterstützung noch ein erfolgreicher Test. Jeder Eintrag bleibt bis zum eigenen Nachweis offen. Dynamisch registrierte Befehle und Effektparameter werden ergänzend über die Laufzeitbibliothek geprüft.
+Stand: 3. November 2026. **745 Laufzeitbefehle** aus `command.list {schemas:true}` in einer separaten nativen Engine-Sitzung. Das erste statische Inventar enthielt 634 `cmd!`-/`fe!`-Deklarationen im Befehlsverzeichnis. Die weiteren 111 Einträge umfassen Abfragen und zusätzliche Registrierungen anderer Engine-Module. Die Palette zeigte außerdem zehn UI-Aktionen (755 Einträge insgesamt).
 
-| Befehl | Deklaration | Status |
-|---|---|---|
-| `anim.addKeyframe` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen |
-| `anim.applyBuiltinPreset` | `src-tauri/engine/crates/engine/src/cmd/anim_presets.rs` | offen |
-| `anim.applyPreset` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen |
-| `anim.applyRecentPreset` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `anim.browsePresets` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `anim.clearRecentPresets` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `anim.reveal` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen |
-| `anim.savePreset` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen |
-| `app.about` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.commandPalette` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.find` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.gpuInfo` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.hide` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.hideOthers` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.keyboardShortcuts` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.quit` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.settings` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.showAll` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `app.templates` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `camera.analyze` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen |
-| `camera.cancel` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen |
-| `camera.create` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen |
-| `camera.createFromSolve` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen |
-| `camera.deletePoints` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen |
-| `camera.dolly` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `camera.exportBlender` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen |
-| `camera.fromModel` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen |
-| `camera.fromView` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `camera.linkFocusToLayer` | `src-tauri/engine/crates/engine/src/cmd/focus.rs` | offen |
-| `camera.linkFocusToPoi` | `src-tauri/engine/crates/engine/src/cmd/focus.rs` | offen |
-| `camera.orbit` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `camera.orbitNull` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen |
-| `camera.pan` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `camera.selectPoints` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen |
-| `camera.setFocusToLayer` | `src-tauri/engine/crates/engine/src/cmd/focus.rs` | offen |
-| `camera.setGroundPlane` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen |
-| `camera.stereoRig` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen |
-| `comp.activateRecent` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen |
-| `comp.addMarker` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.close` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.copyFrame` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen |
-| `comp.cropToLayerBounds` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen |
-| `comp.cropToRegionOfInterest` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen |
-| `comp.deleteAllMarkers` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.deletePreset` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen |
-| `comp.flowchart` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `comp.miniFlowchart` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `comp.new` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.open` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.openInEssentialGraphics` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `comp.renderer` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen |
-| `comp.responsiveTime` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen |
-| `comp.revealInProject` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `comp.saveFrameAs` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen |
-| `comp.saveFrameAsExr` | `src-tauri/engine/crates/engine/src/cmd/frame_export.rs` | offen |
-| `comp.saveFrameAsPsd` | `src-tauri/engine/crates/engine/src/cmd/frame_export.rs` | offen |
-| `comp.savePreset` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen |
-| `comp.scale` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen |
-| `comp.setPosterTime` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.setSwitch` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.setTimelineTracks` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.settings` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.trimToWorkArea` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.vr.createEnvironment` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `comp.vr.extractCubemap` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `comp.vr.setView` | `src-tauri/engine/crates/engine/src/cmd/vr_editor.rs` | offen |
-| `comp.workArea` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen |
-| `comp.workAreaToSelection` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen |
-| `contentFill.set` | `src-tauri/engine/crates/engine/src/cmd/content_fill.rs` | offen |
-| `edit.clear` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.copy` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.copyExpressionOnly` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.copyWithPropertyLinks` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.copyWithRelativePropertyLinks` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.cut` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.deselectAll` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.duplicate` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.editOriginal` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.extractWorkArea` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.history` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `edit.history.goto` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.label` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.liftWorkArea` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.paste` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.pasteReversedKeyframes` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.pasteSvg` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.pasteTextFormattingOnly` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `edit.pasteTextMatchFormatting` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `edit.purge` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.purgeUndo` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.redo` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.selectAll` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.selectLabelGroup` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.splitLayer` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `edit.undo` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen |
-| `effect.apply` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.applyLast` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.copy` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.duplicate` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.editDropdown` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `effect.manage` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `effect.paste` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.pickColor` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.pickCryptomatte` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.plugins.load` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.remove` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.removeAll` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.reorder` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.reset` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.setLabel` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.swapTintColors` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effect.toggle` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen |
-| `effects.copyPresetsFolderPath` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `essential.addComment` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.addGroup` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.addMedia` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.addMirror` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.addProperty` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.exportTemplate` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.importTemplate` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.linkProperty` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.move` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.pushToComp` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.remove` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.rename` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.revert` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.set` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.setName` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.setPrimary` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.soloSupported` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `essential.unlinkProperty` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen |
-| `file.applyInterpretation` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.autoSave` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `file.clearRecent` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `file.clearRecentFootage` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `file.close` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.closeProject` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.collectFiles` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.consolidateFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.createProxy` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen |
-| `file.cycleBitDepth` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.executeFile` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `file.exportLottie` | `src-tauri/engine/crates/engine/src/cmd/lottie.rs` | offen |
-| `file.exportTimeline` | `src-tauri/engine/crates/engine/src/cmd/timeline.rs` | offen |
-| `file.findMissing` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.import` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.importLottie` | `src-tauri/engine/crates/engine/src/cmd/lottie.rs` | offen |
-| `file.importMultiple` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.importPlaceholder` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.importProject` | `src-tauri/engine/crates/engine/src/cmd/import_project.rs` | offen |
-| `file.importRecent` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `file.importSolid` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.importTimeline` | `src-tauri/engine/crates/engine/src/cmd/timeline.rs` | offen |
-| `file.importVanishingPoint` | `src-tauri/engine/crates/engine/src/cmd/vpe.rs` | offen |
-| `file.incrementAndSave` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.installScript` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `file.installScriptUIPanel` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `file.interpretFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.interpretProxy` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen |
-| `file.newCompFromSelection` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.newProject` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.open` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.openDemoProject` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.openRecent` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `file.projectSettings` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.reduceProject` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.relinkFootage` | `src-tauri/engine/crates/engine/src/cmd/relink.rs` | offen |
-| `file.reloadFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.rememberInterpretation` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.removeUnusedFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.replaceFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.replaceWithLayeredComp` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `file.replaceWithPlaceholder` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.replaceWithPrecomp` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `file.replaceWithSolid` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.revealInFinder` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.revert` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.runScript` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.runShutdownScripts` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `file.runStartupScripts` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `file.save` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.saveAs` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `file.saveCopy` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `file.saveCopyAsXml` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `file.setProxy` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen |
-| `file.setProxyNone` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen |
-| `file.timelineFormats` | `src-tauri/engine/crates/engine/src/cmd/timeline.rs` | offen |
-| `file.uninstallScript` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `file.useProxy` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen |
-| `file.watchFolder` | `src-tauri/engine/crates/engine/src/cmd/watch_folder.rs` | offen |
-| `file.watchFolder.poll` | `src-tauri/engine/crates/engine/src/cmd/watch_folder.rs` | offen |
-| `footage.check` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `footage.clearInOut` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen |
-| `footage.open` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen |
-| `footage.overlayEdit` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen |
-| `footage.relink` | `src-tauri/engine/crates/engine/src/cmd/relink_moved.rs` | offen |
-| `footage.reloadChanged` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `footage.rippleInsertEdit` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen |
-| `footage.setIn` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen |
-| `footage.setOut` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen |
-| `footage.setTime` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen |
-| `help.appPage` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen |
-| `help.discord` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen |
-| `help.docs` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen |
-| `help.enableLogging` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `help.github` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen |
-| `help.inAppTutorials` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen |
-| `help.onlineTutorials` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen |
-| `help.reportIssue` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen |
-| `help.revealLogFile` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `help.sibling` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen |
-| `help.systemReport` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `help.website` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen |
-| `jobs.cancel` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen |
-| `keys.audioToKeyframes` | `src-tauri/engine/crates/engine/src/cmd/keys_more.rs` | offen |
-| `keys.copy` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.delete` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.deselectAll` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen |
-| `keys.easyEase` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.easyEaseIn` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.easyEaseOut` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.exponentialScale` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen |
-| `keys.interpolation` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.move` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.nudge` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.nudgeBackward` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.nudgeBackward10` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.nudgeForward` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.nudgeForward10` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.paste` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.quickOffset` | `src-tauri/engine/crates/engine/src/cmd/quick_offset.rs` | offen |
-| `keys.rpfCameraImport` | `src-tauri/engine/crates/engine/src/cmd/keys_more.rs` | offen |
-| `keys.select` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.selectAll` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.selectEqual` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.selectFollowing` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.selectLabelGroup` | `src-tauri/engine/crates/engine/src/cmd/key_labels.rs` | offen |
-| `keys.selectPrevious` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.set` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.setEase` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.setLabel` | `src-tauri/engine/crates/engine/src/cmd/key_labels.rs` | offen |
-| `keys.setMuted` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.setSpatialTangents` | `src-tauri/engine/crates/engine/src/cmd/key_transform.rs` | offen |
-| `keys.smooth` | `src-tauri/engine/crates/engine/src/cmd/anim_tools.rs` | offen |
-| `keys.timeReverse` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen |
-| `keys.toggleHold` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.toggleTransform` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.transform` | `src-tauri/engine/crates/engine/src/cmd/key_transform.rs` | offen |
-| `keys.velocity` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `keys.wiggle` | `src-tauri/engine/crates/engine/src/cmd/anim_tools.rs` | offen |
-| `layer.addItem` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.addMarker` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.addMask` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.addShapeItem` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.addTextAnimator` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen |
-| `layer.addTextAnimatorProperty` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen |
-| `layer.addTextSelector` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen |
-| `layer.align` | `src-tauri/engine/crates/engine/src/cmd/align.rs` | offen |
-| `layer.alignVideoToData` | `src-tauri/engine/crates/engine/src/cmd/align_data.rs` | offen |
-| `layer.applyTextPreset` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen |
-| `layer.arrange` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.autoOrient` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `layer.autoTrace` | `src-tauri/engine/crates/engine/src/cmd/autotrace.rs` | offen |
-| `layer.cameraSettings` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `layer.castsShadows` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen |
-| `layer.centerAnchor` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.create` | `src-tauri/engine/crates/engine/src/cmd/create.rs` | offen |
-| `layer.deleteAllMarkers` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.distribute` | `src-tauri/engine/crates/engine/src/cmd/align.rs` | offen |
-| `layer.enablePerChar3D` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen |
-| `layer.enableTimeRemap` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen |
-| `layer.environment` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen |
-| `layer.expressions` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.extendSelectionNext` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.extendSelectionPrevious` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.frameBlending` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.freezeFrame` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen |
-| `layer.freezeOnLastFrame` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen |
-| `layer.hideOtherVideo` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.lightSettings` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `layer.markersLock` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.featherFalloff` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen |
-| `layer.mask.hideLocked` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen |
-| `layer.mask.invert` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.lock` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.lockOthers` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.mode` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.motionBlur` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen |
-| `layer.mask.remove` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.removeAll` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.reset` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.selectNext` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen |
-| `layer.mask.selectPrevious` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen |
-| `layer.mask.set` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.shape` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.mask.unlockAll` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.moveEarlier` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.moveEarlier10` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.moveInToStart` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.moveLater` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.moveLater10` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.moveOutToEnd` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.new3dPrimitive` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen |
-| `layer.newAdjustment` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.newCamera` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `layer.newLight` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `layer.newModel` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen |
-| `layer.newNull` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.newPrimitive` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen |
-| `layer.newShape` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.newSolid` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.newText` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.nudge` | `src-tauri/engine/crates/engine/src/cmd/align.rs` | offen |
-| `layer.openLayer` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `layer.openSource` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.precompose` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.quality` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.quickOffset` | `src-tauri/engine/crates/engine/src/cmd/quick_offset.rs` | offen |
-| `layer.rename` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.replaceSource` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.revealExpressionErrors` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.revealInFinder` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.revealSource` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.sampling` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.sceneEditDetection` | `src-tauri/engine/crates/engine/src/cmd/scene_detect.rs` | offen |
-| `layer.select` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.selectNext` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.selectPrevious` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.sequence` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.setBlendMode` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.setComment` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.setMask` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.setParent` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.setSwitch` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.setText` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.setTrackMatte` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.setTransform` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.settings` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.showAllVideo` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.slip` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.slipBack` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.slipForward` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.stretchInToTime` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen |
-| `layer.stretchOutToTime` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen |
-| `layer.style.add` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.bevelEmboss` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.colorOverlay` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.convertToEditable` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.dropShadow` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.globalLight` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.gradientOverlay` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.innerGlow` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.innerShadow` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.options` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `layer.style.outerGlow` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.remove` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.removeAll` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.satin` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.showAll` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.stroke` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.style.toggle` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen |
-| `layer.timeReverse` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen |
-| `layer.timeStretch` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen |
-| `layer.timing` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.trackMatte` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.transform` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen |
-| `layer.unlockAll` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen |
-| `layer.updateMarkersFromSource` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen |
-| `light.controlWithCamera` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen |
-| `light.environmentBackground` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen |
-| `light.fromModel` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen |
-| `liquify.clear` | `src-tauri/engine/crates/engine/src/cmd/liquify.rs` | offen |
-| `liquify.stroke` | `src-tauri/engine/crates/engine/src/cmd/liquify.rs` | offen |
-| `markers.convert` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen |
-| `markers.delete` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen |
-| `markers.set` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen |
-| `mask.addVertex` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.convertVertex` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.deleteVertices` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.featherPoint.add` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.featherPoint.remove` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.featherPoint.set` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.insertVertex` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.interpolate` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen |
-| `mask.interpolationOptions` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen |
-| `mask.moveVertices` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.new` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.remove` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.removeAll` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.selectVertices` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.setClosed` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `mask.setVertex` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen |
-| `material.duplicateAssign` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen |
-| `material.reset` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen |
-| `material.revealSource` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen |
-| `material.set` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen |
-| `mediaBrowser.action` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen |
-| `mediaBrowser.addFavorite` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen |
-| `mediaBrowser.go` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen |
-| `mediaBrowser.import` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen |
-| `mediaBrowser.removeFavorite` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen |
-| `motion.sketch` | `src-tauri/engine/crates/engine/src/cmd/anim_tools.rs` | offen |
-| `objectMatte.apply` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `objectMatte.freeze` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `objectMatte.propagate` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `objectMatte.unfreeze` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `paint.brushPreset` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen |
-| `paint.options` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen |
-| `paint.removeStroke` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen |
-| `paint.setCloneSource` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen |
-| `paint.stroke` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen |
-| `path.convertToBezier` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen |
-| `path.freeTransform` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen |
-| `path.groupShapes` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen |
-| `path.rotoBezier` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen |
-| `path.setFirstVertex` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen |
-| `path.ungroupShapes` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen |
-| `paths.nullsFollowPoints` | `src-tauri/engine/crates/engine/src/cmd/path_nulls.rs` | offen |
-| `paths.pointsFollowNulls` | `src-tauri/engine/crates/engine/src/cmd/path_nulls.rs` | offen |
-| `paths.tracePath` | `src-tauri/engine/crates/engine/src/cmd/path_nulls.rs` | offen |
-| `playback.audio` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `playback.cacheWhenIdle` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `playback.scrubAudio` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `playback.toggle` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `prefs.open` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `prefs.reset` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `prefs.set` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `project.delete` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen |
-| `project.deleteWithoutConfirmation` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `project.duplicate` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen |
-| `project.move` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen |
-| `project.newFolder` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `project.rename` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen |
-| `project.select` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen |
-| `project.setComment` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen |
-| `project.setLabel` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen |
-| `project.setProjectComment` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen |
-| `prop.addKey` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `prop.convertExpressionToKeyframes` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `prop.deselect` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `prop.duplicateGroup` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen |
-| `prop.editGradient` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `prop.moveGroup` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen |
-| `prop.pickWhip` | `src-tauri/engine/crates/engine/src/cmd/link.rs` | offen |
-| `prop.removeGroup` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen |
-| `prop.renameGroup` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen |
-| `prop.reset` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `prop.select` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `prop.separateDimensions` | `src-tauri/engine/crates/engine/src/cmd/link.rs` | offen |
-| `prop.set` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `prop.setExpression` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `prop.setGroupEnabled` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen |
-| `prop.toggleAnimation` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `prop.toggleKey` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen |
-| `puppet.addPin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen |
-| `puppet.follow` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen |
-| `puppet.mesh` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen |
-| `puppet.movePin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen |
-| `puppet.recordOptions` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen |
-| `puppet.recordPin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen |
-| `puppet.removePin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen |
-| `puppet.selectPins` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen |
-| `puppet.setPin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen |
-| `render.addOutputModule` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `render.backend` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen |
-| `render.preRender` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `render.saveCurrentPreview` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.add` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.applyTemplate` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.deleteTemplate` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.duplicate` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.export` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.move` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.remove` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.render` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.saveTemplate` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.setLog` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.setNotify` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.setOutput` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.setOutputModule` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.setOverflowFolders` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.setRender` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.setRenderSettings` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.setTemplateDefault` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `renderQueue.stop` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen |
-| `roto.cancel` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `roto.clearStrokes` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `roto.freeze` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `roto.options` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `roto.propagate` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `roto.span` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `roto.stroke` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `roto.unfreeze` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen |
-| `script.run` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen |
-| `script.runTasks` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `script.settings.save` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `scriptui.click` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `scriptui.close` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `scriptui.mouse` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `scriptui.resize` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `scriptui.set` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `shape.dashes.add` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen |
-| `shape.dashes.remove` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen |
-| `shape.fillStroke` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen |
-| `shape.newPath` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `shape.newShape` | `src-tauri/engine/crates/engine/src/cmd/shape_tool.rs` | offen |
-| `shape.stroke.taper` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen |
-| `shape.stroke.wave` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen |
-| `shape.toolOptions` | `src-tauri/engine/crates/engine/src/cmd/shape_tool.rs` | offen |
-| `shortcuts.export` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `shortcuts.import` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `shortcuts.preset` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `shortcuts.reset` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `shortcuts.set` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen |
-| `text.addSelector` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen |
-| `text.animatorFontAxes` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen |
-| `text.delete` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `text.deleteSurrounding` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `text.edit` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `text.endEdit` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `text.fontFeatures` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `text.fonts` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `text.insert` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `text.moveCaret` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `text.removeAllAnimators` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen |
-| `text.setSelection` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen |
-| `time.back10` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.end` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.forward10` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.go` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.layerIn` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.layerOut` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.nextFrame` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.nextInOut` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.nextKey` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.previousFrame` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.previousInOut` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.previousKey` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.set` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.start` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.step` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.workAreaEnd` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `time.workAreaStart` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen |
-| `track.analyze` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.apply` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.camera` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen |
-| `track.delete` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.editTargetDialog` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.extractFaceMeasurements` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen |
-| `track.mask` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen |
-| `track.maskMethod` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen |
-| `track.motion` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.new` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.options` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.optionsDialog` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.property` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.reset` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.select` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.setPoint` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.setTarget` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.setType` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.stabilize` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.stop` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen |
-| `track.warpStabilizer` | `src-tauri/engine/crates/engine/src/cmd/warp_cmds.rs` | offen |
-| `view.3d.activeCamera` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.back` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.bottom` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.custom1` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.custom2` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.custom3` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.default` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.front` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.last` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.left` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.right` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.3d.top` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.addGuide` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.addPercentGuide` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.assign3dShortcut` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `view.channel` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.channel.rgbStraight` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.clearGuides` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.closeLockedViewer` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.convertGuides` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.customRgb` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.displayColorManagement` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.exportGuides` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.exposure` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.extendedViewer` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.fastPreviewMode` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.fullScreen` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.grid` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.guides` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.importGuides` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.layerControls` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.layout` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.lockGuides` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.lookAtAll` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.lookAtSelected` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.moveGuide` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.newViewer` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.options` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.panelBackground` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.removeGuide` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.res.custom` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.reset3DView` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.resetExposure` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.rulers` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.set3DView` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.set3DViewCamera` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.setPaneView` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen |
-| `view.setRegionOfInterest` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.shareViewOptions` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen |
-| `view.showSnapshot` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.simulateOutput` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.snapToGrid` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.snapToGuides` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.snapping` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.snappingOptions` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.splitLockedViewer` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.takeSnapshot` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen |
-| `view.zoomIn` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `view.zoomOut` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `warp.analyze` | `src-tauri/engine/crates/engine/src/cmd/warp_cmds.rs` | offen |
-| `warp.cancel` | `src-tauri/engine/crates/engine/src/cmd/warp_cmds.rs` | offen |
-| `window.assignWorkspaceShortcut` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen |
-| `window.editWorkspaces` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `window.panel` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `window.resetWorkspace` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `window.restoreScriptPanels` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `window.saveWorkspace` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `window.saveWorkspaceAs` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
-| `window.scriptPanel` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen |
-| `window.workspace` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen |
+[Maschinenlesbare Metadaten einschließlich Parameter-Schema](runtime-command-inventory.json). Die Schemas leiten erforderliche Parameternamen aus den Befehlsdokumentationen ab und liefern überwiegend keine Feldtypen. 225 Befehle enthalten dort erforderliche Parameter; diese Zahl allein ist kein Fehlernachweis. `enabled` im JSON gilt nur für die leere Testsitzung.
+
+Eine Deklaration oder ein Inventar-Query ist kein erfolgreicher Featuretest. **Teilprüfung: Nativ** bedeutet ausschließlich den benannten Ablauf, keine vollständige Parameter-/Edge-Case-Freigabe. Weitere Test- und UI-Nachweise stehen im [Feature-Audit](feature-audit.md).
+
+| Befehl | Deklaration | Status | Einzelnachweis |
+|---|---|---|---|
+| `anim.addKeyframe` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen | — |
+| `anim.applyBuiltinPreset` | `src-tauri/engine/crates/engine/src/cmd/anim_presets.rs` | offen | — |
+| `anim.applyPreset` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen | — |
+| `anim.applyRecentPreset` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `anim.browsePresets` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `anim.builtinPresets` | `src-tauri/engine/crates/engine/src/cmd/anim_presets.rs` | offen | — |
+| `anim.clearRecentPresets` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `anim.reveal` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen | — |
+| `anim.savePreset` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen | — |
+| `app.about` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.capabilities` | `src-tauri/engine/crates/engine/src/cmd/query.rs` | offen | — |
+| `app.commandPalette` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.find` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.gpuInfo` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.hide` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.hideOthers` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.keyboardShortcuts` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.quit` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.settings` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.showAll` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `app.templates` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `cache.diskStats` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `camera.analyze` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.cancel` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.create` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.createFromSolve` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.deletePoints` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.dolly` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `camera.exportBlender` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.fromModel` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen | — |
+| `camera.fromView` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `camera.linkFocusToLayer` | `src-tauri/engine/crates/engine/src/cmd/focus.rs` | offen | — |
+| `camera.linkFocusToPoi` | `src-tauri/engine/crates/engine/src/cmd/focus.rs` | offen | — |
+| `camera.orbit` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `camera.orbitNull` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen | — |
+| `camera.pan` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `camera.points` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.selectPoints` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.setFocusToLayer` | `src-tauri/engine/crates/engine/src/cmd/focus.rs` | offen | — |
+| `camera.setGroundPlane` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.solveStatus` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `camera.stereoRig` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen | — |
+| `command.describe` | `src-tauri/engine/crates/engine/src/cmd/query.rs` | offen | — |
+| `command.list` | `src-tauri/engine/crates/engine/src/cmd/query.rs` | Teilprüfung: Nativ | Laufzeitinventar lesen |
+| `comp.activateRecent` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen | — |
+| `comp.addMarker` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen | — |
+| `comp.close` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | Teilprüfung: Nativ | Letzte Komposition schließen |
+| `comp.copyFrame` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen | — |
+| `comp.cropToLayerBounds` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen | — |
+| `comp.cropToRegionOfInterest` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen | — |
+| `comp.deleteAllMarkers` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen | — |
+| `comp.deletePreset` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen | — |
+| `comp.flowchart` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `comp.info` | `src-tauri/engine/crates/engine/src/cmd/query.rs` | offen | — |
+| `comp.miniFlowchart` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `comp.new` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | Teilprüfung: Nativ | Komposition anlegen |
+| `comp.open` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen | — |
+| `comp.openInEssentialGraphics` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `comp.presets` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen | — |
+| `comp.renderer` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen | — |
+| `comp.responsiveTime` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen | — |
+| `comp.revealInProject` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `comp.saveFrameAs` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen | — |
+| `comp.saveFrameAsExr` | `src-tauri/engine/crates/engine/src/cmd/frame_export.rs` | offen | — |
+| `comp.saveFrameAsPsd` | `src-tauri/engine/crates/engine/src/cmd/frame_export.rs` | offen | — |
+| `comp.savePreset` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen | — |
+| `comp.scale` | `src-tauri/engine/crates/engine/src/cmd/comp_more.rs` | offen | — |
+| `comp.setPosterTime` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen | — |
+| `comp.setSwitch` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen | — |
+| `comp.setTimelineTracks` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | Teilprüfung: Nativ | Clip-Zeit ändern und Undo |
+| `comp.settings` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | Teilprüfung: Nativ | Name/Größe/Dauer prüfen |
+| `comp.trimToWorkArea` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen | — |
+| `comp.vr.createEnvironment` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `comp.vr.environments` | `src-tauri/engine/crates/engine/src/cmd/vr_editor.rs` | offen | — |
+| `comp.vr.extractCubemap` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `comp.vr.setView` | `src-tauri/engine/crates/engine/src/cmd/vr_editor.rs` | offen | — |
+| `comp.workArea` | `src-tauri/engine/crates/engine/src/cmd/comp.rs` | offen | — |
+| `comp.workAreaToSelection` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen | — |
+| `contentFill.generate` | `src-tauri/engine/crates/engine/src/cmd/content_fill.rs` | offen | — |
+| `contentFill.set` | `src-tauri/engine/crates/engine/src/cmd/content_fill.rs` | offen | — |
+| `edit.clear` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.copy` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.copyExpressionOnly` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.copyWithPropertyLinks` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.copyWithRelativePropertyLinks` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.cut` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.deselectAll` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.duplicate` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.editOriginal` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.extractWorkArea` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.history` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `edit.history.goto` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.history.list` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.label` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.liftWorkArea` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.paste` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.pasteReversedKeyframes` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.pasteSvg` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.pasteTextFormattingOnly` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `edit.pasteTextMatchFormatting` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `edit.purge` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.purgeUndo` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.redo` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | Teilprüfung: Nativ | Ebenenerstellung |
+| `edit.selectAll` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.selectLabelGroup` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.splitLayer` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | offen | — |
+| `edit.undo` | `src-tauri/engine/crates/engine/src/cmd/edit.rs` | Teilprüfung: Nativ | Komposition/Ebene/Clip/Key/Effekt |
+| `editor.state` | `src-tauri/engine/crates/engine/src/cmd/query.rs` | offen | — |
+| `effect.apply` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | Teilprüfung: Nativ | Gaussian Blur |
+| `effect.applyLast` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.copy` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.cryptomatteAt` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.duplicate` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | Teilprüfung: Nativ | Instanz duplizieren |
+| `effect.editDropdown` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `effect.list` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.manage` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `effect.paste` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.pickColor` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.pickCryptomatte` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.plugins.list` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.plugins.load` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.remove` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | Teilprüfung: Nativ | Instanz entfernen + Undo |
+| `effect.removeAll` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.reorder` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.reset` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | Teilprüfung: Nativ | Blur zurücksetzen |
+| `effect.setLabel` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.swapTintColors` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.toggle` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effect.warning` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `effects.copyPresetsFolderPath` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `engine.batch` | `src-tauri/engine/crates/engine/src/cmd/batch.rs` | offen | — |
+| `essential.addComment` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.addGroup` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.addMedia` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.addMirror` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.addProperty` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.canAdd` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.exportTemplate` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.importTemplate` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.instance` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.linkProperty` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.list` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.move` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.pushToComp` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.remove` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.rename` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.revert` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.set` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.setName` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.setPrimary` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.soloSupported` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.templateInfo` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `essential.unlinkProperty` | `src-tauri/engine/crates/engine/src/cmd/essential.rs` | offen | — |
+| `expr.errors` | `src-tauri/engine/crates/engine/src/cmd/expr_tools.rs` | offen | — |
+| `expr.languageMenu` | `src-tauri/engine/crates/engine/src/cmd/expr_tools.rs` | offen | — |
+| `face.model.download` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `face.model.install` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `face.model.remove` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `face.model.select` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `face.models` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `file.applyInterpretation` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.autoSave` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `file.checkOutput` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.clearRecent` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `file.clearRecentFootage` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `file.close` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.closeProject` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.collectFiles` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.consolidateFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.createProxy` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen | — |
+| `file.cycleBitDepth` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen | — |
+| `file.executeFile` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `file.exportLottie` | `src-tauri/engine/crates/engine/src/cmd/lottie.rs` | offen | — |
+| `file.exportTimeline` | `src-tauri/engine/crates/engine/src/cmd/timeline.rs` | offen | — |
+| `file.findMissing` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.import` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | Teilprüfung: Nativ | PNG-Footage importieren |
+| `file.importLottie` | `src-tauri/engine/crates/engine/src/cmd/lottie.rs` | offen | — |
+| `file.importMultiple` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.importPlaceholder` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.importProject` | `src-tauri/engine/crates/engine/src/cmd/import_project.rs` | offen | — |
+| `file.importRecent` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `file.importSolid` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.importTimeline` | `src-tauri/engine/crates/engine/src/cmd/timeline.rs` | offen | — |
+| `file.importVanishingPoint` | `src-tauri/engine/crates/engine/src/cmd/vpe.rs` | offen | — |
+| `file.incrementAndSave` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen | — |
+| `file.installScript` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `file.installScriptUIPanel` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `file.interpretFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.interpretProxy` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen | — |
+| `file.newCompFromSelection` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.newFromTemplate` | `src-tauri/engine/crates/engine/src/home/templates.rs` | offen | — |
+| `file.newProject` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | Teilprüfung: Nativ | Separate Sitzung anlegen |
+| `file.open` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | Teilprüfung: Nativ | XML-Kopie nativ öffnen |
+| `file.openDemoProject` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen | — |
+| `file.openRecent` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `file.projectSettings` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen | — |
+| `file.recoveryInfo` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `file.reduceProject` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.relinkFootage` | `src-tauri/engine/crates/engine/src/cmd/relink.rs` | offen | — |
+| `file.reloadFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.rememberInterpretation` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.removeUnusedFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.replaceFootage` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.replaceWithLayeredComp` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `file.replaceWithPlaceholder` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.replaceWithPrecomp` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `file.replaceWithSolid` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.revealInFinder` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.revert` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen | — |
+| `file.runScript` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.runShutdownScripts` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `file.runStartupScripts` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `file.save` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen | — |
+| `file.saveAs` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen | — |
+| `file.saveCopy` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `file.saveCopyAsXml` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | Teilprüfung: Nativ | XML-Kopie nativ speichern |
+| `file.scripts.list` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `file.setProxy` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen | — |
+| `file.setProxyNone` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen | — |
+| `file.timelineFormats` | `src-tauri/engine/crates/engine/src/cmd/timeline.rs` | offen | — |
+| `file.uninstallScript` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `file.useProxy` | `src-tauri/engine/crates/engine/src/cmd/proxy.rs` | offen | — |
+| `file.watchFolder` | `src-tauri/engine/crates/engine/src/cmd/watch_folder.rs` | offen | — |
+| `file.watchFolder.poll` | `src-tauri/engine/crates/engine/src/cmd/watch_folder.rs` | offen | — |
+| `footage.check` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `footage.clearInOut` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen | — |
+| `footage.info` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen | — |
+| `footage.missing` | `src-tauri/engine/crates/engine/src/cmd/relink_moved.rs` | offen | — |
+| `footage.open` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen | — |
+| `footage.overlayEdit` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen | — |
+| `footage.relink` | `src-tauri/engine/crates/engine/src/cmd/relink_moved.rs` | offen | — |
+| `footage.reloadChanged` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `footage.rippleInsertEdit` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen | — |
+| `footage.setIn` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen | — |
+| `footage.setOut` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen | — |
+| `footage.setTime` | `src-tauri/engine/crates/engine/src/cmd/footage_panel.rs` | offen | — |
+| `help.appPage` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen | — |
+| `help.discord` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen | — |
+| `help.docs` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen | — |
+| `help.enableLogging` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `help.github` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen | — |
+| `help.inAppTutorials` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen | — |
+| `help.onlineTutorials` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen | — |
+| `help.reportIssue` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen | — |
+| `help.revealLogFile` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `help.sibling` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen | — |
+| `help.systemInfo` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `help.systemReport` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `help.website` | `src-tauri/engine/crates/engine/src/cmd/help.rs` | offen | — |
+| `item.metadata` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `jobs.cancel` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `jobs.list` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `jobs.wait` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `keys.audioToKeyframes` | `src-tauri/engine/crates/engine/src/cmd/keys_more.rs` | offen | — |
+| `keys.copy` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.delete` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | Teilprüfung: Nativ | Key löschen |
+| `keys.deselectAll` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen | — |
+| `keys.easyEase` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | Teilprüfung: Nativ | Key interpolieren |
+| `keys.easyEaseIn` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `keys.easyEaseOut` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `keys.exponentialScale` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen | — |
+| `keys.info` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.interpolation` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `keys.move` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `keys.nudge` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.nudgeBackward` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.nudgeBackward10` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.nudgeForward` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.nudgeForward10` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.paste` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.quickOffset` | `src-tauri/engine/crates/engine/src/cmd/quick_offset.rs` | offen | — |
+| `keys.rpfCameraImport` | `src-tauri/engine/crates/engine/src/cmd/keys_more.rs` | offen | — |
+| `keys.select` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | Teilprüfung: Nativ | Key zum Interpolieren/Löschen auswählen |
+| `keys.selectAll` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.selectEqual` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.selectFollowing` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.selectLabelGroup` | `src-tauri/engine/crates/engine/src/cmd/key_labels.rs` | offen | — |
+| `keys.selectPrevious` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.set` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.setEase` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.setLabel` | `src-tauri/engine/crates/engine/src/cmd/key_labels.rs` | offen | — |
+| `keys.setMuted` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `keys.setSpatialTangents` | `src-tauri/engine/crates/engine/src/cmd/key_transform.rs` | offen | — |
+| `keys.smooth` | `src-tauri/engine/crates/engine/src/cmd/anim_tools.rs` | offen | — |
+| `keys.timeReverse` | `src-tauri/engine/crates/engine/src/cmd/anim.rs` | offen | — |
+| `keys.toggleHold` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `keys.toggleTransform` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `keys.transform` | `src-tauri/engine/crates/engine/src/cmd/key_transform.rs` | offen | — |
+| `keys.velocity` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `keys.wiggle` | `src-tauri/engine/crates/engine/src/cmd/anim_tools.rs` | offen | — |
+| `layer.addItem` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.addMarker` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.addMask` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.addShapeItem` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.addTextAnimator` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen | — |
+| `layer.addTextAnimatorProperty` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen | — |
+| `layer.addTextSelector` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen | — |
+| `layer.align` | `src-tauri/engine/crates/engine/src/cmd/align.rs` | offen | — |
+| `layer.alignVideoToData` | `src-tauri/engine/crates/engine/src/cmd/align_data.rs` | offen | — |
+| `layer.applyTextPreset` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen | — |
+| `layer.arrange` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.autoOrient` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `layer.autoTrace` | `src-tauri/engine/crates/engine/src/cmd/autotrace.rs` | offen | — |
+| `layer.cameraSettings` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `layer.castsShadows` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen | — |
+| `layer.centerAnchor` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.channels` | `src-tauri/engine/crates/engine/src/cmd/effect.rs` | offen | — |
+| `layer.create` | `src-tauri/engine/crates/engine/src/cmd/create.rs` | offen | — |
+| `layer.deleteAllMarkers` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.distribute` | `src-tauri/engine/crates/engine/src/cmd/align.rs` | offen | — |
+| `layer.enablePerChar3D` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen | — |
+| `layer.enableTimeRemap` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen | — |
+| `layer.environment` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen | — |
+| `layer.expressions` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.extendSelectionNext` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.extendSelectionPrevious` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.frameBlending` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.freezeFrame` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen | — |
+| `layer.freezeOnLastFrame` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen | — |
+| `layer.hideOtherVideo` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.lightSettings` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `layer.markersLock` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.featherFalloff` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen | — |
+| `layer.mask.hideLocked` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen | — |
+| `layer.mask.invert` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.lock` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.lockOthers` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.mode` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.motionBlur` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen | — |
+| `layer.mask.remove` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.removeAll` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.reset` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.selectNext` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen | — |
+| `layer.mask.selectPrevious` | `src-tauri/engine/crates/engine/src/cmd/nav_more.rs` | offen | — |
+| `layer.mask.set` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.shape` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.mask.unlockAll` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.moveEarlier` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.moveEarlier10` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.moveInToStart` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.moveLater` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.moveLater10` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.moveOutToEnd` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.new3dPrimitive` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen | — |
+| `layer.newAdjustment` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.newCamera` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | Teilprüfung: Nativ | Menü + Undo |
+| `layer.newContentAwareFill` | `src-tauri/engine/crates/engine/src/cmd/content_fill.rs` | offen | — |
+| `layer.newLight` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | Teilprüfung: Nativ | Menü + Undo |
+| `layer.newModel` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen | — |
+| `layer.newNull` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | Teilprüfung: Nativ | Menü + Undo |
+| `layer.newPrimitive` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen | — |
+| `layer.newShape` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | Teilprüfung: Nativ | Menü + Undo/Redo |
+| `layer.newSolid` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | Teilprüfung: Nativ | Menü + Undo |
+| `layer.newText` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | Teilprüfung: Nativ | Menü + Undo |
+| `layer.nudge` | `src-tauri/engine/crates/engine/src/cmd/align.rs` | offen | — |
+| `layer.openLayer` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `layer.openSource` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.precompose` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.quality` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.quickOffset` | `src-tauri/engine/crates/engine/src/cmd/quick_offset.rs` | offen | — |
+| `layer.rename` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.replaceSource` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.revealExpressionErrors` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.revealInFinder` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.revealSource` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.sampling` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.sceneEditDetection` | `src-tauri/engine/crates/engine/src/cmd/scene_detect.rs` | offen | — |
+| `layer.select` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | Teilprüfung: Nativ | Title auswählen |
+| `layer.selectNext` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.selectPrevious` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.sequence` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.setBlendMode` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.setComment` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.setMask` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.setParent` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.setSwitch` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | Teilprüfung: Nativ | Elf Schalter + Undo |
+| `layer.setText` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.setTrackMatte` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.setTransform` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.settings` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.showAllVideo` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.slip` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.slipBack` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.slipForward` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.stretchInToTime` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen | — |
+| `layer.stretchOutToTime` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen | — |
+| `layer.style.add` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.bevelEmboss` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.colorOverlay` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.convertToEditable` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.dropShadow` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.globalLight` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.gradientOverlay` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.innerGlow` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.innerShadow` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.list` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.options` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `layer.style.outerGlow` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.remove` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.removeAll` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.satin` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.showAll` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.stroke` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.style.toggle` | `src-tauri/engine/crates/engine/src/cmd/styles.rs` | offen | — |
+| `layer.timeReverse` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen | — |
+| `layer.timeStretch` | `src-tauri/engine/crates/engine/src/cmd/layer_time.rs` | offen | — |
+| `layer.timing` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.trackMatte` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.transform` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
+| `layer.tree` | `src-tauri/engine/crates/engine/src/cmd/query.rs` | offen | — |
+| `layer.unlockAll` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
+| `layer.updateMarkersFromSource` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen | — |
+| `learn.list` | `src-tauri/engine/crates/engine/src/home/learn.rs` | offen | — |
+| `learn.start` | `src-tauri/engine/crates/engine/src/home/learn.rs` | offen | — |
+| `learn.state` | `src-tauri/engine/crates/engine/src/home/learn.rs` | offen | — |
+| `learn.step` | `src-tauri/engine/crates/engine/src/home/learn.rs` | offen | — |
+| `learn.stop` | `src-tauri/engine/crates/engine/src/home/learn.rs` | offen | — |
+| `light.controlWithCamera` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen | — |
+| `light.environmentBackground` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen | — |
+| `light.fromModel` | `src-tauri/engine/crates/engine/src/cmd/rig3d.rs` | offen | — |
+| `liquify.clear` | `src-tauri/engine/crates/engine/src/cmd/liquify.rs` | offen | — |
+| `liquify.stroke` | `src-tauri/engine/crates/engine/src/cmd/liquify.rs` | offen | — |
+| `markers.convert` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen | — |
+| `markers.delete` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen | — |
+| `markers.list` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen | — |
+| `markers.nested` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen | — |
+| `markers.set` | `src-tauri/engine/crates/engine/src/cmd/markers.rs` | offen | — |
+| `mask.addVertex` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.convertVertex` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.deleteVertices` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.featherPoint.add` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.featherPoint.list` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.featherPoint.remove` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.featherPoint.set` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.insertVertex` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.interpolate` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen | — |
+| `mask.interpolationOptions` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen | — |
+| `mask.moveVertices` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.new` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.remove` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.removeAll` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.selectVertices` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.setClosed` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `mask.setVertex` | `src-tauri/engine/crates/engine/src/cmd/mask.rs` | offen | — |
+| `material.duplicateAssign` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen | — |
+| `material.reset` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen | — |
+| `material.revealSource` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen | — |
+| `material.set` | `src-tauri/engine/crates/engine/src/cmd/model3d.rs` | offen | — |
+| `mediaBrowser.action` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `mediaBrowser.addFavorite` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `mediaBrowser.fileInfo` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `mediaBrowser.go` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `mediaBrowser.import` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `mediaBrowser.list` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `mediaBrowser.removeFavorite` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `motion.sketch` | `src-tauri/engine/crates/engine/src/cmd/anim_tools.rs` | offen | — |
+| `objectMatte.apply` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `objectMatte.freeze` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `objectMatte.propagate` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `objectMatte.status` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `objectMatte.unfreeze` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `paint.brushPreset` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen | — |
+| `paint.options` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen | — |
+| `paint.presets` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen | — |
+| `paint.removeStroke` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen | — |
+| `paint.setCloneSource` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen | — |
+| `paint.stroke` | `src-tauri/engine/crates/engine/src/cmd/paint.rs` | offen | — |
+| `path.convertToBezier` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen | — |
+| `path.freeTransform` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen | — |
+| `path.groupShapes` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen | — |
+| `path.rotoBezier` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen | — |
+| `path.setFirstVertex` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen | — |
+| `path.ungroupShapes` | `src-tauri/engine/crates/engine/src/cmd/paths.rs` | offen | — |
+| `paths.nullsFollowPoints` | `src-tauri/engine/crates/engine/src/cmd/path_nulls.rs` | offen | — |
+| `paths.pointsFollowNulls` | `src-tauri/engine/crates/engine/src/cmd/path_nulls.rs` | offen | — |
+| `paths.tracePath` | `src-tauri/engine/crates/engine/src/cmd/path_nulls.rs` | offen | — |
+| `playback.audio` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `playback.cacheWhenIdle` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `playback.scrubAudio` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `playback.settings.get` | `src-tauri/engine/crates/engine/src/preview.rs` | Teilprüfung: Nativ | Skalierung zurücklesen |
+| `playback.settings.set` | `src-tauri/engine/crates/engine/src/preview.rs` | Teilprüfung: Nativ | Skalierung ändern/wiederherstellen |
+| `playback.toggle` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `prefs.get` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `prefs.open` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `prefs.pages` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `prefs.reset` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `prefs.set` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `project.delete` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen | — |
+| `project.deleteWithoutConfirmation` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `project.duplicate` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen | — |
+| `project.move` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen | — |
+| `project.newFolder` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `project.rename` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen | — |
+| `project.select` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen | — |
+| `project.setComment` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen | — |
+| `project.setLabel` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen | — |
+| `project.setProjectComment` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `project.summary` | `src-tauri/engine/crates/engine/src/cmd/query.rs` | offen | — |
+| `project.usage` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen | — |
+| `project.usedIn` | `src-tauri/engine/crates/engine/src/cmd/project_items.rs` | offen | — |
+| `prop.addKey` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | Teilprüfung: Nativ | Deckkraft-Key setzen |
+| `prop.convertExpressionToKeyframes` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `prop.deselect` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `prop.duplicateGroup` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen | — |
+| `prop.editGradient` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `prop.get` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `prop.moveGroup` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen | — |
+| `prop.pickWhip` | `src-tauri/engine/crates/engine/src/cmd/link.rs` | offen | — |
+| `prop.removeGroup` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen | — |
+| `prop.renameGroup` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen | — |
+| `prop.reset` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `prop.select` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `prop.separateDimensions` | `src-tauri/engine/crates/engine/src/cmd/link.rs` | offen | — |
+| `prop.set` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | Teilprüfung: Nativ | Deckkraft und Blur-Parameter |
+| `prop.setExpression` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `prop.setGroupEnabled` | `src-tauri/engine/crates/engine/src/cmd/prop_groups.rs` | offen | — |
+| `prop.toggleAnimation` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `prop.toggleKey` | `src-tauri/engine/crates/engine/src/cmd/prop.rs` | offen | — |
+| `puppet.addPin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `puppet.follow` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `puppet.info` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `puppet.mesh` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `puppet.movePin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `puppet.recordOptions` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `puppet.recordPin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `puppet.removePin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `puppet.selectPins` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `puppet.setPin` | `src-tauri/engine/crates/engine/src/cmd/puppet.rs` | offen | — |
+| `render.addOutputModule` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `render.backend` | `src-tauri/engine/crates/engine/src/cmd/file.rs` | offen | — |
+| `render.preRender` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `render.saveCurrentPreview` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.add` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.applyTemplate` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.deleteTemplate` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.duplicate` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.export` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | Teilprüfung: Nativ | Hintergrundexport |
+| `renderQueue.formats` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.list` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | Teilprüfung: Nativ | Status zurücklesen |
+| `renderQueue.move` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.remove` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.render` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.saveTemplate` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.setLog` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.setNotify` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.setOutput` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.setOutputModule` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.setOverflowFolders` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.setRender` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.setRenderSettings` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.setTemplateDefault` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `renderQueue.stop` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | Teilprüfung: Nativ | Export stoppen |
+| `renderQueue.templates` | `src-tauri/engine/crates/engine/src/cmd/render_queue.rs` | offen | — |
+| `roto.cancel` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `roto.clearStrokes` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `roto.freeze` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `roto.model.download` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `roto.model.install` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `roto.model.remove` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `roto.model.select` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `roto.models` | `src-tauri/engine/crates/engine/src/analysis/models.rs` | offen | — |
+| `roto.options` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `roto.propagate` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `roto.span` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `roto.status` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `roto.stroke` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `roto.unfreeze` | `src-tauri/engine/crates/engine/src/cmd/roto_cmds.rs` | offen | — |
+| `scopes.analyze` | `src-tauri/engine/crates/engine/src/cmd/panels_cmds.rs` | offen | — |
+| `script.run` | `src-tauri/engine/crates/engine/src/cmd/file_more.rs` | offen | — |
+| `script.runTasks` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `script.settings.get` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `script.settings.save` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `scriptui.click` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `scriptui.close` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `scriptui.get` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `scriptui.list` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `scriptui.mouse` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `scriptui.resize` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `scriptui.set` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `shape.dashes.add` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen | — |
+| `shape.dashes.remove` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen | — |
+| `shape.fillStroke` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen | — |
+| `shape.newPath` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `shape.newShape` | `src-tauri/engine/crates/engine/src/cmd/shape_tool.rs` | offen | — |
+| `shape.stroke.taper` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen | — |
+| `shape.stroke.wave` | `src-tauri/engine/crates/engine/src/cmd/shape_stroke.rs` | offen | — |
+| `shape.toolOptions` | `src-tauri/engine/crates/engine/src/cmd/shape_tool.rs` | offen | — |
+| `shortcuts.conflicts` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `shortcuts.export` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `shortcuts.import` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `shortcuts.list` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `shortcuts.preset` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `shortcuts.reset` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `shortcuts.set` | `src-tauri/engine/crates/engine/src/cmd/settings.rs` | offen | — |
+| `storage.clear` | `src-tauri/engine/crates/engine/src/system/storage.rs` | offen | — |
+| `storage.info` | `src-tauri/engine/crates/engine/src/system/storage.rs` | offen | — |
+| `storage.persist` | `src-tauri/engine/crates/engine/src/system/storage.rs` | offen | — |
+| `templates.create` | `src-tauri/engine/crates/engine/src/home/templates.rs` | offen | — |
+| `templates.delete` | `src-tauri/engine/crates/engine/src/home/templates.rs` | offen | — |
+| `templates.list` | `src-tauri/engine/crates/engine/src/home/templates.rs` | offen | — |
+| `templates.saveAs` | `src-tauri/engine/crates/engine/src/home/templates.rs` | offen | — |
+| `templates.thumbnail` | `src-tauri/engine/crates/engine/src/home/templates.rs` | offen | — |
+| `text.addSelector` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen | — |
+| `text.animatorFontAxes` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen | — |
+| `text.animatorProperties` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen | — |
+| `text.delete` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `text.deleteSurrounding` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `text.edit` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `text.endEdit` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `text.fontFeatures` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `text.fonts` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `text.insert` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `text.moveCaret` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `text.presets` | `src-tauri/engine/crates/engine/src/cmd/text_anim.rs` | offen | — |
+| `text.removeAllAnimators` | `src-tauri/engine/crates/engine/src/cmd/animation.rs` | offen | — |
+| `text.setSelection` | `src-tauri/engine/crates/engine/src/cmd/text_edit.rs` | offen | — |
+| `time.back10` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.end` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.forward10` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.go` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.layerIn` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.layerOut` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.nextFrame` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.nextInOut` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.nextKey` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.previousFrame` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.previousInOut` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.previousKey` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.set` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.start` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.step` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.workAreaEnd` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `time.workAreaStart` | `src-tauri/engine/crates/engine/src/cmd/time.rs` | offen | — |
+| `track.analyze` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.apply` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.camera` | `src-tauri/engine/crates/engine/src/cmd/camera_cmds.rs` | offen | — |
+| `track.delete` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.editTargetDialog` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.extractFaceMeasurements` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen | — |
+| `track.mask` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen | — |
+| `track.maskMethod` | `src-tauri/engine/crates/engine/src/cmd/mask_interp.rs` | offen | — |
+| `track.motion` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.new` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.options` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.optionsDialog` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.property` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.reset` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.select` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.setPoint` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.setTarget` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.setType` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.stabilize` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.status` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.stop` | `src-tauri/engine/crates/engine/src/cmd/track.rs` | offen | — |
+| `track.warpStabilizer` | `src-tauri/engine/crates/engine/src/cmd/warp_cmds.rs` | offen | — |
+| `view.3d.activeCamera` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.back` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.bottom` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.custom1` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.custom2` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.custom3` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.default` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.front` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.last` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.left` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.right` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.3d.top` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.addGuide` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.addPercentGuide` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.assign3dShortcut` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `view.channel` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.channel.alpha` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.channel.blue` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.channel.blueColorized` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.channel.green` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.channel.greenColorized` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.channel.red` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.channel.redColorized` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.channel.rgbStraight` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.clearGuides` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.closeLockedViewer` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.convertGuides` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.customRgb` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.displayColor` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.displayColorManagement` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.exportGuides` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.exposure` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.extendedViewer` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.fastPreviewMode` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.fastPreviews.adaptive` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.fastPreviews.draft` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.fastPreviews.fastDraft` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.fastPreviews.off` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.fastPreviews.wireframe` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.fullScreen` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.get3D` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.grid` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.guides` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.importGuides` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.layerControls` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.layout` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.lockGuides` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.lookAtAll` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.lookAtSelected` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.moveGuide` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.newViewer` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.options` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.panelBackground` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.removeGuide` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.res.auto` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.res.custom` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.res.full` | `src-tauri/engine/crates/engine/src/menus.rs` | offen | — |
+| `view.res.half` | `src-tauri/engine/crates/engine/src/menus.rs` | offen | — |
+| `view.res.quarter` | `src-tauri/engine/crates/engine/src/menus.rs` | offen | — |
+| `view.res.third` | `src-tauri/engine/crates/engine/src/menus.rs` | offen | — |
+| `view.reset3DView` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.resetExposure` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.rulers` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.set3DView` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.set3DViewCamera` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.setPaneView` | `src-tauri/engine/crates/engine/src/cmd/three_d.rs` | offen | — |
+| `view.setRegionOfInterest` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.shareViewOptions` | `src-tauri/engine/crates/engine/src/cmd/view.rs` | offen | — |
+| `view.showSnapshot` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.simulateOutput` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.snapToGrid` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.snapToGuides` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.snapping` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.snappingOptions` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.splitLockedViewer` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.takeSnapshot` | `src-tauri/engine/crates/engine/src/cmd/viewer_cmds.rs` | offen | — |
+| `view.zoomIn` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `view.zoomOut` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `warp.analyze` | `src-tauri/engine/crates/engine/src/cmd/warp_cmds.rs` | offen | — |
+| `warp.cancel` | `src-tauri/engine/crates/engine/src/cmd/warp_cmds.rs` | offen | — |
+| `warp.status` | `src-tauri/engine/crates/engine/src/cmd/warp_cmds.rs` | offen | — |
+| `window.assignWorkspaceShortcut` | `src-tauri/engine/crates/engine/src/cmd/app_more.rs` | offen | — |
+| `window.editWorkspaces` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `window.panel` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `window.resetWorkspace` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `window.restoreScriptPanels` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `window.saveWorkspace` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `window.saveWorkspaceAs` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
+| `window.scriptPanel` | `src-tauri/engine/crates/engine/src/cmd/scripts.rs` | offen | — |
+| `window.workspace` | `src-tauri/engine/crates/engine/src/cmd/frontend.rs` | offen | — |
