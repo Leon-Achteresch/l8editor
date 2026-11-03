@@ -33,7 +33,6 @@ export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute
     <div className="timeline-track-actions">
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}>+ Videospur</Button>
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}>+ Audiospur</Button>
-      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("layer.newText", { text: "Text", size: 80 }); }}>+ Text</Button>
     </div>
     <div className="timeline-scroll"><div className="timeline-content" style={{ width: `${zoom * 100}%` }}>
     <label className="timeline-scrubber"><span className="sr-only">Zeitposition</span><TimelineScrubber max={maxTime} frameRate={frameRate} position={position} disabled={busy || !comp}
@@ -45,7 +44,7 @@ export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute
     <div className="timeline-cursor-area" aria-hidden="true"><b className="timeline-cursor" style={{ left: `${100 * position / duration}%` }} /></div>
     {!comp?.layers.length && <p className="timeline-empty">Deine Ebenen erscheinen hier.</p>}
     </div></div>
-    {selected && <TimelineClipSettings key={`${comp?.id}:${selected.id}:${selected.in}:${selected.out}:${tracks.find((track) => track.layers.includes(selected.id))?.id}`} clip={selected} tracks={tracks} duration={duration} frameRate={frameRate} busy={busy}
+    {selected && <TimelineClipSettings key={`${comp?.id}:${selected.id}`} clip={selected} tracks={tracks} duration={duration} frameRate={frameRate} busy={busy}
       onChange={(target, start, end) => updateClip(selected.id, target, start, end)} />}
   </m.section>;
 }

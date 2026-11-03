@@ -3,6 +3,8 @@ import { snapTimelineTime } from "../lib/timeline-scale";
 import type { TimelineLayerBarProps } from "../types/row";
 import type { LayerBarGesture, LayerBarOperation, LayerBarPointerEvent } from "../types/gesture";
 
+const DRAG_THRESHOLD = 3;
+
 export function useLayerBar({ layer, duration, frameRate, busy, execute }: TimelineLayerBarProps) {
   const gesture = useRef<LayerBarGesture | null>(null);
   const moved = useRef(false);
@@ -27,16 +29,20 @@ export function useLayerBar({ layer, duration, frameRate, busy, execute }: Timel
     return Math.max(-layer.in, Math.min(duration - layer.out, raw));
   };
   const move = (event: LayerBarPointerEvent) => {
-    if (!gesture.current) return;
+    if (!gesture.current || gesture.current.pointer !== event.pointerId) return;
     const next = offset(event);
-    if (Math.abs(event.clientX - gesture.current.x) > 3) moved.current = true;
+    if (Math.abs(event.clientX - gesture.current.x) > DRAG_THRESHOLD) moved.current = true;
     setDelta(next);
   };
-  const cancel = () => { gesture.current = null; setDelta(0); };
+  const cancel = (event?: LayerBarPointerEvent) => {
+    if (event && gesture.current?.pointer !== event.pointerId) return;
+    gesture.current = null; setDelta(0);
+  };
   const end = (event: LayerBarPointerEvent) => {
     const current = gesture.current;
-    if (!current) return;
+    if (!current || current.pointer !== event.pointerId) return;
     const amount = offset(event);
+    moved.current = moved.current || Math.abs(event.clientX - current.x) > DRAG_THRESHOLD;
     cancel();
     if (!moved.current || !amount) return;
     void execute("layer.timing", { layers: [layer.id], ...(current.operation === "move" ? { delta: amount } : { [current.operation]: layer[current.operation] + amount }) });

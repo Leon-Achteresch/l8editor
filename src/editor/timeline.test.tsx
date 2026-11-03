@@ -98,3 +98,16 @@ it("cuts track clips at the clicked position and disables dragging in cut mode",
   expect(clip.draggable).toBe(false);
   expect(execute).not.toHaveBeenCalled();
 });
+
+it("retains the clip timing input after an engine timing update", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const layer = { id: 7, name: "Title", type: "Text", in: 0, out: 5, start: 0, stretch: 100 };
+  const props = { comp: { ...comp, layers: [layer] }, time: 0, selectedLayers: [7], busy: false, execute };
+  const { rerender } = render(<Timeline {...props} />);
+  const start = screen.getByRole("spinbutton", { name: "Clip-Anfang" });
+  start.focus();
+  rerender(<Timeline {...props} comp={{ ...comp, layers: [{ ...layer, in: 1 }] }} />);
+  expect(screen.getByRole("spinbutton", { name: "Clip-Anfang" })).toBe(start);
+  expect(document.activeElement).toBe(start);
+  expect(start).toHaveProperty("value", "1");
+});
