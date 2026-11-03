@@ -329,22 +329,22 @@ Quellbereiche: `playback,use-playback`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F192 | Play | offen | — |
-| F193 | Pause | offen | — |
-| F194 | Space | offen | — |
-| F195 | Numpad-Varianten | offen | — |
-| F196 | Escape | offen | — |
-| F197 | Wiederholen | offen | — |
-| F198 | Vorschaubereich | offen | — |
-| F199 | Abspielen ab | offen | — |
-| F200 | Auflösung | Teilprüfung: Test + Nativ | Halb sowie benutzerdefinierte Faktoren 1 und 40 |
-| F201 | Cache-Wiederverwendung | offen | — |
-| F202 | Cache nach Edit | offen | — |
-| F203 | Cache nach Save | offen | — |
-| F204 | Abbruch bei Vorbereitung | offen | — |
-| F205 | Hintergrundfenster | offen | — |
-| F206 | Fehlerhafter Cache | offen | — |
-| F207 | Speichergrenze | offen | — |
+| F192 | Play | Test + Nativ | Runde 33: Start per Button, sichtbare native Canvaspixel und Fortschritt |
+| F193 | Pause | Test + Nativ | Stopp per Button, letzter Frame synchronisiert, UI wieder frei |
+| F194 | Space | Test + Nativ | Space und Shift-Space starten; Input/Popup isolieren den Shortcut |
+| F195 | Numpad-Varianten | Test + Nativ | Num0, Shift-Num0 und Alt-Num0 jeweils starten und stoppen |
+| F196 | Escape | Test + Nativ | Escape beendet jede der fünf Shortcutvarianten; Popup-Escape bleibt lokal |
+| F197 | Wiederholen | Test + Nativ | Tatsächliches Zurückspringen nach dem letzten Frame; ohne Schleife Stopp bei Frame 5 |
+| F198 | Vorschaubereich | Test + Nativ | Alle vier Bereiche: gespeicherte Auswahl, tatsächlicher erster/letzter Frame und Stoppzeit; eigener Arbeitsbereich 0,1–0,4 s |
+| F199 | Abspielen ab | Test + Nativ | Beide Startoptionen persistieren ohne Inhaltsänderung; Pläne ab aktuellem Frame und Randfälle zusätzlich in Plan-/Player-Tests |
+| F200 | Auflösung | Test + Nativ | Alle sechs Auflösungen, Custom 1/40: tatsächliche Canvasmaße und sichtbare Pixel |
+| F201 | Cache-Wiederverwendung | Test | Wiederholter Start verwendet gepufferte Pixel; kein zweiter Stream, exakte Rasterpixel nach Seek/Loop |
+| F202 | Cache nach Edit | Test | Inhaltsrevision und Kompositionswechsel verwerfen Cache; neue Vorbereitung bei Wiederholung |
+| F203 | Cache nach Save | Test | Save/Save As ohne Inhaltsrevision erhalten Cache; kein neuer Stream |
+| F204 | Abbruch bei Vorbereitung | Test + Nativ | Sofortiger zweiter Start stoppt Vorbereitung, kein verspäteter Start; neuer Versuch erfolgreich. Späte Frames im Test verworfen |
+| F205 | Hintergrundfenster | Test | Kontrollierte Blur-/Visibility-Ereignisse und verspätete Displaycallbacks; Vorbereitung/Playback laufen weiter. Reales OS-Hintergrundverhalten gesondert eingeschränkt |
+| F206 | Fehlerhafter Cache | Test | Fehlende/zyklische Referenzen, fehlerhafte/trunkierte Pakete und Disk-Lesefehler; Fehler sichtbar und neuer Cacheversuch möglich |
+| F207 | Speichergrenze | Test | 256-MiB-Grenze, Auslagerung in unabhängige Blöcke, begrenzte Residentdaten/Reads, Freigabe nach Abbruch und Unmount |
 
 ### Export und Renderliste
 
@@ -893,3 +893,15 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - **55 Frontendtests in sechs Dateien**, Typecheck, **54 Tauri-Tests erfolgreich, fünf ignoriert**; nativer QA-Build erfolgreich. Projekt-Kontexttests umfassen alle vier Wechselbefehle, Abbruch, Fehler, normale Edits/Saves sowie Vorschaufehler nach erfolgreichem Öffnen.
 - IPC gibt den Erfolg des eigentlichen Befehls getrennt von einem nachfolgenden Renderfehler zurück. Ein erfolgreicher Wechsel verwirft auch dann alte Entwürfe und alte Pixel. Neue Rust- und Frontendregression hierzu vorher rot; Renderfehler kontrolliert im Test provoziert, kein zusätzlich behaupteter nativer UI-Ausfall.
 - [Neues Projekt mit gleichen IDs](screenshots/round32-project-context.png) und [Ordnerprojekt nach Suche](screenshots/round32-project-folders.png) betrachtet: neue Inhalte sichtbar, Suche leer, kein altes Raster oder Exportname. Einstellungen/Verlauf vor Halt wiederhergestellt, eigene Instanzen beendet.
+
+
+## Prüfrunde 33 — Wiedergabe, Auflösungen und Fehlererholung
+
+| ID | Priorität | Reproduzierter Befund | Ziel / Status |
+|---|---|---|---|
+| BUG-056 | P2 | „Vorschaubereich zu lang“ bleibt nach Verkürzen der Komposition stehen, obwohl der Fehler behoben ist; ebenfalls bei neuem Quellkontext | Veraltete Wiedergabefehler beim Invalidieren der Quelle löschen; Unit-Test vorher rot, abschließender nativer Ablauf grün |
+
+- **19 native Prüfungen erfolgreich**: alle sechs Auflösungen mit tatsächlichen Maßen/Pixeln (Custom 1 und 40), echte Schleife, Nicht-Schleife bis letztem Frame, fünf Shortcuts/Escape, Input-/Popup-Isolation, sofortiger Start/Stopp/Retry, reale Arbeitsbereichsgrenzen und vier Bereichs-/zwei Startoptionen.
+- Zu lange Komposition (2001 s × 10 fps) erzeugt bewusst den begrenzten Vorbereitungsfehler. Über das tatsächliche Formular auf 0,6 s verkürzen; veraltete Meldung verschwindet und neuer Start/Stopp gelingt. Der Harness wartet auf React-Commit und das Entfernen der Meldung; ein erster Gegenlauf prüfte das Entfernen zu früh und wird nicht als bestanden gezählt.
+- **75 Bereichstests in elf Dateien**, Typecheck erfolgreich. Cache nach Save ausdrücklich ergänzt; Fehlerbereinigung nach Quellrevision vor der Korrektur rot. Bestehende Bereichstests prüfen Hintergrundereignisse, Displayverzögerungen, Paket-/Referenzfehler, Speicherauslagerung, Cancellation, Fehlererholung und Ressourcenfreigabe. Kein reales Windows-/Linux-Hintergrundverhalten daraus abgeleitet.
+- [Vorschauoptionen bei 1100×760](screenshots/round33-playback-options-compact.png) und [erholte Vorschau](screenshots/round33-playback-recovered.png) betrachtet: Popup passt, kein alter Fehler, Controls erreichbar. Große Schrift ist die bewusst kleine 128×72-Fixture mit 60-px-Text. Alle fünf vollständigen Shortcut-Präferenzen und ursprüngliche aktuelle Auswahl sowie Verlauf vor Halt wiederhergestellt; eigene Instanz beendet.

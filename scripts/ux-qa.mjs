@@ -1,5 +1,6 @@
 // Disposable engine session: run with the preview-benchmark example, never a user's project.
 import { createElement } from "react";
+import { runPlaybackQa } from "./qa/playback.mjs";
 import { createRoot } from "react-dom/client";
 import { NativeShellProvider } from "../src/features/desktop/native-shell-provider";
 import { DesktopProvider } from "../src/features/desktop/desktop-provider";
@@ -27,8 +28,13 @@ import "../src/App.css";
 
 const results = [];
 let originalPreview = null;
+let originalPlaybackPresets = [];
 const originalStorage = ["l8editor:effect-library", RECENT_PROJECTS_KEY].map((key) => [key, localStorage.getItem(key)]);
 async function restorePreview() {
+  for (const preset of originalPlaybackPresets) {
+    const { shortcut, current, plan: _plan, ...values } = preset;
+    await engineCall("playback.settings.set", { shortcut, current, values });
+  }
   if (originalPreview) await engineCall("playback.settings.set", { shortcut: "spacebar", resolution: originalPreview.resolution, customResolution: originalPreview.customResolution });
   for (const [key, value] of originalStorage) {
     if (value === null) localStorage.removeItem(key);
@@ -153,7 +159,7 @@ try {
     await listen("desktop:action", ({ payload }) => { void invoke("benchmark_progress", { result: { nativeAction: payload } }); });
   }
   await engineCall("file.newProject");
-  await engineCall("comp.new", new URLSearchParams(location.search).get("scope") === "export"
+  await engineCall("comp.new", ["export", "playback"].includes(new URLSearchParams(location.search).get("scope"))
     ? { name: "UX verification", width: 128, height: 72, duration: 0.2, frameRate: 10 }
     : { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
@@ -195,6 +201,11 @@ try {
     await engineCall("file.open", { path:`${folder}/Context A.ecproj` });
   }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
+  if (new URLSearchParams(location.search).get("scope") === "playback") {
+    originalPlaybackPresets = await Promise.all(["spacebar","shiftSpacebar","numpad0","shiftNumpad0","altNumpad0"].map((shortcut) => engineCall("playback.settings.get", {shortcut})));
+    await engineCall("comp.settings", {duration:0.6});
+    for (const shortcut of ["spacebar","shiftSpacebar","numpad0","shiftNumpad0","altNumpad0"]) await engineCall("playback.settings.set", {shortcut,loop:true,range:"entireDuration",playFrom:"rangeStart",resolution:"full",moveTimeToPreviewTime:true});
+  }
   if (new URLSearchParams(location.search).get("scope") === "signout") {
     let calls = 0;
     let rejectFirst;
@@ -333,6 +344,12 @@ try {
       await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
     }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "playback") {
+    await runPlaybackQa({ engineCall,button,click,input,ready,until,nextUiCheck,record });
+    await restorePreview();
+    await invoke("benchmark_progress", { result:{ playbackReady:true,checks:results } });
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "project") {
