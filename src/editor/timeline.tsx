@@ -1,6 +1,7 @@
 import { MotionInput } from "@/components/interaction/MotionInput";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
+import { snapTimelineTime } from "./timeline/lib/timeline-scale";
 import { timelineTimecode } from "./lib/timeline-timecode";
 import "./timeline.css";
 import { m } from "motion/react";
@@ -20,7 +21,7 @@ export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute
   const { reveal } = useMotionFeedback();
   const [zoom, setZoom] = useState(1);
   const [draft, setDraft] = useState<number | null>(null);
-  const maxTime = comp ? Math.max(0, comp.duration - 1 / comp.frameRate) : 0;
+  const maxTime = comp ? snapTimelineTime(comp.duration, comp.duration, comp.frameRate) : 0;
   const position = Math.min(maxTime, draft ?? time);
   const duration = Math.max(comp?.duration ?? 1, 0.001);
   const frameRate = comp?.frameRate || 30;

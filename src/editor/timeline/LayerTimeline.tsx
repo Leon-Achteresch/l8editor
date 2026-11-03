@@ -3,6 +3,7 @@ import { Blend, Diamond, Search, ZoomIn, ZoomOut } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
 import { usePreviewTime } from "../playback/hooks/use-preview-time";
+import { snapTimelineTime } from "./lib/timeline-scale";
 import { timelineTimecode } from "../lib/timeline-timecode";
 import { TimelineLayerRow } from "./TimelineLayerRow";
 import { TimelineLayerProperties } from "./TimelineLayerProperties";
@@ -21,7 +22,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const duration = Math.max(comp?.duration ?? 1, .001);
   const frameRate = comp?.frameRate ?? 30;
-  const position = Math.max(0, Math.min(duration - 1 / frameRate, draft ?? time));
+  const position = snapTimelineTime(draft ?? time, duration, frameRate);
   const layers = comp?.layers ?? [];
   const visible = useMemo(() => layers.filter((layer) => layer.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) && !(hideShy && layer.switches?.shy)), [layers, search, hideShy]);
   // Scrubbing changes the ruler at pointer frequency; the unchanged layer stack

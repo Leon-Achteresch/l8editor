@@ -80,12 +80,12 @@ it("expands editable properties and locates stretched keyframes in composition t
 it("previews scrubbing and commits pointer and keyboard navigation once", () => {
   const { execute } = setup();
   const slider = screen.getByRole("slider", { name: "Zeitposition" });
-  fireEvent.change(slider, { target: { value: "2.5" } });
+  fireEvent.change(slider, { target: { value: "75" } });
   expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:02:15");
   expect(execute).not.toHaveBeenCalled();
   fireEvent.pointerUp(slider);
   expect(execute).toHaveBeenCalledExactlyOnceWith("time.set", { time: 2.5 });
-  fireEvent.change(slider, { target: { value: "3" } });
+  fireEvent.change(slider, { target: { value: "90" } });
   fireEvent.keyUp(slider, { key: "ArrowRight" });
   expect(execute).toHaveBeenLastCalledWith("time.set", { time: 3 });
 });
@@ -205,4 +205,17 @@ it("disables audio for a silent image while enabling nested composition audio", 
   expect(execute).toHaveBeenLastCalledWith("layer.setSwitch", { layers: [12], switch: "audio", value: false });
   fireEvent.click(screen.getByRole("button", { name: "Audio: Audio.wav" }));
   expect(execute).toHaveBeenLastCalledWith("layer.setSwitch", { layers: [13], switch: "audio", value: false });
+});
+
+
+it("keeps the last fractional-duration frame reachable and displays its actual time", () => {
+  const { execute } = setup({ comp: { ...comp, duration: 5.01 }, time: 5 });
+  const slider = screen.getByRole("slider", { name: "Zeitposition" });
+  expect(slider.getAttribute("max")).toBe("150");
+  expect(slider.getAttribute("value")).toBe("150");
+  expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:05:00");
+  fireEvent.change(slider, { target: { value: "120" } });
+  fireEvent.change(slider, { target: { value: "150" } });
+  fireEvent.keyUp(slider, { key: "End" });
+  expect(execute).toHaveBeenLastCalledWith("time.set", { time: 5 });
 });

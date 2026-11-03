@@ -21,7 +21,7 @@ it("previews every input and commits once on pointer release, keeping the draft 
   const { scrub, slider, onDraft, execute } = setup();
   let finish: (success: boolean) => void = () => {};
   scrub.commit.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-  fireEvent.change(slider, { target: { value: "2" } });
+  fireEvent.change(slider, { target: { value: "60" } });
   expect(scrub.seek).toHaveBeenCalledWith(2);
   fireEvent.pointerUp(slider);
   fireEvent.lostPointerCapture(slider);
@@ -34,19 +34,19 @@ it("previews every input and commits once on pointer release, keeping the draft 
 });
 it("supports repeated keyboard input and commits on key release or focus loss", () => {
   const { scrub, slider } = setup();
-  fireEvent.change(slider, { target: { value: "2" } });
-  fireEvent.change(slider, { target: { value: "3" } });
+  fireEvent.change(slider, { target: { value: "60" } });
+  fireEvent.change(slider, { target: { value: "90" } });
   fireEvent.keyUp(slider, { key: "ArrowRight" });
   fireEvent.blur(slider);
   expect(scrub.seek).toHaveBeenCalledTimes(2);
   expect(scrub.commit).toHaveBeenCalledExactlyOnceWith(3);
-  fireEvent.change(slider, { target: { value: "4" } });
+  fireEvent.change(slider, { target: { value: "120" } });
   fireEvent.blur(slider);
   expect(scrub.commit).toHaveBeenLastCalledWith(4);
 });
 it.each(["escape", "pointercancel"])("cancels %s without committing and ignores later release", (method) => {
   const { scrub, slider, onDraft } = setup();
-  fireEvent.change(slider, { target: { value: "2" } });
+  fireEvent.change(slider, { target: { value: "60" } });
   if (method === "escape") fireEvent.keyDown(slider, { key: "Escape" });
   else fireEvent.pointerCancel(slider);
   fireEvent.pointerUp(slider);
@@ -60,7 +60,7 @@ it("captures pointer movement and cancels a draft on unmount", () => {
   Object.defineProperty(slider, "setPointerCapture", { value: capture });
   fireEvent.pointerDown(slider, { pointerId: 1 });
   expect(capture).toHaveBeenCalledOnce();
-  fireEvent.change(slider, { target: { value: "2" } });
+  fireEvent.change(slider, { target: { value: "60" } });
   unmount();
   expect(scrub.cancel).toHaveBeenCalledOnce();
 });
@@ -84,4 +84,17 @@ it("scrubs continuously with the left button held, captures outside moves and co
   expect(scrub.commit).toHaveBeenCalledExactlyOnceWith(0);
   fireEvent.lostPointerCapture(slider, { pointerId: 1 });
   expect(scrub.commit).toHaveBeenCalledOnce();
+});
+
+
+it("uses integer frames at NTSC boundaries and announces timecode", () => {
+  const frameRate = 30000 / 1001;
+  const onDraft = vi.fn();
+  render(<TimelineScrubber max={8990 / frameRate} frameRate={frameRate} position={8989 / frameRate} disabled={false} execute={vi.fn().mockResolvedValue(true)} onDraft={onDraft} />);
+  const slider = screen.getByRole("slider", { name: "Zeitposition" });
+  expect(slider.getAttribute("max")).toBe("8990");
+  expect(slider.getAttribute("step")).toBe("1");
+  expect(slider.getAttribute("aria-valuetext")).toBe("00:04:59:19");
+  fireEvent.change(slider, { target: { value: "8990" } });
+  expect(onDraft).toHaveBeenLastCalledWith(8990 / frameRate);
 });

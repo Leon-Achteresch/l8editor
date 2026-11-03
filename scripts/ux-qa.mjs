@@ -6,6 +6,7 @@ import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
 import { trackingBatch } from "../src/editor/viewer/lib/tracking";
+import { runRulerQa } from "./qa/ruler.mjs";
 import { runKeyframeDensityQa } from "./qa/keyframe-density.mjs";
 import { runTrackingCancelQa } from "./qa/tracking-cancel.mjs";
 import { runPathInputQa } from "./qa/path-input.mjs";
@@ -126,6 +127,8 @@ function click(target) {
   target.click();
 }
 function input(target, value) {
+  // QA callers specify timeline time in seconds; the native control stores integer frames.
+  if (target.dataset.timeFrameRate) value = String(Math.round(Number(value) * Number(target.dataset.timeFrameRate)));
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(target, value);
   target.dispatchEvent(new Event("input", { bubbles: true }));
 }
@@ -200,6 +203,13 @@ try {
       : { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
     await engineCall("layer.newText", { text: "Title", size: 60 });
   } else localStorage.removeItem(RECENT_PROJECTS_KEY);
+  if (new URLSearchParams(location.search).get("scope") === "ruler") {
+    const params = new URLSearchParams(location.search);
+    const duration = Number(params.get("duration") ?? 300);
+    const frameRate = Number(params.get("rate") ?? 30);
+    assert(duration > 0 && duration <= 7200 && frameRate > 0 && frameRate <= 120, "Invalid isolated ruler fixture");
+    await engineCall("comp.settings", { duration, frameRate });
+  }
   if (new URLSearchParams(location.search).get("scope") === "layout") {
     for(const [part,value] of [["columns","{broken"],["rows",'{"editor-layout-stage":-30,"editor-layout-timeline":130}'],["stage",'{"editor-layout-project":"wide"}']]) localStorage.setItem(`react-resizable-panels:l8-editor-layout-${part}`,value);
   }
@@ -391,7 +401,7 @@ try {
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
   const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start", "jobs", "file-dialogs", "audio"].includes(new URLSearchParams(location.search).get("scope"));
-  const routeScope = desktopScope || ["routes", "contrast", "integrity", "keyframe-density"].includes(new URLSearchParams(location.search).get("scope"));
+  const routeScope = desktopScope || ["routes", "contrast", "integrity", "keyframe-density", "ruler"].includes(new URLSearchParams(location.search).get("scope"));
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
   const accountFixture = new URLSearchParams(location.search).get("scope") === "account-menu" ? createAccountFixture() : null;
@@ -410,6 +420,12 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "ruler") {
+    await runRulerQa({ engineCall, click, input, ready, until, nextUiCheck, record, invoke });
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { rulerReady: true, checks: results } });
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "keyframe-density") {
     await runKeyframeDensityQa({engineCall,invoke,record,button,click,input,ready,until,nextUiCheck});
     await restorePreview();

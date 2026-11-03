@@ -1,3 +1,4 @@
+import { snapTimelineTime } from "../timeline/lib/timeline-scale";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPreviewClock } from "../playback/lib/preview-clock";
 import { renderScrubFrame } from "../lib/scrub-frame";
@@ -74,8 +75,7 @@ export function useScrubPreview({ comp, revision, execute }: ScrubPreviewOptions
   const seek = useCallback((value: number) => {
     const composition = latest.current.comp;
     if (!composition || !Number.isFinite(value)) return;
-    const lastFrame = Math.max(0, Math.ceil(composition.duration * composition.frameRate) - 1);
-    const target = Math.max(0, Math.min(lastFrame, Math.round(value * composition.frameRate))) / composition.frameRate;
+    const target = snapTimelineTime(value, composition.duration, composition.frameRate);
     setActive(true);
     pending.current = target;
     schedule();
