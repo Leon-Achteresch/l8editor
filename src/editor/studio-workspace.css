@@ -134,7 +134,7 @@
 .studio-editor .composition-heading > span { overflow: hidden; padding: 0; border: 0; color: var(--l8-ink-3); font: 400 var(--l8-type-xs)/1 var(--l8-font-mono); white-space: nowrap; text-overflow: ellipsis; }
 .studio-editor .viewer { min-height: 160px; background: var(--l8-stage); }
 .studio-editor .canvas-context { min-height: 32px; padding: 0 8px; border-top: 1px solid var(--l8-line); }
-.studio-editor .canvas-context > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--l8-ink-faint); font-size: var(--l8-type-xs); }
+.studio-editor .canvas-context > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
 .studio-editor .canvas-context [data-slot=select-trigger] { max-width: 180px; height: var(--l8-control-sm); min-height: var(--l8-control-sm); font-size: var(--l8-type-xs); }
 .studio-editor .empty-view { max-width: 480px; padding: 24px; background: transparent; }
 .studio-editor .empty-view h1 { font-size: clamp(20px, 2vw, 28px); }

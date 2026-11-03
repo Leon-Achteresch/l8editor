@@ -15,7 +15,7 @@
   }
   [data-studio-control=field]:hover:not(:disabled, :focus) { border-color: var(--l8-field-line-hover); }
   [data-studio-control=field]:focus { outline: none; border-color: var(--l8-focus); box-shadow: 0 0 0 3px var(--l8-focus-ring); }
-  [data-studio-control=field]::placeholder { color: var(--l8-ink-faint); }
+  [data-studio-control=field]::placeholder { color: var(--l8-ink-3); }
   [data-studio-control=field]:disabled { opacity: .45; cursor: not-allowed; }
   [data-studio-control=field][aria-invalid=true] { border-color: var(--l8-danger); }
   [data-studio-control=field][type=number] { font-family: var(--l8-font-mono); font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
