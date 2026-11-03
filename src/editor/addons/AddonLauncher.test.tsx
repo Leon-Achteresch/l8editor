@@ -52,3 +52,14 @@ it("prevents duplicate submissions while generation is pending", async () => {
   finish(true);
   expect(await screen.findByRole("status")).toBeTruthy();
 });
+
+it("pastes 48 complete emoji characters without splitting or prematurely truncating them", async () => {
+  const user = userEvent.setup();
+  render(<AddonLauncher busy={false} execute={vi.fn().mockResolvedValue(true)} />);
+  await user.click(screen.getByRole("button", { name: "Addons" }));
+  const text = screen.getByRole("textbox", { name: "Wort oder Phrase" });
+  await user.clear(text);
+  await user.paste("🌿".repeat(48));
+  expect(text).toHaveProperty("value", "🌿".repeat(48));
+  expect(screen.getByRole("button", { name: "Match Cut erstellen" })).toHaveProperty("disabled", false);
+});

@@ -1,3 +1,4 @@
+import { MAX_MATCH_CUT_CHARACTERS, matchCutTextLength } from "./text-match-cut-text";
 import { z } from "zod";
 import type { TextMatchCutSettings } from "../types/text-match-cut";
 
@@ -15,7 +16,7 @@ export const MATCH_CUT_STYLES = [
 ] as const;
 
 export const textMatchCutSchema = z.object({
-  text: z.string().trim().min(1, "Gib ein Wort oder eine Phrase ein.").max(48, "Verwende höchstens 48 Zeichen.")
+  text: z.string().trim().min(1, "Gib ein Wort oder eine Phrase ein.").refine((text) => matchCutTextLength(text) <= MAX_MATCH_CUT_CHARACTERS, "Verwende höchstens 48 Zeichen.")
     .refine((text) => !/[\r\n\u0000-\u001f]/.test(text), "Verwende eine einzelne Textzeile."),
   format: z.enum(["9:16", "1:1", "16:9"]),
   style: z.enum(["newspaper", "typewriter", "editorial"]),

@@ -64,3 +64,8 @@ describe("text match cut", () => {
     expect(batch.steps.every((step) => !step.command.startsWith("file.") && !step.command.startsWith("renderQueue."))).toBe(true);
   });
 });
+
+it.each(["🌿", "e\u0301", "👨‍👩‍👧‍👦"])("counts the 48-character limit as visible characters for %s", (character) => {
+  expect(textMatchCutSchema.safeParse({ ...DEFAULT_MATCH_CUT_SETTINGS, text: character.repeat(48) }).success).toBe(true);
+  expect(textMatchCutSchema.safeParse({ ...DEFAULT_MATCH_CUT_SETTINGS, text: character.repeat(49) }).success).toBe(false);
+});

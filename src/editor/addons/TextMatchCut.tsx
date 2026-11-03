@@ -7,6 +7,7 @@ import { SelectionIndicator } from "@/components/motion/selection-indicator";
 import { useTextMatchCut } from "./hooks/use-text-match-cut";
 import { MatchCutPreview } from "./MatchCutPreview";
 import { MatchCutOptions } from "./MatchCutOptions";
+import { MAX_MATCH_CUT_CHARACTERS, limitMatchCutText, matchCutTextLength } from "./lib/text-match-cut-text";
 import { MATCH_CUT_FORMATS } from "./lib/text-match-cut-settings";
 import type { AddonToolProps } from "./types/addons";
 
@@ -18,7 +19,7 @@ export function TextMatchCut(props: AddonToolProps) {
     <MatchCutPreview key={JSON.stringify(state.settings)} plan={state.plan} playing={state.playing} onPlayingChange={state.setPlaying} />
     <form className="match-cut-form" onSubmit={(event) => { event.preventDefault(); void state.generate(); }}>
       <fieldset disabled={disabled}>
-        <label className="match-cut-field">Wort oder Phrase<Input autoFocus value={state.settings.text} maxLength={48} aria-invalid={!state.plan} onChange={(event) => state.change("text", event.target.value)} /></label>
+        <label className="match-cut-field"><span className="match-cut-text-label">Wort oder Phrase<small aria-hidden="true">{matchCutTextLength(state.settings.text)}/{MAX_MATCH_CUT_CHARACTERS}</small></span><Input autoFocus aria-label="Wort oder Phrase" aria-description="Maximal 48 Zeichen." value={state.settings.text} aria-invalid={!state.plan} onChange={(event) => state.change("text", limitMatchCutText(event.target.value))} /></label>
         <div className="match-cut-field"><span>Format</span><div className="match-cut-formats" data-studio-control="segmented" role="group" aria-label="Match-Cut-Format">
           {MATCH_CUT_FORMATS.map((format) => <Button key={format.value} size="sm" variant="ghost" aria-pressed={state.settings.format === format.value} onClick={() => state.change("format", format.value)}>{state.settings.format === format.value && <SelectionIndicator layoutId={formatId} />}{format.label}</Button>)}
         </div></div>
