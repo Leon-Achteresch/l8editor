@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 162 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 163 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -55,6 +55,7 @@ Stand: 3. November 2026. 162 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/composition/hooks/use-composition-settings.test.ts`
 - `src/editor/composition/lib/composition-settings.test.ts`
 - `src/editor/editor-command-routing.test.tsx`
+- `src/editor/editor-draft-save.test.tsx`
 - `src/editor/editor-host.test.tsx`
 - `src/editor/editor-project-context.test.tsx`
 - `src/editor/editor-shell.test.tsx`

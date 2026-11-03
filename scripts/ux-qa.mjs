@@ -2,6 +2,7 @@
 import { createElement } from "react";
 import { runPlaybackQa } from "./qa/playback.mjs";
 import { runWorkspaceQa } from "./qa/workspace.mjs";
+import { runDraftQa } from "./qa/drafts.mjs";
 import { viewerPixelReport } from "./qa/viewer-pixels.mjs";
 import { createRoot } from "react-dom/client";
 import { NativeShellProvider } from "../src/features/desktop/native-shell-provider";
@@ -216,6 +217,11 @@ try {
     }
     await engineCall("file.save", {path:`${folder}/Workspace.ecproj`});
   }
+  if (new URLSearchParams(location.search).get("scope") === "drafts") {
+    const folder=new URLSearchParams(location.search).get("folder");
+    assert(folder?.startsWith("/tmp/l8-qa-"),"Owned draft project folder required");
+    await engineCall("file.save",{path:`${folder}/Drafts.ecproj`});
+  }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   if (new URLSearchParams(location.search).get("scope") === "playback") {
     originalPlaybackPresets = await Promise.all(["spacebar","shiftSpacebar","numpad0","shiftNumpad0","altNumpad0"].map((shortcut) => engineCall("playback.settings.get", {shortcut})));
@@ -296,15 +302,22 @@ try {
   }
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
-  const routeScope = nativeScope || new URLSearchParams(location.search).get("scope") === "routes";
+  const desktopScope = nativeScope || new URLSearchParams(location.search).get("scope") === "drafts";
+  const routeScope = desktopScope || new URLSearchParams(location.search).get("scope") === "routes";
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
   const content = router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor));
   const editorRoot = createRoot(document.getElementById("root"));
   editorRoot.render(createElement(MotionProvider, null,
-    createElement(AppProviders, { queryClient }, nativeScope ? createElement(NativeShellProvider, null, createElement(DesktopProvider, null, content)) : content)));
+    createElement(AppProviders, { queryClient }, desktopScope ? createElement(NativeShellProvider, null, createElement(DesktopProvider, null, content)) : content)));
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "drafts") {
+    await runDraftQa({engineCall,emitTo,input,button,click,ready,until,nextUiCheck,record});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{draftsReady:true,checks:results}});
+    await new Promise(() => {});
+  }
   if (nativeScope) {
     await record("native IPC actions reach the active editor and support undo and redo", async () => {
       document.activeElement?.blur();
