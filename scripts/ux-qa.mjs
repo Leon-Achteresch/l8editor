@@ -2,6 +2,7 @@
 import { createElement } from "react";
 import { runPlaybackQa } from "./qa/playback.mjs";
 import { runWorkspaceQa } from "./qa/workspace.mjs";
+import { runCreationQa } from "./qa/creation.mjs";
 import { runDraftQa } from "./qa/drafts.mjs";
 import { viewerPixelReport } from "./qa/viewer-pixels.mjs";
 import { createRoot } from "react-dom/client";
@@ -223,7 +224,7 @@ try {
     await engineCall("file.save",{path:`${folder}/Drafts.ecproj`});
   }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
-  if (new URLSearchParams(location.search).get("scope") === "playback") {
+  if (["playback", "creation"].includes(new URLSearchParams(location.search).get("scope"))) {
     originalPlaybackPresets = await Promise.all(["spacebar","shiftSpacebar","numpad0","shiftNumpad0","altNumpad0"].map((shortcut) => engineCall("playback.settings.get", {shortcut})));
     await engineCall("comp.settings", {duration:0.6});
     for (const shortcut of ["spacebar","shiftSpacebar","numpad0","shiftNumpad0","altNumpad0"]) await engineCall("playback.settings.set", {shortcut,loop:true,range:"entireDuration",playFrom:"rangeStart",resolution:"full",moveTimeToPreviewTime:true});
@@ -312,6 +313,12 @@ try {
     createElement(AppProviders, { queryClient }, desktopScope ? createElement(NativeShellProvider, null, createElement(DesktopProvider, null, content)) : content)));
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "creation") {
+    await runCreationQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{creationReady:true,checks:results}});
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "drafts") {
     await runDraftQa({engineCall,emitTo,input,button,click,ready,until,nextUiCheck,record});
     await restorePreview();

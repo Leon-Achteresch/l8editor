@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { COMPOSITION_FORMATS, parseCompositionSettings } from "../lib/composition-settings";
 import type { CompositionSettingsDraft } from "../types/composition-settings";
 import type { CompositionCreateDialogProps } from "../types/composition-create";
 
 export function useCompositionCreate({ execute, onClose }: CompositionCreateDialogProps) {
+  const creating = useRef(false);
   const [draft, setDraft] = useState<CompositionSettingsDraft>({ name: "Neue Komposition", width: "1920", height: "1080", frameRate: "30", duration: "5" });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -19,16 +20,17 @@ export function useCompositionCreate({ execute, onClose }: CompositionCreateDial
     setError(null);
   }
   async function create() {
-    if (pending) return;
+    if (creating.current) return;
     setError(null);
     try {
       const params = parseCompositionSettings(draft);
+      creating.current = true;
       setPending(true);
       if (await execute("comp.new", params)) onClose();
       else setError("Komposition konnte nicht erstellt werden. Bitte erneut versuchen.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Komposition konnte nicht erstellt werden.");
-    } finally { setPending(false); }
+    } finally { creating.current = false; setPending(false); }
   }
   return { draft, format, change, changeFormat, error, pending, create };
 }

@@ -78,17 +78,17 @@ Quellbereiche: `composition`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F032 | Anlegen | offen | — |
+| F032 | Anlegen | Test + Nativ | Runde 37: alle sechs Formate mit Unicode-Namen, genau eine neue Komposition und atomarer Undo; doppelte Submits abgesichert |
 | F033 | Formatpresets | Test + Nativ | Runde 18: alle sechs Dropdown-Presets, Maße und atomic Undo |
 | F034 | Breite/Höhe | Teilprüfung: Test + Nativ | 3 px abgelehnt; bisherige Engine-Breite bleibt erhalten |
 | F035 | Framerate inkl. NTSC | Teilprüfung: Test + Nativ | 24000/1001, 30000/1001, 60; reine Namensänderung erhält exakte Rate; ungültige Werte abgewiesen |
-| F036 | Dauer | offen | — |
+| F036 | Dauer | Test + Nativ | Runde 18: ungültige Dauer; Runde 37: genau ein Frame bei 10 fps, Ebene/Vorschau und Navigation bei Frame 0 |
 | F037 | Name | Teilprüfung: Test + Nativ | Runde 2: Unicode-Name speichern und Undo; Feld bleibt gemountet |
 | F038 | Ungültige/leere Zahlen | Test + Nativ | Runde 18: zwölf ungültige Eingaben ohne Engine-Mutation |
 | F039 | Dauer unter einem Frame | Test + Nativ | Runde 18: 0,001 s bei 30 fps abgewiesen, Snapshot unverändert |
 | F040 | Übernehmen | Teilprüfung: Test + Nativ | Runde 2: mehrfacher Submit gesperrt; fremde verspätete Antwort ignoriert |
-| F041 | Abbrechen | offen | — |
-| F042 | Wechsel A/B/A | offen | — |
+| F041 | Abbrechen | Test + Nativ | Runde 37: Button/Escape ohne Mutation, Fokus zurück, neuer Dialog ohne verworfenen Entwurf; während Erstellung gesperrt |
+| F042 | Wechsel A/B/A | Test + Nativ | Runde 36: späte Fehler und gleiche Einstellungen mit anderer ID; Runde 37: echter A/B/A-Wechsel verwirft nicht übernommenen Entwurf |
 | F043 | Letzte Komposition schließen | Nativ | ux-qa: Projektpanel bleibt gemountet |
 
 ### Arbeitsbereich und Navigation
@@ -185,7 +185,7 @@ Quellbereiche: `timeline`.
 | F101 | Scrub abbrechen | Test | Escape/Pointercancel ohne Commit, verspätetes Release ignoriert, Unmount räumt auf |
 | F102 | Drag außerhalb | Test + Nativ | Runde 35: Capture über rechte Timelinegrenze bis Inspector; gültige Ein-Frame-Grenze erhalten |
 | F103 | Arbeitsbereich Anfang/Ende | Test + Nativ | Anfang 1,5 s; Ende am Frame 3 s setzt exklusiven Rand auf 3+1/30 s; beide Undo |
-| F104 | Sehr kurze Komposition | offen | — |
+| F104 | Sehr kurze Komposition | Test + Nativ | Runde 37: Ein-Frame-Komposition, Next/End/Scrubber bleiben bei 0; echte Wiedergabepixel und Stop bei 0 |
 
 ### Trimmen und Schneiden
 
@@ -952,3 +952,18 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - [Ungültige Eingabe](screenshots/round36-invalid-save.png) und [korrigiert gespeichert](screenshots/round36-focused-save.png) frisch aufgenommen und betrachtet: Meldung am Feld, Fokus und Nachbarcontrols erhalten, kein Überlappen.
 - **787 Tests in 163 Dateien**, Typecheck und Produktionsbuild erfolgreich. Anschließend **71 Bereichstests in sieben Dateien** und Typecheck erfolgreich, einschließlich drei weiterer Varianten: ungültige Eingabe blockiert auch Save As, Öffnen und Import; Korrektur und anschließendes Save gelingen. Queue-Warten, Queue-Fehlererholung, Kontextwechsel und bereits laufende Eingaben abgesichert. Build meldet weiterhin große JavaScript-Chunks; kein Buildfehler.
 - Zwei Gegenläufe scheiterten am Prüfharness: Text außerhalb seiner Clipzeit und falscher DOM-Setter für Textarea. Korrigierter vollständiger Gegenlauf erfolgreich. Präferenzen/Verlauf vor jedem Halt wiederhergestellt, eigene Instanzen beendet.
+
+
+## Prüfrunde 37 — Kompositionserstellung und Ein-Frame-Grenze
+
+- Erstellung, alle sechs Formate, ungültige Werte, Abbruch/Escape/Fokusrückgabe, Wiederholung, A/B/A und eine Komposition von genau einem Frame prüfen.
+- BUG-061 (P2): Zwei Submits im selben Ereignisdurchlauf erzeugen zwei Kompositionsbefehle, bevor der Pending-State greift. Neuer beobachtbarer UI-Test vorher rot; synchronen Schutz ergänzen.
+
+- BUG-061 korrigiert. **18 Kompositionstests in drei Dateien** und Typecheck erfolgreich. Gleichzeitiger Doppelsubmit, Pending-Abbruchschutz, abgelehnter Auftrag, Unicode-Entwurf und Retry/Abbruch geprüft.
+- **Zwölf native Abläufe erfolgreich**: Button-/Escape-Abbruch samt Fokus und frischem Entwurf, fünf Validierungen ohne Mutation, alle sechs Formate samt exakt einem Undo, Ein-Frame-Navigation, A/B/A sowie tatsächliche Wiedergabepixel einer Ein-Frame-Ebene und Stop bei Frame 0.
+- [Erstellung](screenshots/round37-create.png), [1100×760](screenshots/round37-create-compact.png) und [Ein Frame](screenshots/round37-one-frame.png) frisch betrachtet: Dialog und Aktionen passen. Große Schrift im letzten Bild stammt aus der 64×36-Fixture mit Standardtextgröße 80; die Nutzbarkeit solcher Miniaturkompositionen bleibt ein zusätzlicher UX-Prüfpunkt.
+- Weitere Harness-Korrekturen: aktuellen Projektbaum statt alter Panel-Attribute verwenden, Typtext beim Namensvergleich beachten und vor Vorschauänderungen auf geladene/enabled Controls warten. Fehlversuche nicht als Produktbugs gezählt. Alle fünf vollständigen Vorschaupräferenzen/aktuelle Auswahl und Verlauf wiederhergestellt; eigene Instanzen beendet.
+
+## Prüfrunde 38 — Eigenschaftstypen und Keyframe-Randfälle (in Arbeit)
+
+- Boolean, Enum, RGBA, komplexes JSON, unvollständige Werte, gesperrte Ebenen und Property-Filter prüfen; Keyframes aktualisieren/navigieren/löschen/Undo-Redo, Ease-Varianten, Mehrfachauswahl sowie positives/negatives Stretch und Keys außerhalb der Komposition.

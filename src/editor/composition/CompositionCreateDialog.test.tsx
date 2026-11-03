@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { CompositionCreateDialog } from "./CompositionCreateDialog";
@@ -41,4 +41,36 @@ it("cancels without writing to the engine", async () => {
   await user.click(screen.getByRole("button", { name: "Abbrechen" }));
   expect(onClose).toHaveBeenCalledOnce();
   expect(execute).not.toHaveBeenCalled();
+});
+
+
+it("creates only one composition for submissions in the same event turn", async () => {
+  let finish: (value: boolean) => void = () => {};
+  const execute = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const onClose = vi.fn();
+  render(<CompositionCreateDialog busy={false} execute={execute} onClose={onClose} />);
+  const form = screen.getByRole("button", { name: "Komposition erstellen" }).closest("form");
+  if (!form) throw new Error("Missing composition form");
+  act(() => { fireEvent.submit(form); fireEvent.submit(form); });
+  expect(execute).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("button", { name: "Abbrechen" })).toHaveProperty("disabled", true);
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => finish(true));
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("retains a Unicode draft after rejection and clears it only when cancelled", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockRejectedValue(new Error("Verbindung unterbrochen"));
+  const onClose = vi.fn();
+  render(<CompositionCreateDialog busy={false} execute={execute} onClose={onClose} />);
+  const field = screen.getByRole("textbox", { name: "Kompositionsname" });
+  await user.clear(field); await user.type(field, "Intro 🌿");
+  await user.click(screen.getByRole("button", { name: "Komposition erstellen" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Verbindung unterbrochen");
+  expect(field).toHaveProperty("value", "Intro 🌿");
+  expect(onClose).not.toHaveBeenCalled();
+  await user.keyboard("{Escape}");
+  expect(onClose).toHaveBeenCalledOnce();
 });
