@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 165 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 167 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -8,6 +8,8 @@ Stand: 3. November 2026. 165 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `scripts/lib/desktop-release-config.test.js`
 - `scripts/lib/playback-metrics.test.mjs`
 - `scripts/lib/tailwind-sources.test.js`
+- `src/auth/AccountMenu.test.tsx`
+- `src/auth/ClerkAccountMenu.test.tsx`
 - `src/auth/account-connection-control.test.tsx`
 - `src/auth/auth-gate.test.tsx`
 - `src/auth/auth-provider.test.tsx`

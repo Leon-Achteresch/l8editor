@@ -3,6 +3,8 @@ import { createElement } from "react";
 import { runPlaybackQa } from "./qa/playback.mjs";
 import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
+import { AccountMenu } from "../src/auth/AccountMenu";
+import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
 import { runStartQa } from "./qa/start.mjs";
 import { runRenderQueueQa } from "./qa/render-queue.mjs";
 import { runNavigationQa } from "./qa/navigation.mjs";
@@ -235,10 +237,10 @@ try {
     }
     await engineCall("file.save", {path:`${folder}/Workspace.ecproj`});
   }
-  if (["drafts", "safety"].includes(new URLSearchParams(location.search).get("scope"))) {
+  if (["drafts", "safety", "account-menu"].includes(new URLSearchParams(location.search).get("scope"))) {
     const folder=new URLSearchParams(location.search).get("folder");
     assert(folder?.startsWith("/tmp/l8-qa-"),"Owned draft project folder required");
-    await engineCall("file.save",{path:`${folder}/Drafts.ecproj`});
+    await engineCall("file.save",{path:`${folder}/${new URLSearchParams(location.search).get("scope") === "account-menu" ? "Account" : "Drafts"}.ecproj`});
   }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   if (["playback", "creation"].includes(new URLSearchParams(location.search).get("scope"))) {
@@ -324,7 +326,10 @@ try {
   const routeScope = desktopScope || new URLSearchParams(location.search).get("scope") === "routes";
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
-  const content = router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor));
+  const accountFixture = new URLSearchParams(location.search).get("scope") === "account-menu" ? createAccountFixture() : null;
+  const content = accountFixture
+    ? createElement(AccountControlContext, {value:createElement(AccountMenu,accountFixture.props)},createElement(AppShell,null,createElement(Editor)))
+    : router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor));
   const editorRoot = createRoot(document.getElementById("root"));
   editorRoot.render(createElement(MotionProvider, null,
     createElement(AppProviders, { queryClient }, desktopScope ? createElement(NativeShellProvider, null, createElement(DesktopProvider, null, content)) : content)));
@@ -337,6 +342,12 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (accountFixture) {
+    await runAccountMenuQa({fixture:accountFixture,button,click,until,nextUiCheck,record,engineCall});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{accountMenuReady:true,path:(await engineCall("l8.snapshot")).project.path,checks:results}});
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "queue") {
     await runRenderQueueQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
     await restorePreview();

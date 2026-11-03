@@ -399,7 +399,7 @@ Quellbereiche: `auth,convex`.
 | F238 | Profilfehler | Teilprüfung: Test | Runde 12: Sync-Fehler und Retry, spätere Fehler ohne Editor-Remount |
 | F239 | Reconnect | Teilprüfung: Test | Runde 12: Verifizierte Sitzung behält DOM/Eingaben bei kontrolliertem Convex-Reconnect |
 | F240 | Tokenrefresh | Teilprüfung: Test | Runde 12: Kontrollierter Refresh-Status, frische Desktop-Tokens; externer Tokenzyklus offen |
-| F241 | Abmelden | Teilprüfung: Test | Runde 12: Doppelversuch, Fehler und Retry der Abmelden-Komponente; echte Sitzung offen |
+| F241 | Abmelden | Test + Nativ | Runde 43: offener Entwurf, nativer Save/Abbruch und kontrollierte Auth-Fehler/Retry; echte externe Sitzung bleibt offen |
 | F242 | Benutzerwechsel | Teilprüfung: Test | Runde 12: Neuen Benutzer bis frischer Backendprüfung isolieren; alter Input wird entfernt |
 | F243 | Offline | Teilprüfung: Test | Runde 12: Lokale Eingaben bei kontrolliertem Backendverlust erhalten; externes Offline offen |
 | F244 | Backendfehler | Teilprüfung: Test | Runde 12: Backendstatus/Profilfehler durch kontrollierte Antworten geprüft |
@@ -1034,6 +1034,15 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Die ersten Start-Harnessläufe warteten fälschlich auf eine Ebene im leeren Projekt beziehungsweise auf ein direktes aria-label statt Dialogtitel. Weitere Gegenprüfung wartete auf tatsächliche Fokusrückgabe nach Radix-Unmount. Korrigierter vollständiger Lauf erfolgreich; diese Harnessfehler nicht als Produktbugs gezählt. Verlauf/Präferenzen restauriert, eigene Instanzen beendet.
 - Vollständige Rust-Engine-Suite: **1021 bestanden, fünf ignoriert**, keine fehlgeschlagenen Tests. Ignorierte Fälle nicht als geprüft gezählt.
 
-## Prüfrunde 43 — Kontomenü und Abmelden (in Arbeit)
+## Prüfrunde 43 — Kontomenü und Abmelden
 
 - BUG-069 (P1, Codebefund): Standard-Clerk-UserButton meldet unmittelbar ab; der Editor wird entfernt, ohne offene Entwürfe oder ungespeicherte Projekte zu schützen. Kontomenü auf die benötigten, klar benannten Profil-/Abmeldeaktionen begrenzen; vor Abmelden denselben geprüften Projektschutz anwenden. Abbruch, Fehler/Retry und parallele Aktionen testen. Echte externe Clerk-Sitzung bleibt ein separater Laufzeitnachweis.
+
+- BUG-069 korrigiert. Profilverwaltung bleibt über Clerk verfügbar; direktes Abmelden verwendet den Entwurfs-/Projektschutz, hält das Menü bei Abbruch/Fehler bedienbar und sperrt konkurrierende Aktionen. Bewusster Verzicht auf einen unmittelbaren Sitzungswechsel im Standard-Clerk-Popup, der den Projektschutz ebenfalls umgehen würde.
+- **46 Bereichstests in vier Dateien** und Typecheck erfolgreich. Abbruch, abgelehnter Save, abgelehnte Clerk-Aktion, Retry, doppelte Aktion, Profilaufruf und Browser ohne native APIs geprüft. Danach **840 Gesamttests in 167 Dateien** erfolgreich.
+- **Drei native Menüabläufe** mit kontrollierten Profil-/Auth-Callbacks erfolgreich: Fehlertext ohne private Details, Retry/Pending-Sperren, identischer Editor/Viewer. Danach echte native Eingabe 42, „Abmelden“ → Speicherhinweis. „Abbrechen“ entfernt den Hinweis und erhält 42/Dirty; unabhängige Datei enthält 100. Zweiter Versuch/„Speichern“ schreibt 42 und ruft danach den kontrollierten Abmelde-Callback auf; unabhängige Datei und sauberer UI-Speicherstatus bestätigt.
+- Kontomenü und nativen Hinweis direkt über aktuelle CUA-Screenshots betrachtet: neben dem Kontobutton ausgerichtet, kurze eindeutige Aktionen, keine Überlagerung der Fensterknöpfe. Hierfür kein separat gespeichertes Screenshotartefakt behauptet. Keine reale externe Clerk-Sitzung abgemeldet. Präferenzen/Verlauf vor manueller Prüfung restauriert; eigene QA-App danach beendet.
+
+## Prüfrunde 44 — Kontrast und verbleibende Werteingaben (in Arbeit)
+
+- Faint-Tokens werden bei Platzhaltern und fachlichen Canvas-Hinweisen verwendet. Tatsächlich gerenderte Farben in beiden Themes messen; Text muss lesbar bleiben. Maßstab: [WCAG 2.2, Kontrastminimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), 4,5:1 für normalen Text einschließlich Platzhaltern; inaktive Controls separat.
