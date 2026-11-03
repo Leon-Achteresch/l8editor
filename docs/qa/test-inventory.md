@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 158 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 160 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -57,8 +57,10 @@ Stand: 3. November 2026. 158 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/editor-command-routing.test.tsx`
 - `src/editor/editor-host.test.tsx`
 - `src/editor/editor-shell.test.tsx`
+- `src/editor/editor-startup.test.tsx`
 - `src/editor/effects-panel.test.tsx`
 - `src/editor/effects/EffectActions.test.tsx`
+- `src/editor/effects/hooks/use-library-apply.test.ts`
 - `src/editor/export/ExportDialog.test.tsx`
 - `src/editor/export/ExportProgress.test.tsx`
 - `src/editor/export/hooks/use-export.test.tsx`

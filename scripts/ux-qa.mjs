@@ -158,6 +158,13 @@ try {
     const snapshot = await engineCall("l8.snapshot");
     await invoke("benchmark_progress", { result: { nativeInitial: { comp: snapshot.comp?.id, layers: snapshot.comp?.layers.length } } });
   }
+  if (new URLSearchParams(location.search).get("scope") === "tracking") {
+    const title = (await engineCall("l8.snapshot")).layer.id;
+    const fixture = new URLSearchParams(location.search).get("fixture");
+    assert(fixture?.startsWith("/tmp/l8-qa-"), "Owned video fixture required");
+    await engineCall("file.import", { paths: [fixture], addToComp: true });
+    await engineCall("layer.select", { layers: [title] });
+  }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   if (new URLSearchParams(location.search).get("scope") === "signout") {
     let calls = 0;
@@ -297,6 +304,59 @@ try {
       await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
     }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "tracking") {
+    const initial = await engineCall("l8.snapshot");
+    const title = initial.comp.layers.find((layer) => layer.name === "Title");
+    const footage = initial.comp.layers.find((layer) => layer.type === "Footage");
+    const choose = async () => {
+      click(button("Werkzeuge"));
+      await until(() => document.querySelector('[role="menuitemradio"][aria-label="Bewegung verfolgen"]'));
+      click(document.querySelector('[role="menuitemradio"][aria-label="Bewegung verfolgen"]'));
+      await until(() => document.querySelector('.canvas-viewport[data-tool="track"]'));
+      const source = (await engineCall("l8.snapshot")).viewer.find((layer) => layer.id === footage.id);
+      const point = source.quad.reduce((total, corner) => [total[0]+corner[0]/4,total[1]+corner[1]/4], [0,0]);
+      const stage = document.querySelector('.canvas-stage').getBoundingClientRect();
+      document.querySelector('.canvas-viewport').dispatchEvent(new PointerEvent("pointerdown", { bubbles:true, pointerId:1, button:0, clientX:stage.left+point[0]/initial.comp.width*stage.width, clientY:stage.top+point[1]/initial.comp.height*stage.height }));
+      await until(() => document.querySelector('.canvas-tracking-panel'));
+    };
+    await record("video tracking point selection validates feature sizes and cancels without mutation", async () => {
+      await choose();
+      const size = document.querySelector('[aria-label="Größe des Tracking-Details"]');
+      for (const value of ["", "7", "257"]) {
+        input(size,value); await nextUiCheck();
+        const apply = [...document.querySelectorAll('.canvas-tracking-panel button')].find((item) => item.textContent === "Bewegung übernehmen");
+        assert(apply.disabled, "Invalid tracking size accepted");
+      }
+      input(size,"32"); await nextUiCheck(); click(button("Abbrechen"));
+      await until(() => !document.querySelector('.canvas-tracking-panel'));
+      assert(JSON.stringify((await engineCall("l8.snapshot")).layer.properties) === JSON.stringify(initial.layer.properties), "Cancelled point selection mutated target");
+    });
+    for (let pass=0; pass<3; pass++) {
+    await record(`real video analysis ${pass+1} applies target motion and undoes in one step`, async () => {
+      await choose(); click(button("Bewegung übernehmen"));
+      await until(() => !document.querySelector('.canvas-tracking-panel'));
+      await ready();
+      const tracked = await engineCall("l8.snapshot");
+      assert(tracked.project.time === initial.project.time, "Tracking moved the working playhead");
+      assert(tracked.project.selectedLayers.length === 1 && tracked.project.selectedLayers[0] === title.id, "Tracking lost target selection");
+      const find = (node,path) => node?.path === path ? node : node?.children?.map((child)=>find(child,path)).find(Boolean);
+      assert(find(tracked.layer.properties,"transform/position").keys.length >= 2, "Video tracking did not create target keys");
+      await until(() => document.querySelector('.canvas-viewport[data-tool="select"]'));
+      const trackers = await engineCall("track.status", { layer:footage.id });
+      await invoke("benchmark_progress", { result: { nativeVideoTracking: { keys:find(tracked.layer.properties,"transform/position").keys.length, trackers } } });
+      click(button("Rückgängig")); await ready();
+      assert(JSON.stringify((await engineCall("l8.snapshot")).layer.properties) === JSON.stringify(initial.layer.properties), "One undo did not restore target");
+      click(button("Wiederholen")); await ready();
+      assert(find((await engineCall("l8.snapshot")).layer.properties,"transform/position").keys.length >= 2, "Redo lost tracked keys");
+      await until(() => document.querySelector('.canvas-viewport[data-tool="select"]'));
+      await invoke("benchmark_progress", { result: { trackingToolAfterRedo:document.querySelector('.canvas-viewport')?.dataset.tool } });
+    });
+    if (pass<2) { click(button("Rückgängig")); await ready(); }
+    }
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { trackingReady:true,checks:results } });
     await new Promise(() => {});
   }
   if (["library", "effects"].includes(new URLSearchParams(location.search).get("scope"))) {

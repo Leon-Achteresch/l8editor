@@ -236,15 +236,15 @@ Quellbereiche: `tracking`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F134 | Quellvideo wählen | Teilprüfung: Nativ | Importiertes Standbild als Footage-Quelle wählen; Videoanalyse offen |
-| F135 | Zielebene wählen | offen | — |
+| F134 | Quellvideo wählen | Test + Nativ | Runden 25–28: eigenes MP4 importieren, echte Videoquelle am Canvas wählen und analysieren |
+| F135 | Zielebene wählen | Test + Nativ | Genau eine Textebene wählen; Target-ID nach Analyse erhalten; Mehrfachauswahl/Locks im Hook |
 | F136 | Punkt wählen | Teilprüfung: Test + Nativ | Punkt wählen, Größe 7 ablehnen, 32 zulassen, abbrechen |
-| F137 | Track-Bereich | offen | — |
+| F137 | Track-Bereich | Teilprüfung: Test + Nativ | Kurze Quelle bis Clip-/Kompositionsgrenze, 60 Keys; Arbeitszeit nach Analyse unverändert |
 | F138 | Ungültige Quelle | offen | — |
 | F139 | Gesperrtes Ziel | Test | Gesperrtes Ziel macht vorher gewählten Tracking-Punkt ungültig |
 | F140 | Abbruch | Teilprüfung: Nativ | Punktauswahl abbrechen; laufende Analyse separat offen |
 | F141 | Fehler | Teilprüfung: Test | Promise-Ablehnung sichtbar, erneuter Versuch möglich |
-| F142 | Undo | offen | — |
+| F142 | Undo | Test + Nativ | Dreimal Videoanalyse mit genau einem Undo zum vollständigen ursprünglichen Property-Baum und Redo |
 
 ### Eigenschaften
 
@@ -847,3 +847,21 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Ergänzter nativer Lauf erneut **308 Effekte + drei Bibliotheksabläufe erfolgreich**: Nach jedem Undo ist das PNG bei 0 s und 160 px exakt identisch zum Ausgangsbild. Zusätzlich nach jedem Undo tatsächliche RGBA-Canvas auslesen; sichtbare Textpixel vorhanden. Damit ist die Wiederherstellung nicht nur im Property-Baum, sondern auch in gerenderten Pixeln bestätigt.
 - Explizites Fokussieren des eigenen QA-Fensters vor der Aufnahme liefert wieder die korrekte Textebene. [Frische fokussierte Aufnahme](screenshots/round24-effects-focused.png). Der Verdacht war anhand der geprüften Canvas-/Enginepixel und der erneuten Aufnahme nicht bestätigt; künftig vor visuellen Aufnahmen explizit fokussieren und verdächtige Capture-Zustände unabhängig prüfen.
 - Präferenzen/Verlauf wiederhergestellt und eigene Instanz beendet. Zusätzlicher Pixelpfad im bestehenden QA-Harness über `pixels` aktivierbar; keine Produktionsänderung aus dieser Runde.
+
+
+## Prüfrunden 25–28 — Videotracking, Start und verspätete Werkzeugwahl
+
+| ID | Priorität | Reproduzierter Befund | Korrektur / Nachweis |
+|---|---|---|---|
+| BUG-049 | P2 | Alte Tracking-Ergebnisse werden nach Zeit A → B → A erneut akzeptiert | Kontextinstanz statt wiederverwendetem String; beide neuen Regressionen vorher rot |
+| BUG-050 | P1 | Bereits geladene Arbeitsfläche wartet auf die Exit-Animation des Welcome-Bildschirms und kann bei ausbleibenden Frames verborgen bleiben | Arbeitsfläche ohne Exit-Abhängigkeit mounten; Regression mit vor Motion-Import stillgelegtem RAF vorher rot |
+| BUG-051 | P2 | Tracking springt ungefragt zum letzten analysierten Frame und verändert damit den Arbeitskontext | Abspielkopf im atomaren Batch auf die Ausgangsposition zurücksetzen; Auswahl/Abschluss konsistent |
+| BUG-052 | P1 | Werkzeugwahl wird erst am Ende der Menüanimation ausgeführt und kann nach schneller Analyse den alten Trackingmodus wieder aktivieren | Werkzeug sofort wählen, nur Fokusrückgabe nach Schließen; neue synchrone Regression vorher rot |
+
+- Korrekturen in `b08cbf4`, `0d00f5a` und dem anschließenden Werkzeugmenü-Fix. Kontext-/Tracking-/Startupbereich: **39 Tests in sechs Dateien** erfolgreich; Menü/Canvas anschließend **21 Tests in zwei Dateien**, Typecheck nach dem Menü-Fix erneut erfolgreich. Letzter Gesamtlauf vor dem Menü-Fix: **738 Tests in 160 Dateien** erfolgreich; wird nicht als nachträglicher Gesamtstand ausgegeben.
+- Eigene MP4-Fixture aus FFmpeg-Testbild (320×180, 10 fps, 2 s) importieren und eine Textebene als Ziel wählen. Punktwahl: leere, 7 und 257 px Suchgröße blockiert; Abbrechen verändert die Zieleigenschaften nicht.
+- Tatsächliche Videoanalyse **dreimal vollständig hintereinander**: je 60 Positions-Keyframes, korrekte Zielauswahl, ursprünglicher Abspielkopf erhalten; genau ein Undo stellt den vorherigen Property-Baum wieder her, Redo die Keyframes. Auswahlwerkzeug bleibt auch nach Redo aktiv. Vier native Gesamtprüfungen einschließlich Validierung/Abbruch erfolgreich.
+- [Frische Aufnahme des abgeschlossenen Trackings](screenshots/round28-tracking-complete.png) betrachtet: Auswahlwerkzeug, Bild und Keyframes sichtbar, keine Überlagerung. Die Textebene liegt in der Fixture unter dem Video und erscheint daher als Auswahlrahmen. Präferenzen/Verlauf wiederhergestellt, eigene Instanz beendet.
+- Ein erster Startup-Test unterband RAF erst nach Motion-Import und reproduzierte die Abhängigkeit deshalb nicht. Korrekte Testanordnung setzt den stillgelegten Scheduler vor dem Import; vorher rot, nach Entkopplung grün. Frühere native Starts/Abschlüsse werden nicht nachträglich als bestanden gezählt.
+- Frühere Metadatenabfrage `track.list` war ein Harness-Fehler; korrekt ist `track.status`. Eine kurzzeitig untersuchte Ausnahme für „Analyse am erwarteten Ende“ reicht bei früh beendetem Tracking nicht aus und wurde entfernt. Die endgültige Lösung erhält den Arbeitsabspielkopf und den Kontextschutz. Temporäre Diagnoseevents vollständig entfernt.
+- Noch gesondert offen: tatsächliches UI-Abbrechen einer laufenden Analyse (aktuell ist der Formular-Abbruch während Busy deaktiviert), verschiedene schwache/verschwindende Merkmale und lange Videodateien. Es wird keine vollständige Tracking-Freigabe aus der kurzen Fixture abgeleitet.
