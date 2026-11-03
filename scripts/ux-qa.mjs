@@ -8,6 +8,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppProviders } from "../src/providers/app-providers";
 import { MotionProvider } from "../src/providers/motion-provider";
 import { AppShell } from "../src/features/shell/app-shell";
+import { AuthShell } from "../src/auth/auth-shell";
+import { SignOutAction } from "../src/auth/sign-out-action";
+import { AccountConnectionControl } from "../src/auth/account-connection-control";
+import { AccountControlContext } from "../src/auth/lib/account-control-context";
+import { Button } from "../src/components/ui/button";
 import { ProjectThumbnail } from "../src/editor/project/ProjectThumbnail";
 import { Editor } from "../src/editor/editor";
 import { engineCall } from "../src/editor/lib/engine";
@@ -131,6 +136,72 @@ try {
   await engineCall("comp.new", { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
+  if (new URLSearchParams(location.search).get("scope") === "signout") {
+    let calls = 0;
+    let rejectFirst;
+    const signOut = () => {
+      calls += 1;
+      return calls === 1 ? new Promise((_, reject) => { rejectFirst = reject; }) : Promise.resolve();
+    };
+    createRoot(document.getElementById("root")).render(createElement(MotionProvider, null, createElement(AppProviders, { queryClient: new QueryClient() }, createElement(AuthShell, null, createElement("section", { className: "auth-state" }, createElement("h2", null, "Let’s reconnect."), createElement("p", null, "Your account could not connect to the backend. Please try signing in again."), createElement(SignOutAction, { onSignOut: signOut }))))));
+    await until(() => document.querySelector(".auth-state button"));
+    await record("sign-out serializes attempts, shows rejection and retries", async () => {
+      const control = button("Sign out");
+      click(control);
+      control.click();
+      await until(() => control.disabled);
+      assert(calls === 1, "Duplicate sign-out calls");
+      rejectFirst(new Error("QA offline"));
+      await until(() => document.querySelector('.auth-state [role="status"]'));
+      assert(!control.disabled, "Sign-out did not unlock after failure");
+      click(control);
+      await until(() => !document.querySelector('.auth-state [role="status"]') && !control.disabled);
+      assert(calls === 2, "Retry was not dispatched");
+    });
+    await restorePreview();
+    if (new URLSearchParams(location.search).has("hold")) {
+      await invoke("benchmark_progress", { result: { signOutScreenshot: true } });
+      await new Promise(() => {});
+    }
+    await invoke("benchmark_result", { result: { suite: "signout-ui", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "account") {
+    const client = new QueryClient();
+    const root = createRoot(document.getElementById("root"));
+    let opened = 0;
+    const renderStatus = (status) => root.render(createElement(MotionProvider, null,
+      createElement(AppProviders, { queryClient: client }, createElement(AccountControlContext, { value: createElement(AccountConnectionControl, { status }, createElement(Button, { size: "icon", "aria-label": "QA account", onClick: () => { opened += 1; } }, "QA")) }, createElement(AppShell, null, createElement(Editor))))));
+    renderStatus("ready");
+    await until(() => document.querySelector('.layer-name'));
+    await ready();
+    const editor = document.querySelector(".editor");
+    const account = button("QA account");
+    await record("account connection feedback preserves editor and leaves command search unobstructed", async () => {
+      for (const status of ["reconnecting", "disconnected"]) {
+        renderStatus(status);
+        await until(() => document.querySelector(`.account-connection-control[data-status="${status}"] .account-connection-indicator`));
+        assert(document.querySelector(".editor") === editor && button("QA account") === account, "Account feedback remounted controls");
+        click(account);
+        const indicator = document.querySelector('.account-connection-indicator').getBoundingClientRect();
+        const search = button("Befehle suchen …").getBoundingClientRect();
+        assert(indicator.right <= search.left || indicator.left >= search.right || indicator.bottom <= search.top || indicator.top >= search.bottom, "Connection status covers command search");
+      }
+      assert(opened === 2, "Account menu control became unresponsive");
+      renderStatus("ready");
+      await until(() => !document.querySelector('.account-connection-indicator'));
+      assert(document.querySelector(".editor") === editor, "Account recovery remounted editor");
+    });
+    await restorePreview();
+    if (new URLSearchParams(location.search).has("hold")) {
+      renderStatus("disconnected");
+      await until(() => document.querySelector('.account-connection-indicator'));
+      await invoke("benchmark_progress", { result: { accountScreenshot: true } });
+      await new Promise(() => {});
+    }
+    await invoke("benchmark_result", { result: { suite: "account-layout", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
   const queryClient = new QueryClient();
   const routeScope = new URLSearchParams(location.search).get("scope") === "routes";
   const router = routeScope ? createAppRouter(queryClient) : null;

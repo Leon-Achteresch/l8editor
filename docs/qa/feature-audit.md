@@ -257,7 +257,7 @@ Quellbereiche: `property`.
 | F145 | Farbe RGBA | offen | — |
 | F146 | Boolean | offen | — |
 | F147 | Enum | offen | — |
-| F148 | Komplexer Wert | offen | — |
+| F148 | Komplexer Wert | Teilprüfung: Test + Nativ | Runde 9: Textdokument, Unicode, Schriftgröße, Metadaten/Undo; Pfade/Verläufe offen |
 | F149 | Unvollständige Zahl | offen | — |
 | F150 | Enter | Test | Enter übernimmt Property-Wert |
 | F151 | Blur | Test | Verlassen des Property-Formulars übernimmt Draft genau einmal |
@@ -394,16 +394,16 @@ Quellbereiche: `auth,convex`.
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
 | F235 | Erstlogin | offen | — |
-| F236 | Abgelehnter Login | offen | — |
-| F237 | Profilinitialisierung | offen | — |
-| F238 | Profilfehler | offen | — |
-| F239 | Reconnect | offen | — |
-| F240 | Tokenrefresh | offen | — |
-| F241 | Abmelden | offen | — |
-| F242 | Benutzerwechsel | offen | — |
-| F243 | Offline | offen | — |
-| F244 | Backendfehler | offen | — |
-| F245 | Sitzungsprüfung | offen | — |
+| F236 | Abgelehnter Login | Teilprüfung: Test | Runde 12: Auth-Gate blockiert initial abgelehnte Sitzung; reale Anmeldung offen |
+| F237 | Profilinitialisierung | Teilprüfung: Test | Runde 12: Erster Profil-Sync blockiert bis Erfolg; kontrollierte Service-Antworten |
+| F238 | Profilfehler | Teilprüfung: Test | Runde 12: Sync-Fehler und Retry, spätere Fehler ohne Editor-Remount |
+| F239 | Reconnect | Teilprüfung: Test | Runde 12: Verifizierte Sitzung behält DOM/Eingaben bei kontrolliertem Convex-Reconnect |
+| F240 | Tokenrefresh | Teilprüfung: Test | Runde 12: Kontrollierter Refresh-Status, frische Desktop-Tokens; externer Tokenzyklus offen |
+| F241 | Abmelden | Teilprüfung: Test | Runde 12: Doppelversuch, Fehler und Retry der Abmelden-Komponente; echte Sitzung offen |
+| F242 | Benutzerwechsel | Teilprüfung: Test | Runde 12: Neuen Benutzer bis frischer Backendprüfung isolieren; alter Input wird entfernt |
+| F243 | Offline | Teilprüfung: Test | Runde 12: Lokale Eingaben bei kontrolliertem Backendverlust erhalten; externes Offline offen |
+| F244 | Backendfehler | Teilprüfung: Test | Runde 12: Backendstatus/Profilfehler durch kontrollierte Antworten geprüft |
+| F245 | Sitzungsprüfung | Teilprüfung: Test | Runde 12: Initiale Sitzung validieren, erneuter Login erfordert neue Prüfung |
 
 ### Einstellungen und Desktop
 
@@ -681,3 +681,17 @@ Die zuvor vorbereitete Persistenzänderung wurde gezielt geprüft und in `02b28a
 - [Aktuelle Aufnahme nach Rückkehr](screenshots/round11-routes.png) betrachtet: gespeicherte Suche und Zoom sichtbar, Controls ohne Überlagerung.
 - Der erste Routen-Harness wartete auf einen nicht vorhandenen CSS-Klassennamen. Korrekt ist `.preferences-page`; kein Produktbug daraus abgeleitet.
 - Diese Harness-Variante umgeht den Account-Gate und enthält keinen DesktopProvider. Die Tests bestätigen Routing-/Editorverhalten; reale Anmeldung und Desktop-Updateinstallation werden damit nicht als geprüft ausgegeben.
+
+
+## Prüfrunde 12 — Account und Reconnect
+
+| ID | Priorität | Befund | Bearbeitung |
+|---|---|---|---|
+| UX-009 | P2 | Reconnect-Banner überlagert die Befehlssuche; Abmelden zusätzlich zum vorhandenen Accountmenü | Status am bestehenden Account-Control; Tooltip bei Hover/Fokus, lokale Bearbeitung und Befehlssuche erreichbar. Tests + native Darstellungsprüfung |
+| BUG-034 | P2 | Abmelden aus dem anfänglichen Verbindungsfehler kann mehrfach starten und Ablehnungen ungesichert lassen | Lokale Sperre, verständlicher Fehler, Retry; Doppelaufruf-Regression vor Korrektur rot |
+
+- **44 Auth-/Backendtests in zwölf Dateien erfolgreich**. Darin: erste Backendprüfung, Reconnect, Tokenrefresh, Profilinitialisierung/-fehler/-retry, Abmelden, Benutzerwechsel mit alter Convex-Sitzung und Erhalt lokaler Eingaben. Services sind dabei kontrolliert gemockt.
+- Der zuvor vorbereitete Auth-Gate-Status wurde geprüft und übernommen: Eine bereits verifizierte Sitzung behält den Editor bei Convex-Reconnect; explizites Abmelden und Benutzerwechsel trennen die Oberfläche weiterhin. Profil-Sync remountet den bestehenden Editor bei späterem Sync-Fehler nicht.
+- Native WebView-Fixtures: tatsächliches Account-Status-Control mit Testavatar durch Reconnect → Offline → bereit schalten; gleiche Editor-/Buttoninstanz, weiterhin klickbar, keine geometrische Überdeckung der Suche. Separat tatsächliche Abmelden-Komponente mit kontrolliert abgelehntem Callback, blockiertem Doppelversuch und erfolgreichem Retry. Das sind UI-/Callback-Prüfungen und keine echte Clerk-Anmeldung.
+- Frische [Account-Aufnahme](screenshots/round12-account.png), [kompakte Aufnahme](screenshots/round12-account-compact.png) und [anfänglicher Verbindungsfehler](screenshots/round12-signout.png) betrachtet. Der „QA“-Avatar gehört nur zum Prüfharness. Keine Controls überlagert.
+- Aktueller Gesamtstand: **695 Tests in 155 Dateien erfolgreich**, Typecheck erfolgreich. `2eff83d` sichert die Auth-Korrekturen. Reale Clerk-/Convex-Sitzungen und echte externe Reconnects bleiben offen.
