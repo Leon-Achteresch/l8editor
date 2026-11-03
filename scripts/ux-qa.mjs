@@ -61,7 +61,7 @@ async function until(check) {
   }
 }
 async function ready() {
-  await Promise.resolve();
+  await nextUiCheck();
   await until(() => document.querySelector('.editor[aria-busy="false"]'));
   assert(!document.querySelector(".editor-error"), document.querySelector(".editor-error")?.textContent);
 }
@@ -220,7 +220,7 @@ try {
     await invoke("benchmark_result", { result: { suite: "account-layout", passed: true, checks: results } });
     await new Promise(() => {});
   }
-  if (new URLSearchParams(location.search).get("scope") === "overview") {
+  if (new URLSearchParams(location.search).get("scope") && ["overview", "files"].includes(new URLSearchParams(location.search).get("scope"))) {
     const path = new URLSearchParams(location.search).get("project");
     assert(path && path.startsWith("/tmp/l8-qa-overview-"), "Owned temporary project path required");
     await engineCall("file.save", { path });
@@ -292,6 +292,44 @@ try {
       await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
     }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "files") {
+    const path = new URLSearchParams(location.search).get("project");
+    const directory = path.slice(0, path.lastIndexOf("/"));
+    const before = await engineCall("l8.snapshot");
+    for (const [command, name] of [["file.open","Corrupt.ecproj"],["file.open","Binary.ecproj"],["file.open","Unreadable.ecproj"],["file.open","Missing.ecproj"],["file.saveAs","No directory/Project.ecproj"],["file.import","Unsupported.xyz"],["file.import","Corrupt.png"],["file.import","Missing.png"]]) {
+      await record(`${command} reports ${name} without changing the project`, async () => {
+        const target = `${directory}/${name}`;
+        dispatchDesktopCommand(command, command === "file.import" ? { paths: [target] } : { path: target });
+        await until(() => document.querySelector('.editor-error')?.textContent.includes(name === "Binary.ecproj" ? "not a text project file" : name.split("/").pop()));
+        await until(() => document.querySelector('.editor[aria-busy="false"]'));
+        const after = await engineCall("l8.snapshot");
+        assert(after.project.path === before.project.path && after.project.dirty === before.project.dirty && JSON.stringify(after.comp) === JSON.stringify(before.comp) && JSON.stringify(after.project.items) === JSON.stringify(before.project.items), "Failed file action mutated project");
+      });
+    }
+    await record("partial media import reports failure, keeps the valid layer and undoes atomically", async () => {
+      const paths = [new URLSearchParams(location.search).get("fixture"), `${directory}/Missing.png`];
+      assert(paths[0], "Valid media fixture required");
+      dispatchDesktopCommand("file.import", { paths });
+      await nextUiCheck();
+      await until(() => document.querySelector('.editor-error')?.textContent.includes("Nicht alle Dateien"));
+      await until(() => document.querySelector('.editor[aria-busy="false"]'));
+      const imported = await engineCall("l8.snapshot");
+      assert(imported.comp.layers.length === before.comp.layers.length + 1 && imported.project.items.length === before.project.items.length + 1, "Partial import lost the valid item");
+      await until(() => [...document.querySelectorAll('button[aria-label="Rückgängig"]')].some((item) => !item.disabled));
+      click(button("Rückgängig"));
+      await until(() => !document.querySelector('.editor-error'));
+      await ready();
+      const undone = await engineCall("l8.snapshot");
+      assert(JSON.stringify(undone.comp) === JSON.stringify(before.comp) && undone.project.items.length === before.project.items.length, "Partial import undo was not atomic");
+      dispatchDesktopCommand("file.import", { paths });
+      await nextUiCheck();
+      await until(() => document.querySelector('.editor-error')?.textContent.includes("Nicht alle Dateien"));
+      await until(() => document.querySelector('.editor[aria-busy="false"]'));
+    });
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { fileErrorsReady: true, checks: results } });
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "overview") {

@@ -48,10 +48,10 @@ Quellbereiche: `project,desktop/lib/file-dialogs`.
 | F013 | Import Einzeldatei | Teilprüfung: Nativ | PNG-Footage über reale Engine importieren; OS-Importdialog offen |
 | F014 | Mehrfachimport | Test | Zwei Importpfade und addToComp im Dateidialog-Resolver |
 | F015 | Dialog abbrechen | Teilprüfung: Test + Nativ | XML-Speicherdialog und Projektwechsel am Dirty-Hinweis abbrechen; Zustand bleibt erhalten |
-| F016 | Ungültiger Pfad | offen | — |
+| F016 | Ungültiger Pfad | Test + Nativ | Runde 20: fehlendes Projekt/Medium und ungültiger Speicherordner, Zustand erhalten |
 | F017 | Unicode und Leerzeichen | Teilprüfung: Test + Nativ | XML-Datei mit Umlaut/Leerzeichen gespeichert, geöffnet und physisch gedroppt; Rust-Export in Unicode-Ordner |
-| F018 | Nicht lesbare Datei | offen | — |
-| F019 | Nicht unterstütztes Medium | offen | — |
+| F018 | Nicht lesbare Datei | Test + Nativ | Runde 20: chmod 000, kaputtes JSON und binäre Projektdatei mit sichtbarer Fehlermeldung |
+| F019 | Nicht unterstütztes Medium | Test + Nativ | Runde 20: XYZ, kaputtes PNG, fehlendes PNG; Teilimport erhält valide Datei und ist atomar undoable |
 | F020 | Drag-and-drop | Teilprüfung: Test + Nativ | Runde 15: physischer XML-/PNG-Drop, Dirty-Abbruch/Verwerfen; gemischte/ungültige Pfade im Test |
 | F021 | Dateikonflikt | offen | — |
 
@@ -420,9 +420,9 @@ Quellbereiche: `preferences,desktop`.
 | F252 | Downloadfehler | offen | — |
 | F253 | Installation | offen | — |
 | F254 | Neustart mit Dirty-Projekt | offen | — |
-| F255 | Native Menüs | offen | — |
-| F256 | Fenster schließen | offen | — |
-| F257 | Quit abbrechen | offen | — |
+| F255 | Native Menüs | Test + Nativ | Runde 15: tatsächliches macOS-Undo/Redo/Quit; Popup-Priorität und native IPC |
+| F256 | Fenster schließen | Test + Nativ | Runden 15/16: echter Close-Request mit Dirty-Prompt, mit/ohne Desktop-Sitzung |
+| F257 | Quit abbrechen | Test + Nativ | Abbrechen erhält Projekt; Verwerfen beendet QA-Prozess; Installation/Unmount im Test |
 
 ### Barrierefreiheit und Konsistenz
 
@@ -790,3 +790,18 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Fünf native Abläufe: Übersicht dreimal öffnen/mit Escape schließen, Suchfokus und Rückgabe an den Auslöser, gleicher Editor; Kompositionen nach Name filtern/keine Treffer/öffnen; eigene fehlende zuletzt verwendete Datei meldet Fehler ohne Projektverlust und ohne hängende Sperre; Kompositionserstellung abbrechen ohne Mutation; Neues Projekt erzeugt genau eine Hauptkomposition (1920×1080).
 - Zusätzlich native leere Historie mit genau einer Öffnen-Aktion. [1440×960](screenshots/round19-overview.png) und [1100×760](screenshots/round19-overview-compact.png) betrachtet: Dialog passt, Footer-/Schließen-Aktionen erreichbar, keine Überlagerung.
 - Frühere Harness-Versuche prüften Fokusrückgabe vor Radix-CloseAutoFocus bzw. Projektkarten vor dem Tab-Commit. Explizit auf den finalen Fokus und die zurückgesetzte Projekt-Suchansicht warten; kein zusätzlicher Produktfehler daraus behauptet. Letzter vollständiger Lauf erfolgreich, Präferenzen/History vor Halt wiederhergestellt, eigene Instanz anschließend beendet.
+
+
+## Prüfrunde 20 — Fehlerhafte Dateien und atomarer Medienimport
+
+| ID | Priorität | Reproduzierter Befund | Korrektur / Nachweis |
+|---|---|---|---|
+| BUG-046 | P1 | Desktop-Adapter verwirft die Fehlerliste eines Medienimports; ungültige Dateien scheinen ohne Rückmeldung zu importieren | Importfehler an die Oberfläche weitergeben, auf drei Details begrenzen; Rust-Regression vorher rot |
+| BUG-047 | P2 | Import plus Hinzufügen zur Komposition erzeugt mehrere Undo-Schritte; Medium bleibt nach einmal Undo übrig | Vorhandene History-Gruppierung für synchronen Import und Hintergrund-Apply verwenden; Regression vorher rot |
+
+- Fix `49b4d14`. **53 Tauri-Tests erfolgreich, 5 ignoriert**; drei zusätzliche Adapterfälle prüfen ungültiges Medium, Teilimport/Undo und begrenzte Fehlerdetails. **1020 Engine-Tests erfolgreich, 5 ignoriert**. Ergänzte Sync-/Background-Undo-/Redo-Assertions danach nochmals mit beiden gezielten Engine-Tests erfolgreich. **725 Frontendtests in 157 Dateien** erfolgreich; Typecheck zuvor nach der Übersichtskorrektur erfolgreich. Rustfmt für den Desktop-Adapter und JS-Syntaxcheck erfolgreich.
+- **Neun native Abläufe erfolgreich**: kaputte JSON-Datei, binäre Projektdatei, tatsächlich nicht lesbare Datei (Modus 000), fehlendes Projekt, nicht beschreibbarer Zielpfad, nicht unterstütztes Medium, kaputtes PNG, fehlendes PNG sowie Teilimport aus gültigem PNG und fehlender Datei.
+- Fehlerfälle erhalten Pfad, Dirty-Zustand, Komposition und Projektitems. Teilimport zeigt Fehler und behält genau ein gültiges Medium samt Ebene; ein Undo entfernt beide. Erneuter Teilimport funktioniert danach weiterhin.
+- [Fehlermeldung bei 1440×960](screenshots/round20-import-error.png) und [1100×760](screenshots/round20-import-error-compact.png) betrachtet: keine überlagerten Controls. Die technischen Pfad-/OS-Details sind noch unnötig prominent und werden als UX-012 weiterbearbeitet.
+- Frühere Harness-Läufe warteten auf einen Dateinamen, den die binäre Projektfehlermeldung nicht enthält, auf einen noch gesperrten Undo-Button bzw. prüften die alte Fehlermeldung während deren Exit-Animation. Korrekte fachliche Fehlermeldung, freigegebenes Control und vollständiges Unmount abwarten; letzter vollständiger Lauf erfolgreich. Ein zwischenzeitlicher Test gab dem Alias `file.importMultiple` einen von dessen Schema nicht akzeptierten `addToComp`-Parameter; keine zusätzliche Produktkorrektur daraus abgeleitet.
+- Ausschließlich eigene temporäre Dateien verwendet, History/Previewpräferenzen wiederhergestellt und QA-Instanz beendet. Gültige vorhandene Dateien werden durch diese Fehlerprüfungen nicht überschrieben.
