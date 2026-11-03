@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { hitLayer } from "../lib/geometry";
 import { trackingBatch, trackingSources } from "../lib/tracking";
-import type { CanvasTrackingOptions, TrackingSelection } from "../types/tracking";
+import type { CanvasTrackingOptions, TrackingContext, TrackingSelection } from "../types/tracking";
 import type { Point } from "../types/scene";
 
 export function useCanvasTracking({ comp, layers, selected, time, busy, execute }: CanvasTrackingOptions) {
@@ -12,9 +12,10 @@ export function useCanvasTracking({ comp, layers, selected, time, busy, execute 
   const target = selected.length === 1 ? layers.find((layer) => layer.id === selected[0] && layer.editable && !layer.locked) : undefined;
   const sources = trackingSources(comp, layers, target?.id);
   const source = sources.find((layer) => layer.id === selection?.pick.source.id);
-  const context = `${comp.id}:${target?.id}:${time}`;
-  const currentContext = useRef(context);
-  currentContext.current = context;
+  const key = `${comp.id}:${target?.id}:${time}`;
+  const currentContext = useRef<TrackingContext>({ key });
+  if (currentContext.current.key !== key) currentContext.current = { key };
+  const context = currentContext.current;
   const pick = selection?.context === context && source && target ? { source, target, point: selection.pick.point } : null;
   if (selection && !pick) { setSelection(null); setError(null); }
   const canTrack = Boolean(target && sources.length);

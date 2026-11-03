@@ -17,6 +17,7 @@ export function trackingBatch(comp: number, time: number, end: number, pick: Tra
     { command: "track.options", params: { ...base, subpixel: true, action: "stop", threshold: 70 } },
     { command: "track.analyze", params: { ...base, start: time, end, direction: "forward", wait: true } },
     { command: "track.apply", params: { ...base, dimensions: "xy" } },
+    { command: "time.set", params: { time } },
     { command: "layer.select", params: { comp, layers: [pick.target.id] } },
   ] };
 }

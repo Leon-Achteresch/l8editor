@@ -9,8 +9,12 @@ export interface TrackingPick {
 }
 
 export interface TrackingSelection {
-  context: string;
+  context: TrackingContext;
   pick: TrackingPick;
+}
+
+export interface TrackingContext {
+  key: string;
 }
 
 export interface CanvasTrackingOptions {

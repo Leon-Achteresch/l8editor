@@ -10,6 +10,7 @@ it("tracks a chosen video detail and preserves the target's existing offset", ()
   expect(batch.steps[1]).toEqual({ command: "track.setPoint", params: { comp: 10, layer: 2, tracker: "$1.tracker", point: 1, time: 1,
     center: [20, 20], featureSize: [32, 32], searchSize: [96, 96], attachOffset: [20, 5] } });
   expect(batch.steps[3]).toEqual({ command: "track.analyze", params: { comp: 10, layer: 2, tracker: "$1.tracker", start: 1, end: 5, direction: "forward", wait: true } });
+  expect(batch.steps.at(-2)).toEqual({ command: "time.set", params: { time: 1 } });
   expect(batch.steps.at(-1)).toEqual({ command: "layer.select", params: { comp: 10, layers: [1] } });
 });
 

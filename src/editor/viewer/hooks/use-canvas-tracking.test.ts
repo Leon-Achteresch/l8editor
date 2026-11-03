@@ -41,3 +41,18 @@ it("locks an analysis until completion and exposes errors without rejecting the 
   expect(result.current.pending).toBe(false);
   expect(result.current.pick).not.toBeNull();
 });
+
+it.each([true, false])("does not accept an old analysis result after a time A/B/A switch: %s", async (success) => {
+  let finish: (value: boolean) => void = () => {};
+  const execute = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const initialProps = { comp, layers, selected: [1], time: 0, busy: false, execute };
+  const view = renderHook(useCanvasTracking, { initialProps });
+  act(() => view.result.current.choosePoint([100, 60]));
+  let analysis: Promise<boolean> = Promise.resolve(false);
+  act(() => { analysis = view.result.current.track(32); });
+  view.rerender({ ...initialProps, time: 1 });
+  view.rerender(initialProps);
+  await act(async () => { finish(success); expect(await analysis).toBe(false); });
+  expect(view.result.current.error).toBeNull();
+  expect(view.result.current.pending).toBe(false);
+});
