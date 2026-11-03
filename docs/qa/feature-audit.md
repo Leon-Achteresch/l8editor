@@ -79,13 +79,13 @@ Quellbereiche: `composition`.
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
 | F032 | Anlegen | offen | — |
-| F033 | Formatpresets | offen | — |
+| F033 | Formatpresets | Test + Nativ | Runde 18: alle sechs Dropdown-Presets, Maße und atomic Undo |
 | F034 | Breite/Höhe | Teilprüfung: Test + Nativ | 3 px abgelehnt; bisherige Engine-Breite bleibt erhalten |
-| F035 | Framerate inkl. NTSC | offen | — |
+| F035 | Framerate inkl. NTSC | Teilprüfung: Test + Nativ | 24000/1001, 30000/1001, 60; reine Namensänderung erhält exakte Rate; ungültige Werte abgewiesen |
 | F036 | Dauer | offen | — |
 | F037 | Name | Teilprüfung: Test + Nativ | Runde 2: Unicode-Name speichern und Undo; Feld bleibt gemountet |
-| F038 | Ungültige/leere Zahlen | offen | — |
-| F039 | Dauer unter einem Frame | offen | — |
+| F038 | Ungültige/leere Zahlen | Test + Nativ | Runde 18: zwölf ungültige Eingaben ohne Engine-Mutation |
+| F039 | Dauer unter einem Frame | Test + Nativ | Runde 18: 0,001 s bei 30 fps abgewiesen, Snapshot unverändert |
 | F040 | Übernehmen | Teilprüfung: Test + Nativ | Runde 2: mehrfacher Submit gesperrt; fremde verspätete Antwort ignoriert |
 | F041 | Abbrechen | offen | — |
 | F042 | Wechsel A/B/A | offen | — |
@@ -768,3 +768,13 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 
 - Ergänzende Fälle: Installationssperre beginnt während des Quit-Prompts; dessen erfolgreiche Antwort beendet die App nicht. StrictMode mit einem verspätet gelieferten Callback der verworfenen Hülle dispatcht den Befehl genau einmal und räumt alte Subscriptions auf.
 - Bereichstests für Desktop und Editor-Shortcuts sowie Typecheck erfolgreich. Diese asynchronen Fehler-/StrictMode-Fälle sind kontrollierte Regressionen, keine zusätzlich provozierten OS-Fehler.
+
+
+## Prüfrunde 18 — Kompositionsformate und numerische Grenzen
+
+- **21 native Abläufe erfolgreich**: zwölf ungültige Eingaben (leerer/blanker Name, leere/zu kleine/zu große/gebrochene Abmessungen, leere/Null/zu große FPS, Null/negative/subframe Dauer) verändern den vollständigen Engine-Kompositionssnapshot nicht.
+- Alle sechs vorhandenen Formatpresets über das tatsächliche Dropdown auswählen und übernehmen; korrekte Maße und Rückkehr zu 640×360 durch je einen Undo-Schritt bestätigt.
+- Exakte 24000/1001, 30000/1001 und 60 fps über das Formular setzen, anschließend nur den Namen ändern. Die Engine-Bildrate bleibt innerhalb 1e-10 unverändert; beide Schritte einzeln rückgängig.
+- **22 Kompositionstests in fünf Dateien erfolgreich**. Keine neue Produktkorrektur aus dieser Runde erforderlich. Die erste Harness-Auswertung verwendete versehentlich `checks` statt `results`; alle 21 Einzelprüfungen liefen bereits erfolgreich, aber erst der korrigierte zweite Lauf wird als erfolgreicher Gesamtlauf gezählt.
+- [Frische Aufnahme nach Undo](screenshots/round18-composition.png) betrachtet: ursprüngliche Werte wieder sichtbar, Controls vollständig erreichbar. Präferenzen vor Screenshot-Halt wiederhergestellt; eigene QA-Instanz anschließend beendet.
+- Gültige Extremgrößen bis 30.000 px, jede FPS-/Dauerkombination sowie alle Anlege-/Abbruchfälle bleiben gesondert offen. Daraus wird keine pauschale Kompositionsfreigabe abgeleitet.

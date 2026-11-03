@@ -288,6 +288,58 @@ try {
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
     await new Promise(() => {});
   }
+  if (new URLSearchParams(location.search).get("scope") === "composition") {
+    const form = document.querySelector('.composition-settings-form');
+    const field = (name) => form.querySelector(`input[aria-label="${name}"]`);
+    const submit = () => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    const original = (await engineCall("l8.snapshot")).comp;
+    for (const [label, value, reset] of [
+      ["Kompositionsname", " ", original.name], ["Kompositionsbreite", "", "640"],
+      ["Kompositionsbreite", "3", "640"], ["Kompositionsbreite", "30001", "640"],
+      ["Kompositionsbreite", "4.5", "640"], ["Kompositionshöhe", "0", "360"],
+      ["Kompositions-FPS", "", "30"], ["Kompositions-FPS", "0", "30"],
+      ["Kompositions-FPS", "1001", "30"], ["Kompositionsdauer", "0", "5"],
+      ["Kompositionsdauer", "-1", "5"], ["Kompositionsdauer", "0.001", "5"],
+    ]) {
+      await record(`composition rejects ${label}: ${JSON.stringify(value)}`, async () => {
+        input(field(label), value); await Promise.resolve(); submit();
+        await until(() => form.querySelector('[role="alert"]'));
+        const current = (await engineCall("l8.snapshot")).comp;
+        assert(JSON.stringify(current) === JSON.stringify(original), "Invalid setting mutated composition");
+        input(field(label), reset); await Promise.resolve();
+      });
+    }
+    for (const [label, width, height] of [["16:9 · HD",1280,720],["16:9 · Full HD",1920,1080],["16:9 · 4K",3840,2160],["9:16 · Hochformat",1080,1920],["1:1 · Quadrat",1080,1080],["4:5 · Portrait",1080,1350]]) {
+      await record(`composition format ${label} and atomic undo`, async () => {
+        click(form.querySelector('[aria-label="Bildformat"]'));
+        await until(() => document.querySelector('[role="option"]'));
+        const option = [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim() === label);
+        click(option); await until(() => !document.querySelector('[role="listbox"]'));
+        await Promise.resolve(); submit(); await ready();
+        const current = (await engineCall("l8.snapshot")).comp;
+        assert(current.width === width && current.height === height, "Wrong format size");
+        click(button("Rückgängig")); await ready();
+        const restored = (await engineCall("l8.snapshot")).comp;
+        assert(restored.width === original.width && restored.height === original.height, "Format undo incomplete");
+      });
+    }
+    for (const rate of [24000/1001,30000/1001,60]) {
+      await record(`composition exact frame rate ${rate} survives a name-only edit`, async () => {
+        input(field("Kompositions-FPS"), String(rate)); await Promise.resolve(); submit(); await ready();
+        assert(Math.abs((await engineCall("l8.snapshot")).comp.frameRate-rate)<1e-10, "Fractional rate changed");
+        input(field("Kompositionsname"), "Rate · 空"); await Promise.resolve(); submit(); await ready();
+        assert(Math.abs((await engineCall("l8.snapshot")).comp.frameRate-rate)<1e-10, "Name-only edit rounded rate");
+        click(button("Rückgängig")); await ready(); click(button("Rückgängig")); await ready();
+      });
+    }
+    await restorePreview();
+    if (new URLSearchParams(location.search).has("hold")) {
+      await invoke("benchmark_progress", { result: { compositionSettingsReady: true, checks: results } });
+      await new Promise(() => {});
+    }
+    await invoke("benchmark_result", { result: { suite: "composition-settings", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "addons") {
     const initial = await engineCall("l8.snapshot");
     const choose = async (label, option) => {
