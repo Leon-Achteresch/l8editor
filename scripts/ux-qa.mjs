@@ -6,6 +6,8 @@ import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
 import { trackingBatch } from "../src/editor/viewer/lib/tracking";
+import { runSmallTextQa } from "./qa/small-text.mjs";
+import { runViewStateQa } from "./qa/view-state.mjs";
 import { runRulerQa } from "./qa/ruler.mjs";
 import { runKeyframeDensityQa } from "./qa/keyframe-density.mjs";
 import { runTrackingCancelQa } from "./qa/tracking-cancel.mjs";
@@ -203,6 +205,10 @@ try {
       : { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
     await engineCall("layer.newText", { text: "Title", size: 60 });
   } else localStorage.removeItem(RECENT_PROJECTS_KEY);
+  if (new URLSearchParams(location.search).get("scope") === "small-text") {
+    await engineCall("file.newProject");
+    await engineCall("comp.new", { name: "Tiny text QA", width: 64, height: 36, duration: 2, frameRate: 30 });
+  }
   if (new URLSearchParams(location.search).get("scope") === "ruler") {
     const params = new URLSearchParams(location.search);
     const duration = Number(params.get("duration") ?? 300);
@@ -320,6 +326,16 @@ try {
     await engineCall("file.saveAs",{path:`${folder}/Bestehend.ecproj`});
     await engineCall("file.open",{path:`${folder}/Original.ecproj`});
   }
+  if (new URLSearchParams(location.search).get("scope") === "view-state") {
+    const folder = new URLSearchParams(location.search).get("folder");
+    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned view-state folder required");
+    await engineCall("file.save", { path: `${folder}/View State A.ecproj` });
+    await engineCall("file.newProject");
+    await engineCall("comp.new", { name: "Other Main", width: 640, height: 360, duration: 5, frameRate: 30 });
+    await engineCall("layer.newText", { text: "Other project", size: 60 });
+    await engineCall("file.save", { path: `${folder}/View State B.ecproj` });
+    await engineCall("file.open", { path: `${folder}/View State A.ecproj` });
+  }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   if (["playback", "creation"].includes(new URLSearchParams(location.search).get("scope"))) {
     originalPlaybackPresets = await Promise.all(["spacebar","shiftSpacebar","numpad0","shiftNumpad0","altNumpad0"].map((shortcut) => engineCall("playback.settings.get", {shortcut})));
@@ -400,8 +416,8 @@ try {
   }
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
-  const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start", "jobs", "file-dialogs", "audio"].includes(new URLSearchParams(location.search).get("scope"));
-  const routeScope = desktopScope || ["routes", "contrast", "integrity", "keyframe-density", "ruler"].includes(new URLSearchParams(location.search).get("scope"));
+  const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start", "jobs", "file-dialogs", "audio", "view-state"].includes(new URLSearchParams(location.search).get("scope"));
+  const routeScope = desktopScope || ["routes", "contrast", "integrity", "keyframe-density", "ruler", "small-text"].includes(new URLSearchParams(location.search).get("scope"));
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
   const accountFixture = new URLSearchParams(location.search).get("scope") === "account-menu" ? createAccountFixture() : null;
@@ -418,10 +434,27 @@ try {
     await invoke("benchmark_progress",{result:{startReady:true,checks:results}});
     await new Promise(() => {});
   }
-  await until(() => document.querySelector('.layer-name'));
+  if (new URLSearchParams(location.search).get("scope") !== "small-text") await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "small-text") {
+    await runSmallTextQa({ engineCall, button, click, ready, until, nextUiCheck, record });
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { smallTextReady: true, checks: results } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "view-state") {
+    await runViewStateQa({ engineCall, dispatchDesktopCommand, button, click, input, ready, until, nextUiCheck, record });
+    if (new URLSearchParams(location.search).has("folderPicker")) {
+      click(button("Export")); await until(() => document.querySelector('.export-dialog'));
+      await invoke("benchmark_progress", { result: { nativeFolderReady: true, checks: results } });
+      await new Promise(() => {});
+    }
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { viewStateReady: true, checks: results } });
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "ruler") {
-    await runRulerQa({ engineCall, click, input, ready, until, nextUiCheck, record, invoke });
+    await runRulerQa({ engineCall, input, ready, until, nextUiCheck, record, invoke });
     await restorePreview();
     await invoke("benchmark_progress", { result: { rulerReady: true, checks: results } });
     await new Promise(() => {});
@@ -1185,6 +1218,15 @@ try {
         await ready();
         const restored = await engineCall("l8.snapshot");
         assert(restored.comp?.id === initial.comp.id && restored.comp.layers.length === initial.comp.layers.length && restored.comp.layers[0].id === initial.comp.layers[0].id, "Addon generation did not undo atomically to the previous composition");
+        click(button("Wiederholen")); await ready();
+        const redone = await engineCall("l8.snapshot");
+        assert(JSON.stringify(redone.comp) === JSON.stringify(snapshot.comp), "Addon Redo did not restore the entire generated composition");
+        if (new URLSearchParams(location.search).get("pause") === "redone") {
+          await restorePreview();
+          await invoke("benchmark_progress", { result: { addonRedoneReady: true, comp: redone.comp.id } });
+          await new Promise(() => {});
+        }
+        click(button("Rückgängig")); await ready();
       });
     }
     await restorePreview();
@@ -1287,6 +1329,14 @@ try {
       await ready();
       const restored = (await engineCall("l8.snapshot")).comp.layers;
       assert(restored.length === 1 && restored[0].id === title.id && restored[0].in === title.in && restored[0].out === title.out, "First cut did not fully undo");
+      const cutLayers = snapshot.comp.layers;
+      for (const expected of [2, 3]) {
+        click(button("Wiederholen")); await ready();
+        assert((await engineCall("l8.snapshot")).comp.layers.length === expected, "Cut Redo did not restore its single step");
+      }
+      const redone = await engineCall("l8.snapshot");
+      assert(JSON.stringify(redone.comp.layers) === JSON.stringify(cutLayers) && redone.project.time === initial.project.time, "Cut Redo changed its boundaries or time");
+      click(button("Rückgängig")); await ready(); click(button("Rückgängig")); await ready();
       click(button("Auswahl"));
     });
     await record("keyboard trim moves each edge by one frame and undo restores it", async () => {
@@ -1351,7 +1401,7 @@ try {
     await record("broken thumbnail data displays a fallback and a new source recovers", async () => {
       const item = { id: -1, name: "QA thumbnail", type: "Footage" };
       const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-      const key = ["project-thumbnail", item];
+      const key = ["project-thumbnail", 0, item];
       client.setQueryData(key, "data:image/png;base64,broken");
       const fixture = document.createElement("div");
       fixture.id = "qa-thumbnail";

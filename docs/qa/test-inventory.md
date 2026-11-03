@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 173 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 175 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -82,10 +82,10 @@ Stand: 3. November 2026. 173 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/inspector/PathInput.test.tsx`
 - `src/editor/inspector/TextDocumentInput.test.tsx`
 - `src/editor/inspector/lib/path-input.test.ts`
+- `src/editor/keyframe-strip.test.tsx`
 - `src/editor/layout/EditorLayout.test.tsx`
 - `src/editor/layout/lib/editor-layout-storage.test.ts`
 - `src/editor/legal-notices.test.tsx`
-- `src/editor/keyframe-strip.test.tsx`
 - `src/editor/lib/editor-command-actions.test.ts`
 - `src/editor/lib/editor-command-queue.test.ts`
 - `src/editor/lib/editor-pixels.test.ts`
@@ -113,6 +113,7 @@ Stand: 3. November 2026. 173 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/playback/lib/preview-stream.test.ts`
 - `src/editor/project-panel.test.tsx`
 - `src/editor/project/ProjectThumbnail.test.tsx`
+- `src/editor/project/ProjectThumbnailProvider.test.tsx`
 - `src/editor/project/ProjectWorkspace.native.test.tsx`
 - `src/editor/project/ProjectWorkspace.test.tsx`
 - `src/editor/project/lib/project-items.test.ts`
@@ -131,6 +132,7 @@ Stand: 3. November 2026. 173 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/timeline/hooks/cut-shortcut-conflicts.test.tsx`
 - `src/editor/timeline/hooks/use-timeline-cut-preview.test.tsx`
 - `src/editor/timeline/hooks/use-timeline-cut-tool.test.tsx`
+- `src/editor/timeline/hooks/use-timeline-view-states.test.ts`
 - `src/editor/timeline/lib/cut-batch.test.ts`
 - `src/editor/timeline/lib/cut-time.test.ts`
 - `src/editor/timeline/lib/layer-parent-options.test.ts`

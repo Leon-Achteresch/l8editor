@@ -13,9 +13,9 @@ Funktionen bekommen einen eindeutigen Ort. Zusätzliche Tiefe über benannte Men
 - [x] Featurebereiche und einzelne Prüfpunkte aufschreiben.
 - [x] Vollständige Testsuite und Typecheck als Ausgangsbasis ausführen.
 - [ ] Je Bereich Code, vorhandene Tests und native Bedienung prüfen.
-- [ ] Bugs mit reproduzierbarem Fall und Schweregrad erfassen.
-- [ ] Unklare Bedienung und Doppelungen erfassen.
-- [ ] Befunde einzeln korrigieren und Regressionen ergänzen.
+- [x] Bugs mit reproduzierbarem Fall und Schweregrad erfassen.
+- [x] Unklare Bedienung und Doppelungen erfassen.
+- [x] Bisher reproduzierte lokale Befunde korrigieren und Regressionen ergänzen.
 - [ ] Gesamtsuite, Build, native Abläufe und Screenshots abschließend prüfen.
 
 ## Einzelprüfpunkte
@@ -30,7 +30,7 @@ Quellbereiche: `welcome,overview`.
 | F002 | Neues Projekt | Test + Nativ | Runde 19: Hauptkomposition erzeugen, genau eine Komposition; Dirty-Abbruch/Save/Verwerfen zusätzlich Test |
 | F003 | Demo | Test + Nativ + Visuell | Runde 42: Demo über Befehlssuche, Ebenen/aktive Komposition und natives PNG geprüft; Welcome-Button im UI-Test |
 | F004 | Projektübersicht öffnen/schließen | Test + Nativ | Runde 19: drei Wiederholungen, Suchfokus, Escape/Fokusrückgabe, gleicher Editor |
-| F005 | Letzte Projekte öffnen | Teilprüfung: Test + Nativ | Aktuelles Projekt fortsetzen und fehlender Pfad nativ; anderer gültiger Pfad per Dispatcher-Test |
+| F005 | Letzte Projekte öffnen | Test + Nativ | Runde 56: anderes gültiges eigenes Projekt aus der Übersicht öffnen; Inhalt/Pfad bestätigt. Aktuelles fortsetzen und fehlender Pfad zuvor nativ |
 | F006 | Fehlende zuletzt verwendete Datei | Test + Nativ | Fehlermeldung, bestehende Komposition/Projektpfad erhalten, Controls wieder frei |
 | F007 | Kompositionskarten | Test + Nativ | Karten und Metadaten, Filter/Keine Treffer, öffnen; Audio nicht als Komposition |
 | F008 | Leeres Projekt | Test | Fortsetzen führt zur ersten Kompositionserstellung; fehlende Engine sperrt Aktionen |
@@ -67,7 +67,7 @@ Quellbereiche: `project`.
 | F025 | Suche ohne Treffer | Test + Nativ | Keine Treffer sichtbar, Löschen stellt Ordnerzustand wieder her |
 | F026 | Komposition per Doppelklick | Test + Nativ | Runde 32: Rückkehr zur Hauptkomposition per Doppelklick ohne remountende Suchoberfläche |
 | F027 | Komposition per Enter | Test + Nativ | Runde 32: gefundene verschachtelte Unicode-Komposition öffnen, Engine-ID bestätigt |
-| F028 | Vorschau/Thumbnail | Teilprüfung: Test + Nativ | Normale Engine-Vorschau; Bilddaten-Fallback und Erholung bei neuer Quelle in Runde 9 |
+| F028 | Vorschau/Thumbnail | Test + Nativ + Visuell | Runde 59: Inhaltsänderung aktualisiert tatsächliche Miniaturpixel; deduplizierte Abfragen und Projektisolation im Test. Fehlerfallback/Erholung erneut nativ |
 | F029 | Fehlerhaftes Thumbnail | Test + Nativ | API-Fehler und nicht dekodierbare Bilddaten; verständlicher Ersatz und Erholung |
 | F030 | Auswahl bei laufendem Befehl | Test | Lokale Suche/Auswahl erlaubt; mutationsabhängige Aktionen gesperrt |
 | F031 | Projekt ohne aktive Komposition | Nativ | Letzte Komposition schließen; Projektpanel bleibt erhalten |
@@ -204,7 +204,7 @@ Quellbereiche: `use-layer-bar,use-timeline-cut`.
 | F113 | Wiederholte Schnitte | Test + Nativ | Runde 10: zwei Schnitte an 2/3 s, Zeit und Spurzuordnung erhalten |
 | F114 | Fehlgeschlagener Schnitt | Teilprüfung: Test | Engine false/reject mit Rückmeldung und A/B/A-Kontextisolation |
 | F115 | Pending-Drag | Test | Clip bleibt während noch offenem Engineversprechen an seiner Vorschauposition |
-| F116 | Undo/Redo nach Schnitt | Teilprüfung: Test + Nativ | Je ein Undo für zwei Schnitte; native Redo-Prüfung noch offen |
+| F116 | Undo/Redo nach Schnitt | Test + Nativ | Runde 56: zwei Schnitte einzeln undo/redo, alle Grenzen und Arbeitszeit erhalten |
 
 ### Viewer
 
@@ -353,7 +353,7 @@ Quellbereiche: `export,RenderQueue`.
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
 | F208 | Komposition wählen | Test + Nativ | Runde 30: zweite Komposition exportieren, Maße 64×64; aktive Editorkomposition bleibt erhalten |
-| F209 | Ordner wählen | Teilprüfung: Test | Ordnerauswahl gegen parallelen Picker/Export gesperrt; Systemdialog offen |
+| F209 | Ordner wählen | Test + Nativ + Visuell | Runde 56: tatsächlicher macOS-Dialog, eigenes Ziel übernehmen; zweiter Abbruch erhält den Pfad. Paralleler Picker/Export zusätzlich Test |
 | F210 | Dateiname | Test + Nativ | Runde 29–31: Unicode-Dateiname, alle tatsächlichen Pfade entsprechen der Vorschau |
 | F211 | Jedes Format einzeln | Test + Nativ | Runden 29–31: alle 14 Formate über Exportdialog; Dateien mit FFprobe geprüft, Bild-/Videodateien vollständig dekodiert |
 | F212 | Mehrere Formate | Test + Nativ | Runde 30–31: alle 14 Formate gleichzeitig, alle Pfadvorschauen und tatsächlichen Dateien bestätigt |
@@ -383,7 +383,7 @@ Quellbereiche: `addons`.
 | F229 | Vorschau | Test + Nativ | Tatsächlicher Vorschautextwechsel, Pause ohne Projektmutation |
 | F230 | Vorschaufehler | Teilprüfung: Test | Fehler bei ungültigen Einstellungen/Messwerten; native Renderer-Ausfälle offen |
 | F231 | Anwenden | Test + Nativ | 36 Kompositionen mit 7 bis 121 editierbaren Ebenen, Maße/Zeit/PNG-Ink geprüft |
-| F232 | Undo | Teilprüfung: Test + Nativ | Je ein atomarer Undo zurück zur vorherigen Komposition; native Redo-Variante offen |
+| F232 | Undo/Redo | Test + Nativ + Visuell | Runde 57: 36 Varianten, vollständiger Kompositionssnapshot nach Redo gleich; wiederhergestellte Komposition sichtbar geöffnet |
 | F233 | Busy | Teilprüfung: Test | Doppelsubmit, gesperrtes Formular und Wiederholung nach Fehler |
 | F234 | Dialog schließen | Test + Nativ | Escape und Im Editor öffnen; Auslöser bekommt Fokus zurück |
 
@@ -434,7 +434,7 @@ Quellbereiche: `interaction,motion`.
 | F259 | Tooltip Hover/Fokus | Teilprüfung: Test | IconButton: Hover/Fokus, Titel, Platzierung, Disabled und geteilte Tooltip-Zeiten; nicht jede Instanz einzeln nativ durchlaufen |
 | F260 | Icon-Namen | Teilprüfung: Test | Gemeinsame IconButton-Pflichtprops und Komponentenregressionen; Vollständigkeit aller spezialisierten Controls separat |
 | F261 | Popup-Fokusrückgabe | Test + Nativ | Erstellung/Übersicht/Suche/Einstellungen: Escape und Fokus zurück; nicht auf jede externe OS-Oberfläche übertragen |
-| F262 | Dropdown-Tastatur | Test | StudioSelect: Arrow/Home/End/Enter, numerische/Nullauswahl, während offen deaktiviert; native Pointerauswahl in vielen Featureläufen |
+| F262 | Dropdown-Tastatur | Test + Nativ | Runde 59: physisch Home/End/Pfeil hoch/Escape im Bildformat; Auswahl und Auslöserfokus erhalten. Enter, numerische/Nullauswahl und Busy zusätzlich Test |
 | F263 | Reduced Motion | Teilprüfung: Test | MotionProvider/Panel ohne räumlichen Eingang; CSS-Regeln für Popups/Separatoren geprüft. Native Systempräferenz weiter offen |
 | F264 | Kontrast | Teilprüfung: Test + Nativ + Visuell | Runde 44: acht reale Textpaare in Hell/Dunkel, sechs zu schwache korrigiert; Token-Paare zusätzlich Test. Kein vollständiges WCAG-Audit aller Zustände |
 | F265 | Scroll/Überlagerungen | Teilprüfung: Nativ + Visuell | Runden 39/41: Header/Panele/Popups bei vier Größen, neue Renderliste und Route; nicht jede verschachtelte Scrollposition |
@@ -1162,3 +1162,74 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Neue Gegenläufe vor Korrektur rot: sieben Zeitraster-/Timecodefälle, nicht erreichbarer letzter Frame in der Ebenen-Timeline sowie NTSC-Reglergrenze. **55 Bereichstests in sechs Dateien**, danach mit zwei weiteren Timecodefällen die **vollständige Frontend-Suite: 901 Tests in 173 Dateien erfolgreich**. Typecheck und Produktionsbuild erfolgreich; bestehende Warnung zur Hauptbundlegröße bleibt.
 - Native Läufe für fünf Minuten, zwei Stunden und 30000/1001 fps: eindeutige Lineallabels ohne gemessene Überlagerungen, richtiger NDF-Minutenwechsel und tatsächliches Erreichen des letzten Frames. WebKit-Fehler vor Korrektur mit DOM-Werten nachgewiesen; danach max/value 8990 und step 1. Physische Home-/End-Tasten zusätzlich über CUA: Frame 0 und 8990 mit passendem Timecode. Frische native Aufnahmen von langen und NTSC-Timelines auf Abstände und Überlagerungen betrachtet. Keine separat gespeicherte Bilddatei behauptet.
 - Ein neuer UI-Test setzte den Regler zunächst auf seinen bereits vorhandenen Wert; React löst dabei erwartungsgemäß keine Änderung aus. Test führt jetzt eine tatsächliche Hin-/Rückbewegung aus. Keine Produktkorrektur daraus abgeleitet. Präferenzen restauriert und eigene QA-Instanzen beendet. Nicht framegenaue Dauer als Daten-Gegenfall automatisiert geprüft; der native Kompositionsdialog quantisiert seine Dauer bereits selbst.
+
+
+## Prüfrunde 55 — Timeline-Zustand bei Projektwechseln
+
+- BUG-085 (P2, Code): Die vorhandene, noch unversionierte View-State-Integration setzt ihren Cache bei „Speichern unter“ zurück, obwohl dasselbe Projekt weiterbearbeitet wird. Umgekehrt kann ein anderes ungespeichertes Projekt mit denselben IDs alten Cache erhalten. Tatsächliche `projectGeneration` aus der Befehlsgrenze statt Pfad-/Namensheuristik verwenden. Zoom, Suche und aufgeklappte Zeilen beim Speichern erhalten; bei neuem Projekt auch mit identischem Pfad/IDs isolieren.
+
+- BUG-085 korrigiert und vorab nativ reproduziert: Save As ersetzte Controls und verlor Suche/Zoom. Zwei neue Hook-Gegenläufe vorher rot, danach **49 Bereichstests in vier Dateien** und Typecheck erfolgreich. Drei native Abläufe bestätigen erhaltene DOM-Controls und Werte bei Save As/fehlgeschlagenem Öffnen sowie leeren Cache bei erfolgreichem Wechsel mit wiederverwendeten IDs. Aktuelle Oberfläche frisch betrachtet, keine Überlagerung.
+- Die vier vorgefundenen unversionierten View-State-Dateien samt Integration sind geprüft; ihre Commit-Freigabe wegen der Repository-Regel separat angefragt. Andere fremde Änderungen bleiben getrennt. Der nicht mehr verwendete vorgefundene `project-items-key.ts`-Entwurf wird nicht mit aufgenommen.
+- Harness präzisiert: getrennte Renderzyklen zwischen zwei Zoomklicks, erwartete Fehler ohne allgemeine Fehlerfrei-Assertion und Abwarten des bestehenden Error-Exit-Übergangs vor Erfolgsprüfung. Die Meldung war nach dem Übergang verschwunden; kein weiterer Produktfehler daraus abgeleitet. Präferenzen nach den nativen Läufen restauriert.
+
+## Prüfrunde 56 — Noch offene native Gegenläufe
+
+- Gültiges anderes Projekt aus „Zuletzt verwendet“ tatsächlich über die Übersicht geöffnet: eigener Dateipfad und dessen abweichender Inhalt bestätigt. Nur eigene A/B-Fixtures verwendet.
+- Echter macOS-Exportordnerdialog: eigenes temporäres Exportverzeichnis per Systemnavigation gewählt, übernommenen `/private/tmp/.../exports`-Pfad im App-Feld kontrolliert. Zweiten Dialog abgebrochen; zuvor gewählter Ordner bleibt erhalten. Aktuellen Exportdialog frisch betrachtet, Ziel und Aktionen erreichbar, keine Überlagerung. Kein Export in fremde Verzeichnisse. Verlauf/Präferenzen per F8 nach manueller Gegenprüfung wiederhergestellt und eigene Instanz beendet.
+- Schnitt-Redo nativ erfolgreich: zwei Schritte stellen exakt drei Ebenen mit denselben Grenzen und unveränderter Arbeitszeit wieder her; erneutes zweifaches Undo kehrt vollständig zurück. Match-Cut-Redo führte zu BUG-086 und wurde in Runde 57 korrigiert und geprüft.
+
+
+## Prüfrunde 57 — Sichtbares Wiederherstellen erzeugter Kompositionen
+
+- BUG-086 / UX-024 (P2, nativ): Undo entfernt eine erzeugte Match-Cut-Komposition und wechselt zur vorherigen. Redo stellt deren Daten wieder her, zeigt aber weiterhin die vorherige Komposition; die Wiederholung wirkt aus Nutzersicht wirkungslos. Beim Redo genau einer neu wiederhergestellten Komposition diese öffnen. Normale Bearbeitungen und mehrdeutige Wiederherstellung mehrerer Kompositionen dürfen aktuelle Navigation nicht willkürlich ändern. Auswahl/IME über die bestehende Kompositionsaktivierung behandeln.
+
+
+## Prüfrunde 58 — Lesbarer Starttext in kleinen Kompositionen
+
+- UX-025 (P2, nativer Befund aus Runde 37): Standardtext mit 80 px ragt in 64×36-Kompositionen weit aus dem Bild. Die Engine soll die Anfangsgröße auf ein Viertel der kleineren Bildkante begrenzen, höchstens ihre bisherige Standardgröße. Explizit gewählte Schriftgrößen und vorhandene Texte bleiben unverändert. Erstellmenü und Canvas sollen denselben Engine-Standard verwenden, auch in der Live-Vorschau.
+
+
+## Prüfrunde 59 — Aktualisierte, projektgebundene Thumbnails
+
+- BUG-087 (P2, native Aufnahme + Code): Nach einer Inhaltsänderung bleibt das Projektthumbnail auf dem alten Bild, wenn Item-Metadaten gleich bleiben. Cache-Key enthält nur Itemdaten; Engine-Bearbeitungen invalidieren die Vorschau nicht. Zudem dürfen identische Item-IDs und Metadaten nach Projektwechsel keine alte Vorschau anzeigen. Gemeinsame Invalidierung nach tatsächlichen Bearbeitungen; separater Projektnamensraum, vorhandenes Bild während normaler Aktualisierung erhalten und parallele Header-/Listenbilder deduplizieren.
+
+
+### Nachweise zu Runde 57
+
+- Neuer Engine-Gegenlauf vor Korrektur rot. Genau eine wiederhergestellte Komposition wird über bestehendes `open_comp` aktiviert; normale Bearbeitung und mehrdeutige Mehrfacherstellung behalten die Navigation. **1028 Engine-Unit- und 27 Integrationstests erfolgreich**, fünf Unit-Tests ignoriert; nach der zusätzlichen Schriftkorrektur erneut **1029 + 27 erfolgreich**.
+- Native QA-App neu gebaut. **Alle 36 Match-Cut-Kombinationen** (drei Formate × drei Stile × zwei Dauern × zwei Schnittraten) erfolgreich: generieren, Pixel prüfen, ein Undo zur ursprünglichen Komposition, Redo mit identischem vollständigem Kompositionssnapshot und erneut Undo. Dazu zwei Validierungs-/Preview-Abläufe. Separater Halt direkt nach Redo: aktive erzeugte 1080×1920-Komposition mit tatsächlichen Bildinhalten und Timeline frisch betrachtet, keine UI-Überlagerung. Präferenzen restauriert; eigene QA-App beendet.
+
+### Nachweise zu Runde 58
+
+- UX-025 korrigiert: neue Textdokumente verwenden den bisherigen Engine-Standard von 72 px, begrenzt auf ein Viertel der kleineren Kompositionskante (mindestens 1 px). Explizite Größen überschreiben diesen Startwert weiter. Menü, Canvas-Vorschau und Commit entfernen ihren festen 80-px-Zwang. Vorhandene Dokumente werden nicht geändert.
+- Engine-Regression mit Quer-/Hochformat 64×36, 1920×1080 und schmalem 4×4096 vor Korrektur rot; explizite 80 px bleiben auch im kleinen Format erhalten. UI-Regression für gleiche Preview-/Commitparameter ebenfalls vorher rot. Danach **26 UI-Tests in zwei Dateien**, Typecheck, Produktionsbuild und **905 Frontendtests in 174 Dateien** erfolgreich. Gesamte Engine **1029 Unit- und 27 Integrationstests erfolgreich**, fünf ignoriert.
+- Zwei ältere Essential-Graphics-Farbproben wurden vom nun passenden kleineren weißen Beispieltext beeinflusst. Ihre Fixture gibt jetzt ausdrücklich die vorherigen 72 px an; strenge Farbgrenzen und eigentliche Override-/Templateprüfungen unverändert. Danach gesamte Engine erneut grün. Keine gelockerten Farberwartungen.
+- Zwei native Abläufe erfolgreich: Menü erstellt genau eine Textebene mit 9 px, sichtbare Pixel ohne Kontakt zum Bildrand, Undo/Redo erhält den Wert. Canvas erstellt ebenfalls 9 px und ist ein Undo-Schritt. Frische Aufnahme des tatsächlich passenden Texts in 64×36 betrachtet; die sichtbare Vergrößerungsunschärfe stammt aus der starken Darstellung der kleinen Pixelauflösung. Keine separate Screenshotdatei behauptet. Eigenes Testprojekt, Präferenzen restauriert und eigene Instanz beendet.
+- Vorhandenes unversioniertes Erstellmenü, Props/Test sowie benötigte Menü-/Tab-Integration und Styles sind geprüft; Commitübernahme separat angefragt. Andere fremde Zeilen bleiben getrennt.
+
+### Nachweise zu Runde 59
+
+- BUG-087 vor Korrektur nativ bestätigt: tatsächliche Kompositionspixel enthalten Text, Headerthumbnail bleibt leer. Derselbe automatische Pixelgegenlauf nach Korrektur erfolgreich. Gemeinsamer Provider invalidiert nach Bearbeitungsrevision, erhält vorhandene Bilder während normaler Aktualisierung und nutzt einen eigenen Cache-Namensraum pro erfolgreichem Projektwechsel.
+- **26 Bereichstests in vier Dateien** und Typecheck erfolgreich. Neue beobachtbare Fälle: Header-/Listenbild teilen eine Anfrage; beide aktualisieren sich ohne verlorenes bisheriges Bild; identische Metadaten im anderen Projekt zeigen kein vorheriges Bild; eine verspätete alte Antwort überschreibt kein neueres Thumbnail. Unveränderte Revision erzeugt keine weitere Anfrage.
+- Drei native Abläufe der kleinen Text-Fixture einschließlich Thumbnail-Pixelvergleich erfolgreich. Frische Aufnahme zeigt denselben Text in Header-/Listenminiatur und Hauptvorschau. Bestehender nativer Inspector-Lauf mit Textformat, ungültiger Größe sowie absichtlich kaputtem Thumbnail und Erholung erneut erfolgreich. QA-Cache-Key an Projektnamensraum angepasst. Präferenzen restauriert, eigene Instanzen beendet.
+
+
+## Aktueller Abschlussstand der lokal ausführbaren Prüfungen
+
+- Gesamte Frontend-Suite auf dem aktuellen Arbeitsstand: **908 Tests in 175 Dateien erfolgreich**. `bun run build` einschließlich Typecheck erfolgreich; bestehende Hauptbundlegrößenwarnung bleibt. Kein Test-Timeout pauschal erhöht.
+- Gesamte Engine-Suite nach den Rust-Korrekturen: **1029 Unit- und 27 Integrationstests erfolgreich**, fünf Unit-Tests ignoriert. Native QA-App erfolgreich neu gebaut. Tauri-Library zuletzt in Runde 52 mit 58 erfolgreichen und fünf ignorierten Tests geprüft; seitdem keine Tauri-IPC-/Konfigurationsänderung. Keine ignorierten Fälle als ausgeführt gezählt.
+- Abschließende native Gegenläufe: **29 Workspace-Abläufe**, **fünf Abläufe mit 9000 Keys**, **vier Projekt-/Save-As-/Verlauf-Abläufe**, drei kleine Text-/Thumbnail-Abläufe und zwei Inspector-/Fehlerfallback-Abläufe erfolgreich. Dazu die 36 Match-Cut-Kombinationen einschließlich Redo aus Runde 57. Screenshots, physische Home/End-Navigation und tatsächlicher macOS-Exportordnerdialog sind in den jeweiligen Runden dokumentiert.
+- Physische Dropdown-Prüfung ergänzt: Bildformat öffnen, Home zum ersten aktiven Eintrag, End zum letzten aktiven Eintrag, Pfeil hoch und Escape. Aktuelles Benutzerdefiniert/640×360 bleibt erhalten; Fokus kehrt auf den Auslöser zurück. Kein Enter-Commit daraus behauptet.
+- Alle eigenen gehaltenen QA-Instanzen beendet, Testpräferenzen/Verlauf restauriert. Ausschließlich eigene Projekte und Medien verwendet. Ein versehentlich erstelltes Vollbildartefakt mit anderen Fenstern wurde entfernt und wird nicht veröffentlicht. Temporäre eigene Medien bleiben für reproduzierbare weitere Gegenläufe erhalten.
+- Neue Korrekturen separat gesichert: `d25d8f0` Zeitraster/NTSC, `2d3774c` sichtbares Kompositions-Redo, `4811f0b` passende Text-Erstellung, `4e7162a` aktuelle projektisolierte Thumbnails. Die zuvor ausdrücklich freigegebenen Layout-Dateien (`ac059d0`) und Input-Zeilen (`314f7a3`) sind bereits committed.
+
+### Verbleibende konkrete Voraussetzungen und Freigaben
+
+- [ ] Commitfreigabe für die vier vorgefundenen Timeline-Zustandsdateien samt geprüfter Integration; BUG-085 ist im Arbeitsverzeichnis korrigiert und geprüft.
+- [ ] Commitfreigabe für das vorgefundene Erstellmenü, Typ/Test sowie zugehörige Tab-/Toolbar-Integration; die Standardtext-Korrektur ist dort im Arbeitsverzeichnis integriert und geprüft. Andere fremde Änderungen bleiben getrennt.
+- [ ] Echter Login/abgelehnter Login, externer Profil-/Tokenrefresh-/Benutzerwechsel-/Offlinezyklus mit geeignetem Testkonto und Backend. Kontrollierte Service-Fälle sind automatisiert geprüft; keine echte externe Sitzung verändert.
+- [ ] Signiertes Update tatsächlich herunterladen, installieren und neu starten sowie frischer Installationsstart in der Releaseumgebung. Entwicklungsprüfungen und Schutzlogik ersetzen diesen Lauf nicht.
+- [ ] Windows/Linux und native Betriebssystempräferenz für reduzierte Bewegung auf passenden Testsystemen. Auf dieser macOS-Laufzeit keine plattformfremde Prüfung behaupten.
+Weitere Prüfgrenzen: Die gemeinsamen Tastaturmechanismen und die benannten nativen Abläufe sind geprüft. Nicht jede Tabfolge jedes Dialogzustands wurde physisch wiederholt; Kontrastmessungen betreffen die dokumentierten Paare. Diese Grenzen bleiben bei den jeweiligen Inventarzeilen sichtbar.
+
+Die 279 Inventarzeilen behalten ihre konkreten Nachweise und Teilprüfungsgrenzen. Dieser Stand bedeutet nicht „jedes Feature und jede denkbare Kombination garantiert fehlerfrei“.

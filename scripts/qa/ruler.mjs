@@ -1,4 +1,4 @@
-export async function runRulerQa({ engineCall, click, input, ready, until, nextUiCheck, record, invoke }) {
+export async function runRulerQa({ engineCall, input, ready, until, nextUiCheck, record, invoke }) {
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const comp = (await engineCall("l8.snapshot")).comp;
   const ruler = document.querySelector(".layer-timeline-ruler");
