@@ -182,6 +182,18 @@ try {
     assert(folder?.startsWith("/tmp/l8-qa-"), "Owned export folder required");
     await engineCall("file.import", { paths:[`${folder}/QA_Protected_h264.mp4`],addToComp:false });
   }
+  if (new URLSearchParams(location.search).get("scope") === "project") {
+    const folder = new URLSearchParams(location.search).get("folder");
+    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned project folder required");
+    const first = await engineCall("l8.snapshot");
+    await engineCall("file.save", { path:`${folder}/Context A.ecproj` });
+    await engineCall("file.newProject");
+    await engineCall("comp.new", { name:"UX verification",width:640,height:360,duration:5,frameRate:30 });
+    await engineCall("layer.newText", { text:"Other project",size:60 });
+    await engineCall("file.save", { path:`${folder}/Context B.ecproj` });
+    assert((await engineCall("l8.snapshot")).comp.id === first.comp.id, "Project fixture must reuse composition IDs");
+    await engineCall("file.open", { path:`${folder}/Context A.ecproj` });
+  }
   originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   if (new URLSearchParams(location.search).get("scope") === "signout") {
     let calls = 0;
@@ -321,6 +333,83 @@ try {
       await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
     }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "project") {
+    const folder = new URLSearchParams(location.search).get("folder");
+    const search = document.querySelector('[aria-label="Projekt durchsuchen"]');
+    input(search,"no match from previous project"); await nextUiCheck();
+    click(button("Raster")); await nextUiCheck();
+    const stage = document.querySelector('.canvas-stage');
+    click(button("Export")); await until(() => document.querySelector('.export-dialog'));
+    input(document.querySelector('[aria-label="Export Dateiname"]'),"Old project export"); await nextUiCheck();
+    (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key:"Escape",bubbles:true }));
+    await until(() => !document.querySelector('.export-dialog'));
+    await record("project switch with reused IDs clears old search, viewer state and export draft", async () => {
+      dispatchDesktopCommand("file.open", { path:`${folder}/Context B.ecproj` });
+      await until(() => document.querySelector('.layer-name')?.textContent.includes("Other project")); await ready();
+      assert(document.querySelector('[aria-label="Projekt durchsuchen"]').value === "", "Previous project's search hides the new project");
+      assert(document.querySelector('.canvas-stage') !== stage && !document.querySelector('.canvas-grid'), "Previous project's viewer state survived replacement");
+      click(button("Export")); await until(() => document.querySelector('.export-dialog'));
+      assert(document.querySelector('[aria-label="Export Dateiname"]').value === "UX verification", "Previous project's export draft survived replacement");
+      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key:"Escape",bubbles:true }));
+      await until(() => !document.querySelector('.export-dialog'));
+    });
+    await record("save and save-as preserve current search and viewer controls", async () => {
+      const search = document.querySelector('[aria-label="Projekt durchsuchen"]');
+      input(search,"verification"); click(button("Raster")); await nextUiCheck();
+      const stage = document.querySelector('.canvas-stage');
+      for (const [command,path] of [["file.save",`${folder}/Context B.ecproj`],["file.saveAs",`${folder}/Context saved as.ecproj`]]) {
+        dispatchDesktopCommand(command,{path}); await nextUiCheck();
+        await until(() => document.querySelector('.editor-toolbar-path')?.textContent.includes(path.split("/").pop()) || document.body.textContent.includes(path.split("/").pop())); await ready();
+        assert(document.querySelector('[aria-label="Projekt durchsuchen"]') === search && search.value === "verification", "Save reset project search");
+        assert(document.querySelector('.canvas-stage') === stage && document.querySelector('.canvas-grid'), "Save remounted viewer");
+        const state = await engineCall("l8.snapshot"); assert(state.project.path === path && !state.project.dirty, "Save state mismatch");
+      }
+    });
+    await record("failed project open retains local controls and saved project", async () => {
+      const stage = document.querySelector('.canvas-stage');
+      const before = await engineCall("l8.snapshot");
+      dispatchDesktopCommand("file.open",{path:`${folder}/Missing context.ecproj`});
+      await until(() => document.querySelector('.editor-error')); await until(() => document.querySelector('.editor[aria-busy="false"]'));
+      assert(document.querySelector('.canvas-stage') === stage && document.querySelector('[aria-label="Projekt durchsuchen"]').value === "verification", "Failed open reset local controls");
+      assert((await engineCall("l8.snapshot")).project.path === before.project.path, "Failed open replaced project");
+      dispatchDesktopCommand("file.save"); await until(() => !document.querySelector('.editor-error')); await ready();
+    });
+    await record("reopening the same saved path refreshes project-local controls", async () => {
+      const before = await engineCall("l8.snapshot"); const stage = document.querySelector('.canvas-stage');
+      dispatchDesktopCommand("file.open",{path:before.project.path});
+      await until(() => document.querySelector('.canvas-stage') !== stage); await ready();
+      assert(document.querySelector('[aria-label="Projekt durchsuchen"]').value === "" && !document.querySelector('.canvas-grid'), "Same-path open retained stale controls");
+    });
+    await record("nested project folders, collapsed search, empty results and keyboard composition opening", async () => {
+      const first = (await engineCall("l8.snapshot")).comp.id;
+      await engineCall("project.newFolder",{name:"Outer"});
+      const outer = (await engineCall("l8.snapshot")).project.items.find((item) => item.name === "Outer").id;
+      await engineCall("project.newFolder",{name:"Inner",parent:outer});
+      const inner = (await engineCall("l8.snapshot")).project.items.find((item) => item.name === "Inner").id;
+      await engineCall("comp.new",{name:"Nested Ünicode",width:320,height:180,duration:1,frameRate:24});
+      const nested = (await engineCall("l8.snapshot")).comp.id;
+      await engineCall("project.move",{items:[nested],folder:inner}); await engineCall("comp.open",{comp:first});
+      dispatchDesktopCommand("file.save"); await until(() => document.querySelector('.project-workspace-footer')?.textContent.includes("4 Elemente")); await ready();
+      const row = (name) => [...document.querySelectorAll('.reference-asset-list button')].find((control) => control.textContent.startsWith(name));
+      assert(row("Outer") && !row("Inner") && !row("Nested"), "Collapsed folders reveal descendants");
+      click(row("Outer")); await until(() => row("Inner")); assert(!row("Nested"), "Nested folder expanded unexpectedly");
+      click(row("Inner")); await until(() => row("Nested"));
+      click(row("Outer")); await until(() => !row("Inner"));
+      const search = document.querySelector('[aria-label="Projekt durchsuchen"]');
+      input(search,"  ÜNICODE  "); await until(() => row("Nested"));
+      row("Nested").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+      await until(() => document.querySelector('.composition-heading h2')?.textContent === "Nested Ünicode"); await ready();
+      assert((await engineCall("l8.snapshot")).comp.id === nested, "Enter opened wrong composition");
+      input(search,"absent phrase"); await until(() => document.querySelector('.reference-project-empty')?.textContent.includes("Keine Treffer"));
+      input(search,""); await until(() => row("Outer") && !row("Inner"));
+      assert(!row("Nested"), "Search clearing lost collapsed folder state");
+      click(row("UX verification")); row("UX verification").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));
+      await until(() => document.querySelector('.composition-heading h2')?.textContent === "UX verification"); await ready();
+    });
+    await restorePreview();
+    await invoke("benchmark_progress", { result:{ projectContextReady:true, checks:results } });
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "export") {

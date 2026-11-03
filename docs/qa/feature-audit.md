@@ -43,8 +43,8 @@ Quellbereiche: `project,desktop/lib/file-dialogs`.
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
 | F010 | Projekt öffnen | Teilprüfung: Test + Nativ | XML-Kopie im echten macOS-Dialog auswählen und öffnen; Engine prüft JSON/XML-Roundtrip |
-| F011 | Speichern | offen | — |
-| F012 | Speichern unter | Teilprüfung: Test | Bekannten Pfad bei Speichern unter stets erneut abfragen; XML-Kopiedialog nativ separat geprüft |
+| F011 | Speichern | Test + Nativ | Runde 32: bestehende eigene Datei speichern, Dirty zurücksetzen; Such-/Viewerzustand und DOM erhalten. Fehler separat Runde 20 |
+| F012 | Speichern unter | Test + Nativ | Runde 32: tatsächliche neue Datei und neuer Pfad, lokale Controls erhalten; erneuten OS-Picker im Test, XML-Kopiedialog zuvor nativ |
 | F013 | Import Einzeldatei | Teilprüfung: Nativ | PNG-Footage über reale Engine importieren; OS-Importdialog offen |
 | F014 | Mehrfachimport | Test | Zwei Importpfade und addToComp im Dateidialog-Resolver |
 | F015 | Dialog abbrechen | Teilprüfung: Test + Nativ | XML-Speicherdialog und Projektwechsel am Dirty-Hinweis abbrechen; Zustand bleibt erhalten |
@@ -61,12 +61,12 @@ Quellbereiche: `project`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F022 | Ordner auf/zu | offen | — |
-| F023 | Verschachtelte Ordner | offen | — |
-| F024 | Suche | offen | — |
-| F025 | Suche ohne Treffer | offen | — |
-| F026 | Komposition per Doppelklick | Test | ProjectWorkspace: Suche und Doppelklick |
-| F027 | Komposition per Enter | Test | ProjectWorkspace: Enter öffnet verschachtelte Komposition |
+| F022 | Ordner auf/zu | Test + Nativ | Runde 32: geschlossen/auf/zu; Suchreset stellt geschlossenen Zustand wieder her |
+| F023 | Verschachtelte Ordner | Test + Nativ | Runde 32: zwei echte Ordnerebenen, Kindkomposition erst nach Öffnen beider sichtbar; 20.000 Ebenen im reinen Daten-Test |
+| F024 | Suche | Test + Nativ | Runde 32: Groß-/Kleinschreibung, Whitespace, Unicode und geschlossene Nachfahren; Projektwechsel setzt alte Suche zurück |
+| F025 | Suche ohne Treffer | Test + Nativ | Keine Treffer sichtbar, Löschen stellt Ordnerzustand wieder her |
+| F026 | Komposition per Doppelklick | Test + Nativ | Runde 32: Rückkehr zur Hauptkomposition per Doppelklick ohne remountende Suchoberfläche |
+| F027 | Komposition per Enter | Test + Nativ | Runde 32: gefundene verschachtelte Unicode-Komposition öffnen, Engine-ID bestätigt |
 | F028 | Vorschau/Thumbnail | Teilprüfung: Test + Nativ | Normale Engine-Vorschau; Bilddaten-Fallback und Erholung bei neuer Quelle in Runde 9 |
 | F029 | Fehlerhaftes Thumbnail | Test + Nativ | API-Fehler und nicht dekodierbare Bilddaten; verständlicher Ersatz und Erholung |
 | F030 | Auswahl bei laufendem Befehl | Test | Lokale Suche/Auswahl erlaubt; mutationsabhängige Aktionen gesperrt |
@@ -881,3 +881,15 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - **746 Tests in 160 Dateien**, Typecheck und Produktionsbuild erfolgreich. Zwei neue Pfadregressionen, zwei verständliche Fehlerfälle, sichtbarer Footerfehler statt altem Erfolg und schnelle Optionsänderungen geprüft. Der Test für schnelle Optionsänderungen bestand bereits vor einer erwogenen Änderung; daraus wird kein zusätzlicher Bug behauptet und die unnötige Produktionsänderung wurde verworfen.
 - [1440×960](screenshots/round31-export-source-protection.png) und [1100×760](screenshots/round31-export-compact.png) frisch fokussiert aufgenommen und betrachtet: Zusammenfassung und Exportaktion sichtbar, kein Doppelbanner. Präferenzen/History wiederhergestellt und eigene Instanz beendet.
 - Frühere Harness-Versuche betrachteten `disabled` direkt auf einem Input statt den geerbten Fieldset-Zustand (`:disabled`) und zählten den verborgenen Disclosure-Pfeil zum Buttonnamen. Harness korrigiert; daraus keine Produktfehler abgeleitet.
+
+
+## Prüfrunde 32 — Projektidentität bei wiederverwendeten IDs
+
+| ID | Priorität | Reproduzierter Befund | Ziel / Status |
+|---|---|---|---|
+| BUG-055 | P1 | Zwei echte Projektdateien besitzen dieselbe Kompositions-ID. Nach Öffnen der zweiten Datei bleibt die alte Projektsuche bestehen und verbirgt deren Inhalt. Viewer-/Exportzustände sind ebenfalls nur an die wiederverwendete ID gebunden | Kontextgeneration nach erfolgreichem Öffnen/Neu/Demo/Revert; Suche, Viewer und Exportdialog neu aufbauen. Native Reproduktion und UI-Regression vorher rot, danach grün |
+
+- **Fünf native Abläufe** mit neu gebauter Desktop-Fixture erfolgreich: Projektwechsel trotz identischer Kompositions-ID, Speichern/Save As ohne lokalen Zustandsverlust, fehlgeschlagenes Öffnen ohne Zustandsverlust, erneutes Öffnen desselben Pfads sowie verschachtelte Ordner/Suche/Enter/Doppelklick. Eigene JSON-Projektdateien angelegt; keine Nutzerdateien verändert.
+- **55 Frontendtests in sechs Dateien**, Typecheck, **54 Tauri-Tests erfolgreich, fünf ignoriert**; nativer QA-Build erfolgreich. Projekt-Kontexttests umfassen alle vier Wechselbefehle, Abbruch, Fehler, normale Edits/Saves sowie Vorschaufehler nach erfolgreichem Öffnen.
+- IPC gibt den Erfolg des eigentlichen Befehls getrennt von einem nachfolgenden Renderfehler zurück. Ein erfolgreicher Wechsel verwirft auch dann alte Entwürfe und alte Pixel. Neue Rust- und Frontendregression hierzu vorher rot; Renderfehler kontrolliert im Test provoziert, kein zusätzlich behaupteter nativer UI-Ausfall.
+- [Neues Projekt mit gleichen IDs](screenshots/round32-project-context.png) und [Ordnerprojekt nach Suche](screenshots/round32-project-folders.png) betrachtet: neue Inhalte sichtbar, Suche leer, kein altes Raster oder Exportname. Einstellungen/Verlauf vor Halt wiederhergestellt, eigene Instanzen beendet.
