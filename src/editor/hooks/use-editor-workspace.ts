@@ -127,20 +127,12 @@ export function useEditorWorkspace() {
         openExport();
         return;
       }
-      const binding = bindings.find((item) => item.command === command.id);
-      if (binding) {
-        runShortcut(binding);
-        return;
-      }
       if (command.id === "comp.new") {
         create();
         return;
       }
-      if (/^(edit\.|keys\.|layer\.new|effect\.)/.test(command.id)) {
-        action(command.id);
-        return;
-      }
-      requestShortcut({
+      const binding = bindings.find((item) => item.command === command.id);
+      runShortcut(binding ?? {
         key: command.id,
         command: command.id,
         label: command.label,
