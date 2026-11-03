@@ -312,15 +312,15 @@ Quellbereiche: `animation`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F182 | Einblenden | offen | — |
-| F183 | Ausblenden | offen | — |
-| F184 | Vier Presets | offen | — |
-| F185 | Dauer | offen | — |
-| F186 | Abspielkopf nahe Ende | offen | — |
+| F182 | Einblenden | Test + Nativ | Runde 7: Einblendwerte und tatsächliche PNG-Sichtbarkeit für vier Presets × drei Dauern |
+| F183 | Ausblenden | Test + Nativ | Runde 7: Ausblendwerte und tatsächliche PNG-Sichtbarkeit für vier Presets × drei Dauern |
+| F184 | Vier Presets | Test + Nativ | Runde 7: Alle vier Schnellanimationen, genaue Transformationswerte |
+| F185 | Dauer | Test + Nativ | Runde 7: Je 0,3 / 0,6 / 1 s; schnelle Optionsänderung per Regression |
+| F186 | Abspielkopf nahe Ende | Test + Nativ | Runde 7: Letzter Frame ohne Mutation abgelehnt; erster Frame danach erfolgreich |
 | F187 | Bestehende Animation | offen | — |
 | F188 | Gesperrte Ebene | offen | — |
-| F189 | Fehler | offen | — |
-| F190 | Undo | offen | — |
+| F189 | Fehler | Test + Nativ | Runde 7: End-Frame-Fehler und anschließender erfolgreicher Retry |
+| F190 | Undo | Test + Nativ | Runde 7: Alle 24 Schnellanimationen mit einem Undo zurückgenommen |
 | F191 | Reduzierte Bewegung | offen | — |
 
 ### Wiedergabe
@@ -599,8 +599,8 @@ Nachweise:
 
 ### Nächste konkrete Prüfpunkte
 
-- [ ] Palette: `effect.apply` und andere parametrisierte Befehle dürfen ohne Auswahl der Parameter keinen leeren Engine-Aufruf auslösen.
-- [ ] Kompositionseinstellungen aus Palette/Shortcut müssen zum bestehenden Formular führen; zweites JSON-Formular prüfen und entfernen.
+- [x] Palette: `effect.apply` und andere parametrisierte Befehle dürfen ohne Auswahl der Parameter keinen leeren Engine-Aufruf auslösen.
+- [x] Kompositionseinstellungen aus Palette/Shortcut müssen zum bestehenden Formular führen; zweites JSON-Formular prüfen und entfernen.
 - [ ] Alle vier Schnellanimationen mit beiden Richtungen und drei Dauern nativ durchgehen; Ende der Komposition, bestehende Animation und Undo prüfen.
 - [ ] Texte, Pfade und Verläufe im Inspector: Roh-JSON als Standardbedienung auf Anfänger-Verständlichkeit prüfen; notwendige Detailbedienung sinnvoll aufklappen.
 - [ ] Globales Speichern bei fokussiertem Eingabefeld einschließlich noch nicht übernommener Werte prüfen; derzeit bewusst nur ein Code-Prüfverdacht.
@@ -610,3 +610,19 @@ Frischer Integrationslauf nach Runde 6: **14 native Abläufe erfolgreich** einsc
 
 
 Runtime-Abgleich: Die native Engine registriert **745 Befehle**. Das ursprüngliche statische Inventar erfasste 634 Deklarationen nur im Befehlsverzeichnis; 111 zusätzliche Abfragen/Registrierungen anderer Module fehlten dort. Die Palette ergänzt zehn UI-Aktionen. Das [Befehlsinventar](engine-command-inventory.md) enthält jetzt alle 745 IDs samt Quellbereich und 33 ausdrücklich begrenzten nativen Einzelnachweisen. [Runtime-Metadaten](runtime-command-inventory.json) halten Parameter und erforderliche Felder fest. Die 225 Schemas mit erforderlichen Parametern sind eine Priorisierung für weitere Bedienprüfungen, keine pauschale Bugliste; die Schema-Quelle enthält überwiegend noch keine Feldtypen.
+
+
+## Prüfrunde 7 — Befehlswege und gerenderte Animationen
+
+| ID | Priorität | Bestätigter Befund | Korrektur und Nachweis |
+|---|---|---|---|
+| BUG-025 | P1 | Effekt-/Animationsbefehl ohne Parameter führt zu leerem Engine-Aufruf bzw. technischem Parameterformular | Vorhandene Bibliothek öffnen und Suche fokussieren; ausdrücklich konfigurierte Effekt-/Presetparameter bleiben direkt ausführbar |
+| BUG-026 | P1 | Schnell geänderte Richtung und Dauer überschreiben einander im selben React-Batch | Funktionale State-Updates; Regression vor Korrektur fehlgeschlagen |
+| UX-007 | P2 | Kompositionseinstellungen aus der Palette öffnen einen zweiten technischen Dialog | Vorhandenes Kompositionsformular fokussieren; Tastaturreihenfolge bleibt erhalten |
+
+- Gesamtsuite: **672 Tests in 151 Dateien erfolgreich**, Typecheck und Produktionsbuild erfolgreich. Bundlegrößenwarnung weiterhin offen.
+- Nativer Prüflauf: **16 Abläufe und 24 Animationskombinationen** erfolgreich. Alle vier Schnellanimationen × Ein-/Ausblenden × 0,3/0,6/1 s prüfen Key-Zeiten, Deckkraft, genaue Positions-/Skalenwerte, Undo in einem Schritt und tatsächliche PNG-Pixel am Anfang/Ende. Die Frame-Abfrage verändert die Editorzeit nicht. Letzter Frame zeigt einen Fehler ohne Mutation; nach Zurücksetzen des Abspielkopfs gelingt der erneute Versuch.
+- Vorhandene Animationen und gesperrte Ziele sind damit noch nicht vollständig nativ bestätigt. Die 68 Bibliotheksvorlagen sind von den vier Schnellanimationen zu unterscheiden.
+- Palette nativ: Kompositionsformular, Effektbibliothek und Animationsbibliothek ohne leeren Engine-Aufruf erreichbar. Expertendefinitionen mit festen Parametern zusätzlich durch zwei Tests abgesichert.
+- Frische Aufnahmen betrachtet: [1440×960](screenshots/round7-animation.png), [1100×760](screenshots/round7-compact.png). Keine überlagerten Controls; Bibliothek und Timeline scrollbar. Kleinere Fenster und weitere Darstellungszustände bleiben offen.
+- QA-Wartebedingung gegen gedrosseltes `requestAnimationFrame` in einem verdeckten WebView abgesichert. Das war ein Harness-Warteproblem, kein bestätigter Produktstillstand. Präferenzen vor Screenshot-Halt wiederhergestellt.

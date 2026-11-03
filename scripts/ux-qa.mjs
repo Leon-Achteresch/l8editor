@@ -28,11 +28,17 @@ window.addEventListener("keydown", (event) => {
   void restorePreview().then(() => invoke("benchmark_progress", { result: { preferencesRestored: true } }));
 }, true);
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
+function nextUiCheck() {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { cancelAnimationFrame(frame); resolve(); }, 50);
+    const frame = requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
+  });
+}
 async function until(check) {
   const start = performance.now();
   while (!check()) {
     if (performance.now() - start > 20000) throw new Error(`UX verification timed out: ${String(check)}`);
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await nextUiCheck();
   }
 }
 async function ready() {
@@ -56,6 +62,33 @@ function click(target) {
 function input(target, value) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(target, value);
   target.dispatchEvent(new Event("input", { bubbles: true }));
+}
+async function paletteCommand(id, label) {
+  await until(() => !document.querySelector('[role="menu"]'));
+  click(button("Befehle suchen …"));
+  await until(() => document.querySelector('.command-palette-input'));
+  input(document.querySelector('.command-palette-input'), id);
+  const option = () => [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim().startsWith(label));
+  await until(() => option() && option().getAttribute("aria-disabled") !== "true");
+  click(option());
+  await until(() => !document.querySelector('.command-palette'));
+}
+async function purplePixelsAt(time) {
+  const frame = await engineCall("l8.frame", { time, maxSide: 64 });
+  const picture = new Image();
+  picture.src = frame.src;
+  await picture.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = picture.naturalWidth; canvas.height = picture.naturalHeight;
+  const context = canvas.getContext("2d");
+  assert(context, "PNG verification canvas unavailable");
+  context.drawImage(picture, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  let count = 0;
+  for (let index = 0; index < pixels.length; index += 4) {
+    if (pixels[index + 3] && pixels[index + 2] > pixels[index] + 32 && pixels[index + 2] > pixels[index + 1] + 32) count += 1;
+  }
+  return count;
 }
 async function record(name, check) {
   await check();
@@ -95,7 +128,7 @@ try {
     const settings = await engineCall("playback.settings.get", { shortcut: "spacebar" });
     assert(settings.customResolution === targetFactor, "Custom factor not saved");
     await until(() => !document.querySelector('[role="listbox"]'));
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await nextUiCheck();
     (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await until(() => !document.querySelector('[role="dialog"][aria-label="Vorschauoptionen"]'));
     assert(!document.querySelector('.project-workspace [role="tab"]'), "Duplicate project action tabs");
@@ -245,6 +278,21 @@ try {
     duration.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await ready();
   });
+  await record("palette opens the existing composition and library controls without empty commands", async () => {
+    click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === "Title"));
+    await ready();
+    await paletteCommand("comp.settings", "Einstellungen …");
+    await until(() => document.activeElement === document.querySelector('input[aria-label="Kompositionsname"]'));
+    assert(!document.querySelector('.shortcut-dialog'), "Duplicate composition settings dialog");
+    assert(document.activeElement.tabIndex === 0, "Composition field left the tab order");
+    for (const [id, label, kind] of [["effect.apply", "Effekt hinzufügen …", "Effekte"], ["anim.applyBuiltinPreset", "Animationsvorlage …", "Animationen"], ["effect.apply", "Effekt hinzufügen …", "Effekte"]]) {
+      await paletteCommand(id, label);
+      await until(() => document.activeElement === document.querySelector('input[aria-label="Effekte und Animationen suchen"]'));
+      assert([...document.querySelectorAll('.effect-library-kinds button')].find((item) => item.textContent === kind)?.getAttribute("aria-pressed") === "true", `Wrong library kind for ${id}`);
+      await ready();
+    }
+    click([...document.querySelectorAll('[role="tab"]')].find((item) => item.textContent === "Eigenschaften"));
+  });
   await record("effects apply, reset, duplicate, remove and undo by instance", async () => {
     click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === "Title"));
     await ready();
@@ -267,7 +315,7 @@ try {
     await until(() => document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
     const openAction = async (name) => {
       await until(() => !document.querySelector('[role="menu"]') && document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]')?.disabled === false);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await nextUiCheck();
       click(document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
       await until(() => [...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent === name));
       click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === name));
@@ -327,6 +375,76 @@ try {
       await ready();
       assert((await engineCall("l8.snapshot")).comp.layers.find((layer) => layer.name === "Title").switches[field] === before, `Switch undo failed: ${label}`);
     }
+  });
+  await record("all 24 quick animation combinations apply and undo, with end-frame recovery", async () => {
+    const initialLayers = (await engineCall("l8.snapshot")).comp.layers.map((layer) => layer.id);
+    click(button("Neue Ebene"));
+    await until(() => [...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent === "Farbfläche"));
+    click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === "Farbfläche"));
+    await ready();
+    const solid = (await engineCall("l8.snapshot")).comp.layers.find((layer) => !initialLayers.includes(layer.id) && layer.type === "Solid");
+    assert(solid, "Visible animation fixture missing");
+    click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === solid.name));
+    await ready();
+    await paletteCommand("anim.applyBuiltinPreset", "Animationsvorlage …");
+    await until(() => document.querySelector('.motion-preset-apply'));
+    click(button("Erster Frame"));
+    await ready();
+    const find = (node, path) => node?.path === path ? node : node?.children?.map((child) => find(child, path)).find(Boolean);
+    const property = async (path) => find((await engineCall("l8.snapshot")).layer?.properties, path);
+    const opacity = () => property("transform/opacity");
+    const position = (await property("transform/position")).value;
+    const scale = (await property("transform/scale")).value;
+    assert(await purplePixelsAt(0) > 0, "Animation fixture must have visible rendered pixels");
+    for (const name of ["Sanft", "Von unten", "Von links", "Zoom"]) for (const direction of ["Einblenden", "Ausblenden"]) for (const duration of [0.3, 0.6, 1]) {
+      const card = [...document.querySelectorAll('.motion-preset-card')].find((item) => item.lastElementChild?.textContent === name);
+      await until(() => card && !card.disabled && !document.querySelector('.motion-preset-apply').disabled);
+      click(card);
+      click(button(direction));
+      click(button(`${duration.toLocaleString("de-DE")} s`));
+      await until(() => card.getAttribute("aria-pressed") === "true" && button(direction).getAttribute("aria-pressed") === "true" && button(`${duration.toLocaleString("de-DE")} s`).getAttribute("aria-pressed") === "true");
+      click(button("Animation anwenden"));
+      await ready();
+      const keys = (await opacity()).keys ?? [];
+      assert(keys.length === 2 && keys[0].time === 0 && Math.abs(keys[1].time - duration) < 1e-6, `Wrong key times: ${name}/${direction}/${duration}`);
+      assert(keys[0].value === (direction === "Einblenden" ? 0 : 100) && keys[1].value === (direction === "Einblenden" ? 100 : 0), `Wrong opacity direction: ${name}/${direction}`);
+      if (name !== "Sanft") {
+        const scalePreset = name === "Zoom";
+        const base = scalePreset ? scale : position;
+        const hidden = scalePreset ? base.map((value) => value * 0.8) : base.map((value, index) => index === (name === "Von unten" ? 1 : 0) ? value + (name === "Von unten" ? 48 : -48) : value);
+        const motionKeys = (await property(scalePreset ? "transform/scale" : "transform/position")).keys;
+        assert(motionKeys?.length === 2 && JSON.stringify(motionKeys[0].value) === JSON.stringify(direction === "Einblenden" ? hidden : base) && JSON.stringify(motionKeys[1].value) === JSON.stringify(direction === "Einblenden" ? base : hidden), `Wrong motion values: ${name}/${direction}`);
+      }
+      const firstPixels = await purplePixelsAt(0);
+      const lastPixels = await purplePixelsAt(duration);
+      assert(direction === "Einblenden" ? firstPixels === 0 && lastPixels > 0 : firstPixels > 0 && lastPixels === 0, `Rendered pixels do not match the animation: ${name}/${direction}/${duration}`);
+      assert((await engineCall("l8.snapshot")).project.time === 0, "Frame verification changed the editor time");
+      click(button("Rückgängig"));
+      await ready();
+      assert(((await opacity()).keys ?? []).length === 0, `Animation did not undo in one step: ${name}`);
+      await invoke("benchmark_progress", { result: { preset: name, direction, duration, passed: true } });
+    }
+    click(button("Letzter Frame"));
+    await ready();
+    await until(() => !document.querySelector('.motion-preset-apply').disabled);
+    click(button("Animation anwenden"));
+    await until(() => document.querySelector('.motion-presets [role="alert"]'));
+    assert(((await opacity()).keys ?? []).length === 0, "Invalid end-frame animation edited the layer");
+    click(button("Erster Frame"));
+    await ready();
+    click(button("Animation anwenden"));
+    await ready();
+    assert(!document.querySelector('.motion-presets [role="alert"]') && (await opacity()).keys.length === 2, "Animation did not recover after moving the playhead");
+    click(button("Rückgängig"));
+    await ready();
+    if (new URLSearchParams(location.search).get("pause") === "animations") {
+      await restorePreview();
+      await invoke("benchmark_progress", { result: { animationsScreenshot: true } });
+      await new Promise(() => {});
+    }
+    click(button("Rückgängig"));
+    await ready();
+    assert((await engineCall("l8.snapshot")).comp.layers.length === initialLayers.length, "Animation fixture was not removed by undo");
   });
   const fixture = new URLSearchParams(location.search).get("fixture");
   if (fixture) await record("tracking chooses a source, validates size, and cancels", async () => {
