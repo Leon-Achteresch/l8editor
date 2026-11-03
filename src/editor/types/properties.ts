@@ -1,3 +1,9 @@
+export interface SelectedKey {
+  layer: number;
+  prop: number;
+  time: number;
+}
+
 export interface PropertyKey {
   time: number;
   value: unknown;
@@ -37,6 +43,7 @@ export interface PropertyContext {
   stretch: number;
   busy: boolean;
   execute: ExecuteCommand;
+  selectedKeys?: SelectedKey[];
 }
 
 export interface PropertyGroupProps {

@@ -57,3 +57,15 @@ export function keyEditBatch(property: PropertyValue, context: PropertyContext, 
     { command, params },
   ] };
 }
+
+
+export function isKeySelected(property: PropertyValue, context: PropertyContext, time: number) {
+  return context.selectedKeys?.some((key) => key.layer === context.layer && key.prop === property.uid && key.time === time) ?? false;
+}
+
+export function keySelectionBatch(property: PropertyValue, context: PropertyContext, time: number, toggle = false) {
+  return { label: "Select Keyframe", steps: [
+    { command: "keys.select", params: { ...keySelectionParams(property, context, time), selectProperties: true, ...(toggle ? { toggle: true } : {}) } },
+    { command: "time.set", params: { comp: context.comp, time: keyCompTime(time, context) } },
+  ] };
+}

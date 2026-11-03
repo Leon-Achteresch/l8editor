@@ -63,6 +63,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
         "activeComp": s.state.active_comp.map(|c| c.0),
         "time": s.time().seconds(),
         "selectedLayers": s.state.selected_layers.iter().map(|l| l.0).collect::<Vec<_>>(),
+        "selectedKeys": s.state.selected_keys.iter().map(|key| json!({"layer": key.layer.0, "prop": key.prop, "time": key.time.seconds()})).collect::<Vec<_>>(),
         "undo": s.history.undo.iter().map(|u| u.0.clone()).collect::<Vec<_>>(),
     }))
 }

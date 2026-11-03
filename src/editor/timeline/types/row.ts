@@ -1,7 +1,7 @@
 import type { TimelineCutTool } from "./cut-tool";
 import type { CSSProperties } from "react";
 import type { Snapshot } from "../../types/editor";
-import type { ExecuteCommand, PropertyGroup, PropertyContext, PropertyNode, PropertyValue } from "../../types/properties";
+import type { ExecuteCommand, PropertyGroup, PropertyContext, PropertyNode, PropertyValue, SelectedKey } from "../../types/properties";
 import type { TimelineProps } from "../../types/timeline";
 
 export type TimelineLayer = NonNullable<Snapshot["comp"]>["layers"][number];
@@ -54,6 +54,7 @@ export interface TimelinePropertiesProps {
   execute: ExecuteCommand;
   tree?: PropertyGroup;
   filter?: string;
+  selectedKeys?: SelectedKey[];
 }
 
 export interface TimelinePropertyGroupProps {

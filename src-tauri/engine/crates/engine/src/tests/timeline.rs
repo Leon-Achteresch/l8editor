@@ -1556,3 +1556,18 @@ fn a_typed_component_moves_its_follow_components_by_each_layers_own_change() {
     let keys: Vec<Vec<f64>> = prop(&s, b, "audio/levels").keys.iter().map(|k| k.value.components()).collect();
     assert_eq!(keys, vec![vec![-20.0, -30.0], vec![-4.0, -34.0]], "B's 1 s key rises 6 dB on both channels");
 }
+
+
+#[test]
+fn project_summary_exposes_selected_keys_with_owner_and_layer_time() {
+    let (mut s, layer) = setup();
+    animate(&mut s, layer, "transform/opacity", &[(0.5, json!(0)), (1.0, json!(100))]);
+    let uid = prop(&s, layer, "transform/opacity").uid;
+    s.execute("keys.select", json!({"keys":[{"layer":layer,"prop":uid,"time":0.5}]})).unwrap();
+    let summary = s.execute("project.summary", json!({})).unwrap();
+    assert_eq!(summary["selectedKeys"], json!([{"layer":layer,"prop":uid,"time":0.5}]));
+    s.execute("keys.select", json!({"keys":[{"layer":layer,"prop":uid,"time":1.0}],"toggle":true})).unwrap();
+    assert_eq!(s.execute("project.summary", json!({})).unwrap()["selectedKeys"].as_array().unwrap().len(), 2);
+    s.execute("keys.select", json!({"keys":[{"layer":layer,"prop":uid,"time":0.5}],"toggle":true})).unwrap();
+    assert_eq!(s.execute("project.summary", json!({})).unwrap()["selectedKeys"], json!([{"layer":layer,"prop":uid,"time":1.0}]));
+}

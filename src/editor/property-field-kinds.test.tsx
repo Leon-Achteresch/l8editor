@@ -1,0 +1,70 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { PropertyField } from "./property-field";
+import type { PropertyContext, PropertyValue } from "./types/properties";
+
+const base: PropertyContext = { comp: 1, layer: 2, time: 1, frameRate: 30, duration: 5, start: 0, stretch: 100, busy: false, execute: async () => true };
+const property: PropertyValue = { uid: 3, path: "test", name: "Value", type: "scalar", value: 1, keys: [] };
+
+it.each([
+  ["bool", true, undefined, "Aus", false],
+  ["enum", 0, [{ value: 0, label: "Normal" }, { value: 2, label: "Addieren" }], "Addieren", 2],
+] as const)("commits a %s selection once without requiring a second Apply action", async (type, value, options, label, expected) => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const user = userEvent.setup();
+  render(<PropertyField property={{ ...property, type, value, options: options ? [...options] : undefined }} context={{ ...base, execute }} />);
+  await user.click(screen.getByRole("combobox", { name: "Value" }));
+  await user.click(screen.getByRole("option", { name: label }));
+  await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", expect.objectContaining({ value: expected })));
+  await user.tab();
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+
+it("edits RGBA components and refuses an unfinished alpha without changing the previous color", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const user = userEvent.setup();
+  render(<PropertyField property={{ ...property, name: "Tint", type: "color", value: [1, .5, 0, 1] }} context={{ ...base, execute }} />);
+  const alpha = screen.getByRole("spinbutton", { name: "Tint A" });
+  await user.clear(alpha);
+  await user.click(screen.getByRole("button", { name: "Tint übernehmen" }));
+  expect(await screen.findByRole("alert")).toBeTruthy(); expect(execute).not.toHaveBeenCalled();
+  await user.type(alpha, "0.25");
+  await user.click(screen.getByRole("button", { name: "Tint übernehmen" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", expect.objectContaining({ value: [1, .5, 0, .25] })));
+});
+
+it("rejects negative enum values and allows a corrected integer", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  render(<PropertyField property={{ ...property, type: "enum", value: 0 }} context={{ ...base, execute }} />);
+  const field = screen.getByRole("spinbutton", { name: "Value" });
+  const form = field.closest("form"); if (!form) throw new Error("Missing form");
+  fireEvent.change(field, { target: { value: "-1" } }); fireEvent.submit(form);
+  expect(await screen.findByRole("alert")).toBeTruthy(); expect(execute).not.toHaveBeenCalled();
+  fireEvent.change(field, { target: { value: "3" } }); fireEvent.submit(form);
+  await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", expect.objectContaining({ value: 3 })));
+});
+
+it("retains malformed complex JSON for correction and reports native validation failures", async () => {
+  const execute = vi.fn().mockResolvedValue(false);
+  render(<PropertyField property={{ ...property, type: "gradient", value: { stops: [] } }} context={{ ...base, execute }} />);
+  const field = screen.getByRole("textbox", { name: "Value" });
+  const form = field.closest("form"); if (!form) throw new Error("Missing form");
+  fireEvent.change(field, { target: { value: "{" } }); fireEvent.submit(form);
+  expect(await screen.findByRole("alert")).toBeTruthy(); expect(field).toHaveProperty("value", "{"); expect(execute).not.toHaveBeenCalled();
+  fireEvent.change(field, { target: { value: '{"stops":[1]}' } }); fireEvent.submit(form);
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("nicht übernommen"));
+  expect(field).toHaveProperty("value", '{"stops":[1]}');
+});
+
+it("keeps locked properties readable and prevents writes through submit or keyframe actions", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const user = userEvent.setup();
+  render(<PropertyField property={property} context={{ ...base, busy: true, execute }} />);
+  const field = screen.getByRole("spinbutton", { name: "Value" });
+  expect(field).toHaveProperty("readOnly", true);
+  const form = field.closest("form"); if (!form) throw new Error("Missing form");
+  fireEvent.submit(form);
+  await user.click(screen.getByRole("button", { name: "Value Keyframe setzen" }));
+  expect(execute).not.toHaveBeenCalled();
+});

@@ -287,3 +287,15 @@ it("allows project undo from a focused trim slider while leaving text input undo
   expect(props.execute).toHaveBeenCalledTimes(1);
   input.remove();
 });
+
+
+it.each(["U", "F6"])("routes the engine animated-property binding %s to the visible property filter", (key) => {
+  const props = options();
+  props.commands = [{ id: "anim.reveal", label: "Reveal", enabled: true, params: "{kind:keyframes|animation|modified}", why: null }];
+  props.bindings = [{ key: "animated", command: "anim.reveal", label: "Animierte Eigenschaften", scope: "Application", keys: [key], params: { kind: "keyframes" } }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: key === "U" ? "u" : key });
+  fireEvent.keyUp(document, { key: key === "U" ? "u" : key });
+  expect(props.onReveal).toHaveBeenCalledExactlyOnceWith("animated");
+  expect(props.execute).not.toHaveBeenCalled();
+});

@@ -2,7 +2,7 @@ import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { Diamond } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
-import { keyCompTime, keyEditBatch } from "./lib/properties";
+import { keyCompTime, keyEditBatch, keySelectionBatch, isKeySelected } from "./lib/properties";
 import type { KeyframeStripProps } from "./types/properties";
 
 export function KeyframeStrip({ property, context }: KeyframeStripProps) {
@@ -13,10 +13,10 @@ export function KeyframeStrip({ property, context }: KeyframeStripProps) {
         const time = keyCompTime(key.time, context);
         const outside = time < 0 || time >= context.duration;
         return <IconButton icon={<Diamond size={10} fill="currentColor" />} key={key.time} type="button" size="icon-xs" disabled={context.busy || outside}
-          title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`}
-          tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : ""}`}
+          aria-pressed={isKeySelected(property, context, key.time)} title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`}
+          tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : " · Shift-Klick: Mehrfachauswahl"}`}
           style={{ left: `${Math.min(100, Math.max(0, 100 * time / context.duration))}%` }}
-          onClick={() => { void context.execute("time.set", { time, comp: context.comp }); }} />;
+          onClick={(event) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, event.shiftKey || event.metaKey || event.ctrlKey)); }} />;
       })}
       <i className="keyframe-playhead" style={{ left: `${100 * context.time / context.duration}%` }} />
     </div>

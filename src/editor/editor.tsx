@@ -181,6 +181,7 @@ export function Editor() {
           comp={comp ?? null}
           time={snapshot?.project.time ?? 0}
           selectedLayers={snapshot?.project.selectedLayers ?? []}
+          selectedKeys={snapshot?.project.selectedKeys}
           busy={timelineBusy ?? busy}
           scrub={scrub}
           execute={execute}

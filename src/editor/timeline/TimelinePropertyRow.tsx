@@ -6,7 +6,7 @@ import { MotionInput } from "@/components/interaction/MotionInput";
 import { NumericVector } from "../numeric-vector";
 import { useEditorDraftCommit } from "../hooks/use-editor-draft-commit";
 import { usePropertyDraft } from "../hooks/use-property-draft";
-import { isKeyAtPlayhead, keyCompTime, keySelectionParams, propertyDraft } from "../lib/properties";
+import { isKeyAtPlayhead, keyCompTime, keySelectionBatch, isKeySelected, propertyDraft } from "../lib/properties";
 import type { TimelinePropertyRowProps } from "./types/row";
 
 export function TimelinePropertyRow({ property, context, depth }: TimelinePropertyRowProps) {
@@ -30,10 +30,9 @@ export function TimelinePropertyRow({ property, context, depth }: TimelineProper
       {property.keys.map((key) => {
         const time = keyCompTime(key.time, context);
         if (time < 0 || time >= context.duration) return null;
-        return <IconButton key={key.time} icon={<Diamond size={10} fill="currentColor" />} title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`} tooltip={`${key.in} / ${key.out}`}
-          disabled={context.busy} style={{ left: `${time / context.duration * 100}%` }} onClick={() => { void context.execute("engine.batch", { label: "Select Keyframe", steps: [
-            { command: "keys.select", params: keySelectionParams(property, context, key.time) }, { command: "time.set", params: { comp: context.comp, time } },
-          ] }); }} />;
+        return <IconButton key={key.time} icon={<Diamond size={10} fill="currentColor" />} title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`} tooltip={`${key.in} / ${key.out} · Shift-Klick: Mehrfachauswahl`}
+          aria-pressed={isKeySelected(property, context, key.time)} disabled={context.busy} style={{ left: `${time / context.duration * 100}%` }}
+          onClick={(event) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, event.shiftKey || event.metaKey || event.ctrlKey)); }} />;
       })}
     </div>
   </div>;

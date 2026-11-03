@@ -104,6 +104,7 @@
 .layer-property-keys { overflow:hidden; }
 .editor .layer-property-keys button { position:absolute; top:1px; width:18px; height:18px; min-height:18px; padding:0; transform:translateX(-50%); color:var(--l8-secondary); border:0; background:transparent; }
 .editor .layer-property-keys button:hover { color:var(--l8-accent); }
+.editor .layer-property-keys button[aria-pressed=true] { color:var(--l8-accent-ink); background:var(--l8-accent); }
 .layer-property-error { position:absolute; left:120px; top:20px; z-index:10; background:var(--l8-elevated); color:var(--l8-danger); padding:6px; border:1px solid var(--l8-danger); }
 .layer-properties-status { padding:8px 16px 8px 120px; color:var(--l8-muted); font-size:10px; }
 .render-queue-panel { flex:1; overflow:auto; font-size:11px; }
