@@ -294,11 +294,11 @@ Quellbereiche: `effects`.
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
 | F170 | Suche | Teilprüfung: Test + Nativ | Gaussian Blur nativ suchen; keine Treffer im UI-Test |
-| F171 | Kategorien | offen | — |
-| F172 | Favoriten | offen | — |
-| F173 | Zuletzt verwendet | offen | — |
+| F171 | Kategorien | Test + Nativ | Runde 22: Kategorieauswahl, ausschließlich passende Ergebnisse, Filterreset ohne Mutation |
+| F172 | Favoriten | Test + Nativ | Setzen/Filtern/Entfernen nativ; Remount-Persistenz und defekte Daten im UI-Test |
+| F173 | Zuletzt verwendet | Test | Erfolgreiche Anwendungen in Reihenfolge, Fehler nicht speichern, Grenze zwölf; natives Anwenden 68 Vorlagen |
 | F174 | Effekt anwenden | Teilprüfung: Test + Nativ | Gaussian Blur anwenden und Parameter bearbeiten |
-| F175 | Preset anwenden | offen | — |
+| F175 | Preset anwenden | Test + Nativ | Runde 22: alle 68 Bibliotheksvorlagen, Property-Änderung, PNG-Dekodierung, atomarer Undo |
 | F176 | Effekt entfernen | Test + Nativ | Einzelne Effektinstanz entfernen und per Undo wiederherstellen |
 | F177 | Keine Auswahl | Test | Bibliothek ohne Ziel erkunden, Anwendung gesperrt |
 | F178 | Nicht unterstützter Effekt | offen | — |
@@ -318,7 +318,7 @@ Quellbereiche: `animation`.
 | F185 | Dauer | Test + Nativ | Runde 7: Je 0,3 / 0,6 / 1 s; schnelle Optionsänderung per Regression |
 | F186 | Abspielkopf nahe Ende | Test + Nativ | Runde 7: Letzter Frame ohne Mutation abgelehnt; erster Frame danach erfolgreich |
 | F187 | Bestehende Animation | offen | — |
-| F188 | Gesperrte Ebene | offen | — |
+| F188 | Gesperrte Ebene | Test + Nativ | Runde 22: Vorlagenaktion deaktiviert und kein Property-Write; Schnellanimation nutzt dieselbe Busy-Sperre |
 | F189 | Fehler | Test + Nativ | Runde 7: End-Frame-Fehler und anschließender erfolgreicher Retry |
 | F190 | Undo | Test + Nativ | Runde 7: Alle 24 Schnellanimationen mit einem Undo zurückgenommen |
 | F191 | Reduzierte Bewegung | offen | — |
@@ -817,3 +817,16 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - **731 Frontendtests in 158 Dateien**, Typecheck erfolgreich. Sechs neue Notice-Fälle prüfen Importdetails, vier Dateifehler und direkte Validierungsrückmeldung; Editor-Shell zusätzlich geprüft.
 - Alle neun nativen Dateiabläufe aus Runde 20 wiederholt: verständliche Zusammenfassung, zugängliche Originaldetails, unveränderter Zustand bei Fehlern, erfolgreicher Teilimport und atomarer Undo. Details anschließend wieder einklappen. [Zusammenfassung](screenshots/round21-error-summary.png) und [Details bei 1100×760](screenshots/round21-error-details-compact.png) betrachtet; Details zusätzlich über tatsächliches macOS-Accessibility-Control geöffnet. Keine Überlagerung, Bedienung erreichbar.
 - Präferenzen vor Screenshot-Halt wiederhergestellt; eigene QA-Instanz beendet. Der Harness wartet inzwischen auf React-Commit und auf das Unmount einer schließenden Fehlermeldung, statt deren Exit-Animation als neuen Fehler zu werten.
+
+
+## Prüfrunde 22 — Bibliotheksvorlagen und Kontextwechsel
+
+| ID | Priorität | Reproduzierter Befund | Korrektur / Nachweis |
+|---|---|---|---|
+| BUG-048 | P2 | Erfolgs-/Fehlerfeedback erscheint nach A → B → A erneut; verspätete Antworten werden dem neuen Besuch zugeordnet | Kontextinstanz statt wiederverwendeter ID-Zeichenkette; drei Regressionen vorher rot |
+
+- Fix `4fb425d`: Meldungen an die konkrete Ebenen-/Kompositionsinstanz binden. Tatsächlich erfolgreiche Anwendungen bleiben im globalen Verlauf, verspätete lokale Rückmeldungen bleiben verborgen.
+- **34 Bereichstests in sechs Dateien** und Typecheck erfolgreich. Neue Fälle: bereits fertiges Feedback nach A/B/A, verspäteter Erfolg/False nach A/B/A, verspätete Ablehnung nach Kompositionswechsel.
+- Native UI: **alle 68 eingebauten Bibliotheksvorlagen** einzeln über ID suchen, auswählen und anwenden. Jede verändert Eigenschaften, liefert ein dekodierbares gerendertes PNG bei 2 s und lässt sich mit genau einem Undo vollständig auf den vorherigen Property-Baum zurücksetzen. Kein vollständiger visueller Qualitätsnachweis jeder Zeitposition daraus abgeleitet; die Engine-Suite prüft zusätzlich Übergangsdeckung, Preset-Ausdrücke und Wirkung der Kategorien.
+- Weitere native Abläufe: Favorit setzen/filtern/entfernen; Suche ohne Treffer und Filterreset; Kategorie enthält nur passende Einträge ohne Mutation; A/B/A blendet die alte Meldung aus; gesperrte Ebene deaktiviert Anwenden und bleibt unverändert. Insgesamt **71 native Abläufe erfolgreich**.
+- [Frische Bibliotheksaufnahme](screenshots/round22-library.png) betrachtet: Suche, Filter, Details und Anwenden ohne Überlagerung. Zwei übereinanderliegende Texte sind nur die QA-Fixture für den Kontextwechsel. Präferenzen/Verlauf wiederhergestellt, eigene Instanz beendet.

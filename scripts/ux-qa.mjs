@@ -149,6 +149,11 @@ try {
   await engineCall("file.newProject");
   await engineCall("comp.new", { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
+  if (new URLSearchParams(location.search).get("scope") === "library") {
+    const first = (await engineCall("l8.snapshot")).layer.id;
+    await engineCall("layer.newText", { text: "Second", size: 60 });
+    await engineCall("layer.select", { layers: [first] });
+  }
   if (new URLSearchParams(location.search).get("scope") === "native") {
     const snapshot = await engineCall("l8.snapshot");
     await invoke("benchmark_progress", { result: { nativeInitial: { comp: snapshot.comp?.id, layers: snapshot.comp?.layers.length } } });
@@ -292,6 +297,63 @@ try {
       await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
     }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "library") {
+    click(button("Effekte & Vorlagen"));
+    await until(() => document.querySelector('.effect-library-search input'));
+    const search = document.querySelector('.effect-library-search input');
+    const baseline = await engineCall("l8.snapshot");
+    await record("library favorites, empty search and category filtering do not mutate the project", async () => {
+      input(search, "Gaussian Blur"); await nextUiCheck(); click(button("Gaussian Blur merken"));
+      click(button("Favoriten")); await nextUiCheck(); assert(button("Gaussian Blur"), "Favorite missing");
+      click(button("Gaussian Blur aus Favoriten entfernen"));
+      await until(() => document.querySelector('.effect-library').textContent.includes("Noch keine passenden Favoriten."));
+      click(button("Alle anzeigen")); await nextUiCheck();
+      input(search, "not-a-real-effect-qa"); await nextUiCheck();
+      assert(document.querySelector('.effect-library').textContent.includes("Keine passenden Effekte"), "No empty search state");
+      click(button("Alle anzeigen")); await nextUiCheck();
+      click(document.querySelector('.effect-library [aria-label="Kategorie"]'));
+      await until(() => document.querySelector('[role="option"]'));
+      const category = [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent !== "Alle Kategorien");
+      const categoryName = category.textContent; click(category);
+      await until(() => !document.querySelector('[role="listbox"]'));
+      assert([...document.querySelectorAll('.effect-library-entry small')].every((item) => item.textContent === categoryName), "Wrong category entry");
+      assert(JSON.stringify((await engineCall("l8.snapshot")).comp) === JSON.stringify(baseline.comp), "Browsing changed project");
+      click(button("Animationen")); await nextUiCheck();
+    });
+    const presets = await engineCall("anim.builtinPresets");
+    for (const preset of presets) {
+      await record(`builtin preset ${preset.id}: apply, rendered frame and atomic undo`, async () => {
+        input(search, preset.id); await nextUiCheck();
+        click(button(preset.name)); await nextUiCheck();
+        click(button("Vorlage anwenden")); await ready();
+        assert(!document.querySelector('.effect-library-error'), "Preset application failed: " + document.querySelector('.effect-library-error')?.textContent);
+        const applied = await engineCall("l8.snapshot");
+        assert(JSON.stringify(applied.layer.properties) !== JSON.stringify(baseline.layer.properties), "Preset made no property changes");
+        const frame = await engineCall("l8.frame", { time: 2, maxSide: 160 });
+        const image = new Image(); image.src = frame.src; await image.decode();
+        assert(image.naturalWidth > 0 && image.naturalHeight > 0, "Preset frame did not decode");
+        click(button("Rückgängig")); await ready();
+        assert(JSON.stringify((await engineCall("l8.snapshot")).layer.properties) === JSON.stringify(baseline.layer.properties), "Preset undo did not restore properties");
+      });
+    }
+    await record("library A/B/A layer navigation does not revive old application feedback", async () => {
+      assert(document.querySelector('.effect-library [role="status"]'), "No original feedback to test");
+      const layer = (name) => [...document.querySelectorAll('.layer-name')].find((item) => item.textContent.trim() === name);
+      click(layer("Second")); await ready(); click(layer("Title")); await ready();
+      assert(!document.querySelector('.effect-library [role="status"]'), "Old feedback reappeared after returning");
+    });
+    await record("library blocks preset application to a locked layer", async () => {
+      click(button("Sperren: Title")); await ready();
+      const control = [...document.querySelectorAll('.effect-library button')].find((item) => item.textContent.includes("Vorlage anwenden"));
+      assert(control?.disabled, "Locked layer can be edited");
+      control.click(); await nextUiCheck();
+      assert(JSON.stringify((await engineCall("l8.snapshot")).layer.properties) === JSON.stringify(baseline.layer.properties), "Locked preset mutated layer");
+      click(button("Sperren: Title")); await ready();
+    });
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { libraryReady: true, presets: presets.length, checks: results } });
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "files") {
