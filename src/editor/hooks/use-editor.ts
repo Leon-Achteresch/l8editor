@@ -99,7 +99,7 @@ export function useEditor() {
       applyState(update.state, update.pixels);
       if (projectReplaced) { currentProjectGeneration.current += 1; setProjectGeneration(currentProjectGeneration.current); }
       if (!preservePreview && !command.startsWith("time.")) setPreviewRevision((revision) => revision + 1);
-      return !update.state.error;
+      return !update.state.error && !update.state.cancelled;
     } catch (cause) {
       frameCurrent.current = false;
       setError(cause instanceof Error ? cause.message : String(cause));

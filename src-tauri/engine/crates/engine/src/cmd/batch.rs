@@ -74,6 +74,7 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
     let mut results: Vec<Value> = Vec::with_capacity(steps.len());
     for (i, step) in steps.iter().enumerate() {
         let run = |s: &mut Session, results: &[Value]| -> Result<Value> {
+            if s.tracking_cancelled() { return Err(EngineError::Cancelled); }
             let id = step
                 .get("command")
                 .or_else(|| step.get("id"))
@@ -83,7 +84,9 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
                 return Err(bad("engine.batch", format!("`{id}` can't run inside a batch")));
             }
             let params = substitute(step.get("params").unwrap_or(&json!({})), results)?;
-            s.execute_checked(id, params)
+            let result = s.execute_checked(id, params)?;
+            if s.tracking_cancelled() { return Err(EngineError::Cancelled); }
+            Ok(result)
         };
         match run(s, &results) {
             Ok(r) => results.push(r),
@@ -111,7 +114,7 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
                     fold(s, &project, &history, &label);
                     format!("; steps 1–{i} were applied")
                 };
-                return Err(EngineError::Other(format!("step {} ({id}): {e}{note}", i + 1)));
+                return Err(if matches!(e, EngineError::Cancelled) { EngineError::Cancelled } else { EngineError::Other(format!("step {} ({id}): {e}{note}", i + 1)) });
             }
         }
     }

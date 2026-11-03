@@ -141,6 +141,8 @@ pub struct Session {
     pub render_job: Option<render_queue::RenderJob>,
     /// The running (or finished, not yet polled) track analysis.
     pub track_job: Option<tracking::TrackJob>,
+    /// Request-scoped interruption of a blocking tracking batch by its native host.
+    pub tracking_abort: Option<Arc<std::sync::atomic::AtomicBool>>,
     /// The running (or finished, not yet polled) mask track.
     pub mask_job: Option<mask_track::MaskTrackJob>,
     /// The running (or finished, not yet polled) Warp Stabilizer analysis.
@@ -304,6 +306,7 @@ impl Default for Session {
             storage_quota: None,
             render_job: None,
             track_job: None,
+            tracking_abort: None,
             mask_job: None,
             warp_job: None,
             warp_pending: vec![],

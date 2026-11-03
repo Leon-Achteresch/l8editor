@@ -152,6 +152,7 @@ pub struct FrameResult {
 #[derive(Default)]
 pub struct TrackShared {
     pub cancel: AtomicBool,
+    pub external_abort: Option<Arc<AtomicBool>>,
     pub state: Mutex<TrackProgress>,
     pub frames: Mutex<Vec<FrameResult>>,
 }
@@ -230,6 +231,10 @@ pub(crate) fn source_frame(
 }
 
 pub(crate) async fn run_work(w: Work, shared: &TrackShared) {
+    if shared.external_abort.as_ref().is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+        let mut state = lock(&shared.state); state.cancelled = true; state.finished = true;
+        return;
+    }
     let t0 = web_time::Instant::now();
     // A browser job worker's GPU (deferred readbacks): frames render in passes.
     let accel = crate::offload::job_accel();
@@ -271,7 +276,7 @@ pub(crate) async fn run_work(w: Work, shared: &TrackShared) {
     });
     let mut next = if w.times.len() > 1 { frame_at(w.times[1]).await } else { None };
     for k in 1..w.times.len() {
-        if shared.cancel.load(Ordering::Relaxed) {
+        if shared.cancel.load(Ordering::Relaxed) || shared.external_abort.as_ref().is_some_and(|flag| flag.load(Ordering::Relaxed)) {
             lock(&shared.state).cancelled = true;
             break;
         }
@@ -332,6 +337,10 @@ fn write_frames(p: &mut Project, job: &TrackJob, frames: &[FrameResult]) {
 }
 
 impl Session {
+    pub fn tracking_cancelled(&self) -> bool {
+        self.tracking_abort.as_ref().is_some_and(|flag| flag.load(Ordering::Relaxed))
+    }
+
     /// Whether a track analysis is running.
     pub fn is_tracking(&self) -> bool {
         self.track_job.as_ref().is_some_and(|j| !j.is_finished()) || self.offloaded(crate::offload::JobKind::Track).is_some()
@@ -370,7 +379,7 @@ impl Session {
         let wait = wait || cfg!(target_arch = "wasm32");
         let levels = self.prefs.general.undo_levels as usize;
         self.history.record("Analyze Track", self.project.clone(), levels);
-        let shared = Arc::new(TrackShared::default());
+        let shared = Arc::new(TrackShared { external_abort: self.tracking_abort.clone(), ..TrackShared::default() });
         let (comp, layer) = (work.comp, work.layer);
         let thread = if wait {
             crate::offload::run_or_queue({
@@ -387,6 +396,7 @@ impl Session {
                     .map_err(|e| e.to_string())?,
             )
         };
+        if wait && self.tracking_cancelled() { return Ok(()); }
         self.track_job = Some(TrackJob { shared, thread, comp, layer, tracker, direction });
         self.poll_track();
         Ok(())

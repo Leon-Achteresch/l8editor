@@ -13,6 +13,7 @@ export const editorStateSchema = z.object({
     revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(), reused: z.boolean().default(false) }).optional(),
   error: z.string().optional(),
   commandSucceeded: z.boolean().optional(),
+  cancelled: z.boolean().optional(),
 });
 
 // Only these commands are known to leave rendered pixels unchanged.

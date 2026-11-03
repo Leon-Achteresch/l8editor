@@ -42,6 +42,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             greet,
             l8engine::l8engine_call,
+            l8engine::l8engine_cancel_tracking,
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,
             preview::l8engine_preview,

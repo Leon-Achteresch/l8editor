@@ -342,3 +342,11 @@ it("keeps the native command receiver registered while another edit is pending",
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
   expect(invoke.mock.calls.map(([, payload]) => payload.params.command)).toEqual(["prop.set", "edit.undo"]);
 });
+
+it("settles a cancelled native batch without an error or a successful result",async()=>{
+  mockEditor();const {result}=renderHook(useEditor);await waitFor(()=>expect(result.current.frame).not.toBeNull());
+  const snapshot=result.current.snapshot;
+  invoke.mockResolvedValueOnce({snapshot,commands:[],commandSucceeded:false,cancelled:true});
+  await act(async()=>{expect(await result.current.execute("engine.batch",{steps:[]})).toBe(false);});
+  expect(result.current.error).toBeNull();expect(result.current.busy).toBe(false);expect(result.current.snapshot).toEqual(snapshot);
+});

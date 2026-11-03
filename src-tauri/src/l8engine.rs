@@ -2,6 +2,11 @@
 use l8engine_automation::{Backend, base64};
 use serde_json::{Value, json};
 use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, atomic::AtomicBool};
+
+#[path = "tracking_requests.rs"]
+mod tracking_requests;
+use tracking_requests::{TrackingRequest, TrackingRequests};
 
 pub(crate) enum Request {
     Scrub {
@@ -14,6 +19,7 @@ pub(crate) enum Request {
         params: Value,
         reply: Sender<Result<Value, String>>,
         frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>,
+        tracking_abort: Option<Arc<AtomicBool>>,
     },
     Preview {
         request: crate::preview::PreviewRequest,
@@ -21,8 +27,10 @@ pub(crate) enum Request {
     },
 }
 
+#[derive(Clone)]
 pub struct Engine {
     sender: Sender<Request>,
+    tracking_requests: TrackingRequests,
 }
 
 impl Engine {
@@ -45,7 +53,12 @@ impl Engine {
                             .and_then(|session| crate::preview::PreviewSource::capture(session, &request));
                         let _ = reply.send(source);
                     }
-                    Request::Call { command, params, reply, frame } => {
+                    Request::Call { command, mut params, reply, frame, tracking_abort } => {
+                        if tracking_abort.is_some() {
+                            let arguments = if command == "l8.editorUpdate" { params.get_mut("params") } else { Some(&mut params) };
+                            if let Some(arguments) = arguments.and_then(Value::as_object_mut) { arguments.remove("cancellationId"); }
+                        }
+                        if let Some(session) = backend.session() { session.tracking_abort = tracking_abort; }
                         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                             let known_revision = params.get("commandsRevision").and_then(Value::as_u64);
                             let result = match (command.as_str(), frame) {
@@ -58,19 +71,22 @@ impl Engine {
                                 response
                             })
                         })).unwrap_or_else(|_| Err("L8 Engine hat den Auftrag abgebrochen. Projekt bitte speichern und erneut öffnen.".into()));
+                        if let Some(session) = backend.session() { session.tracking_abort = None; }
                         let _ = reply.send(result);
                     }
                 }
             }
         }).map_err(|e| format!("Engine konnte nicht gestartet werden: {e}"))?;
-        Ok(Self { sender })
+        Ok(Self { sender, tracking_requests: TrackingRequests::default() })
     }
 
+    #[cfg(test)]
     fn call(&self, command: String, params: Value) -> Result<Value, String> {
-        self.call_with_frame(command, params, None)
+        let tracking = self.tracking_requests.prepare(&command, &params)?;
+        self.call_prepared(command, params, None, tracking)
     }
 
-    fn call_with_frame(&self, command: String, params: Value, frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>) -> Result<Value, String> {
+    fn call_prepared(&self, command: String, params: Value, frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>, tracking: Option<TrackingRequest>) -> Result<Value, String> {
         let (reply, receiver) = mpsc::channel();
         self.sender
             .send(Request::Call {
@@ -78,6 +94,7 @@ impl Engine {
                 params,
                 reply,
                 frame,
+                tracking_abort: tracking.as_ref().map(|request| request.flag.clone()),
             })
             .map_err(|_| "Engine ist nicht verfügbar".to_string())?;
         receiver
@@ -178,8 +195,9 @@ pub async fn l8engine_call(
     command: String,
     params: Value,
 ) -> Result<Value, String> {
-    let sender = engine.sender.clone();
-    tauri::async_runtime::spawn_blocking(move || Engine { sender }.call(command, params))
+    let tracking = engine.tracking_requests.prepare(&command, &params)?;
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.call_prepared(command, params, None, tracking))
         .await
         .map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
 }
@@ -190,9 +208,15 @@ pub async fn l8engine_editor_update(
     params: Value,
     on_frame: tauri::ipc::Channel<tauri::ipc::Response>,
 ) -> Result<Value, String> {
-    let sender = engine.sender.clone();
-    tauri::async_runtime::spawn_blocking(move || Engine { sender }.call_with_frame("l8.editorUpdate".into(), params, Some(on_frame)))
+    let tracking = engine.tracking_requests.prepare("l8.editorUpdate", &params)?;
+    let engine = engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || engine.call_prepared("l8.editorUpdate".into(), params, Some(on_frame), tracking))
         .await.map_err(|error| format!("Engine-Auftrag fehlgeschlagen: {error}"))?
+}
+
+#[tauri::command]
+pub fn l8engine_cancel_tracking(engine: tauri::State<'_, Engine>, id: String) -> bool {
+    engine.tracking_requests.cancel(&id)
 }
 
 /// Render only pixels, preserving editor time, history and command availability.
@@ -482,5 +506,30 @@ mod tests {
         assert!(engine.call("not.a.command".into(), json!({})).is_err());
         assert!(engine.call("l8.frame".into(), json!({"time":-1})).is_err());
         assert!(call("project.summary", json!({})).is_object());
+    }
+}
+
+#[cfg(test)]
+mod tracking_cancellation_tests {
+    use super::*;
+    #[test]
+    fn a_registered_cancel_rolls_back_before_execution_and_late_signals_are_ignored() {
+        let engine=Engine::start().unwrap();
+        engine.call("comp.new".into(),json!({"width":64,"height":36})).unwrap();
+        let target=engine.call("layer.newText".into(),json!({"text":"Before"})).unwrap()["layer"].clone();
+        let before=engine.call("l8.snapshot".into(),json!({})).unwrap();
+        let params=json!({"command":"engine.batch","params":{"cancellationId":"owned-request","steps":[
+            {"command":"layer.rename","params":{"layer":target,"name":"Unwanted"}},
+            {"command":"track.analyze","params":{"wait":true}}
+        ]},"render":false,"bindings":false});
+        let request=engine.tracking_requests.prepare("l8.editorUpdate",&params).unwrap();
+        assert!(!engine.tracking_requests.cancel("foreign-request"));
+        assert!(engine.tracking_requests.cancel("owned-request"));
+        let response=engine.call_prepared("l8.editorUpdate".into(),params,None,request).unwrap();
+        assert_eq!(response["cancelled"],true);assert_eq!(response["commandSucceeded"],false);assert!(response.get("error").is_none());
+        assert_eq!(response["snapshot"],before);
+        assert!(!engine.tracking_requests.cancel("owned-request"));
+        engine.call("layer.rename".into(),json!({"layer":target,"name":"After"})).unwrap();
+        assert_eq!(engine.call("l8.snapshot".into(),json!({})).unwrap()["comp"]["layers"][0]["name"],"After");
     }
 }

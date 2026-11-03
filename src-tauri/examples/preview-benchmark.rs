@@ -109,6 +109,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             desktop::desktop_info,
             l8engine::l8engine_call,
+            l8engine::l8engine_cancel_tracking,
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,
             preview::l8engine_preview,

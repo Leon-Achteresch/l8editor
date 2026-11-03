@@ -70,17 +70,20 @@ fn update_frame(
     let bindings = params["bindings"]
         .as_bool()
         .ok_or("Ungültige Shortcut-Abfrage")?;
+    let mut cancelled = false;
     let error = match backend.exec(command, arguments.clone()) {
         Ok(response) if matches!(command, "file.import" | "file.importMultiple") => {
             import_error(&response)
         }
         Ok(_) => None,
+        Err(l8engine_automation::Error::Engine(l8engine_engine::EngineError::Cancelled)) => { cancelled = true; None },
         Err(error) => Some(error.to_string()),
     };
     // Even a failed command may have changed state. Return its original error
     // alongside the current snapshot instead of leaving the frontend stale.
     let mut result = read(backend, json!({"bindings": bindings}))?;
-    result["commandSucceeded"] = json!(error.is_none());
+    result["commandSucceeded"] = json!(error.is_none() && !cancelled);
+    if cancelled { result["cancelled"] = json!(true); }
     if let Some(error) = &error {
         result["error"] = json!(error);
     }

@@ -1,5 +1,7 @@
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
+    #[error("operation cancelled")]
+    Cancelled,
     #[error("unknown command `{0}`")]
     UnknownCommand(String),
     #[error("command `{0}` is not available right now: {1}")]

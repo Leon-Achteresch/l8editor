@@ -17,6 +17,11 @@ export interface TrackingContext {
   key: string;
 }
 
+export interface TrackingRun {
+  id: string;
+  cancellation: Promise<boolean> | null;
+}
+
 export interface CanvasTrackingOptions {
   comp: NonNullable<Snapshot["comp"]>;
   layers: ViewerLayer[];
@@ -34,6 +39,7 @@ export interface CanvasTrackingPanelProps {
   end: number;
   busy: boolean;
   error?: string | null;
+  cancelling?: boolean;
   onTrack: (featureSize: number) => Promise<boolean>;
   onCancel: () => void;
 }
