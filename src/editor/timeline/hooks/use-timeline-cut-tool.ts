@@ -10,6 +10,9 @@ export function useTimelineCutTool({ comp, busy, execute, time, view }: Timeline
   const [pendingCut, setPendingCut] = useState<TimelineCutPosition | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cutting = useRef(false);
+  const source = useRef({ comp: comp?.id });
+  if (source.current.comp !== comp?.id) source.current = { comp: comp?.id };
+  const feedbackSource = useRef(source.current);
   const visible = useEditorVisible();
   const available = Boolean(comp) && view !== "render";
   const cutMode = available && activeComp === comp?.id;
@@ -27,15 +30,18 @@ export function useTimelineCutTool({ comp, busy, execute, time, view }: Timeline
   const onCut = async (id: number, at: number) => {
     const layer = comp?.layers.find((item) => item.id === id);
     if (!comp || !cutMode || busy || cutting.current || !layer || layer.switches?.locked || !Number.isFinite(at) || at <= layer.in || at >= layer.out) return;
+    const requestSource = source.current;
+    feedbackSource.current = requestSource;
     cutting.current = true;
     setPendingCut({ layer: id, time: at });
     setError(null);
     try {
       const success = await execute("engine.batch", timelineCutBatch(comp, id, at, time));
-      if (!success) setError("Schnitt fehlgeschlagen. Erneut versuchen.");
+      if (!success && source.current === requestSource) setError("Schnitt fehlgeschlagen. Erneut versuchen.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Schnitt fehlgeschlagen. Erneut versuchen.");
+      if (source.current === requestSource) setError(cause instanceof Error ? cause.message : "Schnitt fehlgeschlagen. Erneut versuchen.");
     } finally { cutting.current = false; setPendingCut(null); }
   };
-  return { cutMode, pendingCut, error, activate, select, onCut: (id: number, at: number) => { void onCut(id, at); } };
+  const currentFeedback = source.current === feedbackSource.current;
+  return { cutMode, pendingCut: currentFeedback ? pendingCut : null, error: currentFeedback ? error : null, activate, select, onCut: (id: number, at: number) => { void onCut(id, at); } };
 }

@@ -111,3 +111,20 @@ it("gives immediate feedback before the engine finishes and clears it on failure
   press("Escape");
   expect(result.current.error).toBeNull();
 });
+
+it("does not show a delayed cut failure in another composition", async () => {
+  const props = options();
+  let finish: (success: boolean) => void = () => {};
+  props.execute = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+  const { result, rerender } = renderHook((p) => useTool(p), { initialProps: props });
+  press("c");
+  act(() => result.current.onCut(7, 2));
+  rerender({ ...props, comp: props.comp ? { ...props.comp, id: 2 } : null });
+  press("c");
+  expect(result.current.pendingCut).toBeNull();
+  rerender(props);
+  press("c");
+  await act(async () => { finish(false); });
+  expect(result.current.error).toBeNull();
+  expect(result.current.pendingCut).toBeNull();
+});
