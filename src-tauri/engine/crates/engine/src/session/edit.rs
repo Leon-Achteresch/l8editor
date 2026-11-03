@@ -185,6 +185,13 @@ impl Session {
     /// nothing, when there is nothing to redo.
     pub fn redo(&mut self) -> bool {
         let Some((label, p)) = self.history.redo.pop() else { return false };
+        // Redo of creating one composition should show its restored result. Ordinary edits
+        // preserve navigation; a batch restoring several compositions has no unambiguous target.
+        let restored_comp = {
+            let mut added = p.comps().filter(|(id, _)| self.project.comp(**id).is_none()).map(|(id, _)| *id);
+            let first = added.next();
+            if added.next().is_none() { first } else { None }
+        };
         let edited = commands::text_edit::active_editor_snapshot(self);
         let probe = commands::kept_crypto_probe(self);
         let cur = std::mem::replace(&mut self.project, p);
@@ -193,6 +200,7 @@ impl Session {
         self.sanitize_after_replacement(edited.as_ref());
         self.bump();
         commands::keep_crypto_probe(self, probe, &cur);
+        if let Some(id) = restored_comp { self.open_comp(id); }
         self.history.undo.push((label, cur));
         true
     }

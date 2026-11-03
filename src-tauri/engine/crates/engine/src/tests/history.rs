@@ -237,3 +237,56 @@ fn evicted_branch_parent_does_not_discard_other_reachable_branches() {
     assert_eq!(history.branch_states(), 1);
     assert_eq!(history.tree(&current).len(), 2);
 }
+
+
+#[test]
+fn redo_opens_the_single_composition_it_recreates() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name":"Original"})).unwrap();
+    let original = s.active_comp_id().unwrap();
+    s.execute("engine.batch", json!({"label":"Generated composition", "steps":[
+        {"command":"comp.new","params":{"name":"Generated"}},
+        {"command":"layer.newText","params":{"text":"Visible again"}}
+    ]})).unwrap();
+    let generated = s.active_comp_id().unwrap();
+    assert_ne!(generated, original);
+    assert!(s.undo());
+    assert_eq!(s.active_comp_id(), Some(original));
+    assert!(s.project.comp(generated).is_none());
+    assert!(s.redo());
+    assert_eq!(s.active_comp_id(), Some(generated));
+    assert_eq!(s.active_comp().unwrap().layers[0].name, "Visible again");
+    assert!(s.undo());
+    assert_eq!(s.active_comp_id(), Some(original));
+}
+
+#[test]
+fn redo_of_an_ordinary_edit_keeps_current_composition_navigation() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name":"First"})).unwrap();
+    let first = s.active_comp_id().unwrap();
+    s.execute("comp.new", json!({"name":"Second"})).unwrap();
+    let second = s.active_comp_id().unwrap();
+    s.execute("comp.open", json!({"comp":first.0})).unwrap();
+    solid(&mut s, "Restored layer");
+    assert!(s.undo());
+    s.execute("comp.open", json!({"comp":second.0})).unwrap();
+    assert!(s.redo());
+    assert_eq!(s.active_comp_id(), Some(second));
+    assert_eq!(s.project.comp(first).unwrap().layers[0].name, "Restored layer");
+}
+
+#[test]
+fn redo_of_multiple_recreated_compositions_does_not_guess_an_active_one() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name":"Original"})).unwrap();
+    let original = s.active_comp_id().unwrap();
+    s.execute("engine.batch", json!({"steps":[
+        {"command":"comp.new","params":{"name":"Generated A"}},
+        {"command":"comp.new","params":{"name":"Generated B"}}
+    ]})).unwrap();
+    assert!(s.undo());
+    assert!(s.redo());
+    assert_eq!(s.active_comp_id(), Some(original));
+    assert_eq!(s.project.comps().count(), 3);
+}
