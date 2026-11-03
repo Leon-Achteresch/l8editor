@@ -100,7 +100,7 @@ it("keeps select menus and focused timeline sliders isolated from editor shortcu
 it("opens composition setup from the engine shortcut without creating it immediately", () => {
   const props = options();
   props.commands.push({ id: "comp.new", label: "New composition", enabled: true, params: "{name,width,height}", why: null });
-  props.bindings = [{ key: "new", command: "comp.new", label: "Neue Komposition", scope: "Composition", keys: ["Cmd+N"] }];
+  props.bindings = [{ key: "new", command: "comp.new", label: "Neue Komposition", scope: "Application", keys: ["Cmd+N"] }];
   renderHook(() => useEditorShortcuts(props));
   fireEvent.keyDown(document, { key: "n", ctrlKey: true });
   fireEvent.keyUp(document, { key: "n", ctrlKey: true });
@@ -136,4 +136,92 @@ it("respects an explicit backspace binding instead of aliasing it to deletion", 
   fireEvent.keyDown(document, { key: "Backspace" });
   fireEvent.keyUp(document, { key: "Backspace" });
   expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+});
+
+
+it("reserves Tab for focus navigation instead of opening the mini flowchart", () => {
+  const props = options();
+  props.commands.push({ id: "comp.miniFlowchart", label: "Flowchart", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "flow", command: "comp.miniFlowchart", label: "Flowchart", scope: "Application", keys: ["Tab"] }];
+  renderHook(() => useEditorShortcuts(props));
+  expect(fireEvent.keyDown(document, { key: "Tab" })).toBe(true);
+  expect(props.execute).not.toHaveBeenCalled();
+  expect(props.onRequest).not.toHaveBeenCalled();
+});
+
+it("dispatches panel-scoped shortcuts only inside their panel", () => {
+  const props = options();
+  props.bindings = [{ ...props.bindings[1], scope: "Timeline" }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "d", ctrlKey: true });
+  expect(props.execute).not.toHaveBeenCalled();
+  const panel = document.createElement("div"); panel.className = "timeline-workspace"; panel.tabIndex = -1; document.body.append(panel); panel.focus();
+  fireEvent.keyDown(panel, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(panel, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+  panel.remove();
+});
+
+it("prevents unsupported view shortcuts from opening JSON or reloading the webview", () => {
+  const props = options();
+  props.commands.push({ id: "view.rulers", label: "Rulers", enabled: true, params: "{value?}", why: null });
+  props.bindings = [{ key: "rulers", command: "view.rulers", label: "Rulers", scope: "Application", keys: ["Cmd+R"] }];
+  renderHook(() => useEditorShortcuts(props));
+  expect(fireEvent.keyDown(document, { key: "r", ctrlKey: true })).toBe(false);
+  expect(props.onRequest).not.toHaveBeenCalled();
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("uses the focused panel binding before the application fallback for the same chord", () => {
+  const props = options();
+  props.commands.push({ id: "edit.copy", label: "Copy", enabled: true, params: "{}", why: null });
+  props.bindings = [props.bindings[1], { ...props.bindings[1], key: "timeline-copy", command: "edit.copy", scope: "Timeline" }];
+  renderHook(() => useEditorShortcuts(props));
+  const panel = document.createElement("div"); panel.className = "timeline-workspace"; panel.tabIndex = -1; document.body.append(panel); panel.focus();
+  fireEvent.keyDown(panel, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(panel, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.copy", {});
+  panel.remove();
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenLastCalledWith("edit.duplicate", {});
+});
+
+it("does not execute palette actions while hidden or busy, nor disabled composition creation", () => {
+  const props = options();
+  const create = { key: "new", command: "comp.new", label: "New", scope: "Application", keys: ["Cmd+N"] };
+  props.commands.push({ id: "comp.new", label: "New", enabled: false, params: "{}", why: null });
+  const { result, rerender } = renderHook((value) => useEditorShortcuts(value), { initialProps: props });
+  result.current(create);
+  expect(props.onRequest).not.toHaveBeenCalled();
+  rerender({ ...props, busy: true });
+  result.current(props.bindings[1]);
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("lets an explicit V binding replace the default viewer tool shortcut", () => {
+  const props = options();
+  props.bindings = [{ ...props.bindings[1], keys: ["V"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "v" });
+  fireEvent.keyUp(document, { key: "v" });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+  expect(props.onRequest).not.toHaveBeenCalled();
+});
+
+it("uses a scoped custom V inside the timeline and the default viewer V outside it", () => {
+  const props = options();
+  props.bindings = [{ ...props.bindings[1], keys: ["V"], scope: "Timeline" }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "v" });
+  fireEvent.keyUp(document, { key: "v" });
+  expect(props.onRequest).toHaveBeenCalledOnce();
+  expect(props.execute).not.toHaveBeenCalled();
+  const panel = document.createElement("div"); panel.className = "timeline-workspace"; panel.tabIndex = -1; document.body.append(panel); panel.focus();
+  fireEvent.keyDown(panel, { key: "v" });
+  fireEvent.keyUp(panel, { key: "v" });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+  expect(props.onRequest).toHaveBeenCalledOnce();
+  panel.remove();
 });
