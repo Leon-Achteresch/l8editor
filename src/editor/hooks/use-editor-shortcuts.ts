@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { startProject } from "../lib/start-project";
 import { unsupportedFrontendCommand } from "../lib/frontend-command-support";
 import type { ShortcutChord } from "../types/shortcut-chord";
 import { shortcutScopeActive, shortcutScopePriority } from "../lib/shortcut-scope";
@@ -34,6 +35,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
     if (binding.command.startsWith("editor.")) { onRequest(binding); return; }
     const command = commandIndex.get(binding.command);
     if (!command?.enabled) return;
+    if (binding.command === "file.newProject") { void startProject(execute); return; }
     if (binding.command === "anim.reveal" && (binding.params?.kind ?? "keyframes") === "keyframes") { onReveal("animated"); return; }
     if ((binding.command === "effect.apply" && binding.params?.effect !== undefined) || (binding.command === "anim.applyBuiltinPreset" && binding.params?.preset !== undefined)) { void execute(binding.command, binding.params); return; }
     if (isTauri() && isFileDialogCommand(binding.command)) { void execute(binding.command, binding.params ?? {}); return; }

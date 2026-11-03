@@ -76,8 +76,8 @@ it("reveals transform properties and updates enabled commands after selection ch
 it("toggles transform keys and follows changed shortcut presets", () => {
   const props = options();
   const { rerender } = renderHook((p) => useEditorShortcuts(p), { initialProps: props });
-  fireEvent.keyDown(document, { key: "P", altKey: true, shiftKey: true });
-  fireEvent.keyUp(document, { key: "P", altKey: true, shiftKey: true });
+  fireEvent.keyDown(document, { key: "P", code: "KeyP", altKey: true, shiftKey: true });
+  fireEvent.keyUp(document, { key: "P", code: "KeyP", altKey: true, shiftKey: true });
   expect(props.execute).toHaveBeenCalledWith("keys.toggleTransform", { prop: "position" });
   rerender({ ...props, bindings: [{ ...props.bindings[1], keys: ["F6"] }] });
   fireEvent.keyDown(document, { key: "d", ctrlKey: true });
@@ -314,4 +314,41 @@ it("opens project find from text fields while keeping modal dialogs isolated", (
   fireEvent.keyDown(field, { key: "f", ctrlKey: true }); fireEvent.keyUp(field, { key: "f", ctrlKey: true });
   expect(props.onRequest).toHaveBeenCalledTimes(1);
   dialog.remove(); field.remove();
+});
+
+it.each(["file.open", "file.import", "file.importMultiple", "file.saveCopy", "file.saveCopyAsXml"])("keeps global %s available from a field and isolated from dialogs", (command) => {
+  const props = options();
+  props.commands.push({ id: command, label: "Datei", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: command, command, label: "Datei", scope: "Application", keys: ["Cmd+O"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const field = document.createElement("input"); field.value = "Entwurf"; document.body.append(field); field.focus();
+  fireEvent.keyDown(field, { key: "o", ctrlKey: true }); fireEvent.keyUp(field, { key: "o", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith(command, {});
+  expect(field.value).toBe("Entwurf");
+  const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog);
+  fireEvent.keyDown(field, { key: "o", ctrlKey: true }); fireEvent.keyUp(field, { key: "o", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledTimes(1);
+  dialog.remove(); field.remove();
+});
+
+it("starts the same main composition from the New Project shortcut as from the menu", async () => {
+  const props = options();
+  props.commands.push({ id: "file.newProject", label: "Neues Projekt", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "file.newProject", command: "file.newProject", label: "Neues Projekt", scope: "Application", keys: ["Cmd+Alt+N"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "~", code: "KeyN", ctrlKey: true, altKey: true }); fireEvent.keyUp(document, { key: "~", code: "KeyN", ctrlKey: true, altKey: true });
+  await Promise.resolve(); await Promise.resolve();
+  expect(vi.mocked(props.execute).mock.calls).toEqual([["file.newProject", {}], ["comp.new", { name: "Hauptkomposition", width: 1920, height: 1080, frameRate: 30, duration: 5 }]]);
+});
+
+it("keeps a field and its project intact when New Project is cancelled", async () => {
+  const props = options(); vi.mocked(props.execute).mockResolvedValue(false);
+  props.commands.push({ id: "file.newProject", label: "Neues Projekt", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "file.newProject", command: "file.newProject", label: "Neues Projekt", scope: "Application", keys: ["Cmd+Alt+N"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const field = document.createElement("input"); field.value = "Entwurf"; document.body.append(field); field.focus();
+  fireEvent.keyDown(field, { key: "~", code: "KeyN", ctrlKey: true, altKey: true }); fireEvent.keyUp(field, { key: "~", code: "KeyN", ctrlKey: true, altKey: true });
+  await Promise.resolve(); await Promise.resolve();
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("file.newProject", {});
+  expect(field.value).toBe("Entwurf"); field.remove();
 });

@@ -1,3 +1,4 @@
+import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
 import { parseHotkey } from "@tanstack/react-hotkeys";
 import { z } from "zod";
 
@@ -13,13 +14,15 @@ export function toReactHotkey(shortcut: string) {
   let key = parts.at(-1) ?? "";
   const numKeys: Record<string, string> = { "Num*": "NumpadMultiply", "Num+": "NumpadAdd", "Num-": "NumpadSubtract", "Num/": "NumpadDivide", "Num.": "NumpadDecimal", "NumEnter": "NumpadEnter" };
   key = numKeys[key] ?? key.replace(/^Num(\d)$/, "Numpad$1");
+  // Option changes event.key on macOS (for example N becomes ~).
+  if (!physical && parts.includes("Alt") && /^[A-Za-z]$/.test(key)) key = `Key${key.toUpperCase()}`;
   parts[parts.length - 1] = key;
-  if (physical || key.startsWith("Numpad")) parts[parts.length - 1] = `[${key}]`;
+  if (physical || key.startsWith("Numpad") || /^Key[A-Z]$/.test(key)) parts[parts.length - 1] = `[${key}]`;
   return parseHotkey(parts.join("+"));
 }
 
 export function acceptsShortcutInInput(command?: string) {
-  return command === "file.save" || command === "file.saveAs" || command === "app.find";
+  return command !== undefined && (isFileDialogCommand(command) || command === "file.newProject" || command === "app.find");
 }
 
 export function editorOwnsKeyboard(command?: string) {
