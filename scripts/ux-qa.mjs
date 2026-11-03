@@ -11,11 +11,15 @@ import { engineCall } from "../src/editor/lib/engine";
 import "../src/App.css";
 
 const results = [];
+let originalPreview = null;
+async function restorePreview() {
+  if (originalPreview) await engineCall("playback.settings.set", { shortcut: "spacebar", resolution: originalPreview.resolution, customResolution: originalPreview.customResolution });
+}
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 async function until(check) {
   const start = performance.now();
   while (!check()) {
-    if (performance.now() - start > 20000) throw new Error("UX verification timed out");
+    if (performance.now() - start > 20000) throw new Error(`UX verification timed out: ${String(check)}`);
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
 }
@@ -49,6 +53,7 @@ try {
   await engineCall("file.newProject");
   await engineCall("comp.new", { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
+  originalPreview = await engineCall("playback.settings.get", { shortcut: "spacebar" });
   createRoot(document.getElementById("root")).render(createElement(MotionProvider, null,
     createElement(AppProviders, { queryClient: new QueryClient() }, createElement(AppShell, null, createElement(Editor)))));
   await until(() => document.querySelector('.layer-name'));
@@ -62,15 +67,39 @@ try {
     click([...document.querySelectorAll('[role="option"]')].find((option) => option.textContent === "Benutzerdefiniert"));
     await until(() => document.querySelector('[aria-label="Benutzerdefinierte Vorschauskalierung"]')?.disabled === false);
     await ready();
-    click(document.querySelector('[aria-label="Benutzerdefinierte Vorschauskalierung"]'));
-    await until(() => [...document.querySelectorAll('[role="option"]')].some((option) => option.textContent === "1:40"));
-    click([...document.querySelectorAll('[role="option"]')].find((option) => option.textContent === "1:40"));
+    const scale = document.querySelector('[aria-label="Benutzerdefinierte Vorschauskalierung"]');
+    const targetFactor = scale.textContent.trim() === "1:40" ? 1 : 40;
+    click(scale);
+    await until(() => [...document.querySelectorAll('[role="option"]')].some((option) => option.textContent === `1:${targetFactor}`));
+    click([...document.querySelectorAll('[role="option"]')].find((option) => option.textContent === `1:${targetFactor}`));
     await ready();
     const settings = await engineCall("playback.settings.get", { shortcut: "spacebar" });
-    assert(settings.customResolution === 40, "Custom factor not saved");
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    assert(settings.customResolution === targetFactor, "Custom factor not saved");
+    await until(() => !document.querySelector('[role="listbox"]'));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await until(() => !document.querySelector('[role="dialog"][aria-label="Vorschauoptionen"]'));
     assert(!document.querySelector('.project-workspace [role="tab"]'), "Duplicate project action tabs");
+  });
+  await record("composition validates dimensions and preserves its name field across save and undo", async () => {
+    const name = document.querySelector('.composition-settings-form input[aria-label="Kompositionsname"]');
+    const width = document.querySelector('.composition-settings-form input[aria-label="Kompositionsbreite"]');
+    assert(name && width, "Composition settings missing");
+    input(width, "3");
+    await Promise.resolve();
+    width.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await until(() => document.querySelector('.composition-settings-form [role="alert"]'));
+    assert((await engineCall("l8.snapshot")).comp.width === 640, "Invalid width reached engine");
+    input(width, "640");
+    input(name, "Grenzfall · 空");
+    await Promise.resolve();
+    name.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await ready();
+    assert((await engineCall("l8.snapshot")).comp.name === "Grenzfall · 空", "Name did not save");
+    assert(document.querySelector('.composition-settings-form input[aria-label="Kompositionsname"]') === name, "Composition input remounted");
+    click(button("Rückgängig"));
+    await ready();
+    assert(name.value === "UX verification", "Undo did not restore composition name");
   });
   await record("inspector input survives edit and seek", async () => {
     click(document.querySelector('.layer-name'));
@@ -121,6 +150,7 @@ try {
     assert(document.querySelector(".editor-workspace") === workspace, "Workspace remounted during history navigation");
   });
   if (new URLSearchParams(location.search).has("hold")) {
+    await restorePreview();
     await invoke("benchmark_progress", { result: { suite: "ux", readyForScreenshot: true } });
     await new Promise(() => {});
   }
@@ -138,8 +168,10 @@ try {
     assert(document.querySelector('.project-workspace') === project, "Project workspace disappeared or remounted");
     assert(!document.querySelector('.composition-welcome'), "Unexpected welcome screen");
   });
+  await restorePreview();
   await invoke("benchmark_result", { result: { suite: "ux", passed: true, checks: results } });
 } catch (error) {
+  try { await restorePreview(); } catch (restoreError) { error = new Error(`${error}; restoring preview settings failed: ${restoreError}`); }
   await invoke("benchmark_progress", { result: { suite: "ux", passed: false, checks: results, error: String(error), screen: document.body.innerText.slice(0, 1000) } });
   if (new URLSearchParams(location.search).has("debug")) await new Promise(() => {});
   await invoke("benchmark_result", { result: { suite: "ux", passed: false, checks: results, error: String(error) } });

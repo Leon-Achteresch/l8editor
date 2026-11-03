@@ -80,13 +80,13 @@ Quellbereiche: `composition`.
 |---|---|---|---|
 | F032 | Anlegen | offen | — |
 | F033 | Formatpresets | offen | — |
-| F034 | Breite/Höhe | offen | — |
+| F034 | Breite/Höhe | Teilprüfung: Test + Nativ | 3 px abgelehnt; bisherige Engine-Breite bleibt erhalten |
 | F035 | Framerate inkl. NTSC | offen | — |
 | F036 | Dauer | offen | — |
-| F037 | Name | offen | — |
+| F037 | Name | Teilprüfung: Test + Nativ | Runde 2: Unicode-Name speichern und Undo; Feld bleibt gemountet |
 | F038 | Ungültige/leere Zahlen | offen | — |
 | F039 | Dauer unter einem Frame | offen | — |
-| F040 | Übernehmen | offen | — |
+| F040 | Übernehmen | Teilprüfung: Test + Nativ | Runde 2: mehrfacher Submit gesperrt; fremde verspätete Antwort ignoriert |
 | F041 | Abbrechen | offen | — |
 | F042 | Wechsel A/B/A | offen | — |
 | F043 | Letzte Komposition schließen | Nativ | ux-qa: Projektpanel bleibt gemountet |
@@ -115,14 +115,14 @@ Quellbereiche: `shortcuts,command`.
 |---|---|---|---|
 | F053 | Befehlssuche | offen | — |
 | F054 | Suche ohne Treffer | offen | — |
-| F055 | Deaktivierter Befehl | offen | — |
+| F055 | Deaktivierter Befehl | Teilprüfung: Test | Runde 2: Palette respektiert Busy und deaktiviertes comp.new |
 | F056 | Unbekannter Befehl | offen | — |
 | F057 | Tab-Fokus | offen | — |
 | F058 | Escape | offen | — |
 | F059 | Fokus in Eingabefeld | offen | — |
 | F060 | Fokus in Popup | offen | — |
-| F061 | Panelscope | offen | — |
-| F062 | Doppelte Tastenkürzel | offen | — |
+| F061 | Panelscope | Test | Runde 2: Fokus im/außerhalb Panel; Standard-Fallback bleibt verfügbar |
+| F062 | Doppelte Tastenkürzel | Test | Runde 2: Panel/globaler Fallback und explizites V ohne Doppelaktion |
 | F063 | Schnelle Tastaturwiederholung | offen | — |
 | F064 | Cmd/Strg+F | offen | — |
 
@@ -500,3 +500,36 @@ Build: `bun run build` erfolgreich; Warnung zum großen Hauptbundle bleibt als P
 - Solo-Commits: `9e0b658` Inventar, `19ae937` erste Korrekturen, `da08e20` Nachweise.
 
 **Weiter offen:** vollständige manuelle und native Einzelprüfung der übrigen Features und Edge Cases, dynamische Engine-/Effektfunktionen, weitere Doppelungen, mehrere Fenstergrößen sowie echte Login-/Offline-/Windows-Bedingungen. Grüne automatisierte Tests ersetzen diese Arbeit nicht. Vorhandene noch uncommittete Änderungen aus dem vorausgehenden Umbau wurden nicht pauschal mitgesichert.
+
+## Prüfrunde 2 — Projektwechsel, Komposition und Tastatur (Solo, 3. November)
+
+### Bestätigte und korrigierte Bugs
+
+| ID | Befund | Reproduktion / Nachweis | Korrektur |
+|---|---|---|---|
+| BUG-002 | Globales Kürzel verdrängt Panelkürzel | Zwei aktivierte Befehle mit gleichem Chord, Application zuerst, Fokus Timeline: falscher Befehl. Neuer Test scheiterte vorher. | Ein Listener je normalisiertem Chord; fokussierter Panelbefehl hat Vorrang, sonst globaler Fallback. |
+| BUG-003 | Explizites Kürzel löst zusätzlich Standardwerkzeug aus | `V` auf Duplizieren legen: zusätzlich Auswahlwerkzeug ausgelöst. Neuer Test scheiterte vorher. | Engine-Belegung und Standardbelegung gemeinsam auflösen; genau eine Aktion. Panelbelegung lässt den Standard außerhalb ihres Panels zu. |
+| BUG-004 | Palette umgeht Busy-/Enabled-Prüfung | Zurückgegebene Palette-Aktion bei Busy beziehungsweise deaktiviertes `comp.new` aufrufen. Neuer Test scheiterte vorher. | Gemeinsame Dispatch-Prüfung für Sichtbarkeit, Sitzung, Busy und Befehlsverfügbarkeit. |
+| BUG-005 | Doppelte Kompositionseinstellungen | Zweimal Submit, während das erste Promise offen ist: zwei Engine-Aufrufe. Neuer Test scheiterte vorher. | Lokale Sperre bis zum Abschluss; auch programmatischer Submit bei Busy blockiert. |
+| BUG-006 | Veralteter Speicherfehler in anderer Komposition | Speichern A starten, zu B wechseln, Speichern A schlägt fehl: Fehlermeldung erscheint bei B. Neuer Test deckt den Wechsel ab. | Antwort nur für die noch aktuelle Komposition anzeigen. |
+| BUG-007 | Lesbare zuletzt verwendete Projekte verschwinden bei Schreibfehler | Storage liefert gültige Liste, `setItem` wirft QuotaExceeded: Liste blieb leer. Neuer Test scheiterte vorher. | Lesbare Daten zuerst im Zustand übernehmen, Schreibfehler separat anzeigen. |
+| BUG-008 | Storagefehler bleibt nach Wiederherstellung sichtbar | Erstes Lesen schlägt fehl, später erfolgreiches StorageEvent: alte Meldung blieb. Neuer Test scheiterte vorher. | Erfolgreiches Neuladen entfernt die veraltete Meldung. |
+
+### Zusätzliche Prüfungen
+
+- 67 Bereichstests für Übersicht, Kompositionsdialog/-validierung, Schutz ungespeicherter Projekte, Dateidialoge und Tastatur erfolgreich, anschließend zusätzliche Fallback-Abdeckung ergänzt.
+- Vorher/Nachher: Die ersten drei Tastaturregressionen, zwei Formularregressionen und zwei Storage-Regressionsfälle schlugen vor der jeweiligen Korrektur fehl. Eine isolierte Escape-Popup-Testprobe bestand bereits vorher; dafür wird kein Produktbug behauptet.
+- Der native Prüflauf wurde um ungültige Maße (3 px), Unicode-Namen, Speichern ohne Feld-Remount und Undo ergänzt.
+- Drei aufeinanderfolgende native Läufe: jeweils sieben Abläufe erfolgreich. Die Testauswahl berücksichtigt bereits gespeicherte benutzerdefinierte Vorschaufaktoren.
+- Der zwischenzeitliche Escape-Timeout war ein Automationsfehler: Das Skript wartete nicht zuverlässig auf das Dropdown-Unmount und sendete die Taste an `document`. Die Prüfung wartet jetzt auf dessen Schließen und sendet an das fokussierte Element. Die Dropdown-Schließung wurde nicht durch einen direkten Aufruf umgangen.
+- Testhygiene verbessert: Vorschauauflösung und benutzerdefinierter Faktor werden nach erfolgreichem oder fehlgeschlagenem Lauf wiederhergestellt. Der Prüflauf verwendet weiterhin ein separates Engine-Projekt.
+- Noch keine vollständige Freigabe für alle Projekt-/Kompositions-/Tastatur-Edge-Cases: Plattformvarianten, tatsächliche Betriebssystemdialoge und alle benutzerdefinierten Keymaps bleiben zusätzliche Prüfaufgaben.
+
+Abschlussnachweis für Runde 2:
+
+- Gesamtsuite: **637/637 Tests in 138 Dateien erfolgreich** (`bun run test --maxWorkers=4 --testTimeout=20000`, 24,92 s).
+- `bun run typecheck` und `bun run build` erfolgreich. Die bestehende Warnung zur Hauptbundlegröße bleibt offen.
+- Native Wiederholung: **3 × 7 Abläufe erfolgreich**. Vorschaupräferenzen werden wiederhergestellt.
+- Aktuelle Desktopaufnahme betrachtet: [Editor nach Runde 2](screenshots/round2-editor.png). Panelabstände, Ausrichtung und Überlagerungen sind im aufgenommenen Fenster unauffällig; daraus wird keine Freigabe für sämtliche Fenstergrößen abgeleitet.
+- Implementierung getrennt gesichert: `7cafdca` Tastatur, `6f75282` Kompositionseinstellungen, `b04e7b5` zuletzt verwendete Projekte.
+- Rest des Inventars bleibt offen. Nächster Schwerpunkt: Timeline-Schnitt/Trim, Keyframes und Exportabbrüche einschließlich wiederholter Bedienung und Fehlerpfaden.
