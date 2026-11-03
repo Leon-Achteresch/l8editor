@@ -1,20 +1,31 @@
 import type { EditorDraftCommitRequest } from "../types/editor-draft";
 
 export const EDITOR_DRAFT_COMMIT = "l8:commit-editor-draft";
+export const EDITOR_COMMAND_IDLE = "l8:wait-editor-idle";
+export const EDITOR_SAVED_STATE = "l8:refresh-saved-editor-state";
 
 export function isEditorDraftCommit(event: Event): event is CustomEvent<EditorDraftCommitRequest> {
   const detail: unknown = event instanceof CustomEvent ? event.detail : null;
   return typeof detail === "object" && detail !== null && "respond" in detail && typeof detail.respond === "function";
 }
 
-export async function commitActiveEditorDraft() {
-  const active = document.activeElement;
-  if (!(active instanceof HTMLElement) || !active.closest('.editor:not([inert])')) return true;
-  const form = active.closest<HTMLFormElement>("form[data-editor-draft]");
-  if (!form) return true;
+function requestCommit(target: EventTarget, event: string) {
   let result: Promise<boolean> | undefined;
-  form.dispatchEvent(new CustomEvent<EditorDraftCommitRequest>(EDITOR_DRAFT_COMMIT, {
+  target.dispatchEvent(new CustomEvent<EditorDraftCommitRequest>(event, {
     detail: { respond: (commit) => { result = commit; } },
   }));
-  return result ? await result : true;
+  return result ?? Promise.resolve(true);
+}
+
+export async function commitEditorDrafts() {
+  if (!await requestCommit(window, EDITOR_COMMAND_IDLE)) return false;
+  const forms = [...document.querySelectorAll<HTMLFormElement>('.editor form[data-editor-draft]')]
+    .filter((form) => !form.closest('[inert], [hidden]'));
+  // Capture every draft before any successful write refreshes the other forms.
+  const results = await Promise.all(forms.map((form) => requestCommit(form, EDITOR_DRAFT_COMMIT)));
+  return results.every(Boolean);
+}
+
+export function refreshSavedEditorState() {
+  return requestCommit(window, EDITOR_SAVED_STATE);
 }

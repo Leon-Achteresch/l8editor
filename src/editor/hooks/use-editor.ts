@@ -12,7 +12,7 @@ import { registerDesktopCommands } from "@/features/desktop/lib/editor-commands"
 import type { EditorFrame, EditorPixels } from "../types/frame";
 import { createEditorCommandQueue } from "../lib/editor-command-queue";
 import { updateEditor } from "../lib/editor-update";
-import { commitActiveEditorDraft } from "../lib/editor-draft-commit";
+import { commitEditorDrafts, EDITOR_COMMAND_IDLE, EDITOR_SAVED_STATE, isEditorDraftCommit } from "../lib/editor-draft-commit";
 
 const PROJECT_REPLACEMENT_COMMANDS = new Set(["file.open", "file.openDemoProject", "file.newProject", "file.revert"]);
 
@@ -80,7 +80,8 @@ export function useEditor() {
       // native work can overlap that commit. Only file dialogs need this await.
       const resolved = isTauri() && isFileDialogCommand(command) ? await resolveFileCommand(command, params, currentSnapshot.current?.project.path) : params;
       if (!resolved) return false;
-      if (isTauri() && PROJECT_REPLACEMENT_COMMANDS.has(command) && !await protectUnsavedProject("Projekt wechseln", true)) return false;
+      // The outer boundary prepared drafts; waiting for this queue entry here would deadlock.
+      if (isTauri() && PROJECT_REPLACEMENT_COMMANDS.has(command) && !await protectUnsavedProject("Projekt wechseln", true, { draftsPrepared: true })) return false;
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
       const previous = currentSnapshot.current;
       const update = await updateEditor({
@@ -112,13 +113,25 @@ export function useEditor() {
     if (isFileDialogCommand(command) || PROJECT_REPLACEMENT_COMMANDS.has(command)) {
       await queue.whenIdle();
       if (!mounted.current) return false;
-      try { if (!await commitActiveEditorDraft()) return false; }
+      try { if (!await commitEditorDrafts()) return false; }
       catch (cause) { setError(cause instanceof Error ? cause.message : "Die offene Eingabe konnte nicht übernommen werden."); return false; }
     }
     return queue(command, params);
   }, [queue]);
   useEffect(() => { void execute("project.summary"); }, [execute]);
   const connected = snapshot !== null;
+  useEffect(() => {
+    if (!connected) return;
+    const wait = (event: Event) => {
+      if (isEditorDraftCommit(event)) event.detail.respond(queue.whenIdle().then(() => mounted.current));
+    };
+    const refresh = (event: Event) => {
+      if (isEditorDraftCommit(event)) event.detail.respond(queue("project.summary"));
+    };
+    window.addEventListener(EDITOR_COMMAND_IDLE, wait);
+    window.addEventListener(EDITOR_SAVED_STATE, refresh);
+    return () => { window.removeEventListener(EDITOR_COMMAND_IDLE, wait); window.removeEventListener(EDITOR_SAVED_STATE, refresh); };
+  }, [queue, connected]);
   useEffect(() => {
     if (!connected || !visible) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });

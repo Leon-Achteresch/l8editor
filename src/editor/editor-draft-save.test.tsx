@@ -1,6 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { message } from "@tauri-apps/plugin-dialog";
+import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
+import { engineCall } from "./lib/engine";
 import { dispatchDesktopCommand } from "@/features/desktop/lib/editor-commands";
 import { useEditorShortcuts } from "./hooks/use-editor-shortcuts";
 import { TimelinePropertyRow } from "./timeline/TimelinePropertyRow";
@@ -47,7 +50,7 @@ function DraftEditor() {
   const property = editor.snapshot?.layer?.properties.children[0];
   if (!comp || !property || !("type" in property)) return null;
   const context = { comp: comp.id, layer: 2, time: 0, frameRate: comp.frameRate, duration: comp.duration, start: 0, stretch: 100, busy: editor.busy, execute: editor.execute };
-  return <div className="editor">{surface === "timeline" ? <TimelinePropertyRow property={property} context={context} depth={0} />
+  return <div className="editor"><output aria-label="Speicherstatus">{editor.snapshot?.project.dirty ? "Ungespeichert" : "Gespeichert"}</output>{surface === "both" ? <><CompositionSettingsForm comp={comp} busy={editor.busy} execute={editor.execute} /><PropertyField property={property} context={context} /></> : surface === "timeline" ? <TimelinePropertyRow property={property} context={context} depth={0} />
     : surface === "composition" ? <CompositionSettingsForm comp={comp} busy={editor.busy} execute={editor.execute} />
     : surface === "clip" ? <TimelineClipSettings clip={comp.layers[0]} tracks={[{ id: "v1", name: "Video", kind: "video", layers: [2] }]} duration={comp.duration} frameRate={comp.frameRate} busy={editor.busy}
       onChange={async (_track, start) => editor.execute("layer.setTiming", { layer: 2, in: start })} />
@@ -57,6 +60,12 @@ function DraftEditor() {
 }
 
 beforeEach(() => {
+  vi.mocked(message).mockResolvedValue("Verwerfen");
+  vi.mocked(engineCall).mockImplementation(async (command) => {
+    if (command === "project.summary") return { path, dirty };
+    if (command === "file.save") { savedOpacity = opacity; savedWidth = width; savedClipStart = clipStart; savedText = text; dirty = false; return {}; }
+    throw new Error(`Unexpected engine command: ${command}`);
+  });
   surface = "inspector"; width = 64; savedWidth = 64; clipStart = 0; savedClipStart = 0; text = "Before"; savedText = "Before";
   opacity = 100; savedOpacity = 100; rejectWrite = false; pendingWrite = null; releaseWrite = null; path = "/first.ecproj"; dirty = false;
   vi.mocked(updateEditor).mockImplementation(async (args) => {
@@ -71,6 +80,7 @@ beforeEach(() => {
     if (args.command === "comp.settings" && params && typeof params === "object" && "width" in params && typeof params.width === "number") width = params.width;
     if (args.command === "layer.setTiming" && params && typeof params === "object" && "in" in params && typeof params.in === "number") clipStart = params.in;
     if (args.command === "layer.setText" && params && typeof params === "object" && "text" in params && typeof params.text === "string") text = params.text;
+    if (["comp.settings", "layer.setTiming", "layer.setText"].includes(String(args.command))) dirty = true;
     if (["file.save", "file.saveAs"].includes(String(args.command))) { savedOpacity = opacity; savedWidth = width; savedClipStart = clipStart; savedText = text; dirty = false; }
     return { state: { snapshot: snapshot(), commands: [], ...(error ? { error } : {}) } };
   });
@@ -163,4 +173,69 @@ it.each([
   await screen.findByRole("alert");
   expect(updateEditor).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(field);
+});
+
+
+it.each([
+  ["inspector", "Opacity", "42"], ["timeline", "Opacity", "42"],
+  ["composition", "Kompositionsbreite", "128"], ["clip", "Clip-Anfang", "1"],
+  ["canvas", "Text in der Vorschau", "Schließen 🌿"],
+])("protects the focused %s draft before quitting or installing an update", async (kind, name, value) => {
+  surface = kind; render(<DraftEditor />);
+  const field = await screen.findByLabelText(name);
+  const user = userEvent.setup(); await user.clear(field); await user.type(field, value);
+  vi.mocked(message).mockResolvedValue("Speichern");
+  let allowed = false;
+  await act(async () => { allowed = await protectUnsavedProject("Update installieren"); });
+  expect(allowed).toBe(true);
+  expect(message).toHaveBeenCalledOnce();
+  expect(savedOpacity).toBe(kind === "inspector" || kind === "timeline" ? 42 : 100);
+  expect(savedWidth).toBe(kind === "composition" ? 128 : 64);
+  expect(savedClipStart).toBe(kind === "clip" ? 1 : 0);
+  expect(savedText).toBe(kind === "canvas" ? "Schließen 🌿" : "Before");
+  expect(screen.getByLabelText("Speicherstatus").textContent).toBe("Gespeichert");
+});
+
+it("blocks quitting on an invalid draft before prompting or saving", async () => {
+  const { field, user } = await setup(); await user.clear(field);
+  let allowed = true;
+  await act(async () => { allowed = await protectUnsavedProject("Beenden", true); });
+  expect(allowed).toBe(false); expect(message).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toContain("Ungültiger Wert");
+});
+
+it("waits for already running edits before deciding a project is clean enough to leave", async () => {
+  const { field, user } = await setup(); await user.clear(field); await user.type(field, "42");
+  pendingWrite = new Promise<void>((resolve) => { releaseWrite = resolve; });
+  fireEvent.submit(field.closest("form") ?? field);
+  await waitFor(() => expect(updateEditor).toHaveBeenCalledTimes(1));
+  vi.mocked(message).mockResolvedValue("Speichern");
+  let leaving: Promise<boolean> | undefined;
+  act(() => { leaving = protectUnsavedProject("Beenden", true); });
+  expect(message).not.toHaveBeenCalled();
+  await act(async () => { releaseWrite?.(); expect(await leaving).toBe(true); });
+  expect(message).toHaveBeenCalledOnce(); expect(savedOpacity).toBe(42);
+});
+
+
+it("saves all outstanding visible drafts when focus moved from composition settings to a property", async () => {
+  surface = "both"; render(<DraftEditor />);
+  const widthField = await screen.findByLabelText("Kompositionsbreite");
+  const field = screen.getByLabelText("Opacity"); const user = userEvent.setup();
+  await user.clear(widthField); await user.type(widthField, "128");
+  await user.clear(field); await user.type(field, "42");
+  act(() => { dispatchDesktopCommand("file.save"); });
+  await waitFor(() => expect(savedOpacity).toBe(42));
+  expect(savedWidth).toBe(128);
+});
+
+it("blocks Save when another visible form still contains an invalid draft", async () => {
+  surface = "both"; render(<DraftEditor />);
+  const widthField = await screen.findByLabelText("Kompositionsbreite");
+  const field = screen.getByLabelText("Opacity"); const user = userEvent.setup();
+  await user.clear(widthField); await user.clear(field); await user.type(field, "42");
+  vi.mocked(updateEditor).mockClear();
+  act(() => { dispatchDesktopCommand("file.save"); });
+  await screen.findByRole("alert");
+  expect(vi.mocked(updateEditor).mock.calls.some(([args]) => args.command === "file.save")).toBe(false);
 });

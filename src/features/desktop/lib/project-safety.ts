@@ -2,10 +2,13 @@ import { message } from "@tauri-apps/plugin-dialog";
 import { z } from "zod";
 import { engineCall } from "@/editor/lib/engine";
 import { resolveFileCommand } from "./file-dialogs";
+import { commitEditorDrafts, refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
+import type { ProjectSafetyOptions } from "../types/project-safety";
 
 const projectSafetySchema = z.object({ dirty: z.boolean(), path: z.string().nullable() });
 
-export async function protectUnsavedProject(action: string, allowDiscard = false) {
+export async function protectUnsavedProject(action: string, allowDiscard = false, options: ProjectSafetyOptions = {}) {
+  if (!options.draftsPrepared && !await commitEditorDrafts()) return false;
   const project = projectSafetySchema.parse(await engineCall("project.summary"));
   if (!project.dirty) return true;
   const choice = await message(`Das Projekt enthält ungespeicherte Änderungen. Vor „${action}“ speichern?`, {
@@ -19,5 +22,6 @@ export async function protectUnsavedProject(action: string, allowDiscard = false
   await engineCall("file.save", params);
   const saved = projectSafetySchema.parse(await engineCall("project.summary"));
   if (saved.dirty) throw new Error("Das Projekt konnte nicht vollständig gespeichert werden.");
+  if (!options.draftsPrepared) await refreshSavedEditorState();
   return true;
 }
