@@ -16,6 +16,8 @@ import { Inspector } from "./inspector";
 import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
 import { EditorLayout } from "./layout/EditorLayout";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
+import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
+import { useTimelineViewStates } from "./timeline/hooks/use-timeline-view-states";
 import { EditorToolbar } from "./editor-toolbar";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
 import { ProjectOverview } from "./overview/ProjectOverview";
@@ -74,6 +76,7 @@ export function Editor() {
     demo,
     newProject,
   } = useEditorWorkspace();
+  const timelineSession = useTimelineViewStates(snapshot, projectGeneration);
   return (
     <ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
     <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
@@ -181,22 +184,24 @@ export function Editor() {
             </aside>
           }
           timeline={
-            <TimelineWorkspace
-              view={timelineView}
-              onViewChange={setTimelineView}
-              propertyTree={snapshot?.layer?.properties}
-              propertyFilter={propertyFilter}
-              revision={previewRevision}
-              key={comp?.id ?? "empty"}
-              comp={comp ?? null}
-              time={snapshot?.project.time ?? 0}
-              selectedLayers={snapshot?.project.selectedLayers ?? []}
-              selectedKeys={snapshot?.project.selectedKeys}
-              busy={timelineBusy ?? busy}
-              scrub={scrub}
-              execute={execute}
-              clock={clock}
-            />
+            <TimelineViewContext value={timelineSession.states}>
+              <TimelineWorkspace
+                view={timelineView}
+                onViewChange={setTimelineView}
+                propertyTree={snapshot?.layer?.properties}
+                propertyFilter={propertyFilter}
+                revision={previewRevision}
+                key={`${timelineSession.generation}:${comp?.id ?? "empty"}`}
+                comp={comp ?? null}
+                time={snapshot?.project.time ?? 0}
+                selectedLayers={snapshot?.project.selectedLayers ?? []}
+                selectedKeys={snapshot?.project.selectedKeys}
+                busy={timelineBusy ?? busy}
+                scrub={scrub}
+                execute={execute}
+                clock={clock}
+              />
+            </TimelineViewContext>
           }
         />
       </m.div>}

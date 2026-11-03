@@ -3,6 +3,7 @@ import { Blend, Diamond, Search, ZoomIn, ZoomOut } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
 import { usePreviewTime } from "../playback/hooks/use-preview-time";
+import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 import { snapTimelineTime } from "./lib/timeline-scale";
 import { timelineTimecode } from "../lib/timeline-timecode";
 import { TimelineLayerRow } from "./TimelineLayerRow";
@@ -14,12 +15,12 @@ import type { LayerTimelineProps } from "./types/row";
 
 export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "" }: LayerTimelineProps) {
   const time = usePreviewTime(clock, editorTime);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useTimelineViewState(comp?.id, "layerZoom", 1);
   const [draft, setDraft] = useState<number | null>(null);
-  const [search, setSearch] = useState("");
-  const [modes, setModes] = useState(false);
-  const [hideShy, setHideShy] = useState(false);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useTimelineViewState(comp?.id, "search", "");
+  const [modes, setModes] = useTimelineViewState(comp?.id, "modes", false);
+  const [hideShy, setHideShy] = useTimelineViewState(comp?.id, "hideShy", false);
+  const [expanded, setExpanded] = useTimelineViewState(comp?.id, "expanded", {});
   const duration = Math.max(comp?.duration ?? 1, .001);
   const frameRate = comp?.frameRate ?? 30;
   const position = snapTimelineTime(draft ?? time, duration, frameRate);

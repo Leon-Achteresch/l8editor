@@ -15,11 +15,12 @@ import { useTimelineTracks } from "./hooks/use-timeline-tracks";
 import { useState } from "react";
 import type { TimelineProps } from "./types/timeline";
 import { usePreviewTime } from "./playback/hooks/use-preview-time";
+import { useTimelineViewState } from "./timeline/hooks/use-timeline-view-state";
 
 export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, scrub, cutMode, pendingCut, onCut }: TimelineProps) {
   const time = usePreviewTime(clock, editorTime);
   const { reveal } = useMotionFeedback();
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useTimelineViewState(comp?.id, "tracksZoom", 1);
   const [draft, setDraft] = useState<number | null>(null);
   const maxTime = comp ? snapTimelineTime(comp.duration, comp.duration, comp.frameRate) : 0;
   const position = Math.min(maxTime, draft ?? time);
