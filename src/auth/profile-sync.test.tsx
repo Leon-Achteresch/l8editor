@@ -1,0 +1,33 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { Input } from "@/components/ui/input";
+import { ProfileSync } from "./profile-sync";
+
+const mocks = vi.hoisted(() => ({
+  sync: vi.fn(),
+  user: { id: "alice", fullName: "Alice", primaryEmailAddress: { emailAddress: "alice@example.com" }, imageUrl: "https://img.clerk.com/alice.png" },
+}));
+vi.mock("@clerk/react", () => ({ useUser: () => ({ user: mocks.user }) }));
+vi.mock("convex/react", () => ({ useMutation: () => mocks.sync }));
+afterEach(() => { cleanup(); mocks.sync.mockReset(); mocks.user.imageUrl = "https://img.clerk.com/alice.png"; });
+
+const editor = () => <ProfileSync><Input aria-label="Layer name" /></ProfileSync>;
+
+it("blocks the editor until the initial profile sync succeeds", async () => {
+  mocks.sync.mockReturnValue(new Promise(() => {}));
+  render(editor());
+  expect(screen.getByRole("status", { name: "Profile setup" })).toBeTruthy();
+  expect(screen.queryByLabelText("Layer name")).toBeNull();
+});
+
+it("keeps the editor mounted when a later sync fails during a reconnect", async () => {
+  mocks.sync.mockResolvedValueOnce("user-id").mockRejectedValue(new Error("Sign in required"));
+  const { rerender } = render(editor());
+  const input = await screen.findByLabelText<HTMLInputElement>("Layer name");
+  fireEvent.change(input, { target: { value: "Title card" } });
+  mocks.user.imageUrl = "https://img.clerk.com/new.png";
+  rerender(editor());
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Profile changes could not be saved"));
+  expect(screen.getByLabelText("Layer name")).toBe(input);
+  expect(input.value).toBe("Title card");
+});

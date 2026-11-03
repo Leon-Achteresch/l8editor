@@ -1,0 +1,3 @@
+.account-connection-control { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.account-connection-indicator { position: absolute; right: -5px; bottom: -3px; pointer-events: none; color: var(--l8-ink-2); background: var(--l8-plate); border-radius: var(--l8-radius-sm); }
+.account-connection-control[data-status=disconnected] .account-connection-indicator { color: var(--l8-danger); }
