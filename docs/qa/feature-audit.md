@@ -375,17 +375,17 @@ Quellbereiche: `addons`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F224 | Launcher | offen | — |
-| F225 | Text eingeben | offen | — |
-| F226 | Text leer | offen | — |
-| F227 | Mehrzeilig/Unicode | offen | — |
-| F228 | Presetoptionen | offen | — |
-| F229 | Vorschau | offen | — |
-| F230 | Vorschaufehler | offen | — |
-| F231 | Anwenden | offen | — |
-| F232 | Undo | offen | — |
-| F233 | Busy | offen | — |
-| F234 | Dialog schließen | offen | — |
+| F224 | Launcher | Test + Nativ | Direkt öffnen, Escape schließen und Fokus zurückgeben |
+| F225 | Text eingeben | Test + Nativ | Runde 13: Unicode-Phrase, Vorschau und Erzeugung |
+| F226 | Text leer | Test + Nativ | Leere Eingabe ohne Projektmutation abgelehnt |
+| F227 | Mehrzeilig/Unicode | Teilprüfung: Test + Nativ | Unicode-Graphemgrenze nativ; mehrzeilige Phrase im Schema abgelehnt, Glyphenvarianten offen |
+| F228 | Presetoptionen | Test + Nativ | 36 Format-/Stil-/Dauer-/Tempovarianten und drei Markierungsfarben |
+| F229 | Vorschau | Test + Nativ | Tatsächlicher Vorschautextwechsel, Pause ohne Projektmutation |
+| F230 | Vorschaufehler | Teilprüfung: Test | Fehler bei ungültigen Einstellungen/Messwerten; native Renderer-Ausfälle offen |
+| F231 | Anwenden | Test + Nativ | 36 Kompositionen mit 7 bis 121 editierbaren Ebenen, Maße/Zeit/PNG-Ink geprüft |
+| F232 | Undo | Teilprüfung: Test + Nativ | Je ein atomarer Undo zurück zur vorherigen Komposition; native Redo-Variante offen |
+| F233 | Busy | Teilprüfung: Test | Doppelsubmit, gesperrtes Formular und Wiederholung nach Fehler |
+| F234 | Dialog schließen | Test + Nativ | Escape und Im Editor öffnen; Auslöser bekommt Fokus zurück |
 
 ### Account und Backend
 
@@ -695,3 +695,33 @@ Die zuvor vorbereitete Persistenzänderung wurde gezielt geprüft und in `02b28a
 - Native WebView-Fixtures: tatsächliches Account-Status-Control mit Testavatar durch Reconnect → Offline → bereit schalten; gleiche Editor-/Buttoninstanz, weiterhin klickbar, keine geometrische Überdeckung der Suche. Separat tatsächliche Abmelden-Komponente mit kontrolliert abgelehntem Callback, blockiertem Doppelversuch und erfolgreichem Retry. Das sind UI-/Callback-Prüfungen und keine echte Clerk-Anmeldung.
 - Frische [Account-Aufnahme](screenshots/round12-account.png), [kompakte Aufnahme](screenshots/round12-account-compact.png) und [anfänglicher Verbindungsfehler](screenshots/round12-signout.png) betrachtet. Der „QA“-Avatar gehört nur zum Prüfharness. Keine Controls überlagert.
 - Aktueller Gesamtstand: **695 Tests in 155 Dateien erfolgreich**, Typecheck erfolgreich. `2eff83d` sichert die Auth-Korrekturen. Reale Clerk-/Convex-Sitzungen und echte externe Reconnects bleiben offen.
+
+
+## Prüfrunde 13 — Addons / Text Match Cut
+
+| ID | Priorität | Reproduzierter Befund | Bearbeitung |
+|---|---|---|---|
+| BUG-035 | P2 | Das native Eingabefeld begrenzt UTF-16-Einheiten; die Validierung zerlegt kombinierte sichtbare Zeichen. Emojis bzw. kombinierte Zeichen werden zu früh abgeschnitten/abgewiesen | Wahrnehmbare Unicode-Zeichen zählen und vollständig begrenzen; drei Regressionen vorher rot |
+
+Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, drei Stilen, Dauer 1/5 s und Tempo 3/12 erfolgreich. Alle drei Markierungsfarben eingesetzt. Maße, Dauer/Bildrate, 7 bis 121 editierbare Ebenen, Frame-Raster, dekodierbares Bild und je ein Undo zurück zur ursprünglichen Komposition geprüft. Ergänzter nativer Lauf: alle 36 Kombinationen erneut erfolgreich, jetzt zusätzlich ohne Szenenlücken/-überlappungen sowie mit sichtbaren dunklen Textpixeln am ersten/letzten Frame. Unicode-Grenzen für Emoji, kombinierte Akzente und Familien-ZWJ-Sequenzen nativ geprüft.
+
+
+- **29 Addon-Tests in vier Dateien** und Typecheck erfolgreich; Unicode-Fix in `a487b13` gesichert. Die Eingabe erhält ganze Grapheme; Zähler und Validierung verwenden dieselbe Grenze.
+- Native Vorschau: abspielen, tatsächlichen Textwechsel erkennen, pausieren, Escape schließen und Fokus auf den Addon-Auslöser zurückgeben; Projekt bleibt unverändert.
+- Der erste zusätzliche Pixeltest schlug bei 64 px aufgrund des Dunkelheitsschwellwerts fehl. Eine unabhängige 640-px-Aufnahme zeigte korrekt gerenderten Text; der geeignete 320-px-Prüflauf bestand anschließend alle 36 Varianten. Kein zusätzlicher Renderbug daraus behauptet.
+- [Aktueller Dialog](screenshots/round13-addon.png), [kompakter Dialog](screenshots/round13-addon-compact.png) und [erzeugte Komposition](screenshots/round13-generated.png) betrachtet. Zähler, Dropdowns und Aktion erreichbar; kompakter Dialog scrollbar. Die erzeugte Komposition enthält editierbare Text-/Markierungsebenen.
+- Nicht als geprüft ausgegeben: sämtliche exotischen Glyphen-/Schriftkombinationen oder jede mögliche Texteingabe. Mehrzeilige Eingaben werden vom Tool als einzelne Phrase bewusst abgelehnt; dies ist im Schema getestet.
+
+
+## Prüfrunde 14 — Native Menübefehle und Befehlsfolge
+
+| ID | Priorität | Reproduzierter Befund | Bearbeitung |
+|---|---|---|---|
+| BUG-036 | P1 | Nativer Undo aus Einstellungen verändert den versteckten Editor, kehrt aber nicht zu ihm zurück | Nur sichtbaren Editor am nativen Dispatcher anmelden; native Reproduktion und Regression vor Korrektur rot |
+| BUG-037 | P1 | Mehrere native Befehle vor Anmeldung des Editors überschreiben einander | FIFO statt eines einzelnen Pending-Slots; Regression vorher rot |
+
+- Beide Regressionen vor Korrektur rot. Zusätzlicher Hook-Test bestätigt, dass der native Empfänger während eines laufenden Edits angemeldet bleibt und Undo danach ausgeführt wird.
+- Die zuvor vorbereitete Editor-Befehlsqueue wurde geprüft und übernommen: Schreibbefehle geordnet ausführen, nur benachbarte ersetzbare Seeks/Selektionen derselben Komposition zusammenfassen, nach Fehler weiterarbeiten. Projektwechsel-/Dateidialogschutz verwendet weiterhin den aktuellen Snapshot. Speichern verwirft unveränderte Vorschau-Buffers nicht.
+- Native Wiederholung: drei Router-Abläufe erfolgreich, einschließlich Undo aus Einstellungen → sichtbarer Editor → Redo mit wiederhergestellter Ebene. [Aktuelle Aufnahme](screenshots/round14-native-route.png) betrachtet.
+- **702 Tests in 155 Dateien** und Typecheck erfolgreich; Implementierung in `b71c6d3` gesichert. **36 gezielte Tests in sechs Dateien**, danach zusätzlicher Busy-Empfänger-Test und **25 Tests in drei Dateien** erfolgreich.
+- Die nativen Menüereignisse wurden hier ab dem tatsächlichen Desktop-Dispatcher geprüft. Die OS-Menüauswahl, Input-/Popup-Priorität und Dateidrop-Fälle werden separat weitergeprüft.

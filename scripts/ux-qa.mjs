@@ -1,6 +1,7 @@
 // Disposable engine session: run with the preview-benchmark example, never a user's project.
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { dispatchDesktopCommand } from "../src/features/desktop/lib/editor-commands";
 import { RouterProvider } from "@tanstack/react-router";
 import { createAppRouter } from "../src/router";
 import { QueryClient } from "@tanstack/react-query";
@@ -210,6 +211,120 @@ try {
     createElement(AppProviders, { queryClient }, router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor)))));
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "addons") {
+    const initial = await engineCall("l8.snapshot");
+    const choose = async (label, option) => {
+      const control = document.querySelector(`button[aria-label="${label}"]`);
+      assert(control && !control.disabled, `Missing addon option: ${label}`);
+      click(control);
+      const find = () => [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim() === option);
+      await until(find);
+      click(find());
+      await until(() => !document.querySelector('[role="listbox"]'));
+    };
+    await record("addon validates empty and oversized text without editing the project", async () => {
+      click(button("Addons"));
+      await until(() => document.querySelector('.match-cut-form input'));
+      const text = document.querySelector('.match-cut-form input');
+      input(text, "");
+      await until(() => document.querySelector('.match-cut-result [role="alert"]'));
+      assert([...document.querySelectorAll("button")].find((item) => item.textContent.trim() === "Match Cut erstellen")?.disabled, "Empty addon text can generate");
+      for (const character of ["🌿", "e\u0301", "👨‍👩‍👧‍👦"]) {
+        input(text, character.repeat(49));
+        await until(() => text.value === character.repeat(48));
+        assert(!document.querySelector('.match-cut-form button[type="submit"]').disabled, "48 visible characters are rejected");
+      }
+      const snapshot = await engineCall("l8.snapshot");
+      assert(snapshot.comp.id === initial.comp.id && snapshot.comp.layers.length === initial.comp.layers.length, "Addon validation edited the project");
+      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await until(() => !document.querySelector('.addons-dialog'));
+    });
+    await record("addon preview plays, pauses and closes without editing the project", async () => {
+      click(button("Addons"));
+      await until(() => document.querySelector('.match-cut-form input'));
+      input(document.querySelector('.match-cut-form input'), "Grüße & L8");
+      await nextUiCheck();
+      const play = button("Vorschau abspielen");
+      if (play.disabled) assert(matchMedia("(prefers-reduced-motion: reduce)").matches, "Preview is disabled without reduced motion");
+      else {
+        const before = document.querySelector('.match-cut-preview svg').textContent;
+        click(play);
+        await until(() => document.querySelector('.match-cut-preview svg').textContent !== before);
+        click(button("Vorschau pausieren"));
+        await until(() => document.querySelector('button[aria-label="Vorschau abspielen"]'));
+      }
+      assert((await engineCall("l8.snapshot")).comp.id === initial.comp.id, "Preview edited the project");
+      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await until(() => !document.querySelector('.addons-dialog'));
+      await until(() => document.activeElement === button("Addons"));
+    });
+    if (new URLSearchParams(location.search).get("pause") === "options") {
+      click(button("Addons"));
+      await until(() => document.querySelector('.match-cut-form input'));
+      input(document.querySelector('.match-cut-form input'), "Grüße & L8");
+      click([...document.querySelectorAll('.match-cut-form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
+      await until(() => document.querySelector('button[aria-label="Match-Cut-Stil"]'));
+      await restorePreview();
+      await invoke("benchmark_progress", { result: { addonOptionsScreenshot: true } });
+      await new Promise(() => {});
+    }
+    for (const [format, width, height] of [["9:16", 1080, 1920], ["1:1", 1080, 1080], ["16:9", 1920, 1080]]) for (const style of ["Zeitung", "Schreibmaschine", "Magazin"]) for (const duration of [1, 5]) for (const rate of [3, 12]) {
+      await record(`addon ${format}/${style}/${duration}s/${rate}cuts generates and undoes`, async () => {
+        click(button("Addons"));
+        await until(() => document.querySelector('.match-cut-form input'));
+        input(document.querySelector('.match-cut-form input'), "Grüße & L8");
+        click(button(format));
+        click([...document.querySelectorAll('.match-cut-form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
+        await until(() => document.querySelector('button[aria-label="Match-Cut-Stil"]'));
+        await choose("Match-Cut-Stil", style);
+        await choose("Match-Cut-Dauer", `${duration} s`);
+        await choose("Schnitte pro Sekunde", `${rate} Schnitte/s`);
+        const highlight = style === "Zeitung" ? "Gelb" : style === "Schreibmaschine" ? "Apricot" : "Salbei";
+        await choose("Markierungsfarbe", highlight);
+        await until(() => !document.querySelector('.match-cut-form button[type="submit"]').disabled);
+        click(button("Match Cut erstellen"));
+        await until(() => document.querySelector('.match-cut-result [role="status"]'));
+        await ready();
+        const snapshot = await engineCall("l8.snapshot");
+        const comp = snapshot.comp;
+        assert(comp.id !== initial.comp.id && comp.width === width && comp.height === height && comp.duration === duration && comp.frameRate === 30, "Wrong generated composition settings");
+        assert(comp.layers.length === 1 + 2 * duration * rate, "Wrong generated scene count");
+        const texts = comp.layers.filter((layer) => layer.type === "Text");
+        assert(texts.length === duration * rate && Math.min(...texts.map((layer) => layer.in)) === 0 && Math.max(...texts.map((layer) => layer.out)) === duration, "Text scenes do not cover the requested duration");
+        assert(texts.every((layer) => layer.out > layer.in && Math.abs(layer.in * 30 - Math.round(layer.in * 30)) < 1e-5 && Math.abs(layer.out * 30 - Math.round(layer.out * 30)) < 1e-5), "Scene timing is not on the frame grid");
+        const ordered = texts.toSorted((a, b) => a.in - b.in);
+        assert(ordered.every((layer, index) => !index || Math.abs(ordered[index - 1].out - layer.in) < 1e-6), "Generated scenes have a gap or overlap");
+        if (new URLSearchParams(location.search).get("pause") === "generated") {
+          const frame = await engineCall("l8.frame", { time: 0, maxSide: 640 });
+          await invoke("benchmark_progress", { result: { addonFrame: frame, fonts: await engineCall("text.fonts", { query: "Times" }) } });
+          click(button("Im Editor öffnen"));
+          await until(() => !document.querySelector('.addons-dialog'));
+          await restorePreview();
+          await invoke("benchmark_progress", { result: { addonGeneratedScreenshot: true } });
+          await new Promise(() => {});
+        }
+        for (const time of [0, duration - 1 / 30]) {
+          const frame = await engineCall("l8.frame", { time, maxSide: 320 });
+          const image = new Image(); image.src = frame.src; await image.decode();
+          const canvas = document.createElement("canvas"); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+          const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          let ink = 0;
+          for (let index = 0; index < pixels.length; index += 4) if (pixels[index + 3] && Math.max(pixels[index], pixels[index + 1], pixels[index + 2]) < 90) ink += 1;
+          assert(ink > 0, `Generated frame has no visible text ink at ${time}`);
+        }
+        click(button("Im Editor öffnen"));
+        await until(() => !document.querySelector('.addons-dialog'));
+        click(button("Rückgängig"));
+        await ready();
+        const restored = await engineCall("l8.snapshot");
+        assert(restored.comp?.id === initial.comp.id && restored.comp.layers.length === initial.comp.layers.length && restored.comp.layers[0].id === initial.comp.layers[0].id, "Addon generation did not undo atomically to the previous composition");
+      });
+    }
+    await restorePreview();
+    await invoke("benchmark_result", { result: { suite: "addons", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
   if (router) {
     await record("settings routes preserve editor instances, timeline state and hidden shortcut isolation", async () => {
       const editor = document.querySelector(".editor");
@@ -247,6 +362,20 @@ try {
       click([...document.querySelectorAll('a')].find((link) => link.textContent.includes("Zum Editor")));
       await until(() => document.querySelector('.editor-host:not([inert])'));
       await ready();
+    });
+    await record("native undo returns from settings to the preserved editor and redo restores its layer", async () => {
+      const initial = await engineCall("l8.snapshot");
+      await router.navigate({ to: "/settings/desktop" });
+      await until(() => document.querySelector('.editor-host[inert]'));
+      assert(dispatchDesktopCommand("edit.undo"), "Native undo was not routed");
+      await until(() => document.querySelector('.editor-host:not([inert])'));
+      await until(() => document.querySelectorAll('.layer-timeline-row').length === initial.comp.layers.length - 1);
+      await ready();
+      assert((await engineCall("l8.snapshot")).comp.layers.length === initial.comp.layers.length - 1, "Native undo did not execute");
+      assert(dispatchDesktopCommand("edit.redo"), "Native redo was not routed");
+      await until(() => document.querySelectorAll('.layer-timeline-row').length === initial.comp.layers.length);
+      await ready();
+      assert((await engineCall("l8.snapshot")).comp.layers.length === initial.comp.layers.length, "Native redo did not restore the layer");
     });
     await restorePreview();
     if (new URLSearchParams(location.search).has("hold")) {
