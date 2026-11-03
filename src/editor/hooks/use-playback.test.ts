@@ -308,3 +308,23 @@ it("starts from button click events using the default playback shortcut", async 
   expect(engineCall).toHaveBeenCalledWith("playback.settings.get", { shortcut: "spacebar" });
   expect(result.current.playbackError).toBeNull();
 });
+
+it("reuses the same preview after saving without a content revision", async () => {
+  const { result, rerender } = setup();
+  act(() => result.current.togglePlayback());
+  await waitFor(() => expect(result.current.surface.active).toBe(true));
+  await act(async () => result.current.togglePlayback("stop"));
+  rerender({ snapshot: { ...snapshot, project: { ...snapshot.project, path: "/saved.ecproj", dirty: false } } });
+  act(() => result.current.togglePlayback());
+  await waitFor(() => expect(result.current.surface.active).toBe(true));
+  expect(streamPreview).toHaveBeenCalledOnce();
+});
+
+it("clears obsolete preview failures when its content changes", async () => {
+  engineCall.mockRejectedValueOnce(new Error("Preview failed"));
+  const { result, rerender } = setup();
+  act(() => result.current.togglePlayback());
+  await waitFor(() => expect(result.current.playbackError).toBe("Preview failed"));
+  rerender({ previewRevision: 1 });
+  expect(result.current.playbackError).toBeNull();
+});

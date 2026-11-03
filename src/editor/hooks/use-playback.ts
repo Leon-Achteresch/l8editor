@@ -118,6 +118,7 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
     cache.current = null;
     clock.update(null);
     setPhase("idle");
+    setError(null);
   }, [snapshot?.comp?.id, source, clock]);
 
   useEffect(() => {
