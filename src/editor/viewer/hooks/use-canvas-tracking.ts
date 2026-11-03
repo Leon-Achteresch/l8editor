@@ -1,25 +1,44 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { hitLayer } from "../lib/geometry";
 import { trackingBatch, trackingSources } from "../lib/tracking";
-import type { CanvasTrackingOptions, TrackingPick } from "../types/tracking";
+import type { CanvasTrackingOptions, TrackingSelection } from "../types/tracking";
 import type { Point } from "../types/scene";
 
-export function useCanvasTracking({ comp, layers, selected, time, execute }: CanvasTrackingOptions) {
-  const [pick, setPick] = useState<TrackingPick | null>(null);
-  const target = selected.length === 1 ? layers.find((layer) => layer.id === selected[0] && layer.editable) : undefined;
+export function useCanvasTracking({ comp, layers, selected, time, busy, execute }: CanvasTrackingOptions) {
+  const [selection, setSelection] = useState<TrackingSelection | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const locked = useRef(false);
+  const target = selected.length === 1 ? layers.find((layer) => layer.id === selected[0] && layer.editable && !layer.locked) : undefined;
   const sources = trackingSources(comp, layers, target?.id);
+  const source = sources.find((layer) => layer.id === selection?.pick.source.id);
+  const context = `${comp.id}:${target?.id}:${time}`;
+  const currentContext = useRef(context);
+  currentContext.current = context;
+  const pick = selection?.context === context && source && target ? { source, target, point: selection.pick.point } : null;
+  if (selection && !pick) { setSelection(null); setError(null); }
   const canTrack = Boolean(target && sources.length);
   const choosePoint = (point: Point) => {
+    if (busy || locked.current) return;
     const source = hitLayer(sources, point, []);
-    if (source && target) setPick({ source, target, point });
+    if (source && target) { setSelection({ context, pick: { source, target, point } }); setError(null); }
   };
-  const source = comp.layers.find((layer) => layer.id === pick?.source.id);
-  const end = Math.min(comp.duration, source?.out ?? comp.duration) - 1 / comp.frameRate;
+  const sourceClip = comp.layers.find((layer) => layer.id === pick?.source.id);
+  const end = Math.min(comp.duration, sourceClip?.out ?? comp.duration) - 1 / comp.frameRate;
   const track = async (featureSize: number) => {
-    if (!pick || time >= end || !Number.isFinite(featureSize) || featureSize < 8 || featureSize > 256) return false;
-    const success = await execute("engine.batch", trackingBatch(comp.id, time, end, pick, featureSize));
-    if (success) setPick(null);
-    return success;
+    if (busy || locked.current || !pick || !Number.isFinite(time) || !Number.isFinite(comp.frameRate) || comp.frameRate <= 0 || time < (sourceClip?.in ?? 0) || time >= end || !Number.isFinite(featureSize) || featureSize < 8 || featureSize > 256) return false;
+    locked.current = true; setPending(true); setError(null);
+    try {
+      const success = await execute("engine.batch", trackingBatch(comp.id, time, end, pick, featureSize));
+      if (currentContext.current === context) {
+        if (success) setSelection(null);
+        else setError("Bewegung konnte nicht übernommen werden.");
+      }
+      return success && currentContext.current === context;
+    } catch (cause) {
+      if (currentContext.current === context) setError(cause instanceof Error ? cause.message : "Bewegung konnte nicht analysiert werden.");
+      return false;
+    } finally { locked.current = false; setPending(false); }
   };
-  return { pick, canTrack, choosePoint, end, track, cancel: () => setPick(null) };
+  return { pick, canTrack, choosePoint, end, track, pending, error, cancel: () => { setSelection(null); setError(null); } };
 }

@@ -26,7 +26,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const hintId = useId();
   const { viewportRef, layout, pan, setPan, changeZoom } = useCanvasLayout(comp.width, comp.height);
-  const tracking = useCanvasTracking({ comp, layers, selected: selectedLayers, time: props.time, execute });
+  const tracking = useCanvasTracking({ comp, layers, selected: selectedLayers, time: props.time, busy, execute });
   const interaction = useCanvasInteraction({ ...props, tool, setTool, color, snapping, stageRef, viewportRef, layout, pan, setPan, onFit: () => changeZoom(null), onTrackPoint: tracking.choosePoint });
   useViewerShortcuts({ stageRef, busy, tool, setTool, cancel: interaction.cancel, onZoom: changeZoom, onGrid: () => setGrid((current) => !current) });
   const displayFrame = interaction.previewFrame ?? frame;
@@ -54,7 +54,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
         <CanvasOverlays gesture={interaction.gesture} tool={tool} color={color} width={comp.width} height={comp.height} guides={interaction.guides} trackPoint={tracking.pick?.point} />
       </div>
       {interaction.textEdit && <CanvasTextEditor key={`${interaction.textEdit.layer}:${interaction.textEdit.position.join()}`} edit={interaction.textEdit} busy={busy} onSave={interaction.saveText} onPreview={interaction.previewText} onCancel={interaction.cancel} />}
-      {tracking.pick && <CanvasTrackingPanel pick={tracking.pick} sourceName={comp.layers.find((layer) => layer.id === tracking.pick?.source.id)?.name ?? "Video"} targetName={comp.layers.find((layer) => layer.id === tracking.pick?.target.id)?.name ?? "Zielebene"} time={props.time} end={tracking.end} busy={busy} onTrack={async (size) => { const success = await tracking.track(size); if (success) setTool("select"); return success; }} onCancel={tracking.cancel} />}
+      {tracking.pick && <CanvasTrackingPanel pick={tracking.pick} sourceName={comp.layers.find((layer) => layer.id === tracking.pick?.source.id)?.name ?? "Video"} targetName={comp.layers.find((layer) => layer.id === tracking.pick?.target.id)?.name ?? "Zielebene"} time={props.time} end={tracking.end} busy={busy || tracking.pending} error={tracking.error} onTrack={async (size) => { const success = await tracking.track(size); if (success) setTool("select"); return success; }} onCancel={tracking.cancel} />}
       {interaction.previewError && <p className="canvas-preview-error" role="alert">Live-Vorschau: {interaction.previewError}</p>}
     </div>
     <div className="canvas-context">
