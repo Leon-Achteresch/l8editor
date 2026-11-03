@@ -1,3 +1,4 @@
+import { parseGradientDraft } from "../inspector/lib/gradient";
 import { textDocumentSchema } from "../inspector/lib/text-document";
 import { z } from "zod";
 import type { PropertyContext, PropertyGroup, PropertyNode, PropertyValue } from "../types/properties";
@@ -27,6 +28,7 @@ export function parsePropertyDraft(property: PropertyValue, draft: string): unkn
   if (property.type === "string" || (property.type === "text" && property.document === undefined)) return draft;
   const value: unknown = JSON.parse(draft);
   switch (property.type) {
+    case "gradient": return parseGradientDraft(draft);
     case "text": return textDocumentSchema.parse(value);
     case "scalar": return z.number().finite().parse(value);
     case "enum": return z.number().int().nonnegative().parse(value);

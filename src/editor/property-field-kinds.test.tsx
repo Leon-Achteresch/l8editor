@@ -52,9 +52,9 @@ it("retains malformed complex JSON for correction and reports native validation 
   const form = field.closest("form"); if (!form) throw new Error("Missing form");
   fireEvent.change(field, { target: { value: "{" } }); fireEvent.submit(form);
   expect(await screen.findByRole("alert")).toBeTruthy(); expect(field).toHaveProperty("value", "{"); expect(execute).not.toHaveBeenCalled();
-  fireEvent.change(field, { target: { value: '{"stops":[1]}' } }); fireEvent.submit(form);
+  fireEvent.change(field, { target: { value: '{"t":"Gradient","v":{"colors":[[0,[1,0,0,1]],[1,[0,0,1,1]]],"opacities":[]}}' } }); fireEvent.submit(form);
   await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("nicht übernommen"));
-  expect(field).toHaveProperty("value", '{"stops":[1]}');
+  expect(field).toHaveProperty("value", '{"t":"Gradient","v":{"colors":[[0,[1,0,0,1]],[1,[0,0,1,1]]],"opacities":[]}}');
 });
 
 it("keeps locked properties readable and prevents writes through submit or keyframe actions", async () => {
