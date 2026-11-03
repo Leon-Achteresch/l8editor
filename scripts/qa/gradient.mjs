@@ -52,4 +52,20 @@ export async function runGradientQa({engineCall,click,input,ready,until,nextUiCh
     click(button('Rückgängig'));await ready();assert((await current()).value.v.colors.length===before,'Stop insertion Undo failed');
   });
 
+  await record('native gradient blend mode is a named selection with exact engine value and Undo',async()=>{
+    const group=document.querySelector('.gradient-input').closest('.property-group');
+    const control=group.querySelector('[aria-label="Blend Mode"]');
+    assert(control?.getAttribute('role')==='combobox','Blend mode is still a number');
+    const path=initial.node.path.replace(/\/[^/]+$/,'/blend');
+    function find(node){if(node.path===path)return node;for(const child of node.children??[]){const result=find(child);if(result)return result;}}
+    const state=async()=>find((await engineCall('l8.snapshot')).layer.properties);
+    const before=await state(),multiply=before.options.find(option=>option.label==='Multiply');
+    assert(multiply,'Multiply option is missing');
+    click(control);await until(()=>document.querySelector('[role="option"]'));
+    click([...document.querySelectorAll('[role="option"]')].find(item=>item.textContent.trim()==='Multiply'));await ready();
+    assert((await state()).value===multiply.value,'Blend mode index is incorrect');
+    assert(control.textContent.includes('Multiply'),'Chosen blend mode is not visible');
+    click(button('Rückgängig'));await ready();assert((await state()).value===before.value,'Blend mode Undo failed');
+  });
+
 }

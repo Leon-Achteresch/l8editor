@@ -47,4 +47,17 @@ export async function runPathInputQa({engineCall,click,input,ready,until,nextUiC
     assert(JSON.stringify(after.vertices)===JSON.stringify(before.vertices)&&JSON.stringify(after.out_tangents)===JSON.stringify(before.out_tangents),'Tangent edit changed other geometry');
     click(button('Rückgängig'));await ready();assert(JSON.stringify((await current()).value.v)===JSON.stringify(before),'Tangent Undo failed');
   });
+  await record('native path direction uses named options and supports Undo',async()=>{
+    const control=document.querySelector('.property-panel [aria-label="Path Direction"]');
+    assert(control?.getAttribute('role')==='combobox','Path direction is still a number');
+    const path=initial.node.path.replace(/\/[^/]+$/,'/direction');
+    function find(node){if(node.path===path)return node;for(const child of node.children??[]){const result=find(child);if(result)return result;}}
+    const state=async()=>find((await engineCall('l8.snapshot')).layer.properties);
+    const before=(await state()).value;
+    click(control);await until(()=>document.querySelector('[role="option"]'));
+    click([...document.querySelectorAll('[role="option"]')].find(item=>item.textContent.trim()==='Reversed'));await ready();
+    assert((await state()).value===1&&control.textContent.includes('Reversed'),'Direction was not selected');
+    click(button('Rückgängig'));await ready();assert((await state()).value===before,'Direction Undo failed');
+  });
+
 }
