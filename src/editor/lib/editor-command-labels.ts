@@ -1,5 +1,6 @@
 export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "file.newProject": "Neues Projekt", "file.open": "Projekt öffnen …", "file.save": "Speichern",
+  "file.saveCopy": "Kopie speichern …", "file.saveCopyAsXml": "XML-Kopie speichern …",
   "file.saveAs": "Speichern unter …", "file.import": "Importieren …", "file.openDemoProject": "Demo öffnen",
   "edit.undo": "Rückgängig", "edit.redo": "Wiederholen", "edit.cut": "Ausschneiden", "edit.copy": "Kopieren",
   "edit.paste": "Einfügen", "edit.duplicate": "Duplizieren", "edit.clear": "Löschen", "edit.selectAll": "Alles auswählen",

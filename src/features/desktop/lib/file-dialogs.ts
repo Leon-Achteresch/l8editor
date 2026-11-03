@@ -1,7 +1,9 @@
+import { projectCopyPath } from "./project-copy-path";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
-const PROJECT_FILTERS = [{ name: "L8 Projekt", extensions: ["ecproj"] }];
-const FILE_COMMANDS = new Set(["file.open", "file.save", "file.saveAs", "file.import", "file.importMultiple"]);
+const PROJECT_FILTERS = [{ name: "L8 Projekt", extensions: ["ecproj", "ecprojx"] }];
+const XML_PROJECT_FILTERS = [{ name: "XML-Projekt", extensions: ["ecprojx"] }];
+const FILE_COMMANDS = new Set(["file.open", "file.save", "file.saveAs", "file.saveCopy", "file.saveCopyAsXml", "file.import", "file.importMultiple"]);
 
 export function isFileDialogCommand(command: string) { return FILE_COMMANDS.has(command); }
 
@@ -15,6 +17,12 @@ export async function resolveFileCommand(command: string, params: Record<string,
   if (command.startsWith("file.import")) {
     const paths = await open({ title: "Medien importieren", multiple: true, directory: false });
     return paths?.length ? { ...params, paths } : null;
+  }
+  if (command === "file.saveCopy" || command === "file.saveCopyAsXml") {
+    const xml = command === "file.saveCopyAsXml";
+    const extension = xml || projectPath?.toLowerCase().endsWith(".ecprojx") ? "ecprojx" : "ecproj";
+    const path = await save({ title: xml ? "XML-Kopie speichern" : "Projektkopie speichern", filters: xml ? XML_PROJECT_FILTERS : PROJECT_FILTERS, defaultPath: projectCopyPath(projectPath, extension) });
+    return path ? { ...params, path } : null;
   }
   const path = await save({ title: "Projekt speichern", filters: PROJECT_FILTERS, defaultPath: projectPath ?? "Unbenannt.ecproj" });
   return path ? { ...params, path } : null;
