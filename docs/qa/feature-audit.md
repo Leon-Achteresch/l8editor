@@ -297,7 +297,7 @@ Quellbereiche: `effects`.
 | F171 | Kategorien | Test + Nativ | Runde 22: Kategorieauswahl, ausschließlich passende Ergebnisse, Filterreset ohne Mutation |
 | F172 | Favoriten | Test + Nativ | Setzen/Filtern/Entfernen nativ; Remount-Persistenz und defekte Daten im UI-Test |
 | F173 | Zuletzt verwendet | Test | Erfolgreiche Anwendungen in Reihenfolge, Fehler nicht speichern, Grenze zwölf; natives Anwenden 68 Vorlagen |
-| F174 | Effekt anwenden | Teilprüfung: Test + Nativ | Gaussian Blur anwenden und Parameter bearbeiten |
+| F174 | Effekt anwenden | Test + Nativ | Runde 23: alle 308 Effekte mit Standardparametern, Render-Dekodierung und atomarem Undo; Gaussian-Parameter zusätzlich nativ |
 | F175 | Preset anwenden | Test + Nativ | Runde 22: alle 68 Bibliotheksvorlagen, Property-Änderung, PNG-Dekodierung, atomarer Undo |
 | F176 | Effekt entfernen | Test + Nativ | Einzelne Effektinstanz entfernen und per Undo wiederherstellen |
 | F177 | Keine Auswahl | Test | Bibliothek ohne Ziel erkunden, Anwendung gesperrt |
@@ -830,3 +830,12 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Native UI: **alle 68 eingebauten Bibliotheksvorlagen** einzeln über ID suchen, auswählen und anwenden. Jede verändert Eigenschaften, liefert ein dekodierbares gerendertes PNG bei 2 s und lässt sich mit genau einem Undo vollständig auf den vorherigen Property-Baum zurücksetzen. Kein vollständiger visueller Qualitätsnachweis jeder Zeitposition daraus abgeleitet; die Engine-Suite prüft zusätzlich Übergangsdeckung, Preset-Ausdrücke und Wirkung der Kategorien.
 - Weitere native Abläufe: Favorit setzen/filtern/entfernen; Suche ohne Treffer und Filterreset; Kategorie enthält nur passende Einträge ohne Mutation; A/B/A blendet die alte Meldung aus; gesperrte Ebene deaktiviert Anwenden und bleibt unverändert. Insgesamt **71 native Abläufe erfolgreich**.
 - [Frische Bibliotheksaufnahme](screenshots/round22-library.png) betrachtet: Suche, Filter, Details und Anwenden ohne Überlagerung. Zwei übereinanderliegende Texte sind nur die QA-Fixture für den Kontextwechsel. Präferenzen/Verlauf wiederhergestellt, eigene Instanz beendet.
+
+
+## Prüfrunde 23 — Vollständiger Effektkatalog über die Oberfläche
+
+- **Alle 308 Laufzeiteffekte nativ erfolgreich**: Effekt nach ID in der echten Bibliothek suchen, wählen, anwenden, Änderung des Property-Baums bestätigen, gerendertes PNG bei 2 s dekodieren, durch genau einen Undo den ursprünglichen Baum wiederherstellen.
+- Hinzu kommen die drei Bibliotheksabläufe für Favoriten/Kategorie/Leerzustand, A/B/A und gesperrte Ziele. Insgesamt **311 native Abläufe erfolgreich**. Keine zusätzliche Produktkorrektur nötig.
+- Dieser Nachweis betrifft Standardparameter auf einer Textebene und dekodierbare Ausgabe; er ersetzt nicht die Effekt-Unit-Tests für mathematische Wirkung oder sämtliche möglichen Parameter-/Quellkombinationen. Die zuvor ausgeführte Effekt-Crate-Suite umfasst 542 erfolgreiche Tests und einen ignorierten Test.
+- [Frische Effektaufnahme](screenshots/round23-effects.png) betrachtet: Details und Anwenden erreichbar, keine Überlagerung. QA-Texte überlappen bewusst für die Kontextwechsel-Fixture. Einstellungen/Verlauf vor dem Halt wiederhergestellt, eigene Instanz beendet.
+- Der erste verdeckte Harness-Start blieb im Motion-Übergang des Welcome-Zustands hängen. Wiederholung mit dem vorhandenen nativen QA-Modus (Hintergrunddrosselung ausschließlich im Prüfharness deaktiviert) besteht vollständig. Daraus wird kein gesonderter Produktfehler behauptet.

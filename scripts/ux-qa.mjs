@@ -149,7 +149,7 @@ try {
   await engineCall("file.newProject");
   await engineCall("comp.new", { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
   await engineCall("layer.newText", { text: "Title", size: 60 });
-  if (new URLSearchParams(location.search).get("scope") === "library") {
+  if (["library", "effects"].includes(new URLSearchParams(location.search).get("scope"))) {
     const first = (await engineCall("l8.snapshot")).layer.id;
     await engineCall("layer.newText", { text: "Second", size: 60 });
     await engineCall("layer.select", { layers: [first] });
@@ -299,7 +299,7 @@ try {
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
     await new Promise(() => {});
   }
-  if (new URLSearchParams(location.search).get("scope") === "library") {
+  if (["library", "effects"].includes(new URLSearchParams(location.search).get("scope"))) {
     click(button("Effekte & Vorlagen"));
     await until(() => document.querySelector('.effect-library-search input'));
     const search = document.querySelector('.effect-library-search input');
@@ -322,12 +322,15 @@ try {
       assert(JSON.stringify((await engineCall("l8.snapshot")).comp) === JSON.stringify(baseline.comp), "Browsing changed project");
       click(button("Animationen")); await nextUiCheck();
     });
-    const presets = await engineCall("anim.builtinPresets");
+    const effectsMode = new URLSearchParams(location.search).get("scope") === "effects";
+    if (effectsMode) { click(button("Effekte")); await nextUiCheck(); }
+    const presets = await engineCall(effectsMode ? "effect.list" : "anim.builtinPresets");
+    const applyLabel = effectsMode ? "Effekt anwenden" : "Vorlage anwenden";
     for (const preset of presets) {
-      await record(`builtin preset ${preset.id}: apply, rendered frame and atomic undo`, async () => {
+      await record(`${effectsMode ? "effect" : "builtin preset"} ${preset.id}: apply, rendered frame and atomic undo`, async () => {
         input(search, preset.id); await nextUiCheck();
         click(button(preset.name)); await nextUiCheck();
-        click(button("Vorlage anwenden")); await ready();
+        click(button(applyLabel)); await ready();
         assert(!document.querySelector('.effect-library-error'), "Preset application failed: " + document.querySelector('.effect-library-error')?.textContent);
         const applied = await engineCall("l8.snapshot");
         assert(JSON.stringify(applied.layer.properties) !== JSON.stringify(baseline.layer.properties), "Preset made no property changes");
@@ -344,16 +347,16 @@ try {
       click(layer("Second")); await ready(); click(layer("Title")); await ready();
       assert(!document.querySelector('.effect-library [role="status"]'), "Old feedback reappeared after returning");
     });
-    await record("library blocks preset application to a locked layer", async () => {
+    await record(`library blocks ${effectsMode ? "effect" : "preset"} application to a locked layer`, async () => {
       click(button("Sperren: Title")); await ready();
-      const control = [...document.querySelectorAll('.effect-library button')].find((item) => item.textContent.includes("Vorlage anwenden"));
+      const control = [...document.querySelectorAll('.effect-library button')].find((item) => item.textContent.includes(applyLabel));
       assert(control?.disabled, "Locked layer can be edited");
       control.click(); await nextUiCheck();
       assert(JSON.stringify((await engineCall("l8.snapshot")).layer.properties) === JSON.stringify(baseline.layer.properties), "Locked preset mutated layer");
       click(button("Sperren: Title")); await ready();
     });
     await restorePreview();
-    await invoke("benchmark_progress", { result: { libraryReady: true, presets: presets.length, checks: results } });
+    await invoke("benchmark_progress", { result: { libraryReady: true, kind: effectsMode ? "effects" : "presets", entries: presets.length, checks: results } });
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "files") {
