@@ -49,10 +49,10 @@ Quellbereiche: `project,desktop/lib/file-dialogs`.
 | F014 | Mehrfachimport | Test | Zwei Importpfade und addToComp im Dateidialog-Resolver |
 | F015 | Dialog abbrechen | Teilprüfung: Test + Nativ | XML-Speicherdialog und Projektwechsel am Dirty-Hinweis abbrechen; Zustand bleibt erhalten |
 | F016 | Ungültiger Pfad | offen | — |
-| F017 | Unicode und Leerzeichen | Teilprüfung: Test | Unicode-/Leerzeichen-Kopiepfad; Rust-Export in Unicode-Ordner |
+| F017 | Unicode und Leerzeichen | Teilprüfung: Test + Nativ | XML-Datei mit Umlaut/Leerzeichen gespeichert, geöffnet und physisch gedroppt; Rust-Export in Unicode-Ordner |
 | F018 | Nicht lesbare Datei | offen | — |
 | F019 | Nicht unterstütztes Medium | offen | — |
-| F020 | Drag-and-drop | offen | — |
+| F020 | Drag-and-drop | Teilprüfung: Test + Nativ | Runde 15: physischer XML-/PNG-Drop, Dirty-Abbruch/Verwerfen; gemischte/ungültige Pfade im Test |
 | F021 | Dateikonflikt | offen | — |
 
 ### Projektpanel
@@ -749,6 +749,12 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - Frische Aufnahmen [nach Medienimport](screenshots/round15-native-import.png) und [nativer Quit-Prompt](screenshots/round15-native-quit.png) betrachtet: keine überlagerten Controls, Dialog vollständig sichtbar.
 - Zwei frühe physische Drag-Versuche wurden vom Automationswerkzeug vor Ausführung abgewiesen (Timeout bzw. nicht adressierbares Pointerziel). Frisch ermittelte Bounds und explizit fokussierte, nicht überlappende QA-Fenster lieferten anschließend die tatsächlichen Drops; daraus wird kein Produktfehler behauptet.
 
-## Prüfrunde 16 — Beenden ohne aktive Anmeldung (in Arbeit)
+## Prüfrunde 16 — Beenden ohne aktive Anmeldung
 
-- [ ] BUG-044 / P1: `AuthProvider` hängt bei fehlender/abgemeldeter Sitzung seine Kinder einschließlich `DesktopProvider` aus. Damit fehlt der einzige native Quit-/Close-Empfänger, während Rust normales OS-Quit pauschal verhindert. Lebenszyklus außerhalb des Auth-Gates absichern und mit Regression sowie nativer Sitzung ohne DesktopProvider überprüfen.
+- [x] BUG-044 / P1: `AuthProvider` hängt bei fehlender/abgemeldeter Sitzung seine Kinder einschließlich `DesktopProvider` aus. Damit fehlt der einzige native Quit-/Close-Empfänger, während Rust normales OS-Quit pauschal verhindert. Lebenszyklus außerhalb des Auth-Gates absichern und mit Regression sowie nativer Sitzung ohne DesktopProvider überprüfen.
+
+
+- Fix `9508f4b`: dauerhafter NativeShellProvider außerhalb des Auth-Gates; DesktopProvider registriert nur seine aktuellen Update-Controls. Abgemeldet werden Datei-/Undo-/Updateaktionen nicht eingereiht. Native Abonnements bleiben bei Sitzungswechsel einmalig bestehen; Installationssperre wird aktualisiert.
+- **721/721 Frontendtests in 157 Dateien**, Typecheck und Produktionsbuild erfolgreich; **67 Auth-/Desktoptests in 16 Dateien** separat erfolgreich. Drei neue Regressionen prüfen Close ohne Session, Abmelden und aktuelle Installations-/Update-Controls. Diese Runde beruht auf Codebefund plus neuen Regressionen; es wird kein vorher roter Integrationstest behauptet.
+- Native Engine-Sitzung: vorhandene zwei Desktop-Abläufe erneut erfolgreich; anschließend tatsächlichen DesktopProvider aushängen und AuthShell zeigen. Undo über native IPC verändert die Ebene nicht. Echtes Window-Close zeigt Dirty-Prompt; Abbrechen erhält die Textebene laut Engine-Snapshot, erneutes Close + Verwerfen beendet den QA-Prozess. Präferenzen vorher wiederhergestellt. Dies ist eine kontrollierte abgemeldete UI-Fixture, kein echter Clerk-Logout.
+- [AuthShell ohne Desktop-Sitzung](screenshots/round16-signedout.png) und [Schließen-Dialog](screenshots/round16-signedout-close.png) betrachtet; Inhalte und Dialog vollständig sichtbar. Der erste Start dieser Runde traf den nach Unterbrechung beendeten Vite-Server, nicht einen bestätigten Produktfehler; nach Serverstart erfolgreicher nativer Lauf.

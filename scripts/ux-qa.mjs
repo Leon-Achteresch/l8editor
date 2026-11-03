@@ -1,6 +1,7 @@
 // Disposable engine session: run with the preview-benchmark example, never a user's project.
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { NativeShellProvider } from "../src/features/desktop/native-shell-provider";
 import { DesktopProvider } from "../src/features/desktop/desktop-provider";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -225,8 +226,9 @@ try {
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
   const content = router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor));
-  createRoot(document.getElementById("root")).render(createElement(MotionProvider, null,
-    createElement(AppProviders, { queryClient }, nativeScope ? createElement(DesktopProvider, null, content) : content)));
+  const editorRoot = createRoot(document.getElementById("root"));
+  editorRoot.render(createElement(MotionProvider, null,
+    createElement(AppProviders, { queryClient }, nativeScope ? createElement(NativeShellProvider, null, createElement(DesktopProvider, null, content)) : content)));
   await until(() => document.querySelector('.layer-name'));
   await ready();
   if (nativeScope) {
@@ -271,6 +273,18 @@ try {
       await invoke("benchmark_progress", { result: { nativeXmlCopy: copy } });
     }
     await restorePreview();
+    if (new URLSearchParams(location.search).has("signedout")) {
+      editorRoot.render(createElement(MotionProvider, null, createElement(AppProviders, { queryClient },
+        createElement(NativeShellProvider, null, createElement(AuthShell, null,
+          createElement("section", { className: "auth-state" }, createElement("h2", null, "Native QA · Signed out"),
+            createElement("p", null, "Eigene Prüfsitzung ohne angemeldeten DesktopProvider.")))))));
+      await until(() => document.querySelector('.auth-shell') && !document.querySelector('.editor'));
+      const before = await engineCall("l8.snapshot");
+      await emitTo("main", "desktop:action", "edit.undo");
+      await nextUiCheck();
+      assert((await engineCall("l8.snapshot")).comp.layers.length === before.comp.layers.length, "Signed-out action changed project");
+      await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
+    }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
     await new Promise(() => {});
   }
