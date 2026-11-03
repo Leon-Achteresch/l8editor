@@ -1,6 +1,6 @@
 # Solo-Audit: vollständiges Feature- und Edge-Case-Inventar
 
-Stand: 2. November 2026. Ab diesem Auftrag keine Delegation. Vorhandene Änderungen und frühere Ergebnisse sind Ausgangsmaterial, kein Nachweis für die neue Prüfung.
+Stand: 3. November 2026. Ab diesem Auftrag keine Delegation. Vorhandene Änderungen und frühere Ergebnisse sind Ausgangsmaterial, kein Nachweis für die neue Prüfung.
 
 ## Prüfmaßstab
 
@@ -132,12 +132,12 @@ Quellbereiche: `LayerCreationMenu,timeline`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F065 | Text | offen | — |
-| F066 | Form | offen | — |
-| F067 | Farbfläche | offen | — |
-| F068 | Null | offen | — |
-| F069 | Kamera | offen | — |
-| F070 | Licht | offen | — |
+| F065 | Text | Nativ | Text über zentrales Menü erstellen und Undo |
+| F066 | Form | Nativ | Form über zentrales Menü erstellen, Undo/Redo |
+| F067 | Farbfläche | Nativ | Farbfläche über Menü erstellen und Undo |
+| F068 | Null | Nativ | Null über Menü erstellen und Undo |
+| F069 | Kamera | Nativ | Kamera über Menü erstellen und Undo |
+| F070 | Licht | Nativ | Licht über Menü erstellen und Undo |
 | F071 | Einzelauswahl | offen | — |
 | F072 | Mehrfachauswahl | offen | — |
 | F073 | Bereichsauswahl | offen | — |
@@ -150,17 +150,17 @@ Quellbereiche: `TimelineSwitches,TimelineLayerRow`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F076 | Sichtbarkeit | offen | — |
+| F076 | Sichtbarkeit | Teilprüfung: Nativ | Sichtbarkeit ändern, Engine zurücklesen und Undo |
 | F077 | Audio | offen | — |
-| F078 | Solo | offen | — |
-| F079 | Sperre | offen | — |
-| F080 | Shy | offen | — |
-| F081 | Qualität | offen | — |
-| F082 | Effekte | offen | — |
-| F083 | Frame Blend | offen | — |
-| F084 | Motion Blur | offen | — |
-| F085 | Adjustment | offen | — |
-| F086 | 3D | offen | — |
+| F078 | Solo | Teilprüfung: Nativ | Solo ändern, Engine zurücklesen und Undo |
+| F079 | Sperre | Teilprüfung: Test + Nativ | Sperre ändern/Undo; gesperrte Clip-Änderung blockiert |
+| F080 | Shy | Teilprüfung: Nativ | Shy ändern, Engine zurücklesen und Undo |
+| F081 | Qualität | Teilprüfung: Nativ | Qualität ändern, Engine zurücklesen und Undo |
+| F082 | Effekte | Teilprüfung: Nativ | Effektschalter ändern, Engine zurücklesen und Undo |
+| F083 | Frame Blend | Teilprüfung: Nativ | Frame Blend ändern, Engine zurücklesen und Undo |
+| F084 | Motion Blur | Teilprüfung: Nativ | Motion Blur ändern, Engine zurücklesen und Undo |
+| F085 | Adjustment | Teilprüfung: Nativ | Adjustment ändern, Engine zurücklesen und Undo |
+| F086 | 3D | Teilprüfung: Nativ | 3D ändern, Engine zurücklesen und Undo |
 | F087 | Parent | offen | — |
 | F088 | Ungültige Parent-Beziehung | offen | — |
 | F089 | Blend-Modus | offen | — |
@@ -193,11 +193,11 @@ Quellbereiche: `use-layer-bar,use-timeline-cut`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F105 | Verschieben | offen | — |
+| F105 | Verschieben | Teilprüfung: Test | Pointer-ID, Pen-Up ohne Move, Drop mit Frame-Raster und Grenzen |
 | F106 | Trim In | offen | — |
 | F107 | Trim Out | offen | — |
 | F108 | Ein-Frame-Grenze | offen | — |
-| F109 | Gesperrter Clip | offen | — |
+| F109 | Gesperrter Clip | Test | Gesperrten Clip weder speichern noch auf andere Spur verschieben |
 | F110 | Tastaturverschieben | offen | — |
 | F111 | Schnittmodus | offen | — |
 | F112 | Schnitt am Rand | offen | — |
@@ -236,14 +236,14 @@ Quellbereiche: `tracking`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F134 | Quellvideo wählen | offen | — |
+| F134 | Quellvideo wählen | Teilprüfung: Nativ | Importiertes Standbild als Footage-Quelle wählen; Videoanalyse offen |
 | F135 | Zielebene wählen | offen | — |
-| F136 | Punkt wählen | offen | — |
+| F136 | Punkt wählen | Teilprüfung: Test + Nativ | Punkt wählen, Größe 7 ablehnen, 32 zulassen, abbrechen |
 | F137 | Track-Bereich | offen | — |
 | F138 | Ungültige Quelle | offen | — |
-| F139 | Gesperrtes Ziel | offen | — |
-| F140 | Abbruch | offen | — |
-| F141 | Fehler | offen | — |
+| F139 | Gesperrtes Ziel | Test | Gesperrtes Ziel macht vorher gewählten Tracking-Punkt ungültig |
+| F140 | Abbruch | Teilprüfung: Nativ | Punktauswahl abbrechen; laufende Analyse separat offen |
+| F141 | Fehler | Teilprüfung: Test | Promise-Ablehnung sichtbar, erneuter Versuch möglich |
 | F142 | Undo | offen | — |
 
 ### Eigenschaften
@@ -275,12 +275,12 @@ Quellbereiche: `keyframe,TimelineProperty`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F159 | Key setzen | offen | — |
+| F159 | Key setzen | Teilprüfung: Nativ | Deckkraft-Key setzen und über animierte Wertänderung ergänzen |
 | F160 | Key aktualisieren | offen | — |
 | F161 | Zum Key springen | offen | — |
-| F162 | Key löschen | offen | — |
+| F162 | Key löschen | Teilprüfung: Nativ | Deckkraft-Key löschen und Undo |
 | F163 | Mehrfachauswahl | offen | — |
-| F164 | Easy Ease | offen | — |
+| F164 | Easy Ease | Teilprüfung: Nativ | Easy Ease über Keyframe-Popup |
 | F165 | Ease In/Out | offen | — |
 | F166 | Gestretchte Ebene | offen | — |
 | F167 | Negatives Stretch | offen | — |
@@ -353,19 +353,19 @@ Quellbereiche: `export,RenderQueue`.
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
 | F208 | Komposition wählen | offen | — |
-| F209 | Ordner wählen | offen | — |
+| F209 | Ordner wählen | Teilprüfung: Test | Ordnerauswahl gegen parallelen Picker/Export gesperrt; Systemdialog offen |
 | F210 | Dateiname | offen | — |
 | F211 | Jedes Format einzeln | offen | — |
 | F212 | Mehrere Formate | offen | — |
 | F213 | Kein Format | offen | — |
 | F214 | Ungültiger Name | offen | — |
 | F215 | Konflikt/Überschreiben | offen | — |
-| F216 | Erweiterte Optionen | offen | — |
-| F217 | Hintergrundexport | offen | — |
+| F216 | Erweiterte Optionen | Teilprüfung: Test | Bildrate 0,5 wird entsprechend Formularminimum 1 zurückgewiesen |
+| F217 | Hintergrundexport | Teilprüfung: Nativ | Export läuft im Hintergrund, UI bleibt sichtbar |
 | F218 | Fortschritt | offen | — |
-| F219 | Abbruch | offen | — |
+| F219 | Abbruch | Teilprüfung: Test + Nativ | Nativer Export-Stopp; fehlgeschlagener Stopp mit Retry |
 | F220 | Wiederholen | offen | — |
-| F221 | Fehler | offen | — |
+| F221 | Fehler | Teilprüfung: Test + Nativ | Ungültiger nativer Zielordner und abgelehnter Stopp |
 | F222 | Renderliste leer | offen | — |
 | F223 | Projektwechsel während Export | offen | — |
 
@@ -441,7 +441,7 @@ Quellbereiche: `interaction,motion`.
 | F266 | Ladezustand | offen | — |
 | F267 | Leerer Zustand | offen | — |
 | F268 | Fehlerzustand | offen | — |
-| F269 | Keine redundanten Aktionen | Teilprüfung: Test + Visuell | Projektpanel und Vorschau-Popup; andere Bereiche offen |
+| F269 | Keine redundanten Aktionen | Teilprüfung: Test + Visuell | Projektpanel, Vorschau, Text-Erstellung und Schnellanimationen konsolidiert; weitere Bereiche offen |
 
 ### Technische Grenzen
 
@@ -533,3 +533,42 @@ Abschlussnachweis für Runde 2:
 - Aktuelle Desktopaufnahme betrachtet: [Editor nach Runde 2](screenshots/round2-editor.png). Panelabstände, Ausrichtung und Überlagerungen sind im aufgenommenen Fenster unauffällig; daraus wird keine Freigabe für sämtliche Fenstergrößen abgeleitet.
 - Implementierung getrennt gesichert: `7cafdca` Tastatur, `6f75282` Kompositionseinstellungen, `b04e7b5` zuletzt verwendete Projekte.
 - Rest des Inventars bleibt offen. Nächster Schwerpunkt: Timeline-Schnitt/Trim, Keyframes und Exportabbrüche einschließlich wiederholter Bedienung und Fehlerpfaden.
+
+## Prüfrunde 3/4 — Timeline, Export, Keyframes und Tracking (Solo)
+
+| ID | Priorität | Reproduzierter Befund | Korrektur und Nachweis |
+|---|---|---|---|
+| BUG-009 | P1 | Zweiter Pointer überschreibt/beendet aktiven Timeline-Drag | Nur aktive Pointer-ID verarbeitet; Regression vorher rot, nachher grün |
+| BUG-010 | P2 | Stift-Release ohne Move-Event verwirft Verschiebung | Endposition beim Release berücksichtigen; Regression vorher rot |
+| BUG-011 | P1 | Clip-Eingaben remounten nach Speichern/Undo | Stabiler Komponenten-Key, Backend-Änderungen im Draft synchronisieren; Test + Nativ |
+| BUG-012 | P1 | Clip-Submit mehrfach möglich; Fehler bleibt unsichtbar | Lokale Sperre, gesperrte/ungültige/unveränderte Eingaben ablehnen, Fehler mit erhaltenem Draft |
+| BUG-013 | P1 | Export-Stopp mit abgelehntem Promise erzeugt unbehandelte Ablehnung | Lokale Fehlermeldung und erneuter Versuch; Regression vorher rot |
+| BUG-014 | P1 | Mehrere Ordnerdialoge; Export nutzt alten Ordner bei offenem Picker | Picker sperren und Export bis zur Auswahl blockieren; Regression vorher rot |
+| BUG-015 | P2 | Geschlossener Exportdialog lädt/pollt Renderliste | Query nur bei offenem Dialog aktiv; Regression vorher rot |
+| BUG-016 | P2 | Export akzeptiert 0,5 fps trotz zugesagter Mindestbildrate 1 | Validierung an Formulargrenze angleichen; Regression vorher rot |
+| BUG-017 | P1 | Drop akzeptiert gesperrte Clips, falsche Spurart und nichtendliche Zeiten | Eingangsprüfung, Frame-Raster und Kompositionsgrenzen; zwei Regressionen vorher rot |
+| BUG-018 | P1 | Tracking-Punkt bleibt nach Ziel-/Kompositionswechsel erhalten | Punkt an Komposition, Ziel und Zeit binden; Sperre/fehlende Quelle invalidiert ihn |
+| BUG-019 | P1 | Mehrere Tracking-Analysen, Ablehnung ohne lokale Fehleranzeige | Lokale Sperre und Fehlerbehandlung mit Retry; Regression vorher rot |
+| UX-004 | P2 | Text-Erstellung zusätzlich in Spuransicht | Doppelten Text-Button entfernt; zentrales Ebenenmenü bleibt |
+
+Bisher ausgeführte Nachweise dieser Runde:
+
+- Vor Erweiterung um Drop/Tracking: Gesamtsuite **646 Tests in 142 Dateien**, Typecheck erfolgreich. Tauri-Library: **50 erfolgreich, 5 ignoriert**.
+- Timeline einschließlich neuer Drop-Fälle: **51 Tests in 18 Dateien** erfolgreich; Viewer einschließlich Tracking: **39 Tests in 8 Dateien** erfolgreich.
+- Nativer Lauf: **13 Abläufe erfolgreich**. Zusätzlich zu den bisherigen sieben: Keyframe-Erstellung/Easy-Ease/Löschen/Undo, Clip-Zeiten mit Fokus-/DOM-Erhalt, Hintergrundexport mit Stopp und ungültigem Zielordner, alle sechs Ebenentypen, elf Ebenenschalter jeweils mit Undo sowie Tracking-Punkt und Abbruch.
+- Tracking-Quelle für diesen Lauf ist ein importiertes Standbild. Eine echte bewegte Videoanalyse wird damit ausdrücklich nicht bestätigt.
+- Zwischenzeitlicher Automationsfehler beim Export: Ein zweiter Lauf klickte, bevor die Renderlisten-Abfrage abgeschlossen war. Der Prüflauf wartet jetzt auf den aktivierten Submit-Button; kein weiterer Produktbug daraus abgeleitet.
+- Aktuelle Aufnahmen bei 1440×960 und 1100×760 betrachtet: Panelabstände, Ausrichtung und Überlagerungen unauffällig. Addon-Dialog mit ausgeklappten Optionen betrachtet: Inhalt scrollbar, Bedienelemente erreichbar. Andere Größen und Dark Mode bleiben gesonderte Prüfaufgaben.
+- Gesichert: `d26bf34` Export, `ba7bd19` Clip-/Pointer-Verhalten, `32542ab` Clip-Drop.
+
+Die Prüfung läuft weiter. Offene Inventarzeilen sind weiterhin keine Freigabe.
+
+Nachweise nach den ergänzenden Korrekturen:
+
+- Gesamtsuite: **654/654 Tests in 147 Dateien** erfolgreich (111,92 s bei gleichzeitigem Rust-Build); Typecheck erfolgreich.
+- Produktionsbuild erfolgreich; bestehende Bundlegrößenwarnung offen.
+- Engine-Host separat: **25 Library- und 41 Integrationstests erfolgreich**. Zusätzlich läuft die Prüfung der Engine-/Effekt-/Projekt-/Export-Crates.
+- Der erste Gesamtlauf dieser Runde hatte **einen echten Fehler** im zwischenzeitlich erweiterten Zweit-Pointer-Test: Schon Pointer-Down eines zweiten Fingers konnte die Geste ersetzen. Ergänzende Sperre in `55c0d74`; der frische vollständige Lauf ist grün.
+- `264a5ff` sichert Tracking-Korrekturen. `fc17a44` entfernt die doppelte Schnellanimation im Eigenschaften-Panel und benennt den einzigen Einstieg „Effekte & Vorlagen“. Regression bestätigt die Abwesenheit der zweiten Oberfläche; Animationsfunktionen bleiben in der Bibliothek erreichbar (UX-005).
+- Visuell betrachtet: [Editor](screenshots/round3-editor.png), [kompaktes Fenster](screenshots/round3-compact.png), [Addon-Optionen](screenshots/round3-addon.png), [Tracking](screenshots/round4-tracking.png), [Tracking kompakt](screenshots/round4-tracking-compact.png), [Effektdetails](screenshots/round4-library-selected.png), [einziger Animationsbereich](screenshots/round4-animation.png).
+- Die fünf ignorierten Tauri-Tests sind explizite Profiling-/Timing-Experimente (PNG, Preview, Export). Sie wurden nicht als Funktionstests bestanden gezählt.

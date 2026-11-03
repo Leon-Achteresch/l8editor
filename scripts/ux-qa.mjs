@@ -117,6 +117,33 @@ try {
     await ready();
     assert(field === document.querySelector('.property-panel input[aria-label="Opacity"]'), "Opacity remounted on seek");
   });
+  await record("keyframes add, interpolate, delete and restore with undo", async () => {
+    const findProperty = (node, path) => node?.path === path ? node : node?.children?.map((child) => findProperty(child, path)).find(Boolean);
+    const opacity = async () => findProperty((await engineCall("l8.snapshot")).layer?.properties, "transform/opacity");
+    click(button("Opacity Keyframe setzen"));
+    await ready();
+    assert((await opacity()).keys.length === 1, "First opacity key missing");
+    click(button("Nächster Frame"));
+    await ready();
+    const field = document.querySelector('.property-panel input[aria-label="Opacity"]');
+    input(field, "32");
+    await Promise.resolve();
+    field.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await ready();
+    assert((await opacity()).keys.length === 2, "Animated edit did not add a key");
+    const disclosure = [...document.querySelectorAll('.keyframe-strip .motion-disclosure-trigger')].find((item) => item.textContent.includes("2 Keyframes"));
+    assert(disclosure, "Keyframe controls missing");
+    click(disclosure);
+    await until(() => document.querySelector('button[aria-label^="Opacity Easy Ease"]'));
+    click(document.querySelector('button[aria-label^="Opacity Easy Ease"]'));
+    await ready();
+    click(document.querySelector('button[aria-label^="Opacity Keyframe"][aria-label$="löschen"]'));
+    await ready();
+    assert((await opacity()).keys.length === 1, "Keyframe deletion failed");
+    click(button("Rückgängig"));
+    await ready();
+    assert((await opacity()).keys.length === 2, "Undo did not restore the key");
+  });
   await record("timeline tabs preserve zoom and search", async () => {
     const search = document.querySelector('input[aria-label="Ebenen suchen"]');
     input(search, "Title");
@@ -129,6 +156,25 @@ try {
     assert(document.querySelector('input[aria-label="Ebenen suchen"]') === search && search.value === "Title", "Timeline search lost");
     assert(document.querySelector('input[aria-label="Timeline-Zoom"]').value === "2", "Timeline zoom lost");
     input(search, "");
+  });
+  await record("track clip timing applies and undoes without replacing the focused input", async () => {
+    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Spuren"));
+    await until(() => document.querySelector('input[aria-label="Clip-Anfang"]'));
+    const field = document.querySelector('input[aria-label="Clip-Anfang"]');
+    field.focus();
+    input(field, "1");
+    await Promise.resolve();
+    field.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await ready();
+    const snapshot = await engineCall("l8.snapshot");
+    assert(snapshot.comp.layers.find((layer) => layer.name === "Title").in === 1, "Clip timing not applied");
+    assert(document.querySelector('input[aria-label="Clip-Anfang"]') === field, "Clip field remounted on save");
+    assert(![...document.querySelectorAll('.timeline-track-actions button')].some((item) => item.textContent.includes("Text")), "Duplicate text creation in track view");
+    click(button("Rückgängig"));
+    await ready();
+    assert(document.querySelector('input[aria-label="Clip-Anfang"]') === field && field.value === "0", "Undo remounted or failed to refresh clip input");
+    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "UX verification"));
+    await until(() => document.querySelector('.layer-timeline')?.closest('[role="tabpanel"]')?.getAttribute("data-state") === "active");
   });
   await record("layer creation menu dispatches to native engine", async () => {
     click(button("Neue Ebene"));
@@ -148,6 +194,102 @@ try {
     await ready();
     await until(() => document.querySelectorAll(".layer-name").length === 2);
     assert(document.querySelector(".editor-workspace") === workspace, "Workspace remounted during history navigation");
+  });
+  await record("export starts in the background, stops, and reports an invalid destination", async () => {
+    const duration = document.querySelector('.composition-settings-form input[aria-label="Kompositionsdauer"]');
+    input(duration, "60");
+    await Promise.resolve();
+    duration.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await ready();
+    click(button("Export"));
+    await until(() => document.querySelector('.export-dialog input[aria-label="Export Zielordner"]'));
+    input(document.querySelector('input[aria-label="Export Zielordner"]'), "/tmp");
+    input(document.querySelector('input[aria-label="Export Dateiname"]'), `l8-qa-${Date.now()}`);
+    await Promise.resolve();
+    await until(() => [...document.querySelectorAll(".export-dialog button")].some((item) => item.textContent === "Komposition exportieren" && !item.disabled));
+    click(button("Komposition exportieren"));
+    await until(() => [...document.querySelectorAll('.export-progress button')].some((item) => item.textContent === "Stoppen"));
+    click(button("Stoppen"));
+    await until(() => !document.querySelector('.export-progress progress'));
+    const stopped = await engineCall("renderQueue.list");
+    assert(!stopped.rendering, "Export still rendering after stop");
+    await until(() => document.querySelector('input[aria-label="Export Zielordner"]')?.disabled === false);
+    input(document.querySelector('input[aria-label="Export Zielordner"]'), "/dev/null/l8-qa");
+    await Promise.resolve();
+    await until(() => [...document.querySelectorAll(".export-dialog button")].some((item) => item.textContent === "Komposition exportieren" && !item.disabled));
+    click(button("Komposition exportieren"));
+    await until(() => document.querySelector('.export-dialog [role="alert"]') || document.querySelector('.editor-error'));
+    (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await until(() => !document.querySelector('.export-dialog'));
+    input(duration, "5");
+    await Promise.resolve();
+    duration.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await ready();
+  });
+  await record("all creation menu layer types are undoable", async () => {
+    const expected = [["Text", "Text"], ["Farbfläche", "Solid"], ["Null", "Null"], ["Kamera", "Camera"], ["Licht", "Light"]];
+    const initial = (await engineCall("l8.snapshot")).comp.layers.length;
+    for (const [label, type] of expected) {
+      click(button("Neue Ebene"));
+      await until(() => [...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent === label));
+      click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === label));
+      await ready();
+      const snapshot = await engineCall("l8.snapshot");
+      assert(snapshot.comp.layers.length === initial + 1 && snapshot.comp.layers.some((layer) => layer.type === type), `Layer creation failed: ${label}`);
+      click(button("Rückgängig"));
+      await ready();
+      assert((await engineCall("l8.snapshot")).comp.layers.length === initial, `Layer undo failed: ${label}`);
+    }
+  });
+  await record("layer switches update the engine and undo individually", async () => {
+    click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === "Title"));
+    await ready();
+    const switches = [["Sichtbarkeit", "video"], ["Solo", "solo"], ["Sperren", "locked"], ["Schüchtern", "shy"], ["Transformationen falten", "collapse"], ["Beste Qualität", "quality"], ["Effekte aktivieren", "effects"], ["Frame-Überblendung", "frame_blend"], ["Bewegungsunschärfe", "motion_blur"], ["Einstellungsebene", "adjustment"], ["3D-Ebene", "three_d"]];
+    for (const [label, field] of switches) {
+      const before = (await engineCall("l8.snapshot")).comp.layers.find((layer) => layer.name === "Title").switches[field];
+      click(button(`${label}: Title`));
+      await ready();
+      assert((await engineCall("l8.snapshot")).comp.layers.find((layer) => layer.name === "Title").switches[field] !== before, `Switch did not change: ${label}`);
+      click(button("Rückgängig"));
+      await ready();
+      assert((await engineCall("l8.snapshot")).comp.layers.find((layer) => layer.name === "Title").switches[field] === before, `Switch undo failed: ${label}`);
+    }
+  });
+  const fixture = new URLSearchParams(location.search).get("fixture");
+  if (fixture) await record("tracking chooses a source, validates size, and cancels", async () => {
+    await engineCall("file.import", { paths: [fixture], addToComp: true });
+    const snapshot = await engineCall("l8.snapshot");
+    const title = snapshot.comp.layers.find((layer) => layer.name === "Title");
+    const footage = snapshot.comp.layers.find((layer) => layer.type === "Footage");
+    assert(title && footage, "Tracking source import failed");
+    await engineCall("layer.select", { layers: [title.id] });
+    click(button("Nächster Frame"));
+    await ready();
+    click(button("Werkzeuge"));
+    await until(() => document.querySelector('[role="menuitemradio"][aria-label="Bewegung verfolgen"]'));
+    click(document.querySelector('[role="menuitemradio"][aria-label="Bewegung verfolgen"]'));
+    await until(() => document.querySelector('.canvas-viewport[data-tool="track"]'));
+    const source = (await engineCall("l8.snapshot")).viewer.find((layer) => layer.id === footage.id);
+    const point = source.quad.reduce((total, corner) => [total[0] + corner[0] / 4, total[1] + corner[1] / 4], [0, 0]);
+    const stage = document.querySelector('.canvas-stage').getBoundingClientRect();
+    document.querySelector('.canvas-viewport').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, button: 0, clientX: stage.left + point[0] / snapshot.comp.width * stage.width, clientY: stage.top + point[1] / snapshot.comp.height * stage.height }));
+    await until(() => document.querySelector('.canvas-tracking-panel'));
+    const size = document.querySelector('input[aria-label="Größe des Tracking-Details"]');
+    input(size, "7");
+    await until(() => [...document.querySelectorAll('.canvas-tracking-panel button')].some((item) => item.textContent === "Bewegung übernehmen" && item.disabled));
+    input(size, "32");
+    await Promise.resolve();
+    if (new URLSearchParams(location.search).has("hold")) {
+      await restorePreview();
+      await invoke("benchmark_progress", { result: { suite: "ux", trackingScreenshot: true } });
+      await new Promise(() => {});
+    }
+    click(button("Abbrechen"));
+    await until(() => !document.querySelector('.canvas-tracking-panel'));
+    click(button("Werkzeuge"));
+    await until(() => document.querySelector('[role="menuitemradio"][aria-label="Auswählen"]'));
+    click(document.querySelector('[role="menuitemradio"][aria-label="Auswählen"]'));
+    await until(() => document.querySelector('.canvas-viewport[data-tool="select"]'));
   });
   if (new URLSearchParams(location.search).has("hold")) {
     await restorePreview();
@@ -171,6 +313,7 @@ try {
   await restorePreview();
   await invoke("benchmark_result", { result: { suite: "ux", passed: true, checks: results } });
 } catch (error) {
+  try { await engineCall("renderQueue.stop"); } catch { /* Preserve the original failure if no render job exists. */ }
   try { await restorePreview(); } catch (restoreError) { error = new Error(`${error}; restoring preview settings failed: ${restoreError}`); }
   await invoke("benchmark_progress", { result: { suite: "ux", passed: false, checks: results, error: String(error), screen: document.body.innerText.slice(0, 1000) } });
   if (new URLSearchParams(location.search).has("debug")) await new Promise(() => {});
