@@ -1,12 +1,15 @@
 import { useRef, useState } from "react";
 import { hasTransformAnimation } from "../lib/has-transform-animation";
-import type { LibraryApplyContext, LibraryEntry, LibraryFeedback } from "../types/effect-library";
+import type { LibraryApplyContext, LibraryEntry, LibraryFeedback, LibraryTarget } from "../types/effect-library";
 
 export function useLibraryApply({ context, tree, onApplied }: LibraryApplyContext) {
   const locked = useRef(false);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<LibraryFeedback | null>(null);
-  const target = context ? `${context.comp}:${context.layer}` : null;
+  const key = context ? `${context.comp}:${context.layer}` : null;
+  const currentTarget = useRef<LibraryTarget>({ key });
+  if (currentTarget.current.key !== key) currentTarget.current = { key };
+  const target = currentTarget.current;
   async function apply(entry: LibraryEntry) {
     if (!context || context.busy || locked.current) return;
     setFeedback(null);

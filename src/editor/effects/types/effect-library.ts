@@ -47,7 +47,11 @@ export interface LibraryApplyContext {
 }
 
 export interface LibraryFeedback {
-  target: string | null;
+  target: LibraryTarget;
   message: string | null;
   error: string | null;
+}
+
+export interface LibraryTarget {
+  key: string | null;
 }
