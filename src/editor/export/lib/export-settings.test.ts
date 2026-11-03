@@ -101,3 +101,7 @@ describe("export destinations and settings", () => {
     ).not.toBeNull();
   });
 });
+
+it("rejects frame rates below the minimum advertised by the export form", () => {
+  expect(exportValidation("Film", ["h264"], { ...DEFAULT_EXPORT_OPTIONS, frameRate: "0.5" })).toContain("1 und 240");
+});

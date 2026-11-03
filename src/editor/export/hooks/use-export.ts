@@ -12,15 +12,18 @@ import type { ExportDialogProps } from "../types/export";
 
 export function useExport({
   project,
+  open,
   comp,
   execute,
   busy,
-}: Pick<ExportDialogProps, "project" | "comp" | "execute" | "busy">) {
+}: Pick<ExportDialogProps, "project" | "open" | "comp" | "execute" | "busy">) {
   const [selectedComp, setSelectedComp] = useState(comp?.id ?? 0);
   const [name, setName] = useState(exportFileName(comp?.name ?? "Komposition"));
   const [folder, setFolder] = useState("");
   const [formats, setFormats] = useState<string[]>(["h264"]);
   const [options, setOptions] = useState(DEFAULT_EXPORT_OPTIONS);
+  const [choosingFolder, setChoosingFolder] = useState(false);
+  const choosing = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locked = useRef(false);
@@ -28,15 +31,16 @@ export function useExport({
   const queue = useQuery({
     queryKey: ["engine", "render-queue"],
     queryFn: loadRenderQueue,
+    enabled: open,
     retry: false,
-    refetchInterval: (query) => (query.state.data?.rendering ? 400 : false),
+    refetchInterval: (query) => (open && query.state.data?.rendering ? 400 : false),
   });
   const compositions =
     project?.items.filter((item) => item.type === "Composition") ?? [];
   const chosen = compositions.find((item) => item.id === selectedComp);
   const duration = selectedComp === comp?.id ? comp.duration : chosen?.duration;
   const validation = exportValidation(name, formats, options, duration);
-  const disabled = busy || pending || Boolean(queue.data?.rendering);
+  const disabled = busy || pending || choosingFolder || Boolean(queue.data?.rendering);
   const selectComposition = (id: number) => {
     setSelectedComp(id);
     const next = compositions.find((item) => item.id === id);
@@ -44,16 +48,19 @@ export function useExport({
     setOptions((current) => ({ ...current, start: "0", end: "" }));
   };
   const chooseFolder = async () => {
+    if (disabled || choosing.current) return;
+    choosing.current = true;
+    setChoosingFolder(true);
     setError(null);
     try {
       const path = await chooseExportFolder();
       if (path) setFolder(path);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
-    }
+    } finally { choosing.current = false; setChoosingFolder(false); }
   };
   const start = async () => {
-    if (locked.current || disabled || !chosen || validation || !folder.trim())
+    if (locked.current || choosing.current || disabled || !chosen || validation || !folder.trim())
       return;
     locked.current = true;
     setPending(true);

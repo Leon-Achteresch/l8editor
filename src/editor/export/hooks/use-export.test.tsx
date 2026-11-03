@@ -1,0 +1,34 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook } from "@testing-library/react";
+import type { PropsWithChildren } from "react";
+import { expect, it, vi } from "vitest";
+import { engineCall } from "../../lib/engine";
+import { chooseExportFolder } from "../lib/export-destination";
+import { useExport } from "./use-export";
+
+vi.mock("../../lib/engine", () => ({ engineCall: vi.fn() }));
+vi.mock("../lib/export-destination", () => ({ chooseExportFolder: vi.fn() }));
+
+function Wrapper({ children }: PropsWithChildren) {
+  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
+}
+
+it("opens one folder picker and cannot start an export using the old path while choosing", async () => {
+  vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+  let finish: (value: string | null) => void = () => {};
+  vi.mocked(chooseExportFolder).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  const execute = vi.fn().mockResolvedValue(true);
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, duration: 5, frameRate: 30, layers: [] };
+  const project = { path: null, dirty: false, time: 0, selectedLayers: [], items: [{ id: 1, name: "Intro", type: "Composition", duration: 5 }] };
+  const { result } = renderHook(() => useExport({ comp, project, open: true, busy: false, execute }), { wrapper: Wrapper });
+  act(() => result.current.setFolder("/old"));
+  let choosing: Promise<void> | undefined;
+  act(() => { choosing = result.current.chooseFolder(); void result.current.chooseFolder(); });
+  await act(async () => { await result.current.start(); });
+  expect(chooseExportFolder).toHaveBeenCalledOnce();
+  expect(execute).not.toHaveBeenCalled();
+  await act(async () => { finish("/new"); await choosing; });
+  expect(result.current.folder).toBe("/new");
+  await act(async () => { await result.current.start(); });
+  expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({ outputs: expect.arrayContaining([expect.objectContaining({ output: "/new/Intro_h264.mp4" })]) }));
+});

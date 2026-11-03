@@ -34,6 +34,8 @@ export function ExportProgress({ queue, execute }: ExportProgressProps) {
                   await client.invalidateQueries({
                     queryKey: ["engine", "render-queue"],
                   });
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : "Export konnte nicht gestoppt werden.");
                 } finally {
                   setStopping(false);
                 }

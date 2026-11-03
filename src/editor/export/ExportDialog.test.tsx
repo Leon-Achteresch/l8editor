@@ -158,3 +158,11 @@ it("reveals every supported format without losing previously selected ones", asy
     screen.getByRole("button", { name: "2 Formate exportieren" }),
   ).toBeDefined();
 });
+
+it("does not load or poll the render queue while the export dialog is closed", () => {
+  vi.mocked(engineCall).mockClear();
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><ExportDialog open={false} onOpenChange={vi.fn()} project={project} comp={comp} busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  expect(engineCall).not.toHaveBeenCalled();
+  client.clear();
+});

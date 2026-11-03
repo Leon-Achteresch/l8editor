@@ -182,7 +182,7 @@ export function exportValidation(
   if (
     options.frameRate &&
     (!Number.isFinite(Number(options.frameRate)) ||
-      Number(options.frameRate) <= 0 ||
+      Number(options.frameRate) < 1 ||
       Number(options.frameRate) > 240)
   )
     return "Die Bildrate muss zwischen 1 und 240 liegen.";
