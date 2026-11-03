@@ -8,13 +8,25 @@ import { MotionProvider } from "../src/providers/motion-provider";
 import { AppShell } from "../src/features/shell/app-shell";
 import { Editor } from "../src/editor/editor";
 import { engineCall } from "../src/editor/lib/engine";
+import { RECENT_PROJECTS_KEY } from "../src/editor/overview/lib/recent-projects";
 import "../src/App.css";
 
 const results = [];
 let originalPreview = null;
+const originalStorage = ["l8editor:effect-library", RECENT_PROJECTS_KEY].map((key) => [key, localStorage.getItem(key)]);
 async function restorePreview() {
   if (originalPreview) await engineCall("playback.settings.set", { shortcut: "spacebar", resolution: originalPreview.resolution, customResolution: originalPreview.customResolution });
+  for (const [key, value] of originalStorage) {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  }
 }
+// Restore test preferences after manual native-dialog checks in a held session.
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "F8" || !event.ctrlKey || !event.altKey || !event.shiftKey) return;
+  event.preventDefault(); event.stopImmediatePropagation();
+  void restorePreview().then(() => invoke("benchmark_progress", { result: { preferencesRestored: true } }));
+}, true);
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 async function until(check) {
   const start = performance.now();
@@ -34,6 +46,7 @@ function button(name) {
   return target;
 }
 function click(target) {
+  assert(target && !target.disabled, "Control is missing or disabled");
   target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse", ctrlKey: false }));
   target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
   target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerType: "mouse" }));
@@ -225,6 +238,60 @@ try {
     await Promise.resolve();
     duration.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await ready();
+  });
+  await record("effects apply, reset, duplicate, remove and undo by instance", async () => {
+    click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === "Title"));
+    await ready();
+    click([...document.querySelectorAll('[role="tab"]')].find((item) => item.textContent === "Effekte & Vorlagen"));
+    await until(() => document.querySelector('input[aria-label="Effekte und Animationen suchen"]'));
+    input(document.querySelector('input[aria-label="Effekte und Animationen suchen"]'), "Gaussian Blur");
+    await until(() => document.querySelector('.effect-library-entry[aria-label="Gaussian Blur"]'));
+    click(document.querySelector('.effect-library-entry[aria-label="Gaussian Blur"]'));
+    await until(() => [...document.querySelectorAll('.effect-library-detail button')].some((item) => item.textContent === "Effekt anwenden" && !item.disabled));
+    click(button("Effekt anwenden"));
+    await ready();
+    const findEffects = (node) => node?.path === "effects" ? node : node?.children?.map(findEffects).find(Boolean);
+    const effects = async () => findEffects((await engineCall("l8.snapshot")).layer?.properties).children;
+    assert((await effects()).length === 1, "Effect was not applied");
+    click(button("Parameter bearbeiten"));
+    await until(() => document.querySelector('.property-panel .motion-disclosure-trigger')?.closest('[role="tabpanel"]')?.getAttribute("data-state") === "active");
+    const disclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Effects");
+    assert(disclosure, "Applied effects group missing");
+    click(disclosure);
+    await until(() => document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
+    const openAction = async (name) => {
+      await until(() => !document.querySelector('[role="menu"]') && document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]')?.disabled === false);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      click(document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
+      await until(() => [...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent === name));
+      click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === name));
+      await ready();
+    };
+    await openAction("Duplizieren");
+    assert((await effects()).length === 2, "Effect duplication failed");
+    const effectDisclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Gaussian Blur");
+    click(effectDisclosure);
+    await until(() => document.querySelector('input[aria-label="Blurriness"]'));
+    const blur = document.querySelector('input[aria-label="Blurriness"]');
+    input(blur, "10");
+    await Promise.resolve();
+    blur.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await ready();
+    assert(blur.value === "10", "Blur parameter did not save");
+    await openAction("Zurücksetzen");
+    assert(blur.value === "0", "Effect reset failed");
+    await openAction("Entfernen");
+    assert((await effects()).length === 1, "Effect removal affected the wrong count");
+    click(button("Rückgängig"));
+    await ready();
+    assert((await effects()).length === 2, "Effect removal undo failed");
+    if (new URLSearchParams(location.search).get("pause") === "effect-menu") {
+      click(document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
+      await until(() => document.querySelector('[role="menuitem"]'));
+      await restorePreview();
+      await invoke("benchmark_progress", { result: { effectMenuScreenshot: true } });
+      await new Promise(() => {});
+    }
   });
   await record("all creation menu layer types are undoable", async () => {
     const expected = [["Text", "Text"], ["Farbfläche", "Solid"], ["Null", "Null"], ["Kamera", "Camera"], ["Licht", "Light"]];

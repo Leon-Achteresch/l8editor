@@ -42,14 +42,14 @@ Quellbereiche: `project,desktop/lib/file-dialogs`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F010 | Projekt öffnen | offen | — |
+| F010 | Projekt öffnen | Teilprüfung: Test + Nativ | XML-Kopie im echten macOS-Dialog auswählen und öffnen; Engine prüft JSON/XML-Roundtrip |
 | F011 | Speichern | offen | — |
-| F012 | Speichern unter | offen | — |
-| F013 | Import Einzeldatei | offen | — |
-| F014 | Mehrfachimport | offen | — |
-| F015 | Dialog abbrechen | offen | — |
+| F012 | Speichern unter | Teilprüfung: Test | Bekannten Pfad bei Speichern unter stets erneut abfragen; XML-Kopiedialog nativ separat geprüft |
+| F013 | Import Einzeldatei | Teilprüfung: Nativ | PNG-Footage über reale Engine importieren; OS-Importdialog offen |
+| F014 | Mehrfachimport | Test | Zwei Importpfade und addToComp im Dateidialog-Resolver |
+| F015 | Dialog abbrechen | Teilprüfung: Test + Nativ | XML-Speicherdialog und Projektwechsel am Dirty-Hinweis abbrechen; Zustand bleibt erhalten |
 | F016 | Ungültiger Pfad | offen | — |
-| F017 | Unicode und Leerzeichen | offen | — |
+| F017 | Unicode und Leerzeichen | Teilprüfung: Test | Unicode-/Leerzeichen-Kopiepfad; Rust-Export in Unicode-Ordner |
 | F018 | Nicht lesbare Datei | offen | — |
 | F019 | Nicht unterstütztes Medium | offen | — |
 | F020 | Drag-and-drop | offen | — |
@@ -70,7 +70,7 @@ Quellbereiche: `project`.
 | F028 | Vorschau/Thumbnail | offen | — |
 | F029 | Fehlerhaftes Thumbnail | offen | — |
 | F030 | Auswahl bei laufendem Befehl | Test | Lokale Suche/Auswahl erlaubt; mutationsabhängige Aktionen gesperrt |
-| F031 | Projekt ohne aktive Komposition | offen | — |
+| F031 | Projekt ohne aktive Komposition | Nativ | Letzte Komposition schließen; Projektpanel bleibt erhalten |
 
 ### Komposition
 
@@ -252,20 +252,20 @@ Quellbereiche: `property`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F143 | Skalar | offen | — |
-| F144 | Vektor X/Y/Z | offen | — |
+| F143 | Skalar | Teilprüfung: Test + Nativ | Deckkraft editieren; Speicherung und Seek ohne Feld-Remount |
+| F144 | Vektor X/Y/Z | Teilprüfung: Test | Vektor-Draft, unvollständige Zahl, Fokus und externe Aktualisierung |
 | F145 | Farbe RGBA | offen | — |
 | F146 | Boolean | offen | — |
 | F147 | Enum | offen | — |
 | F148 | Komplexer Wert | offen | — |
 | F149 | Unvollständige Zahl | offen | — |
-| F150 | Enter | offen | — |
-| F151 | Blur | offen | — |
-| F152 | Escape | offen | — |
-| F153 | Fehlgeschlagene Übernahme | offen | — |
-| F154 | Fokus nach Update | offen | — |
+| F150 | Enter | Test | Enter übernimmt Property-Wert |
+| F151 | Blur | Test | Verlassen des Property-Formulars übernimmt Draft genau einmal |
+| F152 | Escape | Test | Escape verwirft skalaren und unvollständigen Vektor-Draft |
+| F153 | Fehlgeschlagene Übernahme | Test | False-Rückgabe und Verbindungsfehler unterscheiden sich von ungültiger Eingabe; Retry bleibt möglich |
+| F154 | Fokus nach Update | Teilprüfung: Test + Nativ | Scalar-/Vektorfelder behalten DOM-Identität; Scalar nativ bei Edit/Seek |
 | F155 | Undo | offen | — |
-| F156 | Seek | offen | — |
+| F156 | Seek | Nativ | Deckkraftfeld bleibt bei Frame-Navigation bestehen |
 | F157 | Gesperrte Ebene | offen | — |
 | F158 | Property-Filter | offen | — |
 
@@ -293,18 +293,18 @@ Quellbereiche: `effects`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F170 | Suche | offen | — |
+| F170 | Suche | Teilprüfung: Test + Nativ | Gaussian Blur nativ suchen; keine Treffer im UI-Test |
 | F171 | Kategorien | offen | — |
 | F172 | Favoriten | offen | — |
 | F173 | Zuletzt verwendet | offen | — |
-| F174 | Effekt anwenden | offen | — |
+| F174 | Effekt anwenden | Teilprüfung: Test + Nativ | Gaussian Blur anwenden und Parameter bearbeiten |
 | F175 | Preset anwenden | offen | — |
-| F176 | Effekt entfernen | offen | — |
-| F177 | Keine Auswahl | offen | — |
+| F176 | Effekt entfernen | Test + Nativ | Einzelne Effektinstanz entfernen und per Undo wiederherstellen |
+| F177 | Keine Auswahl | Test | Bibliothek ohne Ziel erkunden, Anwendung gesperrt |
 | F178 | Nicht unterstützter Effekt | offen | — |
-| F179 | Bibliotheksfehler | offen | — |
-| F180 | Doppelklick | offen | — |
-| F181 | Details | offen | — |
+| F179 | Bibliotheksfehler | Test | Katalogfehler mit erneutem Laden |
+| F180 | Doppelklick | Test | Doppelklick übernimmt und speichert nur erfolgreiche Anwendungen im Verlauf |
+| F181 | Details | Test + Visuell | Effektauswahl, Details und angehefteter Anwenden-Bereich |
 
 ### Animationsvorlagen
 
@@ -355,8 +355,8 @@ Quellbereiche: `export,RenderQueue`.
 | F208 | Komposition wählen | offen | — |
 | F209 | Ordner wählen | Teilprüfung: Test | Ordnerauswahl gegen parallelen Picker/Export gesperrt; Systemdialog offen |
 | F210 | Dateiname | offen | — |
-| F211 | Jedes Format einzeln | offen | — |
-| F212 | Mehrere Formate | offen | — |
+| F211 | Jedes Format einzeln | Teilprüfung: Rust-Test | 14 Ausgabeformate im nativen Backend mit echten Dateien; UI pro Format separat offen |
+| F212 | Mehrere Formate | Teilprüfung: Rust-Test | 14 gemeinsame Ausgaben, zwei simultane Ausgaben begrenzt und stoppbar |
 | F213 | Kein Format | offen | — |
 | F214 | Ungültiger Name | offen | — |
 | F215 | Konflikt/Überschreiben | offen | — |
@@ -572,3 +572,38 @@ Nachweise nach den ergänzenden Korrekturen:
 - `264a5ff` sichert Tracking-Korrekturen. `fc17a44` entfernt die doppelte Schnellanimation im Eigenschaften-Panel und benennt den einzigen Einstieg „Effekte & Vorlagen“. Regression bestätigt die Abwesenheit der zweiten Oberfläche; Animationsfunktionen bleiben in der Bibliothek erreichbar (UX-005).
 - Visuell betrachtet: [Editor](screenshots/round3-editor.png), [kompaktes Fenster](screenshots/round3-compact.png), [Addon-Optionen](screenshots/round3-addon.png), [Tracking](screenshots/round4-tracking.png), [Tracking kompakt](screenshots/round4-tracking-compact.png), [Effektdetails](screenshots/round4-library-selected.png), [einziger Animationsbereich](screenshots/round4-animation.png).
 - Die fünf ignorierten Tauri-Tests sind explizite Profiling-/Timing-Experimente (PNG, Preview, Export). Sie wurden nicht als Funktionstests bestanden gezählt.
+
+## Prüfrunde 5/6 — Inspector, Effektinstanzen und Projektdateien
+
+| ID | Art / Priorität | Bestätigter Befund | Korrektur |
+|---|---|---|---|
+| BUG-020 | Fehleranzeige / P2 | Abgelehnter Engine-Aufruf wird als ungültige Zahl bezeichnet | Eingabevalidierung und Engine-Fehler getrennt; zwei gezielte Regressionen vorher rot |
+| BUG-021 | Veraltete Antwort / P2 | Fehlgeschlagene Property-Änderung meldet sich nach Seek am neuen Zeitpunkt | Fehler nur für die weiterhin aktuelle Quelle zeigen |
+| BUG-022 | Dateien / P1 | XML-Projekte werden mit Leerzeichen im Elementnamen geschrieben und sind nicht wieder lesbar | Gültiger Root `L8EngineProject`; alte `EffectCraftProject`- und bereits fehlerhaft geschriebene `L8 EngineProject`-Dateien einlesen |
+| BUG-023 | Dateidialog / P1 | XML-Projekte im Öffnen-Filter nicht wählbar; Projektkopien ohne nativen Picker | XML-Filter und native Dialoge für normale/XML-Kopien; Vorschlag mit separatem Kopienamen |
+| BUG-024 | Befehlsweiterleitung / P1 | Dateibefehl ohne vorhandenes Shortcut-Binding umgeht nativen Picker und öffnet stattdessen Dateipfad-Eingabe | Palette und Tastatur verwenden denselben Dispatch; nativ reproduziert und nachher geprüft |
+| UX-006 | Auffindbarkeit / P1 | Kein gezieltes Entfernen einer einzelnen Effektinstanz im Inspector | Kontextmenü direkt am Effekt: Zurücksetzen, Duplizieren, Entfernen; Tastatur und Fokus-Rückgabe geprüft |
+
+Nachweise:
+
+- Inspector-Fokus-/Draft-Änderungen einzeln geprüft und in `b3cf71d` gesichert. Ergänzende Tests: Verbindungsfehler statt Eingabefehler sowie verspäteter Fehler nach Seek. Bestehende Tests bestätigen Vektor-/Scalar-Fokus, Blur, Enter und Escape.
+- Neues Effektmenü in `6cba935`: sechs UI-Tests einschließlich Pending, abgelehnter/geworfener Änderung, Tastatur und Escape-Fokusrückgabe. Nativer Ablauf: Gaussian Blur anwenden, Blurriness 10 setzen, zurücksetzen, duplizieren, genau eine Instanz entfernen, Undo. [Aktuelle Aufnahme](screenshots/round5-effect-menu.png).
+- Gesamtsuite nach diesen Inspector-/Effektänderungen: **662 Tests in 149 Dateien erfolgreich** (25,18 s). Typecheck erfolgreich. Danach kamen die gesondert geprüften Datei-/Routingfälle hinzu; dafür wird dieser ältere Gesamtstand nicht erweitert behauptet.
+- Engine-Kern: **1019 erfolgreich, 5 ignoriert**. Effekte: **542 erfolgreich, 1 ignoriert**. Projekt-/Export-Crates: **31 + 78 + 47 erfolgreich, 1 ignoriert**. Engine-Host zuvor **25 + 41 erfolgreich**. Tauri-Library nach der XML-Korrektur erneut **50 erfolgreich, 5 ignoriert**.
+- Die ersten breiteren Rust-Läufe fanden sieben XML-Folgefehler, eine fehlende vendorte README, den nicht neu erzeugten Branding-Text im Effektkatalog und einen falsch umbenannten PostScript-Namen im Font-Testdatensatz. Die Effektzahl war bereits 308; der Katalog wurde über seinen Generator aktualisiert. Der falsche Font-Testname war kein bestätigter Font-Loader-Bug.
+- XML-Fix `6b501e8` deckt normalen Roundtrip, tiefe Verschachtelung, Legacy-Namen und die bereits geschriebene fehlerhafte Variante ab. `rustfmt --check` für die geänderte XML-Implementierung erfolgreich. Dokumentation/Testdatensatz in `c72d608` gesichert.
+- Dateien/Routing: **16 Bereichstests** für Pfade, Dialoge und Projektschutz, danach **38 Bereichstests** für Palette, Shortcuts, Editor und Dialoge sowie Typecheck erfolgreich. Implementierung: `3ad0f9f`, `1f11b36`.
+- Tatsächlicher macOS-Dialog: XML-Speicherdialog abbrechen; erneut öffnen und separate Kopie speichern; die Datei mit Python ElementTree unabhängig als gültiges XML prüfen; Datei im nativen Öffnen-Dialog auswählen; Dirty-Projektschutz abbrechen und unveränderte Komposition bestätigen; erneut auswählen, das separate Testprojekt verwerfen und Kopie öffnen. Komposition, zwei Ebenen, Deckkraft 32 und zwei Keyframes bleiben erhalten. [Geöffnete XML-Kopie](screenshots/round6-xml-opened.png).
+- Der native Prüfharness wurde mit dem aktuellen Rust-Code neu gebaut. Er nutzt weiterhin ausschließlich eine eigene Engine-Sitzung. Die erzeugte XML-Datei wurde nach der Prüfung gezielt gelöscht; Vorschaupräferenzen, Effektverlauf und Liste letzter Projekte wurden wiederhergestellt.
+- Zwischenzeitlicher Effektmenü-Timeout war ein Automationsfehler: Der Harness klickte vor Freigabe des lokalen Pending-Zustands. Er wartet jetzt auf einen aktivierten Auslöser und das vorige Menü-Unmount. Auch fehlgeschlagene AX-Textinjektion wird nicht als Produktfehler gezählt; dieselbe Palettensuche funktionierte mit echten Tastaturereignissen.
+
+### Nächste konkrete Prüfpunkte
+
+- [ ] Palette: `effect.apply` und andere parametrisierte Befehle dürfen ohne Auswahl der Parameter keinen leeren Engine-Aufruf auslösen.
+- [ ] Kompositionseinstellungen aus Palette/Shortcut müssen zum bestehenden Formular führen; zweites JSON-Formular prüfen und entfernen.
+- [ ] Alle vier Schnellanimationen mit beiden Richtungen und drei Dauern nativ durchgehen; Ende der Komposition, bestehende Animation und Undo prüfen.
+- [ ] Texte, Pfade und Verläufe im Inspector: Roh-JSON als Standardbedienung auf Anfänger-Verständlichkeit prüfen; notwendige Detailbedienung sinnvoll aufklappen.
+- [ ] Globales Speichern bei fokussiertem Eingabefeld einschließlich noch nicht übernommener Werte prüfen; derzeit bewusst nur ein Code-Prüfverdacht.
+- [ ] Runtime-Befehlsinventar mit der statischen Liste abgleichen; die Palette zeigte 755 Einträge einschließlich UI-Aktionen, das statische Inventar allein ist keine vollständige Abdeckung.
+
+Frischer Integrationslauf nach Runde 6: **14 native Abläufe erfolgreich** einschließlich Effektinstanzen und Tracking-Punktauswahl, mit neu gebautem Tauri-Harness und wiederhergestellten Präferenzen. Die eigentliche Videoanalyse bleibt gesondert offen.
