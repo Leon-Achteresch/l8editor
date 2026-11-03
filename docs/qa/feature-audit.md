@@ -758,3 +758,13 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - **721/721 Frontendtests in 157 Dateien**, Typecheck und Produktionsbuild erfolgreich; **67 Auth-/Desktoptests in 16 Dateien** separat erfolgreich. Drei neue Regressionen prüfen Close ohne Session, Abmelden und aktuelle Installations-/Update-Controls. Diese Runde beruht auf Codebefund plus neuen Regressionen; es wird kein vorher roter Integrationstest behauptet.
 - Native Engine-Sitzung: vorhandene zwei Desktop-Abläufe erneut erfolgreich; anschließend tatsächlichen DesktopProvider aushängen und AuthShell zeigen. Undo über native IPC verändert die Ebene nicht. Echtes Window-Close zeigt Dirty-Prompt; Abbrechen erhält die Textebene laut Engine-Snapshot, erneutes Close + Verwerfen beendet den QA-Prozess. Präferenzen vorher wiederhergestellt. Dies ist eine kontrollierte abgemeldete UI-Fixture, kein echter Clerk-Logout.
 - [AuthShell ohne Desktop-Sitzung](screenshots/round16-signedout.png) und [Schließen-Dialog](screenshots/round16-signedout-close.png) betrachtet; Inhalte und Dialog vollständig sichtbar. Der erste Start dieser Runde traf den nach Unterbrechung beendeten Vite-Server, nicht einen bestätigten Produktfehler; nach Serverstart erfolgreicher nativer Lauf.
+
+
+## Prüfrunde 17 — Verspätete native Fehler und StrictMode
+
+| ID | Priorität | Reproduzierter Befund | Korrektur / Nachweis |
+|---|---|---|---|
+| BUG-045 | P2 | Ein fehlgeschlagener Quit-/Save-Prompt öffnet nach dem Unmount noch ein natives Fehlerfenster | Fehler nur für die weiterhin lebende native Hülle melden; neue Regression vor Korrektur rot |
+
+- Ergänzende Fälle: Installationssperre beginnt während des Quit-Prompts; dessen erfolgreiche Antwort beendet die App nicht. StrictMode mit einem verspätet gelieferten Callback der verworfenen Hülle dispatcht den Befehl genau einmal und räumt alte Subscriptions auf.
+- Bereichstests für Desktop und Editor-Shortcuts sowie Typecheck erfolgreich. Diese asynchronen Fehler-/StrictMode-Fälle sind kontrollierte Regressionen, keine zusätzlich provozierten OS-Fehler.

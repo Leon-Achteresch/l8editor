@@ -32,7 +32,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
       if (disposed || quitting || blocked.current) return;
       quitting = true;
       try { if (await protectUnsavedProject("Beenden", true) && !disposed && !blocked.current) await exit(0); }
-      catch { report(); }
+      catch { if (!disposed) report(); }
       finally { quitting = false; }
     };
     const subscribe = async (subscription: Promise<() => void>) => {

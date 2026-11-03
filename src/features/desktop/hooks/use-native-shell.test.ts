@@ -1,5 +1,5 @@
 import { act, render, renderHook, waitFor } from "@testing-library/react";
-import { createElement } from "react";
+import { createElement, StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EventCallback, UnlistenFn } from "@tauri-apps/api/event";
 import type { Webview } from "@tauri-apps/api/webview";
@@ -194,4 +194,36 @@ it("uses current update controls and blocks quit throughout installation", async
   act(() => { action("desktop.quit"); });
   await waitFor(() => expect(native.exit).toHaveBeenCalledExactlyOnceWith(0));
   expect(native.listen).toHaveBeenCalledOnce();
+});
+
+it("rechecks the installation lock after an outstanding quit prompt resolves", async () => {
+  let finish: (saved: boolean) => void = () => {};
+  vi.mocked(protectUnsavedProject).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  const { rerender } = renderHook((installing) => useNativeShell(vi.fn(), installing), { initialProps: false });
+  close();
+  rerender(true);
+  await act(async () => { finish(true); });
+  expect(native.exit).not.toHaveBeenCalled();
+});
+
+it("does not show a late failure dialog after the native shell unmounts", async () => {
+  let fail: (cause: unknown) => void = () => {};
+  vi.mocked(protectUnsavedProject).mockReturnValue(new Promise((_resolve, reject) => { fail = reject; }));
+  const { unmount } = renderHook(() => useNativeShell(vi.fn(), false));
+  close();
+  unmount();
+  await act(async () => { fail(new Error("Late save failure")); });
+  expect(native.message).not.toHaveBeenCalled();
+  expect(native.exit).not.toHaveBeenCalled();
+});
+
+it("dispatches once under StrictMode even when a disposed native callback arrives", async () => {
+  render(createElement(StrictMode, null, createElement(NativeShellProvider, null,
+    createElement(Session, { checkUpdates: vi.fn().mockResolvedValue(undefined), installing: false }))));
+  await act(async () => {});
+  act(() => {
+    for (const [, callback] of native.listen.mock.calls) callback({ event: "desktop:action", id: 1, payload: "file.save" });
+  });
+  expect(dispatchDesktopCommand).toHaveBeenCalledExactlyOnceWith("file.save");
+  expect(native.unlisten).toHaveBeenCalledTimes(3);
 });
