@@ -68,7 +68,8 @@
 .layer-duration-bar > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:0; }
 .layer-duration-bar:hover > span,.layer-duration-bar:focus-visible > span { opacity:1; }
 .editor .layer-duration-bar:disabled { opacity:.55; }
-.layer-trim-handle { position:absolute; top:1px; bottom:1px; width:8px; transform:translateX(-50%); cursor:ew-resize; touch-action:none; }
+/* Keep both hit areas inside the scroller and separate even on a one-frame clip. */
+.layer-trim-handle { --trim-handle-size:8px; --trim-handle-half:calc(var(--trim-handle-size) / 2); position:absolute; top:1px; bottom:1px; width:var(--trim-handle-size); transform:translateX(-50%); cursor:ew-resize; touch-action:none; }
 .layer-trim-handle:hover,.layer-trim-handle:focus-visible { background:color-mix(in srgb,var(--layer-color),white 40%); }
 .layer-trim-handle[aria-disabled=true] { pointer-events:none; }
 .layer-playhead-area { position:absolute; z-index:6; top:27px; left:var(--layer-header-width); right:0; bottom:0; pointer-events:none; }

@@ -32,7 +32,9 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
     {!cutMode && (["in", "out"] as const).map((edge) => <span key={edge} role="slider" tabIndex={busy || layer.switches?.locked ? -1 : 0}
       className="layer-trim-handle" aria-label={`${layer.name} ${edge === "in" ? "Anfang" : "Ende"}`} aria-valuemin={edge === "in" ? 0 : layer.in + 1 / frameRate}
       aria-valuemax={edge === "in" ? layer.out - 1 / frameRate : duration} aria-valuenow={layer[edge]} aria-disabled={busy || layer.switches?.locked}
-      style={{ left: `${(edge === "in" ? start : end) / duration * 100}%` }}
+      style={{ left: edge === "in"
+        ? `clamp(var(--trim-handle-half), calc(${start / duration * 100}% - var(--trim-handle-half)), calc(100% - var(--trim-handle-size) - var(--trim-handle-half)))`
+        : `clamp(calc(var(--trim-handle-size) + var(--trim-handle-half)), calc(${end / duration * 100}% + var(--trim-handle-half)), calc(100% - var(--trim-handle-half)))` }}
       onPointerDown={(event) => drag.begin(event, edge)} onPointerMove={drag.move} onPointerUp={drag.end} onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel}
       onKeyDown={(event) => {
         if (busy || layer.switches?.locked || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
