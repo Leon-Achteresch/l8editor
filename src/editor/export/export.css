@@ -146,8 +146,8 @@
   font-size: 11px;
 }
 .export-footer {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   position: sticky;
@@ -158,6 +158,8 @@
   border-top: 1px solid var(--border);
   padding-top: 16px;
 }
+.export-footer > :is(.export-error, .export-progress) { grid-column: 1 / -1; }
+.export-footer .editor-error { margin: 0; }
 .export-footer > span {
   color: var(--muted-foreground);
   font-size: 11px;
@@ -198,6 +200,6 @@
   }
   .export-footer {
     align-items: stretch;
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

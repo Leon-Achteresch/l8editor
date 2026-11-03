@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LazyMotion, domAnimation } from "motion/react";
@@ -28,7 +28,7 @@ const project = {
     { id: 2, name: "Outro", type: "Composition", duration: 3 },
   ],
 };
-function setup(execute = vi.fn().mockResolvedValue(true)) {
+function setup(execute = vi.fn().mockResolvedValue(true), engineError?: string) {
   vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -43,6 +43,7 @@ function setup(execute = vi.fn().mockResolvedValue(true)) {
           comp={comp}
           busy={false}
           execute={execute}
+          engineError={engineError}
         />
       </QueryClientProvider>
     </LazyMotion>,
@@ -165,4 +166,36 @@ it("does not load or poll the render queue while the export dialog is closed", (
   render(<QueryClientProvider client={client}><ExportDialog open={false} onOpenChange={vi.fn()} project={project} comp={comp} busy={false} execute={vi.fn()} /></QueryClientProvider>);
   expect(engineCall).not.toHaveBeenCalled();
   client.clear();
+});
+
+it("preserves rapid advanced-option changes in the same interaction batch", async () => {
+  const { user } = setup();
+  await user.click(screen.getByRole("button", { name: "Erweiterte Optionen" }));
+  const rate = screen.getByRole("spinbutton", { name: "Export Bildrate" });
+  const bitrate = screen.getByRole("spinbutton", { name: "Video-Bitrate" });
+  act(() => {
+    fireEvent.change(rate, { target: { value: "24" } });
+    fireEvent.change(bitrate, { target: { value: "8000" } });
+  });
+  expect(rate).toHaveProperty("value", "24");
+  expect(bitrate).toHaveProperty("value", "8000");
+});
+
+it("keeps a readable export failure beside the submit action with optional technical details", async () => {
+  const error = "clip.mp4 is footage, and a render never replaces footage; choose another Output To";
+  const { user, client } = setup(vi.fn().mockResolvedValue(false), error);
+  await waitFor(() => expect(client.getQueryData(["engine", "render-queue"])).toBeDefined());
+  const previous = { items: [{ id: 1, compName: "Intro", status: "Done", statusLabel: "Done", outputPath: "/old.mp4", renderSettingsSummary: "", outputModuleSummary: "", extraOutputs: [] }], rendering: false };
+  vi.mocked(engineCall).mockResolvedValue(previous);
+  await act(async () => { await client.invalidateQueries({ queryKey: ["engine", "render-queue"] }); });
+  expect(await screen.findByText("Intro: Export abgeschlossen")).toBeTruthy();
+  await user.type(screen.getByRole("textbox", { name: "Export Zielordner" }), "/out");
+  await user.click(screen.getByRole("button", { name: "Komposition exportieren" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert.closest(".export-footer")).not.toBeNull();
+  expect(alert.textContent).toContain("Die Ausgabe würde eine Projektquelle überschreiben.");
+  expect(screen.queryByText("Intro: Export abgeschlossen")).toBeNull();
+  expect(screen.queryByText(error)).toBeNull();
+  await user.click(within(alert).getByRole("button", { name: "Details" }));
+  expect(within(alert).getByRole("region", { name: "Details" }).textContent).toBe(error);
 });

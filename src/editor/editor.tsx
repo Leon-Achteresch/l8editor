@@ -123,7 +123,7 @@ export function Editor() {
         </p>
       )}
       <AnimatePresence initial={false}>
-        {error && (
+        {error && !exportOpen && !overviewOpen && (
           <EditorErrorNotice key="engine-error" error={error} />
         )}
       </AnimatePresence>

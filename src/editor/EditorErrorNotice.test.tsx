@@ -17,6 +17,8 @@ it("keeps import details out of the initial alert and exposes them on request", 
 
 it.each([
   ["cannot read /tmp/clip.ecproj: permission denied", "Datei konnte nicht geöffnet werden."],
+  ["invalid parameters for renderQueue.export: clip.mp4 is footage, and a render never replaces footage; choose another Output To", "Die Ausgabe würde eine Projektquelle überschreiben. Wähle einen anderen Dateinamen oder Ordner."],
+  ["a render never writes one file twice; choose another Output To", "Mehrere Ausgaben verwenden dieselbe Datei. Wähle unterschiedliche Namen oder Ordner."],
   ["cannot write /tmp/clip.ecproj: disk full", "Datei konnte nicht gespeichert werden."],
   ["not a text project file", "Diese Datei ist kein lesbares Projekt."],
   ["/tmp/clip.ecproj is not a project L8 Engine can open: invalid JSON", "Projektdatei ist beschädigt oder nicht unterstützt."],

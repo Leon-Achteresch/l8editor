@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, FolderOpen } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
+import { EditorErrorNotice } from "../EditorErrorNotice";
 import { Input } from "@/components/ui/input";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
@@ -161,32 +162,11 @@ export function ExportDialog(props: ExportDialogProps) {
               </span>
             </div>
           )}
-          {state.validation && (
-            <p role="alert" className="export-error">
-              {state.validation}
-            </p>
-          )}
-          {state.error && (
-            <p role="alert" className="export-error">
-              {props.engineError ?? state.error}
-            </p>
-          )}
-          {state.queue.isError && (
-            <p role="alert">
-              Renderstatus nicht verfügbar.{" "}
-              <Button
-                variant="outline"
-                type="button"
-                onClick={() => void state.queue.refetch()}
-              >
-                Erneut laden
-              </Button>
-            </p>
-          )}
-          {state.queue.data && (
-            <ExportProgress queue={state.queue.data} execute={props.execute} />
-          )}
           <div className="export-footer">
+            {state.validation && <p role="alert" className="export-error">{state.validation}</p>}
+            {state.error && <div className="export-error"><EditorErrorNotice error={props.engineError ?? state.error} /></div>}
+            {state.queue.isError && <p role="alert" className="export-error">Renderstatus nicht verfügbar. <Button variant="outline" type="button" onClick={() => void state.queue.refetch()}>Erneut laden</Button></p>}
+            {state.queue.data && !state.queue.isError && !state.error && !state.validation && <ExportProgress queue={state.queue.data} execute={props.execute} />}
             <span>Standard: gesamte Komposition, Originalauflösung</span>
             <Button
               type="submit"
