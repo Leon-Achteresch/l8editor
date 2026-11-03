@@ -152,3 +152,10 @@ it("leaves the overview before setting up the first section of an empty project"
   expect(props.onOpenChange).toHaveBeenCalledWith(false);
   expect(props.onCreate).toHaveBeenCalledOnce();
 });
+
+it("offers one project-open action when the recent-project list is empty", () => {
+  localStorage.removeItem(RECENT_PROJECTS_KEY);
+  setup({ snapshot: { ...snapshot, project: { ...snapshot.project, path: null } } });
+  expect(screen.getByText("Noch keine Projekte")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: /^(Projekt öffnen|Öffnen) …$/ })).toHaveLength(1);
+});
