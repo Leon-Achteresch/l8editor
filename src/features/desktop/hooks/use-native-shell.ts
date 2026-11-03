@@ -13,11 +13,13 @@ import { protectUnsavedProject } from "../lib/project-safety";
 
 const actionSchema = z.enum(["file.open", "file.save", "file.saveAs", "file.import", "edit.undo", "edit.redo", "desktop.quit", "desktop.settings", "desktop.updates"]);
 
-export function useNativeShell(checkUpdates: () => Promise<void>, installing: boolean) {
+export function useNativeShell(checkUpdates: () => Promise<void>, installing: boolean, active = true) {
   const check = useRef(checkUpdates);
   const blocked = useRef(installing);
+  const sessionActive = useRef(active);
   check.current = checkUpdates;
   blocked.current = installing;
+  sessionActive.current = active;
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -42,6 +44,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
       const action = actionSchema.safeParse(payload);
       if (!action.success || blocked.current) return;
       if (action.data === "desktop.quit") { void quit(); return; }
+      if (!sessionActive.current) return;
       if (action.data === "desktop.settings" || action.data === "desktop.updates") {
         window.location.hash = "/settings/desktop";
         if (action.data === "desktop.updates") void check.current();
@@ -61,7 +64,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
       event.preventDefault(); void quit();
     }));
     void subscribe(getCurrentWebview().onDragDropEvent(({ payload }) => {
-      if (disposed || payload.type !== "drop" || blocked.current) return;
+      if (disposed || !sessionActive.current || payload.type !== "drop" || blocked.current) return;
       const paths = z.array(z.string().min(1)).min(1).safeParse(payload.paths);
       if (!paths.success) return;
       if (paths.data.some(isProjectFile)) {

@@ -1,4 +1,5 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { EventCallback, UnlistenFn } from "@tauri-apps/api/event";
 import type { Webview } from "@tauri-apps/api/webview";
@@ -7,6 +8,9 @@ import type { Window as TauriWindow } from "@tauri-apps/api/window";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { useNativeShell } from "./use-native-shell";
+import { useNativeShellSession } from "./use-native-shell-session";
+import { NativeShellProvider } from "../native-shell-provider";
+import type { NativeShellSession } from "../types/native-shell";
 
 const native = vi.hoisted(() => ({
   listen: vi.fn<(event: string, callback: EventCallback<unknown>) => Promise<UnlistenFn>>(),
@@ -145,4 +149,49 @@ it("ignores events delivered after the owning session has unmounted", () => {
   act(() => { action("file.open"); drop({ type: "drop", paths: ["/tmp/late.png"] }); close(); });
   expect(dispatchDesktopCommand).not.toHaveBeenCalled();
   expect(protectUnsavedProject).not.toHaveBeenCalled();
+});
+
+function Session({ checkUpdates, installing }: NativeShellSession) {
+  useNativeShellSession(checkUpdates, installing);
+  return null;
+}
+
+it("keeps native quit and close available without an authenticated desktop session", async () => {
+  render(createElement(NativeShellProvider, null, "Sign in"));
+  act(() => { action("file.open"); action("desktop.settings"); drop({ type: "drop", paths: ["/tmp/locked.png"] }); });
+  expect(dispatchDesktopCommand).not.toHaveBeenCalled();
+  expect(window.location.hash).toBe("");
+  expect(close().isPreventDefault()).toBe(true);
+  await waitFor(() => expect(native.exit).toHaveBeenCalledExactlyOnceWith(0));
+});
+
+it("retains one native subscription after sign-out and stops forwarding session actions", async () => {
+  const checkUpdates = vi.fn().mockResolvedValue(undefined);
+  const view = render(createElement(NativeShellProvider, null, createElement(Session, { checkUpdates, installing: false })));
+  act(() => { action("file.save"); });
+  expect(dispatchDesktopCommand).toHaveBeenCalledExactlyOnceWith("file.save");
+  view.rerender(createElement(NativeShellProvider, null, "Signed out"));
+  act(() => { action("file.open"); action("desktop.updates"); action("desktop.quit"); });
+  await waitFor(() => expect(native.exit).toHaveBeenCalledExactlyOnceWith(0));
+  expect(native.listen).toHaveBeenCalledOnce();
+  expect(dispatchDesktopCommand).toHaveBeenCalledTimes(1);
+  expect(checkUpdates).not.toHaveBeenCalled();
+});
+
+it("uses current update controls and blocks quit throughout installation", async () => {
+  const first = vi.fn().mockResolvedValue(undefined);
+  const latest = vi.fn().mockResolvedValue(undefined);
+  const view = render(createElement(NativeShellProvider, null, createElement(Session, { checkUpdates: first, installing: false })));
+  view.rerender(createElement(NativeShellProvider, null, createElement(Session, { checkUpdates: latest, installing: true })));
+  act(() => { action("desktop.quit"); close(); action("desktop.updates"); });
+  expect(protectUnsavedProject).not.toHaveBeenCalled();
+  expect(first).not.toHaveBeenCalled();
+  expect(latest).not.toHaveBeenCalled();
+  view.rerender(createElement(NativeShellProvider, null, createElement(Session, { checkUpdates: latest, installing: false })));
+  act(() => { action("desktop.updates"); });
+  expect(latest).toHaveBeenCalledOnce();
+  expect(first).not.toHaveBeenCalled();
+  act(() => { action("desktop.quit"); });
+  await waitFor(() => expect(native.exit).toHaveBeenCalledExactlyOnceWith(0));
+  expect(native.listen).toHaveBeenCalledOnce();
 });
