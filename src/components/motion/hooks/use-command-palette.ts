@@ -46,7 +46,9 @@ export function useCommandPalette({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.isComposing) return;
       if (matchesPaletteShortcut(e, shortcut)) {
+        if (!open && document.querySelector('[role="dialog"], dialog[open], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
         e.preventDefault();
         setOpen(!open);
         return;

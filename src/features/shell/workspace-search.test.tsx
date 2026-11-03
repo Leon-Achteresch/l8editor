@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { ProjectMenuContext } from "./lib/project-menu-context";
 import { AppShell } from "./app-shell";
 import { WorkspaceSearch } from "./workspace-search";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 it("filters shared commands by category and query and prevents disabled execution", async () => {
   const user = userEvent.setup();
@@ -80,4 +81,21 @@ it("cycles scopes with Tab, counts matches per scope and widens an empty scope",
   expect(scopes.getByRole("button", { name: "Bearbeiten" }).textContent).toBe("Bearbeiten1");
   await user.click(screen.getByRole("button", { name: "In allen Bereichen suchen" }));
   expect(screen.getByRole("option", { name: /Rückgängig/ })).toBeTruthy();
+});
+
+
+it.each(["repeat", "isComposing"])("ignores %s events while the command centre is open", async (flag) => {
+  const close = vi.fn();
+  render(<WorkspaceSearch open onOpenChange={close} />);
+  const input = await screen.findByRole("combobox");
+  fireEvent.keyDown(input, { key: "p", ctrlKey: true, shiftKey: true, [flag]: true });
+  expect(close).not.toHaveBeenCalled();
+});
+
+it("does not open a second modal over composition settings", async () => {
+  render(<AppShell><Dialog defaultOpen><DialogContent aria-describedby={undefined}><DialogTitle>Kompositionseinstellungen</DialogTitle></DialogContent></Dialog></AppShell>);
+  const dialog = await screen.findByRole("dialog", { name: "Kompositionseinstellungen" });
+  fireEvent.keyDown(dialog, { key: "p", ctrlKey: true, shiftKey: true });
+  expect(screen.queryByRole("dialog", { name: "Befehlszentrale" })).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Kompositionseinstellungen" })).toBeTruthy();
 });

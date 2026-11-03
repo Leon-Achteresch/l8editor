@@ -35,8 +35,8 @@ it("renders the index route, applies preferences, and recovers from unknown rout
   await act(async () => {
     history.push("/does-not-exist");
   });
-  expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
-  await user.click(screen.getByRole("link", { name: "Back to home" }));
+  expect(await screen.findByRole("heading", { name: "Seite nicht gefunden" })).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: "Zum Editor" }));
   expect(await screen.findAllByRole("button", { name: "Komposition" })).toBeTruthy();
 });
 
