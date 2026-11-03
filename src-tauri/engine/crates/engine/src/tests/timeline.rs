@@ -1594,3 +1594,36 @@ fn layer_summary_reports_audio_capability_for_media_and_nested_comps() {
         assert_eq!(layer["hasAudio"], has_audio, "{}", layer["name"]);
     }
 }
+
+#[test]
+fn shape_property_queries_expose_blend_modes_and_path_direction_options() {
+    use l8engine_color::BlendMode;
+    fn find<'a>(node: &'a serde_json::Value, path: &str) -> &'a serde_json::Value {
+        if node["path"] == path { return node; }
+        for child in node["children"].as_array().into_iter().flatten() {
+            let found = find(child, path);
+            if !found.is_null() { return found; }
+        }
+        &serde_json::Value::Null
+    }
+    let (mut s, _) = setup();
+    s.execute("layer.newShape", json!({"kind":"rect"})).unwrap();
+    for kind in ["stroke", "gfill", "gstroke", "path", "ellipse", "star"] {
+        s.execute("layer.addShapeItem", json!({"group":"contents/group", "kind":kind})).unwrap();
+    }
+    let tree = s.execute("layer.tree", json!({})).unwrap();
+    let root = &tree["properties"];
+    for path in ["contents/group/blend", "contents/group/contents/fill/blend", "contents/group/contents/stroke/blend", "contents/group/contents/gfill/blend", "contents/group/contents/gstroke/blend"] {
+        let property = find(root, path);
+        assert_eq!(property["options"].as_array().map(Vec::len), Some(BlendMode::ALL.len()), "{path}: {property}");
+        let index = BlendMode::ALL.iter().position(|mode| *mode == BlendMode::Multiply).unwrap();
+        assert_eq!(property["options"][index]["value"], index);
+        assert_eq!(property["options"][index]["label"], "Multiply");
+        assert_eq!(property["value"], 0);
+    }
+    for kind in ["rect", "ellipse", "star", "path"] {
+        let path = format!("contents/group/contents/{kind}/direction");
+        let property = find(root, &path);
+        assert_eq!(property["options"], json!([{"value":0,"label":"Original"},{"value":1,"label":"Reversed"}]), "{path}");
+    }
+}

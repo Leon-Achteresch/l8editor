@@ -68,3 +68,12 @@ it("keeps locked properties readable and prevents writes through submit or keyfr
   await user.click(screen.getByRole("button", { name: "Value Keyframe setzen" }));
   expect(execute).not.toHaveBeenCalled();
 });
+
+it("names an unknown saved enum value and lets the user replace it with a known option",async()=>{
+  const user=userEvent.setup(),execute=vi.fn().mockResolvedValue(true);
+  render(<PropertyField property={{...property,type:"enum",value:99,options:[{value:0,label:"Normal"},{value:4,label:"Multiply"}]}} context={{...base,execute}}/>);
+  expect(screen.getByRole("combobox",{name:"Value"}).textContent).toContain("Unbekannt (99)");
+  await user.click(screen.getByRole("combobox",{name:"Value"}));
+  await user.click(screen.getByRole("option",{name:"Multiply"}));
+  await waitFor(()=>expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set",expect.objectContaining({value:4})));
+});

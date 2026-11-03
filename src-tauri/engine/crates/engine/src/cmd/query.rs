@@ -135,7 +135,16 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                         if let Some(e) = &p.expr {
                             o["expression"] = json!(e.text);
                         }
-                        if let Some(opts) = l.popup_options(p) {
+                        let options = l.popup_options(p).or_else(|| {
+                            if !cpath.starts_with("contents/") || !matches!(&p.value, l8engine_keyframe::Value::Enum(_)) { return None; }
+                            let labels = match p.match_id.as_str() {
+                                "blend" => l8engine_color::BlendMode::ALL.iter().map(|mode| mode.label().to_string()).collect(),
+                                "direction" => vec!["Original".to_string(), "Reversed".to_string()],
+                                _ => return None,
+                            };
+                            Some(std::borrow::Cow::Owned(labels))
+                        });
+                        if let Some(opts) = options {
                             o["options"] = super::popup_options(&opts);
                         }
                         o
