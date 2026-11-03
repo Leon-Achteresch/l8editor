@@ -27,3 +27,13 @@ it("preserves a worker failure reason and every output destination", () => {
   });
   expect(result.items[0].extraOutputs).toHaveLength(1);
 });
+
+it.each([
+  ["UserStopped", "User Stopped", "Gestoppt"],
+  ["NeedsOutput", "Needs Output", "Ziel fehlt"],
+])("translates the actual native %s status label", (status, statusLabel, label) => {
+  const result = renderQueueSchema.parse({ items: [{ id: 1, compName: "Film", status, statusLabel, outputPath: null, renderSettingsSummary: "Best", outputModuleSummary: "H.264" }], rendering: false });
+  expect(result.items[0].statusLabel).toBe(label);
+  const legacy = renderQueueSchema.parse({ items: [{ ...result.items[0], status: undefined, statusLabel }], rendering: false });
+  expect(legacy.items[0].statusLabel).toBe(label);
+});

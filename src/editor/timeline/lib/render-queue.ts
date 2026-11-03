@@ -25,17 +25,16 @@ const itemSchema = z
       )
       .default([]),
   })
-  .transform((item) => ({
-    ...item,
-    status:
-      typeof item.status === "string"
-        ? item.status
-        : item.status
-          ? "Failed"
-          : undefined,
-    failure: typeof item.status === "object" ? item.status.Failed : undefined,
-    statusLabel: labels[item.statusLabel] ?? item.statusLabel,
-  }));
+  .transform((item) => {
+    const status = typeof item.status === "string" ? item.status : item.status ? "Failed" : undefined;
+    const labelKey = item.statusLabel.replaceAll(" ", "");
+    return {
+      ...item,
+      status,
+      failure: typeof item.status === "object" ? item.status.Failed : undefined,
+      statusLabel: labels[status ?? labelKey] ?? labels[labelKey] ?? item.statusLabel,
+    };
+  });
 
 export const renderQueueSchema = z.object({
   items: z.array(itemSchema),
