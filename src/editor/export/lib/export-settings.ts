@@ -121,7 +121,7 @@ export const EXPORT_FORMATS = [
   {
     id: "aiff",
     label: "AIFF",
-    extension: "aiff",
+    extension: "aif",
     hint: "Nur Audio",
     alpha: false,
     audio: true,
@@ -155,7 +155,7 @@ export function exportFileName(name: string) {
 }
 
 export function exportPaths(folder: string, name: string, formats: string[]) {
-  const separator = folder.includes("\\") ? "\\" : "/";
+  const separator = !folder.trim().startsWith("/") && folder.includes("\\") ? "\\" : "/";
   const base = folder.trim().replace(/[/\\]+$/, "");
   return EXPORT_FORMATS.filter((format) => formats.includes(format.id)).map(
     (format) => ({

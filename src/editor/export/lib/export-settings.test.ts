@@ -105,3 +105,11 @@ describe("export destinations and settings", () => {
 it("rejects frame rates below the minimum advertised by the export form", () => {
   expect(exportValidation("Film", ["h264"], { ...DEFAULT_EXPORT_OPTIONS, frameRate: "0.5" })).toContain("1 und 240");
 });
+
+it("previews the canonical AIFF extension used by the native renderer", () => {
+  expect(exportPaths("/out", "Audio", ["aiff"])[0]?.path).toBe("/out/Audio_aiff.aif");
+});
+
+it("keeps a backslash inside a POSIX folder name instead of switching path style", () => {
+  expect(exportPaths("/tmp/QA\\folder", "Film", ["h264"])[0]?.path).toBe("/tmp/QA\\folder/Film_h264.mp4");
+});
