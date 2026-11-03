@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AppShell } from "@/features/shell/app-shell";
@@ -34,4 +34,24 @@ it("disables editing while busy and tracking without a suitable selection", asyn
   expect(screen.getByRole("menuitemradio", { name: /^Hand/ }).getAttribute("aria-disabled")).toBeNull();
   expect(screen.getByRole("menuitemradio", { name: /^Rechteck/ }).getAttribute("aria-disabled")).toBe("true");
   expect(screen.getByRole("menuitemradio", { name: "Bewegung verfolgen" }).getAttribute("aria-disabled")).toBe("true");
+});
+
+it("activates the selected tool before the closing menu restores focus", async () => {
+  const onTool = vi.fn();
+  render(<CanvasToolMenu onTool={onTool} canTrack />);
+  await userEvent.click(screen.getByRole("button", { name: "Werkzeuge" }));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Bewegung verfolgen" }));
+  expect(onTool).toHaveBeenCalledExactlyOnceWith("track");
+});
+
+it("restores canvas focus without applying the old choice again", async () => {
+  const onTool = vi.fn();
+  const onToolFocus = vi.fn();
+  const view = render(<CanvasToolMenu onTool={onTool} onToolFocus={onToolFocus} canTrack />);
+  await userEvent.click(screen.getByRole("button", { name: "Werkzeuge" }));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Bewegung verfolgen" }));
+  expect(onTool).toHaveBeenCalledExactlyOnceWith("track");
+  await waitFor(() => expect(onToolFocus).toHaveBeenCalledOnce());
+  view.rerender(<CanvasToolMenu tool="select" onTool={onTool} onToolFocus={onToolFocus} canTrack />);
+  expect(onTool).toHaveBeenCalledTimes(1);
 });

@@ -38,7 +38,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     : selected.some((layer) => !layer.editable) ? "Diese Ebene über die Eigenschaften bearbeiten."
     : "Ziehen: verschieben · Shift: einschränken · Esc: abbrechen";
   return <>
-    <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); setTool(next); stageRef.current?.focus(); }} busy={busy} canTrack={tracking.canTrack} />
+    <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); setTool(next); }} onToolFocus={() => stageRef.current?.focus()} busy={busy} canTrack={tracking.canTrack} />
     <CanvasToolbar color={color} onColor={setColor} scale={layout.scale} onZoom={changeZoom}
       grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)} />
     <div ref={viewportRef} className="viewer canvas-viewport" data-tool={tool} data-dragging={Boolean(interaction.gesture)} aria-busy={busy}
