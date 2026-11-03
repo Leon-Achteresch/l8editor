@@ -13,6 +13,7 @@ import { EditorErrorNotice } from "./EditorErrorNotice";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 
 import { Inspector } from "./inspector";
+import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
 import { EditorLayout } from "./layout/EditorLayout";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { EditorToolbar } from "./editor-toolbar";
@@ -74,6 +75,7 @@ export function Editor() {
     newProject,
   } = useEditorWorkspace();
   return (
+    <ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
     <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
       <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
       <EditorToolbar
@@ -205,5 +207,6 @@ export function Editor() {
         frameRate={comp?.frameRate}
       />
     </div>
+    </ProjectThumbnailProvider>
   );
 }
