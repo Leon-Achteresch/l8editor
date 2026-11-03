@@ -144,6 +144,7 @@
   .studio-tooltip > svg, .studio-tooltip > span:last-child:has(> svg) { display: none; }
 
   .motion-disclosure { margin: 0; }
+  .motion-disclosure-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .motion-disclosure-trigger[data-studio-control=button] { width: 100%; justify-content: flex-start; gap: 6px; height: 32px; padding: 0; border-radius: 0; color: var(--l8-ink-2); font-size: var(--l8-type-xs); font-weight: 510; }
   .motion-disclosure-trigger[data-studio-control=button]:hover:not(:disabled) { background: transparent; color: var(--l8-ink); }
   .motion-disclosure-trigger[aria-expanded=true] { color: var(--l8-ink); }
