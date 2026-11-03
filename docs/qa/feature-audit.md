@@ -805,3 +805,15 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - [Fehlermeldung bei 1440×960](screenshots/round20-import-error.png) und [1100×760](screenshots/round20-import-error-compact.png) betrachtet: keine überlagerten Controls. Die technischen Pfad-/OS-Details sind noch unnötig prominent und werden als UX-012 weiterbearbeitet.
 - Frühere Harness-Läufe warteten auf einen Dateinamen, den die binäre Projektfehlermeldung nicht enthält, auf einen noch gesperrten Undo-Button bzw. prüften die alte Fehlermeldung während deren Exit-Animation. Korrekte fachliche Fehlermeldung, freigegebenes Control und vollständiges Unmount abwarten; letzter vollständiger Lauf erfolgreich. Ein zwischenzeitlicher Test gab dem Alias `file.importMultiple` einen von dessen Schema nicht akzeptierten `addToComp`-Parameter; keine zusätzliche Produktkorrektur daraus abgeleitet.
 - Ausschließlich eigene temporäre Dateien verwendet, History/Previewpräferenzen wiederhergestellt und QA-Instanz beendet. Gültige vorhandene Dateien werden durch diese Fehlerprüfungen nicht überschrieben.
+
+
+## Prüfrunde 21 — Verständliche Dateifehler mit Details
+
+| ID | Priorität | Befund | Korrektur / Nachweis |
+|---|---|---|---|
+| UX-012 | P2 | Technische Pfade und OS-Fehler dominieren den Banner; rohe englische Lesefehler sind schwer verständlich | Kurze Datei-/Importmeldung; Originalursache unter „Details“. Konkrete Validierungen bleiben direkt sichtbar |
+
+- Fix `e439ca5`: vorhandene MotionDisclosure mit gemeinsamem Button verwenden; Fehlerdetails sind zunächst nicht gerendert, eingeklappt für Tastatur und Assistenztechnik verborgen. Aufklappen bleibt möglich, lange Angaben umbrechen und scrollen.
+- **731 Frontendtests in 158 Dateien**, Typecheck erfolgreich. Sechs neue Notice-Fälle prüfen Importdetails, vier Dateifehler und direkte Validierungsrückmeldung; Editor-Shell zusätzlich geprüft.
+- Alle neun nativen Dateiabläufe aus Runde 20 wiederholt: verständliche Zusammenfassung, zugängliche Originaldetails, unveränderter Zustand bei Fehlern, erfolgreicher Teilimport und atomarer Undo. Details anschließend wieder einklappen. [Zusammenfassung](screenshots/round21-error-summary.png) und [Details bei 1100×760](screenshots/round21-error-details-compact.png) betrachtet; Details zusätzlich über tatsächliches macOS-Accessibility-Control geöffnet. Keine Überlagerung, Bedienung erreichbar.
+- Präferenzen vor Screenshot-Halt wiederhergestellt; eigene QA-Instanz beendet. Der Harness wartet inzwischen auf React-Commit und auf das Unmount einer schließenden Fehlermeldung, statt deren Exit-Animation als neuen Fehler zu werten.

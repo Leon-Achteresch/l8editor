@@ -1,6 +1,6 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 157 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 158 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `convex/account.test.ts`
 - `convex/desktopUpdates.test.ts`
@@ -36,6 +36,7 @@ Stand: 3. November 2026. 157 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/convex/backend-status.test.tsx`
 - `src/convex/lib/backend.test.ts`
 - `src/convex/lib/config.test.ts`
+- `src/editor/EditorErrorNotice.test.tsx`
 - `src/editor/LayerCreationMenu.test.tsx`
 - `src/editor/PanelBoundary.test.tsx`
 - `src/editor/PreviewControls.test.tsx`

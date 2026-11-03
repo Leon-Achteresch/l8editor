@@ -302,7 +302,11 @@ try {
       await record(`${command} reports ${name} without changing the project`, async () => {
         const target = `${directory}/${name}`;
         dispatchDesktopCommand(command, command === "file.import" ? { paths: [target] } : { path: target });
-        await until(() => document.querySelector('.editor-error')?.textContent.includes(name === "Binary.ecproj" ? "not a text project file" : name.split("/").pop()));
+        await nextUiCheck();
+        await until(() => document.querySelector('.editor-error button'));
+        const details = document.querySelector('.editor-error button');
+        if (details.getAttribute("aria-expanded") !== "true") click(details);
+        await until(() => document.querySelector('.editor-error pre')?.textContent.includes(name === "Binary.ecproj" ? "not a text project file" : name.split("/").pop()));
         await until(() => document.querySelector('.editor[aria-busy="false"]'));
         const after = await engineCall("l8.snapshot");
         assert(after.project.path === before.project.path && after.project.dirty === before.project.dirty && JSON.stringify(after.comp) === JSON.stringify(before.comp) && JSON.stringify(after.project.items) === JSON.stringify(before.project.items), "Failed file action mutated project");
@@ -328,6 +332,10 @@ try {
       await until(() => document.querySelector('.editor-error')?.textContent.includes("Nicht alle Dateien"));
       await until(() => document.querySelector('.editor[aria-busy="false"]'));
     });
+    const details = document.querySelector('.editor-error button');
+    if (details?.getAttribute("aria-expanded") === "true") click(details);
+    for (let index=0; index<6; index++) await nextUiCheck();
+    assert(!document.querySelector('.editor-error pre') || document.querySelector('.editor-error pre').closest('[aria-hidden="true"]'), "Technical details are not collapsed");
     await restorePreview();
     await invoke("benchmark_progress", { result: { fileErrorsReady: true, checks: results } });
     await new Promise(() => {});
