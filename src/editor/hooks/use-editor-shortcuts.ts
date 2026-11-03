@@ -4,7 +4,7 @@ import type { ShortcutChord } from "../types/shortcut-chord";
 import { shortcutScopeActive, shortcutScopePriority } from "../lib/shortcut-scope";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import type { UseHotkeyDefinition } from "@tanstack/react-hotkeys";
-import { editorOwnsKeyboard, toReactHotkey } from "../lib/shortcuts";
+import { acceptsShortcutInInput, editorOwnsKeyboard, toReactHotkey } from "../lib/shortcuts";
 import type { EditorShortcutsOptions } from "../types/shortcuts";
 import { isTauri } from "@tauri-apps/api/core";
 import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
@@ -81,7 +81,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
         if (active && !(unsupportedFrontendCommand(active.command) && fallback?.options.enabled)) dispatch(active, chord.key);
         else if (fallback?.options.enabled) fallback.callback();
       }, options: { enabled: enabled || binding?.command === "playback.toggle" || Boolean(snapshot && binding?.command.startsWith("time.")) || fallback?.options.enabled,
-        ignoreInputs: !chord.bindings.some((item) => item.command === "file.save" || item.command === "file.saveAs"),
+        ignoreInputs: !chord.bindings.some((item) => acceptsShortcutInInput(item.command)),
         requireReset: !/^(time\.|layer.move)/.test(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };
     }),
     ...fallbacks.filter((fallback) => !chords.some((chord) => identity(chord.hotkey) === identity(fallback.hotkey))),

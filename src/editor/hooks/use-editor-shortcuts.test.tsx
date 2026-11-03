@@ -299,3 +299,19 @@ it.each(["U", "F6"])("routes the engine animated-property binding %s to the visi
   expect(props.onReveal).toHaveBeenCalledExactlyOnceWith("animated");
   expect(props.execute).not.toHaveBeenCalled();
 });
+
+it("opens project find from text fields while keeping modal dialogs isolated", () => {
+  const props = options();
+  const binding = { key: "app.find", command: "app.find", label: "Suchen", scope: "Application", keys: ["Cmd+F"] };
+  props.commands.push({ id: "app.find", label: "Suchen", enabled: true, params: "{}", why: null });
+  props.bindings = [binding];
+  renderHook(() => useEditorShortcuts(props));
+  const field = document.createElement("input"); document.body.append(field); field.focus();
+  fireEvent.keyDown(field, { key: "f", ctrlKey: true }); fireEvent.keyUp(field, { key: "f", ctrlKey: true });
+  expect(props.onRequest).toHaveBeenCalledExactlyOnceWith(binding);
+  expect(props.execute).not.toHaveBeenCalled();
+  const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog);
+  fireEvent.keyDown(field, { key: "f", ctrlKey: true }); fireEvent.keyUp(field, { key: "f", ctrlKey: true });
+  expect(props.onRequest).toHaveBeenCalledTimes(1);
+  dialog.remove(); field.remove();
+});

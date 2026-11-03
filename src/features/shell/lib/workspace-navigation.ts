@@ -8,7 +8,7 @@ export const WORKSPACE_SECTIONS = [
 export function focusWorkspaceSection(selector: string) {
   const target = document.querySelector<HTMLElement>(selector);
   if (!target) return;
-  target.tabIndex = -1;
+  if (!target.matches("input,textarea,button,a[href],select,[tabindex]")) target.tabIndex = -1;
   target.scrollIntoView({ block: "nearest", behavior: "instant" });
   target.focus({ preventScroll: true });
 }
