@@ -42,18 +42,18 @@ Quellbereiche: `project,desktop/lib/file-dialogs`.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F010 | Projekt öffnen | Teilprüfung: Test + Nativ | XML-Kopie im echten macOS-Dialog auswählen und öffnen; Engine prüft JSON/XML-Roundtrip |
+| F010 | Projekt öffnen | Test + Nativ | Runde 47: eigenes JSON-Projekt im tatsächlichen Picker ausgewählt und geöffnet; zuvor XML-Kopie nativ und JSON/XML-Roundtrip in Engine |
 | F011 | Speichern | Test + Nativ | Runde 32: bestehende eigene Datei speichern, Dirty zurücksetzen; Such-/Viewerzustand und DOM erhalten. Fehler separat Runde 20 |
 | F012 | Speichern unter | Test + Nativ | Runde 32: tatsächliche neue Datei und neuer Pfad, lokale Controls erhalten; erneuten OS-Picker im Test, XML-Kopiedialog zuvor nativ |
-| F013 | Import Einzeldatei | Teilprüfung: Nativ | PNG-Footage über reale Engine importieren; OS-Importdialog offen |
-| F014 | Mehrfachimport | Test | Zwei Importpfade und addToComp im Dateidialog-Resolver |
-| F015 | Dialog abbrechen | Teilprüfung: Test + Nativ | XML-Speicherdialog und Projektwechsel am Dirty-Hinweis abbrechen; Zustand bleibt erhalten |
+| F013 | Import Einzeldatei | Test + Nativ | Runde 47: PNG mit Unicode-Dateinamen im tatsächlichen macOS-Importdialog ausgewählt; Projekt-/Timelineeintrag bestätigt |
+| F014 | Mehrfachimport | Test + Nativ | Runde 47: zwei PNGs im Picker per Cmd gemeinsam ausgewählt, zwei neue Items/Ebenen; ein Undo entfernt beide atomar |
+| F015 | Dialog abbrechen | Test + Nativ | Runde 47: Überschreibhinweis, Save-As-Dialog und Importpicker abbrechen; Werte/Pfade/Itemzahl bleiben erhalten |
 | F016 | Ungültiger Pfad | Test + Nativ | Runde 20: fehlendes Projekt/Medium und ungültiger Speicherordner, Zustand erhalten |
-| F017 | Unicode und Leerzeichen | Teilprüfung: Test + Nativ | XML-Datei mit Umlaut/Leerzeichen gespeichert, geöffnet und physisch gedroppt; Rust-Export in Unicode-Ordner |
+| F017 | Unicode und Leerzeichen | Test + Nativ | Runde 47: Umlaut, griechische Buchstaben und Leerzeichen im echten Medienpicker; XML-Projektpfad und Rust-Unicode-Export zuvor geprüft |
 | F018 | Nicht lesbare Datei | Test + Nativ | Runde 20: chmod 000, kaputtes JSON und binäre Projektdatei mit sichtbarer Fehlermeldung |
 | F019 | Nicht unterstütztes Medium | Test + Nativ | Runde 20: XYZ, kaputtes PNG, fehlendes PNG; Teilimport erhält valide Datei und ist atomar undoable |
 | F020 | Drag-and-drop | Teilprüfung: Test + Nativ | Runde 15: physischer XML-/PNG-Drop, Dirty-Abbruch/Verwerfen; gemischte/ungültige Pfade im Test |
-| F021 | Dateikonflikt | offen | — |
+| F021 | Dateikonflikt | Teilprüfung: Test + Nativ | Runde 47: bestehendes eigenes Save-As-Ziel mit OS-Replace/Cancel, Original-/Zielwerte unabhängig gelesen. Kein Schutz vor externem parallelem Writer behauptet |
 
 ### Projektpanel
 
@@ -1071,3 +1071,26 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - **Zwei native Abläufe erfolgreich**: echte 512×288-/60-fps-/120-s-Komposition im Hintergrund rendern, im laufenden Zustand Änderungen gesperrt; Stop ergibt `UserStopped`, danach Entfernen/Leerzustand möglich. Zweiter laufender Export über tatsächlich bedienten Befehl „Neues Projekt“ abgelöst: neuer leerer Hauptkompositionskontext, kein alter Pfad/Queue/Job; vier weitere Abfragen ohne alte Ergebnisse.
 - Eigene laufende Projektdatei vor dem Wechsel gespeichert, sodass dieser Gegenlauf keinen Dirty-Abbruchdialog verlangt. Schutzdialoge sind separat in Runden 36/40/43 geprüft. Nur die eigenen temporären Exportziele verwendet.
 - Aktuellen Status „Gestoppt“ und freigegebene Felder/Aktionen in frischer CUA-Aufnahme betrachtet. Ein Rendern-Button bleibt bei ausschließlich gestopptem Eintrag bewusst deaktiviert; Retry liegt im Zeilenmenü. Kein separat gespeichertes Bildartefakt behauptet. Präferenzen/Verlauf restauriert, eigene QA-Instanzen beendet.
+
+## Prüfrunde 47 — Native Dateidialoge und Zielkonflikt
+
+- „Speichern unter“ auf bereits vorhandenes eigenes Testprojekt: Überschreiben abbrechen, Original-/Zieldatei unabhängig vergleichen, dann ausdrücklich bestätigen und neuen Pfad/Speicherstatus prüfen. Importdialog mit tatsächlichem PNG und Mehrfachauswahl, Abbruch ohne Zustandsverlust. Ausschließlich eigene Testkopien im temporären QA-Ordner öffnen/überschreiben.
+
+- Native Gegenprüfung erfolgreich: vorhandenes Zielprojekt (Deckkraft 17) im macOS-Save-As-Picker wählen; Replace/Save jeweils abbrechen. Originalpfad bleibt, Editorwert 42/Dirty bleibt, Originaldatei unabhängig 100 und Zieldatei 17. Erneut Save As/Replace ausdrücklich bestätigen: neuer Pfad `Bestehend.ecproj`, sauberer Speicherstatus und unabhängig Datei 42; Original weiter 100.
+- Nativen Projektpicker zusätzlich zum Öffnen von `Original.ecproj` verwendet. Ein PNG mit griechischem Buchstaben/Umlaut im Importpicker ausgewählt, tatsächlicher Projekt-/Timelineeintrag bestätigt. Zwei PNGs mit echter Cmd-Mehrfachauswahl importiert: vier Projektitems/vier Ebenen, ein Undo zurück auf zwei. Importpicker abbrechen erhält zwei Items/Ebenen und aktuellen Projektpfad. Abschließende tatsächliche Engineabfrage bestätigt zwei Ebenen.
+- Erster Save-As-Texteingabeversuch ergänzte statt ersetzte den Dateinamen; eine weitere eigene Testdatei entstand, kein fremdes Ziel überschrieben. Nicht als Konfliktprüfung gezählt. Danach kompletten Zielnamen per AX setzen und vor Save nachlesen; kontrollierten vollständigen Abbruch-/Replace-Gegenlauf vom erneut geöffneten Original durchgeführt. Ein früher Scope-Name kollidierte mit einem vorhandenen Harness; getrennten Scope `file-dialogs` verwenden. Keine Produktfehler daraus abgeleitet.
+- Nativen Hinweis und aktuelle importierte Darstellung über CUA betrachtet. Große 1024×1024-Quelle wird bei 100 % in 640×360 abgeschnitten; keine automatische Anpassung behauptet. Ursprüngliche Präferenzen/Verlauf nach manuellen Dialogen per F8 mit bestätigtem `preferencesRestored` restauriert; eigene QA-App beendet.
+
+## Prüfrunde 48 — Globale Dateikürzel und Medienfähigkeit
+
+- BUG-073 (P2, Code/native Beobachtung): Cmd+O aus einem fokussierten Eigenschaftsfeld öffnet keinen Picker; Open/Import/Kopie sind weiterhin durch den allgemeinen Input-Filter blockiert. Erwartete globale Dateikürzel vor Eingaben schützen und alle bestehenden Draft-Grenzen/Modal-Isolation behalten.
+- BUG-074 (P2, Codebefund): Neues Projekt per Menü verwendet `startProject` mit Hauptkomposition, derselbe Engine-Shortcut erzeugt nur ein leeres Projekt. Gleichen fachlichen Ablauf für beide Eingabewege verwenden; Cancel muss den zweiten Befehl verhindern.
+- BUG-075 (P3): Importierte PNG-Ebene bietet einen aktiven Audioschalter an, obwohl die Quelle kein Audio enthält. Tatsächliche Quellfähigkeit statt grober Layerklasse prüfen; WAV-/Video-/Kompositionsfälle erhalten.
+
+- BUG-073/074: sechs neue Tastaturfälle vor der Korrektur rot. Globale Dateidialog-Befehle/New Project aus Feldern zulassen; New Project nutzt denselben `startProject`-Ablauf wie Menü/Startfläche. Abbruch verhindert Folgekomposition; 59 Bereichstests in drei Dateien erfolgreich. Native Gegenprüfung folgt.
+- BUG-075: UI-Regression für PNG-Audio und verschachtelte Komposition vorher rot. Zusätzliche Rust-Abfrage-Regression nach Korrektur der Fixture-Enum-Bezeichnung ebenfalls fachlich rot (`hasAudio` fehlt). Engine-Übersicht um tatsächliche Audiofähigkeit ergänzen, diese im UI bevorzugen; bekannte Audiodateien und verschachtelte Kompositionen bleiben steuerbar.
+
+- BUG-076 (P2, nativ): macOS meldet Cmd+Alt+N mit `key:"~"` und `code:"KeyN"`; logisches Matching verfehlt den Befehl. Alt-Buchstaben nach physischer Taste erkennen. Drei Regressionen mit tatsächlich verändertem Zeichen vorher rot, danach grün; falsche physische Taste löst weiter nichts aus. Auch Alt+Shift-Transformkürzel erhalten den passenden Tastencode im Test. Abschließend **60 Shortcut-/Entwurfstests in drei Dateien** erfolgreich.
+- BUG-073/074/076 nativ bestätigt: Cmd+O und Cmd+I aus dem Kompositionsnamen öffnen jeweils genau einen echten Picker; Abbruch erhält den Kontext. Cmd+Alt+N zeigt den echten Speicherhinweis. Abbrechen erhält fünf Ebenen; Verwerfen erzeugt genau eine leere Hauptkomposition 1920×1080. Frische CUA-Aufnahme betrachtet: Panels und Controls ausgerichtet, keine Überlagerung. Keine separat gespeicherte Bilddatei behauptet.
+- BUG-075: **22 UI-/Snapshottests in zwei Dateien**, **64 Rust-Timelinetests** und Typecheck erfolgreich. Drei native Abläufe bestätigen Bild/stummes Video ohne aktiven Audioschalter und tatsächliches Schalten/Undo für WAV und Unterkomposition. Frische native Darstellung kontrolliert. Bekanntes Audioformat bleibt auch bei altem fehlendem `has_audio` nutzbar; verschachtelte Kompositionen bleiben für Audio-Passthrough schaltbar.
+- Alle temporären Medien stammen aus eigenen Fixtures. Präferenzen/Verlauf nach manueller Gegenprüfung per F8 mit bestätigtem `preferencesRestored` restauriert; eigene QA-App beendet.

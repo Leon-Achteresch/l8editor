@@ -5,6 +5,7 @@ import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
+import { runAudioQa } from "./qa/audio.mjs";
 import { runJobsQa } from "./qa/jobs.mjs";
 import { runIntegrityQa } from "./qa/integrity.mjs";
 import { runContrastQa } from "./qa/contrast.mjs";
@@ -69,6 +70,10 @@ window.addEventListener("keydown", (event) => {
   event.preventDefault(); event.stopImmediatePropagation();
   if (event.key === "F10") { void getCurrentWindow().close(); return; }
   void engineCall("l8.snapshot").then(async (snapshot) => invoke("benchmark_progress", { result: { manualState: { comp: snapshot.comp?.id,time:snapshot.project.time, layers: snapshot.comp?.layers.map((layer) => ({ id: layer.id, name: layer.name, in: layer.in, out: layer.out })), dirty: snapshot.project.dirty, path: snapshot.project.path, viewer:snapshot.viewer,selected:snapshot.project.selectedLayers,tool:document.querySelector('.canvas-viewport')?.dataset.tool,stage:document.querySelector('.canvas-stage')?.getBoundingClientRect().toJSON(),pixels:await viewerPixelReport(snapshot,engineCall) } } }));
+}, true);
+if (new URLSearchParams(location.search).has("diagnoseAlt")) window.addEventListener("keydown", (event) => {
+  if (event.code !== "KeyN" || !event.metaKey || !event.altKey) return;
+  queueMicrotask(() => { void invoke("benchmark_progress", {result:{altKeyEvent:{key:event.key,code:event.code,composing:event.isComposing,prevented:event.defaultPrevented,ctrl:event.ctrlKey,meta:event.metaKey,alt:event.altKey}}}); });
 }, true);
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 function nextUiCheck() {
@@ -245,6 +250,15 @@ try {
     assert(folder?.startsWith("/tmp/l8-qa-"),"Owned draft project folder required");
     await engineCall("file.save",{path:`${folder}/${new URLSearchParams(location.search).get("scope") === "account-menu" ? "Account" : "Drafts"}.ecproj`});
   }
+  if (new URLSearchParams(location.search).get("scope") === "audio") {
+    const folder=new URLSearchParams(location.search).get("folder");
+    assert(folder?.startsWith("/tmp/l8-qa-"),"Owned audio fixture folder required");
+    const main=(await engineCall("l8.snapshot")).comp.id;
+    await engineCall("file.import",{paths:[`${folder}/native-dialogs/Überprüfung α.png`,`${folder}/native-dialogs/QA audio.wav`,`${folder}/Tracking fixture.mp4`],addToComp:true});
+    const nested=await engineCall("comp.new",{name:"Audio nested",width:64,height:36,duration:1,frameRate:30});
+    await engineCall("comp.open",{comp:main});
+    await engineCall("layer.addItem",{item:nested.comp});
+  }
   if (new URLSearchParams(location.search).get("scope") === "file-dialogs") {
     const folder=new URLSearchParams(location.search).get("folder");
     assert(folder?.startsWith("/tmp/l8-qa-"),"Owned native dialog folder required");
@@ -333,7 +347,7 @@ try {
   }
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
-  const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start", "jobs", "file-dialogs"].includes(new URLSearchParams(location.search).get("scope"));
+  const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start", "jobs", "file-dialogs", "audio"].includes(new URLSearchParams(location.search).get("scope"));
   const routeScope = desktopScope || ["routes", "contrast", "integrity"].includes(new URLSearchParams(location.search).get("scope"));
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
@@ -353,6 +367,12 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "audio") {
+    await runAudioQa({engineCall,button,click,ready,until,record,report:async result=>invoke("benchmark_progress",{result})});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{audioReady:true,checks:results}});
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "file-dialogs") {
     await restorePreview();
     await invoke("benchmark_progress",{result:{nativeFilesReady:true,path:(await engineCall("l8.snapshot")).project.path}});
