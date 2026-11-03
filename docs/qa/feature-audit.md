@@ -116,7 +116,7 @@ Quellbereiche: `shortcuts,command`.
 | F053 | Befehlssuche | Test + Nativ | Runde 41: Text-/Kategorie-Suche, Keyboardcursor, leere Queries, deaktivierte Aktion; Wiederöffnung und aktuelle Commands im Test |
 | F054 | Suche ohne Treffer | Test + Nativ | Runde 41: Unicode ohne Treffer, Enter ohne Aktion, Whitespace stellt Liste wieder her |
 | F055 | Deaktivierter Befehl | Teilprüfung: Test | Runde 2: Palette respektiert Busy und deaktiviertes comp.new |
-| F056 | Unbekannter Befehl | offen | — |
+| F056 | Unbekannter Befehl | Test + Nativ | Runde 45: tatsächlich unbekannter Engine-Befehl abgelehnt, gesamter Snapshot unverändert |
 | F057 | Tab-Fokus | Teilprüfung: Test + Nativ | Runde 41: Tab/Shift-Tab in Befehlssuche; native Panel-Separatoren in Runde 39. Nicht jede Tabfolge aller Dialoge einzeln geprüft |
 | F058 | Escape | Test + Nativ | Escape in Suche, Erstellung, Übersicht, Viewer und Popups; Fokusrückgabe und Pending-Sperren separat abgesichert |
 | F059 | Fokus in Eingabefeld | Test + Nativ | Runden 33/36/41: Texteingaben isoliert; bewusst erlaubtes Cmd/Strg+S speichert gültige Entwürfe |
@@ -124,7 +124,7 @@ Quellbereiche: `shortcuts,command`.
 | F061 | Panelscope | Test | Runde 2: Fokus im/außerhalb Panel; Standard-Fallback bleibt verfügbar |
 | F062 | Doppelte Tastenkürzel | Test | Runde 2: Panel/globaler Fallback und explizites V ohne Doppelaktion |
 | F063 | Schnelle Tastaturwiederholung | Test + Nativ | Runde 41: Suchshortcut bei repeat/IME ohne Toggle; zwölf Cursor-Schritte bleiben bei vorhandener Option. Befehlsqueue separat getestet |
-| F064 | Cmd/Strg+F | offen | — |
+| F064 | Cmd/Strg+F | Test + Nativ + Visuell | Runde 45: Cmd/Strg+F aus Eingaben, Modal-Isolation, Tab-Position erhalten; echtes Cmd+F nativ bestätigt |
 
 ### Ebenen erstellen und auswählen
 
@@ -240,7 +240,7 @@ Quellbereiche: `tracking`.
 | F135 | Zielebene wählen | Test + Nativ | Genau eine Textebene wählen; Target-ID nach Analyse erhalten; Mehrfachauswahl/Locks im Hook |
 | F136 | Punkt wählen | Teilprüfung: Test + Nativ | Punkt wählen, Größe 7 ablehnen, 32 zulassen, abbrechen |
 | F137 | Track-Bereich | Teilprüfung: Test + Nativ | Kurze Quelle bis Clip-/Kompositionsgrenze, 60 Keys; Arbeitszeit nach Analyse unverändert |
-| F138 | Ungültige Quelle | offen | — |
+| F138 | Ungültige Quelle | Test + Nativ | Runde 45: ohne nutzbare Videoquelle Tracking-Aktion deaktiviert und nicht ausführbar; defekte importierte Mediendateien separat Runde 20 |
 | F139 | Gesperrtes Ziel | Test | Gesperrtes Ziel macht vorher gewählten Tracking-Punkt ungültig |
 | F140 | Abbruch | Teilprüfung: Nativ | Punktauswahl abbrechen; laufende Analyse separat offen |
 | F141 | Fehler | Teilprüfung: Test | Promise-Ablehnung sichtbar, erneuter Versuch möglich |
@@ -301,7 +301,7 @@ Quellbereiche: `effects`.
 | F175 | Preset anwenden | Test + Nativ | Runde 22: alle 68 Bibliotheksvorlagen, Property-Änderung, PNG-Dekodierung, atomarer Undo |
 | F176 | Effekt entfernen | Test + Nativ | Einzelne Effektinstanz entfernen und per Undo wiederherstellen |
 | F177 | Keine Auswahl | Test | Bibliothek ohne Ziel erkunden, Anwendung gesperrt |
-| F178 | Nicht unterstützter Effekt | offen | — |
+| F178 | Nicht unterstützter Effekt | Teilprüfung: Test + Nativ | Runde 45: unbekannte Effekt-ID abgewiesen, Eigenschaften/Auswahl/Snapshot unverändert; Projekt mit externem fehlenden Plugin separat |
 | F179 | Bibliotheksfehler | Test | Katalogfehler mit erneutem Laden |
 | F180 | Doppelklick | Test | Doppelklick übernimmt und speichert nur erfolgreiche Anwendungen im Verlauf |
 | F181 | Details | Test + Visuell | Effektauswahl, Details und angehefteter Anwenden-Bereich |
@@ -317,7 +317,7 @@ Quellbereiche: `animation`.
 | F184 | Vier Presets | Test + Nativ | Runde 7: Alle vier Schnellanimationen, genaue Transformationswerte |
 | F185 | Dauer | Test + Nativ | Runde 7: Je 0,3 / 0,6 / 1 s; schnelle Optionsänderung per Regression |
 | F186 | Abspielkopf nahe Ende | Test + Nativ | Runde 7: Letzter Frame ohne Mutation abgelehnt; erster Frame danach erfolgreich |
-| F187 | Bestehende Animation | offen | — |
+| F187 | Bestehende Animation | Test + Nativ | Runde 45: vorhandener Key bleibt beim Presetversuch erhalten; nach Undo gelingt Anwenden und atomarer Undo |
 | F188 | Gesperrte Ebene | Test + Nativ | Runde 22: Vorlagenaktion deaktiviert und kein Property-Write; Schnellanimation nutzt dieselbe Busy-Sperre |
 | F189 | Fehler | Test + Nativ | Runde 7: End-Frame-Fehler und anschließender erfolgreicher Retry |
 | F190 | Undo | Test + Nativ | Runde 7: Alle 24 Schnellanimationen mit einem Undo zurückgenommen |
@@ -458,7 +458,7 @@ Quellbereiche: `engine,queue`.
 | F276 | Fehlende Engine | Test | Browser ohne native Engine liefert verständlichen Desktop-Hinweis, keine vorgetäuschte Renderfunktion |
 | F277 | Batch teilweise fehlgeschlagen | Teilprüfung: Test + Nativ | useEditor synchronisiert teilweise geänderten Zustand nach Fehler; nativer Teilimport in Runde 20. Nicht jede Batch-Kombination abgedeckt |
 | F278 | Resynchronisierung | Test | Fehlgeschlagener kombinierter IPC-Auftrag holt Zustand und Frame separat; unbekannte Command-Revision löst Resynchronisierung aus |
-| F279 | Kein Secret im Fehlertext | offen | — |
+| F279 | Kein Secret im Fehlertext | Teilprüfung: Test + Nativ | Auth-/Updatefehler verbergen kontrollierte private Token-/Sitzungsdetails. Native Account-Fixture bestätigt generischen Fehlertext; keine pauschale Garantie für jede Engine-Erweiterung |
 
 ## Befundregister
 
@@ -1052,3 +1052,11 @@ Erster nativer Lauf: Eingabegrenzen und **36 Kombinationen** aus drei Formaten, 
 - BUG-070 korrigiert. Acht native Messwerte nachher **5,420–5,947:1**, sechs vorher unzureichende Textpaare verbessert. [Vorher-/Nachher-Messwerte](round44-contrast-results.json) enthalten tatsächliche Vorder-/Hintergrundfarben und ungerundete Verhältnisse. Regression `scope=contrast&verify` lehnt Werte unter 4,5 ab.
 - **42 Input-/Design-Token-Tests in zwei Dateien** und Typecheck erfolgreich. Helle und dunkle Oberfläche frisch über CUA-Screenshots betrachtet: fachliche Hinweise lesbar, Abstände/Controls erhalten. Nur diese acht Textpaare gemessen; kein pauschales WCAG-Zertifikat und keine Prüfung jedes grafischen Elements behauptet.
 - Erster Kontrast-Harness ohne App-Theme-Brücke wechselte die DOM-Theme-Präferenz nicht. Auf tatsächlichem App-Router korrigiert, danach beide Themes gemessen. Ursprüngliche Präferenzen vor Halt restauriert und nach manueller Dark-Gegenprüfung nochmals per F8 mit bestätigtem `preferencesRestored` restauriert; eigene QA-App beendet.
+
+## Prüfrunde 45 — Globale Suche und Befehlsfehler
+
+- BUG-071 (P2): Cmd/Strg+F ist im Eingabefeld gesperrt, obwohl die globale Suche von dort erreichbar sein muss. Andere Editorkürzel müssen Texteingaben weiter respektieren, offene Dialoge dürfen durch die Suche nicht übergangen werden. Tastatur-Regression zuerst ausführen und anschließend nativ gegen tatsächliche Engine-Belegung prüfen.
+
+- BUG-071 korrigiert. Eine Tastatur-Regression vorher rot; Save/Save As/Find teilen die explizite Input-Ausnahme, modale Oberfläche bleibt vorrangig. Direktes Fokussieren eines nativen Suchfelds nimmt es nicht mehr aus der Tab-Reihenfolge. **28 Tests in drei Dateien** und Typecheck erfolgreich.
+- **Fünf native Abläufe erfolgreich**: unbekannter Befehl und Effekt ohne Änderung des Projekts/Propertybaums/der Auswahl, Cmd+F aus Kompositions-/Propertyfeld mit unverändertem Wert und Tab-Index, deaktiviertes Tracking ohne Videoquelle sowie bestehender Key beim Presetversuch erhalten. Nach Undo gelingt Anwenden und genau ein weiterer Undo entfernt das Preset.
+- Zusätzlich echte native Tastatur: im Kompositionsnamen klicken, Cmd+F → tatsächlicher Fokus im Projekt-Suchfeld. Frische CUA-Aufnahme betrachtet: Fokusrahmen passt, Nachbarcontrols bleiben erreichbar. Kein separat gespeichertes Screenshotartefakt behauptet. Präferenzen/Verlauf restauriert; eigene QA-App beendet.

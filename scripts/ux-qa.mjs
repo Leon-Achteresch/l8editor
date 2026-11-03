@@ -5,6 +5,7 @@ import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
+import { runIntegrityQa } from "./qa/integrity.mjs";
 import { runContrastQa } from "./qa/contrast.mjs";
 import { runStartQa } from "./qa/start.mjs";
 import { runRenderQueueQa } from "./qa/render-queue.mjs";
@@ -324,7 +325,7 @@ try {
   const queryClient = new QueryClient();
   const nativeScope = new URLSearchParams(location.search).get("scope") === "native";
   const desktopScope = nativeScope || ["drafts", "layout", "safety", "navigation", "start"].includes(new URLSearchParams(location.search).get("scope"));
-  const routeScope = desktopScope || ["routes", "contrast"].includes(new URLSearchParams(location.search).get("scope"));
+  const routeScope = desktopScope || ["routes", "contrast", "integrity"].includes(new URLSearchParams(location.search).get("scope"));
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
   const accountFixture = new URLSearchParams(location.search).get("scope") === "account-menu" ? createAccountFixture() : null;
@@ -343,6 +344,12 @@ try {
   }
   await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "integrity") {
+    await runIntegrityQa({engineCall,button,click,ready,until,nextUiCheck,record});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{integrityReady:true,checks:results}});
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "contrast") {
     await runContrastQa({setTheme:useUiStore.getState().setTheme,until,nextUiCheck,report:async result=>invoke("benchmark_progress",{result})});
     await restorePreview();
