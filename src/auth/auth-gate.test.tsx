@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { AuthGate } from "./auth-gate";
 
 vi.mock("./profile-sync", () => ({ ProfileSync: ({ children }: AuthProviderProps) => children }));
+vi.mock("./ClerkAccountMenu", () => ({ ClerkAccountMenu: () => "Account menu" }));
 
 const initialState = { loaded: true, signedIn: false, userId: null as string | null, loading: false, authenticated: false, refreshing: false };
 const state = vi.hoisted(() => ({ loaded: true, signedIn: false, userId: null as string | null, loading: false, authenticated: false, refreshing: false }));
@@ -13,7 +14,6 @@ const signOut = vi.hoisted(() => vi.fn());
 vi.mock("@clerk/react", () => ({
   useAuth: () => ({ isLoaded: state.loaded, isSignedIn: state.signedIn, userId: state.userId, signOut }),
   SignIn: () => "Sign in form",
-  UserButton: () => "Account menu",
 }));
 vi.mock("convex/react", () => ({ useConvexAuth: () => ({ isLoading: state.loading, isAuthenticated: state.authenticated, isRefreshing: state.refreshing }) }));
 afterEach(() => { cleanup(); signOut.mockReset(); Object.assign(state, initialState); });

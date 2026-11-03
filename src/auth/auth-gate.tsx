@@ -1,6 +1,7 @@
 import { AccountConnectionControl } from "./account-connection-control";
 import { SignOutAction } from "./sign-out-action";
-import { SignIn, UserButton, useAuth } from "@clerk/react";
+import { SignIn, useAuth } from "@clerk/react";
+import { ClerkAccountMenu } from "./ClerkAccountMenu";
 import type { AuthProviderProps } from "./types/auth-provider";
 import { AccountControlContext } from "./lib/account-control-context";
 import { ProfileSync } from "./profile-sync";
@@ -17,5 +18,5 @@ export function AuthGate({ children }: AuthProviderProps) {
   if (status === "denied") {
     return <AuthShell><section className="auth-state" role="alert"><h2>Let’s reconnect.</h2><p>Your account could not connect to the backend. Please try signing in again.</p><SignOutAction onSignOut={signOut} /></section></AuthShell>;
   }
-  return <ProfileSync key={userId}><AccountControlContext value={<AccountConnectionControl status={status}><UserButton userProfileMode="modal" /></AccountConnectionControl>}>{children}</AccountControlContext></ProfileSync>;
+  return <ProfileSync key={userId}><AccountControlContext value={<AccountConnectionControl status={status}><ClerkAccountMenu /></AccountConnectionControl>}>{children}</AccountControlContext></ProfileSync>;
 }
