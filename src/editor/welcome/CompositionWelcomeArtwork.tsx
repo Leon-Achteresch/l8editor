@@ -1,17 +1,22 @@
-import { ArrowUpRight, Layers3 } from "lucide-react";
+import { Pause, Play, Repeat2 } from "lucide-react";
+import { IconButton } from "@/components/interaction/IconButton";
+import { useWelcomePlayback } from "./hooks/use-welcome-playback";
+import { WelcomeLoopScene } from "./WelcomeLoopScene";
+import { WelcomeLoopTimeline } from "./WelcomeLoopTimeline";
+import type { CompositionWelcomeArtworkProps } from "./types/composition-welcome-artwork";
 
-export function CompositionWelcomeArtwork() {
-  return <div className="welcome-artwork" aria-hidden="true">
-    <div className="welcome-artwork-orbit welcome-artwork-orbit-outer" />
-    <div className="welcome-artwork-orbit welcome-artwork-orbit-inner" />
-    <div className="welcome-artwork-frame welcome-artwork-frame-back" />
-    <div className="welcome-artwork-frame welcome-artwork-frame-middle" />
-    <div className="welcome-artwork-frame welcome-artwork-frame-front">
-      <div className="welcome-artwork-label"><Layers3 size={13} /><span>Eine Idee. Unendlich viele Ebenen.</span><ArrowUpRight size={14} /></div>
-      <div className="welcome-artwork-sculpture"><span /><span /><span /></div>
-      <div className="welcome-artwork-caption"><span>Make it<br /><strong>move.</strong></span><span className="welcome-artwork-mark">L8</span></div>
-      <div className="welcome-artwork-timeline"><i /><i /><i /><span /></div>
-    </div>
-    <span className="welcome-artwork-coordinate">IDEA → MOTION</span>
-  </div>;
+export function CompositionWelcomeArtwork({ busy }: CompositionWelcomeArtworkProps) {
+  const { progress, paused, reducedMotion, togglePlayback } = useWelcomePlayback();
+  const playbackTitle = paused ? "Animation abspielen" : "Animation pausieren";
+  return <figure className="welcome-film" aria-label="Out of frame: Eine kleine Idee springt aus ihrem Rahmen und wird vom Cursor zurückgeholt.">
+    <figcaption className="welcome-film-bar">
+      <span className="welcome-film-name"><span className="welcome-film-dot" />OUT OF FRAME<span className="welcome-film-edition"> / MOTION STUDY 001</span></span>
+      <div className="welcome-film-playback">
+        <span>{!reducedMotion && <Repeat2 size={12} aria-hidden="true" />}{reducedMotion ? "STANDBILD" : "12 S LOOP"}</span>
+        {!reducedMotion && <IconButton icon={paused ? <Play /> : <Pause />} title={playbackTitle} tooltip={playbackTitle} size="icon-sm" onClick={togglePlayback} aria-pressed={paused} disabled={busy} />}
+      </div>
+    </figcaption>
+    <div className="welcome-film-stage"><WelcomeLoopScene progress={progress} /></div>
+    <WelcomeLoopTimeline progress={progress} />
+  </figure>;
 }
