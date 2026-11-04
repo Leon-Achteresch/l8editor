@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { verifyReleaseManifest } from "./lib/desktop-release-manifest.mjs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,16 +14,11 @@ const directory = await mkdtemp(join(tmpdir(), "l8-release-"));
 try {
   execFileSync("gh", ["release", "download", tag, "--repo", repository, "--pattern", "latest.json", "--dir", directory]);
   const manifest = JSON.parse(await readFile(join(directory, "latest.json"), "utf8"));
-  if (manifest.version !== packageJson.version) throw new Error("Release manifest version mismatch.");
-  for (const platform of ["darwin-aarch64", "darwin-x86_64", "linux-x86_64", "windows-x86_64"]) {
-    const update = manifest.platforms?.[platform];
-    if (!update || typeof update.signature !== "string" || !update.signature.trim()) throw new Error(`Missing signed platform: ${platform}`);
-    const url = new URL(update.url);
-    const expected = `https://github.com/${repository}/releases/download/${tag}/`;
-    const assetName = decodeURIComponent(url.pathname.split("/").pop());
-    if (!url.href.startsWith(expected) || !release.assets.some((asset) => asset.name === assetName) || !release.assets.some((asset) => asset.name === `${assetName}.sig`)) {
-      throw new Error(`Incomplete release artifacts: ${platform}`);
-    }
+  const artifacts = verifyReleaseManifest(manifest, release, { repository, version: packageJson.version });
+  for (const { assetName, signature } of artifacts) {
+    execFileSync("gh", ["release", "download", tag, "--repo", repository, "--pattern", `${assetName}.sig`, "--dir", directory, "--clobber"]);
+    const detachedSignature = await readFile(join(directory, `${assetName}.sig`), "utf8");
+    if (detachedSignature.trim() !== signature) throw new Error(`Signature mismatch: ${assetName}`);
   }
-  console.log(`All four signed platforms verified. Review and publish the draft: ${release.url}`);
+  console.log(`All four signed platforms verified. Ready to publish: ${release.url}`);
 } finally { await rm(directory, { recursive: true, force: true }); }

@@ -96,17 +96,34 @@ einen geschlossenen Nutzerkreis die Registrierung dort entsprechend einschränke
    und `src-tauri/Cargo.toml` setzen. Mit `cargo check --manifest-path
    src-tauri/Cargo.toml` den Lockfile aktualisieren. Prüfen, testen und
    einschließlich Lockfiles committen.
-2. Passenden Tag, z. B. `v0.2.0`, pushen oder den Workflow manuell starten.
-   Er verlangt ein privates Repository und prüft Versionen, Deployment,
-   Anmeldung und Signierkonfiguration.
-3. Der Workflow prüft Typen und Tests, baut macOS ARM/Intel, Linux x64 und
-   Windows x64 und lädt signierte Artefakte in einen **Release-Entwurf**.
+2. `development` nach `main` mergen und `main` pushen. Jeder Push auf
+   `main` startet den automatischen Release; ein Tag-Push ist nicht erforderlich.
+   Manuelle Wiederholungen über Actions sind ausschließlich auf `main` möglich.
+3. Der Workflow prüft zuerst die private Repository-Sichtbarkeit, Versionen,
+   Convex-/Clerk-Konfiguration, Updater-Key und sämtliche macOS-Signier- und
+   Notarisierungs-Secrets. Danach folgen Typprüfung und die vollständige Testsuite.
+4. Der Workflow erstellt `v<VERSION>` am exakt geprüften Commit und einen
+   Release-Entwurf. Existierende veröffentlichte Versionen oder Tags anderer
+   Commits werden abgewiesen: vor dem nächsten Push die Version erhöhen.
+   Fehlgeschlagene Läufe lassen sich mit identischer Version und identischem
+   Commit wiederholen; dafür in Actions „Re-run all jobs“ verwenden.
+5. macOS ARM/Intel, Linux x64 und Windows x64 werden gebaut; native Tests laufen
+   auf den ausführbaren Runner-Zielen (Intel-macOS wird auf ARM nur gebaut).
    Uploads laufen nacheinander, damit `latest.json` keine Plattform verliert.
-4. Der Verify-Job kontrolliert alle vier Plattformen, Artefakte, `.sig`-Dateien
-   und die Manifest-Version. Erst nach erfolgreichen Jobs den Entwurf in
-   GitHub prüfen und veröffentlichen.
-5. Installierte Apps bieten die Version über Convex an. Die Erstinstallation
+6. Der Verify-Job kontrolliert alle vier Plattformen, nichtleere Artefakte,
+   `.sig`-Dateien, deren Übereinstimmung mit den Manifest-Signaturen und die
+   Manifest-Version. Erst wenn alle Jobs erfolgreich sind, veröffentlicht er
+   den stabilen Release automatisch und markiert ihn als neuesten Release.
+   Bei Fehlern bleibt der Entwurf unveröffentlicht. Der gesamte Release-Ablauf
+   ist gegen parallele Veröffentlichungen serialisiert.
+7. Installierte Apps bieten die Version über Convex an. Die Erstinstallation
    beziehen berechtigte Nutzer aus dem privaten GitHub Release.
+
+Die in der Einrichtung genannten Actions-Variablen und Secrets sowie das
+produktive Convex-Backend müssen vor dem ersten Push eingerichtet sein.
+`GITHUB_TOKEN` stellt Actions selbst bereit; ein zusätzlicher Schreib-Token ist
+nicht nötig. Das Backend muss vorab mit den aktuellen Funktionen bereitgestellt
+sein; der Desktop-Workflow deployt Convex nicht.
 
 Lokaler Release-Build mit denselben Umgebungsvariablen:
 

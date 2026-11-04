@@ -23,7 +23,7 @@ describe("desktop release configuration", () => {
   });
   it("rejects unsigned builds, missing auth and local or mismatched deployments", () => {
     for (const invalid of [
-      { TAURI_SIGNING_PRIVATE_KEY: undefined }, { TAURI_UPDATER_PUBLIC_KEY: "invalid" }, { VITE_CLERK_PUBLISHABLE_KEY: "" },
+      { VITE_CONVEX_URL: undefined }, { TAURI_SIGNING_PRIVATE_KEY: undefined }, { TAURI_UPDATER_PUBLIC_KEY: "invalid" }, { VITE_CLERK_PUBLISHABLE_KEY: "" },
       { VITE_CONVEX_URL: "http://127.0.0.1:3210" }, { VITE_CONVEX_URL: "https://example.com" },
       { VITE_CONVEX_SITE_URL: "https://another.convex.site" },
     ]) expect(() => desktopReleaseConfig({ ...env, ...invalid }, versions)).toThrow();
