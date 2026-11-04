@@ -37,7 +37,6 @@ pub fn run() {
             app.set_menu(desktop::menu(app.handle())?)?;
             Ok(())
         })
-        .plugin(tauri_plugin_opener::init())
         .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
             greet,
