@@ -39,6 +39,14 @@ impl FrameCache {
 }
 
 pub fn render(backend: &mut Backend, time: f64) -> Result<(Value, Vec<u8>), String> {
+    render_sized(backend, time, PREVIEW_MAX_SIDE)
+}
+
+pub fn render_sized(
+    backend: &mut Backend,
+    time: f64,
+    max_side: u32,
+) -> Result<(Value, Vec<u8>), String> {
     if !time.is_finite() || time < 0.0 {
         return Err("Ungültige Vorschauzeit".into());
     }
@@ -48,7 +56,7 @@ pub fn render(backend: &mut Backend, time: f64) -> Result<(Value, Vec<u8>), Stri
         .map_err(|error| error.to_string())?;
     let tick = Tick::from_seconds_f64(time);
     let (width, height, rgba) = session
-        .render_rgba8(comp, tick, PREVIEW_MAX_SIDE)
+        .render_rgba8(comp, tick, max_side)
         .map_err(|error| error.to_string())?;
     let mut packet = Vec::with_capacity(PIXEL_HEADER_BYTES + rgba.len());
     for field in [PIXEL_MAGIC, width, height] {

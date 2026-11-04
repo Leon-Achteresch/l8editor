@@ -21,6 +21,10 @@ pub(crate) enum Request {
         frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>,
         tracking_abort: Option<Arc<AtomicBool>>,
     },
+    LivePreview {
+        params: Value,
+        reply: Sender<Result<Vec<u8>, String>>,
+    },
     Preview {
         request: crate::preview::PreviewRequest,
         reply: Sender<Result<crate::preview::PreviewSource, String>>,
@@ -45,6 +49,15 @@ impl Engine {
                     Request::Scrub { comp, time, reply } => {
                         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                             scrub_frame::render(&mut backend, comp, time)
+                        })).unwrap_or_else(|_| Err("L8 Engine hat die Vorschau abgebrochen.".into()));
+                        let _ = reply.send(result);
+                    }
+                    Request::LivePreview { params, reply } => {
+                        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            let (mut preview, time) = crate::viewer::preview(&mut backend, params)?;
+                            crate::preview_pool::run(|| {
+                                editor_pixels::render_sized(&mut preview, time, crate::viewer::LIVE_PREVIEW_MAX_SIDE).map(|(_, pixels)| pixels)
+                            })?
                         })).unwrap_or_else(|_| Err("L8 Engine hat die Vorschau abgebrochen.".into()));
                         let _ = reply.send(result);
                     }
@@ -144,9 +157,6 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
     if command == "l8.thumbnail" {
         return project_thumbnail::thumbnail(backend, params);
     }
-    if command == "l8.preview" {
-        return crate::viewer::preview(backend, params);
-    }
     if command == "l8.snapshot" {
         let project = backend
             .exec("project.summary", json!({}))
@@ -230,6 +240,20 @@ pub async fn l8engine_scrub_frame(
     tauri::async_runtime::spawn_blocking(move || {
         let (reply, receiver) = mpsc::channel();
         sender.send(Request::Scrub { comp, time, reply }).map_err(|_| "Engine ist nicht verfügbar")?;
+        let packet = receiver.recv().map_err(|_| "Engine-Verbindung unterbrochen")??;
+        Ok(tauri::ipc::Response::new(packet))
+    }).await.map_err(|error| format!("Vorschau fehlgeschlagen: {error}"))?
+}
+
+#[tauri::command]
+pub async fn l8engine_live_preview(
+    engine: tauri::State<'_, Engine>,
+    params: Value,
+) -> Result<tauri::ipc::Response, String> {
+    let sender = engine.sender.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (reply, receiver) = mpsc::channel();
+        sender.send(Request::LivePreview { params, reply }).map_err(|_| "Engine ist nicht verfügbar")?;
         let packet = receiver.recv().map_err(|_| "Engine-Verbindung unterbrochen")??;
         Ok(tauri::ipc::Response::new(packet))
     }).await.map_err(|error| format!("Vorschau fehlgeschlagen: {error}"))?

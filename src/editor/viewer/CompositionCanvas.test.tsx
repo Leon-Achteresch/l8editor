@@ -11,7 +11,14 @@ const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke }));
 
 beforeEach(() => {
-  invoke.mockResolvedValue({ src: "data:image/png;base64,live-preview", time: 2.5 });
+  const packet = new ArrayBuffer(12 + 2 * 4);
+  const header = new DataView(packet);
+  header.setUint32(0, 0x38465245, true); header.setUint32(4, 2, true); header.setUint32(8, 1, true);
+  invoke.mockResolvedValue(packet);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({ putImageData: vi.fn() } as unknown as CanvasRenderingContext2D));
+  vi.stubGlobal("ImageData", class {
+    constructor(public data: Uint8ClampedArray, public width: number, public height: number) {}
+  });
   vi.stubGlobal("PointerEvent", class extends MouseEvent {
     readonly pointerId: number;
     constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerId = init.pointerId ?? 1; }
@@ -71,7 +78,7 @@ it("previews dragging then commits one undoable edit at the current composition 
   expect(execute).not.toHaveBeenCalled();
   const corner = viewport.querySelector(".canvas-selection polygon")?.getAttribute("points")?.split(" ")[0].split(",").map(Number);
   expect(corner).toEqual([expect.closeTo(80), expect.closeTo(60)]);
-  await waitFor(() => expect(screen.getByRole("img").getAttribute("src")).toBe("data:image/png;base64,live-preview"));
+  await waitFor(() => expect(screen.getByRole("img").getAttribute("width")).toBe("2"));
   fireEvent.pointerUp(viewport, point(120, 80));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
   expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ steps: [
@@ -131,7 +138,7 @@ it("edits text from the canvas without letting text keystrokes reach editor shor
   fireEvent.click(screen.getByRole("button", { name: "Text bearbeiten" }));
   const textarea = screen.getByRole("textbox", { name: "Text in der Vorschau" });
   fireEvent.change(textarea, { target: { value: "After" } });
-  await waitFor(() => expect(invoke).toHaveBeenCalledWith("l8engine_call", { command: "l8.preview", params: expect.objectContaining({ batch: { label: "Edit Text", steps: [
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("l8engine_live_preview", { params: expect.objectContaining({ batch: { label: "Edit Text", steps: [
     { command: "layer.setText", params: { comp: 10, layer: 1, text: "After" } },
   ] } }) }));
   fireEvent.keyDown(textarea, { key: "Enter", metaKey: true });
@@ -259,7 +266,7 @@ it("uses the engine's composition-aware text default for both preview and creati
   fireEvent.pointerDown(viewport, point(160, 90));
   const field = screen.getByRole("textbox", { name: "Text in der Vorschau" });
   fireEvent.change(field, { target: { value: "Small" } });
-  await waitFor(() => expect(invoke).toHaveBeenCalledWith("l8engine_call", { command: "l8.preview", params: expect.objectContaining({ batch: { label: "Edit Text", steps: [
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("l8engine_live_preview", { params: expect.objectContaining({ batch: { label: "Edit Text", steps: [
     { command: "layer.newText", params: { comp: 10, text: "Small", position: [160, 90], fill: "#7065ee", justify: "left" } },
   ] } }) }));
   fireEvent.submit(field.closest("form") ?? field);

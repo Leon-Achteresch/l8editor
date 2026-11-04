@@ -45,6 +45,7 @@ pub fn run() {
             l8engine::l8engine_cancel_tracking,
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,
+            l8engine::l8engine_live_preview,
             preview::l8engine_preview,
             preview::l8engine_preview_cancel,
             preview_store::l8engine_preview_read_block,

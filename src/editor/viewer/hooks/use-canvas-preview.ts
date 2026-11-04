@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { engineCall, frameSchema } from "../../lib/engine";
+import { renderLivePreview } from "../lib/live-preview-frame";
+import type { EditorPixels } from "../../types/frame";
 import type { CanvasPreviewRequest } from "../types/preview";
 
 export function useCanvasPreview() {
-  const [frame, setFrame] = useState<string | null>(null);
+  const [frame, setFrame] = useState<EditorPixels | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<CanvasPreviewRequest | null>(null);
   const running = useRef(false);
@@ -35,8 +36,8 @@ export function useCanvasPreview() {
           const version = generation.current;
           pending.current = null;
           try {
-            const image = frameSchema.parse(await engineCall("l8.preview", current));
-            if (mounted.current && version === generation.current) { setFrame(image.src); setError(null); }
+            const image = await renderLivePreview(current);
+            if (mounted.current && version === generation.current) { setFrame(image); setError(null); }
           } catch (cause) {
             if (mounted.current && version === generation.current) {
               setError(cause instanceof Error ? cause.message : String(cause));

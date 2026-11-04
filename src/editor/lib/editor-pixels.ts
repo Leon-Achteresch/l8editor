@@ -15,3 +15,9 @@ export function parseEditorPixels(packet: unknown, width: number, height: number
   }
   return { data: new Uint8ClampedArray(packet, HEADER_BYTES), width, height };
 }
+
+export function parsePixelPacket(packet: unknown): EditorPixels {
+  if (!(packet instanceof ArrayBuffer) || packet.byteLength < HEADER_BYTES) throw new Error("Ungültige binäre Editorvorschau.");
+  const header = new DataView(packet);
+  return parseEditorPixels(packet, header.getUint32(4, true), header.getUint32(8, true));
+}

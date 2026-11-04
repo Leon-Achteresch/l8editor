@@ -2,9 +2,9 @@ use l8engine_automation::Backend;
 use l8engine_engine::{geom::Mat3, project::LayerSource, render::EvalCtx};
 use serde_json::{Value, json};
 
-const LIVE_PREVIEW_MAX_SIDE: u32 = 640;
+pub const LIVE_PREVIEW_MAX_SIDE: u32 = 640;
 
-pub fn preview(backend: &mut Backend, params: Value) -> Result<Value, String> {
+pub fn preview(backend: &mut Backend, params: Value) -> Result<(Backend, f64), String> {
     let time = params
         .get("time")
         .and_then(Value::as_f64)
@@ -56,12 +56,7 @@ pub fn preview(backend: &mut Backend, params: Value) -> Result<Value, String> {
     preview
         .exec("engine.batch", batch.clone())
         .map_err(|e| e.to_string())?;
-    let frame = preview
-        .render(None, Some(time), LIVE_PREVIEW_MAX_SIDE)
-        .map_err(|e| e.to_string())?;
-    Ok(
-        json!({"src": format!("data:image/png;base64,{}", l8engine_automation::base64::encode(&frame.png)), "time": frame.time}),
-    )
+    Ok((preview, time))
 }
 
 pub fn layers(backend: &mut Backend) -> Result<Value, String> {
@@ -237,11 +232,11 @@ mod tests {
         let params = json!({"comp":cid,"time":0,"batch":{"steps":[
             {"command":"prop.set","params":{"layer":id,"path":"transform/position","value":[200,60,0],"time":0,"timeBase":"comp"}}
         ]}});
-        let live = preview(&mut backend, params).unwrap();
-        let png = l8engine_automation::base64::decode(
-            live["src"].as_str().unwrap().split(',').nth(1).unwrap(),
-        )
-        .unwrap();
+        let (mut live, time) = preview(&mut backend, params).unwrap();
+        let png = live
+            .render(None, Some(time), LIVE_PREVIEW_MAX_SIDE)
+            .unwrap()
+            .png;
         let pixels = image::load_from_memory(&png).unwrap().to_rgba8();
         assert_eq!(pixels.get_pixel(200, 60).0, [255, 0, 0, 255]);
         assert_ne!(pixels.get_pixel(80, 60).0, [255, 0, 0, 255]);
