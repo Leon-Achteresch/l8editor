@@ -6,9 +6,13 @@ import { protectUnsavedProject } from "./project-safety";
 vi.mock("@tauri-apps/plugin-dialog", () => ({ message: vi.fn(), save: vi.fn(), open: vi.fn() }));
 vi.mock("@/editor/lib/engine", () => ({ engineCall: vi.fn() }));
 
-beforeEach(() => vi.mocked(engineCall).mockReset());
+beforeEach(() => { vi.mocked(engineCall).mockReset(); });
 
 describe("protecting unsaved projects", () => {
+  it("rejects instead of waiting forever when the engine does not answer in time", async () => {
+    vi.mocked(engineCall).mockReturnValue(new Promise(() => {}));
+    await expect(protectUnsavedProject("Beenden", true, { draftsPrepared: true, readyTimeoutMs: 10 })).rejects.toThrow("reagiert nicht");
+  });
   it("does not prompt when the current engine project is clean", async () => {
     vi.mocked(engineCall).mockResolvedValue({ dirty: false, path: null });
     expect(await protectUnsavedProject("Neustart")).toBe(true);

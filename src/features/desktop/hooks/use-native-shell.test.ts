@@ -130,8 +130,16 @@ it("reports a failed save prompt and prevents concurrent quit prompts", async ()
   close(); close();
   expect(protectUnsavedProject).toHaveBeenCalledOnce();
   await act(async () => { fail(new Error("Disk unavailable")); });
-  expect(native.message).toHaveBeenCalledWith(expect.stringContaining("fehlgeschlagen"), expect.objectContaining({ kind: "error" }));
+  expect(native.message).toHaveBeenCalledWith(expect.stringContaining("nicht gesichert"), expect.objectContaining({ kind: "warning" }));
   expect(native.exit).not.toHaveBeenCalled();
+});
+it("quits without saving only after the user confirms an unresponsive engine", async () => {
+  vi.mocked(protectUnsavedProject).mockRejectedValue(new Error("Die Engine reagiert nicht."));
+  native.message.mockResolvedValue("Ohne Speichern beenden");
+  renderHook(() => useNativeShell(vi.fn(), false));
+  close();
+  await waitFor(() => expect(native.exit).toHaveBeenCalledWith(0));
+  expect(protectUnsavedProject).toHaveBeenCalledWith("Beenden", true, expect.objectContaining({ readyTimeoutMs: expect.any(Number) }));
 });
 it("unsubscribes late native subscriptions after unmount", async () => {
   let finish: (unlisten: UnlistenFn) => void = () => {};

@@ -11,6 +11,8 @@ import { editorOwnsKeyboard } from "@/editor/lib/shortcuts";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { protectUnsavedProject } from "../lib/project-safety";
 
+const QUIT_READY_TIMEOUT_MS = 5_000;
+const QUIT_UNSAVED = "Ohne Speichern beenden";
 const actionSchema = z.enum(["file.open", "file.save", "file.saveAs", "file.import", "edit.undo", "edit.redo", "desktop.quit", "desktop.settings", "desktop.updates"]);
 
 export function useNativeShell(checkUpdates: () => Promise<void>, installing: boolean, active = true) {
@@ -28,10 +30,21 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
     const subscriptions: (() => void)[] = [];
     const report = () => { void message("Die Desktop-Aktion ist fehlgeschlagen. Projekt prüfen und erneut versuchen.", { title: "L8 Editor", kind: "error" })
       .catch(() => console.error("Die native Fehlermeldung konnte nicht angezeigt werden.")); };
+    const quitUnsaved = async () => {
+      const choice = await message("Das Projekt konnte vor dem Beenden nicht gesichert werden. Ungespeicherte Änderungen gehen beim Beenden verloren.", {
+        title: "L8 Editor", kind: "warning", buttons: { ok: QUIT_UNSAVED, cancel: "Abbrechen" },
+      });
+      return choice === QUIT_UNSAVED;
+    };
     const quit = async () => {
       if (disposed || quitting || blocked.current) return;
       quitting = true;
-      try { if (await protectUnsavedProject("Beenden", true) && !disposed && !blocked.current) await exit(0); }
+      try {
+        let ready: boolean;
+        try { ready = await protectUnsavedProject("Beenden", true, { readyTimeoutMs: QUIT_READY_TIMEOUT_MS }); }
+        catch { ready = !disposed && await quitUnsaved(); }
+        if (ready && !disposed && !blocked.current) await exit(0);
+      }
       catch { if (!disposed) report(); }
       finally { quitting = false; }
     };

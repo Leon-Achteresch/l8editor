@@ -7,9 +7,23 @@ import type { ProjectSafetyOptions } from "../types/project-safety";
 
 const projectSafetySchema = z.object({ dirty: z.boolean(), path: z.string().nullable() });
 
+async function readProject(options: ProjectSafetyOptions) {
+  if (!options.draftsPrepared && !await commitEditorDrafts()) return null;
+  return projectSafetySchema.parse(await engineCall("project.summary"));
+}
+
+function withinTime<T>(work: Promise<T>, timeoutMs: number | undefined) {
+  if (timeoutMs === undefined) return work;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("Die Engine reagiert nicht.")), timeoutMs);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
 export async function protectUnsavedProject(action: string, allowDiscard = false, options: ProjectSafetyOptions = {}) {
-  if (!options.draftsPrepared && !await commitEditorDrafts()) return false;
-  const project = projectSafetySchema.parse(await engineCall("project.summary"));
+  const project = await withinTime(readProject(options), options.readyTimeoutMs);
+  if (!project) return false;
   if (!project.dirty) return true;
   const choice = await message(`Das Projekt enthält ungespeicherte Änderungen. Vor „${action}“ speichern?`, {
     title: "Ungespeicherte Änderungen", kind: "warning",
