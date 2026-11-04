@@ -1265,4 +1265,17 @@ Die 279 Inventarzeilen behalten ihre konkreten Nachweise und Teilprüfungsgrenze
 - Native Beobachtung über agent-desktop, da CUA in dieser Fortsetzung nicht verfügbar ist. Nur das eigene QA-Fenster aufgenommen. Präferenzen vor Halt restauriert, eigene QA-Instanzen beendet.
 
 - Abschließende Gesamtsuite Runde 61: **909 Tests in 175 Dateien erfolgreich**. Produktionsbuild einschließlich Typecheck erfolgreich; bestehende Hauptbundlegrößenwarnung bleibt. Keine Rust-/Tauri-Änderungen in diesen beiden Runden, deshalb kein neuer Rust-Build/Testlauf erforderlich.
-- Für echte Auth-Abläufe sind Clerk-/Convex-Clientkonfigurationen vorhanden; eine Testkonto-Zuordnung ist aus der vorhandenen Clientkonfiguration nicht ersichtlich. Testkonto-/Umgebungszuordnung angefragt, keine Passwörter oder Tokens im Chat angefordert. Echte Login-/Tokenzyklen bleiben bis dahin ausdrücklich offen.
+- Nutzerbestätigung vom 4. November 2026: Noch kein Testkonto vorhanden. Echte Auth-Läufe F235–F245 bleiben deshalb offen. Clerk-/Convex-Clientkonfigurationen und kontrollierte automatisierte Auth-Tests ersetzen diese fehlende Laufzeitprüfung nicht. Kein Konto angelegt und keine vorhandene externe Sitzung verändert.
+
+
+### Vorbereiteter Auth-Gegenlauf nach Bereitstellung eines Testkontos
+
+Voraussetzungen: zugeordnete Clerk-/Convex-Testumgebung und ein dafür bestimmtes Testkonto. Benutzerwechsel benötigt ein zweites Testkonto. Nur eigene temporäre Projekte verwenden; Zugangsdaten weder im Audit noch in Logs ablegen.
+
+1. Frische Sitzung: Anmeldung erfolgreich und absichtlich abgelehnt prüfen; Editorzugriff erst nach bestätigter Backendprüfung, verständlicher Fehler und erneuter Versuch.
+2. Profilinitialisierung: erstmaligen Sync und erneuten Start prüfen; kein doppeltes Profil, Fehler/Retry ohne verlorenen Editorzustand.
+3. Tokenrefresh: tatsächliche Erneuerung der Sitzung abwarten bzw. den vorgesehenen Testmechanismus nutzen. Dabei Textentwurf, Fokus, aktive Komposition und Enginewerte vorher/nachher vergleichen; keine Tokens protokollieren.
+4. Verbindungsverlust: Backendverbindung in der isolierten Testlaufzeit unterbrechen und wiederherstellen. Lokale Eingaben und Projektzustand müssen erhalten bleiben; Status, Retry und wiederhergestellte Verbindung prüfen.
+5. Abmelden/Benutzerwechsel: gültige und ungültige Entwürfe sowie Abbrechen/Speichern prüfen; nach neuem Benutzer keine Daten oder verspäteten Antworten der vorherigen Sitzung anzeigen.
+
+Alle fünf Schritte sind vorbereitet, aber mangels Testkonto **nicht ausgeführt**. Die übrigen lokalen Prüfungen behalten ihre dokumentierten Ergebnisse.
