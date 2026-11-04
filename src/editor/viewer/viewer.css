@@ -57,3 +57,5 @@
   .canvas-context > span { text-align: left; }
   .canvas-text-editor > div > span { display: none; }
 }
+
+.canvas-frame-error { margin: 0; color: var(--l8-ink); background: var(--l8-plate); }

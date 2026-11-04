@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { CompositionFrame } from "./CompositionFrame";
 
@@ -17,7 +17,10 @@ it("presents raw pixels before paint without decoding an image", () => {
     constructor(public data: Uint8ClampedArray, public width: number, public height: number) {}
   });
   const frame = { width: 2, height: 1, data: new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255]) };
-  const { rerender } = render(<CompositionFrame frame={frame} />);
+  const { rerender } = render(<CompositionFrame frame="data:image/png;base64,broken" />);
+  fireEvent.error(screen.getByRole("img", { name: "Kompositionsvorschau" }));
+  rerender(<CompositionFrame frame={frame} />);
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByRole("img", { name: "Kompositionsvorschau" }).tagName).toBe("CANVAS");
   expect(putImageData).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(frame), 0, 0);
   rerender(<CompositionFrame frame={frame} />);
@@ -25,4 +28,15 @@ it("presents raw pixels before paint without decoding an image", () => {
   const next = { ...frame, data: new Uint8ClampedArray(8).fill(255) };
   rerender(<CompositionFrame frame={next} />);
   expect(putImageData).toHaveBeenLastCalledWith(expect.objectContaining(next), 0, 0);
+});
+
+
+it("reports a failed PNG decode and recovers when the image source changes", () => {
+  const { rerender } = render(<CompositionFrame frame="data:image/png;base64,broken" />);
+  fireEvent.error(screen.getByRole("img", { name: "Kompositionsvorschau" }));
+  expect(screen.getByRole("alert").textContent).toContain("Vorschau konnte nicht geladen werden");
+  expect(screen.queryByRole("img")).toBeNull();
+  rerender(<CompositionFrame frame="data:image/png;base64,valid" />);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("img", { name: "Kompositionsvorschau" })).toHaveProperty("src", "data:image/png;base64,valid");
 });
