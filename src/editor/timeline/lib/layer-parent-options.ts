@@ -17,5 +17,5 @@ export function layerParentOptions(layers: TimelineLayer[], child: number) {
     const valid = ancestor === null || allowed.get(ancestor) === true;
     for (const id of path) allowed.set(id, valid);
   }
-  return layers.filter((layer) => allowed.get(layer.id));
+  return layers.flatMap((layer, index) => allowed.get(layer.id) ? [{ ...layer, index: index + 1 }] : []);
 }

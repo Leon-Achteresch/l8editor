@@ -25,8 +25,8 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, ...props }:
       <LayerCreationMenu busy={props.busy || !props.comp} execute={props.execute} />
     </div>
     </div>
-    <TabsContent className="timeline-tab-panel" value="layers" forceMount><LayerTimeline {...props} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
-    <TabsContent className="timeline-tab-panel" value="tracks" forceMount><Timeline {...props} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
+    <TabsContent className="timeline-tab-panel" value="layers" forceMount><LayerTimeline {...props} clock={tab === "layers" ? props.clock : undefined} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
+    <TabsContent className="timeline-tab-panel" value="tracks" forceMount><Timeline {...props} clock={tab === "tracks" ? props.clock : undefined} cutMode={tool.cutMode} pendingCut={tool.pendingCut} onCut={tool.onCut} /></TabsContent>
     <TabsContent className="timeline-tab-panel" value="render"><RenderQueuePanel comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} /></TabsContent>
   </Tabs>;
 }

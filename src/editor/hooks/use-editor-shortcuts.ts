@@ -74,10 +74,12 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
     { hotkey: toReactHotkey("Escape"), callback: () => { if (editorOwnsKeyboard()) { onPlayback("stop"); onRequest({ key: "cancelCut", command: "editor.cancelCut", label: "Schnitt beenden", scope: "Application", keys: ["Escape"] }); } }, options: { enabled: true } },
   ];
   const identity = (hotkey: ReturnType<typeof toReactHotkey>) => JSON.stringify(hotkey);
+  const fallbackByHotkey = new Map(fallbacks.map((item) => [identity(item.hotkey), item] as const).reverse());
+  const chordHotkeys = new Set(chords.map((chord) => identity(chord.hotkey)));
   const hotkeys: UseHotkeyDefinition[] = [
     ...chords.map((chord) => {
       const binding = bindingFor(chord);
-      const fallback = fallbacks.find((item) => identity(item.hotkey) === identity(chord.hotkey));
+      const fallback = fallbackByHotkey.get(identity(chord.hotkey));
       return { hotkey: chord.hotkey, callback: () => {
         const active = bindingFor(chord);
         if (active && !(unsupportedFrontendCommand(active.command) && fallback?.options.enabled)) dispatch(active, chord.key);
@@ -86,7 +88,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
         ignoreInputs: !chord.bindings.some((item) => acceptsShortcutInInput(item.command)),
         requireReset: !/^(time\.|layer.move)/.test(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };
     }),
-    ...fallbacks.filter((fallback) => !chords.some((chord) => identity(chord.hotkey) === identity(fallback.hotkey))),
+    ...fallbacks.filter((fallback) => !chordHotkeys.has(identity(fallback.hotkey))),
   ];
   useHotkeys(hotkeys.map((hotkey) => ({ ...hotkey, options: { ...hotkey.options, enabled: visible && (hotkey.options?.enabled ?? true) } })), { preventDefault: true, ignoreInputs: true });
   return (binding: (typeof bindings)[number]) => dispatch(binding, binding.keys[0] ?? "", true);

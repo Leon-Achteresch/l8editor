@@ -70,3 +70,18 @@ it("ignores a late thumbnail response after a newer edit", async () => {
   await act(async () => { oldReply({ src: "data:image/png;base64,obsolete", time: 0 }); });
   expect(screen.getByRole("img")).toHaveProperty("src", "data:image/png;base64,newest");
 });
+
+it("renders thumbnails once after a burst of edits", async () => {
+  const call = vi.mocked(engineCall).mockReset();
+  call.mockResolvedValue({ src: "data:image/png;base64,frame", time: 0 });
+  const client = new QueryClient();
+  const view = (revision: number) => <QueryClientProvider client={client}><ProjectThumbnailProvider generation={1} revision={revision}>
+    <ProjectThumbnail item={item} />
+  </ProjectThumbnailProvider></QueryClientProvider>;
+  const { rerender } = render(view(0));
+  await screen.findByRole("img");
+  for (const revision of [1, 2, 3, 4]) rerender(view(revision));
+  await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+  await new Promise(resolve => setTimeout(resolve, 500));
+  expect(call).toHaveBeenCalledTimes(2);
+});

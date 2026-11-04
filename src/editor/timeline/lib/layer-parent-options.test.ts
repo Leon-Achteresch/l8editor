@@ -5,7 +5,7 @@ const layer = (id: number, parent: number | null) => ({ id, parent, name: `Layer
 
 it("excludes self and descendants while retaining ancestors and unrelated layers in stack order", () => {
   const layers = [layer(1, null), layer(2, 1), layer(3, 2), layer(4, null)];
-  expect(layerParentOptions(layers, 2).map((item) => item.id)).toEqual([1, 4]);
+  expect(layerParentOptions(layers, 2).map((item) => [item.id, item.index])).toEqual([[1, 1], [4, 4]]);
 });
 
 it("does not offer broken or cyclic imported ancestor chains", () => {

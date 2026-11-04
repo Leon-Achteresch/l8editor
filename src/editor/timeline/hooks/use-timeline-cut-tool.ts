@@ -1,5 +1,5 @@
 import { timelineCutBatch } from "../lib/cut-batch";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { TIMELINE_TOOL_EVENT } from "../lib/timeline-tool-event";
 import { useEditorVisible } from "../../hooks/use-editor-visible";
 import type { TimelineCutPosition } from "../types/cut-tool";
@@ -42,6 +42,9 @@ export function useTimelineCutTool({ comp, busy, execute, time, view }: Timeline
       if (source.current === requestSource) setError(cause instanceof Error ? cause.message : "Schnitt fehlgeschlagen. Erneut versuchen.");
     } finally { cutting.current = false; setPendingCut(null); }
   };
+  const latestCut = useRef(onCut);
+  latestCut.current = onCut;
+  const stableCut = useCallback((id: number, at: number) => { void latestCut.current(id, at); }, []);
   const currentFeedback = source.current === feedbackSource.current;
-  return { cutMode, pendingCut: currentFeedback ? pendingCut : null, error: currentFeedback ? error : null, activate, select, onCut: (id: number, at: number) => { void onCut(id, at); } };
+  return { cutMode, pendingCut: currentFeedback ? pendingCut : null, error: currentFeedback ? error : null, activate, select, onCut: stableCut };
 }
