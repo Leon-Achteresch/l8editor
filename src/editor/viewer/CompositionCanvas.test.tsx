@@ -106,7 +106,9 @@ it.each([[false, 160], [true, 158]])("temporarily bypasses snapping with Alt (%s
 
 it("scales with a corner handle and preserves the aspect ratio with Shift", async () => {
   const { point, viewport, execute } = setup({ selectedLayers: [1] });
-  fireEvent.pointerDown(screen.getByRole("button", { name: "Skalieren unten rechts" }), { ...point(140, 80), shiftKey: true });
+  const handle = viewport.querySelector('.canvas-handle[aria-label="Skalieren unten rechts"]');
+  if (!handle) throw new Error("Missing scale handle");
+  fireEvent.pointerDown(handle, { ...point(140, 80), shiftKey: true });
   fireEvent.pointerMove(viewport, { ...point(180, 100), shiftKey: true });
   fireEvent.pointerUp(viewport, { ...point(180, 100), shiftKey: true });
   await waitFor(() => expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ label: "Scale Layer", steps: expect.arrayContaining([

@@ -2,6 +2,7 @@ import { message } from "@tauri-apps/plugin-dialog";
 import { z } from "zod";
 import { engineCall } from "@/editor/lib/engine";
 import { resolveFileCommand } from "./file-dialogs";
+import { ProjectBusyError } from "./project-busy-error";
 import { commitEditorDrafts, refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
 import type { ProjectSafetyOptions } from "../types/project-safety";
 
@@ -16,7 +17,7 @@ function withinTime<T>(work: Promise<T>, timeoutMs: number | undefined) {
   if (timeoutMs === undefined) return work;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error("Die Engine reagiert nicht.")), timeoutMs);
+    timer = setTimeout(() => reject(new ProjectBusyError()), timeoutMs);
   });
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }

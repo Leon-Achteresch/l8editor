@@ -10,6 +10,7 @@ import { isProjectFile } from "../lib/project-files";
 import { editorOwnsKeyboard } from "@/editor/lib/shortcuts";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { protectUnsavedProject } from "../lib/project-safety";
+import { ProjectBusyError } from "../lib/project-busy-error";
 
 const QUIT_READY_TIMEOUT_MS = 5_000;
 const QUIT_UNSAVED = "Ohne Speichern beenden";
@@ -30,8 +31,11 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
     const subscriptions: (() => void)[] = [];
     const report = () => { void message("Die Desktop-Aktion ist fehlgeschlagen. Projekt prüfen und erneut versuchen.", { title: "L8 Editor", kind: "error" })
       .catch(() => console.error("Die native Fehlermeldung konnte nicht angezeigt werden.")); };
-    const quitUnsaved = async () => {
-      const choice = await message("Das Projekt konnte vor dem Beenden nicht gesichert werden. Ungespeicherte Änderungen gehen beim Beenden verloren.", {
+    const quitUnsaved = async (cause: unknown) => {
+      const reason = cause instanceof ProjectBusyError
+        ? "Ein Dialog oder Auftrag ist noch aktiv, daher wurde das Projekt noch nicht geprüft."
+        : "Das Projekt konnte vor dem Beenden nicht geprüft werden.";
+      const choice = await message(`${reason} Beim Beenden gehen ungespeicherte Änderungen verloren.`, {
         title: "L8 Editor", kind: "warning", buttons: { ok: QUIT_UNSAVED, cancel: "Abbrechen" },
       });
       return choice === QUIT_UNSAVED;
@@ -42,7 +46,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
       try {
         let ready: boolean;
         try { ready = await protectUnsavedProject("Beenden", true, { readyTimeoutMs: QUIT_READY_TIMEOUT_MS }); }
-        catch { ready = !disposed && await quitUnsaved(); }
+        catch (cause) { ready = !disposed && await quitUnsaved(cause); }
         if (ready && !disposed && !blocked.current) await exit(0);
       }
       catch { if (!disposed) report(); }

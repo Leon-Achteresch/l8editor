@@ -350,3 +350,24 @@ it("settles a cancelled native batch without an error or a successful result",as
   await act(async()=>{expect(await result.current.execute("engine.batch",{steps:[]})).toBe(false);});
   expect(result.current.error).toBeNull();expect(result.current.busy).toBe(false);expect(result.current.snapshot).toEqual(snapshot);
 });
+
+it("keeps a successful command and reloads the frame when its pixels arrive too late", async () => {
+  const { snapshot } = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  snapshot.project.time = 4;
+  invoke.mockClear();
+  invoke.mockImplementationOnce(async () => ({ snapshot, commands: [], raster: { format: "rgba", width: 64, height: 36, time: 4, revision: 7 } }));
+  vi.useFakeTimers();
+  let succeeded: boolean | undefined;
+  await act(async () => {
+    const pending = result.current.execute("prop.set").then((value) => { succeeded = value; });
+    await vi.advanceTimersByTimeAsync(5_000);
+    await pending;
+  });
+  vi.useRealTimers();
+  expect(succeeded).toBe(true);
+  expect(result.current.error).toBeNull();
+  expect(result.current.frame).toBe("data:image/png;base64,frame4");
+  expect(invoke.mock.calls.map(([method, args]) => method === "l8engine_editor_update" ? "l8.editorUpdate" : args.command)).toEqual(["l8.editorUpdate", "l8.editorState", "l8.frame"]);
+});

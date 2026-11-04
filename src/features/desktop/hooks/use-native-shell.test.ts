@@ -130,7 +130,7 @@ it("reports a failed save prompt and prevents concurrent quit prompts", async ()
   close(); close();
   expect(protectUnsavedProject).toHaveBeenCalledOnce();
   await act(async () => { fail(new Error("Disk unavailable")); });
-  expect(native.message).toHaveBeenCalledWith(expect.stringContaining("nicht gesichert"), expect.objectContaining({ kind: "warning" }));
+  expect(native.message).toHaveBeenCalledWith(expect.stringContaining("nicht geprüft"), expect.objectContaining({ kind: "warning" }));
   expect(native.exit).not.toHaveBeenCalled();
 });
 it("quits without saving only after the user confirms an unresponsive engine", async () => {

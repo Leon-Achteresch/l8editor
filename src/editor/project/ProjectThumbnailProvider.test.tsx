@@ -85,3 +85,20 @@ it("renders thumbnails once after a burst of edits", async () => {
   await new Promise(resolve => setTimeout(resolve, 500));
   expect(call).toHaveBeenCalledTimes(2);
 });
+
+it("refreshes thumbnails at least every two seconds during continuous edits", async () => {
+  const call = vi.mocked(engineCall).mockReset();
+  call.mockResolvedValue({ src: "data:image/png;base64,frame", time: 0 });
+  const client = new QueryClient();
+  const view = (revision: number) => <QueryClientProvider client={client}><ProjectThumbnailProvider generation={1} revision={revision}>
+    <ProjectThumbnail item={item} />
+  </ProjectThumbnailProvider></QueryClientProvider>;
+  const { rerender } = render(view(0));
+  await screen.findByRole("img");
+  vi.useFakeTimers();
+  for (let revision = 1; revision <= 8; revision++) {
+    rerender(view(revision));
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+  }
+  expect(call).toHaveBeenCalledTimes(2);
+});
