@@ -1,64 +1,32 @@
 .composition-welcome {
-  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: var(--l8-space-10) clamp(20px, 5vw, 80px) var(--l8-space-5);
+  padding: var(--l8-space-10) var(--l8-space-6);
   overflow: auto;
   background: var(--l8-plate);
 }
-.welcome-layout { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 960px; gap: var(--l8-space-8); margin: auto; flex-shrink: 0; }
+.welcome-layout { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 640px; gap: var(--l8-space-6); margin: auto; flex-shrink: 0; }
+.welcome-visual { width: 100%; max-width: 460px; }
+.welcome-film { position: relative; margin: 0; }
+.welcome-loop-scene { display: block; width: 100%; height: auto; overflow: visible; }
+.welcome-film-playback { position: absolute; bottom: 0; right: var(--l8-space-4); color: var(--l8-ink-3); }
 .welcome-content { text-align: center; }
-.welcome-eyebrow { display: inline-flex; align-items: center; gap: var(--l8-space-2); color: var(--l8-ink-3); font: var(--l8-weight-medium) var(--l8-type-2xs)/1.5 var(--l8-font-mono); letter-spacing: .16em; }
-.welcome-eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--l8-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--l8-primary) 16%, transparent); }
-.welcome-content h1 { margin: var(--l8-space-4) 0 var(--l8-space-3); color: var(--l8-ink); font-size: clamp(36px, 4.3vw, 62px); line-height: 1.1; letter-spacing: -.065em; font-weight: var(--l8-weight-medium); text-wrap: balance; }
+.welcome-content h1 { max-width: 540px; margin: 0; color: var(--l8-ink); font-size: clamp(36px, 4vw, 52px); line-height: 1.12; letter-spacing: -.06em; font-weight: var(--l8-weight-medium); text-wrap: balance; }
 .welcome-content h1 > span { color: var(--l8-label-violet); }
-.welcome-content > p { margin: 0; color: var(--l8-ink-3); font-size: var(--l8-type-lg); line-height: 1.6; text-wrap: balance; }
-.welcome-visual { width: 100%; min-width: 0; }
-.welcome-film { overflow: hidden; margin: 0; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-lg); background: var(--l8-well); }
-.welcome-film-bar { display: flex; align-items: center; justify-content: space-between; min-height: 42px; padding: var(--l8-space-2) var(--l8-space-5); gap: var(--l8-space-3); border-bottom: 1px solid var(--l8-line); color: var(--l8-ink-3); background: var(--l8-plate); font: var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: .07em; }
-.welcome-film-name { display: inline-flex; align-items: center; gap: var(--l8-space-2); }
-.welcome-film-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--l8-label-violet); }
-.welcome-film-edition { color: var(--l8-ink-faint); }
-.welcome-film-playback { display: flex; align-items: center; gap: var(--l8-space-3); }
-.welcome-film-playback > span { display: inline-flex; align-items: center; gap: var(--l8-space-2); white-space: nowrap; }
-.welcome-film-stage { position: relative; background: radial-gradient(ellipse at 72% 45%, color-mix(in srgb, var(--l8-label-violet) 9%, transparent), transparent 60%), var(--l8-well); }
-.welcome-film-stage::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(var(--l8-line-strong) .7px, transparent .7px); background-size: 20px 20px; opacity: .5; pointer-events: none; }
-.welcome-loop-scene { display: block; position: relative; width: 100%; height: auto; overflow: visible; }
-.welcome-scene-type { fill: var(--l8-ink); font: var(--l8-weight-strong) 112px/.9 var(--l8-font-sans); letter-spacing: -.075em; }
-.welcome-scene-type-outline { fill: none; stroke: var(--l8-ink); stroke-width: 1; }
-.welcome-scene-selection { stroke: var(--l8-label-violet); }
-.welcome-scene-object-label { font: 9px var(--l8-font-mono); }
-.welcome-scene-cursor-label { font: 10px var(--l8-font-sans); }
-.welcome-scene-aside { fill: var(--l8-ink-3); font: 12px var(--l8-font-mono); }
-.welcome-scene-note { fill: var(--l8-ink-3); font: 8px var(--l8-font-mono); letter-spacing: 1.4px; }
-.welcome-loop-timeline { display: block; width: 100%; border-top: 1px solid var(--l8-line); background: var(--l8-plate); }
-.welcome-timeline-label { fill: var(--l8-ink-3); font: 10px var(--l8-font-mono); }
-.welcome-timeline-time { fill: var(--l8-ink-faint); font: 8px var(--l8-font-mono); }
 .welcome-launch { display: flex; flex-direction: column; align-items: center; gap: var(--l8-space-3); }
-.welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--l8-space-3); }
-.welcome-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--l8-space-2); color: var(--l8-ink-3); font-size: var(--l8-type-sm); }
-.welcome-footnote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--l8-space-3); width: 100%; max-width: 960px; margin: var(--l8-space-8) auto 0; color: var(--l8-ink-faint); font: 8px/1.5 var(--l8-font-mono); letter-spacing: .1em; }
+.welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--l8-space-2); }
+.welcome-demo { margin-top: var(--l8-space-1); color: var(--l8-ink-3); }
 @media (max-width: 600px) {
-  .composition-welcome { padding: var(--l8-space-8) var(--l8-space-4) var(--l8-space-4); }
-  .welcome-layout { gap: var(--l8-space-6); }
-  .welcome-content h1 { max-width: 420px; font-size: clamp(36px, 8vw, 48px); }
-  .welcome-content > p { max-width: 300px; margin-inline: auto; font-size: var(--l8-type-md); }
-  .welcome-film-bar { padding-inline: var(--l8-space-3); letter-spacing: 0; }
-  .welcome-film-edition { display: none; }
-  .welcome-film-playback { gap: var(--l8-space-2); }
-  .welcome-film-stage { overflow: hidden; }
-  .welcome-loop-scene { width: 150%; max-width: none; margin-left: -31%; }
-  .welcome-scene-type, .welcome-scene-note { opacity: 0; }
-  .welcome-loop-timeline { min-height: 40px; }
-  .welcome-footnote { justify-content: center; font-size: 7px; }
-  .welcome-footnote > :last-child { display: none; }
+  .composition-welcome { padding: var(--l8-space-8) var(--l8-space-4); }
+  .welcome-layout { gap: var(--l8-space-5); }
+  .welcome-content h1 { font-size: clamp(32px, 8vw, 40px); }
 }
-@media (max-height: 900px) and (min-width: 601px) {
-  .composition-welcome { padding-top: var(--l8-space-5); }
-  .welcome-layout { max-width: 780px; gap: var(--l8-space-5); }
-  .welcome-content h1 { font-size: clamp(34px, 4vw, 48px); margin-top: var(--l8-space-3); }
-  .welcome-footnote { margin-top: var(--l8-space-5); }
+@media (max-height: 650px) and (min-width: 601px) {
+  .composition-welcome { padding-block: var(--l8-space-5); }
+  .welcome-layout { gap: var(--l8-space-4); }
+  .welcome-visual { max-width: 320px; }
+  .welcome-content h1 { max-width: none; font-size: 36px; }
 }

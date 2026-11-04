@@ -8,6 +8,6 @@ vi.mock("@/hooks/use-motion-feedback", () => ({ useMotionFeedback: () => ({ redu
 it("presents a still illustration without playback controls for reduced motion", () => {
   render(<LazyMotion features={domAnimation}><CompositionWelcomeArtwork busy={false} /></LazyMotion>);
   expect(screen.getByRole("figure", { name: /Out of frame:/ })).toBeTruthy();
-  expect(screen.getByText("STANDBILD")).toBeTruthy();
+  expect(screen.getByRole("figure").textContent).toBe("");
   expect(screen.queryByRole("button")).toBeNull();
 });
