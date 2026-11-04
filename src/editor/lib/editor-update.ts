@@ -13,10 +13,12 @@ export async function updateEditor(params: Record<string, unknown>): Promise<Edi
   const state = editorStateSchema.parse(await invoke<unknown>("l8engine_editor_update", { params, onFrame }));
   if (!state.raster || state.raster.reused) return { state };
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  const late = Symbol("late");
   try {
-    const delivered = await Promise.race([packet, new Promise<never>((_resolve, reject) => {
-      timeout = setTimeout(() => reject(new Error("Die Editorvorschau wurde nicht übertragen.")), FRAME_DELIVERY_TIMEOUT_MS);
+    const delivered = await Promise.race([packet, new Promise<typeof late>((resolve) => {
+      timeout = setTimeout(() => resolve(late), FRAME_DELIVERY_TIMEOUT_MS);
     })]);
+    if (delivered === late) return { state, frameMissing: true };
     return { state, pixels: parseEditorPixels(delivered, state.raster.width, state.raster.height) };
   } finally { clearTimeout(timeout); }
 }

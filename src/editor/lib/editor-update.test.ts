@@ -35,12 +35,12 @@ it("does not allocate pixel data for a cached image or a failed native render", 
   expect((await updateEditor({})).pixels).toBeUndefined();
 });
 
-it("reports a missing binary delivery instead of keeping the editor busy forever", async () => {
+it("keeps a successful command when its binary frame is late instead of keeping the editor busy forever", async () => {
   vi.useFakeTimers();
   invoke.mockResolvedValueOnce(state);
-  const rejected = expect(updateEditor({})).rejects.toThrow("nicht übertragen");
+  const update = updateEditor({});
   await vi.advanceTimersByTimeAsync(5_000);
-  await rejected;
+  await expect(update).resolves.toMatchObject({ state: { snapshot: state.snapshot }, frameMissing: true });
 });
 
 it("does not wait for a packet when the native frame is an exact reference", async () => {

@@ -97,6 +97,7 @@ export function useEditor() {
         setFrame(null); frameCurrent.current = false; frameRevision.current = undefined;
       }
       applyState(update.state, update.pixels);
+      if (update.frameMissing) frameCurrent.current = false;
       if (projectReplaced) { currentProjectGeneration.current += 1; setProjectGeneration(currentProjectGeneration.current); }
       if (!preservePreview && !command.startsWith("time.")) setPreviewRevision((revision) => revision + 1);
       return !update.state.error && !update.state.cancelled;
