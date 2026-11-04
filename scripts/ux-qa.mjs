@@ -6,6 +6,8 @@ import { useUiStore } from "../src/stores/ui-store";
 import { AccountMenu } from "../src/auth/AccountMenu";
 import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
 import { trackingBatch } from "../src/editor/viewer/lib/tracking";
+import { runFrameFailureQa } from "./qa/frame-failure.mjs";
+import { runVectorQa } from "./qa/vectors.mjs";
 import { runSmallTextQa } from "./qa/small-text.mjs";
 import { runViewStateQa } from "./qa/view-state.mjs";
 import { runRulerQa } from "./qa/ruler.mjs";
@@ -436,6 +438,18 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") !== "small-text") await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "frame-failure") {
+    await runFrameFailureQa({ engineCall, record, until, invoke, restorePreview });
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { frameFailureReady: true, checks: results } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "vectors") {
+    await runVectorQa({ engineCall, button, click, input, ready, until, nextUiCheck, record });
+    await restorePreview();
+    await invoke("benchmark_progress", { result: { vectorReady: true, checks: results } });
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "small-text") {
     await runSmallTextQa({ engineCall, button, click, ready, until, nextUiCheck, record });
     await restorePreview();

@@ -227,7 +227,7 @@ Quellbereiche: `viewer`.
 | F129 | Text erstellen/bearbeiten | Test + Nativ | Mehrzeiliges Unicode im Canvas-Editor per echtem Cmd+Enter speichern, Engine-/Pixelvergleich und Undo; leere Eingabe gesperrt, Escape verwirft |
 | F130 | Form erstellen | Test + Nativ | Rechteck und Ellipse per tatsächlicher Mausgeste erzeugt, korrekte Bounds/Füllung und je Undo |
 | F131 | Kein Frame | Test | Kein Frame und rohe/PNG-Bilder im CompositionViewer/Frame-Test; keine simulierte erfolgreiche Browservorschau |
-| F132 | Renderfehler | Teilprüfung: Test | Temporäre Vorschaufehler, späte Antworten und Retry im Canvas-Preview-Hook; native erzwungene Bildfehler offen |
+| F132 | Renderfehler | Teilprüfung: Test + Nativ + Visuell | Runde 61: tatsächlicher PNG-Decoderfehler und Erholung bei neuem gültigem Bild; rohe Pixel, späte Antworten und Retry automatisiert. GPU-/Engineausfälle separat |
 | F133 | Kompositionswechsel | Test + Nativ | Neues Projekt trotz gleicher Kompositions-ID verwirft alten Canvaszustand; normale Wechsel im Hook/Canvas-Test |
 
 ### Tracking
@@ -253,7 +253,7 @@ Quellbereiche: `property`.
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
 | F143 | Skalar | Teilprüfung: Test + Nativ | Deckkraft editieren; Speicherung und Seek ohne Feld-Remount |
-| F144 | Vektor X/Y/Z | Teilprüfung: Test | Vektor-Draft, unvollständige Zahl, Fokus und externe Aktualisierung |
+| F144 | Vektor X/Y/Z | Test + Nativ + Visuell | Runde 60: gemeinsame XYZ-Änderung, unvollständiges X/Y, Escape, Fokus/DOM, atomarer Undo/Redo und kein doppelter Historyeintrag |
 | F145 | Farbe RGBA | Test + Nativ | Runde 38: Alpha ändern, RGB erhalten, Undo, leeres Alpha ohne Mutation und Escape; RGBA-Draft im UI-Test |
 | F146 | Boolean | Test + Nativ | Runde 38: nativer Lichtschatten An/Aus unmittelbar übernehmen und Undo; kein doppelter Blur-Write |
 | F147 | Enum | Test + Nativ | Runde 38: natives Falloff-Dropdown, sofortige Übernahme und Undo; numerischer Fallback weist negative Werte ab |
@@ -263,7 +263,7 @@ Quellbereiche: `property`.
 | F151 | Blur | Test | Verlassen des Property-Formulars übernimmt Draft genau einmal |
 | F152 | Escape | Test | Escape verwirft skalaren und unvollständigen Vektor-Draft |
 | F153 | Fehlgeschlagene Übernahme | Test | False-Rückgabe und Verbindungsfehler unterscheiden sich von ungültiger Eingabe; Retry bleibt möglich |
-| F154 | Fokus nach Update | Teilprüfung: Test + Nativ | Scalar-/Vektorfelder behalten DOM-Identität; Scalar nativ bei Edit/Seek |
+| F154 | Fokus nach Update | Test + Nativ | Runde 60: Vektor-Z hält Fokus und DOM nach tatsächlichem Engine-Commit. Scalar nativ bei Edit/Seek; weitere Kontextfälle automatisiert |
 | F155 | Undo | Test + Nativ | Runde 38: Farbe, Bool, Enum und bestehender animierter Wert; aktualisierten Key zusätzlich Redo |
 | F156 | Seek | Nativ | Deckkraftfeld bleibt bei Frame-Navigation bestehen |
 | F157 | Gesperrte Ebene | Test + Nativ | Runde 38: Werte lesbar, Input readOnly und Apply/Key disabled; Submit ohne Mutation, Unlock stellt Bearbeitung wieder her |
@@ -1240,3 +1240,29 @@ Die 279 Inventarzeilen behalten ihre konkreten Nachweise und Teilprüfungsgrenze
 - `bb5e808`: vier Timeline-Zustandsdateien, zugehörige Integration und Save-As-Regressionen übernommen.
 - `59ae70a`: Erstellmenü mit Typ/Test, Menü-/Toolbar-Integration und Erhalt inaktiver Tabs einschließlich zugänglicher Ausblendung und Regression übernommen.
 - Vor beiden Commits erneut **58 Tests in sieben Dateien** und Typecheck erfolgreich. Nur die freigegebenen Teiländerungen gestaged; Eigenschaftenfilter, Input-Migrationen und andere vorhandene Änderungen bleiben getrennt. Die bereits nativ und visuell geprüften Implementierungen wurden für diese Commits nicht verändert; kein erneuter nativer Lauf oder Build für die reine Commitübernahme ausgeführt.
+
+## Prüfrunde 60 — Vektorfelder und zusammenhängende Eingaben
+
+- Offene Nachweise F144/F154: echte Position X/Y/Z gemeinsam bearbeiten; Wechsel zwischen Achsen darf keinen Teilwert speichern. Ungültiges/leeres X bei geändertem Y muss das gesamte Schreiben blockieren; Escape muss alle Achsen restaurieren. Gültige Dezimal-/Negativwerte atomar übernehmen, Fokus/DOM erhalten und ein Undo/Redo prüfen.
+- Zusätzlich Wiederholung von Enter/Blur und Zustand nach Engine-Rückgabe prüfen. Zunächst nur eigene isolierte QA-Komposition verwenden.
+
+## Prüfrunde 61 — Fehler beim Dekodieren von Vorschaubildern
+
+- BUG-088 (P2, Code): Der Legacy-PNG-Pfad von `CompositionFrame` hat keine Fehleranzeige. Ein ungültiges `data:image/png;base64,...` besteht die Transportprüfung, scheitert aber im Bilddecoder und lässt nur eine defekte Vorschau zurück. Decoderfehler sichtbar benennen und bei neuer gültiger Quelle automatisch erholen; native Pixel-Canvas-Darstellung unverändert erhalten.
+- Vor Implementierung Regression für PNG-Fehler, neue gültige Quelle und Übergang zu rohen Pixeln ergänzen; tatsächlichen WebView-Decoder separat prüfen.
+
+
+### Nachweise Runde 60
+
+- Drei native Abläufe erfolgreich: unvollständiges X und geändertes Y bleiben lokal, Submit meldet Fehler ohne Engineänderung, Escape restauriert alle Achsen. Gemeinsames Speichern von `[-120.25, 210.5, 32]` erhält fokussiertes Z-Feld samt DOM; ein Undo/Redo betrifft den gesamten Vektor. Mehrfachsubmit und Blur unveränderter Werte erzeugen keine weitere History-Stufe. Kein neuer Produktfehler gefunden.
+- [Aktuelle Vektorfelder nach Undo](screenshots/round60-vectors.png) nativ betrachtet: alle drei Achsen sichtbar, Felder und Aktionen ohne Überlagerung. Eigene isolierte Komposition; Präferenzen vor Halt restauriert und eigene Instanz beendet.
+
+### Nachweise Runde 61
+
+- BUG-088 korrigiert: tatsächlicher PNG-Decoderfehler zeigt „Vorschau konnte nicht geladen werden.“ Eine neue Bildquelle oder rohe Pixel ersetzen den Fehlerzustand. Neue Regression vorher rot, danach **32 Tests in vier Dateien** und Typecheck erfolgreich. Rohpixel werden weiterhin vor Paint gezeichnet; unveränderte Pixel werden nicht erneut geschrieben.
+- Zwei native Abläufe erfolgreich: echtes defektes PNG im WebView löst Feedback aus und entfernt das defekte Bild; anschließend dekodiert dieselbe Komponenteninstanz ein tatsächlich von der Engine geliefertes PNG. Dies ist kein erzwungener GPU-/Engineabsturz, sondern die tatsächliche Decoderfehlergrenze F132.
+- [Fehlerzustand](screenshots/round61-preview-error.png) und [Erholung](screenshots/round61-preview-recovered.png) frisch betrachtet. Das kleine Feld unten links ist ausschließlich die isolierte QA-Fixture. Erste Aufnahme zeigte außerhalb des Editors einen fehlenden Panel-Token; global verfügbaren Plate-Token verwendet und Fehlerdarstellung erneut lesbar geprüft. Hauptvorschau bleibt unbeeinträchtigt.
+- Native Beobachtung über agent-desktop, da CUA in dieser Fortsetzung nicht verfügbar ist. Nur das eigene QA-Fenster aufgenommen. Präferenzen vor Halt restauriert, eigene QA-Instanzen beendet.
+
+- Abschließende Gesamtsuite Runde 61: **909 Tests in 175 Dateien erfolgreich**. Produktionsbuild einschließlich Typecheck erfolgreich; bestehende Hauptbundlegrößenwarnung bleibt. Keine Rust-/Tauri-Änderungen in diesen beiden Runden, deshalb kein neuer Rust-Build/Testlauf erforderlich.
+- Für echte Auth-Abläufe sind Clerk-/Convex-Clientkonfigurationen vorhanden; eine Testkonto-Zuordnung ist aus der vorhandenen Clientkonfiguration nicht ersichtlich. Testkonto-/Umgebungszuordnung angefragt, keine Passwörter oder Tokens im Chat angefordert. Echte Login-/Tokenzyklen bleiben bis dahin ausdrücklich offen.
