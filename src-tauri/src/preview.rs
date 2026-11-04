@@ -394,13 +394,13 @@ pub async fn l8engine_preview(
 }
 
 #[tauri::command]
-pub fn l8engine_preview_cancel(
+pub async fn l8engine_preview_cancel(
     jobs: tauri::State<'_, PreviewJobs>,
     stores: tauri::State<'_, crate::preview_store::PreviewStores>,
     id: String,
 ) -> Result<(), String> {
     jobs.cancel(&id)?;
-    stores.release(&id)
+    crate::preview_store::release_in_background(stores.inner().clone(), id).await
 }
 
 #[cfg(test)]

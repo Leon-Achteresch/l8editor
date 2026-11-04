@@ -236,12 +236,18 @@ pub async fn l8engine_preview_read_block(
     .map_err(|error| format!("Vorschaucache konnte nicht geladen werden: {error}"))?
 }
 
+pub async fn release_in_background(stores: PreviewStores, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || stores.release(&id))
+        .await
+        .map_err(|error| format!("Vorschaucache konnte nicht freigegeben werden: {error}"))?
+}
+
 #[tauri::command]
-pub fn l8engine_preview_release(
+pub async fn l8engine_preview_release(
     stores: tauri::State<'_, PreviewStores>,
     id: String,
 ) -> Result<(), String> {
-    stores.release(&id)
+    release_in_background(stores.inner().clone(), id).await
 }
 
 #[cfg(test)]
