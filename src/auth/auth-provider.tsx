@@ -22,7 +22,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
   if (!publishableKey || !convexClient) {
-    return <AuthShell><section className="auth-state" role="alert"><h2>Your studio is almost ready.</h2><p>Sign in is currently unavailable. Please check the authentication configuration.</p></section></AuthShell>;
+    return <AuthShell><section className="auth-state" role="alert"><h2>Dein Studio ist fast bereit.</h2><p>Die Anmeldung ist derzeit nicht verfügbar. Bitte die Authentifizierungskonfiguration prüfen.</p></section></AuthShell>;
   }
   return (
     <ClerkProvider appearance={{ variables: clerkAppearance.variables }} localization={clerkLocalization} publishableKey={publishableKey} signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/">

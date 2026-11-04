@@ -5,7 +5,7 @@ import type { SignOutActionProps } from "./types/sign-out";
 export function SignOutAction({ onSignOut }: SignOutActionProps) {
   const { pending, error, submit } = useSignOut(onSignOut);
   return <div>
-    <Button variant="secondary" disabled={pending} aria-busy={pending} onClick={() => { void submit(); }}>Sign out</Button>
+    <Button variant="secondary" disabled={pending} aria-busy={pending} onClick={() => { void submit(); }}>Abmelden</Button>
     {error && <p role="status">{error}</p>}
   </div>;
 }

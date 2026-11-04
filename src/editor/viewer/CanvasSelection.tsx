@@ -24,9 +24,9 @@ export function CanvasSelection({ layers, selected, width, height, scale, busy, 
       {primary?.editable && <line x1={top[0]} y1={top[1]} x2={rotate[0]} y2={rotate[1]} />}
     </svg>
     {primary?.editable && <>
-      {primary.quad.map((point, index) => <IconButton key={index} className={`canvas-handle canvas-handle-${index}`} icon={<Square className="size-2.5" />} title={`Skalieren ${["oben links", "oben rechts", "unten rechts", "unten links"][index]}`} tooltip="Ziehen: um den Ankerpunkt skalieren. Shift: Seitenverhältnis beibehalten." disabled={busy}
+      {primary.quad.map((point, index) => <IconButton key={index} className={`canvas-handle canvas-handle-${index}`} icon={<Square className="size-2.5" />} title={`Skalieren ${["oben links", "oben rechts", "unten rechts", "unten links"][index]}`} tooltip="Ziehen: um den Ankerpunkt skalieren. Shift: Seitenverhältnis beibehalten." disabled={busy} tabIndex={-1}
         style={{ left: `${100 * point[0] / width}%`, top: `${100 * point[1] / height}%` }} onPointerDown={(event) => onTransform(event, "scale")} />)}
-      <IconButton className="canvas-handle canvas-rotate" icon={<RotateCw className="size-3" />} title="Drehen" tooltip="Ziehen: um den Ankerpunkt drehen. Shift: in 15°-Schritten." disabled={busy}
+      <IconButton className="canvas-handle canvas-rotate" icon={<RotateCw className="size-3" />} title="Drehen" tooltip="Ziehen: um den Ankerpunkt drehen. Shift: in 15°-Schritten." disabled={busy} tabIndex={-1}
         style={{ left: `${100 * rotate[0] / width}%`, top: `${100 * rotate[1] / height}%` }} onPointerDown={(event) => onTransform(event, "rotate")} />
     </>}
   </>;

@@ -39,7 +39,7 @@ describe("editor authentication", () => {
   it("waits for Convex to validate the session", () => {
     Object.assign(state, { signedIn: true, userId: "alice", loading: true });
     render(<AuthGate>Editor content</AuthGate>);
-    expect(screen.getByRole("status", { name: "Account connection" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Kontoverbindung" })).toBeTruthy();
     expect(screen.queryByText("Editor content")).toBeNull();
   });
   it("keeps invalid backend sessions out of the editor", () => {
@@ -58,11 +58,11 @@ describe("editor authentication", () => {
     const { rerender, input } = renderAuthenticatedEditor();
     Object.assign(state, { loading: true, authenticated: false });
     rerender(editor());
-    expect(screen.getByRole("status", { name: "Account connection" }).textContent).toBe("Reconnecting…");
+    expect(screen.getByRole("status", { name: "Kontoverbindung" }).textContent).toBe("Verbindung wird wiederhergestellt …");
     expect(layerInput()).toBe(input);
     Object.assign(state, { loading: false, authenticated: true });
     rerender(editor());
-    expect(screen.queryByRole("status", { name: "Account connection" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Kontoverbindung" })).toBeNull();
     expect(layerInput()).toBe(input);
     expect(input.value).toBe("Title card");
   });
@@ -70,7 +70,7 @@ describe("editor authentication", () => {
     const { rerender, input } = renderAuthenticatedEditor();
     state.refreshing = true;
     rerender(editor());
-    expect(screen.getByRole("status", { name: "Account connection" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Kontoverbindung" })).toBeTruthy();
     expect(layerInput()).toBe(input);
   });
   it("keeps local work and the existing account menu after a failed backend reconnect", () => {
@@ -79,7 +79,7 @@ describe("editor authentication", () => {
     rerender(editor());
     expect(layerInput()).toBe(input);
     expect(screen.getByText("Account menu")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Abmelden" })).toBeNull();
   });
   it("removes the editor immediately when Clerk signs out", () => {
     const { rerender } = renderAuthenticatedEditor();
@@ -95,7 +95,7 @@ describe("editor authentication", () => {
     Object.assign(state, { signedIn: true, userId: "alice", loading: true });
     rerender(editor());
     expect(screen.queryByLabelText("Layer name")).toBeNull();
-    expect(screen.getByRole("status", { name: "Account connection" }).textContent).toBe("Connecting your account…");
+    expect(screen.getByRole("status", { name: "Kontoverbindung" }).textContent).toBe("Konto wird verbunden …");
   });
   it("isolates a switched user even while Convex still reports the previous session", () => {
     const { rerender, input } = renderAuthenticatedEditor();
@@ -117,7 +117,7 @@ it("prevents duplicate sign-out attempts from the initial connection error", asy
   let finish: () => void = () => {};
   signOut.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
   render(editor());
-  const button = screen.getByRole("button", { name: "Sign out" });
+  const button = screen.getByRole("button", { name: "Abmelden" });
   fireEvent.click(button);
   fireEvent.click(button);
   expect(signOut).toHaveBeenCalledOnce();
@@ -129,10 +129,10 @@ it("reports a failed sign-out and supports retry without hiding the connection e
   Object.assign(state, { signedIn: true, userId: "alice" });
   signOut.mockRejectedValueOnce(new Error("Network unavailable")).mockResolvedValueOnce(undefined);
   render(editor());
-  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-  expect(await screen.findByText("Sign out failed. Please try again.")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-  await waitFor(() => expect(screen.queryByText("Sign out failed. Please try again.")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Abmelden" }));
+  expect(await screen.findByText("Abmelden fehlgeschlagen. Bitte erneut versuchen.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Abmelden" }));
+  await waitFor(() => expect(screen.queryByText("Abmelden fehlgeschlagen. Bitte erneut versuchen.")).toBeNull());
   expect(signOut).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole("heading", { name: "Let’s reconnect." })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Erneut verbinden" })).toBeTruthy();
 });

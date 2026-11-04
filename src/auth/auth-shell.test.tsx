@@ -15,11 +15,11 @@ it("keeps the account form in focus with one home link and no motion controls", 
 });
 
 it("preserves loading and error content inside the focused account region", () => {
-  const { rerender } = render(<AuthShell><p role="status">Connecting your account…</p></AuthShell>);
-  expect(screen.getByRole("status").textContent).toBe("Connecting your account…");
+  const { rerender } = render(<AuthShell><p role="status">Konto wird verbunden …</p></AuthShell>);
+  expect(screen.getByRole("status").textContent).toBe("Konto wird verbunden …");
 
-  rerender(<AuthShell><section role="alert"><h2>Let’s reconnect.</h2><Button variant="ghost">Sign out</Button></section></AuthShell>);
+  rerender(<AuthShell><section role="alert"><h2>Erneut verbinden.</h2><Button variant="ghost">Abmelden</Button></section></AuthShell>);
   const account = screen.getByRole("region", { name: "Your studio account" });
   expect(within(account).getByRole("alert")).toBeTruthy();
-  expect(within(account).getByRole("button", { name: "Sign out" })).toBeTruthy();
+  expect(within(account).getByRole("button", { name: "Abmelden" })).toBeTruthy();
 });

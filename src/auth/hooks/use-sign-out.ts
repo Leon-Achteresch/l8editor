@@ -11,7 +11,7 @@ export function useSignOut(action: SignOutCallback) {
     setPending(true);
     setError(null);
     try { await action(); }
-    catch { setError("Sign out failed. Please try again."); }
+    catch { setError("Abmelden fehlgeschlagen. Bitte erneut versuchen."); }
     finally { active.current = false; setPending(false); }
   };
   return { pending, error, submit };

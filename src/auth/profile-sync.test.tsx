@@ -16,7 +16,7 @@ const editor = () => <ProfileSync><Input aria-label="Layer name" /></ProfileSync
 it("blocks the editor until the initial profile sync succeeds", async () => {
   mocks.sync.mockReturnValue(new Promise(() => {}));
   render(editor());
-  expect(screen.getByRole("status", { name: "Profile setup" })).toBeTruthy();
+  expect(screen.getByRole("status", { name: "Profil einrichten" })).toBeTruthy();
   expect(screen.queryByLabelText("Layer name")).toBeNull();
 });
 
@@ -27,7 +27,7 @@ it("keeps the editor mounted when a later sync fails during a reconnect", async 
   fireEvent.change(input, { target: { value: "Title card" } });
   mocks.user.imageUrl = "https://img.clerk.com/new.png";
   rerender(editor());
-  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Profile changes could not be saved"));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Profiländerungen konnten nicht gespeichert werden"));
   expect(screen.getByLabelText("Layer name")).toBe(input);
   expect(input.value).toBe("Title card");
 });

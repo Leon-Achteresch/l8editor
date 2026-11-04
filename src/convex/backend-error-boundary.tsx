@@ -11,7 +11,7 @@ export class BackendErrorBoundary extends Component<BackendErrorProps, BackendEr
 
   render() {
     if (this.state.failed) {
-      return <span role="alert">Convex: backend check failed. <Button variant="secondary" type="button" onClick={() => this.setState({ failed: false })}>Retry</Button></span>;
+      return <span role="alert">Backend-Prüfung fehlgeschlagen. <Button variant="secondary" type="button" onClick={() => this.setState({ failed: false })}>Erneut versuchen</Button></span>;
     }
     return this.props.children;
   }

@@ -26,7 +26,7 @@ export function useShortcutDialog({
       const params = shortcutParams(binding.command, value);
       if (await execute(binding.command, { ...binding.params, ...params })) onClose();
     } catch (cause) {
-      setError(String(cause));
+      setError(cause instanceof Error && !(cause instanceof SyntaxError) && cause.name !== "ZodError" ? cause.message : "Eingabe ungültig. Bitte prüfen und erneut versuchen.");
     }
   }
   return { dialog, value, setValue, error, handleSubmit, isPath, isName, isTime, simple };
