@@ -1,7 +1,8 @@
 import { ProjectMenu } from "./project-menu";
 import { Button } from "@/components/ui/button";
 import { SettingsPopover } from "@/features/preferences/settings-popover";
-import { Search } from "lucide-react";
+import { MessageSquareText, Search } from "lucide-react";
+import { IconButton } from "@/components/interaction/IconButton";
 import { useState } from "react";
 import { WindowControls } from "./window-controls";
 import { usesMacWindowHeader, usesCustomWindowControls } from "./lib/window-platform";
@@ -10,7 +11,7 @@ import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 
 import type { AppHeaderProps } from "./types/app-header";
 
-export function AppHeader({ editorSlotRef }: AppHeaderProps) {
+export function AppHeader({ editorSlotRef, chatOpen, onChatToggle }: AppHeaderProps) {
   const macHeader = usesMacWindowHeader();
   const customControls = usesCustomWindowControls();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -23,6 +24,7 @@ export function AppHeader({ editorSlotRef }: AppHeaderProps) {
       <Search size={14} strokeWidth={1.75} /><span>Befehle suchen …</span>
     </Button>
     <nav aria-label="Hauptnavigation" className="app-header-actions">
+      <IconButton className="app-icon-button" title="KI-Chat" tooltip="Probleme und Ideen als Issue melden" icon={<MessageSquareText size={16} strokeWidth={1.75} />} aria-pressed={chatOpen} onClick={onChatToggle} />
       <SettingsPopover />
     </nav>
     {customControls && <WindowControls />}

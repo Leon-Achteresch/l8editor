@@ -56,6 +56,7 @@ einen geschlossenen Nutzerkreis die Registrierung dort entsprechend einschränke
    | --- | --- |
    | `DESKTOP_GITHUB_REPOSITORY` | `owner/private-repository` |
    | `DESKTOP_GITHUB_TOKEN` | Fine-grained Token mit Contents-Leserecht für dieses Repository |
+   | `ISSUES_GITHUB_TOKEN` | Fine-grained Token mit Issues-Schreibrecht für dieses Repository (KI-Chat legt darüber Issues an) |
 
    Secrets über das Convex-Dashboard oder eine geschützte Eingabe setzen.
 
