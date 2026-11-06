@@ -9,6 +9,7 @@
  */
 
 import type * as account from "../account.js";
+import type * as desktopReleases from "../desktopReleases.js";
 import type * as desktopUpdates from "../desktopUpdates.js";
 import type * as documents from "../documents.js";
 import type * as health from "../health.js";
@@ -29,6 +30,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   account: typeof account;
+  desktopReleases: typeof desktopReleases;
   desktopUpdates: typeof desktopUpdates;
   documents: typeof documents;
   health: typeof health;

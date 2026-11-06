@@ -15,7 +15,7 @@ async function closeUpdate(update: Update | null) {
   catch { console.warn("Die native Update-Ressource konnte nicht freigegeben werden."); }
 }
 
-export function useDesktopUpdates(): DesktopUpdates {
+export function useDesktopUpdates(automatic = true): DesktopUpdates {
   const { data: info } = useDesktopInfo();
   const getToken = useContext(DesktopSessionContext);
   const [state, setState] = useState<UpdateState>(INITIAL_STATE);
@@ -112,6 +112,11 @@ export function useDesktopUpdates(): DesktopUpdates {
     window.addEventListener("online", run);
     return () => { window.clearInterval(timer); window.removeEventListener("online", run); };
   }, [info, getToken, check]);
+
+  useEffect(() => {
+    if (automatic && state.phase === "available" && !state.error) void download();
+    if (automatic && state.phase === "downloaded" && !state.error) void install();
+  }, [automatic, state.phase, state.error, download, install]);
 
   useEffect(() => () => {
     generation.current += 1;

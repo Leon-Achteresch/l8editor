@@ -15,7 +15,7 @@ Privates Repository: [Leon-Achteresch/l8editor](https://github.com/Leon-Achteres
 - Update-Prüfung: beim Start, alle vier Stunden im Vordergrund, bei Rückkehr
   der Netzwerkverbindung und auf Anforderung. Im Browser und in unkonfigurierten
   Entwicklungsbuilds ist der native Updater deaktiviert.
-- Download, Installation und Neustart erfolgen auf Anforderung. Tauri prüft
+- Download und Installation erfolgen automatisch; der Neustart erfolgt auf Anforderung. Tauri prüft
   die Signatur. Vor der Installation muss ein verändertes Projekt gespeichert
   werden; Abbrechen und Speicherfehler verhindern sie. Unter Windows beendet
   der Installer die App bereits bei der Installation. Unter macOS/Linux kann
@@ -33,15 +33,26 @@ Quellcode und GitHub Releases bleiben **privat**. Die App enthält weder
 GitHub-Token noch private Signierschlüssel.
 
 1. Tauri fragt Convex mit einem frischen Clerk-JWT ab.
-2. Convex prüft die Identität und liest das private Repository über die GitHub API.
-3. Convex validiert Manifest, Plattform, Release-Tag, Signatur und Artefakt.
-4. Ein zweiter authentifizierter Endpunkt ermittelt eine kurzlebige GitHub-
-   Download-URL. Das Installationspaket wird direkt von GitHub geladen.
+2. Convex prüft die Identität und liest veröffentlichte Releases aus der Datenbank.
+3. Signierte Update-Pakete und Installer liegen in Convex Storage.
+4. Die öffentliche Adresse `/downloads` bietet macOS ARM/Intel, Windows und Linux an.
+   Plattformlinks enthalten die Version; veröffentlichte Versionen sind unveränderlich.
+
+GitHub Actions baut und prüft weiterhin die Pakete im privaten Repository.
+Der Verify-Job lädt sie vor der Veröffentlichung in Convex Storage hoch.
+Dafür ist das Actions-Secret `CONVEX_DEPLOY_KEY` des Produktionsdeployments nötig.
+GitHub-Zugriff ist für installierte Apps und Download-Nutzer nicht erforderlich.
 
 Nur veröffentlichte stabile Releases werden angeboten. Downloads bleiben an
 die ursprünglich angebotene Version gebunden. Tauri verhindert Downgrades.
-Berechtigt sind alle durch die Clerk-Instanz authentifizierten Nutzer; für
-einen geschlossenen Nutzerkreis die Registrierung dort entsprechend einschränken.
+Ist `ALLOWED_EMAIL_DOMAINS` gesetzt (z. B. `common-solutions.de`), prüft Convex
+bei Profil, Konto und Updates die verifizierte E-Mail-Domain aus dem Clerk-Token
+und weist andere Konten mit 403 bzw. „Kein Zugang zur Beta“ ab. Dafür muss der
+Clerk-Session-Token den Claim `email` enthalten (Clerk → Sessions → Customize
+session token: `{"email": "{{user.primary_email_address}}"}`); fehlt er, werden
+alle Konten abgewiesen. Zusätzlich die Registrierung in Clerk per Allowlist
+(Restrictions) auf dieselbe Domain beschränken. Ohne die Variable sind alle
+Clerk-Nutzer berechtigt.
 
 ## Einmalige Einrichtung
 
@@ -57,6 +68,7 @@ einen geschlossenen Nutzerkreis die Registrierung dort entsprechend einschränke
    | `DESKTOP_GITHUB_REPOSITORY` | `owner/private-repository` |
    | `DESKTOP_GITHUB_TOKEN` | Fine-grained Token mit Contents-Leserecht für dieses Repository |
    | `ISSUES_GITHUB_TOKEN` | Fine-grained Token mit Issues-Schreibrecht für dieses Repository (KI-Chat legt darüber Issues an) |
+   | `ALLOWED_EMAIL_DOMAINS` | Kommagetrennte freigegebene E-Mail-Domains, z. B. `common-solutions.de` |
 
    Secrets über das Convex-Dashboard oder eine geschützte Eingabe setzen.
 
@@ -85,6 +97,11 @@ einen geschlossenen Nutzerkreis die Registrierung dort entsprechend einschränke
    | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | macOS Developer-ID-Signierung |
    | `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Apple-Notarisierung mit app-spezifischem Passwort |
 
+   Die sechs Apple-Secrets sind optional, aber nur vollständig oder gar nicht
+   gültig. Ohne sie werden macOS-Builds ad-hoc signiert und nicht notarisiert;
+   Tester müssen die App beim ersten Start freigeben (siehe
+   [beta-testers.md](beta-testers.md)).
+
    Updater-Signaturen und Betriebssystem-Code-Signierung sind unterschiedliche
    Verfahren. Für eine reibungslose Gatekeeper-Installation sind macOS-
    Developer-ID-Signierung und Notarisierung nötig. Windows-Authenticode-
@@ -101,8 +118,8 @@ einen geschlossenen Nutzerkreis die Registrierung dort entsprechend einschränke
    `main` startet den automatischen Release; ein Tag-Push ist nicht erforderlich.
    Manuelle Wiederholungen über Actions sind ausschließlich auf `main` möglich.
 3. Der Workflow prüft zuerst die private Repository-Sichtbarkeit, Versionen,
-   Convex-/Clerk-Konfiguration, Updater-Key und sämtliche macOS-Signier- und
-   Notarisierungs-Secrets. Danach folgen Typprüfung und die vollständige Testsuite.
+   Convex-/Clerk-Konfiguration, Updater-Key und, falls gesetzt, die
+   Vollständigkeit der macOS-Signier- und Notarisierungs-Secrets. Danach folgen Typprüfung und die vollständige Testsuite.
 4. Der Workflow erstellt `v<VERSION>` am exakt geprüften Commit und einen
    Release-Entwurf. Existierende veröffentlichte Versionen oder Tags anderer
    Commits werden abgewiesen: vor dem nächsten Push die Version erhöhen.
@@ -118,7 +135,7 @@ einen geschlossenen Nutzerkreis die Registrierung dort entsprechend einschränke
    Bei Fehlern bleibt der Entwurf unveröffentlicht. Der gesamte Release-Ablauf
    ist gegen parallele Veröffentlichungen serialisiert.
 7. Installierte Apps bieten die Version über Convex an. Die Erstinstallation
-   beziehen berechtigte Nutzer aus dem privaten GitHub Release.
+   erfolgt über https://wandering-weasel-482.eu-west-1.convex.site/downloads.
 
 Die in der Einrichtung genannten Actions-Variablen und Secrets sowie das
 produktive Convex-Backend müssen vor dem ersten Push eingerichtet sein.

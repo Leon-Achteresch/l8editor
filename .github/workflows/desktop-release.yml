@@ -106,21 +106,32 @@ jobs:
       - name: Test native application
         if: matrix.target != 'x86_64-apple-darwin'
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked --target ${{ matrix.target }}
-      - uses: tauri-apps/tauri-action@v0
+      - name: Configure macOS signing
+        if: runner.os == 'macOS'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            { echo "$name<<APPLE_SECRET_EOF"; printenv "$name"; echo "APPLE_SECRET_EOF"; } >> "$GITHUB_ENV"
+          done
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           releaseId: ${{ needs.draft.outputs.release_id }}
           tagName: v__VERSION__
           releaseCommitish: ${{ github.sha }}
           releaseName: L8 Editor v__VERSION__
-          releaseBody: 'Signierte Desktop-Version. Änderungen siehe Commit-Verlauf.'
+          releaseBody: 'Beta-Version für interne Tester. Änderungen siehe Commit-Verlauf.'
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true
@@ -140,6 +151,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun scripts/verify-desktop-release.mjs
+      - run: bun install --frozen-lockfile
+      - name: Publish verified packages to Convex Storage
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: bun scripts/publish-convex-release.mjs
       - name: Publish verified release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

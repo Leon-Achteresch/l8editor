@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { prepareGitHubRelease } from "./github-desktop-release.mjs";
-import { requireMacSigning } from "./desktop-release-preflight.mjs";
+import { checkMacSigning } from "./desktop-release-preflight.mjs";
 
 const options = { repository: "owner/editor", token: "secret", version: "0.1.0", sha: "a".repeat(40) };
 function mockApi(responses) {
@@ -49,10 +49,10 @@ describe("automatic release", () => {
     await expect(prepareGitHubRelease(options, fetcher)).rejects.toThrow("(403)");
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
-  it("requires all macOS signing and notarization secrets", () => {
-    expect(() => requireMacSigning({})).toThrow("APPLE_CERTIFICATE");
-    expect(() => requireMacSigning(Object.fromEntries([
-      "APPLE_CERTIFICATE", "APPLE_CERTIFICATE_PASSWORD", "APPLE_SIGNING_IDENTITY", "APPLE_ID", "APPLE_PASSWORD", "APPLE_TEAM_ID",
-    ].map((key) => [key, "configured"])))).not.toThrow();
+  it("accepts complete or absent macOS signing secrets but rejects partial ones", () => {
+    const all = ["APPLE_CERTIFICATE", "APPLE_CERTIFICATE_PASSWORD", "APPLE_SIGNING_IDENTITY", "APPLE_ID", "APPLE_PASSWORD", "APPLE_TEAM_ID"];
+    expect(checkMacSigning({})).toBe(false);
+    expect(checkMacSigning(Object.fromEntries(all.map((key) => [key, "configured"])))).toBe(true);
+    expect(() => checkMacSigning({ APPLE_CERTIFICATE: "configured", APPLE_ID: " " })).toThrow("APPLE_TEAM_ID");
   });
 });
