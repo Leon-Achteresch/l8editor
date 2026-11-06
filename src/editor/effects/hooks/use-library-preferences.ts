@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { persistBrowserSettings } from "@/convex/sync/lib/browser-settings";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { LibraryPreferences } from "../types/effect-library";
 
@@ -19,20 +20,31 @@ function readPreferences(): LibraryPreferences {
 }
 
 export function useLibraryPreferences() {
+  const changedLocally = useRef(false);
   const [preferences, setPreferences] = useState(readPreferences);
   const [storageError, setStorageError] = useState<string | null>(null);
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
+      if (changedLocally.current) { persistBrowserSettings(); changedLocally.current = false; }
       setStorageError(null);
     } catch {
       setStorageError("Favoriten und Verlauf können gerade nicht gespeichert werden.");
     }
   }, [preferences]);
+  useEffect(() => {
+    const restore = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY) setPreferences(readPreferences());
+    };
+    window.addEventListener("storage", restore);
+    return () => window.removeEventListener("storage", restore);
+  }, []);
   function toggleFavorite(key: string) {
+    changedLocally.current = true;
     setPreferences((current) => ({ ...current, favorites: current.favorites.includes(key) ? current.favorites.filter((item) => item !== key) : [...current.favorites, key] }));
   }
   function remember(key: string) {
+    changedLocally.current = true;
     setPreferences((current) => ({ ...current, recent: [key, ...current.recent.filter((item) => item !== key)].slice(0, RECENT_LIMIT) }));
   }
   return { preferences, toggleFavorite, remember, storageError };

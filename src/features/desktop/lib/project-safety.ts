@@ -1,3 +1,5 @@
+import { saveProjectCheckpoint } from "@/convex/sync/lib/project-checkpoint";
+import { workspaceSyncActive } from "@/convex/sync/lib/workspace-sync";
 import { message } from "@tauri-apps/plugin-dialog";
 import { z } from "zod";
 import { engineCall } from "@/editor/lib/engine";
@@ -25,6 +27,10 @@ function withinTime<T>(work: Promise<T>, timeoutMs: number | undefined) {
 export async function protectUnsavedProject(action: string, allowDiscard = false, options: ProjectSafetyOptions = {}) {
   const project = await withinTime(readProject(options), options.readyTimeoutMs);
   if (!project) return false;
+  if (workspaceSyncActive()) {
+    await withinTime(saveProjectCheckpoint(), options.readyTimeoutMs);
+    return true;
+  }
   if (!project.dirty) return true;
   const choice = await message(`Das Projekt enthält ungespeicherte Änderungen. Vor „${action}“ speichern?`, {
     title: "Ungespeicherte Änderungen", kind: "warning",

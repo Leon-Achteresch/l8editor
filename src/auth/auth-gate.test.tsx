@@ -1,3 +1,4 @@
+vi.mock("@/convex/sync/hooks/use-workspace-sync", () => ({ useWorkspaceSync: vi.fn() }));
 import type { AuthProviderProps } from "./types/auth-provider";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -135,4 +136,13 @@ it("reports a failed sign-out and supports retry without hiding the connection e
   await waitFor(() => expect(screen.queryByText("Abmelden fehlgeschlagen. Bitte erneut versuchen.")).toBeNull());
   expect(signOut).toHaveBeenCalledTimes(2);
   expect(screen.getByRole("heading", { name: "Erneut verbinden" })).toBeTruthy();
+});
+
+it("opens cached local work offline only for a previously verified signed-in account", () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  localStorage.setItem("l8editor:verified-profile:alice", "1");
+  Object.assign(state, { signedIn: true, userId: "alice", loading: true });
+  render(<AuthGate>Cached editor</AuthGate>);
+  expect(screen.getByText("Cached editor")).toBeTruthy();
+  vi.restoreAllMocks();
 });

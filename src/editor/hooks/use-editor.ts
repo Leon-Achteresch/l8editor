@@ -1,3 +1,4 @@
+import { restoreProjectCheckpoint, saveProjectCheckpoint, openProjectCheckpoint } from "@/convex/sync/lib/project-checkpoint";
 import { useEditorVisible } from "./use-editor-visible";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
@@ -82,10 +83,13 @@ export function useEditor() {
       if (!resolved) return false;
       // The outer boundary prepared drafts; waiting for this queue entry here would deadlock.
       if (isTauri() && PROJECT_REPLACEMENT_COMMANDS.has(command) && !await protectUnsavedProject("Projekt wechseln", true, { draftsPrepared: true })) return false;
+      if (!mounted.current) return false;
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
+      const restored = command === "file.open" && typeof resolved.path === "string" && await openProjectCheckpoint(resolved.path);
+      if (!mounted.current) return false;
       const previous = currentSnapshot.current;
       const update = await updateEditor({
-        command, params: importParams, render: !preservePreview || !frameCurrent.current,
+        command: restored ? "project.summary" : command, params: restored ? {} : importParams, render: !preservePreview || !frameCurrent.current,
         bindings: !bindingsLoaded.current || changesShortcutBindings(command),
         commandsRevision: commandsRevision.current ?? null,
         frameRevision: frameCurrent.current ? frameRevision.current ?? null : null,
@@ -104,6 +108,9 @@ export function useEditor() {
       }
       if (projectReplaced) { currentProjectGeneration.current += 1; setProjectGeneration(currentProjectGeneration.current); }
       if (!preservePreview && !command.startsWith("time.")) setPreviewRevision((revision) => revision + 1);
+      if (!update.state.error && !update.state.cancelled && !command.startsWith("time.") && command !== "project.summary") {
+        await saveProjectCheckpoint(projectReplaced && !restored);
+      }
       return !update.state.error && !update.state.cancelled;
     } catch (cause) {
       frameCurrent.current = false;
@@ -123,7 +130,13 @@ export function useEditor() {
     }
     return queue(command, params);
   }, [queue]);
-  useEffect(() => { void execute("project.summary"); }, [execute]);
+  useEffect(() => {
+    let active = true;
+    void restoreProjectCheckpoint().catch((cause: unknown) => {
+      if (active) setError(cause instanceof Error ? cause.message : "Lokales Projekt konnte nicht wiederhergestellt werden.");
+    }).then(() => { if (active) void execute("project.summary"); });
+    return () => { active = false; };
+  }, [execute]);
   const connected = snapshot !== null;
   useEffect(() => {
     if (!connected) return;

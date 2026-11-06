@@ -10,6 +10,7 @@
 
 import type * as account from "../account.js";
 import type * as desktopUpdates from "../desktopUpdates.js";
+import type * as documents from "../documents.js";
 import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as lib_desktop_release from "../lib/desktop_release.js";
@@ -27,6 +28,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   account: typeof account;
   desktopUpdates: typeof desktopUpdates;
+  documents: typeof documents;
   health: typeof health;
   http: typeof http;
   "lib/desktop_release": typeof lib_desktop_release;

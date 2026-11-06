@@ -1,3 +1,4 @@
+import { useWorkspaceSync } from "@/convex/sync/hooks/use-workspace-sync";
 import { AccountConnectionControl } from "./account-connection-control";
 import { SignOutAction } from "./sign-out-action";
 import { SignIn, useAuth } from "@clerk/react";
@@ -12,6 +13,7 @@ import { useAuthGateStatus } from "./hooks/use-auth-gate-status";
 export function AuthGate({ children }: AuthProviderProps) {
   const { signOut, userId } = useAuth();
   const status = useAuthGateStatus();
+  useWorkspaceSync(status === "ready" || status === "reconnecting" || status === "disconnected" ? userId : null);
   if (status === "loading") return <AuthShell><p className="auth-state" role="status">Studio wird geladen …</p></AuthShell>;
   if (status === "signedOut") return <AuthShell><SignIn routing="hash" appearance={clerkAppearance} /></AuthShell>;
   if (status === "connecting") return <AuthShell><p className="auth-state" role="status" aria-label="Kontoverbindung">Konto wird verbunden …</p></AuthShell>;

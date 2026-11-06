@@ -78,7 +78,7 @@ impl Engine {
                                 ("l8.editorUpdate", Some(channel)) => editor_state::update_pixels(&mut backend, params, channel, &mut frames),
                                 _ => dispatch(&mut backend, &command, params),
                             };
-                            if backend.session().is_none_or(|session| session.active_comp_id().is_none()) { frames.clear(); }
+                            if command == "l8.workspaceRestore" || backend.session().is_none_or(|session| session.active_comp_id().is_none()) { frames.clear(); }
                             result.map(|mut response| {
                                 if command == "l8.editorUpdate" { commands.compact(&mut response, known_revision); }
                                 response
@@ -148,6 +148,31 @@ mod editor_pixels;
 mod scrub_frame;
 
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
+    if command == "l8.workspaceCapture" {
+        let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+        let project = session.project.to_file_json_with_view(&session.saved_view(), true).map_err(|e| e.to_string())?;
+        return Ok(json!({"project": project, "path": session.path, "preferences": session.prefs, "keymaps": session.keymaps}));
+    }
+    if command == "l8.workspaceSettingsRestore" {
+        let preferences = serde_json::from_value::<l8engine_engine::prefs::Prefs>(params.get("preferences").cloned().ok_or("Ungültige Einstellungen")?).map_err(|e| e.to_string())?;
+        let keymaps = params.get("keymaps").map(|value| serde_json::from_value::<l8engine_engine::shortcuts::Keymaps>(value.clone())).transpose().map_err(|e| e.to_string())?;
+        let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+        session.prefs = preferences;
+        session.prefs_revision += 1;
+        session.save_prefs();
+        if let Some(keymaps) = keymaps { session.keymaps = keymaps; session.shortcuts_changed(); }
+        return Ok(Value::Null);
+    }
+    if command == "l8.workspaceRestore" {
+        let text = params.get("project").and_then(Value::as_str).ok_or("Ungültiges Projekt")?;
+        let project = l8engine_engine::project::Project::from_json(text).map_err(|e| e.to_string())?;
+        let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+        let path = params.get("path").and_then(Value::as_str).map(str::to_owned);
+        session.replace_project(project, path);
+        session.restore_view(&l8engine_engine::project::saved_view(text));
+        session.mark_unsaved();
+        return Ok(Value::Null);
+    }
     if command == "l8.editorUpdate" {
         return editor_state::update(backend, params);
     }
@@ -269,6 +294,36 @@ mod editor_benchmark;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn workspace_checkpoint_round_trips_without_changing_local_save_state() {
+        let engine = Engine::start().unwrap();
+        engine.call("comp.new".into(), json!({"width":64,"height":36})).unwrap();
+        let before = engine.call("project.summary".into(), json!({})).unwrap();
+        let checkpoint = engine.call("l8.workspaceCapture".into(), json!({})).unwrap();
+        assert_eq!(engine.call("project.summary".into(), json!({})).unwrap(), before);
+        engine.call("file.newProject".into(), json!({})).unwrap();
+        engine.call("l8.workspaceRestore".into(), checkpoint).unwrap();
+        assert_eq!(engine.call("project.summary".into(), json!({})).unwrap()["items"], before["items"]);
+        let restored = engine.call("project.summary".into(), json!({})).unwrap();
+        assert!(engine.call("l8.workspaceRestore".into(), json!({"project":"invalid"})).is_err());
+        assert_eq!(engine.call("project.summary".into(), json!({})).unwrap(), restored);
+    }
+
+    #[test]
+    fn workspace_settings_are_independent_of_project_recovery_and_validated_before_changes() {
+        let engine = Engine::start().unwrap();
+        let checkpoint = engine.call("l8.workspaceCapture".into(), json!({})).unwrap();
+        let mut settings = checkpoint.clone();
+        settings["preferences"]["general"]["undoLevels"] = json!(25);
+        engine.call("l8.workspaceSettingsRestore".into(), settings.clone()).unwrap();
+        engine.call("l8.workspaceRestore".into(), checkpoint).unwrap();
+        let current = engine.call("l8.workspaceCapture".into(), json!({})).unwrap();
+        assert_eq!(current["preferences"]["general"]["undoLevels"], 25);
+        settings["keymaps"] = json!(42);
+        assert!(engine.call("l8.workspaceSettingsRestore".into(), settings).is_err());
+        assert_eq!(engine.call("l8.workspaceCapture".into(), json!({})).unwrap()["preferences"], current["preferences"]);
+    }
 
     #[test]
     fn editor_command_revisions_work_across_owner_thread_requests_and_clients() {

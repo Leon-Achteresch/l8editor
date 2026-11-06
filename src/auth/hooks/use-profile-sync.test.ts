@@ -30,3 +30,12 @@ it("reports failed creation and supports retry", async () => {
   await waitFor(() => expect(result.current.ready).toBe(true));
   expect(result.current.error).toBe(false);
 });
+
+it("keeps a previously verified profile available while starting offline", () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  localStorage.setItem("l8editor:verified-profile:alice", "1");
+  mocks.sync.mockReturnValue(new Promise(() => {}));
+  const { result } = renderHook(() => useProfileSync());
+  expect(result.current.ready).toBe(true);
+  vi.restoreAllMocks();
+});

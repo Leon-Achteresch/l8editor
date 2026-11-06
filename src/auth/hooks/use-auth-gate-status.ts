@@ -1,3 +1,4 @@
+import { hasOfflineAccess } from "../lib/offline-access";
 import { useAuth } from "@clerk/react";
 import { useConvexAuth } from "convex/react";
 import { useState } from "react";
@@ -19,7 +20,10 @@ export function useAuthGateStatus(): AuthGateStatus {
   const { isLoading, isAuthenticated, isRefreshing } = useConvexAuth();
   const [session, setSession] = useState(NO_SESSION);
   const signedInUserId = isLoaded && isSignedIn ? userId ?? null : null;
-  const next = nextSession(session, signedInUserId, isAuthenticated);
+  const offlineSession = session.userId === null && signedInUserId && !navigator.onLine && hasOfflineAccess(signedInUserId)
+    ? { userId: signedInUserId, verified: true, awaitingReset: false }
+    : session;
+  const next = nextSession(offlineSession, signedInUserId, isAuthenticated);
   if (next !== session) setSession(next);
 
   if (!isLoaded) return "loading";
