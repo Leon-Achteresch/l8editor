@@ -3,12 +3,13 @@ import { ConvexError } from "convex/values";
 
 export const BETA_ACCESS_DENIED = "Beta access denied";
 
-export function isAllowedMember(identity: UserIdentity, allowedDomains = process.env.ALLOWED_EMAIL_DOMAINS) {
+export function isAllowedMember(identity: UserIdentity, allowedDomains = process.env.ALLOWED_EMAIL_DOMAINS, allowedEmails = process.env.ALLOWED_EMAILS) {
   const domains = (allowedDomains ?? "").split(",").map((domain) => domain.trim().toLowerCase()).filter(Boolean);
-  if (!domains.length) return true;
+  const emails = (allowedEmails ?? "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+  if (!domains.length && !emails.length) return true;
   if (!identity.email || identity.emailVerified === false) return false;
   const email = identity.email.toLowerCase();
-  return domains.includes(email.slice(email.lastIndexOf("@") + 1));
+  return emails.includes(email) || domains.includes(email.slice(email.lastIndexOf("@") + 1));
 }
 
 export async function requireMember(ctx: { auth: { getUserIdentity: () => Promise<UserIdentity | null> } }) {

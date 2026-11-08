@@ -160,3 +160,18 @@ it("automatically downloads and installs a signed update without restarting", as
   expect(update.install).toHaveBeenCalledTimes(1);
   expect(relaunch).not.toHaveBeenCalled();
 });
+
+
+it("does not reopen the save prompt after automatic installation is cancelled", async () => {
+  const update = availableUpdate();
+  vi.mocked(protectUnsavedProject).mockResolvedValue(false);
+  const { result, rerender } = renderHook(useDesktopUpdates, { wrapper: Wrapper });
+  await waitFor(() => expect(result.current.phase).toBe("downloaded"));
+  rerender();
+  await act(async () => {});
+  expect(protectUnsavedProject).toHaveBeenCalledTimes(1);
+  expect(update.install).not.toHaveBeenCalled();
+  vi.mocked(protectUnsavedProject).mockResolvedValue(true);
+  await act(() => result.current.install());
+  expect(result.current.phase).toBe("installed");
+});

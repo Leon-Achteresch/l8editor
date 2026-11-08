@@ -18,6 +18,7 @@ import { EditorLayout } from "./layout/EditorLayout";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
 import { useTimelineViewStates } from "./timeline/hooks/use-timeline-view-states";
+import { useTimelineCutTool } from "./timeline/hooks/use-timeline-cut-tool";
 import { EditorToolbar } from "./editor-toolbar";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
 import { ProjectOverview } from "./overview/ProjectOverview";
@@ -52,6 +53,7 @@ export function Editor() {
     shortcutListOpen,
     setShortcutListOpen,
     propertyFilter,
+    clearPropertyFilter,
     inspectorTab,
     setInspectorTab,
     timelineView,
@@ -77,6 +79,8 @@ export function Editor() {
     newProject,
   } = useEditorWorkspace();
   const timelineSession = useTimelineViewStates(snapshot, projectGeneration);
+  const cutTool = useTimelineCutTool({ comp: comp ?? null, busy: timelineBusy ?? busy, execute, time: snapshot?.project.time ?? 0, view: timelineView });
+  const hasProject = Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty);
   return (
     <ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
     <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
@@ -86,6 +90,7 @@ export function Editor() {
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
         busy={busy}
         active={active}
+        dirty={snapshot?.project.dirty}
         canUndo={commands.some((command) => command.id === "edit.undo" && command.enabled)}
         canRedo={commands.some((command) => command.id === "edit.redo" && command.enabled)}
         onShortcuts={() => setShortcutListOpen(true)}
@@ -133,7 +138,7 @@ export function Editor() {
           <EditorErrorNotice key="engine-error" error={error} />
         )}
       </AnimatePresence>
-      {!active ? <CompositionWelcome key="welcome" busy={busy} hasProject={Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty)} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
+      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
         <EditorLayout
           project={
             <ProjectWorkspace
@@ -156,6 +161,7 @@ export function Editor() {
                 selectedLayers={snapshot?.project.selectedLayers ?? []}
                 time={snapshot?.project.time ?? 0}
                 execute={execute}
+                cutTool={cutTool}
               />
               <PreviewControls
                 comp={comp ?? null}
@@ -188,8 +194,10 @@ export function Editor() {
               <TimelineWorkspace
                 view={timelineView}
                 onViewChange={setTimelineView}
+                cutTool={cutTool}
                 propertyTree={snapshot?.layer?.properties}
                 propertyFilter={propertyFilter}
+                onClearFilter={clearPropertyFilter}
                 revision={previewRevision}
                 key={`${timelineSession.generation}:${comp?.id ?? "empty"}`}
                 comp={comp ?? null}

@@ -1,12 +1,4 @@
 .editor .timeline { display: flex; flex-direction: column; overflow: hidden; --timeline-header-width: 180px; --timeline-playhead: #e98655; --timeline-clip: #735580; --timeline-audio: #356479; }
-.editor .timeline-heading { position: static; flex-shrink: 0; min-height: 34px; padding: 3px 10px; gap: 20px; }
-.editor .timeline-heading h2 { font-size: 11px; }
-.editor .timeline-heading h2::after { display: none; }
-.editor .timeline-heading h2 span { font-size: 10px; }
-.editor .timeline-heading output { color: var(--timeline-playhead); font-size: 11px; margin-left: auto; }
-.timeline-zoom { display: flex; align-items: center; gap: 4px; }
-.timeline-zoom button { width: 26px; height: 26px; min-height: 26px; }
-.timeline-zoom input { width: 70px; height: 3px; accent-color: var(--l8-ink-2); }
 .timeline-scroll { flex: 1; overflow: auto; scrollbar-width: thin; }
 .timeline-content { position: relative; min-height: 100%; min-width: 580px; padding-top: 28px; background: var(--l8-well); }
 .editor .timeline-ruler { position: absolute; top: 0; left: var(--timeline-header-width); right: 12px; height: 28px; margin: 0; padding: 4px 0 10px; font-size: 9px; border-bottom: 1px solid var(--l8-line); background: repeating-linear-gradient(90deg, var(--l8-line) 0 1px, transparent 1px 1.25%); background-size: 100% 5px; background-position: bottom; background-repeat: no-repeat; }
@@ -24,11 +16,7 @@
 }
 @media (max-width: 650px) {
   .editor .timeline { --timeline-header-width: 140px; }
-  .timeline-heading h2 span { display: none; }
-  .editor .timeline-heading { gap: 8px; }
 }
-.timeline-track-actions { display: flex; gap: 4px; padding: 3px 8px; border-bottom: 1px solid var(--l8-line); background: var(--l8-plate); }
-.timeline-track-actions button { font-size: 10px; min-height: 24px; height: 24px; padding: 2px 7px; }
 .timeline-tracks { position: relative; z-index: 1; padding-top: 16px; }
 .timeline-track { display: flex; border-bottom: 1px solid var(--l8-line); background: var(--l8-plate); min-height: 38px; }
 .timeline-track-header { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; gap: 8px; flex: 0 0 var(--timeline-header-width); min-width: 0; padding: 6px 12px; background: var(--l8-plate); border-right: 1px solid var(--l8-line); }

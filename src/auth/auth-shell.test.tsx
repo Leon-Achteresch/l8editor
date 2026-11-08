@@ -1,10 +1,11 @@
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { AuthShell } from "./auth-shell";
 
 it("keeps the account form in focus with one home link and no motion controls", () => {
-  render(<AuthShell><form aria-label="Sign in"><label>Email<input type="email" /></label></form></AuthShell>);
+  render(<AuthShell><form aria-label="Sign in"><label>Email<Input type="email" /></label></form></AuthShell>);
 
   const account = screen.getByRole("region", { name: "Your studio account" });
   expect(within(account).getByRole("form", { name: "Sign in" })).toBeTruthy();

@@ -10,7 +10,7 @@ it("honors a configured C command without also entering cut mode", () => {
   const execute = vi.fn().mockResolvedValue(true);
   const { result } = renderHook(() => {
     useEditorShortcuts({ snapshot, commands: [{ id: "edit.duplicate", label: "Duplicate", enabled: true, params: "{}", why: null }], bindings: [{ key: "duplicate", command: "edit.duplicate", label: "Duplicate", scope: "Application", keys: ["C"] }], busy: false, execute, onPlayback: vi.fn(), onRequest: (binding) => { activateTimelineTool(binding.command); }, onReveal: vi.fn() });
-    return useTimelineCutTool({ comp: snapshot.comp, time: 0, busy: false, execute, selectedLayers: [7], view: "layers", onViewChange: vi.fn() });
+    return useTimelineCutTool({ comp: snapshot.comp, time: 0, busy: false, execute, view: "layers" });
   });
   fireEvent.keyDown(document, { key: "c" });
   fireEvent.keyUp(document, { key: "c" });
@@ -24,7 +24,7 @@ it("routes default tool keys once and preserves configured V while cutting", () 
   const onPlayback = vi.fn();
   const { result } = renderHook(() => {
     useEditorShortcuts({ snapshot, commands: [{ id: "edit.duplicate", label: "Duplicate", enabled: true, params: "{}", why: null }], bindings: [{ key: "duplicate", command: "edit.duplicate", label: "Duplicate", scope: "Application", keys: ["V"] }], busy: false, execute, onPlayback, onRequest: (binding) => { activateTimelineTool(binding.command); }, onReveal: vi.fn() });
-    return useTimelineCutTool({ comp: snapshot.comp, time: 0, busy: false, execute, selectedLayers: [7], view: "layers", onViewChange: vi.fn() });
+    return useTimelineCutTool({ comp: snapshot.comp, time: 0, busy: false, execute, view: "layers" });
   });
   const press = (key: string) => { fireEvent.keyDown(document, { key }); fireEvent.keyUp(document, { key }); };
   press("c");
@@ -49,7 +49,7 @@ it("allows default tool selection during a pending command without allowing a cu
   const execute = vi.fn().mockResolvedValue(true);
   const { result } = renderHook(() => {
     useEditorShortcuts({ snapshot, commands: [], bindings: [], busy: true, execute, onPlayback: vi.fn(), onRequest: (binding) => { activateTimelineTool(binding.command); }, onReveal: vi.fn() });
-    return useTimelineCutTool({ comp: snapshot.comp, time: 0, busy: true, execute, selectedLayers: [7], view: "layers", onViewChange: vi.fn() });
+    return useTimelineCutTool({ comp: snapshot.comp, time: 0, busy: true, execute, view: "layers" });
   });
   fireEvent.keyDown(document, { key: "c" });
   fireEvent.keyUp(document, { key: "c" });

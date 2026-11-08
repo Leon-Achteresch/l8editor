@@ -1,5 +1,6 @@
+import { Input } from "@/components/ui/input";
 import { Fragment, useMemo, useState } from "react";
-import { Blend, Diamond, Search, ZoomIn, ZoomOut } from "lucide-react";
+import { Blend, Diamond, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
 import { usePreviewTime } from "../playback/hooks/use-preview-time";
@@ -9,6 +10,7 @@ import { timelineTimecode } from "../lib/timeline-timecode";
 import { TimelineLayerRow } from "./TimelineLayerRow";
 import { TimelineLayerProperties } from "./TimelineLayerProperties";
 import { TimelineRuler } from "./TimelineRuler";
+import { TimelineZoom } from "./TimelineZoom";
 import { LAYER_SWITCHES } from "./lib/layer-switches";
 import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import type { LayerTimelineProps } from "./types/row";
@@ -34,16 +36,16 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
     return <Fragment key={layer.id}>
       <TimelineLayerRow cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} index={layers.indexOf(layer)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
         onExpand={() => setExpanded((current) => ({ ...current, [key]: !open }))} />
-      {comp && open && <TimelineLayerProperties selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={time} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
+      {comp && open && <TimelineLayerProperties selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={editorTime} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
     </Fragment>;
-  }), [visible, propertyFilter, expanded, selectedLayers, selectedKeys, layers, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, comp, time, revision, propertyTree]);
+  }), [visible, propertyFilter, expanded, selectedLayers, selectedKeys, layers, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, comp, editorTime, revision, propertyTree]);
   return <section className="layer-timeline" data-cut-mode={cutMode} aria-label="Timeline">
     <div className="layer-timeline-scroll">
       <div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
         <div className="layer-timeline-top">
           <div className="layer-timeline-tools">
             <div className="layer-time-display"><output aria-label="Timeline-Zeit">{timelineTimecode(position, frameRate)}</output><span>{String(Math.floor(position * frameRate)).padStart(5, "0")} ({Number(frameRate.toFixed(2))} fps)</span></div>
-            <label className="layer-search"><Search size={12} aria-hidden="true" /><input type="search" aria-label="Ebenen suchen" placeholder="Suchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+            <label className="layer-search"><Search size={12} aria-hidden="true" /><Input type="search" aria-label="Ebenen suchen" placeholder="Suchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
             <div className="layer-timeline-options"><IconButton icon={<EffectcraftIcon kind="shy" size={14} />} title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />
               <IconButton icon={<Blend size={14} />} title="Schalter / Modi" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} /></div>
           </div>
@@ -68,9 +70,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
       <span>{layers.length} Ebenen</span><span className="layer-footer-spacer" />
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "begin" }); }}>Anfang setzen</Button>
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "end" }); }}>Ende setzen</Button>
-      <div className="layer-timeline-zoom"><IconButton icon={<ZoomOut size={12} />} title="Timeline verkleinern" tooltip="Mehr Zeit in der Timeline anzeigen" disabled={zoom === 1} onClick={() => setZoom(Math.max(1, zoom - 1))} />
-        <input aria-label="Timeline-Zoom" type="range" min={1} max={8} step={1} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} />
-        <IconButton icon={<ZoomIn size={12} />} title="Timeline vergrößern" tooltip="Einzelne Frames genauer bearbeiten" disabled={zoom === 8} onClick={() => setZoom(Math.min(8, zoom + 1))} /></div>
+      <TimelineZoom zoom={zoom} onZoom={setZoom} />
     </footer>
   </section>;
 }

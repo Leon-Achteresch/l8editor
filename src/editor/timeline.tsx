@@ -1,13 +1,11 @@
-import { MotionInput } from "@/components/interaction/MotionInput";
-import { ZoomIn, ZoomOut } from "lucide-react";
-import { IconButton } from "@/components/interaction/IconButton";
 import { snapTimelineTime } from "./timeline/lib/timeline-scale";
-import { timelineTimecode } from "./lib/timeline-timecode";
 import "./timeline.css";
 import { m } from "motion/react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Button } from "@/components/ui/button";
 import { TimelineScrubber } from "./timeline/TimelineScrubber";
+import { TimelineZoom } from "./timeline/TimelineZoom";
+import { timelineTimecode } from "./lib/timeline-timecode";
 import { TimelineTrack } from "./TimelineTrack";
 import { TimelineClipSettings } from "./TimelineClipSettings";
 import { timelineTrackLabel } from "./lib/timeline-tracks";
@@ -28,14 +26,7 @@ export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute
   const frameRate = comp?.frameRate || 30;
   const { tracks, addTrack, dropClip, updateClip } = useTimelineTracks({ comp, execute });
   const selected = comp?.layers.find((clip) => selectedLayers.includes(clip.id));
-  return <m.section {...reveal} className="timeline" data-cut-mode={cutMode} aria-label="Timeline"><div className="timeline-heading"><h2>{comp?.name ?? "Timeline"}<span>{comp?.layers.length ?? 0} Ebenen</span></h2><output aria-label="Timeline-Zeit">{timelineTimecode(position, frameRate)}</output>
-      <div className="timeline-zoom"><IconButton icon={<ZoomOut size={14} />} title="Timeline verkleinern" tooltip="Timeline verkleinern" disabled={zoom === 1} onClick={() => setZoom(Math.max(1, zoom - 1))} />
-        <label><span className="sr-only">Timeline-Zoom</span><MotionInput aria-label="Timeline-Zoom" type="range" min={1} max={8} step={1} value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
-        <IconButton icon={<ZoomIn size={14} />} title="Timeline vergrößern" tooltip="Timeline vergrößern" disabled={zoom === 8} onClick={() => setZoom(Math.min(8, zoom + 1))} /></div></div>
-    <div className="timeline-track-actions">
-      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}>+ Videospur</Button>
-      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}>+ Audiospur</Button>
-    </div>
+  return <m.section {...reveal} className="timeline" data-cut-mode={cutMode} aria-label="Timeline">
     <div className="timeline-scroll"><div className="timeline-content" style={{ width: `${zoom * 100}%` }}>
     <label className="timeline-scrubber"><span className="sr-only">Zeitposition</span><TimelineScrubber max={maxTime} frameRate={frameRate} position={position} disabled={busy || !comp}
       execute={execute} onDraft={setDraft} scrub={scrub} />
@@ -48,5 +39,11 @@ export function Timeline({ comp, time: editorTime, selectedLayers, busy, execute
     </div></div>
     {selected && <TimelineClipSettings key={`${comp?.id}:${selected.id}`} clip={selected} tracks={tracks} duration={duration} frameRate={frameRate} busy={busy}
       onChange={(target, start, end) => updateClip(selected.id, target, start, end)} />}
+    <footer className="layer-timeline-footer">
+      <span>{comp?.layers.length ?? 0} Ebenen</span><span className="layer-footer-spacer" />
+      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}>+ Videospur</Button>
+      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}>+ Audiospur</Button>
+      <TimelineZoom zoom={zoom} onZoom={setZoom} />
+    </footer>
   </m.section>;
 }

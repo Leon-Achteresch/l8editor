@@ -1,0 +1,95 @@
+# UX-Umbau: stabiler Motion-Arbeitsplatz
+
+Stand: 2. November 2026. Auftrag: Reload-Gefühl beseitigen, vertraute Editor-Abläufe schaffen und breit testen. Unabhängiges Code-Audit mit Claude Opus 5.5, Effort High; Umsetzung und Gegenprüfung in der laufenden Tauri-WebView.
+
+## Arbeitsmodell und Entscheidung
+
+Drei Richtungen wurden abgewogen: ein geführter Assistent, eine räumliche Canvas-Oberfläche und ein dauerhaft sichtbarer Panel-Arbeitsplatz. Gewählt ist der Panel-Arbeitsplatz: Projekt/Medien, Kompositionsviewer, Ebenen-Timeline und kontextbezogene Eigenschaften. Er passt zur vorhandenen Engine und reduziert den Umstieg von einem Motion-Editor. Ein Vergleich mit tatsächlich geöffneten After-Effects-, Effectcraft- oder Palmier-Pro-Versionen wurde nicht durchgeführt; die Bewertung betrifft das vertraute Arbeitsmodell.
+
+Ein Frame-Schritt ist kein Seitenwechsel. Ein Speichern ist keine Änderung am Bild. Ein Reconnect ist keine neue Sitzung. Ein Reiterwechsel darf keinen Entwurf verwerfen.
+
+## Befunde
+
+- Wert-, Keyframe- und Zeitdaten in React-Keys ersetzten Eingabefelder und zerstörten Fokus.
+- Kompositionsformulare wurden nach jeder Übernahme komplett ersetzt.
+- Timeline- und Projekt-Reiter verloren Zustand beim Wechsel.
+- Timeline-Queries ersetzten beim Seek bestehende Eigenschaften durch einen Ladehinweis; die Wiedergabe erzeugte unnötige Property-Queries pro Frame.
+- Der globale Busy-Zustand deaktivierte auch rein lokale Navigation und fokussierte Eingabefelder.
+- Gleichzeitige Befehle wurden still verworfen. Selbst Speichern invalidierte die RAM-Vorschau.
+- Das Schließen einer Komposition entfernte auch das Projekt und alle Medien aus der Oberfläche.
+- Einstellungen und vorübergehende Auth-Zustände konnten den Editor vollständig aus dem React-Baum entfernen.
+- Tab war global als Engine-Kürzel belegt; Cmd/Strg+F konnte ein unsichtbares Feld treffen.
+- Nicht implementierte Oberflächenbefehle öffneten Parameter-JSON statt einer passenden Funktion.
+- Der native Undo-Menüpunkt erreichte die Engine nicht.
+- Ebenenbalken sprangen beim Loslassen kurz zur alten Position zurück.
+
+## Aufgaben und Abnahmekriterien
+
+### Stabilität und Daten
+
+- [x] S01 Stabile Property-Identität: dieselben DOM-Felder nach Wert-/Keyframe-Updates.
+- [x] S02 Skalare Entwürfe nach Undo und Seek synchronisieren.
+- [x] S03 Vektorwerte und unvollständige Zahlen ohne Remount synchronisieren.
+- [x] S04 Kompositionseinstellungen ohne Fokusverlust aktualisieren.
+- [x] S05 Projekt-Reiter behalten Suche und Textentwürfe.
+- [x] S06 Timeline-Reiter behalten Zoom, Suche und aufgeklappte Bereiche.
+- [x] S07 Inaktive gemountete Reiter sind unsichtbar und inert.
+- [x] S08 Vorige Property-Daten beim Seek anzeigen; veraltete Werte bis zum Query-Ergebnis schreibschützen.
+- [x] S09 Property-Queries an Editorzeit statt an jeden Playback-Frame binden.
+- [x] S10 Gleichzeitige Befehle serialisieren, aufeinanderfolgende ausstehende Seeks zusammenfassen.
+- [x] S11 Speichern erhält den Preview-Cache; abgebrochene Dateidialoge invalidieren ihn nicht vorzeitig.
+- [x] S12 Native Befehlsregistrierung bleibt während Engine-Operationen verfügbar.
+- [ ] S13 Auth-Reconnect erhält die Sitzung; tatsächliche Abmeldung und Benutzerwechsel bleiben isoliert.
+- [ ] S14 Wechsel zu Einstellungen und zurück erhält Editor-DOM und Zustand; verborgener Editor erhält keine Eingaben.
+- [ ] S15 Kompositionswechsel A → B → A stellt Timeline-Zustand wieder her.
+- [ ] S16 Renderfehler eines Panels isolieren; lokaler Retry ohne Verlust anderer Panels.
+
+### Bedienung
+
+- [x] U01 Inspector und Timeline übernehmen Werte bei Enter und Feldwechsel.
+- [x] U02 Auswahlwerte werden unmittelbar übernommen.
+- [x] U03 Fehlgeschlagene Übernahmen behalten den Entwurf und zeigen einen Fehler.
+- [x] U04 Während einer Verarbeitung bleiben numerische Felder fokussierbar und schreibgeschützt.
+- [x] U05 Disclosures und lokale Projekt-Auswahl bleiben während Verarbeitung bedienbar.
+- [x] U06 Gesperrte Ebenen sind auch im Inspector schreibgeschützt.
+- [x] U07 „Neue Ebene“ direkt in der Timeline, mit sechs tatsächlichen Engine-Aktionen.
+- [x] U08 Native Dateiauswahl direkt über „Importieren …“.
+- [x] U09 Speichern direkt im Header mit Dirty-Zustand.
+- [x] U10 Animationsvorlagen einklappen; Eigenschaften bekommen Vorrang.
+- [x] U11 Aktiven Shortcut-Filter benennen und über „Alle anzeigen“ zurücksetzen.
+- [x] U12 Projekt und Medien bleiben ohne offene Komposition sichtbar.
+- [x] U13 Tab bleibt für die Fokusnavigation frei.
+- [x] U14 Panel-spezifische Tastaturbefehle beachten ihren Fokusbereich.
+- [x] U15 Cmd/Strg+F zeigt den Projekt-Reiter und fokussiert dessen sichtbare Suche.
+- [x] U16 Nicht unterstützte Frontend-Befehle öffnen kein JSON; unterstützte Viewer-Befehle bleiben direkt bedienbar.
+- [x] U17 Natives Rückgängig/Wiederholen an die Engine weiterleiten; Textfeld-Undo bleibt Textfeld-Undo.
+- [x] U18 Layer-Drag bleibt bis zur Engine-Bestätigung an der Zielposition.
+- [ ] U19 Verstellbare Panelgrößen mit Tastaturbedienung und gespeicherter Aufteilung.
+
+### Prüfung
+
+- [x] T01 Ausgangszustand mit vollständiger Vitest-Suite prüfen; vorhandene Fehler festhalten.
+- [x] T02 Regressionstests prüfen DOM-Identität, Fokus, Entwürfe und tatsächlich gesendete Befehle.
+- [x] T03 Native UX-Prüfung in einer separaten, wegwerfbaren Engine-Sitzung anlegen.
+- [ ] T04 Vollständige Suite nach Integration aller Änderungen wiederholen.
+- [ ] T05 Typecheck und Produktionsbuild erfolgreich abschließen.
+- [ ] T06 Rust-Menüänderung mit Rust-Prüfungen validieren.
+- [ ] T07 Aktuelle Desktop-Screenshots in mehreren Fenstergrößen prüfen und Befunde korrigieren.
+- [ ] T08 Nur eigene Änderungen nach Diff-Prüfung committen.
+
+## Prüfverfahren
+
+`bun run test` prüft die gesamte vorhandene Suite. Zusätzliche Tests prüfen die tatsächliche Identität von Inputs nach Updates, Query-Übergänge, Befehlsreihenfolge, Shortcuts, Sperren, Tab-Isolation und native Befehlsweiterleitung.
+
+Für die native Prüfung:
+
+```sh
+L8_PREVIEW_BENCHMARK_URL=http://localhost:1420/scripts/ux-qa.html \
+  cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark -- --inspect
+```
+
+Voraussetzung ist der laufende Vite-Server. Diese Prüfung erzeugt ein eigenes Projekt in einer separaten Engine-Sitzung. Sie arbeitet nicht am geöffneten Nutzerprojekt. Sie prüft reale Property-Übernahmen und Seek, tatsächliche Reiterwechsel, Ebenenerstellung, Undo/Redo und das Schließen der letzten Komposition. Ergebnisse erscheinen als `PREVIEW_CASE` und `PREVIEW_WEBVIEW`. Ein vorhandener Demo-Projektstand in der eigentlichen App bleibt davon unberührt.
+
+## Grenzen der Bewertung
+
+Windows-WebView2, echte Offline-/Ruhezustandswechsel und ein Produktions-Login müssen separat auf der jeweiligen Umgebung geprüft werden. Code- und Mocktests ersetzen diese Laufzeitbedingungen nicht. Größere neue Engine-Funktionen wie ein Graph-Editor, ziehbare Keyframes oder hochauflösende adaptive Renderstufen sind eigenständige Produktarbeit und werden hier nicht als bestehende Funktionen dargestellt.

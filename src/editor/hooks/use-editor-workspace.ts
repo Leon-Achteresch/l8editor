@@ -1,5 +1,6 @@
 import { focusCompositionSettings } from "../composition/lib/composition-settings-focus";
 import { focusEffectLibrary } from "../effects/lib/library-focus-event";
+import { focusProjectSearch } from "../project/lib/project-search-event";
 import { startProject } from "../lib/start-project";
 import { useProjectMenu } from "../hooks/use-project-menu";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
@@ -64,7 +65,8 @@ export function useEditorWorkspace() {
       focusEffectLibrary(binding.command === "effect.apply" ? "effect" : "preset");
     }
     else if (binding.command === "comp.settings") focusCompositionSettings();
-    else if (binding.command === "app.find") focusWorkspaceSection(".project-panel input");
+    else if (binding.command === "app.find") focusProjectSearch();
+    else if (binding.command === "app.settings") window.location.hash = "/settings/desktop";
     else setRequest(binding);
   };
   const runShortcut = useEditorShortcuts({
@@ -101,7 +103,7 @@ export function useEditorWorkspace() {
           duration: comp.duration,
           start: selectedLayer.start,
           stretch: selectedLayer.stretch,
-          busy,
+          busy: busy || Boolean(selectedLayer.switches?.locked),
           execute,
         }
       : null;
@@ -174,6 +176,7 @@ export function useEditorWorkspace() {
     shortcutListOpen,
     setShortcutListOpen,
     propertyFilter,
+    clearPropertyFilter: () => setPropertyFilter(""),
     inspectorTab,
     setInspectorTab,
     timelineView,

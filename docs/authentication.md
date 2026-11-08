@@ -1,52 +1,52 @@
-# Authentication
+# Native Anmeldung mit Appwrite und Convex
 
-The React app uses Clerk and `ConvexProviderWithClerk`. The editor mounts only
-when Convex has validated the Clerk session. Clerk provides sign in, sign up,
-account management and sign out. Missing configuration blocks editor access.
+Die installierte App verwendet Appwrite Cloud (Frankfurt) für E-Mail-Codes.
+Konten werden beim ersten Anmelden angelegt und durch den Code verifiziert.
+Eine eigene Domain, Website, Browser-Weiterleitung und ein eigener Maildienst
+sind nicht erforderlich. Erneutes Anmelden ist zugleich die Kontowiederherstellung.
 
-Local setup:
+## Ablauf
 
-Production builds always require sign-in. Development keeps direct studio
-access with a required Convex connection; set `VITE_REQUIRE_AUTH=true` to
-exercise Clerk locally. Private desktop updates require an authenticated
-release build; see [desktop-releases.md](desktop-releases.md).
+1. Rust fordert einen E-Mail-Code mit Sicherheitsphrase an. Die Phrase erscheint
+   in App und E-Mail; der Nutzer vergleicht sie und gibt den sechsstelligen Code ein.
+2. Rust erstellt die Appwrite-Sitzung und speichert deren Cookie ausschließlich
+   im Betriebssystem-Schlüsselbund. Der Webview erhält nur das öffentliche Profil.
+   Ohne verfügbaren Schlüsselbund gibt es keinen unsicheren Ersatzspeicher.
+3. Für Convex erstellt Rust ein kurzlebiges Appwrite-JWT und sendet es an
+   `/auth/appwrite/token` des fest konfigurierten Convex-Deployments.
+4. Convex prüft das JWT durch Appwrites Account-API. Nur aktive Konten mit
+   verifizierter E-Mail erhalten ein RS256-JWT für Audience `l8editor`, gültig fünf
+   Minuten. Der private Signierschlüssel bleibt im Convex-Backend.
+5. Convex prüft Signatur, Issuer, Audience und Ablauf über die öffentliche JWKS.
+   Die bestehende Firmen-Domain-Freigabe bleibt erhalten; `ALLOWED_EMAILS` erlaubt
+   einzelne vollständige E-Mail-Adressen, ohne deren gesamte Domain freizugeben.
 
-1. Copy `.env.example` to `.env.local` and fill in the Convex deployment URL and
-   Clerk publishable key. Never add a Clerk secret key to Vite variables.
-2. Enable the Convex integration in Clerk → Configure → Developers → Integrations.
-   This adds the `convex` audience to session tokens; a legacy JWT template is
-   unnecessary with the current Convex SDK.
-3. Set `CLERK_JWT_ISSUER_DOMAIN` on the Convex deployment to the Clerk Frontend API
-   origin, then run `bunx convex dev --once`.
-4. Run `bun run dev` and open `http://localhost:1420`.
+Appwrite-Sitzungen werden beim Abmelden widerrufen. Bei fehlender Verbindung
+werden die lokalen Zugangsdaten trotzdem entfernt und der Fehler angezeigt.
+Bereits ausgegebene Convex-JWTs laufen spätestens nach fünf Minuten ab.
+Bei Netzfehlern bleibt eine vorhandene Sitzung erhalten; widerrufene Sitzungen
+werden beim nächsten Tokenabruf entfernt. Bereits freigegebene lokale Projekte
+bleiben offline zugänglich. Ein Kontowechsel isoliert den lokalen Arbeitsbereich.
 
-`account.current` rejects anonymous callers and returns the verified caller's
-identity. New private queries and mutations must check `ctx.auth` on the server;
-a UI gate alone does not authorize data access. `health.check` remains public.
-Native editor project storage is unchanged; this does not add cloud project storage.
+## Konfiguration
 
-The configured instance is for development. Production requires its own Clerk
-instance, publishable key, issuer, allowed application domains and Convex deployment.
-Browser sign in is verified; OAuth redirects and cookie persistence inside the
-Tauri webview require a separate native runtime check.
+GitHub Actions benötigt `VITE_APPWRITE_ENDPOINT` und `VITE_APPWRITE_PROJECT_ID`
+als öffentliche Variablen sowie `VITE_CONVEX_URL`. Appwrite muss Email OTP und JWT
+aktivieren; die Windows-App ist mit `com.leon.l8editor` registriert.
 
-Validation: `bun run typecheck`, `bun run test src/auth convex`, `bun run build`.
+Convex benötigt `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`,
+`APPWRITE_AUTH_PRIVATE_KEY` (PKCS8 PEM) und `APPWRITE_AUTH_JWKS` (JSON mit dem
+öffentlichen RS256-Schlüssel, `kid: appwrite-1`). Die bereitgestellte
+`CONVEX_SITE_URL` wird als Issuer verwendet. Private Schlüssel und Cookies nie
+als `VITE_`-Variable speichern. Die ältere Clerk-Konfiguration wird nur für bereits
+installierte interne Clients weiter akzeptiert, solange
+`CLERK_JWT_ISSUER_DOMAIN` gesetzt ist. Neue Builds enthalten keinen Clerk-Client.
 
-## Convex user profiles
+Appwrite Free hat Nutzungslimits und kann inaktive Projekte pausieren. Der
+kostenlose Tarif ist keine Verfügbarkeitsgarantie. Es wurde kein kostenpflichtiger
+Tarif und keine Abrechnung aktiviert.
 
-After Convex authenticates the session, the app upserts a `users` document before
-opening the editor. The index uses the verified token identifier (issuer and
-subject), so retries and repeated logins reuse the same profile. Name, primary
-email and Clerk-hosted avatar URL are synchronized on login and when they change
-in the open app. Users can upload or change their image through the account menu.
-
-Profile fields are client-supplied display metadata, validated on the server.
-They are not proof of email ownership and must never grant permissions. Ownership
-is derived exclusively from `ctx.auth`; callers cannot supply a target user ID.
-There is no Clerk webhook: changes made outside the running app sync on the next
-login, and deleting a Clerk account does not automatically delete its Convex row.
-
-Clerk development branding is configured in the dashboard: application name
-`l8 editor`, the repository logo and favicon, violet initial avatars, and matching
-light/dark Account Portal colors. The embedded account menu inherits the same
-Clerk appearance variables as the login.
+Referenzen: [Appwrite E-Mail-OTP](https://appwrite.io/docs/products/auth/email-otp),
+[Appwrite JWT](https://appwrite.io/docs/products/auth/jwt),
+[Convex Custom JWT](https://docs.convex.dev/auth/advanced/custom-jwt),
+[Appwrite Free](https://appwrite.io/docs/advanced/billing/free).

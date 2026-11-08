@@ -6,7 +6,7 @@ import { activateTimelineTool } from "../lib/timeline-tool-event";
 import { useTimelineCutTool } from "./use-timeline-cut-tool";
 import type { TimelineWorkspaceProps } from "../types/workspace";
 
-function options(): TimelineWorkspaceProps {
+function options(): Omit<TimelineWorkspaceProps, "cutTool"> {
   return {
     comp: { id: 1, name: "Main", width: 640, height: 360, duration: 5, frameRate: 30, layers: [
       { id: 7, name: "Clip", type: "Text", in: 0, out: 5, start: 0, stretch: 100 },
@@ -14,7 +14,7 @@ function options(): TimelineWorkspaceProps {
     ] }, time: 1, busy: false, selectedLayers: [], execute: vi.fn().mockResolvedValue(true), view: "layers", onViewChange: vi.fn(),
   };
 }
-function useTool(props: TimelineWorkspaceProps) {
+function useTool(props: Omit<TimelineWorkspaceProps, "cutTool">) {
   const snapshot = snapshotSchema.parse({ project: { path: null, dirty: false, time: props.time, selectedLayers: props.selectedLayers, items: [] }, layer: null, viewer: [], comp: props.comp });
   useEditorShortcuts({ snapshot, commands: [], bindings: [], busy: props.busy, execute: props.execute, onPlayback: vi.fn(), onReveal: vi.fn(), onRequest: (binding) => { activateTimelineTool(binding.command); } });
   return useTimelineCutTool(props);
@@ -127,4 +127,12 @@ it("does not show a delayed cut failure in another composition", async () => {
   await act(async () => { finish(false); });
   expect(result.current.error).toBeNull();
   expect(result.current.pendingCut).toBeNull();
+});
+
+it("leaves cut mode when another canvas tool is chosen by shortcut", () => {
+  const { result } = renderHook(() => useTimelineCutTool(options()));
+  act(() => { activateTimelineTool("editor.cutTool"); });
+  expect(result.current.cutMode).toBe(true);
+  act(() => { expect(activateTimelineTool("editor.handTool")).toBe(false); });
+  expect(result.current.cutMode).toBe(false);
 });

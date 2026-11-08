@@ -1,3 +1,4 @@
+import { AppErrorBoundary } from "@/features/errors/app-error-boundary";
 import { MotionProvider } from "./providers/motion-provider";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -17,11 +18,13 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <MotionProvider>
       <NativeShellProvider>
-        <AuthProvider>
-          <AppProviders queryClient={queryClient}>
-            <DesktopProvider><RouterProvider router={router} /></DesktopProvider>
-          </AppProviders>
-        </AuthProvider>
+        <AppErrorBoundary>
+          <AuthProvider>
+            <AppProviders queryClient={queryClient}>
+              <DesktopProvider><RouterProvider router={router} /></DesktopProvider>
+            </AppProviders>
+          </AuthProvider>
+        </AppErrorBoundary>
       </NativeShellProvider>
     </MotionProvider>
   </React.StrictMode>,

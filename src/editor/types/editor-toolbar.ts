@@ -5,6 +5,7 @@ export interface EditorToolbarProps {
   onProjects?: () => void;
   busy: boolean;
   active: boolean;
+  dirty?: boolean;
   canUndo: boolean;
   canRedo: boolean;
   onCreate: () => void;

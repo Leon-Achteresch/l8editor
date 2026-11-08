@@ -1,3 +1,4 @@
+import { unsupportedFrontendCommand } from "./frontend-command-support";
 import { EDITOR_COMMAND_LABELS } from "./editor-command-labels";
 import { EDITOR_MENUS } from "./editor-menus";
 import type { EngineCommand } from "../types/editor";
@@ -22,11 +23,12 @@ export function editorCommandActions(commands: EngineCommand[], bindings: Shortc
   return commands.map((command) => {
     const menuGroup = MENU_LABELS.get(command.id);
     const binding = bindingsByCommand.get(command.id);
+    const unsupported = unsupportedFrontendCommand(command.id);
     return {
       id: command.id, label: EDITOR_COMMAND_LABELS[command.id] ?? command.label, group: menuGroup ?? COMMAND_GROUPS[command.id.split(".")[0]] ?? "Weitere",
       menuGroup, hint: binding?.keys.join(" / "), keywords: [command.id, command.label, ...(binding?.keys ?? [])],
-      disabled: busy || !command.enabled, reason: busy ? "Während der Wiedergabe oder Verarbeitung nicht verfügbar" : command.why ?? undefined,
-      onSelect: () => { if (!busy && command.enabled) onCommand(command); },
+      disabled: busy || !command.enabled || unsupported, reason: unsupported ? "Noch nicht verfügbar" : busy ? "Während der Wiedergabe oder Verarbeitung nicht verfügbar" : command.why ?? undefined,
+      onSelect: () => { if (!busy && command.enabled && !unsupported) onCommand(command); },
     };
   });
 }

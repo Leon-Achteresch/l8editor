@@ -4,9 +4,9 @@ import { useProfileSync } from "./use-profile-sync";
 
 const mocks = vi.hoisted(() => ({
   sync: vi.fn(),
-  user: { id: "alice", fullName: "Alice", primaryEmailAddress: { emailAddress: "alice@example.com" }, imageUrl: "https://img.clerk.com/alice.png" },
+  user: { id: "alice", name: "Alice", email: "alice@example.com", imageUrl: "https://img.clerk.com/alice.png" },
 }));
-vi.mock("@clerk/react", () => ({ useUser: () => ({ user: mocks.user }) }));
+vi.mock("./use-auth-session", () => ({ useAuthSession: () => ({ user: mocks.user }) }));
 vi.mock("convex/react", () => ({ useMutation: () => mocks.sync }));
 afterEach(() => { mocks.sync.mockReset(); });
 

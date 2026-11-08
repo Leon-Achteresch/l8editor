@@ -50,9 +50,10 @@ it("zooms the timeline and returns to the full composition", () => {
 it("shows the frame timecode and previews scrubbing before committing", () => {
   const execute = vi.fn();
   render(<Timeline comp={comp} time={1.5} selectedLayers={[]} busy={false} execute={execute} />);
-  expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:01:15");
-  fireEvent.change(screen.getByRole("slider", { name: "Zeitposition" }), { target: { value: "75" } });
-  expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:02:15");
+  const slider = screen.getByRole("slider", { name: "Zeitposition" });
+  expect(slider.getAttribute("aria-valuetext")).toBe("00:00:01:15");
+  fireEvent.change(slider, { target: { value: "75" } });
+  expect(slider.getAttribute("aria-valuetext")).toBe("00:00:02:15");
   expect(execute).not.toHaveBeenCalled();
 });
 
@@ -118,7 +119,7 @@ it("allows the final real frame in a fractional-duration track timeline", () => 
   render(<Timeline comp={{ ...comp, duration: 5.01 }} time={5} selectedLayers={[]} busy={false} execute={execute} />);
   const slider = screen.getByRole("slider", { name: "Zeitposition" });
   expect(slider.getAttribute("max")).toBe("150");
-  expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:05:00");
+  expect(slider.getAttribute("aria-valuetext")).toBe("00:00:05:00");
   fireEvent.change(slider, { target: { value: "120" } });
   fireEvent.change(slider, { target: { value: "150" } });
   fireEvent.keyUp(slider, { key: "End" });

@@ -10,11 +10,18 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
+import { Route as DevRouteImport } from "./routes/dev";
 import { Route as SettingsDesktopRouteImport } from "./routes/settings.desktop";
+import { Route as SettingsHealthRouteImport } from "./routes/settings.health";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
   path: "/",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const DevRoute = DevRouteImport.update({
+  id: "/dev",
+  path: "/dev",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SettingsDesktopRoute = SettingsDesktopRouteImport.update({
@@ -22,31 +29,44 @@ const SettingsDesktopRoute = SettingsDesktopRouteImport.update({
   path: "/settings/desktop",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SettingsHealthRoute = SettingsHealthRouteImport.update({
+  id: "/settings/health",
+  path: "/settings/health",
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/dev": typeof DevRoute;
   "/settings/desktop": typeof SettingsDesktopRoute;
+  "/settings/health": typeof SettingsHealthRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
+  "/dev": typeof DevRoute;
   "/settings/desktop": typeof SettingsDesktopRoute;
+  "/settings/health": typeof SettingsHealthRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
+  "/dev": typeof DevRoute;
   "/settings/desktop": typeof SettingsDesktopRoute;
+  "/settings/health": typeof SettingsHealthRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/settings/desktop";
+  fullPaths: "/" | "/dev" | "/settings/desktop" | "/settings/health";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/settings/desktop";
-  id: "__root__" | "/" | "/settings/desktop";
+  to: "/" | "/dev" | "/settings/desktop" | "/settings/health";
+  id: "__root__" | "/" | "/dev" | "/settings/desktop" | "/settings/health";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
+  DevRoute: typeof DevRoute;
   SettingsDesktopRoute: typeof SettingsDesktopRoute;
+  SettingsHealthRoute: typeof SettingsHealthRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -58,6 +78,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof IndexRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/dev": {
+      id: "/dev";
+      path: "/dev";
+      fullPath: "/dev";
+      preLoaderRoute: typeof DevRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/settings/desktop": {
       id: "/settings/desktop";
       path: "/settings/desktop";
@@ -65,12 +92,21 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SettingsDesktopRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/settings/health": {
+      id: "/settings/health";
+      path: "/settings/health";
+      fullPath: "/settings/health";
+      preLoaderRoute: typeof SettingsHealthRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DevRoute: DevRoute,
   SettingsDesktopRoute: SettingsDesktopRoute,
+  SettingsHealthRoute: SettingsHealthRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

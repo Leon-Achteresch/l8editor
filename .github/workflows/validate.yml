@@ -1,0 +1,49 @@
+name: Validate pull request
+on:
+  pull_request:
+    branches: [main, development, dev]
+permissions:
+  contents: read
+env:
+  VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+  VITE_APPWRITE_PROJECT_ID: ${{ vars.VITE_APPWRITE_PROJECT_ID }}
+  VITE_APPWRITE_ENDPOINT: ${{ vars.VITE_APPWRITE_ENDPOINT }}
+concurrency:
+  group: validate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run test --maxWorkers=2
+      - run: bun run build
+
+  windows-installer:
+    if: github.base_ref == 'main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: bun install --frozen-lockfile
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked
+      - name: Build Windows test installer
+        run: bunx tauri build --debug --bundles nsis
+      - name: Install and launch the Windows application
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1 -BundleDirectory src-tauri/target/debug/bundle/nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-test-installer
+          path: src-tauri/target/debug/bundle/nsis/*-setup.exe

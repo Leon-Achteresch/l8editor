@@ -189,3 +189,50 @@ it("returns focus to workspace search after dismissing setup opened from the pal
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Neue Komposition" })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(search));
 });
+
+it("retains timeline zoom and search when switching between editing views", async () => {
+  editorState.snapshot = activeSnapshot;
+  const user = userEvent.setup();
+  renderEditor();
+  const search = screen.getByRole("searchbox", { name: "Ebenen suchen" });
+  await user.type(search, "Title");
+  const zoom = screen.getByRole("slider", { name: "Timeline-Zoom" });
+  await user.click(screen.getByRole("button", { name: "Timeline vergrößern" }));
+  expect(zoom).toHaveProperty("value", "2");
+  await user.click(screen.getByRole("tab", { name: "Spuren" }));
+  expect(screen.queryByRole("searchbox", { name: "Ebenen suchen" })).toBeNull();
+  await user.click(screen.getByRole("tab", { name: "Ebenen" }));
+  expect(screen.getByRole("searchbox", { name: "Ebenen suchen" })).toBe(search);
+  expect(search).toHaveProperty("value", "Title");
+  expect(screen.getByRole("slider", { name: "Timeline-Zoom" })).toBe(zoom);
+  expect(zoom).toHaveProperty("value", "2");
+});
+
+it("shows and clears the property shortcut filter without an engine command", async () => {
+  editorState.snapshot = { ...activeSnapshot, project: { ...activeSnapshot.project, selectedLayers: [7] } };
+  const user = userEvent.setup();
+  renderEditor();
+  await user.keyboard("p");
+  const reset = screen.getByRole("button", { name: "Eigenschaftenfilter zurücksetzen" });
+  expect(reset.textContent).toContain("Position");
+  await user.click(reset);
+  expect(screen.queryByRole("button", { name: "Eigenschaftenfilter zurücksetzen" })).toBeNull();
+  expect(editorState.execute).not.toHaveBeenCalled();
+});
+
+it("saves dirty projects directly from the header", async () => {
+  editorState.snapshot = { ...activeSnapshot, project: { ...activeSnapshot.project, dirty: true } };
+  const user = userEvent.setup();
+  renderEditor();
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  expect(editorState.execute).toHaveBeenCalledExactlyOnceWith("file.save");
+});
+
+it("keeps project media and the workspace available after closing the last composition", () => {
+  editorState.snapshot = { ...activeSnapshot, comp: null, project: { ...activeSnapshot.project, items: [{ id: 1, name: "Intro", type: "Composition" }] } };
+  renderEditor();
+  expect(screen.getByRole("complementary", { name: "Projekt und Medien" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Gib deiner Idee Bewegung." })).toBeNull();
+  expect(screen.getByRole("button", { name: "Neue Ebene" })).toHaveProperty("disabled", true);
+});

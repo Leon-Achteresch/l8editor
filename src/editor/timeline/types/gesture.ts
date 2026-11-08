@@ -8,3 +8,8 @@ export interface LayerBarGesture {
   operation: LayerBarOperation;
 }
 export type LayerBarPointerEvent = PointerEvent<HTMLElement>;
+
+export interface LayerBarPendingRange {
+  start: number;
+  end: number;
+}

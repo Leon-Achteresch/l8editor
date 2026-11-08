@@ -21,7 +21,7 @@ export function TimelineLayerRow({ layer, index, layers, selectedLayers, expande
     <div className="layer-info-cell">
       <TimelineSwitches layer={layer} selectedLayers={selectedLayers} busy={busy} execute={execute} />
       <span className="layer-label-swatch" title={layer.label ?? layer.type} /><span className="layer-index">{layer.index ?? index + 1}</span>
-      <IconButton className="layer-expand" icon={expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />} title={`${layer.name} Eigenschaften`} tooltip="Ebeneneigenschaften in der Timeline einblenden" aria-expanded={expanded} disabled={busy} onClick={onExpand} />
+      <IconButton className="layer-expand" icon={expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />} title={`${layer.name} Eigenschaften`} tooltip="Ebeneneigenschaften in der Timeline einblenden" aria-expanded={expanded} onClick={onExpand} />
       <Button className="layer-name" variant="ghost" aria-pressed={selected} disabled={busy} onClick={(event) => {
         const toggle = event.metaKey || event.ctrlKey;
         let selection = [layer.id];

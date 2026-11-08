@@ -29,7 +29,8 @@ jobs:
       - name: Validate release configuration before building
         env:
           VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+          VITE_APPWRITE_PROJECT_ID: ${{ vars.VITE_APPWRITE_PROJECT_ID }}
+          VITE_APPWRITE_ENDPOINT: ${{ vars.VITE_APPWRITE_ENDPOINT }}
           TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -50,6 +51,7 @@ jobs:
       contents: write
     outputs:
       release_id: ${{ steps.release.outputs.release_id }}
+      version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -82,7 +84,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
-      VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+      VITE_APPWRITE_PROJECT_ID: ${{ vars.VITE_APPWRITE_PROJECT_ID }}
+      VITE_APPWRITE_ENDPOINT: ${{ vars.VITE_APPWRITE_ENDPOINT }}
       TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -101,6 +104,10 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev
       - run: bun install --frozen-lockfile
+      - name: Apply the selected release version
+        env:
+          DESKTOP_RELEASE_VERSION: ${{ needs.draft.outputs.version }}
+        run: bun scripts/set-desktop-version.mjs
       - run: bun run desktop:prepare
       - run: cargo check --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }}
       - name: Test native application
@@ -128,17 +135,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           releaseId: ${{ needs.draft.outputs.release_id }}
-          tagName: v__VERSION__
+          tagName: v${{ needs.draft.outputs.version }}
           releaseCommitish: ${{ github.sha }}
           releaseName: L8 Editor v__VERSION__
           releaseBody: 'Beta-Version für interne Tester. Änderungen siehe Commit-Verlauf.'
           releaseDraft: true
           prerelease: false
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
           args: --target ${{ matrix.target }} --config src-tauri/tauri.release.conf.json
 
+      - name: Install and launch the Windows release
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1
+
   verify:
-    needs: build
+    needs: [draft, build]
     permissions:
       contents: write
     runs-on: ubuntu-22.04
@@ -147,11 +160,24 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.3'
+      - name: Apply the selected release version
+        env:
+          DESKTOP_RELEASE_VERSION: ${{ needs.draft.outputs.version }}
+        run: bun scripts/set-desktop-version.mjs
       - name: Verify the complete draft
         env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun scripts/verify-desktop-release.mjs
       - run: bun install --frozen-lockfile
+      - name: Deploy the tested Convex backend
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: bunx convex deploy --typecheck enable
+      - name: Check production health
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: bunx convex run --prod health:check '{}'
       - name: Publish verified packages to Convex Storage
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -2,10 +2,10 @@ import { timelineCutBatch } from "../lib/cut-batch";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TIMELINE_TOOL_EVENT } from "../lib/timeline-tool-event";
 import { useEditorVisible } from "../../hooks/use-editor-visible";
-import type { TimelineCutPosition } from "../types/cut-tool";
+import type { TimelineCutController, TimelineCutPosition } from "../types/cut-tool";
 import type { TimelineWorkspaceProps } from "../types/workspace";
 
-export function useTimelineCutTool({ comp, busy, execute, time, view }: TimelineWorkspaceProps) {
+export function useTimelineCutTool({ comp, busy, execute, time, view }: Pick<TimelineWorkspaceProps, "comp" | "busy" | "execute" | "time" | "view">): TimelineCutController {
   const [activeComp, setActiveComp] = useState<number | null>(null);
   const [pendingCut, setPendingCut] = useState<TimelineCutPosition | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,5 +46,5 @@ export function useTimelineCutTool({ comp, busy, execute, time, view }: Timeline
   useLayoutEffect(() => { latestCut.current = onCut; });
   const stableCut = useCallback((id: number, at: number) => { void latestCut.current(id, at); }, []);
   const currentFeedback = source.current === feedbackSource.current;
-  return { cutMode, pendingCut: currentFeedback ? pendingCut : null, error: currentFeedback ? error : null, activate, select, onCut: stableCut };
+  return { available, cutMode, pendingCut: currentFeedback ? pendingCut : null, error: currentFeedback ? error : null, activate, select, onCut: stableCut };
 }
