@@ -21,19 +21,23 @@ it("reuses only the stable draft for the same source commit", () => {
 it.each(["", "0.1.0-beta", "01.0.0", "1.2.9007199254740992"])("rejects invalid release version %s", (version) => {
   expect(() => requireStableVersion(version)).toThrow();
 });
-it("materializes identical package, Tauri, Cargo and lockfile versions", async () => {
+it.each([
+  { platform: "Unix", newline: "\n" },
+  { platform: "Windows", newline: "\r\n" },
+])("materializes identical versions while preserving $platform Rust file line endings", async ({ newline }) => {
   const directory = await mkdtemp(join(tmpdir(), "l8-version-"));
   try {
     await mkdir(join(directory, "src-tauri"));
     await writeFile(join(directory, "package.json"), '{"name":"l8editor","version":"0.1.0"}');
     await writeFile(join(directory, "src-tauri/tauri.conf.json"), '{"version":"0.1.0"}');
-    await writeFile(join(directory, "src-tauri/Cargo.toml"), '[package]\nname = "l8editor"\nversion = "0.1.0"\n');
-    await writeFile(join(directory, "src-tauri/Cargo.lock"), '[[package]]\nname = "other"\nversion = "2.0.0"\n\n[[package]]\nname = "l8editor"\nversion = "0.1.0"\n');
+    const cargo = ['[package]', 'name = "l8editor"', 'version = "0.1.0"', ''].join(newline);
+    const lock = ['[[package]]', 'name = "other"', 'version = "2.0.0"', '', '[[package]]', 'name = "l8editor"', 'version = "0.1.0"', ''].join(newline);
+    await writeFile(join(directory, "src-tauri/Cargo.toml"), cargo);
+    await writeFile(join(directory, "src-tauri/Cargo.lock"), lock);
     await setDesktopVersion(pathToFileURL(`${directory}/`), "0.1.3");
     expect(JSON.parse(await readFile(join(directory, "package.json"), "utf8")).version).toBe("0.1.3");
     expect(JSON.parse(await readFile(join(directory, "src-tauri/tauri.conf.json"), "utf8")).version).toBe("0.1.3");
-    expect(await readFile(join(directory, "src-tauri/Cargo.toml"), "utf8")).toContain('version = "0.1.3"');
-    expect(await readFile(join(directory, "src-tauri/Cargo.lock"), "utf8")).toContain('name = "other"\nversion = "2.0.0"');
-    expect(await readFile(join(directory, "src-tauri/Cargo.lock"), "utf8")).toContain('name = "l8editor"\nversion = "0.1.3"');
+    expect(await readFile(join(directory, "src-tauri/Cargo.toml"), "utf8")).toBe(cargo.replace('version = "0.1.0"', 'version = "0.1.3"'));
+    expect(await readFile(join(directory, "src-tauri/Cargo.lock"), "utf8")).toBe(lock.replace(`name = "l8editor"${newline}version = "0.1.0"`, `name = "l8editor"${newline}version = "0.1.3"`));
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

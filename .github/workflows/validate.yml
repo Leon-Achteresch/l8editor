@@ -37,13 +37,17 @@ jobs:
         with:
           workspaces: src-tauri -> target
       - run: bun install --frozen-lockfile
-      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked
+      - name: Apply a test release version
+        env:
+          DESKTOP_RELEASE_VERSION: '0.1.1'
+        run: bun scripts/set-desktop-version.mjs
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked --target x86_64-pc-windows-msvc
       - name: Build Windows test installer
-        run: bunx tauri build --debug --bundles nsis
+        run: bunx tauri build --target x86_64-pc-windows-msvc --debug --bundles nsis
       - name: Install and launch the Windows application
         shell: pwsh
-        run: ./scripts/test-windows-installer.ps1 -BundleDirectory src-tauri/target/debug/bundle/nsis
+        run: ./scripts/test-windows-installer.ps1 -BundleDirectory src-tauri/target/x86_64-pc-windows-msvc/debug/bundle/nsis
       - uses: actions/upload-artifact@v4
         with:
           name: windows-test-installer
-          path: src-tauri/target/debug/bundle/nsis/*-setup.exe
+          path: src-tauri/target/x86_64-pc-windows-msvc/debug/bundle/nsis/*-setup.exe

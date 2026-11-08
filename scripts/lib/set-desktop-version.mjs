@@ -10,7 +10,7 @@ export async function setDesktopVersion(root, version) {
   const lockUrl = new URL("src-tauri/Cargo.lock", root);
   const [packageText, tauriText, cargoText, lockText] = await Promise.all([packageUrl, tauriUrl, cargoUrl, lockUrl].map((url) => readFile(url, "utf8")));
   const cargoPattern = /(\[package\][\s\S]*?^version = ")[^"]+("$)/m;
-  const lockPattern = /(\[\[package\]\]\nname = "l8editor"\nversion = ")[^"]+("\n)/;
+  const lockPattern = /(\[\[package\]\]\r?\nname = "l8editor"\r?\nversion = ")[^"]+("\r?\n)/;
   if (!cargoPattern.test(cargoText) || !lockPattern.test(lockText)) throw new Error("Cannot locate desktop package versions.");
   await writeFile(packageUrl, `${JSON.stringify({ ...JSON.parse(packageText), version }, null, 2)}\n`);
   await writeFile(tauriUrl, `${JSON.stringify({ ...JSON.parse(tauriText), version }, null, 2)}\n`);
