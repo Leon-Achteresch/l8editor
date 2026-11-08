@@ -4,6 +4,10 @@ on:
     branches: [main, development, dev]
 permissions:
   contents: read
+env:
+  VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+  VITE_APPWRITE_PROJECT_ID: ${{ vars.VITE_APPWRITE_PROJECT_ID }}
+  VITE_APPWRITE_ENDPOINT: ${{ vars.VITE_APPWRITE_ENDPOINT }}
 concurrency:
   group: validate-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -23,10 +27,6 @@ jobs:
   windows-installer:
     if: github.base_ref == 'main'
     runs-on: windows-latest
-    env:
-      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
-      VITE_APPWRITE_PROJECT_ID: ${{ vars.VITE_APPWRITE_PROJECT_ID }}
-      VITE_APPWRITE_ENDPOINT: ${{ vars.VITE_APPWRITE_ENDPOINT }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2

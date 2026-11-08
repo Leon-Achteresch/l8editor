@@ -6,15 +6,17 @@ import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
 import { z } from "zod";
 import { pruneUnusedUiStyles } from "./scripts/lib/tailwind-sources.mjs";
+import { validateDesktopAuth } from "./scripts/lib/desktop-auth-config.mjs";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   if (command === "build") {
     const env = { ...loadEnv(mode, process.cwd(), "VITE_"), ...process.env };
-    if (!z.url().safeParse(env.VITE_CONVEX_URL).success || !/^pk_(test|live)_[A-Za-z0-9+/=-]+$/.test(env.VITE_CLERK_PUBLISHABLE_KEY ?? "")) {
-      throw new Error("Production builds require VITE_CONVEX_URL and VITE_CLERK_PUBLISHABLE_KEY.");
+    if (!z.url().safeParse(env.VITE_CONVEX_URL).success) {
+      throw new Error("Production builds require VITE_CONVEX_URL.");
     }
+    validateDesktopAuth(env);
   }
   return ({
   plugins: [
