@@ -1,0 +1,21 @@
+name: Validate pull request
+on:
+  pull_request:
+    branches: [main, development, dev]
+permissions:
+  contents: read
+concurrency:
+  group: validate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run test --maxWorkers=2
+      - run: bun run build

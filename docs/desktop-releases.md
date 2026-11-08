@@ -110,19 +110,20 @@ Clerk-Nutzer berechtigt.
 
 ## Release
 
-1. Dieselbe stabile Version in `package.json`, `src-tauri/tauri.conf.json`
-   und `src-tauri/Cargo.toml` setzen. Mit `cargo check --manifest-path
-   src-tauri/Cargo.toml` den Lockfile aktualisieren. Prüfen, testen und
-   einschließlich Lockfiles committen.
-2. `development` nach `main` mergen und `main` pushen. Jeder Push auf
-   `main` startet den automatischen Release; ein Tag-Push ist nicht erforderlich.
-   Manuelle Wiederholungen über Actions sind ausschließlich auf `main` möglich.
+1. Änderungen über einen Pull Request von `development` (bzw. `dev`) nach
+   `main` übernehmen. Pull Requests prüfen Typen, Tests und den Frontend-Build.
+2. Jeder Push auf `main` startet den automatischen Release. Die Quellversion
+   ist die Mindestversion; belegte Versionen werden automatisch per Patch erhöht.
+   Ein unveröffentlichter Entwurf desselben Commits wird bei Wiederholung verwendet.
+   CI setzt dieselbe Version in package.json, Tauri-Konfiguration, Cargo.toml und
+   Cargo.lock, ohne zusätzliche Bot-Commits auf `main`. Der Tag referenziert den
+   Quellcommit; seine Build-Version steht im Tag und Workflow-Output.
 3. Der Workflow prüft zuerst die private Repository-Sichtbarkeit, Versionen,
    Convex-/Clerk-Konfiguration, Updater-Key und, falls gesetzt, die
    Vollständigkeit der macOS-Signier- und Notarisierungs-Secrets. Danach folgen Typprüfung und die vollständige Testsuite.
 4. Der Workflow erstellt `v<VERSION>` am exakt geprüften Commit und einen
-   Release-Entwurf. Existierende veröffentlichte Versionen oder Tags anderer
-   Commits werden abgewiesen: vor dem nächsten Push die Version erhöhen.
+   Release-Entwurf. Tags anderer Commits und bereits veröffentlichte Versionen werden niemals
+   überschrieben. Pro Quellcommit wird höchstens eine stabile Version veröffentlicht.
    Fehlgeschlagene Läufe lassen sich mit identischer Version und identischem
    Commit wiederholen; dafür in Actions „Re-run all jobs“ verwenden.
 5. macOS ARM/Intel, Linux x64 und Windows x64 werden gebaut; native Tests laufen
@@ -130,7 +131,10 @@ Clerk-Nutzer berechtigt.
    Uploads laufen nacheinander, damit `latest.json` keine Plattform verliert.
 6. Der Verify-Job kontrolliert alle vier Plattformen, nichtleere Artefakte,
    `.sig`-Dateien, deren Übereinstimmung mit den Manifest-Signaturen und die
-   Manifest-Version. Erst wenn alle Jobs erfolgreich sind, veröffentlicht er
+   Manifest-Version. Zusätzlich werden alle vier Update-Pakete mit dem öffentlichen
+   Updater-Schlüssel kryptographisch geprüft, einschließlich des signierten Kommentars.
+   Danach deployt er die geprüften Convex-Funktionen und prüft deren Health-Endpunkt.
+   Erst wenn alle Jobs erfolgreich sind, veröffentlicht er
    den stabilen Release automatisch und markiert ihn als neuesten Release.
    Bei Fehlern bleibt der Entwurf unveröffentlicht. Der gesamte Release-Ablauf
    ist gegen parallele Veröffentlichungen serialisiert.
@@ -140,8 +144,11 @@ Clerk-Nutzer berechtigt.
 Die in der Einrichtung genannten Actions-Variablen und Secrets sowie das
 produktive Convex-Backend müssen vor dem ersten Push eingerichtet sein.
 `GITHUB_TOKEN` stellt Actions selbst bereit; ein zusätzlicher Schreib-Token ist
-nicht nötig. Das Backend muss vorab mit den aktuellen Funktionen bereitgestellt
-sein; der Desktop-Workflow deployt Convex nicht.
+nicht nötig. Der Workflow deployt das Backend nach erfolgreichen Plattform-Builds. Der
+Produktionsstand muss deshalb im Quellcommit enthalten sein; außerhalb von Git
+bereitgestellte Funktionen dürfen nicht durch einen älteren Stand ersetzt werden.
+Veröffentlicht Convex erfolgreich, aber ein Folgeschritt schlägt fehl, erkennt der
+Wiederholungslauf dieselben veröffentlichten Signaturen und lädt sie nicht erneut hoch.
 
 Lokaler Release-Build mit denselben Umgebungsvariablen:
 
@@ -177,3 +184,13 @@ siehe [authentication.md](authentication.md).
 Referenzen: [Tauri Updater](https://v2.tauri.app/plugin/updater/),
 [Tauri Action](https://github.com/tauri-apps/tauri-action),
 [Convex HTTP Actions](https://docs.convex.dev/functions/http-actions).
+
+## Domainfreie Desktop-Anmeldung
+
+Clerk erfordert auch ohne Website eine eigene Domain für seine Produktionsinstanz.
+Die vorhandene `pk_test_`-Konfiguration eignet sich nur für interne Tests. Unter der
+Vorgabe, niemals eine eigene Domain zu verwenden, ist die Anmeldung vor einem
+Produktivrelease auf einen geeigneten Anbieter umzustellen.
+
+Die Release-Signatur bestätigt die Herkunft der Update-Pakete; sie ersetzt keinen
+erfolgreichen Anmelde-, Installations- oder Update-Laufzeittest.

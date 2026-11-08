@@ -21,6 +21,7 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
   const [state, setState] = useState<UpdateState>(INITIAL_STATE);
   const pending = useRef<Update | null>(null);
   const locked = useRef(false);
+  const automaticInstallAttempt = useRef<Update | null>(null);
   const generation = useRef(0);
   const phase = useRef(state.phase);
   phase.current = state.phase;
@@ -115,7 +116,11 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
 
   useEffect(() => {
     if (automatic && state.phase === "available" && !state.error) void download();
-    if (automatic && state.phase === "downloaded" && !state.error) void install();
+    if (automatic && state.phase === "downloaded" && !state.error && pending.current !== automaticInstallAttempt.current) {
+      // A cancelled save prompt must leave installation under the user's control.
+      automaticInstallAttempt.current = pending.current;
+      void install();
+    }
   }, [automatic, state.phase, state.error, download, install]);
 
   useEffect(() => () => {

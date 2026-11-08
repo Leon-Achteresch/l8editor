@@ -14,13 +14,14 @@ describe("complete release verification", () => {
     const { manifest, release } = fixture();
     expect(verifyReleaseManifest(manifest, release, options)).toHaveLength(4);
   });
-  it.each(["platform", "signature", "artifact", "empty", "foreign", "credentials", "version", "published", "prerelease"])("blocks publication for %s", (invalid) => {
+  it.each(["platform", "signature", "artifact", "empty", "foreign", "placeholder", "credentials", "version", "published", "prerelease"])("blocks publication for %s", (invalid) => {
     const { manifest, release } = fixture();
     if (invalid === "platform") delete manifest.platforms["linux-x86_64"];
     if (invalid === "signature") manifest.platforms["linux-x86_64"].signature = " ";
     if (invalid === "artifact") release.assets.pop();
     if (invalid === "empty") release.assets[0].size = 0;
     if (invalid === "foreign") manifest.platforms["linux-x86_64"].url = "https://example.com/linux.zip";
+    if (invalid === "placeholder") manifest.platforms["linux-x86_64"].url = manifest.platforms["linux-x86_64"].url.replace("v0.1.0", "v__VERSION__");
     if (invalid === "credentials") manifest.platforms["linux-x86_64"].url = "https://user:pass@github.com/owner/editor/releases/download/v0.1.0/linux-x86_64.zip";
     if (invalid === "version") manifest.version = "0.2.0";
     if (invalid === "published") release.isDraft = false;
