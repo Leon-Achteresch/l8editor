@@ -9,9 +9,9 @@ Privates Repository: [Leon-Achteresch/l8editor](https://github.com/Leon-Achteres
   von der Route aktiv; Convex verbindet seinen WebSocket automatisch neu.
   Bei Netzwerkausfällen bleiben lokale Projekte bearbeitbar. Eine dauerhafte
   Online-Verbindung lässt sich technisch nicht garantieren.
-- Produktionsbuilds benötigen Clerk-Anmeldung. In der Entwicklung ist sie
-  optional (`VITE_REQUIRE_AUTH=true`). Integrierte Clerk-Convex-Tokens und
-  ältere `convex`-JWT-Templates werden unterstützt.
+- Produktionsbuilds benötigen die native Appwrite-Anmeldung per E-Mail-Code.
+  In der Entwicklung ist sie optional (`VITE_REQUIRE_AUTH=true`).
+  Siehe [authentication.md](authentication.md).
 - Update-Prüfung: beim Start, alle vier Stunden im Vordergrund, bei Rückkehr
   der Netzwerkverbindung und auf Anforderung. Im Browser und in unkonfigurierten
   Entwicklungsbuilds ist der native Updater deaktiviert.
@@ -32,7 +32,7 @@ Privates Repository: [Leon-Achteresch/l8editor](https://github.com/Leon-Achteres
 Quellcode und GitHub Releases bleiben **privat**. Die App enthält weder
 GitHub-Token noch private Signierschlüssel.
 
-1. Tauri fragt Convex mit einem frischen Clerk-JWT ab.
+1. Tauri fragt Convex mit einem frischen Convex-JWT aus der Appwrite-Sitzung ab.
 2. Convex prüft die Identität und liest veröffentlichte Releases aus der Datenbank.
 3. Signierte Update-Pakete und Installer liegen in Convex Storage.
 4. Die öffentliche Adresse `/downloads` bietet macOS ARM/Intel, Windows und Linux an.
@@ -46,20 +46,16 @@ GitHub-Zugriff ist für installierte Apps und Download-Nutzer nicht erforderlich
 Nur veröffentlichte stabile Releases werden angeboten. Downloads bleiben an
 die ursprünglich angebotene Version gebunden. Tauri verhindert Downgrades.
 Ist `ALLOWED_EMAIL_DOMAINS` gesetzt (z. B. `common-solutions.de`), prüft Convex
-bei Profil, Konto und Updates die verifizierte E-Mail-Domain aus dem Clerk-Token
-und weist andere Konten mit 403 bzw. „Kein Zugang zur Beta“ ab. Dafür muss der
-Clerk-Session-Token den Claim `email` enthalten (Clerk → Sessions → Customize
-session token: `{"email": "{{user.primary_email_address}}"}`); fehlt er, werden
-alle Konten abgewiesen. Zusätzlich die Registrierung in Clerk per Allowlist
-(Restrictions) auf dieselbe Domain beschränken. Ohne die Variable sind alle
-Clerk-Nutzer berechtigt.
+bei Profil, Konto und Updates die verifizierte E-Mail-Domain und weist andere
+Konten mit 403 bzw. „Kein Zugang zur Beta“ ab. `ALLOWED_EMAILS` erlaubt einzelne
+Adressen. Ohne beide Variablen sind alle verifizierten Appwrite-Nutzer berechtigt.
 
 ## Einmalige Einrichtung
 
 1. Privates GitHub-Repository anlegen und als Git-Remote verbinden.
    `.env.local`, Tokens und private Schlüssel niemals einchecken.
-2. Convex-Produktionsdeployment und Clerk für die produktiven App-Ursprünge
-   konfigurieren. `CLERK_JWT_ISSUER_DOMAIN` gehört auf den Convex-Server.
+2. Convex-Produktionsdeployment und Appwrite Cloud einrichten. Die nativen
+   Auth-Variablen sind in [authentication.md](authentication.md) beschrieben.
    Funktionen mit `bunx convex deploy` bereitstellen.
 3. Im Convex-Produktionsdeployment setzen:
 
@@ -87,7 +83,8 @@ Clerk-Nutzer berechtigt.
    | Actions-Variable | Inhalt |
    | --- | --- |
    | `VITE_CONVEX_URL` | HTTPS-URL des produktiven Cloud-Deployments; regionale Domains werden unterstützt |
-   | `VITE_CLERK_PUBLISHABLE_KEY` | Zugehöriger öffentlicher Clerk-Key |
+   | `VITE_APPWRITE_ENDPOINT` | Appwrite Cloud API, z. B. `https://fra.cloud.appwrite.io/v1` |
+   | `VITE_APPWRITE_PROJECT_ID` | Öffentliche Appwrite-Projekt-ID |
    | `TAURI_UPDATER_PUBLIC_KEY` | Öffentlicher Tauri-Updater-Key |
 
    | Actions-Secret | Inhalt |
@@ -111,7 +108,8 @@ Clerk-Nutzer berechtigt.
 ## Release
 
 1. Änderungen über einen Pull Request von `development` (bzw. `dev`) nach
-   `main` übernehmen. Pull Requests prüfen Typen, Tests und den Frontend-Build.
+   `main` übernehmen. Pull Requests prüfen Typen, Tests und den Frontend-Build. Vor `main` wird
+   zusätzlich ein Windows-Testinstaller gebaut, installiert, gestartet und deinstalliert.
 2. Jeder Push auf `main` startet den automatischen Release. Die Quellversion
    ist die Mindestversion; belegte Versionen werden automatisch per Patch erhöht.
    Ein unveröffentlichter Entwurf desselben Commits wird bei Wiederholung verwendet.
@@ -119,7 +117,7 @@ Clerk-Nutzer berechtigt.
    Cargo.lock, ohne zusätzliche Bot-Commits auf `main`. Der Tag referenziert den
    Quellcommit; seine Build-Version steht im Tag und Workflow-Output.
 3. Der Workflow prüft zuerst die private Repository-Sichtbarkeit, Versionen,
-   Convex-/Clerk-Konfiguration, Updater-Key und, falls gesetzt, die
+   Convex-/Appwrite-Konfiguration, Updater-Key und, falls gesetzt, die
    Vollständigkeit der macOS-Signier- und Notarisierungs-Secrets. Danach folgen Typprüfung und die vollständige Testsuite.
 4. Der Workflow erstellt `v<VERSION>` am exakt geprüften Commit und einen
    Release-Entwurf. Tags anderer Commits und bereits veröffentlichte Versionen werden niemals
@@ -128,7 +126,9 @@ Clerk-Nutzer berechtigt.
    Commit wiederholen; dafür in Actions „Re-run all jobs“ verwenden.
 5. macOS ARM/Intel, Linux x64 und Windows x64 werden gebaut; native Tests laufen
    auf den ausführbaren Runner-Zielen (Intel-macOS wird auf ARM nur gebaut).
-   Uploads laufen nacheinander, damit `latest.json` keine Plattform verliert.
+   Der Windows-Releaseinstaller wird vor der Veröffentlichung installiert,
+   gestartet und deinstalliert. Uploads laufen nacheinander, damit `latest.json`
+   keine Plattform verliert.
 6. Der Verify-Job kontrolliert alle vier Plattformen, nichtleere Artefakte,
    `.sig`-Dateien, deren Übereinstimmung mit den Manifest-Signaturen und die
    Manifest-Version. Zusätzlich werden alle vier Update-Pakete mit dem öffentlichen
@@ -187,10 +187,9 @@ Referenzen: [Tauri Updater](https://v2.tauri.app/plugin/updater/),
 
 ## Domainfreie Desktop-Anmeldung
 
-Clerk erfordert auch ohne Website eine eigene Domain für seine Produktionsinstanz.
-Die vorhandene `pk_test_`-Konfiguration eignet sich nur für interne Tests. Unter der
-Vorgabe, niemals eine eigene Domain zu verwenden, ist die Anmeldung vor einem
-Produktivrelease auf einen geeigneten Anbieter umzustellen.
+Neue Builds verwenden Appwrite Cloud mit E-Mail-Codes. Die Anmeldung benötigt
+keine eigene Domain und keine Website. Details und Tarifgrenzen stehen in
+[authentication.md](authentication.md).
 
 Die Release-Signatur bestätigt die Herkunft der Update-Pakete; sie ersetzt keinen
 erfolgreichen Anmelde-, Installations- oder Update-Laufzeittest.
