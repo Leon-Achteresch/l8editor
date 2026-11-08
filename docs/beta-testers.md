@@ -28,8 +28,10 @@ geschützt“ auf „Weitere Informationen“ → „Trotzdem ausführen“ klic
 
 ## Anmelden
 
-Mit der Firmen-E-Mail-Adresse anmelden oder registrieren. Andere Konten sehen
-„Kein Zugang zur Beta“; dann abmelden und mit der Firmenadresse erneut anmelden.
+Firmen-E-Mail-Adresse eingeben und den sechsstelligen Code aus der E-Mail
+bestätigen. Die Vergleichswörter müssen mit der Anzeige in der App übereinstimmen.
+Ein neues Konto wird automatisch erstellt. Andere Konten erhalten keinen
+Beta-Zugang; dann abmelden und mit der freigegebenen Adresse erneut anmelden.
 
 ## Feedback
 

@@ -1,3 +1,4 @@
+mod auth;
 mod desktop;
 mod canva;
 mod l8engine;
@@ -28,6 +29,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             use tauri::Manager;
+            app.manage(auth::NativeAuth::default());
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(preview::PreviewJobs::default());
             app.manage(preview_store::PreviewStores::default());
@@ -43,6 +45,12 @@ pub fn run() {
             greet,
             canva::canva_save_export,
             canva::canva_open_authorization,
+            auth::native_auth_restore,
+            auth::native_auth_sign_in,
+            auth::native_auth_token,
+            auth::native_auth_reload,
+            auth::native_auth_request_code,
+            auth::native_auth_sign_out,
             l8engine::l8engine_call,
             l8engine::l8engine_cancel_tracking,
             l8engine::l8engine_editor_update,

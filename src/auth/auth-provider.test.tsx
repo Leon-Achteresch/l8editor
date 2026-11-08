@@ -8,11 +8,8 @@ vi.mock("@/convex/lib/client", () => ({ get convexClient() { return state.client
 vi.mock("convex/react", () => ({
   ConvexProvider: ({ children }: AuthProviderProps) => <div data-testid="backend-provider">{children}</div>,
 }));
-vi.mock("@clerk/react", () => ({
-  ClerkProvider: () => { throw new Error("Login must remain disabled"); },
-  useAuth: vi.fn(),
-}));
-vi.mock("convex/react-clerk", () => ({ ConvexProviderWithClerk: vi.fn() }));
+vi.mock("./native-session-provider", () => ({ NativeSessionProvider: () => { throw new Error("Login must remain disabled"); } }));
+vi.mock("./native-backend", () => ({ NativeBackend: vi.fn() }));
 vi.mock("@/convex/backend-heartbeat", () => ({ BackendHeartbeat: () => null }));
 vi.mock("./auth-gate", () => ({ AuthGate: () => { throw new Error("Login gate must be bypassed"); } }));
 

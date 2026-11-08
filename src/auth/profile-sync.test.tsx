@@ -7,9 +7,9 @@ import { ProfileSync } from "./profile-sync";
 const mocks = vi.hoisted(() => ({
   sync: vi.fn(),
   signOut: vi.fn(),
-  user: { id: "alice", fullName: "Alice", primaryEmailAddress: { emailAddress: "alice@example.com" }, imageUrl: "https://img.clerk.com/alice.png" },
+  user: { id: "alice", name: "Alice", email: "alice@example.com", imageUrl: "https://img.clerk.com/alice.png" },
 }));
-vi.mock("@clerk/react", () => ({ useUser: () => ({ user: mocks.user }), useAuth: () => ({ signOut: mocks.signOut }) }));
+vi.mock("./hooks/use-auth-session", () => ({ useAuthSession: () => ({ user: mocks.user, signOut: mocks.signOut }) }));
 vi.mock("convex/react", () => ({ useMutation: () => mocks.sync }));
 afterEach(() => { cleanup(); mocks.sync.mockReset(); mocks.user.imageUrl = "https://img.clerk.com/alice.png"; });
 

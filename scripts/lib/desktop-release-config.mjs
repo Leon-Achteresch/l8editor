@@ -16,8 +16,9 @@ export function desktopReleaseConfig(env, versions) {
   if (env.VITE_CONVEX_SITE_URL && new URL(env.VITE_CONVEX_SITE_URL).href !== site.href) {
     throw new Error("Convex Cloud and HTTP action URLs must belong to the same deployment.");
   }
-  if (!/^pk_(test|live)_[A-Za-z0-9+/=-]+$/.test(env.VITE_CLERK_PUBLISHABLE_KEY ?? "")) {
-    throw new Error("Configure VITE_CLERK_PUBLISHABLE_KEY for the desktop release.");
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,35}$/.test(env.VITE_APPWRITE_PROJECT_ID ?? "")
+    || !/^https:\/\/(?:[a-z0-9-]+\.)?cloud\.appwrite\.io\/v1$/.test(env.VITE_APPWRITE_ENDPOINT ?? "")) {
+    throw new Error("Configure VITE_APPWRITE_PROJECT_ID and VITE_APPWRITE_ENDPOINT for the desktop release.");
   }
   const publicKey = env.TAURI_UPDATER_PUBLIC_KEY?.trim();
   const decodedKey = Buffer.from(publicKey ?? "", "base64").toString("utf8");

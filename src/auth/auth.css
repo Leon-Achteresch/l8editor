@@ -3,28 +3,14 @@
 .auth-brand img { display: block; width: 30px; height: 30px; }
 .auth-entry { display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; }
 .auth-entry-content { width: 100%; max-width: 384px; padding: var(--l8-space-8); border-radius: var(--l8-radius-lg); background: var(--l8-plate); }
-.auth-shell .studio-clerk-logo { display: none; }
-.auth-shell .studio-clerk-header { text-align: left; gap: var(--l8-space-2); }
 .auth-shell :focus-visible { outline: 3px solid var(--l8-accent); outline-offset: 4px; }
-.auth-shell .studio-clerk-root { width: 100%; max-width: 320px; }
-.auth-shell .studio-clerk-box { width: 100%; box-shadow: none; border: 0; background: transparent; overflow: visible; }
-.auth-shell .studio-clerk-card { padding: 0; background: transparent; box-shadow: none; border: 0; gap: var(--l8-space-6); }
-.auth-shell .studio-clerk-title { color: var(--l8-ink); font-size: var(--l8-type-2xl); line-height: 1.25; font-weight: var(--l8-weight-strong); text-wrap: balance; }
-.auth-shell .studio-clerk-subtitle { color: var(--l8-ink-2); margin-top: 0; font-size: 13px; line-height: 1.6; }
-.auth-shell .studio-clerk-social { min-height: 42px; color: var(--l8-ink); background: var(--l8-key); border: 1px solid var(--l8-line-input); border-radius: var(--l8-radius-sm); box-shadow: var(--l8-shadow-key); font-weight: 500; }
-.auth-shell .studio-clerk-social:hover { background: var(--l8-key-hover); }
-.auth-shell .studio-clerk-input { min-height: 42px; border: 1px solid var(--l8-line-input); border-radius: var(--l8-radius-sm); color: var(--l8-ink); background: var(--l8-key); box-shadow: none; }
-.auth-shell .studio-clerk-card .studio-clerk-submit { min-height: 42px; color: var(--l8-primary-ink); background: var(--l8-primary); border-radius: var(--l8-radius-sm); background-image: none; box-shadow: none; text-transform: none; font-size: 13px; font-weight: 500; }
-.auth-shell .studio-clerk-card .studio-clerk-submit:hover { background: var(--l8-primary-hover); }
-.auth-shell .studio-clerk-footer { margin-top: 24px; color: var(--l8-ink-3); background: transparent; border-top: 1px solid var(--l8-line); border-radius: 0; }
-.auth-shell .studio-clerk-link { color: var(--l8-accent); font-weight: 500; }
 .auth-state { max-width: 360px; color: var(--l8-ink-2); font-size: 13px; line-height: 1.8; }
 .auth-state h2 { color: var(--l8-ink); font-size: var(--l8-type-xl); font-weight: var(--l8-weight-strong); line-height: 1.3; margin-bottom: var(--l8-space-4); text-wrap: balance; }
 .auth-state button { margin-top: 20px; }
 @media (max-width: 480px) {
   .auth-entry-content { padding: var(--l8-space-6); }
-  .auth-shell .studio-clerk-input { font-size: 16px; }
+  .native-sign-in input { font-size: 16px; }
 }
-@media (pointer: coarse) {
-  .auth-shell .studio-clerk-input, .auth-shell .studio-clerk-social, .auth-shell .studio-clerk-card .studio-clerk-submit { min-height: 44px; }
-}
+.native-sign-in form { display: grid; gap: var(--l8-space-3); }
+.native-sign-in label { color: var(--l8-ink-2); font-size: var(--l8-type-sm); }
+.native-sign-in form button { width: 100%; margin-top: var(--l8-space-4); }

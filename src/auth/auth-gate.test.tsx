@@ -1,3 +1,4 @@
+import { useWorkspaceSync } from "@/convex/sync/hooks/use-workspace-sync";
 vi.mock("@/convex/sync/hooks/use-workspace-sync", () => ({ useWorkspaceSync: vi.fn() }));
 import type { AuthProviderProps } from "./types/auth-provider";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -7,14 +8,14 @@ import { Input } from "@/components/ui/input";
 import { AuthGate } from "./auth-gate";
 
 vi.mock("./profile-sync", () => ({ ProfileSync: ({ children }: AuthProviderProps) => children }));
-vi.mock("./ClerkAccountMenu", () => ({ ClerkAccountMenu: () => "Account menu" }));
+vi.mock("./native-account-menu", () => ({ NativeAccountMenu: () => "Account menu" }));
+vi.mock("./native-sign-in", () => ({ NativeSignIn: () => "Sign in form" }));
 
-const initialState = { loaded: true, signedIn: false, userId: null as string | null, loading: false, authenticated: false, refreshing: false };
-const state = vi.hoisted(() => ({ loaded: true, signedIn: false, userId: null as string | null, loading: false, authenticated: false, refreshing: false }));
+const initialState = { loaded: true, emailVerified: true, signedIn: false, userId: null as string | null, loading: false, authenticated: false, refreshing: false };
+const state = vi.hoisted(() => ({ loaded: true, emailVerified: true, signedIn: false, userId: null as string | null, loading: false, authenticated: false, refreshing: false }));
 const signOut = vi.hoisted(() => vi.fn());
-vi.mock("@clerk/react", () => ({
-  useAuth: () => ({ isLoaded: state.loaded, isSignedIn: state.signedIn, userId: state.userId, signOut }),
-  SignIn: () => "Sign in form",
+vi.mock("./hooks/use-auth-session", () => ({
+  useAuthSession: () => ({ isLoaded: state.loaded, user: state.signedIn ? { id: state.userId, subject: `appwrite:project:${state.userId}`, emailVerified: state.emailVerified } : null, signOut }),
 }));
 vi.mock("convex/react", () => ({ useConvexAuth: () => ({ isLoading: state.loading, isAuthenticated: state.authenticated, isRefreshing: state.refreshing }) }));
 afterEach(() => { cleanup(); signOut.mockReset(); Object.assign(state, initialState); });
@@ -82,7 +83,7 @@ describe("editor authentication", () => {
     expect(screen.getByText("Account menu")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Abmelden" })).toBeNull();
   });
-  it("removes the editor immediately when Clerk signs out", () => {
+  it("removes the editor immediately when the native session signs out", () => {
     const { rerender } = renderAuthenticatedEditor();
     Object.assign(state, { signedIn: false, userId: null, authenticated: false });
     rerender(editor());
@@ -145,4 +146,16 @@ it("opens cached local work offline only for a previously verified signed-in acc
   render(<AuthGate>Cached editor</AuthGate>);
   expect(screen.getByText("Cached editor")).toBeTruthy();
   vi.restoreAllMocks();
+});
+it("keeps an unverified local profile out of the editor", () => {
+  Object.assign(state, { signedIn: true, userId: "alice", emailVerified: false, authenticated: false });
+  render(<AuthGate>Editor content</AuthGate>);
+  expect(screen.getByText("Sign in form")).toBeTruthy();
+  expect(screen.queryByText("Editor content")).toBeNull();
+});
+
+it("uses the JWT subject for cloud writes while retaining the native user ID for session isolation", () => {
+  Object.assign(state, { signedIn: true, userId: "alice", authenticated: true });
+  render(<AuthGate>Editor content</AuthGate>);
+  expect(useWorkspaceSync).toHaveBeenLastCalledWith("appwrite:project:alice");
 });

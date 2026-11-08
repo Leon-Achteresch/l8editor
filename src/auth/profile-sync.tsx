@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/react";
+import { useAuthSession } from "./hooks/use-auth-session";
 import { Button } from "@/components/ui/button";
 import "./profile-sync.css";
 import { AuthShell } from "./auth-shell";
@@ -8,7 +8,7 @@ import type { AuthProviderProps } from "./types/auth-provider";
 
 export function ProfileSync({ children }: AuthProviderProps) {
   const { ready, error, denied, retry } = useProfileSync();
-  const { signOut } = useAuth();
+  const { signOut } = useAuthSession();
   if (denied) {
     return <AuthShell><section className="auth-state" role="alert" aria-label="Kein Beta-Zugang">
       <h2>Kein Zugang zur Beta</h2>

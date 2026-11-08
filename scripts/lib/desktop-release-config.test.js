@@ -4,7 +4,8 @@ import { desktopReleaseConfig } from "./desktop-release-config.mjs";
 
 const env = {
   VITE_CONVEX_URL: "https://editor-123.convex.cloud",
-  VITE_CLERK_PUBLISHABLE_KEY: "pk_test_valid123",
+  VITE_APPWRITE_PROJECT_ID: "6af0afaf001d4863642d",
+  VITE_APPWRITE_ENDPOINT: "https://fra.cloud.appwrite.io/v1",
   TAURI_UPDATER_PUBLIC_KEY: Buffer.from(`untrusted comment: minisign public key\n${"A".repeat(56)}\n`).toString("base64"),
   TAURI_SIGNING_PRIVATE_KEY: "private-signing-key",
 };
@@ -23,7 +24,7 @@ describe("desktop release configuration", () => {
   });
   it("rejects unsigned builds, missing auth and local or mismatched deployments", () => {
     for (const invalid of [
-      { VITE_CONVEX_URL: undefined }, { TAURI_SIGNING_PRIVATE_KEY: undefined }, { TAURI_UPDATER_PUBLIC_KEY: "invalid" }, { VITE_CLERK_PUBLISHABLE_KEY: "" },
+      { VITE_CONVEX_URL: undefined }, { TAURI_SIGNING_PRIVATE_KEY: undefined }, { TAURI_UPDATER_PUBLIC_KEY: "invalid" }, { VITE_APPWRITE_PROJECT_ID: "" }, { VITE_APPWRITE_ENDPOINT: "" },
       { VITE_CONVEX_URL: "http://127.0.0.1:3210" }, { VITE_CONVEX_URL: "https://example.com" },
       { VITE_CONVEX_SITE_URL: "https://another.convex.site" },
     ]) expect(() => desktopReleaseConfig({ ...env, ...invalid }, versions)).toThrow();
