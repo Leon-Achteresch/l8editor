@@ -352,3 +352,15 @@ it("keeps a field and its project intact when New Project is cancelled", async (
   expect(props.execute).toHaveBeenCalledExactlyOnceWith("file.newProject", {});
   expect(field.value).toBe("Entwurf"); field.remove();
 });
+
+it("leaves native quit accelerators to the native unsaved-project guard", () => {
+  const props = options();
+  props.commands.push({ id: "app.quit", label: "Quit", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "app.quit", command: "app.quit", label: "Quit", scope: "Application", keys: ["Cmd+Q"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const event = new KeyboardEvent("keydown", { key: "q", ctrlKey: true, cancelable: true, bubbles: true });
+  document.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+  expect(props.execute).not.toHaveBeenCalled();
+  expect(props.onRequest).not.toHaveBeenCalled();
+});

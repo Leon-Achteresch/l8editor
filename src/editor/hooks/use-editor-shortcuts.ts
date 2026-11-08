@@ -49,6 +49,8 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
     const groups = new Map<string, ShortcutChord>();
     const backspaceAssigned = bindings.some((binding) => binding.keys.some((key) => /^Backspace$/i.test(key)));
     for (const binding of bindings) {
+      // The native menu owns quit and its unsaved-project guard.
+      if (isTauri() && binding.command === "app.quit") continue;
       if (!commandIndex.get(binding.command)?.enabled) continue;
       const bindingKeys = binding.command === "edit.clear" && binding.keys.includes("Delete") && !backspaceAssigned
         ? [...binding.keys, "Backspace"] : binding.keys;
