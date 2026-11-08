@@ -1,26 +1,3 @@
-.timeline-edit-tools {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  min-height: 40px;
-  gap: 16px;
-  padding: 5px 10px;
-  border-bottom: 1px solid var(--l8-border);
-  background: var(--l8-panel);
-}
-.timeline-tool-switch { display: flex; align-items: center; gap: 3px; }
-.timeline-tool-switch > button { position: relative; isolation: isolate; }
-.timeline-tool-indicator { position: absolute; inset: auto 9px -2px; height: 2px; background: currentColor; pointer-events: none; }
-.timeline-edit-tools kbd {
-  font-family: var(--l8-font-sans);
-  font-size: 10px;
-  font-weight: 400;
-  color: var(--l8-ink-3);
-}
-.timeline-tool-switch kbd { margin-left: 5px; }
-.timeline-tool-hint { display: flex; align-items: center; gap: 6px; color: var(--l8-ink-3); font-size: 11px; }
-.timeline-tool-hint kbd { border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); padding: 0 4px; }
-.timeline-cut-error { margin-left: auto; color: var(--l8-danger); font-size: 11px; }
 [data-cut-mode=true] .layer-duration-bar,
 [data-cut-mode=true] .timeline-track-clip {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='27' viewBox='0 0 9 27'%3E%3Cpath d='M4 1V26' stroke='white' stroke-width='3'/%3E%3Cpath d='M4 1V26' stroke='%2318181b' stroke-width='1'/%3E%3C/svg%3E") 4 13, text;
@@ -53,8 +30,3 @@
   white-space: nowrap;
 }
 .timeline-cut-time[data-align=end] { left: auto; right: -1px; }
-@media (max-width: 640px) {
-  .timeline-edit-tools { gap: 8px; flex-wrap: wrap; }
-  .timeline-tool-hint { display: none; }
-  .timeline-cut-error { flex-basis: 100%; margin-left: 0; }
-}

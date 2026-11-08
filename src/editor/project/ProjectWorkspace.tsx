@@ -1,3 +1,4 @@
+import { CanvaImport } from "@/features/canva/CanvaImport";
 import { useProjectSearch } from "./hooks/use-project-search";
 import { Input } from "@/components/ui/input";
 import { useRef, useState } from "react";
@@ -35,6 +36,6 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
         {search && !rows.length && <p className="reference-project-empty">Keine Treffer.</p>}
         {!project?.items.length && <p className="reference-project-empty">Keine Projektelemente.</p>}
     </div>
-    <footer className="project-workspace-footer"><span>{project?.items.length ?? 0} Elemente</span><Button size="sm" variant="ghost" disabled={busy} onClick={() => { void execute("file.import"); }}>Importieren …</Button></footer>
+    <footer className="project-workspace-footer"><CanvaImport execute={execute} busy={busy} /><span>{project?.items.length ?? 0} Elemente</span><Button size="sm" variant="ghost" disabled={busy} onClick={() => { void execute("file.import"); }}>Importieren …</Button></footer>
   </aside>;
 }

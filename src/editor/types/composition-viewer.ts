@@ -3,6 +3,7 @@ import type { ExecuteCommand } from "./properties";
 import type { ViewerLayer } from "../viewer/types/scene";
 import type { PlaybackSurface } from "../playback/types/preview";
 import type { EditorFrame } from "./frame";
+import type { TimelineCutController } from "../timeline/types/cut-tool";
 
 export interface CompositionViewerProps {
   comp: Snapshot["comp"];
@@ -15,4 +16,5 @@ export interface CompositionViewerProps {
   time?: number;
   execute?: ExecuteCommand;
   playback?: PlaybackSurface;
+  cutTool?: TimelineCutController;
 }

@@ -13,7 +13,7 @@ it("places tools in the app header and removes them when the canvas unmounts", a
   trigger.focus();
   await userEvent.keyboard("{Enter}");
   const items = screen.getAllByRole("menuitemradio");
-  expect(items).toHaveLength(6);
+  expect(items).toHaveLength(7);
   expect(screen.getByRole("menuitemradio", { name: /^Text/ }).getAttribute("aria-checked")).toBe("true");
   await userEvent.keyboard("{Home}{ArrowDown}{Enter}");
   expect(onTool).toHaveBeenCalledWith("hand");
@@ -24,7 +24,7 @@ it("places tools in the app header and removes them when the canvas unmounts", a
 it("keeps unavailable tools discoverable without allowing selection", async () => {
   render(<CanvasToolMenu />);
   await userEvent.click(screen.getByRole("button", { name: "Werkzeuge" }));
-  expect(screen.getAllByRole("menuitemradio")).toHaveLength(6);
+  expect(screen.getAllByRole("menuitemradio")).toHaveLength(7);
   expect(screen.getAllByRole("menuitemradio").every((item) => item.getAttribute("aria-disabled") === "true")).toBe(true);
 });
 
@@ -54,4 +54,19 @@ it("restores canvas focus without applying the old choice again", async () => {
   await waitFor(() => expect(onToolFocus).toHaveBeenCalledOnce());
   view.rerender(<CanvasToolMenu tool="select" onTool={onTool} onToolFocus={onToolFocus} canTrack />);
   expect(onTool).toHaveBeenCalledTimes(1);
+});
+
+it("offers the timeline cut tool in the same menu and marks it active", async () => {
+  const onCut = vi.fn();
+  render(<CanvasToolMenu tool="select" onTool={vi.fn()} canCut onCut={onCut} />);
+  await userEvent.click(screen.getByRole("button", { name: "Werkzeuge" }));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "Schneiden" }));
+  expect(onCut).toHaveBeenCalledOnce();
+});
+
+it("shows cut mode as the active tool", async () => {
+  render(<CanvasToolMenu tool="select" onTool={vi.fn()} canCut cutMode onCut={vi.fn()} />);
+  await userEvent.click(screen.getByRole("button", { name: "Werkzeuge" }));
+  expect(screen.getByRole("menuitemradio", { name: "Schneiden" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("menuitemradio", { name: /^Auswählen/ }).getAttribute("aria-checked")).toBe("false");
 });

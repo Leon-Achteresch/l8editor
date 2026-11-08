@@ -1,19 +1,25 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { TimelineWorkspace } from "./TimelineWorkspace";
+import { useTimelineCutTool } from "./hooks/use-timeline-cut-tool";
+import { activateTimelineTool } from "./lib/timeline-tool-event";
 import type { TimelineWorkspaceProps } from "./types/workspace";
 
-it("switches tools and applies a split snapshot in place without resetting the cut mode or timeline", async () => {
-  const props: TimelineWorkspaceProps = {
+function Workspace(props: Omit<TimelineWorkspaceProps, "cutTool">) {
+  return <TimelineWorkspace {...props} cutTool={useTimelineCutTool(props)} />;
+}
+
+it("keeps cut mode and the timeline in place while a split snapshot applies", async () => {
+  const props: Omit<TimelineWorkspaceProps, "cutTool"> = {
     view: "layers", onViewChange: vi.fn(), busy: false, time: 1, selectedLayers: [], execute: vi.fn().mockResolvedValue(true),
     comp: { id: 1, name: "Main", width: 640, height: 360, duration: 5, frameRate: 30, layers: [
       { id: 7, name: "Clip", type: "Text", in: 0, out: 5, start: 0, stretch: 100 },
     ] },
   };
   const client = new QueryClient();
-  const { rerender } = render(<QueryClientProvider client={client}><TimelineWorkspace {...props} /></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Schneiden" }));
+  const { rerender } = render(<QueryClientProvider client={client}><Workspace {...props} /></QueryClientProvider>);
+  act(() => { activateTimelineTool("editor.cutTool"); });
   const bar = screen.getByRole("button", { name: "Clip schneiden" });
   const cell = bar.closest(".layer-time-cell");
   if (!cell) throw new Error("Missing timeline cell");
@@ -23,12 +29,12 @@ it("switches tools and applies a split snapshot in place without resetting the c
   if (!props.comp) throw new Error("Missing comp");
   const original = props.comp.layers[0];
   if (!original) throw new Error("Missing clip");
-  rerender(<QueryClientProvider client={client}><TimelineWorkspace {...props} comp={{ ...props.comp, layers: [
+  rerender(<QueryClientProvider client={client}><Workspace {...props} comp={{ ...props.comp, layers: [
     { ...original, out: 2 }, { ...original, id: 8, name: "Clip 2", in: 2 },
   ] }} /></QueryClientProvider>);
   expect(screen.getByRole("button", { name: "Clip schneiden" })).toBe(bar);
   expect(screen.getByRole("button", { name: "Clip 2 schneiden" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Schneiden" }).getAttribute("aria-pressed")).toBe("true");
-  fireEvent.click(screen.getByRole("button", { name: "Auswahl" }));
+  expect(screen.getByRole("button", { name: "Clip 2 schneiden" })).toBeTruthy();
+  act(() => { activateTimelineTool("editor.selectTool"); });
   expect(screen.getByRole("button", { name: "Clip verschieben" })).toBe(bar);
 });

@@ -61,3 +61,15 @@ it("offers an honest empty state without editable defaults", () => {
   expect(screen.queryByRole("spinbutton")).toBeNull();
   expect(screen.getByText(/Öffne eine Komposition/)).toBeTruthy();
 });
+
+it("updates saved settings without replacing the focused field", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const { rerender } = render(<CompositionSettingsPanel comp={comp} busy={false} execute={execute} />);
+  const name = screen.getByRole("textbox", { name: "Kompositionsname" });
+  await user.click(name);
+  rerender(<CompositionSettingsPanel comp={{ ...comp, name: "Renamed" }} busy={false} execute={execute} />);
+  expect(screen.getByRole("textbox", { name: "Kompositionsname" })).toBe(name);
+  expect(name).toHaveProperty("value", "Renamed");
+  expect(document.activeElement).toBe(name);
+});

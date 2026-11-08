@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { MotionDisclosure } from "./MotionDisclosure";
@@ -5,7 +6,7 @@ import { MotionProvider } from "@/providers/motion-provider";
 
 it("keeps drafts while collapsing and makes collapsed content inaccessible", () => {
   render(<MotionProvider><MotionDisclosure title="Transform" defaultOpen>
-    <label>Position<input defaultValue="100" /></label>
+    <label>Position<Input defaultValue="100" /></label>
   </MotionDisclosure></MotionProvider>);
   const trigger = screen.getByRole("button", { name: "Transform" });
   fireEvent.change(screen.getByRole("textbox", { name: "Position" }), { target: { value: "320" } });

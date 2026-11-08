@@ -1,4 +1,5 @@
 mod desktop;
+mod canva;
 mod l8engine;
 mod viewer;
 mod preview;
@@ -40,6 +41,8 @@ pub fn run() {
         .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
             greet,
+            canva::canva_save_export,
+            canva::canva_open_authorization,
             l8engine::l8engine_call,
             l8engine::l8engine_cancel_tracking,
             l8engine::l8engine_editor_update,

@@ -1,0 +1,6 @@
+.canva-dialog { width: min(720px, calc(100vw - 32px)); max-width: 720px; max-height: calc(100dvh - 48px); overflow-y: auto; }
+.canva-browser { display: grid; gap: 16px; min-width: 0; }
+.canva-designs { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.canva-designs li { display: flex; align-items: center; gap: 12px; padding: 8px; border-bottom: 1px solid var(--border); }
+.canva-designs img { width: 64px; height: 48px; object-fit: contain; }
+.canva-designs li > span { flex: 1; overflow-wrap: anywhere; min-width: 0; }

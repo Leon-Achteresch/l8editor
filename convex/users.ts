@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { requireMember } from "./lib/member_access";
 import { profileSchema } from "./lib/profile";
 
 export const sync = mutation({
@@ -10,8 +11,7 @@ export const sync = mutation({
   },
   returns: v.id("users"),
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("Sign in required");
+    const identity = await requireMember(ctx);
     const profile = profileSchema.safeParse(args);
     if (!profile.success) throw new ConvexError("Invalid profile details");
     const existing = await ctx.db.query("users")
@@ -36,8 +36,7 @@ export const sync = mutation({
 export const current = query({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError("Sign in required");
+    const identity = await requireMember(ctx);
     return ctx.db.query("users")
       .withIndex("by_token_identifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier))
       .unique();

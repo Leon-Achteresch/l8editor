@@ -59,11 +59,20 @@ anpassen; keine ungefragten umfassenden Refactorings.
 
 ## Design und UI-Texte
 
+- Jede Funktion genau einmal in der Oberfläche anbieten. Werkzeuge, Zeitanzeigen,
+  Namen und Zähler nicht in mehreren Leisten wiederholen; vor neuen Controls
+  prüfen, ob es sie schon gibt. Panels folgen derselben Struktur: höchstens eine
+  Kopfleiste und eine Fußleiste, gleich hoch und gleich aufgebaut.
+
 - Alle Buttons über `src/components/ui/button.tsx` rendern; reine Icon-Aktionen
   über `src/components/interaction/IconButton.tsx`. Keine direkten `<button>`,
   Motion-Buttons oder parallelen Button-Basiskomponenten außerhalb von `ui/button`.
   Aussehen und Zustände über dessen `variant`-/`size`-Props steuern; keine globale
   zweite Button-Definition oder lokalen Ersatz für deren Standarddarstellung.
+
+- Alle eigenen Input-Felder über `src/components/ui/input.tsx` rendern.
+  Keine direkten `<input>`- oder Motion-Input-Implementierungen außerhalb dieser
+  Komponente. Auch spezialisierte Felder und Wrapper verwenden `Input`.
 
 - Niemals NativeSelect, native `<select>`-Felder oder Wrapper darum verwenden.
   Bestehende Vorkommen immer ersetzen. Für Auswahllisten die gemeinsame
