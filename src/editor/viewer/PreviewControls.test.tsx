@@ -1,4 +1,3 @@
-import { createRef } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,7 +14,6 @@ it("keeps navigation on the preview and opens its settings on demand", async () 
   vi.mocked(engineCall).mockResolvedValue({ loop: true, resolution: "auto", range: "workArea", playFrom: "currentTime", plan: { start: 0, first: 0, end: 149, fps: 30, step: 1 } });
   render(<QueryClientProvider client={new QueryClient()}><PreviewControls
     comp={{ id: 7, name: "Intro", width: 1920, height: 1080, frameRate: 30, duration: 5, layers: [] }} time={0} busy={false} playing={false}
-    surface={{ active: false, preparing: false, progress: 0, canvasRef: createRef<HTMLCanvasElement>() }}
     clock={{ subscribe: () => () => {}, getTime: () => null, update: () => {} }} execute={execute} onPlayback={onPlayback} />
   </QueryClientProvider>);
   expect(screen.queryByRole("combobox", { name: "Vorschaubereich" })).toBeNull();
@@ -34,4 +32,13 @@ it("keeps navigation on the preview and opens its settings on demand", async () 
   expect(execute).toHaveBeenCalledWith("playback.settings.set", { shortcut: "spacebar", resolution: "half" });
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Vorschauoptionen" })).toBeNull());
+});
+
+it("leaves the preparation progress to the stage overlay", () => {
+  render(<QueryClientProvider client={new QueryClient()}><PreviewControls
+    comp={{ id: 7, name: "Intro", width: 1920, height: 1080, frameRate: 30, duration: 5, layers: [] }} time={0} busy playing={false}
+    clock={{ subscribe: () => () => {}, getTime: () => null, update: () => {} }} execute={vi.fn()} onPlayback={vi.fn()} />
+  </QueryClientProvider>);
+  expect(screen.getByRole("status", { name: "Aktuelle Zeit" })).toBeTruthy();
+  expect(screen.queryByText(/40 %/)).toBeNull();
 });

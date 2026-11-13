@@ -37,6 +37,14 @@ for (const [theme, rules] of Object.entries(themes)) {
     ])("keeps %s legible on %s", (foreground, background) => {
       expect(contrastRatio(color(foreground), color(background))).toBeGreaterThanOrEqual(4.5);
     });
+    it.each(["plate", "ground"])("keeps status text legible directly on %s", (background) => {
+      for (const foreground of ["success", "warning", "danger"]) {
+        expect(contrastRatio(color(foreground), color(background))).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+    it("keeps placeholder text legible inside fields", () => {
+      expect(contrastRatio(color("ink-3"), color("field"))).toBeGreaterThanOrEqual(4.5);
+    });
     it.each(["plate", "well"])("distinguishes focused input boundaries on %s", (background) => {
       expect(contrastRatio(color("focus"), color(background))).toBeGreaterThanOrEqual(3);
     });

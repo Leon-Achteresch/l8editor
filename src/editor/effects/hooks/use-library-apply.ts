@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useRef, useState } from "react";
 import { hasTransformAnimation } from "../lib/has-transform-animation";
 import type { LibraryApplyContext, LibraryEntry, LibraryFeedback, LibraryTarget } from "../types/effect-library";
@@ -29,7 +30,7 @@ export function useLibraryApply({ context, tree, onApplied }: LibraryApplyContex
         setFeedback({ target, message: `${entry.name} hinzugefügt. Rückgängig mit ⌘ / Ctrl + Z.`, error: null });
       } else setFeedback({ target, message: null, error: `${entry.name} konnte nicht angewendet werden.` });
     } catch (cause) {
-      setFeedback({ target, message: null, error: cause instanceof Error ? cause.message : "Anwenden fehlgeschlagen." });
+      setFeedback({ target, message: null, error: errorMessage(cause, "Anwenden fehlgeschlagen.") });
     } finally {
       locked.current = false;
       setPending(false);

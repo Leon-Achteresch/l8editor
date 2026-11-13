@@ -42,3 +42,16 @@ it("opens the existing command palette with Ctrl+Shift+P and navigates with the 
   await user.keyboard("{ArrowDown}{Enter}");
   expect(document.activeElement).toBe(screen.getByRole("region", { name: "Projektinhalt" }));
 });
+
+it("keeps the workspace usable when the chat panel fails to render", async () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const user = userEvent.setup();
+  try {
+    render(<AppShell><section aria-label="Projektinhalt">Medien</section></AppShell>);
+    await user.click(screen.getByRole("button", { name: "KI-Chat" }));
+    expect(screen.getByRole("alert", { name: "KI-Chat" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Projektinhalt" }).textContent).toBe("Medien");
+    await user.click(screen.getByRole("button", { name: "KI-Chat" }));
+    expect(screen.queryByRole("alert", { name: "KI-Chat" })).toBeNull();
+  } finally { consoleError.mockRestore(); }
+});

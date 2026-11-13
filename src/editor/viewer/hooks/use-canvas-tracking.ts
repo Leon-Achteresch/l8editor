@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useEffect, useRef, useState } from "react";
 import { cancelTracking } from "../lib/tracking-cancellation";
 import { hitLayer } from "../lib/geometry";
@@ -54,7 +55,7 @@ export function useCanvasTracking({ comp, layers, selected, time, busy, execute 
       }
       return success && mounted.current && currentContext.current === context;
     } catch (cause) {
-      if (mounted.current && currentContext.current === context) setError(cause instanceof Error ? cause.message : "Bewegung konnte nicht analysiert werden.");
+      if (mounted.current && currentContext.current === context) setError(errorMessage(cause, "Bewegung konnte nicht analysiert werden."));
       return false;
     } finally {
       activeRun.current = null; locked.current = false;

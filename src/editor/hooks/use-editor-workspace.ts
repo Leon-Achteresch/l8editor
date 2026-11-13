@@ -106,6 +106,7 @@ export function useEditorWorkspace() {
           start: selectedLayer.start,
           stretch: selectedLayer.stretch,
           busy: busy || Boolean(selectedLayer.switches?.locked),
+          locked: Boolean(selectedLayer.switches?.locked),
           execute,
         }
       : null;

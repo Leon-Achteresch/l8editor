@@ -70,4 +70,4 @@
   * { scrollbar-width: thin; scrollbar-color: var(--l8-line-strong) transparent; }
 }
 .container { max-width: 720px; margin: 80px auto; padding: 24px; }
-.row, .theme-picker { display: flex; align-items: center; gap: 12px; }
+.row { display: flex; align-items: center; gap: 12px; }

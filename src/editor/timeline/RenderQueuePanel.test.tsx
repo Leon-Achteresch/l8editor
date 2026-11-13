@@ -20,6 +20,7 @@ it("queues a composition at the given destination and renders the queue", async 
   await user.click(screen.getByRole("button", { name: "Zur Renderliste" }));
   expect(execute).toHaveBeenCalledWith("renderQueue.add", { comp: 1, output: "/tmp/intro.mp4" });
   await screen.findByRole("cell", { name: "Intro" });
+  expect(screen.getByRole("textbox", { name: "Render-Ausgabepfad" })).toHaveProperty("value", "");
   await user.click(screen.getByRole("button", { name: "Rendern" }));
   await waitFor(() => expect(execute).toHaveBeenCalledWith("renderQueue.render", { wait: false }));
 });

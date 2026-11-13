@@ -139,7 +139,7 @@ export function ExportDialog(props: ExportDialogProps) {
               aria-expanded={allFormats}
               onClick={() => setAllFormats(!allFormats)}
             >
-              {allFormats ? "Weniger Formate" : "Alle 14 Formate anzeigen"}
+              {allFormats ? "Weniger Formate" : `Alle ${EXPORT_FORMATS.length} Formate anzeigen`}
             </Button>
           </fieldset>
           <MotionDisclosure title="Erweiterte Optionen">

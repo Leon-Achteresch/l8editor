@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useRef, useState } from "react";
 import { parsePropertyDraft, propertyDraft } from "../lib/properties";
 import type { PropertyContext, PropertyValue } from "../types/properties";
@@ -38,7 +39,7 @@ export function usePropertyDraft(property: PropertyValue, context: PropertyConte
       }
       return saved;
     } catch (cause) {
-      if (currentSource.current === contextToken) setError(cause instanceof Error ? cause.message : "Wert konnte nicht übernommen werden.");
+      if (currentSource.current === contextToken) setError(errorMessage(cause, "Wert konnte nicht übernommen werden."));
       return false;
     } finally { saving.current = false; }
   }

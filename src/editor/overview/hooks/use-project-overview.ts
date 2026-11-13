@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { startProject } from "../../lib/start-project";
 import { useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
@@ -30,7 +31,7 @@ export function useProjectOverview(props: ProjectOverviewProps) {
       const success = await (command === "file.newProject" ? startProject(props.execute) : props.execute(command, params));
       if (success && (close || command === "file.open" || command === "file.newProject")) props.onOpenChange(false);
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : "Die Aktion konnte nicht ausgeführt werden.");
+      setActionError(errorMessage(cause, "Die Aktion konnte nicht ausgeführt werden."));
     } finally {
       locked.current = false;
       setPending(false);

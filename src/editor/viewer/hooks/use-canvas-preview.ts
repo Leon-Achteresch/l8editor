@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { renderLivePreview } from "../lib/live-preview-frame";
 import type { EditorPixels } from "../../types/frame";
@@ -40,7 +41,7 @@ export function useCanvasPreview() {
             if (mounted.current && version === generation.current) { setFrame(image); setError(null); }
           } catch (cause) {
             if (mounted.current && version === generation.current) {
-              setError(cause instanceof Error ? cause.message : String(cause));
+              setError(errorMessage(cause, String(cause)));
               pending.current = null;
             }
           }

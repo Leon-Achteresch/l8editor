@@ -60,11 +60,19 @@ it("shows an empty selection state and prevents changes while an operation runs"
   const { rerender } = render(<PropertyPanel tree={null} context={null} />);
   expect(screen.getByText(/Wähle eine Ebene/)).toBeTruthy();
   rerender(<PropertyPanel tree={tree} context={{ ...base, busy: true }} />);
+  expect(screen.queryByText(/Wähle eine Ebene|Werte bei/)).toBeNull();
   const panel = screen.getByRole("region", { name: "Ebeneneigenschaften" });
   for (const field of within(panel).getAllByRole("spinbutton")) expect(field).toHaveProperty("readOnly", true);
   expect(within(panel).getByRole("button", { name: "Opacity übernehmen" })).toHaveProperty("disabled", true);
   expect(within(panel).getByRole("button", { name: "Position Keyframe setzen" })).toHaveProperty("disabled", true);
   expect(within(panel).getByRole("button", { name: "Transform" }).hasAttribute("disabled")).toBe(false);
+});
+
+it("names a locked layer as the reason its fields are read-only", () => {
+  const { rerender } = render(<PropertyPanel tree={tree} context={base} />);
+  expect(screen.queryByText("Ebene gesperrt")).toBeNull();
+  rerender(<PropertyPanel tree={tree} context={{ ...base, busy: true, locked: true }} />);
+  expect(screen.getByRole("status").textContent).toBe("Ebene gesperrt");
 });
 
 it("resets unsaved scalar drafts on a seek without replacing their input or closing keyframe controls", async () => {

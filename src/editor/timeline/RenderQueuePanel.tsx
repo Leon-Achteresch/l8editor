@@ -13,7 +13,7 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0 }: RenderQu
     <form onSubmit={async (event) => {
       event.preventDefault();
       if (disabled || !comp || !path.trim()) return;
-      await run("renderQueue.add", { comp: comp.id, output: path.trim() });
+      if (await run("renderQueue.add", { comp: comp.id, output: path.trim() })) setPath("");
     }}><label>Ausgabe<Input data-studio-control="field" aria-label="Render-Ausgabepfad" value={path} placeholder="/…/film.mp4" onChange={(event) => setPath(event.target.value)} disabled={disabled || !comp} /></label>
       <Button variant="secondary" size="sm" type="submit" disabled={disabled || !comp || !path.trim()}>Zur Renderliste</Button>
       {queue.data?.rendering ? <Button variant="secondary" size="sm" type="button" disabled={busy || pending} onClick={() => { void run("renderQueue.stop", {}); }}>Stoppen</Button>

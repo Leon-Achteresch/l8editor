@@ -16,7 +16,7 @@
   .editor-layout [data-panel] > div { overflow: visible !important; touch-action: auto !important; }
   .editor-layout .editor-layout-separator { display: none; }
   .editor-layout .editor-layout-stage { gap: 6px; height: 420px !important; touch-action: auto !important; }
-  .editor-layout-stage > [data-panel]:first-child { flex: 0 0 240px !important; }
+  .editor-layout-stage > [data-panel]:first-child { flex: 0 0 264px !important; }
   .editor-layout-stage > [data-panel]:last-child { flex: 1 1 0 !important; }
   .editor-layout-stage > [data-panel] > div { overflow: hidden !important; }
   .editor-layout-rows > [data-panel]:last-child { height: 320px !important; }

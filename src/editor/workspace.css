@@ -109,10 +109,10 @@
 .preview-settings-error { padding: 0 12px 8px; }
 
 .property-panel > h2 { padding: 12px 0 2px; }
+.property-panel-locked { margin: 0; padding: 2px 0 var(--l8-space-2); color: var(--l8-warning); }
 .property-panel > h2 > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .property-panel > .muted { padding: 4px 0 10px; }
 .property-panel > .muted:first-child { padding-top: 14px; }
-.property-panel:has(.property-group) > .muted { display: none; }
 .property-group > .motion-disclosure { border-top: 1px solid var(--l8-line); }
 .property-group .property-group > .motion-disclosure { border-top: 0; }
 .property-field { padding-block: 2px; }

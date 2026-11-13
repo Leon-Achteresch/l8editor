@@ -1,4 +1,3 @@
-import { createRef } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -17,7 +16,7 @@ function setup(execute = vi.fn().mockResolvedValue(true)) {
   const onPlayback = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><PreviewPanel comp={comp} time={0} busy={false} playing={false} execute={execute} onPlayback={onPlayback}
-    surface={{ canvasRef: createRef<HTMLCanvasElement>(), active: false, preparing: false, progress: 0 }} /></QueryClientProvider>);
+    /></QueryClientProvider>);
   return { user: userEvent.setup(), execute, onPlayback };
 }
 
@@ -54,7 +53,7 @@ it("supports the largest saved custom factor and allows choosing full size", asy
   const execute = vi.fn().mockResolvedValue(true);
   vi.mocked(engineCall).mockResolvedValue({ ...settings, resolution: "custom", customResolution: 40 });
   const user = userEvent.setup();
-  render(<QueryClientProvider client={new QueryClient()}><PreviewPanel comp={comp} time={0} busy={false} playing={false} execute={execute} onPlayback={vi.fn()} surface={{ canvasRef: createRef<HTMLCanvasElement>(), active: false, preparing: false, progress: 0 }} /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient()}><PreviewPanel comp={comp} time={0} busy={false} playing={false} execute={execute} onPlayback={vi.fn()} /></QueryClientProvider>);
   const scale = await screen.findByRole("combobox", { name: "Benutzerdefinierte Vorschauskalierung" });
   expect(scale.textContent).toContain("1:40");
   await user.click(scale);
@@ -65,7 +64,7 @@ it("supports the largest saved custom factor and allows choosing full size", asy
 
 it("keeps settings disabled without an active composition and avoids engine requests", () => {
   const execute = vi.fn();
-  render(<QueryClientProvider client={new QueryClient()}><PreviewPanel comp={null} time={0} busy={false} playing={false} execute={execute} onPlayback={vi.fn()} surface={{ canvasRef: createRef<HTMLCanvasElement>(), active: false, preparing: false, progress: 0 }} /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient()}><PreviewPanel comp={null} time={0} busy={false} playing={false} execute={execute} onPlayback={vi.fn()} /></QueryClientProvider>);
   for (const field of screen.getAllByRole("combobox")) expect(field).toHaveProperty("disabled", true);
   expect(screen.getByRole("checkbox", { name: "Vorschau wiederholen" })).toHaveProperty("disabled", true);
   expect(engineCall).not.toHaveBeenCalled();

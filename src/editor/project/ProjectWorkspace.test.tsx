@@ -67,3 +67,17 @@ it("focuses and selects the project search with the find command", async () => {
   act(() => focusProjectSearch());
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Projekt durchsuchen" })));
 });
+
+it("distinguishes loading, empty projects and searches without matches", async () => {
+  const user = userEvent.setup();
+  const client = new QueryClient();
+  const { rerender } = render(<QueryClientProvider client={client}><ProjectWorkspace project={null} active busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  expect(screen.getByRole("status").textContent).toBe("Projekt wird geladen …");
+  rerender(<QueryClientProvider client={client}><ProjectWorkspace project={{ ...project, items: [] }} active busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  await user.type(screen.getByRole("searchbox", { name: "Projekt durchsuchen" }), "x");
+  expect(screen.getByText("Keine Projektelemente.")).toBeTruthy();
+  expect(screen.queryByText("Keine Treffer.")).toBeNull();
+  rerender(<QueryClientProvider client={client}><ProjectWorkspace project={project} active busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  expect(screen.getByText("Keine Treffer.")).toBeTruthy();
+  expect(screen.queryByText("Keine Projektelemente.")).toBeNull();
+});

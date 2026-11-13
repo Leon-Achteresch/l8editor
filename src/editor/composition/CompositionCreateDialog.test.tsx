@@ -74,3 +74,21 @@ it("retains a Unicode draft after rejection and clears it only when cancelled", 
   await user.keyboard("{Escape}");
   expect(onClose).toHaveBeenCalledOnce();
 });
+
+it("marks only the invalid fields after a rejected submit and clears them on edit", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  render(<CompositionCreateDialog busy={false} execute={execute} onClose={vi.fn()} />);
+  const width = screen.getByRole("spinbutton", { name: "Kompositionsbreite" });
+  const frameRate = screen.getByRole("spinbutton", { name: "Kompositions-FPS" });
+  await user.clear(width);
+  await user.type(width, "2");
+  await user.clear(frameRate);
+  await user.click(screen.getByRole("button", { name: "Komposition erstellen" }));
+  expect(execute).not.toHaveBeenCalled();
+  expect(width.getAttribute("aria-invalid")).toBe("true");
+  expect(frameRate.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByRole("spinbutton", { name: "Kompositionshöhe" }).getAttribute("aria-invalid")).toBeNull();
+  await user.type(width, "0");
+  expect(width.getAttribute("aria-invalid")).toBeNull();
+});

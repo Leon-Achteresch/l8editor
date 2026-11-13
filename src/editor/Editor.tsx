@@ -130,12 +130,8 @@ export function Editor() {
           onClose={() => setRequest(null)}
         />
       )}
-      {playbackError && (
-        <p role="alert" className="editor-error">
-          {playbackError}
-        </p>
-      )}
       <AnimatePresence initial={false}>
+        {playbackError && <EditorErrorNotice key="playback-error" error={playbackError} />}
         {error && !exportOpen && !overviewOpen && (
           <EditorErrorNotice key="engine-error" error={error} />
         )}
@@ -172,7 +168,6 @@ export function Editor() {
                 clock={previewClock ?? clock}
                 busy={busy}
                 playing={playing}
-                surface={surface}
                 execute={execute}
                 onPlayback={togglePlayback}
               />

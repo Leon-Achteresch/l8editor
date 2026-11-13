@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { engineCall } from "../../lib/engine";
 import { preparePreview } from "../lib/preview-buffer";
@@ -34,7 +35,7 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
       setPhase("stopping");
       // Synchronize the editor once, while the last displayed frame stays on screen.
       try { await latest.current.execute("time.set", { frame }); }
-      catch (cause) { if (current.current === run) setError(cause instanceof Error ? cause.message : String(cause)); }
+      catch (cause) { if (current.current === run) setError(errorMessage(cause, String(cause))); }
     }
     if (current.current !== run) return;
     current.current = null;
@@ -66,7 +67,7 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
           onError: (cause) => {
             cache.current?.buffer.dispose();
             cache.current = null;
-            setError(cause instanceof Error ? cause.message : String(cause)); void stop();
+            setError(errorMessage(cause, String(cause))); void stop();
           } });
         setPhase("playing");
       };
@@ -103,7 +104,7 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
       cache.current = null;
       current.current = null;
       clock.update(null);
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(errorMessage(cause, String(cause)));
       setPhase("idle");
     }
   }, [clock, stop]);

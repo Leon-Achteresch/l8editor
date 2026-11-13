@@ -88,55 +88,6 @@
     font: 510 var(--l8-type-2xs)/1 var(--l8-font-mono);
     font-variant-numeric: tabular-nums;
   }
-  [data-studio-control=chip] {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: var(--l8-control-sm);
-    padding: 0 10px;
-    border: 1px solid var(--l8-line-strong);
-    border-radius: var(--l8-radius-pill);
-    background: transparent;
-    color: var(--l8-ink-3);
-    font: 500 var(--l8-type-xs)/1 var(--l8-font-sans);
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background var(--l8-duration-fast), color var(--l8-duration-fast), border-color var(--l8-duration-fast);
-  }
-  [data-studio-control=chip]:hover { color: var(--l8-ink); border-color: var(--l8-ink-faint); }
-  [data-studio-control=chip][aria-pressed=true] { background: var(--l8-key-active); border-color: transparent; color: var(--l8-ink); }
-  [data-studio-badge] {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 20px;
-    padding: 0 8px;
-    border: 1px solid var(--l8-line);
-    border-radius: var(--l8-radius-pill);
-    color: var(--l8-ink-2);
-    font: 510 var(--l8-type-xs)/1 var(--l8-font-sans);
-    white-space: nowrap;
-  }
-  [data-studio-badge]::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  [data-studio-badge=plain]::before { content: none; }
-  [data-studio-badge=success] { color: var(--l8-success); }
-  [data-studio-badge=warning] { color: var(--l8-warning); }
-  [data-studio-badge=danger] { color: var(--l8-danger); }
-  [data-studio-badge=accent] { color: var(--l8-ink); }
-  [data-studio-badge=neutral] { color: var(--l8-ink-3); }
-  [data-studio-tile] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    border: 1px solid var(--l8-line);
-    border-radius: var(--l8-radius-sm);
-    background: var(--l8-key);
-    color: var(--l8-ink-2);
-  }
-  [data-studio-tile=large] { width: 40px; height: 40px; border-radius: var(--l8-radius-md); }
   kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); background: var(--l8-key); color: var(--l8-ink-3); font: 510 var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: 0; }
 
   :where(button, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--l8-focus); outline-offset: 2px; }

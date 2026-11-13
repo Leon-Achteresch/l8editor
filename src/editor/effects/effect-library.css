@@ -6,7 +6,7 @@
 .effect-library-collections { display: flex; flex-shrink: 0; }
 .effect-library-collections > button { flex: 1; min-width: 0; padding-inline: 5px; }
 .effect-library > :is(.effect-library-search, [data-slot=select-trigger]) { flex-shrink: 0; }
-.effect-library > .motion-presets { padding-top: var(--l8-space-2); }
+.effect-library-results > .motion-presets { padding-top: var(--l8-space-1); }
 .effect-library-results { flex: 1; min-height: 0; margin-inline: -10px; padding-inline: 10px; overflow: auto; }
 .effect-library-results > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: var(--l8-space-2) 2px; background: var(--l8-plate); color: var(--l8-ink-3); font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: .08em; text-transform: uppercase; }
 .effect-library-results ul { display: flex; flex-direction: column; gap: 2px; padding: 0; margin: 0; list-style: none; }

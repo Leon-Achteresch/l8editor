@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { MotionProvider } from "@/providers/motion-provider";
+import { z } from "zod";
+import { errorMessage, INVALID_RESPONSE_MESSAGE } from "@/lib/error-message";
 import { EditorErrorNotice } from "./EditorErrorNotice";
 
 it("keeps import details out of the initial alert and exposes them on request", async () => {
@@ -34,4 +36,14 @@ it("keeps a specific validation message directly visible without an empty disclo
   render(<MotionProvider><EditorErrorNotice error="Breite muss mindestens 4 px betragen." /></MotionProvider>);
   expect(screen.getByRole("alert").textContent).toBe("Breite muss mindestens 4 px betragen.");
   expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
+});
+
+it.each([
+  ["a validation error", () => errorMessage(z.object({ width: z.number() }).safeParse({}).error, "")],
+  ["a raw serialized validation error", () => z.object({ width: z.number() }).safeParse({}).error?.message ?? ""],
+])("explains %s instead of showing a bracket", async (_, message) => {
+  render(<MotionProvider><EditorErrorNotice error={message()} /></MotionProvider>);
+  expect(screen.getByRole("alert").querySelector("p")?.textContent).toBe(INVALID_RESPONSE_MESSAGE);
+  await userEvent.click(screen.getByRole("button", { name: "Details" }));
+  expect(screen.getByRole("region").textContent).toContain("width");
 });

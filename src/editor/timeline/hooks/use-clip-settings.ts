@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useRef, useState } from "react";
 import type { TimelineClipSettingsProps } from "../types/timeline-track";
 
@@ -40,7 +41,7 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
       }
       return saved;
     } catch (cause) {
-      if (currentClip.current === contextToken) setError(cause instanceof Error ? cause.message : "Clip konnte nicht übernommen werden.");
+      if (currentClip.current === contextToken) setError(errorMessage(cause, "Clip konnte nicht übernommen werden."));
       return false;
     } finally { saving.current = false; setPending(false); }
   }

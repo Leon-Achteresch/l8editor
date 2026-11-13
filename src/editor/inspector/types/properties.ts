@@ -42,6 +42,7 @@ export interface PropertyContext {
   start: number;
   stretch: number;
   busy: boolean;
+  locked?: boolean;
   execute: ExecuteCommand;
   selectedKeys?: SelectedKey[];
 }

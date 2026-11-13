@@ -32,8 +32,9 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
           <i aria-hidden="true" style={{ background: layerLabelColor(item.label, item.type) }} />
         </Button>
       </li>)}</ul>
-      {search && !rows.length && <p className="project-list-empty">Keine Treffer.</p>}
-      {!project?.items.length && <p className="project-list-empty">Keine Projektelemente.</p>}
+      {!project ? <p role="status" className="project-list-empty">Projekt wird geladen …</p>
+        : !project.items.length ? <p className="project-list-empty">Keine Projektelemente.</p>
+          : !rows.length && <p className="project-list-empty">Keine Treffer.</p>}
     </div>
     {selectedItem && <div className="project-item-preview"><ProjectThumbnail item={selectedItem} /><div><strong>{selectedItem.name}</strong><span>{PROJECT_ITEM_TYPE_LABELS[selectedItem.type] ?? selectedItem.type}{selectedItem.size ? ` · ${selectedItem.size.join(" × ")}` : ""}{selectedItem.frameRate ? ` · ${Number(selectedItem.frameRate.toFixed(2))} fps` : ""}</span></div></div>}
     <footer className="studio-panel-bar project-workspace-footer">

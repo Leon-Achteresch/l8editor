@@ -1,5 +1,6 @@
 import { Clock3, Search, SlidersHorizontal, Sparkles, Star, WandSparkles } from "lucide-react";
 import { useRef } from "react";
+import type { KeyboardEvent } from "react";
 import { m } from "motion/react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { LibraryDetail } from "./LibraryDetail";
 import { useEffectLibrary } from "./hooks/use-effect-library";
 import { useLibraryFocus } from "./hooks/use-library-focus";
 import { useLibraryApply } from "./hooks/use-library-apply";
+import { isLibraryNavigationKey, nextLibraryIndex } from "./lib/library-navigation";
 import type { EffectsPanelProps } from "../inspector/types/properties";
 import "./effect-library.css";
 
@@ -21,6 +23,15 @@ export function EffectsPanel({ context, tree = null, onShowProperties }: Effects
   const searchInput = useRef<HTMLInputElement>(null);
   useLibraryFocus({ input: searchInput, onFocus: (kind) => { library.changeKind(kind); library.resetFilters(); } });
   const { apply, pending, message, error } = useLibraryApply({ context, tree, onApplied: library.remember });
+  function navigate(event: KeyboardEvent<HTMLUListElement>) {
+    if (!isLibraryNavigationKey(event.key) || !library.visible.length) return;
+    const entries = [...event.currentTarget.querySelectorAll<HTMLElement>(".effect-library-entry")];
+    const current = entries.findIndex((entry) => entry.parentElement?.contains(document.activeElement));
+    const index = nextLibraryIndex(current, library.visible.length, event.key);
+    event.preventDefault();
+    library.setSelected(library.visible[index].key);
+    entries[index]?.focus();
+  }
   const quickMotion = library.kind === "preset" && !library.search.trim() && !library.category && library.collection === "all";
   return <m.section {...reveal} className="effects-panel effect-library" aria-label="Effektbibliothek">
     <div className="effect-library-kinds" data-studio-control="segmented" role="group" aria-label="Bibliotheksbereich">
@@ -34,13 +45,13 @@ export function EffectsPanel({ context, tree = null, onShowProperties }: Effects
       <Button size="xs" variant="ghost" aria-pressed={library.collection === "recent"} onClick={() => library.setCollection("recent")}><Clock3 size={12} aria-hidden="true" />Zuletzt</Button>
     </div>
     <StudioSelect aria-label="Kategorie" value={library.category} onValueChange={library.setCategory} options={[{ value: "", label: "Alle Kategorien" }, ...library.categories.map((category) => ({ value: category, label: category }))]} />
-    {quickMotion && context && tree && <MotionPresets key={`${context.comp}:${context.layer}`} context={context} tree={tree} />}
     <div className="effect-library-results">
+      {quickMotion && context && tree && <MotionPresets key={`${context.comp}:${context.layer}`} context={context} tree={tree} />}
       <header><span>{library.kind === "effect" ? "Effekte" : "Vorlagen"}</span><small>{library.visible.length}</small></header>
       {library.query.isLoading && <p role="status">Bibliothek wird geladen …</p>}
       {library.query.isError && <div role="alert" className="effect-library-empty"><p>{library.query.error.message}</p><Button variant="outline" size="sm" onClick={() => void library.query.refetch()}>Erneut laden</Button></div>}
       {!library.query.isLoading && !library.query.isError && !library.visible.length && <div className="effect-library-empty"><Search size={20} aria-hidden="true" /><p>{library.collection === "favorites" ? "Noch keine passenden Favoriten." : library.collection === "recent" ? "Noch keine passenden Anwendungen." : "Keine passenden Effekte oder Vorlagen."}</p><Button variant="ghost" size="sm" onClick={library.resetFilters}>Alle anzeigen</Button></div>}
-      <SharedTooltipProvider><ul aria-label={library.kind === "effect" ? "Effekte" : "Animationsbibliothek"}>
+      <SharedTooltipProvider><ul aria-label={library.kind === "effect" ? "Effekte" : "Animationsbibliothek"} onKeyDown={navigate}>
         {library.visible.map((entry) => <LibraryRow key={entry.key} entry={entry} selected={library.selection?.key === entry.key}
           favorite={library.preferences.favorites.includes(entry.key)} disabled={!context || context.busy || pending}
           onSelect={() => library.setSelected(entry.key)} onApply={() => void apply(entry)} onFavorite={() => library.toggleFavorite(entry.key)} />)}

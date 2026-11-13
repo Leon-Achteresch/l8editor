@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { snapTimelineTime } from "../../timeline/lib/timeline-scale";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPreviewClock } from "../lib/preview-clock";
@@ -64,7 +65,7 @@ export function useScrubPreview({ comp, revision, execute }: ScrubPreviewOptions
         if (!presented.current) { presented.current = true; setVisible(true); }
         setError(null);
       } catch (cause) {
-        if (mounted.current && version === generation.current) setError(cause instanceof Error ? cause.message : String(cause));
+        if (mounted.current && version === generation.current) setError(errorMessage(cause, String(cause)));
       } finally {
         running.current = false;
         scheduleFrame();

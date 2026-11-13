@@ -1,5 +1,6 @@
 import "./editor-layout.css";
 import type { CSSProperties } from "react";
+import { PanelBoundary } from "@/features/errors/panel-boundary";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { usePersistedLayout } from "./hooks/use-persisted-layout";
 import { useStackedLayout } from "./hooks/use-stacked-layout";
@@ -27,23 +28,23 @@ export function EditorLayout({ library, viewer, inspector, timeline }: EditorLay
             <ResizablePanel id="editor-layout-stage" {...STAGE_HEIGHT} style={CLIPPED_PANE}>
               <ResizablePanelGroup {...stage} orientation="horizontal" disabled={stacked} className="editor-layout-stage">
                 <ResizablePanel id="editor-layout-project" {...LIBRARY_WIDTH} groupResizeBehavior="preserve-pixel-size" className="editor-layout-pane" style={CLIPPED_PANE}>
-                  {library}
+                  <PanelBoundary name="Bibliothek">{library}</PanelBoundary>
                 </ResizablePanel>
                 <ResizableHandle disabled={stacked} className="editor-layout-separator" aria-label="Breite Bibliothek" />
                 <ResizablePanel id="editor-layout-viewer" minSize={VIEWER_MIN_WIDTH} className="editor-layout-pane" style={CLIPPED_PANE}>
-                  {viewer}
+                  <PanelBoundary name="Vorschau">{viewer}</PanelBoundary>
                 </ResizablePanel>
               </ResizablePanelGroup>
             </ResizablePanel>
             <ResizableHandle disabled={stacked} className="editor-layout-separator" aria-label="Höhe Timeline" />
             <ResizablePanel id="editor-layout-timeline" {...TIMELINE_HEIGHT} className="editor-layout-pane" style={CLIPPED_PANE}>
-              {timeline}
+              <PanelBoundary name="Timeline">{timeline}</PanelBoundary>
             </ResizablePanel>
           </ResizablePanelGroup>
         </ResizablePanel>
         <ResizableHandle disabled={stacked} className="editor-layout-separator" aria-label="Breite Inspector" />
         <ResizablePanel id="editor-layout-inspector" {...INSPECTOR_WIDTH} groupResizeBehavior="preserve-pixel-size" className="editor-layout-pane" style={CLIPPED_PANE}>
-          {inspector}
+          <PanelBoundary name="Inspector">{inspector}</PanelBoundary>
         </ResizablePanel>
       </ResizablePanelGroup>
     </div>

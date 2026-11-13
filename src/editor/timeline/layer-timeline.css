@@ -50,9 +50,9 @@
 .layer-modes { padding:0 3px; }
 .layer-time-cell { position:relative; min-width:0; background:var(--ec-timeline-bg,var(--l8-canvas)); border-bottom:1px solid color-mix(in srgb,var(--l8-border),transparent 60%); }
 .layer-time-cell[data-selected=true] { background:var(--ec-graph-selected,var(--l8-hover)); }
-.editor .layer-duration-bar { position:absolute; top:3px; height:20px; min-height:20px; min-width:0; justify-content:flex-start; padding:0 8px; border:0; border-left:3px solid var(--layer-color); border-radius:var(--l8-radius-xs); background:color-mix(in srgb,var(--layer-color) 20%,var(--l8-key)); overflow:hidden; color:var(--l8-ink-2); font-size:var(--l8-type-2xs); font-weight:var(--l8-weight-medium); box-shadow:none; text-align:left; cursor:grab; touch-action:none; }
-.editor .layer-duration-bar:hover { background:color-mix(in srgb,var(--layer-color) 30%,var(--l8-key-hover)); color:var(--l8-ink); }
-.editor .layer-duration-bar[aria-pressed=true] { background:color-mix(in srgb,var(--layer-color) 34%,var(--l8-key-active)); color:var(--l8-ink); box-shadow:inset 0 0 0 1px var(--l8-accent); }
+.editor .layer-duration-bar { position:absolute; top:3px; height:20px; min-height:20px; min-width:0; justify-content:flex-start; padding:0 8px; border:1px solid var(--l8-line); border-left:3px solid var(--layer-color); border-radius:var(--l8-radius-xs); background:var(--l8-key); overflow:hidden; color:var(--l8-ink-2); font-size:var(--l8-type-2xs); font-weight:var(--l8-weight-medium); box-shadow:none; text-align:left; cursor:grab; touch-action:none; }
+.editor .layer-duration-bar:hover { background:var(--l8-key-hover); color:var(--l8-ink); }
+.editor .layer-duration-bar[aria-pressed=true] { background:var(--l8-accent-soft); color:var(--l8-ink); border-color:var(--l8-accent); border-left-color:var(--layer-color); box-shadow:0 0 0 1px var(--l8-accent); }
 .layer-duration-bar > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .editor .layer-duration-bar:disabled { opacity:.55; }
 /* Keep both hit areas inside the scroller and separate even on a one-frame clip. */
@@ -61,7 +61,7 @@
 .layer-trim-handle[aria-disabled=true] { pointer-events:none; }
 .layer-playhead-area { position:absolute; z-index:9; top:0; left:var(--layer-header-width); right:0; bottom:0; pointer-events:none; }
 .layer-playhead-area > i { position:absolute; top:0; bottom:0; width:1px; background:var(--l8-accent); }
-.layer-playhead-area > i::before { content:''; position:absolute; left:-5px; top:0; width:11px; height:12px; border-radius:3px 3px 6px 6px; background:var(--l8-accent); }
+.layer-playhead-area > i::before { content:''; display:block; position:sticky; top:0; margin-left:-5px; width:11px; height:12px; border-radius:3px 3px 6px 6px; background:var(--l8-accent); }
 .layer-timeline-empty { padding:32px 16px 0 calc(var(--layer-header-width) + 20px); font-size:var(--l8-type-sm); color:var(--l8-muted); white-space:normal; }
 .layer-timeline-footer { padding-left:var(--l8-space-3); gap:2px; }
 .layer-timeline-zoom { display:flex; align-items:center; gap:2px; margin-left:var(--l8-space-2); }

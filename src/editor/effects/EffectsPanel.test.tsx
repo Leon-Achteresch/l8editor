@@ -171,3 +171,17 @@ it("keeps the searched preset when the selected layer changes and clears old fee
   await user.click(screen.getByRole("button", { name: "Vorlage anwenden" }));
   expect(execute).toHaveBeenLastCalledWith("anim.applyBuiltinPreset", { comp: 1, layers: [3], preset: "wipeInFromLeft" });
 });
+
+it("moves the selection through the results with arrow keys", async () => {
+  const user = userEvent.setup();
+  renderLibrary();
+  await user.click(screen.getByRole("button", { name: "Gaussian Blur" }));
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getByRole("button", { name: "Tint" })).toHaveProperty("ariaPressed", "true");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Tint" }));
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Tint" }));
+  await user.keyboard("{Home}");
+  expect(screen.getByRole("button", { name: "Gaussian Blur" })).toHaveProperty("ariaPressed", "true");
+  expect(screen.getByRole("button", { name: "Effekt anwenden" })).toBeTruthy();
+});

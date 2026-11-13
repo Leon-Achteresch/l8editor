@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { createMatchCutMeasure } from "../lib/measure-match-cut-text";
@@ -40,7 +41,7 @@ export function useTextMatchCut({ busy, execute }: AddonsProps) {
       if (await execute("engine.batch", matchCutBatch(preview.plan))) setCreated(true);
       else setError("Match Cut konnte nicht erstellt werden. Bitte erneut versuchen.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Match Cut konnte nicht erstellt werden.");
+      setError(errorMessage(cause, "Match Cut konnte nicht erstellt werden."));
     } finally { locked.current = false; setPending(false); }
   }
 

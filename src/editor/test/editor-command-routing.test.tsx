@@ -43,6 +43,7 @@ it.each([
   const search = screen.getByRole("textbox", { name: "Effekte und Animationen suchen" });
   await waitFor(() => expect(document.activeElement).toBe(search));
   expect(screen.getByRole("button", { name: kind }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("tab", { name: "Effekte" }).getAttribute("aria-selected")).toBe("true");
   expect(document.querySelector(".shortcut-dialog")).toBeNull();
 });
 

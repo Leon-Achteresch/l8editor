@@ -28,6 +28,6 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
     </header>
     <TabsContent className="timeline-tab-panel" value="layers" forceMount><LayerTimeline {...props} clock={tab === "layers" ? props.clock : undefined} toolsSlot={toolsSlot} toolsHidden={tab !== "layers"} {...cut} /></TabsContent>
     <TabsContent className="timeline-tab-panel" value="tracks" forceMount><TrackTimeline {...props} clock={tab === "tracks" ? props.clock : undefined} {...cut} /></TabsContent>
-    <TabsContent className="timeline-tab-panel" value="render"><RenderQueuePanel comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} /></TabsContent>
+    <TabsContent className="timeline-tab-panel" value="render" forceMount><RenderQueuePanel comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} /></TabsContent>
   </Tabs>;
 }
