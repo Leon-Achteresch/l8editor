@@ -11,7 +11,3 @@ export const EDITOR_PANELS = [
 export function focusEditorPanel(selector: string) {
   focusWorkspaceSection(selector);
 }
-
-export function openEditorNotices() {
-  document.querySelector<HTMLButtonElement>(".legal-notices-button")?.click();
-}

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { LegalNotices } from "./LegalNotices";
+import { openLegalNotices } from "./lib/legal-notices-event";
 
 it("ships the original copyright and license and opens the native legal dialog", () => {
   render(<LegalNotices />);
@@ -8,7 +9,7 @@ it("ships the original copyright and license and opens the native legal dialog",
   if (!(dialog instanceof HTMLDialogElement)) throw new Error("Missing legal dialog");
   const showModal = vi.fn(() => dialog.setAttribute("open", ""));
   Object.defineProperty(dialog, "showModal", { value: showModal });
-  fireEvent.click(screen.getByRole("button", { name: "Lizenzen & Quellen" }));
+  act(() => openLegalNotices());
   expect(showModal).toHaveBeenCalledOnce();
   expect(document.querySelector("dialog")?.textContent).toContain("Copyright (c) 2026 ArtCraft Team and the EffectCraft contributors");
   expect(document.querySelector("dialog")?.textContent).toContain("Permission is hereby granted, free of charge");

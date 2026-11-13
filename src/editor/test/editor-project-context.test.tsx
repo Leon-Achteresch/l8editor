@@ -53,5 +53,5 @@ it("keeps local controls when saving the same project under another name", async
   expect(screen.getByRole("searchbox", { name: "Projekt durchsuchen" })).toBe(search);
   expect(search).toHaveProperty("value", "Intro");
   expect(screen.getByRole("button", { name: "Raster" }).getAttribute("aria-pressed")).toBe("true");
-  expect(within(screen.getByRole("complementary", { name: "Projekt und Medien" })).getByRole("button", { name: /Intro/ })).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Projekt und Medien" })).getByRole("button", { name: /Intro/ })).toBeTruthy();
 });

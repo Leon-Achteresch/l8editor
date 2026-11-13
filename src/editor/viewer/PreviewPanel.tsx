@@ -8,7 +8,7 @@ export function PreviewPanel(props: PreviewPanelProps) {
   const settings = usePreviewSettings(props);
   const busy = props.busy || settings.changing;
   return <section className="preview-panel" aria-label="Vorschau">
-    <div className="reference-panel-heading"><h2>Vorschauoptionen</h2></div>
+    <div className="preview-panel-heading"><h2>Vorschauoptionen</h2></div>
     <dl className="preview-panel-settings"><dt>Tastaturbefehl</dt><dd>Leertaste</dd>
       <dt><label><Input type="checkbox" aria-label="Vorschau wiederholen" checked={settings.data?.loop ?? false} disabled={busy || !settings.data} onChange={(event) => { void settings.change({ loop: event.target.checked }); }} />Wiederholen</label></dt><dd />
       <dt>Bereich</dt><dd><StudioSelect aria-label="Vorschaubereich" value={settings.data?.range ?? "workAreaExtended"} disabled={busy || !settings.data} onValueChange={(value) => { void settings.change({ range: value }); }} options={[({ value: "workAreaExtended", label: <>Erweiterter Arbeitsbereich</> }), ({ value: "workArea", label: <>Arbeitsbereich</> }), ({ value: "entireDuration", label: <>Gesamte Dauer</> }), ({ value: "aroundCurrentTime", label: <>Um aktuelle Zeit</> })]} /></dd>

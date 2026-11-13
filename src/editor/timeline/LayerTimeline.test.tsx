@@ -81,7 +81,7 @@ it("previews scrubbing and commits pointer and keyboard navigation once", () => 
   const { execute } = setup();
   const slider = screen.getByRole("slider", { name: "Zeitposition" });
   fireEvent.change(slider, { target: { value: "75" } });
-  expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:02:15");
+  expect(slider.getAttribute("aria-valuetext")).toBe("00:00:02:15");
   expect(execute).not.toHaveBeenCalled();
   fireEvent.pointerUp(slider);
   expect(execute).toHaveBeenCalledExactlyOnceWith("time.set", { time: 2.5 });
@@ -213,7 +213,7 @@ it("keeps the last fractional-duration frame reachable and displays its actual t
   const slider = screen.getByRole("slider", { name: "Zeitposition" });
   expect(slider.getAttribute("max")).toBe("150");
   expect(slider.getAttribute("value")).toBe("150");
-  expect(screen.getByLabelText("Timeline-Zeit").textContent).toBe("00:00:05:00");
+  expect(slider.getAttribute("aria-valuetext")).toBe("00:00:05:00");
   fireEvent.change(slider, { target: { value: "120" } });
   fireEvent.change(slider, { target: { value: "150" } });
   fireEvent.keyUp(slider, { key: "End" });

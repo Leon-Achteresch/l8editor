@@ -3,13 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AppShell } from "./app-shell";
 
-it("navigates to editor panels and exposes the central settings destinations", async () => {
+it("navigates to editor panels through the command palette and exposes the central settings destinations", async () => {
   const user = userEvent.setup();
   const scroll = vi.fn();
   render(<AppShell><section className="project-panel" aria-label="Projektinhalt">Medien</section></AppShell>);
   const panel = screen.getByRole("region", { name: "Projektinhalt" });
   panel.scrollIntoView = scroll;
-  await user.click(screen.getByRole("button", { name: "Projekt und Medien" }));
+  await user.click(screen.getByRole("button", { name: "Befehle suchen …" }));
+  await user.click(await screen.findByRole("option", { name: /Projekt und Medien/ }));
   expect(document.activeElement).toBe(panel);
   expect(scroll).toHaveBeenCalled();
   expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();

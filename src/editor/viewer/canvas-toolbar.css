@@ -1,18 +1,6 @@
-.studio-editor.editor { --editor-tools-height:0px; }
-.app-header:has(.canvas-tool-menu-trigger) .editor-breadcrumb { flex:0 1 300px; max-width:300px; }
-.app-shell .app-header:has(.canvas-tool-menu-trigger) .app-header-search { position:static; transform:none; flex:1 1 180px; width:auto; min-width:34px; max-width:460px; margin-inline:auto; justify-content:flex-start; }
-.app-header:has(.canvas-tool-menu-trigger) .app-header-search > svg { flex-shrink:0; }
-.canvas-tool-menu-trigger { flex-shrink:0; }
-.app-shell .canvas-tool-menu-trigger[data-state=open] { background:var(--sidebar-accent); color:var(--foreground); }
-.canvas-tool-menu { width:230px; }
-.canvas-tool-menu [data-slot=dropdown-menu-radio-item] { min-height:32px; gap:10px; font-size:11px; }
-.canvas-tool-menu [data-state=checked] { background:var(--accent); color:var(--accent-foreground); }
-.canvas-tool-menu [data-slot=dropdown-menu-shortcut] { font-size:10px; }
-.studio-editor .composition-panel .canvas-toolbar { position:static; height:var(--l8-panel-bar); min-height:0; flex-shrink:0; flex-wrap:nowrap; padding:0 8px; gap:12px; border-bottom:1px solid var(--l8-border); }
-.composition-panel .canvas-toolbar .canvas-color { padding-left:0; border-left:0; }
-.composition-panel .canvas-toolbar .canvas-view-tools { flex-wrap:nowrap; }
-@media (max-width:650px) {
-  .studio-editor .composition-panel .canvas-toolbar { flex-wrap:wrap; overflow:visible; }
-  .studio-editor .composition-panel .canvas-color { display:flex; }
-  .app-header:has(.canvas-tool-menu-trigger) { gap:3px; padding-inline:6px; padding-left:var(--app-window-inset,6px); }
-}
+.canvas-tool-menu-trigger { flex-shrink: 0; }
+.canvas-tool-menu-trigger[data-state=open] { background: var(--l8-key-active); color: var(--l8-ink); }
+.canvas-tool-menu { width: 230px; }
+.canvas-tool-menu [data-slot=dropdown-menu-radio-item] { min-height: 32px; gap: 10px; font-size: var(--l8-type-sm); }
+.canvas-tool-menu [data-state=checked] { background: var(--accent); color: var(--accent-foreground); }
+.canvas-tool-menu [data-slot=dropdown-menu-shortcut] { font-size: var(--l8-type-xs); }

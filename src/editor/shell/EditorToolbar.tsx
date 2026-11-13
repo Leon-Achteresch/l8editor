@@ -1,25 +1,32 @@
 import { useContext } from "react";
 import { createPortal } from "react-dom";
 import { AppHeaderSlotContext } from "@/features/shell/lib/app-header-slot";
-import { Keyboard, ArrowUpRight, ChevronRight, Plus, Redo2, Save, Undo2 } from "lucide-react";
+import { ArrowUpRight, Check, Redo2, Undo2 } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
 import type { EditorToolbarProps } from "./types/editor-toolbar";
 import { AddonLauncher } from "../addons/AddonLauncher";
+import { ENGINE_STATUS_LABELS } from "./lib/engine-status";
 
-export function EditorToolbar({ name, onProjects, busy, active, dirty, canUndo, canRedo, onCreate, onUndo, onRedo, onShortcuts, onExport, execute }: EditorToolbarProps) {
+export function EditorToolbar({ name, onProjects, busy, connected = true, active, dirty, canUndo, canRedo, onUndo, onRedo, onExport, execute }: EditorToolbarProps) {
   const headerSlot = useContext(AppHeaderSlotContext);
+  const status = busy ? "busy" : connected ? "ready" : "offline";
   const toolbar = <div className="editor-toolbar" role="group" aria-label="Projektaktionen">
-    <nav aria-label="Projektpfad" className="editor-breadcrumb"><Button variant="ghost" size="sm" disabled={busy} onClick={onProjects}>Projekte</Button><ChevronRight size={13} aria-hidden="true" /><strong>{name}</strong></nav>
+    <nav aria-label="Projektpfad" className="editor-breadcrumb">
+      <Button variant="ghost" size="sm" disabled={busy} onClick={onProjects}>Projekte</Button>
+      <span className="editor-breadcrumb-divider" aria-hidden="true">/</span>
+      <strong>{name}</strong>
+      <span className="engine-status" data-state={status} role="status"><i aria-hidden="true" /><span>{ENGINE_STATUS_LABELS[status]}</span></span>
+      {execute && <Button className="editor-save" variant="ghost" size="sm" aria-label="Speichern" title="Cmd/Strg + S" data-dirty={dirty ? "true" : undefined} disabled={busy || !dirty} onClick={() => { void execute("file.save"); }}>
+        {!dirty && <Check size={12} aria-hidden="true" />}{dirty ? "Speichern" : "Gespeichert"}
+      </Button>}
+    </nav>
     <div className="editor-toolbar-actions">
-      {execute && <AddonLauncher busy={busy} execute={execute} />}
-      <IconButton icon={<Keyboard size={15} />} title="Tastaturbefehle" tooltip="After-Effects-Tastaturbelegung durchsuchen" onClick={onShortcuts} disabled={!onShortcuts} />
-      {execute && <IconButton icon={<Save size={15} />} title="Speichern" tooltip="Cmd/Strg + S · Projekt speichern" disabled={busy || !dirty} onClick={() => { void execute("file.save"); }} />}
       <div className="editor-history">
         <IconButton icon={<Undo2 size={15} />} title="Rückgängig" tooltip="Letzte Änderung rückgängig machen" disabled={busy || !canUndo} onClick={onUndo} />
         <IconButton icon={<Redo2 size={15} />} title="Wiederholen" tooltip="Letzte Änderung wiederholen" disabled={busy || !canRedo} onClick={onRedo} />
       </div>
-      <Button variant="secondary" disabled={busy} onClick={onCreate}><Plus size={14} aria-hidden="true" />Komposition</Button>
+      {execute && <AddonLauncher busy={busy} execute={execute} />}
       <Button variant="default" disabled={busy || !active} onClick={onExport}>Export<ArrowUpRight size={14} aria-hidden="true" /></Button>
     </div>
   </div>;

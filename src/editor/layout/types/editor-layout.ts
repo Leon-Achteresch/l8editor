@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export interface EditorLayoutProps {
-  project: ReactNode;
+  library: ReactNode;
   viewer: ReactNode;
   inspector: ReactNode;
   timeline: ReactNode;

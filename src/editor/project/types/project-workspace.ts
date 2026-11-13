@@ -1,7 +1,15 @@
-import type { ProjectPanelProps } from "./project-panel";
+import type { MouseEvent } from "react";
+import type { ExecuteCommand } from "../../inspector/types/properties";
+import type { Snapshot } from "../../types/editor";
 
-export type ProjectWorkspaceProps = ProjectPanelProps;
-export type ProjectItem = NonNullable<ProjectPanelProps["project"]>["items"][number];
+export interface ProjectWorkspaceProps {
+  project: Snapshot["project"] | null;
+  active: boolean;
+  busy: boolean;
+  execute: ExecuteCommand;
+  onCreate?: (event?: MouseEvent<HTMLButtonElement>) => void;
+}
+export type ProjectItem = NonNullable<ProjectWorkspaceProps["project"]>["items"][number];
 export interface ProjectItemRow {
   item: ProjectItem;
   depth: number;

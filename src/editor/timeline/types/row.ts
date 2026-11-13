@@ -10,6 +10,8 @@ export interface LayerTimelineProps extends TimelineProps {
   propertyTree?: PropertyGroup;
   revision?: number;
   propertyFilter?: string;
+  toolsSlot?: HTMLElement | null;
+  toolsHidden?: boolean;
 }
 
 export interface TimelineLayerRowProps extends TimelineCutTool {

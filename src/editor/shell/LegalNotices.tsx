@@ -3,7 +3,8 @@ import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { m } from "motion/react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Button } from "@/components/ui/button";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LEGAL_NOTICES_EVENT } from "./lib/legal-notices-event";
 import license from "../../../src-tauri/engine/LICENSE-MIT?raw";
 import apacheLicense from "../../../src-tauri/engine/LICENSE-APACHE?raw";
 import notice from "../../../src-tauri/engine/NOTICE?raw";
@@ -13,9 +14,12 @@ export function LegalNotices() {
   const [open, setOpen] = useState(false);
   const { duration, reducedMotion } = useMotionFeedback();
   const dialog = useRef<HTMLDialogElement>(null);
-  return <>
-    <Button variant="ghost" size="xs" className="legal-notices-button" onClick={() => { dialog.current?.showModal(); setOpen(true); }}>Lizenzen &amp; Quellen</Button>
-    <m.dialog initial={false} animate={{ opacity: open ? 1 : 0, y: reducedMotion || open ? 0 : 6 }} transition={{ duration }} onClose={() => setOpen(false)} className="legal-notices" ref={dialog} aria-labelledby="legal-title">
+  useEffect(() => {
+    const show = () => { dialog.current?.showModal(); setOpen(true); };
+    window.addEventListener(LEGAL_NOTICES_EVENT, show);
+    return () => window.removeEventListener(LEGAL_NOTICES_EVENT, show);
+  }, []);
+  return <m.dialog initial={false} animate={{ opacity: open ? 1 : 0, y: reducedMotion || open ? 0 : 6 }} transition={{ duration }} onClose={() => setOpen(false)} className="legal-notices" ref={dialog} aria-labelledby="legal-title">
       <form method="dialog"><Button type="submit" variant="secondary" autoFocus>Schließen</Button></form>
       <BrandLogo />
       <h2 id="legal-title">L8 Editor · Lizenzen und Quellen</h2>
@@ -24,6 +28,5 @@ export function LegalNotices() {
       <MotionDisclosure title="Alternative Lizenz (Apache-2.0)"><pre>{apacheLicense}</pre></MotionDisclosure>
       <MotionDisclosure title="Copyright und Drittanbieterhinweise"><pre>{notice}</pre></MotionDisclosure>
       <MotionDisclosure title="Herkunft und Lizenzen der ursprünglichen Assets"><pre>{attribution}</pre></MotionDisclosure>
-    </m.dialog>
-  </>;
+    </m.dialog>;
 }

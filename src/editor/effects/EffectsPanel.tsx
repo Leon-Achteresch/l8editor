@@ -15,7 +15,7 @@ import { useLibraryApply } from "./hooks/use-library-apply";
 import type { EffectsPanelProps } from "../inspector/types/properties";
 import "./effect-library.css";
 
-export function EffectsPanel({ context, tree = null, name, onShowProperties }: EffectsPanelProps) {
+export function EffectsPanel({ context, tree = null, onShowProperties }: EffectsPanelProps) {
   const { reveal } = useMotionFeedback();
   const library = useEffectLibrary();
   const searchInput = useRef<HTMLInputElement>(null);
@@ -23,16 +23,15 @@ export function EffectsPanel({ context, tree = null, name, onShowProperties }: E
   const { apply, pending, message, error } = useLibraryApply({ context, tree, onApplied: library.remember });
   const quickMotion = library.kind === "preset" && !library.search.trim() && !library.category && library.collection === "all";
   return <m.section {...reveal} className="effects-panel effect-library" aria-label="Effektbibliothek">
-    <header className="effect-library-heading"><span>Bibliothek</span><small>{name ?? "Effekte & Bewegung"}</small></header>
-    <div className="effect-library-kinds" role="group" aria-label="Bibliotheksbereich">
-      <Button variant={library.kind === "effect" ? "secondary" : "ghost"} size="sm" aria-pressed={library.kind === "effect"} onClick={() => library.changeKind("effect")}><Sparkles size={13} aria-hidden="true" />Effekte</Button>
-      <Button variant={library.kind === "preset" ? "secondary" : "ghost"} size="sm" aria-pressed={library.kind === "preset"} onClick={() => library.changeKind("preset")}><WandSparkles size={13} aria-hidden="true" />Animationen</Button>
+    <div className="effect-library-kinds" data-studio-control="segmented" role="group" aria-label="Bibliotheksbereich">
+      <Button variant="ghost" size="sm" aria-pressed={library.kind === "effect"} onClick={() => library.changeKind("effect")}><Sparkles size={13} aria-hidden="true" />Effekte</Button>
+      <Button variant="ghost" size="sm" aria-pressed={library.kind === "preset"} onClick={() => library.changeKind("preset")}><WandSparkles size={13} aria-hidden="true" />Animationen</Button>
     </div>
     <label className="effect-library-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} data-studio-control="field" aria-label="Effekte und Animationen suchen" placeholder="Suchen …" value={library.search} onChange={(event) => library.setSearch(event.target.value)} /></label>
-    <div className="effect-library-collections" role="group" aria-label="Bibliothek filtern">
-      <Button size="xs" variant={library.collection === "all" ? "secondary" : "ghost"} aria-pressed={library.collection === "all"} onClick={() => library.setCollection("all")}>Alle</Button>
-      <Button size="xs" variant={library.collection === "favorites" ? "secondary" : "ghost"} aria-pressed={library.collection === "favorites"} onClick={() => library.setCollection("favorites")}><Star size={12} aria-hidden="true" />Favoriten</Button>
-      <Button size="xs" variant={library.collection === "recent" ? "secondary" : "ghost"} aria-pressed={library.collection === "recent"} onClick={() => library.setCollection("recent")}><Clock3 size={12} aria-hidden="true" />Zuletzt</Button>
+    <div className="effect-library-collections" data-studio-control="segmented" role="group" aria-label="Bibliothek filtern">
+      <Button size="xs" variant="ghost" aria-pressed={library.collection === "all"} onClick={() => library.setCollection("all")}>Alle</Button>
+      <Button size="xs" variant="ghost" aria-pressed={library.collection === "favorites"} onClick={() => library.setCollection("favorites")}><Star size={12} aria-hidden="true" />Favoriten</Button>
+      <Button size="xs" variant="ghost" aria-pressed={library.collection === "recent"} onClick={() => library.setCollection("recent")}><Clock3 size={12} aria-hidden="true" />Zuletzt</Button>
     </div>
     <StudioSelect aria-label="Kategorie" value={library.category} onValueChange={library.setCategory} options={[{ value: "", label: "Alle Kategorien" }, ...library.categories.map((category) => ({ value: category, label: category }))]} />
     {quickMotion && context && tree && <MotionPresets key={`${context.comp}:${context.layer}`} context={context} tree={tree} />}

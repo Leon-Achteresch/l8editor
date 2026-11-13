@@ -41,8 +41,8 @@ function getAppHeader() {
   return header;
 }
 
-it("keeps project actions and the compact L8 menu in the header", async () => {
-  editorState.execute.mockClear();
+it("keeps project actions and the compact L8 menu in the header and creates compositions from the library", async () => {
+  editorState.snapshot = activeSnapshot;
   const user = userEvent.setup();
   renderEditor();
   const header = getAppHeader();
@@ -51,23 +51,24 @@ it("keeps project actions and the compact L8 menu in the header", async () => {
   expect(within(header).queryByRole("menubar", { name: "Editormenü" })).toBeNull();
   expect(screen.queryByRole("menubar")).toBeNull();
   expect(within(header).getByRole("button", { name: "L8-Menü" })).toBeTruthy();
-  await user.click(within(header).getByRole("button", { name: "Komposition" }));
+  expect(within(header).queryByRole("button", { name: "Komposition" })).toBeNull();
+  await user.click(within(screen.getByRole("region", { name: "Projekt und Medien" })).getByRole("button", { name: "Komposition" }));
   expect(screen.getByRole("dialog", { name: "Neue Komposition" })).toBeTruthy();
   expect(editorState.execute).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Komposition erstellen" }));
   expect(editorState.execute).toHaveBeenCalledExactlyOnceWith("comp.new", { name: "Neue Komposition", width: 1920, height: 1080, frameRate: 30, duration: 5 });
 });
 
-it("focuses the new timeline through the restored navigation rail and opens workspace search", async () => {
+it("focuses the timeline through workspace search without a navigation rail", async () => {
   editorState.snapshot = activeSnapshot;
   const user = userEvent.setup();
   Element.prototype.scrollIntoView = vi.fn();
   const { container } = renderEditor();
-  const navigation = screen.getByRole("navigation", { name: "Arbeitsbereiche" });
-  await user.click(within(navigation).getByRole("button", { name: "Timeline" }));
-  expect(document.activeElement).toBe(container.querySelector(".timeline-workspace"));
+  expect(screen.queryByRole("navigation", { name: "Arbeitsbereiche" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Befehle suchen …" }));
-  expect(await screen.findByRole("dialog", { name: "Befehlszentrale" })).toBeTruthy();
+  const palette = await screen.findByRole("dialog", { name: "Befehlszentrale" });
+  await user.click(within(palette).getByRole("option", { name: /^Timeline/ }));
+  await waitFor(() => expect(document.activeElement).toBe(container.querySelector(".timeline-workspace")));
 });
 
 
@@ -75,16 +76,19 @@ it("shows editing tabs without a technical command console", () => {
   editorState.snapshot = activeSnapshot;
   renderEditor();
   const tabs = screen.getByRole("tablist", { name: "Inspector-Bereiche" });
-  expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Eigenschaften", "Effekte & Vorlagen"]);
+  expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Eigenschaften", "Komposition"]);
+  const library = screen.getByRole("tablist", { name: "Bibliotheksbereiche" });
+  expect(within(library).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Medien", "Effekte"]);
   expect(screen.queryByRole("combobox", { name: "Engine-Befehl" })).toBeNull();
   expect(screen.queryByText("Letzte Antwort")).toBeNull();
   expect(screen.queryByText(/Engine (verbunden|offline|nicht verbunden)/)).toBeNull();
 });
 
-it("opens the project overview from the app rail and restores focus when dismissed", async () => {
+it("opens the project overview from the breadcrumb and restores focus when dismissed", async () => {
+  editorState.snapshot = activeSnapshot;
   const user = userEvent.setup();
   renderEditor();
-  const trigger = within(screen.getByRole("navigation", { name: "Arbeitsbereiche" })).getByRole("button", { name: "Projekte" });
+  const trigger = within(getAppHeader()).getByRole("button", { name: "Projekte" });
   await user.click(trigger);
   expect(screen.getByRole("dialog", { name: "Projekte" })).toBeTruthy();
   await user.keyboard("{Escape}");
@@ -107,13 +111,16 @@ it("offers the project overview in the L8 menu and the existing command palette"
   expect(await screen.findByRole("dialog", { name: "Projekte" })).toBeTruthy();
 });
 
-it("places playback in the viewer and composition settings in the inspector column", () => {
+it("places playback in the viewer and composition settings in the inspector tab", async () => {
   editorState.snapshot = activeSnapshot;
+  const user = userEvent.setup();
   renderEditor();
   const viewer = screen.getByRole("region", { name: "Kompositionsvorschau" });
   expect(within(viewer).getByRole("toolbar", { name: "Wiedergabe und Vorschau" })).toBeTruthy();
   expect(within(viewer).getByRole("button", { name: "Vorschauoptionen" })).toBeTruthy();
-  const settings = screen.getByRole("region", { name: "Kompositionseinstellungen" });
+  const inspector = screen.getByRole("complementary", { name: "Inspector" });
+  await user.click(within(inspector).getByRole("tab", { name: "Komposition" }));
+  const settings = within(inspector).getByRole("region", { name: "Kompositionseinstellungen" });
   expect(within(settings).queryByRole("toolbar")).toBeNull();
   expect(viewer.contains(settings)).toBe(false);
 });
@@ -165,10 +172,11 @@ it("opens the demo from welcome and prevents actions while the editor is busy", 
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("returns focus to the header action after dismissing composition setup", async () => {
+it("returns focus to the library action after dismissing composition setup", async () => {
+  editorState.snapshot = activeSnapshot;
   const user = userEvent.setup();
   renderEditor();
-  const trigger = within(getAppHeader()).getByRole("button", { name: "Komposition" });
+  const trigger = within(screen.getByRole("region", { name: "Projekt und Medien" })).getByRole("button", { name: "Komposition" });
   await user.click(trigger);
   expect(screen.getByRole("dialog", { name: "Neue Komposition" })).toBeTruthy();
   await user.keyboard("{Escape}");
@@ -231,7 +239,7 @@ it("saves dirty projects directly from the header", async () => {
 it("keeps project media and the workspace available after closing the last composition", () => {
   editorState.snapshot = { ...activeSnapshot, comp: null, project: { ...activeSnapshot.project, items: [{ id: 1, name: "Intro", type: "Composition" }] } };
   renderEditor();
-  expect(screen.getByRole("complementary", { name: "Projekt und Medien" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Projekt und Medien" })).toBeTruthy();
   expect(screen.getByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Gib deiner Idee Bewegung." })).toBeNull();
   expect(screen.getByRole("button", { name: "Neue Ebene" })).toHaveProperty("disabled", true);

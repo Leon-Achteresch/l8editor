@@ -19,7 +19,7 @@ it("opens folders, previews item details and opens compositions with Enter", asy
   await user.click(screen.getByRole("button", { name: /Precomps/ }));
   const item = screen.getByRole("button", { name: /Lower Third/ });
   await user.click(item);
-  expect(screen.getByText("640 × 360 · 30 fps")).toBeTruthy();
+  expect(screen.getByText("Komposition · 640 × 360 · 30 fps")).toBeTruthy();
   expect(execute).not.toHaveBeenCalled();
   fireEvent.keyDown(item, { key: "Enter" });
   expect(execute).toHaveBeenCalledExactlyOnceWith("comp.open", { comp: 2 });
@@ -35,12 +35,15 @@ it("finds compositions inside collapsed folders and supports double click", asyn
   expect(execute).toHaveBeenCalledWith("comp.open", { comp: 2 });
 });
 
-it("imports directly and has no duplicate search, layer creation or export controls", async () => {
+it("imports and creates compositions from the footer without duplicate search, layer creation or export controls", async () => {
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
-  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);
+  const onCreate = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} onCreate={onCreate} /></QueryClientProvider>);
   await user.click(screen.getByRole("button", { name: "Importieren …" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("file.import");
+  await user.click(screen.getByRole("button", { name: "Komposition" }));
+  expect(onCreate).toHaveBeenCalledOnce();
   expect(screen.getAllByRole("searchbox")).toHaveLength(1);
   expect(screen.queryByRole("tab", { name: "Dateien & Ebenen" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Komposition exportieren" })).toBeNull();

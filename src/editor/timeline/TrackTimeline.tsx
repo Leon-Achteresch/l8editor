@@ -39,8 +39,8 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
     </div></div>
     {selected && <TimelineClipSettings key={`${comp?.id}:${selected.id}`} clip={selected} tracks={tracks} duration={duration} frameRate={frameRate} busy={busy}
       onChange={(target, start, end) => updateClip(selected.id, target, start, end)} />}
-    <footer className="layer-timeline-footer">
-      <span>{comp?.layers.length ?? 0} Ebenen</span><span className="layer-footer-spacer" />
+    <footer className="studio-panel-bar layer-timeline-footer">
+      <span className="studio-meta">{comp?.layers.length ?? 0} Ebenen</span><span className="studio-panel-bar-spacer" />
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}>+ Videospur</Button>
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}>+ Audiospur</Button>
       <TimelineZoom zoom={zoom} onZoom={setZoom} />

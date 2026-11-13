@@ -27,10 +27,11 @@ import { CompositionSettingsPanel } from "./composition/CompositionSettingsPanel
 import { CompositionWelcome } from "./welcome/CompositionWelcome";
 
 import { CompositionViewer } from "./viewer/CompositionViewer";
-import { EditorStatus } from "./shell/EditorStatus";
+import { LegalNotices } from "./shell/LegalNotices";
+import { LibraryPanel } from "./library/LibraryPanel";
+import { EffectsPanel } from "./effects/EffectsPanel";
 
-import "./editor.css";
-import "./studio-workspace.css";
+import "./workspace.css";
 
 export function Editor() {
   const { reveal } = useMotionFeedback();
@@ -56,6 +57,8 @@ export function Editor() {
     clearPropertyFilter,
     inspectorTab,
     setInspectorTab,
+    libraryTab,
+    setLibraryTab,
     timelineView,
     setTimelineView,
     playing,
@@ -89,12 +92,11 @@ export function Editor() {
         onProjects={() => setOverviewOpen(true)}
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
         busy={busy}
+        connected={Boolean(snapshot)}
         active={active}
         dirty={snapshot?.project.dirty}
         canUndo={commands.some((command) => command.id === "edit.undo" && command.enabled)}
         canRedo={commands.some((command) => command.id === "edit.redo" && command.enabled)}
-        onShortcuts={() => setShortcutListOpen(true)}
-        onCreate={create}
         onUndo={() => action("edit.undo")}
         onRedo={() => action("edit.redo")}
         onExport={openExport}
@@ -140,16 +142,17 @@ export function Editor() {
       </AnimatePresence>
       {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
         <EditorLayout
-          project={
-            <ProjectWorkspace
-              project={snapshot?.project ?? null}
-              active={active}
-              busy={busy}
-              execute={execute}
+          library={
+            <LibraryPanel
+              tab={libraryTab}
+              onTabChange={setLibraryTab}
+              mediaCount={snapshot?.project.items.length ?? 0}
+              media={<ProjectWorkspace project={snapshot?.project ?? null} active={active} busy={busy} execute={execute} onCreate={create} />}
+              effects={<EffectsPanel context={propertyContext} tree={snapshot?.layer?.properties ?? null} onShowProperties={() => setInspectorTab("properties")} />}
             />
           }
           viewer={
-            <section className="composition-panel" aria-label="Kompositionsvorschau">
+            <section className="composition-panel studio-panel" aria-label="Kompositionsvorschau">
               <CompositionViewer
                 comp={comp ?? null}
                 frame={frame}
@@ -176,18 +179,15 @@ export function Editor() {
             </section>
           }
           inspector={
-            <aside className="editor-inspector-column">
-              <CompositionSettingsPanel comp={comp ?? null} busy={busy} execute={execute} />
-              <Inspector
-                libraryTree={snapshot?.layer?.properties ?? null}
-                tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)}
-                context={propertyContext}
-                name={selectedLayer?.name}
-                expanded={Boolean(propertyFilter)}
-                tab={inspectorTab}
-                onTabChange={setInspectorTab}
-              />
-            </aside>
+            <Inspector
+              tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)}
+              context={propertyContext}
+              name={selectedLayer?.name}
+              expanded={Boolean(propertyFilter)}
+              composition={<CompositionSettingsPanel comp={comp ?? null} busy={busy} execute={execute} />}
+              tab={inspectorTab}
+              onTabChange={setInspectorTab}
+            />
           }
           timeline={
             <TimelineViewContext value={timelineSession.states}>
@@ -213,12 +213,7 @@ export function Editor() {
           }
         />
       </m.div>}
-      <EditorStatus
-        connected={Boolean(snapshot)}
-        busy={busy}
-        dirty={snapshot?.project.dirty ?? false}
-        frameRate={comp?.frameRate}
-      />
+      <LegalNotices />
     </div>
     </ProjectThumbnailProvider>
   );

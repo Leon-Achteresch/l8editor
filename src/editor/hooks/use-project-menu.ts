@@ -3,7 +3,8 @@ import { ProjectMenuRegistrationContext } from "@/features/shell/lib/project-men
 import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation";
 import type { ProjectMenuOptions } from "../types/project-menu";
 import { editorCommandActions } from "../lib/editor-command-actions";
-import { EDITOR_PANELS, focusEditorPanel, openEditorNotices } from "../lib/editor-panels";
+import { EDITOR_PANELS, focusEditorPanel } from "../lib/editor-panels";
+import { openLegalNotices } from "../shell/lib/legal-notices-event";
 import { isTauri } from "@tauri-apps/api/core";
 
 export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport, onOverview }: ProjectMenuOptions) {
@@ -37,7 +38,7 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       ...(engineActions.length ? engineActions : fallbackActions),
       ...(engineActions.length ? [{ id: "app.shortcuts", label: "Tastaturbefehle", group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
-      { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openEditorNotices },
+      { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openLegalNotices },
     ]);
   }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview]);
   useEffect(() => () => register?.([]), [register]);

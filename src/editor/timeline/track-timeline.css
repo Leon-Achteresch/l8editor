@@ -1,4 +1,4 @@
-.editor .timeline { display: flex; flex-direction: column; overflow: hidden; --timeline-header-width: 180px; --timeline-playhead: #e98655; --timeline-clip: #735580; --timeline-audio: #356479; }
+.editor .timeline { display: flex; flex-direction: column; overflow: hidden; --timeline-header-width: 180px; --timeline-playhead: var(--l8-accent); --timeline-clip: color-mix(in srgb, var(--l8-label-violet) 26%, var(--l8-key)); --timeline-audio: color-mix(in srgb, var(--l8-label-teal) 26%, var(--l8-key)); }
 .timeline-scroll { flex: 1; overflow: auto; scrollbar-width: thin; }
 .timeline-content { position: relative; min-height: 100%; min-width: 580px; padding-top: 28px; background: var(--l8-well); }
 .editor .timeline-ruler { position: absolute; top: 0; left: var(--timeline-header-width); right: 12px; height: 28px; margin: 0; padding: 4px 0 10px; font-size: 9px; border-bottom: 1px solid var(--l8-line); background: repeating-linear-gradient(90deg, var(--l8-line) 0 1px, transparent 1px 1.25%); background-size: 100% 5px; background-position: bottom; background-repeat: no-repeat; }
@@ -10,25 +10,21 @@
 .timeline-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--timeline-playhead); }
 .timeline-cursor::before { content: ""; position: absolute; top: 0; left: -3px; border: 4px solid transparent; border-top-color: var(--timeline-playhead); }
 .editor .timeline-empty { padding: 40px 12px; }
-@media (min-width: 951px) {
-  .editor .timeline { grid-column: 1 / -1; }
-  .editor .inspector { grid-row: 1; }
-}
 @media (max-width: 650px) {
   .editor .timeline { --timeline-header-width: 140px; }
 }
 .timeline-tracks { position: relative; z-index: 1; padding-top: 16px; }
 .timeline-track { display: flex; border-bottom: 1px solid var(--l8-line); background: var(--l8-plate); min-height: 38px; }
 .timeline-track-header { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; gap: 8px; flex: 0 0 var(--timeline-header-width); min-width: 0; padding: 6px 12px; background: var(--l8-plate); border-right: 1px solid var(--l8-line); }
-.timeline-track-header span { font: 9px var(--l8-font-mono); color: var(--l8-ink-3); }
-.timeline-track-header strong { font-size: 10px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeline-track-header span { font: 500 9px var(--l8-font-mono); letter-spacing: .06em; color: var(--l8-ink-3); }
+.timeline-track-header strong { font-size: var(--l8-type-xs); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-track-clips { position: relative; flex: 1; min-width: 0; margin-right: 12px; background: var(--l8-well); }
 .editor .timeline .timeline-track-clip { position: absolute; top: 3px; height: 31px; min-height: 31px; min-width: 0; justify-content: flex-start; display: block; padding: 3px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--l8-radius-xs); background: var(--timeline-clip); border: 1px solid color-mix(in srgb, var(--timeline-clip), white 20%); color: white; font-size: 10px; text-align: left; box-shadow: none; cursor: grab; }
 .editor .timeline [data-track-kind=audio] .timeline-track-clip { background: var(--timeline-audio); }
 .editor .timeline .timeline-track-clip[aria-pressed=true] { outline: 2px solid var(--l8-accent); outline-offset: -2px; filter: brightness(1.2); }
 .editor .timeline .timeline-track-clip:focus-visible { outline: 2px solid var(--l8-ink); outline-offset: -2px; }
 .timeline-text-symbol { font-family: serif; margin-right: 6px; font-weight: bold; }
-.timeline-clip-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 12px; border-top: 1px solid var(--l8-line); font-size: 10px; background: var(--l8-plate); }
+.timeline-clip-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 12px; border-top: 1px solid var(--l8-line); font-size: var(--l8-type-xs); background: var(--l8-plate); }
 .timeline-clip-settings > strong { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
 .editor .timeline-clip-settings label { display: flex; gap: 6px; }
 .editor .timeline-clip-settings input { width: 85px; min-height: 26px; height: 26px; font: 10px var(--l8-font-mono); }
