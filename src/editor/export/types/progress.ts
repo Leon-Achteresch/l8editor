@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { renderQueueSchema } from "../../timeline/lib/render-queue";
-import type { ExecuteCommand } from "../../types/properties";
+import type { ExecuteCommand } from "../../inspector/types/properties";
 
 export interface ExportProgressProps {
   queue: z.infer<typeof renderQueueSchema>;

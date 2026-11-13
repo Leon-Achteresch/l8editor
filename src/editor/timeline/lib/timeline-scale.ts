@@ -1,4 +1,4 @@
-import { timelineTimecode } from "../../lib/timeline-timecode";
+import { timelineTimecode } from "./timeline-timecode";
 
 const MIN_LABEL_WIDTH = 76;
 

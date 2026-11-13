@@ -1,8 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { PropertyGroup } from "../property-group";
-import type { PropertyContext } from "../types/properties";
+import { PropertyGroup } from "../inspector/PropertyGroup";
+import type { PropertyContext } from "../inspector/types/properties";
 
 const context: PropertyContext = { comp: 1, layer: 2, time: 0, frameRate: 30, duration: 5, start: 0, stretch: 100, busy: false, execute: vi.fn() };
 const group = { uid: 10, path: "effects", name: "Effects", children: [{ uid: 42, path: "effects/#1", name: "Blur", children: [] }] };

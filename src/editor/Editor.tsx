@@ -1,0 +1,225 @@
+import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
+import { ExportDialog } from "./export/ExportDialog";
+import { useEditorWorkspace } from "./hooks/use-editor-workspace";
+import { useEditorVisible } from "./hooks/use-editor-visible";
+
+import { CommandPalette } from "@/components/motion/command-palette";
+
+import { filterProperties } from "./inspector/lib/filter-properties";
+import { ShortcutDialog } from "./shortcuts/ShortcutDialog";
+
+import { AnimatePresence, m } from "motion/react";
+import { EditorErrorNotice } from "./shell/EditorErrorNotice";
+import { useMotionFeedback } from "@/hooks/use-motion-feedback";
+
+import { Inspector } from "./inspector/Inspector";
+import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
+import { EditorLayout } from "./layout/EditorLayout";
+import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
+import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
+import { useTimelineViewStates } from "./timeline/hooks/use-timeline-view-states";
+import { useTimelineCutTool } from "./timeline/hooks/use-timeline-cut-tool";
+import { EditorToolbar } from "./shell/EditorToolbar";
+import { ProjectWorkspace } from "./project/ProjectWorkspace";
+import { ProjectOverview } from "./overview/ProjectOverview";
+import { PreviewControls } from "./viewer/PreviewControls";
+import { CompositionSettingsPanel } from "./composition/CompositionSettingsPanel";
+import { CompositionWelcome } from "./welcome/CompositionWelcome";
+
+import { CompositionViewer } from "./viewer/CompositionViewer";
+import { EditorStatus } from "./shell/EditorStatus";
+
+import "./editor.css";
+import "./studio-workspace.css";
+
+export function Editor() {
+  const { reveal } = useMotionFeedback();
+  const visible = useEditorVisible();
+  const {
+    execute,
+    overviewOpen,
+    setOverviewOpen,
+    snapshot,
+    commands,
+    bindings,
+    frame,
+    error,
+    previewRevision,
+    projectGeneration,
+    scrub,
+    timelineBusy,
+    request,
+    setRequest,
+    shortcutListOpen,
+    setShortcutListOpen,
+    propertyFilter,
+    clearPropertyFilter,
+    inspectorTab,
+    setInspectorTab,
+    timelineView,
+    setTimelineView,
+    playing,
+    playbackError,
+    togglePlayback,
+    surface,
+    clock,
+    previewClock,
+    busy,
+    runShortcut,
+    comp,
+    active,
+    openExport,
+    exportOpen,
+    setExportOpen,
+    selectedLayer,
+    propertyContext,
+    action,
+    create,
+    demo,
+    newProject,
+  } = useEditorWorkspace();
+  const timelineSession = useTimelineViewStates(snapshot, projectGeneration);
+  const cutTool = useTimelineCutTool({ comp: comp ?? null, busy: timelineBusy ?? busy, execute, time: snapshot?.project.time ?? 0, view: timelineView });
+  const hasProject = Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty);
+  return (
+    <ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
+    <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
+      <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
+      <EditorToolbar
+        onProjects={() => setOverviewOpen(true)}
+        name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
+        busy={busy}
+        active={active}
+        dirty={snapshot?.project.dirty}
+        canUndo={commands.some((command) => command.id === "edit.undo" && command.enabled)}
+        canRedo={commands.some((command) => command.id === "edit.redo" && command.enabled)}
+        onShortcuts={() => setShortcutListOpen(true)}
+        onCreate={create}
+        onUndo={() => action("edit.undo")}
+        onRedo={() => action("edit.redo")}
+        onExport={openExport}
+        execute={execute}
+      />
+      {comp && <ExportDialog key={`${projectGeneration}:${comp.id}`} open={exportOpen} onOpenChange={setExportOpen}
+        engineError={error} project={snapshot?.project ?? null} comp={comp} busy={busy} execute={execute} />}
+      <CommandPalette
+        shortcut={visible ? "?" : ""}
+        open={shortcutListOpen}
+        onOpenChange={setShortcutListOpen}
+        placeholder="Tastaturbefehle suchen ..."
+        items={bindings.map((binding) => ({
+          id: binding.key,
+          label: binding.label,
+          hint: binding.keys.join(" / "),
+          group: binding.scope,
+          keywords: [binding.command, ...binding.keys],
+          onSelect: () => runShortcut(binding),
+        }))}
+      />
+      <AnimatePresence>
+        {request?.command === "comp.new" && <CompositionCreateDialog key="comp-new" busy={busy} execute={execute} onClose={() => setRequest(null)} />}
+      </AnimatePresence>
+      {request && request.command !== "comp.new" && (
+        <ShortcutDialog
+          key={request.key}
+          binding={request}
+          busy={busy}
+          execute={execute}
+          onClose={() => setRequest(null)}
+        />
+      )}
+      {playbackError && (
+        <p role="alert" className="editor-error">
+          {playbackError}
+        </p>
+      )}
+      <AnimatePresence initial={false}>
+        {error && !exportOpen && !overviewOpen && (
+          <EditorErrorNotice key="engine-error" error={error} />
+        )}
+      </AnimatePresence>
+      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
+        <EditorLayout
+          project={
+            <ProjectWorkspace
+              project={snapshot?.project ?? null}
+              active={active}
+              busy={busy}
+              execute={execute}
+            />
+          }
+          viewer={
+            <section className="composition-panel" aria-label="Kompositionsvorschau">
+              <CompositionViewer
+                comp={comp ?? null}
+                frame={frame}
+                busy={busy}
+                playback={surface}
+                onCreate={create}
+                onDemo={demo}
+                layers={scrub?.active ? [] : snapshot?.viewer ?? []}
+                selectedLayers={snapshot?.project.selectedLayers ?? []}
+                time={snapshot?.project.time ?? 0}
+                execute={execute}
+                cutTool={cutTool}
+              />
+              <PreviewControls
+                comp={comp ?? null}
+                time={snapshot?.project.time ?? 0}
+                clock={previewClock ?? clock}
+                busy={busy}
+                playing={playing}
+                surface={surface}
+                execute={execute}
+                onPlayback={togglePlayback}
+              />
+            </section>
+          }
+          inspector={
+            <aside className="editor-inspector-column">
+              <CompositionSettingsPanel comp={comp ?? null} busy={busy} execute={execute} />
+              <Inspector
+                libraryTree={snapshot?.layer?.properties ?? null}
+                tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)}
+                context={propertyContext}
+                name={selectedLayer?.name}
+                expanded={Boolean(propertyFilter)}
+                tab={inspectorTab}
+                onTabChange={setInspectorTab}
+              />
+            </aside>
+          }
+          timeline={
+            <TimelineViewContext value={timelineSession.states}>
+              <TimelineWorkspace
+                view={timelineView}
+                onViewChange={setTimelineView}
+                cutTool={cutTool}
+                propertyTree={snapshot?.layer?.properties}
+                propertyFilter={propertyFilter}
+                onClearFilter={clearPropertyFilter}
+                revision={previewRevision}
+                key={`${timelineSession.generation}:${comp?.id ?? "empty"}`}
+                comp={comp ?? null}
+                time={snapshot?.project.time ?? 0}
+                selectedLayers={snapshot?.project.selectedLayers ?? []}
+                selectedKeys={snapshot?.project.selectedKeys}
+                busy={timelineBusy ?? busy}
+                scrub={scrub}
+                execute={execute}
+                clock={clock}
+              />
+            </TimelineViewContext>
+          }
+        />
+      </m.div>}
+      <EditorStatus
+        connected={Boolean(snapshot)}
+        busy={busy}
+        dirty={snapshot?.project.dirty ?? false}
+        frameRate={comp?.frameRate}
+      />
+    </div>
+    </ProjectThumbnailProvider>
+  );
+}

@@ -1,7 +1,7 @@
 import type { PointerEvent, RefObject } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { EditorFrame } from "../../types/frame";
-import type { ExecuteCommand } from "../../types/properties";
+import type { ExecuteCommand } from "../../inspector/types/properties";
 import type { PlaybackSurface } from "../../playback/types/preview";
 import type { TimelineCutController } from "../../timeline/types/cut-tool";
 import type { CanvasGesture, CanvasLayout, Point, TextEdit, TransformMode, ViewerLayer, ViewerTool } from "./scene";

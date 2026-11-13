@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { usePreviewTime } from "../playback/hooks/use-preview-time";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 import { snapTimelineTime } from "./lib/timeline-scale";
-import { timelineTimecode } from "../lib/timeline-timecode";
+import { timelineTimecode } from "./lib/timeline-timecode";
 import { TimelineLayerRow } from "./TimelineLayerRow";
 import { TimelineLayerProperties } from "./TimelineLayerProperties";
 import { TimelineRuler } from "./TimelineRuler";

@@ -3,10 +3,10 @@ import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { Diamond } from "lucide-react";
 import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import { IconButton } from "@/components/interaction/IconButton";
-import { NumericVector } from "../numeric-vector";
+import { NumericVector } from "../inspector/NumericVector";
 import { useEditorDraftCommit } from "../hooks/use-editor-draft-commit";
-import { usePropertyDraft } from "../hooks/use-property-draft";
-import { isKeyAtPlayhead, keyCompTime, keySelectionBatch, isKeySelected, propertyDraft } from "../lib/properties";
+import { usePropertyDraft } from "../inspector/hooks/use-property-draft";
+import { isKeyAtPlayhead, keyCompTime, keySelectionBatch, isKeySelected, propertyDraft } from "../inspector/lib/properties";
 import type { TimelinePropertyRowProps } from "./types/row";
 
 export function TimelinePropertyRow({ property, context, depth }: TimelinePropertyRowProps) {

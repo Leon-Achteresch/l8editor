@@ -6,15 +6,15 @@ import { useProjectMenu } from "../hooks/use-project-menu";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import type { MouseEvent } from "react";
 
-import { useEditorShortcuts } from "../hooks/use-editor-shortcuts";
-import { useScrubPreview } from "./use-scrub-preview";
-import { usePlayback } from "../hooks/use-playback";
+import { useEditorShortcuts } from "../shortcuts/hooks/use-editor-shortcuts";
+import { useScrubPreview } from "../playback/hooks/use-scrub-preview";
+import { usePlayback } from "../playback/hooks/use-playback";
 
 import { activateTimelineTool } from "../timeline/lib/timeline-tool-event";
-import { activateViewerShortcut } from "../lib/viewer-shortcut-actions";
+import { activateViewerShortcut } from "../viewer/lib/viewer-shortcut-actions";
 
-import type { ShortcutBinding } from "../types/shortcuts";
-import type { InspectorTab } from "../types/inspector";
+import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
+import type { InspectorTab } from "../inspector/types/inspector";
 
 import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation";
 

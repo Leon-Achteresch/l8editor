@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { PropertyField } from "../property-field";
-import type { PropertyContext, PropertyValue } from "../types/properties";
+import { PropertyField } from "./PropertyField";
+import type { PropertyContext, PropertyValue } from "./types/properties";
 
 const value={t:"Path",v:{vertices:[[0,0],[100,0],[100,100]],in_tangents:[[0,0],[-20,0],[0,-20]],out_tangents:[[20,0],[0,20],[0,0]],closed:true,feather:[{segment:1,t:.3,radius:10,tension:.5}],custom:"keep"},extra:"preserve"};
 const property:PropertyValue={uid:12,path:"masks/mask/path",name:"Mask Path",type:"path",value,keys:[]};

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { LayerTimeline } from "./LayerTimeline";
 import type { LayerTimelineProps } from "./types/row";
-import type { PropertyGroup } from "../types/properties";
+import type { PropertyGroup } from "../inspector/types/properties";
 
 const tree: PropertyGroup = { uid: 1, path: "", name: "Layer", children: [
   { uid: 2, path: "transform", name: "Transform", children: [

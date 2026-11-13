@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { engineCall } from "../../lib/engine";
-import { layerPropertiesSchema } from "../../lib/properties";
+import { layerPropertiesSchema } from "../../inspector/lib/properties";
 import type { TimelinePropertiesProps } from "../types/row";
 
 export function useTimelineProperties({ comp, layer, time, revision, tree }: TimelinePropertiesProps) {

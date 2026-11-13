@@ -1,4 +1,4 @@
-import { timelineTimecode } from "../lib/timeline-timecode";
+import { timelineTimecode } from "./lib/timeline-timecode";
 import { Input } from "@/components/ui/input";
 import { useTimelineScrubber } from "./hooks/use-timeline-scrubber";
 import type { TimelineScrubberProps } from "./types/scrubber";

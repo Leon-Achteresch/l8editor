@@ -1,4 +1,4 @@
-import { resolveTimelineTracks } from "../../lib/timeline-tracks";
+import { resolveTimelineTracks } from "./timeline-tracks";
 import type { Snapshot } from "../../types/editor";
 
 export function timelineCutBatch(comp: NonNullable<Snapshot["comp"]>, layer: number, at: number, time: number) {

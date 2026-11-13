@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { keySelectionBatch } from "../../lib/properties";
+import { keySelectionBatch } from "../../inspector/lib/properties";
 import { nearestKeyframe } from "../lib/keyframe-navigation";
 import type { KeyframeControlsProps } from "../types/keyframes";
 

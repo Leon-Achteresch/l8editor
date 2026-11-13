@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
 import { changesShortcutBindings, editorStateSchema, preservesEditorFrame } from "../lib/editor-state";
-import type { ShortcutBinding } from "../types/shortcuts";
+import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
 import { isTauri } from "@tauri-apps/api/core";
 import { isFileDialogCommand, resolveFileCommand } from "@/features/desktop/lib/file-dialogs";

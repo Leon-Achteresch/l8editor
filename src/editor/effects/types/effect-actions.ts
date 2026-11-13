@@ -1,4 +1,4 @@
-import type { PropertyContext, PropertyGroup } from "../../types/properties";
+import type { PropertyContext, PropertyGroup } from "../../inspector/types/properties";
 
 export type EffectAction = "effect.reset" | "effect.duplicate" | "effect.remove";
 

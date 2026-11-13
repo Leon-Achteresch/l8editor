@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { EditorToolbar } from "@/editor/editor-toolbar";
+import { EditorToolbar } from "@/editor/shell/EditorToolbar";
 import { AppShell } from "./app-shell";
 
 it("places project actions in the app header and removes them when the editor unmounts", async () => {

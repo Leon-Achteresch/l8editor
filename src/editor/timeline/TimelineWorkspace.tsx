@@ -1,8 +1,8 @@
-import { propertyFilterLabel } from "../lib/property-filter-label";
-import { LayerCreationMenu } from "../LayerCreationMenu";
+import { propertyFilterLabel } from "../inspector/lib/property-filter-label";
+import { LayerCreationMenu } from "./LayerCreationMenu";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Timeline } from "../timeline";
+import { TrackTimeline } from "./TrackTimeline";
 import { LayerTimeline } from "./LayerTimeline";
 import { RenderQueuePanel } from "./RenderQueuePanel";
 import type { TimelineWorkspaceProps } from "./types/workspace";
@@ -24,7 +24,7 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
       </div>
     </div>
     <TabsContent className="timeline-tab-panel" value="layers" forceMount><LayerTimeline {...props} clock={tab === "layers" ? props.clock : undefined} {...cut} /></TabsContent>
-    <TabsContent className="timeline-tab-panel" value="tracks" forceMount><Timeline {...props} clock={tab === "tracks" ? props.clock : undefined} {...cut} /></TabsContent>
+    <TabsContent className="timeline-tab-panel" value="tracks" forceMount><TrackTimeline {...props} clock={tab === "tracks" ? props.clock : undefined} {...cut} /></TabsContent>
     <TabsContent className="timeline-tab-panel" value="render"><RenderQueuePanel comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} /></TabsContent>
   </Tabs>;
 }

@@ -1,4 +1,4 @@
-import type { PropertyContext, PropertyGroup } from "../../types/properties";
+import type { PropertyContext, PropertyGroup } from "../../inspector/types/properties";
 
 export type LibraryKind = "effect" | "preset";
 export type LibraryCollection = "all" | "favorites" | "recent";

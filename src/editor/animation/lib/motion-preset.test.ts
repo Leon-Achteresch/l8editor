@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { motionPresetBatch } from "./motion-preset";
-import type { PropertyContext, PropertyGroup } from "../../types/properties";
+import type { PropertyContext, PropertyGroup } from "../../inspector/types/properties";
 
 const context: PropertyContext = { comp: 1, layer: 2, time: 1, frameRate: 30, duration: 5, start: 0.5, stretch: 200, busy: false, execute: vi.fn() };
 const opacity = { path: "transform/opacity", name: "Opacity", uid: 1, type: "scalar", value: 75, keys: [] };

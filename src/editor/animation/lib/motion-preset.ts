@@ -1,4 +1,4 @@
-import type { PropertyContext, PropertyGroup, PropertyValue } from "../../types/properties";
+import type { PropertyContext, PropertyGroup, PropertyValue } from "../../inspector/types/properties";
 import type { MotionPreset, MotionPresetOptions } from "../types/motion-preset";
 import { DEFAULT_MOTION_OPTIONS, MOTION_DISTANCE, MOTION_START_SCALE, QUICK_MOTION_PRESETS } from "./motion-preset-definitions";
 

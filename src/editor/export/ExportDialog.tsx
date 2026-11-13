@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, FolderOpen } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
-import { EditorErrorNotice } from "../EditorErrorNotice";
+import { EditorErrorNotice } from "../shell/EditorErrorNotice";
 import { Input } from "@/components/ui/input";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
