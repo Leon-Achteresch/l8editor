@@ -11,14 +11,15 @@ import { ENGINE_STATUS_LABELS } from "./lib/engine-status";
 export function EditorToolbar({ name, onProjects, busy, connected = true, active, dirty, canUndo, canRedo, onUndo, onRedo, onExport, execute }: EditorToolbarProps) {
   const headerSlot = useContext(AppHeaderSlotContext);
   const status = busy ? "busy" : connected ? "ready" : "offline";
+  const saved = connected && !dirty;
   const toolbar = <div className="editor-toolbar" role="group" aria-label="Projektaktionen">
     <nav aria-label="Projektpfad" className="editor-breadcrumb">
       <Button variant="ghost" size="sm" disabled={busy} onClick={onProjects}>Projekte</Button>
       <span className="editor-breadcrumb-divider" aria-hidden="true">/</span>
       <strong>{name}</strong>
       <span className="engine-status" data-state={status} role="status"><i aria-hidden="true" /><span>{ENGINE_STATUS_LABELS[status]}</span></span>
-      {execute && <Button className="editor-save" variant="ghost" size="sm" aria-label="Speichern" title="Cmd/Strg + S" data-dirty={dirty ? "true" : undefined} disabled={busy || !dirty} onClick={() => { void execute("file.save"); }}>
-        {!dirty && <Check size={12} aria-hidden="true" />}{dirty ? "Speichern" : "Gespeichert"}
+      {execute && <Button className="editor-save" variant="ghost" size="sm" title="Cmd/Strg + S" data-dirty={dirty ? "true" : undefined} disabled={busy || !dirty} onClick={() => { void execute("file.save"); }}>
+        {saved && <Check size={12} aria-hidden="true" />}{saved ? "Gespeichert" : "Speichern"}
       </Button>}
     </nav>
     <div className="editor-toolbar-actions">

@@ -35,7 +35,7 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
       setPhase("stopping");
       // Synchronize the editor once, while the last displayed frame stays on screen.
       try { await latest.current.execute("time.set", { frame }); }
-      catch (cause) { if (current.current === run) setError(errorMessage(cause, String(cause))); }
+      catch (cause) { if (current.current === run) setError(errorMessage(cause, "Wiedergabe fehlgeschlagen.")); }
     }
     if (current.current !== run) return;
     current.current = null;
@@ -67,7 +67,7 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
           onError: (cause) => {
             cache.current?.buffer.dispose();
             cache.current = null;
-            setError(errorMessage(cause, String(cause))); void stop();
+            setError(errorMessage(cause, "Wiedergabe fehlgeschlagen.")); void stop();
           } });
         setPhase("playing");
       };
@@ -104,7 +104,7 @@ export function usePlayback({ snapshot, busy, execute, previewRevision }: Playba
       cache.current = null;
       current.current = null;
       clock.update(null);
-      setError(errorMessage(cause, String(cause)));
+      setError(errorMessage(cause, "Wiedergabe fehlgeschlagen."));
       setPhase("idle");
     }
   }, [clock, stop]);

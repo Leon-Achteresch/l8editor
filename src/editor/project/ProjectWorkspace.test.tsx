@@ -73,6 +73,8 @@ it("distinguishes loading, empty projects and searches without matches", async (
   const client = new QueryClient();
   const { rerender } = render(<QueryClientProvider client={client}><ProjectWorkspace project={null} active busy={false} execute={vi.fn()} /></QueryClientProvider>);
   expect(screen.getByRole("status").textContent).toBe("Projekt wird geladen …");
+  rerender(<QueryClientProvider client={client}><ProjectWorkspace project={null} unavailable active busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  expect(screen.getByRole("status").textContent).toBe("Projekt nicht verfügbar.");
   rerender(<QueryClientProvider client={client}><ProjectWorkspace project={{ ...project, items: [] }} active busy={false} execute={vi.fn()} /></QueryClientProvider>);
   await user.type(screen.getByRole("searchbox", { name: "Projekt durchsuchen" }), "x");
   expect(screen.getByText("Keine Projektelemente.")).toBeTruthy();

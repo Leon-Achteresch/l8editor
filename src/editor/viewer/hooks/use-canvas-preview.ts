@@ -41,7 +41,7 @@ export function useCanvasPreview() {
             if (mounted.current && version === generation.current) { setFrame(image); setError(null); }
           } catch (cause) {
             if (mounted.current && version === generation.current) {
-              setError(errorMessage(cause, String(cause)));
+              setError(errorMessage(cause, "Vorschau konnte nicht geladen werden."));
               pending.current = null;
             }
           }

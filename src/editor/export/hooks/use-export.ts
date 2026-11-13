@@ -57,7 +57,7 @@ export function useExport({
       const path = await chooseExportFolder();
       if (path) setFolder(path);
     } catch (cause) {
-      setError(errorMessage(cause, String(cause)));
+      setError(errorMessage(cause, "Export fehlgeschlagen."));
     } finally { choosing.current = false; setChoosingFolder(false); }
   };
   const start = async () => {
@@ -79,7 +79,7 @@ export function useExport({
         queryKey: ["engine", "render-queue"],
       });
     } catch (cause) {
-      setError(errorMessage(cause, String(cause)));
+      setError(errorMessage(cause, "Export fehlgeschlagen."));
     } finally {
       locked.current = false;
       setPending(false);

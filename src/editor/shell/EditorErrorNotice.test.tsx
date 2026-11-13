@@ -32,6 +32,11 @@ it.each([
   expect(screen.getByRole("region").textContent).toBe(error);
 });
 
+it("keeps bracketed system errors instead of reporting an unexpected format", () => {
+  render(<MotionProvider><EditorErrorNotice error="[Errno 13] Permission denied" /></MotionProvider>);
+  expect(screen.getByRole("alert").textContent).toBe("[Errno 13] Permission denied");
+});
+
 it("keeps a specific validation message directly visible without an empty disclosure", () => {
   render(<MotionProvider><EditorErrorNotice error="Breite muss mindestens 4 px betragen." /></MotionProvider>);
   expect(screen.getByRole("alert").textContent).toBe("Breite muss mindestens 4 px betragen.");

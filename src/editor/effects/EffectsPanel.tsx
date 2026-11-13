@@ -24,7 +24,7 @@ export function EffectsPanel({ context, tree = null, onShowProperties }: Effects
   useLibraryFocus({ input: searchInput, onFocus: (kind) => { library.changeKind(kind); library.resetFilters(); } });
   const { apply, pending, message, error } = useLibraryApply({ context, tree, onApplied: library.remember });
   function navigate(event: KeyboardEvent<HTMLUListElement>) {
-    if (!isLibraryNavigationKey(event.key) || !library.visible.length) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || !isLibraryNavigationKey(event.key) || !library.visible.length) return;
     const entries = [...event.currentTarget.querySelectorAll<HTMLElement>(".effect-library-entry")];
     const current = entries.findIndex((entry) => entry.parentElement?.contains(document.activeElement));
     const index = nextLibraryIndex(current, library.visible.length, event.key);

@@ -19,7 +19,7 @@ export function TimelineClipSettings(props: TimelineClipSettingsProps) {
     <label>Anfang<Input data-studio-control="field" aria-label="Clip-Anfang" type="number" min={0} max={duration} step={1 / frameRate} value={Number.isNaN(start) ? "" : start} readOnly={disabled} onChange={(event) => setStart(event.target.valueAsNumber)} /></label>
     <label>Ende<Input data-studio-control="field" aria-label="Clip-Ende" type="number" min={0} max={duration} step={1 / frameRate} value={Number.isNaN(end) ? "" : end} readOnly={disabled} onChange={(event) => setEnd(event.target.valueAsNumber)} /></label>
     <span>s</span><Button variant="secondary" type="submit" size="sm" disabled={disabled || !valid || !dirty}>Übernehmen</Button>
-    {error && <span role="alert">{error}</span>}
+    {error && <span role="alert" title={error}>{error}</span>}
     {!valid && <span role="status">Gültigen Zeitraum wählen.</span>}
   </form>;
 }

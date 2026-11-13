@@ -65,7 +65,7 @@ export function useScrubPreview({ comp, revision, execute }: ScrubPreviewOptions
         if (!presented.current) { presented.current = true; setVisible(true); }
         setError(null);
       } catch (cause) {
-        if (mounted.current && version === generation.current) setError(errorMessage(cause, String(cause)));
+        if (mounted.current && version === generation.current) setError(errorMessage(cause, "Vorschau konnte nicht geladen werden."));
       } finally {
         running.current = false;
         scheduleFrame();

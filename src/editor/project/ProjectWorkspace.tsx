@@ -11,7 +11,7 @@ import { PROJECT_ITEM_TYPE_LABELS } from "./lib/project-item-labels";
 import type { ProjectWorkspaceProps } from "./types/project-workspace";
 
 export function ProjectWorkspace(props: ProjectWorkspaceProps) {
-  const { project, busy, execute, onCreate } = props;
+  const { project, busy, unavailable, execute, onCreate } = props;
   const searchInput = useRef<HTMLInputElement>(null);
   useProjectSearch(searchInput);
   const [search, setSearch] = useState("");
@@ -32,7 +32,7 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
           <i aria-hidden="true" style={{ background: layerLabelColor(item.label, item.type) }} />
         </Button>
       </li>)}</ul>
-      {!project ? <p role="status" className="project-list-empty">Projekt wird geladen …</p>
+      {!project ? <p role="status" className="project-list-empty">{unavailable ? "Projekt nicht verfügbar." : "Projekt wird geladen …"}</p>
         : !project.items.length ? <p className="project-list-empty">Keine Projektelemente.</p>
           : !rows.length && <p className="project-list-empty">Keine Treffer.</p>}
     </div>

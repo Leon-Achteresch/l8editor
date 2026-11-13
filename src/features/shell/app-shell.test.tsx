@@ -6,11 +6,11 @@ import { AppShell } from "./app-shell";
 it("navigates to editor panels through the command palette and exposes the central settings destinations", async () => {
   const user = userEvent.setup();
   const scroll = vi.fn();
-  render(<AppShell><section className="project-panel" aria-label="Projektinhalt">Medien</section></AppShell>);
+  render(<AppShell><section className="library-panel" aria-label="Projektinhalt">Medien</section></AppShell>);
   const panel = screen.getByRole("region", { name: "Projektinhalt" });
   panel.scrollIntoView = scroll;
   await user.click(screen.getByRole("button", { name: "Befehle suchen …" }));
-  await user.click(await screen.findByRole("option", { name: /Projekt und Medien/ }));
+  await user.click(await screen.findByRole("option", { name: /Bibliothek/ }));
   expect(document.activeElement).toBe(panel);
   expect(scroll).toHaveBeenCalled();
   expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
@@ -34,11 +34,11 @@ it("filters workspace search results and handles empty results", async () => {
 it("opens the existing command palette with Ctrl+Shift+P and navigates with the keyboard", async () => {
   Element.prototype.scrollIntoView = vi.fn();
   const user = userEvent.setup();
-  render(<AppShell><section className="project-panel" aria-label="Projektinhalt">Medien</section></AppShell>);
+  render(<AppShell><section className="library-panel" aria-label="Projektinhalt">Medien</section></AppShell>);
   await user.keyboard("{Control>}{Shift>}p{/Shift}{/Control}");
   expect(await screen.findByRole("dialog", { name: "Befehlszentrale" })).toBeTruthy();
   await user.click(screen.getByRole("combobox"));
-  await user.type(screen.getByRole("combobox"), "Projekt");
+  await user.type(screen.getByRole("combobox"), "Bibliothek");
   await user.keyboard("{ArrowDown}{Enter}");
   expect(document.activeElement).toBe(screen.getByRole("region", { name: "Projektinhalt" }));
 });

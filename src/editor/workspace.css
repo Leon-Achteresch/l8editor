@@ -133,6 +133,7 @@
 .keyframe-track > button { position: absolute; top: 50%; transform: translate(-50%, -50%); }
 .keyframe-track > button[aria-pressed=true] { background: var(--l8-accent); color: var(--l8-accent-ink); }
 .keyframe-playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--l8-accent); pointer-events: none; }
+.keyframe-strip .motion-disclosure-trigger { height: 26px; color: var(--l8-ink-3); font-weight: 500; }
 .keyframe-row { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .keyframe-row > span { flex: 1; color: var(--l8-ink-2); font: var(--l8-type-2xs) var(--l8-font-mono); }
 .inspector pre { display: block; max-height: 260px; overflow: auto; padding: 8px 10px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); background: var(--l8-well); color: var(--l8-ink-2); font: var(--l8-type-2xs)/1.6 var(--l8-font-mono); overflow-wrap: anywhere; }

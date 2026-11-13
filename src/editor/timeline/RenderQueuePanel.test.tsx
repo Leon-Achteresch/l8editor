@@ -96,3 +96,14 @@ it("can reload a queue after a failed initial request", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
   client.clear();
 });
+
+it("loads the queue only while its tab is active", async () => {
+  vi.mocked(engineCall).mockReset().mockResolvedValue({ items: [], rendering: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] };
+  const { rerender } = render(<QueryClientProvider client={client}><RenderQueuePanel active={false} comp={comp} busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  await act(async () => {});
+  expect(engineCall).not.toHaveBeenCalled();
+  rerender(<QueryClientProvider client={client}><RenderQueuePanel active comp={comp} busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  await screen.findByText("Keine Komposition in der Renderliste.");
+});

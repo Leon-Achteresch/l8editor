@@ -8,4 +8,6 @@ export interface TimelineWorkspaceProps extends LayerTimelineProps {
   onClearFilter?: () => void;
   onViewChange: (view: TimelineView) => void;
 }
-export type RenderQueuePanelProps = Pick<LayerTimelineProps, "comp" | "busy" | "execute" | "revision">;
+export interface RenderQueuePanelProps extends Pick<LayerTimelineProps, "comp" | "busy" | "execute" | "revision"> {
+  active?: boolean;
+}

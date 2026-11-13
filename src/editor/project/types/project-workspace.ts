@@ -6,6 +6,7 @@ export interface ProjectWorkspaceProps {
   project: Snapshot["project"] | null;
   active: boolean;
   busy: boolean;
+  unavailable?: boolean;
   execute: ExecuteCommand;
   onCreate?: (event?: MouseEvent<HTMLButtonElement>) => void;
 }

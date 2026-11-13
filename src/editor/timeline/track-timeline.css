@@ -32,3 +32,6 @@
 .editor .timeline-clip-settings input { width: 64px; min-height: 26px; height: 26px; font: 10px var(--l8-font-mono); }
 .timeline-clip-settings [data-slot=select-trigger] { width: 120px; min-width: 0; height: 26px; padding: 2px 6px; background: var(--l8-key); color: var(--l8-ink); border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); }
 .timeline-clip-settings > span { color: var(--l8-ink-3); }
+.timeline-clip-settings > span[role] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.timeline-clip-settings > span[role=alert] { color: var(--l8-danger); }
+.layer-timeline-footer:has(.timeline-clip-settings > span[role]) > .studio-panel-bar-spacer ~ button { display: none; }
