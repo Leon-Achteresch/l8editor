@@ -1557,7 +1557,6 @@ fn a_typed_component_moves_its_follow_components_by_each_layers_own_change() {
     assert_eq!(keys, vec![vec![-20.0, -30.0], vec![-4.0, -34.0]], "B's 1 s key rises 6 dB on both channels");
 }
 
-
 #[test]
 fn project_summary_exposes_selected_keys_with_owner_and_layer_time() {
     let (mut s, layer) = setup();
@@ -1578,8 +1577,22 @@ fn layer_summary_reports_audio_capability_for_media_and_nested_comps() {
     let (mut s, solid) = setup();
     let comp = s.active_comp_id().unwrap();
     let mut expected = vec![(solid, false)];
-    for (name, kind, has_audio) in [("still.png", FootageKind::Still, false), ("silent.mp4", FootageKind::Video, false), ("sound.mp4", FootageKind::Video, true), ("sound.wav", FootageKind::Audio, true), ("legacy.wav", FootageKind::Audio, false)] {
-        let f = Footage { kind, has_audio, has_video: kind != FootageKind::Audio, width: 100, height: 100, duration: l8engine_time::Tick::from_seconds_f64(4.0), ..Default::default() };
+    for (name, kind, has_audio) in [
+        ("still.png", FootageKind::Still, false),
+        ("silent.mp4", FootageKind::Video, false),
+        ("sound.mp4", FootageKind::Video, true),
+        ("sound.wav", FootageKind::Audio, true),
+        ("legacy.wav", FootageKind::Audio, false),
+    ] {
+        let f = Footage {
+            kind,
+            has_audio,
+            has_video: kind != FootageKind::Audio,
+            width: 100,
+            height: 100,
+            duration: l8engine_time::Tick::from_seconds_f64(4.0),
+            ..Default::default()
+        };
         let item = std::sync::Arc::make_mut(&mut s.project).add_item(name, l8engine_color::Label::None, None, ItemKind::Footage(f));
         let layer = s.execute("layer.addItem", json!({"item": item.0})).unwrap()["layer"].as_u64().unwrap();
         expected.push((layer, has_audio || kind == FootageKind::Audio));
@@ -1599,10 +1612,14 @@ fn layer_summary_reports_audio_capability_for_media_and_nested_comps() {
 fn shape_property_queries_expose_blend_modes_and_path_direction_options() {
     use l8engine_color::BlendMode;
     fn find<'a>(node: &'a serde_json::Value, path: &str) -> &'a serde_json::Value {
-        if node["path"] == path { return node; }
+        if node["path"] == path {
+            return node;
+        }
         for child in node["children"].as_array().into_iter().flatten() {
             let found = find(child, path);
-            if !found.is_null() { return found; }
+            if !found.is_null() {
+                return found;
+            }
         }
         &serde_json::Value::Null
     }
@@ -1613,7 +1630,13 @@ fn shape_property_queries_expose_blend_modes_and_path_direction_options() {
     }
     let tree = s.execute("layer.tree", json!({})).unwrap();
     let root = &tree["properties"];
-    for path in ["contents/group/blend", "contents/group/contents/fill/blend", "contents/group/contents/stroke/blend", "contents/group/contents/gfill/blend", "contents/group/contents/gstroke/blend"] {
+    for path in [
+        "contents/group/blend",
+        "contents/group/contents/fill/blend",
+        "contents/group/contents/stroke/blend",
+        "contents/group/contents/gfill/blend",
+        "contents/group/contents/gstroke/blend",
+    ] {
         let property = find(root, path);
         assert_eq!(property["options"].as_array().map(Vec::len), Some(BlendMode::ALL.len()), "{path}: {property}");
         let index = BlendMode::ALL.iter().position(|mode| *mode == BlendMode::Multiply).unwrap();

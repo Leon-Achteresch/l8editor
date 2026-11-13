@@ -200,7 +200,9 @@ impl Session {
         self.sanitize_after_replacement(edited.as_ref());
         self.bump();
         commands::keep_crypto_probe(self, probe, &cur);
-        if let Some(id) = restored_comp { self.open_comp(id); }
+        if let Some(id) = restored_comp {
+            self.open_comp(id);
+        }
         self.history.undo.push((label, cur));
         true
     }

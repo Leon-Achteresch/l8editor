@@ -447,36 +447,49 @@ fn follow_batch(clip: LayerId, target: LayerId) -> serde_json::Value {
 
 #[test]
 fn interrupted_blocking_follow_rolls_back_geometry_tracker_history_time_and_selection() {
-    use std::sync::atomic::{AtomicBool,Ordering};
-    let flag=Arc::new(AtomicBool::new(false));
-    let worker_flag=flag.clone();
-    let make=patch_frames(translate_pose);
-    let (mut s,clip,target)=setup(move|frame|{if frame>=2 {worker_flag.store(true,Ordering::Relaxed);}make(frame)});
-    s.execute("time.set",json!({"time":0.12})).unwrap();
-    s.execute("layer.select",json!({"layers":[target.0]})).unwrap();
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let flag = Arc::new(AtomicBool::new(false));
+    let worker_flag = flag.clone();
+    let make = patch_frames(translate_pose);
+    let (mut s, clip, target) = setup(move |frame| {
+        if frame >= 2 {
+            worker_flag.store(true, Ordering::Relaxed);
+        }
+        make(frame)
+    });
+    s.execute("time.set", json!({"time":0.12})).unwrap();
+    s.execute("layer.select", json!({"layers":[target.0]})).unwrap();
     s.drain_events();
-    let project=s.project.clone();let state=json!(s.state);let undo=s.history.undo.len();
-    s.tracking_abort=Some(flag.clone());
-    let error=s.execute("engine.batch",follow_batch(clip,target)).unwrap_err();
-    assert!(matches!(error,crate::EngineError::Cancelled));
+    let project = s.project.clone();
+    let state = json!(s.state);
+    let undo = s.history.undo.len();
+    s.tracking_abort = Some(flag.clone());
+    let error = s.execute("engine.batch", follow_batch(clip, target)).unwrap_err();
+    assert!(matches!(error, crate::EngineError::Cancelled));
     assert!(flag.load(Ordering::Relaxed));
-    assert!(Arc::ptr_eq(&s.project,&project));
-    assert_eq!(json!(s.state),state);assert_eq!(s.history.undo.len(),undo);
-    assert!(s.track_job.is_none());assert!(s.drain_events().iter().all(|event|matches!(event,crate::Event::ProjectChanged{..})));
-    s.tracking_abort=None;
-    s.execute("layer.rename",json!({"layer":target.0,"name":"Still usable"})).unwrap();
-    assert_eq!(s.active_comp().unwrap().layer(target).unwrap().name,"Still usable");
+    assert!(Arc::ptr_eq(&s.project, &project));
+    assert_eq!(json!(s.state), state);
+    assert_eq!(s.history.undo.len(), undo);
+    assert!(s.track_job.is_none());
+    assert!(s.drain_events().iter().all(|event| matches!(event, crate::Event::ProjectChanged { .. })));
+    s.tracking_abort = None;
+    s.execute("layer.rename", json!({"layer":target.0,"name":"Still usable"})).unwrap();
+    assert_eq!(s.active_comp().unwrap().layer(target).unwrap().name, "Still usable");
 }
 
 #[test]
 fn non_cancelled_blocking_follow_stays_one_undo_step_and_supports_redo() {
     use std::sync::atomic::AtomicBool;
-    let (mut s,clip,target)=setup(patch_frames(translate_pose));
-    let project=s.project.clone();let undo=s.history.undo.len();
-    s.tracking_abort=Some(Arc::new(AtomicBool::new(false)));
-    s.execute("engine.batch",follow_batch(clip,target)).unwrap();
-    assert_eq!(s.history.undo.len(),undo+1);
+    let (mut s, clip, target) = setup(patch_frames(translate_pose));
+    let project = s.project.clone();
+    let undo = s.history.undo.len();
+    s.tracking_abort = Some(Arc::new(AtomicBool::new(false)));
+    s.execute("engine.batch", follow_batch(clip, target)).unwrap();
+    assert_eq!(s.history.undo.len(), undo + 1);
     assert!(!s.active_comp().unwrap().layer(target).unwrap().props.prop("transform/position").unwrap().keys.is_empty());
-    let tracked=s.project.clone();s.execute("edit.undo",json!({})).unwrap();assert!(Arc::ptr_eq(&s.project,&project));
-    s.execute("edit.redo",json!({})).unwrap();assert!(Arc::ptr_eq(&s.project,&tracked));
+    let tracked = s.project.clone();
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(Arc::ptr_eq(&s.project, &project));
+    s.execute("edit.redo", json!({})).unwrap();
+    assert!(Arc::ptr_eq(&s.project, &tracked));
 }
