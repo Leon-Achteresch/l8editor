@@ -1,4 +1,6 @@
-# Priorisierter Backlog · Runde 2
+# Backlog · Kandidaten aus Runde 2, Gegenprüfung in Runde 3
+
+**Aktuelle Auswahl: siehe README (Runde 3).** F01 ist durch neue Premiere-/Resolve-Berichte gestärkt; F02 wird auf genaue Sequenz-/Abhängigkeitsprüfung begrenzt. F03 heißt jetzt Vorlagenparameter aus Tabellenzeilen belegen: eingebettete CSV-Inhalte und ein Projektsnapshot laufender Renderaufträge existieren bereits. „Einfrieren“ ist daher kein eigenständiger Neuheits- oder Nutzenbeleg; einzelne Variantenstände pro Queueeintrag bleiben separat zu klären. F04 wird nicht hochgestuft: neue Archivierungsevidenz warnt vor doppelten Sammelkopien.
 
 Keine Implementierungsfreigabe. Bewertungen sind Produkturteil, keine Messwerte: Nutzen/Evidenz/Differenzierung jeweils 1–5; Aufwand S/M/L relativ im vorhandenen Stack, keine Stundenversprechen. Priorität berücksichtigt Datenverlust und vorhandene Grundlagen stärker als Neuigkeitswert. Evidenz 5 wäre aktuelle eigene Reproduktion plus unabhängige Bestätigung; kein Kandidat erreicht sie.
 
