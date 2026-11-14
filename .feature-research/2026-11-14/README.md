@@ -1,6 +1,6 @@
 # l8editor · Feature Research
 
-14.11.2026 · Runde 21 · Vier Ergänzungen; Versionsnutzen hängt von der Namensregel ab.
+14.11.2026 · Runde 22 · Recherche im bisherigen Rahmen abgeschlossen; vier Empfehlungen.
 
 **1. Versionsanteil im Ausgabenamen getrennt nutzen.** Ein separater Versionsanteil ermöglicht „Projekt–Komposition–Version“ ohne erneutes manuelles Eintragen. Ein [AE-Studio](https://www.reddit.com/r/AfterEffects/comments/1shi53y/add_version_property_to_output_filenaming_template/) beschreibt diese Handarbeit; ob die Reihenfolge verbindlich ist, bleibt offen. Wenn die Komposition zuerst stehen darf, genügt bereits `[compName]_[projectName]`; nur für die festgelegte Reihenfolge bleibt der kleine Zusatz sinnvoll.
 
@@ -12,4 +12,4 @@
 
 **Reserve außerhalb der Auswahl:** Kurznotizen zu vorhandenen Arbeitsständen bleiben schmal belegt. Ein [Motion-Gestalter](https://www.reddit.com/r/MotionDesign/comments/1k629p5/question_for_all_you_experienced_motion_designers/) führt dafür eine externe Tabelle; die lokale Dateinamenssuche existiert bereits.
 
-F11 ist ausreichend abgegrenzt; weitere Aufwertung braucht einen Auftrag mit verbindlicher Namensfolge und verbleibender Handarbeit trotz Vorlagen. Importkopie bleibt bedingt, F10 nachrangig; geschlossene Suchstränge bleiben geschlossen. [Gegenprüfung Version](sources.md#runde-21--versionsanteil-gegen-vorhandene-vorlagen) · [Backlog](backlog.md).
+**Recherchegrenze:** Für diese Auswahl ist keine weitere entscheidungsrelevante Webfrage offen; es fehlen konkrete Anforderungen oder lokale Anwendungsfälle. [Wiederaufnahmeanlässe](backlog.md#recherchegrenze-und-wiederaufnahme) sind dokumentiert; keine automatische Folgerunde. Importkopie bleibt bedingt, F10 nachrangig und die übrigen Suchpfade geschlossen.
