@@ -1,6 +1,6 @@
-# Backlog · Kandidaten aus Runde 2, Gegenprüfung in Runde 3
+# Backlog · ältere Kandidaten, aktuelle Auswahl in README
 
-**Aktuelle Auswahl: siehe README (Runde 3).** F01 ist durch neue Premiere-/Resolve-Berichte gestärkt; F02 wird auf genaue Sequenz-/Abhängigkeitsprüfung begrenzt. F03 heißt jetzt Vorlagenparameter aus Tabellenzeilen belegen: eingebettete CSV-Inhalte und ein Projektsnapshot laufender Renderaufträge existieren bereits. „Einfrieren“ ist daher kein eigenständiger Neuheits- oder Nutzenbeleg; einzelne Variantenstände pro Queueeintrag bleiben separat zu klären. F04 wird nicht hochgestuft: neue Archivierungsevidenz warnt vor doppelten Sammelkopien.
+**Aktuelle Auswahl: README, Runde 4.** F03 wird auf konkrete Serienjobs verdichtet: zuerst Name/Funktion mit Prüfung langer Texte, Sport zusätzlich Logo-/Dropdownwerte. Diese Engine-Parametertypen und Daten-/Projektsnapshots existieren bereits. F01 bleibt ein nachvollziehbarer Relink-Ablauf; für einen neuen Fingerprint-Mechanismus fehlt ein aktueller Originalfall mit vollständig gleichen geprüften Metadaten. F02 bleibt eine eng begrenzte Vollständigkeitsprüfung: Codebefund vorhanden, aktuelle Primärevidenz speziell für nach Import gelöschte Einzelbilder schwach. Die folgenden Bewertungen/Spezifikationen sind historischer Stand aus Runde 2, keine aktuelle Umsetzungsfreigabe.
 
 Keine Implementierungsfreigabe. Bewertungen sind Produkturteil, keine Messwerte: Nutzen/Evidenz/Differenzierung jeweils 1–5; Aufwand S/M/L relativ im vorhandenen Stack, keine Stundenversprechen. Priorität berücksichtigt Datenverlust und vorhandene Grundlagen stärker als Neuigkeitswert. Evidenz 5 wäre aktuelle eigene Reproduktion plus unabhängige Bestätigung; kein Kandidat erreicht sie.
 
