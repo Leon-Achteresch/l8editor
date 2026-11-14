@@ -1,6 +1,6 @@
 # l8editor · Feature Research
 
-14.11.2026 · Runde 15 · Drei kleine Ergänzungen; F07 mit begrenzter Marktevidenz.
+14.11.2026 · Runde 16 · Drei kleine Ergänzungen; F07 mit begrenzter Marktevidenz.
 
 **1. Projektversion in Ausgabenamen übernehmen.** Ein Platzhalter setzt die Projektversion an die gewünschte Stelle im Ausgabenamen. Ein [AE-Studio](https://www.reddit.com/r/AfterEffects/comments/1shi53y/add_version_property_to_output_filenaming_template/) benennt sie trotz Vorlagen manuell; ein zweiter gleich passender Fall fehlt. Der Zusatz fehlt im geprüften l8editor-Pfad und bleibt als kleine lokale Erleichterung sinnvoll.
 
@@ -8,4 +8,4 @@
 
 **3. Korrekturen beim Öffnen sichtbar machen.** Der Editor zeigt vorhandene Reparaturnotizen, damit Änderungen vor dem Speichern prüfbar sind. Die Engine meldet bereits alte und neue Werte; im gelesenen Editorpfad werden diese Hinweise nicht übernommen. Ein [Kdenlive-Bericht](https://discuss.kde.org/t/missing-mix-found-and-resized-removed-error-on-project-open-breaks-audio-sync/49835) stützt den Kontrollbedarf; sein heutiger Fixstatus ist offen und ein gleichartiger lokaler Timelinefehler nicht belegt.
 
-Importkopie bleibt bedingt und hinter diesen drei Ergänzungen. Konkurrenzlösungen schließen lokalen Nutzen nicht aus. Die geschlossenen Suchstränge bleiben ohne neuen Ausgangsfall geschlossen. [Gegenprüfung und Grenzen](sources.md#runde-15--reparaturhinweise-beim-projektöffnen) · [Backlog](backlog.md).
+Importkopie bleibt bedingt, F10 nachrangig: Neue Teamfälle belegen Sync-/Rettungsprobleme, noch keinen stärkeren Bedarf für die bewusste Standwahl. Konkurrenzlösungen schließen lokalen Nutzen nicht aus. Geschlossene Suchstränge bleiben ohne neue Ausgangsquelle geschlossen. [Gegenprüfung](sources.md#runde-16--lokaler-und-cloud-projektstand) · [Backlog](backlog.md).
