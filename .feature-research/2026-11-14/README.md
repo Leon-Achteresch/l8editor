@@ -1,6 +1,6 @@
 # l8editor · Feature Research
 
-14.11.2026 · Runde 17 · Drei vorrangige Ergänzungen; Arbeitsstandsnotizen als Reserve.
+14.11.2026 · Runde 18 · Drei Prioritäten; Lottie-Hinweise ergänzen die Auswahl.
 
 **1. Projektversion in Ausgabenamen übernehmen.** Ein Platzhalter setzt die Projektversion an die gewünschte Stelle im Ausgabenamen. Ein [AE-Studio](https://www.reddit.com/r/AfterEffects/comments/1shi53y/add_version_property_to_output_filenaming_template/) benennt sie trotz Vorlagen manuell; ein zweiter gleich passender Fall fehlt. Der Zusatz fehlt im geprüften l8editor-Pfad und bleibt als kleine lokale Erleichterung sinnvoll.
 
@@ -8,6 +8,8 @@
 
 **3. Korrekturen beim Öffnen sichtbar machen.** Der Editor zeigt vorhandene Reparaturnotizen, damit Änderungen vor dem Speichern prüfbar sind. Die Engine meldet bereits alte und neue Werte; im gelesenen Editorpfad werden diese Hinweise nicht übernommen. Ein [Kdenlive-Bericht](https://discuss.kde.org/t/missing-mix-found-and-resized-removed-error-on-project-open-breaks-audio-sync/49835) stützt den Kontrollbedarf; sein heutiger Fixstatus ist offen und ein gleichartiger lokaler Timelinefehler nicht belegt.
 
-**4. Arbeitsstände mit Kurznotiz wiederfinden — Reserve.** Suchbare Notizen zu vorhandenen Projektständen zeigen, was sich etwa an Musik oder Szenen geändert hat. Ein [Motion-Gestalter](https://www.reddit.com/r/MotionDesign/comments/1k629p5/question_for_all_you_experienced_motion_designers/) pflegt dafür bei komplexen Projekten eine separate Tabelle, um ähnliche Dateien nicht einzeln zu öffnen. Die lokale Dateinamenssuche existiert bereits; der zusätzliche Notiznutzen ist schmal belegt.
+**4. Vorhandene Lottie-Warnungen verständlich anzeigen.** Der Editor zeigt bereits erkannte Auslassungen mit betroffenen Ebenen, bevor die Datei weitergegeben wird. Ein [Cavalry-Anwender](https://www.reddit.com/r/CavalryMotion/comments/1wpdxg6/lottie_exports_not_what_i_hoped/) musste fehlende Animationen manuell umbauen und suchte eine Erklärung der Grenzen. Warnungen existieren bereits, werden im geprüften Editorpfad aber nicht übernommen; Playerfehler sind damit nicht vollständig erklärt.
 
-Importkopie bleibt bedingt, F10 nachrangig. Konkurrenzlösungen schließen lokalen Nutzen nicht aus. Geschlossene Suchstränge bleiben ohne neue Ausgangsquelle geschlossen. [Gegenprüfung](sources.md#runde-17--benannte-lokale-arbeitsstände-wiederfinden) · [Backlog](backlog.md).
+**5. Arbeitsstände mit Kurznotiz wiederfinden — Reserve.** Suchbare Notizen zu vorhandenen Projektständen zeigen, was sich etwa an Musik oder Szenen geändert hat. Ein [Motion-Gestalter](https://www.reddit.com/r/MotionDesign/comments/1k629p5/question_for_all_you_experienced_motion_designers/) pflegt dafür bei komplexen Projekten eine separate Tabelle, um ähnliche Dateien nicht einzeln zu öffnen. Die lokale Dateinamenssuche existiert bereits; der zusätzliche Notiznutzen ist schmal belegt.
+
+Importkopie bleibt bedingt, F10 nachrangig. Konkurrenzlösungen schließen lokalen Nutzen nicht aus. Andere geschlossene Suchstränge bleiben ohne neue Ausgangsquelle geschlossen. [Gegenprüfung](sources.md#runde-18--vorhandene-lottie-grenzen-verständlich-erklären) · [Backlog](backlog.md).
