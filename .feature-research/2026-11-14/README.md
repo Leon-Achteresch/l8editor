@@ -1,8 +1,8 @@
 # l8editor · Feature Research
 
-14.11.2026 · Runde 20 · Vier Ergänzungen; Lottie-Nutzen am Textfall präzisiert.
+14.11.2026 · Runde 21 · Vier Ergänzungen; Versionsnutzen hängt von der Namensregel ab.
 
-**1. Projektversion in Ausgabenamen übernehmen.** Ein Platzhalter setzt die Projektversion an die gewünschte Stelle im Ausgabenamen. Ein [AE-Studio](https://www.reddit.com/r/AfterEffects/comments/1shi53y/add_version_property_to_output_filenaming_template/) benennt sie trotz Vorlagen manuell; ein zweiter gleich passender Fall fehlt. Der Zusatz fehlt im geprüften l8editor-Pfad und bleibt als kleine lokale Erleichterung sinnvoll.
+**1. Versionsanteil im Ausgabenamen getrennt nutzen.** Ein separater Versionsanteil ermöglicht „Projekt–Komposition–Version“ ohne erneutes manuelles Eintragen. Ein [AE-Studio](https://www.reddit.com/r/AfterEffects/comments/1shi53y/add_version_property_to_output_filenaming_template/) beschreibt diese Handarbeit; ob die Reihenfolge verbindlich ist, bleibt offen. Wenn die Komposition zuerst stehen darf, genügt bereits `[compName]_[projectName]`; nur für die festgelegte Reihenfolge bleibt der kleine Zusatz sinnvoll.
 
 **2. Nutzungszahlen für viele Medien auf einen Blick.** Zahlen neben den Mediennamen helfen, Grafikvarianten ausgewogen einzusetzen. Ein [AE-Gestalter](https://community.adobe.com/feature-requests-530/add-a-footage-use-project-panel-column-1215217) muss dafür trotz Einzelanzeige jedes Element anwählen; sein Wunsch von 2025 erhielt im August 2026 Zustimmung. Eine gemeinsame Anzeige fehlt im gelesenen Projektpanel; Engine-Zahlen und kostenlose Skripte existieren bereits.
 
@@ -10,6 +10,6 @@
 
 **4. Vorhandene Lottie-Warnungen verständlich anzeigen.** Der Editor übernimmt vorhandene Warnungen mit Ebenennamen, damit erkannte Verluste vor der Weitergabe sichtbar werden. Ein [AE-Textfall von 2025](https://forum.lottiefiles.com/t/exporting-text-layers-from-after-effects/8067) verliert teilweise Fettschrift; lokal gibt es schon Hinweise auf verlorene Schriftwechsel und statische Textausgabe. Die Fremdursache bleibt offen; diese Anzeige ist keine vollständige Playerdiagnose.
 
-**5. Arbeitsstände mit Kurznotiz wiederfinden — Reserve.** Suchbare Notizen zu vorhandenen Projektständen zeigen, was sich etwa an Musik oder Szenen geändert hat. Ein [Motion-Gestalter](https://www.reddit.com/r/MotionDesign/comments/1k629p5/question_for_all_you_experienced_motion_designers/) pflegt dafür bei komplexen Projekten eine separate Tabelle, um ähnliche Dateien nicht einzeln zu öffnen. Die lokale Dateinamenssuche existiert bereits; der zusätzliche Notiznutzen ist schmal belegt.
+**Reserve außerhalb der Auswahl:** Kurznotizen zu vorhandenen Arbeitsständen bleiben schmal belegt. Ein [Motion-Gestalter](https://www.reddit.com/r/MotionDesign/comments/1k629p5/question_for_all_you_experienced_motion_designers/) führt dafür eine externe Tabelle; die lokale Dateinamenssuche existiert bereits.
 
-Importkopie bleibt bedingt, F10 nachrangig; geschlossene Suchstränge bleiben geschlossen. [Gegenprüfung Lottie](sources.md#runde-20--erklärung-konkreter-textverluste-und-playergrenze) · [Backlog](backlog.md).
+F11 ist ausreichend abgegrenzt; weitere Aufwertung braucht einen Auftrag mit verbindlicher Namensfolge und verbleibender Handarbeit trotz Vorlagen. Importkopie bleibt bedingt, F10 nachrangig; geschlossene Suchstränge bleiben geschlossen. [Gegenprüfung Version](sources.md#runde-21--versionsanteil-gegen-vorhandene-vorlagen) · [Backlog](backlog.md).
