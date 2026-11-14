@@ -3,12 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { loadRenderQueue } from "../lib/render-queue";
 import type { RenderQueuePanelProps } from "../types/workspace";
 
-export function useRenderQueue({ comp, busy, execute, revision = 0 }: RenderQueuePanelProps) {
+export function useRenderQueue({ comp, busy, execute, revision = 0, active = true }: RenderQueuePanelProps) {
   const locked = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const queue = useQuery({ queryKey: ["engine", "render-queue", revision], queryFn: loadRenderQueue,
-    enabled: Boolean(comp), retry: false, refetchInterval: (query) => query.state.data?.rendering ? 400 : false });
+    enabled: Boolean(comp) && active, retry: false, refetchInterval: (query) => query.state.data?.rendering ? 400 : false });
   const run = async (command: string, params: Record<string, unknown>, startAfter = false) => {
     if (busy || locked.current || !comp) return false;
     locked.current = true; setPending(true); setError(null);

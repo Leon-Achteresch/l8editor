@@ -1,4 +1,4 @@
-import type { ExecuteCommand } from "../types/properties";
+import type { ExecuteCommand } from "../inspector/types/properties";
 
 export async function startProject(execute: ExecuteCommand) {
   if (!await execute("file.newProject", {})) return false;

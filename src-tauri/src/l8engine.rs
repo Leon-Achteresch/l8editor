@@ -90,7 +90,10 @@ impl Engine {
                 }
             }
         }).map_err(|e| format!("Engine konnte nicht gestartet werden: {e}"))?;
-        Ok(Self { sender, tracking_requests: TrackingRequests::default() })
+        Ok(Self {
+            sender,
+            tracking_requests: TrackingRequests::default(),
+        })
     }
 
     #[cfg(test)]
@@ -99,7 +102,13 @@ impl Engine {
         self.call_prepared(command, params, None, tracking)
     }
 
-    fn call_prepared(&self, command: String, params: Value, frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>, tracking: Option<TrackingRequest>) -> Result<Value, String> {
+    fn call_prepared(
+        &self,
+        command: String,
+        params: Value,
+        frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>,
+        tracking: Option<TrackingRequest>,
+    ) -> Result<Value, String> {
         let (reply, receiver) = mpsc::channel();
         self.sender
             .send(Request::Call {
@@ -136,38 +145,65 @@ impl Engine {
     }
 }
 
-#[path = "project_thumbnail.rs"]
-mod project_thumbnail;
-#[path = "editor_state.rs"]
-mod editor_state;
 #[path = "editor_commands.rs"]
 mod editor_commands;
 #[path = "editor_pixels.rs"]
 mod editor_pixels;
+#[path = "editor_state.rs"]
+mod editor_state;
+#[path = "project_thumbnail.rs"]
+mod project_thumbnail;
 #[path = "scrub_frame.rs"]
 mod scrub_frame;
 
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
     if command == "l8.workspaceCapture" {
         let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
-        let project = session.project.to_file_json_with_view(&session.saved_view(), true).map_err(|e| e.to_string())?;
-        return Ok(json!({"project": project, "path": session.path, "preferences": session.prefs, "keymaps": session.keymaps}));
+        let project = session
+            .project
+            .to_file_json_with_view(&session.saved_view(), true)
+            .map_err(|e| e.to_string())?;
+        return Ok(
+            json!({"project": project, "path": session.path, "preferences": session.prefs, "keymaps": session.keymaps}),
+        );
     }
     if command == "l8.workspaceSettingsRestore" {
-        let preferences = serde_json::from_value::<l8engine_engine::prefs::Prefs>(params.get("preferences").cloned().ok_or("Ungültige Einstellungen")?).map_err(|e| e.to_string())?;
-        let keymaps = params.get("keymaps").map(|value| serde_json::from_value::<l8engine_engine::shortcuts::Keymaps>(value.clone())).transpose().map_err(|e| e.to_string())?;
+        let preferences = serde_json::from_value::<l8engine_engine::prefs::Prefs>(
+            params
+                .get("preferences")
+                .cloned()
+                .ok_or("Ungültige Einstellungen")?,
+        )
+        .map_err(|e| e.to_string())?;
+        let keymaps = params
+            .get("keymaps")
+            .map(|value| {
+                serde_json::from_value::<l8engine_engine::shortcuts::Keymaps>(value.clone())
+            })
+            .transpose()
+            .map_err(|e| e.to_string())?;
         let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
         session.prefs = preferences;
         session.prefs_revision += 1;
         session.save_prefs();
-        if let Some(keymaps) = keymaps { session.keymaps = keymaps; session.shortcuts_changed(); }
+        if let Some(keymaps) = keymaps {
+            session.keymaps = keymaps;
+            session.shortcuts_changed();
+        }
         return Ok(Value::Null);
     }
     if command == "l8.workspaceRestore" {
-        let text = params.get("project").and_then(Value::as_str).ok_or("Ungültiges Projekt")?;
-        let project = l8engine_engine::project::Project::from_json(text).map_err(|e| e.to_string())?;
+        let text = params
+            .get("project")
+            .and_then(Value::as_str)
+            .ok_or("Ungültiges Projekt")?;
+        let project =
+            l8engine_engine::project::Project::from_json(text).map_err(|e| e.to_string())?;
         let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
-        let path = params.get("path").and_then(Value::as_str).map(str::to_owned);
+        let path = params
+            .get("path")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         session.replace_project(project, path);
         session.restore_view(&l8engine_engine::project::saved_view(text));
         session.mark_unsaved();
@@ -212,10 +248,15 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
         }
         let max_side = match params.get("maxSide") {
             None => 960,
-            Some(value) => value.as_u64().filter(|side| (1..=1920).contains(side))
-                .ok_or("Ungültige Vorschauauflösung (1–1920 px)")? as u32,
+            Some(value) => value
+                .as_u64()
+                .filter(|side| (1..=1920).contains(side))
+                .ok_or("Ungültige Vorschauauflösung (1–1920 px)")?
+                as u32,
         };
-        let frame = backend.render(None, time, max_side).map_err(|e| e.to_string())?;
+        let frame = backend
+            .render(None, time, max_side)
+            .map_err(|e| e.to_string())?;
         return Ok(
             json!({"src": format!("data:image/png;base64,{}", base64::encode(&frame.png)),
             "width": frame.width, "height": frame.height, "time": frame.time}),
@@ -232,9 +273,11 @@ pub async fn l8engine_call(
 ) -> Result<Value, String> {
     let tracking = engine.tracking_requests.prepare(&command, &params)?;
     let engine = engine.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || engine.call_prepared(command, params, None, tracking))
-        .await
-        .map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.call_prepared(command, params, None, tracking)
+    })
+    .await
+    .map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
 }
 
 #[tauri::command]
@@ -243,10 +286,15 @@ pub async fn l8engine_editor_update(
     params: Value,
     on_frame: tauri::ipc::Channel<tauri::ipc::Response>,
 ) -> Result<Value, String> {
-    let tracking = engine.tracking_requests.prepare("l8.editorUpdate", &params)?;
+    let tracking = engine
+        .tracking_requests
+        .prepare("l8.editorUpdate", &params)?;
     let engine = engine.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || engine.call_prepared("l8.editorUpdate".into(), params, Some(on_frame), tracking))
-        .await.map_err(|error| format!("Engine-Auftrag fehlgeschlagen: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        engine.call_prepared("l8.editorUpdate".into(), params, Some(on_frame), tracking)
+    })
+    .await
+    .map_err(|error| format!("Engine-Auftrag fehlgeschlagen: {error}"))?
 }
 
 #[tauri::command]
@@ -264,10 +312,16 @@ pub async fn l8engine_scrub_frame(
     let sender = engine.sender.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let (reply, receiver) = mpsc::channel();
-        sender.send(Request::Scrub { comp, time, reply }).map_err(|_| "Engine ist nicht verfügbar")?;
-        let packet = receiver.recv().map_err(|_| "Engine-Verbindung unterbrochen")??;
+        sender
+            .send(Request::Scrub { comp, time, reply })
+            .map_err(|_| "Engine ist nicht verfügbar")?;
+        let packet = receiver
+            .recv()
+            .map_err(|_| "Engine-Verbindung unterbrochen")??;
         Ok(tauri::ipc::Response::new(packet))
-    }).await.map_err(|error| format!("Vorschau fehlgeschlagen: {error}"))?
+    })
+    .await
+    .map_err(|error| format!("Vorschau fehlgeschlagen: {error}"))?
 }
 
 #[tauri::command]
@@ -278,18 +332,24 @@ pub async fn l8engine_live_preview(
     let sender = engine.sender.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let (reply, receiver) = mpsc::channel();
-        sender.send(Request::LivePreview { params, reply }).map_err(|_| "Engine ist nicht verfügbar")?;
-        let packet = receiver.recv().map_err(|_| "Engine-Verbindung unterbrochen")??;
+        sender
+            .send(Request::LivePreview { params, reply })
+            .map_err(|_| "Engine ist nicht verfügbar")?;
+        let packet = receiver
+            .recv()
+            .map_err(|_| "Engine-Verbindung unterbrochen")??;
         Ok(tauri::ipc::Response::new(packet))
-    }).await.map_err(|error| format!("Vorschau fehlgeschlagen: {error}"))?
+    })
+    .await
+    .map_err(|error| format!("Vorschau fehlgeschlagen: {error}"))?
 }
 
 #[cfg(test)]
-#[path = "export_tests.rs"]
-mod export_tests;
-#[cfg(test)]
 #[path = "editor_benchmark.rs"]
 mod editor_benchmark;
+#[cfg(test)]
+#[path = "export_tests.rs"]
+mod export_tests;
 
 #[cfg(test)]
 mod tests {
@@ -298,44 +358,86 @@ mod tests {
     #[test]
     fn workspace_checkpoint_round_trips_without_changing_local_save_state() {
         let engine = Engine::start().unwrap();
-        engine.call("comp.new".into(), json!({"width":64,"height":36})).unwrap();
+        engine
+            .call("comp.new".into(), json!({"width":64,"height":36}))
+            .unwrap();
         let before = engine.call("project.summary".into(), json!({})).unwrap();
-        let checkpoint = engine.call("l8.workspaceCapture".into(), json!({})).unwrap();
-        assert_eq!(engine.call("project.summary".into(), json!({})).unwrap(), before);
+        let checkpoint = engine
+            .call("l8.workspaceCapture".into(), json!({}))
+            .unwrap();
+        assert_eq!(
+            engine.call("project.summary".into(), json!({})).unwrap(),
+            before
+        );
         engine.call("file.newProject".into(), json!({})).unwrap();
-        engine.call("l8.workspaceRestore".into(), checkpoint).unwrap();
-        assert_eq!(engine.call("project.summary".into(), json!({})).unwrap()["items"], before["items"]);
+        engine
+            .call("l8.workspaceRestore".into(), checkpoint)
+            .unwrap();
+        assert_eq!(
+            engine.call("project.summary".into(), json!({})).unwrap()["items"],
+            before["items"]
+        );
         let restored = engine.call("project.summary".into(), json!({})).unwrap();
-        assert!(engine.call("l8.workspaceRestore".into(), json!({"project":"invalid"})).is_err());
-        assert_eq!(engine.call("project.summary".into(), json!({})).unwrap(), restored);
+        assert!(
+            engine
+                .call("l8.workspaceRestore".into(), json!({"project":"invalid"}))
+                .is_err()
+        );
+        assert_eq!(
+            engine.call("project.summary".into(), json!({})).unwrap(),
+            restored
+        );
     }
 
     #[test]
     fn workspace_settings_are_independent_of_project_recovery_and_validated_before_changes() {
         let engine = Engine::start().unwrap();
-        let checkpoint = engine.call("l8.workspaceCapture".into(), json!({})).unwrap();
+        let checkpoint = engine
+            .call("l8.workspaceCapture".into(), json!({}))
+            .unwrap();
         let mut settings = checkpoint.clone();
         settings["preferences"]["general"]["undoLevels"] = json!(25);
-        engine.call("l8.workspaceSettingsRestore".into(), settings.clone()).unwrap();
-        engine.call("l8.workspaceRestore".into(), checkpoint).unwrap();
-        let current = engine.call("l8.workspaceCapture".into(), json!({})).unwrap();
+        engine
+            .call("l8.workspaceSettingsRestore".into(), settings.clone())
+            .unwrap();
+        engine
+            .call("l8.workspaceRestore".into(), checkpoint)
+            .unwrap();
+        let current = engine
+            .call("l8.workspaceCapture".into(), json!({}))
+            .unwrap();
         assert_eq!(current["preferences"]["general"]["undoLevels"], 25);
         settings["keymaps"] = json!(42);
-        assert!(engine.call("l8.workspaceSettingsRestore".into(), settings).is_err());
-        assert_eq!(engine.call("l8.workspaceCapture".into(), json!({})).unwrap()["preferences"], current["preferences"]);
+        assert!(
+            engine
+                .call("l8.workspaceSettingsRestore".into(), settings)
+                .is_err()
+        );
+        assert_eq!(
+            engine
+                .call("l8.workspaceCapture".into(), json!({}))
+                .unwrap()["preferences"],
+            current["preferences"]
+        );
     }
 
     #[test]
     fn editor_command_revisions_work_across_owner_thread_requests_and_clients() {
         let engine = Engine::start().unwrap();
-        let update = |command, params, revision| engine.call("l8.editorUpdate".into(),
-            json!({"command":command,"params":params,"bindings":false,"render":false,"commandsRevision":revision})).unwrap();
+        let update = |command, params, revision| {
+            engine.call("l8.editorUpdate".into(),
+            json!({"command":command,"params":params,"bindings":false,"render":false,"commandsRevision":revision})).unwrap()
+        };
         let first = update("project.summary", json!({}), Value::Null);
         assert!(first["commands"].is_array());
         let revision = first["commandsRevision"].clone();
         let same = update("project.summary", json!({}), revision.clone());
         assert!(same.get("commands").is_none());
-        let changed = update("comp.new", json!({"width":64,"height":36}), revision.clone());
+        let changed = update(
+            "comp.new",
+            json!({"width":64,"height":36}),
+            revision.clone(),
+        );
         assert!(changed["commands"].is_array());
         assert_ne!(changed["commandsRevision"], revision);
         let other_client = update("project.summary", json!({}), revision);
@@ -348,20 +450,40 @@ mod tests {
     fn preview_frames_use_the_requested_resolution_without_changing_editor_time() {
         let engine = Engine::start().unwrap();
         let call = |id: &str, params| engine.call(id.into(), params).unwrap();
-        call("comp.new", json!({"width":640,"height":360,"duration":1,"frameRate":30}));
+        call(
+            "comp.new",
+            json!({"width":640,"height":360,"duration":1,"frameRate":30}),
+        );
         call("layer.newSolid", json!({"color":"#ff0000"}));
         call("time.set", json!({"frame":15}));
         let before = call("project.summary", json!({}));
         for index in 0..3 {
-            let frame = call("l8.frame", json!({"time":index as f64 / 30.0,"maxSide":160}));
-            assert_eq!((frame["width"].as_u64(), frame["height"].as_u64()), (Some(160), Some(90)));
-            let png = base64::decode(frame["src"].as_str().unwrap().strip_prefix("data:image/png;base64,").unwrap()).unwrap();
+            let frame = call(
+                "l8.frame",
+                json!({"time":index as f64 / 30.0,"maxSide":160}),
+            );
+            assert_eq!(
+                (frame["width"].as_u64(), frame["height"].as_u64()),
+                (Some(160), Some(90))
+            );
+            let png = base64::decode(
+                frame["src"]
+                    .as_str()
+                    .unwrap()
+                    .strip_prefix("data:image/png;base64,")
+                    .unwrap(),
+            )
+            .unwrap();
             let pixels = image::load_from_memory(&png).unwrap().to_rgba8();
             assert_eq!(pixels.get_pixel(80, 45).0, [255, 0, 0, 255]);
         }
         assert_eq!(call("project.summary", json!({})), before);
         for max_side in [json!(0), json!(-1), json!(1921), json!(1.5), json!("160")] {
-            assert!(engine.call("l8.frame".into(), json!({"maxSide":max_side})).is_err());
+            assert!(
+                engine
+                    .call("l8.frame".into(), json!({"maxSide":max_side}))
+                    .is_err()
+            );
         }
         assert_eq!(call("l8.frame", json!({}))["width"], 640);
     }
@@ -593,22 +715,42 @@ mod tracking_cancellation_tests {
     use super::*;
     #[test]
     fn a_registered_cancel_rolls_back_before_execution_and_late_signals_are_ignored() {
-        let engine=Engine::start().unwrap();
-        engine.call("comp.new".into(),json!({"width":64,"height":36})).unwrap();
-        let target=engine.call("layer.newText".into(),json!({"text":"Before"})).unwrap()["layer"].clone();
-        let before=engine.call("l8.snapshot".into(),json!({})).unwrap();
-        let params=json!({"command":"engine.batch","params":{"cancellationId":"owned-request","steps":[
+        let engine = Engine::start().unwrap();
+        engine
+            .call("comp.new".into(), json!({"width":64,"height":36}))
+            .unwrap();
+        let target = engine
+            .call("layer.newText".into(), json!({"text":"Before"}))
+            .unwrap()["layer"]
+            .clone();
+        let before = engine.call("l8.snapshot".into(), json!({})).unwrap();
+        let params = json!({"command":"engine.batch","params":{"cancellationId":"owned-request","steps":[
             {"command":"layer.rename","params":{"layer":target,"name":"Unwanted"}},
             {"command":"track.analyze","params":{"wait":true}}
         ]},"render":false,"bindings":false});
-        let request=engine.tracking_requests.prepare("l8.editorUpdate",&params).unwrap();
+        let request = engine
+            .tracking_requests
+            .prepare("l8.editorUpdate", &params)
+            .unwrap();
         assert!(!engine.tracking_requests.cancel("foreign-request"));
         assert!(engine.tracking_requests.cancel("owned-request"));
-        let response=engine.call_prepared("l8.editorUpdate".into(),params,None,request).unwrap();
-        assert_eq!(response["cancelled"],true);assert_eq!(response["commandSucceeded"],false);assert!(response.get("error").is_none());
-        assert_eq!(response["snapshot"],before);
+        let response = engine
+            .call_prepared("l8.editorUpdate".into(), params, None, request)
+            .unwrap();
+        assert_eq!(response["cancelled"], true);
+        assert_eq!(response["commandSucceeded"], false);
+        assert!(response.get("error").is_none());
+        assert_eq!(response["snapshot"], before);
         assert!(!engine.tracking_requests.cancel("owned-request"));
-        engine.call("layer.rename".into(),json!({"layer":target,"name":"After"})).unwrap();
-        assert_eq!(engine.call("l8.snapshot".into(),json!({})).unwrap()["comp"]["layers"][0]["name"],"After");
+        engine
+            .call(
+                "layer.rename".into(),
+                json!({"layer":target,"name":"After"}),
+            )
+            .unwrap();
+        assert_eq!(
+            engine.call("l8.snapshot".into(), json!({})).unwrap()["comp"]["layers"][0]["name"],
+            "After"
+        );
     }
 }

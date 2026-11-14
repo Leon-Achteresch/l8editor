@@ -82,7 +82,6 @@ export function ProjectOverview(props: ProjectOverviewProps) {
           <IconButton size="icon-sm" disabled={state.disabled} icon={<SaveAll size={15} />} title="Speichern unter …" tooltip="Speichern unter …" onClick={() => state.fileAction("file.saveAs", "Speichern unter")} />
           <IconButton size="icon-sm" disabled={state.disabled} icon={<Save size={15} />} title="Speichern" tooltip="Speichern" onClick={() => state.fileAction("file.save", "Projekt speichern")} />
         </section>
-        <Button size="sm" variant="ghost" disabled={state.pending} onClick={() => props.onOpenChange(false)}>Zum Editor</Button>
       </footer>
     </DialogContent>
   </Dialog>;

@@ -1,9 +1,7 @@
-import { useContext, useRef } from "react";
-import { createPortal } from "react-dom";
+import { useRef } from "react";
 import { MousePointer2, Scissors } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { AppHeaderSlotContext } from "@/features/shell/lib/app-header-slot";
 import { CANVAS_TOOLS } from "./lib/canvas-tools";
 import type { CanvasToolMenuProps } from "./types/canvas-tool-menu";
 import "./canvas-toolbar.css";
@@ -12,7 +10,6 @@ const CUT_TOOL = "cut";
 const CUT_TITLE = "Schneiden";
 
 export function CanvasToolMenu({ tool = "select", onTool, onToolFocus, busy = false, canTrack = false, cutMode = false, canCut = false, onCut }: CanvasToolMenuProps) {
-  const headerSlot = useContext(AppHeaderSlotContext);
   const restoreFocus = useRef(false);
   const open = useRef(false);
   const active = CANVAS_TOOLS.find((item) => item.value === tool);
@@ -24,9 +21,9 @@ export function CanvasToolMenu({ tool = "select", onTool, onToolFocus, busy = fa
     restoreFocus.current = true;
     apply();
   };
-  const menu = <DropdownMenu onOpenChange={(next) => { open.current = next; }}>
+  return <DropdownMenu onOpenChange={(next) => { open.current = next; }}>
     <DropdownMenuTrigger asChild>
-      <IconButton className="app-icon-button canvas-tool-menu-trigger" icon={<ActiveIcon size={16} />} title="Werkzeuge" tooltip={onTool ? `${activeTitle} · Werkzeug wechseln` : "Zuerst eine Komposition öffnen"} />
+      <IconButton className="canvas-tool-menu-trigger" icon={<ActiveIcon size={16} />} title="Werkzeuge" tooltip={onTool ? `${activeTitle} · Werkzeug wechseln` : "Zuerst eine Komposition öffnen"} />
     </DropdownMenuTrigger>
     <DropdownMenuContent align="start" sideOffset={8} className="l8-dropdown canvas-tool-menu" onCloseAutoFocus={(event) => {
       const selected = restoreFocus.current;
@@ -48,5 +45,4 @@ export function CanvasToolMenu({ tool = "select", onTool, onToolFocus, busy = fa
       </DropdownMenuRadioGroup>
     </DropdownMenuContent>
   </DropdownMenu>;
-  return headerSlot ? createPortal(menu, headerSlot) : menu;
 }

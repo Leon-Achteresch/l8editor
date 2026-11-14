@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { MotionPresets } from "./MotionPresets";
-import type { PropertyContext, PropertyGroup } from "../types/properties";
+import type { PropertyContext, PropertyGroup } from "../inspector/types/properties";
 
 const context: PropertyContext = { comp: 1, layer: 2, time: 0, duration: 5, frameRate: 30, start: 0, stretch: 100, busy: false, execute: vi.fn() };
 const opacity = { path: "transform/opacity", uid: 1, name: "Opacity", type: "scalar", value: 100, keys: [] };

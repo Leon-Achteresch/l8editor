@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useRef, useState } from "react";
 import type { EffectAction, EffectActionsProps } from "../types/effect-actions";
 
@@ -16,7 +17,7 @@ export function useEffectActions({ effect, context }: EffectActionsProps) {
         setError("Effekt konnte nicht geändert werden.");
       }
     } catch (cause) {
-      if (currentTarget.current === target) setError(cause instanceof Error ? cause.message : "Effekt konnte nicht geändert werden.");
+      if (currentTarget.current === target) setError(errorMessage(cause, "Effekt konnte nicht geändert werden."));
     } finally { locked.current = false; setPending(false); }
   }
   return { run, disabled: context.busy || pending, error };

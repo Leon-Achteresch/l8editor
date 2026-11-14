@@ -7,7 +7,7 @@ import { exit } from "@tauri-apps/plugin-process";
 import { useEffect, useRef } from "react";
 import { z } from "zod";
 import { isProjectFile } from "../lib/project-files";
-import { editorOwnsKeyboard } from "@/editor/lib/shortcuts";
+import { editorOwnsKeyboard } from "@/editor/shortcuts/lib/shortcuts";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { ProjectBusyError } from "../lib/project-busy-error";

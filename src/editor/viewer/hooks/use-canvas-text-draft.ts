@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useRef, useState } from "react";
 import type { CanvasTextEditorProps } from "../types/canvas";
 
@@ -14,7 +15,7 @@ export function useCanvasTextDraft({ edit, busy, onSave, onPreview }: CanvasText
       if (!saved) setError("Text konnte nicht übernommen werden.");
       return saved;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Text konnte nicht übernommen werden.");
+      setError(errorMessage(cause, "Text konnte nicht übernommen werden."));
       return false;
     } finally { saving.current = false; }
   }

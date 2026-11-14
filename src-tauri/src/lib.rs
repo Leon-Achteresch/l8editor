@@ -1,17 +1,17 @@
 mod auth;
-mod desktop;
 mod canva;
+mod desktop;
 mod l8engine;
-mod viewer;
 mod preview;
 mod preview_activity;
-mod preview_encoding;
-mod preview_pool;
-mod preview_store;
 mod preview_batch;
-mod preview_reuse;
 #[cfg(test)]
 mod preview_benchmark;
+mod preview_encoding;
+mod preview_pool;
+mod preview_reuse;
+mod preview_store;
+mod viewer;
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 fn greet(name: &str) -> String {

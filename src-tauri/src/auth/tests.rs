@@ -16,17 +16,21 @@ fn credentials_can_only_be_sent_to_configured_cloud_services() {
         "https://evil@fra.cloud.appwrite.io/v1",
         "https://fra.cloud.appwrite.io/v1?key=secret",
     ] {
-        assert!(validate_config(&AuthConfig {
-            endpoint: url.into(),
+        assert!(
+            validate_config(&AuthConfig {
+                endpoint: url.into(),
+                ..config()
+            })
+            .is_err()
+        );
+    }
+    assert!(
+        validate_config(&AuthConfig {
+            convex_site: "https://evil.example".into(),
             ..config()
         })
-        .is_err());
-    }
-    assert!(validate_config(&AuthConfig {
-        convex_site: "https://evil.example".into(),
-        ..config()
-    })
-    .is_err());
+        .is_err()
+    );
 }
 #[test]
 fn server_error_details_never_escape_the_native_boundary() {
@@ -58,10 +62,31 @@ fn extracts_only_the_current_project_session_cookie() {
     assert!(session_cookie(&headers, "missing").is_err());
 }
 
+fn read_request(socket: &mut impl std::io::Read) {
+    let mut request = Vec::new();
+    let mut chunk = [0_u8; 4096];
+    loop {
+        let read = socket.read(&mut chunk).unwrap();
+        assert!(read > 0, "request ended early");
+        request.extend_from_slice(&chunk[..read]);
+        let Some(end) = request.windows(4).position(|window| window == b"\r\n\r\n") else {
+            continue;
+        };
+        let headers = String::from_utf8_lossy(&request[..end]).to_ascii_lowercase();
+        let length = headers
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length:"))
+            .map_or(0, |value| value.trim().parse::<usize>().unwrap());
+        if request.len() >= end + 4 + length {
+            return;
+        }
+    }
+}
+
 fn service(
     responses: Vec<(u16, serde_json::Value, bool)>,
 ) -> (String, std::thread::JoinHandle<()>) {
-    use std::io::{Read, Write};
+    use std::io::Write;
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     let handle = std::thread::spawn(move || {
@@ -70,8 +95,7 @@ fn service(
             socket
                 .set_read_timeout(Some(std::time::Duration::from_secs(3)))
                 .unwrap();
-            let mut buffer = [0_u8; 16384];
-            socket.read(&mut buffer).unwrap();
+            read_request(&mut socket);
             let text = body.to_string();
             let cookie = if cookie {
                 "Set-Cookie: a_session_l8editor=secret; Secure; HttpOnly\r\n"

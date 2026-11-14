@@ -238,16 +238,19 @@ fn evicted_branch_parent_does_not_discard_other_reachable_branches() {
     assert_eq!(history.tree(&current).len(), 2);
 }
 
-
 #[test]
 fn redo_opens_the_single_composition_it_recreates() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name":"Original"})).unwrap();
     let original = s.active_comp_id().unwrap();
-    s.execute("engine.batch", json!({"label":"Generated composition", "steps":[
-        {"command":"comp.new","params":{"name":"Generated"}},
-        {"command":"layer.newText","params":{"text":"Visible again"}}
-    ]})).unwrap();
+    s.execute(
+        "engine.batch",
+        json!({"label":"Generated composition", "steps":[
+            {"command":"comp.new","params":{"name":"Generated"}},
+            {"command":"layer.newText","params":{"text":"Visible again"}}
+        ]}),
+    )
+    .unwrap();
     let generated = s.active_comp_id().unwrap();
     assert_ne!(generated, original);
     assert!(s.undo());
@@ -281,10 +284,14 @@ fn redo_of_multiple_recreated_compositions_does_not_guess_an_active_one() {
     let mut s = Session::default();
     s.execute("comp.new", json!({"name":"Original"})).unwrap();
     let original = s.active_comp_id().unwrap();
-    s.execute("engine.batch", json!({"steps":[
-        {"command":"comp.new","params":{"name":"Generated A"}},
-        {"command":"comp.new","params":{"name":"Generated B"}}
-    ]})).unwrap();
+    s.execute(
+        "engine.batch",
+        json!({"steps":[
+            {"command":"comp.new","params":{"name":"Generated A"}},
+            {"command":"comp.new","params":{"name":"Generated B"}}
+        ]}),
+    )
+    .unwrap();
     assert!(s.undo());
     assert!(s.redo());
     assert_eq!(s.active_comp_id(), Some(original));

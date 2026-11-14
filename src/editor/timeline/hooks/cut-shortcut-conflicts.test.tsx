@@ -2,7 +2,7 @@ import { fireEvent, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { snapshotSchema } from "../../lib/engine";
 import { activateTimelineTool } from "../lib/timeline-tool-event";
-import { useEditorShortcuts } from "../../hooks/use-editor-shortcuts";
+import { useEditorShortcuts } from "../../shortcuts/hooks/use-editor-shortcuts";
 import { useTimelineCutTool } from "./use-timeline-cut-tool";
 
 it("honors a configured C command without also entering cut mode", () => {

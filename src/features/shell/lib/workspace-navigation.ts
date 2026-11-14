@@ -1,8 +1,8 @@
 export const WORKSPACE_SECTIONS = [
-  { label: "Projekt und Medien", selector: ".project-panel", icon: "project" },
+  { label: "Bibliothek", selector: ".library-panel", icon: "project" },
   { label: "Komposition", selector: ".composition-panel", icon: "composition" },
   { label: "Timeline", selector: ".timeline-workspace", icon: "timeline" },
-  { label: "Eigenschaften und Effekte", selector: ".inspector", icon: "properties" },
+  { label: "Eigenschaften", selector: ".inspector", icon: "properties" },
 ] as const;
 
 export function focusWorkspaceSection(selector: string) {

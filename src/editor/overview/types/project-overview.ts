@@ -1,6 +1,6 @@
 import type { Snapshot } from "../../types/editor";
-import type { ExecuteCommand } from "../../types/properties";
-import type { ShortcutBinding } from "../../types/shortcuts";
+import type { ExecuteCommand } from "../../inspector/types/properties";
+import type { ShortcutBinding } from "../../shortcuts/types/shortcuts";
 
 export interface ProjectOverviewProps {
   open: boolean;

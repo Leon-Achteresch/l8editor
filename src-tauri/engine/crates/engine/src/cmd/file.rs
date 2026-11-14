@@ -157,20 +157,22 @@ fn import_files(s: &mut Session, p: &Value) -> Result<Value> {
                 probed.push(pending.prober.probe(src));
             }
             ctl.progress(total as u64, total as u64);
-            let apply: crate::jobs::Apply = Box::new(move |s: &mut Session| super::app_more::grouped(s, "Import", |s| {
-                let made = pending.comps.len() + probed.iter().filter(|r| r.is_ok()).count();
-                let mut r = add_footage(s, pending, probed)?;
-                finish_import(s, &mut r, target, &p);
-                let mut toast = format!("Imported {made} item{}", if made == 1 { "" } else { "s" });
-                let errors: Vec<&str> = r["errors"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-                match errors.as_slice() {
-                    [] => {}
-                    [one] => toast = format!("{toast}. {one}"),
-                    [first, rest @ ..] => toast = format!("{toast}. {first} (and {} more)", rest.len()),
-                }
-                r["toast"] = json!(toast);
-                Ok(r)
-            }));
+            let apply: crate::jobs::Apply = Box::new(move |s: &mut Session| {
+                super::app_more::grouped(s, "Import", |s| {
+                    let made = pending.comps.len() + probed.iter().filter(|r| r.is_ok()).count();
+                    let mut r = add_footage(s, pending, probed)?;
+                    finish_import(s, &mut r, target, &p);
+                    let mut toast = format!("Imported {made} item{}", if made == 1 { "" } else { "s" });
+                    let errors: Vec<&str> = r["errors"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                    match errors.as_slice() {
+                        [] => {}
+                        [one] => toast = format!("{toast}. {one}"),
+                        [first, rest @ ..] => toast = format!("{toast}. {first} (and {} more)", rest.len()),
+                    }
+                    r["toast"] = json!(toast);
+                    Ok(r)
+                })
+            });
             Ok(apply)
         });
     }

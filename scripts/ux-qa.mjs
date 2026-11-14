@@ -46,7 +46,7 @@ import { AccountConnectionControl } from "../src/auth/account-connection-control
 import { AccountControlContext } from "../src/auth/lib/account-control-context";
 import { Button } from "../src/components/ui/button";
 import { ProjectThumbnail } from "../src/editor/project/ProjectThumbnail";
-import { Editor } from "../src/editor/editor";
+import { Editor } from "../src/editor/Editor";
 import { EXPORT_FORMATS } from "../src/editor/export/lib/export-settings";
 import { engineCall } from "../src/editor/lib/engine";
 import { RECENT_PROJECTS_KEY } from "../src/editor/overview/lib/recent-projects";

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseCompositionSettings, compositionSettingsChanges, compositionSettingsDraft } from "./composition-settings";
+import { parseCompositionSettings, compositionSettingsChanges, compositionSettingsDraft, invalidCompositionFields } from "./composition-settings";
 
 const comp = { id: 1, name: "One frame", width: 640, height: 360, frameRate: 30000 / 1001, duration: 1001 / 30000, layers: [] };
 
@@ -18,4 +18,10 @@ it("validates new composition timing and rejects blank dimensions", () => {
   expect(() => parseCompositionSettings({ ...draft, width: "" })).toThrow();
   expect(() => parseCompositionSettings({ ...draft, duration: "0.001" })).toThrow();
   expect(() => parseCompositionSettings({ ...draft, name: " " })).toThrow();
+});
+
+it("reports every invalid field, including too short durations next to other errors", () => {
+  const draft = { name: " ", width: "2", height: "1080", frameRate: "30", duration: "0.01" };
+  expect(invalidCompositionFields(draft)).toEqual(["name", "width", "duration"]);
+  expect(invalidCompositionFields({ ...draft, name: "Intro", width: "1920", duration: "5" })).toEqual([]);
 });

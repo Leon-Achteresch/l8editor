@@ -7,8 +7,12 @@ fn main() {
             .unwrap_or_default();
         let updater = &config["plugins"]["updater"];
         assert!(
-            updater["pubkey"].as_str().is_some_and(|key| !key.is_empty())
-                && updater["endpoints"].as_array().is_some_and(|urls| !urls.is_empty())
+            updater["pubkey"]
+                .as_str()
+                .is_some_and(|key| !key.is_empty())
+                && updater["endpoints"]
+                    .as_array()
+                    .is_some_and(|urls| !urls.is_empty())
                 && config["bundle"]["createUpdaterArtifacts"] == true,
             "Desktop releases require signed updates. Use bun run desktop:build with the release environment configured."
         );

@@ -1,4 +1,13 @@
+import { INVALID_RESPONSE_MESSAGE } from "@/lib/error-message";
+
+function isSerializedData(error: string) {
+  if (!/^\s*[[{]/.test(error)) return false;
+  try { return typeof JSON.parse(error) === "object"; }
+  catch { return false; }
+}
+
 export function editorErrorMessage(error: string) {
+  if (isSerializedData(error)) return { summary: INVALID_RESPONSE_MESSAGE, details: error.trim() };
   const lineBreak = error.indexOf("\n");
   if (lineBreak > 0) return { summary: error.slice(0, lineBreak), details: error.slice(lineBreak + 1).trim() };
   const summary = error.includes("a render never replaces") ? "Die Ausgabe würde eine Projektquelle überschreiben. Wähle einen anderen Dateinamen oder Ordner."

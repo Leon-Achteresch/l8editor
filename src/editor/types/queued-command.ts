@@ -1,4 +1,4 @@
-import type { ExecuteCommand } from "./properties";
+import type { ExecuteCommand } from "../inspector/types/properties";
 
 export type EditorCommandQueue = ExecuteCommand & { whenIdle: () => Promise<void> };
 

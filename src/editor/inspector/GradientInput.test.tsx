@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { PropertyField } from "../property-field";
-import type { PropertyContext, PropertyValue } from "../types/properties";
+import { PropertyField } from "./PropertyField";
+import type { PropertyContext, PropertyValue } from "./types/properties";
 
 const value = { t: "Gradient", v: { colors: [[0,[1,0,0,.4]],[1,[0,0,1,1]]], opacities: [[0,.8],[1,1]], custom: "preserve" }, extra: "keep" };
 const property: PropertyValue = { uid: 12, name: "Colors", path: "contents/gradient/colors", type: "gradient", value, keys: [] };

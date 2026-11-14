@@ -1,4 +1,4 @@
-import { timelineTimecode } from "../lib/timeline-timecode";
+import { timelineTimecode } from "./lib/timeline-timecode";
 import type { TimelineCutPreviewProps } from "./types/cut-preview";
 
 export function TimelineCutPreview({ time, duration, frameRate, valid, pending = false }: TimelineCutPreviewProps) {

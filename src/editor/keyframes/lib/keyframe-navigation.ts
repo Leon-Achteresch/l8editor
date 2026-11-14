@@ -1,5 +1,5 @@
-import { keyCompTime } from "../../lib/properties";
-import type { PropertyContext, PropertyKey } from "../../types/properties";
+import { keyCompTime } from "../../inspector/lib/properties";
+import type { PropertyContext, PropertyKey } from "../../inspector/types/properties";
 import type { KeyframeEntry } from "../types/keyframes";
 
 export const KEYFRAME_MARKER_LIMIT = 256;

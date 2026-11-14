@@ -3,7 +3,7 @@ vi.mock("@/convex/sync/hooks/use-workspace-sync", () => ({ useWorkspaceSync: vi.
 import type { AuthProviderProps } from "./types/auth-provider";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AppNavRail } from "@/features/shell/app-nav-rail";
+import { AppHeader } from "@/features/shell/app-header";
 import { Input } from "@/components/ui/input";
 import { AuthGate } from "./auth-gate";
 
@@ -20,7 +20,7 @@ vi.mock("./hooks/use-auth-session", () => ({
 vi.mock("convex/react", () => ({ useConvexAuth: () => ({ isLoading: state.loading, isAuthenticated: state.authenticated, isRefreshing: state.refreshing }) }));
 afterEach(() => { cleanup(); signOut.mockReset(); Object.assign(state, initialState); });
 
-const editor = () => <AuthGate><Input aria-label="Layer name" /><AppNavRail /></AuthGate>;
+const editor = () => <AuthGate><Input aria-label="Layer name" /><AppHeader editorSlotRef={null} chatOpen={false} onChatToggle={() => {}} /></AuthGate>;
 const layerInput = () => screen.getByLabelText<HTMLInputElement>("Layer name");
 
 function renderAuthenticatedEditor(userId = "alice") {
@@ -52,7 +52,7 @@ describe("editor authentication", () => {
   });
   it("shows editor and account controls after backend authentication", () => {
     Object.assign(state, { signedIn: true, userId: "alice", authenticated: true });
-    render(<AuthGate>Editor content<AppNavRail /></AuthGate>);
+    render(<AuthGate>Editor content<AppHeader editorSlotRef={null} chatOpen={false} onChatToggle={() => {}} /></AuthGate>);
     expect(screen.getByText("Editor content")).toBeTruthy();
     expect(screen.getByText("Account menu")).toBeTruthy();
   });

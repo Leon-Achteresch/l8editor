@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/interaction/IconButton";
-import { isKeySelected, keyEditBatch } from "../lib/properties";
+import { isKeySelected, keyEditBatch } from "../inspector/lib/properties";
 import { useKeyframePage } from "./hooks/use-keyframe-page";
 import type { KeyframeControlsProps } from "./types/keyframes";
 

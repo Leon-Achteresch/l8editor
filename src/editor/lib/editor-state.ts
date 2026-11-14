@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { commandsSchema, frameSchema, snapshotSchema } from "./engine";
-import { shortcutTableSchema } from "./shortcuts";
+import { shortcutTableSchema } from "../shortcuts/lib/shortcuts";
 
 export const editorStateSchema = z.object({
   snapshot: snapshotSchema,

@@ -183,7 +183,10 @@ pub async fn export_async_with_cache(
     progress: &mut dyn FnMut(&Progress) -> bool,
 ) -> Result<Report> {
     let t0 = Instant::now();
-    let cx = match cache { Some(cache) => Cx::with_cache(job, cache), None => Cx::new(job) };
+    let cx = match cache {
+        Some(cache) => Cx::with_cache(job, cache),
+        None => Cx::new(job),
+    };
     let mut r = export_with(&cx, progress, t0).await;
     if matches!(r, Err(ExportError::Cancelled)) {
         cx.remove_cancelled_outputs()?;

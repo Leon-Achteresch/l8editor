@@ -72,8 +72,8 @@ Ein Frame-Schritt ist kein Seitenwechsel. Ein Speichern ist keine Änderung am B
 - [x] T02 Regressionstests prüfen DOM-Identität, Fokus, Entwürfe und tatsächlich gesendete Befehle.
 - [x] T03 Native UX-Prüfung in einer separaten, wegwerfbaren Engine-Sitzung anlegen.
 - [ ] T04 Vollständige Suite nach Integration aller Änderungen wiederholen.
-- [ ] T05 Typecheck und Produktionsbuild erfolgreich abschließen.
-- [ ] T06 Rust-Menüänderung mit Rust-Prüfungen validieren.
+- [x] T05 Typecheck und Produktionsbuild erfolgreich abschließen.
+- [x] T06 Rust-Menüänderung mit Rust-Prüfungen validieren.
 - [ ] T07 Aktuelle Desktop-Screenshots in mehreren Fenstergrößen prüfen und Befunde korrigieren.
 - [ ] T08 Nur eigene Änderungen nach Diff-Prüfung committen.
 

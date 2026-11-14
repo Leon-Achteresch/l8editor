@@ -20,6 +20,7 @@ it("queues a composition at the given destination and renders the queue", async 
   await user.click(screen.getByRole("button", { name: "Zur Renderliste" }));
   expect(execute).toHaveBeenCalledWith("renderQueue.add", { comp: 1, output: "/tmp/intro.mp4" });
   await screen.findByRole("cell", { name: "Intro" });
+  expect(screen.getByRole("textbox", { name: "Render-Ausgabepfad" })).toHaveProperty("value", "");
   await user.click(screen.getByRole("button", { name: "Rendern" }));
   await waitFor(() => expect(execute).toHaveBeenCalledWith("renderQueue.render", { wait: false }));
 });
@@ -94,4 +95,15 @@ it("can reload a queue after a failed initial request", async () => {
   expect(await screen.findByText("Keine Komposition in der Renderliste.")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   client.clear();
+});
+
+it("loads the queue only while its tab is active", async () => {
+  vi.mocked(engineCall).mockReset().mockResolvedValue({ items: [], rendering: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] };
+  const { rerender } = render(<QueryClientProvider client={client}><RenderQueuePanel active={false} comp={comp} busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  await act(async () => {});
+  expect(engineCall).not.toHaveBeenCalled();
+  rerender(<QueryClientProvider client={client}><RenderQueuePanel active comp={comp} busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  await screen.findByText("Keine Komposition in der Renderliste.");
 });
