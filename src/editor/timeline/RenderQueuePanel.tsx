@@ -5,15 +5,15 @@ import { useRenderQueue } from "./hooks/use-render-queue";
 import { RenderQueueItemMenu } from "./RenderQueueItemMenu";
 import type { RenderQueuePanelProps } from "./types/workspace";
 
-export function RenderQueuePanel({ comp, busy, execute, revision = 0 }: RenderQueuePanelProps) {
+export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: RenderQueuePanelProps) {
   const [path, setPath] = useState("");
-  const { queue, pending, error, run } = useRenderQueue({ comp, busy, execute, revision });
+  const { queue, pending, error, run } = useRenderQueue({ comp, busy, execute, revision, active });
   const disabled = busy || pending || Boolean(queue.data?.rendering);
   return <section className="render-queue-panel" aria-label="Renderliste">
     <form onSubmit={async (event) => {
       event.preventDefault();
       if (disabled || !comp || !path.trim()) return;
-      await run("renderQueue.add", { comp: comp.id, output: path.trim() });
+      if (await run("renderQueue.add", { comp: comp.id, output: path.trim() })) setPath("");
     }}><label>Ausgabe<Input data-studio-control="field" aria-label="Render-Ausgabepfad" value={path} placeholder="/…/film.mp4" onChange={(event) => setPath(event.target.value)} disabled={disabled || !comp} /></label>
       <Button variant="secondary" size="sm" type="submit" disabled={disabled || !comp || !path.trim()}>Zur Renderliste</Button>
       {queue.data?.rendering ? <Button variant="secondary" size="sm" type="button" disabled={busy || pending} onClick={() => { void run("renderQueue.stop", {}); }}>Stoppen</Button>

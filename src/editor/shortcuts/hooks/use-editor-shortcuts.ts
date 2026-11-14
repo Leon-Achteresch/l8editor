@@ -1,0 +1,97 @@
+import { toast } from "sonner";
+import { startProject } from "../../lib/start-project";
+import { unsupportedFrontendCommand } from "../../lib/frontend-command-support";
+import type { ShortcutChord } from "../types/shortcut-chord";
+import { shortcutScopeActive, shortcutScopePriority } from "../lib/shortcut-scope";
+import { useHotkeys } from "@tanstack/react-hotkeys";
+import type { UseHotkeyDefinition } from "@tanstack/react-hotkeys";
+import { acceptsShortcutInInput, editorOwnsKeyboard, toReactHotkey } from "../lib/shortcuts";
+import type { EditorShortcutsOptions } from "../types/shortcuts";
+import { isTauri } from "@tauri-apps/api/core";
+import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
+import { useMemo } from "react";
+import type { EngineCommand } from "../../types/editor";
+import { useEditorVisible } from "../../hooks/use-editor-visible";
+
+const PROPERTY_KEYS = { A: "anchor", P: "position", S: "scale", R: "rotation", T: "opacity", U: "animated", E: "effects" };
+
+export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute, onPlayback, onRequest, onReveal }: EditorShortcutsOptions) {
+  const commandIndex = useMemo(() => {
+    const index = new Map<string, EngineCommand>();
+    for (const command of commands) if (!index.has(command.id)) index.set(command.id, command);
+    return index;
+  }, [commands]);
+  const visible = useEditorVisible();
+  const enabled = Boolean(snapshot) && !busy;
+  const dispatch = (binding: (typeof bindings)[number], key: string, fromPalette = false) => {
+    if (!visible || !snapshot || (busy && binding.command !== "playback.toggle" && !binding.command.startsWith("time."))) return;
+    if (!fromPalette && (!editorOwnsKeyboard(binding.command) || !shortcutScopeActive(binding.scope))) return;
+    if (unsupportedFrontendCommand(binding.command)) { toast.info("Dieser Befehl ist noch nicht verfügbar."); return; }
+    if (binding.command === "playback.toggle") {
+      onPlayback(key.includes("Num") ? (key.includes("Shift") ? "shiftNumpad0" : key.includes("Alt") ? "altNumpad0" : "numpad0") : key.includes("Shift") ? "shiftSpacebar" : "spacebar");
+      return;
+    }
+    if (binding.command === "comp.new") { if (commandIndex.get(binding.command)?.enabled) onRequest(binding); return; }
+    if (binding.command.startsWith("editor.")) { onRequest(binding); return; }
+    const command = commandIndex.get(binding.command);
+    if (!command?.enabled) return;
+    if (binding.command === "file.newProject") { void startProject(execute); return; }
+    if (binding.command === "anim.reveal" && (binding.params?.kind ?? "keyframes") === "keyframes") { onReveal("animated"); return; }
+    if ((binding.command === "effect.apply" && binding.params?.effect !== undefined) || (binding.command === "anim.applyBuiltinPreset" && binding.params?.preset !== undefined)) { void execute(binding.command, binding.params); return; }
+    if (isTauri() && isFileDialogCommand(binding.command)) { void execute(binding.command, binding.params ?? {}); return; }
+    if (binding.command.startsWith("view.") || binding.command.startsWith("app.") || /\bname[,}]|\bpath[,}]|\bpaths[,}]/.test(command.params) || ["file.open", "file.import", "file.saveAs", "layer.rename", "comp.settings", "effect.apply", "anim.applyBuiltinPreset", "time.set"].includes(binding.command) || (binding.command === "file.save" && !snapshot?.project.path)) {
+      onRequest(binding);
+      return;
+    }
+    void execute(binding.command, binding.params ?? {});
+  };
+  const chords = useMemo(() => {
+    const groups = new Map<string, ShortcutChord>();
+    const backspaceAssigned = bindings.some((binding) => binding.keys.some((key) => /^Backspace$/i.test(key)));
+    for (const binding of bindings) {
+      // The native menu owns quit and its unsaved-project guard.
+      if (isTauri() && binding.command === "app.quit") continue;
+      if (!commandIndex.get(binding.command)?.enabled) continue;
+      const bindingKeys = binding.command === "edit.clear" && binding.keys.includes("Delete") && !backspaceAssigned
+        ? [...binding.keys, "Backspace"] : binding.keys;
+      for (const key of bindingKeys) {
+        if (/^(Shift\+)?Tab$/i.test(key) || /^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key)) continue;
+        const hotkey = toReactHotkey(key);
+        const identity = JSON.stringify(hotkey);
+        const existing = groups.get(identity);
+        if (existing) existing.bindings.push(binding);
+        else groups.set(identity, { key, hotkey, bindings: [binding] });
+      }
+    }
+    return [...groups.values()];
+  }, [bindings, commandIndex]);
+  const bindingFor = (chord: ShortcutChord) => chord.bindings.find((binding) => shortcutScopePriority(binding.scope) === 1)
+    ?? chord.bindings.find((binding) => shortcutScopePriority(binding.scope) === 0);
+  const fallbacks = [
+    ...["Shift+Space", "[Numpad0]", "Shift+[Numpad0]", "Alt+[Numpad0]"].map((key, index) => ({ hotkey: toReactHotkey(key), callback: () => { if (editorOwnsKeyboard()) onPlayback(["shiftSpacebar", "numpad0", "shiftNumpad0", "altNumpad0"][index]); }, options: { enabled: Boolean(snapshot?.comp), requireReset: true } })),
+    ...Object.entries(PROPERTY_KEYS).map(([key, filter]) => ({ hotkey: toReactHotkey(key), callback: () => { if (editorOwnsKeyboard()) onReveal(filter); }, options: { enabled: enabled && Boolean(snapshot?.project.selectedLayers.length) } })),
+    ...Object.entries(PROPERTY_KEYS).filter(([, filter]) => !["animated", "effects"].includes(filter)).map(([key, prop]) => ({ hotkey: toReactHotkey(`Alt+Shift+${key}`), callback: () => { if (editorOwnsKeyboard()) void execute("keys.toggleTransform", { prop }); }, options: { enabled: enabled && Boolean(snapshot?.project.selectedLayers.length) } })),
+    ...Object.entries({ C: "cutTool", V: "selectTool", H: "handTool", Q: "shapeTool", "Mod+T": "textTool", "Shift+/": "fit" }).map(([key, action]) => ({ hotkey: toReactHotkey(key), callback: () => { if (editorOwnsKeyboard()) onRequest({ key: action, command: `editor.${action}`, label: action, scope: "Composition", keys: [key] }); }, options: { enabled: (enabled || action === "cutTool" || action === "selectTool") && Boolean(snapshot?.comp) } })),
+    { hotkey: toReactHotkey("F"), callback: () => { if (editorOwnsKeyboard() && shortcutScopeActive("Composition")) onRequest({ key: "fit", command: "editor.fit", label: "Einpassen", scope: "Composition", keys: ["F"] }); }, options: { enabled: enabled && Boolean(snapshot?.comp) } },
+    { hotkey: toReactHotkey("Escape"), callback: () => { if (editorOwnsKeyboard()) { onPlayback("stop"); onRequest({ key: "cancelCut", command: "editor.cancelCut", label: "Schnitt beenden", scope: "Application", keys: ["Escape"] }); } }, options: { enabled: true } },
+  ];
+  const identity = (hotkey: ReturnType<typeof toReactHotkey>) => JSON.stringify(hotkey);
+  const fallbackByHotkey = new Map(fallbacks.map((item) => [identity(item.hotkey), item] as const).reverse());
+  const chordHotkeys = new Set(chords.map((chord) => identity(chord.hotkey)));
+  const hotkeys: UseHotkeyDefinition[] = [
+    ...chords.map((chord) => {
+      const binding = bindingFor(chord);
+      const fallback = fallbackByHotkey.get(identity(chord.hotkey));
+      return { hotkey: chord.hotkey, callback: () => {
+        const active = bindingFor(chord);
+        if (active && !(unsupportedFrontendCommand(active.command) && fallback?.options.enabled)) dispatch(active, chord.key);
+        else if (fallback?.options.enabled) fallback.callback();
+      }, options: { enabled: enabled || binding?.command === "playback.toggle" || Boolean(snapshot && binding?.command.startsWith("time.")) || fallback?.options.enabled,
+        ignoreInputs: !chord.bindings.some((item) => acceptsShortcutInInput(item.command)),
+        requireReset: !/^(time\.|layer.move)/.test(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };
+    }),
+    ...fallbacks.filter((fallback) => !chordHotkeys.has(identity(fallback.hotkey))),
+  ];
+  useHotkeys(hotkeys.map((hotkey) => ({ ...hotkey, options: { ...hotkey.options, enabled: visible && (hotkey.options?.enabled ?? true) } })), { preventDefault: true, ignoreInputs: true });
+  return (binding: (typeof bindings)[number]) => dispatch(binding, binding.keys[0] ?? "", true);
+}

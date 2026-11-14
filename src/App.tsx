@@ -2,7 +2,7 @@ import { useDocumentTheme } from "@/hooks/use-document-theme";
 import { Outlet, useMatch } from "@tanstack/react-router";
 
 import { AppShell } from "@/features/shell/app-shell";
-import { EditorHost } from "@/editor/editor-host";
+import { EditorHost } from "@/editor/shell/EditorHost";
 import { EditorVisibilityContext } from "@/editor/lib/editor-visibility-context";
 
 function App() {

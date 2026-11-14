@@ -12,5 +12,5 @@ it("opens the native import dialog directly instead of requiring a typed file pa
   render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={null} active busy={false} execute={execute} /></QueryClientProvider>);
   await user.click(screen.getByRole("button", { name: "Importieren …" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("file.import");
-  expect(screen.getByRole("heading", { name: "Projekt" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Projekt und Medien" })).toBeTruthy();
 });

@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadRenderQueue } from "../../timeline/lib/render-queue";
@@ -56,7 +57,7 @@ export function useExport({
       const path = await chooseExportFolder();
       if (path) setFolder(path);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(errorMessage(cause, "Export fehlgeschlagen."));
     } finally { choosing.current = false; setChoosingFolder(false); }
   };
   const start = async () => {
@@ -78,7 +79,7 @@ export function useExport({
         queryKey: ["engine", "render-queue"],
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(errorMessage(cause, "Export fehlgeschlagen."));
     } finally {
       locked.current = false;
       setPending(false);

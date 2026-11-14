@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { z } from "zod";
-import { layerPropertiesSchema } from "./properties";
+import { layerPropertiesSchema } from "../inspector/lib/properties";
 import { viewerLayersSchema } from "../viewer/lib/scene";
 import { timelineLayerDetails } from "../timeline/lib/layer-schema";
 import { projectItemDetails } from "../project/lib/project-item-schema";

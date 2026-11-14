@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { useUiStore } from "@/stores/ui-store";
 import { uploadDocument } from "./upload-document";
 import { saveBrowserSettings } from "./browser-settings";
@@ -28,7 +29,7 @@ export function startWorkspaceSync(owner: string) {
     if (!active || flushing) return;
     flushing = true;
     try { await saveBrowserSettings(); await sync.flush(); }
-    catch (error) { toast.error(error instanceof Error ? error.message : "Cloud-Abgleich fehlgeschlagen. Lokale Änderungen bleiben erhalten.", { id: "workspace-sync" }); }
+    catch (error) { toast.error(errorMessage(error, "Cloud-Abgleich fehlgeschlagen. Lokale Änderungen bleiben erhalten."), { id: "workspace-sync" }); }
     finally { flushing = false; }
   };
   // Pull once per session. Remote updates never replace an active editing session.

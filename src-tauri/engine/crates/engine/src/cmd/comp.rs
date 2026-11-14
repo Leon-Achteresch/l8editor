@@ -290,7 +290,15 @@ fn has_comp_markers(s: &Session) -> std::result::Result<(), String> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!("comp.setTimelineTracks", "Set Timeline Tracks", [], None, "{comp?, tracks: [{id, name, kind: video|audio, layers: [id]}], clip?: {layer, time?, in?, out?}}", has_comp, timeline_tracks::set),
+        cmd!(
+            "comp.setTimelineTracks",
+            "Set Timeline Tracks",
+            [],
+            None,
+            "{comp?, tracks: [{id, name, kind: video|audio, layers: [id]}], clip?: {layer, time?, in?, out?}}",
+            has_comp,
+            timeline_tracks::set
+        ),
         cmd!(
             "comp.new",
             "New Composition...",

@@ -1,5 +1,6 @@
+import { errorMessage } from "@/lib/error-message";
 import { useRef, useState } from "react";
-import { COMPOSITION_FORMATS, COMPOSITION_SETTING_FIELDS, compositionSettingsChanges, compositionSettingsDraft } from "../lib/composition-settings";
+import { COMPOSITION_FORMATS, invalidCompositionFields, COMPOSITION_SETTING_FIELDS, compositionSettingsChanges, compositionSettingsDraft } from "../lib/composition-settings";
 import type { CompositionSettingsDraft, CompositionSettingsFormProps } from "../types/composition-settings";
 
 export function useCompositionSettings({ comp, busy, execute }: CompositionSettingsFormProps) {
@@ -45,9 +46,10 @@ export function useCompositionSettings({ comp, busy, execute }: CompositionSetti
       }
       return saved;
     } catch (cause) {
-      if (activeComp.current === contextToken) setError(cause instanceof Error ? cause.message : "Einstellungen konnten nicht übernommen werden.");
+      if (activeComp.current === contextToken) setError(errorMessage(cause, "Einstellungen konnten nicht übernommen werden."));
       return false;
     } finally { saving.current = false; }
   }
-  return { draft, dirty, error, format, change, changeFormat, save };
+  const invalid = error ? invalidCompositionFields(draft) : [];
+  return { draft, invalid, dirty, error, format, change, changeFormat, save };
 }

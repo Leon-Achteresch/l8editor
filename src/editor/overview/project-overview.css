@@ -7,10 +7,8 @@
 .studio-overview-heading [data-slot="dialog-title"] { font-size:var(--l8-type-xl); line-height:1.4; font-weight:var(--l8-weight-strong); }
 .studio-project-actions { grid-column:1 / -1; display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:4px; }
 .studio-project-actions > :only-child { margin-left:auto; }
-.studio-library[data-slot="tabs"] { flex:1; min-height:0; gap:0; overflow:hidden; }
 .studio-library-toolbar { display:flex; flex-direction:column; align-items:stretch; gap:16px; padding:0 24px 16px; }
-.studio-library-toolbar [data-slot="tabs-list"] { align-self:flex-start; }
-.studio-library-toolbar [data-slot="tabs-trigger"] { padding:0 12px; gap:8px; font-size:12px; }
+.studio-library-toolbar > [data-slot="button"] { align-self:flex-start; }
 .studio-tab-count { font-size:10px; font-variant-numeric:tabular-nums; color:var(--muted-foreground); }
 .studio-library-search { display:flex; align-items:center; gap:8px; width:100%; color:var(--muted-foreground); }
 .studio-library-search [data-slot="input"] { width:100%; min-width:0; }
@@ -18,7 +16,6 @@
 .studio-library-feedback { padding:0 24px 12px; color:var(--muted-foreground); font-size:12px; }
 .studio-library-feedback [role="alert"] { color:var(--destructive); }
 .studio-library-content { min-height:0; max-height:360px; overflow:auto; padding:0 24px 16px; overscroll-behavior:contain; }
-.studio-library-content[data-state="inactive"] { display:none; }
 .studio-section-heading { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:8px 0; font-size:11px; font-weight:450; color:var(--muted-foreground); }
 .studio-composition-grid { display:flex; flex-direction:column; gap:0; padding:0; margin:0; list-style:none; }
 .studio-composition-grid li { min-width:0; }
@@ -51,7 +48,6 @@
 .studio-save-status { display:flex; flex-shrink:0; }
 .studio-save-status i { display:block; width:5px; height:5px; border-radius:50%; background:var(--muted-foreground); }
 .studio-save-status[data-dirty="true"] i { background:var(--l8-warning); }
-.studio-overview-footer > button { flex-shrink:0; }
 @media(max-width:460px) {
   .studio-overview[data-slot="dialog-content"] { width:calc(100vw - 24px); max-height:calc(100dvh - 24px); }
   .studio-overview-heading { padding:20px 44px 16px 20px; }

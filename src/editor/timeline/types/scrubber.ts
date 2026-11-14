@@ -1,5 +1,5 @@
-import type { ExecuteCommand } from "../../types/properties";
-import type { TimelineScrub } from "../../types/timeline-scrub";
+import type { ExecuteCommand } from "../../inspector/types/properties";
+import type { TimelineScrub } from "./timeline-scrub";
 
 export interface TimelineScrubberProps {
   max: number;

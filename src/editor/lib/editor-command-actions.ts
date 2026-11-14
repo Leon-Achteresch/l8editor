@@ -2,7 +2,7 @@ import { unsupportedFrontendCommand } from "./frontend-command-support";
 import { EDITOR_COMMAND_LABELS } from "./editor-command-labels";
 import { EDITOR_MENUS } from "./editor-menus";
 import type { EngineCommand } from "../types/editor";
-import type { ShortcutBinding } from "../types/shortcuts";
+import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { ProjectMenuAction } from "@/features/shell/types/project-menu";
 
 const COMMAND_GROUPS: Record<string, string> = {

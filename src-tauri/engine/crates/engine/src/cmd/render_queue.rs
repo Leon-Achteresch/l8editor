@@ -572,14 +572,19 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
 fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "renderQueue.export";
     let cid = s.comp_for_queue(p)?;
-    let outputs = p.get("outputs").and_then(Value::as_array).filter(|v| !v.is_empty() && v.len() <= 14)
+    let outputs = p
+        .get("outputs")
+        .and_then(Value::as_array)
+        .filter(|v| !v.is_empty() && v.len() <= 14)
         .ok_or_else(|| bad(C, "choose between 1 and 14 output formats"))?;
     let mut item = RenderQueueItem::new(0, cid);
     // Full composition and full-resolution sources are the safe defaults for delivery.
     item.settings.time_span = TimeSpan::LengthOfComp;
     item.settings.proxy_use = l8engine_project::render_queue::ProxyUse::UseNone;
     if let Some(settings) = p.get("settings") {
-        if !settings.is_object() { return Err(bad(C, "settings must be an object")); }
+        if !settings.is_object() {
+            return Err(bad(C, "settings must be an object"));
+        }
         apply_settings(&mut item.settings, &s.project.render_templates, settings, C)?;
     }
     let comp = s.project.comp(cid).ok_or(crate::EngineError::NoComp)?;
@@ -595,13 +600,19 @@ fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
         }
         let mut module = OutputModule::for_format(format);
         apply_output(&mut module, &s.project.render_templates, s.state.region_of_interest, output, C)?;
-        if index == 0 { item.output = module; } else { item.extra_outputs.push(module); }
+        if index == 0 {
+            item.output = module;
+        } else {
+            item.extra_outputs.push(module);
+        }
     }
     let exporter = s.exporter.as_ref().ok_or_else(|| bad(C, "export is unavailable"))?;
     let modules = s.outputs_of(&item, Some(&exporter.formats())).map_err(|status| bad(C, format!("{status:?}")))?;
     let groups = vec![modules];
     let refused = s.check_outputs(&groups);
-    if let Some(refusal) = refused.first() { return Err(bad(C, &refusal.reason)); }
+    if let Some(refusal) = refused.first() {
+        return Err(bad(C, &refusal.reason));
+    }
     if let Some(refusal) = crate::output_guard::duplicate_refusal(&s.duplicate_outputs(&groups, &refused).map_err(|e| bad(C, e))?) {
         return Err(bad(C, refusal));
     }
@@ -769,7 +780,9 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
     s.poll_render();
     let rendering = s.is_rendering();
     // If the worker just finished, publish its final updates before telling the UI to stop polling.
-    if !rendering { s.poll_render(); }
+    if !rendering {
+        s.poll_render();
+    }
     let items: Vec<Value> = s.project.render_queue.iter().enumerate().map(|(k, i)| item_json(s, i, k)).collect();
     Ok(json!({"items": items, "rendering": rendering, "progress": s.render_progress()}))
 }
@@ -1082,9 +1095,15 @@ fn set_overflow(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!("renderQueue.export", "Export Composition", [], None,
+        cmd!(
+            "renderQueue.export",
+            "Export Composition",
+            [],
+            None,
             "{comp?, settings?: {timeSpan?, start?, end?, resolution?, frameRate?, quality?, motionBlur?}, outputs: [{format, output, channels?, bitrate?, quality?, audio?, sampleRate?, proresProfile?}], wait?: bool (default false)}",
-            can_add, export_composition),
+            can_add,
+            export_composition
+        ),
         cmd!(
             "renderQueue.add",
             "Add to Render Queue",

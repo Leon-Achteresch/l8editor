@@ -1,10 +1,11 @@
+import { errorMessage } from "@/lib/error-message";
 import { restoreProjectCheckpoint, saveProjectCheckpoint, openProjectCheckpoint } from "@/convex/sync/lib/project-checkpoint";
 import { useEditorVisible } from "./use-editor-visible";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
 import { changesShortcutBindings, editorStateSchema, preservesEditorFrame } from "../lib/editor-state";
-import type { ShortcutBinding } from "../types/shortcuts";
+import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
 import { isTauri } from "@tauri-apps/api/core";
 import { isFileDialogCommand, resolveFileCommand } from "@/features/desktop/lib/file-dialogs";
@@ -15,6 +16,7 @@ import { createEditorCommandQueue } from "../lib/editor-command-queue";
 import { updateEditor } from "../lib/editor-update";
 import { commitEditorDrafts, EDITOR_COMMAND_IDLE, EDITOR_SAVED_STATE, isEditorDraftCommit } from "../lib/editor-draft-commit";
 
+const ENGINE_FAILURE = "Engine-Aufruf fehlgeschlagen.";
 const PROJECT_REPLACEMENT_COMMANDS = new Set(["file.open", "file.openDemoProject", "file.newProject", "file.revert"]);
 
 export function useEditor() {
@@ -104,7 +106,7 @@ export function useEditor() {
       if (update.frameMissing) {
         frameCurrent.current = false;
         try { await refresh(false); }
-        catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+        catch (cause) { setError(errorMessage(cause, ENGINE_FAILURE)); }
       }
       if (projectReplaced) { currentProjectGeneration.current += 1; setProjectGeneration(currentProjectGeneration.current); }
       if (!preservePreview && !command.startsWith("time.")) setPreviewRevision((revision) => revision + 1);
@@ -114,7 +116,7 @@ export function useEditor() {
       return !update.state.error && !update.state.cancelled;
     } catch (cause) {
       frameCurrent.current = false;
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(errorMessage(cause, ENGINE_FAILURE));
       // A failed operation can still have produced an engine-side change.
       try { await refresh(changesShortcutBindings(command)); } catch { /* The original failure remains visible. */ }
       return false;
@@ -126,14 +128,14 @@ export function useEditor() {
       await queue.whenIdle();
       if (!mounted.current) return false;
       try { if (!await commitEditorDrafts()) return false; }
-      catch (cause) { setError(cause instanceof Error ? cause.message : "Die offene Eingabe konnte nicht übernommen werden."); return false; }
+      catch (cause) { setError(errorMessage(cause, "Die offene Eingabe konnte nicht übernommen werden.")); return false; }
     }
     return queue(command, params);
   }, [queue]);
   useEffect(() => {
     let active = true;
     void restoreProjectCheckpoint().catch((cause: unknown) => {
-      if (active) setError(cause instanceof Error ? cause.message : "Lokales Projekt konnte nicht wiederhergestellt werden.");
+      if (active) setError(errorMessage(cause, "Lokales Projekt konnte nicht wiederhergestellt werden."));
     }).then(() => { if (active) void execute("project.summary"); });
     return () => { active = false; };
   }, [execute]);

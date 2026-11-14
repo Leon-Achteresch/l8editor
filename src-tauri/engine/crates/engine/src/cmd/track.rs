@@ -458,7 +458,9 @@ fn analyze(s: &mut Session, p: &V) -> Result<V> {
     s.state.current_track = Some((lid, uid));
     let wait = b_p(p, "wait").unwrap_or(false);
     s.start_track(work, uid, dir, wait).map_err(EngineError::Other)?;
-    if s.tracking_cancelled() { return Err(EngineError::Cancelled); }
+    if s.tracking_cancelled() {
+        return Err(EngineError::Cancelled);
+    }
     let prog = s.track_progress();
     Ok(json!({
         "frames": times.len() - 1,

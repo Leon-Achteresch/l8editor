@@ -1,0 +1,18 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LIBRARY_TABS } from "./lib/library-tabs";
+import type { LibraryPanelProps } from "./types/library-panel";
+
+export function LibraryPanel({ tab, onTabChange, media, mediaCount, effects }: LibraryPanelProps) {
+  return <Tabs asChild value={tab} onValueChange={(value) => { const next = LIBRARY_TABS.find((item) => item === value); if (next) onTabChange(next); }}>
+    <aside className="library-panel studio-panel" aria-label="Bibliothek">
+      <header className="studio-panel-bar">
+        <TabsList aria-label="Bibliotheksbereiche">
+          <TabsTrigger value="media">Medien{mediaCount > 0 && <span data-studio-count><span aria-hidden="true">{mediaCount}</span><span className="sr-only">, {mediaCount} Elemente</span></span>}</TabsTrigger>
+          <TabsTrigger value="effects">Effekte</TabsTrigger>
+        </TabsList>
+      </header>
+      <TabsContent className="library-panel-content" value="media" forceMount>{media}</TabsContent>
+      <TabsContent className="library-panel-content" value="effects" forceMount>{effects}</TabsContent>
+    </aside>
+  </Tabs>;
+}

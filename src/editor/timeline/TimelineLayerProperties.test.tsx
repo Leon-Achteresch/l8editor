@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { engineCall } from "../lib/engine";
 import { TimelineLayerProperties } from "./TimelineLayerProperties";
-import type { PropertyGroup } from "../types/properties";
+import type { PropertyGroup } from "../inspector/types/properties";
 
 vi.mock("../lib/engine", async (original) => ({ ...await original<typeof import("../lib/engine")>(), engineCall: vi.fn() }));
 

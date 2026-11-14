@@ -1,6 +1,6 @@
 import type { EngineCommand } from "./editor";
-import type { ExecuteCommand } from "./properties";
-import type { ShortcutBinding } from "./shortcuts";
+import type { ExecuteCommand } from "../inspector/types/properties";
+import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 
 export interface ProjectMenuOptions {
   commands?: EngineCommand[];

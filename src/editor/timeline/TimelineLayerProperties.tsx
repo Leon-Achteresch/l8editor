@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useTimelineProperties } from "./hooks/use-timeline-properties";
-import { filterProperties } from "../lib/filter-properties";
+import { filterProperties } from "../inspector/lib/filter-properties";
 import { TimelinePropertyGroup } from "./TimelinePropertyGroup";
 import type { TimelinePropertiesProps } from "./types/row";
 

@@ -24,7 +24,7 @@ it("renders the index route, applies preferences, and recovers from unknown rout
       <RouterProvider router={router} />
     </AppProviders>,
   );
-  expect(await screen.findAllByRole("button", { name: "Komposition" })).toBeTruthy();
+  expect(await screen.findAllByRole("button", { name: "Projekte öffnen" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /tanstack|devtools/i })).toBeNull();
   expect(router.options.context?.queryClient).toBe(client);
   expect(screen.queryByText(/Convex:/)).toBeNull();
@@ -42,7 +42,7 @@ it("renders the index route, applies preferences, and recovers from unknown rout
   });
   expect(await screen.findByRole("heading", { name: "Seite nicht gefunden" })).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "Zum Editor" }));
-  expect(await screen.findAllByRole("button", { name: "Komposition" })).toBeTruthy();
+  expect(await screen.findAllByRole("button", { name: "Projekte öffnen" })).toBeTruthy();
 });
 
 it("reads desktop routes from the URL hash", () => {

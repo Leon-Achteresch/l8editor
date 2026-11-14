@@ -4,12 +4,11 @@ import { expect, it, vi } from "vitest";
 import { AppShell } from "@/features/shell/app-shell";
 import { CanvasToolMenu } from "./CanvasToolMenu";
 
-it("places tools in the app header and removes them when the canvas unmounts", async () => {
+it("renders tools inline with the canvas instead of in the app header", async () => {
   const onTool = vi.fn();
-  const { rerender } = render(<AppShell><CanvasToolMenu tool="text" onTool={onTool} canTrack /></AppShell>);
-  const header = screen.getByRole("banner");
-  const trigger = within(header).getByRole("button", { name: "Werkzeuge" });
-  expect(within(screen.getByRole("main")).queryByRole("button", { name: "Werkzeuge" })).toBeNull();
+  render(<AppShell><CanvasToolMenu tool="text" onTool={onTool} canTrack /></AppShell>);
+  const trigger = within(screen.getByRole("main")).getByRole("button", { name: "Werkzeuge" });
+  expect(within(screen.getByRole("banner")).queryByRole("button", { name: "Werkzeuge" })).toBeNull();
   trigger.focus();
   await userEvent.keyboard("{Enter}");
   const items = screen.getAllByRole("menuitemradio");
@@ -17,8 +16,6 @@ it("places tools in the app header and removes them when the canvas unmounts", a
   expect(screen.getByRole("menuitemradio", { name: /^Text/ }).getAttribute("aria-checked")).toBe("true");
   await userEvent.keyboard("{Home}{ArrowDown}{Enter}");
   expect(onTool).toHaveBeenCalledWith("hand");
-  rerender(<AppShell>Andere Seite</AppShell>);
-  expect(within(header).queryByRole("button", { name: "Werkzeuge" })).toBeNull();
 });
 
 it("keeps unavailable tools discoverable without allowing selection", async () => {

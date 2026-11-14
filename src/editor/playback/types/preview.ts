@@ -57,6 +57,7 @@ export interface PreviewPlayerOptions {
 export interface PlaybackTimeProps {
   time: number;
   clock: PreviewClock;
+  frameRate: number;
 }
 
 export interface PlaybackRun {

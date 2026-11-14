@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { effectsQueryOptions } from "../../lib/effects";
+import { effectsQueryOptions } from "../lib/effects";
 import { builtinPresetsQueryOptions } from "../lib/builtin-presets";
 import { filterLibrary } from "../lib/filter-library";
 import { useLibraryPreferences } from "./use-library-preferences";

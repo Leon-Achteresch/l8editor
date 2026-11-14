@@ -1,6 +1,6 @@
 import { fireEvent, renderHook, act } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { useEditorShortcuts } from "../../hooks/use-editor-shortcuts";
+import { useEditorShortcuts } from "../../shortcuts/hooks/use-editor-shortcuts";
 import { snapshotSchema } from "../../lib/engine";
 import { activateTimelineTool } from "../lib/timeline-tool-event";
 import { useTimelineCutTool } from "./use-timeline-cut-tool";

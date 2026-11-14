@@ -1,19 +1,20 @@
 import "./editor-layout.css";
 import type { CSSProperties } from "react";
+import { PanelBoundary } from "@/features/errors/panel-boundary";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { usePersistedLayout } from "./hooks/use-persisted-layout";
 import { useStackedLayout } from "./hooks/use-stacked-layout";
 import type { EditorLayoutProps } from "./types/editor-layout";
 
-const PROJECT_WIDTH = { defaultSize: 240, minSize: 180, maxSize: "40%" } as const;
+const LIBRARY_WIDTH = { defaultSize: 272, minSize: 248, maxSize: "40%" } as const;
 const VIEWER_MIN_WIDTH = 320;
-const INSPECTOR_WIDTH = { defaultSize: 296, minSize: 240, maxSize: "40%" } as const;
+const INSPECTOR_WIDTH = { defaultSize: 304, minSize: 248, maxSize: "40%" } as const;
 const MAIN_MIN_WIDTH = 520;
 const STAGE_HEIGHT = { defaultSize: "56%", minSize: 220 } as const;
 const TIMELINE_HEIGHT = { defaultSize: "44%", minSize: 160 } as const;
 const CLIPPED_PANE: CSSProperties = { overflow: "hidden" };
 
-export function EditorLayout({ project, viewer, inspector, timeline }: EditorLayoutProps) {
+export function EditorLayout({ library, viewer, inspector, timeline }: EditorLayoutProps) {
   const stacked = useStackedLayout();
   const columns = usePersistedLayout("l8-editor-layout-columns");
   const rows = usePersistedLayout("l8-editor-layout-rows");
@@ -26,24 +27,24 @@ export function EditorLayout({ project, viewer, inspector, timeline }: EditorLay
           <ResizablePanelGroup {...rows} orientation="vertical" disabled={stacked} className="editor-layout-rows">
             <ResizablePanel id="editor-layout-stage" {...STAGE_HEIGHT} style={CLIPPED_PANE}>
               <ResizablePanelGroup {...stage} orientation="horizontal" disabled={stacked} className="editor-layout-stage">
-                <ResizablePanel id="editor-layout-project" {...PROJECT_WIDTH} groupResizeBehavior="preserve-pixel-size" className="editor-layout-pane" style={CLIPPED_PANE}>
-                  {project}
+                <ResizablePanel id="editor-layout-project" {...LIBRARY_WIDTH} groupResizeBehavior="preserve-pixel-size" className="editor-layout-pane" style={CLIPPED_PANE}>
+                  <PanelBoundary name="Bibliothek">{library}</PanelBoundary>
                 </ResizablePanel>
-                <ResizableHandle disabled={stacked} className="editor-layout-separator" aria-label="Breite Projekt" />
+                <ResizableHandle disabled={stacked} className="editor-layout-separator" aria-label="Breite Bibliothek" />
                 <ResizablePanel id="editor-layout-viewer" minSize={VIEWER_MIN_WIDTH} className="editor-layout-pane" style={CLIPPED_PANE}>
-                  {viewer}
+                  <PanelBoundary name="Vorschau">{viewer}</PanelBoundary>
                 </ResizablePanel>
               </ResizablePanelGroup>
             </ResizablePanel>
             <ResizableHandle disabled={stacked} className="editor-layout-separator" aria-label="Höhe Timeline" />
             <ResizablePanel id="editor-layout-timeline" {...TIMELINE_HEIGHT} className="editor-layout-pane" style={CLIPPED_PANE}>
-              {timeline}
+              <PanelBoundary name="Timeline">{timeline}</PanelBoundary>
             </ResizablePanel>
           </ResizablePanelGroup>
         </ResizablePanel>
         <ResizableHandle disabled={stacked} className="editor-layout-separator" aria-label="Breite Inspector" />
         <ResizablePanel id="editor-layout-inspector" {...INSPECTOR_WIDTH} groupResizeBehavior="preserve-pixel-size" className="editor-layout-pane" style={CLIPPED_PANE}>
-          {inspector}
+          <PanelBoundary name="Inspector">{inspector}</PanelBoundary>
         </ResizablePanel>
       </ResizablePanelGroup>
     </div>

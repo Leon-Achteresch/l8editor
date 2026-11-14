@@ -1,4 +1,4 @@
-import type { PropertyContext, PropertyKey, PropertyValue } from "../../types/properties";
+import type { PropertyContext, PropertyKey, PropertyValue } from "../../inspector/types/properties";
 
 export interface KeyframeEntry {
   key: PropertyKey;

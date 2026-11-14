@@ -5,7 +5,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { AppProviders } from "../src/providers/app-providers";
 import { MotionProvider } from "../src/providers/motion-provider";
-import { Editor } from "../src/editor/editor";
+import { Editor } from "../src/editor/Editor";
 import { AppShell } from "../src/features/shell/app-shell";
 import { engineCall } from "../src/editor/lib/engine";
 import "../src/App.css";

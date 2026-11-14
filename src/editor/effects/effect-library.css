@@ -1,17 +1,14 @@
-.effect-library { min-height: 100%; }
-.effect-library-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--l8-space-2); padding: var(--l8-space-2) 0; }
-.effect-library-heading > span { color: var(--l8-ink); font-size: var(--l8-type-xs); font-weight: var(--l8-weight-strong); }
-.effect-library-heading > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
-.effect-library-kinds { display: flex; gap: var(--l8-space-1); }
+.effect-library-kinds { display: flex; flex-shrink: 0; }
 .effect-library-kinds > button { flex: 1; }
 .effect-library-search { position: relative; display: flex; align-items: center; }
 .effect-library-search > svg { position: absolute; left: var(--l8-space-2); z-index: 1; color: var(--l8-ink-3); pointer-events: none; }
 .effect-library-search > input { padding-left: 28px; }
-.effect-library-collections { display: flex; gap: 2px; }
+.effect-library-collections { display: flex; flex-shrink: 0; }
 .effect-library-collections > button { flex: 1; min-width: 0; padding-inline: 5px; }
-.effect-library > .motion-presets { padding-top: var(--l8-space-2); }
-.effect-library-results { flex: 1; min-height: 100px; }
-.effect-library-results > header { display: flex; align-items: center; justify-content: space-between; padding: var(--l8-space-2) 2px; color: var(--l8-ink-3); font-size: var(--l8-type-2xs); }
+.effect-library > :is(.effect-library-search, [data-slot=select-trigger]) { flex-shrink: 0; }
+.effect-library-results > .motion-presets { padding-top: var(--l8-space-1); }
+.effect-library-results { flex: 1; min-height: 0; margin-inline: -10px; padding-inline: 10px; overflow: auto; }
+.effect-library-results > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: var(--l8-space-2) 2px; background: var(--l8-plate); color: var(--l8-ink-3); font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: .08em; text-transform: uppercase; }
 .effect-library-results ul { display: flex; flex-direction: column; gap: 2px; padding: 0; margin: 0; list-style: none; }
 .effect-library-row { position: relative; display: flex; align-items: center; min-width: 0; }
 .effect-library-row .effect-library-entry { flex: 1; justify-content: flex-start; gap: var(--l8-space-2); min-width: 0; height: auto; min-height: 46px; padding: 6px 32px 6px 6px; text-align: left; }
@@ -20,11 +17,10 @@
 .effect-library-entry-copy > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--l8-type-xs); font-weight: var(--l8-weight-medium); }
 .effect-library-entry-copy > small { color: var(--l8-ink-3); font-size: var(--l8-type-2xs); }
 .effect-library-row .effect-library-favorite { position: absolute; right: 4px; color: var(--l8-ink-3); }
-.effect-library-favorite[aria-pressed=true] { color: var(--l8-ink); }
+.effect-library-favorite[aria-pressed=true] { color: var(--l8-accent); }
 .effect-library-row[data-selected=true] .effect-library-icon { color: var(--l8-ink); }
 .effect-library-empty { display: flex; flex-direction: column; align-items: center; gap: var(--l8-space-2); padding: var(--l8-space-6) var(--l8-space-2); text-align: center; color: var(--l8-ink-3); font-size: var(--l8-type-xs); line-height: 1.5; }
-.effect-library-footer { margin-top: var(--l8-space-2); padding: var(--l8-space-3) 0; border-top: 1px solid var(--l8-line); background: var(--l8-plate); }
-.effect-library-footer[data-selected=true] { position: sticky; bottom: calc(-1 * var(--l8-space-3)); z-index: 2; }
+.effect-library-footer { flex-shrink: 0; margin: 0 -10px; padding: var(--l8-space-2) var(--l8-space-3); border-top: 1px solid var(--l8-line); background: var(--l8-plate); }
 .effect-library-detail { display: flex; flex-direction: column; gap: var(--l8-space-3); }
 .effect-library-detail-copy { display: flex; flex-direction: column; gap: var(--l8-space-1); }
 .effect-library-detail-copy > small { color: var(--l8-ink-3); font-size: 9px; letter-spacing: .04em; }

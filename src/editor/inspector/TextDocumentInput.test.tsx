@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { PropertyField } from "../property-field";
-import type { PropertyContext, PropertyValue } from "../types/properties";
+import { PropertyField } from "./PropertyField";
+import type { PropertyContext, PropertyValue } from "./types/properties";
 
 function submit(control: HTMLElement) {
   const form = control.closest("form");

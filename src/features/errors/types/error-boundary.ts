@@ -13,3 +13,14 @@ export interface AppErrorBoundaryProps {
 export interface AppErrorBoundaryState {
   failure: { error: unknown; componentStack?: string } | null;
 }
+
+export interface PanelBoundaryProps {
+  name: string;
+  children: ReactNode;
+  className?: string;
+  hidden?: boolean;
+}
+
+export interface PanelBoundaryState {
+  failed: boolean;
+}

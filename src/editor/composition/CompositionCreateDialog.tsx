@@ -16,7 +16,7 @@ export function CompositionCreateDialog(props: CompositionCreateDialogProps) {
         <DialogTitle>Neue Komposition</DialogTitle>
         <DialogDescription>Ein weiterer Abschnitt in deinem aktuellen Projekt – mit eigener Timeline und eigenem Format.</DialogDescription>
       </DialogHeader>
-      <form className="composition-settings-form" onSubmit={(event) => { event.preventDefault(); if (!disabled) void state.create(); }}>
+      <form className="composition-settings-form" noValidate onSubmit={(event) => { event.preventDefault(); if (!disabled) void state.create(); }}>
         <CompositionSettingsFields {...state} busy={disabled} autoFocus />
         {state.error && <p role="alert">{state.error}</p>}
         <footer>

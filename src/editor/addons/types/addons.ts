@@ -1,4 +1,4 @@
-import type { ExecuteCommand } from "../../types/properties";
+import type { ExecuteCommand } from "../../inspector/types/properties";
 import type { ComponentType } from "react";
 import type { LucideIcon } from "lucide-react";
 

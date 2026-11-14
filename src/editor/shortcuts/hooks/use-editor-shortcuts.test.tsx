@@ -1,0 +1,366 @@
+import { fireEvent, renderHook } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { snapshotSchema } from "../../lib/engine";
+import { useEditorShortcuts } from "./use-editor-shortcuts";
+import type { EditorShortcutsOptions } from "../types/shortcuts";
+
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
+
+function options(): EditorShortcutsOptions {
+  return {
+    snapshot: snapshotSchema.parse({ project: { path: null, dirty: false, time: 0, selectedLayers: [1], items: [] }, layer: null, viewer: [], comp: { id: 1, name: "Main", width: 64, height: 36, frameRate: 30, duration: 5, layers: [] } }),
+    commands: [{ id: "playback.toggle", label: "Preview", enabled: true, params: "{}", why: null }, { id: "edit.duplicate", label: "Duplicate", enabled: true, params: "{}", why: null }],
+    bindings: [{ key: "playback.toggle", command: "playback.toggle", label: "Preview", scope: "Application", keys: ["Space"] }, { key: "edit.duplicate", command: "edit.duplicate", label: "Duplicate", scope: "Application", keys: ["Cmd+D"] }],
+    busy: false, execute: vi.fn().mockResolvedValue(true), onPlayback: vi.fn(), onRequest: vi.fn(), onReveal: vi.fn(),
+  };
+}
+it("dispatches the engine keymap and all preview variants, and stops with Escape", () => {
+  const props = options();
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledWith("edit.duplicate", {});
+  fireEvent.keyDown(document, { key: " ", code: "Space" });
+  fireEvent.keyUp(document, { key: " ", code: "Space" });
+  fireEvent.keyDown(document, { key: "0", code: "Numpad0", shiftKey: true });
+  fireEvent.keyUp(document, { key: "0", code: "Numpad0", shiftKey: true });
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(props.onPlayback).toHaveBeenNthCalledWith(1, "spacebar");
+  expect(props.onPlayback).toHaveBeenNthCalledWith(2, "shiftNumpad0");
+  expect(props.onPlayback).toHaveBeenLastCalledWith("stop");
+});
+it("keeps typing and modal dialogs isolated from editor actions", () => {
+  const props = options();
+  renderHook(() => useEditorShortcuts(props));
+  const input = document.createElement("input"); document.body.append(input); input.focus();
+  fireEvent.keyDown(input, { key: " ", code: "Space" });
+  fireEvent.keyUp(input, { key: " ", code: "Space" });
+  input.remove();
+  const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog);
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  dialog.remove();
+  expect(props.onPlayback).not.toHaveBeenCalled();
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it.each(["file.save", "file.saveAs"])("allows %s from focused fields while respecting dialogs", (command) => {
+  const props = options();
+  if (props.snapshot) props.snapshot.project.path = "/project.ecproj";
+  props.commands.push({ id: command, label: "Save", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: command, command, label: "Speichern", scope: "Application", keys: ["Cmd+S"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const field = document.createElement("input"); document.body.append(field); field.focus();
+  fireEvent.keyDown(field, { key: "s", ctrlKey: true });
+  fireEvent.keyUp(field, { key: "s", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith(command, {});
+  const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog);
+  fireEvent.keyDown(field, { key: "s", ctrlKey: true });
+  fireEvent.keyUp(field, { key: "s", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledTimes(1);
+  dialog.remove(); field.remove();
+});
+it("reveals transform properties and updates enabled commands after selection changes", () => {
+  const props = options();
+  const { rerender } = renderHook((p) => useEditorShortcuts(p), { initialProps: props });
+  fireEvent.keyDown(document, { key: "p" });
+  fireEvent.keyUp(document, { key: "p" });
+  expect(props.onReveal).toHaveBeenCalledWith("position");
+  rerender({ ...props, busy: true });
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  expect(props.execute).not.toHaveBeenCalled();
+  fireEvent.keyUp(document, { key: "d", ctrlKey: true });
+  fireEvent.keyDown(document, { key: " ", code: "Space" });
+  expect(props.onPlayback).toHaveBeenCalledWith("spacebar");
+});
+
+it("toggles transform keys and follows changed shortcut presets", () => {
+  const props = options();
+  const { rerender } = renderHook((p) => useEditorShortcuts(p), { initialProps: props });
+  fireEvent.keyDown(document, { key: "P", code: "KeyP", altKey: true, shiftKey: true });
+  fireEvent.keyUp(document, { key: "P", code: "KeyP", altKey: true, shiftKey: true });
+  expect(props.execute).toHaveBeenCalledWith("keys.toggleTransform", { prop: "position" });
+  rerender({ ...props, bindings: [{ ...props.bindings[1], keys: ["F6"] }] });
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(document, { key: "F6" });
+  expect(props.execute).toHaveBeenLastCalledWith("edit.duplicate", {});
+});
+
+it("reserves the command center chord instead of dispatching an engine shortcut twice", () => {
+  const props = options();
+  props.bindings = [{ ...props.bindings[1], keys: ["Cmd+Shift+P"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "P", ctrlKey: true, shiftKey: true });
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("keeps select menus and focused timeline sliders isolated from editor shortcuts", () => {
+  const props = options();
+  renderHook(() => useEditorShortcuts(props));
+  const listbox = document.createElement("div");
+  listbox.setAttribute("role", "listbox");
+  document.body.append(listbox);
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "d", ctrlKey: true });
+  listbox.remove();
+  const slider = document.createElement("div");
+  slider.setAttribute("role", "slider");
+  slider.tabIndex = 0;
+  document.body.append(slider);
+  slider.focus();
+  fireEvent.keyDown(slider, { key: " ", code: "Space" });
+  fireEvent.keyUp(slider, { key: " ", code: "Space" });
+  slider.remove();
+  expect(props.execute).not.toHaveBeenCalled();
+  expect(props.onPlayback).not.toHaveBeenCalled();
+});
+
+it("opens composition setup from the engine shortcut without creating it immediately", () => {
+  const props = options();
+  props.commands.push({ id: "comp.new", label: "New composition", enabled: true, params: "{name,width,height}", why: null });
+  props.bindings = [{ key: "new", command: "comp.new", label: "Neue Komposition", scope: "Application", keys: ["Cmd+N"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "n", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "n", ctrlKey: true });
+  expect(props.onRequest).toHaveBeenCalledWith(props.bindings[0]);
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("accepts the Mac backspace key for deletion without deleting layers while typing", () => {
+  const props = options();
+  props.commands.push({ id: "edit.clear", label: "Clear", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "clear", command: "edit.clear", label: "Löschen", scope: "Edit", keys: ["Delete"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const input = document.createElement("input");
+  document.body.append(input);
+  input.focus();
+  fireEvent.keyDown(input, { key: "Backspace" });
+  fireEvent.keyUp(input, { key: "Backspace" });
+  expect(props.execute).not.toHaveBeenCalled();
+  input.remove();
+  fireEvent.keyDown(document, { key: "Backspace" });
+  fireEvent.keyUp(document, { key: "Backspace" });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.clear", {});
+});
+
+it("respects an explicit backspace binding instead of aliasing it to deletion", () => {
+  const props = options();
+  props.commands.push({ id: "edit.clear", label: "Clear", enabled: true, params: "{}", why: null });
+  props.bindings = [
+    { key: "clear", command: "edit.clear", label: "Löschen", scope: "Edit", keys: ["Delete"] },
+    { ...props.bindings[1], keys: ["Backspace"] },
+  ];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "Backspace" });
+  fireEvent.keyUp(document, { key: "Backspace" });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+});
+
+
+it("reserves Tab for focus navigation instead of opening the mini flowchart", () => {
+  const props = options();
+  props.commands.push({ id: "comp.miniFlowchart", label: "Flowchart", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "flow", command: "comp.miniFlowchart", label: "Flowchart", scope: "Application", keys: ["Tab"] }];
+  renderHook(() => useEditorShortcuts(props));
+  expect(fireEvent.keyDown(document, { key: "Tab" })).toBe(true);
+  expect(props.execute).not.toHaveBeenCalled();
+  expect(props.onRequest).not.toHaveBeenCalled();
+});
+
+it("dispatches panel-scoped shortcuts only inside their panel", () => {
+  const props = options();
+  props.bindings = [{ ...props.bindings[1], scope: "Timeline" }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "d", ctrlKey: true });
+  expect(props.execute).not.toHaveBeenCalled();
+  const panel = document.createElement("div"); panel.className = "timeline-workspace"; panel.tabIndex = -1; document.body.append(panel); panel.focus();
+  fireEvent.keyDown(panel, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(panel, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+  panel.remove();
+});
+
+it("prevents unsupported view shortcuts from opening JSON or reloading the webview", () => {
+  const props = options();
+  props.commands.push({ id: "view.rulers", label: "Rulers", enabled: true, params: "{value?}", why: null });
+  props.bindings = [{ key: "rulers", command: "view.rulers", label: "Rulers", scope: "Application", keys: ["Cmd+R"] }];
+  renderHook(() => useEditorShortcuts(props));
+  expect(fireEvent.keyDown(document, { key: "r", ctrlKey: true })).toBe(false);
+  expect(props.onRequest).not.toHaveBeenCalled();
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("uses the focused panel binding before the application fallback for the same chord", () => {
+  const props = options();
+  props.commands.push({ id: "edit.copy", label: "Copy", enabled: true, params: "{}", why: null });
+  props.bindings = [props.bindings[1], { ...props.bindings[1], key: "timeline-copy", command: "edit.copy", scope: "Timeline" }];
+  renderHook(() => useEditorShortcuts(props));
+  const panel = document.createElement("div"); panel.className = "timeline-workspace"; panel.tabIndex = -1; document.body.append(panel); panel.focus();
+  fireEvent.keyDown(panel, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(panel, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.copy", {});
+  panel.remove();
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  fireEvent.keyUp(document, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenLastCalledWith("edit.duplicate", {});
+});
+
+it("does not execute palette actions while hidden or busy, nor disabled composition creation", () => {
+  const props = options();
+  const create = { key: "new", command: "comp.new", label: "New", scope: "Application", keys: ["Cmd+N"] };
+  props.commands.push({ id: "comp.new", label: "New", enabled: false, params: "{}", why: null });
+  const { result, rerender } = renderHook((value) => useEditorShortcuts(value), { initialProps: props });
+  result.current(create);
+  expect(props.onRequest).not.toHaveBeenCalled();
+  rerender({ ...props, busy: true });
+  result.current(props.bindings[1]);
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("lets an explicit V binding replace the default viewer tool shortcut", () => {
+  const props = options();
+  props.bindings = [{ ...props.bindings[1], keys: ["V"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "v" });
+  fireEvent.keyUp(document, { key: "v" });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+  expect(props.onRequest).not.toHaveBeenCalled();
+});
+
+it("uses a scoped custom V inside the timeline and the default viewer V outside it", () => {
+  const props = options();
+  props.bindings = [{ ...props.bindings[1], keys: ["V"], scope: "Timeline" }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "v" });
+  fireEvent.keyUp(document, { key: "v" });
+  expect(props.onRequest).toHaveBeenCalledOnce();
+  expect(props.execute).not.toHaveBeenCalled();
+  const panel = document.createElement("div"); panel.className = "timeline-workspace"; panel.tabIndex = -1; document.body.append(panel); panel.focus();
+  fireEvent.keyDown(panel, { key: "v" });
+  fireEvent.keyUp(panel, { key: "v" });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+  expect(props.onRequest).toHaveBeenCalledOnce();
+  panel.remove();
+});
+
+it.each([
+  ["effect.apply", { effect: "ec.blur.gaussian" }],
+  ["anim.applyBuiltinPreset", { preset: "drift" }],
+])("preserves configured parameters for expert shortcuts: %s", (command, params) => {
+  const props = options();
+  props.commands = [{ id: command, label: command, enabled: true, params: "{}", why: null }];
+  const binding = { key: command, command, label: command, scope: "Application", keys: ["F6"], params };
+  props.bindings = [binding];
+  const { result } = renderHook(() => useEditorShortcuts(props));
+  result.current(binding);
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith(command, params);
+  expect(props.onRequest).not.toHaveBeenCalled();
+});
+
+it("keeps Escape available when the engine assigns it to an unsupported 3D view command", () => {
+  const props = options();
+  props.commands.push({ id: "view.3d.last", label: "Last 3D view", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "last3d", command: "view.3d.last", label: "Last 3D view", scope: "Application", keys: ["Escape"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "Escape" });
+  fireEvent.keyUp(document, { key: "Escape" });
+  expect(props.onPlayback).toHaveBeenCalledExactlyOnceWith("stop");
+  expect(props.onRequest).toHaveBeenCalledWith(expect.objectContaining({ command: "editor.cancelCut" }));
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("allows project undo from a focused trim slider while leaving text input undo native", () => {
+  const props = options();
+  props.commands.push({ id: "edit.undo", label: "Undo", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "undo", command: "edit.undo", label: "Undo", scope: "Application", keys: ["Cmd+Z"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const slider = document.createElement("span"); slider.setAttribute("role", "slider"); slider.tabIndex = 0; document.body.append(slider); slider.focus();
+  fireEvent.keyDown(slider, { key: "z", ctrlKey: true });
+  fireEvent.keyUp(slider, { key: "z", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.undo", {});
+  slider.remove();
+  const input = document.createElement("input"); document.body.append(input); input.focus();
+  fireEvent.keyDown(input, { key: "z", ctrlKey: true });
+  fireEvent.keyUp(input, { key: "z", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledTimes(1);
+  input.remove();
+});
+
+
+it.each(["U", "F6"])("routes the engine animated-property binding %s to the visible property filter", (key) => {
+  const props = options();
+  props.commands = [{ id: "anim.reveal", label: "Reveal", enabled: true, params: "{kind:keyframes|animation|modified}", why: null }];
+  props.bindings = [{ key: "animated", command: "anim.reveal", label: "Animierte Eigenschaften", scope: "Application", keys: [key], params: { kind: "keyframes" } }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: key === "U" ? "u" : key });
+  fireEvent.keyUp(document, { key: key === "U" ? "u" : key });
+  expect(props.onReveal).toHaveBeenCalledExactlyOnceWith("animated");
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("opens project find from text fields while keeping modal dialogs isolated", () => {
+  const props = options();
+  const binding = { key: "app.find", command: "app.find", label: "Suchen", scope: "Application", keys: ["Cmd+F"] };
+  props.commands.push({ id: "app.find", label: "Suchen", enabled: true, params: "{}", why: null });
+  props.bindings = [binding];
+  renderHook(() => useEditorShortcuts(props));
+  const field = document.createElement("input"); document.body.append(field); field.focus();
+  fireEvent.keyDown(field, { key: "f", ctrlKey: true }); fireEvent.keyUp(field, { key: "f", ctrlKey: true });
+  expect(props.onRequest).toHaveBeenCalledExactlyOnceWith(binding);
+  expect(props.execute).not.toHaveBeenCalled();
+  const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog);
+  fireEvent.keyDown(field, { key: "f", ctrlKey: true }); fireEvent.keyUp(field, { key: "f", ctrlKey: true });
+  expect(props.onRequest).toHaveBeenCalledTimes(1);
+  dialog.remove(); field.remove();
+});
+
+it.each(["file.open", "file.import", "file.importMultiple", "file.saveCopy", "file.saveCopyAsXml"])("keeps global %s available from a field and isolated from dialogs", (command) => {
+  const props = options();
+  props.commands.push({ id: command, label: "Datei", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: command, command, label: "Datei", scope: "Application", keys: ["Cmd+O"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const field = document.createElement("input"); field.value = "Entwurf"; document.body.append(field); field.focus();
+  fireEvent.keyDown(field, { key: "o", ctrlKey: true }); fireEvent.keyUp(field, { key: "o", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith(command, {});
+  expect(field.value).toBe("Entwurf");
+  const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog);
+  fireEvent.keyDown(field, { key: "o", ctrlKey: true }); fireEvent.keyUp(field, { key: "o", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledTimes(1);
+  dialog.remove(); field.remove();
+});
+
+it("starts the same main composition from the New Project shortcut as from the menu", async () => {
+  const props = options();
+  props.commands.push({ id: "file.newProject", label: "Neues Projekt", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "file.newProject", command: "file.newProject", label: "Neues Projekt", scope: "Application", keys: ["Cmd+Alt+N"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "~", code: "KeyN", ctrlKey: true, altKey: true }); fireEvent.keyUp(document, { key: "~", code: "KeyN", ctrlKey: true, altKey: true });
+  await Promise.resolve(); await Promise.resolve();
+  expect(vi.mocked(props.execute).mock.calls).toEqual([["file.newProject", {}], ["comp.new", { name: "Hauptkomposition", width: 1920, height: 1080, frameRate: 30, duration: 5 }]]);
+});
+
+it("keeps a field and its project intact when New Project is cancelled", async () => {
+  const props = options(); vi.mocked(props.execute).mockResolvedValue(false);
+  props.commands.push({ id: "file.newProject", label: "Neues Projekt", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "file.newProject", command: "file.newProject", label: "Neues Projekt", scope: "Application", keys: ["Cmd+Alt+N"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const field = document.createElement("input"); field.value = "Entwurf"; document.body.append(field); field.focus();
+  fireEvent.keyDown(field, { key: "~", code: "KeyN", ctrlKey: true, altKey: true }); fireEvent.keyUp(field, { key: "~", code: "KeyN", ctrlKey: true, altKey: true });
+  await Promise.resolve(); await Promise.resolve();
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("file.newProject", {});
+  expect(field.value).toBe("Entwurf"); field.remove();
+});
+
+it("leaves native quit accelerators to the native unsaved-project guard", () => {
+  const props = options();
+  props.commands.push({ id: "app.quit", label: "Quit", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "app.quit", command: "app.quit", label: "Quit", scope: "Application", keys: ["Cmd+Q"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const event = new KeyboardEvent("keydown", { key: "q", ctrlKey: true, cancelable: true, bubbles: true });
+  document.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(false);
+  expect(props.execute).not.toHaveBeenCalled();
+  expect(props.onRequest).not.toHaveBeenCalled();
+});

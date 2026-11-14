@@ -159,3 +159,10 @@ it("offers one project-open action when the recent-project list is empty", () =>
   expect(screen.getByText("Noch keine Projekte")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: /^(Projekt öffnen|Öffnen) …$/ })).toHaveLength(1);
 });
+
+it("offers returning to the editor only through resume and the dialog close button", () => {
+  setup();
+  expect(screen.queryByRole("button", { name: "Zum Editor" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Projekt fortsetzen" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Schließen" })).toBeTruthy();
+});

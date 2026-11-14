@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { timelineCutBatch } from "../lib/cut-batch";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TIMELINE_TOOL_EVENT } from "../lib/timeline-tool-event";
@@ -39,7 +40,7 @@ export function useTimelineCutTool({ comp, busy, execute, time, view }: Pick<Tim
       const success = await execute("engine.batch", timelineCutBatch(comp, id, at, time));
       if (!success && source.current === requestSource) setError("Schnitt fehlgeschlagen. Erneut versuchen.");
     } catch (cause) {
-      if (source.current === requestSource) setError(cause instanceof Error ? cause.message : "Schnitt fehlgeschlagen. Erneut versuchen.");
+      if (source.current === requestSource) setError(errorMessage(cause, "Schnitt fehlgeschlagen. Erneut versuchen."));
     } finally { cutting.current = false; setPendingCut(null); }
   };
   const latestCut = useRef(onCut);

@@ -232,7 +232,9 @@ pub(crate) fn source_frame(
 
 pub(crate) async fn run_work(w: Work, shared: &TrackShared) {
     if shared.external_abort.as_ref().is_some_and(|flag| flag.load(Ordering::Relaxed)) {
-        let mut state = lock(&shared.state); state.cancelled = true; state.finished = true;
+        let mut state = lock(&shared.state);
+        state.cancelled = true;
+        state.finished = true;
         return;
     }
     let t0 = web_time::Instant::now();
@@ -396,7 +398,9 @@ impl Session {
                     .map_err(|e| e.to_string())?,
             )
         };
-        if wait && self.tracking_cancelled() { return Ok(()); }
+        if wait && self.tracking_cancelled() {
+            return Ok(());
+        }
         self.track_job = Some(TrackJob { shared, thread, comp, layer, tracker, direction });
         self.poll_track();
         Ok(())

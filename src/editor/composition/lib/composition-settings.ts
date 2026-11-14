@@ -20,11 +20,22 @@ const settingsSchema = z.object({
   height: dimension,
   frameRate: z.number().min(0.001).max(1000),
   duration: z.number().positive(),
-}).refine((value) => value.duration * value.frameRate >= 1 - 1e-7, "Mindestens ein Frame erforderlich.");
+}).refine((value) => value.duration * value.frameRate >= 1 - 1e-7, { message: "Mindestens ein Frame erforderlich.", path: ["duration"],
+  when: (payload) => payload.issues.every((issue) => issue.path?.[0] !== "duration" && issue.path?.[0] !== "frameRate") });
+
+function validateCompositionSettings(draft: CompositionSettingsDraft) {
+  return settingsSchema.safeParse({ name: draft.name, width: Number(draft.width), height: Number(draft.height),
+    frameRate: Number(draft.frameRate), duration: Number(draft.duration) });
+}
+
+export function invalidCompositionFields(draft: CompositionSettingsDraft): (keyof CompositionSettingsDraft)[] {
+  const parsed = validateCompositionSettings(draft);
+  if (parsed.success) return [];
+  return COMPOSITION_SETTING_FIELDS.filter((field) => parsed.error.issues.some((issue) => issue.path[0] === field));
+}
 
 export function parseCompositionSettings(draft: CompositionSettingsDraft) {
-  const parsed = settingsSchema.safeParse({ name: draft.name, width: Number(draft.width), height: Number(draft.height),
-    frameRate: Number(draft.frameRate), duration: Number(draft.duration) });
+  const parsed = validateCompositionSettings(draft);
   if (!parsed.success) throw new Error("Name und Werte prüfen: 4–30.000 px, 0,001–1.000 fps, mindestens ein Frame.");
   return parsed.data;
 }

@@ -1,5 +1,5 @@
 import type { Snapshot } from "../../types/editor";
-import type { ExecuteCommand } from "../../types/properties";
+import type { ExecuteCommand } from "../../inspector/types/properties";
 import type { Point, ViewerLayer } from "./scene";
 
 export interface TrackingPick {

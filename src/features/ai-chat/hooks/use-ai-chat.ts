@@ -2,6 +2,7 @@ import { useAction } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../../convex/_generated/api";
+import { errorMessage } from "@/lib/error-message";
 import { sendChat } from "../lib/anthropic";
 import type { ChatMessage, CreatedIssue, IssueDraft, ToolUseBlock } from "../types/ai-chat";
 
@@ -40,7 +41,7 @@ export function useAiChat(apiKey: string) {
       const content = await sendChat(apiKey, next, controller.signal);
       if (!controller.signal.aborted) setMessages([...next, { role: "assistant", content }]);
     } catch (reason) {
-      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Anfrage fehlgeschlagen.");
+      if (!controller.signal.aborted) setError(errorMessage(reason, "Anfrage fehlgeschlagen.").split("\n")[0]);
     } finally {
       if (request.current === controller) setBusy(false);
     }

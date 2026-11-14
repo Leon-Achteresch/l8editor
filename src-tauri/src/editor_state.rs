@@ -76,14 +76,19 @@ fn update_frame(
             import_error(&response)
         }
         Ok(_) => None,
-        Err(l8engine_automation::Error::Engine(l8engine_engine::EngineError::Cancelled)) => { cancelled = true; None },
+        Err(l8engine_automation::Error::Engine(l8engine_engine::EngineError::Cancelled)) => {
+            cancelled = true;
+            None
+        }
         Err(error) => Some(error.to_string()),
     };
     // Even a failed command may have changed state. Return its original error
     // alongside the current snapshot instead of leaving the frontend stale.
     let mut result = read(backend, json!({"bindings": bindings}))?;
     result["commandSucceeded"] = json!(error.is_none() && !cancelled);
-    if cancelled { result["cancelled"] = json!(true); }
+    if cancelled {
+        result["cancelled"] = json!(true);
+    }
     if let Some(error) = &error {
         result["error"] = json!(error);
     }

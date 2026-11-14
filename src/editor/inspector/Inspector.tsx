@@ -1,0 +1,19 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PropertyPanel } from "./PropertyPanel";
+import { INSPECTOR_TABS } from "./lib/inspector-tabs";
+import type { InspectorProps } from "./types/inspector";
+
+export function Inspector({ tree, context, name, expanded, composition, tab, onTabChange }: InspectorProps) {
+  return <Tabs asChild value={tab} onValueChange={(value) => { const next = INSPECTOR_TABS.find((item) => item === value); if (next) onTabChange(next); }}>
+    <aside className="inspector studio-panel" aria-label="Inspector">
+      <header className="studio-panel-bar">
+        <TabsList aria-label="Inspector-Bereiche">
+          <TabsTrigger value="properties">Eigenschaften</TabsTrigger>
+          <TabsTrigger value="composition">Komposition</TabsTrigger>
+        </TabsList>
+      </header>
+      <TabsContent className="inspector-content" value="properties" forceMount><PropertyPanel tree={tree} context={context} name={name} expanded={expanded} /></TabsContent>
+      <TabsContent className="inspector-content" value="composition" forceMount>{composition}</TabsContent>
+    </aside>
+  </Tabs>;
+}

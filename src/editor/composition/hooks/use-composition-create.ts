@@ -1,5 +1,6 @@
+import { errorMessage } from "@/lib/error-message";
 import { useRef, useState } from "react";
-import { COMPOSITION_FORMATS, parseCompositionSettings } from "../lib/composition-settings";
+import { COMPOSITION_FORMATS, invalidCompositionFields, parseCompositionSettings } from "../lib/composition-settings";
 import type { CompositionSettingsDraft } from "../types/composition-settings";
 import type { CompositionCreateDialogProps } from "../types/composition-create";
 
@@ -29,8 +30,9 @@ export function useCompositionCreate({ execute, onClose }: CompositionCreateDial
       if (await execute("comp.new", params)) onClose();
       else setError("Komposition konnte nicht erstellt werden. Bitte erneut versuchen.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Komposition konnte nicht erstellt werden.");
+      setError(errorMessage(cause, "Komposition konnte nicht erstellt werden."));
     } finally { creating.current = false; setPending(false); }
   }
-  return { draft, format, change, changeFormat, error, pending, create };
+  const invalid = error ? invalidCompositionFields(draft) : [];
+  return { draft, invalid, format, change, changeFormat, error, pending, create };
 }

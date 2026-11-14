@@ -1,4 +1,4 @@
-import type { ExecuteCommand } from "../../types/properties";
+import type { ExecuteCommand } from "../../inspector/types/properties";
 import { cancelTracking } from "../lib/tracking-cancellation";
 import { act, fireEvent, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";

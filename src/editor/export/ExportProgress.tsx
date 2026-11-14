@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/error-message";
 import { Button } from "@/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -35,7 +36,7 @@ export function ExportProgress({ queue, execute }: ExportProgressProps) {
                     queryKey: ["engine", "render-queue"],
                   });
                 } catch (cause) {
-                  setError(cause instanceof Error ? cause.message : "Export konnte nicht gestoppt werden.");
+                  setError(errorMessage(cause, "Export konnte nicht gestoppt werden."));
                 } finally {
                   setStopping(false);
                 }
