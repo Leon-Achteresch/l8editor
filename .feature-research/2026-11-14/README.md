@@ -1,6 +1,6 @@
 # l8editor · Feature Research
 
-14.11.2026 · Runde 18 · Drei Prioritäten; Lottie-Hinweise ergänzen die Auswahl.
+14.11.2026 · Runde 19 · Vier kleine Ergänzungen; Notizen bleiben Reserve.
 
 **1. Projektversion in Ausgabenamen übernehmen.** Ein Platzhalter setzt die Projektversion an die gewünschte Stelle im Ausgabenamen. Ein [AE-Studio](https://www.reddit.com/r/AfterEffects/comments/1shi53y/add_version_property_to_output_filenaming_template/) benennt sie trotz Vorlagen manuell; ein zweiter gleich passender Fall fehlt. Der Zusatz fehlt im geprüften l8editor-Pfad und bleibt als kleine lokale Erleichterung sinnvoll.
 
@@ -12,4 +12,4 @@
 
 **5. Arbeitsstände mit Kurznotiz wiederfinden — Reserve.** Suchbare Notizen zu vorhandenen Projektständen zeigen, was sich etwa an Musik oder Szenen geändert hat. Ein [Motion-Gestalter](https://www.reddit.com/r/MotionDesign/comments/1k629p5/question_for_all_you_experienced_motion_designers/) pflegt dafür bei komplexen Projekten eine separate Tabelle, um ähnliche Dateien nicht einzeln zu öffnen. Die lokale Dateinamenssuche existiert bereits; der zusätzliche Notiznutzen ist schmal belegt.
 
-Importkopie bleibt bedingt, F10 nachrangig. Konkurrenzlösungen schließen lokalen Nutzen nicht aus. Andere geschlossene Suchstränge bleiben ohne neue Ausgangsquelle geschlossen. [Gegenprüfung](sources.md#runde-18--vorhandene-lottie-grenzen-verständlich-erklären) · [Backlog](backlog.md).
+Importkopie bleibt bedingt: Der neue Animationsfall ist durch Relink gelöst; lokale Such- und Matchinghilfen existieren bereits. F10 bleibt nachrangig, andere geschlossene Suchstränge bleiben geschlossen. [Gegenprüfung F04](sources.md#runde-19--verschobene-medien-und-verbleibende-entscheidung) · [Backlog](backlog.md).
