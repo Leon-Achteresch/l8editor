@@ -101,3 +101,9 @@
 .render-queue-panel th { color:var(--l8-muted); }
 .render-queue-panel > p { padding:20px; color:var(--l8-muted); }
 @media (max-width:650px) { .layer-timeline { --layer-header-width:440px; } .layer-timeline-footer > button { display:none; } .layer-timeline-zoom input { width:70px; } }
+
+.editor .render-queue-panel input[type=checkbox] { width: 14px; height: 14px; min-height: 14px; padding: 0; accent-color: var(--l8-action); }
+.render-queue-panel > details { padding: 10px 12px; border-bottom: 1px solid var(--l8-border); color: var(--l8-secondary); }
+.render-queue-panel > details summary { cursor: pointer; color: var(--l8-text); }
+.render-queue-panel > details ul { padding-left: 20px; margin: 8px 0; font-family: var(--l8-font-mono); overflow-wrap: anywhere; }
+@media (max-width: 800px) { .render-queue-panel form { flex-wrap: wrap; } .render-queue-panel form label { flex-basis: 100%; } }
