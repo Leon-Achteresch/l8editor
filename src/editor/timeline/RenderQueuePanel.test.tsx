@@ -107,3 +107,35 @@ it("loads the queue only while its tab is active", async () => {
   rerender(<QueryClientProvider client={client}><RenderQueuePanel active comp={comp} busy={false} execute={vi.fn()} /></QueryClientProvider>);
   await screen.findByText("Keine Komposition in der Renderliste.");
 });
+
+it("previews and moves only selected primary outputs without starting a render", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  vi.mocked(engineCall).mockResolvedValue({ items: [
+    { id: 1, compName: "Intro", status: "Queued", statusLabel: "Queued", outputPath: "/old/intro.mp4", renderSettingsSummary: "Best", outputModuleSummary: "H.264" },
+    { id: 2, compName: "Outro", status: "Queued", statusLabel: "Queued", outputPath: "/old/outro.mp4", renderSettingsSummary: "Best", outputModuleSummary: "H.264" },
+  ], rendering: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={execute} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("checkbox", { name: "Renderauftrag Intro auswählen" }));
+  await user.type(screen.getByRole("textbox", { name: "Zielordner für gewählte Renderaufträge" }), "/delivery");
+  await user.click(screen.getByText("Neue Hauptausgaben prüfen"));
+  expect(screen.getByText("/delivery/intro.mp4")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Ausgabeziele übernehmen/ }));
+  await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("renderQueue.setOutput", { item: 1, path: "/delivery/intro.mp4" }));
+  client.clear();
+});
+
+it("reports a partial move and stops requesting later changes after failure", async () => {
+  const execute = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  vi.mocked(engineCall).mockResolvedValue({ items: [1, 2, 3].map(id => ({ id, compName: `Comp ${id}`, status: "Queued", statusLabel: "Queued", outputPath: `/old/${id}.mp4`, renderSettingsSummary: "Best", outputModuleSummary: "H.264" })), rendering: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={execute} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  for (const id of [1, 2, 3]) await user.click(await screen.findByRole("checkbox", { name: `Renderauftrag Comp ${id} auswählen` }));
+  await user.type(screen.getByRole("textbox", { name: "Zielordner für gewählte Renderaufträge" }), "/delivery");
+  await user.click(screen.getByRole("button", { name: /Ausgabeziele übernehmen/ }));
+  expect((await screen.findByRole("alert")).textContent).toContain("1 von 3");
+  expect(execute).toHaveBeenCalledTimes(2);
+  client.clear();
+});

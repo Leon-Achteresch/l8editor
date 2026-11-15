@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { QueueDestination } from "../types/queue-destination";
 import { loadRenderQueue } from "../lib/render-queue";
 import type { RenderQueuePanelProps } from "../types/workspace";
 
@@ -24,9 +25,25 @@ export function useRenderQueue({ comp, busy, execute, revision = 0, active = tru
       setError("Renderaktion fehlgeschlagen. Erneut versuchen.");
       return false;
     } finally {
-      await queue.refetch();
-      locked.current = false; setPending(false);
+      try { await queue.refetch(); } finally { locked.current = false; setPending(false); }
     }
   };
-  return { queue, pending, error, run };
+  const moveOutputs = async (outputs: readonly QueueDestination[]) => {
+    if (busy || locked.current || !comp || queue.data?.rendering || !outputs.length) return false;
+    locked.current = true; setPending(true); setError(null);
+    let changed = 0;
+    try {
+      for (const output of outputs) {
+        if (!await execute("renderQueue.setOutput", { item: output.item, path: output.path })) throw new Error("Ausgabeziel nicht übernommen.");
+        changed++;
+      }
+      return true;
+    } catch {
+      setError(`${changed} von ${outputs.length} Ausgabezielen übernommen. Restliche Ziele wurden nicht geändert. Prüfe die Liste vor erneutem Anwenden.`);
+      return false;
+    } finally {
+      try { await queue.refetch(); } finally { locked.current = false; setPending(false); }
+    }
+  };
+  return { queue, pending, error, run, moveOutputs };
 }
