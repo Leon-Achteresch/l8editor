@@ -1,20 +1,19 @@
+import { canvaOwner } from "./lib/canva-owner";
 import { ConvexError, v } from "convex/values";
 import { action, internalMutation, internalQuery, mutation, query, httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { base64url, CANVA_SCOPES, config, exportSchema, listingSchema, randomSecret, tokens } from "./lib/canva";
 
-export const status = query({ args: {}, handler: async (ctx) => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) return { connected: false, configured: false, owner: null };
-  return { owner: identity.tokenIdentifier, configured: Boolean(process.env.CANVA_CLIENT_ID && process.env.CANVA_CLIENT_SECRET), connected: Boolean(await ctx.db.query("canvaConnections").withIndex("by_owner", q => q.eq("owner", identity.tokenIdentifier)).unique()) };
+export const status = query({ args: { localKey: v.optional(v.string()) }, handler: async (ctx, { localKey }) => {
+  const owner = await canvaOwner(ctx.auth, localKey);
+  return { owner, configured: Boolean(process.env.CANVA_CLIENT_ID && process.env.CANVA_CLIENT_SECRET), connected: Boolean(await ctx.db.query("canvaConnections").withIndex("by_owner", q => q.eq("owner", owner)).unique()) };
 } });
-export const begin = action({ args: {}, handler: async (ctx): Promise<string> => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("Sign in required");
+export const begin = action({ args: { localKey: v.optional(v.string()) }, handler: async (ctx, { localKey }): Promise<string> => {
+  const owner = await canvaOwner(ctx.auth, localKey);
   const { clientId, redirect } = config();
   const verifier = randomSecret();
   const state = randomSecret();
-  await ctx.runMutation(internal.canva.saveAuth, { owner: identity.tokenIdentifier, verifier, state });
+  await ctx.runMutation(internal.canva.saveAuth, { owner, verifier, state });
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   return `https://www.canva.com/api/oauth/authorize?${new URLSearchParams({ client_id: clientId, redirect_uri: redirect, response_type: "code", scope: CANVA_SCOPES, state, code_challenge: challenge, code_challenge_method: "S256" })}`;
 } });
@@ -38,13 +37,12 @@ export const claimRefresh = internalMutation({ args: { owner: v.string() }, hand
   await ctx.db.patch(current._id, { refreshingUntil: Date.now() + 30_000 });
   return true;
 } });
-export const disconnect = mutation({ args: {}, handler: async (ctx) => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("Sign in required");
-  const current = await ctx.db.query("canvaConnections").withIndex("by_owner", q => q.eq("owner", identity.tokenIdentifier)).unique();
+export const disconnect = mutation({ args: { localKey: v.optional(v.string()) }, handler: async (ctx, { localKey }) => {
+  const owner = await canvaOwner(ctx.auth, localKey);
+  const current = await ctx.db.query("canvaConnections").withIndex("by_owner", q => q.eq("owner", owner)).unique();
   if (current) await ctx.db.delete(current._id);
   // Also invalidate pending authorizations so an old callback cannot reconnect.
-  for (const pending of await ctx.db.query("canvaAuth").withIndex("by_owner", q => q.eq("owner", identity.tokenIdentifier)).collect()) if (pending.owner === identity.tokenIdentifier) await ctx.db.delete(pending._id);
+  for (const pending of await ctx.db.query("canvaAuth").withIndex("by_owner", q => q.eq("owner", owner)).collect()) if (pending.owner === owner) await ctx.db.delete(pending._id);
 } });
 export const callback = httpAction(async (ctx, request) => {
   const url = new URL(request.url);
@@ -59,10 +57,8 @@ export const callback = httpAction(async (ctx, request) => {
     return new Response("Canva konnte nicht verbunden werden. Bitte starte die Verbindung erneut im Editor.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   }
 });
-export const request = action({ args: { operation: v.union(v.literal("designs"), v.literal("export"), v.literal("exportStatus")), id: v.optional(v.string()), continuation: v.optional(v.string()), search: v.optional(v.string()), format: v.optional(v.union(v.literal("png"), v.literal("mp4"), v.literal("pdf"))) }, handler: async (ctx, args): Promise<unknown> => {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError("Sign in required");
-  const owner = identity.tokenIdentifier;
+export const request = action({ args: { localKey: v.optional(v.string()), operation: v.union(v.literal("designs"), v.literal("export"), v.literal("exportStatus")), id: v.optional(v.string()), continuation: v.optional(v.string()), search: v.optional(v.string()), format: v.optional(v.union(v.literal("png"), v.literal("mp4"), v.literal("pdf"))) }, handler: async (ctx, args): Promise<unknown> => {
+  const owner = await canvaOwner(ctx.auth, args.localKey);
   const current = await ctx.runQuery(internal.canva.connection, { owner });
   if (!current) throw new ConvexError("Bitte Canva verbinden.");
   let accessToken = current.accessToken;

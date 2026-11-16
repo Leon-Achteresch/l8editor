@@ -29,14 +29,14 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
     let disposed = false;
     let quitting = false;
     const subscriptions: (() => void)[] = [];
-    const report = () => { void message("Die Desktop-Aktion ist fehlgeschlagen. Projekt prüfen und erneut versuchen.", { title: "L8 Editor", kind: "error" })
+    const report = () => { void message("Die Desktop-Aktion ist fehlgeschlagen. Projekt prüfen und erneut versuchen.", { title: "l8editor", kind: "error" })
       .catch(() => console.error("Die native Fehlermeldung konnte nicht angezeigt werden.")); };
     const quitUnsaved = async (cause: unknown) => {
       const reason = cause instanceof ProjectBusyError
         ? "Ein Dialog oder Auftrag ist noch aktiv, daher wurde das Projekt noch nicht geprüft."
         : "Das Projekt konnte vor dem Beenden nicht geprüft werden.";
       const choice = await message(`${reason} Beim Beenden gehen ungespeicherte Änderungen verloren.`, {
-        title: "L8 Editor", kind: "warning", buttons: { ok: QUIT_UNSAVED, cancel: "Abbrechen" },
+        title: "l8editor", kind: "warning", buttons: { ok: QUIT_UNSAVED, cancel: "Abbrechen" },
       });
       return choice === QUIT_UNSAVED;
     };
@@ -86,7 +86,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
       if (!paths.success) return;
       if (paths.data.some(isProjectFile)) {
         if (paths.data.length === 1) dispatchDesktopCommand("file.open", { path: paths.data[0] });
-        else void message("Projektdateien bitte einzeln öffnen.", { title: "L8 Editor", kind: "info" }).catch(report);
+        else void message("Projektdateien bitte einzeln öffnen.", { title: "l8editor", kind: "info" }).catch(report);
         return;
       }
       dispatchDesktopCommand("file.import", { paths: paths.data });

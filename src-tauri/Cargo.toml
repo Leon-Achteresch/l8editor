@@ -1,6 +1,6 @@
 [package]
 name = "l8editor"
-version = "0.1.0"
+version = "1.3.0"
 description = "L8 Editor desktop application"
 authors = ["Leon Achteresch"]
 edition = "2024"

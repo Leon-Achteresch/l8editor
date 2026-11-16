@@ -1,3 +1,4 @@
+import { LOCAL_ONLY } from "@/auth/lib/auth-config";
 import { useContext } from "react";
 import { motion } from "motion/react";
 import { EASE_OUT } from "@/lib/ease";
@@ -17,7 +18,7 @@ export function UpdateSettings() {
   const busy = ["checking", "downloading", "installing"].includes(phase);
   const messages = {
     idle: "Sucht beim Start und alle vier Stunden automatisch.",
-    unavailable: "Verfügbar in eingerichteten Release-Builds nach der Anmeldung.",
+    unavailable: LOCAL_ONLY ? "Im lokalen Betrieb deaktiviert." : "Verfügbar in eingerichteten Release-Builds nach der Anmeldung.",
     checking: "Suche nach Updates …", current: "Du verwendest die aktuelle Version.",
     available: `Version ${updates?.version} ist verfügbar.`,
     downloading: "Update wird geladen und die Signatur wird geprüft …",
