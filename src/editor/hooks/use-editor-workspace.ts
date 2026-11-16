@@ -107,6 +107,8 @@ export function useEditorWorkspace() {
       ? {
           comp: comp.id,
           layer: selectedLayer.id,
+          projectGeneration,
+          layerName: selectedLayer.name,
           selectedKeys: snapshot.project.selectedKeys,
           time: snapshot.project.time,
           frameRate: comp.frameRate,

@@ -14,5 +14,5 @@ export function libraryIcon(entry: LibraryEntry): LucideIcon {
   if (category.includes("behavior")) return Move;
   if (category.includes("generate")) return Aperture;
   if (category.includes("keying")) return ScanLine;
-  return entry.kind === "effect" ? Sparkles : WandSparkles;
+  return entry.kind === "preset" ? WandSparkles : Sparkles;
 }

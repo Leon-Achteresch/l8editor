@@ -35,6 +35,9 @@ pub use sections::{
 };
 use sections::{Extra, default_labels, lenient_comp_presets};
 
+/// Maximum named effect preset file references retained in the local library.
+pub const MAX_EFFECT_VALUE_PRESETS: usize = 100;
+
 /// Current settings layout version.
 pub const PREFS_VERSION: u32 = 4;
 /// Settings file name in the config store.
@@ -75,6 +78,8 @@ pub struct Prefs {
     /// Animation ▸ Recent Animation Presets (`.ecpreset` paths or built-in preset ids), newest
     /// first.
     pub recent_presets: Vec<String>,
+    /// Named, local value-only .ecpreset files in Effects & Presets (not the bounded MRU).
+    pub effect_value_presets: Vec<String>,
     /// File ▸ Scripts ▸ Recent Script Files, newest first, at most [`MAX_RECENT_SCRIPTS`].
     pub recent_scripts: Vec<RecentScript>,
     /// Character panel: recently used font families, newest first.
@@ -120,6 +125,7 @@ impl Default for Prefs {
             recent_projects: vec![],
             recent_footage: vec![],
             recent_presets: vec![],
+            effect_value_presets: vec![],
             recent_scripts: vec![],
             recent_fonts: vec![],
             effects_favorites: vec![],

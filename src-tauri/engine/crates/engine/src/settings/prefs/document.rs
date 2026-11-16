@@ -102,6 +102,9 @@ impl Prefs {
         let mut seen = std::collections::HashSet::new();
         self.effects_favorites.retain(|id| !id.is_empty() && seen.insert(id.clone()));
         self.effects_favorites.truncate(MAX_EFFECTS_FAVORITES);
+        let mut paths = std::collections::HashSet::new();
+        self.effect_value_presets.retain(|path| !path.is_empty() && paths.insert(path.clone()));
+        self.effect_value_presets.truncate(super::MAX_EFFECT_VALUE_PRESETS);
         if !is_choice(WINDOW_GRAPHICS, &self.startup.window_graphics) {
             self.startup.window_graphics = Startup::default().window_graphics;
         }
@@ -220,6 +223,7 @@ impl Prefs {
                 recent_projects: std::mem::take(&mut self.recent_projects),
                 recent_footage: std::mem::take(&mut self.recent_footage),
                 recent_presets: std::mem::take(&mut self.recent_presets),
+                effect_value_presets: std::mem::take(&mut self.effect_value_presets),
                 recent_scripts: std::mem::take(&mut self.recent_scripts),
                 recent_fonts: std::mem::take(&mut self.recent_fonts),
                 effects_favorites: std::mem::take(&mut self.effects_favorites),

@@ -30,7 +30,7 @@ Vor der Navigation validiert `expr.reveal` die Suchrevision sowie Komposition, L
 
 ## Entscheidung je vorhandener Portfolio-ID
 
-Die übrigen Zurückstellungen in dieser Tabelle dokumentieren die historische Portfolioentscheidung. Die aktuelle Freigabe hebt sie als pauschale Umsetzungssperre auf; aktuelle Prioritäten und konkrete Abhängigkeiten je Idee stehen im Delivery-State. Nächstes eigenständiges Paket: N32 (eigene Effektstartwerte über bestehende Presetbefehle speichern).
+Die übrigen Zurückstellungen in dieser Tabelle dokumentieren die historische Portfolioentscheidung. Die aktuelle Freigabe hebt sie als pauschale Umsetzungssperre auf; aktuelle Prioritäten und konkrete Abhängigkeiten je Idee stehen im Delivery-State. Nächstes eigenständiges Paket: N12 (XYZ-Werte über bestehende Eigenschaftsverträge kopieren, Kurven erhalten).
 
 | ID | Vorhandene Idee | Entscheidung / Grenze |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Die übrigen Zurückstellungen in dieser Tabelle dokumentieren die historische P
 | N28 | N28 · Pfeilspitze mit Trim-Fortschritt verbinden · bedingt. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
 | N31 | N31 · Hauptansicht beim Bearbeiten einer Unterkomposition festhalten · bedingt. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
 | N30 | N30 · Anker mit Positionsausgleich frei versetzen · bedingt. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
-| N32 | N32 · Eigene Effektstartwerte als Preset wiederverwenden · bedingt. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
+| N32 | Eigene Effektstartwerte benennen und wiederverwenden. | Begrenzter vertikaler Teil umgesetzt: Menü eines bestehenden Effekts → native .ecpreset-Speicherdatei → bestehende Effektbibliothek / Eigene Startwerte → ausdrücklich gewählte Ebene. Ein Effekt, Werte am Kompositions-Abspielkopf vor Expressionauswertung; Keys/Expressions werden nur im Snapshot entfernt. Anwendung hängt einen neuen Effekt über anim.applyPreset an, ein Undo-Schritt. Aktuelles v2-Format, bekannte Parameterschemata, absolute Dateipfade und Bibliotheksverweise werden validiert; 100 lokale Dateiverweise / 2 MB akzeptierte Dateigröße. Nicht-default Ressourcenverweise und komplexe Werte bleiben bewusst ausgeschlossen; kein globales Default-Überschreiben, kein Bake/Playervertrag. Native GUI-/Release-Abnahme offen. |
 | N33 | N33 · Panelgrößen für verschiedene Arbeiten wiederaufrufen · bedingt. | Umgesetzt: mehrere benannte lokale Proportionsprofile, bewusstes Anwenden auf vorhandene Panelgruppen mit Größenbounds, vorhandene aktuelle Layoutpersistenz. Validierung, Alt-/Fehlerdaten, Wechsel und Persistenz getestet; keine neue Docking-Oberfläche. |
 
 ## Prüfung und Abbildungen

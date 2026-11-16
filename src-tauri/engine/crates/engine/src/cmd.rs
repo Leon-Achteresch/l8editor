@@ -7,6 +7,7 @@ mod anim;
 mod anim_presets;
 pub mod anim_tools;
 mod animation;
+mod effect_value_presets;
 pub(crate) mod app_more;
 mod autotrace;
 mod batch;
@@ -205,6 +206,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(layer_menu::specs());
         v.extend(create::specs());
         v.extend(animation::specs());
+        v.extend(effect_value_presets::specs());
         v.extend(anim_presets::specs());
         v.extend(view::specs());
         v.extend(viewer_cmds::specs());

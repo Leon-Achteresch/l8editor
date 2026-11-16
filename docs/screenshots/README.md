@@ -29,3 +29,8 @@
 ## Expressiontexte · N03
 
 `expression-search.png` (hell, 900 px) und `expression-search-narrow-dark.png` (dunkel, 390 px / 366 px Palette) zeigen die echte bestehende CommandPalette mit dem neuen Suchvertrag unter `tests/browser/expression-search.html`. Suchantworten und Navigation sind in dieser Fixture ausdrücklich synthetisch; native Zustände werden separat getestet. Kompositionsnamen, Layer und lange Eigenschaftspfade bleiben durch Umbruch lesbar; kein horizontaler Überlauf. Auswahl per Tastatur, deaktivierte Expressions als navigierbare Fundstellen, Leer-/Fehleranzeige und erneutes Suchen wurden im Browser bedient. Bestehende Tokens, Buttons, Input und Motion-Verhalten bleiben erhalten. Kein Screenshot eines geöffneten nativen Projekts und keine Desktop-GUI-E2E-Abnahme.
+
+
+## Eigene Effektstartwerte · N32
+
+`effect-values.png` (hell, 900 px) und `effect-values-narrow-dark.png` (dunkel, 390 px) zeigen echte EffectsPanel-/Inspector-Komponenten unter `tests/browser/effect-values.html` mit synthetischen Bibliotheksdaten. Geprüft: vorhandenes Effektmenü mit Speicheraktion, lesbarer Zielname, lange Pfade, Fehlerzeile mit gesperrtem Anwenden, Tastaturnavigation, Umbruch und kein horizontaler Überlauf. Browseraufnahmen führen keine Datei- oder Projektänderungen aus. Native Tests prüfen separat echte temporäre .ecpreset-/Prefs-Dateien, Neustart, Vor-Expression-Werte am Abspielkopf, neuen Effekt, Erhalt bestehender Eigenschaften/anderer Ebenen, Undo/Redo und Fehler. Native Speicherdialog-/Desktop-GUI-E2E-Abnahme und Release-Build bleiben offen.

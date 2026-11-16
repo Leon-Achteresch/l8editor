@@ -8,7 +8,8 @@ export interface LibraryEntry {
   key: string;
   name: string;
   category: string;
-  kind: LibraryKind;
+  kind: LibraryKind | "effectValues";
+  error?: string;
   description?: string;
 }
 

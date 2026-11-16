@@ -33,3 +33,5 @@
 .effect-library-feedback { margin-top: var(--l8-space-2); }
 .effect-library-feedback > button { margin-top: var(--l8-space-1); }
 .effect-library-error { margin-top: var(--l8-space-2); color: var(--l8-danger); }
+
+.effect-library-detail-copy p { overflow-wrap: anywhere; white-space: pre-line; }

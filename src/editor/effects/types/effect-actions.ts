@@ -6,3 +6,9 @@ export interface EffectActionsProps {
   effect: Pick<PropertyGroup, "uid" | "name">;
   context: PropertyContext;
 }
+
+export interface SaveEffectValuesFeedback {
+  target: object;
+  message: string;
+  error: boolean;
+}

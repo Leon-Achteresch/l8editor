@@ -1,2 +1,4 @@
 .effect-actions { display: contents; }
 .effect-actions-error { grid-column: 1 / -1; margin: 0 0 var(--l8-space-2); color: var(--l8-danger); font-size: var(--l8-type-xs); line-height: 1.5; }
+
+.effect-actions-message { grid-column: 1 / -1; margin: 0 0 var(--l8-space-2); color: var(--l8-ink-3); font-size: var(--l8-type-xs); line-height: 1.5; }

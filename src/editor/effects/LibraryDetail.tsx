@@ -9,14 +9,15 @@ export function LibraryDetail({ entry, context, pending, onApply }: LibraryDetai
   return <div className="effect-library-detail">
     <AnimatePresence mode="wait" initial={false}>
       <m.div {...reveal} key={entry.key} className="effect-library-detail-copy">
-        <small>{entry.kind === "effect" ? "EFFEKT" : "ANIMATIONSVORLAGE"} / {entry.category}</small>
+        <small>{entry.kind === "preset" ? "ANIMATIONSVORLAGE" : "EFFEKT"} / {entry.category}</small>
         <strong>{entry.name}</strong>
         {entry.description && <p>{entry.description}</p>}
+        {entry.error && <p role="alert" className="effect-library-error">{entry.error}</p>}
       </m.div>
     </AnimatePresence>
-    <div className="effect-library-destination"><Layers size={12} aria-hidden="true" /><span>{context ? `Ausgewählte Ebene${entry.kind === "preset" ? ` · ab ${context.time.toLocaleString("de-DE", { maximumFractionDigits: 2 })} s` : ""}` : "Wähle eine Ebene zum Anwenden."}</span></div>
-    <Button disabled={!context || context.busy || pending} onClick={onApply} size="sm">
-      <Sparkles size={13} aria-hidden="true" />{pending ? "Wird angewendet …" : entry.kind === "effect" ? "Effekt anwenden" : "Vorlage anwenden"}<ArrowRight size={13} aria-hidden="true" />
+    <div className="effect-library-destination"><Layers size={12} aria-hidden="true" /><span>{context ? `Ziel: ${context.layerName ?? `Ebene #${context.layer}`}${entry.kind === "preset" ? ` · ab ${context.time.toLocaleString("de-DE", { maximumFractionDigits: 2 })} s` : ""}` : "Wähle eine Ebene zum Anwenden."}</span></div>
+    <Button disabled={!context || context.busy || pending || Boolean(entry.error)} onClick={onApply} size="sm">
+      <Sparkles size={13} aria-hidden="true" />{pending ? "Wird angewendet …" : entry.kind === "effectValues" ? "Startwerte hinzufügen" : entry.kind === "effect" ? "Effekt anwenden" : "Vorlage anwenden"}<ArrowRight size={13} aria-hidden="true" />
     </Button>
   </div>;
 }

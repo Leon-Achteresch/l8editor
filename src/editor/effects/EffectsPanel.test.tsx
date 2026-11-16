@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ const tree: PropertyGroup = { path: "", name: "Layer", uid: 0, children: [{ path
 
 function renderLibrary(props: Partial<EffectsPanelProps> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["engine", "effectValues"], [], { updatedAt: Date.now() + 60_000 });
   client.setQueryData(["engine", "effects"], [
     { id: "ec.blur.gaussian", name: "Gaussian Blur", category: "Blur" },
     { id: "ec.color.tint", name: "Tint", category: "Color" },
@@ -134,7 +135,12 @@ it("recovers from malformed stored preferences", async () => {
 
 it("shows a registry error and retries loading", async () => {
   const user = userEvent.setup();
-  vi.mocked(engineCall).mockRejectedValueOnce(new Error("Bibliothek nicht erreichbar.")).mockResolvedValueOnce([{ id: "ec.color.tint", name: "Tint", category: "Color" }]);
+  let failed = false;
+  vi.mocked(engineCall).mockImplementation(async (command) => {
+    if (command === "anim.effectPresets") return [];
+    if (!failed) { failed = true; throw new Error("Bibliothek nicht erreichbar."); }
+    return [{ id: "ec.color.tint", name: "Tint", category: "Color" }];
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><EffectsPanel context={context} /></QueryClientProvider>);
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringContaining("Bibliothek nicht erreichbar."));
@@ -184,4 +190,21 @@ it("moves the selection through the results with arrow keys", async () => {
   await user.keyboard("{Home}");
   expect(screen.getByRole("button", { name: "Gaussian Blur" })).toHaveProperty("ariaPressed", "true");
   expect(screen.getByRole("button", { name: "Effekt anwenden" })).toBeTruthy();
+});
+
+
+it("shows local named values in the existing library and requires an explicit target; broken files stay readable", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  vi.mocked(engineCall).mockResolvedValue({ comp: 1, layer: 2, effect: null, name: null, revision: 8 });
+  const { client } = renderLibrary({ context: { ...context, layerName: "Hero", execute } });
+  act(() => { client.setQueryData(["engine", "effectValues"], [{ path: "/tmp/Soft.ecpreset", name: "Soft" }, { path: "/tmp/Broken.ecpreset", name: "Broken", error: "Datei fehlt" }], { updatedAt: Date.now() + 60_000 }); });
+  await user.click(await screen.findByRole("button", { name: "Soft" }));
+  expect(screen.getByText("Ziel: Hero")).toBeTruthy();
+  expect(execute).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Startwerte hinzufügen" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("anim.applyPreset", { comp: 1, layers: [2], path: "/tmp/Soft.ecpreset", effectValuesOnly: true, expectedRevision: 8 });
+  await user.click(await screen.findByRole("button", { name: "Broken" }));
+  expect(screen.getByRole("alert").textContent).toBe("Datei fehlt");
+  expect(screen.getByRole("button", { name: "Startwerte hinzufügen" }).hasAttribute("disabled")).toBe(true);
 });

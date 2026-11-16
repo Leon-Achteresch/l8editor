@@ -131,12 +131,18 @@ fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
         (Some(v), _) => v.clone(),
         (None, Some(path)) => {
             let bytes = s.services.read_file(path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
+            if p["effectValuesOnly"] == true && bytes.len() > super::effect_value_presets::MAX_EFFECT_PRESET_BYTES {
+                return Err(bad("anim.applyPreset", "preset is larger than 2 MB"));
+            }
             serde_json::from_slice(&bytes).map_err(|e| bad("anim.applyPreset", format!("not a preset: {e}")))?
         }
         _ => return Err(bad("anim.applyPreset", "missing `path` (or inline `preset`)")),
     };
     if doc.get(PRESET_TAG).is_none() {
         return Err(bad("anim.applyPreset", "not an L8 Engine animation preset"));
+    }
+    if p.get("effectValuesOnly") == Some(&Value::Bool(true)) {
+        super::effect_value_presets::validate_application(s, p, &doc)?;
     }
     let (cid, ids) = layers_p(s, p)?;
     if ids.is_empty() {

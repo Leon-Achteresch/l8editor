@@ -34,6 +34,8 @@ export type PropertyNode = PropertyValue | PropertyGroup;
 export type ExecuteCommand = (command: string, params?: Record<string, unknown>) => Promise<boolean>;
 
 export interface PropertyContext {
+  projectGeneration?: number;
+  layerName?: string;
   comp: number;
   layer: number;
   time: number;
