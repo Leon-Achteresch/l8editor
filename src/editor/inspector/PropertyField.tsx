@@ -1,3 +1,4 @@
+import { VectorValueActions } from "./vector-values/VectorValueActions";
 import { propertySelectOptions } from "./lib/property-options";
 import { PathInput } from "./PathInput";
 import { GradientInput } from "./GradientInput";
@@ -20,16 +21,19 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
   const hasKey = isKeyAtPlayhead(property, context);
   const vector = Array.isArray(property.value) && property.value.every((part): part is number => typeof part === "number") ? property.value : null;
   const complex = ["path", "text", "gradient"].includes(property.type);
-  return <div className={`property-field${["text", "gradient", "path"].includes(property.type) ? ` property-field-${property.type}` : ""}`}>
+  const vectorValues = property.type === "vec2" || property.type === "vec3";
+  const propertyActions = <>
+        <IconButton size="icon-xs" type="submit" icon={<Check size={13} />} title={`${property.name} übernehmen`} tooltip="Wert übernehmen" disabled={context.busy} />
+        <IconButton size="icon-xs" icon={<Diamond size={12} fill={hasKey ? "currentColor" : "none"} />} title={`${property.name} Keyframe setzen`} tooltip={hasKey ? "Keyframe aktualisieren" : "Keyframe am Abspielkopf setzen"} disabled={context.busy} onClick={() => { void save(true); }} />
+  </>;
+  return <div data-vector-values={vectorValues || undefined} className={`property-field${["text", "gradient", "path"].includes(property.type) ? ` property-field-${property.type}` : ""}`}>
     <form ref={formRef} data-editor-draft onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); reset(); } }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="property-label"><span>{property.name}<small>{property.type}{property.expression ? " · Expression" : ""}</small></span>
         {vector ? <NumericVector name={property.name} value={vector} resetKey={`${context.comp}:${context.layer}:${context.time}:${resetRevision}`} busy={context.busy} onChange={setDraft} /> : property.options?.length ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={propertySelectOptions(property.options, draft)} /> : property.type === "bool" ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={[({ value: "true", label: <>An</> }), ({ value: "false", label: <>Aus</> })]} /> : property.type === "text" && property.document !== undefined ? <TextDocumentInput name={property.name} draft={draft} busy={context.busy} onChange={setDraft} /> : property.type === "path" ? <PathInput name={property.name} draft={draft} busy={context.busy} onChange={setDraft} /> : property.type === "gradient" ? <GradientInput name={property.name} draft={draft} busy={context.busy} onChange={setDraft} /> : complex ? <MotionTextarea aria-label={property.name} readOnly={context.busy} rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />
           : <Input data-studio-control="field" type={property.type === "scalar" || property.type === "enum" ? "number" : "text"} step="any" aria-label={property.name} readOnly={context.busy} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />}
       </div>
-      <div className="property-actions">
-        <IconButton size="icon-xs" type="submit" icon={<Check size={13} />} title={`${property.name} übernehmen`} tooltip="Wert übernehmen" disabled={context.busy} />
-        <IconButton size="icon-xs" icon={<Diamond size={12} fill={hasKey ? "currentColor" : "none"} />} title={`${property.name} Keyframe setzen`} tooltip={hasKey ? "Keyframe aktualisieren" : "Keyframe am Abspielkopf setzen"} disabled={context.busy} onClick={() => { void save(true); }} />
-      </div>
+      {vectorValues ? <VectorValueActions property={property} context={context} dirty={draft !== propertyDraft(property)}>{propertyActions}</VectorValueActions>
+        : <div className="property-actions">{propertyActions}</div>}
     </form>
     {error && <p role="alert">{error}</p>}
     {property.expression && <p className="muted">Expression: <code>{property.expression}</code></p>}

@@ -1,0 +1,6 @@
+.vector-value-actions { display: contents; }
+.property-field[data-vector-values=true] form { grid-template-columns: minmax(54px,.7fr) minmax(88px,1.3fr) 76px; }
+.vector-value-menu { width: 248px; max-width: calc(100vw - 24px); }
+.vector-value-hint { margin: 0; padding: 4px 8px; color: var(--l8-ink-3); font-size: var(--l8-type-2xs); font-weight: var(--l8-weight-normal); line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
+.vector-value-feedback { grid-column: 1 / -1; margin-top: var(--l8-space-1); color: var(--l8-ink-3); font-size: var(--l8-type-2xs); line-height: 1.5; }
+.vector-value-feedback[role=alert] { color: var(--l8-danger); }

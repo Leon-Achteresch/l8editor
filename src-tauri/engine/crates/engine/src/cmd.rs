@@ -52,6 +52,7 @@ pub(crate) mod path_nulls;
 mod paths;
 mod project_items;
 pub(crate) mod prop;
+mod vector_values;
 mod prop_groups;
 mod proxy;
 pub mod puppet;

@@ -348,6 +348,12 @@ pub(crate) fn proportional_share(index: usize, count: usize) -> f64 {
 /// by its place in the selection order, the scrubbed layer too. One undo step (with `merge`,
 /// one that a continuing scrub keeps folding into).
 fn set_selected(s: &mut Session, p: &Value) -> Result<Value> {
+    if p.get("vectorValueOnly").is_some_and(|value| !value.is_boolean()) {
+        return Err(bad("prop", "vectorValueOnly must be a boolean"));
+    }
+    if p["vectorValueOnly"] == true {
+        return super::vector_values::paste(s, p);
+    }
     let twins = selected_twins(s, p, "prop.set")?;
     if twins.is_empty() {
         return set(s, p);
@@ -522,6 +528,12 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Read one property: value at `time` (comp seconds, default the CTI), keyframes and expression.
 fn get(s: &mut Session, p: &Value) -> Result<Value> {
+    if p.get("vectorValueOnly").is_some_and(|value| !value.is_boolean()) {
+        return Err(bad("prop", "vectorValueOnly must be a boolean"));
+    }
+    if p["vectorValueOnly"] == true {
+        return super::vector_values::read(s, p);
+    }
     let (cid, lid, uid) = prop_ref(s, p, "prop.get")?;
     let l = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?;
     let pr = l.props.find(uid).ok_or_else(|| bad("prop.get", "property vanished"))?;
@@ -1409,13 +1421,18 @@ fn convert_one_expr(s: &mut Session, cid: ItemId, lid: LayerId, uid: Uid) -> Res
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        query!("prop.get", "Get Property", "{layer?, path|prop, time? (comp s)}", get),
+        query!(
+            "prop.get",
+            "Get Property",
+            "{layer?, path|prop, time? (comp s), vectorValueOnly?: true (explicit comp/layer/prop/time/timeBase:comp, validated snapshot)}",
+            get
+        ),
         cmd!(
             "prop.set",
             "Set Property Value",
             [],
             None,
-            "{layer?, path|prop, value, time? (layer s by default), timeBase?: layer|comp, merge?, selected? (also the other selected layers), offset? (them by the same change), proportional? (with offset: Proportional Scrubbing, each layer by its share in selection order, the first none, the last all), dims? (with selected, a typed value: the components edited, e.g. [2] for Z; the other layers keep the rest of their own value), follow? (with dims: components that move on each other layer by the change its first typed component takes)}",
+            "{layer?, path|prop, value, vectorValueOnly?: true (strict XY/XYZ values only; explicit comp/layer/prop/time/timeBase:comp/expectedRevision, static or existing key), time? (layer s by default), timeBase?: layer|comp, merge?, selected? (also the other selected layers), offset? (them by the same change), proportional? (with offset: Proportional Scrubbing, each layer by its share in selection order, the first none, the last all), dims? (with selected, a typed value: the components edited, e.g. [2] for Z; the other layers keep the rest of their own value), follow? (with dims: components that move on each other layer by the change its first typed component takes)}",
             has_layers,
             set_selected
         ),
