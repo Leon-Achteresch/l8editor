@@ -1,5 +1,5 @@
 import { focusProjectSearch } from "./lib/project-search-event";
-import { fireEvent, act, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -82,4 +82,27 @@ it("distinguishes loading, empty projects and searches without matches", async (
   rerender(<QueryClientProvider client={client}><ProjectWorkspace project={project} active busy={false} execute={vi.fn()} /></QueryClientProvider>);
   expect(screen.getByText("Keine Treffer.")).toBeTruthy();
   expect(screen.queryByText("Keine Projektelemente.")).toBeNull();
+});
+
+it("compares direct usage counts in media rows and refreshes them with the project snapshot", () => {
+  const client = new QueryClient();
+  const items = [
+    { id: 1, name: "Assets", type: "Folder", usageCount: 9 },
+    { id: 2, name: "Logo.png", type: "Footage", usageCount: 3 },
+    { id: 3, name: "Unused.png", type: "Footage", usageCount: 0 },
+    { id: 4, name: "Unknown.png", type: "Footage" },
+    { id: 5, name: "Nested", type: "Composition", usageCount: 2 },
+  ];
+  const view = (media: typeof items) => <QueryClientProvider client={client}><ProjectWorkspace project={{ ...project, items: media }} active busy={false} execute={vi.fn()} /></QueryClientProvider>;
+  const { rerender } = render(view(items));
+  const logo = screen.getByRole("button", { name: /Logo.png/ });
+  expect(within(logo).getByLabelText("3 direkte Ebenenverwendungen").textContent).toBe("3×");
+  expect(within(screen.getByRole("button", { name: /Unused.png/ })).getByLabelText("0 direkte Ebenenverwendungen").textContent).toBe("0×");
+  expect(within(screen.getByRole("button", { name: /Nested/ })).getByLabelText("2 direkte Ebenenverwendungen")).toBeTruthy();
+  for (const name of [/Assets/, /Unknown.png/]) {
+    expect(within(screen.getByRole("button", { name })).queryByLabelText(/direkte Ebenenverwendungen/)).toBeNull();
+  }
+  rerender(view(items.map((item) => item.id === 2 ? { ...item, usageCount: 1 } : item)));
+  expect(within(logo).getByLabelText("1 direkte Ebenenverwendung").textContent).toBe("1×");
+  expect(within(logo).queryByLabelText("3 direkte Ebenenverwendungen")).toBeNull();
 });

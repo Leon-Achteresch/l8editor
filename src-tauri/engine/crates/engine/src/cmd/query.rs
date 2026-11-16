@@ -1,5 +1,7 @@
 //! Read-only queries for agents (not journaled).
 
+use std::collections::HashMap;
+
 use l8engine_project::{GroupKind, ItemKind, Layer, LayerSource, Node, PropGroup};
 use serde_json::{Value, json};
 
@@ -30,12 +32,26 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn summary(s: &mut Session, _: &Value) -> Result<Value> {
+    // Match project.usedIn's direct layer-source count, with one traversal for the whole
+    // inventory instead of scanning every composition again for each project item.
+    let mut usage_counts = HashMap::<_, usize>::new();
+    for (_, comp) in s.project.comps() {
+        for layer in &comp.layers {
+            if let Some(source) = layer.source.item() {
+                let count = usage_counts.entry(source).or_default();
+                *count = count.saturating_add(1);
+            }
+        }
+    }
     let items: Vec<Value> = s
         .project
         .items
         .values()
         .map(|i| {
             let mut o = json!({"id": i.id.0, "name": i.name, "type": i.type_name(), "label": i.label.name(), "parent": i.parent.map(|p| p.0)});
+            if !matches!(&i.kind, ItemKind::Folder) {
+                o["usageCount"] = json!(usage_counts.get(&i.id).copied().unwrap_or(0));
+            }
             if let Some((w, h)) = i.dimensions() {
                 o["size"] = json!([w, h]);
             }

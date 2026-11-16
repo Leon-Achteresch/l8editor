@@ -1,6 +1,6 @@
 # Entscheidung über das vorhandene Feature-Portfolio
 
-Stand: 15.11.2026. Die Feature-Recherche ist auf direkten Nutzerauftrag beendet. Bewertet werden die bereits gesammelten Vorschläge; dies ist keine neue Recherche. Änderungen entstehen auf `development`, Ziel des PR ist `main`.
+Stand: 16.11.2026. Die Feature-Recherche ist auf direkten Nutzerauftrag beendet. Bewertet werden die bereits gesammelten Vorschläge; dies ist keine neue Recherche. Der aktuelle Umsetzungsauftrag sichert kleine Pakete lokal auf `development`; Push, PR und Merge gehören nicht zu diesem Run.
 
 Die Umsetzung beschränkt sich auf klar abgegrenzte Ergänzungen mit bekanntem Daten-/Aktionsvertrag. Ein bedingter Kandidat aus fremden Nutzerfällen ist keine Zusage, dass ein neuer Datenkern, fremde Rechte oder ein übergreifender Workflow lokal funktionieren. Der übrige Umfang wird hier ausdrücklich zurückgestellt und nicht als umgesetzt ausgegeben. Bestehende Funktionen bleiben nutzbar.
 
@@ -8,12 +8,16 @@ Die Umsetzung beschränkt sich auf klar abgegrenzte Ergänzungen mit bekanntem D
 
 Gewählte Renderaufträge erhalten nach einer Pfadvorschau einen gemeinsamen absoluten Zielordner. Dateiname und vorhandene Sequenz-Tokens bleiben erhalten, zusätzliche Ausgabemodule bleiben unverändert. Kollisionen, fehlende Dateinamen und veraltete Auswahl werden vor Änderungen abgewiesen. Bestehendes `renderQueue.setOutput` wird sequenziell genutzt; bei Teilfehlern wird der erfolgreiche Anteil gemeldet und nicht weitergeschrieben. Die Funktion startet keinen Render und verspricht keine atomare Mehrfachänderung. Basis wurde mit dem aktuellen veröffentlichten Main-/Developmentstand abgeglichen; der fremde lokale Redesign-Checkout bleibt erhalten.
 
+Zusätzlich umgesetzt: Das bestehende Projektpanel zeigt pro Medium und Komposition die projektweite Anzahl direkter Ebenenverwendungen (`usageCount`, einschließlich Null). Die Engine zählt alle Kompositionen in einem Durchlauf, entsprechend `project.usedIn`; verschachtelte Precomps multiplizieren die Verwendungen ihrer Quellen nicht. Ausgeblendete Ebenen zählen weiterhin. Ordner haben keinen Zähler, fehlende Zähler werden nicht als Null ausgegeben. Quellwechsel und Undo gelangen über den bestehenden Editor-Snapshot in die Anzeige. Die Zahlen sind weder eine Sichtbarkeits-/Expressionanalyse noch eine Freigabe zum Löschen. Eine navigierbare Liste der verwendenden Kompositionen bleibt Restarbeit.
+
 ## Entscheidung je vorhandener Portfolio-ID
+
+Die übrigen Zurückstellungen in dieser Tabelle dokumentieren die historische Portfolioentscheidung. Die aktuelle Freigabe hebt sie als pauschale Umsetzungssperre auf; aktuelle Prioritäten und konkrete Abhängigkeiten je Idee stehen im Delivery-State. Nächste eigenständige Pakete: F07 (Öffnungshinweise), F09 (Lottie-Warnungen), F11 (Versionsnamen).
 
 | ID | Vorhandene Idee | Entscheidung / Grenze |
 | --- | --- | --- |
 | F11 | F11 · Versionsanteil im Ausgabenamen getrennt nutzen. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
-| F06 | F06 · Nutzungszahlen für viele Medien auf einen Blick. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
+| F06 | F06 · Nutzungszahlen für viele Medien auf einen Blick. | Umgesetzt: direkte projektweite Ebenenverwendungen im bestehenden Projektpanel, mit Snapshot-/Undo-Verifikation. Fundstellen-Navigation bleibt offen. |
 | F07 | F07 · Korrekturen beim Öffnen sichtbar machen. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
 | F09 | F09 · Vorhandene Lottie-Warnungen verständlich anzeigen. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
 | N01 | N01 · Varianten mit eigenen Unterkompositionen. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
@@ -52,4 +56,4 @@ Gewählte Renderaufträge erhalten nach einer Pfadvorschau einen gemeinsamen abs
 
 ## Prüfung und Abbildungen
 
-Screenshots unter `docs/screenshots/` zeigen echte gerenderte Komponenten mit synthetischen Testdaten. Sie sind kein Nachweis einer Live-Instanz oder erfolgreich ausgeführter Fachoperationen. Konkrete ausgeführte Tests stehen im PR; unerreichbare/native Grenzen werden dort separat benannt. Historische Ideen und Reserven bleiben im Forschungsarchiv erhalten; daraus werden keine automatischen Folgeaufträge.
+Screenshots unter `docs/screenshots/` zeigen echte gerenderte Komponenten mit synthetischen Testdaten. Sie sind kein Nachweis einer Live-Instanz oder erfolgreich ausgeführter Fachoperationen. Konkrete ausgeführte Tests und offene Grenzen stehen im Delivery-State und in der jeweiligen Übergabe. Historische Ideen und Reserven bleiben im Forschungsarchiv erhalten. Die aktuelle direkte Freigabe zur schrittweisen Umsetzung ersetzt frühere pauschale Zurückstellungen; die priorisierte Umsetzung samt konkreten Abhängigkeiten steht im projektspezifischen Delivery-State.

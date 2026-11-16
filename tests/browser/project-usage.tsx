@@ -1,0 +1,29 @@
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ProjectWorkspace } from "../../src/editor/project/ProjectWorkspace";
+import { MotionProvider } from "../../src/providers/motion-provider";
+import { snapshotSchema } from "../../src/editor/lib/engine";
+import "../../src/App.css";
+import "../../src/editor/workspace.css";
+
+const snapshot = snapshotSchema.parse({
+  project: { path: null, dirty: false, time: 0, selectedLayers: [], items: [
+    { id: 1, name: "Medien", type: "Folder" },
+    { id: 2, name: "Logo · Hauptmarke.png", type: "Footage", size: [640, 360], usageCount: 3 },
+    { id: 3, name: "Logo · Alternative.png", type: "Footage", size: [640, 360], usageCount: 0 },
+    { id: 4, name: "Intro · Unterkomposition", type: "Composition", size: [1920, 1080], usageCount: 2 },
+    { id: 5, name: "Sehr langer Medienname für die Prüfung schmaler Panels.png", type: "Footage", size: [1920, 1080], usageCount: 128 },
+    { id: 6, name: "Quelle ohne Nutzungsdaten.png", type: "Footage", size: [640, 360] },
+  ] }, comp: null, layer: null,
+});
+Object.defineProperty(globalThis, "isTauri", { value: true, configurable: true });
+Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { invoke: async (command: string, args: Record<string, unknown>) => {
+  if (command === "l8engine_call" && args.command === "l8.thumbnail") return null;
+  throw new Error("Diese UI-Prüfung erlaubt nur synthetische Vorschaudaten.");
+} }, configurable: true });
+const root = document.getElementById("root");
+if (!root) throw new Error("Fehlendes Testwurzelelement");
+createRoot(root).render(<MotionProvider><QueryClientProvider client={new QueryClient()}><main className="editor studio-editor" style={{ padding: 24 }}>
+  <h1>l8editor · Mediennutzung</h1><p>Synthetische UI-Testdaten · kein Dateizugriff</p>
+  <div style={{ width: 320, height: 420 }}><ProjectWorkspace project={snapshot.project} active busy={false} execute={async () => false} /></div>
+</main></QueryClientProvider></MotionProvider>);

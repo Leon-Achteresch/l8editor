@@ -161,6 +161,101 @@ mod tests {
     }
 
     #[test]
+    fn snapshots_report_direct_project_usage_and_refresh_after_replace_and_undo() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("Logo.png");
+        image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
+            .save(&path)
+            .unwrap();
+        let mut backend = Backend::headless(l8engine_host::session());
+        let media = backend
+            .exec("file.import", json!({"paths":[path]}))
+            .unwrap()["items"][0]
+            .clone();
+        let folder = backend
+            .exec("project.newFolder", json!({"name":"Assets"}))
+            .unwrap()["item"]
+            .clone();
+        backend
+            .exec("comp.new", json!({"name":"Inner","width":64,"height":36}))
+            .unwrap();
+        let inner = read(&mut backend, json!({})).unwrap()["snapshot"]["comp"]["id"].clone();
+        backend
+            .exec("layer.addItem", json!({"item":media}))
+            .unwrap();
+        backend
+            .exec("layer.addItem", json!({"item":media}))
+            .unwrap();
+        backend
+            .exec("layer.setSwitch", json!({"switch":"video","value":false}))
+            .unwrap();
+        backend
+            .exec("comp.new", json!({"name":"Outer","width":64,"height":36}))
+            .unwrap();
+        backend
+            .exec("layer.addItem", json!({"item":inner}))
+            .unwrap();
+        backend
+            .exec("layer.addItem", json!({"item":inner}))
+            .unwrap();
+        let direct = backend
+            .exec("layer.addItem", json!({"item":media}))
+            .unwrap()["layer"]
+            .clone();
+        let before = read(&mut backend, json!({})).unwrap();
+        let items = before["snapshot"]["project"]["items"].as_array().unwrap();
+        for item in items {
+            if item["id"] == folder {
+                assert!(item.get("usageCount").is_none());
+                continue;
+            }
+            let expected = backend
+                .exec("project.usedIn", json!({"item":item["id"]}))
+                .unwrap();
+            assert_eq!(item["usageCount"], expected["count"]);
+        }
+        let count = |response: &Value, id: &Value| {
+            response["snapshot"]["project"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == *id)
+                .unwrap()["usageCount"]
+                .as_u64()
+                .unwrap()
+        };
+        // Two inner layers count once each, even when that precomp is nested twice.
+        // Muted layers still reference their source, and an unused comp has a real zero.
+        assert_eq!(count(&before, &media), 3);
+        assert_eq!(count(&before, &inner), 2);
+        assert_eq!(count(&before, &before["snapshot"]["comp"]["id"]), 0);
+        let replaced = update(&mut backend, json!({
+            "command":"layer.replaceSource","params":{"layers":[direct],"item":inner},
+            "render":false,"bindings":false,"previous":{"comp":before["snapshot"]["comp"]["id"],"time":0}
+        })).unwrap();
+        assert_eq!(replaced["commandSucceeded"], true);
+        assert_eq!(count(&replaced, &media), 2);
+        assert_eq!(count(&replaced, &inner), 3);
+        let undone = update(
+            &mut backend,
+            json!({
+                "command":"edit.undo","params":{},"render":false,"bindings":false,
+                "previous":{"comp":before["snapshot"]["comp"]["id"],"time":0}
+            }),
+        )
+        .unwrap();
+        assert_eq!(count(&undone, &media), 3);
+        assert_eq!(count(&undone, &inner), 2);
+        backend.exec("file.newProject", json!({})).unwrap();
+        assert!(
+            read(&mut backend, json!({})).unwrap()["snapshot"]["project"]["items"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
     fn reports_shortcut_changes_without_restarting_the_session() {
         let mut backend = Backend::headless(l8engine_host::session());
         backend

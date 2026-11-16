@@ -58,6 +58,7 @@
 .studio-editor .project-item-list button[aria-pressed=true] { background: var(--l8-key-active); color: var(--l8-ink); }
 .project-item-folder { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 2px; width: 36px; color: var(--l8-ink-3); }
 .project-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-item-usage { flex-shrink: 0; min-width: 3ch; color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-variant-numeric: tabular-nums; text-align: right; }
 .project-item-list i { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; }
 .project-list-empty { padding: 20px 14px; color: var(--l8-ink-3); font-size: var(--l8-type-sm); }
 .project-thumbnail { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 22px; overflow: hidden; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); background: var(--l8-stage); color: var(--l8-ink-3); }

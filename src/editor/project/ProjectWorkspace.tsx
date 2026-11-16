@@ -29,6 +29,7 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
         }} onDoubleClick={() => { if (!busy && item.type === "Composition") void execute("comp.open", { comp: item.id }); }} onKeyDown={(event) => { if (!busy && event.key === "Enter" && item.type === "Composition") { event.preventDefault(); void execute("comp.open", { comp: item.id }); } }}>
           {item.type === "Folder" ? <span className="project-item-folder">{expanded.includes(item.id) ? <ChevronDown size={11} aria-hidden="true" /> : <ChevronRight size={11} aria-hidden="true" />}<Folder size={13} aria-hidden="true" /></span> : <ProjectThumbnail item={item} />}
           <span className="project-item-name">{item.name}</span>
+          {item.type !== "Folder" && item.usageCount !== undefined && <span className="project-item-usage" aria-label={`${item.usageCount} direkte Ebenenverwendung${item.usageCount === 1 ? "" : "en"}`} title="Direkte Ebenenverwendungen im gesamten Projekt; keine Prüfung von Expressions oder Sichtbarkeit.">{item.usageCount}×</span>}
           <i aria-hidden="true" style={{ background: layerLabelColor(item.label, item.type) }} />
         </Button>
       </li>)}</ul>
