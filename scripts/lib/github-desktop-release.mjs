@@ -34,7 +34,7 @@ export async function prepareGitHubRelease({ repository, token, version, sha }, 
   }
   if (!ref) await api("git/refs", { ref: `refs/tags/${tag}`, sha });
   return release ?? api("releases", {
-    tag_name: tag, target_commitish: sha, name: `L8 Editor ${tag}`,
+    tag_name: tag, target_commitish: sha, name: `l8editor ${tag}`,
     draft: true, prerelease: false, generate_release_notes: true,
   });
 }

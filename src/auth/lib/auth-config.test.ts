@@ -2,14 +2,10 @@ import { afterEach, expect, it, vi } from "vitest";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 
-it("requires sign-in in production even if the development switch is disabled", async () => {
-  vi.stubEnv("PROD", true);
-  vi.stubEnv("VITE_REQUIRE_AUTH", "false");
-  expect((await import("./auth-config")).AUTH_ENABLED).toBe(true);
-});
-
-it("allows development to opt into the authenticated flow", async () => {
-  vi.stubEnv("PROD", false);
+it.each([true, false])("disables remote services in production=%s even with configured authentication", async (production) => {
+  vi.stubEnv("PROD", production);
   vi.stubEnv("VITE_REQUIRE_AUTH", "true");
-  expect((await import("./auth-config")).AUTH_ENABLED).toBe(true);
+  const config = await import("./auth-config");
+  expect(config.LOCAL_ONLY).toBe(true);
+  expect(config.AUTH_ENABLED).toBe(false);
 });

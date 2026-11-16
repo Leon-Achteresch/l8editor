@@ -17,7 +17,7 @@ describe("automatic release", () => {
     const bodies = fetcher.mock.calls.slice(2).map(([, request]) => JSON.parse(request.body));
     expect(bodies).toEqual([
       { ref: "refs/tags/v0.1.0", sha: options.sha },
-      { tag_name: "v0.1.0", target_commitish: options.sha, name: "L8 Editor v0.1.0", draft: true, prerelease: false, generate_release_notes: true },
+      { tag_name: "v0.1.0", target_commitish: options.sha, name: "l8editor v0.1.0", draft: true, prerelease: false, generate_release_notes: true },
     ]);
   });
   it("resumes a draft only for the same commit without mutations", async () => {

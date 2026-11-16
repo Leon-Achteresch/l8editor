@@ -18,13 +18,16 @@ describe("desktop release configuration", () => {
     expect(config.plugins.updater.endpoints).toEqual(["https://editor-123.convex.site/desktop/updates/check?target={{target}}&arch={{arch}}&current={{current_version}}"]);
     expect(JSON.stringify(config)).not.toContain("private-signing-key");
   });
+  it("builds local-only releases without Appwrite configuration", () => {
+    expect(() => desktopReleaseConfig({ ...env, VITE_APPWRITE_PROJECT_ID: undefined, VITE_APPWRITE_ENDPOINT: undefined }, versions)).not.toThrow();
+  });
   it("supports regional Convex Cloud deployments", () => {
     const config = desktopReleaseConfig({ ...env, VITE_CONVEX_URL: "https://editor-123.eu-west-1.convex.cloud" }, versions);
     expect(config.plugins.updater.endpoints[0]).toContain("https://editor-123.eu-west-1.convex.site/");
   });
-  it("rejects unsigned builds, missing auth and local or mismatched deployments", () => {
+  it("rejects unsigned builds and local or mismatched deployments", () => {
     for (const invalid of [
-      { VITE_CONVEX_URL: undefined }, { TAURI_SIGNING_PRIVATE_KEY: undefined }, { TAURI_UPDATER_PUBLIC_KEY: "invalid" }, { VITE_APPWRITE_PROJECT_ID: "" }, { VITE_APPWRITE_ENDPOINT: "" },
+      { VITE_CONVEX_URL: undefined }, { TAURI_SIGNING_PRIVATE_KEY: undefined }, { TAURI_UPDATER_PUBLIC_KEY: "invalid" },
       { VITE_CONVEX_URL: "http://127.0.0.1:3210" }, { VITE_CONVEX_URL: "https://example.com" },
       { VITE_CONVEX_SITE_URL: "https://another.convex.site" },
     ]) expect(() => desktopReleaseConfig({ ...env, ...invalid }, versions)).toThrow();

@@ -1,5 +1,5 @@
 import { ConvexProvider } from "convex/react";
-import { AUTH_ENABLED } from "./lib/auth-config";
+import { AUTH_ENABLED, LOCAL_ONLY } from "./lib/auth-config";
 import { convexClient } from "@/convex/lib/client";
 import { AuthShell } from "./auth-shell";
 import { NativeSessionProvider } from "./native-session-provider";
@@ -10,6 +10,7 @@ import { BackendErrorBoundary } from "@/convex/backend-error-boundary";
 import { BackendHeartbeat } from "@/convex/backend-heartbeat";
 
 export function AuthProvider({ children }: AuthProviderProps) {
+  if (LOCAL_ONLY) return children;
   if (!convexClient) {
     return <AuthShell><section className="auth-state" role="alert"><h2>Convex-Verbindung einrichten</h2><p>Die App benötigt ein konfiguriertes Convex-Backend. VITE_CONVEX_URL prüfen und die App neu starten.</p></section></AuthShell>;
   }

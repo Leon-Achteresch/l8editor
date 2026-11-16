@@ -36,10 +36,10 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let settings = MenuItemBuilder::with_id("desktop.settings", "Einstellungen …")
         .accelerator("CmdOrCtrl+,")
         .build(app)?;
-    let quit = MenuItemBuilder::with_id("desktop.quit", "L8 Editor beenden")
+    let quit = MenuItemBuilder::with_id("desktop.quit", "l8editor beenden")
         .accelerator("CmdOrCtrl+Q")
         .build(app)?;
-    let application = SubmenuBuilder::new(app, "L8 Editor")
+    let application = SubmenuBuilder::new(app, "l8editor")
         .item(&settings)
         .text("desktop.updates", "Nach Updates suchen …")
         .separator();

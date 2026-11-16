@@ -1,2 +1,3 @@
-// Development can use a local Convex deployment without an authenticated session.
-export const AUTH_ENABLED = import.meta.env.PROD || import.meta.env.VITE_REQUIRE_AUTH === "true";
+// Temporarily ship without remote services; keep the authenticated flow for later.
+export const LOCAL_ONLY = true;
+export const AUTH_ENABLED = !LOCAL_ONLY;
