@@ -350,6 +350,9 @@ mod editor_benchmark;
 #[cfg(test)]
 #[path = "export_tests.rs"]
 mod export_tests;
+#[cfg(test)]
+#[path = "text_direction_tests.rs"]
+mod text_direction_tests;
 
 #[cfg(test)]
 mod tests {

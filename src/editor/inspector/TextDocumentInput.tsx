@@ -3,6 +3,7 @@ import { MotionTextarea } from "@/components/interaction/MotionTextarea";
 import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { readTextDocumentDraft } from "./lib/text-document";
+import { changeTextDocumentDirection, textDocumentDirection } from "./lib/text-direction";
 import type { TextDocumentInputProps } from "./types/text-document-input";
 import "./text-document-input.css";
 
@@ -21,10 +22,14 @@ export function TextDocumentInput({ name, draft, busy, onChange }: TextDocumentI
         <label>Schrift<Input aria-label={`${name} Schrift`} readOnly={busy} value={document.font ?? "Inter"} onChange={(event) => change("font", event.target.value)} /></label>
         <label>Schnitt<Input aria-label={`${name} Schriftschnitt`} readOnly={busy} value={document.style ?? "Regular"} onChange={(event) => change("style", event.target.value)} /></label>
         <label>Größe<Input aria-label={`${name} Schriftgröße`} type="number" min="0.01" step="any" readOnly={busy} value={document.size ?? 72} onChange={(event) => change("size", Number.isFinite(event.target.valueAsNumber) ? event.target.valueAsNumber : "")} /></label>
-        <label>Ausrichtung<StudioSelect aria-label={`${name} Ausrichtung`} disabled={busy} value={document.justify ?? "Left"} onValueChange={(value) => change("justify", value)} options={[
+        <label className="text-document-format-wide">Ausrichtung<StudioSelect aria-label={`${name} Ausrichtung`} disabled={busy} value={document.justify ?? "Left"} onValueChange={(value) => change("justify", value)} options={[
           { value: "Left", label: "Links" }, { value: "Center", label: "Zentriert" }, { value: "Right", label: "Rechts" },
           { value: "JustifyLastLeft", label: "Blocksatz · letzte links" }, { value: "JustifyLastCenter", label: "Blocksatz · letzte mittig" },
           { value: "JustifyLastRight", label: "Blocksatz · letzte rechts" }, { value: "JustifyAll", label: "Blocksatz · alle Zeilen" },
+        ]} /></label>
+        <label className="text-document-format-wide">Schreibrichtung · gesamter Text<StudioSelect aria-label={`${name} Schreibrichtung`} disabled={busy} value={textDocumentDirection(document)} onValueChange={(value) => onChange((current) => changeTextDocumentDirection(current, value))} options={[
+          { value: "Mixed", label: "Gemischt", disabled: true },
+          { value: "Ltr", label: "Links nach rechts" }, { value: "Rtl", label: "Rechts nach links" },
         ]} /></label>
       </div>
     </MotionDisclosure>}

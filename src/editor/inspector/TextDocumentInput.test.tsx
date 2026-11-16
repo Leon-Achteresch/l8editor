@@ -66,3 +66,63 @@ it("keeps the text control mounted while the engine updates, and exposes JSON on
   fireEvent.keyDown(details, { key: "Escape" });
   expect(screen.getByRole("textbox", { name: "Source Text" })).toHaveProperty("value", "Updated");
 });
+
+it.each([
+  ["Ltr", "Rechts nach links", "Rtl"],
+  ["Rtl", "Links nach rechts", "Ltr"],
+])("changes %s direction through the existing property action, retaining all formatting", async (initial, label, direction) => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const source = { ...document, direction: initial, text: "שלום (L8)!\nHello — 123", paragraphs: [{ direction: initial, justify: "Right", indent_first: 12 }, { direction: initial, justify: "Center", space_after: 8 }] };
+  render(<PropertyField property={{ ...property, value: source.text, document: source }} context={{ ...base, time: 1.5, execute }} />);
+  await user.click(screen.getByRole("button", { name: "Textformat" }));
+  const control = screen.getByRole("combobox", { name: "Source Text Schreibrichtung" });
+  await user.click(control);
+  await user.click(screen.getByRole("option", { name: label }));
+  submit(control);
+  await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", {
+    comp: 1, layer: 2, path: property.path, time: 1.5, timeBase: "comp",
+    value: { ...source, direction, paragraphs: source.paragraphs.map((paragraph) => ({ ...paragraph, direction })) },
+  }));
+});
+
+it("shows mixed paragraph directions without changing them and resets on source/undo updates", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const source = { ...document, text: "שלום\nHello", direction: "Rtl", paragraphs: [{ direction: "Rtl" }, { direction: "Ltr" }] };
+  const mixed = { ...property, document: source, value: source.text };
+  const { rerender } = render(<PropertyField property={mixed} context={{ ...base, execute }} />);
+  await user.click(screen.getByRole("button", { name: "Textformat" }));
+  const control = screen.getByRole("combobox", { name: "Source Text Schreibrichtung" });
+  expect(control.textContent).toContain("Gemischt");
+  expect(execute).not.toHaveBeenCalled();
+  await user.click(control);
+  expect(screen.getByRole("option", { name: "Gemischt" }).getAttribute("aria-disabled")).toBe("true");
+  await user.click(screen.getByRole("option", { name: "Rechts nach links" }));
+  fireEvent.keyDown(control, { key: "Escape" });
+  expect(control.textContent).toContain("Gemischt");
+  rerender(<PropertyField property={{ ...property, document: { ...document, direction: "Rtl" } }} context={{ ...base, execute }} />);
+  expect(control.textContent).toContain("Rechts nach links");
+  rerender(<PropertyField property={mixed} context={{ ...base, execute }} />);
+  expect(control.textContent).toContain("Gemischt");
+});
+
+it("defaults to Ltr, disables direction while busy and rejects malformed expert directions", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const { rerender } = render(<PropertyField property={property} context={{ ...base, execute, busy: true }} />);
+  await user.click(screen.getByRole("button", { name: "Textformat" }));
+  const control = screen.getByRole("combobox", { name: "Source Text Schreibrichtung" });
+  expect(control.textContent).toContain("Links nach rechts");
+  expect(control).toHaveProperty("disabled", true);
+  rerender(<PropertyField property={property} context={{ ...base, execute }} />);
+  await user.click(screen.getByRole("button", { name: "Dokumentdetails (JSON)" }));
+  const details = screen.getByRole("textbox", { name: "Source Text Dokumentdetails" });
+  fireEvent.change(details, { target: { value: JSON.stringify({ ...document, direction: "rtl" }) } });
+  submit(details);
+  expect(execute).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toBeTruthy();
+  fireEvent.keyDown(details, { key: "Escape" });
+  await user.click(screen.getByRole("button", { name: "Textformat" }));
+  expect(screen.getByRole("combobox", { name: "Source Text Schreibrichtung" }).textContent).toContain("Links nach rechts");
+});

@@ -17,3 +17,7 @@
 ## Versionsanteil · F11
 
 `version-template.png` zeigt die opt-in Namensvorlage im unveränderten bestehenden `ShortcutDialog`. `version-template-error-dark.png` zeigt die deutsche Versionsvalidierung direkt im offenen Dialog. Beide Aufnahmen kommen aus `tests/browser/version-template.html` mit synthetischer Aktion; es wird dabei kein Projekt geändert oder Render gestartet. Geprüft sind Textumbruch, Abstände, vorhandene Button-/Input-Primitives und fehlender horizontaler Überlauf. Native Integrationsprüfungen sichern separat Vorschau, Undo, Projekt-Roundtrip, drei tatsächliche PNG-Ausgabedateien sowie die Ablehnung fehlender Versionswerte.
+
+## Schreibrichtung · N14
+
+`text-direction.png` zeigt gemischte Absatzrichtungen im hellen 320-px-Inspector; `text-direction-narrow-dark.png` zeigt die gewählte Richtung Rechts nach links im dunklen 280-px-Inspector. Beide zeigen die echte `PropertyField`-/`TextDocumentInput`-Komponente unter `tests/browser/text-direction.html` mit ausdrücklich synthetischen Daten. Kontrolliert wurden Abstände, Beschriftungen, Ausrichtung und fehlender horizontaler Überlauf. Die bestehende StudioSelect-Auswahl wurde per Maus und Tastatur bedient und der resultierende Dokumententwurf auf Text-/Stilerhalt geprüft. Native Tests sichern separat beide Richtungen, den tatsächlichen Dokument-/Befehlsvertrag, Undo/Redo, Textkeys, ungültige Werte und Datei-Roundtrip ab. Keine native GUI-/BiDi- oder Interpunktionsabnahme.
