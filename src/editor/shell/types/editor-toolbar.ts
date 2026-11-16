@@ -1,6 +1,8 @@
 import type { ExecuteCommand } from "../../inspector/types/properties";
+import type { ReactNode } from "react";
 
 export interface EditorToolbarProps {
+  layoutProfiles?: ReactNode;
   name: string;
   onProjects?: () => void;
   busy: boolean;

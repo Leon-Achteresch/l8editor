@@ -17,6 +17,8 @@ import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Inspector } from "./inspector/Inspector";
 import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
 import { EditorLayout } from "./layout/EditorLayout";
+import { LayoutProfilesPopover } from "./layout/LayoutProfilesPopover";
+import { useLayoutProfiles } from "./layout/hooks/use-layout-profiles";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
 import { useTimelineViewStates } from "./timeline/hooks/use-timeline-view-states";
@@ -88,11 +90,13 @@ export function Editor() {
   const timelineSession = useTimelineViewStates(snapshot, projectGeneration);
   const cutTool = useTimelineCutTool({ comp: comp ?? null, busy: timelineBusy ?? busy, execute, time: snapshot?.project.time ?? 0, view: timelineView });
   const hasProject = Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty);
+  const layoutProfiles = useLayoutProfiles(active || hasProject);
   return (
     <ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
     <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
       <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
       <EditorToolbar
+        layoutProfiles={(active || hasProject) ? <LayoutProfilesPopover controller={layoutProfiles} /> : undefined}
         onProjects={() => setOverviewOpen(true)}
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
         busy={busy}
@@ -144,7 +148,7 @@ export function Editor() {
       {lottieExportReport && <LottieExportNotice key={`lottie:${projectGeneration}:${lottieExportReport.actionId}`} result={lottieExportReport.result} />}
       {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} />}
       {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
-        <EditorLayout
+        <EditorLayout groups={layoutProfiles.groups}
           library={
             <LibraryPanel
               tab={libraryTab}

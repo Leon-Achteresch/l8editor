@@ -20,9 +20,13 @@ Der vorhandene Befehl `renderQueue.setOutput` ist über den bestehenden Paramete
 
 N14 ist im bestehenden Inspector unter `Source Text → Textformat → Schreibrichtung · gesamter Text` umgesetzt. Die bewusste Auswahl Links nach rechts / Rechts nach links setzt den nativen Dokumentwert `Ltr` / `Rtl` und alle vorhandenen Absatz-Overrides; unterschiedliche Richtungen erscheinen zunächst unverändert als `Gemischt`. Text, Schrift, Zeichen-Runs, Ausrichtung und übrige Absatzstile bleiben erhalten. Gespeichert wird über den vorhandenen vollständigen Source-Text-/Keyframe-Weg mit Undo/Redo. Ungültige Richtungswerte werden abgewiesen. Das ist keine allgemeine Korrektur gemischter Interpunktion, kein neuer Textcomposer und keine Auswahl einzelner Zeichen oder Absätze im Inspector.
 
+N33 ergänzt die bestehende Editorleiste um `Panelgrößen`. Bis zu 20 eindeutig benannte lokale Profile speichern die Proportionen der vorhandenen drei Panelgruppen. Das Auswählen eines Profils ändert noch keine Größe; `Anwenden` nutzt die bestehende Resizable-API und deren aktuelle Pixel-Minima/Prozent-Maxima. Die tatsächlich angewendeten Größen werden über die vorhandene Layoutpersistenz gesichert; das gespeicherte Profil bleibt unverändert. Panelinhalte bleiben beim Wechsel gemountet. Namen werden getrimmt (1–48 Zeichen), doppelte Namen ohne Beachtung der Groß-/Kleinschreibung abgewiesen. Löschen betrifft nur das gewählte Profil.
+
+Profile liegen versioniert unter `l8editor:layout-profiles` und werden nicht in den Cloud-Einstellungsabgleich aufgenommen. Bestehende aktuelle Layoutdaten werden weder migriert noch beim Lesen umgeschrieben. Fehlende Profildaten ergeben eine leere Liste; ungültige oder unbekannte Versionen bleiben erhalten und sperren das Speichern bis zum ausdrücklichen Zurücksetzen nur des Profilspeichers. Schreibfehler erhalten den vorherigen Profilstand. In der schmalen gestapelten Ansicht sind Erfassen und Anwenden gesperrt. Es gibt keine neuen Dockflächen, Panelreihenfolgen oder aktiven Profilzwang; Größen können weiterhin frei verändert werden. Profile speichern Proportionen, keine Garantie identischer Pixelmaße bei anderen Fenstergrößen.
+
 ## Entscheidung je vorhandener Portfolio-ID
 
-Die übrigen Zurückstellungen in dieser Tabelle dokumentieren die historische Portfolioentscheidung. Die aktuelle Freigabe hebt sie als pauschale Umsetzungssperre auf; aktuelle Prioritäten und konkrete Abhängigkeiten je Idee stehen im Delivery-State. Nächstes eigenständiges Paket: N33 (benannte Panelgrößenprofile auf vorhandener Persistenz).
+Die übrigen Zurückstellungen in dieser Tabelle dokumentieren die historische Portfolioentscheidung. Die aktuelle Freigabe hebt sie als pauschale Umsetzungssperre auf; aktuelle Prioritäten und konkrete Abhängigkeiten je Idee stehen im Delivery-State. Nächstes eigenständiges Paket: N03 (Expression-Text projektweit suchen).
 
 | ID | Vorhandene Idee | Entscheidung / Grenze |
 | --- | --- | --- |
@@ -62,7 +66,7 @@ Die übrigen Zurückstellungen in dieser Tabelle dokumentieren die historische P
 | N31 | N31 · Hauptansicht beim Bearbeiten einer Unterkomposition festhalten · bedingt. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
 | N30 | N30 · Anker mit Positionsausgleich frei versetzen · bedingt. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
 | N32 | N32 · Eigene Effektstartwerte als Preset wiederverwenden · bedingt. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
-| N33 | N33 · Panelgrößen für verschiedene Arbeiten wiederaufrufen · bedingt. | Zurückgestellt: separater nativer Projekt-/Medien-/Versions- oder Animationsvertrag samt eigenständiger Undo-/Dateiverifikation nötig; die vorläufige Komfortidee rechtfertigt hier keine automatische Änderung vorhandener Inhalte. |
+| N33 | N33 · Panelgrößen für verschiedene Arbeiten wiederaufrufen · bedingt. | Umgesetzt: mehrere benannte lokale Proportionsprofile, bewusstes Anwenden auf vorhandene Panelgruppen mit Größenbounds, vorhandene aktuelle Layoutpersistenz. Validierung, Alt-/Fehlerdaten, Wechsel und Persistenz getestet; keine neue Docking-Oberfläche. |
 
 ## Prüfung und Abbildungen
 

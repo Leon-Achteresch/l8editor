@@ -14,7 +14,7 @@ const STAGE_HEIGHT = { defaultSize: "56%", minSize: 220 } as const;
 const TIMELINE_HEIGHT = { defaultSize: "44%", minSize: 160 } as const;
 const CLIPPED_PANE: CSSProperties = { overflow: "hidden" };
 
-export function EditorLayout({ library, viewer, inspector, timeline }: EditorLayoutProps) {
+export function EditorLayout({ library, viewer, inspector, timeline, groups }: EditorLayoutProps) {
   const stacked = useStackedLayout();
   const columns = usePersistedLayout("l8-editor-layout-columns");
   const rows = usePersistedLayout("l8-editor-layout-rows");
@@ -22,11 +22,11 @@ export function EditorLayout({ library, viewer, inspector, timeline }: EditorLay
 
   return (
     <div className="editor-layout">
-      <ResizablePanelGroup {...columns} orientation="horizontal" disabled={stacked} className="editor-layout-columns">
+      <ResizablePanelGroup {...columns} groupRef={groups?.columns} orientation="horizontal" disabled={stacked} className="editor-layout-columns">
         <ResizablePanel id="editor-layout-main" minSize={MAIN_MIN_WIDTH} style={CLIPPED_PANE}>
-          <ResizablePanelGroup {...rows} orientation="vertical" disabled={stacked} className="editor-layout-rows">
+          <ResizablePanelGroup {...rows} groupRef={groups?.rows} orientation="vertical" disabled={stacked} className="editor-layout-rows">
             <ResizablePanel id="editor-layout-stage" {...STAGE_HEIGHT} style={CLIPPED_PANE}>
-              <ResizablePanelGroup {...stage} orientation="horizontal" disabled={stacked} className="editor-layout-stage">
+              <ResizablePanelGroup {...stage} groupRef={groups?.stage} orientation="horizontal" disabled={stacked} className="editor-layout-stage">
                 <ResizablePanel id="editor-layout-project" {...LIBRARY_WIDTH} groupResizeBehavior="preserve-pixel-size" className="editor-layout-pane" style={CLIPPED_PANE}>
                   <PanelBoundary name="Bibliothek">{library}</PanelBoundary>
                 </ResizablePanel>

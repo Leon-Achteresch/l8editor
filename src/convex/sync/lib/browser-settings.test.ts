@@ -10,6 +10,7 @@ beforeEach(() => { state.content = null; });
 it("synchronizes only editor preferences and excludes session credentials", async () => {
   localStorage.setItem("l8editor:ui", JSON.stringify({ state: { theme: "dark" }, version: 1 }));
   localStorage.setItem("session-token", "private");
+  localStorage.setItem("l8editor:layout-profiles", JSON.stringify({ version: 1, profiles: [] }));
   await saveBrowserSettings();
   expect(JSON.parse(state.content ?? "{}")).toEqual({ "l8editor:ui": localStorage.getItem("l8editor:ui") });
 });
