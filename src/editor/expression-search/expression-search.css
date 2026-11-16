@@ -1,0 +1,3 @@
+.expression-search-palette .command-palette-group-label { height: auto; min-height: 30px; overflow-wrap: anywhere; }
+.expression-search-palette .command-palette-option[data-slot=button] { height: auto; min-height: var(--l8-row); padding-block: var(--l8-space-2); }
+.expression-search-palette .command-palette-label { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }

@@ -27,6 +27,19 @@ it("routes unbound native file commands through the file picker instead of a typ
   expect(screen.queryByRole("textbox", { name: "Dateipfad" })).toBeNull();
 });
 
+it("opens the existing palette for expression text search instead of a raw parameter dialog", async () => {
+  state.execute.mockClear();
+  state.commands = [{ id: "expr.search", label: "Search Expression Text", params: "{query}", enabled: true, why: null }];
+  const user = userEvent.setup();
+  render(<AppProviders queryClient={new QueryClient()}><AppShell><Editor /></AppShell></AppProviders>);
+  await user.click(screen.getByRole("button", { name: "Befehle suchen …" }));
+  await user.type(screen.getByPlaceholderText("Befehl suchen …"), "expr.search");
+  await user.click(screen.getByRole("option", { name: "Expressions durchsuchen …" }));
+  expect(await screen.findByPlaceholderText("Expressiontext suchen …")).toBeTruthy();
+  expect(state.execute).not.toHaveBeenCalled();
+  expect(document.querySelector(".shortcut-dialog")).toBeNull();
+});
+
 
 it.each([
   ["effect.apply", "Effekt hinzufügen …", "{effect, layers?}", "Effekte"],

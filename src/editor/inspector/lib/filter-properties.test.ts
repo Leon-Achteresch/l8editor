@@ -13,3 +13,10 @@ it("reveals the requested transform property or animated values without changing
   expect(tree.children).toHaveLength(1);
   expect(filterProperties(tree, "")).toBe(tree);
 });
+
+it("reveals exactly the requested property path and retains its group ancestry", () => {
+  expect(filterProperties(tree, "path:transform/opacity")?.children).toMatchObject([{ path: "transform", children: [{ path: "transform/opacity" }] }]);
+  expect(filterProperties(tree, "path:transform/op")?.children).toEqual([]);
+  expect(filterProperties(tree, "path:missing")?.children).toEqual([]);
+  expect(tree.children[0]).toMatchObject({ children: [{ name: "Position" }, { name: "Opacity" }] });
+});

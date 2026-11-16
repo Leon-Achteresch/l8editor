@@ -22,6 +22,8 @@ import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation
 import type { TimelineView } from "../timeline/types/workspace";
 
 import { useEditor } from "../hooks/use-editor";
+import type { ExpressionFilterTarget, ExpressionHit } from "../expression-search/types/expression-search";
+import { resolveExpressionFilter } from "../expression-search/lib/resolve-expression-filter";
 import { useEditorVisible } from "./use-editor-visible";
 
 export function useEditorWorkspace() {
@@ -43,6 +45,8 @@ export function useEditorWorkspace() {
   const openOverview = useCallback(() => setOverviewOpen(true), []);
   const [shortcutListOpen, setShortcutListOpen] = useState(false);
   const [propertyFilter, setPropertyFilter] = useState("");
+  const [expressionFilterTarget, setExpressionFilterTarget] = useState<ExpressionFilterTarget | null>(null);
+  const [expressionSearchOpen, setExpressionSearchOpen] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("media");
   const [timelineView, setTimelineView] = useState<TimelineView>("layers");
@@ -59,6 +63,7 @@ export function useEditorWorkspace() {
   const timelineBusy = engineBusy || playing;
   const busy = timelineBusy || scrub.active;
   const requestShortcut = (binding: ShortcutBinding) => {
+    if (binding.command === "expr.search") { setExpressionSearchOpen(true); return; }
     if (activateTimelineTool(binding.command)) return;
     if (activateViewerShortcut(binding.command)) return;
     if (binding.command === "app.commandPalette")
@@ -82,6 +87,7 @@ export function useEditorWorkspace() {
     onPlayback: togglePlayback,
     onRequest: requestShortcut,
     onReveal: (filter) => {
+      setExpressionFilterTarget(null);
       setPropertyFilter((current) => (current === filter ? "" : filter));
       setInspectorTab("properties");
       setTimelineView("layers");
@@ -133,6 +139,7 @@ export function useEditorWorkspace() {
     onExport: openExport,
     onOverview: openOverview,
     onCommand: (command) => {
+      if (command.id === "expr.search") { setExpressionSearchOpen(true); return; }
       if (command.id === "file.openDemoProject") {
         demo();
         return;
@@ -182,8 +189,14 @@ export function useEditorWorkspace() {
     setRequest,
     shortcutListOpen,
     setShortcutListOpen,
-    propertyFilter,
-    clearPropertyFilter: () => setPropertyFilter(""),
+    expressionSearchOpen, setExpressionSearchOpen,
+    revealExpression: (hit: ExpressionHit) => {
+      setExpressionFilterTarget({ generation: projectGeneration, comp: hit.comp, layer: hit.layer });
+      setPropertyFilter(`path:${hit.path}`); setInspectorTab("properties"); setTimelineView("layers");
+      focusWorkspaceSection(".inspector");
+    },
+    propertyFilter: resolveExpressionFilter(propertyFilter, expressionFilterTarget, projectGeneration, comp?.id, selectedLayer?.id),
+    clearPropertyFilter: () => { setPropertyFilter(""); setExpressionFilterTarget(null); },
     inspectorTab,
     setInspectorTab,
     libraryTab,

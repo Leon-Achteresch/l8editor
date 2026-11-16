@@ -41,6 +41,7 @@ export function CommandPalette({
   emptyMessage = "Keine Treffer.",
   open: controlledOpen,
   onOpenChange,
+  query: controlledQuery, onQueryChange, filterItems, closeOnSelect = true, status,
 }: CommandPaletteProps) {
   const {
     mounted,
@@ -64,7 +65,7 @@ export function CommandPalette({
     active,
     moveTo,
     onKeyDown,
-  } = useCommandPalette({ items, categories, shortcut, open: controlledOpen, onOpenChange });
+  } = useCommandPalette({ items, categories, shortcut, open: controlledOpen, onOpenChange, query: controlledQuery, onQueryChange, filterItems, closeOnSelect });
 
   // Portaled to <body> so ancestors with transforms, filters, or fixed
   // positioning can't trap the overlay in their stacking context, and mounted
@@ -147,6 +148,7 @@ export function CommandPalette({
                   />
                   <kbd aria-hidden="true">Esc</kbd>
                 </div>
+                {status && <p className="command-palette-status" role="status">{status}</p>}
                 {categories && (
                   <CommandPaletteScopes scopes={categories} active={category} total={total} counts={counts} onSelect={(scope) => {
                     setCategory(scope);
@@ -161,7 +163,7 @@ export function CommandPalette({
                   className="command-palette-list"
                 >
                   {rows.length === 0 ? (
-                    <div className="command-palette-empty">
+                    <div className="command-palette-empty" aria-live="polite">
                       <p>{emptyMessage}</p>
                       {category && counts.size > 0 && (
                         <Button variant="secondary" size="sm" onClick={() => {
@@ -191,7 +193,7 @@ export function CommandPalette({
                               onSelect={() => {
                                 if (it.disabled) return;
                                 it.onSelect();
-                                setOpen(false);
+                                if (closeOnSelect) setOpen(false);
                               }}
                             />
                           );

@@ -61,6 +61,7 @@ export interface PropertyFieldProps {
 export type KeyframeStripProps = PropertyFieldProps;
 
 export interface PropertyPanelProps {
+  revealPath?: string;
   expanded?: boolean;
   tree: PropertyGroup | null;
   context: PropertyContext | null;

@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { PropertyPanel } from "./PropertyPanel";
+import { filterProperties } from "./lib/filter-properties";
 import type { PropertyContext, PropertyGroup } from "./types/properties";
 
 const tree: PropertyGroup = { path: "", uid: 0, name: "Root", children: [{ path: "transform", uid: 1, name: "Transform", children: [
@@ -186,4 +187,14 @@ it("navigates reversed layer keys using their stored time and blocks keys outsid
   expect(outside).toHaveProperty("disabled", true);
   await user.click(outside);
   expect(execute).toHaveBeenCalledTimes(1);
+});
+
+it("reopens the group when navigating to another exact property after collapsing a previous result", async () => {
+  const user = userEvent.setup();
+  const view = render(<PropertyPanel tree={filterProperties(tree, "path:transform/position")} context={base} expanded revealPath="transform/position" />);
+  expect(screen.getByLabelText("Position X")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Transform" }));
+  await waitFor(() => expect(screen.queryByRole("spinbutton", { name: "Position X" })).toBeNull());
+  view.rerender(<PropertyPanel tree={filterProperties(tree, "path:transform/opacity")} context={base} expanded revealPath="transform/opacity" />);
+  expect(screen.getByRole("spinbutton", { name: "Opacity" })).toBeTruthy();
 });

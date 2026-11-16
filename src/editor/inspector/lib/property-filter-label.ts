@@ -4,5 +4,5 @@ const PROPERTY_FILTER_LABELS: Record<string, string> = {
 };
 
 export function propertyFilterLabel(filter: string) {
-  return PROPERTY_FILTER_LABELS[filter] ?? filter;
+  return filter.startsWith("path:") ? "Expression-Fundstelle" : PROPERTY_FILTER_LABELS[filter] ?? filter;
 }

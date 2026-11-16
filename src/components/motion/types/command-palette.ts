@@ -15,6 +15,11 @@ export type CommandItem = {
 };
 
 export interface CommandPaletteProps {
+  query?: string;
+  onQueryChange?: (query: string) => void;
+  filterItems?: boolean;
+  closeOnSelect?: boolean;
+  status?: string;
   items: CommandItem[];
   label?: string;
   categories?: string[];

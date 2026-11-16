@@ -123,6 +123,22 @@ fn segment(g: &PropGroup, i: usize) -> String {
     if n == 1 { m.to_string() } else { format!("{m}#{n}") }
 }
 
+pub(super) const DEFAULT_LAYER_TREE_DEPTH: usize = 16;
+
+/// Use precisely the same address spelling as the Inspector's property tree.
+pub(super) fn property_path(group: &PropGroup, uid: l8engine_project::Uid) -> Option<String> {
+    group.children.iter().enumerate().find_map(|(index, node)| {
+        let part = segment(group, index);
+        if node.uid() == uid {
+            return Some(part);
+        }
+        if let Node::Group(child) = node {
+            return property_path(child, uid).map(|path| format!("{part}/{path}"));
+        }
+        None
+    })
+}
+
 fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, depth: usize, max_depth: usize) -> Value {
     let children: Vec<Value> = if depth >= max_depth {
         vec![]
@@ -192,7 +208,7 @@ fn layer_tree(s: &mut Session, p: &Value) -> Result<Value> {
     let c = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let idx = c.index_of(lid).unwrap_or(0);
     let l = c.layer(lid).ok_or(EngineError::NoComp)?;
-    let depth = p.get("depth").and_then(Value::as_u64).unwrap_or(16) as usize;
+    let depth = p.get("depth").and_then(Value::as_u64).unwrap_or(DEFAULT_LAYER_TREE_DEPTH as u64) as usize;
     let t = p.get("time").and_then(Value::as_f64).map(l8engine_time::Tick::from_seconds_f64).unwrap_or_else(|| s.time());
     let mut o = layer_json(l, idx, &s.project);
     o["time"] = json!(t.seconds());

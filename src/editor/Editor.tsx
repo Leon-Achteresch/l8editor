@@ -17,6 +17,7 @@ import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Inspector } from "./inspector/Inspector";
 import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
 import { EditorLayout } from "./layout/EditorLayout";
+import { ExpressionSearchPalette } from "./expression-search/ExpressionSearchPalette";
 import { LayoutProfilesPopover } from "./layout/LayoutProfilesPopover";
 import { useLayoutProfiles } from "./layout/hooks/use-layout-profiles";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
@@ -61,6 +62,7 @@ export function Editor() {
     setShortcutListOpen,
     propertyFilter,
     clearPropertyFilter,
+    expressionSearchOpen, setExpressionSearchOpen, revealExpression,
     inspectorTab,
     setInspectorTab,
     libraryTab,
@@ -110,6 +112,8 @@ export function Editor() {
         onExport={openExport}
         execute={execute}
       />
+      <ExpressionSearchPalette key={`expressions:${projectGeneration}:${snapshot?.project.path ?? ""}`} open={expressionSearchOpen} onOpenChange={setExpressionSearchOpen}
+        projectGeneration={projectGeneration} projectPath={snapshot?.project.path ?? null} revision={previewRevision} busy={busy} execute={execute} onReveal={revealExpression} />
       {comp && <ExportDialog key={`${projectGeneration}:${comp.id}`} open={exportOpen} onOpenChange={setExportOpen}
         engineError={error} project={snapshot?.project ?? null} comp={comp} busy={busy} execute={execute} />}
       <CommandPalette
@@ -190,6 +194,7 @@ export function Editor() {
               context={propertyContext}
               name={selectedLayer?.name}
               expanded={Boolean(propertyFilter)}
+              revealPath={propertyFilter.startsWith("path:") ? propertyFilter : undefined}
               composition={<CompositionSettingsPanel comp={comp ?? null} busy={busy} execute={execute} />}
               tab={inspectorTab}
               onTabChange={setInspectorTab}

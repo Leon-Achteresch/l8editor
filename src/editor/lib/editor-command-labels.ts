@@ -1,4 +1,5 @@
 export const EDITOR_COMMAND_LABELS: Record<string, string> = {
+  "expr.search": "Expressions durchsuchen …",
   "file.newProject": "Neues Projekt", "file.open": "Projekt öffnen …", "file.save": "Speichern",
   "file.saveCopy": "Kopie speichern …", "file.saveCopyAsXml": "XML-Kopie speichern …",
   "file.saveAs": "Speichern unter …", "file.import": "Importieren …", "file.openDemoProject": "Demo öffnen",

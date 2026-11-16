@@ -19,7 +19,8 @@ export function useCommandPalette({
   shortcut = "k",
   open: controlledOpen,
   onOpenChange,
-}: Pick<CommandPaletteProps, "items" | "categories" | "shortcut" | "open" | "onOpenChange">) {
+  query: controlledQuery, onQueryChange, filterItems = true, closeOnSelect = true,
+}: Pick<CommandPaletteProps, "items" | "categories" | "shortcut" | "open" | "onOpenChange" | "query" | "onQueryChange" | "filterItems" | "closeOnSelect">) {
   const [internalOpen, setInternalOpen] = useState(false);
   const controlled = controlledOpen !== undefined;
   const open = controlled ? controlledOpen : internalOpen;
@@ -31,7 +32,9 @@ export function useCommandPalette({
     [controlled, onOpenChange],
   );
 
-  const [query, setQuery] = useState("");
+  const [internalQuery, setInternalQuery] = useState("");
+  const query = controlledQuery ?? internalQuery;
+  const setQuery = (next: string) => { if (controlledQuery === undefined) setInternalQuery(next); onQueryChange?.(next); };
   const [category, setCategory] = useState("");
   const panelRef = useRef<HTMLDivElement>(null);
   usePaletteFocus(open, panelRef);
@@ -75,7 +78,7 @@ export function useCommandPalette({
     };
   }, [open]);
 
-  const matches = useMemo(() => searchCommands(items, query), [items, query]);
+  const matches = useMemo(() => filterItems ? searchCommands(items, query) : items, [items, query, filterItems]);
   const filtered = useMemo(
     () => (category ? matches.filter((item) => item.group === category) : matches),
     [matches, category],
@@ -144,7 +147,7 @@ export function useCommandPalette({
       const it = rows[active];
       if (it && !it.disabled) {
         it.onSelect();
-        setOpen(false);
+        if (closeOnSelect) setOpen(false);
       }
     } else if (e.key === "Tab" && fromInput && categories?.length) {
       e.preventDefault();
