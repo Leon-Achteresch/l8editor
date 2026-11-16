@@ -6,6 +6,7 @@ import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "../Editor";
 import { mockResizeHitAreas } from "../layout/test/mock-resize-hit-areas";
+import type { LottieExportReport } from "../export/types/lottie-export-result";
 import type { ProjectOpenReport } from "../project/types/project-open-report";
 import type { Snapshot } from "../types/editor";
 
@@ -14,11 +15,12 @@ const snapshot: Snapshot = {
   comp: { id: 1, name: "Intro", width: 640, height: 360, duration: 5, frameRate: 30, layers: [] },
   viewer: [], layer: null,
 };
+let exportReport: LottieExportReport | null = null;
 let openingReport: ProjectOpenReport | null = null;
 const state = { snapshot, projectGeneration: 0, commands: [], bindings: [], frame: null, busy: false,
   error: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true) };
-vi.mock("../hooks/use-editor", () => ({ useEditor: () => ({ ...state, projectOpenReport: openingReport }) }));
-beforeEach(() => { mockResizeHitAreas(); state.snapshot = snapshot; state.projectGeneration = 0; openingReport = null; });
+vi.mock("../hooks/use-editor", () => ({ useEditor: () => ({ ...state, projectOpenReport: openingReport, lottieExportReport: exportReport }) }));
+beforeEach(() => { mockResizeHitAreas(); state.snapshot = snapshot; state.projectGeneration = 0; openingReport = null; exportReport = null; });
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -75,4 +77,22 @@ it("binds opening details to the project generation and drops prior notes even w
   state.projectGeneration += 1;
   rerender();
   expect(screen.queryByRole("complementary", { name: "Öffnungshinweise" })).toBeNull();
+});
+
+
+it("resets Lottie details for a new export action and removes them on project replacement", async () => {
+  exportReport = { actionId: 1, result: { path: "/exports/same.json", bytes: 123, warnings: ["Old layer: omitted effect"] } };
+  const { user, rerender } = setup();
+  await user.click(within(screen.getByRole("complementary", { name: "Lottie-Exporthinweise" })).getByRole("button", { name: "Details" }));
+  expect(screen.getByText("Old layer: omitted effect")).toBeTruthy();
+  exportReport = { actionId: 2, result: { path: "/exports/same.json", bytes: 234, warnings: ["Current layer: static text"] } };
+  rerender();
+  expect(screen.queryByText("Old layer: omitted effect")).toBeNull();
+  expect(screen.queryByText("Current layer: static text")).toBeNull();
+  await user.click(within(screen.getByRole("complementary", { name: "Lottie-Exporthinweise" })).getByRole("button", { name: "Details" }));
+  expect(screen.getByText("Current layer: static text")).toBeTruthy();
+  exportReport = null;
+  state.projectGeneration += 1;
+  rerender();
+  expect(screen.queryByRole("complementary", { name: "Lottie-Exporthinweise" })).toBeNull();
 });

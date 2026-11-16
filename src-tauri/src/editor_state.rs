@@ -72,6 +72,7 @@ fn update_frame(
         .ok_or("Ungültige Shortcut-Abfrage")?;
     let mut cancelled = false;
     let mut project_open_report = None;
+    let mut lottie_export_result = None;
     let error = match backend.exec(command, arguments.clone()) {
         Ok(response) if matches!(command, "file.import" | "file.importMultiple") => {
             import_error(&response)
@@ -89,6 +90,10 @@ fn update_frame(
             }));
             None
         }
+        Ok(response) if command == "file.exportLottie" => {
+            lottie_export_result = Some(response);
+            None
+        }
         Ok(_) => None,
         Err(l8engine_automation::Error::Engine(l8engine_engine::EngineError::Cancelled)) => {
             cancelled = true;
@@ -102,6 +107,9 @@ fn update_frame(
     result["commandSucceeded"] = json!(error.is_none() && !cancelled);
     if let Some(report) = project_open_report {
         result["projectOpenReport"] = report;
+    }
+    if let Some(export) = lottie_export_result {
+        result["lottieExportResult"] = export;
     }
     if cancelled {
         result["cancelled"] = json!(true);
@@ -411,6 +419,84 @@ mod tests {
                 })
             );
         }
+    }
+
+    #[test]
+    fn lottie_exports_return_written_file_metadata_and_original_layer_warnings() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut backend = Backend::headless(l8engine_host::session());
+        backend
+            .exec("comp.new", json!({"width":64,"height":36}))
+            .unwrap();
+        let layer = backend
+            .exec(
+                "layer.newText",
+                json!({"text":"Brand","name":"Titel: Marke"}),
+            )
+            .unwrap()["layer"]
+            .clone();
+        backend
+            .exec("layer.setText", json!({"layer":layer,"fauxBold":true}))
+            .unwrap();
+        for extension in ["json", "lottie"] {
+            let path = directory.path().join(format!("export.{extension}"));
+            let current = update_frame(&mut backend, json!({
+                "command":"file.exportLottie","params":{"path":path},"render":true,"bindings":false
+            }), |_, _| Err("QA preview failed".into())).unwrap();
+            assert_eq!(current["commandSucceeded"], true);
+            assert_eq!(current["error"], "QA preview failed");
+            let report = &current["lottieExportResult"];
+            assert_eq!(report["path"], json!(path));
+            let bytes = std::fs::read(&path).unwrap();
+            assert_eq!(report["bytes"].as_u64(), Some(bytes.len() as u64));
+            assert!(report["bytes"].as_u64().unwrap() > 0);
+            assert_eq!(
+                report["warnings"],
+                json!([
+                    "Titel: Marke: horizontal/vertical scale and faux styles are not part of Lottie text"
+                ])
+            );
+            if extension == "json" {
+                assert!(serde_json::from_slice::<Value>(&bytes).unwrap()["layers"].is_array());
+            } else {
+                assert!(bytes.starts_with(b"PK"));
+            }
+        }
+        assert!(
+            read(&mut backend, json!({}))
+                .unwrap()
+                .get("lottieExportResult")
+                .is_none()
+        );
+        let failed = update(&mut backend, json!({
+            "command":"file.exportLottie","params":{"path":directory.path()},"render":false,"bindings":false
+        })).unwrap();
+        assert_eq!(failed["commandSucceeded"], false);
+        assert!(failed["error"].is_string());
+        assert!(failed.get("lottieExportResult").is_none());
+    }
+
+    #[test]
+    fn clean_lottie_exports_return_an_empty_warning_list_without_previous_warnings() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut backend = Backend::headless(l8engine_host::session());
+        backend
+            .exec("comp.new", json!({"width":64,"height":36}))
+            .unwrap();
+        let current = update(&mut backend, json!({
+            "command":"file.exportLottie","params":{"path":directory.path().join("clean.json")},"render":false,"bindings":false
+        })).unwrap();
+        assert_eq!(current["commandSucceeded"], true);
+        assert_eq!(current["lottieExportResult"]["warnings"], json!([]));
+        assert!(current["lottieExportResult"]["bytes"].as_u64().unwrap() > 0);
+        let next = update(
+            &mut backend,
+            json!({
+                "command":"file.newProject","params":{},"render":false,"bindings":false
+            }),
+        )
+        .unwrap();
+        assert!(next.get("lottieExportResult").is_none());
     }
 
     #[test]

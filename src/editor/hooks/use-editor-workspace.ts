@@ -36,6 +36,7 @@ export function useEditorWorkspace() {
     previewRevision,
     projectGeneration,
     projectOpenReport,
+    lottieExportReport,
   } = useEditor();
   const [request, setRequest] = useState<ShortcutBinding | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -176,6 +177,7 @@ export function useEditorWorkspace() {
     previewRevision,
     projectGeneration,
     projectOpenReport,
+    lottieExportReport,
     request,
     setRequest,
     shortcutListOpen,

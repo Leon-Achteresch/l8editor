@@ -4,7 +4,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 
 const PROJECT_FILTERS = [{ name: "L8 Projekt", extensions: [...PROJECT_EXTENSIONS] }];
 const XML_PROJECT_FILTERS = [{ name: "XML-Projekt", extensions: ["ecprojx"] }];
-const FILE_COMMANDS = new Set(["file.open", "file.save", "file.saveAs", "file.saveCopy", "file.saveCopyAsXml", "file.import", "file.importMultiple"]);
+const FILE_COMMANDS = new Set(["file.open", "file.save", "file.saveAs", "file.saveCopy", "file.saveCopyAsXml", "file.import", "file.importMultiple", "file.exportLottie"]);
 
 export function isFileDialogCommand(command: string) { return FILE_COMMANDS.has(command); }
 
@@ -13,6 +13,10 @@ export async function resolveFileCommand(command: string, params: Record<string,
   if (command === "file.save" && projectPath) return { ...params, path: projectPath };
   if (command === "file.open") {
     const path = await open({ title: "Projekt öffnen", filters: PROJECT_FILTERS, multiple: false, directory: false });
+    return path ? { ...params, path } : null;
+  }
+  if (command === "file.exportLottie") {
+    const path = await save({ title: "Lottie exportieren", filters: [{ name: "Lottie", extensions: ["json", "lottie"] }], defaultPath: "Animation.json" });
     return path ? { ...params, path } : null;
   }
   if (command.startsWith("file.import")) {

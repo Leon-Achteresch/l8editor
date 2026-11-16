@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { commandsSchema, frameSchema, snapshotSchema } from "./engine";
 import { projectOpenReportSchema } from "../project/lib/project-open-report";
+import { lottieExportResultSchema } from "../export/lib/lottie-export-result";
 import { shortcutTableSchema } from "../shortcuts/lib/shortcuts";
 
 export const editorStateSchema = z.object({
@@ -16,10 +17,11 @@ export const editorStateSchema = z.object({
   commandSucceeded: z.boolean().optional(),
   cancelled: z.boolean().optional(),
   projectOpenReport: projectOpenReportSchema.optional(),
+  lottieExportResult: lottieExportResultSchema.optional(),
 }).refine((state) => !state.projectOpenReport || state.projectOpenReport.path === state.snapshot.project.path, "Öffnungshinweise gehören zu einem anderen Projekt.");
 
 // Only these commands are known to leave rendered pixels unchanged.
-const PIXEL_PRESERVING_COMMANDS = new Set(["layer.select", "keys.select", "project.summary", "file.save", "file.saveAs", "comp.miniFlowchart"]);
+const PIXEL_PRESERVING_COMMANDS = new Set(["layer.select", "keys.select", "project.summary", "file.save", "file.saveAs", "file.exportLottie", "comp.miniFlowchart"]);
 
 export function preservesEditorFrame(command: string, params: Record<string, unknown>) {
   return PIXEL_PRESERVING_COMMANDS.has(command) || command === "renderQueue.export"

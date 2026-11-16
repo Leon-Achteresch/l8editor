@@ -1,6 +1,6 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { describe, expect, it, vi } from "vitest";
-import { resolveFileCommand } from "./file-dialogs";
+import { isFileDialogCommand, resolveFileCommand } from "./file-dialogs";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(), save: vi.fn() }));
 
@@ -40,4 +40,15 @@ it("uses a native XML copy picker with a separate filename and preserves cancell
   expect(await resolveFileCommand("file.saveCopyAsXml", {}, "/studio/Grüße.ecproj")).toEqual({ path: "/studio/Grüße Kopie.ecprojx" });
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ defaultPath: "/studio/Grüße Kopie.ecprojx", filters: [{ name: "XML-Projekt", extensions: ["ecprojx"] }] }));
   expect(await resolveFileCommand("file.saveCopyAsXml", {}, "/studio/Grüße.ecproj")).toBeNull();
+});
+
+
+it("uses the existing Lottie export command with a native destination picker and keeps options", async () => {
+  expect(isFileDialogCommand("file.exportLottie")).toBe(true);
+  vi.mocked(save).mockResolvedValueOnce("/exports/brand.lottie").mockResolvedValueOnce(null);
+  expect(await resolveFileCommand("file.exportLottie", { textAsShapes: true, comp: 2 })).toEqual({ path: "/exports/brand.lottie", textAsShapes: true, comp: 2 });
+  expect(save).toHaveBeenLastCalledWith({ title: "Lottie exportieren", filters: [{ name: "Lottie", extensions: ["json", "lottie"] }], defaultPath: "Animation.json" });
+  expect(await resolveFileCommand("file.exportLottie", {})).toBeNull();
+  expect(await resolveFileCommand("file.exportLottie", { path: "/exports/explicit.json" })).toEqual({ path: "/exports/explicit.json" });
+  expect(save).toHaveBeenCalledTimes(2);
 });

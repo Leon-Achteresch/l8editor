@@ -21,3 +21,15 @@ it("rejects malformed opening metadata and reports for a different project", () 
     expect(editorStateSchema.safeParse({ ...state, projectOpenReport: invalid }).success).toBe(false);
   }
 });
+
+
+it("validates successful Lottie output metadata and preserves complete warning text", () => {
+  const result = { path: "/exports/intro.json", bytes: 123, warnings: ["Titel: Brand: per-character fonts use the base font"] };
+  expect(editorStateSchema.parse({ ...state, lottieExportResult: result }).lottieExportResult).toEqual(result);
+  expect(editorStateSchema.parse({ ...state, lottieExportResult: { ...result, warnings: [] } }).lottieExportResult?.warnings).toEqual([]);
+  for (const invalid of [
+    { ...result, path: "" }, { ...result, path: null }, { ...result, bytes: -1 },
+    { ...result, bytes: 0.5 }, { ...result, bytes: Number.MAX_SAFE_INTEGER + 1 },
+    { ...result, warnings: [42] }, { ...result, warnings: undefined },
+  ]) expect(editorStateSchema.safeParse({ ...state, lottieExportResult: invalid }).success).toBe(false);
+});

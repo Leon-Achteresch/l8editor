@@ -1,4 +1,5 @@
 import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
+import { LottieExportNotice } from "./export/LottieExportNotice";
 import { ExportDialog } from "./export/ExportDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 import { useEditorVisible } from "./hooks/use-editor-visible";
@@ -49,6 +50,7 @@ export function Editor() {
     previewRevision,
     projectGeneration,
     projectOpenReport,
+    lottieExportReport,
     scrub,
     timelineBusy,
     request,
@@ -138,6 +140,7 @@ export function Editor() {
           <EditorErrorNotice key="engine-error" error={error} />
         )}
       </AnimatePresence>
+      {lottieExportReport && <LottieExportNotice key={`lottie:${projectGeneration}:${lottieExportReport.actionId}`} result={lottieExportReport.result} />}
       {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} />}
       {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
         <EditorLayout

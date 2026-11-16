@@ -9,3 +9,7 @@
 ## Öffnungshinweise · F07
 
 `project-open.png` zeigt den kompakten Hinweis in Hell; `project-open-details-narrow-dark.png` zeigt die aufgeklappten Details im schmalen dunklen Layout. Die echte `ProjectOpenNotice`-Komponente läuft unter `tests/browser/project-open.html` mit ausdrücklich synthetischen Metadaten. Geprüft sind Abstände, Textumbruch, Disclosure und fehlender horizontaler Überlauf. Kein natives Projekt wurde für diese Screenshots geöffnet. Native Tests öffnen separat temporäre echte Projektdateien und prüfen Reparatur-/Versionsdaten, erneutes Öffnen/Revert und unveränderte Quelldateien. Die React-Integration prüft den Reset bei wiederverwendetem Pfad und neuer Projektgeneration.
+
+## Lottie-Exporthinweise · F09
+
+`lottie-export.png` zeigt den kompakten Hinweis in Hell; `lottie-export-details-narrow-dark.png` zeigt die Originalwarnungen mit Ebenennamen und Ausgabepfad im schmalen dunklen Layout. Die echte `LottieExportNotice`-Komponente läuft unter `tests/browser/lottie-export.html` mit synthetischen Exportdaten; für die Screenshots wird kein Export ausgeführt. Die native Integration exportiert separat temporäre JSON- und `.lottie`-Dateien und prüft tatsächliche Bytes, Originalwarnungen, leere Listen und Schreibfehler. Die React-Prüfungen decken neue/verspätete Exportaktionen, Projekt-/Checkpoint-Wechsel, Zielpfadabweichung, Fehler und Abbruch ab.

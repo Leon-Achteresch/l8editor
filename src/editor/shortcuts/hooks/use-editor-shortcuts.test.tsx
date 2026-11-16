@@ -364,3 +364,13 @@ it("leaves native quit accelerators to the native unsaved-project guard", () => 
   expect(props.execute).not.toHaveBeenCalled();
   expect(props.onRequest).not.toHaveBeenCalled();
 });
+
+
+it("routes the annotated Lottie export command to the existing native picker instead of running without a path", () => {
+  const props = options();
+  props.commands.push({ id: "file.exportLottie", label: "Lottie JSON...", enabled: true, params: "{comp?, path (.json or .lottie), includeExpressions?: bool, textAsShapes?: bool}", why: null });
+  const { result } = renderHook(() => useEditorShortcuts(props));
+  result.current({ key: "file.exportLottie", command: "file.exportLottie", label: "Lottie JSON...", scope: "Application", keys: [] });
+  expect(props.execute).toHaveBeenCalledWith("file.exportLottie", {});
+  expect(props.onRequest).not.toHaveBeenCalled();
+});
