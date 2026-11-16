@@ -5,3 +5,7 @@
 ## Mediennutzung · F06
 
 `project-usage.png` (hell, 320 px Panel) und `project-usage-narrow-dark.png` (dunkel, 260 px Panel) zeigen die echte `ProjectWorkspace`-Komponente über `tests/browser/project-usage.html`. Geprüft: Zählerausrichtung einschließlich Null und drei Stellen, Ellipse langer Namen, Ordner und unbekannte Zahlen ohne Zähler sowie keine horizontale Überlagerung. Die Daten und die Thumbnail-Bridge sind synthetisch; dies ist kein Screenshot eines geöffneten nativen Projekts. Die direkte Enginezählung einschließlich Quellwechsel und Undo wird separat durch den nativen `editor_state::tests`-Integrationstest geprüft.
+
+## Öffnungshinweise · F07
+
+`project-open.png` zeigt den kompakten Hinweis in Hell; `project-open-details-narrow-dark.png` zeigt die aufgeklappten Details im schmalen dunklen Layout. Die echte `ProjectOpenNotice`-Komponente läuft unter `tests/browser/project-open.html` mit ausdrücklich synthetischen Metadaten. Geprüft sind Abstände, Textumbruch, Disclosure und fehlender horizontaler Überlauf. Kein natives Projekt wurde für diese Screenshots geöffnet. Native Tests öffnen separat temporäre echte Projektdateien und prüfen Reparatur-/Versionsdaten, erneutes Öffnen/Revert und unveränderte Quelldateien. Die React-Integration prüft den Reset bei wiederverwendetem Pfad und neuer Projektgeneration.

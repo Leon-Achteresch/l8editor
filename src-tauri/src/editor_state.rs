@@ -71,9 +71,23 @@ fn update_frame(
         .as_bool()
         .ok_or("Ungültige Shortcut-Abfrage")?;
     let mut cancelled = false;
+    let mut project_open_report = None;
     let error = match backend.exec(command, arguments.clone()) {
         Ok(response) if matches!(command, "file.import" | "file.importMultiple") => {
             import_error(&response)
+        }
+        Ok(response) if matches!(command, "file.open" | "file.revert") => {
+            let newer_version = response["savedBy"].as_str().is_some_and(|version| {
+                l8engine_engine::project::is_newer_version(
+                    version,
+                    l8engine_engine::project::APP_VERSION,
+                )
+            });
+            project_open_report = Some(json!({
+                "path": response["path"], "savedBy": response["savedBy"],
+                "repaired": response["repaired"], "newerVersion": newer_version
+            }));
+            None
         }
         Ok(_) => None,
         Err(l8engine_automation::Error::Engine(l8engine_engine::EngineError::Cancelled)) => {
@@ -86,6 +100,9 @@ fn update_frame(
     // alongside the current snapshot instead of leaving the frontend stale.
     let mut result = read(backend, json!({"bindings": bindings}))?;
     result["commandSucceeded"] = json!(error.is_none() && !cancelled);
+    if let Some(report) = project_open_report {
+        result["projectOpenReport"] = report;
+    }
     if cancelled {
         result["cancelled"] = json!(true);
     }
@@ -253,6 +270,147 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn open_reports_keep_native_repairs_and_provenance_even_when_preview_fails() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("Repaired.ecproj");
+        let mut backend = Backend::headless(l8engine_host::session());
+        backend
+            .exec(
+                "comp.new",
+                json!({"name":"Broken size","width":64,"height":36}),
+            )
+            .unwrap();
+        let session = backend.session().unwrap();
+        let comp = session.active_comp_id().unwrap();
+        let mut project = session.project.as_ref().clone();
+        project.comp_mut(comp).unwrap().width = 0;
+        let mut document: Value = serde_json::from_str(&project.to_json()).unwrap();
+        // Synthetic metadata, not a claim about an existing engine release.
+        document["savedBy"] = json!("999.0.0");
+        document["activeComp"] = json!(comp.0);
+        let text = serde_json::to_string(&document).unwrap();
+        let (_, repairs) = l8engine_engine::project::Project::from_json_repaired(&text).unwrap();
+        assert!(!repairs.is_empty());
+        std::fs::write(&path, &text).unwrap();
+        let opened = update_frame(
+            &mut backend,
+            json!({
+                "command":"file.open","params":{"path":path},"render":true,"bindings":false
+            }),
+            |_, _| Err("QA preview failed".into()),
+        )
+        .unwrap();
+        assert_eq!(opened["commandSucceeded"], true);
+        assert_eq!(opened["error"], "QA preview failed");
+        assert_eq!(
+            opened["projectOpenReport"],
+            json!({
+                "path":path,"savedBy":"999.0.0","repaired":repairs,"newerVersion":true
+            })
+        );
+        assert_eq!(opened["snapshot"]["project"]["path"], json!(path));
+        assert_eq!(opened["snapshot"]["comp"]["width"], 1);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            text,
+            "opening never rewrites the source file"
+        );
+        // No sticky report on reads or unrelated editor commands.
+        assert!(
+            read(&mut backend, json!({}))
+                .unwrap()
+                .get("projectOpenReport")
+                .is_none()
+        );
+        let refreshed = update(
+            &mut backend,
+            json!({
+                "command":"project.summary","params":{},"render":false,"bindings":false,
+                "previous":{"comp":comp.0,"time":0}
+            }),
+        )
+        .unwrap();
+        assert!(refreshed.get("projectOpenReport").is_none());
+        // Reopening the same path must report this file's current content, not its prior repairs.
+        std::fs::write(&path, project_without_repairs()).unwrap();
+        for command in ["file.open", "file.revert"] {
+            let current = update(
+                &mut backend,
+                json!({
+                    "command":command,"params":if command == "file.open" { json!({"path":path}) } else { json!({}) },"render":false,"bindings":false
+                }),
+            )
+            .unwrap();
+            assert_eq!(
+                current["commandSucceeded"], true,
+                "{command}: {}",
+                current["error"]
+            );
+            assert_eq!(
+                current["projectOpenReport"],
+                json!({
+                    "path":path,"savedBy":null,"repaired":[],"newerVersion":false
+                })
+            );
+        }
+        let failed = update(&mut backend, json!({
+            "command":"file.open","params":{"path":directory.path().join("Missing.ecproj")},"render":false,"bindings":false
+        })).unwrap();
+        assert_eq!(failed["commandSucceeded"], false);
+        assert!(failed.get("projectOpenReport").is_none());
+        assert_eq!(failed["snapshot"]["project"]["path"], json!(path));
+        let fresh = update(
+            &mut backend,
+            json!({
+                "command":"file.newProject","params":{},"render":false,"bindings":false
+            }),
+        )
+        .unwrap();
+        assert!(fresh.get("projectOpenReport").is_none());
+    }
+
+    fn project_without_repairs() -> String {
+        l8engine_engine::project::Project::default().to_json()
+    }
+
+    #[test]
+    fn open_report_version_flags_use_the_engine_comparison_and_keep_missing_metadata_unknown() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("Version.ecproj");
+        let mut backend = Backend::headless(l8engine_host::session());
+        for version in [
+            Some(l8engine_engine::project::APP_VERSION),
+            Some("0.0.0"),
+            Some("999.0.0"),
+            None,
+        ] {
+            let mut document: Value = serde_json::from_str(&project_without_repairs()).unwrap();
+            if let Some(version) = version {
+                document["savedBy"] = json!(version);
+            }
+            std::fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
+            let current = update(
+                &mut backend,
+                json!({
+                    "command":"file.open","params":{"path":path},"render":false,"bindings":false
+                }),
+            )
+            .unwrap();
+            assert_eq!(current["projectOpenReport"]["savedBy"], json!(version));
+            assert_eq!(current["projectOpenReport"]["repaired"], json!([]));
+            assert_eq!(
+                current["projectOpenReport"]["newerVersion"],
+                version.is_some_and(|version| {
+                    l8engine_engine::project::is_newer_version(
+                        version,
+                        l8engine_engine::project::APP_VERSION,
+                    )
+                })
+            );
+        }
     }
 
     #[test]

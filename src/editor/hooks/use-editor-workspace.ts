@@ -35,6 +35,7 @@ export function useEditorWorkspace() {
     execute,
     previewRevision,
     projectGeneration,
+    projectOpenReport,
   } = useEditor();
   const [request, setRequest] = useState<ShortcutBinding | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -174,6 +175,7 @@ export function useEditorWorkspace() {
     timelineBusy,
     previewRevision,
     projectGeneration,
+    projectOpenReport,
     request,
     setRequest,
     shortcutListOpen,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { commandsSchema, frameSchema, snapshotSchema } from "./engine";
+import { projectOpenReportSchema } from "../project/lib/project-open-report";
 import { shortcutTableSchema } from "../shortcuts/lib/shortcuts";
 
 export const editorStateSchema = z.object({
@@ -14,7 +15,8 @@ export const editorStateSchema = z.object({
   error: z.string().optional(),
   commandSucceeded: z.boolean().optional(),
   cancelled: z.boolean().optional(),
-});
+  projectOpenReport: projectOpenReportSchema.optional(),
+}).refine((state) => !state.projectOpenReport || state.projectOpenReport.path === state.snapshot.project.path, "Öffnungshinweise gehören zu einem anderen Projekt.");
 
 // Only these commands are known to leave rendered pixels unchanged.
 const PIXEL_PRESERVING_COMMANDS = new Set(["layer.select", "keys.select", "project.summary", "file.save", "file.saveAs", "comp.miniFlowchart"]);

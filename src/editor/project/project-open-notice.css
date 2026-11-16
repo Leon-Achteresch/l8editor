@@ -1,0 +1,7 @@
+.project-open-notice { display:flex; flex-shrink:0; align-items:flex-start; gap:10px; margin:0 6px 6px; padding:10px 14px; border:1px solid color-mix(in srgb, var(--l8-warning) 28%, transparent); border-radius:var(--l8-radius-lg); background:var(--l8-warning-surface); color:var(--l8-warning); font-size:var(--l8-type-sm); }
+.project-open-notice > svg { flex-shrink:0; margin-top:2px; }
+.project-open-notice-body { flex:1; min-width:0; }
+.project-open-notice p { margin:0; overflow-wrap:anywhere; }
+.project-open-notice .motion-disclosure-trigger { color:inherit; }
+.project-open-notice-details { max-height:140px; overflow:auto; overflow-wrap:anywhere; }
+.project-open-notice-details ul { margin:6px 0 0; padding-left:18px; }

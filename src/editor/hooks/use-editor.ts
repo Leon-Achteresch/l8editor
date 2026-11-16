@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
 import { changesShortcutBindings, editorStateSchema, preservesEditorFrame } from "../lib/editor-state";
+import type { ProjectOpenReport } from "../project/types/project-open-report";
 import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
 import { isTauri } from "@tauri-apps/api/core";
@@ -28,6 +29,7 @@ export function useEditor() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewRevision, setPreviewRevision] = useState(0);
+  const [projectOpenReport, setProjectOpenReport] = useState<ProjectOpenReport | null>(null);
   const [projectGeneration, setProjectGeneration] = useState(0);
   const currentProjectGeneration = useRef(0);
   const currentSnapshot = useRef<Snapshot | null>(null);
@@ -45,6 +47,7 @@ export function useEditor() {
       throw new Error("Die Editorvorschau ist nicht synchron. Bitte erneut versuchen.");
     }
     const next = replaceEqualDeep(currentSnapshot.current, state.snapshot);
+    if (currentSnapshot.current?.project.path !== next.project.path) setProjectOpenReport(null);
     const compChanged = currentSnapshot.current?.comp?.id !== next.comp?.id;
     if (compChanged && !state.raster?.reused) { setFrame(null); frameCurrent.current = false; frameRevision.current = undefined; }
     setSnapshot(next);
@@ -86,6 +89,9 @@ export function useEditor() {
       // The outer boundary prepared drafts; waiting for this queue entry here would deadlock.
       if (isTauri() && PROJECT_REPLACEMENT_COMMANDS.has(command) && !await protectUnsavedProject("Projekt wechseln", true, { draftsPrepared: true })) return false;
       if (!mounted.current) return false;
+      // An attempted replacement can change the engine even if its response is lost.
+      // Clear only after dialogs/unsaved protection, so cancelling those keeps this project’s report.
+      if (PROJECT_REPLACEMENT_COMMANDS.has(command)) setProjectOpenReport(null);
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
       const restored = command === "file.open" && typeof resolved.path === "string" && await openProjectCheckpoint(resolved.path);
       if (!mounted.current) return false;
@@ -103,6 +109,7 @@ export function useEditor() {
         setFrame(null); frameCurrent.current = false; frameRevision.current = undefined;
       }
       applyState(update.state, update.pixels);
+      if (projectReplaced && update.state.projectOpenReport) setProjectOpenReport(update.state.projectOpenReport);
       if (update.frameMissing) {
         frameCurrent.current = false;
         try { await refresh(false); }
@@ -156,5 +163,5 @@ export function useEditor() {
     if (!connected || !visible) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });
   }, [execute, connected, visible]);
-  return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision, projectGeneration };
+  return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision, projectGeneration, projectOpenReport };
 }

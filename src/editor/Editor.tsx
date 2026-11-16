@@ -9,6 +9,7 @@ import { filterProperties } from "./inspector/lib/filter-properties";
 import { ShortcutDialog } from "./shortcuts/ShortcutDialog";
 
 import { AnimatePresence, m } from "motion/react";
+import { ProjectOpenNotice } from "./project/ProjectOpenNotice";
 import { EditorErrorNotice } from "./shell/EditorErrorNotice";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 
@@ -47,6 +48,7 @@ export function Editor() {
     error,
     previewRevision,
     projectGeneration,
+    projectOpenReport,
     scrub,
     timelineBusy,
     request,
@@ -136,6 +138,7 @@ export function Editor() {
           <EditorErrorNotice key="engine-error" error={error} />
         )}
       </AnimatePresence>
+      {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} />}
       {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
         <EditorLayout
           library={

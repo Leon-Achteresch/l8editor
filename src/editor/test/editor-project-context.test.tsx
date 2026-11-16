@@ -6,6 +6,7 @@ import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "../Editor";
 import { mockResizeHitAreas } from "../layout/test/mock-resize-hit-areas";
+import type { ProjectOpenReport } from "../project/types/project-open-report";
 import type { Snapshot } from "../types/editor";
 
 const snapshot: Snapshot = {
@@ -13,10 +14,11 @@ const snapshot: Snapshot = {
   comp: { id: 1, name: "Intro", width: 640, height: 360, duration: 5, frameRate: 30, layers: [] },
   viewer: [], layer: null,
 };
+let openingReport: ProjectOpenReport | null = null;
 const state = { snapshot, projectGeneration: 0, commands: [], bindings: [], frame: null, busy: false,
   error: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true) };
-vi.mock("../hooks/use-editor", () => ({ useEditor: () => state }));
-beforeEach(() => { mockResizeHitAreas(); state.snapshot = snapshot; state.projectGeneration = 0; });
+vi.mock("../hooks/use-editor", () => ({ useEditor: () => ({ ...state, projectOpenReport: openingReport }) }));
+beforeEach(() => { mockResizeHitAreas(); state.snapshot = snapshot; state.projectGeneration = 0; openingReport = null; });
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -54,4 +56,23 @@ it("keeps local controls when saving the same project under another name", async
   expect(search).toHaveProperty("value", "Intro");
   expect(screen.getByRole("button", { name: "Raster" }).getAttribute("aria-pressed")).toBe("true");
   expect(within(screen.getByRole("region", { name: "Projekt und Medien" })).getByRole("button", { name: /Intro/ })).toBeTruthy();
+});
+
+it("binds opening details to the project generation and drops prior notes even when the path is reused", async () => {
+  openingReport = { path: "/first.ecproj", savedBy: "0.19.0", repaired: ["Old correction"], newerVersion: false };
+  const { user, rerender } = setup();
+  await user.click(within(screen.getByRole("complementary", { name: "Öffnungshinweise" })).getByRole("button", { name: "Details" }));
+  expect(screen.getByText("Old correction")).toBeTruthy();
+  openingReport = { ...openingReport, savedBy: null, repaired: ["Current correction"] };
+  state.projectGeneration += 1;
+  rerender();
+  expect(screen.queryByText("Old correction")).toBeNull();
+  expect(screen.queryByText("Current correction")).toBeNull();
+  await user.click(within(screen.getByRole("complementary", { name: "Öffnungshinweise" })).getByRole("button", { name: "Details" }));
+  expect(screen.getByText("Current correction")).toBeTruthy();
+  expect(screen.getByText("Speicherversion nicht angegeben.")).toBeTruthy();
+  openingReport = null;
+  state.projectGeneration += 1;
+  rerender();
+  expect(screen.queryByRole("complementary", { name: "Öffnungshinweise" })).toBeNull();
 });
