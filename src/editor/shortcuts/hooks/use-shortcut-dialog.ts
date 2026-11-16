@@ -12,6 +12,7 @@ export function useShortcutDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
   const isPath = binding.command.startsWith("file.");
   const isName = binding.command === "layer.rename";
   const isTime = binding.command === "time.set";
@@ -22,12 +23,14 @@ export function useShortcutDialog({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setFailed(false);
     try {
       const params = shortcutParams(binding.command, value);
       if (await execute(binding.command, { ...binding.params, ...params })) onClose();
+      else setFailed(true);
     } catch (cause) {
       setError(cause instanceof Error && !(cause instanceof SyntaxError) && cause.name !== "ZodError" ? cause.message : "Eingabe ungültig. Bitte prüfen und erneut versuchen.");
     }
   }
-  return { dialog, value, setValue, error, handleSubmit, isPath, isName, isTime, simple };
+  return { dialog, value, setValue, error, failed, handleSubmit, isPath, isName, isTime, simple };
 }

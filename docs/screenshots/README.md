@@ -13,3 +13,7 @@
 ## Lottie-Exporthinweise · F09
 
 `lottie-export.png` zeigt den kompakten Hinweis in Hell; `lottie-export-details-narrow-dark.png` zeigt die Originalwarnungen mit Ebenennamen und Ausgabepfad im schmalen dunklen Layout. Die echte `LottieExportNotice`-Komponente läuft unter `tests/browser/lottie-export.html` mit synthetischen Exportdaten; für die Screenshots wird kein Export ausgeführt. Die native Integration exportiert separat temporäre JSON- und `.lottie`-Dateien und prüft tatsächliche Bytes, Originalwarnungen, leere Listen und Schreibfehler. Die React-Prüfungen decken neue/verspätete Exportaktionen, Projekt-/Checkpoint-Wechsel, Zielpfadabweichung, Fehler und Abbruch ab.
+
+## Versionsanteil · F11
+
+`version-template.png` zeigt die opt-in Namensvorlage im unveränderten bestehenden `ShortcutDialog`. `version-template-error-dark.png` zeigt die deutsche Versionsvalidierung direkt im offenen Dialog. Beide Aufnahmen kommen aus `tests/browser/version-template.html` mit synthetischer Aktion; es wird dabei kein Projekt geändert oder Render gestartet. Geprüft sind Textumbruch, Abstände, vorhandene Button-/Input-Primitives und fehlender horizontaler Überlauf. Native Integrationsprüfungen sichern separat Vorschau, Undo, Projekt-Roundtrip, drei tatsächliche PNG-Ausgabedateien sowie die Ablehnung fehlender Versionswerte.

@@ -129,6 +129,7 @@ export function Editor() {
         <ShortcutDialog
           key={request.key}
           binding={request}
+          engineError={error}
           busy={busy}
           execute={execute}
           onClose={() => setRequest(null)}

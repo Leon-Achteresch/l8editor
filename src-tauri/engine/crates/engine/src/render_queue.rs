@@ -10,7 +10,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use l8engine_project::render_queue::{OutputFormat, OutputModule, PostRenderAction, RenderQueueItem, RenderStatus, TemplateVars, expand_template};
+use l8engine_project::render_queue::{
+    OutputFormat, OutputModule, PostRenderAction, RenderQueueItem, RenderStatus, TemplateVars, expand_template, validate_project_version,
+};
 use l8engine_project::{ItemId, ItemKind, LayerSource, Project};
 use l8engine_render::{ExprHost, FootageSource};
 use serde::{Deserialize, Serialize};
@@ -336,7 +338,7 @@ impl Session {
         let vars =
             TemplateVars { comp_name: &name, project_name: &pname, width: w, height: h, frame_rate: rate.as_f64(), start_frame: f0, end_frame: f0 + n - 1 };
         // The format's extension exactly once, whatever the name or a save dialog added (#293).
-        let p = item.output.format.with_extension(&expand_template(tpl, item.output.format, &vars));
+        let p = item.output.format.with_extension(&expand_template(tpl, item.output.format, &vars).ok()?);
         let path = std::path::Path::new(&p);
         if path.is_absolute() {
             return Some(p);
@@ -420,6 +422,7 @@ impl Session {
     pub(crate) fn outputs_of(&self, it: &RenderQueueItem, formats: Option<&[OutputFormat]>) -> Result<Vec<(RenderQueueItem, String)>, RenderStatus> {
         let mut modules = vec![];
         for om in it.output_modules() {
+            validate_project_version(&om.output, &self.project_name()).map_err(|error| RenderStatus::Failed(error.into()))?;
             let mut m = it.clone();
             m.output = om.clone();
             match self.resolve_output(&m) {
@@ -472,6 +475,12 @@ impl Session {
             items.retain(|modules| modules.first().is_some_and(|(item, _)| item.id == id));
             problems.retain(|(item, _)| *item == id);
         }
+        // Keep preflight failures visible even when no item can start. Otherwise an
+        // invalid explicit version token would be reported as an empty queue.
+        let problem_reason = problems.iter().find_map(|(_, status)| match status {
+            RenderStatus::Failed(reason) => Some(reason.clone()),
+            _ => None,
+        });
         let refused = self.check_outputs(&items);
         // Two outputs of this job on one file: the render would replace its own output, so it is
         // refused before anything is written (the items refused above take no part).
@@ -499,7 +508,7 @@ impl Session {
         }
         if items.is_empty() {
             return Err(match refused.as_slice() {
-                [] => "nothing is queued: add a composition (Composition ▸ Add to Render Queue) and tick Render".into(),
+                [] => problem_reason.unwrap_or_else(|| "nothing is queued: add a composition (Composition ▸ Add to Render Queue) and tick Render".into()),
                 [only] => only.reason.clone(),
                 [first, ..] => format!("{} items would replace files the project reads; first: {}", refused.len(), first.reason),
             });

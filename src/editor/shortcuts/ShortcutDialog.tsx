@@ -1,3 +1,4 @@
+import { editorErrorMessage } from "../lib/editor-error-message";
 import { useShortcutDialog } from "./hooks/use-shortcut-dialog";
 import { Input } from "@/components/ui/input";
 
@@ -5,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
 import type { ShortcutDialogProps } from "./types/shortcut-dialog";
 
-export function ShortcutDialog({ binding, busy, execute, onClose }: ShortcutDialogProps) {
-  const { dialog, value, setValue, error, handleSubmit, isPath, isName, isTime, simple } =
+export function ShortcutDialog({ binding, busy, execute, onClose, engineError }: ShortcutDialogProps) {
+  const { dialog, value, setValue, error, failed, handleSubmit, isPath, isName, isTime, simple } =
     useShortcutDialog({ binding, execute, onClose });
 
   return (
@@ -45,7 +46,7 @@ export function ShortcutDialog({ binding, busy, execute, onClose }: ShortcutDial
             />
           )}
         </label>
-        {error && <p role="alert">{error}</p>}
+        {(error || failed) && <p role="alert">{error || (engineError ? editorErrorMessage(engineError).summary : "Befehl konnte nicht ausgeführt werden. Bitte die Eingabe prüfen.")}</p>}
         <div className="button-row">
           <Button variant="secondary" type="button" onClick={onClose}>
             Abbrechen

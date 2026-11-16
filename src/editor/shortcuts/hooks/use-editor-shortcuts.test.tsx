@@ -374,3 +374,14 @@ it("routes the annotated Lottie export command to the existing native picker ins
   expect(props.execute).toHaveBeenCalledWith("file.exportLottie", {});
   expect(props.onRequest).not.toHaveBeenCalled();
 });
+
+
+it("opens the existing parameter dialog before applying an explicit output-name template", () => {
+  const props = options();
+  props.commands.push({ id: "renderQueue.setOutput", label: "Output To", enabled: true, params: "{item?|index?, module?: n, path: file path or template}", why: null });
+  const { result } = renderHook(() => useEditorShortcuts(props));
+  const binding = { key: "renderQueue.setOutput", command: "renderQueue.setOutput", label: "Output To", scope: "Application", keys: [] };
+  result.current(binding);
+  expect(props.onRequest).toHaveBeenCalledExactlyOnceWith(binding);
+  expect(props.execute).not.toHaveBeenCalled();
+});

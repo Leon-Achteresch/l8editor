@@ -3,7 +3,7 @@
 //! channels, codec options, output path). Saved with the project, like After Effects.
 //!
 //! Output paths are templates: `[compName].[fileExtension]` (the default), with the tokens
-//! `[compName]`, `[projectName]`, `[fileExtension]`, `[width]`, `[height]`, `[frameRate]`,
+//! `[compName]`, `[projectName]`, `[projectBaseName]`, `[projectVersion]`, `[fileExtension]`, `[width]`, `[height]`, `[frameRate]`,
 //! `[startFrame]`, `[endFrame]`, `[outputModuleName]` and, for image sequences, a run of `#`
 //! (`[#####]`) that becomes the zero-padded frame number. A relative result is resolved against the
 //! project's folder (or the working directory for unsaved projects).
@@ -1459,19 +1459,68 @@ pub struct TemplateVars<'a> {
     pub end_frame: i64,
 }
 
-/// Expand template tokens (all but the `#` frame-number run).
-pub fn expand_template(template: &str, format: OutputFormat, v: &TemplateVars) -> String {
+/// Split a saved project stem's explicit version suffix. The native increment-and-save
+/// convention is `Name 3`; `_v003` is also supported. Return only ASCII digits as the
+/// version, preserving leading zeros. No engine/file-format version is involved.
+fn project_version_parts(name: &str) -> Option<(&str, &str)> {
+    let valid = |(base, version): &(&str, &str)| !base.trim().is_empty() && !version.is_empty() && version.bytes().all(|c| c.is_ascii_digit());
+    name.rsplit_once("_v").filter(valid).or_else(|| name.rsplit_once(' ').filter(valid))
+}
+
+/// An opt-in version token cannot silently become an empty filename component.
+pub fn validate_project_version(template: &str, project_name: &str) -> Result<(), &'static str> {
+    if template.contains("[projectVersion]") && project_version_parts(project_name).is_none() {
+        return Err("[projectVersion] requires a saved project name ending in ' N' or '_vN' (ASCII digits)");
+    }
+    Ok(())
+}
+
+/// Expand tokens (all but the `#` frame-number run), failing on a missing requested version.
+/// Legacy templates keep their chained substitutions. Opt-in version templates treat
+/// inserted project/comp names as literal data, not additional template instructions.
+pub fn expand_template(template: &str, format: OutputFormat, v: &TemplateVars) -> Result<String, &'static str> {
+    validate_project_version(template, v.project_name)?;
+    let (base, version) = project_version_parts(v.project_name).unwrap_or((v.project_name, ""));
     let fps = if (v.frame_rate - v.frame_rate.round()).abs() < 1e-6 { format!("{}", v.frame_rate.round() as i64) } else { format!("{:.2}", v.frame_rate) };
-    template
-        .replace("[compName]", &sanitize(v.comp_name))
-        .replace("[projectName]", &sanitize(v.project_name))
-        .replace("[fileExtension]", format.extension())
-        .replace("[width]", &v.width.to_string())
-        .replace("[height]", &v.height.to_string())
-        .replace("[frameRate]", &fps)
-        .replace("[startFrame]", &v.start_frame.to_string())
-        .replace("[endFrame]", &v.end_frame.to_string())
-        .replace("[outputModuleName]", format.label())
+    // Preserve even the historical chained substitutions of legacy templates.
+    // Only an explicit new token opts into treating inserted names as literal data.
+    if !template.contains("[projectBaseName]") && !template.contains("[projectVersion]") {
+        return Ok(template
+            .replace("[compName]", &sanitize(v.comp_name))
+            .replace("[projectName]", &sanitize(v.project_name))
+            .replace("[fileExtension]", format.extension())
+            .replace("[width]", &v.width.to_string())
+            .replace("[height]", &v.height.to_string())
+            .replace("[frameRate]", &fps)
+            .replace("[startFrame]", &v.start_frame.to_string())
+            .replace("[endFrame]", &v.end_frame.to_string())
+            .replace("[outputModuleName]", format.label()));
+    }
+    let values = [
+        ("[compName]", sanitize(v.comp_name)),
+        ("[projectName]", sanitize(v.project_name)),
+        ("[projectBaseName]", sanitize(base)),
+        ("[projectVersion]", version.to_string()),
+        ("[fileExtension]", format.extension().to_string()),
+        ("[width]", v.width.to_string()),
+        ("[height]", v.height.to_string()),
+        ("[frameRate]", fps),
+        ("[startFrame]", v.start_frame.to_string()),
+        ("[endFrame]", v.end_frame.to_string()),
+        ("[outputModuleName]", format.label().to_string()),
+    ];
+    let mut output = String::new();
+    let mut remaining = template;
+    while let Some(start) = remaining.find('[') {
+        output.push_str(&remaining[..start]);
+        remaining = &remaining[start..];
+        let Some(end) = remaining.find(']') else { break };
+        let token = &remaining[..=end];
+        output.push_str(values.iter().find(|(key, _)| *key == token).map_or(token, |(_, value)| value.as_str()));
+        remaining = &remaining[end + 1..];
+    }
+    output.push_str(remaining);
+    Ok(output)
 }
 
 /// Replace the first run of `#` (optionally in brackets, `[####]`) with the zero-padded frame
@@ -1539,11 +1588,69 @@ mod tests {
     #[test]
     fn templates_and_sequences() {
         let v = TemplateVars { comp_name: "Main/Title", project_name: "P", width: 1920, height: 1080, frame_rate: 29.97, start_frame: 0, end_frame: 9 };
-        assert_eq!(expand_template(DEFAULT_TEMPLATE, OutputFormat::H264, &v), "Main_Title.mp4");
-        assert_eq!(expand_template("[compName]_[width]x[height]@[frameRate].[fileExtension]", OutputFormat::Gif, &v), "Main_Title_1920x1080@29.97.gif");
+        assert_eq!(expand_template(DEFAULT_TEMPLATE, OutputFormat::H264, &v).unwrap(), "Main_Title.mp4");
+        assert_eq!(
+            expand_template("[compName]_[width]x[height]@[frameRate].[fileExtension]", OutputFormat::Gif, &v).unwrap(),
+            "Main_Title_1920x1080@29.97.gif"
+        );
         assert_eq!(sequence_path("out/a_[#####].png", 42), "out/a_00042.png");
         assert_eq!(sequence_path("a###.tif", 7), "a007.tif");
         assert_eq!(sequence_path("a.png", 3), "a_00003.png");
+    }
+
+    #[test]
+    fn project_version_tokens_are_explicit_and_preserve_names_and_sequence_padding() {
+        for (project, base, version) in [("Film 3", "Film", "3"), ("Film_v003", "Film", "003"), ("Film_v2 4", "Film_v2", "4")] {
+            let v = TemplateVars { comp_name: "Main/Title", project_name: project, width: 64, height: 36, frame_rate: 30.0, start_frame: 0, end_frame: 2 };
+            let template = "[projectBaseName]_[compName]_v[projectVersion]_[##].[fileExtension]";
+            let path = expand_template(template, OutputFormat::PngSequence, &v).unwrap();
+            assert_eq!(path, format!("{base}_Main_Title_v{version}_[##].png"));
+            assert_eq!(sequence_path(&path, 2), format!("{base}_Main_Title_v{version}_02.png"));
+            assert_eq!(expand_template("[projectName]_[compName].[fileExtension]", OutputFormat::H264, &v).unwrap(), format!("{project}_Main_Title.mp4"));
+            assert_eq!(template, "[projectBaseName]_[compName]_v[projectVersion]_[##].[fileExtension]");
+        }
+    }
+
+    #[test]
+    fn version_tokens_reject_missing_or_invalid_sources_without_guessing() {
+        for name in ["Untitled Project", "Film", "Film_v", "Film_vx", "Film_V01", "Film １２", "_v003", " 2"] {
+            let v = TemplateVars { comp_name: "Intro", project_name: name, width: 64, height: 36, frame_rate: 30.0, start_frame: 0, end_frame: 2 };
+            assert!(expand_template("[projectVersion].png", OutputFormat::PngSequence, &v).is_err(), "{name}");
+            assert_eq!(expand_template("[projectBaseName]", OutputFormat::PngSequence, &v).unwrap(), name);
+            assert_eq!(expand_template(DEFAULT_TEMPLATE, OutputFormat::PngSequence, &v).unwrap(), "Intro.png");
+        }
+    }
+
+    #[test]
+    fn names_inserted_into_version_templates_are_not_evaluated_as_tokens() {
+        let v = TemplateVars {
+            comp_name: "[projectVersion]",
+            project_name: "[compName]_v007",
+            width: 64,
+            height: 36,
+            frame_rate: 30.0,
+            start_frame: 0,
+            end_frame: 2,
+        };
+        assert_eq!(
+            expand_template("[projectBaseName]_[compName]_[projectVersion]_[unknown]_[##]", OutputFormat::PngSequence, &v).unwrap(),
+            "[compName]_[projectVersion]_007_[unknown]_[##]"
+        );
+    }
+
+    #[test]
+    fn legacy_templates_keep_their_original_chained_name_expansion() {
+        let v = TemplateVars {
+            comp_name: "[projectName]_[width]",
+            project_name: "Film_v003",
+            width: 64,
+            height: 36,
+            frame_rate: 30.0,
+            start_frame: 0,
+            end_frame: 2,
+        };
+        assert_eq!(expand_template(DEFAULT_TEMPLATE, OutputFormat::PngSequence, &v).unwrap(), "Film_v003_64.png");
+        assert_eq!(expand_template("[compName]_v[projectVersion]", OutputFormat::PngSequence, &v).unwrap(), "[projectName]_[width]_v003");
     }
 
     /// `sequence_frame` reads back what `sequence_path` writes, and nothing else.
@@ -1581,7 +1688,7 @@ mod tests {
         assert_eq!(numbered_template("[#]", 1), "_1[#]");
         // A numbered default is still a default: it expands to the numbered name.
         let v = TemplateVars { comp_name: "footage", project_name: "P", width: 64, height: 36, frame_rate: 30.0, start_frame: 0, end_frame: 29 };
-        assert_eq!(expand_template(&numbered_template(DEFAULT_TEMPLATE, 1), OutputFormat::H264, &v), "footage_1.mp4");
+        assert_eq!(expand_template(&numbered_template(DEFAULT_TEMPLATE, 1), OutputFormat::H264, &v).unwrap(), "footage_1.mp4");
     }
 
     #[test]

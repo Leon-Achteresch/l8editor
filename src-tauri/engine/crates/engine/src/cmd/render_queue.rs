@@ -8,7 +8,7 @@
 use l8engine_project::render_queue::{
     AlphaMode, AudioFormat, AudioOutput, Channels, ColorDepth, CurrentOrOff, DEFAULT_SEQUENCE_TEMPLATE, DEFAULT_TEMPLATE, EffectsMode, FieldRender,
     OutputFormat, OutputModule, PostRenderAction, ProResProfile, Pulldown, RESIZE_PRESETS, RenderLog, RenderQuality, RenderQueueItem, RenderSettings,
-    RenderStatus, ResizeQuality, SwitchOverride, TimeSpan, post_render_parse, without_project_extension,
+    RenderStatus, ResizeQuality, SwitchOverride, TimeSpan, post_render_parse, validate_project_version, without_project_extension,
 };
 use l8engine_project::render_templates::{RenderTemplates, TemplateKind, TemplateSlot};
 use l8engine_time::{FrameRate, Tick};
@@ -705,6 +705,7 @@ fn set_output_module(s: &mut Session, p: &Value) -> Result<Value> {
 fn set_output(s: &mut Session, p: &Value) -> Result<Value> {
     let i = item_index(s, p, "renderQueue.setOutput")?;
     let path = str_p(p, "path").or(str_p(p, "output")).ok_or_else(|| bad("renderQueue.setOutput", "pass `path` (file path or template)"))?;
+    validate_project_version(path, &s.project_name()).map_err(|error| bad("renderQueue.setOutput", error))?;
     let m = module_p(s, i, p, "renderQueue.setOutput")?;
     let mut om = module_ref(&s.project.render_queue[i], m).clone();
     apply_output(&mut om, &s.project.render_templates, None, &json!({"output": path}), "renderQueue.setOutput")?;
@@ -1138,7 +1139,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Output To...",
             [],
             None,
-            "{item?|index?, module?: n, path: file path or template like [compName].[fileExtension]}",
+            "{item?|index?, module?: n, path: file path or template; [projectName] keeps the full project stem, [projectBaseName] and [projectVersion] split a trailing N or _vN version}",
             has_items,
             set_output
         ),

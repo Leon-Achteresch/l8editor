@@ -341,3 +341,119 @@ fn measure_multi_format_export() {
         }
     }
 }
+
+#[test]
+fn project_version_templates_preview_round_trip_undo_and_render_without_rewriting_legacy_names() {
+    let directory = tempfile::tempdir().unwrap();
+    let project_path = directory.path().join("Film_v003.ecproj");
+    let mut b = Backend::headless(l8engine_host::session());
+    b.exec(
+        "comp.new",
+        json!({"name":"Intro","width":64,"height":36,"duration":0.1,"frameRate":30}),
+    )
+    .unwrap();
+    b.exec("file.save", json!({"path":project_path})).unwrap();
+    let added = b.exec("renderQueue.add", json!({"format":"png"})).unwrap();
+    let id = added["item"].clone();
+    let original = added["output"]["output"].clone();
+    let template = "[projectBaseName]_[compName]_v[projectVersion]_[##].[fileExtension]";
+    let changed = b
+        .exec("renderQueue.setOutput", json!({"item":id,"path":template}))
+        .unwrap();
+    assert_eq!(changed["output"]["output"], template);
+    assert_eq!(
+        changed["outputPath"],
+        json!(directory.path().join("Film_Intro_v003_[##].png"))
+    );
+    b.exec("edit.undo", json!({})).unwrap();
+    assert_eq!(
+        b.exec("renderQueue.list", json!({})).unwrap()["items"][0]["output"]["output"],
+        original
+    );
+    let legacy = "[projectName]_[compName].[fileExtension]";
+    let old = b
+        .exec("renderQueue.setOutput", json!({"item":id,"path":legacy}))
+        .unwrap();
+    assert_eq!(old["output"]["output"], legacy);
+    assert_eq!(
+        old["outputPath"],
+        json!(directory.path().join("Film_v003_Intro.png"))
+    );
+    b.exec("renderQueue.setOutput", json!({"item":id,"path":template}))
+        .unwrap();
+    b.exec("file.save", json!({})).unwrap();
+    b.exec("file.newProject", json!({})).unwrap();
+    b.exec("file.open", json!({"path":project_path})).unwrap();
+    let reopened = b.exec("renderQueue.list", json!({})).unwrap();
+    assert_eq!(reopened["items"][0]["output"]["output"], template);
+    assert_eq!(reopened["items"][0]["outputPath"], changed["outputPath"]);
+    b.exec("renderQueue.render", json!({"wait":true})).unwrap();
+    assert_eq!(
+        b.exec("renderQueue.list", json!({})).unwrap()["items"][0]["status"],
+        "Done"
+    );
+    for frame in 0..3 {
+        assert!(
+            directory
+                .path()
+                .join(format!("Film_Intro_v003_{frame:02}.png"))
+                .is_file()
+        );
+    }
+    b.exec(
+        "file.saveAs",
+        json!({"path":directory.path().join("Film 4.ecproj")}),
+    )
+    .unwrap();
+    let incremented = b.exec("renderQueue.list", json!({})).unwrap();
+    assert_eq!(incremented["items"][0]["output"]["output"], template);
+    assert_eq!(
+        incremented["items"][0]["outputPath"],
+        json!(directory.path().join("Film_Intro_v4_[##].png"))
+    );
+}
+
+#[test]
+fn project_version_templates_reject_missing_values_before_edit_and_render() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut b = Backend::headless(l8engine_host::session());
+    b.exec(
+        "comp.new",
+        json!({"name":"Intro","width":64,"height":36,"duration":0.1,"frameRate":30}),
+    )
+    .unwrap();
+    b.exec("renderQueue.add", json!({"format":"png"})).unwrap();
+    let template = "[projectBaseName]_[compName]_[projectVersion]_[##].png";
+    let before = b.exec("renderQueue.list", json!({})).unwrap();
+    let error = b
+        .exec("renderQueue.setOutput", json!({"index":1,"path":template}))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("[projectVersion]"));
+    assert_eq!(
+        b.exec("renderQueue.list", json!({})).unwrap()["items"],
+        before["items"]
+    );
+    for name in ["Film_vx.ecproj", "Film.ecproj"] {
+        b.exec("file.saveAs", json!({"path":directory.path().join(name)}))
+            .unwrap();
+        assert!(
+            b.exec("renderQueue.setOutput", json!({"index":1,"path":template}))
+                .is_err()
+        );
+    }
+    // A portable template can also arrive through a saved module/project; rendering
+    // must validate independently instead of writing a literal or empty version.
+    b.exec(
+        "renderQueue.setOutputModule",
+        json!({"index":1,"output":template}),
+    )
+    .unwrap();
+    let error = b
+        .exec("renderQueue.render", json!({"wait":true}))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("[projectVersion]"), "{error}");
+    assert!(!directory.path().join("Film_Intro__[##].png").exists());
+    assert!(!directory.path().join(template).exists());
+}
