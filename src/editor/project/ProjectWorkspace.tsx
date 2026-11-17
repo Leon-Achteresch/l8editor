@@ -1,3 +1,4 @@
+import { SourceColorContext } from "./color-context/SourceColorContext";
 import { CanvaImport } from "@/features/canva/CanvaImport";
 import { useProjectSearch } from "./hooks/use-project-search";
 import { Input } from "@/components/ui/input";
@@ -38,6 +39,7 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
           : !rows.length && <p className="project-list-empty">Keine Treffer.</p>}
     </div>
     {selectedItem && <div className="project-item-preview"><ProjectThumbnail item={selectedItem} /><div><strong>{selectedItem.name}</strong><span>{PROJECT_ITEM_TYPE_LABELS[selectedItem.type] ?? selectedItem.type}{selectedItem.size ? ` · ${selectedItem.size.join(" × ")}` : ""}{selectedItem.frameRate ? ` · ${Number(selectedItem.frameRate.toFixed(2))} fps` : ""}</span></div></div>}
+    {selectedItem && selectedItem.type !== "Folder" && <SourceColorContext item={selectedItem} generation={props.generation ?? 0} revision={props.revision ?? 0}/>}
     <footer className="studio-panel-bar project-workspace-footer">
       <Button size="sm" variant="ghost" disabled={busy} onClick={() => { void execute("file.import"); }}>Importieren …</Button>
       <CanvaImport execute={execute} busy={busy} />

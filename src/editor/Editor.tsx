@@ -158,7 +158,7 @@ export function Editor() {
               tab={libraryTab}
               onTabChange={setLibraryTab}
               mediaCount={snapshot?.project.items.length ?? 0}
-              media={<ProjectWorkspace project={snapshot?.project ?? null} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
+              media={<ProjectWorkspace generation={projectGeneration} revision={previewRevision} project={snapshot?.project ?? null} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
               effects={<EffectsPanel context={propertyContext} tree={snapshot?.layer?.properties ?? null} onShowProperties={() => setInspectorTab("properties")} />}
             />
           }
