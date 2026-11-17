@@ -288,3 +288,38 @@ fn actual_style_documents_survive_javascript_json_number_roundtrip_without_weake
     assert!(!wire::equivalent(&json!({"size":42.00000001}), &json!({"size":42})));
     assert!(!wire::equivalent(&json!({"id":9_007_199_254_740_992u64}), &json!({"id":9_007_199_254_740_992.0})));
 }
+
+#[test]
+fn the_ui_stress_budget_accepts_128_text_layers_and_200_matches_as_one_native_edit() {
+    let mut s = Session::default();
+    // Leave room for the fixture's 129 creation edits before counting the apply.
+    s.prefs.general.undo_levels = 256;
+    let comp = s.execute_checked("comp.new", json!({"name":"Stress","duration":2,"frameRate":25})).unwrap()["comp"].as_u64().unwrap();
+    for i in 0..128 {
+        let text = "AA ".repeat(if i < 72 { 2 } else { 1 });
+        s.execute_checked("layer.newText", json!({"text":text,"edit":false})).unwrap();
+    }
+    let before = s.project.to_json();
+    let unchanged = (s.revision, s.history.undo.len(), serde_json::to_value(&s.state).unwrap());
+    let search = find(&mut s, &[comp], "AA");
+    assert_eq!(search["total"], 200);
+    assert_eq!(search["textLayers"], 128);
+    assert_eq!(search["targets"].as_array().unwrap().len(), 128);
+    assert_eq!(selection(&search).len(), 200);
+    assert_eq!(search["unsupported"], json!([]));
+    let noop = s.execute_checked("text.replacePlan", preview_params(&search, "AA")).unwrap();
+    assert_eq!(noop["changedTargets"], 0);
+    s.execute_checked("text.replaceMatches", apply_params(&noop)).unwrap();
+    assert_eq!(s.project.to_json(), before);
+    assert_eq!((s.revision, s.history.undo.len(), serde_json::to_value(&s.state).unwrap()), unchanged);
+    let plan = s.execute_checked("text.replacePlan", preview_params(&search, "X")).unwrap();
+    assert_eq!(s.project.to_json(), before);
+    assert_eq!(s.execute_checked("text.replaceMatches", apply_params(&plan)).unwrap()["changedTargets"], 128);
+    assert_eq!(s.history.undo.len(), unchanged.1 + 1);
+    assert_eq!(find(&mut s, &[comp], "X")["total"], 200);
+    let after = s.project.to_json();
+    s.undo();
+    assert_eq!(s.project.to_json(), before);
+    s.redo();
+    assert_eq!(s.project.to_json(), after);
+}

@@ -168,3 +168,15 @@ Für Sol offen:
 - Optional ein Projektpanel-Integrationstest gegen echten Session-State statt Mock.
 - Sehr große Treffermengen (200) rendern ohne Virtualisierung; bei Bedarf messen.
 - N02-/N01-/N06-/F06-/N18-Handoffs und frühere native/Plattformgrenzen bleiben offen.
+
+## Sol-Integrationsstand
+
+Der oben historisch offene Fehlerfokus sowie der lokale Mengen- und native
+Tauri-/IPC-Integrationsschnitt sind jetzt geliefert. Suchfehler/Retry fokussieren
+den aktuellen Bereich, bewusste Eingaben und neue Kontexte werden nicht gestört.
+220 gezielte Frontendtests, Typecheck/Build sowie native N20-Verträge separat
+geprüft. Isoliertes echtes WebView/ProjectWorkspace → Auswahl → Suche → Plan →
+Zustimmung → Apply → gemeinsames Undo/Redo und Escape bedient; weitergehender
+normaler App-/Sync-/Plattform-/Renderumfang bleibt offen.
+
+[Methoden, Messwerte, native Isolation und Grenzen](text-replacement-integration.md).

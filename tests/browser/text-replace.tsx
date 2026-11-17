@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Profiler,useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { mockIPC } from "@tauri-apps/api/mocks";
@@ -9,11 +9,24 @@ import { MotionProvider } from "../../src/providers/motion-provider";
 import { SharedTooltipProvider } from "../../src/components/interaction/SharedTooltipProvider";
 import { textMatchSchema,textReplacePlanSchema,textSearchSchema } from "../../src/editor/project/text-replace/lib/text-replace";
 import documents from "../../src/editor/project/text-replace/test/documents.json";
+import type { TextReplaceRenderMetric } from "./types/text-replace-fixtures";
 import type { TextReplacePlan } from "../../src/editor/project/text-replace/types/text-replace";
 import "../../src/App.css";
 import "../../src/editor/workspace.css";
 
 let revision=14;
+let failNextSearch=false;
+// Explicit local stress fixture: 128 real component targets and exactly 200 hits.
+if(new URLSearchParams(location.search).has("large")) {
+  const template=documents.layers[0];const style=template?.before.runs[0]?.style;if(!template || !style)throw new Error("Missing test document/style");
+  documents.comps=[{id:20,name:"128 synthetische Textebenen"}];documents.skipped=[];
+  documents.layers=Array.from({length:128},(_,i)=>{
+    const layer=structuredClone(template);const text="Sale ".repeat(i<72?2:1);
+    return {...layer,comp:20,layer:100+i,prop:1000+i,layerName:`Testtext ${i+1}`,before:{...layer.before,text,runs:[{len:Array.from(text).length,style}],paras:[]}};
+  });
+}
+const renderMetrics:TextReplaceRenderMetric[]=[];
+window.n20RenderMetrics=renderMetrics;
 const LIMIT={comps:32,layers:2000,textLayers:128,documentBytes:64000,totalBytes:256000,matches:200,inputChars:256};
 function findHits(layer:(typeof documents.layers)[number],needle:string) {
   const chars=Array.from(layer.before.text);const pattern=Array.from(needle);const hits=[];
@@ -50,7 +63,7 @@ Object.defineProperty(globalThis,"isTauri",{value:true,configurable:true});
 mockIPC((command,args)=>{
   if(command!=="l8engine_call")throw new Error("Nur synthetische IPC.");
   const call=z.object({command:z.string(),params:z.unknown()}).parse(args);
-  if(call.command==="text.searchContent") {const r=z.object({comps:z.array(z.number()),needle:z.string()}).strict().parse(call.params);return search(r.comps,r.needle);}
+  if(call.command==="text.searchContent") {if(failNextSearch){failNextSearch=false;throw new Error("Synthetischer Suchfehler · erneut suchen");}const r=z.object({comps:z.array(z.number()),needle:z.string()}).strict().parse(call.params);return search(r.comps,r.needle);}
   if(call.command==="text.replacePlan")return preview(call.params);
   if(call.command==="l8.thumbnail")return null;
   throw new Error("Für diese Prüfung nicht verfügbare synthetische Nebenabfrage.");
@@ -61,6 +74,7 @@ function TextReplaceFixture() {
   const project={path:null,dirty:false,time:0,selectedLayers:[],items:documents.comps.map(c=>({...c,type:"Composition"}))};
   return <main className="editor studio-editor" style={{padding:16,minWidth:0}}>
     <h1>l8editor · Explizite Textersetzung</h1><p>Synthetischer Projekt-/IPC-Pfad · z. B. Sale · kein nativer GUI-/Pixelproof</p>
+    <Button size="sm" variant="ghost" onClick={()=>{failNextSearch=true;}}>Nächste Suche scheitert synthetisch</Button>
     <Button size="sm" variant="ghost" onClick={()=>{revision++;setDisplayRevision(revision);setGeneration(g=>g+1);setResult("Keine Änderung");setTexts([]);}}>Projekt wechseln</Button>
     <output>{result}</output>{texts.map(change=><pre key={`${change.comp}:${change.layer}`}>{change.after.text}</pre>)}
     <div style={{width:360,maxWidth:"100%",height:450,marginTop:16}}><ProjectWorkspace project={project} generation={generation} revision={displayRevision} active busy={false} execute={async(command,params)=>{
@@ -75,4 +89,4 @@ function TextReplaceFixture() {
   </main>;
 }
 const root=document.getElementById("root");if(!root)throw new Error("Fehlendes Testwurzelelement");
-createRoot(root).render(<MotionProvider><QueryClientProvider client={new QueryClient()}><SharedTooltipProvider><TextReplaceFixture /></SharedTooltipProvider></QueryClientProvider></MotionProvider>);
+createRoot(root).render(<MotionProvider><QueryClientProvider client={new QueryClient()}><SharedTooltipProvider><Profiler id="n20-fixture" onRender={(_id,phase,actualDuration,baseDuration,_startTime,commitTime)=>renderMetrics.push({phase,actualDuration,baseDuration,commitTime})}><TextReplaceFixture /></Profiler></SharedTooltipProvider></QueryClientProvider></MotionProvider>);

@@ -8,6 +8,8 @@ import "./text-replace.css";
 export function TextReplaceLauncher(props: TextReplaceProps) {
   const scope=JSON.stringify([props.generation,props.revision,props.comps]);
   const [opened,setOpened]=useState<string|null>(null); const [applyingScope,setApplyingScope]=useState<string|null>(null);
+  const [currentScope,setCurrentScope]=useState(scope);
+  if(currentScope!==scope){setCurrentScope(scope);setOpened(null);setApplyingScope(null);}
   const applying=applyingScope===scope;
   return <>
     <Button className="text-replace-launcher" size="sm" variant="outline" disabled={props.busy || !props.comps.length} onClick={()=>setOpened(scope)}>Text finden …</Button>

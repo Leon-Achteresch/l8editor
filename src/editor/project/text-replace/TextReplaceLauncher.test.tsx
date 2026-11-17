@@ -130,3 +130,58 @@ it("shows blocked style-boundary hits and skipped layers honestly; deletion is e
  expect(within(plan).getByText("löschen")).toBeTruthy();expect(within(plan).getByText(/1 von 4 Treffern, 1 Textebene ändert sich, 1 Textebene ausgelassen/)).toBeTruthy();
  expect(execute).not.toHaveBeenCalled();
 });
+
+it("focuses the current search failure and retries into the results without applying",async()=>{
+ render(view());const user=userEvent.setup();
+ await user.click(screen.getByRole("button",{name:"Text finden …"}));
+ await user.click(screen.getByRole("checkbox",{name:"First"}));await user.click(screen.getByRole("checkbox",{name:"Second"}));
+ await user.type(screen.getByRole("textbox",{name:"Suchtext"}),"AA");vi.mocked(engineCall).mockRejectedValueOnce("Synthetischer Suchfehler");
+ await user.click(screen.getByRole("button",{name:"Text suchen"}));const alert=await screen.findByRole("alert");
+ expect(document.activeElement).toBe(alert);expect(alert.textContent).toContain("Suchfehler");
+ await user.click(screen.getByRole("button",{name:"Text suchen"}));await screen.findByText(/^4 Treffer$/);
+ expect(document.activeElement).toBe(screen.getByRole("region",{name:"Suchtreffer"}));expect(execute).not.toHaveBeenCalled();
+});
+
+it("does not steal focus for a delayed failure or focus an old project's response",async()=>{
+ const {rerender}=render(view());const user=userEvent.setup();
+ await user.click(screen.getByRole("button",{name:"Text finden …"}));
+ for(const name of ["First","Second"])await user.click(screen.getByRole("checkbox",{name}));
+ await user.type(screen.getByRole("textbox",{name:"Suchtext"}),"AA");
+ let reject:(cause:unknown)=>void=()=>{};vi.mocked(engineCall).mockImplementationOnce(()=>new Promise((_,r)=>{reject=r;}));
+ await user.click(screen.getByRole("button",{name:"Text suchen"}));
+ const close=screen.getByRole("button",{name:"Schließen"});close.focus();
+ await act(async()=>reject("Verzögerter Suchfehler"));await screen.findByRole("alert");expect(document.activeElement).toBe(close);
+ vi.mocked(engineCall).mockImplementationOnce(()=>new Promise((_,r)=>{reject=r;}));await user.click(screen.getByRole("button",{name:"Text suchen"}));
+ rerender(view({generation:2}));await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
+ await user.click(screen.getByRole("button",{name:"Text finden …"}));const input=screen.getByRole("textbox",{name:"Suchtext"});await user.click(input);
+ await act(async()=>reject("Alter Projektfehler"));expect(document.activeElement).toBe(input);expect(screen.queryByRole("alert")).toBeNull();expect(execute).not.toHaveBeenCalled();
+});
+
+it("requires explicit deletion again after changing back to the unset replacement mode",async()=>{
+ render(view());const user=await preview();await user.click(screen.getByRole("checkbox",{name:/gemeinsam übernehmen/}));
+ const deleting=screen.getByRole("checkbox",{name:"Leerer Ersatz · löschen"});await user.click(deleting);await user.click(deleting);
+ expect(screen.getByRole("textbox",{name:"Ersetzen durch"})).toHaveProperty("value","");expect(screen.getByRole("button",{name:"Ersetzung prüfen"})).toHaveProperty("disabled",true);
+ await user.click(deleting);await user.click(screen.getByRole("button",{name:"Ersetzung prüfen"}));await screen.findByRole("region",{name:"Ersetzungsvorschau"});
+ expect(screen.getByRole("checkbox",{name:/gemeinsam übernehmen/}).getAttribute("aria-checked")).toBe("false");
+ await user.click(screen.getByRole("checkbox",{name:/gemeinsam übernehmen/}));await user.dblClick(screen.getByRole("button",{name:"Ersetzungen anwenden"}));
+ expect(execute).toHaveBeenCalledTimes(1);expect(execute.mock.calls[0]?.[1]).toMatchObject({replacement:"",confirmReplace:true,expectedPlan:{replacement:""}});
+});
+
+it("does not reopen a discarded plan when the previous composition inventory returns",async()=>{
+ const {rerender}=render(view());await preview();rerender(view({comps:fixture.comps.slice(0,1)}));await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
+ rerender(view());expect(screen.queryByRole("dialog")).toBeNull();expect(execute).not.toHaveBeenCalled();
+});
+
+it("focuses a failed search when Radix falls back to the dialog after disabling its initiator",async()=>{
+ render(view());const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"Text finden …"}));
+ for(const name of ["First","Second"])await user.click(screen.getByRole("checkbox",{name}));
+ await user.type(screen.getByRole("textbox",{name:"Suchtext"}),"AA");let reject:(cause:unknown)=>void=()=>{};
+ vi.mocked(engineCall).mockImplementationOnce(()=>new Promise((_,r)=>{reject=r;}));await user.click(screen.getByRole("button",{name:"Text suchen"}));
+ screen.getByRole("dialog").focus();await act(async()=>reject("Suchfehler"));expect(document.activeElement).toBe(await screen.findByRole("alert"));
+});
+
+it("keeps the replacement field focused when typing invalidates an existing plan",async()=>{
+ render(view());const user=await preview();const field=screen.getByRole("textbox",{name:"Ersetzen durch"});
+ await user.type(field,"!");expect(document.activeElement).toBe(field);expect(field).toHaveProperty("value","$1🌿!");
+ expect(screen.queryByRole("region",{name:"Ersetzungsvorschau"})).toBeNull();expect(execute).not.toHaveBeenCalled();
+});
