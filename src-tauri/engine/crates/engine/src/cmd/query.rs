@@ -90,6 +90,7 @@ fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project) -> Val
         "audioOnly": l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.kind == l8engine_project::FootageKind::Audio)),
         "hasAudio": matches!(&l.source, LayerSource::Comp { .. }) || l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.has_audio || f.kind == l8engine_project::FootageKind::Audio)),
         "in": l.in_point.seconds(), "out": l.out_point.seconds(), "start": l.start_time.seconds(), "stretch": l.stretch,
+        "audioFades": (!l.audio_fades.is_empty()).then_some(l.audio_fades),
         "blendMode": l.blend_mode.label(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.label()})),
         "switches": serde_json::to_value(&l.switches).unwrap_or_default(),

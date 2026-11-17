@@ -1,3 +1,4 @@
+import type { AudioFadeContext } from "../audio-fades/types/audio-fades";
 import type { TimelineCutTool } from "./cut-tool";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand } from "../../inspector/types/properties";
@@ -26,5 +27,6 @@ export interface TimelineClipSettingsProps {
   duration: number;
   frameRate: number;
   busy: boolean;
+  audioFade?: AudioFadeContext;
   onChange: (track: string, start: number, end: number) => Promise<boolean>;
 }

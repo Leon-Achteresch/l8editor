@@ -222,6 +222,7 @@ impl Layer {
             auto_orient,
             environment,
             environment_background,
+            audio_fades: _, // Applied by the audio mixer.
             props,
         } = self;
         *id == o.id
@@ -321,6 +322,9 @@ pub struct Layer {
     /// image is drawn as the 3D scene's backdrop, seen through the camera, instead of as a card.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub environment_background: bool,
+    /// Independent of Audio Levels and attached to the current clip edges.
+    #[serde(default, skip_serializing_if = "crate::AudioFades::is_empty")]
+    pub audio_fades: crate::AudioFades,
     /// The property tree (Masks, Effects, Transform, Text, Contents, Camera/Light options…).
     pub props: PropGroup,
 }

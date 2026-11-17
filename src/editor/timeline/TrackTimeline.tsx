@@ -39,6 +39,7 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
     </div></div>
     <footer className="studio-panel-bar layer-timeline-footer">
       {selected ? <TimelineClipSettings key={`${comp?.id}:${selected.id}`} clip={selected} tracks={tracks} duration={duration} frameRate={frameRate} busy={busy}
+        audioFade={comp && selectedLayers.length === 1 && selected.audioOnly && selected.hasAudio !== false ? { comp: comp.id, execute } : undefined}
         onChange={(target, start, end) => updateClip(selected.id, target, start, end)} />
         : <span className="studio-meta">{comp?.layers.length ?? 0} Ebenen</span>}
       <span className="studio-panel-bar-spacer" />

@@ -35,3 +35,15 @@
 .timeline-clip-settings > span[role] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .timeline-clip-settings > span[role=alert] { color: var(--l8-danger); }
 .layer-timeline-footer:has(.timeline-clip-settings > span[role]) > .studio-panel-bar-spacer ~ button { display: none; }
+
+@media (max-width: 650px) {
+  .layer-timeline-footer:has([data-audio-fade]) {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .layer-timeline-footer:has([data-audio-fade]) > * { flex-shrink: 0; }
+  .timeline-clip-settings:has([data-audio-fade]) { gap: 4px; }
+  .editor .timeline-clip-settings:has([data-audio-fade]) label { gap: 4px; }
+  .editor .timeline-clip-settings:has([data-audio-fade]) input { width: 48px; }
+  .timeline-clip-settings:has([data-audio-fade]) [data-slot=select-trigger] { width: 86px; }
+}

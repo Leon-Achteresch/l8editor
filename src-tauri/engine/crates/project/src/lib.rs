@@ -29,6 +29,7 @@ use serde::{Deserialize, Serialize};
 pub use l8engine_keyframe as keyframe;
 pub use l8engine_keyframe::{Keyframe, Value};
 
+mod audio_fades;
 mod comp;
 mod footage;
 mod item;
@@ -36,6 +37,7 @@ mod layer;
 mod layers;
 mod settings;
 
+pub use audio_fades::{AudioFades, MAX_AUDIO_FADE_MS, supports_audio_fades};
 pub use comp::{Comp, Guide, Renderer, Resolution};
 pub use footage::{AlphaMode, CineonSettings, CineonUnits, FieldOrder, Footage, FootageKind, Proxy, Solid, SourceLayer, VIDEO_EXTENSIONS, cineon_log_to_lin};
 pub use item::{Item, ItemId, ItemKind, LayerId};

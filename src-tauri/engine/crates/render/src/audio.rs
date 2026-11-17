@@ -280,6 +280,14 @@ struct AudioSources<'a> {
     rate: u32,
 }
 
+/// The clip envelope multiplies the evaluated stereo levels after layer effects.
+fn clip_fade_gain(l: &Layer, [fade_in, fade_out]: [Tick; 2], t: Tick) -> f32 {
+    let ramp = |distance: Tick, duration: Tick| {
+        if duration == Tick::ZERO { 1.0 } else { (distance.0 as f64 / duration.0 as f64).clamp(0.0, 1.0) as f32 }
+    };
+    ramp(t - l.in_point, fade_in) * ramp(l.out_point - t, fade_out)
+}
+
 fn mix_into(sources: &AudioSources<'_>, comp_id: ItemId, start: Tick, out: &mut [f32], depth: usize) {
     let AudioSources { project, footage, expr, rate } = *sources;
     let Some(comp) = project.comp(comp_id) else { return };
@@ -300,7 +308,15 @@ fn mix_into(sources: &AudioSources<'_>, comp_id: ItemId, start: Tick, out: &mut 
         if a >= b {
             continue;
         }
-        let gains = env.level_gains(l, s0 + a as i64, b - a);
+        let mut gains = env.level_gains(l, s0 + a as i64, b - a);
+        if !l.audio_fades.is_empty() && l8engine_project::supports_audio_fades(project, l) {
+            let durations = l.audio_fades.effective(l.out_point - l.in_point);
+            for (i, [left, right]) in gains.iter_mut().enumerate() {
+                let gain = clip_fade_gain(l, durations, sample_tick(s0 + (a + i) as i64, rate));
+                *left *= gain;
+                *right *= gain;
+            }
+        }
         if gains.iter().all(|g| *g == [0.0, 0.0]) {
             continue;
         }
