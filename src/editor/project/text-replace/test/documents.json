@@ -1,0 +1,231 @@
+{
+ "comps": [
+  {
+   "id": 20,
+   "name": "Opener · Sommerkampagne 2026 · Hochformat 9:16 · finale Freigabefassung für Social Media"
+  },
+  {
+   "id": 21,
+   "name": "Title Card"
+  },
+  {
+   "id": 22,
+   "name": "Title Card"
+  },
+  {
+   "id": 23,
+   "name": "Lower Third"
+  },
+  {
+   "id": 24,
+   "name": "Endcard"
+  },
+  {
+   "id": 30,
+   "name": "Szene 01 · Produktdetail"
+  },
+  {
+   "id": 31,
+   "name": "Szene 02 · Produktdetail"
+  },
+  {
+   "id": 32,
+   "name": "Szene 03 · Produktdetail"
+  },
+  {
+   "id": 33,
+   "name": "Szene 04 · Produktdetail"
+  },
+  {
+   "id": 34,
+   "name": "Szene 05 · Produktdetail"
+  },
+  {
+   "id": 35,
+   "name": "Szene 06 · Produktdetail"
+  },
+  {
+   "id": 36,
+   "name": "Szene 07 · Produktdetail"
+  },
+  {
+   "id": 37,
+   "name": "Szene 08 · Produktdetail"
+  },
+  {
+   "id": 38,
+   "name": "Szene 09 · Produktdetail"
+  }
+ ],
+ "layers": [
+  {
+   "comp": 20,
+   "layer": 201,
+   "prop": 2011,
+   "layerName": "Headline – Hauptzeile mit sehr langem Ebenennamen für die Kampagnenfreigabe",
+   "before": {
+    "text": "Summer Sale\rSale endet Sonntag",
+    "font": "Inter",
+    "style": "Bold",
+    "size": 72,
+    "tracking": 0,
+    "runs": [
+     {
+      "len": 12,
+      "style": {
+       "font": "Inter",
+       "style": "Bold"
+      }
+     },
+     {
+      "len": 18,
+      "style": {
+       "font": "Inter",
+       "style": "Regular"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "comp": 20,
+   "layer": 202,
+   "prop": 2021,
+   "layerName": "Badge",
+   "before": {
+    "text": "MegaSale jetzt",
+    "font": "Inter",
+    "style": "Black",
+    "size": 48,
+    "tracking": 0,
+    "runs": [
+     {
+      "len": 6,
+      "style": {
+       "font": "Inter",
+       "style": "Black"
+      }
+     },
+     {
+      "len": 8,
+      "style": {
+       "font": "Inter",
+       "style": "Light"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "comp": 21,
+   "layer": 211,
+   "prop": 2111,
+   "layerName": "Title",
+   "before": {
+    "text": "Sale",
+    "font": "Inter",
+    "style": "Bold",
+    "size": 72,
+    "tracking": 0,
+    "runs": [
+     {
+      "len": 4,
+      "style": {
+       "font": "Inter",
+       "style": "Bold"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "comp": 22,
+   "layer": 221,
+   "prop": 2211,
+   "layerName": "Title",
+   "before": {
+    "text": "Sale – nur heute. Sale!",
+    "font": "Inter",
+    "style": "Bold",
+    "size": 72,
+    "tracking": 0,
+    "runs": [
+     {
+      "len": 23,
+      "style": {
+       "font": "Inter",
+       "style": "Bold"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "comp": 23,
+   "layer": 231,
+   "prop": 2311,
+   "layerName": "Name",
+   "before": {
+    "text": "Der große Sale beginnt am Freitag um neun Uhr in allen Filialen und online, solange der Vorrat reicht.",
+    "font": "Inter",
+    "style": "Regular",
+    "size": 36,
+    "tracking": 0,
+    "runs": [
+     {
+      "len": 102,
+      "style": {
+       "font": "Inter",
+       "style": "Regular"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "comp": 24,
+   "layer": 241,
+   "prop": 2411,
+   "layerName": "CTA",
+   "before": {
+    "text": "Jetzt sichern 🛍️",
+    "font": "Inter",
+    "style": "Medium",
+    "size": 40,
+    "tracking": 0,
+    "runs": [
+     {
+      "len": 16,
+      "style": {
+       "font": "Inter",
+       "style": "Medium"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "skipped": [
+  {
+   "comp": 20,
+   "compName": "Opener · Sommerkampagne 2026 · Hochformat 9:16 · finale Freigabefassung für Social Media",
+   "layer": 205,
+   "layerName": "Countdown",
+   "reason": "Animierter Source Text; alle Textkeys ausgelassen"
+  },
+  {
+   "comp": 21,
+   "compName": "Title Card",
+   "layer": 214,
+   "layerName": "Gesperrt",
+   "reason": "Ebene gesperrt"
+  },
+  {
+   "comp": 23,
+   "compName": "Lower Third",
+   "layer": 234,
+   "layerName": "Glitch-Titel",
+   "reason": "Textanimatoren; Zeichenindizes nicht verändert"
+  }
+ ]
+}

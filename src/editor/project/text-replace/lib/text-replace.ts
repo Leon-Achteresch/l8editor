@@ -4,12 +4,14 @@ import { errorMessage } from "@/lib/error-message";
 import { textDocumentSchema } from "../../../inspector/lib/text-document";
 import type { TextMatch, TextSearch } from "../types/text-replace";
 
+export const MAX_TEXT_REPLACE_COMPS = 32;
+export const MAX_TEXT_REPLACE_CHARS = 256;
 const id = z.number().int().nonnegative().safe();
 const target = z.object({ comp: id, layer: id, prop: id }).strict();
 const style = z.object({ font: z.string(), style: z.string() }).passthrough();
 export const textMatchSchema = target.extend({ start: id, end: id });
 export const textSearchSchema = z.object({
-  revision: id, comps: z.array(z.object({ id, name: z.string() }).strict()).min(1).max(32), needle: z.string().min(1),
+  revision: id, comps: z.array(z.object({ id, name: z.string() }).strict()).min(1).max(MAX_TEXT_REPLACE_COMPS), needle: z.string().min(1),
   scannedLayers: id.max(2000), textLayers: id.max(128), total: id.max(200),
   targets: z.array(target.extend({ compName: z.string(), layerName: z.string(), before: textDocumentSchema,
     hits: z.array(z.object({ start: id, end: id, supported: z.boolean(), style: style.nullable(), reason: z.string().nullable() }).strict()).min(1).max(200),
@@ -49,7 +51,7 @@ export const textReplacePlanSchema = z.object({
   }
 });
 export function matchKey(match: TextMatch) { return JSON.stringify([match.comp,match.layer,match.prop,match.start,match.end]); }
-export function validLiteral(text: string, nonempty: boolean) { return (!nonempty || text.length>0) && Array.from(text).length<=256 && !/[\r\n\0]/u.test(text); }
+export function validLiteral(text: string, nonempty: boolean) { return (!nonempty || text.length>0) && Array.from(text).length<=MAX_TEXT_REPLACE_CHARS && !/[\r\n\0]/u.test(text); }
 export async function searchText(comps: number[], needle: string) {
   try {
     const checked=textSearchSchema.safeParse(await engineCall("text.searchContent",{comps,needle}));

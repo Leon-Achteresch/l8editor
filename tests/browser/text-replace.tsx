@@ -8,17 +8,32 @@ import { Button } from "../../src/components/ui/button";
 import { MotionProvider } from "../../src/providers/motion-provider";
 import { SharedTooltipProvider } from "../../src/components/interaction/SharedTooltipProvider";
 import { textMatchSchema,textReplacePlanSchema,textSearchSchema } from "../../src/editor/project/text-replace/lib/text-replace";
-import fixture from "../../src/editor/project/text-replace/test/search.json";
+import documents from "../../src/editor/project/text-replace/test/documents.json";
 import type { TextReplacePlan } from "../../src/editor/project/text-replace/types/text-replace";
 import "../../src/App.css";
 import "../../src/editor/workspace.css";
 
 let revision=14;
+const LIMIT={comps:32,layers:2000,textLayers:128,documentBytes:64000,totalBytes:256000,matches:200,inputChars:256};
+function findHits(layer:(typeof documents.layers)[number],needle:string) {
+  const chars=Array.from(layer.before.text);const pattern=Array.from(needle);const hits=[];
+  const runs=layer.before.runs.reduce<{start:number;end:number;style:{font:string;style:string}}[]>((all,run)=>[...all,{start:all.at(-1)?.end ?? 0,end:(all.at(-1)?.end ?? 0)+run.len,style:run.style}],[]);
+  for(let i=0;i+pattern.length<=chars.length;) {
+    if(chars.slice(i,i+pattern.length).join("")!==needle){i++;continue;}
+    const run=runs.find(r=>r.start<=i && i+pattern.length<=r.end);
+    hits.push(run?{start:i,end:i+pattern.length,supported:true,style:{...run.style,size:layer.before.size},reason:null}:{start:i,end:i+pattern.length,supported:false,style:null,reason:"Treffer überschreitet Zeichenstilgrenze"});
+    i+=pattern.length;
+  }
+  return hits;
+}
 function search(comps:number[],needle:string) {
-  if(needle!=="AA")throw new Error("Diese synthetische Fixture verwendet wörtlich AA.");
-  if(!comps.length || new Set(comps).size!==comps.length || comps.some(id=>!fixture.comps.some(c=>c.id===id)))throw new Error("Synthetisches Ziel fehlt.");
-  const targets=comps.flatMap(id=>fixture.targets.filter(t=>t.comp===id));
-  return textSearchSchema.parse({...fixture,revision,comps:comps.flatMap(id=>fixture.comps.filter(c=>c.id===id)),targets,total:targets.length*2,scannedLayers:targets.length,textLayers:targets.length});
+  if(!needle)throw new Error("Suchtext fehlt.");
+  if(!comps.length || new Set(comps).size!==comps.length || comps.some(id=>!documents.comps.some(c=>c.id===id)))throw new Error("Synthetisches Ziel fehlt.");
+  const layers=comps.flatMap(id=>documents.layers.filter(l=>l.comp===id));const skipped=comps.flatMap(id=>documents.skipped.filter(l=>l.comp===id));
+  const compList=comps.flatMap(id=>documents.comps.filter(c=>c.id===id));
+  const targets=layers.map(l=>({comp:l.comp,compName:compList.find(c=>c.id===l.comp)?.name ?? "",layer:l.layer,layerName:l.layerName,prop:l.prop,before:l.before,hits:findHits(l,needle)})).filter(t=>t.hits.length);
+  return textSearchSchema.parse({revision,comps:compList,needle,scannedLayers:layers.length+skipped.length+comps.length,textLayers:layers.length+skipped.length,
+    total:targets.reduce((n,t)=>n+t.hits.length,0),targets,unsupported:skipped,limits:LIMIT});
 }
 const previewRequest=z.object({comps:z.array(z.number()),needle:z.string(),selected:z.array(textMatchSchema),replacement:z.string(),expectedSearch:textSearchSchema}).strict();
 function preview(params:unknown) {
@@ -43,16 +58,17 @@ mockIPC((command,args)=>{
 function TextReplaceFixture() {
   const [generation,setGeneration]=useState(1);const [displayRevision,setDisplayRevision]=useState(revision);const [result,setResult]=useState("Keine Änderung");
   const [texts,setTexts]=useState<TextReplacePlan["changes"]>([]);
-  const project={path:null,dirty:false,time:0,selectedLayers:[],items:fixture.comps.map(c=>({...c,type:"Composition"}))};
+  const project={path:null,dirty:false,time:0,selectedLayers:[],items:documents.comps.map(c=>({...c,type:"Composition"}))};
   return <main className="editor studio-editor" style={{padding:16,minWidth:0}}>
-    <h1>l8editor · Explizite Textersetzung</h1><p>Synthetischer Projekt-/IPC-Pfad · Suche: AA · kein nativer GUI-/Pixelproof</p>
+    <h1>l8editor · Explizite Textersetzung</h1><p>Synthetischer Projekt-/IPC-Pfad · z. B. Sale · kein nativer GUI-/Pixelproof</p>
     <Button size="sm" variant="ghost" onClick={()=>{revision++;setDisplayRevision(revision);setGeneration(g=>g+1);setResult("Keine Änderung");setTexts([]);}}>Projekt wechseln</Button>
-    <output>{result}</output>{texts.map(change=><pre key={change.comp}>{change.after.text}</pre>)}
+    <output>{result}</output>{texts.map(change=><pre key={`${change.comp}:${change.layer}`}>{change.after.text}</pre>)}
     <div style={{width:360,maxWidth:"100%",height:450,marginTop:16}}><ProjectWorkspace project={project} generation={generation} revision={displayRevision} active busy={false} execute={async(command,params)=>{
       if(command!=="text.replaceMatches")throw new Error("Nur synthetische Textersetzung erlaubt.");
       const r=z.object({comps:z.array(z.number()),needle:z.string(),selected:z.array(textMatchSchema),replacement:z.string(),expectedPlan:textReplacePlanSchema,confirmReplace:z.literal(true)}).strict().parse(params);
       const checked=preview({comps:r.comps,needle:r.needle,selected:r.selected,replacement:r.replacement,expectedSearch:r.expectedPlan.search});
       if(JSON.stringify(checked)!==JSON.stringify(r.expectedPlan))throw new Error("Ersetzungsplan veraltet.");
+      for(const change of checked.changes){const layer=documents.layers.find(l=>l.comp===change.comp && l.layer===change.layer);if(layer)layer.before={...layer.before,text:change.after.text};}
       setTexts(checked.changes);setResult(`${checked.changedTargets} Ziele · ${checked.selected.length} bestätigte Treffer gemeinsam ersetzt`);
       revision++;setDisplayRevision(revision);return true;
     }} /></div>

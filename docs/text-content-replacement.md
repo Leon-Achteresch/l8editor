@@ -15,14 +15,41 @@ Ausgelassene Ebenen werden mit Identität und Grund aufgeführt; deren Inhalte/
 Textkeys werden nicht durchsucht, Trefferzahlen für diese Ebenen sind unbekannt.
 Ein Treffer über mehrere Zeichenstile bleibt sichtbar, aber nicht wählbar.
 
-Treffer einzeln wählen und einen Ersatz ausdrücklich eingeben. Leere Ersetzung
-erfordert Bearbeitung des Ersatzfelds oder **Leerer Ersatz · löschen**. **Ersetzung
-prüfen** liest vor jeder Mutation den vollständigen Vorher-/Nachher-Plan. Der Plan
-zeigt gewählte Bereiche, Anteil aller gefundenen Treffer und betroffene Ebenen.
-Der Lesebereich ist per Tab erreichbar und mit Home/End scrollbar. **Trefferwahl
-ändern**, Text-, Ersatz- oder Kompositionswechsel entziehen Plan und Zustimmung.
-Erst separate Zustimmung und **Ersetzungen anwenden** ändern gemeinsam alle Ziele.
-Schließen/Escape vor Anwendung mutiert nichts; während Apply ist Schließen gesperrt.
+Treffer einzeln wählen und einen Ersatz ausdrücklich eingeben. Ein leeres
+Ersatzfeld heißt „noch kein Ersatz“ und sperrt die Prüfung; auch ein geleertes
+Feld ist kein Löschauftrag. Löschen nur über **Leerer Ersatz · löschen**; dann
+ist das Feld gesperrt und der Dialog sagt „Gewählte Treffer werden gelöscht“.
+**Ersetzung prüfen** liest vor jeder Mutation den vollständigen Vorher-/Nachher-Plan.
+**Trefferwahl ändern**, Text-, Ersatz- oder Kompositionswechsel entziehen Plan und
+Zustimmung. Erst separate Zustimmung und **Ersetzungen anwenden** ändern gemeinsam
+alle Ziele. Schließen/Escape vor Anwendung mutiert nichts; während Apply ist
+Schließen gesperrt.
+
+## Dialogaufbau · Opus-UI 17.11.2026
+
+Ein Dialog, zwei Bereiche, eine Fußleiste. Keine zweite Oberfläche, Suche oder Engine.
+
+- Links Einrichtung: Compliste ohne Vorauswahl mit vollständig umbrechenden
+  Namen und `#ID` (doppelte Namen bleiben unterscheidbar), Zähler `n/32`.
+  Suchtext mit Enter oder **Text suchen**, Ersatzfeld mit Statuszeile
+  (nicht gesetzt / löschen / `n/256 Zeichen, wörtlich` / Grenzfehler).
+  „Umfang und Grenzen“ als aufklappbarer Hinweis.
+- Rechts ein fokussierbarer Ergebnisbereich (Tab, Home/End, Pfeile scrollen):
+  leer → Treffer → Plan. Treffer nach Komposition und Ebene gruppiert, jeweils mit
+  `#ID`, Kontextausschnitt (±28 Zeichen, `…` bei Kürzung, `↵` für Umbrüche),
+  markiertem Treffer, Zeichenbereich und Zeichenstil. Stilgrenztreffer bleiben
+  sichtbar, sind nicht wählbar und nennen den Grund. Ausgelassene Ebenen stehen
+  aufklappbar mit Identität und Grund; deren Trefferzahl ist unbekannt.
+- Plan: Kopf `Suchtext → Ersatz` bzw. `→ löschen`, Umfang „x von y Treffern,
+  n Textebenen ändern sich, m Textebenen ausgelassen“. Je Ebene gewählte Bereiche
+  mit Stil und Vorher/Nachher nebeneinander (schmal untereinander); entfernte
+  Zeichen als `<del>`, eingesetzte als `<ins>`, reine Löschung als roter
+  Einfügestrich. Gespeicherte Absatztrenner werden als Zeilenumbruch gezeigt.
+- Fußleiste: Status (Suche/Plan/Anwenden läuft, Auswahlumfang, „Keine Änderung.“)
+  oder die separate Zustimmung „n Ersetzungen gemeinsam übernehmen“, daneben
+  **Trefferwahl ändern** und **Ersetzungen anwenden** bzw. **Ersetzung prüfen**.
+- Nach Suche, Plan und Rückkehr erhält der Ergebnisbereich den Fokus. Der Wechsel
+  blendet kurz ein; bei reduzierter Bewegung ohne Versatz.
 
 ## Bewusster erster Umfang
 
@@ -121,27 +148,23 @@ Keine gesamte Frontend-/Rust-/Host-/Tauri-Suite, kein nativer Desktoprelease,
 keine echte native GUI-/IPC-/Font-/Renderpixelabnahme oder Windows-/Wasm-/Codec-
 Matrix. Browserdaten/IPC sind synthetisch; native Datentests sind separat.
 
-## Serieller Opus-Handoff
+## Opus-UI-Abnahme und Sol-Integrationshandoff
 
-Größere Auswahl-/Treffer-/Planpräsentation im bestehenden Projektpanel und Dialog;
-keine zweite Editoroberfläche, neue Suche oder Ersetzungsengine.
+Geliefert: Dialogaufbau oben. Verträge, Schemas, Hook-Guards (Generation/Revision,
+Lock, Mounted, Dirty, Busy, Apply-Sperre) und genau ein `text.replaceMatches`
+unverändert; der Hook meldet nur zusätzlich, welche Aufgabe läuft.
 
-- Dateien: `src/editor/project/text-replace/TextReplaceLauncher.tsx`,
-  `TextReplaceForm.tsx`, `TextReplaceResults.tsx`, `text-replace.css`,
-  `hooks/use-text-replace.ts`, `lib/text-replace.ts`, `types/text-replace.ts`;
-  Zugang in `src/editor/project/ProjectWorkspace.tsx`.
-- Die drei echten Verträge oben und `textSearchSchema`/`textReplacePlanSchema`
-  wiederverwenden, TanStack Query behalten. Vollständiger Text-/Zeichenstilkontext
-  vorhanden; lang benannte Ziele, genaue Trefferumgebung und Formatunterschiede
-  gezielt besser vergleichbar machen. Keine automatischen Ziel-/Trefferwahlen.
-- Zustände: leer, explizite Compwahl, Suche, keine Treffer, unbekannter/staler
-  Comp, native Fehler, ausgelassene Ebenen/gesperrte Stilgrenztreffer, genaue
-  Trefferauswahl, nicht gesetzter vs bewusst leerer Ersatz, Preview, No-op,
-  Zustimmung, Apply, Fehler/erneute Suche, Abbruch/Busy/Dirty und Kontextwechsel.
-  Aktionssperre und ursprüngliche Such-/Planbindung niemals umgehen.
-- Bestehende Primitives/Tokens, Dialog-Motion/Reduced-Motion, kompakte Hierarchie
-  und Tab-/Home-/End-Bedienung erhalten. Screenshots
-  `docs/screenshots/n20-text-replace-{light,dark}.png` und
-  `tests/browser/text-replace.html` als reproduzierbaren Komponentenpfad nutzen.
-  Danach Sol-Integration/Regressionen; native GUI-/Renderprüfung separat.
-- N02-/N01-/N06-/F06-Handoffs und frühere native/Plattformgrenzen bleiben offen.
+Browser (synthetische IPC, eigener Inkognito-Tab, Vite1436): 1100 px hell und
+390 px dunkel; lange und doppelte Comp-/Ebenennamen, 14 Compziele, Stilgrenze,
+drei ausgelassene Ebenen, Absatztrenner, Emoji. Tastatur: Space/Tab für Comps,
+Enter sucht, Tab überspringt blockierte Treffer, End/Home scrollt den Plan,
+Tab/Space/Tab/Tab/Enter wendet genau einmal an; ungewählte Treffer blieben.
+Löschmodus, Projektwechsel bei offenem Plan (leerer Neustart) und Escape ohne
+Mutation geprüft. Keine horizontale Überbreite. Gefunden und behoben:
+Absatztrenner ohne Umbruch, Dialogcontainer durch Fokus verschoben.
+
+Für Sol offen:
+- Native Desktop-/IPC-/Font-/Renderprüfung im echten Tauri-Fenster.
+- Optional ein Projektpanel-Integrationstest gegen echten Session-State statt Mock.
+- Sehr große Treffermengen (200) rendern ohne Virtualisierung; bei Bedarf messen.
+- N02-/N01-/N06-/F06-/N18-Handoffs und frühere native/Plattformgrenzen bleiben offen.
