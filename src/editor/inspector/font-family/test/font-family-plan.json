@@ -1,0 +1,13 @@
+{
+  "comp": 1, "layer": 2, "prop": 12, "revision": 14, "keys": 2, "documents": 3,
+  "sources": [
+    { "id": 0, "family": "Inter", "style": "Bold", "records": 6 },
+    { "id": 1, "family": "Inter", "style": "Italic", "records": 3 },
+    { "id": 2, "family": "Inter", "style": "Regular", "records": 3 }
+  ],
+  "families": [
+    { "family": "Inter", "styles": ["Regular", "Medium", "SemiBold", "Bold", "Italic"], "origin": "bundled", "variable": false },
+    { "family": "JetBrains Mono", "styles": ["Regular"], "origin": "bundled", "variable": false },
+    { "family": "Noto Serif", "styles": ["Regular"], "origin": "bundled", "variable": false }
+  ]
+}

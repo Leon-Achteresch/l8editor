@@ -1,0 +1,7 @@
+.font-family-mapping { display: grid; gap: var(--l8-space-2); min-width: 0; }
+.font-family-mapping p { margin: 0; font-size: var(--l8-type-sm); overflow-wrap: anywhere; }
+.font-family-mapping label { display: grid; gap: var(--l8-space-1); min-width: 0; color: var(--l8-ink-2); font-size: var(--l8-type-sm); }
+.font-family-mapping label > span { display: flex; justify-content: space-between; gap: var(--l8-space-2); overflow-wrap: anywhere; }
+.font-family-mapping small { color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
+.font-family-mapping .font-family-confirm { display: flex; align-items: center; gap: var(--l8-space-2); }
+.font-family-mapping [role=alert], .text-font-family-change [role=alert] { color: var(--l8-danger); }

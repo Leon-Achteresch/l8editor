@@ -155,6 +155,9 @@ fn shape_item_target(proj: &mut Project, cid: ItemId, lid: LayerId, group_uid: O
 /// merged by `merge_p`. With `text` given, a layer whose name is empty or starts with `Text`
 /// takes the new first line (up to 40 characters) when that line is non-empty. Replies `null`.
 pub(super) fn set_text(s: &mut Session, p: &Value) -> Result<Value> {
+    if ["fontFamilyMap", "targetFamily", "confirmFontChange"].iter().any(|key| p.get(key).is_some()) {
+        return super::super::text_font_map::apply(s, p);
+    }
     let (cid, lid) = layer_p(s, p, "layer.setText")?;
     // The Character panel's recent fonts (Settings ▸ Type ▸ Number of Recent Fonts to Display).
     if let Some(f) = str_p(p, "font") {

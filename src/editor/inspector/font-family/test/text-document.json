@@ -1,0 +1,12 @@
+{
+  "text": "AA🌿\r\nBB",
+  "font": "Inter", "style": "Regular", "size": 36,
+  "fill": [0.2, 0.4, 0.8, 1], "tracking": 12, "direction": "Rtl",
+  "box_size": [320, 180], "vertical": false,
+  "paragraphs": [{"direction":"Rtl","justify":"Right","indent_first":12},{"direction":"Ltr","justify":"Center"}],
+  "runs": [
+    {"len": 2,"style":{"font":"Inter","style":"Bold","size":42,"fill":[1,0,0,1],"faux_italic":true,"tracking":6}},
+    {"len": 3,"style":{"font":"Inter","style":"Regular","size":36,"fill":[0.2,0.4,0.8,1],"tracking":12}},
+    {"len": 2,"style":{"font":"Inter","style":"Italic","size":28,"fill":[0,1,0,1],"baseline_shift":3,"small_caps":true}}
+  ]
+}

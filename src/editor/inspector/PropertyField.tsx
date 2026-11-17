@@ -1,4 +1,5 @@
 import { VectorValueActions } from "./vector-values/VectorValueActions";
+import { TextFontFamilyChange } from "./font-family/TextFontFamilyChange";
 import { propertySelectOptions } from "./lib/property-options";
 import { PathInput } from "./PathInput";
 import { GradientInput } from "./GradientInput";
@@ -37,6 +38,7 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
     </form>
     {error && <p role="alert">{error}</p>}
     {property.expression && <p className="muted">Expression: <code>{property.expression}</code></p>}
+    {property.type === "text" && property.path === "text/sourceText" && property.document !== undefined && <TextFontFamilyChange property={property} context={context} dirty={draft !== propertyDraft(property)} />}
     <KeyframeStrip property={property} context={context} />
   </div>;
 }

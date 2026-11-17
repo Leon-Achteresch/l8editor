@@ -75,6 +75,7 @@ mod stubs;
 mod styles;
 mod text_anim;
 pub mod text_edit;
+mod text_font_map;
 mod three_d;
 pub mod time;
 mod timeline;
@@ -191,6 +192,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(rig3d::specs());
         v.extend(text_anim::specs());
         v.extend(text_edit::specs());
+        v.extend(text_font_map::specs());
         v.extend(layer_time::specs());
         v.extend(prop::specs());
         v.extend(prop_groups::specs());

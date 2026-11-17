@@ -35,6 +35,7 @@ export type ExecuteCommand = (command: string, params?: Record<string, unknown>)
 
 export interface PropertyContext {
   projectGeneration?: number;
+  revision?: number;
   layerName?: string;
   comp: number;
   layer: number;
