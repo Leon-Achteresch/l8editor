@@ -6,6 +6,7 @@ import { useRenderQueue } from "./hooks/use-render-queue";
 import { useProjectFolderOutputs } from "./hooks/use-project-folder-outputs";
 import { ProjectFolderOutputPreview } from "./ProjectFolderOutputPreview";
 import { RenderQueueItemMenu } from "./RenderQueueItemMenu";
+import { DeliveryProfiles } from "./DeliveryProfiles";
 import type { RenderQueuePanelProps } from "./types/workspace";
 
 export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: RenderQueuePanelProps) {
@@ -14,6 +15,7 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
   const destinations = useQueueDestinations(queue.data?.items ?? [], moveOutputs);
   const [folderMode, setFolderMode] = useState(false);
   const disabled = busy || pending || Boolean(queue.data?.rendering);
+  const profileTarget=destinations.selected.length===1?queue.data?.items.find(item=>item.id===destinations.selected[0]):undefined;
   const folderPreview = useProjectFolderOutputs({ enabled: folderMode && !disabled && active !== false && Boolean(comp), root: destinations.folder,
     selected: destinations.selected, revision, comp: comp?.id, sources: queue.data?.items ?? [] });
   return <section className="render-queue-panel" aria-label="Renderliste">
@@ -40,6 +42,7 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
     {!folderMode && destinations.error && <p role="alert">{destinations.error}</p>}
     {!folderMode && !!destinations.preview.length && <details><summary>Neue Hauptausgaben prüfen</summary><ul>{destinations.preview.map(output => <li key={output.item}>{output.path}</li>)}</ul><p>Weitere Ausgabemodule bleiben unverändert.</p></details>}
     {error && <p role="alert">{error}</p>}
+    <DeliveryProfiles target={profileTarget?{id:profileTarget.id,name:profileTarget.compName??String(profileTarget.id)}:undefined} revision={revision} disabled={disabled||active===false} run={run}/>
     {queue.isLoading && <p role="status">Renderliste wird geladen …</p>}
     {queue.isError && <p role="alert">{queue.error.message}<Button variant="secondary" size="sm" onClick={() => { void queue.refetch(); }}>Erneut laden</Button></p>}
     <table><thead><tr><th>Auswahl</th><th>#</th><th>Komposition</th><th>Status</th><th>Rendereinstellungen</th><th>Ausgabemodul</th><th>Ausgabe</th><th><span className="sr-only">Aktionen</span></th></tr></thead>

@@ -20,3 +20,12 @@ it("restores the theme through the existing store and ignores arbitrary storage 
   expect(useUiStore.getState().theme).toBe("dark");
   expect(localStorage.getItem("session-token")).toBeNull();
 });
+
+it("keeps delivery profiles local when saving or restoring browser preferences", async () => {
+  localStorage.setItem("l8editor:delivery-profiles", "local-profile-data");
+  await saveBrowserSettings();
+  expect(JSON.parse(state.content ?? "{}")).not.toHaveProperty("l8editor:delivery-profiles");
+  state.content=JSON.stringify({"l8editor:delivery-profiles":"remote-profile-data"});
+  await restoreBrowserSettings();
+  expect(localStorage.getItem("l8editor:delivery-profiles")).toBe("local-profile-data");
+});

@@ -105,6 +105,11 @@
 .render-queue-folder-preview li { overflow-wrap:anywhere; }
 .render-queue-folder-apply { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:12px; }
 .render-queue-folder-apply label { display:flex; align-items:center; gap:8px; }
+.delivery-profile-library { display:grid; gap:12px; margin-top:12px; }
+.delivery-profile-library p { margin:0; }
+.delivery-profile-save,.delivery-profile-apply { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.delivery-profile-save input { flex:1; min-width:120px; }
+.delivery-profile-apply label { display:flex; align-items:center; gap:8px; }
 .render-queue-folder-preview li span { display:block; font-family:var(--l8-font-mono); font-size:var(--l8-type-xs); overflow-wrap:anywhere; }
 .editor .render-queue-panel input { height:26px; min-height:26px; font-size:var(--l8-type-sm); }
 .render-queue-panel table { width:100%; border-collapse:collapse; text-align:left; }

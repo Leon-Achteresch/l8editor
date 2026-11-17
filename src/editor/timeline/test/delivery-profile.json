@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "format": "H264",
+      "channels": "Rgb",
+      "alpha_mode": "Straight",
+      "quality": 90,
+      "bitrate_kbps": 10000,
+      "webm_bitrate": false,
+      "keyframe_interval": 0,
+      "prores_profile": "Hq",
+      "crop": {
+        "enabled": false,
+        "use_roi": false,
+        "roi": null,
+        "top": 0,
+        "left": 0,
+        "bottom": 0,
+        "right": 0
+      },
+      "resize": {
+        "enabled": false,
+        "width": 1920,
+        "height": 1080,
+        "lock_aspect": true,
+        "quality": "High"
+      },
+      "audio": "Auto",
+      "audio_sample_rate": 48000,
+      "audio_channels": 2,
+      "audio_format": "S16",
+      "gif_loop": true,
+      "codec": {
+        "profile": "Main",
+        "level": null,
+        "rate_control": "Bitrate",
+        "quality": 70
+      },
+      "webm_codec": "Vp9",
+      "opus_bitrate_kbps": 192,
+      "opus_application": "Audio",
+      "include_project_link": true
+    },
+    {
+      "format": "PngSequence",
+      "channels": "Rgb",
+      "alpha_mode": "Straight",
+      "quality": 90,
+      "bitrate_kbps": 10000,
+      "webm_bitrate": false,
+      "keyframe_interval": 0,
+      "prores_profile": "Hq",
+      "crop": {
+        "enabled": false,
+        "use_roi": false,
+        "roi": null,
+        "top": 0,
+        "left": 0,
+        "bottom": 0,
+        "right": 0
+      },
+      "resize": {
+        "enabled": false,
+        "width": 1920,
+        "height": 1080,
+        "lock_aspect": true,
+        "quality": "High"
+      },
+      "audio": "Auto",
+      "audio_sample_rate": 48000,
+      "audio_channels": 2,
+      "audio_format": "S16",
+      "gif_loop": true,
+      "codec": {
+        "profile": "Main",
+        "level": null,
+        "rate_control": "Bitrate",
+        "quality": 70
+      },
+      "webm_codec": "Vp9",
+      "opus_bitrate_kbps": 192,
+      "opus_application": "Audio",
+      "include_project_link": true
+    }
+  ]
+}

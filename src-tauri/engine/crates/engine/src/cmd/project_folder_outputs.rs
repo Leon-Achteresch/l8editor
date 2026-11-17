@@ -95,7 +95,7 @@ fn filename(s: &Session, item: &RenderQueueItem) -> Result<String> {
 
 /// Bound expansion before calling the existing renderer, which materializes every segment.
 /// Movie segment size depends on encoding; use the conservative one-frame-per-segment bound.
-fn bounded_outputs(s: &Session, item: &RenderQueueItem) -> Result<Vec<(RenderQueueItem, String)>> {
+pub(super) fn bounded_outputs(s: &Session, item: &RenderQueueItem) -> Result<Vec<(RenderQueueItem, String)>> {
     let comp = s.project.comp(item.comp).ok_or_else(|| invalid("Komposition existiert nicht mehr."))?;
     let frames = item.settings.frame_count(comp);
     let export = &s.prefs.export;
