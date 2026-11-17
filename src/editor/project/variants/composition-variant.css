@@ -1,0 +1,13 @@
+.composition-variant-dialog { width:min(480px,calc(100vw - 32px)); max-width:480px; max-height:calc(100dvh - 32px); overflow:auto; }
+.composition-variant-dialog form { display:flex; flex-direction:column; gap:var(--l8-space-3); min-width:0; }
+.composition-variant-dialog p { margin:0; color:var(--l8-ink-3); font-size:var(--l8-type-xs); overflow-wrap:anywhere; }
+.composition-variant-dialog strong { color:var(--l8-ink); font-weight:var(--l8-weight-medium); }
+.composition-variant-dialog fieldset { margin:0; padding:0; border:0; min-width:0; }
+.composition-variant-dialog legend { padding-bottom:var(--l8-space-2); font-size:var(--l8-type-xs); color:var(--l8-ink-3); }
+.composition-variant-list { max-height:32vh; overflow:auto; }
+.composition-variant-list label, .composition-variant-confirm { display:flex; align-items:center; gap:var(--l8-space-2); padding-block:var(--l8-space-2); font-size:var(--l8-type-xs); }
+.composition-variant-list label + label { border-top:1px solid var(--l8-line); }
+.composition-variant-list span { min-width:0; overflow-wrap:anywhere; }
+.composition-variant-list small { display:block; color:var(--l8-ink-3); font-size:var(--l8-type-2xs); }
+.composition-variant-dialog footer { display:flex; justify-content:flex-end; gap:var(--l8-space-2); }
+.composition-variant-dialog [role=alert] { color:var(--l8-danger); }

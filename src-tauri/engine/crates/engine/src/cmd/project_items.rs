@@ -226,6 +226,9 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
 /// Duplicate project items (Edit ▸ Duplicate in the Project panel): comps get fresh layer ids and
 /// a numbered name; the copies are selected.
 fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
+    if p.get("variant").is_some() {
+        return super::project_variant::duplicate(s, p);
+    }
     let c = "project.duplicate";
     let ids = items_p(s, p, c)?;
     let mut created = vec![];
@@ -282,6 +285,14 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         query!("project.usage", "Project Item Usage", "{items?: [id|name] (default: selected)} → {items, layers, comps} that deleting them removes", usage),
         query!("project.usedIn", "Project Item Used In", "{item?: id|name (default: selected)} → {item, count, comps: [{id, name, layers}]}", used_in),
-        cmd!("project.duplicate", "Duplicate Project Items", [], None, "{items?: [id|name] (default: selected)} → {items}", always, duplicate),
+        cmd!(
+            "project.duplicate",
+            "Duplicate Project Items",
+            [],
+            None,
+            "{items?: [id|name] (default: selected), item?, variant?: {root,subcomps,expectedRevision,confirm:true}} → {items,copies?}",
+            always,
+            duplicate
+        ),
     ]
 }

@@ -51,6 +51,7 @@ pub mod panels_cmds;
 pub(crate) mod path_nulls;
 mod paths;
 mod project_items;
+mod project_variant;
 pub(crate) mod prop;
 mod vector_values;
 mod source_color_context;
@@ -199,6 +200,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(prop::specs());
         v.extend(prop_groups::specs());
         v.extend(project_items::specs());
+        v.extend(project_variant::specs());
         v.extend(anim::specs());
         v.extend(anim_tools::specs());
         v.extend(link::specs());
