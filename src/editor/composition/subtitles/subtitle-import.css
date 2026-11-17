@@ -1,0 +1,11 @@
+.subtitle-import { display:flex; flex-direction:column; gap:10px; min-width:0; padding-block:8px; font-size:var(--l8-type-xs); color:var(--l8-ink); }
+.subtitle-import p { margin:0; overflow-wrap:anywhere; }
+.subtitle-import label { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.subtitle-import input, .subtitle-import textarea { width:100%; min-width:0; font-size:var(--l8-type-xs); }
+.subtitle-import textarea { resize:vertical; padding:8px; border:1px solid var(--l8-line); border-radius:var(--l8-radius-sm); background:var(--l8-field); color:var(--l8-ink); font-family:var(--l8-font-mono); }
+.subtitle-import .muted, .subtitle-import small { color:var(--l8-ink-3); line-height:1.5; }
+.subtitle-import-preview { margin:0; padding:0; list-style:none; max-height:240px; overflow:auto; border-block:1px solid var(--l8-line); }
+.subtitle-import-preview li { display:flex; flex-direction:column; gap:4px; padding-block:8px; border-bottom:1px solid var(--l8-line); }
+.subtitle-import-preview li > span { white-space:pre-wrap; overflow-wrap:anywhere; }
+.subtitle-import .subtitle-import-confirm { flex-direction:row; align-items:flex-start; }
+.subtitle-import [role=alert] { color:var(--l8-danger); }

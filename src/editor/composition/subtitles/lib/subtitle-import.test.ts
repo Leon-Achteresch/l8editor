@@ -1,0 +1,41 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { engineCall } from "../../../lib/engine";
+import fixture from "../test/srt-preview.json";
+import { inspectSrt, readSrtFile, srtPreviewSchema, SRT_MAX_BYTES } from "./subtitle-import";
+
+vi.mock("../../../lib/engine", () => ({ engineCall: vi.fn() }));
+beforeEach(() => { vi.mocked(engineCall).mockReset().mockResolvedValue(fixture); });
+
+it("validates the shared actual native SRT plan and explicit target", async () => {
+  expect(await inspectSrt(1, "source text")).toEqual(fixture);
+  expect(engineCall).toHaveBeenCalledExactlyOnceWith("text.srtPreview", { comp: 1, text: "source text" });
+  await expect(inspectSrt(2, "source text")).rejects.toThrow("anderen Komposition");
+});
+it.each([{}, { ...fixture, format: "vtt" }, { ...fixture, cues: [] }, { ...fixture, duration: 0.5 },
+  { ...fixture, cues: [fixture.cues[1], fixture.cues[0]] },
+  { ...fixture, cues: [{ ...fixture.cues[0], end: 0 }] },
+  { ...fixture, cues: [{ ...fixture.cues[0], sourceStart: 3 }] },
+  { ...fixture, cues: [{ ...fixture.cues[0], text: "   " }] },
+  { ...fixture, cues: [{ ...fixture.cues[0], text: "🌿".repeat(1001) }] },
+  { ...fixture, frameRate: Number.NaN }, { ...fixture, unexpected: true },
+])("rejects broken or incompatible preview responses %j", response => {
+  expect(srtPreviewSchema.safeParse(response).success).toBe(false);
+});
+it("rejects empty and oversized input before IPC and reports IPC errors", async () => {
+  await expect(inspectSrt(1, " \n")).rejects.toThrow();
+  await expect(inspectSrt(1, "x".repeat(SRT_MAX_BYTES + 1))).rejects.toThrow();
+  expect(engineCall).not.toHaveBeenCalled();
+  vi.mocked(engineCall).mockRejectedValueOnce(new Error("Native validation failed"));
+  await expect(inspectSrt(1, "bad SRT")).rejects.toThrow("Native validation failed");
+});
+it("reads only bounded UTF-8 SRT files, preserving multiline literal content", async () => {
+  const file = new File(["placeholder"], "captions.SRT");
+  Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode("$1.layer\r\nZweite Zeile 🌿").buffer });
+  expect(await readSrtFile(file)).toBe("$1.layer\r\nZweite Zeile 🌿");
+  await expect(readSrtFile(new File([], "empty.srt"))).rejects.toThrow();
+  await expect(readSrtFile(new File(["x"], "captions.vtt"))).rejects.toThrow();
+  await expect(readSrtFile(new File(["x".repeat(SRT_MAX_BYTES+1)], "large.srt"))).rejects.toThrow();
+  const broken = new File(["x"], "broken.srt");
+  Object.defineProperty(broken, "arrayBuffer", { value: async () => new Uint8Array([0xff, 0xff]).buffer });
+  await expect(readSrtFile(broken)).rejects.toThrow("UTF-8");
+});

@@ -3,6 +3,8 @@ import type { ExecuteCommand } from "../../inspector/types/properties";
 
 export interface CompositionSettingsPanelProps {
   comp: Snapshot["comp"];
+  generation?: number;
+  revision?: number;
   busy: boolean;
   execute: ExecuteCommand;
 }

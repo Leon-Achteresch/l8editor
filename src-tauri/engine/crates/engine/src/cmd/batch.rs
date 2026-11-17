@@ -11,7 +11,7 @@ use crate::{EngineError, Result, Session};
 
 /// Commands that can't run inside a batch (they nest batches), besides the commands that run
 /// scripts ([`super::scripts::RUNS_SCRIPTS`]).
-const NOT_IN_BATCH: &[&str] = &["engine.batch"];
+const NOT_IN_BATCH: &[&str] = &["engine.batch", "text.importSrt"];
 
 /// Resolve a `$N` / `$N.key.0.key` reference against the results so far.
 fn reference(s: &str, results: &[Value]) -> Option<Result<Value>> {
@@ -54,9 +54,9 @@ fn substitute(v: &Value, results: &[Value]) -> Result<Value> {
 
 /// `engine.batch`: runs `steps` (`[{command|id, params?}]`) as engine commands, substituting
 /// `$N` / `$N.key.0` strings in each step's params with earlier results, and returns
-/// `{steps, results}`.
+/// `{steps, results}`. A step with `literalParams: true` preserves strings verbatim.
 ///
-/// `engine.batch`, `file.runScript` and `script.run` are refused inside a batch. Successful
+/// Nested batches/imports and script-running commands are refused inside a batch. Successful
 /// steps are folded into one undo step named `label` (default "Batch"). With the default
 /// `atomic: true`, a failing step restores the project, history and editor state, drops the
 /// events the batch published, sanitizes the editor against the failing intermediate state (so
@@ -85,7 +85,13 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
             if NOT_IN_BATCH.contains(&id) || super::scripts::RUNS_SCRIPTS.contains(&id) {
                 return Err(bad("engine.batch", format!("`{id}` can't run inside a batch")));
             }
-            let params = substitute(step.get("params").unwrap_or(&json!({})), results)?;
+            // Literal steps preserve imported text such as "$1.layer".
+            let raw = step.get("params").cloned().unwrap_or_else(|| json!({}));
+            let params = match step.get("literalParams") {
+                Some(Value::Bool(true)) => raw,
+                None | Some(Value::Bool(false)) => substitute(&raw, results)?,
+                _ => return Err(bad("engine.batch", "literalParams must be a boolean")),
+            };
             let result = s.execute_checked(id, params)?;
             if s.tracking_cancelled() {
                 return Err(EngineError::Cancelled);
@@ -149,7 +155,7 @@ pub fn specs() -> Vec<CommandSpec> {
         menu: &[],
         shortcut: None,
         alt_shortcuts: &[],
-        params: "{steps: [{command, params?}], label? (undo step name, default Batch), atomic?: bool (default true: a failing step rolls the whole batch back)} → {steps, results: [each step's result]}; a string param \"$N\" or \"$N.key.0\" is step N's result (1-based), e.g. {\"layer\": \"$1.layer\"}",
+        params: "{steps: [{command, params?, literalParams?: bool}], label? (undo step name, default Batch), atomic?: bool (default true: a failing step rolls the whole batch back)} → {steps, results: [each step's result]}; a string param \"$N\" or \"$N.key.0\" is step N's result (1-based), e.g. {\"layer\": \"$1.layer\"}",
         enabled: always,
         run: batch,
         // The steps journal themselves.

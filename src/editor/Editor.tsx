@@ -197,7 +197,7 @@ export function Editor() {
               name={selectedLayer?.name}
               expanded={Boolean(propertyFilter)}
               revealPath={propertyFilter.startsWith("path:") ? propertyFilter : undefined}
-              composition={<CompositionSettingsPanel comp={comp ?? null} busy={busy} execute={execute} />}
+              composition={<CompositionSettingsPanel comp={comp ?? null} generation={projectGeneration} revision={previewRevision} busy={busy} execute={execute} />}
               tab={inspectorTab}
               onTabChange={setInspectorTab}
             />
