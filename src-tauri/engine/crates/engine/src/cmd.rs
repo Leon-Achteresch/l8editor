@@ -62,6 +62,7 @@ mod quick_offset;
 mod relink;
 pub(crate) mod relink_moved;
 mod render_queue;
+mod project_folder_outputs;
 pub(crate) mod rig3d;
 pub mod roto_cmds;
 mod scene_detect;
@@ -202,6 +203,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(time::specs());
         v.extend(nav_more::specs());
         v.extend(render_queue::specs());
+        v.extend(project_folder_outputs::specs());
         v.extend(help::specs());
         v.extend(query::specs());
         v.extend(source_color_context::specs());
