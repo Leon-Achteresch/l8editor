@@ -1,0 +1,88 @@
+.property-field form:has([data-peak-pattern]) {
+  grid-template-columns: minmax(44px, .7fr) minmax(0, 1.3fr) max-content;
+}
+
+.property-field form:has([data-peak-pattern]) .property-actions {
+  align-items: center;
+}
+
+.peak-pattern-dialog {
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.peak-pattern-dialog [data-slot=dialog-header] {
+  padding-inline-end: var(--l8-space-5);
+}
+
+.peak-pattern-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--l8-space-2);
+}
+
+.peak-pattern-fields label {
+  display: grid;
+  align-content: start;
+  gap: var(--l8-space-1);
+}
+
+.peak-pattern-fields p {
+  grid-column: 1 / -1;
+  color: var(--l8-ink-3);
+  font-size: var(--l8-type-xs);
+}
+
+.peak-pattern-actions,
+.peak-pattern-apply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--l8-space-2);
+}
+
+.peak-pattern-apply {
+  justify-content: space-between;
+}
+
+.peak-pattern-plan {
+  display: grid;
+  gap: var(--l8-space-2);
+  border-top: 1px solid var(--l8-line);
+  padding-top: var(--l8-space-2);
+}
+
+.peak-pattern-target {
+  color: var(--l8-ink-2);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.peak-pattern-dialog table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.peak-pattern-dialog td,
+.peak-pattern-dialog th {
+  text-align: left;
+  padding: var(--l8-space-1);
+  border-bottom: 1px solid var(--l8-line);
+  overflow-wrap: anywhere;
+}
+
+.peak-pattern-dialog th:first-child {
+  width: 4rem;
+}
+
+.peak-pattern-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--l8-space-2);
+}
+
+.peak-pattern-dialog [role=alert] {
+  color: var(--l8-danger);
+}

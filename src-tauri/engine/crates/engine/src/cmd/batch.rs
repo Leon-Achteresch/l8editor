@@ -11,7 +11,7 @@ use crate::{EngineError, Result, Session};
 
 /// Commands that can't run inside a batch (they nest batches), besides the commands that run
 /// scripts ([`super::scripts::RUNS_SCRIPTS`]).
-const NOT_IN_BATCH: &[&str] = &["engine.batch", "text.importSrt"];
+const NOT_IN_BATCH: &[&str] = &["engine.batch", "text.importSrt", "anim.applyPeakPattern"];
 
 /// Resolve a `$N` / `$N.key.0.key` reference against the results so far.
 fn reference(s: &str, results: &[Value]) -> Option<Result<Value>> {

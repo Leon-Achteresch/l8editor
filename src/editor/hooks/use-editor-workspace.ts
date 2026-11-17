@@ -111,6 +111,7 @@ export function useEditorWorkspace() {
           revision: previewRevision,
           layerName: selectedLayer.name,
           selectedKeys: snapshot.project.selectedKeys,
+          selectedLayerCount: snapshot.project.selectedLayers.length,
           time: snapshot.project.time,
           frameRate: comp.frameRate,
           duration: comp.duration,

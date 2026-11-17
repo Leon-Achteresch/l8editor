@@ -12,6 +12,7 @@ import { IconButton } from "@/components/interaction/IconButton";
 import { usePropertyDraft } from "./hooks/use-property-draft";
 import { useEditorDraftCommit } from "../hooks/use-editor-draft-commit";
 import { NumericVector } from "./NumericVector";
+import { PeakPattern } from "../animation/peak/PeakPattern";
 import { KeyframeStrip } from "../keyframes/KeyframeStrip";
 import { isKeyAtPlayhead, propertyDraft } from "./lib/properties";
 import type { PropertyFieldProps } from "./types/properties";
@@ -26,6 +27,7 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
   const propertyActions = <>
         <IconButton size="icon-xs" type="submit" icon={<Check size={13} />} title={`${property.name} übernehmen`} tooltip="Wert übernehmen" disabled={context.busy} />
         <IconButton size="icon-xs" icon={<Diamond size={12} fill={hasKey ? "currentColor" : "none"} />} title={`${property.name} Keyframe setzen`} tooltip={hasKey ? "Keyframe aktualisieren" : "Keyframe am Abspielkopf setzen"} disabled={context.busy} onClick={() => { void save(true); }} />
+        <PeakPattern property={property} context={context} dirty={draft !== propertyDraft(property)} />
   </>;
   return <div data-vector-values={vectorValues || undefined} className={`property-field${["text", "gradient", "path"].includes(property.type) ? ` property-field-${property.type}` : ""}`}>
     <form ref={formRef} data-editor-draft data-editor-draft-dirty={draft !== propertyDraft(property) || undefined} data-text-draft-dirty={property.type === "text" && draft !== propertyDraft(property) || undefined} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); reset(); } }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }} onSubmit={(event) => { event.preventDefault(); void save(); }}>

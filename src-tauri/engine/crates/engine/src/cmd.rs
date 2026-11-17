@@ -79,6 +79,7 @@ pub mod text_edit;
 mod text_font_map;
 mod text_replace;
 mod key_loop;
+mod peak_pattern;
 mod subtitle_import;
 mod three_d;
 pub mod time;
@@ -199,6 +200,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(text_font_map::specs());
         v.extend(text_replace::specs());
         v.extend(key_loop::specs());
+        v.extend(peak_pattern::specs());
         v.extend(subtitle_import::specs());
         v.extend(layer_time::specs());
         v.extend(prop::specs());

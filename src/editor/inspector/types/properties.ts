@@ -48,6 +48,7 @@ export interface PropertyContext {
   locked?: boolean;
   execute: ExecuteCommand;
   selectedKeys?: SelectedKey[];
+  selectedLayerCount?: number;
 }
 
 export interface PropertyGroupProps {
