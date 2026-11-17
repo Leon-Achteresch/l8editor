@@ -28,6 +28,10 @@ pub(crate) fn create<'a>(sink: Option<&'a Sink>, path: &str) -> Result<Out<'a>> 
     }
 }
 
+pub(crate) fn create_guarded(root: &str, path: &str) -> Result<Out<'static>> {
+    Ok(Out::File(BufWriter::new(crate::guarded_output::create(root, path).map_err(io)?)))
+}
+
 /// Whether `path` already exists (never for a sink: it has no memory of earlier jobs).
 pub(crate) fn exists(sink: Option<&Sink>, path: &str) -> bool {
     sink.is_none() && std::path::Path::new(path).exists()

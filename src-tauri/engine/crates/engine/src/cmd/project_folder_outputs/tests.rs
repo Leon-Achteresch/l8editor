@@ -2,7 +2,7 @@ use super::*;
 use l8engine_project::Project;
 use l8engine_project::render_queue::OutputFormat;
 
-fn setup() -> (Session, tempfile::TempDir, ItemId, ItemId) {
+pub(super) fn setup() -> (Session, tempfile::TempDir, ItemId, ItemId) {
     let dir = tempfile::tempdir().unwrap();
     let mut s = Session::default();
     s.execute("comp.new", json!({"name":"Title","width":32,"height":32,"duration":1,"frameRate":3})).unwrap();
@@ -13,7 +13,7 @@ fn setup() -> (Session, tempfile::TempDir, ItemId, ItemId) {
     s.execute("renderQueue.add", json!({"comp":comp.0,"output":dir.path().join("old/[compName].mp4"),"format":"h264"})).unwrap();
     (s, dir, comp, folder)
 }
-fn read(s: &mut Session, dir: &Path) -> Result<Value> {
+pub(super) fn read(s: &mut Session, dir: &Path) -> Result<Value> {
     let id = s.project.render_queue[0].id;
     s.execute(COMMAND, json!({"root":dir,"items":[id]}))
 }

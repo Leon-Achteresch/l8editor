@@ -192,9 +192,11 @@ fn apply_settings(rs: &mut RenderSettings, templates: &RenderTemplates, p: &Valu
 /// Apply a template to a module, keeping its output path (with the extension fixed).
 fn apply_om_template(om: &mut OutputModule, t: &OutputModule) {
     let keep = om.output.clone();
+    let destination_root = om.destination_root.clone();
     let old = om.format;
     *om = t.clone();
     om.output = keep;
+    om.destination_root = destination_root;
     let f = om.format;
     om.format = old;
     om.set_format(f);
@@ -313,7 +315,7 @@ fn apply_resize(om: &mut OutputModule, p: &Value, cmd: &str) -> Result<()> {
 
 /// Apply Output Module parameters (`template` first). `roi`: the viewer's region of interest
 /// (captured by `crop.useRoi`).
-fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<[f64; 4]>, p: &Value, cmd: &str) -> Result<bool> {
+pub(super) fn apply_output(om: &mut OutputModule, templates: &RenderTemplates, roi: Option<[f64; 4]>, p: &Value, cmd: &str) -> Result<bool> {
     let mut any = false;
     if let Some(t) = str_p(p, "template") {
         let t = templates.output_module(t).ok_or_else(|| bad(cmd, format!("no Output Module template “{t}”")))?;
@@ -488,7 +490,7 @@ fn module_mut(it: &mut RenderQueueItem, m: usize) -> &mut OutputModule {
 }
 
 /// A finished item that is edited goes back to Queued (AE re-queues on change).
-fn requeue(it: &mut RenderQueueItem) {
+pub(super) fn requeue(it: &mut RenderQueueItem) {
     if it.render && !matches!(it.status, RenderStatus::Rendering) {
         it.status = RenderStatus::Queued;
     }

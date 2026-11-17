@@ -36,6 +36,7 @@
 mod encode;
 mod hevc_av1;
 mod out;
+mod guarded_output;
 mod pipeline;
 mod uncompressed;
 mod webm;

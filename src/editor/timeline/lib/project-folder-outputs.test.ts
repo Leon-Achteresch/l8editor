@@ -5,8 +5,8 @@ import { engineCall } from "../../lib/engine";
 vi.mock("../../lib/engine",()=>({engineCall:vi.fn()}));
 
 const request = { root:"/delivery", items:[4] };
-const item = {item:4,comp:1,compName:"Title",relativeFolder:"Titles/English",before:"/old/Title_[####].png",path:"/delivery/Titles/English/Title_[####].png",outputs:["/delivery/Titles/English/Title_[####].png"]};
-const result = {revision:7,root:"/delivery",requestedRoot:"/delivery",items:[item]};
+const item = {item:4,comp:1,compName:"Title",relativeFolder:"Titles/English",before:"/old/Title_[####].png",template:"[compName]_[####].png",path:"/delivery/Titles/English/Title_[####].png",outputs:["/delivery/Titles/English/Title_[####].png"]};
+const result = {revision:7,prefsRevision:1,root:"/delivery",requestedRoot:"/delivery",items:[item]};
 
 it("validates native primary suggestions and frame patterns without changing the request or data",()=>{
   const before=JSON.stringify(result);

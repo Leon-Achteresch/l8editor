@@ -8,7 +8,7 @@ import { engineCall } from "../lib/engine";
 vi.mock("../lib/engine",()=>({engineCall:vi.fn()}));
 const comp={id:1,name:"Title",width:640,height:360,frameRate:30,duration:5,layers:[]};
 const queue={items:[{id:4,compName:"Title",status:"Queued",statusLabel:"Queued",outputPath:"/old/Title.mp4",renderSettingsSummary:"Best",outputModuleSummary:"H.264"}],rendering:false};
-const preview={revision:20,root:"/delivery",requestedRoot:"/delivery",items:[{item:4,comp:1,compName:"Title",relativeFolder:"Titles/English",before:"/old/Title.mp4",path:"/delivery/Titles/English/Title.mp4",outputs:["/delivery/Titles/English/Title.mp4"]}]};
+const preview={revision:20,prefsRevision:1,root:"/delivery",requestedRoot:"/delivery",items:[{item:4,comp:1,compName:"Title",relativeFolder:"Titles/English",before:"/old/Title.mp4",template:"[compName].mp4",path:"/delivery/Titles/English/Title.mp4",outputs:["/delivery/Titles/English/Title.mp4"]}]};
 
 function setup(revision=1){
   const execute=vi.fn().mockResolvedValue(true);
@@ -20,7 +20,7 @@ async function select(){
   const user=userEvent.setup();
   await user.click(await screen.findByRole("checkbox",{name:"Renderauftrag Title auswählen"}));
   await user.type(screen.getByRole("textbox",{name:"Zielordner für gewählte Renderaufträge"}),"/delivery");
-  await user.click(screen.getByRole("checkbox",{name:"Projektordner spiegeln · nur Vorschau"}));
+  await user.click(screen.getByRole("checkbox",{name:"Projektordner spiegeln"}));
   return user;
 }
 it("only requests a preview after opt-in and explicit submit; never edits or renders",async()=>{
@@ -31,8 +31,8 @@ it("only requests a preview after opt-in and explicit submit; never edits or ren
   expect(await screen.findByText("Vorschlag: /delivery/Titles/English/Title.mp4")).toBeTruthy();
   expect(engineCall).toHaveBeenLastCalledWith("renderQueue.previewProjectFolders",{root:"/delivery",items:[4]});
   expect(view.execute).not.toHaveBeenCalled();
-  expect(screen.getByText(/keine Ordner werden erstellt/)).toBeTruthy();
-  await user.click(screen.getByRole("checkbox",{name:"Projektordner spiegeln · nur Vorschau"}));
+  expect(screen.getByText(/Beim Prüfen werden keine Ordner erstellt/)).toBeTruthy();
+  await user.click(screen.getByRole("checkbox",{name:"Projektordner spiegeln"}));
   expect(screen.queryByText(/Vorschlag:/)).toBeNull();
   expect(screen.getByRole("button",{name:"Ausgabeziele übernehmen (1)"})).toBeTruthy();
   expect(view.execute).not.toHaveBeenCalled();view.client.clear();
@@ -97,4 +97,31 @@ it("isolates a replacement project with reused IDs from the previous pending res
   await act(async()=>{finish(preview);});
   expect(screen.queryByText(/Vorschlag:/)).toBeNull();
   expect(next.execute).not.toHaveBeenCalled();previous.client.clear();next.client.clear();
+});
+
+it("requires explicit template replacement consent and adopts checked targets in one command",async()=>{
+  vi.mocked(engineCall).mockImplementation(async command=>command==="renderQueue.list"?queue:preview);
+  const view=setup();const user=await select();
+  await user.click(screen.getByRole("button",{name:"Ordnerziele prüfen (1)"}));
+  const apply=await screen.findByRole("button",{name:"Geprüfte Ordnerziele übernehmen (1)"});
+  expect(apply.hasAttribute("disabled")).toBe(true);
+  expect(screen.getByText("Vorlage: [compName].mp4")).toBeTruthy();
+  expect(view.execute).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("checkbox",{name:"Angezeigte Dateinamen festschreiben · Namensvorlagen ersetzen"}));
+  await user.click(apply);
+  await waitFor(()=>expect(view.execute).toHaveBeenCalledExactlyOnceWith("renderQueue.applyProjectFolders",{preview,freezeNames:true}));
+  await waitFor(()=>expect(screen.getByRole("checkbox",{name:"Renderauftrag Title auswählen"})).toHaveProperty("checked",false));
+  expect(screen.queryByText(/Vorschlag:/)).toBeNull();view.client.clear();
+});
+
+it("clears consent on a changed preview and reports a failed atomic adoption without success",async()=>{
+  vi.mocked(engineCall).mockImplementation(async command=>command==="renderQueue.list"?queue:preview);
+  const view=setup();view.execute.mockResolvedValue(false);const user=await select();
+  await user.click(screen.getByRole("button",{name:"Ordnerziele prüfen (1)"}));
+  await user.click(await screen.findByRole("checkbox",{name:"Angezeigte Dateinamen festschreiben · Namensvorlagen ersetzen"}));
+  await user.click(screen.getByRole("button",{name:"Geprüfte Ordnerziele übernehmen (1)"}));
+  expect((await screen.findByRole("alert")).textContent).toContain("fehlgeschlagen");
+  expect(view.execute).toHaveBeenCalledOnce();
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Geprüfte Ordnerziele übernehmen (1)"}).hasAttribute("disabled")).toBe(true));
+  view.rerenderPanel(2);expect(screen.queryByRole("checkbox",{name:/Dateinamen festschreiben/})).toBeNull();view.client.clear();
 });

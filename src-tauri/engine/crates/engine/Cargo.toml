@@ -45,3 +45,6 @@ exr = { workspace = true }
 same-file = { workspace = true }
 tempfile = { workspace = true }
 l8engine-sam2 = { workspace = true }
+
+[dev-dependencies]
+l8engine-export = { workspace = true }

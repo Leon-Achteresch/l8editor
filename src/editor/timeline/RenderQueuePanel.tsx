@@ -29,9 +29,14 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
     <form onSubmit={(event) => { event.preventDefault(); if (disabled) return; if (folderMode) folderPreview.preview(); else void destinations.submit(); }}>
       <label>Zielordner für Auswahl<Input aria-label="Zielordner für gewählte Renderaufträge" value={destinations.folder} onChange={(event) => { folderPreview.invalidate(); destinations.setFolder(event.target.value); }} disabled={disabled} placeholder="/…/Lieferung" /></label>
       <Button variant="secondary" size="sm" type="submit" disabled={disabled || folderPreview.pending || (folderMode ? !destinations.selected.length || !destinations.folder.trim() : !destinations.preview.length)}>{folderMode ? `Ordnerziele prüfen (${destinations.selected.length})` : `Ausgabeziele übernehmen (${destinations.selected.length})`}</Button>
-      <label className="render-queue-folder-mode"><Input type="checkbox" checked={folderMode} onChange={event => { folderPreview.invalidate(); setFolderMode(event.target.checked); }} disabled={disabled} />Projektordner spiegeln · nur Vorschau</label>
+      <label className="render-queue-folder-mode"><Input type="checkbox" checked={folderMode} onChange={event => { folderPreview.invalidate(); setFolderMode(event.target.checked); }} disabled={disabled} />Projektordner spiegeln</label>
     </form>
-    {folderMode && <ProjectFolderOutputPreview data={folderPreview.data} pending={folderPreview.pending} error={folderPreview.error} />}
+    {folderMode && <ProjectFolderOutputPreview data={folderPreview.data} pending={folderPreview.pending} error={folderPreview.error} onApply={async data=>{
+      if(disabled || folderPreview.data!==data)return false;
+      const success=await run("renderQueue.applyProjectFolders",{preview:data,freezeNames:true});
+      if(success){folderPreview.invalidate();destinations.clearSelection();}
+      return success;
+    }}/>}
     {!folderMode && destinations.error && <p role="alert">{destinations.error}</p>}
     {!folderMode && !!destinations.preview.length && <details><summary>Neue Hauptausgaben prüfen</summary><ul>{destinations.preview.map(output => <li key={output.item}>{output.path}</li>)}</ul><p>Weitere Ausgabemodule bleiben unverändert.</p></details>}
     {error && <p role="alert">{error}</p>}

@@ -1056,6 +1056,10 @@ pub struct OutputModule {
     pub alpha_mode: AlphaMode,
     /// Output path or template (see the module docs).
     pub output: String,
+    /// Explicit N10 destination: only new files below this canonical root. Retained across
+    /// project saves and history; ordinary outputs have no additional destination policy.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub destination_root: Option<String>,
     /// JPEG / WebM quality 1–100.
     pub quality: u8,
     /// H.264 target bitrate (and WebM's when `webm_bitrate`; HEVC / AV1 with [`RateControlMode::Bitrate`]).
@@ -1094,6 +1098,7 @@ impl Default for OutputModule {
             channels: Channels::Rgb,
             alpha_mode: AlphaMode::Straight,
             output: DEFAULT_TEMPLATE.into(),
+            destination_root: None,
             quality: 90,
             bitrate_kbps: 10_000,
             webm_bitrate: false,

@@ -485,7 +485,14 @@ impl<'a> Cx<'a> {
 
     /// Open a file and remember ownership for cancellation cleanup (including overflow paths).
     pub fn create(&self, path: &str) -> crate::Result<out::Out<'_>> {
-        let file = out::create(self.sink, path)?;
+        let file = if let Some(root) = &self.output.destination_root {
+            if self.sink.is_some() || (self.settings.storage_overflow && self.job.options.storage.is_some()) {
+                return Err(crate::ExportError::Io("Guarded folder outputs require the local filesystem without storage overflow".into()));
+            }
+            out::create_guarded(root, path)?
+        } else {
+            out::create(self.sink, path)?
+        };
         if self.sink.is_none() {
             self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.to_owned());
         }
@@ -493,6 +500,11 @@ impl<'a> Cx<'a> {
     }
 
     pub fn remove_cancelled_outputs(&self) -> crate::Result<()> {
+        // Guarded writes own descriptors, not later path bindings. Keep completed N10 files
+        // on cancellation instead of unlinking a path whose parents may now name other files.
+        if self.output.destination_root.is_some() {
+            return Ok(());
+        }
         let mut failure = None;
         for path in self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter() {
             if let Err(e) = std::fs::remove_file(path)

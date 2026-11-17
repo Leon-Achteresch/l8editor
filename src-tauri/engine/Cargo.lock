@@ -3207,6 +3207,7 @@ dependencies = [
  "kurbo",
  "l8engine-color",
  "l8engine-effects",
+ "l8engine-export",
  "l8engine-geom",
  "l8engine-interchange",
  "l8engine-keyframe",
@@ -3260,6 +3261,7 @@ dependencies = [
  "l8engine-vp9enc",
  "log",
  "rayon",
+ "rustix 1.1.5",
  "thiserror 2.0.21",
  "web-time",
 ]

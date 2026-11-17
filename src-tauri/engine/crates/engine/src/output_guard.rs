@@ -552,6 +552,11 @@ impl Session {
             if seen.contains(&item.id) {
                 continue;
             }
+            if let Err(reason) = crate::commands::project_folder_outputs::check_guarded_output(self, item, path) {
+                seen.insert(item.id);
+                refused.push(Refused { item: item.id, reason });
+                continue;
+            }
             let reason = match self.write_paths(item, path) {
                 Ok(paths) => paths.iter().find_map(|path| match self.check_output(&protected, item, path) {
                     Ok(reason) => reason,

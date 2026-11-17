@@ -20,15 +20,20 @@ mockIPC((command,args)=>{
   if(call.command!=="renderQueue.previewProjectFolders")throw new Error("Diese Fixture schreibt keine Projekte oder Dateien.");
   const request=z.object({root:z.string(),items:z.array(z.number())}).parse(call.params);
   if(!request.root.startsWith("/")||request.root.includes(".."))throw new Error("Zielordner muss absolut sein, ohne Traversal oder Vorlagenzeichen.");
-  return {revision:20,requestedRoot:request.root,root:request.root,items:items.filter(item=>request.items.includes(item.id)).map(item=>{
+  return {revision:20,prefsRevision:1,requestedRoot:request.root,root:request.root,items:items.filter(item=>request.items.includes(item.id)).map(item=>{
     const relativeFolder=`Titelpaket/${item.id===4?"Deutsch":"English"}`;const path=`${request.root}/${relativeFolder}/Titel.mp4`;
-    return {item:item.id,comp:item.id-3,compName:item.compName,relativeFolder,before:item.outputPath,path,outputs:[path]};
+    return {item:item.id,comp:item.id-3,compName:item.compName,relativeFolder,before:item.outputPath,template:"[compName].mp4",path,outputs:[path]};
   })};
 });
 const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
 function ProjectFolderOutputFixture(){
   const [generation,setGeneration]=useState(1);
-  return <main className="editor studio-editor" style={{padding:16,minWidth:0}}><h1>l8editor · Projektordner</h1><p>Synthetische UI-Testdaten · keine Dateien oder Ausgabeziele ändern</p><Button variant="ghost" size="sm" onClick={()=>setGeneration(value=>value+1)}>Projekt wechseln</Button><div className="studio-panel" style={{height:660,marginTop:16,minWidth:0,overflow:"hidden"}}><RenderQueuePanel key={generation} comp={comp} active busy={false} revision={generation} execute={async()=>{throw new Error("Keine Mutation in dieser Fixture.");}}/></div></main>;
+  return <main className="editor studio-editor" style={{padding:16,minWidth:0}}><h1>l8editor · Projektordner</h1><p>Synthetische UI-Testdaten · keine realen Dateien oder Projekte ändern</p><Button variant="ghost" size="sm" onClick={()=>setGeneration(value=>value+1)}>Projekt wechseln</Button><div className="studio-panel" style={{height:720,marginTop:16,minWidth:0,overflow:"hidden"}}><RenderQueuePanel key={generation} comp={comp} active busy={false} revision={generation} execute={async(command,params)=>{
+    if(command!=="renderQueue.applyProjectFolders")throw new Error("Nur synthetische Zielübernahme in dieser Fixture.");
+    const data=z.object({freezeNames:z.literal(true),preview:z.object({items:z.array(z.object({item:z.number(),path:z.string()}))})}).parse(params);
+    for(const target of data.preview.items){const item=items.find(item=>item.id===target.item);if(item)item.outputPath=target.path;}
+    return true;
+  }}/></div></main>;
 }
 const root=document.getElementById("root");if(!root)throw new Error("Fehlendes Testwurzelelement");
 createRoot(root).render(<MotionProvider><QueryClientProvider client={client}><ProjectFolderOutputFixture/></QueryClientProvider></MotionProvider>);

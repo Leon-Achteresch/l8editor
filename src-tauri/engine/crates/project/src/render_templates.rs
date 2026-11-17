@@ -232,6 +232,8 @@ impl RenderTemplates {
         self.render_settings.push(s);
     }
     pub fn save_output_module(&mut self, name: &str, mut m: OutputModule) {
+        // A guarded destination belongs to one explicitly adopted output, never to a preset.
+        m.destination_root = None;
         m.name = name.trim().to_string();
         self.output_modules.retain(|t| !same(&t.name, name));
         self.output_modules.push(m);

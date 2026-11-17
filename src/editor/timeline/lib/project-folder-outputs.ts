@@ -5,10 +5,11 @@ import type { ProjectFolderPreviewRequest } from "../types/project-folder-output
 const itemSchema = z.object({
   item: z.number().int().nonnegative(), comp: z.number().int().nonnegative(), compName: z.string(),
   relativeFolder: z.string(), before: z.string().min(1), path: z.string().min(1),
+  template: z.string().min(1),
   outputs: z.array(z.string().min(1)).min(1).max(512),
 });
 export const projectFolderOutputsSchema = z.object({
-  revision: z.number().int().nonnegative(), requestedRoot: z.string().min(1), root: z.string().min(1),
+  revision: z.number().int().nonnegative(), prefsRevision: z.number().int().nonnegative(), requestedRoot: z.string().min(1), root: z.string().min(1),
   items: z.array(itemSchema).min(1).max(100),
 });
 

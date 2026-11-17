@@ -15,4 +15,10 @@ export interface ProjectFolderOutputPreviewProps {
   data: ProjectFolderOutputs | undefined;
   pending: boolean;
   error: Error | null;
+  onApply: (data: ProjectFolderOutputs) => Promise<boolean>;
+}
+
+export interface ProjectFolderOutputApplyProps {
+  data: ProjectFolderOutputs;
+  onApply: (data: ProjectFolderOutputs) => Promise<boolean>;
 }

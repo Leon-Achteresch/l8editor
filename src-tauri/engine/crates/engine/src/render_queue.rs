@@ -71,7 +71,8 @@ pub trait Exporter: Send + Sync {
     }
     /// Render and write one item (blocking). `progress(done, total)` returns `false` to cancel;
     /// a cancelled export removes the files it opened for that output and returns `Err("cancelled")`.
-    /// Completed earlier queue items and unrelated files must be preserved.
+    /// Completed earlier queue items and unrelated files must be preserved. Explicit guarded
+    /// project-folder outputs retain partial files on cancellation (no path-based deletion).
     fn export(&self, job: &ExportJob, progress: &mut dyn FnMut(u64, u64) -> bool) -> Result<ExportResult, String>;
     /// [`Exporter::export`] as a future: renders whose GPU readbacks are deferred (a browser
     /// job worker's WebGPU device) await the device between a frame's passes. The default runs

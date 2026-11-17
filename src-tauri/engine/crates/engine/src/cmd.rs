@@ -62,7 +62,7 @@ mod quick_offset;
 mod relink;
 pub(crate) mod relink_moved;
 mod render_queue;
-mod project_folder_outputs;
+pub(crate) mod project_folder_outputs;
 pub(crate) mod rig3d;
 pub mod roto_cmds;
 mod scene_detect;

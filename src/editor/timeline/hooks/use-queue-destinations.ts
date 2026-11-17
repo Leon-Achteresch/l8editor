@@ -14,6 +14,7 @@ export function useQueueDestinations(items: readonly QueueOutputSource[], apply:
   }
   return {
     folder, setFolder, selected, preview, error,
+    clearSelection: () => setSelected([]),
     toggle: (id: number, checked: boolean) => setSelected(current => checked ? [...new Set([...current, id])] : current.filter(value => value !== id)),
     submit: async () => {
       if (preview.length && await apply(preview)) setSelected([]);
