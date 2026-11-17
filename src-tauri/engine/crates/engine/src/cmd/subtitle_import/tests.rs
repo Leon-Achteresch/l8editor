@@ -2,9 +2,9 @@ use super::*;
 use l8engine_keyframe::Value as KV;
 use l8engine_project::Project;
 
-const SRT: &str = "1\n00:00:00,010 --> 00:00:01,010\nHallo 🌿\nZweite Zeile\n\n2\n00:00:01,040 --> 00:00:02,000\n$1.layer";
+pub(super) const SRT: &str = "1\n00:00:00,010 --> 00:00:01,010\nHallo 🌿\nZweite Zeile\n\n2\n00:00:01,040 --> 00:00:02,000\n$1.layer";
 
-fn setup() -> (Session, u64) {
+pub(super) fn setup() -> (Session, u64) {
     let mut s = Session::default();
     s.execute_checked("comp.new", json!({"width":320,"height":180,"duration":3,"frameRate":25})).unwrap();
     s.execute_checked("layer.newText", json!({"text":"Existing text","style":"Bold"})).unwrap();

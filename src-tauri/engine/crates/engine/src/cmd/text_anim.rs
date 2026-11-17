@@ -1,6 +1,8 @@
 //! Text animation: Animation ▸ Animate Text / Add Text Selector, the Timeline's "Animate:" and
 //! "Add:" pop-ups, Enable Per-character 3D, and L8 Engine's own text animator presets.
 
+pub(super) mod cue;
+
 use l8engine_keyframe::{Keyframe, Value as KV};
 use l8engine_project::build::{self, Ids};
 use l8engine_project::{Layer, LayerSource, Node, PropGroup};
@@ -315,13 +317,39 @@ fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
         .ok_or_else(|| bad(C, format!("no preset {want}")))?;
     let name = preset.get("name").and_then(Value::as_str).unwrap_or("Preset").to_string();
     let now = s.time();
+    let fit = match p.get("fitToCue") {
+        None => None,
+        Some(Value::Bool(true)) => {
+            let animation: cue::CueAnimation =
+                serde_json::from_value(json!(want)).map_err(|_| bad(C, "Cue-Modus unterstützt nur typewriter und fadeUpCharacters."))?;
+            if animation == cue::CueAnimation::None {
+                return Err(bad(C, "Animiertes Cue-Preset wählen."));
+            }
+            let comp = s.project.comp(cid).ok_or(crate::EngineError::NoComp)?;
+            let layer = comp.layer(lid).ok_or_else(|| bad(C, "Cue-Ebene fehlt."))?;
+            if layer.stretch != 100.0
+                || layer.start_time != layer.in_point
+                || layer.out_point > comp.duration
+                || layer.props.group("text/animators").is_none_or(|group| !group.children.is_empty())
+                || layer.props.prop("text/sourceText").is_none_or(|prop| !prop.keys.is_empty() || prop.expr.is_some())
+            {
+                return Err(bad(C, "Cue-Modus benötigt eine unanimierte Textebene mit Start am In-Punkt und Stretch100 innerhalb der Komposition."));
+            }
+            Some((animation, cue::reveal_end(comp.frame_rate, layer.in_point, layer.out_point)?))
+        }
+        _ => return Err(bad(C, "fitToCue muss ausdrücklich true sein oder fehlen.")),
+    };
     let uids = s.edit(&format!("Apply Text Preset {name}"), None, |proj, _| {
         let mut next = proj.next_id;
         let mut ids = Ids(&mut next);
         let l = layer_mut(proj, cid, lid)?;
-        let at = l.layer_time(now);
+        let at = if fit.is_some() { Tick::ZERO } else { l.layer_time(now) };
         let three = per_char_on(l);
+        let cue_times = fit.map(|(animation, end)| (animation, l.layer_time(l.in_point), l.layer_time(end)));
         let anims_json = preset.get("animators").and_then(Value::as_array).cloned().unwrap_or_default();
+        if fit.is_some() && anims_json.len() != 1 {
+            return Err(bad(C, "Cue-Preset benötigt genau einen Animator."));
+        }
         let anims = l.props.group_mut("text/animators").ok_or_else(|| bad(C, "not a text layer"))?;
         let mut uids = Vec::new();
         for a in &anims_json {
@@ -366,6 +394,9 @@ fn apply_preset(s: &mut Session, p: &Value) -> Result<Value> {
                         }
                     }
                 }
+            }
+            if let Some((animation, start, end)) = cue_times {
+                cue::fit_animator(&mut g, start, end, animation)?;
             }
             uids.push(g.uid);
             anims.children.push(g.into());
@@ -473,7 +504,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Apply Text Animation Preset",
             [],
             None,
-            "{layer?, preset: typewriter|fadeUpCharacters|bounceInWords|trackingIn|scramble|blurIn|jitter|dropInLines}",
+            "{layer?, preset: typewriter|fadeUpCharacters|bounceInWords|trackingIn|scramble|blurIn|jitter|dropInLines, fitToCue?: true (only typewriter/fadeUpCharacters; unanimated frame-aligned cue)}",
             has_text_layer,
             apply_preset
         ),

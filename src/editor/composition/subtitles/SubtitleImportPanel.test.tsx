@@ -9,10 +9,15 @@ vi.mock("../../lib/engine", () => ({ engineCall: vi.fn() }));
 const base: SubtitleImportProps = { comp: { id: 1, name: "Intro", frameRate: 25, duration: 3 }, generation: 1, revision: 14, busy: false, execute: async () => true };
 const text = "1\n00:00:00,010 --> 00:00:01,010\nHallo 🌿\nZweite Zeile\n\n2\n00:00:01,040 --> 00:00:02,000\n$1.layer";
 beforeEach(() => { vi.mocked(engineCall).mockReset().mockResolvedValue(fixture); });
-function setup() {
+function choose(label: string) {
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Untertitelanimation" }), { key: "ArrowDown" });
+  fireEvent.click(screen.getByRole("option", { name: label }));
+}
+function setup(selectNone = true) {
   const execute = vi.fn().mockResolvedValue(true);
   const view = render(<SubtitleImportPanel {...base} execute={execute} />);
   fireEvent.click(screen.getByRole("button", { name: "Untertitel importieren" }));
+  if (selectNone) choose("Ohne Animation");
   return { ...view, execute, change: (props: Partial<SubtitleImportProps>) => view.rerender(<SubtitleImportPanel {...base} {...props} execute={execute} />) };
 }
 async function preview() {
@@ -97,3 +102,49 @@ it("loads actual file contents, validates them only on demand and reports file r
   fireEvent.change(screen.getByLabelText("SRT-Datei"), { target: { files: [broken] } });
   await screen.findByRole("alert"); expect(screen.queryByRole("checkbox")).toBeNull(); expect(view.execute).not.toHaveBeenCalled();
 });
+
+function animated(preset: "typewriter" | "fadeUpCharacters") {
+  return { ...fixture, animation: preset, cues: fixture.cues.map(cue => ({ ...cue,
+    animationEnd: cue.start + Math.floor(Math.round((cue.end - cue.start) * fixture.frameRate) / 2) / fixture.frameRate,
+  })) };
+}
+it("requires a conscious choice even for no animation", async () => {
+  const view = setup(false);
+  fireEvent.change(screen.getByRole("textbox", { name: "SRT-Text" }), { target: { value: text } });
+  expect(screen.getByRole("button", { name: "Vorschau prüfen" })).toHaveProperty("disabled", true);
+  expect(view.execute).not.toHaveBeenCalled(); expect(engineCall).not.toHaveBeenCalled();
+  choose("Ohne Animation");
+  expect(screen.getByRole("button", { name: "Vorschau prüfen" })).toHaveProperty("disabled", false);
+});
+it.each([["typewriter", "Schreibmaschine"], ["fadeUpCharacters", "Zeichen einblenden"]] as const)("previews the actual cue times and imports the explicitly chosen preset %s", async (preset, label) => {
+  const view = setup(); choose(label); const plan = animated(preset); vi.mocked(engineCall).mockResolvedValueOnce(plan);
+  await preview();
+  expect(engineCall).toHaveBeenCalledExactlyOnceWith("text.srtPreview", { comp: 1, text, animation: preset });
+  expect(screen.getByText("Vollständig sichtbar ab 0.480 s")).toBeTruthy();
+  expect(screen.getByText("Vollständig sichtbar ab 1.520 s")).toBeTruthy();
+  confirm(); apply();
+  await waitFor(() => expect(view.execute).toHaveBeenCalledExactlyOnceWith("text.importSrt", { comp: 1, text, animation: preset, expectedPreview: plan, confirmImport: true }));
+});
+it("discards the plan and consent when changing presets or returning to no animation", async () => {
+  const view = setup(); await preview(); confirm(); choose("Schreibmaschine");
+  expect(screen.queryByRole("list")).toBeNull(); expect(screen.queryByRole("checkbox")).toBeNull();
+  vi.mocked(engineCall).mockResolvedValueOnce(animated("typewriter")); await preview(); confirm(); choose("Ohne Animation");
+  expect(screen.queryByRole("list")).toBeNull(); expect(view.execute).not.toHaveBeenCalled();
+  await preview(); confirm(); apply();
+  expect(view.execute).toHaveBeenCalledExactlyOnceWith("text.importSrt", { comp: 1, text, expectedPreview: fixture, confirmImport: true });
+});
+it("does not accept an old preset plan and disables selection during native work", async () => {
+  const view = setup(); choose("Schreibmaschine"); await previewWithoutWaiting();
+  await screen.findByRole("alert"); expect(screen.queryByRole("list")).toBeNull(); expect(view.execute).not.toHaveBeenCalled();
+  let resolve: (value: unknown) => void = () => {};
+  vi.mocked(engineCall).mockImplementationOnce(() => new Promise(result => { resolve = result; }));
+  fireEvent.click(screen.getByRole("button", { name: "Vorschau prüfen" }));
+  expect(screen.getByRole("combobox", { name: "Untertitelanimation" })).toHaveProperty("disabled", true);
+  view.change({ generation: 2 }); await act(async () => resolve(animated("typewriter")));
+  expect(screen.queryByRole("list")).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Untertitelanimation" }).textContent).toContain("Animation wählen");
+});
+async function previewWithoutWaiting() {
+  fireEvent.change(screen.getByRole("textbox", { name: "SRT-Text" }), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Vorschau prüfen" }));
+}

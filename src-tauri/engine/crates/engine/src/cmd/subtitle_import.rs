@@ -5,6 +5,7 @@ use l8engine_time::Tick;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::text_anim::cue::{CueAnimation, reveal_end};
 use super::{CommandSpec, bad};
 use crate::{Result, Session, cmd, query};
 
@@ -28,7 +29,7 @@ fn timestamp(text: &str) -> Result<u64> {
     Ok(((hours * 60 + minutes) * 60 + seconds) * 1000 + millis)
 }
 
-fn plan(s: &Session, comp: u64, text: &str) -> Result<Value> {
+fn plan(s: &Session, comp: u64, text: &str, animation: CueAnimation) -> Result<Value> {
     if s.state.active_comp != Some(ItemId(comp)) || s.state.text_edit.is_some() {
         return Err(invalid("Aktive Zielkomposition wählen und Textbearbeitung beenden."));
     }
@@ -77,6 +78,12 @@ fn plan(s: &Session, comp: u64, text: &str) -> Result<Value> {
         }
         cues.push(json!({"number":number,"sourceStart":start_ms as f64 / 1000.0,"sourceEnd":end_ms as f64 / 1000.0,
             "start":rounded_start.seconds(),"end":rounded_end.seconds(),"text":body}));
+        if animation.preset().is_some() {
+            let end = reveal_end(target.frame_rate, rounded_start, rounded_end)?;
+            if let Some(cue) = cues.last_mut() {
+                cue["animationEnd"] = json!(end.seconds());
+            }
+        }
         previous_number = number;
         previous_end = end_ms;
         previous_tick = rounded_end;
@@ -90,10 +97,14 @@ fn plan(s: &Session, comp: u64, text: &str) -> Result<Value> {
     // dimensions and keep the resulting box inside even a one-pixel composition.
     let (box_width, box_height) = ((width * 0.8).max(1.0), (height * 0.2).max(1.0));
     let (left, top) = ((width - box_width) / 2.0, (height * 0.7).min(height - box_height));
-    Ok(json!({"comp":comp,"revision":s.revision,"format":"srt","timeBase":"compSeconds",
+    let mut result = json!({"comp":comp,"revision":s.revision,"format":"srt","timeBase":"compSeconds",
         "selectedLayers":s.state.selected_layers.iter().map(|id|id.0).collect::<Vec<_>>(),
         "frameRate":target.frame_rate.num as f64 / target.frame_rate.den as f64,"duration":target.duration.seconds(),
-        "box":[left,top,box_width,box_height],"fontSize":(height*0.05).clamp(1.0,72.0),"cues":cues}))
+        "box":[left,top,box_width,box_height],"fontSize":(height*0.05).clamp(1.0,72.0),"cues":cues});
+    if let Some(preset) = animation.preset() {
+        result["animation"] = json!(preset);
+    }
+    Ok(result)
 }
 
 #[derive(Deserialize)]
@@ -101,11 +112,13 @@ fn plan(s: &Session, comp: u64, text: &str) -> Result<Value> {
 struct PreviewRequest {
     comp: u64,
     text: String,
+    #[serde(default)]
+    animation: CueAnimation,
 }
 
 fn preview(s: &mut Session, p: &Value) -> Result<Value> {
     let request: PreviewRequest = serde_json::from_value(p.clone()).map_err(|_| invalid("Komposition und SRT-Text ausdrücklich angeben."))?;
-    plan(s, request.comp, &request.text)
+    plan(s, request.comp, &request.text, request.animation)
 }
 
 #[derive(Deserialize)]
@@ -113,6 +126,8 @@ fn preview(s: &mut Session, p: &Value) -> Result<Value> {
 struct ImportRequest {
     comp: u64,
     text: String,
+    #[serde(default)]
+    animation: CueAnimation,
     expected_preview: Value,
     confirm_import: bool,
 }
@@ -124,8 +139,11 @@ fn steps(comp: u64, checked: &Value) -> Vec<Value> {
             "comp":comp,"text":cue["text"],"name":format!("Untertitel {}", cue["number"]),
             "box":checked["box"],"size":checked["fontSize"],"justify":"center","edit":false}}));
         let reference = format!("${}.layer", steps.len());
-        steps.push(json!({"command":"layer.timing","params":{"comp":comp,"layers":[reference],
+        steps.push(json!({"command":"layer.timing","params":{"comp":comp,"layers":[reference.clone()],
             "start":cue["start"],"in":cue["start"],"out":cue["end"]}}));
+        if let Some(preset) = checked.get("animation") {
+            steps.push(json!({"command":"layer.applyTextPreset","params":{"comp":comp,"layer":reference,"preset":preset,"fitToCue":true}}));
+        }
     }
     steps
 }
@@ -133,7 +151,7 @@ fn steps(comp: u64, checked: &Value) -> Vec<Value> {
 fn import(s: &mut Session, p: &Value) -> Result<Value> {
     let request: ImportRequest =
         serde_json::from_value(p.clone()).map_err(|_| invalid("Vollständige SRT-Vorschau und ausdrückliche Bestätigung erforderlich."))?;
-    let checked = plan(s, request.comp, &request.text)?;
+    let checked = plan(s, request.comp, &request.text, request.animation)?;
     if !request.confirm_import || checked != request.expected_preview {
         return Err(invalid("Vorschau ist veraltet oder nicht bestätigt. Eingabe und Ziel erneut prüfen."));
     }
@@ -147,12 +165,22 @@ pub fn specs() -> Vec<CommandSpec> {
         query!(
             "text.srtPreview",
             "Preview SRT Subtitles",
-            "{comp,text} → validated plain SRT cues, frame-rounded composition seconds and native revision",
+            "{comp,text,animation?: none|typewriter|fadeUpCharacters} → validated plain SRT cues, frame-rounded composition seconds and native revision",
             preview
         ),
-        cmd!("text.importSrt", "Import SRT Subtitles", [], None, "{comp,text,expectedPreview,confirmImport:true}", super::always, import),
+        cmd!(
+            "text.importSrt",
+            "Import SRT Subtitles",
+            [],
+            None,
+            "{comp,text,animation?: none|typewriter|fadeUpCharacters,expectedPreview,confirmImport:true}",
+            super::always,
+            import
+        ),
     ]
 }
 
+#[cfg(test)]
+mod animation_tests;
 #[cfg(test)]
 mod tests;

@@ -1,10 +1,14 @@
-# N06 · schlichter SRT-Text-/Zeitimport
+# N06 · SRT-Import mit gewählter Cue-Animation
 
 Im bestehenden Inspector unter **Komposition → Untertitel importieren** eine lokale
 UTF-8-`.srt`-Datei wählen oder SRT-Text einfügen. Die sichtbare aktive Komposition ist
-das einzige Ziel. **Vorschau prüfen** liest und validiert die vollständige Eingabe,
+das einzige Ziel. Eine **Animation** bewusst wählen: **Ohne Animation**,
+**Zeichen einblenden** (`fadeUpCharacters`) oder **Schreibmaschine** (`typewriter`).
+**Vorschau prüfen** liest und validiert die vollständige Eingabe,
 ohne Projektinhalt oder Undo-History zu ändern. Alle Texte und tatsächlich gerundeten
-Intervalle werden angezeigt; abweichende Originalzeiten stehen darunter.
+Intervalle werden angezeigt; abweichende Originalzeiten stehen darunter. Bei
+Animationen steht zusätzlich pro Cue, ab wann alle Zeichen eingeblendet sind.
+Ein Presetwechsel verwirft Vorschau und Zustimmung, erhält aber den SRT-Text.
 
 Erst die separate Zustimmung „Neue Textebenen in … anlegen“ und **Untertitel
 importieren** erzeugen neue editierbare Textebenen. Ein Fehlschlag verlangt eine neue
@@ -39,12 +43,12 @@ Datei-/Abfrage-/Importantworten werden nicht auf den neuen Kontext übertragen.
 
 ## Echte Daten und Aktionen
 
-`text.srtPreview {comp,text}` liefert `format:"srt"`, `timeBase:"compSeconds"`,
+`text.srtPreview {comp,text,animation?}` liefert `format:"srt"`, `timeBase:"compSeconds"`,
 native `revision`, `selectedLayers`, `frameRate`, `duration`, `box`, `fontSize` und
 `cues:[{number,sourceStart,sourceEnd,start,end,text}]`. Die Frontendantwort wird
 streng validiert und gegen die sichtbare Zielkomposition geprüft.
 
-`text.importSrt {comp,text,expectedPreview,confirmImport:true}` berechnet unmittelbar
+`text.importSrt {comp,text,animation?,expectedPreview,confirmImport:true}` berechnet unmittelbar
 vor der Mutation den gesamten Plan neu. Ohne identische Vorschau einschließlich
 nativer Revision und Einfügeauswahl oder bei inaktiver/fehlender Komposition wird
 nichts verändert. Aktive native Textbearbeitung blockiert den Import. Änderungen
@@ -52,25 +56,64 @@ an noch offenen Kompositionsentwürfen können den Plan beim normalen Commit vor
 der Aktion veralten lassen; dann neu prüfen statt auf alte Maße zu importieren.
 
 Der Import nutzt `engine.batch` mit `atomic:true`, danach pro Eintrag die vorhandenen
-Befehle `layer.newText` und `layer.timing`. Der bestehende Batch schützt Rollback und
+Befehle `layer.newText` und `layer.timing`. Bei gewählter Animation folgt
+`layer.applyTextPreset {layer,preset,fitToCue:true}` im selben Batch. Der bestehende Batch schützt Rollback und
 eine gemeinsame Undo-Grenze. Nur Erzeugungsschritte verwenden die neue explizite
 Stepoption `literalParams:true`; Referenzen in nachfolgenden Timingschritten und
 alte Batchaufrufe funktionieren unverändert. Importbefehle dürfen nicht selbst in
 einem Batch verschachtelt werden. Keine neue Projektdatei- oder Renderengine.
 
-## Offener Teil und UI-Handoff
+## Begrenzte Cue-Animation
 
-N06 insgesamt bleibt **teilweise offen**: keine Animation neuer Untertitel.
-Die vorhandenen Textpresets haben feste Selektorlaufzeiten (etwa 1,5 Sekunden bei
-`fadeUpCharacters`, 2 Sekunden bei `typewriter`) und keine geprüfte Kopplung an
-beliebige Cue-Längen. Keine ungeprüfte Animation über den Out-Punkt hinweg.
-Ein späteres Paket muss Presetwahl, lokale Zeitbasis, kurze Cues und den Erhalt
-der Intervallgrenzen explizit lösen und testen.
+Der bestehende Presetkatalog und seine Range-Selektoren bleiben die Quelle; es
+wird kein zweiter Preset-/Animationskern eingeführt. Der neue Modus `fitToCue:true`
+ist auf die beiden genannten Preset-IDs und eine noch nicht animierte Textebene ohne
+Source-Text-Keys/-Expression, mit Stretch100 und Start=In innerhalb der
+Komposition beschränkt. Normale Presetanwendung ohne diesen Modus bleibt am
+Abspielkopf mit den bisherigen Selektorlaufzeiten unverändert.
+
+Für gerundete Grenzen auf Frameindizes `[first,last)` gilt `N=last-first`:
+Die zwei existierenden Selektorkeys liegen lokal bei `0` und
+`tick_of(first+floor(N/2))-tick_of(first)`. Der zweite Key erreicht den
+Original-Endwert des Presets. Damit endet die Einblendung auf einem nativen
+Kompositionsframe und spätestens einen sichtbaren Frame vor dem exklusiven Out.
+Der verbleibende Teil des Cues hält den vollständig eingeblendeten Text. Bei zwei
+Frames ist der erste verborgen und der zweite lesbar. Bei langen Cues skaliert die
+Einblendung mit der Cue-Länge, ohne feste1,5-/2-Sekunden-Abhängigkeit. Presetwerte,
+Ease-Einstellungen, Unicode-/Zeileninhalt und Cue-In/Out bleiben erhalten. CTI und
+Display-Start beeinflussen die Einblendzeit nicht.
+
+Animation benötigt mindestens zwei Frames je Cue. Ein einziges kürzeres Cue
+weist den gesamten animierten Import vor Mutation ab; keine stille Verlängerung,
+Auslassung oder Umschaltung auf ein anderes Preset. **Ohne Animation** akzeptiert
+weiterhin Einframe-Cues und liefert exakt den bisherigen nativen Plan und
+Erzeugungsweg. Die native API lässt `animation` für alte Aufrufe weg bzw.
+akzeptiert `"none"`; nur die UI verlangt eine bewusste Wahl.
+
+Animierte Antworten ergänzen `animation:"typewriter"|"fadeUpCharacters"` und
+`animationEnd` pro Cue. Der gesamte Plan einschließlich Preset und Einblendzeiten
+wird direkt vor dem atomaren Batch neu berechnet und verglichen. Die
+Frontendvalidierung prüft außerdem die erwartete erste Hälfte der Cueframes
+(Ticktoleranz1µs bei exotischen Bildraten). Unbekannte Presets, veränderte Vorschau,
+aktive Textbearbeitung und stale Projekt-/Comp-/Revisions-/Auswahlkontexte bleiben
+sicher abgewiesen. Batchfehler einschließlich einer fehlerhaften zweiten
+Cue-Animation rollen alle Ebenen und Animatoren zurück. Vor Ausführung
+abgebrochene Batches erzeugen ebenfalls keine Teilergebnisse. Ein Undo/Redo
+betrifft alle importierten Cues samt Animationen gemeinsam.
+
+Keine Ausblendung, individuelle Dauer-/Stagger-/Presetbearbeitung pro Cue,
+Live-Animationsvorschau vor Import, Transkription, weitere Untertitelformate oder
+Glyphen-/Überlauf-/Renderpixelgarantie. Nach Import sind die echten Textanimatoren
+im vorhandenen Editor bearbeitbar. Der begrenzte N06-SRT-/Animationsschnitt ist
+geliefert; größere Gestaltung und echte native Desktop-/IPC-/Renderpixelabnahme
+bleiben offen.
+
+## UI-Handoff und Prüfgrenzen
 
 Dateien für spätere serielle Gestaltung: `src/editor/composition/subtitles/`
 (Panel, Form, Hook, Schema), `CompositionSettingsPanel.tsx` und diese Dokumentation.
 Die vorhandene MotionDisclosure und Button/Input/Checkbox/MotionTextarea sowie
-`src/brand/tokens.css` bleiben der UI-Vertrag. Zustände: leer, Dateilesen,
+`src/brand/tokens.css` bleiben der UI-Vertrag. Zustände: leer, keine bewusste Presetwahl, Dateilesen,
 Vorschauprüfung, vollständige Trefferliste, unbestätigt, bestätigt, Anwendung,
 Verwerfen, fehlerhafte Daten, stale Kontext und Erfolg. Akzeptanz: eindeutiges Ziel
 und Zeitbasis, alle Einträge prüfbar, keine Mutation vor separater Bestätigung,
@@ -79,9 +122,11 @@ Inspector. Keine zweite Importoberfläche erforderlich.
 
 Die Browserfixture `tests/browser/subtitle-import.html` verwendet echte Komponenten
 mit **synthetischer** Bridge und die mit dem Native-Test geteilte Vorschau.
-Screenshots: `docs/screenshots/n06-subtitle-import-{light,dark}.png`.
+Aktuelle Animationsscreenshots: `docs/screenshots/n06-subtitle-animation-{light,dark}.png`.
+Der frühere reine Text-/Zeitschnitt bleibt in den Import-Screenshots dokumentiert.
 Native Sessiontests belegen Parsing, Framezeiten, Literaltext, bestehenden
-Text-/Animationsbestand, atomaren Fehlerrollback, Undo/Redo und Project-JSON-
+Text-/Animationsbestand, echte per-Zeichen-Selektorauswertung bei kurzen/langen
+Cues,25fps/30000:1001fps/exotischer Bildrate, atomaren Fehler-/Abbruchrollback, Undo/Redo und Project-JSON-
 Serialisierung. Native Desktop-/IPC-GUI-, Font-/Renderer-, Windows-/Wasm-/Codec-
 und vollständige Suitenabnahmen bleiben offen. Alle früheren F06-/UI-Handoffs und
 der projektweite N02-Sammelteil bleiben unverändert offen.

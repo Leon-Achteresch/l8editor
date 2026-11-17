@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { engineCall } from "../../../lib/engine";
 import fixture from "../test/srt-preview.json";
+import animated from "../test/srt-animated-preview.json";
 import { inspectSrt, readSrtFile, srtPreviewSchema, SRT_MAX_BYTES } from "./subtitle-import";
 
 vi.mock("../../../lib/engine", () => ({ engineCall: vi.fn() }));
@@ -39,3 +40,19 @@ it("reads only bounded UTF-8 SRT files, preserving multiline literal content", a
   Object.defineProperty(broken, "arrayBuffer", { value: async () => new Uint8Array([0xff, 0xff]).buffer });
   await expect(readSrtFile(broken)).rejects.toThrow("UTF-8");
 });
+
+it("validates complete animated plans and binds the requested preset", async () => {
+  vi.mocked(engineCall).mockResolvedValue(animated);
+  expect(await inspectSrt(1, "SRT", "typewriter")).toEqual(animated);
+  await expect(inspectSrt(1, "SRT", "fadeUpCharacters")).rejects.toThrow("anderen Animation");
+  await expect(inspectSrt(1, "SRT")).rejects.toThrow("anderen Animation");
+});
+it.each([
+  { ...animated, animation: "bounceInWords" },
+  { ...animated, cues: fixture.cues },
+  { ...animated, cues: animated.cues.map(cue => ({ ...cue, animationEnd: cue.end })) },
+  { ...animated, cues: animated.cues.map(cue => ({ ...cue, animationEnd: cue.start })) },
+  { ...animated, cues: animated.cues.map(cue => ({ ...cue, animationEnd: cue.end - 0.001 })) },
+  { ...animated, cues: [{ ...animated.cues[0], end: 0.04, animationEnd: 0.02 }] },
+  { ...fixture, cues: animated.cues },
+])("rejects incompatible, missing, out-of-cue and incorrect frame windows %j", response => expect(srtPreviewSchema.safeParse(response).success).toBe(false));
