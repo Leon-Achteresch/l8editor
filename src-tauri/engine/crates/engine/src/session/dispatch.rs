@@ -12,6 +12,8 @@ impl Session {
             // Explicit targets (agents, scripts) don't need a UI selection.
             let explicit = (["layer", "layers", "prop", "keys"].iter().any(|k| params.get(k).is_some()) && commands::has_comp(self).is_ok())
                 || ["item", "items"].iter().any(|k| params.get(k).is_some())
+                // Font mapping owns its explicit cross-composition target list.
+                || (id == "layer.setText" && params.get("targets").is_some())
                 // An explicit composition (the enablement looks at the active one).
                 || params.get("comp").is_some_and(|c| !c.is_null() && self.resolve_comp(Some(c)).is_ok());
             if !explicit {

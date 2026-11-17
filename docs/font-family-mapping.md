@@ -42,8 +42,10 @@ automatischer nächster Schnitt oder Fontfallback als erfolgreiches Mapping.
 
 ## Grenzen
 
-Geliefert ist eine einzelne ausgewählte Textebene, kein projektweiter Sammelwechsel,
-keine gespeicherten Mappingvorlagen oder globale Änderung von Fontdefaults.
+Dieser Einzelzielweg bearbeitet eine ausgewählte Textebene. Der ergänzte
+[Sammelwechsel](font-family-multi-target.md) verwendet ausdrücklich gemerkte Ziele
+über mehrere Kompositionen. Keine gespeicherten Mappingvorlagen oder globale
+Änderung von Fontdefaults.
 Maximal200 Textkeys,32 unterschiedliche Ausgangspaare und4096 gespeicherte
 Stileinträge. Unstrukturierte Legacywerte, jede Source-Text-Expression einschließlich
 deaktivierter Einträge, aktive native Textbearbeitung und eigene variable
@@ -54,8 +56,9 @@ Vorhandene Faux-Bold/-Italic- und OpenType-Werte bleiben unverändert; die Prüf
 verhindert zusätzlich erfundenen Ersatz für den gewählten Zielschnitt. Glyphenfallback
 des Renderers wird dadurch nicht abgeschaltet. Fontmetriken, Umbruch und Aussehen
 können sich beim Familien-/Schnittwechsel ändern. Keine Layout-, Glyphen-, Sprach-
-oder typografische Gleichheitsgarantie. Projektübergreifende bzw. gesammelte
-Kompositions-/Ebenenauswahl aus der ursprünglichen N02-Idee bleibt offen.
+oder typografische Gleichheitsgarantie. Projektübergreifende Auswahl und eine
+größere Zielauswahloberfläche bleiben offen; der explizite Sammelvertrag ist im
+verlinkten Nachfolgepaket beschrieben.
 
 ## Verifikation am 17.11.2026
 

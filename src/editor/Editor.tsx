@@ -1,3 +1,4 @@
+import { FontBatchProvider } from "./inspector/font-family/batch/FontBatchProvider";
 import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { LottieExportNotice } from "./export/LottieExportNotice";
 import { ExportDialog } from "./export/ExportDialog";
@@ -94,7 +95,7 @@ export function Editor() {
   const hasProject = Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty);
   const layoutProfiles = useLayoutProfiles(active || hasProject);
   return (
-    <ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
+    <FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
     <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
       <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
       <EditorToolbar
@@ -228,6 +229,6 @@ export function Editor() {
       </m.div>}
       <LegalNotices />
     </div>
-    </ProjectThumbnailProvider>
+    </ProjectThumbnailProvider></FontBatchProvider>
   );
 }

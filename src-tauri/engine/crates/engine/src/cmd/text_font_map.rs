@@ -10,6 +10,8 @@ use serde_json::{Value, json};
 use super::{CommandSpec, bad};
 use crate::{Result, Session, query};
 
+mod multi;
+
 const COMMAND: &str = "text.fontFamilyPlan";
 const MAX_KEYS: usize = 200;
 const MAX_STYLES: usize = 32;
@@ -32,6 +34,11 @@ fn source(s: &Session, comp: u64, layer: u64, prop: u64) -> Result<&Property> {
     if s.state.active_comp != Some(ItemId(comp)) || s.state.selected_layers.as_slice() != [LayerId(layer)] {
         return Err(invalid("Genau eine aktive Textebene ausdrücklich auswählen."));
     }
+    stored_source(s, comp, layer, prop)
+}
+
+/// Stored-document validation shared by explicit single and multi-target edits.
+fn stored_source(s: &Session, comp: u64, layer: u64, prop: u64) -> Result<&Property> {
     if s.state.text_edit.is_some() {
         return Err(invalid("Aktive Textbearbeitung zuerst beenden."));
     }
@@ -81,6 +88,9 @@ fn styles(property: &Property) -> Result<SourceStyles> {
 }
 
 fn inspect(s: &mut Session, params: &Value) -> Result<Value> {
+    if params.get("targets").is_some() {
+        return multi::inspect(s, params);
+    }
     let target: Target = serde_json::from_value(params.clone()).map_err(|_| invalid("Komposition, Ebene und Source-Text-Eigenschaft ausdrücklich angeben."))?;
     let property = source(s, target.comp, target.layer, target.prop)?;
     let sources: Vec<Value> = styles(property)?
@@ -117,19 +127,24 @@ fn change(value: &mut KV, family: &str, mapping: &BTreeMap<(String, String), Str
     let KV::Text(doc) = value else {
         return Err(invalid("Textdokument wurde ersetzt."));
     };
-    let style = mapping.get(&(doc.font.clone(), doc.style.clone())).ok_or_else(|| invalid("Zuordnung fehlt."))?;
-    doc.font = family.into();
-    doc.style = style.clone();
+    if let Some(style) = mapping.get(&(doc.font.clone(), doc.style.clone())) {
+        doc.font = family.into();
+        doc.style = style.clone();
+    }
     for run in &mut doc.runs {
-        let style = mapping.get(&(run.style.font.clone(), run.style.style.clone())).ok_or_else(|| invalid("Run-Zuordnung fehlt."))?;
-        run.style.font = family.into();
-        run.style.style = style.clone();
+        if let Some(style) = mapping.get(&(run.style.font.clone(), run.style.style.clone())) {
+            run.style.font = family.into();
+            run.style.style = style.clone();
+        }
     }
     Ok(())
 }
 
 /// Strict opt-in branch of the existing layer.setText command. No preferences are written.
 pub(super) fn apply(s: &mut Session, params: &Value) -> Result<Value> {
+    if params.get("targets").is_some() {
+        return multi::apply(s, params);
+    }
     let request: Apply =
         serde_json::from_value(params.clone()).map_err(|_| invalid("Unvollständige Schriftzuordnung oder zusätzliche Textattribute. Neu prüfen."))?;
     if !request.confirm_font_change || request.expected_revision != s.revision {
@@ -175,7 +190,12 @@ pub(super) fn apply(s: &mut Session, params: &Value) -> Result<Value> {
 }
 
 pub fn specs() -> Vec<CommandSpec> {
-    vec![query!("text.fontFamilyPlan", "Font Family Mapping", "{comp,layer,prop} → stored source styles, current revision and real font inventory", inspect)]
+    vec![query!(
+        "text.fontFamilyPlan",
+        "Font Family Mapping",
+        "{comp?,layer?,prop?,targets?: [{comp,layer,prop}],targetFamily?,fontFamilyMap?: [{source,style|null}],expectedInventory?} → stored source styles, current revision and real font inventory",
+        inspect
+    )]
 }
 
 #[cfg(test)]
