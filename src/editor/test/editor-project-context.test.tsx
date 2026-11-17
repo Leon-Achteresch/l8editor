@@ -96,3 +96,39 @@ it("resets Lottie details for a new export action and removes them on project re
   rerender();
   expect(screen.queryByRole("complementary", { name: "Lottie-Exporthinweise" })).toBeNull();
 });
+
+it("uses a single read-only pinned viewer and routes inspector edits to the active child", async () => {
+  state.snapshot = {
+    ...snapshot,
+    comp: {
+      id: 2, name: "Untertitel", width: 320, height: 240, duration: 3, frameRate: 30, layers: [
+        { id: 20, name: "Titelfarbe", type: "Solid", in: 0, out: 3, start: 0, stretch: 100 },
+      ],
+    },
+    project: { ...snapshot.project, selectedLayers: [20] },
+    layer: { properties: { uid: 21, name: "Titelfarbe", path: "", children: [
+      { uid: 22, name: "Deckkraft", type: "scalar", path: "transform/opacity", value: 100, keys: [] },
+    ] } },
+    viewerPin: { comp: 1, name: "Hauptfilm", time: 1.5 },
+  };
+  state.execute.mockClear();
+  const { user, rerender } = setup();
+  const viewer = screen.getByRole("region", { name: "Kompositionsvorschau" });
+  expect(within(viewer).getByRole("heading", { name: "Hauptfilm" })).toBeTruthy();
+  expect(within(viewer).getByText("Untertitel")).toBeTruthy();
+  expect(viewer.querySelectorAll(".viewer")).toHaveLength(1);
+  expect(within(viewer).getByRole("group", { name: "Angeheftete Vorschau" })).toBeTruthy();
+  expect(within(viewer).queryByRole("region", { name: "Komposition bearbeiten" })).toBeNull();
+  expect(within(viewer).getByRole("button", { name: "Vorschau wiedergeben" })).toHaveProperty("disabled", true);
+  const opacity = screen.getByRole("spinbutton", { name: "Deckkraft" });
+  await user.clear(opacity);
+  await user.type(opacity, "50");
+  await user.keyboard("{Enter}");
+  expect(state.execute).toHaveBeenCalledWith("prop.set", expect.objectContaining({ comp: 2, layer: 20, value: 50 }));
+  await user.click(within(viewer).getByRole("button", { name: "Vorschau lösen" }));
+  expect(state.execute).toHaveBeenCalledWith("view.closeLockedViewer");
+  state.snapshot = { ...state.snapshot, viewerPin: null };
+  rerender();
+  expect(within(viewer).getByRole("heading", { name: "Untertitel" })).toBeTruthy();
+  expect(within(viewer).getByRole("region", { name: "Komposition bearbeiten" })).toBeTruthy();
+});

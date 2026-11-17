@@ -20,11 +20,15 @@ export const editorStateSchema = z.object({
   lottieExportResult: lottieExportResultSchema.optional(),
 }).refine((state) => !state.projectOpenReport || state.projectOpenReport.path === state.snapshot.project.path, "Öffnungshinweise gehören zu einem anderen Projekt.");
 
-// Only these commands are known to leave rendered pixels unchanged.
+export function isViewerPinCommand(command: string) {
+  return command === "view.splitLockedViewer" || command === "view.closeLockedViewer";
+}
+
+// The native update can reuse pixels for these commands while the preview source and its time stay the same.
 const PIXEL_PRESERVING_COMMANDS = new Set(["layer.select", "keys.select", "project.summary", "file.save", "file.saveAs", "file.exportLottie", "comp.miniFlowchart"]);
 
 export function preservesEditorFrame(command: string, params: Record<string, unknown>) {
-  return PIXEL_PRESERVING_COMMANDS.has(command) || command === "renderQueue.export"
+  return PIXEL_PRESERVING_COMMANDS.has(command) || isViewerPinCommand(command) || command === "renderQueue.export"
     || command === "renderQueue.stop" || (command === "renderQueue.render" && params.wait === false);
 }
 

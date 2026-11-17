@@ -1,9 +1,9 @@
 //! Bounded opaque RGBA packets avoid codecs, Base64 and browser image decoders.
 use l8engine_automation::Backend;
-use l8engine_engine::time::Tick;
+use l8engine_engine::{project::ItemId, time::Tick};
 use serde_json::{Value, json};
 
-const PREVIEW_MAX_SIDE: u32 = 960;
+pub(super) const PREVIEW_MAX_SIDE: u32 = 960;
 const PIXEL_HEADER_BYTES: usize = 12;
 const PIXEL_MAGIC: u32 = 0x3846_5245;
 const MAX_SAFE_FRAME_REVISION: u64 = 9_007_199_254_740_991;
@@ -47,13 +47,31 @@ pub fn render_sized(
     time: f64,
     max_side: u32,
 ) -> Result<(Value, Vec<u8>), String> {
-    if !time.is_finite() || time < 0.0 {
-        return Err("Ungültige Vorschauzeit".into());
-    }
     let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
     let comp = session
         .resolve_comp(None)
         .map_err(|error| error.to_string())?;
+    render_at(session, comp, time, max_side)
+}
+
+pub(super) fn render_comp(
+    backend: &mut Backend,
+    comp: u64,
+    time: f64,
+) -> Result<(Value, Vec<u8>), String> {
+    let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+    render_at(session, ItemId(comp), time, PREVIEW_MAX_SIDE)
+}
+
+fn render_at(
+    session: &l8engine_engine::Session,
+    comp: ItemId,
+    time: f64,
+    max_side: u32,
+) -> Result<(Value, Vec<u8>), String> {
+    if !time.is_finite() || time < 0.0 {
+        return Err("Ungültige Vorschauzeit".into());
+    }
     let tick = Tick::from_seconds_f64(time);
     let (width, height, rgba) = session
         .render_rgba8(comp, tick, max_side)

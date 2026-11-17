@@ -56,6 +56,7 @@ export function Editor() {
     projectOpenReport,
     lottieExportReport,
     scrub,
+    pinnedAway,
     timelineBusy,
     request,
     setRequest,
@@ -169,6 +170,7 @@ export function Editor() {
                 generation={projectGeneration}
                 revision={previewRevision}
                 comp={comp ?? null}
+                pin={snapshot?.viewerPin}
                 frame={frame}
                 busy={busy}
                 playback={surface}
@@ -181,6 +183,7 @@ export function Editor() {
                 cutTool={cutTool}
               />
               <PreviewControls
+                pinnedAway={pinnedAway}
                 comp={comp ?? null}
                 time={snapshot?.project.time ?? 0}
                 clock={previewClock ?? clock}

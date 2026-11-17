@@ -5,7 +5,7 @@ import { useEditorVisible } from "./use-editor-visible";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
-import { changesShortcutBindings, editorStateSchema, preservesEditorFrame } from "../lib/editor-state";
+import { changesShortcutBindings, editorStateSchema, isViewerPinCommand, preservesEditorFrame } from "../lib/editor-state";
 import type { ProjectOpenReport } from "../project/types/project-open-report";
 import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
@@ -50,8 +50,9 @@ export function useEditor() {
     }
     const next = replaceEqualDeep(currentSnapshot.current, state.snapshot);
     if (currentSnapshot.current?.project.path !== next.project.path) { setProjectOpenReport(null); clearLottieExport(); }
-    const compChanged = currentSnapshot.current?.comp?.id !== next.comp?.id;
-    if (compChanged && !state.raster?.reused) { setFrame(null); frameCurrent.current = false; frameRevision.current = undefined; }
+    const previous = currentSnapshot.current;
+    const sourceChanged = (previous?.viewerPin?.comp ?? previous?.comp?.id) !== (next.viewerPin?.comp ?? next.comp?.id);
+    if (sourceChanged && !state.raster?.reused) { setFrame(null); frameCurrent.current = false; frameRevision.current = undefined; }
     setSnapshot(next);
     currentSnapshot.current = next;
     if (state.commands) {
@@ -72,8 +73,9 @@ export function useEditor() {
   const refresh = useCallback(async (refreshBindings: boolean) => {
     const state = editorStateSchema.parse(await engineCall("l8.editorState", { bindings: !bindingsLoaded.current || refreshBindings }));
     applyState(state);
-    if (!state.snapshot.comp) return;
-    const image = frameSchema.parse(await engineCall("l8.frame", { time: state.snapshot.project.time }));
+    const pin = state.snapshot.viewerPin;
+    if (!state.snapshot.comp && !pin) return;
+    const image = frameSchema.parse(await engineCall("l8.frame", pin ? { viewerPin: pin.comp } : { time: state.snapshot.project.time }));
     setFrame(image.src);
     frameCurrent.current = true;
     frameRevision.current = undefined;
@@ -104,7 +106,8 @@ export function useEditor() {
         bindings: !bindingsLoaded.current || changesShortcutBindings(command),
         commandsRevision: commandsRevision.current ?? null,
         frameRevision: frameCurrent.current ? frameRevision.current ?? null : null,
-        previous: { comp: previous?.comp?.id ?? null, time: previous?.project.time ?? null },
+        previous: { comp: previous?.comp?.id ?? null, time: previous?.project.time ?? null,
+          ...(previous?.viewerPin ? { viewerPin: previous.viewerPin } : {}) },
       });
       if (!mounted.current) return false;
       const projectReplaced = PROJECT_REPLACEMENT_COMMANDS.has(command) && (update.state.commandSucceeded ?? !update.state.error);
@@ -126,7 +129,7 @@ export function useEditor() {
       }
       if (projectReplaced) { currentProjectGeneration.current += 1; setProjectGeneration(currentProjectGeneration.current); }
       if (!preservePreview && !command.startsWith("time.")) setPreviewRevision((revision) => revision + 1);
-      if (!update.state.error && !update.state.cancelled && !command.startsWith("time.") && command !== "project.summary") {
+      if (!update.state.error && !update.state.cancelled && !command.startsWith("time.") && command !== "project.summary" && !isViewerPinCommand(command)) {
         await saveProjectCheckpoint(projectReplaced && !restored);
       }
       return !update.state.error && !update.state.cancelled;

@@ -78,7 +78,13 @@ impl Engine {
                                 ("l8.editorUpdate", Some(channel)) => editor_state::update_pixels(&mut backend, params, channel, &mut frames),
                                 _ => dispatch(&mut backend, &command, params),
                             };
-                            if command == "l8.workspaceRestore" || backend.session().is_none_or(|session| session.active_comp_id().is_none()) { frames.clear(); }
+                            if command == "l8.workspaceRestore"
+                                || backend.session().is_none_or(|session| {
+                                    session.active_comp_id().is_none() && session.state.locked_viewer.is_none()
+                                })
+                            {
+                                frames.clear();
+                            }
                             result.map(|mut response| {
                                 if command == "l8.editorUpdate" { commands.compact(&mut response, known_revision); }
                                 response
@@ -151,6 +157,8 @@ mod editor_commands;
 mod editor_pixels;
 #[path = "editor_state.rs"]
 mod editor_state;
+#[path = "viewer_pin.rs"]
+mod viewer_pin;
 #[path = "project_thumbnail.rs"]
 mod project_thumbnail;
 #[path = "scrub_frame.rs"]
@@ -239,7 +247,8 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
             _ => Value::Null,
         };
         let viewer = crate::viewer::layers(backend)?;
-        return Ok(json!({"project": project, "comp": comp, "layer": layer, "viewer": viewer}));
+        let viewer_pin = viewer_pin::current(backend);
+        return Ok(json!({"project": project, "comp": comp, "layer": layer, "viewer": viewer, "viewerPin": viewer_pin}));
     }
     if command == "l8.frame" {
         let time = params.get("time").and_then(Value::as_f64);
@@ -254,15 +263,29 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
                 .ok_or("Ungültige Vorschauauflösung (1–1920 px)")?
                 as u32,
         };
-        let frame = backend
-            .render(None, time, max_side)
-            .map_err(|e| e.to_string())?;
-        return Ok(
-            json!({"src": format!("data:image/png;base64,{}", base64::encode(&frame.png)),
-            "width": frame.width, "height": frame.height, "time": frame.time}),
-        );
+        if let Some(requested) = params.get("viewerPin") {
+            let pin = viewer_pin::current(backend)
+                .filter(|pin| requested.as_u64() == Some(pin.comp))
+                .ok_or("Die angepinnte Vorschau ist nicht mehr verfügbar.")?;
+            return frame_png(backend, Some(pin.comp), Some(pin.time), max_side);
+        }
+        return frame_png(backend, None, time, max_side);
     }
     backend.exec(command, params).map_err(|e| e.to_string())
+}
+
+fn frame_png(
+    backend: &mut Backend,
+    comp: Option<u64>,
+    time: Option<f64>,
+    max_side: u32,
+) -> Result<Value, String> {
+    let comp = comp.map(|id| json!(id));
+    let frame = backend
+        .render(comp.as_ref(), time, max_side)
+        .map_err(|e| e.to_string())?;
+    Ok(json!({"src": format!("data:image/png;base64,{}", base64::encode(&frame.png)),
+        "width": frame.width, "height": frame.height, "time": frame.time}))
 }
 
 #[tauri::command]

@@ -7,6 +7,7 @@ import type { TimelineCutController } from "../../timeline/types/cut-tool";
 
 export interface CompositionViewerProps {
   comp: Snapshot["comp"];
+  pin?: Snapshot["viewerPin"];
   frame: EditorFrame | null;
   busy: boolean;
   onCreate: () => void;
@@ -20,3 +21,5 @@ export interface CompositionViewerProps {
   generation?: number;
   revision?: number;
 }
+
+export type ViewerHeadingProps = Pick<CompositionViewerProps, "comp" | "pin" | "busy" | "execute"> & { generation: number; revision: number };

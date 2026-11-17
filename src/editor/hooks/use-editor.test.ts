@@ -371,3 +371,52 @@ it("keeps a successful command and reloads the frame when its pixels arrive too 
   expect(result.current.frame).toBe("data:image/png;base64,frame4");
   expect(invoke.mock.calls.map(([method, args]) => method === "l8engine_editor_update" ? "l8.editorUpdate" : args.command)).toEqual(["l8.editorUpdate", "l8.editorState", "l8.frame"]);
 });
+
+it("keeps the pinned source across edit composition changes and uses that source for recovery", async () => {
+  const comp = { id: 2, name: "Untertitel", width: 32, height: 24, duration: 3, frameRate: 30, layers: [] };
+  const pin = { comp: 1, name: "Master", time: 1.5 };
+  let snapshot: Snapshot = {
+    comp: { ...comp, id: 1, name: "Master" }, layer: null, viewer: [],
+    project: { path: null, dirty: false, time: 1.5, selectedLayers: [], items: [] },
+  };
+  const pins: unknown[] = [];
+  const envelope = () => ({ snapshot, commands: [], bindings: { preset: "Default", commands: [] } });
+  invoke.mockImplementation(async (method, { command, params }) => {
+    if (command === "l8.editorState") return envelope();
+    if (command === "l8.frame") {
+      pins.push(params);
+      return { src: "data:image/png;base64,recoveredMaster", time: 1.5 };
+    }
+    if (method !== "l8engine_editor_update") throw new Error(`Unexpected command: ${command}`);
+    switch (params.command) {
+      case "view.splitLockedViewer":
+        snapshot = { ...snapshot, viewerPin: pin };
+        return envelope(); // Same source and time, keep pixels.
+      case "layer.openSource":
+        snapshot = { ...snapshot, comp, project: { ...snapshot.project, time: 0.5 } };
+        return envelope();
+      case "prop.set":
+        expect(params.previous).toEqual({ comp: 2, time: 0.5, viewerPin: pin });
+        expect(params.params).toEqual({ comp: 2, layer: 20, value: 0 });
+        throw new Error("Response lost");
+      case "view.closeLockedViewer":
+        snapshot = { ...snapshot, viewerPin: null };
+        return { ...envelope(), frame: { src: "data:image/png;base64,child", time: 0.5 } };
+      default:
+        return { ...envelope(), frame: { src: "data:image/png;base64,master", time: 1.5 } };
+    }
+  });
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).toBe("data:image/png;base64,master"));
+  await act(async () => { await result.current.execute("view.splitLockedViewer", { comp: 1 }); });
+  await act(async () => { await result.current.execute("layer.openSource"); });
+  expect(result.current.snapshot?.comp?.id).toBe(2);
+  expect(result.current.snapshot?.viewerPin).toEqual(pin);
+  expect(result.current.frame).toBe("data:image/png;base64,master");
+  await act(async () => { await result.current.execute("prop.set", { comp: 2, layer: 20, value: 0 }); });
+  expect(pins).toEqual([{ viewerPin: 1 }]);
+  expect(result.current.frame).toBe("data:image/png;base64,recoveredMaster");
+  await act(async () => { await result.current.execute("view.closeLockedViewer"); });
+  expect(result.current.snapshot?.viewerPin).toBeNull();
+  expect(result.current.frame).toBe("data:image/png;base64,child");
+});

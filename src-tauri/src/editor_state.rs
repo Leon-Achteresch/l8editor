@@ -22,8 +22,14 @@ pub fn read(backend: &mut Backend, params: Value) -> Result<Value, String> {
 }
 
 pub fn update(backend: &mut Backend, params: Value) -> Result<Value, String> {
-    update_frame(backend, params, |backend, time| {
-        super::dispatch(backend, "l8.frame", json!({"time":time})).map(|frame| ("frame", frame))
+    update_frame(backend, params, |backend, comp, time| {
+        super::frame_png(
+            backend,
+            Some(comp),
+            Some(time),
+            super::editor_pixels::PREVIEW_MAX_SIDE,
+        )
+        .map(|frame| ("frame", frame))
     })
 }
 
@@ -34,9 +40,8 @@ pub fn update_pixels(
     frames: &mut super::editor_pixels::FrameCache,
 ) -> Result<Value, String> {
     let known_revision = params.get("frameRevision").and_then(Value::as_u64);
-    let response = update_frame(backend, params, |backend, time| {
-        let time = time.as_f64().ok_or("Ungültige Vorschauzeit")?;
-        let (metadata, bitmap) = super::editor_pixels::render(backend, time)?;
+    let response = update_frame(backend, params, |backend, comp, time| {
+        let (metadata, bitmap) = super::editor_pixels::render_comp(backend, comp, time)?;
         let (metadata, transfer) = frames.prepare(metadata, bitmap, known_revision);
         if let Some(bitmap) = transfer {
             channel
@@ -45,7 +50,7 @@ pub fn update_pixels(
         }
         Ok(("raster", metadata))
     })?;
-    if response["snapshot"]["comp"].is_null() {
+    if response["snapshot"]["comp"].is_null() && response["snapshot"]["viewerPin"].is_null() {
         frames.clear();
     }
     Ok(response)
@@ -54,7 +59,7 @@ pub fn update_pixels(
 fn update_frame(
     backend: &mut Backend,
     params: Value,
-    render_frame: impl FnOnce(&mut Backend, Value) -> Result<(&'static str, Value), String>,
+    render_frame: impl FnOnce(&mut Backend, u64, f64) -> Result<(&'static str, Value), String>,
 ) -> Result<Value, String> {
     let command = params["command"]
         .as_str()
@@ -118,11 +123,26 @@ fn update_frame(
         result["error"] = json!(error);
     }
     let snapshot = &result["snapshot"];
-    let source_changed = params["previous"]["comp"].as_u64() != snapshot["comp"]["id"].as_u64()
-        || params["previous"]["time"].as_f64() != snapshot["project"]["time"].as_f64();
-    if !snapshot["comp"].is_null() && (render || source_changed || error.is_some()) {
-        let time = snapshot["project"]["time"].clone();
-        match render_frame(backend, time) {
+    let pin = &snapshot["viewerPin"];
+    let previous = &params["previous"];
+    let comp = pin["comp"]
+        .as_u64()
+        .or_else(|| snapshot["comp"]["id"].as_u64());
+    let time = pin["time"]
+        .as_f64()
+        .or_else(|| snapshot["project"]["time"].as_f64());
+    let previous_comp = previous["viewerPin"]["comp"]
+        .as_u64()
+        .or_else(|| previous["comp"].as_u64());
+    let previous_time = previous["viewerPin"]["time"]
+        .as_f64()
+        .or_else(|| previous["time"].as_f64());
+    let source_changed = comp != previous_comp || time != previous_time;
+    if let Some(comp) = comp
+        && (render || source_changed || error.is_some())
+    {
+        let time = time.ok_or("Ungültige Vorschauzeit")?;
+        match render_frame(backend, comp, time) {
             Ok((key, frame)) => result[key] = frame,
             Err(frame_error) => result["error"] = json!(error.unwrap_or(frame_error)),
         }
@@ -308,7 +328,7 @@ mod tests {
             json!({
                 "command":"file.open","params":{"path":path},"render":true,"bindings":false
             }),
-            |_, _| Err("QA preview failed".into()),
+            |_, _, _| Err("QA preview failed".into()),
         )
         .unwrap();
         assert_eq!(opened["commandSucceeded"], true);
@@ -442,7 +462,7 @@ mod tests {
             let path = directory.path().join(format!("export.{extension}"));
             let current = update_frame(&mut backend, json!({
                 "command":"file.exportLottie","params":{"path":path},"render":true,"bindings":false
-            }), |_, _| Err("QA preview failed".into())).unwrap();
+            }), |_, _, _| Err("QA preview failed".into())).unwrap();
             assert_eq!(current["commandSucceeded"], true);
             assert_eq!(current["error"], "QA preview failed");
             let report = &current["lottieExportResult"];
@@ -583,7 +603,7 @@ mod tests {
         let created = update_frame(
             &mut backend,
             json!({"command":"comp.new","params":{"width":64,"height":36},"render":true,"bindings":false}),
-            |_, _| Err("QA preview failed".into()),
+            |_, _, _| Err("QA preview failed".into()),
         ).unwrap();
         assert_eq!(created["commandSucceeded"], json!(true));
         assert_eq!(created["error"], json!("QA preview failed"));
@@ -591,7 +611,7 @@ mod tests {
         let failed = update_frame(
             &mut backend,
             json!({"command":"not.a.command","params":{},"render":true,"bindings":false}),
-            |_, _| Err("QA preview failed".into()),
+            |_, _, _| Err("QA preview failed".into()),
         )
         .unwrap();
         assert_eq!(failed["commandSucceeded"], json!(false));
@@ -710,3 +730,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "viewer_pin_tests.rs"]
+mod viewer_pin_tests;

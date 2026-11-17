@@ -50,8 +50,9 @@ export function useEditorWorkspace() {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("media");
   const [timelineView, setTimelineView] = useState<TimelineView>("layers");
+  const pinnedAway = Boolean(snapshot?.viewerPin && snapshot.viewerPin.comp !== snapshot.comp?.id);
   const { playing, playbackError, togglePlayback, surface, clock } = usePlayback({
-    snapshot,
+    snapshot: pinnedAway ? null : snapshot,
     busy: engineBusy,
     execute,
     previewRevision,
@@ -59,9 +60,10 @@ export function useEditorWorkspace() {
   const visible = useEditorVisible();
   const stopHiddenPlayback = useEffectEvent(() => { if (playing) togglePlayback("stop"); });
   useEffect(() => { if (!visible) stopHiddenPlayback(); }, [visible]);
-  const scrub = useScrubPreview({ comp: snapshot?.comp ?? null, revision: previewRevision, execute });
+  const scrubSession = useScrubPreview({ comp: pinnedAway ? null : snapshot?.comp ?? null, revision: previewRevision, execute });
+  const scrub = pinnedAway ? undefined : scrubSession;
   const timelineBusy = engineBusy || playing;
-  const busy = timelineBusy || scrub.active;
+  const busy = timelineBusy || Boolean(scrub?.active);
   const requestShortcut = (binding: ShortcutBinding) => {
     if (binding.command === "expr.search") { setExpressionSearchOpen(true); return; }
     if (activateTimelineTool(binding.command)) return;
@@ -182,9 +184,10 @@ export function useEditorWorkspace() {
     commands,
     bindings,
     frame,
-    error: scrub.error ?? error,
+    error: scrub?.error ?? error,
     scrub,
     timelineBusy,
+    pinnedAway,
     previewRevision,
     projectGeneration,
     projectOpenReport,
@@ -210,9 +213,9 @@ export function useEditorWorkspace() {
     playing,
     playbackError,
     togglePlayback,
-    surface: scrub.active ? scrub.surface : surface,
+    surface: scrub?.active ? scrub.surface : surface,
     clock,
-    previewClock: scrub.active ? scrub.clock : clock,
+    previewClock: scrub?.active ? scrub.clock : clock,
     busy,
     runShortcut,
     comp,

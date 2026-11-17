@@ -7,12 +7,12 @@ import type { PreviewControlsProps } from "./types/preview-controls";
 import "./preview-controls.css";
 
 export function PreviewControls(props: PreviewControlsProps) {
-  const { comp, busy, playing, execute, onPlayback, clock, time } = props;
-  return <div className="preview-controls" role="toolbar" aria-label="Wiedergabe und Vorschau">
+  const { comp, busy, playing, execute, onPlayback, clock, time, pinnedAway } = props;
+  return <div className="preview-controls" role="toolbar" aria-label={pinnedAway ? "Zeit der bearbeiteten Komposition" : "Wiedergabe und Vorschau"}>
     <div className="preview-navigation">
       <IconButton size="icon-xs" icon={<SkipBack size={13} />} title="Erster Frame" tooltip="Zum Anfang der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.start"); }} />
       <IconButton size="icon-xs" icon={<StepBack size={13} />} title="Vorheriger Frame" tooltip="Einen Frame zurück" disabled={!comp || busy} onClick={() => { void execute("time.previousFrame"); }} />
-      <IconButton size="icon-xs" icon={playing ? <Pause size={13} /> : <Play size={13} />} title={playing ? "Vorschau anhalten" : "Vorschau wiedergeben"} tooltip="Leertaste" disabled={!comp || (busy && !playing)} onClick={onPlayback} />
+      <IconButton size="icon-xs" icon={playing ? <Pause size={13} /> : <Play size={13} />} title={playing ? "Vorschau anhalten" : "Vorschau wiedergeben"} tooltip={pinnedAway ? "Zum Abspielen die Vorschau lösen" : "Leertaste"} disabled={!comp || pinnedAway || (busy && !playing)} onClick={onPlayback} />
       <IconButton size="icon-xs" icon={<StepForward size={13} />} title="Nächster Frame" tooltip="Einen Frame weiter" disabled={!comp || busy} onClick={() => { void execute("time.nextFrame"); }} />
       <IconButton size="icon-xs" icon={<SkipForward size={13} />} title="Letzter Frame" tooltip="Zum Ende der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.end"); }} />
     </div>
