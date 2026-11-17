@@ -1,4 +1,5 @@
 import { CompositionVariant } from "./variants/CompositionVariant";
+import { TextReplaceLauncher } from "./text-replace/TextReplaceLauncher";
 import { SourceColorContext } from "./color-context/SourceColorContext";
 import { CanvaImport } from "@/features/canva/CanvaImport";
 import { useProjectSearch } from "./hooks/use-project-search";
@@ -24,6 +25,7 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
   return <section className="project-workspace project-panel" aria-label="Projekt und Medien">
     <div className="project-workspace-content">
       <label className="project-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+      {project && <TextReplaceLauncher comps={project.items.filter(item=>item.type==="Composition").map(({id,name})=>({id,name}))} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
       <ul className="project-item-list">{rows.map(({ item, depth }) => <li key={item.id}>
         <Button variant="ghost" aria-pressed={selectedItem?.id === item.id} style={{ paddingLeft: 6 + depth * 12 }} onClick={() => {
           setSelected(item.id);

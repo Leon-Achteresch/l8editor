@@ -1,0 +1,7 @@
+{
+ "revision":14,"comps":[{"id":1,"name":"First"},{"id":10,"name":"Second"}],"needle":"AA","scannedLayers":2,"textLayers":2,"total":4,
+ "targets":[
+  {"comp":1,"compName":"First","layer":2,"layerName":"Title","prop":3,"before":{"text":"AA🌿 AA","font":"Inter","style":"Bold","size":42,"tracking":12,"runs":[{"len":4,"style":{"font":"Inter","style":"Bold"}},{"len":2,"style":{"font":"Inter","style":"Italic"}}]},"hits":[{"start":0,"end":2,"supported":true,"style":{"font":"Inter","style":"Bold","size":42},"reason":null},{"start":4,"end":6,"supported":true,"style":{"font":"Inter","style":"Italic","size":28},"reason":null}]},
+  {"comp":10,"compName":"Second","layer":11,"layerName":"Title","prop":12,"before":{"text":"AA🌿 AA","font":"Inter","style":"Bold","size":42,"tracking":12,"runs":[{"len":4,"style":{"font":"Inter","style":"Bold"}},{"len":2,"style":{"font":"Inter","style":"Italic"}}]},"hits":[{"start":0,"end":2,"supported":true,"style":{"font":"Inter","style":"Bold","size":42},"reason":null},{"start":4,"end":6,"supported":true,"style":{"font":"Inter","style":"Italic","size":28},"reason":null}]}
+ ],"unsupported":[],"limits":{"comps":32,"layers":2000,"textLayers":128,"documentBytes":64000,"totalBytes":256000,"matches":200,"inputChars":256}
+}

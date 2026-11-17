@@ -77,6 +77,7 @@ mod styles;
 mod text_anim;
 pub mod text_edit;
 mod text_font_map;
+mod text_replace;
 mod subtitle_import;
 mod three_d;
 pub mod time;
@@ -195,6 +196,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(text_anim::specs());
         v.extend(text_edit::specs());
         v.extend(text_font_map::specs());
+        v.extend(text_replace::specs());
         v.extend(subtitle_import::specs());
         v.extend(layer_time::specs());
         v.extend(prop::specs());

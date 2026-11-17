@@ -2,10 +2,22 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { PropertyField } from "./PropertyField";
+import { requireSavedTextDrafts } from "../project/text-replace/lib/pending-text-draft";
 import type { PropertyContext, PropertyValue } from "./types/properties";
 
 const base: PropertyContext = { comp: 1, layer: 2, time: 1, frameRate: 30, duration: 5, start: 0, stretch: 100, busy: false, execute: async () => true };
 const property: PropertyValue = { uid: 3, path: "test", name: "Value", type: "scalar", value: 1, keys: [] };
+
+it("blocks content replacement while a real Inspector text draft is pending without saving it", () => {
+  const execute=vi.fn();
+  render(<div className="editor"><PropertyField property={{...property,path:"text/sourceText",type:"text",value:"Original",document:{text:"Original"}}} context={{...base,execute}} /></div>);
+  const field=screen.getByRole("textbox",{name:"Value"});
+  expect(()=>requireSavedTextDrafts()).not.toThrow();
+  fireEvent.change(field,{target:{value:"Nicht gespeichert"}});
+  expect(()=>requireSavedTextDrafts()).toThrow("Texteingabe zuerst");expect(execute).not.toHaveBeenCalled();
+  fireEvent.keyDown(field,{key:"Escape"});
+  expect(()=>requireSavedTextDrafts()).not.toThrow();expect(field).toHaveProperty("value","Original");
+});
 
 it.each([
   ["bool", true, undefined, "Aus", false],
