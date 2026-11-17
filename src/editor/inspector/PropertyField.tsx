@@ -1,3 +1,6 @@
+import { BrandColorBinding } from "./brand-color/BrandColorBinding";
+import { BoundBrandColor } from "./brand-color/BoundBrandColor";
+import { brandExpressionMarker, isShapeColor } from "./brand-color/lib/brand-color";
 import { VectorValueActions } from "./vector-values/VectorValueActions";
 import { TextFontFamilyChange } from "./font-family/TextFontFamilyChange";
 import { propertySelectOptions } from "./lib/property-options";
@@ -24,22 +27,28 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
   const vector = Array.isArray(property.value) && property.value.every((part): part is number => typeof part === "number") ? property.value : null;
   const complex = ["path", "text", "gradient"].includes(property.type);
   const vectorValues = property.type === "vec2" || property.type === "vec3";
+  const shapeColor = isShapeColor(property);
+  const brandBound = shapeColor && property.expression?.startsWith(brandExpressionMarker);
+  const brandScope = `${context.projectGeneration}:${context.revision}:${context.comp}:${context.layer}:${context.selectedLayerCount}:${context.time}:${property.uid}`;
   const propertyActions = <>
         <IconButton size="icon-xs" type="submit" icon={<Check size={13} />} title={`${property.name} übernehmen`} tooltip="Wert übernehmen" disabled={context.busy} />
         <IconButton size="icon-xs" icon={<Diamond size={12} fill={hasKey ? "currentColor" : "none"} />} title={`${property.name} Keyframe setzen`} tooltip={hasKey ? "Keyframe aktualisieren" : "Keyframe am Abspielkopf setzen"} disabled={context.busy} onClick={() => { void save(true); }} />
+        {shapeColor && property.expression === undefined && property.keys.length === 0 &&
+          <BrandColorBinding key={brandScope} property={property} context={context} dirty={draft !== propertyDraft(property)} />}
         <PeakPattern property={property} context={context} dirty={draft !== propertyDraft(property)} />
   </>;
   return <div data-vector-values={vectorValues || undefined} className={`property-field${["text", "gradient", "path"].includes(property.type) ? ` property-field-${property.type}` : ""}`}>
     <form ref={formRef} data-editor-draft data-editor-draft-dirty={draft !== propertyDraft(property) || undefined} data-text-draft-dirty={property.type === "text" && draft !== propertyDraft(property) || undefined} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); reset(); } }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }} onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <div className="property-label"><span>{property.name}<small>{property.type}{property.expression ? " · Expression" : ""}</small></span>
+      <div className="property-label"><span>{brandBound ? "Grundwert" : property.name}<small>{property.type}{property.expression ? " · Expression" : ""}</small></span>
         {vector ? <NumericVector name={property.name} value={vector} resetKey={`${context.comp}:${context.layer}:${context.time}:${resetRevision}`} busy={context.busy} onChange={setDraft} /> : property.options?.length ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={propertySelectOptions(property.options, draft)} /> : property.type === "bool" ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={[({ value: "true", label: <>An</> }), ({ value: "false", label: <>Aus</> })]} /> : property.type === "text" && property.document !== undefined ? <TextDocumentInput name={property.name} draft={draft} busy={context.busy} onChange={setDraft} /> : property.type === "path" ? <PathInput name={property.name} draft={draft} busy={context.busy} onChange={setDraft} /> : property.type === "gradient" ? <GradientInput name={property.name} draft={draft} busy={context.busy} onChange={setDraft} /> : complex ? <MotionTextarea aria-label={property.name} readOnly={context.busy} rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />
           : <Input data-studio-control="field" type={property.type === "scalar" || property.type === "enum" ? "number" : "text"} step="any" aria-label={property.name} readOnly={context.busy} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />}
       </div>
       {vectorValues ? <VectorValueActions property={property} context={context} dirty={draft !== propertyDraft(property)}>{propertyActions}</VectorValueActions>
         : <div className="property-actions">{propertyActions}</div>}
     </form>
+    {brandBound && <BoundBrandColor property={property} context={context} />}
     {error && <p role="alert">{error}</p>}
-    {property.expression && <p className="muted">Expression: <code>{property.expression}</code></p>}
+    {property.expression && !brandBound && <p className="muted">Expression: <code>{property.expression}</code></p>}
     {property.type === "text" && property.path === "text/sourceText" && property.document !== undefined && <TextFontFamilyChange property={property} context={context} dirty={draft !== propertyDraft(property)} />}
     <KeyframeStrip property={property} context={context} />
   </div>;

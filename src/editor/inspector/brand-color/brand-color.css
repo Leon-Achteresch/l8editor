@@ -1,0 +1,3 @@
+.property-field form:has([data-brand-color]) {
+  grid-template-columns: minmax(40px, .55fr) minmax(0, 1.45fr) max-content;
+}

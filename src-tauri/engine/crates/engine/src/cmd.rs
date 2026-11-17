@@ -11,6 +11,7 @@ mod effect_value_presets;
 pub(crate) mod app_more;
 mod autotrace;
 mod batch;
+mod brand_color;
 mod blender;
 mod camera_cmds;
 mod comp;
@@ -201,6 +202,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(text_replace::specs());
         v.extend(key_loop::specs());
         v.extend(peak_pattern::specs());
+        v.extend(brand_color::specs());
         v.extend(subtitle_import::specs());
         v.extend(layer_time::specs());
         v.extend(prop::specs());
