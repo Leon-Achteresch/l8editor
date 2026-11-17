@@ -3,10 +3,18 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { PropertyField } from "./PropertyField";
 import { requireSavedTextDrafts } from "../project/text-replace/lib/pending-text-draft";
+import { requireSavedPropertyDrafts } from "../keyframes/loop/lib/pending-property-draft";
 import type { PropertyContext, PropertyValue } from "./types/properties";
 
 const base: PropertyContext = { comp: 1, layer: 2, time: 1, frameRate: 30, duration: 5, start: 0, stretch: 100, busy: false, execute: async () => true };
 const property: PropertyValue = { uid: 3, path: "test", name: "Value", type: "scalar", value: 1, keys: [] };
+
+it("blocks loop reads for a pending numeric Inspector draft without committing it",()=>{
+  const execute=vi.fn();render(<div className="editor"><PropertyField property={property} context={{...base,execute}} /></div>);
+  const field=screen.getByRole("spinbutton",{name:"Value"});fireEvent.change(field,{target:{value:"2"}});
+  expect(()=>requireSavedPropertyDrafts()).toThrow("Offene Eingabe zuerst");expect(execute).not.toHaveBeenCalled();
+  fireEvent.keyDown(field,{key:"Escape"});expect(()=>requireSavedPropertyDrafts()).not.toThrow();expect(field).toHaveProperty("value","1");
+});
 
 it("blocks content replacement while a real Inspector text draft is pending without saving it", () => {
   const execute=vi.fn();

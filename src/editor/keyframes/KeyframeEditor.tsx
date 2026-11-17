@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/interaction/IconButton";
 import { isKeySelected, keyEditBatch } from "../inspector/lib/properties";
 import { useKeyframePage } from "./hooks/use-keyframe-page";
+import { LoopSetup } from "./loop/LoopSetup";
 import type { KeyframeControlsProps } from "./types/keyframes";
 
 export function KeyframeEditor(props:KeyframeControlsProps) {
@@ -23,5 +24,6 @@ export function KeyframeEditor(props:KeyframeControlsProps) {
       <Button variant="secondary" type="button" disabled={context.busy} aria-label={`${property.name} linear bei ${time.toFixed(3)} Sekunden`} onClick={()=>{void context.execute("engine.batch",keyEditBatch(property,context,key.time,"keys.interpolation",{interpolation:"linear"}));}}>Linear</Button>
       <Button variant="secondary" type="button" disabled={context.busy} aria-label={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden löschen`} onClick={()=>{void context.execute("engine.batch",keyEditBatch(property,context,key.time,"keys.delete"));}}>Löschen</Button>
     </div>)}
+    <LoopSetup property={property} context={context}/>
   </div>;
 }

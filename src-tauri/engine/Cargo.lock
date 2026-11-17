@@ -3208,6 +3208,7 @@ dependencies = [
  "l8engine-color",
  "l8engine-effects",
  "l8engine-export",
+ "l8engine-expr",
  "l8engine-geom",
  "l8engine-interchange",
  "l8engine-keyframe",

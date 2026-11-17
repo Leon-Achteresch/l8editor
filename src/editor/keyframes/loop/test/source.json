@@ -1,0 +1,12 @@
+{
+ "target":{"comp":1,"layer":2,"prop":3},"revision":14,"path":"transform/rotation","compName":"Loop test","layerName":"Animated","propertyName":"Rotation",
+ "propertyJson":"{\"uid\":3,\"match\":\"rotation\",\"name\":\"Rotation\",\"value\":{\"t\":\"Scalar\",\"v\":0.0},\"keys\":[{\"time\":0,\"value\":{\"t\":\"Scalar\",\"v\":0.0}},{\"time\":254016000000,\"value\":{\"t\":\"Scalar\",\"v\":100.0}}]}",
+ "expressionBefore":null,"previousSettings":null,"startTick":"508032000000","stretch":200,"threeD":false,
+ "selection":["0","254016000000"],
+ "keys":[
+  {"layerTick":"-254016000000","compTick":"0","layerSeconds":-1,"compSeconds":0,"selected":false,"valueJson":"{\"t\":\"Scalar\",\"v\":-100.0}"},
+  {"layerTick":"0","compTick":"508032000000","layerSeconds":0,"compSeconds":2,"selected":true,"valueJson":"{\"t\":\"Scalar\",\"v\":0.0}"},
+  {"layerTick":"254016000000","compTick":"1016064000000","layerSeconds":1,"compSeconds":4,"selected":true,"valueJson":"{\"t\":\"Scalar\",\"v\":100.0}"},
+  {"layerTick":"508032000000","compTick":"1524096000000","layerSeconds":2,"compSeconds":6,"selected":false,"valueJson":"{\"t\":\"Scalar\",\"v\":200.0}"}
+ ],"rangeStart":2,"rangeEnd":4,"rangeDuration":2
+}
