@@ -29,3 +29,12 @@ it("keeps delivery profiles local when saving or restoring browser preferences",
   await restoreBrowserSettings();
   expect(localStorage.getItem("l8editor:delivery-profiles")).toBe("local-profile-data");
 });
+
+it("keeps labelled guide profiles local when saving or restoring browser preferences", async () => {
+  localStorage.setItem("l8editor:guide-profiles", "local-guide-profile");
+  await saveBrowserSettings();
+  expect(JSON.parse(state.content ?? "{}")).not.toHaveProperty("l8editor:guide-profiles");
+  state.content = JSON.stringify({ "l8editor:guide-profiles": "remote-profile" });
+  await restoreBrowserSettings();
+  expect(localStorage.getItem("l8editor:guide-profiles")).toBe("local-guide-profile");
+});

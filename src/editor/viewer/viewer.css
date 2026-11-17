@@ -32,6 +32,7 @@
 .canvas-rotate svg { fill: none; }
 .canvas-stage .canvas-handle:disabled { visibility: hidden; }
 .canvas-snap-guide { stroke: var(--l8-accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.canvas-profile-guides line { stroke: var(--l8-accent); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .canvas-draw-ghost { fill-opacity: .45; stroke: var(--l8-accent); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .canvas-marquee { fill: var(--l8-accent); fill-opacity: .1; stroke: var(--l8-accent); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .canvas-track-point { fill: none; stroke: var(--l8-warning); stroke-width: 1; }

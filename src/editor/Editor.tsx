@@ -165,6 +165,8 @@ export function Editor() {
           viewer={
             <section className="composition-panel studio-panel" aria-label="Kompositionsvorschau">
               <CompositionViewer
+                generation={projectGeneration}
+                revision={previewRevision}
                 comp={comp ?? null}
                 frame={frame}
                 busy={busy}

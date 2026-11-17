@@ -17,4 +17,6 @@ export interface CompositionViewerProps {
   execute?: ExecuteCommand;
   playback?: PlaybackSurface;
   cutTool?: TimelineCutController;
+  generation?: number;
+  revision?: number;
 }

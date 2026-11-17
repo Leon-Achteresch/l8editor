@@ -45,6 +45,17 @@ function setup(overrides: Partial<CompositionCanvasProps> = {}) {
   return { ...result, props, execute, stage, viewport, point, drag };
 }
 
+it("shows current composition guides without mutating or retaining previous comp lines", () => {
+  const { props, container, rerender, execute } = setup();
+  const comp = { ...props.comp, guides: [{ vertical: true, position: 25, percent: true }, { vertical: false, position: 40, percent: false }] };
+  rerender(<CompositionCanvas {...props} comp={comp} />);
+  expect(container.querySelectorAll(".canvas-profile-guides line")).toHaveLength(2);
+  expect(container.querySelector(".canvas-profile-guides line")?.getAttribute("x1")).toBe("80");
+  rerender(<CompositionCanvas {...props} comp={{ ...props.comp, id: 11, guides: [] }} />);
+  expect(container.querySelector(".canvas-profile-guides line")).toBeNull();
+  expect(execute).not.toHaveBeenCalled();
+});
+
 async function chooseTool(name: string) {
   await userEvent.click(screen.getByRole("button", { name: "Werkzeuge" }));
   await userEvent.click(screen.getByRole("menuitemradio", { name }));

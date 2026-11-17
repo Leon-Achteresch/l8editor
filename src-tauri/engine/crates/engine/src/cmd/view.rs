@@ -85,7 +85,7 @@ fn export_guides(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("view.exportGuides", "missing `path`"))?;
     s.refuse_export(path)?;
     let comp = s.project.comp(comp_id(s, p)?).ok_or(EngineError::NoComp)?;
-    let doc = json!({"l8engineGuides": 1, "width": comp.width, "height": comp.height, "guides": comp.guides});
+    let doc = super::guide_profiles::document(comp);
     let text = serde_json::to_string_pretty(&doc).unwrap_or_default();
     s.write_output(path, text.as_bytes())?;
     Ok(json!({"path": path, "guides": comp.guides.len()}))

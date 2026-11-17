@@ -80,6 +80,7 @@ pub mod time;
 mod timeline;
 mod track;
 mod view;
+mod guide_profiles;
 pub mod viewer_cmds;
 pub(crate) mod vpe;
 pub(crate) mod vr_editor;
@@ -216,6 +217,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(effect_value_presets::specs());
         v.extend(anim_presets::specs());
         v.extend(view::specs());
+        v.extend(guide_profiles::specs());
         v.extend(viewer_cmds::specs());
         v.extend(shape_stroke::specs());
         v.extend(shape_tool::specs());

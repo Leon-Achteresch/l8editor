@@ -1,0 +1,31 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { StudioSelect } from "@/components/interaction/StudioSelect";
+import { GuideProfileApply } from "./GuideProfileApply";
+import { useGuideProfiles } from "./hooks/use-guide-profiles";
+import type { GuideProfilesProps } from "./types/guide-profiles";
+
+export function GuideProfileLibrary(props: GuideProfilesProps) {
+  const library = useGuideProfiles(props);
+  const blocked = props.busy || library.pending || Boolean(library.stored.problem);
+  return <div className="guide-profile-library">
+    <p>Ziel: <strong>{props.target.name}</strong> · {props.target.width} × {props.target.height}</p>
+    <label>Lokales Profil<StudioSelect aria-label="Schutzbereichsprofil" value={library.selected} disabled={blocked} onValueChange={library.select}
+      options={[{ value: "", label: "Aktuelle Guides speichern" }, ...library.stored.profiles.map(profile => ({ value: profile.name, label: profile.name }))]} /></label>
+    {!library.selected && <form onSubmit={event => { event.preventDefault(); library.save(); }}>
+      <label>Name<Input aria-label="Profilname" maxLength={48} value={library.name} onChange={event => library.setName(event.target.value)} disabled={blocked} /></label>
+      <label>Plattform<Input aria-label="Plattform" maxLength={64} placeholder="z. B. Team-Kanal" value={library.platform} onChange={event => library.setPlatform(event.target.value)} disabled={blocked} /></label>
+      <div className="guide-profile-fields"><label>Beitragsart<StudioSelect aria-label="Beitragsart" value={library.usage} onValueChange={value => { if (value === "normal" || value === "ad") library.setUsage(value); }} disabled={blocked} options={[{ value: "normal", label: "Normalbeitrag" }, { value: "ad", label: "Werbung" }]} /></label>
+        <label>Geprüft am<Input aria-label="Geprüft am" type="date" value={library.reviewedOn} onChange={event => library.setReviewedOn(event.target.value)} disabled={blocked} /></label></div>
+      <Button type="submit" size="sm" variant="secondary" disabled={blocked || !library.data?.document.guides.length}>Aktuelle Guides lokal speichern</Button>
+    </form>}
+    {library.profile && <dl><dt>Plattform</dt><dd>{library.profile.platform}</dd><dt>Format</dt><dd>{library.profile.document.width} × {library.profile.document.height} · {library.profile.usage === "ad" ? "Werbung" : "Normalbeitrag"}</dd><dt>Geprüft am</dt><dd>{library.profile.reviewedOn}</dd></dl>}
+    {library.inspection.isFetching && <p role="status">Guides werden geprüft …</p>}
+    {library.data && <p>{library.data.document.guides.length} Guides · Pixel / Prozent bleiben erhalten.</p>}
+    {library.data && !library.data.document.guides.length && <p>Erst Guides über die vorhandenen View-Befehle anlegen oder importieren.</p>}
+    {library.selected && library.data && <GuideProfileApply key={JSON.stringify([library.profile, library.data])} count={library.data.document.guides.length} disabled={blocked} onApply={() => { void library.apply(); }} />}
+    <p className="muted">Nur gleiches Pixelformat. Bestehende Guides bleiben erhalten. Prüfdatum ist eine eigene Angabe, keine Plattformfreigabe oder Schutzgarantie.</p>
+    {library.message && <p role="status">{library.message}</p>}
+    {(library.stored.problem || library.error || library.inspection.error) && <p role="alert">{library.stored.problem || library.error || library.inspection.error?.message}</p>}
+  </div>;
+}

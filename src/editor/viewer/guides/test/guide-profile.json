@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "name": "Team Hochformat",
+  "platform": "Team-Kanal",
+  "usage": "normal",
+  "reviewedOn": "2026-11-16",
+  "document": {
+    "l8engineGuides": 1,
+    "width": 1080,
+    "height": 1920,
+    "guides": [
+      { "vertical": true, "position": 10, "percent": true },
+      { "vertical": true, "position": 90, "percent": true },
+      { "vertical": false, "position": 240, "percent": false }
+    ]
+  }
+}

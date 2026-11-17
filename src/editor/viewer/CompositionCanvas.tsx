@@ -8,6 +8,7 @@ import { CanvasSelection } from "./CanvasSelection";
 import { CanvasOverlays } from "./CanvasOverlays";
 import { CanvasTextEditor } from "./CanvasTextEditor";
 import { CanvasTrackingPanel } from "./CanvasTrackingPanel";
+import { GuideLines } from "./guides/GuideLines";
 import { useViewerShortcuts } from "./hooks/use-viewer-shortcuts";
 import { useCanvasTracking } from "./hooks/use-canvas-tracking";
 import { useCanvasLayout } from "./hooks/use-canvas-layout";
@@ -52,6 +53,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
         {!frame && !interaction.previewFrame && <div className="canvas-frame-status">{busy ? "Vorschau wird vorbereitet …" : "Keine Vorschau verfügbar"}</div>}
         {playback && <PlaybackCanvas {...playback} />}
         {grid && <div className="canvas-grid" aria-hidden="true" />}
+        {comp.guides && <GuideLines guides={comp.guides} width={comp.width} height={comp.height} />}
         {!playback?.active && <CanvasSelection layers={interaction.displayLayers} selected={interaction.selected} width={comp.width} height={comp.height} scale={layout.scale} busy={busy || tool !== "select"} onTransform={interaction.begin} />}
         <CanvasOverlays gesture={interaction.gesture} tool={tool} color={color} width={comp.width} height={comp.height} guides={interaction.guides} trackPoint={tracking.pick?.point} />
       </div>

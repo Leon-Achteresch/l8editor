@@ -4,6 +4,7 @@ import { layerPropertiesSchema } from "../inspector/lib/properties";
 import { viewerLayersSchema } from "../viewer/lib/scene";
 import { timelineLayerDetails } from "../timeline/lib/layer-schema";
 import { projectItemDetails } from "../project/lib/project-item-schema";
+import { guideLineSchema } from "../viewer/guides/lib/guide-lines";
 
 export async function engineCall(command: string, params: Record<string, unknown> = {}): Promise<unknown> {
   if (!isTauri()) throw new Error("Diese Funktion ist in der Desktop-App verfügbar.");
@@ -17,7 +18,7 @@ export const snapshotSchema = z.object({
     items: z.array(z.object({ id: z.number(), name: z.string(), type: z.string(), ...projectItemDetails })) }),
   layer: layerPropertiesSchema.nullable(),
   viewer: viewerLayersSchema.default([]),
-  comp: z.object({ id: z.number(), name: z.string(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), workArea: z.tuple([z.number(), z.number()]).optional(), layers: z.array(layerSchema), timelineTracks: z.array(z.object({
+  comp: z.object({ id: z.number(), name: z.string(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), workArea: z.tuple([z.number(), z.number()]).optional(), guides: z.array(guideLineSchema).optional(), layers: z.array(layerSchema), timelineTracks: z.array(z.object({
       id: z.string(), name: z.string(), kind: z.enum(["video", "audio"]), layers: z.array(z.number()),
     })).optional() }).nullable(),
 });
