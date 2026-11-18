@@ -137,7 +137,7 @@ jobs:
           releaseId: ${{ needs.draft.outputs.release_id }}
           tagName: v${{ needs.draft.outputs.version }}
           releaseCommitish: ${{ github.sha }}
-          releaseName: L8 Editor v__VERSION__
+          releaseName: l8editor v__VERSION__
           releaseBody: 'Beta-Version für interne Tester. Änderungen siehe Commit-Verlauf.'
           releaseDraft: true
           prerelease: false

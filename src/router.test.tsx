@@ -70,6 +70,6 @@ it("renders backend diagnostics on the health route", async () => {
     </AppProviders>,
   );
   expect(await screen.findByRole("heading", { name: "Systemstatus" })).toBeTruthy();
-  expect(screen.getAllByRole("status").some((status) => status.textContent?.includes("Convex: not configured"))).toBe(true);
+  expect(screen.queryByText(/Convex:/)).toBeNull();
   expect(screen.getByRole("link", { name: "Zum Editor" }).getAttribute("href")).toBe("#/");
 });

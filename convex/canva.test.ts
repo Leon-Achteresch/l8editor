@@ -54,3 +54,19 @@ describe("Canva access", () => {
     expect(JSON.parse(exportRequest.mock.calls[0][1].body)).toEqual({ design_id: "design", format: { type: "mp4", quality: "horizontal_1080p" } });
   });
 });
+
+it("isolates local Canva capabilities without an Appwrite identity", async () => {
+  const t = convexTest(schema, modules);
+  const localKey = "a".repeat(64);
+  const otherKey = "b".repeat(64);
+  const status = await t.query(api.canva.status, { localKey });
+  expect(status.owner).not.toContain(localKey);
+  await t.mutation(internal.canva.saveConnection, { owner: status.owner, accessToken: "private", refreshToken: "private", expiresAt: Date.now() + 3600000, create: true });
+  expect((await t.query(api.canva.status, { localKey })).connected).toBe(true);
+  expect((await t.query(api.canva.status, { localKey: otherKey })).connected).toBe(false);
+  await t.mutation(api.canva.disconnect, { localKey: otherKey });
+  expect((await t.query(api.canva.status, { localKey })).connected).toBe(true);
+  await t.mutation(api.canva.disconnect, { localKey });
+  expect((await t.query(api.canva.status, { localKey })).connected).toBe(false);
+  await expect(t.query(api.canva.status, { localKey: "guess" })).rejects.toThrow("Ungültige");
+});

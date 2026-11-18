@@ -15,16 +15,12 @@ vi.mock("./auth-gate", () => ({ AuthGate: () => { throw new Error("Login gate mu
 
 afterEach(() => { cleanup(); state.client = null; });
 
-describe("temporarily disabled authentication", () => {
-  it("requires a configured backend even while development sign-in is disabled", () => {
+describe("local-only startup", () => {
+  it.each([null, {}])("opens the editor without mounting remote providers (client=%s)", (client) => {
+    state.client = client;
     render(<AuthProvider>Editor content</AuthProvider>);
-    expect(screen.queryByText("Editor content")).toBeNull();
-    expect(screen.getByRole("alert").textContent).toContain("Convex-Verbindung einrichten");
-  });
-
-  it("keeps the configured backend available without requiring login", () => {
-    state.client = {};
-    render(<AuthProvider>Editor content</AuthProvider>);
-    expect(screen.getByTestId("backend-provider").textContent).toBe("Editor content");
+    expect(screen.getByText("Editor content")).toBeTruthy();
+    expect(screen.queryByTestId("backend-provider")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

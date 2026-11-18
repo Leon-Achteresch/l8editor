@@ -2,6 +2,23 @@
 
 Privates Repository: [Leon-Achteresch/l8editor](https://github.com/Leon-Achteresch/l8editor).
 
+## Version 1.3.0: lokaler Betrieb
+
+Die App heißt `l8editor`. Anmeldung, Appwrite, globale Convex-Verbindungen und Cloud-Sync
+sind vorübergehend deaktiviert (`LOCAL_ONLY` in
+`src/auth/lib/auth-config.ts`). Projekte werden lokal bearbeitet und gespeichert.
+Die App benötigt keine Backend-Konfiguration und sendet keine Auth-Anfragen.
+Automatische Updates sind im lokalen Betrieb deaktiviert; neue Installer werden
+weiter über den bestehenden signierten Release-Workflow verteilt. Dessen
+Convex-Deployment und Paketablage bleiben bestehen und benötigen weiterhin die
+bisherigen Release-Secrets, aber keine Appwrite-Konfiguration für den Build.
+
+Canva bleibt als optionale Online-Anbindung erhalten: Erst beim Öffnen wird eine
+separate Backend-Verbindung aufgebaut. Eine private lokale Installationskennung
+ersetzt die Appwrite-Sitzung; Canva selbst wird weiterhin per OAuth verbunden.
+
+Die folgenden Abschnitte dokumentieren den bisherigen Online-Betrieb.
+
 ## Verhalten
 
 - Convex ist erforderlich. Ohne gültige `VITE_CONVEX_URL` erscheint ein

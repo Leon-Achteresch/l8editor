@@ -1,0 +1,36 @@
+{
+  "date": "2026-11-14",
+  "scope": "isolated mockups only; jsdom behavior checks, no engine execution",
+  "results": [
+    {
+      "file": "media-relink",
+      "check": "5 scenario states, production controls, offline dependencies, runtime errors",
+      "status": "pass"
+    },
+    {
+      "file": "export-check",
+      "check": "5 scenario states, production controls, offline dependencies, runtime errors",
+      "status": "pass"
+    },
+    {
+      "file": "text-variants",
+      "check": "5 scenario states, production controls, offline dependencies, runtime errors",
+      "status": "pass"
+    },
+    {
+      "file": "media-relink",
+      "check": "ambiguous match confirmation, apply, undo, scan cancellation",
+      "status": "pass"
+    },
+    {
+      "file": "export-check",
+      "check": "blocked start, fix dependencies, invalidate revision, recheck and queue",
+      "status": "pass"
+    },
+    {
+      "file": "text-variants",
+      "check": "overflow gate, correction, empty field, edit, freeze, exclude invalid row",
+      "status": "pass"
+    }
+  ]
+}

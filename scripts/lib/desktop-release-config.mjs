@@ -1,4 +1,3 @@
-import { validateDesktopAuth } from "./desktop-auth-config.mjs";
 
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -18,7 +17,6 @@ export function desktopReleaseConfig(env, versions) {
   if (env.VITE_CONVEX_SITE_URL && new URL(env.VITE_CONVEX_SITE_URL).href !== site.href) {
     throw new Error("Convex Cloud and HTTP action URLs must belong to the same deployment.");
   }
-  validateDesktopAuth(env);
   const publicKey = env.TAURI_UPDATER_PUBLIC_KEY?.trim();
   const decodedKey = Buffer.from(publicKey ?? "", "base64").toString("utf8");
   if (!/^untrusted comment: [^\n]+\n[A-Za-z0-9+/=]{56}\s*$/.test(decodedKey)) {
