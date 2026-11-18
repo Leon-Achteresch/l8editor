@@ -1,6 +1,7 @@
 # Native Anmeldung mit Appwrite und Convex
 
-Die installierte App verwendet Appwrite Cloud (Frankfurt) für E-Mail-Codes.
+Stabile Desktop-Releases verwenden Appwrite Cloud (Frankfurt) für den optionalen
+Update-Zugang unter **App & Updates**.
 Konten werden beim ersten Anmelden angelegt und durch den Code verifiziert.
 Eine eigene Domain, Website, Browser-Weiterleitung und ein eigener Maildienst
 sind nicht erforderlich. Erneutes Anmelden ist zugleich die Kontowiederherstellung.
@@ -25,8 +26,7 @@ Appwrite-Sitzungen werden beim Abmelden widerrufen. Bei fehlender Verbindung
 werden die lokalen Zugangsdaten trotzdem entfernt und der Fehler angezeigt.
 Bereits ausgegebene Convex-JWTs laufen spätestens nach fünf Minuten ab.
 Bei Netzfehlern bleibt eine vorhandene Sitzung erhalten; widerrufene Sitzungen
-werden beim nächsten Tokenabruf entfernt. Bereits freigegebene lokale Projekte
-bleiben offline zugänglich. Ein Kontowechsel isoliert den lokalen Arbeitsbereich.
+werden beim nächsten Tokenabruf entfernt. Lokale Projekte bleiben unabhängig von der Update-Sitzung zugänglich.
 
 ## Konfiguration
 

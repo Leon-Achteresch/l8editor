@@ -1,0 +1,82 @@
+name: Desktop development
+
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-development
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/development' && github.event.repository.private
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run test --maxWorkers=2
+
+  build:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            target: aarch64-apple-darwin
+            bundle: app
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+    runs-on: ${{ matrix.runner }}
+    env:
+      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.3'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: bun install --frozen-lockfile
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked --target ${{ matrix.target }}
+      - name: Build the Development package
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        run: bun run tauri build --ci --debug --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --config src-tauri/tauri.development.conf.json -- --locked
+      - name: Archive the macOS app
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent 'src-tauri/target/aarch64-apple-darwin/debug/bundle/macos/l8editor Development.app' l8editor-development-macos-arm64.zip
+      - name: Install and start the Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1 -BundleDirectory src-tauri/target/x86_64-pc-windows-msvc/debug/bundle/nsis
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: l8editor-development-macos-arm64
+          path: l8editor-development-macos-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: l8editor-development-windows-x64
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/debug/bundle/nsis/*-setup.exe
+            src-tauri/target/x86_64-pc-windows-msvc/debug/l8editor-development.exe
+          if-no-files-found: error
+          retention-days: 14

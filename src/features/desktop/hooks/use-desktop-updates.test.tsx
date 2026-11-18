@@ -4,6 +4,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { DesktopSessionContext } from "../lib/session-context";
+import type { DesktopTokenProvider } from "../types/desktop";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { useDesktopUpdates } from "./use-desktop-updates";
 
@@ -113,6 +114,25 @@ describe("desktop update lifecycle", () => {
     await act(() => anonymous.result.current.check());
     expect(check).not.toHaveBeenCalled();
     expect(anonymous.result.current.phase).toBe("unavailable");
+  });
+
+  it("discards a downloaded update when the user signs out", async () => {
+    const update = availableUpdate();
+    let session: DesktopTokenProvider = getToken;
+    const { result, rerender } = renderHook(() => useDesktopUpdates(false), {
+      wrapper: ({ children }) => <DesktopSessionContext value={session}>{children}</DesktopSessionContext>,
+    });
+    await waitFor(() => expect(result.current.phase).toBe("available"));
+    await act(() => result.current.download());
+    expect(result.current.phase).toBe("downloaded");
+
+    session = null;
+    rerender();
+
+    expect(result.current.phase).toBe("idle");
+    expect(update.close).toHaveBeenCalledTimes(1);
+    await act(() => result.current.install());
+    expect(update.install).not.toHaveBeenCalled();
   });
 
   it("releases an update arriving after unmount", async () => {

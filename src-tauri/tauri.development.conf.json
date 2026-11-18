@@ -1,0 +1,6 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "l8editor Development",
+  "mainBinaryName": "l8editor-development",
+  "identifier": "com.leon.l8editor.development"
+}

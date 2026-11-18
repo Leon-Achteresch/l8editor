@@ -170,6 +170,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun scripts/verify-desktop-release.mjs
       - run: bun install --frozen-lockfile
+      - name: Require an update allowlist
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: |
+          for name in ALLOWED_EMAILS ALLOWED_EMAIL_DOMAINS; do
+            if [ -n "$(bunx convex env get "$name" 2>/dev/null | tr -d '[:space:],')" ]; then
+              exit 0
+            fi
+          done
+          echo "::error::Set ALLOWED_EMAILS or ALLOWED_EMAIL_DOMAINS on the production Convex deployment."
+          exit 1
       - name: Deploy the tested Convex backend
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}

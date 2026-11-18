@@ -106,6 +106,19 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
   }, []);
 
   useEffect(() => {
+    phase.current = "idle";
+    setState(INITIAL_STATE);
+    return () => {
+      generation.current += 1;
+      locked.current = false;
+      automaticInstallAttempt.current = null;
+      const update = pending.current;
+      pending.current = null;
+      void closeUpdate(update);
+    };
+  }, [getToken]);
+
+  useEffect(() => {
     if (!info?.updatesConfigured || !getToken) return;
     const run = () => { if (navigator.onLine && document.visibilityState === "visible") void check(); };
     run();
@@ -123,12 +136,5 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
     }
   }, [automatic, state.phase, state.error, download, install]);
 
-  useEffect(() => () => {
-    generation.current += 1;
-    locked.current = false;
-    const update = pending.current;
-    pending.current = null;
-    void closeUpdate(update);
-  }, []);
   return { ...state, check, download, install, restart };
 }

@@ -1,10 +1,16 @@
 import { convexTest } from "convex-test";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
+beforeEach(() => {
+  vi.stubEnv("ALLOWED_EMAILS", "");
+  vi.stubEnv("ALLOWED_EMAIL_DOMAINS", "company.de");
+});
 afterEach(() => vi.unstubAllEnvs());
+const member = { subject: "member", email: "member@company.de", emailVerified: true };
+const checkUrl = "/desktop/updates/check?target=darwin&arch=aarch64&current=0.1.0";
 async function published() {
   const backend = convexTest(schema, modules);
   const storageId = await backend.run((ctx) => ctx.storage.store(new Blob(["signed binary"])));
@@ -15,33 +21,29 @@ async function published() {
 it("authenticates checks and enforces member access", async () => {
   const { backend } = await published();
   expect((await backend.fetch("/desktop/updates/check")).status).toBe(401);
-  vi.stubEnv("ALLOWED_EMAIL_DOMAINS", "company.de");
-  expect((await backend.withIdentity({ subject: "outsider", email: "a@example.com" }).fetch("/desktop/updates/check")).status).toBe(403);
+  expect((await backend.withIdentity({ subject: "outsider", email: "a@example.com", emailVerified: true }).fetch(checkUrl)).status).toBe(403);
+  expect((await backend.withIdentity({ ...member, emailVerified: false }).fetch(checkUrl)).status).toBe(403);
+  vi.stubEnv("ALLOWED_EMAIL_DOMAINS", ", ");
+  expect((await backend.withIdentity(member).fetch(checkUrl)).status).toBe(403);
 });
 it("serves signed updates from Convex Storage without a GitHub request", async () => {
   const { backend } = await published();
-  const response = await backend.withIdentity({ subject: "member" }).fetch("/desktop/updates/check?target=darwin&arch=aarch64&current=0.1.0");
+  const response = await backend.withIdentity(member).fetch(checkUrl);
   expect(response.status).toBe(200);
   const data = await response.json();
   expect(data).toMatchObject({ version: "0.2.0", signature: "signature" });
   expect(data.url).not.toContain("github.com");
 });
 it("rejects invalid checks and returns 204 before the first release", async () => {
-  const backend = convexTest(schema, modules).withIdentity({ subject: "member" });
+  const backend = convexTest(schema, modules).withIdentity(member);
   expect((await backend.fetch("/desktop/updates/check?target=invalid")).status).toBe(400);
-  expect((await backend.fetch("/desktop/updates/check?target=darwin&arch=aarch64&current=0.1.0")).status).toBe(204);
+  expect((await backend.fetch(checkUrl)).status).toBe(204);
   expect((await backend.fetch("/downloads")).status).toBe(404);
 });
-it("provides public version-pinned installer downloads for every platform", async () => {
+it("does not expose release installers through public download routes", async () => {
   const { backend } = await published();
-  const page = await backend.fetch("/downloads");
-  expect(page.status).toBe(200);
-  expect(await page.text()).toContain("version=0.2.0");
-  const download = await backend.fetch("/downloads?platform=windows-x86_64&version=0.2.0");
-  expect(download.status).toBe(302);
-  expect(download.headers.get("location")).toBeTruthy();
-  expect((await backend.fetch("/downloads?platform=android")).status).toBe(404);
-  expect((await backend.fetch("/downloads?version=bad")).status).toBe(400);
+  expect((await backend.fetch("/downloads")).status).toBe(404);
+  expect((await backend.fetch("/desktop/updates/download?platform=windows-x86_64&version=0.2.0")).status).toBe(404);
 });
 it("refuses incomplete releases and preserves published versions", async () => {
   const { backend, assets } = await published();

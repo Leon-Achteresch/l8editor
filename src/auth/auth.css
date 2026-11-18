@@ -14,3 +14,4 @@
 .native-sign-in form { display: grid; gap: var(--l8-space-3); }
 .native-sign-in label { color: var(--l8-ink-2); font-size: var(--l8-type-sm); }
 .native-sign-in form button { width: 100%; margin-top: var(--l8-space-4); }
+.native-sign-in--settings form button { justify-self: start; width: auto; margin-top: 0; }

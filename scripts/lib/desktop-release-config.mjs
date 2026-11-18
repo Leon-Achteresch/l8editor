@@ -1,3 +1,4 @@
+import { validateDesktopAuth } from "./desktop-auth-config.mjs";
 
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -8,6 +9,7 @@ export function desktopReleaseConfig(env, versions) {
   if (env.GITHUB_REF_TYPE === "tag" && env.GITHUB_REF_NAME !== `v${versions.package}`) {
     throw new Error("The release tag must match the application version.");
   }
+  validateDesktopAuth(env);
   if (!env.VITE_CONVEX_URL) throw new Error("Configure VITE_CONVEX_URL for the desktop release.");
   const deployment = new URL(env.VITE_CONVEX_URL);
   if (deployment.protocol !== "https:" || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)?\.convex\.cloud$/.test(deployment.hostname) || deployment.port || deployment.username || deployment.password || deployment.pathname !== "/" || deployment.search || deployment.hash) {

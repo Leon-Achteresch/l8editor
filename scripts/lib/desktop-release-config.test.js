@@ -18,8 +18,8 @@ describe("desktop release configuration", () => {
     expect(config.plugins.updater.endpoints).toEqual(["https://editor-123.convex.site/desktop/updates/check?target={{target}}&arch={{arch}}&current={{current_version}}"]);
     expect(JSON.stringify(config)).not.toContain("private-signing-key");
   });
-  it("builds local-only releases without Appwrite configuration", () => {
-    expect(() => desktopReleaseConfig({ ...env, VITE_APPWRITE_PROJECT_ID: undefined, VITE_APPWRITE_ENDPOINT: undefined }, versions)).not.toThrow();
+  it("requires Appwrite configuration to authorize stable updates", () => {
+    expect(() => desktopReleaseConfig({ ...env, VITE_APPWRITE_PROJECT_ID: undefined }, versions)).toThrow("VITE_APPWRITE_PROJECT_ID");
   });
   it("supports regional Convex Cloud deployments", () => {
     const config = desktopReleaseConfig({ ...env, VITE_CONVEX_URL: "https://editor-123.eu-west-1.convex.cloud" }, versions);
