@@ -1,0 +1,10 @@
+l8editor
+Copyright 2026 Leon Achteresch
+
+This product includes software developed by Leon Achteresch
+(https://github.com/Leon-Achteresch/l8editor).
+
+The motion engine in src-tauri/engine is EffectCraft, used under the
+Apache License 2.0 (dual-licensed MIT OR Apache-2.0). Its copyright notices,
+font licences and asset attributions are in src-tauri/engine/NOTICE and
+docs/third-party/engine-attribution.md.
