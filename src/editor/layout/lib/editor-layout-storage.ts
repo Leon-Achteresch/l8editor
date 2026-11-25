@@ -1,4 +1,3 @@
-import { persistBrowserSettings } from "@/convex/sync/lib/browser-settings";
 import type { LayoutStorage } from "react-resizable-panels";
 import { toast } from "sonner";
 
@@ -27,7 +26,7 @@ function readLayout(key: string) {
 export const editorLayoutStorage: LayoutStorage = {
   getItem: readLayout,
   setItem: (key, value) => {
-    try { localStorage.setItem(key, value); temporaryLayouts.delete(key); persistBrowserSettings(); }
+    try { localStorage.setItem(key, value); temporaryLayouts.delete(key); }
     catch {
       temporaryLayouts.set(key, value);
       toast.error("Layout konnte nicht gespeichert werden.", { id: "editor-layout-storage" });

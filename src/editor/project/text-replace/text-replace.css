@@ -33,7 +33,6 @@
 .text-replace-stage[data-stage=idle] { display:grid; }
 .text-replace-alert { margin:0 0 12px; padding:8px 10px; border-radius:var(--l8-radius-sm); background:var(--l8-danger-surface); color:var(--l8-danger); overflow-wrap:anywhere; }
 .text-replace-empty { display:grid; justify-items:center; align-content:center; gap:6px; padding:32px 16px; text-align:center; color:var(--l8-ink-3); }
-.text-replace-empty svg { width:20px; height:20px; margin-block-end:4px; color:var(--l8-ink-faint); }
 .text-replace-empty-title { margin:0; font-size:var(--l8-type-md); font-weight:var(--l8-weight-medium); color:var(--l8-ink-2); }
 .text-replace-empty-text { max-width:34ch; margin:0; }
 

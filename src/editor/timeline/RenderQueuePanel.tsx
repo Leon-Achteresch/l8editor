@@ -1,3 +1,4 @@
+import { Illustration } from "@/components/illustration/Illustration";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,6 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
     {queue.isError && <p role="alert">{queue.error.message}<Button variant="secondary" size="sm" onClick={() => { void queue.refetch(); }}>Erneut laden</Button></p>}
     <table><thead><tr><th>Auswahl</th><th>#</th><th>Komposition</th><th>Status</th><th>Rendereinstellungen</th><th>Ausgabemodul</th><th>Ausgabe</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
       <tbody>{queue.data?.items.map((item, index) => <tr key={item.id}><td><Input type="checkbox" aria-label={`Renderauftrag ${item.compName ?? item.id} auswählen`} checked={destinations.selected.includes(item.id)} onChange={(event) => { folderPreview.invalidate(); destinations.toggle(item.id, event.target.checked); }} disabled={disabled} /></td><td>{index + 1}</td><td>{item.compName}</td><td>{item.statusLabel}</td><td>{item.renderSettingsSummary}</td><td>{item.outputModuleSummary}{item.extraOutputs.map((output, index) => <div key={index}>{output.summary}</div>)}</td><td>{item.outputPath ?? "Nicht festgelegt"}{item.extraOutputs.map((output, index) => <div key={index}>{output.outputPath}</div>)}{item.failure && <p role="alert">{item.failure}</p>}</td><td><RenderQueueItemMenu name={item.compName ?? String(index + 1)} disabled={disabled} retryable={["Failed", "UserStopped", "Done", "Unqueued"].includes(item.status ?? "")} onRetry={() => { void run("renderQueue.setRender", { item: item.id, render: true }, true); }} onRemove={() => { void run("renderQueue.remove", { item: item.id }); }} /></td></tr>)}</tbody></table>
-    {!queue.isLoading && !queue.isError && !queue.data?.items.length && <p className="render-queue-empty">Keine Komposition in der Renderliste.</p>}
+    {!queue.isLoading && !queue.isError && !queue.data?.items.length && <div className="render-queue-empty"><Illustration name="render-queue" size={64} /><p>Keine Komposition in der Renderliste.</p></div>}
   </section>;
 }

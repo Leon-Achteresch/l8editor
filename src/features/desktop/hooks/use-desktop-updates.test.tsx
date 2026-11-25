@@ -2,9 +2,6 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { Update, check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
-import { DesktopSessionContext } from "../lib/session-context";
-import type { DesktopTokenProvider } from "../types/desktop";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { useDesktopUpdates } from "./use-desktop-updates";
 
@@ -13,11 +10,6 @@ vi.mock("./use-desktop-info", () => ({ useDesktopInfo: () => info }));
 vi.mock("@tauri-apps/plugin-updater", async (original) => ({ ...await original<typeof import("@tauri-apps/plugin-updater")>(), check: vi.fn() }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn() }));
 vi.mock("../lib/project-safety", () => ({ protectUnsavedProject: vi.fn() }));
-const getToken = vi.fn<() => Promise<string | null>>();
-
-function Wrapper({ children }: { children: ReactNode }) {
-  return <DesktopSessionContext value={getToken}>{children}</DesktopSessionContext>;
-}
 
 function availableUpdate() {
   const update = new Update({ rid: 1, currentVersion: "0.1.0", version: "0.2.0", body: "New tools", rawJson: {} });
@@ -34,24 +26,22 @@ function availableUpdate() {
 
 beforeEach(() => {
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
-  getToken.mockReset().mockResolvedValue("fresh-session-token");
   vi.mocked(check).mockReset();
   vi.mocked(protectUnsavedProject).mockReset().mockResolvedValue(true);
   info.data.updatesConfigured = true;
 });
 
 describe("desktop update lifecycle", () => {
-  it("checks automatically, refreshes the download token, and installs only on request", async () => {
+  it("checks automatically and installs only on request", async () => {
     const update = availableUpdate();
-    const { result } = renderHook(() => useDesktopUpdates(false), { wrapper: Wrapper });
+    const { result } = renderHook(() => useDesktopUpdates(false));
     await waitFor(() => expect(result.current.phase).toBe("available"));
-    expect(check).toHaveBeenCalledWith({ headers: { Authorization: "Bearer fresh-session-token" }, timeout: 30_000 });
+    expect(check).toHaveBeenCalledWith({ timeout: 30_000 });
     expect(update.download).not.toHaveBeenCalled();
-    getToken.mockResolvedValue("renewed-token");
     await act(() => result.current.download());
     expect(result.current.phase).toBe("downloaded");
     expect(result.current.downloaded).toBe(100);
-    expect(update.download).toHaveBeenCalledWith(expect.any(Function), { headers: { Authorization: "Bearer renewed-token" }, timeout: 120_000 });
+    expect(update.download).toHaveBeenCalledWith(expect.any(Function), { timeout: 120_000 });
     expect(update.install).not.toHaveBeenCalled();
     await act(() => result.current.install());
     expect(protectUnsavedProject).toHaveBeenCalledWith("Update installieren");
@@ -65,7 +55,7 @@ describe("desktop update lifecycle", () => {
 
   it("keeps the downloaded update when saving is cancelled or fails", async () => {
     const update = availableUpdate();
-    const { result } = renderHook(() => useDesktopUpdates(false), { wrapper: Wrapper });
+    const { result } = renderHook(() => useDesktopUpdates(false));
     await waitFor(() => expect(result.current.phase).toBe("available"));
     await act(() => result.current.download());
     vi.mocked(protectUnsavedProject).mockResolvedValue(false);
@@ -82,7 +72,7 @@ describe("desktop update lifecycle", () => {
   it("does not install a failed or unsigned download and allows retry", async () => {
     const update = availableUpdate();
     vi.mocked(update.download).mockRejectedValueOnce(new Error("Bad signature"));
-    const { result } = renderHook(() => useDesktopUpdates(false), { wrapper: Wrapper });
+    const { result } = renderHook(() => useDesktopUpdates(false));
     await waitFor(() => expect(result.current.phase).toBe("available"));
     await act(() => result.current.download());
     expect(result.current.phase).toBe("available");
@@ -95,7 +85,7 @@ describe("desktop update lifecycle", () => {
 
   it("allows retry after a connection error without exposing native error details", async () => {
     vi.mocked(check).mockRejectedValueOnce(new Error("private-header-value")).mockResolvedValue(null);
-    const { result } = renderHook(() => useDesktopUpdates(false), { wrapper: Wrapper });
+    const { result } = renderHook(() => useDesktopUpdates(false));
     await waitFor(() => expect(result.current.phase).toBe("error"));
     expect(result.current.error).not.toContain("private-header-value");
     await act(() => result.current.check());
@@ -103,43 +93,19 @@ describe("desktop update lifecycle", () => {
     expect(result.current.checkedAt).toEqual(expect.any(Number));
   });
 
-  it("does not check from an unconfigured build or without authentication", async () => {
+  it("does not check from an unconfigured build", async () => {
     info.data.updatesConfigured = false;
-    const { result, unmount } = renderHook(() => useDesktopUpdates(false), { wrapper: Wrapper });
+    const { result } = renderHook(() => useDesktopUpdates(false));
     await act(() => result.current.check());
     expect(check).not.toHaveBeenCalled();
-    unmount();
-    info.data.updatesConfigured = true;
-    const anonymous = renderHook(useDesktopUpdates);
-    await act(() => anonymous.result.current.check());
-    expect(check).not.toHaveBeenCalled();
-    expect(anonymous.result.current.phase).toBe("unavailable");
-  });
-
-  it("discards a downloaded update when the user signs out", async () => {
-    const update = availableUpdate();
-    let session: DesktopTokenProvider = getToken;
-    const { result, rerender } = renderHook(() => useDesktopUpdates(false), {
-      wrapper: ({ children }) => <DesktopSessionContext value={session}>{children}</DesktopSessionContext>,
-    });
-    await waitFor(() => expect(result.current.phase).toBe("available"));
-    await act(() => result.current.download());
-    expect(result.current.phase).toBe("downloaded");
-
-    session = null;
-    rerender();
-
-    expect(result.current.phase).toBe("idle");
-    expect(update.close).toHaveBeenCalledTimes(1);
-    await act(() => result.current.install());
-    expect(update.install).not.toHaveBeenCalled();
+    expect(result.current.phase).toBe("unavailable");
   });
 
   it("releases an update arriving after unmount", async () => {
     const update = availableUpdate();
     let resolveCheck: (value: Update | null) => void = () => {};
     vi.mocked(check).mockReturnValue(new Promise((resolve) => { resolveCheck = resolve; }));
-    const { unmount } = renderHook(() => useDesktopUpdates(false), { wrapper: Wrapper });
+    const { unmount } = renderHook(() => useDesktopUpdates(false));
     await waitFor(() => expect(check).toHaveBeenCalled());
     unmount();
     await act(async () => { resolveCheck(update); });
@@ -149,16 +115,16 @@ describe("desktop update lifecycle", () => {
   it("blocks duplicate requests while checking", async () => {
     let resolveCheck: (value: Update | null) => void = () => {};
     vi.mocked(check).mockReturnValue(new Promise((resolve) => { resolveCheck = resolve; }));
-    const { result } = renderHook(() => useDesktopUpdates(false), { wrapper: Wrapper });
+    const { result } = renderHook(() => useDesktopUpdates(false));
     await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
     await act(() => result.current.check());
     expect(check).toHaveBeenCalledTimes(1);
     await act(async () => { resolveCheck(null); });
   });
 
-  it("does not install after the authenticated desktop session unmounts during the save prompt", async () => {
+  it("does not install after the desktop provider unmounts during the save prompt", async () => {
     const update = availableUpdate();
-    const { result, unmount } = renderHook(() => useDesktopUpdates(false), { wrapper: Wrapper });
+    const { result, unmount } = renderHook(() => useDesktopUpdates(false));
     await waitFor(() => expect(result.current.phase).toBe("available"));
     await act(() => result.current.download());
     let finishSaving: (saved: boolean) => void = () => {};
@@ -173,7 +139,7 @@ describe("desktop update lifecycle", () => {
 
 it("automatically downloads and installs a signed update without restarting", async () => {
   const update = availableUpdate();
-  const { result } = renderHook(useDesktopUpdates, { wrapper: Wrapper });
+  const { result } = renderHook(useDesktopUpdates);
   await waitFor(() => expect(result.current.phase).toBe("installed"));
   expect(update.download).toHaveBeenCalledTimes(1);
   expect(protectUnsavedProject).toHaveBeenCalledWith("Update installieren");
@@ -185,7 +151,7 @@ it("automatically downloads and installs a signed update without restarting", as
 it("does not reopen the save prompt after automatic installation is cancelled", async () => {
   const update = availableUpdate();
   vi.mocked(protectUnsavedProject).mockResolvedValue(false);
-  const { result, rerender } = renderHook(useDesktopUpdates, { wrapper: Wrapper });
+  const { result, rerender } = renderHook(useDesktopUpdates);
   await waitFor(() => expect(result.current.phase).toBe("downloaded"));
   rerender();
   await act(async () => {});

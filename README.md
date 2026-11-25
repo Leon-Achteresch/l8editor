@@ -1,6 +1,6 @@
 # l8editor
 
-Tauri 2, React 19, TypeScript und Vite mit Bun als Paketmanager.
+Quelloffener Motion-Design- und Videoeditor für den Desktop. Tauri 2, React 19, TypeScript und Vite mit Bun als Paketmanager.
 
 ## Starten
 
@@ -53,44 +53,17 @@ bun run desktop:build   # Signierter Desktop-Release, siehe docs/desktop-release
 
 Vitest verwendet jsdom und React Testing Library. Die Tests prüfen Routing und Hash-History, Query-Caching und Offline-IPC, Zod-Datengrenzen, Pacer-Debouncing, Shortcut-Lebenszyklen, Fehleranzeige und Zustand-Persistenz einschließlich ungültiger gespeicherter Daten. Native IPC-Aufrufe werden dabei gemockt; die Tests starten keine Desktop-App.
 
-## Convex
-
-```sh
-bun run convex:dev  # Konfiguriert das Dev-Deployment, generiert Typen und synchronisiert Funktionen
-bun run dev        # In einem zweiten Terminal: Frontend
-```
-
-Convex schreibt die lokale Deployment-Konfiguration nach `.env.local` (nicht einchecken).
-Für eigene Konfiguration siehe `.env.example`. `VITE_CONVEX_URL` muss auf den
-Deployment-Ursprung zeigen (Cloud oder lokales HTTP-Backend), nicht auf die Site-URL.
-Nach Änderungen an der Umgebung Vite neu starten. Deployment- und Admin-Schlüssel
-gehören niemals in `VITE_*`-Variablen. Für ein lokales Deployment muss `convex dev`
-während der Nutzung laufen.
-
-`src/convex/` enthält den pro Fenster geteilten React-Client, den Provider und die
-Verbindungsanzeige. Convex-Konfiguration ist erforderlich. Eine globale Health-
-Subscription hält die Verbindung unabhängig von der Route aktiv. Unterbrechungen
-behandelt der Client mit automatischem Wiederverbinden; lokale Projekte bleiben
-während Netzwerkausfällen bearbeitbar. Produktionsbuilds verlangen Clerk-Anmeldung,
-in der Entwicklung ist sie mit `VITE_REQUIRE_AUTH=true` zuschaltbar.
-
-`convex/schema.ts` definiert die benutzerspezifischen Profile. `health.check` ist eine
-öffentliche, lesende Abfrage mit validierten Argumenten und Rückgabewerten; sie
-bestätigt die Verbindung zum bereitgestellten Backend. Es werden keine Projekte
-hochgeladen. Profilinformationen werden für angemeldete Nutzer separat gespeichert.
-Projektpersistenz und Zugriffsschutz müssen mit dem jeweiligen Cloud-Feature ergänzt werden.
-
-Frontend-Abfragen importieren `api` aus `convex/_generated/api`; Datenmodelltypen
-kommen aus `convex/_generated/dataModel`. Generierte Dateien einchecken, aber nicht
-manuell bearbeiten. `bun run convex:codegen` aktualisiert sie. `bun run typecheck`
-prüft auch das Backend. `bun run test` umfasst Backend-Tests mit `convex-test` sowie
-Konfigurations- und UI-Tests. Ein echter Verbindungstest ist
-`bunx convex run health:check '{}'` gegen das konfigurierte Dev-Deployment.
-
 ## Desktop und Updates
 
 Native Dateidialoge, Drag-and-drop, Fensterzustand, Einzelinstanz und Schutz
-ungespeicherter Projekte sind integriert. „App & Updates“ ist im Projektmenü
-und im nativen App-Menü erreichbar. Signierte Updates aus einem privaten
-GitHub-Repository werden über authentifizierte Convex-Endpunkte ausgeliefert.
-Einrichtung, Secrets und Release-Ablauf: [Desktop-Releases](docs/desktop-releases.md).
+ungespeicherter Projekte sind integriert. Die App läuft lokal, ohne Konto und
+ohne Backend. „App & Updates“ ist im Projektmenü und im nativen App-Menü
+erreichbar. Signierte Updates kommen direkt aus den öffentlichen
+[GitHub Releases](https://github.com/Leon-Achteresch/l8editor/releases).
+Release-Ablauf: [Desktop-Releases](docs/desktop-releases.md).
+Canva-Import mit eigener Canva-Integration: [Canva](docs/canva.md).
+
+## Lizenz
+
+[Apache License 2.0](LICENSE). Hinweise zu enthaltener Software: [NOTICE](NOTICE).
+Sicherheitslücken bitte wie in [SECURITY.md](SECURITY.md) beschrieben melden.

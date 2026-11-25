@@ -1,6 +1,3 @@
-import { NativeSignIn } from "@/auth/native-sign-in";
-import { SignOutAction } from "@/auth/sign-out-action";
-import { AuthSessionContext } from "@/auth/lib/auth-session-context";
 import { useContext } from "react";
 import { motion } from "motion/react";
 import { EASE_OUT } from "@/lib/ease";
@@ -8,20 +5,17 @@ import { Button } from "@/components/ui/button";
 import { SettingsGroup } from "@/features/preferences/settings-group";
 import { SettingsRow } from "@/features/preferences/settings-row";
 import { DesktopUpdateContext } from "./lib/update-context";
-import { DesktopSessionContext } from "./lib/session-context";
 import { useDesktopInfo } from "./hooks/use-desktop-info";
 
 export function UpdateSettings() {
   const { data: info, isPending, isError } = useDesktopInfo();
   const updates = useContext(DesktopUpdateContext);
-  const session = useContext(DesktopSessionContext);
-  const auth = useContext(AuthSessionContext);
   const phase = updates?.phase ?? "idle";
-  const enabled = Boolean(info?.updatesConfigured && session);
+  const enabled = Boolean(info?.updatesConfigured);
   const busy = ["checking", "downloading", "installing"].includes(phase);
   const messages = {
     idle: "Sucht beim Start und alle vier Stunden automatisch.",
-    unavailable: info?.updatesConfigured && auth ? "Anmeldung erforderlich." : "In diesem Build deaktiviert.",
+    unavailable: "In diesem Build deaktiviert.",
     checking: "Suche nach Updates …", current: "Du verwendest die aktuelle Version.",
     available: `Version ${updates?.version} ist verfügbar.`,
     downloading: "Update wird geladen und die Signatur wird geprüft …",
@@ -46,14 +40,5 @@ export function UpdateSettings() {
         {updates?.checkedAt && <p className="settings-meta">Zuletzt geprüft: {new Date(updates.checkedAt).toLocaleString("de-DE")}</p>}
       </>}
     </SettingsRow>
-    {info?.updatesConfigured && auth && (
-      <SettingsRow
-        title="Update-Zugang"
-        description={auth.user?.email ?? (!auth.isLoaded ? "Sitzung wird geladen …" : undefined)}
-        control={auth.user && <SignOutAction onSignOut={auth.signOut} />}
-      >
-        {auth.isLoaded && !auth.user && <NativeSignIn variant="settings" />}
-      </SettingsRow>
-    )}
   </SettingsGroup>;
 }

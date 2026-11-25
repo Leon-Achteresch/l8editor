@@ -6,7 +6,6 @@ import { LAYOUT_PROFILES_KEY, readLayoutProfiles, writeLayoutProfiles } from "./
 import { STACKED_LAYOUT_QUERY } from "./hooks/use-stacked-layout";
 import type { LayoutProfileSizes } from "./types/layout-profiles";
 
-vi.mock("@/convex/sync/lib/browser-settings", () => ({ persistBrowserSettings: vi.fn() }));
 
 const sizes: LayoutProfileSizes = {
   columns: { "editor-layout-main": 70, "editor-layout-inspector": 30 },

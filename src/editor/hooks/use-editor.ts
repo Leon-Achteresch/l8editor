@@ -1,11 +1,10 @@
 import { errorMessage } from "@/lib/error-message";
-import { restoreProjectCheckpoint, saveProjectCheckpoint, openProjectCheckpoint } from "@/convex/sync/lib/project-checkpoint";
 import { useLottieExportReport } from "../export/hooks/use-lottie-export-report";
 import { useEditorVisible } from "./use-editor-visible";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
-import { changesShortcutBindings, editorStateSchema, isViewerPinCommand, preservesEditorFrame } from "../lib/editor-state";
+import { changesShortcutBindings, editorStateSchema, preservesEditorFrame } from "../lib/editor-state";
 import type { ProjectOpenReport } from "../project/types/project-open-report";
 import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
@@ -97,12 +96,10 @@ export function useEditor() {
       // Clear only after dialogs/unsaved protection, so cancelling those keeps this project’s report.
       if (PROJECT_REPLACEMENT_COMMANDS.has(command)) { setProjectOpenReport(null); clearLottieExport(); }
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
-      const restored = command === "file.open" && typeof resolved.path === "string" && await openProjectCheckpoint(resolved.path);
-      if (!mounted.current) return false;
       const previous = currentSnapshot.current;
       const generation = currentProjectGeneration.current;
       const update = await updateEditor({
-        command: restored ? "project.summary" : command, params: restored ? {} : importParams, render: !preservePreview || !frameCurrent.current,
+        command, params: importParams, render: !preservePreview || !frameCurrent.current,
         bindings: !bindingsLoaded.current || changesShortcutBindings(command),
         commandsRevision: commandsRevision.current ?? null,
         frameRevision: frameCurrent.current ? frameRevision.current ?? null : null,
@@ -129,9 +126,6 @@ export function useEditor() {
       }
       if (projectReplaced) { currentProjectGeneration.current += 1; setProjectGeneration(currentProjectGeneration.current); }
       if (!preservePreview && !command.startsWith("time.")) setPreviewRevision((revision) => revision + 1);
-      if (!update.state.error && !update.state.cancelled && !command.startsWith("time.") && command !== "project.summary" && !isViewerPinCommand(command)) {
-        await saveProjectCheckpoint(projectReplaced && !restored);
-      }
       return !update.state.error && !update.state.cancelled;
     } catch (cause) {
       frameCurrent.current = false;
@@ -153,11 +147,7 @@ export function useEditor() {
     return queue(command, queuedParams);
   }, [queue, prepareLottieExport]);
   useEffect(() => {
-    let active = true;
-    void restoreProjectCheckpoint().catch((cause: unknown) => {
-      if (active) setError(errorMessage(cause, "Lokales Projekt konnte nicht wiederhergestellt werden."));
-    }).then(() => { if (active) void execute("project.summary"); });
-    return () => { active = false; };
+    void execute("project.summary");
   }, [execute]);
   const connected = snapshot !== null;
   useEffect(() => {

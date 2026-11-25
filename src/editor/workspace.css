@@ -67,7 +67,7 @@
 .project-thumbnail-status { position: absolute; inset: auto 0 0; padding: 1px; background: var(--l8-plate); font-size: 8px; text-align: center; }
 .project-item-list .project-thumbnail-status { display: none; }
 .project-item-preview { display: flex; align-items: center; flex-shrink: 0; gap: var(--l8-space-3); padding: 10px 12px; border-top: 1px solid var(--l8-line); color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
-.project-item-preview > .project-thumbnail { width: 72px; height: 44px; border-radius: var(--l8-radius-sm); }
+.project-item-preview > .project-thumbnail { width: 72px; height: 44px; border-radius: var(--l8-radius-leaf); }
 .project-item-preview > .project-thumbnail > svg { width: 18px; height: 18px; }
 .project-item-preview > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .project-item-preview strong { overflow: hidden; color: var(--l8-ink); font-size: var(--l8-type-md); font-weight: var(--l8-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
@@ -93,8 +93,6 @@
 .viewer > .composition-frame { width: 100%; height: 100%; min-height: 0; padding: 28px; object-fit: contain; }
 .empty-view { display: flex; flex-direction: column; align-items: center; max-width: 440px; padding: 24px; text-align: center; }
 .empty-view > svg { margin-bottom: 14px; color: var(--l8-ink-3); }
-.empty-view-symbol { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 20px; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-lg); background: var(--l8-key); color: var(--l8-ink); }
-.studio-eyebrow { display: block; color: var(--l8-ink-3); font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: .14em; }
 .empty-view h1 { margin: 12px 0 8px; color: var(--l8-ink); font-size: clamp(20px, 2vw, 28px); font-weight: var(--l8-weight-strong); line-height: 1.12; letter-spacing: -.035em; }
 .empty-view > strong { display: block; color: var(--l8-ink); font-size: var(--l8-type-lg); font-weight: var(--l8-weight-strong); letter-spacing: -.015em; }
 .empty-view p { max-width: 300px; margin-top: 6px; color: var(--l8-ink-3); font-size: var(--l8-type-sm); }
@@ -169,7 +167,6 @@
 }
 @media (max-width: 650px) {
   .empty-view { padding: 16px; }
-  .empty-view .studio-eyebrow { display: none; }
   .empty-view-actions { gap: 4px; }
 }
 .studio-editor input[data-slot=input]:is([type=search], [type=text], :not([type])) { font-size: var(--l8-type-sm); }

@@ -2,6 +2,7 @@ import { Clock3, Search, SlidersHorizontal, Sparkles, Star, WandSparkles } from 
 import { useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { m } from "motion/react";
+import { Illustration } from "@/components/illustration/Illustration";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
@@ -50,7 +51,7 @@ export function EffectsPanel({ context, tree = null, onShowProperties }: Effects
       <header><span>{library.kind === "effect" ? "Effekte" : "Vorlagen"}</span><small>{library.visible.length}</small></header>
       {library.query.isLoading && <p role="status">Bibliothek wird geladen …</p>}
       {library.query.isError && <div role="alert" className="effect-library-empty"><p>{library.query.error?.message}</p><Button variant="outline" size="sm" onClick={() => void library.query.refetch()}>Erneut laden</Button></div>}
-      {!library.query.isLoading && !library.query.isError && !library.visible.length && <div className="effect-library-empty"><Search size={20} aria-hidden="true" /><p>{library.collection === "favorites" ? "Noch keine passenden Favoriten." : library.collection === "recent" ? "Noch keine passenden Anwendungen." : "Keine passenden Effekte oder Vorlagen."}</p><Button variant="ghost" size="sm" onClick={library.resetFilters}>Alle anzeigen</Button></div>}
+      {!library.query.isLoading && !library.query.isError && !library.visible.length && <div className="effect-library-empty"><Illustration name="search" size={96} /><p>{library.collection === "favorites" ? "Noch keine passenden Favoriten." : library.collection === "recent" ? "Noch keine passenden Anwendungen." : "Keine passenden Effekte oder Vorlagen."}</p><Button variant="ghost" size="sm" onClick={library.resetFilters}>Alle anzeigen</Button></div>}
       <SharedTooltipProvider><ul aria-label={library.kind === "effect" ? "Effekte" : "Animationsbibliothek"} onKeyDown={navigate}>
         {library.visible.map((entry) => <LibraryRow key={entry.key} entry={entry} selected={library.selection?.key === entry.key}
           favorite={library.preferences.favorites.includes(entry.key)} disabled={!context || context.busy || pending || Boolean(entry.error)}

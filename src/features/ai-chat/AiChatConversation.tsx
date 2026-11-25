@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Illustration } from "@/components/illustration/Illustration";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -12,13 +13,13 @@ export function AiChatConversation({ chat }: AiChatConversationProps) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [chat.messages, chat.busy, chat.error]);
   const draftState = (id: string): DraftState => {
-    const issue = chat.issues[id];
-    if (issue) return { status: "created", ...issue };
+    const url = chat.issues[id];
+    if (url) return { status: "opened", url };
     return id === chat.pendingId ? { status: "pending" } : { status: "discarded" };
   };
   return <>
     <div className="ai-chat-log" role="log" aria-live="polite" aria-busy={chat.busy}>
-      {!chat.messages.length && <p className="ai-chat-empty">Schreib ein Problem, eine Idee oder eine Stichpunktliste. Ich frage bei Bedarf nach und lege daraus GitHub-Issues an.</p>}
+      {!chat.messages.length && <div className="ai-chat-empty"><Illustration name="feedback" size={132} /><p>Schreib ein Problem oder eine Idee. Ich bereite daraus ein GitHub-Issue vor.</p></div>}
       {chat.messages.flatMap((message, index) => message.content.map((block, part) => {
         const key = `${index}:${part}`;
         if (block.type === "text" && block.text.trim()) {

@@ -7,8 +7,6 @@
 .app-header .app-header-search:hover { border-color: var(--l8-line-strong); background: var(--l8-key); color: var(--l8-ink-2); }
 .app-header-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-header-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
-.app-header-account { display: flex; align-items: center; justify-content: center; min-width: 28px; margin-left: 4px; }
-.app-header-account .cl-avatarBox { width: 24px; height: 24px; }
 .app-shell .app-icon-button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: var(--l8-radius-pill); background: transparent; color: var(--l8-ink-3); }
 .app-shell .app-icon-button:hover { background: var(--l8-key); color: var(--l8-ink); }
 .app-shell .app-icon-button[aria-pressed=true] { background: var(--l8-key-active); color: var(--l8-ink); }

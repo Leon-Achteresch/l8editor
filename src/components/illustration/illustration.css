@@ -1,0 +1,7 @@
+.illustration { display: block; flex-shrink: 0; max-width: 100%; animation: illustration-drift 3.2s ease-in-out infinite alternate; }
+.illustration > img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; }
+@keyframes illustration-drift {
+  from { transform: translateY(-3px) rotate(-1deg); }
+  to { transform: translateY(3px) rotate(1deg); }
+}
+@media (prefers-reduced-motion: reduce) { .illustration { animation: none; } }

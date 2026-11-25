@@ -1,12 +1,11 @@
-import { useAction } from "convex/react";
-import { ConvexError } from "convex/values";
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../../../convex/_generated/api";
 import { errorMessage } from "@/lib/error-message";
 import { sendChat } from "../lib/anthropic";
-import type { ChatMessage, CreatedIssue, IssueDraft, ToolUseBlock } from "../types/ai-chat";
+import { openIssueDraft } from "../lib/issue-link";
+import type { ChatMessage, IssueDraft, ToolUseBlock } from "../types/ai-chat";
 
 const DISCARDED = "Vom Nutzer verworfen, nicht angelegt.";
+const OPENED = "Der Entwurf ist im Browser auf GitHub geöffnet. Der Nutzer sendet ihn dort selbst ab.";
 const SUPERSEDED = "Nicht angelegt. Der Nutzer antwortet stattdessen mit der folgenden Nachricht.";
 
 function pendingToolUse(messages: ChatMessage[]) {
@@ -15,14 +14,9 @@ function pendingToolUse(messages: ChatMessage[]) {
   return last.content.find((block): block is ToolUseBlock => block.type === "tool_use") ?? null;
 }
 
-function issueError(error: unknown) {
-  return error instanceof ConvexError && typeof error.data === "string" ? error.data : "Issue konnte nicht angelegt werden.";
-}
-
 export function useAiChat(apiKey: string) {
-  const createIssue = useAction(api.issues.create);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [issues, setIssues] = useState<Record<string, CreatedIssue>>({});
+  const [issues, setIssues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -56,11 +50,11 @@ export function useAiChat(apiKey: string) {
     setBusy(true);
     setError(null);
     try {
-      const issue = await createIssue(draft);
-      setIssues((current) => ({ ...current, [id]: issue }));
-      await advance([...messages, { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: `Issue #${issue.number} angelegt: ${issue.url}` }] }]);
+      const url = await openIssueDraft(draft);
+      setIssues((current) => ({ ...current, [id]: url }));
+      await advance([...messages, { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: OPENED }] }]);
     } catch (reason) {
-      setError(issueError(reason));
+      setError(errorMessage(reason, "Issue-Entwurf konnte nicht geöffnet werden."));
       setBusy(false);
     }
   }

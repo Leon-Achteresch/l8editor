@@ -9,13 +9,10 @@
   background: var(--l8-plate);
 }
 .welcome-layout { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 640px; gap: var(--l8-space-6); margin: auto; flex-shrink: 0; }
-.welcome-visual { width: 100%; max-width: 460px; }
-.welcome-film { position: relative; margin: 0; }
-.welcome-loop-scene { display: block; width: 100%; height: auto; overflow: visible; }
-.welcome-film-playback { position: absolute; bottom: 0; right: var(--l8-space-4); color: var(--l8-ink-3); }
+.welcome-visual { display: flex; justify-content: center; }
 .welcome-content { text-align: center; }
 .welcome-content h1 { max-width: 540px; margin: 0; color: var(--l8-ink); font-size: clamp(36px, 4vw, 52px); line-height: 1.12; letter-spacing: -.06em; font-weight: var(--l8-weight-medium); text-wrap: balance; }
-.welcome-content h1 > span { color: var(--l8-label-violet); }
+.welcome-content h1 > span { color: var(--l8-accent); }
 .welcome-launch { display: flex; flex-direction: column; align-items: center; gap: var(--l8-space-3); }
 .welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--l8-space-2); }
 .welcome-demo { margin-top: var(--l8-space-1); color: var(--l8-ink-3); }
@@ -27,6 +24,6 @@
 @media (max-height: 650px) and (min-width: 601px) {
   .composition-welcome { padding-block: var(--l8-space-5); }
   .welcome-layout { gap: var(--l8-space-4); }
-  .welcome-visual { max-width: 320px; }
+  .welcome-visual > .illustration { width: 168px !important; height: 168px !important; }
   .welcome-content h1 { max-width: none; font-size: 36px; }
 }

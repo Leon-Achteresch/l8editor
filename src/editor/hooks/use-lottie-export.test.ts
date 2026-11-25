@@ -1,7 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { beforeEach, expect, it, vi } from "vitest";
-import { openProjectCheckpoint } from "@/convex/sync/lib/project-checkpoint";
 import { useEditor } from "./use-editor";
 import { engineCall } from "../lib/engine";
 import { updateEditor } from "../lib/editor-update";
@@ -12,7 +11,6 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ save: vi.fn(), open: vi.fn() }));
 vi.mock("../lib/engine", async (importOriginal) => ({ ...await importOriginal<typeof import("../lib/engine")>(), engineCall: vi.fn() }));
 vi.mock("../lib/editor-update", () => ({ updateEditor: vi.fn() }));
 vi.mock("@/features/desktop/lib/project-safety", () => ({ protectUnsavedProject: vi.fn().mockResolvedValue(true) }));
-vi.mock("@/convex/sync/lib/project-checkpoint", () => ({ restoreProjectCheckpoint: vi.fn().mockResolvedValue(undefined), saveProjectCheckpoint: vi.fn().mockResolvedValue(undefined), openProjectCheckpoint: vi.fn() }));
 
 const snapshot: Snapshot = { project: { path: "/first.ecproj", dirty: false, time: 0, selectedLayers: [], items: [] }, comp: null, layer: null, viewer: [] };
 const output = { path: "/exports/intro.json", bytes: 123, warnings: ["Titel: Brand: base font used"] };
@@ -20,7 +18,6 @@ const state = { snapshot, commands: [], commandSucceeded: true };
 
 beforeEach(() => {
   vi.mocked(updateEditor).mockReset().mockResolvedValue({ state });
-  vi.mocked(openProjectCheckpoint).mockResolvedValue(false);
 });
 
 async function setup() {
@@ -83,9 +80,8 @@ it.each(["file.open", "file.newProject", "file.openDemoProject", "file.revert"])
   expect(result.current.projectGeneration).toBe(1);
 });
 
-it("also clears output metadata when opening a checkpoint or refreshing a different path", async () => {
+it("also clears output metadata when opening a project or refreshing a different path", async () => {
   const { result } = await exported();
-  vi.mocked(openProjectCheckpoint).mockResolvedValueOnce(true);
   await act(async () => { await result.current.execute("file.open", { path: snapshot.project.path }); });
   expect(result.current.lottieExportReport).toBeNull();
   vi.mocked(updateEditor).mockResolvedValueOnce({ state: { ...state, lottieExportResult: output } });

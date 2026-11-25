@@ -3,8 +3,6 @@ import { createElement } from "react";
 import { runPlaybackQa } from "./qa/playback.mjs";
 import { runWorkspaceQa } from "./qa/workspace.mjs";
 import { useUiStore } from "../src/stores/ui-store";
-import { AccountMenu } from "../src/auth/AccountMenu";
-import { createAccountFixture, runAccountMenuQa } from "./qa/account-menu.mjs";
 import { trackingBatch } from "../src/editor/viewer/lib/tracking";
 import { runFrameFailureQa } from "./qa/frame-failure.mjs";
 import { runVectorQa } from "./qa/vectors.mjs";
@@ -40,11 +38,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppProviders } from "../src/providers/app-providers";
 import { MotionProvider } from "../src/providers/motion-provider";
 import { AppShell } from "../src/features/shell/app-shell";
-import { AuthShell } from "../src/auth/auth-shell";
-import { SignOutAction } from "../src/auth/sign-out-action";
-import { AccountConnectionControl } from "../src/auth/account-connection-control";
-import { AccountControlContext } from "../src/auth/lib/account-control-context";
-import { Button } from "../src/components/ui/button";
 import { ProjectThumbnail } from "../src/editor/project/ProjectThumbnail";
 import { Editor } from "../src/editor/Editor";
 import { EXPORT_FORMATS } from "../src/editor/export/lib/export-settings";
@@ -309,7 +302,7 @@ try {
   if (["drafts", "safety", "account-menu"].includes(new URLSearchParams(location.search).get("scope"))) {
     const folder=new URLSearchParams(location.search).get("folder");
     assert(folder?.startsWith("/tmp/l8-qa-"),"Owned draft project folder required");
-    await engineCall("file.save",{path:`${folder}/${new URLSearchParams(location.search).get("scope") === "account-menu" ? "Account" : "Drafts"}.ecproj`});
+    await engineCall("file.save",{path:`${folder}/Drafts.ecproj`});
   }
   if (new URLSearchParams(location.search).get("scope") === "audio") {
     const folder=new URLSearchParams(location.search).get("folder");
@@ -344,72 +337,6 @@ try {
     await engineCall("comp.settings", {duration:0.6});
     for (const shortcut of ["spacebar","shiftSpacebar","numpad0","shiftNumpad0","altNumpad0"]) await engineCall("playback.settings.set", {shortcut,loop:true,range:"entireDuration",playFrom:"rangeStart",resolution:"full",moveTimeToPreviewTime:true});
   }
-  if (new URLSearchParams(location.search).get("scope") === "signout") {
-    let calls = 0;
-    let rejectFirst;
-    const signOut = () => {
-      calls += 1;
-      return calls === 1 ? new Promise((_, reject) => { rejectFirst = reject; }) : Promise.resolve();
-    };
-    createRoot(document.getElementById("root")).render(createElement(MotionProvider, null, createElement(AppProviders, { queryClient: new QueryClient() }, createElement(AuthShell, null, createElement("section", { className: "auth-state" }, createElement("h2", null, "Let’s reconnect."), createElement("p", null, "Your account could not connect to the backend. Please try signing in again."), createElement(SignOutAction, { onSignOut: signOut }))))));
-    await until(() => document.querySelector(".auth-state button"));
-    await record("sign-out serializes attempts, shows rejection and retries", async () => {
-      const control = button("Sign out");
-      click(control);
-      control.click();
-      await until(() => control.disabled);
-      assert(calls === 1, "Duplicate sign-out calls");
-      rejectFirst(new Error("QA offline"));
-      await until(() => document.querySelector('.auth-state [role="status"]'));
-      assert(!control.disabled, "Sign-out did not unlock after failure");
-      click(control);
-      await until(() => !document.querySelector('.auth-state [role="status"]') && !control.disabled);
-      assert(calls === 2, "Retry was not dispatched");
-    });
-    await restorePreview();
-    if (new URLSearchParams(location.search).has("hold")) {
-      await invoke("benchmark_progress", { result: { signOutScreenshot: true } });
-      await new Promise(() => {});
-    }
-    await invoke("benchmark_result", { result: { suite: "signout-ui", passed: true, checks: results } });
-    await new Promise(() => {});
-  }
-  if (new URLSearchParams(location.search).get("scope") === "account") {
-    const client = new QueryClient();
-    const root = createRoot(document.getElementById("root"));
-    let opened = 0;
-    const renderStatus = (status) => root.render(createElement(MotionProvider, null,
-      createElement(AppProviders, { queryClient: client }, createElement(AccountControlContext, { value: createElement(AccountConnectionControl, { status }, createElement(Button, { size: "icon", "aria-label": "QA account", onClick: () => { opened += 1; } }, "QA")) }, createElement(AppShell, null, createElement(Editor))))));
-    renderStatus("ready");
-    await until(() => document.querySelector('.layer-name'));
-    await ready();
-    const editor = document.querySelector(".editor");
-    const account = button("QA account");
-    await record("account connection feedback preserves editor and leaves command search unobstructed", async () => {
-      for (const status of ["reconnecting", "disconnected"]) {
-        renderStatus(status);
-        await until(() => document.querySelector(`.account-connection-control[data-status="${status}"] .account-connection-indicator`));
-        assert(document.querySelector(".editor") === editor && button("QA account") === account, "Account feedback remounted controls");
-        click(account);
-        const indicator = document.querySelector('.account-connection-indicator').getBoundingClientRect();
-        const search = button("Befehle suchen …").getBoundingClientRect();
-        assert(indicator.right <= search.left || indicator.left >= search.right || indicator.bottom <= search.top || indicator.top >= search.bottom, "Connection status covers command search");
-      }
-      assert(opened === 2, "Account menu control became unresponsive");
-      renderStatus("ready");
-      await until(() => !document.querySelector('.account-connection-indicator'));
-      assert(document.querySelector(".editor") === editor, "Account recovery remounted editor");
-    });
-    await restorePreview();
-    if (new URLSearchParams(location.search).has("hold")) {
-      renderStatus("disconnected");
-      await until(() => document.querySelector('.account-connection-indicator'));
-      await invoke("benchmark_progress", { result: { accountScreenshot: true } });
-      await new Promise(() => {});
-    }
-    await invoke("benchmark_result", { result: { suite: "account-layout", passed: true, checks: results } });
-    await new Promise(() => {});
-  }
   if (new URLSearchParams(location.search).get("scope") && ["overview", "files"].includes(new URLSearchParams(location.search).get("scope"))) {
     const path = new URLSearchParams(location.search).get("project");
     assert(path && path.startsWith("/tmp/l8-qa-overview-"), "Owned temporary project path required");
@@ -422,10 +349,7 @@ try {
   const routeScope = desktopScope || ["routes", "contrast", "integrity", "keyframe-density", "ruler", "small-text"].includes(new URLSearchParams(location.search).get("scope"));
   const router = routeScope ? createAppRouter(queryClient) : null;
   if (router) await router.load();
-  const accountFixture = new URLSearchParams(location.search).get("scope") === "account-menu" ? createAccountFixture() : null;
-  const content = accountFixture
-    ? createElement(AccountControlContext, {value:createElement(AccountMenu,accountFixture.props)},createElement(AppShell,null,createElement(Editor)))
-    : router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor));
+  const content = router ? createElement(RouterProvider, { router }) : createElement(AppShell, null, createElement(Editor));
   const editorRoot = createRoot(document.getElementById("root"));
   editorRoot.render(createElement(MotionProvider, null,
     createElement(AppProviders, { queryClient }, desktopScope ? createElement(NativeShellProvider, null, createElement(DesktopProvider, null, content)) : content)));
@@ -526,12 +450,6 @@ try {
     await invoke("benchmark_progress",{result:{contrastReady:true}});
     await new Promise(() => {});
   }
-  if (accountFixture) {
-    await runAccountMenuQa({fixture:accountFixture,button,click,until,nextUiCheck,record,engineCall});
-    await restorePreview();
-    await invoke("benchmark_progress",{result:{accountMenuReady:true,path:(await engineCall("l8.snapshot")).project.path,checks:results}});
-    await new Promise(() => {});
-  }
   if (new URLSearchParams(location.search).get("scope") === "queue") {
     await runRenderQueueQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
     await restorePreview();
@@ -620,18 +538,6 @@ try {
       await invoke("benchmark_progress", { result: { nativeXmlCopy: copy } });
     }
     await restorePreview();
-    if (new URLSearchParams(location.search).has("signedout")) {
-      editorRoot.render(createElement(MotionProvider, null, createElement(AppProviders, { queryClient },
-        createElement(NativeShellProvider, null, createElement(AuthShell, null,
-          createElement("section", { className: "auth-state" }, createElement("h2", null, "Native QA · Signed out"),
-            createElement("p", null, "Eigene Prüfsitzung ohne angemeldeten DesktopProvider.")))))));
-      await until(() => document.querySelector('.auth-shell') && !document.querySelector('.editor'));
-      const before = await engineCall("l8.snapshot");
-      await emitTo("main", "desktop:action", "edit.undo");
-      await nextUiCheck();
-      assert((await engineCall("l8.snapshot")).comp.layers.length === before.comp.layers.length, "Signed-out action changed project");
-      await invoke("benchmark_progress", { result: { signedOutNativeReady: true } });
-    }
     await invoke("benchmark_progress", { result: { nativeShellReady: true } });
     await new Promise(() => {});
   }

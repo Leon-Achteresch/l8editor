@@ -1,58 +1,51 @@
-import { readCanvaSessionKey } from "../lib/local-session";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useAction, useMutation, useQuery } from "convex/react";
-import { useInfiniteQuery, useMutation as useTask } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../../../convex/_generated/api";
-import { exportSchema, listingSchema } from "../../../../convex/lib/canva";
+import { cancelCanvaConnect, connectCanva, disconnectCanva, listCanvaDesigns, openCanvaPortal, readCanvaExport, readCanvaStatus, saveCanvaCredentials, startCanvaExport } from "../lib/canva-api";
 import { importCanvaExport } from "../lib/import-export";
-import type { CanvaBrowserProps, CanvaFormat } from "../types/canva";
+import type { CanvaBrowserProps, CanvaFormat, CanvaTask } from "../types/canva";
+
+const STATUS_KEY = ["canva-status"];
+const EXPORT_POLL_MS = 1500;
+const EXPORT_TIMEOUT_MS = 120_000;
 
 export function useCanvaBrowser({ execute }: CanvaBrowserProps) {
+  const queryClient = useQueryClient();
   const lifetime = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
-    return () => controller.abort();
+    return () => { controller.abort(); cancelCanvaConnect(); };
   }, []);
-  const [localKey] = useState(readCanvaSessionKey);
-  const status = useQuery(api.canva.status, { localKey });
-  const begin = useAction(api.canva.begin);
-  const disconnect = useMutation(api.canva.disconnect);
-  const request = useAction(api.canva.request);
-  const [authorizationUrl, setAuthorizationUrl] = useState<string | null>(null);
+  const status = useQuery({ queryKey: STATUS_KEY, queryFn: readCanvaStatus });
   const [search, setSearch] = useState("");
   const [format, setFormat] = useState<CanvaFormat>("png");
-  const designs = useInfiniteQuery({ queryKey: ["canva-designs", status?.owner, search, status?.connected], enabled: Boolean(status?.connected), initialPageParam: "", queryFn: async ({ pageParam }) => listingSchema.parse(await request({ localKey, operation: "designs", search, continuation: pageParam || undefined })), getNextPageParam: page => page.continuation });
-  const task = useTask({ mutationFn: async (operation: { kind: "connect" | "disconnect" | "import" | "open"; id?: string }) => {
-    if (operation.kind === "open") {
-      if (!authorizationUrl) throw new Error("Bitte zuerst die Verbindung starten.");
-      await invoke("canva_open_authorization", { url: authorizationUrl });
-      return "Anmeldung im Browser abschließen.";
-    }
-    if (operation.kind === "connect") {
-      const url = await begin({ localKey });
-      setAuthorizationUrl(url);
-      return "Anmeldelink ist bereit.";
-    }
-    if (operation.kind === "disconnect") { await disconnect({ localKey }); return "Canva getrennt."; }
+  const designs = useInfiniteQuery({ queryKey: ["canva-designs", search], enabled: Boolean(status.data?.connected), initialPageParam: "", queryFn: ({ pageParam }) => listCanvaDesigns({ search, continuation: pageParam || undefined }), getNextPageParam: page => page.continuation });
+  const task = useMutation({ mutationFn: async (operation: CanvaTask) => {
+    if (operation.kind === "portal") { await openCanvaPortal(); return "Canva im Browser geöffnet."; }
+    if (operation.kind === "configure") { await saveCanvaCredentials(operation.clientId, operation.clientSecret); return "Zugangsdaten gespeichert."; }
+    if (operation.kind === "connect") { await connectCanva(); return "Canva verbunden."; }
+    if (operation.kind === "disconnect") { await disconnectCanva(false); return "Canva getrennt."; }
+    if (operation.kind === "forget") { await disconnectCanva(true); return "Zugangsdaten entfernt."; }
     const signal = lifetime.current?.signal;
-    let result = exportSchema.parse(await request({ localKey, operation: "export", id: operation.id, format }));
-    const deadline = Date.now() + 120_000;
+    let result = await startCanvaExport({ id: operation.id, format });
+    const deadline = Date.now() + EXPORT_TIMEOUT_MS;
     while (result.job.status === "in_progress" && Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      await new Promise(resolve => setTimeout(resolve, EXPORT_POLL_MS));
       signal?.throwIfAborted();
-      result = exportSchema.parse(await request({ localKey, operation: "exportStatus", id: result.job.id }));
+      result = await readCanvaExport(result.job.id);
     }
     if (result.job.status !== "success" || !result.job.urls?.length) throw new Error("Export fehlgeschlagen oder Zeitlimit erreicht. Bitte erneut versuchen.");
-    signal?.throwIfAborted();
     for (const url of result.job.urls) {
       signal?.throwIfAborted();
       const path = await importCanvaExport(url, format);
       signal?.throwIfAborted();
       if (path && !await execute("file.import", { paths: [path], sequence: false })) throw new Error("Export gespeichert, konnte aber nicht ins Projekt importiert werden.");
     }
-    return isTauri() ? "Medien ins Projekt importiert." : "Datei im Downloadordner gespeichert.";
+    return "Medien ins Projekt importiert.";
+  }, onSettled: (_data, _error, operation) => {
+    if (operation.kind === "import" || operation.kind === "portal") return;
+    queryClient.removeQueries({ queryKey: ["canva-designs"] });
+    return queryClient.invalidateQueries({ queryKey: STATUS_KEY });
   } });
-  return { native: isTauri(), authorizationUrl, status, designs, search, setSearch, format, setFormat, task };
+  return { status, designs, search, setSearch, format, setFormat, task };
 }

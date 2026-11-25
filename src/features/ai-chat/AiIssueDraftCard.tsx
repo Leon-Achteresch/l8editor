@@ -10,11 +10,11 @@ export function AiIssueDraftCard({ draft, state, busy, onConfirm, onDiscard }: A
     <div className="ai-issue-draft-body">{draft.body.split("\n").map((line, index) => line.startsWith("### ") ? <h4 key={index}>{line.slice(4)}</h4> : line.trim() && <p key={index}>{line}</p>)}</div>
     <footer>
       {state.status === "pending" && <>
-        <Button size="sm" disabled={busy} onClick={onConfirm}>Issue anlegen</Button>
+        <Button size="sm" disabled={busy} onClick={onConfirm}>Auf GitHub öffnen</Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={onDiscard}>Verwerfen</Button>
       </>}
-      {state.status === "created" && <a href={state.url} target="_blank" rel="noopener noreferrer">Issue #{state.number} angelegt</a>}
-      {state.status === "discarded" && <span>Nicht angelegt</span>}
+      {state.status === "opened" && <span>Auf GitHub geöffnet</span>}
+      {state.status === "discarded" && <span>Verworfen</span>}
     </footer>
   </article>;
 }

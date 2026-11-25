@@ -10,11 +10,10 @@ function renderWelcome(hasProject = false, busy = false) {
   return actions;
 }
 
-it("keeps all launch actions available alongside the animated film", async () => {
+it("keeps all launch actions available alongside the illustration", async () => {
   const actions = renderWelcome();
   const user = userEvent.setup();
   expect(screen.getByRole("heading", { name: "Gib deiner Idee Bewegung." })).toBeTruthy();
-  expect(screen.getByRole("figure", { name: /Out of frame:/ })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Neues Projekt" }));
   await user.click(screen.getByRole("button", { name: "Projekte öffnen" }));
   await user.click(screen.getByRole("button", { name: "Demo entdecken" }));
@@ -32,16 +31,6 @@ it("preserves continue and add-composition actions for an open project", async (
   expect(actions.onBrowse).toHaveBeenCalledOnce();
   expect(actions.onCreate).toHaveBeenCalledOnce();
   expect(actions.onNewProject).not.toHaveBeenCalled();
-});
-
-it("allows the film to be paused and resumed by keyboard", async () => {
-  renderWelcome();
-  const user = userEvent.setup();
-  screen.getByRole("button", { name: "Animation pausieren" }).focus();
-  await user.keyboard("{Enter}");
-  expect(screen.getByRole("button", { name: "Animation abspielen" }).getAttribute("aria-pressed")).toBe("true");
-  await user.keyboard("{Enter}");
-  expect(screen.getByRole("button", { name: "Animation pausieren" }).getAttribute("aria-pressed")).toBe("false");
 });
 
 it("disables the launch actions while the editor is busy", () => {

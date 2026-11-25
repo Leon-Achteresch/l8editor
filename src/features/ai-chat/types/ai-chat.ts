@@ -29,9 +29,4 @@ export interface IssueDraft {
   kind: "bug" | "idea";
 }
 
-export interface CreatedIssue {
-  number: number;
-  url: string;
-}
-
-export type DraftState = { status: "pending" } | { status: "discarded" } | ({ status: "created" } & CreatedIssue);
+export type DraftState = { status: "pending" } | { status: "discarded" } | { status: "opened"; url: string };
