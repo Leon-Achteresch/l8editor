@@ -2,7 +2,6 @@ pub mod export;
 mod oauth;
 mod store;
 
-
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::sync::Mutex;
@@ -19,12 +18,29 @@ const BIND_ATTEMPTS: u32 = 20;
 const BIND_RETRY: Duration = Duration::from_millis(50);
 const CREDENTIAL_MAX_LENGTH: usize = 512;
 const NOT_CONNECTED: &str = "Bitte Canva verbinden.";
+const NOT_CONFIGURED: &str = "Bitte zuerst die Canva-Zugangsdaten eintragen.";
+const PORTAL_URL: &str = "https://www.canva.com/developers/integrations";
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
-#[derive(Default)]
 pub struct CanvaState {
     client: reqwest::Client,
     pending: Mutex<Option<oneshot::Sender<()>>>,
     refresh: tokio::sync::Mutex<()>,
+}
+
+impl Default for CanvaState {
+    fn default() -> Self {
+        Self {
+            client: reqwest::Client::builder()
+                .timeout(REQUEST_TIMEOUT)
+                .connect_timeout(CONNECT_TIMEOUT)
+                .build()
+                .unwrap_or_default(),
+            pending: Mutex::default(),
+            refresh: tokio::sync::Mutex::default(),
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -36,7 +52,6 @@ pub struct CanvaStatus {
 }
 
 fn set_pending(state: &CanvaState, sender: Option<oneshot::Sender<()>>) {
-    // Replacing the sender drops the previous one, which cancels an older sign-in.
     *state
         .pending
         .lock()
@@ -45,7 +60,6 @@ fn set_pending(state: &CanvaState, sender: Option<oneshot::Sender<()>>) {
 
 async fn bind_callback() -> Result<TcpListener, String> {
     for _ in 0..BIND_ATTEMPTS {
-        // A cancelled sign-in releases the port asynchronously.
         if let Ok(listener) = TcpListener::bind(("127.0.0.1", oauth::REDIRECT_PORT)).await {
             return Ok(listener);
         }
@@ -68,13 +82,24 @@ pub async fn canva_status() -> Result<CanvaStatus, String> {
 }
 
 #[tauri::command]
-pub async fn canva_configure(client_id: String, client_secret: String) -> Result<(), String> {
+pub fn canva_open_portal() -> Result<(), String> {
+    crate::desktop::open_in_browser(PORTAL_URL)
+}
+
+#[tauri::command]
+pub async fn canva_configure(
+    state: State<'_, CanvaState>,
+    client_id: String,
+    client_secret: String,
+) -> Result<(), String> {
     let client_id = client_id.trim().to_owned();
     let client_secret = client_secret.trim().to_owned();
     let valid = |value: &str| !value.is_empty() && value.len() <= CREDENTIAL_MAX_LENGTH;
     if !valid(&client_id) || !valid(&client_secret) {
         return Err("Client-ID und Client-Secret eintragen.".into());
     }
+    set_pending(&state, None);
+    let _refresh = state.refresh.lock().await;
     store::save(&Connection {
         client_id,
         client_secret,
@@ -85,9 +110,7 @@ pub async fn canva_configure(client_id: String, client_secret: String) -> Result
 
 #[tauri::command]
 pub async fn canva_connect(state: State<'_, CanvaState>) -> Result<(), String> {
-    let connection = store::load()
-        .await?
-        .ok_or("Bitte zuerst die Canva-Zugangsdaten eintragen.")?;
+    let connection = store::load().await?.ok_or(NOT_CONFIGURED)?;
     let authorization = oauth::begin(&connection.client_id)?;
     let (cancel, cancelled) = oneshot::channel();
     set_pending(&state, Some(cancel));
@@ -99,6 +122,8 @@ pub async fn canva_connect(state: State<'_, CanvaState>) -> Result<(), String> {
         }
         _ = cancelled => return Err("Canva-Anmeldung abgebrochen.".into()),
     };
+    let _refresh = state.refresh.lock().await;
+    let connection = store::load().await?.ok_or(NOT_CONFIGURED)?;
     let tokens = oauth::exchange(
         &state.client,
         &connection.client_id,
@@ -143,7 +168,6 @@ pub async fn canva_disconnect(state: State<'_, CanvaState>, forget: bool) -> Res
 }
 
 async fn access_token(state: &CanvaState) -> Result<String, String> {
-    // Canva rotates refresh tokens, so two parallel refreshes would invalidate each other.
     let _refresh = state.refresh.lock().await;
     let connection = store::load().await?.ok_or(NOT_CONNECTED)?;
     let tokens = connection.tokens.clone().ok_or(NOT_CONNECTED)?;

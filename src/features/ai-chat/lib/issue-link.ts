@@ -3,11 +3,16 @@ import type { IssueDraft } from "../types/ai-chat";
 
 const NEW_ISSUE_URL = "https://github.com/Leon-Achteresch/l8editor/issues/new";
 const LABELS = { bug: "bug", idea: "enhancement" } as const;
-const MAX_BODY_LENGTH = 6000;
+const MAX_TITLE_LENGTH = 200;
+const MAX_URL_LENGTH = 7000;
+const SHRINK_FACTOR = 0.8;
 
 export function issueDraftUrl(draft: IssueDraft) {
-  const query = new URLSearchParams({ title: draft.title, body: draft.body.slice(0, MAX_BODY_LENGTH), labels: LABELS[draft.kind] });
-  return `${NEW_ISSUE_URL}?${query}`;
+  const title = draft.title.slice(0, MAX_TITLE_LENGTH);
+  const build = (body: string) => `${NEW_ISSUE_URL}?${new URLSearchParams({ title, body, labels: LABELS[draft.kind] })}`;
+  let body = draft.body;
+  while (body && build(body).length > MAX_URL_LENGTH) body = body.slice(0, Math.floor(body.length * SHRINK_FACTOR));
+  return build(body);
 }
 
 export async function openIssueDraft(draft: IssueDraft) {

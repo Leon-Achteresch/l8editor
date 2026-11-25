@@ -3,6 +3,11 @@ use std::time::Duration;
 
 const SERVICE: &str = "com.leon.l8editor.canva";
 const ACCOUNT: &str = "connection";
+const PART_CHARS: usize = if cfg!(target_os = "windows") {
+    600
+} else {
+    usize::MAX
+};
 const KEYCHAIN_TIMEOUT: Duration = Duration::from_secs(30);
 const STORAGE_ERROR: &str = "Der System-Schlüsselbund ist nicht verfügbar.";
 
@@ -20,14 +25,49 @@ pub struct Connection {
     pub tokens: Option<Tokens>,
 }
 
-fn entry() -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICE, ACCOUNT).map_err(|_| STORAGE_ERROR.to_owned())
+fn entry(index: usize) -> Result<keyring::Entry, String> {
+    let account = if index == 0 {
+        ACCOUNT.to_owned()
+    } else {
+        format!("{ACCOUNT}.{index}")
+    };
+    keyring::Entry::new(SERVICE, &account).map_err(|_| STORAGE_ERROR.to_owned())
+}
+
+fn split(text: &str, size: usize) -> Vec<String> {
+    text.chars()
+        .collect::<Vec<_>>()
+        .chunks(size)
+        .map(|part| part.iter().collect())
+        .collect()
+}
+
+fn read() -> Result<String, String> {
+    let mut text = String::new();
+    for index in 0.. {
+        match entry(index)?.get_password() {
+            Ok(part) => text.push_str(&part),
+            Err(keyring::Error::NoEntry) => break,
+            Err(_) => return Err(STORAGE_ERROR.to_owned()),
+        }
+    }
+    Ok(text)
+}
+
+fn remove_from(start: usize) -> Result<(), String> {
+    for index in start.. {
+        match entry(index)?.delete_credential() {
+            Ok(()) => {}
+            Err(keyring::Error::NoEntry) => break,
+            Err(_) => return Err(STORAGE_ERROR.to_owned()),
+        }
+    }
+    Ok(())
 }
 
 async fn run_keychain<T: Send + 'static>(
     operation: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    // OS unlock/permission prompts must never leave the dialog loading indefinitely.
     tokio::time::timeout(
         KEYCHAIN_TIMEOUT,
         tauri::async_runtime::spawn_blocking(operation),
@@ -38,32 +78,43 @@ async fn run_keychain<T: Send + 'static>(
 }
 
 pub async fn load() -> Result<Option<Connection>, String> {
-    run_keychain(|| {
-        let text = match entry()?.get_password() {
-            Ok(text) => text,
-            Err(keyring::Error::NoEntry) => return Ok(None),
-            Err(_) => return Err(STORAGE_ERROR.to_owned()),
-        };
-        // An unreadable entry is treated as missing so the user can enter credentials again.
-        Ok(serde_json::from_str(&text).ok())
-    })
-    .await
+    run_keychain(|| Ok(serde_json::from_str(&read()?).ok())).await
 }
 
 pub async fn save(connection: &Connection) -> Result<(), String> {
     let text = serde_json::to_string(connection).map_err(|_| STORAGE_ERROR.to_owned())?;
     run_keychain(move || {
-        entry()?
-            .set_password(&text)
-            .map_err(|_| STORAGE_ERROR.to_owned())
+        let parts = split(&text, PART_CHARS);
+        for (index, part) in parts.iter().enumerate() {
+            entry(index)?
+                .set_password(part)
+                .map_err(|_| STORAGE_ERROR.to_owned())?;
+        }
+        remove_from(parts.len())
     })
     .await
 }
 
 pub async fn clear() -> Result<(), String> {
-    run_keychain(|| match entry()?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(_) => Err(STORAGE_ERROR.to_owned()),
-    })
-    .await
+    run_keychain(|| remove_from(0)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split;
+
+    #[test]
+    fn splits_long_values_into_parts_that_join_losslessly() {
+        let text = "ä".repeat(1500);
+        let parts = split(&text, 600);
+        assert_eq!(
+            parts
+                .iter()
+                .map(|part| part.chars().count())
+                .collect::<Vec<_>>(),
+            [600, 600, 300]
+        );
+        assert_eq!(parts.concat(), text);
+        assert_eq!(split("kurz", usize::MAX), ["kurz"]);
+    }
 }

@@ -10,6 +10,7 @@ it("prefills title, body and label on the public issue form", () => {
 });
 
 it("keeps the link within the length GitHub accepts", () => {
-  const url = new URL(issueDraftUrl({ kind: "bug", title: "Export", body: "x".repeat(20_000) }));
-  expect(url.searchParams.get("body")).toHaveLength(6000);
+  const url = issueDraftUrl({ kind: "bug", title: "Ü".repeat(500), body: "Größe ändern\n".repeat(2000) });
+  expect(url.length).toBeLessThanOrEqual(7000);
+  expect(new URL(url).searchParams.get("body")?.startsWith("Größe ändern\n")).toBe(true);
 });

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { cancelCanvaConnect, connectCanva, disconnectCanva, listCanvaDesigns, readCanvaExport, readCanvaStatus, saveCanvaCredentials, startCanvaExport } from "../lib/canva-api";
+import { cancelCanvaConnect, connectCanva, disconnectCanva, listCanvaDesigns, openCanvaPortal, readCanvaExport, readCanvaStatus, saveCanvaCredentials, startCanvaExport } from "../lib/canva-api";
 import { importCanvaExport } from "../lib/import-export";
 import type { CanvaBrowserProps, CanvaFormat, CanvaTask } from "../types/canva";
 
@@ -21,6 +21,7 @@ export function useCanvaBrowser({ execute }: CanvaBrowserProps) {
   const [format, setFormat] = useState<CanvaFormat>("png");
   const designs = useInfiniteQuery({ queryKey: ["canva-designs", search], enabled: Boolean(status.data?.connected), initialPageParam: "", queryFn: ({ pageParam }) => listCanvaDesigns({ search, continuation: pageParam || undefined }), getNextPageParam: page => page.continuation });
   const task = useMutation({ mutationFn: async (operation: CanvaTask) => {
+    if (operation.kind === "portal") { await openCanvaPortal(); return "Canva im Browser geöffnet."; }
     if (operation.kind === "configure") { await saveCanvaCredentials(operation.clientId, operation.clientSecret); return "Zugangsdaten gespeichert."; }
     if (operation.kind === "connect") { await connectCanva(); return "Canva verbunden."; }
     if (operation.kind === "disconnect") { await disconnectCanva(false); return "Canva getrennt."; }
@@ -42,7 +43,7 @@ export function useCanvaBrowser({ execute }: CanvaBrowserProps) {
     }
     return "Medien ins Projekt importiert.";
   }, onSettled: (_data, _error, operation) => {
-    if (operation.kind === "import") return;
+    if (operation.kind === "import" || operation.kind === "portal") return;
     queryClient.removeQueries({ queryKey: ["canva-designs"] });
     return queryClient.invalidateQueries({ queryKey: STATUS_KEY });
   } });

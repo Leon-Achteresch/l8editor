@@ -2,18 +2,18 @@ use super::store::Tokens;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-// Canva matches redirect URLs exactly, so the port users register must never change.
 pub const REDIRECT_PORT: u16 = 43117;
 const REDIRECT_PATH: &str = "/canva/callback";
 const AUTHORIZE_URL: &str = "https://www.canva.com/api/oauth/authorize";
 const TOKEN_URL: &str = "https://api.canva.com/rest/v1/oauth/token";
 const SCOPES: &str = "design:meta:read design:content:read";
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
 const CONNECTED_PAGE: &str =
-    "Canva ist verbunden. Du kannst dieses Fenster schließen und zum Editor zurückkehren.";
+    "Anmeldung empfangen. Du kannst dieses Fenster schließen und zum Editor zurückkehren.";
 const FAILED_PAGE: &str =
     "Canva konnte nicht verbunden werden. Bitte starte die Verbindung erneut im Editor.";
 
@@ -70,7 +70,6 @@ pub fn begin(client_id: &str) -> Result<Authorization, String> {
     })
 }
 
-/// `None` means the request does not belong to this authorization and must be ignored.
 pub fn callback_code(request_line: &str, state: &str) -> Option<Result<String, String>> {
     let target = request_line.split_whitespace().nth(1)?;
     let url = tauri::Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
@@ -96,7 +95,6 @@ async fn respond(stream: &mut tokio::net::TcpStream, status: &str, body: &str) {
         "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
-    // The browser tab is only informational; the editor reports the real outcome.
     let _ = stream.write_all(response.as_bytes()).await;
     let _ = stream.shutdown().await;
 }
@@ -108,7 +106,11 @@ pub async fn wait_for_code(listener: TcpListener, state: &str) -> Result<String,
             .await
             .map_err(|_| "Canva-Anmeldung konnte nicht empfangen werden.".to_owned())?;
         let mut buffer = [0u8; 8192];
-        let read = stream.read(&mut buffer).await.unwrap_or(0);
+        let read = tokio::time::timeout(REQUEST_TIMEOUT, stream.read(&mut buffer))
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or(0);
         let request = String::from_utf8_lossy(&buffer[..read]);
         let Some(result) = callback_code(request.lines().next().unwrap_or_default(), state) else {
             respond(&mut stream, "400 Bad Request", FAILED_PAGE).await;

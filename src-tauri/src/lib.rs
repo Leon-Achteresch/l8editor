@@ -44,6 +44,7 @@ pub fn run() {
             greet,
             canva::export::canva_save_export,
             canva::canva_status,
+            canva::canva_open_portal,
             canva::canva_configure,
             canva::canva_connect,
             canva::canva_cancel_connect,

@@ -9,7 +9,7 @@
 .canva-filters { display: flex; flex-wrap: wrap; gap: var(--l8-space-3); }
 .canva-note { color: var(--l8-ink-3); font-size: var(--l8-type-sm); }
 .canva-credentials { display: grid; gap: var(--l8-space-3); }
-.canva-credentials ol { display: grid; gap: var(--l8-space-1); margin: 0; padding-left: 18px; color: var(--l8-ink-2); font-size: var(--l8-type-sm); }
+.canva-credentials ol { display: grid; list-style: decimal; gap: var(--l8-space-1); margin: 0; padding-left: 18px; color: var(--l8-ink-2); font-size: var(--l8-type-sm); }
 .canva-credentials a { color: var(--l8-accent); text-decoration: underline; text-underline-offset: 2px; }
 .canva-credentials code { overflow-wrap: anywhere; user-select: all; }
 .canva-credentials-field { display: grid; gap: var(--l8-space-1); }

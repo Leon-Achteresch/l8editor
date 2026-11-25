@@ -1,23 +1,11 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 175 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 159 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
-- `convex/account.test.ts`
-- `convex/desktopUpdates.test.ts`
-- `convex/users.test.ts`
 - `scripts/lib/desktop-release-config.test.js`
 - `scripts/lib/playback-metrics.test.mjs`
 - `scripts/lib/tailwind-sources.test.js`
-- `src/auth/AccountMenu.test.tsx`
 - `src/auth/ClerkAccountMenu.test.tsx`
-- `src/auth/account-connection-control.test.tsx`
-- `src/auth/auth-gate.test.tsx`
-- `src/auth/auth-provider.test.tsx`
-- `src/auth/auth-shell.test.tsx`
-- `src/auth/desktop-session.test.tsx`
-- `src/auth/hooks/use-profile-sync.test.ts`
-- `src/auth/lib/auth-config.test.ts`
-- `src/auth/profile-sync.test.tsx`
 - `src/brand/BrandLogo.test.tsx`
 - `src/brand/brand-assets.test.ts`
 - `src/brand/design-tokens.test.ts`
@@ -34,10 +22,6 @@ Stand: 3. November 2026. 175 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/components/ui/button.test.tsx`
 - `src/components/ui/input.test.tsx`
 - `src/components/ui/tabs.test.tsx`
-- `src/convex/backend-heartbeat.test.tsx`
-- `src/convex/backend-status.test.tsx`
-- `src/convex/lib/backend.test.ts`
-- `src/convex/lib/config.test.ts`
 - `src/editor/EditorErrorNotice.test.tsx`
 - `src/editor/LayerCreationMenu.test.tsx`
 - `src/editor/PanelBoundary.test.tsx`

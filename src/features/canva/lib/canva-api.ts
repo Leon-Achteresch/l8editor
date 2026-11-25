@@ -13,6 +13,7 @@ async function call(command: string, args?: Record<string, unknown>) {
 
 export async function readCanvaStatus() { return statusSchema.parse(await call("canva_status")); }
 export async function saveCanvaCredentials(clientId: string, clientSecret: string) { await call("canva_configure", { clientId, clientSecret }); }
+export async function openCanvaPortal() { await call("canva_open_portal"); }
 export async function connectCanva() { await call("canva_connect"); }
 export function cancelCanvaConnect() { void invoke("canva_cancel_connect").catch(() => {}); }
 export async function disconnectCanva(forget: boolean) { await call("canva_disconnect", { forget }); }

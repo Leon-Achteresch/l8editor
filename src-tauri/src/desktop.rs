@@ -46,22 +46,34 @@ pub fn open_issue_draft(url: String) -> Result<(), String> {
     {
         return Err("Ungültiger Issue-Link.".into());
     }
-    open_in_browser(&url)
+    open_in_browser(parsed.as_str())
 }
 
-/// Callers validate the URL; this only hands it to the system browser.
 pub fn open_in_browser(url: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
-    let result = std::process::Command::new("open").arg(url).status();
+    let opened = std::process::Command::new("open")
+        .arg(url)
+        .status()
+        .is_ok_and(|status| status.success());
     #[cfg(target_os = "windows")]
-    let result = std::process::Command::new("rundll32.exe")
+    let opened = std::process::Command::new("rundll32.exe")
         .args(["url.dll,FileProtocolHandler", url])
-        .status();
+        .status()
+        .is_ok_and(|status| status.success());
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let result = std::process::Command::new("xdg-open").arg(url).status();
-    match result {
-        Ok(status) if status.success() => Ok(()),
-        _ => Err("Browser konnte nicht geöffnet werden.".into()),
+    let opened = std::process::Command::new("xdg-open")
+        .arg(url)
+        .spawn()
+        .map(|mut child| {
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+        })
+        .is_ok();
+    if opened {
+        Ok(())
+    } else {
+        Err("Browser konnte nicht geöffnet werden.".into())
     }
 }
 
