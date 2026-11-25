@@ -93,6 +93,7 @@
 .layer-property-error { position:absolute; left:120px; top:20px; z-index:10; background:var(--l8-elevated); color:var(--l8-danger); padding:6px 8px; border:1px solid var(--l8-danger); border-radius:var(--l8-radius-sm); }
 .layer-properties-status { padding:8px 16px 8px 120px; color:var(--l8-muted); font-size:var(--l8-type-xs); }
 .render-queue-panel { position:relative; min-width:0; flex:1; overflow:auto; font-size:var(--l8-type-sm); }
+.render-queue-empty { display:flex; align-items:center; justify-content:center; gap:var(--l8-space-3); padding:var(--l8-space-3) var(--l8-space-4); color:var(--l8-ink-3); }
 .render-queue-panel form { display:flex; align-items:flex-end; gap:8px; padding:12px; border-bottom:1px solid var(--l8-border); }
 .render-queue-panel form label { display:flex; align-items:center; gap:12px; flex:1; }
 .render-queue-panel form:has(.render-queue-folder-mode) { flex-wrap:wrap; }

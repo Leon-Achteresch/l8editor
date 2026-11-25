@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Illustration } from "@/components/illustration/Illustration";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -18,7 +19,7 @@ export function AiChatConversation({ chat }: AiChatConversationProps) {
   };
   return <>
     <div className="ai-chat-log" role="log" aria-live="polite" aria-busy={chat.busy}>
-      {!chat.messages.length && <p className="ai-chat-empty">Schreib ein Problem, eine Idee oder eine Stichpunktliste. Ich frage bei Bedarf nach und bereite daraus GitHub-Issues vor.</p>}
+      {!chat.messages.length && <div className="ai-chat-empty"><Illustration name="feedback" size={132} /><p>Schreib ein Problem oder eine Idee. Ich bereite daraus ein GitHub-Issue vor.</p></div>}
       {chat.messages.flatMap((message, index) => message.content.map((block, part) => {
         const key = `${index}:${part}`;
         if (block.type === "text" && block.text.trim()) {

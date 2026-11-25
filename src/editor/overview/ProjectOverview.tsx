@@ -1,5 +1,6 @@
 import { ArrowLeft, Film, FolderOpen, Plus, Save, SaveAll, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
+import { Illustration } from "@/components/illustration/Illustration";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -50,7 +51,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
           <h2 className="studio-section-heading">Kompositionen im Projekt</h2>
           {state.filteredCompositions.length > 0 ? <ul className="studio-composition-grid" aria-label="Kompositionen">
             {state.filteredCompositions.map((item) => <CompositionCard key={item.id} item={item} active={props.snapshot?.comp?.id === item.id} disabled={state.disabled} onOpen={() => { void state.run("comp.open", { comp: item.id }, true); }} />)}
-          </ul> : <div className="studio-library-empty"><Film size={28} strokeWidth={1.2} aria-hidden="true" /><p>{state.search.trim() ? "Keine Treffer" : "Noch keine Kompositionen"}</p></div>}
+          </ul> : <div className="studio-library-empty"><Illustration name={state.search.trim() ? "search" : "compositions"} size={132} /><p>{state.search.trim() ? "Keine Treffer" : "Noch keine Kompositionen"}</p></div>}
         </section>}
 
         {state.tab === "projects" && <section className="studio-library-content" aria-label="Projekte">
@@ -66,7 +67,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
           <h2 className="studio-section-heading">Zuletzt geöffnet</h2>
           {state.filteredProjects.length > 0 ? <ul className="studio-recent-list" aria-label="Zuletzt verwendete Projekte">
             {state.filteredProjects.map((recent) => <RecentProjectCard key={recent.path} project={recent} current={recent.path === project?.path} disabled={state.disabled} onOpen={() => { if (recent.path === project?.path) state.resumeProject(); else void state.run("file.open", { path: recent.path }); }} />)}
-          </ul> : <div className="studio-library-empty"><FolderOpen size={28} strokeWidth={1.2} aria-hidden="true" /><p>{state.search.trim() ? "Keine Treffer" : "Noch keine Projekte"}</p></div>}
+          </ul> : <div className="studio-library-empty"><Illustration name={state.search.trim() ? "search" : "projects"} size={132} /><p>{state.search.trim() ? "Keine Treffer" : "Noch keine Projekte"}</p></div>}
         </section>}
       </div>
       <footer className="studio-overview-footer">
