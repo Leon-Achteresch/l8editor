@@ -1,6 +1,5 @@
-import { validateDesktopAuth } from "./desktop-auth-config.mjs";
-
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+export const UPDATE_ENDPOINT = "https://github.com/Leon-Achteresch/l8editor/releases/latest/download/latest.json";
 
 export function desktopReleaseConfig(env, versions) {
   if (!STABLE_VERSION.test(versions.package) || new Set(Object.values(versions)).size !== 1) {
@@ -8,16 +7,6 @@ export function desktopReleaseConfig(env, versions) {
   }
   if (env.GITHUB_REF_TYPE === "tag" && env.GITHUB_REF_NAME !== `v${versions.package}`) {
     throw new Error("The release tag must match the application version.");
-  }
-  validateDesktopAuth(env);
-  if (!env.VITE_CONVEX_URL) throw new Error("Configure VITE_CONVEX_URL for the desktop release.");
-  const deployment = new URL(env.VITE_CONVEX_URL);
-  if (deployment.protocol !== "https:" || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)?\.convex\.cloud$/.test(deployment.hostname) || deployment.port || deployment.username || deployment.password || deployment.pathname !== "/" || deployment.search || deployment.hash) {
-    throw new Error("Desktop releases require a production Convex Cloud deployment.");
-  }
-  const site = new URL(deployment.href.replace(/\.convex\.cloud\/$/, ".convex.site/"));
-  if (env.VITE_CONVEX_SITE_URL && new URL(env.VITE_CONVEX_SITE_URL).href !== site.href) {
-    throw new Error("Convex Cloud and HTTP action URLs must belong to the same deployment.");
   }
   const publicKey = env.TAURI_UPDATER_PUBLIC_KEY?.trim();
   const decodedKey = Buffer.from(publicKey ?? "", "base64").toString("utf8");
@@ -27,10 +16,6 @@ export function desktopReleaseConfig(env, versions) {
   if (!env.TAURI_SIGNING_PRIVATE_KEY) throw new Error("TAURI_SIGNING_PRIVATE_KEY is required to sign release artifacts.");
   return {
     bundle: { createUpdaterArtifacts: true },
-    plugins: { updater: {
-      pubkey: publicKey,
-      endpoints: [`${site.origin}/desktop/updates/check?target={{target}}&arch={{arch}}&current={{current_version}}`],
-      windows: { installMode: "passive" },
-    } },
+    plugins: { updater: { pubkey: publicKey, endpoints: [UPDATE_ENDPOINT], windows: { installMode: "passive" } } },
   };
 }

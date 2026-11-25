@@ -1,12 +1,11 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createHashHistory, createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { createQueryClient } from "@/lib/query-client";
 import { AppProviders } from "@/providers/app-providers";
 import { createAppRouter } from "@/router";
 
-vi.mock("@/convex/lib/client", () => ({ convexConfig: { status: "missing" }, convexClient: null }));
 
 const clients: ReturnType<typeof createQueryClient>[] = [];
 afterEach(() => clients.splice(0).forEach((client) => client.clear()));

@@ -3,6 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AppShell } from "./app-shell";
 
+const chat = vi.hoisted(() => ({ fails: false }));
+vi.mock("@/features/ai-chat/AiChatPanel", async (original) => {
+  const { AiChatPanel } = await original<typeof import("@/features/ai-chat/AiChatPanel")>();
+  return { AiChatPanel: (props: Parameters<typeof AiChatPanel>[0]) => {
+    if (chat.fails) throw new Error("Chat failed");
+    return <AiChatPanel {...props} />;
+  } };
+});
+
 it("navigates to editor panels through the command palette and exposes the central settings destinations", async () => {
   const user = userEvent.setup();
   const scroll = vi.fn();
@@ -46,6 +55,7 @@ it("opens the existing command palette with Ctrl+Shift+P and navigates with the 
 it("keeps the workspace usable when the chat panel fails to render", async () => {
   const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
   const user = userEvent.setup();
+  chat.fails = true;
   try {
     render(<AppShell><section aria-label="Projektinhalt">Medien</section></AppShell>);
     await user.click(screen.getByRole("button", { name: "KI-Chat" }));
@@ -53,5 +63,5 @@ it("keeps the workspace usable when the chat panel fails to render", async () =>
     expect(screen.getByRole("region", { name: "Projektinhalt" }).textContent).toBe("Medien");
     await user.click(screen.getByRole("button", { name: "KI-Chat" }));
     expect(screen.queryByRole("alert", { name: "KI-Chat" })).toBeNull();
-  } finally { consoleError.mockRestore(); }
+  } finally { chat.fails = false; consoleError.mockRestore(); }
 });

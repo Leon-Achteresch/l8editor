@@ -1,9 +1,8 @@
 # L8 Editor Beta: Installation für Tester
 
 Den Installer erhältst du aus den
-[privaten GitHub Releases](https://github.com/Leon-Achteresch/l8editor/releases).
-Der Editor startet direkt. Automatische Updates aktivierst du einmalig unter
-**App & Updates** mit einer freigegebenen E-Mail-Adresse.
+[GitHub Releases](https://github.com/Leon-Achteresch/l8editor/releases).
+Der Editor startet direkt, ohne Konto. Updates installiert die App selbst.
 
 | System | Datei |
 | --- | --- |
@@ -27,14 +26,9 @@ Die Beta ist nicht von Apple notarisiert. Nach dem Kopieren nach „Programme“
 Der Installer ist nicht signiert. Bei „Der Computer wurde durch Windows
 geschützt“ auf „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
 
-## Updates aktivieren
-
-Unter **App & Updates** die freigegebene E-Mail-Adresse eingeben und den sechsstelligen Code aus der E-Mail
-bestätigen. Die Vergleichswörter müssen mit der Anzeige in der App übereinstimmen.
-Ein neues Konto wird automatisch erstellt. Andere Konten erhalten keinen
-Update-Zugang; dann abmelden und mit der freigegebenen Adresse erneut anmelden.
-
 ## Feedback
 
 Fehler und Wünsche bitte mit Version (unter „App & Updates“), Betriebssystem
-und kurzen Schritten zum Nachstellen an Leon Achteresch melden.
+und kurzen Schritten zum Nachstellen als
+[GitHub-Issue](https://github.com/Leon-Achteresch/l8editor/issues) melden
+oder im Editor über den KI-Chat vorbereiten.

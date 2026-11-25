@@ -1,7 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
-import { openProjectCheckpoint } from "@/convex/sync/lib/project-checkpoint";
 import { useEditor } from "./use-editor";
 import { engineCall } from "../lib/engine";
 import { updateEditor } from "../lib/editor-update";
@@ -11,14 +10,12 @@ vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
 vi.mock("../lib/engine", async (importOriginal) => ({ ...await importOriginal<typeof import("../lib/engine")>(), engineCall: vi.fn() }));
 vi.mock("../lib/editor-update", () => ({ updateEditor: vi.fn() }));
 vi.mock("@/features/desktop/lib/project-safety", () => ({ protectUnsavedProject: vi.fn().mockResolvedValue(true) }));
-vi.mock("@/convex/sync/lib/project-checkpoint", () => ({ restoreProjectCheckpoint: vi.fn().mockResolvedValue(undefined), saveProjectCheckpoint: vi.fn().mockResolvedValue(undefined), openProjectCheckpoint: vi.fn() }));
 
 const snapshot: Snapshot = { project: { path: "/first.ecproj", dirty: false, time: 0, selectedLayers: [], items: [] }, comp: null, layer: null, viewer: [] };
 const report = { path: "/first.ecproj", savedBy: "0.19.0", repaired: ["Intro: size 0 × 36 px → 1 × 36 px"], newerVersion: false };
 
 beforeEach(() => {
   vi.mocked(updateEditor).mockResolvedValue({ state: { snapshot, commands: [] } });
-  vi.mocked(openProjectCheckpoint).mockResolvedValue(false);
   vi.mocked(protectUnsavedProject).mockResolvedValue(true);
 });
 
@@ -48,16 +45,6 @@ it.each(["file.newProject", "file.openDemoProject", "file.revert"])("clears the 
   const { result } = await setup();
   await act(async () => { await result.current.execute(command); });
   expect(result.current.projectOpenReport).toBeNull();
-});
-
-it("does not inherit file metadata when opening a workspace checkpoint", async () => {
-  const { result } = await setup();
-  vi.mocked(openProjectCheckpoint).mockResolvedValueOnce(true);
-  vi.mocked(updateEditor).mockClear();
-  await act(async () => { await result.current.execute("file.open", { path: report.path }); });
-  expect(updateEditor).toHaveBeenCalledWith(expect.objectContaining({ command: "project.summary" }));
-  expect(result.current.projectOpenReport).toBeNull();
-  expect(result.current.projectGeneration).toBe(2);
 });
 
 it("clears stale metadata after a failed or undelivered open instead of assigning it to an uncertain document", async () => {

@@ -32,6 +32,39 @@ pub fn desktop_info(app: AppHandle) -> DesktopInfo {
     }
 }
 
+const ISSUE_DRAFT_PATH: &str = "/Leon-Achteresch/l8editor/issues/new";
+
+#[tauri::command]
+pub fn open_issue_draft(url: String) -> Result<(), String> {
+    let parsed = tauri::Url::parse(&url).map_err(|_| "Ungültiger Issue-Link.")?;
+    if parsed.scheme() != "https"
+        || parsed.host_str() != Some("github.com")
+        || parsed.path() != ISSUE_DRAFT_PATH
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some()
+    {
+        return Err("Ungültiger Issue-Link.".into());
+    }
+    open_in_browser(&url)
+}
+
+/// Callers validate the URL; this only hands it to the system browser.
+pub fn open_in_browser(url: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(url).status();
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("rundll32.exe")
+        .args(["url.dll,FileProtocolHandler", url])
+        .status();
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let result = std::process::Command::new("xdg-open").arg(url).status();
+    match result {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err("Browser konnte nicht geöffnet werden.".into()),
+    }
+}
+
 pub fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let settings = MenuItemBuilder::with_id("desktop.settings", "Einstellungen …")
         .accelerator("CmdOrCtrl+,")

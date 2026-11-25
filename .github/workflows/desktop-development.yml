@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   validate:
-    if: github.ref == 'refs/heads/development' && github.event.repository.private
+    if: github.ref == 'refs/heads/development'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -38,8 +38,6 @@ jobs:
             target: x86_64-pc-windows-msvc
             bundle: nsis
     runs-on: ${{ matrix.runner }}
-    env:
-      VITE_CONVEX_URL: ${{ vars.VITE_CONVEX_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2

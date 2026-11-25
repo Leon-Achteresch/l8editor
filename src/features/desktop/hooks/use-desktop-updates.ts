@@ -1,7 +1,6 @@
 import { check as checkNative, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { DesktopSessionContext } from "../lib/session-context";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { protectUnsavedProject } from "../lib/project-safety";
 import type { DesktopUpdates, UpdateState } from "../types/updates";
 import { useDesktopInfo } from "./use-desktop-info";
@@ -17,7 +16,6 @@ async function closeUpdate(update: Update | null) {
 
 export function useDesktopUpdates(automatic = true): DesktopUpdates {
   const { data: info } = useDesktopInfo();
-  const getToken = useContext(DesktopSessionContext);
   const [state, setState] = useState<UpdateState>(INITIAL_STATE);
   const pending = useRef<Update | null>(null);
   const locked = useRef(false);
@@ -26,15 +24,9 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
   const phase = useRef(state.phase);
   phase.current = state.phase;
 
-  const authorize = useCallback(async () => {
-    const token = await getToken?.();
-    if (!token) throw new Error("Sign in required");
-    return { Authorization: `Bearer ${token}` };
-  }, [getToken]);
-
   const check = useCallback(async () => {
     if (locked.current || ["downloaded", "installed"].includes(phase.current)) return;
-    if (!info?.updatesConfigured || !getToken) {
+    if (!info?.updatesConfigured) {
       setState((current) => ({ ...current, phase: "unavailable" }));
       return;
     }
@@ -45,15 +37,15 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
     pending.current = null;
     await closeUpdate(previous);
     try {
-      const update = await checkNative({ headers: await authorize(), timeout: 30_000 });
+      const update = await checkNative({ timeout: 30_000 });
       if (revision !== generation.current) { await closeUpdate(update); return; }
       pending.current = update;
       setState({ ...INITIAL_STATE, phase: update ? "available" : "current", version: update?.version ?? null,
         notes: update?.body ?? null, checkedAt: Date.now() });
     } catch {
-      if (revision === generation.current) setState((current) => ({ ...current, phase: "error", error: "Update-Prüfung fehlgeschlagen. Verbindung und Anmeldung prüfen und erneut versuchen." }));
+      if (revision === generation.current) setState((current) => ({ ...current, phase: "error", error: "Update-Prüfung fehlgeschlagen. Verbindung prüfen und erneut versuchen." }));
     } finally { if (revision === generation.current) locked.current = false; }
-  }, [info, getToken, authorize]);
+  }, [info]);
 
   const download = useCallback(async () => {
     const update = pending.current;
@@ -66,12 +58,12 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
         if (revision !== generation.current) return;
         if (event.event === "Started") setState((current) => ({ ...current, total: event.data.contentLength ?? null }));
         if (event.event === "Progress") setState((current) => ({ ...current, downloaded: current.downloaded + event.data.chunkLength }));
-      }, { headers: await authorize(), timeout: 120_000 });
+      }, { timeout: 120_000 });
       if (revision === generation.current) setState((current) => ({ ...current, phase: "downloaded" }));
     } catch {
       if (revision === generation.current) setState((current) => ({ ...current, phase: "available", error: "Download oder Signaturprüfung fehlgeschlagen. Erneut versuchen." }));
     } finally { if (revision === generation.current) locked.current = false; }
-  }, [authorize]);
+  }, []);
 
   const install = useCallback(async () => {
     const update = pending.current;
@@ -106,8 +98,6 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
   }, []);
 
   useEffect(() => {
-    phase.current = "idle";
-    setState(INITIAL_STATE);
     return () => {
       generation.current += 1;
       locked.current = false;
@@ -116,16 +106,16 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
       pending.current = null;
       void closeUpdate(update);
     };
-  }, [getToken]);
+  }, []);
 
   useEffect(() => {
-    if (!info?.updatesConfigured || !getToken) return;
+    if (!info?.updatesConfigured) return;
     const run = () => { if (navigator.onLine && document.visibilityState === "visible") void check(); };
     run();
     const timer = window.setInterval(run, CHECK_INTERVAL_MS);
     window.addEventListener("online", run);
     return () => { window.clearInterval(timer); window.removeEventListener("online", run); };
-  }, [info, getToken, check]);
+  }, [info, check]);
 
   useEffect(() => {
     if (automatic && state.phase === "available" && !state.error) void download();

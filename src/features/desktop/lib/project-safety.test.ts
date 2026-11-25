@@ -6,10 +6,7 @@ import { protectUnsavedProject } from "./project-safety";
 vi.mock("@tauri-apps/plugin-dialog", () => ({ message: vi.fn(), save: vi.fn(), open: vi.fn() }));
 vi.mock("@/editor/lib/engine", () => ({ engineCall: vi.fn() }));
 
-const cloud = vi.hoisted(() => ({ active: false, save: vi.fn() }));
-vi.mock("@/convex/sync/lib/workspace-sync", () => ({ workspaceSyncActive: () => cloud.active }));
-vi.mock("@/convex/sync/lib/project-checkpoint", () => ({ saveProjectCheckpoint: cloud.save }));
-beforeEach(() => { vi.mocked(engineCall).mockReset(); cloud.active = false; cloud.save.mockReset(); });
+beforeEach(() => { vi.mocked(engineCall).mockReset(); });
 
 describe("protecting unsaved projects", () => {
   it("rejects instead of waiting forever when the engine does not answer in time", async () => {
@@ -52,15 +49,4 @@ describe("protecting unsaved projects", () => {
     expect(message).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ buttons: { yes: "Speichern", no: "Verwerfen", cancel: "Abbrechen" } }));
     expect(engineCall).not.toHaveBeenCalledWith("file.save", expect.anything());
   });
-});
-
-it("waits for durable local persistence before leaving a Convex project", async () => {
-  cloud.active = true;
-  vi.mocked(engineCall).mockResolvedValue({ dirty: true, path: null });
-  cloud.save.mockResolvedValue(undefined);
-  expect(await protectUnsavedProject("Beenden")).toBe(true);
-  expect(cloud.save).toHaveBeenCalledOnce();
-  expect(message).not.toHaveBeenCalled();
-  cloud.save.mockRejectedValue(new Error("local disk full"));
-  await expect(protectUnsavedProject("Beenden")).rejects.toThrow("local disk full");
 });

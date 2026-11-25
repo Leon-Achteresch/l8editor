@@ -3,8 +3,7 @@ import { Button } from "@/components/ui/button";
 import { SettingsPopover } from "@/features/preferences/settings-popover";
 import { MessageSquareText, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
-import { useContext, useState } from "react";
-import { AccountControlContext } from "@/auth/lib/account-control-context";
+import { useState } from "react";
 import { WindowControls } from "./window-controls";
 import { usesMacWindowHeader, usesCustomWindowControls } from "./lib/window-platform";
 import { WorkspaceSearch } from "./workspace-search";
@@ -17,7 +16,6 @@ export function AppHeader({ editorSlotRef, chatOpen, onChatToggle }: AppHeaderPr
   const customControls = usesCustomWindowControls();
   const [searchOpen, setSearchOpen] = useState(false);
   const editorVisible = useEditorVisible();
-  const accountControl = useContext(AccountControlContext);
 
   return <header className={`app-header${customControls ? " app-header-custom-controls" : ""}${macHeader ? " app-header-mac" : ""}`} data-tauri-drag-region>
     <ProjectMenu onSearch={() => setSearchOpen(true)} />
@@ -28,7 +26,6 @@ export function AppHeader({ editorSlotRef, chatOpen, onChatToggle }: AppHeaderPr
     <nav aria-label="Hauptnavigation" className="app-header-actions">
       <IconButton className="app-icon-button" title="KI-Chat" tooltip="Probleme und Ideen als Issue melden" icon={<MessageSquareText size={16} strokeWidth={1.75} />} aria-pressed={chatOpen} onClick={onChatToggle} />
       <SettingsPopover />
-      {accountControl && <div className="app-header-account">{accountControl}</div>}
     </nav>
     {customControls && <WindowControls />}
     <WorkspaceSearch open={searchOpen} onOpenChange={setSearchOpen} />
