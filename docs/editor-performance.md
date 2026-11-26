@@ -6,7 +6,26 @@ Vorschaubilds. Exportdauer, vollständiges Hintergrundrendern, Anmeldung und
 Projektladen sind eigene Messgrößen. Ein bestandener Demolauf garantiert keine
 100 ms für beliebige Projekte, Betriebssysteme oder Hardware.
 
-## Aktueller Stand: 108 gemessene Aktionen unter 100 ms
+## Messung vom 26. November 2026
+
+Im hellen Editor auf macOS überschritt der Stand `07255f2` bei allen vier
+Demoaktionen das Budget. Jeder Wert stammt aus zwölf Aktionen mit
+`RAYON_NUM_THREADS=1` und geschlossenen Eigenschaftsgruppen. Das letzte
+angezeigte Bild stimmte in beiden Läufen pixelgenau mit der nativen PNG-Referenz
+überein.
+
+| Aktion | Median, aktueller Stand | Maximum, aktueller Stand | Median, historisches Frontend `f43f4eb` |
+| --- | ---: | ---: | ---: |
+| Ebenenauswahl | 240 ms | 263 ms | 252 ms |
+| Nächster Frame | 265 ms | 294 ms | 367 ms |
+| Ebenentiming | 250 ms | 265 ms | 291 ms |
+| Rückgängig | 261 ms | 276 ms | 312 ms |
+
+Für den Vergleich lädt der Benchmark die Frontendquellen und das Bun-Lockfile
+des gewählten Commits in ein temporäres Verzeichnis. Beide Frontends verwenden
+denselben Messablauf und dieselbe native Engine.
+
+## Frühere Messung mit 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem
 Apple M3: **108 Aktionen, maximal 98 ms**. Der helle Lauf verwendet die anfangs
