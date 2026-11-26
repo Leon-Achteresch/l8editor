@@ -256,7 +256,12 @@ it("keeps the active job and its stop action available while an unfinished draft
   await user.click(screen.getByRole("button", { name: /MP4 · H.264/ }));
   expect(await screen.findByText("Bitte mindestens ein Format auswählen.")).toBeTruthy();
   const rendering = { items: [], rendering: true, progress: { done: 1, total: 4, elapsed: 1, remaining: 3 } };
-  await act(async () => { client.setQueryData(["engine", "render-queue"], rendering); });
+  vi.mocked(engineCall).mockResolvedValue(rendering);
+  execute.mockImplementationOnce(async () => {
+    vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+    return true;
+  });
+  await act(async () => { await client.refetchQueries({ queryKey: ["engine", "render-queue"] }); });
   const status = await screen.findByRole("region", { name: "Exportstatus" });
   expect(within(status).getByRole("progressbar").getAttribute("value")).toBe("0.25");
   expect(screen.queryByText("Bitte mindestens ein Format auswählen.")).toBeNull();
