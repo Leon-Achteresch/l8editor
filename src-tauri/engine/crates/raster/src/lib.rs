@@ -52,6 +52,14 @@ fn round_half_up(v: f32) -> f32 {
     if cfg!(target_arch = "wasm32") { (v + 0.5).floor() } else { (v + 0.5) as u32 as f32 }
 }
 
+#[inline]
+fn straight_rgba8(pixel: &Px) -> [u8; 4] {
+    let alpha = pixel[3].clamp(0.0, 1.0);
+    let inverse_alpha = if alpha > 0.0 { 1.0 / pixel[3] } else { 0.0 };
+    let channel = |value: f32| ((value * inverse_alpha).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+    [channel(pixel[0]), channel(pixel[1]), channel(pixel[2]), (alpha * 255.0 + 0.5) as u8]
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Image {
     pub width: u32,
@@ -244,15 +252,28 @@ impl Image {
     }
     /// Straight-alpha 8-bit RGBA (sRGB-encoded values as stored).
     pub fn to_rgba8(&self) -> Vec<u8> {
-        self.map_rgba8(|o, p, _, _| {
-            let a = p[3].clamp(0.0, 1.0);
-            let inv = if a > 0.0 { 1.0 / p[3] } else { 0.0 };
-            for c in 0..3 {
-                o[c] = ((p[c] * inv).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            }
-            o[3] = (a * 255.0 + 0.5) as u8;
-        })
+        self.map_rgba8(|out, pixel, _, _| *out = straight_rgba8(pixel))
     }
+
+    /// Point-sample the same source grid as a strided copy of the full RGBA8 frame.
+    /// Only sampled pixels need unpremultiplication and conversion.
+    pub fn thumbnail_rgba8(&self, max_side: u32) -> (u32, u32, Vec<u8>) {
+        let step = self.width.max(self.height).div_ceil(max_side.max(1)).max(1);
+        if step == 1 {
+            return (self.width, self.height, self.to_rgba8());
+        }
+        let width = self.width.div_ceil(step);
+        let height = self.height.div_ceil(step);
+        let mut bytes = Vec::with_capacity(width as usize * height as usize * 4);
+        let step = step as usize;
+        for row in self.data.chunks(self.width.max(1) as usize).step_by(step) {
+            for pixel in row.iter().step_by(step) {
+                bytes.extend_from_slice(&straight_rgba8(pixel));
+            }
+        }
+        (width, height, bytes)
+    }
+
     /// [`Image::to_rgba8`] with the colour dithered ([`dither_u8`]); alpha is rounded.
     pub fn to_rgba8_dithered(&self) -> Vec<u8> {
         self.map_rgba8(|o, p, x, y| {
@@ -432,6 +453,30 @@ mod tests {
         let img = Image::from_rgba8(2, 2, &src);
         assert_eq!(img.to_rgba8_dithered(), img.to_rgba8());
         assert_eq!(img.to_rgba8_over_dithered([0.0; 3]), img.to_rgba8_over([0.0; 3]));
+    }
+
+    #[test]
+    fn thumbnails_match_full_frame_sampling_at_edges_and_alpha_boundaries() {
+        for (w, h) in [(0, 7), (9, 0), (1, 1), (1, 14), (11, 1), (13, 8), (8, 13)] {
+            let mut image = Image::new(w, h);
+            for (i, pixel) in image.data.iter_mut().enumerate() {
+                *pixel = [i as f32 / 43.0, (i % 7) as f32 / 6.0, -0.25, (i % 9) as f32 / 7.0];
+            }
+            let full = image.to_rgba8();
+            for limit in [0, 1, 2, 4, 12, 13, 32] {
+                let stride = ((w.max(h) as f32 / limit.max(1) as f32).ceil() as u32).max(1);
+                let (width, height, bytes) = image.thumbnail_rgba8(limit);
+                assert_eq!((width, height), (w.div_ceil(stride), h.div_ceil(stride)));
+                let mut expected = Vec::new();
+                for y in (0..h).step_by(stride as usize) {
+                    for x in (0..w).step_by(stride as usize) {
+                        let start = (y * w + x) as usize * 4;
+                        expected.extend_from_slice(&full[start..start + 4]);
+                    }
+                }
+                assert_eq!(bytes, expected, "{w} × {h}, limit {limit}");
+            }
+        }
     }
 
     #[test]
