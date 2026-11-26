@@ -5,6 +5,7 @@ import { Blend, Diamond, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
 import { usePreviewTime } from "../playback/hooks/use-preview-time";
+import { projectNameMatcher } from "../lib/project-name-search";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 import { snapTimelineTime } from "./lib/timeline-scale";
 import { TimelineLayerRow } from "./TimelineLayerRow";
@@ -29,8 +30,9 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
   const layers = comp?.layers ?? [];
   const stackIndices = useMemo(() => new Map(layers.map((layer, index) => [layer.id, index])), [layers]);
   const visible = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-    return layers.filter(layer => (!query || layer.name.toLocaleLowerCase().includes(query)) && !(hideShy && layer.switches?.shy));
+    const matches = projectNameMatcher(search);
+    if (!matches && !hideShy) return layers;
+    return layers.filter(layer => !(hideShy && layer.switches?.shy) && (!matches || matches(layer.name)));
   }, [layers, search, hideShy]);
   // Scrubbing changes the ruler at pointer frequency; the unchanged layer stack
   // (including its many switches and menus) does not need to render each time.
@@ -69,7 +71,9 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
       </div>
     </div>
     <footer className="studio-panel-bar layer-timeline-footer">
-      <span className="studio-meta">{layers.length} Ebenen</span><span className="studio-panel-bar-spacer" />
+      <span className="studio-meta" aria-live="polite" aria-atomic="true">
+        {visible.length < layers.length && `${visible.length} von `}{layers.length} {layers.length === 1 ? "Ebene" : "Ebenen"}
+      </span><span className="studio-panel-bar-spacer" />
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "begin" }); }}>Anfang setzen</Button>
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "end" }); }}>Ende setzen</Button>
       <TimelineZoom zoom={zoom} onZoom={setZoom} />

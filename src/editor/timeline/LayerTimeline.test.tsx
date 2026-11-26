@@ -58,8 +58,29 @@ it("filters layers and hides shy rows without changing the layer stack", async (
   const { user, execute } = setup();
   await user.click(screen.getByRole("button", { name: "Schüchterne Ebenen ausblenden" }));
   expect(screen.queryByRole("button", { name: "Shape" })).toBeNull();
+  expect(screen.getByText("2 von 3 Ebenen")).toBeTruthy();
   await user.type(screen.getByRole("searchbox", { name: "Ebenen suchen" }), "missing");
   expect(screen.getByText("Keine passenden Ebenen.")).toBeTruthy();
+  expect(screen.getByText("0 von 3 Ebenen")).toBeTruthy();
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("finds layer name fragments across spelling and word order while preserving the stack", async () => {
+  const { user, execute } = setup({ comp: { ...comp, layers: [
+    { ...comp.layers[0], name: "Straße · Überblick" },
+    { ...comp.layers[1], name: "Überblick Straße – Detail" },
+    { ...comp.layers[2], name: "Überblick" },
+  ] } });
+  const field = screen.getByRole("searchbox", { name: "Ebenen suchen" });
+  fireEvent.change(field, { target: { value: " uber  STRASSE " } });
+  expect(screen.getByText("2 von 3 Ebenen")).toBeTruthy();
+  const first = screen.getByRole("button", { name: "Straße · Überblick" });
+  const second = screen.getByRole("button", { name: "Überblick Straße – Detail" });
+  expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Überblick" })).toBeNull();
+  await user.clear(field);
+  expect(screen.getByText("3 Ebenen")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Überblick" })).toBeTruthy();
   expect(execute).not.toHaveBeenCalled();
 });
 
