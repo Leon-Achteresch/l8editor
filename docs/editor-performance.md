@@ -47,6 +47,23 @@ neuen Vorschaubilds etwa 5–6 ms. Beide abschließenden Läufe verwendeten das
 reguläre Stylesheet und lieferten pixelgleiche Endbilder. Einzelne Aktionen
 überschritten weiterhin das Budget von 100 ms.
 
+### Nativer Aufbau des Editorzustands
+
+Der Editor übernimmt fertig erzeugte JSON-Werte für Befehle, Ebenen und
+Eigenschaftsgruppen direkt in die Antwort. Zuvor serialisierte er diese Werte
+beim Einfügen erneut. Bei verschachtelten Gruppen betraf das alle bereits
+erzeugten Kinder.
+
+Der native Test `editor_phases` misst die Demo einschließlich der abschließenden
+JSON-Serialisierung. Fünf Läufe je Stand wechselten sich auf demselben Mac ab.
+Der Median der fünf Laufmediane sank für `l8.editorState` von **1,519 auf
+0,608 ms**, für `command.list` von **0,783 auf 0,416 ms** und für
+`l8.snapshot` von **0,246 auf 0,203 ms**. Jeder Lauf maß zwölf Abfragen.
+Diese Zeiten erfassen ausschließlich die native Verarbeitung. Ein Vergleich in
+der Webansicht lieferte für 29 Antworten identische SHA-256-Prüfsummen. Darunter
+waren die Zustände aller acht Demoebenen, vollständige und tiefenbegrenzte
+Eigenschaftsbäume sowie ein PNG-Vorschaubild.
+
 ## Frühere Messung mit 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem

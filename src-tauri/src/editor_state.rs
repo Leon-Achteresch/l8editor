@@ -12,7 +12,7 @@ pub fn read(backend: &mut Backend, params: Value) -> Result<Value, String> {
     let commands = backend
         .exec("command.list", json!({}))
         .map_err(|e| e.to_string())?;
-    let mut result = json!({ "snapshot": snapshot, "commands": commands });
+    let mut result = Value::from_iter([("snapshot", snapshot), ("commands", commands)]);
     if bindings {
         result["bindings"] = backend
             .exec("shortcuts.list", json!({"assigned": true}))

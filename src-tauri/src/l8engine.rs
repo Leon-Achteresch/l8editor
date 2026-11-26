@@ -248,7 +248,13 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
         };
         let viewer = crate::viewer::layers(backend)?;
         let viewer_pin = viewer_pin::current(backend);
-        return Ok(json!({"project": project, "comp": comp, "layer": layer, "viewer": viewer, "viewerPin": viewer_pin}));
+        return Ok(Value::from_iter([
+            ("project", project),
+            ("comp", comp),
+            ("layer", layer),
+            ("viewer", viewer),
+            ("viewerPin", json!(viewer_pin)),
+        ]));
     }
     if command == "l8.frame" {
         let time = params.get("time").and_then(Value::as_f64);

@@ -28,7 +28,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
             Some(o)
         })
         .collect();
-    Ok(json!(v))
+    Ok(Value::Array(v))
 }
 
 fn summary(s: &mut Session, _: &Value) -> Result<Value> {
@@ -159,11 +159,11 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                             o["document"] = json!(document);
                         }
                         if !p.keys.is_empty() {
-                            o["keys"] = json!(
+                            o["keys"] = Value::Array(
                                 p.keys
                                     .iter()
                                     .map(|k| json!({"time": k.time.seconds(), "value": k.value.to_json(), "in": k.in_interp.label(), "out": k.out_interp.label()}))
-                                    .collect::<Vec<_>>()
+                                    .collect()
                             );
                         }
                         if let Some(e) = &p.expr {
@@ -188,7 +188,8 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
             })
             .collect()
     };
-    let mut o = json!({"path": path, "uid": g.uid, "match": g.match_id, "name": g.name, "enabled": g.enabled, "children": children});
+    let mut o = json!({"path": path, "uid": g.uid, "match": g.match_id, "name": g.name, "enabled": g.enabled});
+    o["children"] = Value::Array(children);
     if depth >= max_depth && !g.children.is_empty() {
         // Not expanded at this `depth`: ask again with a larger one (or for this group's layer).
         o["truncated"] = json!(true);
