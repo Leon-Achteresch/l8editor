@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { CommandPalette } from "../command-palette";
@@ -48,13 +48,20 @@ it("offers a search across categories when the only matching command is ungroupe
 it("activates the focused option even when the pointer highlights a different row", async () => {
   const user = userEvent.setup();
   const first = vi.fn(), second = vi.fn();
-  render(<CommandPalette open closeOnSelect={false} items={[
-    { id: "a", label: "Anlegen", onSelect: first },
-    { id: "b", label: "Bearbeiten", onSelect: second },
-  ]} />);
-  await user.click(screen.getByRole("option", { name: "Bearbeiten" }));
-  fireEvent.mouseMove(screen.getByRole("option", { name: "Anlegen" }));
-  await user.keyboard("{Enter}");
-  expect(second).toHaveBeenCalledTimes(2);
-  expect(first).not.toHaveBeenCalled();
+  vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+  try {
+    render(<CommandPalette open closeOnSelect={false} items={[
+      { id: "a", label: "Anlegen", onSelect: first },
+      { id: "b", label: "Bearbeiten", onSelect: second },
+    ]} />);
+    await user.click(screen.getByRole("option", { name: "Bearbeiten" }));
+    act(() => vi.advanceTimersToNextFrame());
+    expect(document.activeElement).toBe(screen.getByRole("option", { name: "Bearbeiten" }));
+    fireEvent.mouseMove(screen.getByRole("option", { name: "Anlegen" }));
+    await user.keyboard("{Enter}");
+    expect(second).toHaveBeenCalledTimes(2);
+    expect(first).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });

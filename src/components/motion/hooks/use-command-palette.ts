@@ -137,7 +137,9 @@ export function useCommandPalette({
 
   useEffect(() => {
     if (!open) return;
-    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    const frame = requestAnimationFrame(() => {
+      if (!panelRef.current?.contains(document.activeElement)) inputRef.current?.focus();
+    });
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
