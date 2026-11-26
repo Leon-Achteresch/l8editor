@@ -101,9 +101,7 @@ export function ProjectMenu({ onSearch }: ProjectMenuProps) {
                   </span>
                   <span>Alle Befehle</span>
                   <kbd aria-hidden="true">
-                    {formatCommandShortcut(
-                      /Mac/i.test(navigator.platform) ? "Cmd+Shift+P" : "Ctrl+Shift+P",
-                    )}
+                    {formatCommandShortcut("Mod+Shift+P")}
                   </kbd>
                 </Button>
               </div>
