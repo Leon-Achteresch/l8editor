@@ -16,9 +16,9 @@ import { useSearchResultNavigation } from "../hooks/use-search-result-navigation
 import type { EffectsPanelProps } from "../inspector/types/properties";
 import "./effect-library.css";
 
-export function EffectsPanel({ context, tree = null, onShowProperties }: EffectsPanelProps) {
+export function EffectsPanel({ active = true, context, tree = null, onShowProperties }: EffectsPanelProps) {
   const { reveal } = useMotionFeedback();
-  const library = useEffectLibrary();
+  const library = useEffectLibrary(active);
   const { searchInput, results, resultsId, navigate } = useSearchResultNavigation(
     library.visible, ".effect-library-entry", entry => library.setSelected(entry.key),
   );

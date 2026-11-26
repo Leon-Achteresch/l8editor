@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { EffectsPanel } from "./EffectsPanel";
+import { focusEffectLibrary } from "./lib/library-focus-event";
 import { engineCall } from "../lib/engine";
 import type { EffectsPanelProps, PropertyContext, PropertyGroup } from "../inspector/types/properties";
 
@@ -24,6 +25,46 @@ function renderLibrary(props: Partial<EffectsPanelProps> = {}) {
   ]);
   return { client, ...render(<QueryClientProvider client={client}><EffectsPanel context={context} tree={tree} {...props} /></QueryClientProvider>) };
 }
+
+it("loads only the requested catalog when a shortcut opens the hidden library", async () => {
+  const engine = vi.mocked(engineCall);
+  engine.mockClear();
+  engine.mockResolvedValue([{ id: "drift", name: "Drift", category: "Animation" }]);
+  const client = new QueryClient();
+  const panel = (active: boolean) => <QueryClientProvider client={client}><EffectsPanel context={null} active={active} /></QueryClientProvider>;
+  const { rerender } = render(panel(false));
+  expect(engine).not.toHaveBeenCalled();
+  act(() => { focusEffectLibrary("preset"); });
+  expect(engine).not.toHaveBeenCalled();
+  rerender(panel(true));
+  expect(await screen.findByRole("button", { name: "Drift" })).toBeTruthy();
+  expect(engine.mock.calls.map(([command]) => command)).toEqual(["anim.builtinPresets"]);
+  expect(screen.getByRole("button", { name: "Animationen" }).getAttribute("aria-pressed")).toBe("true");
+});
+
+it("refreshes saved effects on return while preserving the library search", async () => {
+  const user = userEvent.setup();
+  const engine = vi.mocked(engineCall);
+  engine.mockClear();
+  let saved: { path: string; name: string }[] = [];
+  engine.mockImplementation(async command => command === "anim.effectPresets" ? saved : []);
+  const client = new QueryClient();
+  const panel = (active: boolean) => <QueryClientProvider client={client}><EffectsPanel context={null} active={active} /></QueryClientProvider>;
+  const { rerender } = render(panel(true));
+  await screen.findByText("Keine passenden Effekte oder Vorlagen.");
+  expect(engine.mock.calls.map(([command]) => command).sort()).toEqual(["anim.effectPresets", "effect.list"]);
+  const search = screen.getByRole("textbox", { name: "Effekte und Animationen suchen" });
+  await user.type(search, "Licht");
+  rerender(panel(false));
+  engine.mockClear();
+  saved = [{ path: "/saved/licht.ecpreset", name: "Weiches Licht" }];
+  await act(async () => { await client.invalidateQueries({ queryKey: ["engine", "effectValues"] }); });
+  expect(engine).not.toHaveBeenCalled();
+  rerender(panel(true));
+  expect(await screen.findByRole("button", { name: "Weiches Licht" })).toBeTruthy();
+  expect(search).toHaveProperty("value", "Licht");
+  expect(engine.mock.calls.map(([command]) => command)).toEqual(["anim.effectPresets"]);
+});
 
 it("searches the registry, previews the selection and applies to the explicit layer", async () => {
   const user = userEvent.setup();

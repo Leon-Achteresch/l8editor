@@ -117,6 +117,9 @@ function button(name) {
   assert(target && !target.disabled, `Missing control: ${name}`);
   return target;
 }
+function openEffectsTab() {
+  click([...document.querySelectorAll('.library-panel [role="tab"]')].find((tab) => tab.textContent === "Effekte"));
+}
 function click(target) {
   assert(target && !target.disabled, "Control is missing or disabled");
   target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse", ctrlKey: false }));
@@ -823,8 +826,16 @@ try {
     await new Promise(() => {});
   }
   if (["library", "effects"].includes(new URLSearchParams(location.search).get("scope"))) {
-    click(button("Effekte & Vorlagen"));
-    await until(() => document.querySelector('.effect-library-search input'));
+    await record("opening the effects tab loads the native effect catalog on demand", async () => {
+      const untouched = key => {
+        const state = queryClient.getQueryState(["engine", key]);
+        return !state || (state.status === "pending" && state.fetchStatus === "idle");
+      };
+      assert(untouched("effects") && untouched("effectValues"), "Effect catalogs requested on the media tab");
+      openEffectsTab();
+      await until(() => document.querySelector(".effect-library-entry"));
+      assert(untouched("builtinPresets"), "Animation presets requested on the effects tab");
+    });
     const search = document.querySelector('.effect-library-search input');
     const baseline = await engineCall("l8.snapshot");
     const pixelAudit = new URLSearchParams(location.search).has("pixels");
@@ -848,7 +859,7 @@ try {
       click(button("Animationen")); await nextUiCheck();
     });
     const effectsMode = new URLSearchParams(location.search).get("scope") === "effects";
-    if (effectsMode) { click(button("Effekte")); await nextUiCheck(); }
+    if (effectsMode) { click([...document.querySelectorAll(".effect-library-kinds button")].find((item) => item.textContent === "Effekte")); await nextUiCheck(); }
     const presets = await engineCall(effectsMode ? "effect.list" : "anim.builtinPresets");
     const applyLabel = effectsMode ? "Effekt anwenden" : "Vorlage anwenden";
     for (const preset of presets) {
@@ -1614,7 +1625,7 @@ try {
   await record("effects apply, reset, duplicate, remove and undo by instance", async () => {
     click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === "Title"));
     await ready();
-    click([...document.querySelectorAll('[role="tab"]')].find((item) => item.textContent === "Effekte & Vorlagen"));
+    openEffectsTab();
     await until(() => document.querySelector('input[aria-label="Effekte und Animationen suchen"]'));
     input(document.querySelector('input[aria-label="Effekte und Animationen suchen"]'), "Gaussian Blur");
     await until(() => document.querySelector('.effect-library-entry[aria-label="Gaussian Blur"]'));

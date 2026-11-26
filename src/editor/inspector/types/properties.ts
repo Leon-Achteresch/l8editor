@@ -81,6 +81,7 @@ export interface NumericVectorProps {
 }
 
 export interface EffectsPanelProps {
+  active?: boolean;
   context: PropertyContext | null;
   tree?: PropertyGroup | null;
   onShowProperties?: () => void;

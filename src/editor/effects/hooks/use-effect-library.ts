@@ -7,15 +7,16 @@ import { createLibraryCatalog } from "../lib/library-catalog";
 import { useLibraryPreferences } from "./use-library-preferences";
 import type { LibraryCollection, LibraryEntry, LibraryKind } from "../types/effect-library";
 
-export function useEffectLibrary() {
+export function useEffectLibrary(active: boolean) {
   const [kind, setKind] = useState<LibraryKind>("effect");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [collection, setCollection] = useState<LibraryCollection>("all");
   const [selected, setSelected] = useState<string | null>(null);
-  const effects = useQuery(effectsQueryOptions);
-  const presets = useQuery({ ...builtinPresetsQueryOptions, enabled: kind === "preset" });
-  const values = useQuery({ ...effectValuesQueryOptions, enabled: kind === "effect" });
+  const showEffects = active && kind === "effect";
+  const effects = useQuery({ ...effectsQueryOptions, enabled: showEffects });
+  const presets = useQuery({ ...builtinPresetsQueryOptions, enabled: active && kind === "preset" });
+  const values = useQuery({ ...effectValuesQueryOptions, enabled: showEffects });
   const libraryPreferences = useLibraryPreferences();
   const catalog = useMemo(() => {
     const entries: LibraryEntry[] = kind === "effect"

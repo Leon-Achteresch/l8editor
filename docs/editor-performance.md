@@ -109,6 +109,16 @@ enthielt das Formular zuvor 300 unsichtbare Optionselemente, jetzt null.
 Gemessen wurden fünf frische Seitenaufrufe je Version in WebKit bei
 1.360 × 840 px im Entwicklungsbuild mit simulierter Engine-Auswahl.
 
+### Effektbibliothek beim Projektstart
+
+Solange der Medienbereich sichtbar ist, startet die Effektbibliothek keine
+Katalogabfrage. Beim Öffnen von „Effekte“ lädt sie das Effektverzeichnis und
+die eigenen Startwerte. Der direkte Aufruf der Animationsvorlagen lädt nur
+deren Katalog. Die nativen Tests in `scripts/ux-qa.mjs` prüfen den ersten
+Tabwechsel und wenden jeweils alle 308 Effekte und 68 Vorlagen an. Für jeden
+Eintrag dekodieren sie ein Vorschaubild und vergleichen die Ebeneneigenschaften
+nach dem Rückgängigmachen mit dem Ausgangszustand.
+
 ## Frühere Messung mit 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem
