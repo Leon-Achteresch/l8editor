@@ -43,3 +43,15 @@ it("finds German spellings and acronym boundaries across command fields and refr
   fireEvent.change(input, { target: { value: " skalieren " } });
   expect(screen.getByRole("option", { name: "Skalieren" })).toBeTruthy();
 });
+
+it("opens with the query supplied by its owner and only reports user edits", () => {
+  const changed = vi.fn();
+  const items = [{ id: "scale", label: "Skalieren", onSelect: vi.fn() }];
+  const view = render(<CommandPalette open={false} items={items} query="" onQueryChange={changed} />);
+  view.rerender(<CommandPalette open items={items} query="skal" onQueryChange={changed} />);
+  expect(screen.getByRole("combobox")).toHaveProperty("value", "skal");
+  expect(screen.getByRole("option", { name: "Skalieren" })).toBeTruthy();
+  expect(changed).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "neuer Text" } });
+  expect(changed).toHaveBeenCalledExactlyOnceWith("neuer Text");
+});

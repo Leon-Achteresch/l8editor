@@ -139,3 +139,39 @@ it("keeps the search open and reports a missing target instead of pretending nav
   expect(view.props.onReveal).not.toHaveBeenCalled();
   expect(view.props.onOpenChange).not.toHaveBeenCalledWith(false);
 });
+
+it.each(["success", "failure", "rejection"])("ignores a late %s after reopening and searching for the same text", async (outcome) => {
+  vi.mocked(engineCall).mockImplementation(async (_command, params) => response(String(params?.query)));
+  let finishNavigation = () => {};
+  const execute = vi.fn().mockImplementationOnce(() => new Promise<boolean>((resolve, reject) => {
+    finishNavigation = () => outcome === "rejection" ? reject(new Error("late response")) : resolve(outcome === "success");
+  })).mockResolvedValue(true);
+  const view = setup({ execute });
+  view.search("needle");
+  await userEvent.click(await screen.findByRole("option"));
+  expect(execute).toHaveBeenCalledOnce();
+  view.update({ open: false });
+  view.update({ open: true });
+  expect(view.input()).toHaveProperty("value", "");
+  view.search("needle");
+  await act(async () => finishNavigation());
+  expect(view.props.onReveal).not.toHaveBeenCalled();
+  expect(view.props.onOpenChange).not.toHaveBeenCalled();
+  expect(screen.queryByText(/Fundstelle (konnte|nicht mehr aktuell)/)).toBeNull();
+  await userEvent.click(await screen.findByRole("option"));
+  expect(execute).toHaveBeenCalledTimes(2);
+  expect(view.props.onReveal).toHaveBeenCalledOnce();
+});
+
+it("discards a pending reveal when a query is changed and restored without closing", async () => {
+  vi.mocked(engineCall).mockImplementation(async (_command, params) => response(String(params?.query)));
+  let finishNavigation: (success: boolean) => void = () => {};
+  const view = setup({ execute: vi.fn(() => new Promise<boolean>((resolve) => { finishNavigation = resolve; })) });
+  view.search("needle");
+  await userEvent.click(await screen.findByRole("option"));
+  view.search("other");
+  view.search("needle");
+  await act(async () => finishNavigation(true));
+  expect(view.props.onReveal).not.toHaveBeenCalled();
+  expect(view.props.onOpenChange).not.toHaveBeenCalled();
+});

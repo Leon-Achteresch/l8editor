@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useQuery } from "@tanstack/react-query";
 import { defaultDebounceOptions } from "@/lib/pacer";
+import { useOnOpen } from "@/hooks/use-on-open";
 import { engineCall } from "../../lib/engine";
 import { EXPRESSION_QUERY_LIMIT, expressionSearchSchema } from "../lib/expression-search";
 import type { ExpressionHit, ExpressionSearchProps } from "../types/expression-search";
@@ -11,11 +12,17 @@ export function useExpressionSearch(options: ExpressionSearchProps) {
   const [navigationError, setNavigationError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const inFlight = useRef(false);
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useOnOpen(options.open, () => {
+    setQuery("");
+    setNavigationError(null);
+  });
   const projectKey = JSON.stringify([options.projectGeneration, options.projectPath]);
-  const latest = useRef({ projectKey, query, open: options.open });
-  latest.current = { projectKey, query, open: options.open };
+  const session = useRef<symbol | null>(null);
+  useLayoutEffect(() => {
+    // A later visit with identical text is a new destination for UI feedback.
+    session.current = Symbol();
+    return () => { session.current = null; };
+  }, [options.open, projectKey, query]);
   const text = query.trim();
   const valid = Array.from(text).length <= EXPRESSION_QUERY_LIMIT;
   const requested = options.open && !options.busy && valid ? text : "";
@@ -34,20 +41,19 @@ export function useExpressionSearch(options: ExpressionSearchProps) {
   const searching = Boolean(requested) && (!ready || result.isFetching);
   const data = ready && !result.isFetching ? result.data : undefined;
   const navigate = async (hit: ExpressionHit) => {
-    if (!data || opening || inFlight.current || options.busy || !data.matches.includes(hit)) return;
+    const origin = session.current;
+    if (!origin || !data || opening || inFlight.current || options.busy || !data.matches.includes(hit)) return;
     inFlight.current = true; setOpening(true); setNavigationError(null);
-    const context = latest.current;
-    const current = () => mounted.current && latest.current.projectKey === context.projectKey && latest.current.query === context.query && latest.current.open;
     try {
       const succeeded = await options.execute("expr.reveal", { revision: data.revision, comp: hit.comp, layer: hit.layer, prop: hit.prop, path: hit.path });
-      if (!current()) return;
+      if (session.current !== origin) return;
       if (!succeeded) { setNavigationError("Fundstelle nicht mehr aktuell oder nicht erreichbar. Bitte erneut suchen."); return; }
       options.onReveal(hit); options.onOpenChange(false);
     } catch {
-      if (current()) setNavigationError("Fundstelle konnte nicht geöffnet werden. Bitte erneut suchen.");
+      if (session.current === origin) setNavigationError("Fundstelle konnte nicht geöffnet werden. Bitte erneut suchen.");
     } finally {
       inFlight.current = false;
-      if (mounted.current) setOpening(false);
+      if (session.current !== null) setOpening(false);
     }
   };
   const error = !valid ? "Bitte höchstens 256 Zeichen suchen." : navigationError ?? (ready && result.isError ? "Suche fehlgeschlagen. Eingabe ändern oder Suche erneut öffnen." : null);
