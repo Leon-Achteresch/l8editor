@@ -197,3 +197,32 @@ it("selects the current queue by keyboard and keeps later additions out of the s
   ]);
   client.clear();
 });
+
+it("pauses a waiting job and schedules it again without starting the queue", async () => {
+  const item = { id: 42, compName: "Intro", statusLabel: "Queued", outputPath: "/out/intro.mp4", renderSettingsSummary: "Best", outputModuleSummary: "H.264" };
+  vi.mocked(engineCall).mockImplementation(async () => ({ items: [{ ...item }], rendering: false }));
+  const execute = vi.fn(async (_command: string, params?: Record<string, unknown>) => {
+    item.statusLabel = params?.render ? "Queued" : "Unqueued";
+    return true;
+  });
+  const client = new QueryClient();
+  const user = userEvent.setup();
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] };
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={comp} busy={false} execute={execute} /></QueryClientProvider>);
+  const menu = await screen.findByRole("button", { name: "Renderauftrag Intro" });
+  await user.click(menu);
+  await user.click(screen.getByRole("menuitem", { name: "Pausieren" }));
+  await screen.findByRole("cell", { name: "Pausiert" });
+  expect(screen.getByRole("button", { name: "Rendern" })).toHaveProperty("disabled", true);
+  await user.click(menu);
+  const schedule = screen.getByRole("menuitem", { name: "Wieder einplanen" });
+  schedule.focus();
+  await user.keyboard("{Enter}");
+  await screen.findByRole("cell", { name: "Wartet" });
+  expect(screen.getByRole("button", { name: "Rendern" })).toHaveProperty("disabled", false);
+  expect(screen.getByRole("cell", { name: "/out/intro.mp4" })).toBeTruthy();
+  expect(execute.mock.calls).toEqual([
+    ["renderQueue.setRender", { item: 42, render: false }],
+    ["renderQueue.setRender", { item: 42, render: true }],
+  ]);
+});

@@ -26,8 +26,9 @@ const itemSchema = z
       .default([]),
   })
   .transform((item) => {
-    const status = typeof item.status === "string" ? item.status : item.status ? "Failed" : undefined;
     const labelKey = item.statusLabel.replaceAll(" ", "");
+    const status = typeof item.status === "string" ? item.status : item.status ? "Failed"
+      : Object.hasOwn(labels, labelKey) ? labelKey : undefined;
     return {
       ...item,
       status,
