@@ -1,8 +1,9 @@
 import { Illustration } from "@/components/illustration/Illustration";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { outputPathInput } from "../lib/output-path";
+import { windowsOutputFilenameError } from "../lib/windows-output-filename-error";
 import { useQueueDestinations } from "./hooks/use-queue-destinations";
 import { useRenderQueue } from "./hooks/use-render-queue";
 import { useProjectFolderOutputs } from "./hooks/use-project-folder-outputs";
@@ -13,6 +14,9 @@ import type { RenderQueuePanelProps } from "./types/workspace";
 
 export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: RenderQueuePanelProps) {
   const [path, setPath] = useState("");
+  const outputPath = outputPathInput(path);
+  const pathError = windowsOutputFilenameError(outputPath);
+  const pathErrorId = useId();
   const { queue, pending, error, run, moveOutputs } = useRenderQueue({ comp, busy, execute, revision, active });
   const destinations = useQueueDestinations(queue.data?.items ?? [], moveOutputs);
   const [folderMode, setFolderMode] = useState(false);
@@ -23,13 +27,14 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
   return <section className="render-queue-panel" aria-label="Renderliste">
     <form onSubmit={async (event) => {
       event.preventDefault();
-      if (disabled || !comp || !path.trim()) return;
-      if (await run("renderQueue.add", { comp: comp.id, output: outputPathInput(path) })) setPath("");
-    }}><label>Ausgabe<Input data-studio-control="field" aria-label="Render-Ausgabepfad" value={path} placeholder="/…/film.mp4" onChange={(event) => setPath(event.target.value)} disabled={disabled || !comp} /></label>
-      <Button variant="secondary" size="sm" type="submit" disabled={disabled || !comp || !path.trim()}>Zur Renderliste</Button>
+      if (disabled || !comp || !outputPath || pathError) return;
+      if (await run("renderQueue.add", { comp: comp.id, output: outputPath })) setPath("");
+    }}><label>Ausgabe<Input data-studio-control="field" aria-label="Render-Ausgabepfad" aria-invalid={Boolean(pathError)} aria-describedby={pathError ? pathErrorId : undefined} value={path} placeholder="/…/film.mp4" onChange={(event) => setPath(event.target.value)} disabled={disabled || !comp} /></label>
+      <Button variant="secondary" size="sm" type="submit" disabled={disabled || !comp || !outputPath || Boolean(pathError)}>Zur Renderliste</Button>
       {queue.data?.rendering ? <Button variant="secondary" size="sm" type="button" disabled={busy || pending} onClick={() => { void run("renderQueue.stop", {}); }}>Stoppen</Button>
         : <Button variant="secondary" size="sm" type="button" disabled={disabled || !queue.data?.items.some((item) => item.status === "Queued" || item.statusLabel === "Wartet")} onClick={() => { void run("renderQueue.render", { wait: false }); }}>Rendern</Button>}
     </form>
+    {pathError && <p role="alert" id={pathErrorId}>{pathError}</p>}
     <form onSubmit={(event) => { event.preventDefault(); if (disabled) return; if (folderMode) folderPreview.preview(); else void destinations.submit(); }}>
       <label>Zielordner für Auswahl<Input aria-label="Zielordner für gewählte Renderaufträge" value={destinations.folder} onChange={(event) => { folderPreview.invalidate(); destinations.setFolder(event.target.value); }} disabled={disabled} placeholder="/…/Lieferung" /></label>
       <Button variant="secondary" size="sm" type="submit" disabled={disabled || folderPreview.pending || (folderMode ? !destinations.selected.length || !destinations.folder.trim() : !destinations.preview.length)}>{folderMode ? `Ordnerziele prüfen (${destinations.selected.length})` : `Ausgabeziele übernehmen (${destinations.selected.length})`}</Button>

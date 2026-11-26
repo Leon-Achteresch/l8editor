@@ -3,9 +3,11 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadRenderQueue } from "../../timeline/lib/render-queue";
 import { chooseExportFolder } from "../lib/export-destination";
+import { windowsOutputFilenameError } from "../../lib/windows-output-filename-error";
 import {
   DEFAULT_EXPORT_OPTIONS,
   exportFileName,
+  exportPaths,
   exportRequest,
   exportValidation,
 } from "../lib/export-settings";
@@ -40,7 +42,9 @@ export function useExport({
     project?.items.filter((item) => item.type === "Composition") ?? [];
   const chosen = compositions.find((item) => item.id === selectedComp);
   const duration = selectedComp === comp?.id ? comp.duration : chosen?.duration;
-  const validation = exportValidation(name, formats, options, duration);
+  const paths = exportPaths(folder, name, formats);
+  const validation = exportValidation(name, formats, options, duration)
+    ?? paths.map(output => windowsOutputFilenameError(output.path)).find(Boolean);
   const disabled = busy || pending || choosingFolder || Boolean(queue.data?.rendering);
   const selectComposition = (id: number) => {
     setSelectedComp(id);
@@ -102,6 +106,7 @@ export function useExport({
     queue,
     disabled,
     validation,
+    paths,
     chooseFolder,
     start,
   };

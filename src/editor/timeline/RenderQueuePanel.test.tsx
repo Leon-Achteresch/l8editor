@@ -43,6 +43,25 @@ it("accepts only one queue addition while the command is still pending", async (
   client.clear();
 });
 
+it("explains reserved output names and allows adding the corrected path", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+  const client = new QueryClient();
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] };
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={comp} busy={false} execute={execute} /></QueryClientProvider>);
+  const input = screen.getByRole("textbox", { name: "Render-Ausgabepfad" });
+  const add = screen.getByRole("button", { name: "Zur Renderliste" });
+  fireEvent.change(input, { target: { value: "C:\\Exports\\con.mov" } });
+  expect(input.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+  expect(add).toHaveProperty("disabled", true);
+  await userEvent.click(add);
+  expect(execute).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: "C:\\Exports\\concert.mov" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  await userEvent.click(add);
+  expect(execute).toHaveBeenCalledWith("renderQueue.add", { comp: 1, output: "C:\\Exports\\concert.mov" });
+});
+
 it.each(["Failed", "UserStopped"])("retries a %s item and removes it through its row menu", async (status) => {
   const execute = vi.fn().mockResolvedValue(true);
   const item = { id: 7, compName: "Intro", status: status === "Failed" ? { Failed: "Disk full" } : status, statusLabel: status, outputPath: "/tmp/intro.mp4", renderSettingsSummary: "Best", outputModuleSummary: "H.264" };

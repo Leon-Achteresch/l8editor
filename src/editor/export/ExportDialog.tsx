@@ -17,7 +17,7 @@ import { ExportAdvancedOptions } from "./ExportAdvancedOptions";
 import { ExportProgress } from "./ExportProgress";
 import { SPRING_PRESS } from "@/lib/ease";
 import { useExport } from "./hooks/use-export";
-import { EXPORT_FORMATS, exportPaths } from "./lib/export-settings";
+import { EXPORT_FORMATS } from "./lib/export-settings";
 import type { ExportDialogProps } from "./types/export";
 import "./export.css";
 
@@ -29,7 +29,6 @@ export function ExportDialog(props: ExportDialogProps) {
     : EXPORT_FORMATS.filter((format) =>
         ["h264", "prores", "webm", "gif", "png", "wav"].includes(format.id),
       );
-  const paths = exportPaths(state.folder, state.name, state.formats);
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="export-dialog">
@@ -151,7 +150,7 @@ export function ExportDialog(props: ExportDialogProps) {
           </MotionDisclosure>
           {state.folder.trim() && (
             <div className="export-file-preview" aria-label="Ausgabedateien">
-              {paths.map((format) => (
+              {state.paths.map((format) => (
                 <p key={format.id} title={format.path}>
                   {format.path}
                 </p>

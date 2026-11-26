@@ -128,6 +128,29 @@ it("prevents empty format selection and reports a failed start", async () => {
   expect(execute).toHaveBeenCalledOnce();
 });
 
+it("checks the generated Windows output name and accepts the corrected export", async () => {
+  const { execute, user } = setup();
+  const folder = screen.getByRole("textbox", { name: "Export Zielordner" });
+  const filename = screen.getByRole("textbox", { name: "Export Dateiname" });
+  const start = screen.getByRole("button", { name: "Komposition exportieren" });
+  fireEvent.change(filename, { target: { value: "NUL.Entwurf" } });
+  fireEvent.change(folder, { target: { value: "D:/Ausgabe" } });
+  expect((await screen.findByRole("alert")).textContent).toContain("Gerätename");
+  expect(start).toHaveProperty("disabled", true);
+  const form = start.closest("form");
+  if (!form) throw new Error("Exportformular fehlt.");
+  fireEvent.submit(form);
+  expect(execute).not.toHaveBeenCalled();
+  fireEvent.change(folder, { target: { value: "/Ausgabe" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.change(folder, { target: { value: "D:/Ausgabe" } });
+  fireEvent.change(filename, { target: { value: "NUL" } });
+  await user.click(start);
+  expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({
+    outputs: [expect.objectContaining({ output: "D:/Ausgabe/NUL_h264.mp4" })],
+  }));
+});
+
 it("shows live progress, prevents concurrent starts and stops the job", async () => {
   const { execute, user, client } = setup();
   await waitFor(() =>

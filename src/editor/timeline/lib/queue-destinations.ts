@@ -1,4 +1,5 @@
 import { isWindowsOutputPath, outputFolderPrefix, outputPathInput } from "../../lib/output-path";
+import { windowsOutputFilenameError } from "../../lib/windows-output-filename-error";
 import type { QueueDestination, QueueOutputSource } from "../types/queue-destination";
 
 export function queueDestinations(items: readonly QueueOutputSource[], selected: readonly number[], folder: string): QueueDestination[] {
@@ -12,8 +13,10 @@ export function queueDestinations(items: readonly QueueOutputSource[], selected:
     const source = item.outputPath;
     const filename = source?.split(source.startsWith("/") ? "/" : /[\\/]/).at(-1);
     if (!filename || filename === "." || filename === "..") throw new Error("Für jede gewählte Ausgabe muss zuerst ein Dateiname feststehen.");
-    if (windows && filename.includes("\\")) throw new Error("Der Dateiname enthält einen unter Windows ungültigen Rückstrich.");
-    return { item: item.id, path: prefix + filename };
+    const path = prefix + filename;
+    const error = windowsOutputFilenameError(path, filename);
+    if (error) throw new Error(error);
+    return { item: item.id, path };
   });
   if (result.length !== ids.size) throw new Error("Die Renderliste hat sich geändert. Wähle die Aufträge erneut.");
   const normalize = (path: string) => windows ? path.replaceAll("/", "\\").toLowerCase() : path;
