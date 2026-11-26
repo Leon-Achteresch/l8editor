@@ -1,3 +1,4 @@
+import { projectNameMatcher } from "../../lib/project-name-search";
 import { errorMessage } from "@/lib/error-message";
 import { startProject } from "../../lib/start-project";
 import { useRef, useState } from "react";
@@ -14,7 +15,7 @@ export function useProjectOverview(props: ProjectOverviewProps) {
   const locked = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
   const searchInput = useRef<HTMLInputElement | null>(null);
-  const filter = search.trim().toLocaleLowerCase();
+  const matches = projectNameMatcher(search);
   const compositions = (props.snapshot?.project.items ?? []).filter((item) => item.type === "Composition");
   const disabled = props.busy || pending || !props.snapshot;
   const selectTab = (value: string) => {
@@ -68,9 +69,9 @@ export function useProjectOverview(props: ProjectOverviewProps) {
     error: actionError ?? props.engineError,
     storageError,
     compositions,
-    filteredCompositions: compositions.filter((item) => item.name.toLocaleLowerCase().includes(filter)),
+    filteredCompositions: matches ? compositions.filter((item) => matches(item.name)) : compositions,
     projects,
-    filteredProjects: projects.filter((project) => project.path.toLocaleLowerCase().includes(filter)),
+    filteredProjects: matches ? projects.filter((project) => matches(project.path)) : projects,
     run, fileAction, resumeProject,
   };
 }

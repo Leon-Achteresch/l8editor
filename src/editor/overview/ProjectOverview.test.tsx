@@ -71,6 +71,8 @@ it("remembers saved projects and sends recent and new projects through the edito
   const { user, props } = setup();
   const projects = screen.getByRole("list", { name: "Zuletzt verwendete Projekte" });
   expect(within(projects).getByRole("button", { name: "Film.ecproj öffnen" }).hasAttribute("disabled")).toBe(false);
+  await user.type(screen.getByRole("searchbox"), "trailer studio");
+  expect(within(projects).queryByRole("button", { name: "Film.ecproj öffnen" })).toBeNull();
   await user.click(within(projects).getByRole("button", { name: "Trailer.ecproj öffnen" }));
   expect(props.execute).toHaveBeenCalledWith("file.open", { path: "/studio/Trailer.ecproj" });
   expect(props.onOpenChange).toHaveBeenCalledWith(false);

@@ -36,3 +36,13 @@ it("supports twenty thousand nested folders without overflowing the call stack",
   expect(rows).toHaveLength(nested.length);
   expect(rows.at(-1)).toEqual({ item: nested.at(-1), depth: nested.length - 1 });
 });
+
+it("matches all filename fragments regardless of order, retaining punctuation and project order", () => {
+  const media = [
+    { id: 2, name: "Straße Étude_v2.mov", type: "Footage", parent: 1 },
+    { id: 3, name: "Strasse Etude_v2_mov", type: "Footage" },
+    { id: 4, name: "ETUDE STRASSE.mov", type: "Footage" },
+    { id: 5, name: "Straße.mov", type: "Footage" },
+  ];
+  expect(projectItemRows(media, [], " .mov  etude STRASSE ").map(row => row.item.id)).toEqual([2, 4]);
+});

@@ -1,8 +1,9 @@
+import { projectNameMatcher } from "../../lib/project-name-search";
 import type { ProjectItem, ProjectItemRow } from "../types/project-workspace";
 
 export function projectItemRows(items: ProjectItem[], expanded: number[], search: string): ProjectItemRow[] {
-  const filter = search.trim().toLocaleLowerCase();
-  if (filter) return items.filter((item) => item.name.toLocaleLowerCase().includes(filter)).map((item) => ({ item, depth: 0 }));
+  const matches = projectNameMatcher(search);
+  if (matches) return items.filter((item) => matches(item.name)).map((item) => ({ item, depth: 0 }));
   const visited = new Set<number>();
   const open = new Set(expanded);
   const children = new Map<number | null, ProjectItem[]>();
