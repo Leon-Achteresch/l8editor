@@ -217,6 +217,16 @@ try {
     await engineCall("layer.newText", { text: "Title", size: 60 });
   } else localStorage.removeItem(RECENT_PROJECTS_KEY);
   if (new URLSearchParams(location.search).get("scope") === "project-usage") await prepareProjectUsage(engineCall);
+  if (new URLSearchParams(location.search).get("scope") === "track-drop") {
+    const layer = (await engineCall("l8.snapshot")).layer.id;
+    await engineCall("layer.timing", { layers: [layer], out: 2.3 });
+    // Changing the composition rate leaves existing material at its original length.
+    await engineCall("comp.settings", { frameRate: 24 });
+    await engineCall("comp.setTimelineTracks", { tracks: [
+      { id: "original", kind: "video", name: "Original", layers: [layer] },
+      { id: "target", kind: "video", name: "Ziel", layers: [] },
+    ] });
+  }
   if (new URLSearchParams(location.search).get("scope") === "composition-variant") await prepareCompositionVariant(engineCall);
   if (new URLSearchParams(location.search).get("scope") === "small-text") {
     await engineCall("file.newProject");
@@ -390,6 +400,31 @@ try {
     await runProjectUsageQa({ engineCall, button, click, input, ready, until, record });
     await restorePreview();
     await invoke("benchmark_result", { result: { suite: "project-usage", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "track-drop") {
+    await record("moving a clip to the last fitting frame after a rate change preserves length and undoes atomically", async () => {
+      const before = await engineCall("l8.snapshot");
+      const original = before.comp.layers[0];
+      assert(Math.abs(original.out - 2.3) < 1e-6 && before.comp.frameRate === 24, "Mixed-rate fixture lost its clip duration");
+      click(button("Spuren"));
+      await until(() => document.querySelector(".timeline-track-clip:enabled"));
+      const clip = document.querySelector(".timeline-track-clip");
+      const target = document.querySelector('.timeline-track[aria-label="V1 Ziel"] .timeline-track-clips');
+      const dataTransfer = new DataTransfer();
+      clip.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, clientX: clip.getBoundingClientRect().left, dataTransfer }));
+      assert(dataTransfer.getData("application/x-l8-clip") === String(original.id), "Clip drag did not start");
+      target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, clientX: target.getBoundingClientRect().right - 1, dataTransfer }));
+      await ready();
+      const after = await engineCall("l8.snapshot");
+      const moved = after.comp.layers[0];
+      assert(Math.abs(moved.in - 64 / 24) < 1e-6 && Math.abs((moved.out - moved.in) - (original.out - original.in)) < 1e-6, "Drop missed the last fitting frame or changed the clip length");
+      assert(after.comp.timelineTracks.find(track => track.id === "target").layers.includes(original.id), "Clip did not move to destination track");
+      click(button("Rückgängig")); await ready();
+      assert(JSON.stringify((await engineCall("l8.snapshot")).comp) === JSON.stringify(before.comp), "Undo did not restore timing and assignment together");
+    });
+    await restorePreview();
+    await invoke("benchmark_result", { result: { suite: "track-drop", passed: true, checks: results } });
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "frame-failure") {
