@@ -15,3 +15,22 @@ it("rejects missing filenames, changed selections, relative folders and collisio
   expect(() => queueDestinations([{ id: 1, outputPath: "/a/same.mp4" }, { id: 2, outputPath: "/b/same.mp4" }], [1, 2], "/out")).toThrow("Zielpfad");
   expect(() => queueDestinations([{ id: 1, outputPath: "/a/same.mp4" }, { id: 2, outputPath: "/out/same.mp4" }], [1], "/out")).toThrow("Zielpfad");
 });
+
+it("preserves literal backslashes in POSIX directory and file names", () => {
+  const items = [{ id: 1, outputPath: "/old/cut\\intro.mov" }];
+  expect(queueDestinations(items, [1], "/new\\")).toEqual([{ item: 1, path: "/new\\/cut\\intro.mov" }]);
+  expect(() => queueDestinations(items, [1], "C:/new")).toThrow("Dateiname");
+});
+
+it("detects a Windows collision even when the destination uses forward slashes", () => {
+  const items = [{ id: 1, outputPath: "/old/Intro.mov" }, { id: 2, outputPath: "c:\\NEW\\INTRO.mov" }];
+  expect(() => queueDestinations(items, [1], "C:/new/")).toThrow("Zielpfad");
+});
+
+it.each([1, 2])("reserves secondary output paths even on selected item %i", owner => {
+  const items = [1, 2].map(id => ({
+    id, outputPath: `/old/${id}.mov`,
+    extraOutputs: id === owner ? [{ outputPath: null }, { outputPath: "/out/1.mov" }] : [],
+  }));
+  expect(() => queueDestinations(items, [1], "/out")).toThrow("Zielpfad");
+});

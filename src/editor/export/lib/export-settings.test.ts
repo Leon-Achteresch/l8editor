@@ -113,3 +113,7 @@ it("previews the canonical AIFF extension used by the native renderer", () => {
 it("keeps a backslash inside a POSIX folder name instead of switching path style", () => {
   expect(exportPaths("/tmp/QA\\folder", "Film", ["h264"])[0]?.path).toBe("/tmp/QA\\folder/Film_h264.mp4");
 });
+
+it("retains a literal trailing backslash in a POSIX sequence folder", () => {
+  expect(exportPaths("/out/take\\", "Film", ["png"])[0].path).toBe("/out/take\\/Film_png/Film_[#####].png");
+});

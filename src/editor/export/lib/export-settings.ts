@@ -1,3 +1,4 @@
+import { outputFolderPrefix } from "../../lib/output-path";
 import type { ExportOptions } from "../types/export";
 
 export const EXPORT_FORMATS = [
@@ -155,12 +156,12 @@ export function exportFileName(name: string) {
 }
 
 export function exportPaths(folder: string, name: string, formats: string[]) {
-  const separator = !folder.trim().startsWith("/") && folder.includes("\\") ? "\\" : "/";
-  const base = folder.trim().replace(/[/\\]+$/, "");
+  const prefix = outputFolderPrefix(folder);
+  const separator = prefix.slice(-1);
   return EXPORT_FORMATS.filter((format) => formats.includes(format.id)).map(
     (format) => ({
       ...format,
-      path: `${base}${separator}${name.trim()}_${format.id}${format.sequence ? `${separator}${name.trim()}_[#####]` : ""}.${format.extension}`,
+      path: `${prefix}${name.trim()}_${format.id}${format.sequence ? `${separator}${name.trim()}_[#####]` : ""}.${format.extension}`,
     }),
   );
 }
