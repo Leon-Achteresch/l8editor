@@ -77,6 +77,12 @@
 .project-preview-details { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .project-item-preview strong { overflow: hidden; color: var(--l8-ink); font-size: var(--l8-type-md); font-weight: var(--l8-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 .project-item-preview span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-usage-menu { width: max-content; min-width: min(14rem, calc(100vw - 16px)); max-width: min(24rem, calc(100vw - 16px)); }
+.project-usage-menu p { margin: 0; padding: var(--l8-space-2); font-size: var(--l8-type-sm); overflow-wrap: anywhere; }
+.project-usage-comp { display: grid; flex: 1; min-width: 0; }
+.project-usage-comp > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-usage-comp small, .project-usage-count { color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
+.project-usage-count { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .project-workspace-footer { gap: 2px; }
 .project-workspace-footer > button { min-width: 0; padding-inline: 8px; }
 

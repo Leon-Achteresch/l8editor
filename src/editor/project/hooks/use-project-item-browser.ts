@@ -40,5 +40,5 @@ export function useProjectItemBrowser(items: readonly ProjectItem[] | undefined)
     setSearch("");
   }
 
-  return { search, setSearch, rows, selectedRow, selectedButton, select, setSelected, expanded, reveal };
+  return { index, search, setSearch, rows, selectedRow, selectedButton, select, setSelected, expanded, reveal };
 }

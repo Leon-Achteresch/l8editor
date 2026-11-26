@@ -102,6 +102,10 @@ it("compares direct usage counts in media rows and refreshes them with the proje
   for (const name of [/Assets/, /Unknown.png/]) {
     expect(within(screen.getByRole("button", { name })).queryByLabelText(/direkte Ebenenverwendungen/)).toBeNull();
   }
+  fireEvent.click(screen.getByRole("button", { name: /Unused.png/ }));
+  expect(screen.queryByRole("button", { name: "Verwendet in …" })).toBeNull();
+  fireEvent.click(logo);
+  expect(screen.getByRole("button", { name: "Verwendet in …" })).toBeTruthy();
   rerender(view(items.map((item) => item.id === 2 ? { ...item, usageCount: 1 } : item)));
   expect(within(logo).getByLabelText("1 direkte Ebenenverwendung").textContent).toBe("1×");
   expect(within(logo).queryByLabelText("3 direkte Ebenenverwendungen")).toBeNull();

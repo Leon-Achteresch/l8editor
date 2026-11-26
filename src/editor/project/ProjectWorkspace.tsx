@@ -10,6 +10,7 @@ import { useSearchResultNavigation } from "../hooks/use-search-result-navigation
 import { FolderTree, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProjectThumbnail } from "./ProjectThumbnail";
+import { ProjectUsageMenu } from "./usage/ProjectUsageMenu";
 import { ProjectItemEntry } from "./ProjectItemEntry";
 import { useProjectItemBrowser } from "./hooks/use-project-item-browser";
 import { PROJECT_ITEM_TYPE_LABELS } from "./lib/project-item-labels";
@@ -20,10 +21,11 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
   const items = project?.items;
   const compositions = useProjectCompositions(items);
   const textComps = useMemo(() => compositions.map(({ id, name }) => ({ id, name })), [compositions]);
-  const { search, setSearch, rows, selectedRow, selectedButton, select, setSelected, expanded, reveal } = useProjectItemBrowser(items);
+  const { index, search, setSearch, rows, selectedRow, selectedButton, select, setSelected, expanded, reveal } = useProjectItemBrowser(items);
   const { searchInput, results, resultsId, navigate } = useSearchResultNavigation(rows, "button", row => setSelected(row.item.id));
   useProjectSearch(searchInput);
   const selectedItem = selectedRow?.item;
+  const showUsage = selectedItem && selectedItem.type !== "Folder" && selectedItem.usageCount !== 0;
   return <section className="project-workspace project-panel" aria-label="Projekt und Medien">
     <div className="project-workspace-content">
       <label className="project-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} type="search" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp" onKeyDown={navigate} aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
@@ -44,8 +46,9 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
           <span>{PROJECT_ITEM_TYPE_LABELS[selectedItem.type] ?? selectedItem.type}{selectedItem.size ? ` · ${selectedItem.size.join(" × ")}` : ""}{selectedItem.frameRate ? ` · ${Number(selectedItem.frameRate.toFixed(2))} fps` : ""}</span>
         </div>
       </div>
-      {(selectedRow.folderPath != null || selectedItem.type === "Composition") && <div className="project-preview-actions">
+      {(showUsage || selectedRow.folderPath != null || selectedItem.type === "Composition") && <div className="project-preview-actions">
         {selectedRow.folderPath != null && <Button variant="ghost" size="sm" onClick={reveal}><FolderTree aria-hidden="true" />Im Projekt zeigen</Button>}
+        {showUsage && <ProjectUsageMenu key={selectedItem.id} itemId={selectedItem.id} index={index} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
         {selectedItem.type === "Composition" && <CompositionVariant root={selectedItem.id} name={selectedItem.name} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
       </div>}
     </div>}

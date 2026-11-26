@@ -27,13 +27,17 @@ export function indexProjectItems(items: readonly ProjectItem[]): ProjectItemInd
   return { items, children, folders };
 }
 
+export function projectFolderPath(index: ProjectItemIndex, item: ProjectItem) {
+  return item.parent == null ? "Projektwurzel" : index.folders.get(item.parent)?.path ?? null;
+}
+
 export function projectItemRows(index: ProjectItemIndex, expanded: ReadonlySet<number>, search: string): ProjectItemRow[] {
   const matches = projectNameMatcher(search);
   if (matches) {
     return index.items.filter(item => matches(item.name)).map(item => ({
       item,
       depth: 0,
-      folderPath: item.parent == null ? "Projektwurzel" : index.folders.get(item.parent)?.path ?? null,
+      folderPath: projectFolderPath(index, item),
     }));
   }
   const visited = new Set<number>();
