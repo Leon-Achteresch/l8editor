@@ -13,6 +13,7 @@ import { TimelineLayerProperties } from "./TimelineLayerProperties";
 import { TimelineRuler } from "./TimelineRuler";
 import { TimelineZoom } from "./TimelineZoom";
 import { LAYER_SWITCHES } from "./lib/layer-switches";
+import { timelineLayerSelection } from "./lib/timeline-layer-selection";
 import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import type { LayerTimelineProps } from "./types/row";
 
@@ -41,6 +42,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
     const open = expanded[key] ?? Boolean(propertyFilter && selectedLayers.includes(layer.id));
     return <Fragment key={layer.id}>
       <TimelineLayerRow cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} index={stackIndices.get(layer.id) ?? 0} parentIndex={layer.parent == null ? undefined : stackIndices.get(layer.parent)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
+        onSelect={event => { void execute("layer.select", { layers: timelineLayerSelection(visible, layer.id, selectedLayers, event) }); }}
         onExpand={() => setExpanded((current) => ({ ...current, [key]: !open }))} />
       {comp && open && <TimelineLayerProperties selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={editorTime} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
     </Fragment>;

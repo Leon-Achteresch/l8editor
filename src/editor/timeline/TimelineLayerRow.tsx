@@ -13,7 +13,7 @@ import type { TimelineLayerRowProps, TimelineRowStyle } from "./types/row";
 const LAYER_ICONS: Record<string, LucideIcon> = { Text: Type, Shape: Star, Null: Square, Camera, Light: Lightbulb, Composition: Film, Audio: Volume2 };
 const BLEND_MODES = ["Normal", "Multiply", "Screen", "Overlay", "Add", "Difference", "Soft Light", "Hard Light"];
 
-export function TimelineLayerRow({ layer, index, parentIndex, layers, selectedLayers, expanded, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, onExpand }: TimelineLayerRowProps) {
+export function TimelineLayerRow({ layer, index, parentIndex, layers, selectedLayers, expanded, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, onExpand, onSelect }: TimelineLayerRowProps) {
   const selected = selectedLayers.includes(layer.id);
   const Icon = LAYER_ICONS[layer.type] ?? Box;
   const style: TimelineRowStyle = { "--layer-color": layerLabelColor(layer.label, layer.type) };
@@ -22,16 +22,9 @@ export function TimelineLayerRow({ layer, index, parentIndex, layers, selectedLa
       <TimelineSwitches layer={layer} selectedLayers={selectedLayers} busy={busy} execute={execute} />
       <span className="layer-label-swatch" title={layer.label ?? layer.type} /><span className="layer-index">{layer.index ?? index + 1}</span>
       <IconButton className="layer-expand" icon={expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />} title={`${layer.name} Eigenschaften`} tooltip="Ebeneneigenschaften in der Timeline einblenden" aria-expanded={expanded} onClick={onExpand} />
-      <Button className="layer-name" variant="ghost" aria-pressed={selected} disabled={busy} onClick={(event) => {
-        const toggle = event.metaKey || event.ctrlKey;
-        let selection = [layer.id];
-        if (toggle) selection = selected ? selectedLayers.filter((id) => id !== layer.id) : [...selectedLayers, layer.id];
-        if (event.shiftKey && selectedLayers.length) {
-          const anchor = layers.findIndex((item) => item.id === selectedLayers[0]);
-          selection = layers.slice(Math.min(anchor, index), Math.max(anchor, index) + 1).map((item) => item.id);
-        }
-        void execute("layer.select", { layers: selection });
-      }}><Icon size={12} aria-hidden="true" /><span title={layer.name}>{layer.name}</span></Button>
+      <Button className="layer-name" variant="ghost" aria-pressed={selected} disabled={busy} onClick={onSelect}>
+        <Icon size={12} aria-hidden="true" /><span title={layer.name}>{layer.name}</span>
+      </Button>
       {modes ? <div className="layer-modes"><StudioSelect aria-label={`${layer.name} Füllmethode`} value={layer.blendMode ?? "Normal"} disabled={busy || layer.switches?.locked}
         onValueChange={(value) => { void execute("layer.setBlendMode", { layers: [layer.id], mode: value }); }} options={[...new Set([layer.blendMode ?? "Normal", ...BLEND_MODES])].map((mode) => ({ value: mode, label: mode }))} /></div> : <TimelineSwitches layer={layer} selectedLayers={selectedLayers} busy={busy} execute={execute} extended />}
       <label className="layer-parent"><EffectcraftIcon kind="pickWhip" size={11} /><StudioSelect aria-label={`${layer.name} übergeordnete Ebene`} value={layer.parent ?? ""} disabled={busy || layer.switches?.locked}

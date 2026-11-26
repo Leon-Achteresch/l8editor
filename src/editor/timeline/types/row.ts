@@ -1,5 +1,5 @@
 import type { TimelineCutTool } from "./cut-tool";
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEventHandler } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand, PropertyGroup, PropertyContext, PropertyNode, PropertyValue, SelectedKey } from "../../inspector/types/properties";
 import type { TimelineProps } from "./timeline";
@@ -26,6 +26,7 @@ export interface TimelineLayerRowProps extends TimelineCutTool {
   frameRate: number;
   busy: boolean;
   execute: ExecuteCommand;
+  onSelect: MouseEventHandler<HTMLButtonElement>;
   onExpand: () => void;
 }
 

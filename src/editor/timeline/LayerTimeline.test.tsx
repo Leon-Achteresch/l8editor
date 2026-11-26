@@ -35,6 +35,22 @@ it("selects, extends and toggles the original layer stack selection", () => {
   expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [] });
 });
 
+it("extends a filtered range from the original anchor without selecting hidden rows", () => {
+  const { execute } = setup({ selectedLayers: [9], comp: { ...comp, layers: [
+    { ...comp.layers[0], name: "Titel oben" }, comp.layers[1], { ...comp.layers[2], name: "Titel unten" },
+  ] } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Ebenen suchen" }), { target: { value: "Titel" } });
+  fireEvent.click(screen.getByRole("button", { name: "Titel oben" }), { shiftKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [9, 7] });
+});
+
+it("starts a new range at the clicked layer when the anchor is hidden", async () => {
+  const { execute, user } = setup({ selectedLayers: [8] });
+  await user.click(screen.getByRole("button", { name: "Schüchterne Ebenen ausblenden" }));
+  fireEvent.click(screen.getByRole("button", { name: "Background" }), { shiftKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [9] });
+});
+
 it("sends layer switches for the selected layers and supports Alt isolation", () => {
   const { execute } = setup({ selectedLayers: [7, 8] });
   fireEvent.click(screen.getByRole("button", { name: "Sichtbarkeit: Title" }));
