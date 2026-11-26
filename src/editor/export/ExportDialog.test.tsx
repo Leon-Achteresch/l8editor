@@ -271,6 +271,29 @@ it("preserves rapid advanced-option changes in the same interaction batch", asyn
   expect(bitrate).toHaveProperty("value", "8000");
 });
 
+it("summarizes the actual range, resolution and frame rate beside the export action", async () => {
+  const { user, execute } = setup();
+  expect(screen.getByText("Gesamte Komposition · Originalauflösung")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Erweiterte Optionen" }));
+  await user.click(screen.getByRole("combobox", { name: "Zeitbereich" }));
+  await user.click(await screen.findByRole("option", { name: "Arbeitsbereich" }));
+  await user.click(screen.getByRole("combobox", { name: "Auflösung" }));
+  await user.click(await screen.findByRole("option", { name: /halbe Auflösung/ }));
+  expect(screen.getByText("Arbeitsbereich · Halbe Auflösung")).toBeTruthy();
+  await user.click(screen.getByRole("combobox", { name: "Zeitbereich" }));
+  await user.click(await screen.findByRole("option", { name: "Eigener Bereich" }));
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Export Start" }), { target: { value: "0.25" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Export Ende" }), { target: { value: "2.75" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Export Bildrate" }), { target: { value: "29.97" } });
+  await user.click(screen.getByRole("button", { name: "Erweiterte Optionen" }));
+  expect(screen.getByText("0,25–2,75 s · Halbe Auflösung · 29,97 fps")).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox", { name: "Export Zielordner" }), { target: { value: "/out" } });
+  await user.click(screen.getByRole("button", { name: "Komposition exportieren" }));
+  expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({
+    settings: expect.objectContaining({ timeSpan: "custom", start: 0.25, end: 2.75, resolution: "half", frameRate: 29.97 }),
+  }));
+});
+
 it("keeps a readable export failure beside the submit action with optional technical details", async () => {
   const error = "clip.mp4 is footage, and a render never replaces footage; choose another Output To";
   const { user, client } = setup(vi.fn().mockResolvedValue(false), error);

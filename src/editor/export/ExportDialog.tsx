@@ -18,6 +18,7 @@ import { ExportProgress } from "./ExportProgress";
 import { SPRING_PRESS } from "@/lib/ease";
 import { useExport } from "./hooks/use-export";
 import { EXPORT_FORMATS } from "./lib/export-settings";
+import { exportScopeSummary } from "./lib/export-scope-summary";
 import type { CompositionExportDialogProps } from "./types/export";
 import "./export.css";
 
@@ -170,7 +171,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
             {state.error && <div className="export-error"><EditorErrorNotice error={props.engineError ?? state.error} /></div>}
             {state.queue.isError && <p role="alert" className="export-error">Renderstatus nicht verfügbar. <Button variant="outline" type="button" onClick={() => void state.queue.refetch()}>Erneut laden</Button></p>}
             {state.queue.data && !state.queue.isError && !state.error && !state.validation && <ExportProgress queue={state.queue.data} execute={props.execute} />}
-            <span>Standard: gesamte Komposition, Originalauflösung</span>
+            <span>{exportScopeSummary(state.options)}</span>
             <Button
               type="submit"
               disabled={
