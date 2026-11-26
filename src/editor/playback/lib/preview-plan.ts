@@ -32,13 +32,25 @@ export function previewFrameAt(settings: PreviewSettings, elapsedMs: number): nu
 
 export function previewFrames(settings: PreviewSettings): number[] {
   const { plan, loop } = settings;
-  const initialCount = frameCount(plan.first, plan);
-  const count = loop ? frameCount(plan.start, plan) + ((plan.first - plan.start) % plan.step === 0 ? 0 : initialCount) : initialCount;
+  const first = loop ? plan.start : plan.first;
+  const hasSecondGrid = loop && (plan.first - first) % plan.step !== 0;
+  const count = frameCount(first, plan) + (hasSecondGrid ? frameCount(plan.first, plan) : 0);
   if (count > MAX_PREVIEW_FRAMES) throw new Error("Vorschaubereich zu lang. Bitte den Arbeitsbereich verkürzen.");
-  const frames = new Set<number>();
-  for (let frame = plan.first; frame <= plan.end; frame += plan.step) frames.add(frame);
-  if (loop) for (let frame = plan.start; frame <= plan.end; frame += plan.step) frames.add(frame);
-  return [...frames].sort((a, b) => a - b);
+
+  // Aligned starts already belong to the loop grid. Otherwise merge the two ordered grids.
+  const frames: number[] = [];
+  let next = first;
+  let second = hasSecondGrid ? plan.first : Infinity;
+  for (let index = 0; index < count; index++) {
+    if (next < second) {
+      frames.push(next);
+      next += plan.step;
+    } else {
+      frames.push(second);
+      second += plan.step;
+    }
+  }
+  return frames;
 }
 
 export function previewSize(width: number, height: number, settings: PreviewSettings) {
