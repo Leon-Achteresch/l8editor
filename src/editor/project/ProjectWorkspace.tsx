@@ -20,8 +20,9 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<number[]>([]);
-  const selectedItem = project?.items.find((item) => item.id === selected) ?? project?.items.find((item) => item.type !== "Folder");
   const rows = projectItemRows(project?.items ?? [], expanded, search);
+  const selectedRow = rows.find(({ item }) => item.id === selected) ?? rows.find(({ item }) => item.type !== "Folder") ?? rows[0];
+  const selectedItem = selectedRow?.item;
   return <section className="project-workspace project-panel" aria-label="Projekt und Medien">
     <div className="project-workspace-content">
       <label className="project-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>

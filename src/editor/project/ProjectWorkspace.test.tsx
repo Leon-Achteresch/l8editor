@@ -106,3 +106,20 @@ it("compares direct usage counts in media rows and refreshes them with the proje
   expect(within(logo).getByLabelText("1 direkte Ebenenverwendung").textContent).toBe("1×");
   expect(within(logo).queryByLabelText("3 direkte Ebenenverwendungen")).toBeNull();
 });
+
+it("previews a visible match, clears hidden detail actions and restores the prior selection", () => {
+  const execute = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: /Precomps/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Intro/ }));
+  const search = screen.getByRole("searchbox", { name: "Projekt durchsuchen" });
+  fireEvent.change(search, { target: { value: "third lower" } });
+  expect(screen.getByRole("button", { name: /Lower Third/ }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText("Komposition · 640 × 360 · 30 fps")).toBeTruthy();
+  fireEvent.change(search, { target: { value: "missing" } });
+  expect(screen.queryByText("Intro")).toBeNull();
+  expect(screen.queryByText("Lower Third")).toBeNull();
+  fireEvent.change(search, { target: { value: "" } });
+  expect(screen.getByRole("button", { name: /Intro/ }).getAttribute("aria-pressed")).toBe("true");
+  expect(execute).not.toHaveBeenCalled();
+});
