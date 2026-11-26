@@ -5,7 +5,8 @@ import { CanvaImport } from "@/features/canva/CanvaImport";
 import { useProjectSearch } from "./hooks/use-project-search";
 import { useProjectCompositions } from "./hooks/use-project-compositions";
 import { Input } from "@/components/ui/input";
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
+import { useSearchResultNavigation } from "../hooks/use-search-result-navigation";
 import { FolderTree, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProjectThumbnail } from "./ProjectThumbnail";
@@ -16,18 +17,18 @@ import type { ProjectWorkspaceProps } from "./types/project-workspace";
 
 export function ProjectWorkspace(props: ProjectWorkspaceProps) {
   const { project, busy, unavailable, execute, onCreate } = props;
-  const searchInput = useRef<HTMLInputElement>(null);
-  useProjectSearch(searchInput);
   const items = project?.items;
   const compositions = useProjectCompositions(items);
   const textComps = useMemo(() => compositions.map(({ id, name }) => ({ id, name })), [compositions]);
-  const { search, setSearch, rows, selectedRow, selectedButton, select, expanded, reveal } = useProjectItemBrowser(items);
+  const { search, setSearch, rows, selectedRow, selectedButton, select, setSelected, expanded, reveal } = useProjectItemBrowser(items);
+  const { searchInput, results, resultsId, navigate } = useSearchResultNavigation(rows, "button", row => setSelected(row.item.id));
+  useProjectSearch(searchInput);
   const selectedItem = selectedRow?.item;
   return <section className="project-workspace project-panel" aria-label="Projekt und Medien">
     <div className="project-workspace-content">
-      <label className="project-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+      <label className="project-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} type="search" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp" onKeyDown={navigate} aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
       {project && <TextReplaceLauncher comps={textComps} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
-      <ul className="project-item-list">{rows.map(row => <ProjectItemEntry key={row.item.id} row={row}
+      <ul className="project-item-list" id={resultsId} ref={results} aria-label="Projektelemente" onKeyDown={navigate}>{rows.map(row => <ProjectItemEntry key={row.item.id} row={row}
         expanded={expanded.has(row.item.id)} selected={selectedItem?.id === row.item.id}
         buttonRef={selectedItem?.id === row.item.id ? selectedButton : undefined} onSelect={() => select(row.item)}
         onOpen={!busy && row.item.type === "Composition" ? () => { void execute("comp.open", { comp: row.item.id }); } : undefined} />)}</ul>

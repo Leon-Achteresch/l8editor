@@ -1,6 +1,4 @@
 import { Clock3, Search, SlidersHorizontal, Sparkles, Star, WandSparkles } from "lucide-react";
-import { useId, useRef } from "react";
-import type { KeyboardEvent } from "react";
 import { m } from "motion/react";
 import { Illustration } from "@/components/illustration/Illustration";
 import { Input } from "@/components/ui/input";
@@ -14,38 +12,18 @@ import { LibraryDetail } from "./LibraryDetail";
 import { useEffectLibrary } from "./hooks/use-effect-library";
 import { useLibraryFocus } from "./hooks/use-library-focus";
 import { useLibraryApply } from "./hooks/use-library-apply";
-import { isLibraryNavigationKey, nextLibraryIndex } from "./lib/library-navigation";
+import { useSearchResultNavigation } from "../hooks/use-search-result-navigation";
 import type { EffectsPanelProps } from "../inspector/types/properties";
 import "./effect-library.css";
 
 export function EffectsPanel({ context, tree = null, onShowProperties }: EffectsPanelProps) {
   const { reveal } = useMotionFeedback();
   const library = useEffectLibrary();
-  const searchInput = useRef<HTMLInputElement>(null);
-  const results = useRef<HTMLUListElement>(null);
-  const resultsId = useId();
+  const { searchInput, results, resultsId, navigate } = useSearchResultNavigation(
+    library.visible, ".effect-library-entry", entry => library.setSelected(entry.key),
+  );
   useLibraryFocus({ input: searchInput, onFocus: (kind) => { library.changeKind(kind); library.resetFilters(); } });
   const { apply, pending, message, error } = useLibraryApply({ context, tree, onApplied: library.remember });
-  function navigate(event: KeyboardEvent<HTMLInputElement | HTMLUListElement>) {
-    if (event.defaultPrevented || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    const fromSearch = event.currentTarget === searchInput.current;
-    if (!fromSearch && event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      searchInput.current?.focus();
-      return;
-    }
-    if (fromSearch && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const list = results.current;
-    if (!list || !library.visible.length || !isLibraryNavigationKey(event.key)) return;
-    const currentRow = fromSearch ? null : document.activeElement?.closest("li");
-    const current = currentRow ? Array.prototype.indexOf.call(list.children, currentRow) : -1;
-    const index = nextLibraryIndex(current, library.visible.length, event.key);
-    event.preventDefault();
-    event.stopPropagation();
-    library.setSelected(library.visible[index].key);
-    list.children[index]?.querySelector<HTMLElement>(".effect-library-entry")?.focus();
-  }
   const quickMotion = library.kind === "preset" && !library.search.trim() && !library.category && library.collection === "all";
   return <m.section {...reveal} className="effects-panel effect-library" aria-label="Effektbibliothek">
     <div className="effect-library-kinds" data-studio-control="segmented" role="group" aria-label="Bibliotheksbereich">

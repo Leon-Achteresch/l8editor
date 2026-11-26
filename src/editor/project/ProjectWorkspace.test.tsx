@@ -181,3 +181,32 @@ it("updates the path after moving an item and keeps unreachable search results s
   expect(screen.getByRole("button", { name: /Logo.*Ordner unbekannt/, pressed: true })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Im Projekt zeigen" })).toBeNull();
 });
+
+it("browses media with arrows without toggling folders or opening compositions and returns to the search", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);
+  const search = screen.getByRole("searchbox");
+  await user.click(search);
+  await user.keyboard("{ArrowDown}");
+  const folder = screen.getByRole("button", { name: "Precomps", expanded: false, pressed: true });
+  expect(document.activeElement).toBe(folder);
+  await user.keyboard("{End}{ArrowDown}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: /Intro/, pressed: true }));
+  await user.keyboard("{Home}");
+  expect(document.activeElement).toBe(folder);
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(search);
+  await user.type(search, "third");
+  for (const modifier of ["shiftKey", "metaKey", "ctrlKey", "altKey", "isComposing"]) {
+    expect(fireEvent.keyDown(search, { key: "ArrowDown", [modifier]: true })).toBe(true);
+  }
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: /Lower Third/, pressed: true }));
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(search);
+  expect(search).toHaveProperty("value", "third");
+  await user.type(search, "xyz");
+  expect(fireEvent.keyDown(search, { key: "ArrowDown" })).toBe(true);
+  expect(execute).not.toHaveBeenCalled();
+});
