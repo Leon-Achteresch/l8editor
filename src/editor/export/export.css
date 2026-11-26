@@ -185,6 +185,7 @@
   height: 6px;
   accent-color: var(--primary);
 }
+.export-progress-heading strong { min-width: 0; overflow-wrap: anywhere; }
 .export-progress p {
   margin-top: 6px;
   font-size: 11px;

@@ -41,6 +41,9 @@ export const renderQueueSchema = z.object({
   rendering: z.boolean(),
   progress: z
     .object({
+      current: z.number().int().nonnegative().nullable().optional(),
+      items_done: z.number().int().nonnegative().optional(),
+      items_total: z.number().int().nonnegative().optional(),
       done: z.number(),
       total: z.number(),
       elapsed: z.number(),
