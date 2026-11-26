@@ -163,6 +163,17 @@ async function record(name, check) {
   results.push(name);
   await invoke("benchmark_progress", { result: { check: name, passed: true } });
 }
+function timelineCutActive() {
+  return document.querySelector(".layer-timeline")?.dataset.cutMode === "true";
+}
+async function selectCanvasTool(title) {
+  click(button("Werkzeuge"));
+  const choice = () => Array.from(document.querySelectorAll('.canvas-tool-menu [role="menuitemradio"]'))
+    .find(item => item.getAttribute("aria-label") === title);
+  await until(choice);
+  click(choice());
+  await until(() => !document.querySelector(".canvas-tool-menu"));
+}
 async function checkTimelineToolKeys() {
     document.activeElement?.blur();
     const press = (key) => {
@@ -171,18 +182,18 @@ async function checkTimelineToolKeys() {
       target.dispatchEvent(new KeyboardEvent("keyup", { key, code: key === "Escape" ? key : `Key${key.toUpperCase()}`, bubbles: true }));
     };
     press("c");
-    await until(() => button("Schneiden").getAttribute("aria-pressed") === "true");
+    await until(() => timelineCutActive());
     press("v");
-    await until(() => button("Auswahl").getAttribute("aria-pressed") === "true");
+    await until(() => !timelineCutActive());
     press("c");
-    await until(() => button("Schneiden").getAttribute("aria-pressed") === "true");
+    await until(() => timelineCutActive());
     press("Escape");
-    await until(() => button("Auswahl").getAttribute("aria-pressed") === "true");
-    const name = document.querySelector('input[aria-label="Kompositionsname"]');
+    await until(() => !timelineCutActive());
+    const name = document.querySelector('input[aria-label="Ebenen suchen"]');
     name.focus();
     press("c");
     await nextUiCheck();
-    assert(button("Auswahl").getAttribute("aria-pressed") === "true", "Typing changed the timeline tool");
+    assert(!timelineCutActive(), "Typing changed the timeline tool");
     name.blur();
 }
 try {
@@ -1230,10 +1241,36 @@ try {
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "timeline") {
+    await record("timeline tabs load on demand and retain unapplied clip and output drafts", async () => {
+      const workspace = document.querySelector(".timeline-workspace");
+      assert(!workspace.querySelector(".timeline-tracks, .render-queue-panel"), "Unvisited timeline panels mounted");
+      const layer = workspace.querySelector(".layer-name");
+      const before = (await engineCall("l8.snapshot")).comp.layers[0];
+      click(layer); await ready();
+      click(button("Spuren"));
+      const field = label => workspace.querySelector(`input[aria-label="${label}"]`);
+      await until(() => field("Clip-Anfang"));
+      input(field("Clip-Anfang"), "1");
+      click(button("Timeline vergrößern"));
+      click(button("Renderliste"));
+      await until(() => field("Render-Ausgabepfad"));
+      input(field("Render-Ausgabepfad"), "/tmp/Entwurf.mp4");
+      click(button("Spuren"));
+      await until(() => field("Clip-Anfang")?.value === "1" && !field("Clip-Anfang").closest("[hidden]"));
+      assert(workspace.querySelector(".timeline [aria-label='Timeline-Zoom']").value === "2", "Track zoom was lost");
+      const after = await engineCall("l8.snapshot");
+      assert(after.comp.layers[0].in === before.in && after.project.selectedLayers.includes(before.id), "Switching tabs changed the native clip or selection");
+      input(field("Clip-Anfang"), String(before.in));
+      click(button("Renderliste"));
+      await until(() => field("Render-Ausgabepfad")?.value === "/tmp/Entwurf.mp4");
+      input(field("Render-Ausgabepfad"), "");
+      click(button("Ebenen"));
+      await until(() => !layer.closest("[hidden]"));
+    });
     await record("repeated timeline cuts preserve time and track membership and undo separately", async () => {
       const initial = await engineCall("l8.snapshot");
       const title = initial.comp.layers[0];
-      click(button("Schneiden"));
+      await selectCanvasTool("Schneiden");
       await until(() => document.querySelector(`button[aria-label="${title.name} schneiden"]`));
       const cutAt = async (layer, time) => {
         const index = (await engineCall("l8.snapshot")).comp.layers.findIndex((item) => item.id === layer.id);
@@ -1252,7 +1289,7 @@ try {
       const right = snapshot.comp.layers.find((layer) => layer.id !== title.id);
       assert(snapshot.comp.layers.find((layer) => layer.id === title.id).out === 2 && right.in === 2 && right.out === 5, "Wrong first cut boundaries");
       assert(snapshot.project.time === initial.project.time, "Cut moved the playhead");
-      assert(button("Schneiden").getAttribute("aria-pressed") === "true", "Cut mode ended after one cut");
+      assert(timelineCutActive(), "Cut mode ended after one cut");
       await cutAt(right, 3);
       snapshot = await engineCall("l8.snapshot");
       assert(snapshot.comp.layers.length === 3 && snapshot.project.time === initial.project.time, "Second cut failed or changed time");
@@ -1273,7 +1310,7 @@ try {
       const redone = await engineCall("l8.snapshot");
       assert(JSON.stringify(redone.comp.layers) === JSON.stringify(cutLayers) && redone.project.time === initial.project.time, "Cut Redo changed its boundaries or time");
       click(button("Rückgängig")); await ready(); click(button("Rückgängig")); await ready();
-      click(button("Auswahl"));
+      await selectCanvasTool("Auswählen");
     });
     await record("keyboard trim moves each edge by one frame and undo restores it", async () => {
       const initial = (await engineCall("l8.snapshot")).comp.layers[0];
@@ -1367,7 +1404,7 @@ try {
     await record("timeline tool keys are centrally routed and isolated from text input", checkTimelineToolKeys);
     await restorePreview();
     if (new URLSearchParams(location.search).has("hold")) {
-      click(button("Schneiden"));
+      await selectCanvasTool("Schneiden");
       await invoke("benchmark_progress", { result: { keyboardScreenshot: true } });
       await new Promise(() => {});
     }
