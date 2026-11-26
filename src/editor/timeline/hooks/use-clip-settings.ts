@@ -1,5 +1,6 @@
 import { errorMessage } from "@/lib/error-message";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { timelineTrackLabels } from "../lib/timeline-tracks";
 import type { TimelineClipSettingsProps } from "../types/timeline-track";
 
 const FRAME_DURATION_TOLERANCE = 1e-6;
@@ -23,8 +24,12 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
     setPreviousSource(source);
     setTrack(assigned); setStart(clip.in); setEnd(clip.out); setError(null);
   }
-  const compatibleTracks = tracks.filter((item) => (item.kind === "audio") === Boolean(clip.audioOnly));
-  const valid = compatibleTracks.some((item) => item.id === track) && Number.isFinite(start) && Number.isFinite(end)
+  const compatibleTracks = useMemo(() => {
+    const labels = timelineTrackLabels(tracks);
+    return tracks.flatMap((item, index) => (item.kind === "audio") === Boolean(clip.audioOnly)
+      ? [{ value: item.id, label: `${labels[index]} · ${item.name}` }] : []);
+  }, [tracks, clip.audioOnly]);
+  const valid = compatibleTracks.some((item) => item.value === track) && Number.isFinite(start) && Number.isFinite(end)
     && frameRate > 0 && start >= 0 && end <= duration && end - start >= 1 / frameRate - FRAME_DURATION_TOLERANCE;
   const disabled = busy || pending || Boolean(clip.switches?.locked);
   const dirty = track !== assigned || start !== clip.in || end !== clip.out;

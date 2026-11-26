@@ -8,7 +8,6 @@ import { TimelineZoom } from "./TimelineZoom";
 import { timelineTimecode } from "./lib/timeline-timecode";
 import { TimelineTrack } from "./TimelineTrack";
 import { TimelineClipSettings } from "./TimelineClipSettings";
-import { timelineTrackLabel } from "./lib/timeline-tracks";
 import { useTimelineTracks } from "./hooks/use-timeline-tracks";
 import { useState } from "react";
 import type { TimelineProps } from "./types/timeline";
@@ -24,7 +23,7 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
   const position = Math.min(maxTime, draft ?? time);
   const duration = Math.max(comp?.duration ?? 1, 0.001);
   const frameRate = comp?.frameRate || 30;
-  const { tracks, addTrack, dropClip, updateClip } = useTimelineTracks({ comp, execute });
+  const { tracks, labels, clips, addTrack, dropClip, updateClip } = useTimelineTracks({ comp, execute });
   const selected = comp?.layers.find((clip) => selectedLayers.includes(clip.id));
   return <m.section {...reveal} className="timeline" data-cut-mode={cutMode} aria-label="Timeline">
     <div className="timeline-scroll"><div className="timeline-content" style={{ width: `${zoom * 100}%` }}>
@@ -33,7 +32,7 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
     </label>
 
     <div className="timeline-ruler" aria-hidden="true">{Array.from({ length: 9 }, (_, tick) => <span key={tick}>{timelineTimecode(duration * tick / 8, frameRate)}</span>)}</div>
-    <div className="timeline-tracks">{tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={timelineTrackLabel(tracks, index)} clips={comp?.layers.filter((clip) => track.layers.includes(clip.id)) ?? []} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} />)}</div>
+    <div className="timeline-tracks">{tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={labels[index]} clips={clips[index]} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} />)}</div>
     <div className="timeline-cursor-area" aria-hidden="true"><b className="timeline-cursor" style={{ left: `${100 * position / duration}%` }} /></div>
     {!comp?.layers.length && <p className="timeline-empty">Deine Ebenen erscheinen hier.</p>}
     </div></div>
