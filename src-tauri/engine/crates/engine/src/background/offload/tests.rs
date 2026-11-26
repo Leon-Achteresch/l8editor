@@ -206,6 +206,45 @@ fn render_runs_through_the_offload() {
     assert!(s.render_job.is_none() || s.render_job.as_ref().unwrap().remote.is_none());
 }
 
+#[test]
+fn completion_notification_keeps_item_outcomes_across_polls() {
+    let mut s = Session {
+        exporter: Some(Arc::new(crate::rq_tests::MockExporter { log: Default::default() })),
+        offload: Some(Arc::new(Hanging::default())),
+        ..Default::default()
+    };
+    s.execute("comp.new", serde_json::json!({"name": "Test"})).unwrap();
+    s.execute("renderQueue.setNotify", serde_json::json!({"notify": true})).unwrap();
+    let runs = [
+        (vec![RenderStatus::Failed("first".into()), RenderStatus::Done, RenderStatus::Failed("last".into())], "2 failed item(s), first: first", true),
+        (vec![RenderStatus::Failed("disk full".into()), RenderStatus::UserStopped], "1 failed item(s): disk full", true),
+        (vec![RenderStatus::UserStopped], "Render stopped", false),
+        (vec![RenderStatus::Done], "Rendered 1 item(s)", false),
+    ];
+    for (run, (statuses, expected, error)) in runs.into_iter().enumerate() {
+        for index in 0..statuses.len() {
+            s.execute("renderQueue.add", serde_json::json!({"output": format!("/test-{run}-{index}.mp4")})).unwrap();
+        }
+        let ids = s.start_render(false).unwrap();
+        assert_eq!(ids.len(), statuses.len());
+        let inbox = s.render_job.as_ref().unwrap().remote.as_ref().unwrap().inbox.clone();
+        for (id, status) in ids.into_iter().zip(statuses) {
+            inbox.push(WorkerReply::Item { update: ItemUpdate::Finished { id, status, seconds: 1.0, output: None } });
+            s.poll_render();
+        }
+        s.drain_events();
+        inbox.push(WorkerReply::Done);
+        s.poll_render();
+        let events = s.drain_events();
+        assert!(events.iter().any(|e| matches!(e, Event::Toast { message, error: flag } if message.contains(expected) && *flag == error)), "{events:?}");
+        assert!(
+            events.iter().any(|e| matches!(e, Event::Frontend { command, params } if command == "renderQueue.notify"
+            && params["message"].as_str().is_some_and(|message| message.contains(expected)) && params["error"] == error)),
+            "{events:?}"
+        );
+    }
+}
+
 /// Runs jobs in a session sharing `footage` (the synthetic clip of the tracking tests).
 struct InlineWith(Arc<dyn l8engine_render::FootageSource>);
 impl Offload for InlineWith {
