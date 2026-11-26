@@ -15,3 +15,18 @@ it("matches Alt letter shortcuts by physical key when macOS changes the characte
   expect(matchesKeyboardEvent(new KeyboardEvent("keydown", { key: "∏", code: "KeyP", altKey: true, shiftKey: true }), hotkey)).toBe(true);
   expect(matchesKeyboardEvent(new KeyboardEvent("keydown", { key: "P", code: "KeyQ", altKey: true, shiftKey: true }), hotkey)).toBe(false);
 });
+
+it.each([
+  ["6", "-", "Digit6", "Minus"],
+  ["Minus", ")", "Minus", "Digit6"],
+  ["A", "q", "KeyA", "KeyQ"],
+  ["OpenBracket", "ü", "BracketLeft", "Quote"],
+  ["]", "+", "BracketRight", "Equal"],
+  ["Backtick", "Dead", "Backquote", "Quote"],
+  ["Num+", "+", "NumpadAdd", "Equal"],
+])("matches the engine's physical %s position independently of the typed character", (position, key, code, otherCode) => {
+  const shortcut = toReactHotkey(`Physical+Ctrl+${position}`);
+  expect(matchesKeyboardEvent(new KeyboardEvent("keydown", { key, code, ctrlKey: true }), shortcut)).toBe(true);
+  expect(matchesKeyboardEvent(new KeyboardEvent("keydown", { key, code: otherCode, ctrlKey: true }), shortcut)).toBe(false);
+  expect(matchesKeyboardEvent(new KeyboardEvent("keydown", { key, code }), shortcut)).toBe(false);
+});

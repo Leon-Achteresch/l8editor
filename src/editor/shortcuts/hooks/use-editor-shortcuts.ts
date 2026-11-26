@@ -9,11 +9,20 @@ import { acceptsShortcutInInput, editorOwnsKeyboard, toReactHotkey } from "../li
 import type { EditorShortcutsOptions } from "../types/shortcuts";
 import { isTauri } from "@tauri-apps/api/core";
 import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
+import { matchesPaletteShortcut } from "@/components/motion/lib/palette-shortcut";
 import { useMemo } from "react";
 import type { EngineCommand } from "../../types/editor";
 import { useEditorVisible } from "../../hooks/use-editor-visible";
 
 const PROPERTY_KEYS = { A: "anchor", P: "position", S: "scale", R: "rotation", T: "opacity", U: "animated", E: "effects" };
+
+function availableWhileBusy(command: string) {
+  return command === "playback.toggle" || command.startsWith("time.");
+}
+
+function requiresKeyRelease(command: string) {
+  return !/^(time\.|layer.move)/.test(command);
+}
 
 export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute, onPlayback, onRequest, onReveal }: EditorShortcutsOptions) {
   const commandIndex = useMemo(() => {
@@ -23,9 +32,16 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
   }, [commands]);
   const visible = useEditorVisible();
   const enabled = Boolean(snapshot) && !busy;
-  const dispatch = (binding: (typeof bindings)[number], key: string, fromPalette = false) => {
-    if (!visible || !snapshot || (busy && binding.command !== "playback.toggle" && !binding.command.startsWith("time."))) return;
-    if (!fromPalette && (!editorOwnsKeyboard(binding.command) || !shortcutScopeActive(binding.scope))) return;
+  const dispatch = (binding: (typeof bindings)[number], key: string, source?: "palette" | KeyboardEvent) => {
+    if (!visible || !snapshot || (busy && !availableWhileBusy(binding.command))) return;
+    if (source !== "palette" && (!editorOwnsKeyboard(binding.command) || !shortcutScopeActive(binding.scope))) return;
+    if (source && source !== "palette") {
+      const focusNavigation = source.key === "Tab" && !source.altKey && !source.metaKey && !source.ctrlKey;
+      if (source.defaultPrevented || focusNavigation || matchesPaletteShortcut(source, "shift+p")) return;
+      source.preventDefault();
+      source.stopPropagation();
+      if (source.repeat && requiresKeyRelease(binding.command)) return;
+    }
     if (unsupportedFrontendCommand(binding.command)) { toast.info("Dieser Befehl ist noch nicht verfügbar."); return; }
     if (binding.command === "playback.toggle") {
       onPlayback(key.includes("Num") ? (key.includes("Shift") ? "shiftNumpad0" : key.includes("Alt") ? "altNumpad0" : "numpad0") : key.includes("Shift") ? "shiftSpacebar" : "spacebar");
@@ -57,7 +73,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
       for (const key of bindingKeys) {
         if (/^(Shift\+)?Tab$/i.test(key) || /^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key)) continue;
         const hotkey = toReactHotkey(key);
-        const identity = JSON.stringify(hotkey);
+        const identity = (key.startsWith("Physical+") ? "physical:" : "") + JSON.stringify(hotkey);
         const existing = groups.get(identity);
         if (existing) existing.bindings.push(binding);
         else groups.set(identity, { key, hotkey, bindings: [binding] });
@@ -77,21 +93,30 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
   ];
   const identity = (hotkey: ReturnType<typeof toReactHotkey>) => JSON.stringify(hotkey);
   const fallbackByHotkey = new Map(fallbacks.map((item) => [identity(item.hotkey), item] as const).reverse());
-  const chordHotkeys = new Set(chords.map((chord) => identity(chord.hotkey)));
+  const chordHotkeys = new Set(chords.filter(chord => !chord.key.startsWith("Physical+")).map(chord => identity(chord.hotkey)));
   const hotkeys: UseHotkeyDefinition[] = [
     ...chords.map((chord) => {
       const binding = bindingFor(chord);
+      const ignoreInputs = !chord.bindings.some(item => acceptsShortcutInInput(item.command));
+      if (chord.key.startsWith("Physical+")) {
+        // The body receives bubbling events before document-level logical shortcuts.
+        // Consume the key only if its physical binding owns the focused panel.
+        return { hotkey: chord.hotkey, callback: (event: KeyboardEvent) => {
+          const active = bindingFor(chord);
+          if (active) dispatch(active, chord.key, event);
+        }, options: { target: globalThis.document?.body, enabled: Boolean(snapshot), ignoreInputs,
+          preventDefault: false, stopPropagation: false, requireReset: false } };
+      }
       const fallback = fallbackByHotkey.get(identity(chord.hotkey));
       return { hotkey: chord.hotkey, callback: () => {
         const active = bindingFor(chord);
         if (active && !(unsupportedFrontendCommand(active.command) && fallback?.options.enabled)) dispatch(active, chord.key);
         else if (fallback?.options.enabled) fallback.callback();
       }, options: { enabled: enabled || binding?.command === "playback.toggle" || Boolean(snapshot && binding?.command.startsWith("time.")) || fallback?.options.enabled,
-        ignoreInputs: !chord.bindings.some((item) => acceptsShortcutInInput(item.command)),
-        requireReset: !/^(time\.|layer.move)/.test(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };
+        ignoreInputs, requireReset: requiresKeyRelease(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };
     }),
     ...fallbacks.filter((fallback) => !chordHotkeys.has(identity(fallback.hotkey))),
   ];
   useHotkeys(hotkeys.map((hotkey) => ({ ...hotkey, options: { ...hotkey.options, enabled: visible && (hotkey.options?.enabled ?? true) } })), { preventDefault: true, ignoreInputs: true });
-  return (binding: (typeof bindings)[number]) => dispatch(binding, binding.keys[0] ?? "", true);
+  return (binding: (typeof bindings)[number]) => dispatch(binding, binding.keys[0] ?? "", "palette");
 }

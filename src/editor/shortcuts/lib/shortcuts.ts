@@ -1,6 +1,12 @@
 import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
 import { parseHotkey } from "@tanstack/react-hotkeys";
 import { z } from "zod";
+import { physicalKeyCode } from "./physical-key-code";
+
+const NUMPAD_CODES = new Map<string, string>([
+  ["Num*", "NumpadMultiply"], ["Num+", "NumpadAdd"], ["Num-", "NumpadSubtract"],
+  ["Num/", "NumpadDivide"], ["Num.", "NumpadDecimal"], ["NumEnter", "NumpadEnter"],
+]);
 
 export const shortcutTableSchema = z.object({
   preset: z.string(),
@@ -10,14 +16,15 @@ export const shortcutTableSchema = z.object({
 export function toReactHotkey(shortcut: string) {
   const physical = shortcut.startsWith("Physical+");
   const source = shortcut.replace(/^Physical\+/, "").replace(/\bCmd\+/g, "Mod+").replace(/\bCtrl\+/g, "Control+");
-  const parts = source.replace(/Num\+$/, "[NumpadAdd]").split("+");
-  let key = parts.at(-1) ?? "";
-  const numKeys: Record<string, string> = { "Num*": "NumpadMultiply", "Num+": "NumpadAdd", "Num-": "NumpadSubtract", "Num/": "NumpadDivide", "Num.": "NumpadDecimal", "NumEnter": "NumpadEnter" };
-  key = numKeys[key] ?? key.replace(/^Num(\d)$/, "Numpad$1");
+  const parts = source.split(/\+(?!$)/);
+  const last = parts.length - 1;
+  const key = parts[last];
+  const position = NUMPAD_CODES.get(key) ?? key.replace(/^Num(\d)$/, "Numpad$1");
   // Option changes event.key on macOS (for example N becomes ~).
-  if (!physical && parts.includes("Alt") && /^[A-Za-z]$/.test(key)) key = `Key${key.toUpperCase()}`;
-  parts[parts.length - 1] = key;
-  if (physical || key.startsWith("Numpad") || /^Key[A-Z]$/.test(key)) parts[parts.length - 1] = `[${key}]`;
+  const optionLetter = parts.includes("Alt") && /^[A-Z]$/i.test(key);
+  if (physical || optionLetter || position.startsWith("Numpad") || /^Key[A-Z]$/.test(key)) {
+    parts[last] = `[${physicalKeyCode(position)}]`;
+  }
   return parseHotkey(parts.join("+"));
 }
 
