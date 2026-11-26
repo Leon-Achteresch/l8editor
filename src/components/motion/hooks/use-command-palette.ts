@@ -123,6 +123,7 @@ export function useCommandPalette({
   // "which row" — the highlight, the ids, Enter, the scroll — reads this one
   // array, so they cannot drift apart.
   const rows = useMemo(() => grouped.flatMap(group => group.items), [grouped]);
+  const canSearchAll = Boolean(category) && rows.length === 0 && matches.length > 0;
 
   const { activeIndex: active, moveTo, moveActive } = useRowCursor(rows, `${category}\u0000${query}`);
 
@@ -147,20 +148,19 @@ export function useCommandPalette({
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.target instanceof HTMLElement && e.target.closest("[data-command-categories]")) return;
-    if (e.nativeEvent.isComposing) return;
+    if (e.defaultPrevented || e.nativeEvent.isComposing) return;
     const fromInput = e.target === inputRef.current;
-    if (e.key === "ArrowDown") {
+    const fromOption = e.target instanceof HTMLElement && Boolean(e.target.closest('[role="option"]'));
+    if (!fromInput && !fromOption) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      moveActive(1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      moveActive(-1);
-    } else if (e.key === "Enter") {
+      if (fromOption) inputRef.current?.focus();
+      moveActive(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Enter" && fromInput) {
       e.preventDefault();
       const it = rows[active];
       if (it) selectItem(it);
-    } else if (e.key === "Tab" && fromInput && categories?.length) {
+    } else if (e.key === "Tab" && fromInput && categories?.length && !canSearchAll) {
       e.preventDefault();
       cycleCategory(e.shiftKey ? -1 : 1);
     } else if (e.key === "Backspace" && fromInput && !query && category) {
@@ -184,6 +184,7 @@ export function useCommandPalette({
     category,
     setCategory,
     counts,
+    canSearchAll,
     total: matches.length,
     panelRef,
     uid,

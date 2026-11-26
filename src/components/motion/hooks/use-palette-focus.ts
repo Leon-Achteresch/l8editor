@@ -6,7 +6,7 @@ export function usePaletteFocus(open: boolean, panelRef: RefObject<HTMLDivElemen
     if (!open) return;
     const previous = document.activeElement;
     const keepFocus = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
+      if (event.key !== "Tab" || event.defaultPrevented) return;
       const elements = Array.from(
         panelRef.current?.querySelectorAll<HTMLElement>(
           'input,button:not([disabled]):not([tabindex="-1"]),[tabindex="0"]',

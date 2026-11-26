@@ -31,5 +31,5 @@ export interface CommandPaletteScopesProps {
 
 export interface CommandPaletteFooterProps {
   count: number;
-  scoped: boolean;
+  tabHint?: string;
 }

@@ -52,6 +52,7 @@ export function CommandPalette({
     category,
     setCategory,
     counts,
+    canSearchAll,
     total,
     panelRef,
     uid,
@@ -166,7 +167,7 @@ export function CommandPalette({
                   {rows.length === 0 ? (
                     <div className="command-palette-empty" aria-live="polite">
                       <p>{emptyMessage}</p>
-                      {category && counts.size > 0 && (
+                      {canSearchAll && (
                         <Button variant="secondary" size="sm" onClick={() => {
                           setCategory("");
                           inputRef.current?.focus();
@@ -198,7 +199,7 @@ export function CommandPalette({
                     ))
                   )}
                 </div>
-                <CommandPaletteFooter count={rows.length} scoped={Boolean(categories?.length)} />
+                <CommandPaletteFooter count={rows.length} tabHint={canSearchAll ? "Zur Aktion" : categories?.length ? "Bereich" : undefined} />
               </motion.div>
             </div>
           )}
