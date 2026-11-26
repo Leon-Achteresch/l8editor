@@ -16,7 +16,7 @@ function setup(overrides: Partial<ExpressionSearchProps> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   clients.push(client);
   const props: ExpressionSearchProps = { open: true, onOpenChange: vi.fn(), projectGeneration: 1, projectPath: "/first.ecproj", revision: 10, busy: false, execute: vi.fn().mockResolvedValue(true), onReveal: vi.fn(), ...overrides };
-  const view = render(<QueryClientProvider client={client}><ExpressionSearchPalette key={props.projectGeneration} {...props} /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}><ExpressionSearchPalette key={`${props.projectGeneration}:${props.projectPath}`} {...props} /></QueryClientProvider>);
   const input = () => screen.getByPlaceholderText("Expressiontext suchen …");
   const search = (query: string) => fireEvent.change(input(), { target: { value: query } });
   const update = (changes: Partial<ExpressionSearchProps>) => { Object.assign(props, changes); view.rerender(<QueryClientProvider client={client}><ExpressionSearchPalette key={`${props.projectGeneration}:${props.projectPath}`} {...props} /></QueryClientProvider>); };
@@ -52,6 +52,31 @@ it("ignores older query responses and clears results immediately for empty input
   view.search(" ");
   expect(screen.queryByRole("option")).toBeNull();
   expect(engineCall).not.toHaveBeenCalledWith("expr.search", { query: "" });
+});
+
+it("searches once per typing pause and drops pending input when the palette closes", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(engineCall).mockImplementation(async (_command, params) => response(String(params?.query)));
+    const view = setup();
+    for (const query of ["n", "ne", "needle"]) {
+      view.search(query);
+      await act(() => vi.advanceTimersByTimeAsync(30));
+    }
+    expect(engineCall).not.toHaveBeenCalled();
+    expect(screen.getByText("Expressiontexte werden durchsucht …")).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(engineCall).toHaveBeenCalledExactlyOnceWith("expr.search", { query: "needle" });
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(screen.getByRole("option")).toBeTruthy();
+    view.search("new");
+    expect(screen.queryByRole("option")).toBeNull();
+    view.update({ open: false });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(engineCall).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("discards pending data and navigation after a same-path project replacement", async () => {
