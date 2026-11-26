@@ -4,6 +4,7 @@ import type { SubtitleAnimation } from "../types/subtitle-import";
 import { engineCall } from "../../../lib/engine";
 
 export const SRT_MAX_BYTES = 256_000;
+const utf8Encoder = new TextEncoder();
 const FRAME_TIME_TOLERANCE_SECONDS = 0.000001;
 const seconds = z.number().finite().nonnegative();
 export const srtPreviewSchema = z.object({
@@ -21,7 +22,7 @@ export const srtPreviewSchema = z.object({
   for (const cue of plan.cues) {
     if (cue.number <= number || cue.start < end || cue.end <= cue.start || cue.end > plan.duration
       || cue.sourceStart < sourceEnd || cue.sourceEnd <= cue.sourceStart || cue.sourceEnd > plan.duration || !cue.text.trim()
-      || new TextEncoder().encode(cue.text).length > 4000) {
+      || utf8Encoder.encode(cue.text).length > 4000) {
       context.addIssue({ code: "custom", message: "Unvollständige oder widersprüchliche SRT-Vorschau." });
     }
     if (plan.animation) {
@@ -36,7 +37,7 @@ export const srtPreviewSchema = z.object({
 });
 
 export async function inspectSrt(comp: number, text: string, animation: SubtitleAnimation = "none") {
-  if (!text.trim() || new TextEncoder().encode(text).length > SRT_MAX_BYTES) throw new Error("SRT-Text fehlt oder überschreitet 256 kB.");
+  if (!text.trim() || utf8Encoder.encode(text).length > SRT_MAX_BYTES) throw new Error("SRT-Text fehlt oder überschreitet 256 kB.");
   subtitleAnimationSchema.parse(animation);
   const plan = srtPreviewSchema.parse(await engineCall("text.srtPreview", { comp, text, ...(animation === "none" ? {} : { animation }) }));
   if ((plan.animation ?? "none") !== animation) throw new Error("Die Vorschau gehört zu einer anderen Animation.");
@@ -46,8 +47,30 @@ export async function inspectSrt(comp: number, text: string, animation: Subtitle
 
 export async function readSrtFile(file: File): Promise<string> {
   if (!file.name.toLowerCase().endsWith(".srt") || file.size === 0 || file.size > SRT_MAX_BYTES) throw new Error("Eine nicht leere SRT-Datei bis 256 kB wählen.");
-  try { return new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()); }
-  catch { throw new Error("SRT-Datei konnte nicht als UTF-8 gelesen werden."); }
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    throw new Error("SRT-Datei konnte nicht geöffnet werden. Datei erneut wählen.");
+  }
+
+  const encoding = subtitleEncoding(bytes);
+  let text: string;
+  try {
+    text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("Ungültige Textkodierung. Datei als UTF-8 oder UTF-16 mit BOM speichern.");
+  }
+  if (encoding !== "utf-8" && utf8Encoder.encode(text).length > SRT_MAX_BYTES) {
+    throw new Error("Der Untertiteltext überschreitet nach der Konvertierung 256 kB.");
+  }
+  return text;
+}
+
+function subtitleEncoding(bytes: Uint8Array) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return "utf-16le";
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return "utf-16be";
+  return "utf-8";
 }
 
 export function subtitleTime(seconds: number) { return `${seconds.toFixed(3)} s`; }

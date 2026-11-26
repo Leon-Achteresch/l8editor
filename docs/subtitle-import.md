@@ -1,7 +1,8 @@
 # N06 · SRT-Import mit gewählter Cue-Animation
 
 Im bestehenden Inspector unter **Komposition → Untertitel importieren** eine lokale
-UTF-8-`.srt`-Datei wählen oder SRT-Text einfügen. Die sichtbare aktive Komposition ist
+`.srt`-Datei wählen oder SRT-Text einfügen. Dateien dürfen UTF-8 oder UTF-16
+mit BOM (Little Endian oder Big Endian) verwenden. Die sichtbare aktive Komposition ist
 das einzige Ziel. Eine **Animation** bewusst wählen: **Ohne Animation**,
 **Zeichen einblenden** (`fadeUpCharacters`) oder **Schreibmaschine** (`typewriter`).
 **Vorschau prüfen** liest und validiert die vollständige Eingabe,
@@ -21,7 +22,7 @@ Datei-/Abfrage-/Importantworten werden nicht auf den neuen Kontext übertragen.
 - Genau schlichter SRT: positive streng aufsteigende Nummer, dann
   `HH:MM:SS,mmm --> HH:MM:SS,mmm`, dann mindestens eine Textzeile. Leerzeilen trennen
   Einträge. BOM und CRLF/CR werden akzeptiert; Textzeilen werden mit LF gespeichert.
-- Bis 256000 UTF-8-Byte, 200 Einträge und 4000 Byte Text je Eintrag. Keine WebVTT-
+- Bis 256000 Byte je Datei und nach Konvertierung in UTF-8, 200 Einträge und 4000 Byte Text je Eintrag. Keine WebVTT-
   Kennungen, Zeitzeilenoptionen, Zeitversätze oder Untertitel-Stilkonvertierung.
   Tags und Text wie `$1.layer` bleiben wörtlicher Text, keine HTML-/Batchauswertung.
 - Zeiten sind Sekunden ab **Kompositionsbeginn 0**, unabhängig von Abspielposition

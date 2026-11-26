@@ -56,3 +56,21 @@ it.each([
   { ...animated, cues: [{ ...animated.cues[0], end: 0.04, animationEnd: 0.02 }] },
   { ...fixture, cues: animated.cues },
 ])("rejects incompatible, missing, out-of-cue and incorrect frame windows %j", response => expect(srtPreviewSchema.safeParse(response).success).toBe(false));
+
+it.each(["little endian", "big endian"])("decodes UTF-16 %s SRT including CRLF and surrogate pairs", async order => {
+  const text = "1\r\n00:00:00,000 --> 00:00:01,000\r\nGrüße 🌿";
+  const marked = "\uFEFF" + text;
+  const buffer = new ArrayBuffer(marked.length * 2);
+  const view = new DataView(buffer);
+  for (let i = 0; i < marked.length; i++) view.setUint16(i * 2, marked.charCodeAt(i), order === "little endian");
+  expect(await readSrtFile(new File([buffer], "clip.srt"))).toBe(text);
+});
+
+it("rejects truncated UTF-16, invalid surrogate pairs and text above the converted byte limit", async () => {
+  for (const bytes of [[0xfe, 0xff, 0x01], [0xff, 0xfe, 0x00, 0xd8]]) {
+    await expect(readSrtFile(new File([new Uint8Array(bytes)], "broken.srt"))).rejects.toThrow("Textkodierung");
+  }
+  const expanded = new Uint8Array(200_002).fill(0x4e);
+  expanded.set([0xfe, 0xff]);
+  await expect(readSrtFile(new File([expanded], "large.srt"))).rejects.toThrow("Konvertierung");
+});
