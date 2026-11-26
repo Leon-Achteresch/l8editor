@@ -1,7 +1,7 @@
 import { FontBatchProvider } from "./inspector/font-family/batch/FontBatchProvider";
 import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { LottieExportNotice } from "./export/LottieExportNotice";
-import { ExportDialog } from "./export/ExportDialog";
+import { ProjectExportDialog } from "./export/ProjectExportDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 import { useEditorVisible } from "./hooks/use-editor-visible";
 
@@ -116,8 +116,8 @@ export function Editor() {
       />
       <ExpressionSearchPalette key={`expressions:${projectGeneration}:${snapshot?.project.path ?? ""}`} open={expressionSearchOpen} onOpenChange={setExpressionSearchOpen}
         projectGeneration={projectGeneration} projectPath={snapshot?.project.path ?? null} revision={previewRevision} busy={busy} execute={execute} onReveal={revealExpression} />
-      {comp && <ExportDialog key={`${projectGeneration}:${comp.id}`} open={exportOpen} onOpenChange={setExportOpen}
-        engineError={error} project={snapshot?.project ?? null} comp={comp} busy={busy} execute={execute} />}
+      <ProjectExportDialog key={projectGeneration} open={exportOpen} onOpenChange={setExportOpen}
+        engineError={error} project={snapshot?.project ?? null} comp={comp ?? null} busy={busy} execute={execute} />
       <CommandPalette
         shortcut={visible ? "?" : ""}
         open={shortcutListOpen}

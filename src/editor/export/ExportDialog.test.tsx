@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LazyMotion, domAnimation } from "motion/react";
 import { expect, it, vi } from "vitest";
 import { ExportDialog } from "./ExportDialog";
+import { ProjectExportDialog } from "./ProjectExportDialog";
 import { engineCall } from "../lib/engine";
 import { chooseExportFolder } from "./lib/export-destination";
 
@@ -33,23 +34,63 @@ function setup(execute = vi.fn().mockResolvedValue(true), engineError?: string) 
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
+  const dialog = (active: typeof comp | null, generation: number) => (
     <LazyMotion features={domAnimation}>
       <QueryClientProvider client={client}>
-        <ExportDialog
+        <ProjectExportDialog
+          key={generation}
           open
           onOpenChange={vi.fn()}
           project={project}
-          comp={comp}
+          comp={active}
           busy={false}
           execute={execute}
           engineError={engineError}
         />
       </QueryClientProvider>
-    </LazyMotion>,
+    </LazyMotion>
   );
-  return { execute, user: userEvent.setup(), client };
+  const view = render(dialog(comp, 0));
+  const showComposition = (active: typeof comp | null, generation = 0) => view.rerender(dialog(active, generation));
+  return { execute, user: userEvent.setup(), client, showComposition };
 }
+
+it("reuses the last accepted destination across compositions and clears it for a new project", async () => {
+  const { user, execute, showComposition, client } = setup();
+  await waitFor(() => expect(client.getQueryData(["engine", "render-queue"])).toBeDefined());
+  const folder = () => screen.getByRole("textbox", { name: "Export Zielordner" });
+  const start = () => screen.getByRole("button", { name: "Komposition exportieren" });
+  fireEvent.change(folder(), { target: { value: "/out/Film " } });
+  await user.click(start());
+  await waitFor(() => expect(execute).toHaveBeenCalledOnce());
+  showComposition(null);
+  showComposition({ ...comp, id: 2, name: "Outro" });
+  expect(folder()).toHaveProperty("value", "/out/Film ");
+  expect(screen.getByRole("textbox", { name: "Export Dateiname" })).toHaveProperty("value", "Outro");
+  expect(screen.getByText("/out/Film /Outro_h264.mp4")).toBeTruthy();
+  fireEvent.change(folder(), { target: { value: "/out/fehlgeschlagen" } });
+  execute.mockResolvedValueOnce(false);
+  await user.click(start());
+  await screen.findByRole("alert");
+  showComposition(comp);
+  expect(folder()).toHaveProperty("value", "/out/Film ");
+  showComposition(comp, 1);
+  expect(folder()).toHaveProperty("value", "");
+});
+
+it("keeps a newer folder edit when an earlier composition's export start resolves late", async () => {
+  let finish: (success: boolean) => void = () => {};
+  const execute = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  const { user, showComposition, client } = setup(execute);
+  await waitFor(() => expect(client.getQueryData(["engine", "render-queue"])).toBeDefined());
+  const folder = () => screen.getByRole("textbox", { name: "Export Zielordner" });
+  fireEvent.change(folder(), { target: { value: "/out/Intro" } });
+  await user.click(screen.getByRole("button", { name: "Komposition exportieren" }));
+  showComposition({ ...comp, id: 2, name: "Outro" });
+  fireEvent.change(folder(), { target: { value: "/out/Outro" } });
+  await act(async () => { finish(true); });
+  expect(folder()).toHaveProperty("value", "/out/Outro");
+});
 
 it("chooses a folder and exports multiple formats in one background request", async () => {
   vi.mocked(chooseExportFolder).mockResolvedValue("/tmp/Meine Exporte");

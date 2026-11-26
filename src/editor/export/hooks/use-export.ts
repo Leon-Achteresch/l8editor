@@ -11,7 +11,7 @@ import {
   exportRequest,
   exportValidation,
 } from "../lib/export-settings";
-import type { ExportDialogProps } from "../types/export";
+import type { CompositionExportDialogProps } from "../types/export";
 
 export function useExport({
   project,
@@ -19,10 +19,13 @@ export function useExport({
   comp,
   execute,
   busy,
-}: Pick<ExportDialogProps, "project" | "open" | "comp" | "execute" | "busy">) {
+  lastFolder = "",
+  onExportStarted,
+}: Omit<CompositionExportDialogProps, "onOpenChange" | "engineError">) {
   const [selectedComp, setSelectedComp] = useState(comp?.id ?? 0);
   const [name, setName] = useState(exportFileName(comp?.name ?? "Komposition"));
-  const [folder, setFolder] = useState("");
+  const [folderDraft, setFolder] = useState<string>();
+  const folder = folderDraft ?? lastFolder;
   const [formats, setFormats] = useState<string[]>(["h264"]);
   const [options, setOptions] = useState(DEFAULT_EXPORT_OPTIONS);
   const [choosingFolder, setChoosingFolder] = useState(false);
@@ -75,7 +78,8 @@ export function useExport({
         "renderQueue.export",
         exportRequest(selectedComp, folder, name, formats, options),
       );
-      if (!ok)
+      if (ok) onExportStarted?.(folder);
+      else
         setError(
           "Export konnte nicht gestartet werden. Bitte die Fehlermeldung im Editor prüfen.",
         );

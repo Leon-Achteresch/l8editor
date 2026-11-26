@@ -18,10 +18,10 @@ import { ExportProgress } from "./ExportProgress";
 import { SPRING_PRESS } from "@/lib/ease";
 import { useExport } from "./hooks/use-export";
 import { EXPORT_FORMATS } from "./lib/export-settings";
-import type { ExportDialogProps } from "./types/export";
+import type { CompositionExportDialogProps } from "./types/export";
 import "./export.css";
 
-export function ExportDialog(props: ExportDialogProps) {
+export function ExportDialog(props: CompositionExportDialogProps) {
   const state = useExport(props);
   const [allFormats, setAllFormats] = useState(false);
   const visibleFormats = allFormats
