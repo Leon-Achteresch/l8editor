@@ -37,6 +37,7 @@
 .text-replace-empty-text { max-width:34ch; margin:0; }
 
 .text-replace-summary { display:grid; gap:2px; margin-block-end:14px; }
+.text-replace-bulk-select { justify-self:start; margin-top:6px; }
 .text-replace-summary-title { margin:0; font-size:var(--l8-type-lg); font-weight:var(--l8-weight-strong); letter-spacing:-.01em; color:var(--l8-ink); font-variant-numeric:tabular-nums; }
 .text-replace-summary-meta { margin:0; font-size:var(--l8-type-xs); color:var(--l8-ink-3); font-variant-numeric:tabular-nums; }
 .text-replace-group { display:grid; gap:8px; margin-block-end:18px; }

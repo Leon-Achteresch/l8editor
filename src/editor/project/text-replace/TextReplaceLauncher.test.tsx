@@ -115,6 +115,12 @@ it("shows blocked style-boundary hits and skipped layers honestly; deletion is e
  render(view());const user=await search();
  const layer=screen.getByRole("region",{name:"Second #10 / Title #11"});
  expect(within(layer).getByRole("checkbox",{name:"Zeichen 5–6"})).toHaveProperty("disabled",true);
+ await user.click(screen.getByRole("button",{name:"Alle wählbaren Treffer auswählen"}));
+ expect(screen.getByText("3 von 4 Treffern gewählt")).toBeTruthy();
+ expect(within(layer).getByRole("checkbox",{name:"Zeichen 5–6"}).getAttribute("aria-checked")).toBe("false");
+ await user.click(screen.getByRole("button",{name:"Auswahl aufheben"}));
+ expect(screen.getByText("0 von 4 Treffern gewählt")).toBeTruthy();
+ expect(execute).not.toHaveBeenCalled();
  expect(within(layer).getByText(/Nicht wählbar: Treffer überschreitet Zeichenstilgrenze/)).toBeTruthy();
  expect(screen.getByRole("button",{name:/1 Textebene ausgelassen/})).toBeTruthy();
  await user.click(within(layer).getByRole("checkbox",{name:"Zeichen 1–2"}));

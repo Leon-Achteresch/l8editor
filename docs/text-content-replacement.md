@@ -15,7 +15,7 @@ Ausgelassene Ebenen werden mit Identität und Grund aufgeführt; deren Inhalte/
 Textkeys werden nicht durchsucht, Trefferzahlen für diese Ebenen sind unbekannt.
 Ein Treffer über mehrere Zeichenstile bleibt sichtbar, aber nicht wählbar.
 
-Treffer einzeln wählen und einen Ersatz ausdrücklich eingeben. Ein leeres
+Treffer einzeln wählen oder **Alle wählbaren Treffer auswählen** verwenden. Treffer über Stilgrenzen bleiben ausgelassen. Die Auswahl lässt sich vor der Vorschau einzeln anpassen oder komplett aufheben. Anschließend den Ersatz eingeben. Ein leeres
 Ersatzfeld heißt „noch kein Ersatz“ und sperrt die Prüfung; auch ein geleertes
 Feld ist kein Löschauftrag. Löschen nur über **Leerer Ersatz · löschen**; dann
 ist das Feld gesperrt und der Dialog sagt „Gewählte Treffer werden gelöscht“.
