@@ -3,8 +3,9 @@ import { TextReplaceLauncher } from "./text-replace/TextReplaceLauncher";
 import { SourceColorContext } from "./color-context/SourceColorContext";
 import { CanvaImport } from "@/features/canva/CanvaImport";
 import { useProjectSearch } from "./hooks/use-project-search";
+import { useProjectCompositions } from "./hooks/use-project-compositions";
 import { Input } from "@/components/ui/input";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Folder, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProjectThumbnail } from "./ProjectThumbnail";
@@ -20,13 +21,16 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<number[]>([]);
-  const rows = projectItemRows(project?.items ?? [], expanded, search);
-  const selectedRow = rows.find(({ item }) => item.id === selected) ?? rows.find(({ item }) => item.type !== "Folder") ?? rows[0];
+  const items = project?.items;
+  const compositions = useProjectCompositions(items);
+  const textComps = useMemo(() => compositions.map(({ id, name }) => ({ id, name })), [compositions]);
+  const rows = useMemo(() => projectItemRows(items ?? [], expanded, search), [items, expanded, search]);
+  const selectedRow = useMemo(() => rows.find(({ item }) => item.id === selected) ?? rows.find(({ item }) => item.type !== "Folder") ?? rows[0], [rows, selected]);
   const selectedItem = selectedRow?.item;
   return <section className="project-workspace project-panel" aria-label="Projekt und Medien">
     <div className="project-workspace-content">
       <label className="project-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-      {project && <TextReplaceLauncher comps={project.items.filter(item=>item.type==="Composition").map(({id,name})=>({id,name}))} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
+      {project && <TextReplaceLauncher comps={textComps} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
       <ul className="project-item-list">{rows.map(({ item, depth }) => <li key={item.id}>
         <Button variant="ghost" aria-pressed={selectedItem?.id === item.id} style={{ paddingLeft: 6 + depth * 12 }} onClick={() => {
           setSelected(item.id);

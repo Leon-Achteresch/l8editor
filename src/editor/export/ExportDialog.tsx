@@ -52,10 +52,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
                 aria-label="Export Komposition"
                 value={state.selectedComp}
                 disabled={state.disabled}
-                options={state.compositions.map((item) => ({
-                  value: item.id,
-                  label: item.name,
-                }))}
+                options={state.compositionOptions}
                 onValueChange={(id) => state.selectComposition(Number(id))}
               />
             </label>
@@ -173,9 +170,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
                 state.disabled ||
                 Boolean(state.validation) ||
                 !state.folder.trim() ||
-                !state.compositions.some(
-                  (item) => item.id === state.selectedComp,
-                ) ||
+                !state.hasSelectedComposition ||
                 state.queue.isPending ||
                 state.queue.isError
               }

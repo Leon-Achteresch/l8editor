@@ -1,4 +1,5 @@
 import { projectNameMatcher } from "../../lib/project-name-search";
+import { useProjectCompositions } from "../../project/hooks/use-project-compositions";
 import { errorMessage } from "@/lib/error-message";
 import { startProject } from "../../lib/start-project";
 import { useMemo, useRef, useState } from "react";
@@ -18,7 +19,7 @@ export function useProjectOverview(props: ProjectOverviewProps) {
   const opener = useRef<HTMLElement | null>(null);
   const searchInput = useRef<HTMLInputElement | null>(null);
   const matches = projectNameMatcher(search);
-  const compositions = (props.snapshot?.project.items ?? []).filter((item) => item.type === "Composition");
+  const compositions = useProjectCompositions(props.snapshot?.project.items);
   const disabled = props.busy || pending || !props.snapshot;
   const selectTab = (value: string) => {
     setTab(value);

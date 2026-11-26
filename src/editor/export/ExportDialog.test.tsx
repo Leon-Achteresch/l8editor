@@ -34,14 +34,14 @@ function setup(execute = vi.fn().mockResolvedValue(true), engineError?: string) 
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const dialog = (active: typeof comp | null, generation: number) => (
+  const dialog = (active: typeof comp | null, generation: number, currentProject = project) => (
     <LazyMotion features={domAnimation}>
       <QueryClientProvider client={client}>
         <ProjectExportDialog
           key={generation}
           open
           onOpenChange={vi.fn()}
-          project={project}
+          project={currentProject}
           comp={active}
           busy={false}
           execute={execute}
@@ -52,8 +52,24 @@ function setup(execute = vi.fn().mockResolvedValue(true), engineError?: string) 
   );
   const view = render(dialog(comp, 0));
   const showComposition = (active: typeof comp | null, generation = 0) => view.rerender(dialog(active, generation));
-  return { execute, user: userEvent.setup(), client, showComposition };
+  const showItems = (items: typeof project.items) => view.rerender(dialog(comp, 0, { ...project, items }));
+  return { execute, user: userEvent.setup(), client, showComposition, showItems };
 }
+
+it("updates export choices when the selected composition disappears and another is renamed", async () => {
+  const { user, showItems, client, execute } = setup();
+  await waitFor(() => expect(client.getQueryData(["engine", "render-queue"])).toBeDefined());
+  fireEvent.change(screen.getByRole("textbox", { name: "Export Zielordner" }), { target: { value: "/out" } });
+  const start = screen.getByRole("button", { name: "Komposition exportieren" });
+  expect(start).toHaveProperty("disabled", false);
+  showItems([{ ...project.items[0], type: "Footage" }, { ...project.items[1], name: "Abspann" }]);
+  expect(start).toHaveProperty("disabled", true);
+  await user.click(screen.getByRole("combobox", { name: "Export Komposition" }));
+  expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(["Abspann"]);
+  await user.click(screen.getByRole("option", { name: "Abspann" }));
+  await user.click(start);
+  expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({ comp: 2 }));
+});
 
 it("reuses the last accepted destination across compositions and clears it for a new project", async () => {
   const { user, execute, showComposition, client } = setup();

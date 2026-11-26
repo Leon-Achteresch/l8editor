@@ -1,7 +1,8 @@
 import { errorMessage } from "@/lib/error-message";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadRenderQueue } from "../../timeline/lib/render-queue";
+import { useProjectCompositions } from "../../project/hooks/use-project-compositions";
 import { chooseExportFolder } from "../lib/export-destination";
 import { windowsOutputFilenameError } from "../../lib/windows-output-filename-error";
 import {
@@ -41,9 +42,9 @@ export function useExport({
     retry: false,
     refetchInterval: (query) => (open && query.state.data?.rendering ? 400 : false),
   });
-  const compositions =
-    project?.items.filter((item) => item.type === "Composition") ?? [];
-  const chosen = compositions.find((item) => item.id === selectedComp);
+  const compositions = useProjectCompositions(project?.items);
+  const compositionOptions = useMemo(() => compositions.map(item => ({ value: item.id, label: item.name })), [compositions]);
+  const chosen = useMemo(() => compositions.find(item => item.id === selectedComp), [compositions, selectedComp]);
   const duration = selectedComp === comp?.id ? comp.duration : chosen?.duration;
   const paths = exportPaths(folder, name, formats);
   const validation = exportValidation(name, formats, options, duration)
@@ -96,7 +97,8 @@ export function useExport({
   return {
     selectedComp,
     selectComposition,
-    compositions,
+    compositionOptions,
+    hasSelectedComposition: Boolean(chosen),
     name,
     setName,
     folder,
