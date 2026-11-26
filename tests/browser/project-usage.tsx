@@ -14,6 +14,10 @@ const snapshot = snapshotSchema.parse({
     { id: 4, name: "Intro · Unterkomposition", type: "Composition", size: [1920, 1080], usageCount: 2 },
     { id: 5, name: "Sehr langer Medienname für die Prüfung schmaler Panels.png", type: "Footage", size: [1920, 1080], usageCount: 128 },
     { id: 6, name: "Quelle ohne Nutzungsdaten.png", type: "Footage", size: [640, 360] },
+    { id: 7, name: "Deutsch", type: "Folder", parent: 1 },
+    { id: 8, name: "Englisch", type: "Folder", parent: 1 },
+    { id: 9, name: "Titelanimation", type: "Composition", parent: 7, size: [1920, 1080], usageCount: 2 },
+    { id: 10, name: "Titelanimation", type: "Composition", parent: 8, size: [1280, 720], usageCount: 1 },
   ] }, comp: null, layer: null,
 });
 Object.defineProperty(globalThis, "isTauri", { value: true, configurable: true });

@@ -1,0 +1,35 @@
+import { ChevronDown, ChevronRight, Folder } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { layerLabelColor } from "../timeline/lib/layer-label";
+import { ProjectThumbnail } from "./ProjectThumbnail";
+import type { ProjectItemEntryProps } from "./types/project-item-entry";
+
+export function ProjectItemEntry({ row, expanded, selected, buttonRef, onSelect, onOpen }: ProjectItemEntryProps) {
+  const { item, depth, folderPath } = row;
+  const folder = item.type === "Folder";
+  const searching = folderPath !== undefined;
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+  const pathLabel = folderPath ?? "Ordner unbekannt";
+  return <li>
+    <Button variant="ghost" ref={buttonRef} aria-pressed={selected} aria-expanded={folder && !searching ? expanded : undefined}
+      className={searching ? "project-search-result" : undefined} style={{ paddingLeft: 6 + depth * 12 }}
+      onClick={onSelect} onDoubleClick={onOpen} onKeyDown={event => {
+        if (event.key === "Enter" && onOpen) {
+          event.preventDefault();
+          onOpen();
+        }
+      }}>
+      {folder ? <span className="project-item-folder">
+        {!searching && <Chevron size={11} aria-hidden="true" />}<Folder size={13} aria-hidden="true" />
+      </span> : <ProjectThumbnail item={item} />}
+      <span className="project-item-label">
+        <span className="project-item-name">{item.name}</span>
+        {searching && <span className="project-item-path" title={pathLabel}>{pathLabel}</span>}
+      </span>
+      {!folder && item.usageCount !== undefined && <span className="project-item-usage"
+        aria-label={`${item.usageCount} direkte Ebenenverwendung${item.usageCount === 1 ? "" : "en"}`}
+        title="Direkte Ebenenverwendungen im gesamten Projekt; keine Prüfung von Expressions oder Sichtbarkeit.">{item.usageCount}×</span>}
+      <i aria-hidden="true" style={{ background: layerLabelColor(item.label, item.type) }} />
+    </Button>
+  </li>;
+}

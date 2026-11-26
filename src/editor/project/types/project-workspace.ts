@@ -16,4 +16,5 @@ export type ProjectItem = NonNullable<ProjectWorkspaceProps["project"]>["items"]
 export interface ProjectItemRow {
   item: ProjectItem;
   depth: number;
+  folderPath?: string | null;
 }

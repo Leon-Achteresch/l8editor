@@ -123,3 +123,61 @@ it("previews a visible match, clears hidden detail actions and restores the prio
   expect(screen.getByRole("button", { name: /Intro/ }).getAttribute("aria-pressed")).toBe("true");
   expect(execute).not.toHaveBeenCalled();
 });
+
+it("distinguishes duplicate names by folder and reveals the selected match with keyboard focus", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const items = [
+    { id: 1, name: "Medien", type: "Folder" },
+    { id: 2, name: "Deutsch", type: "Folder", parent: 1 },
+    { id: 3, name: "Englisch", type: "Folder", parent: 1 },
+    { id: 4, name: "Titel", type: "Composition", parent: 2 },
+    { id: 5, name: "Titel", type: "Composition", parent: 3 },
+    { id: 6, name: "Musik", type: "Folder" },
+    { id: 7, name: "Mix", type: "Footage", parent: 6 },
+    { id: 8, name: "Titel", type: "Footage" },
+  ];
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={{ ...project, items }} active busy={false} execute={execute} /></QueryClientProvider>);
+  const search = screen.getByRole("searchbox");
+  await user.click(screen.getByRole("button", { name: "Musik" }));
+  await user.type(search, "Titel");
+  expect(screen.getByRole("button", { name: /Titel.*Medien \/ Deutsch/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Titel.*Projektwurzel/ })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Titel.*Medien \/ Englisch/ }));
+  screen.getByRole("button", { name: "Im Projekt zeigen" }).focus();
+  await user.keyboard("{Enter}");
+  expect(search).toHaveProperty("value", "");
+  expect(screen.getByRole("button", { name: "Medien", expanded: true })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Englisch", expanded: true })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Deutsch", expanded: false })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Mix/ })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: /Titel/, pressed: true }));
+  await user.keyboard("{Enter}");
+  expect(execute).toHaveBeenCalledExactlyOnceWith("comp.open", { comp: 5 });
+});
+
+it("reveals a matching folder and its contents while the engine is busy", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy execute={execute} /></QueryClientProvider>);
+  await user.type(screen.getByRole("searchbox"), "Precomps");
+  const folder = screen.getByRole("button", { name: /Precomps.*Projektwurzel/ });
+  await user.click(folder);
+  expect(folder.hasAttribute("aria-expanded")).toBe(false);
+  await user.click(screen.getByRole("button", { name: "Im Projekt zeigen" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Precomps", expanded: true }));
+  expect(screen.getByRole("button", { name: /Lower Third/ })).toBeTruthy();
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("updates the path after moving an item and keeps unreachable search results selectable", () => {
+  const client = new QueryClient();
+  const view = (parent: number) => <QueryClientProvider client={client}><ProjectWorkspace active busy={false} execute={vi.fn()}
+    project={{ ...project, items: [{ id: 1, name: "Medien", type: "Folder" }, { id: 2, name: "Logo", type: "Footage", parent }] }} /></QueryClientProvider>;
+  const { rerender } = render(view(1));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Logo" } });
+  expect(screen.getByRole("button", { name: /Logo.*Medien/ })).toBeTruthy();
+  rerender(view(42));
+  expect(screen.getByRole("button", { name: /Logo.*Ordner unbekannt/, pressed: true })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Im Projekt zeigen" })).toBeNull();
+});
