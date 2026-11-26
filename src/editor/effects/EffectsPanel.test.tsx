@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
@@ -192,6 +192,42 @@ it("moves the selection through the results with arrow keys", async () => {
   expect(screen.getByRole("button", { name: "Effekt anwenden" })).toBeTruthy();
 });
 
+it("previews the first or last filtered result from search and returns to editing with Escape", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  renderLibrary({ context: { ...context, execute } });
+  const input = screen.getByRole("textbox", { name: "Effekte und Animationen suchen" });
+  await user.click(input);
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Tint" }));
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(input);
+  await user.keyboard("blur{ArrowDown}");
+  const blur = screen.getByRole("button", { name: "Gaussian Blur" });
+  expect(document.activeElement).toBe(blur);
+  expect(blur.getAttribute("aria-pressed")).toBe("true");
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(input);
+  expect(input).toHaveProperty("value", "blur");
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("keeps text editing, composition, modified arrows and empty results in the search field", async () => {
+  const user = userEvent.setup();
+  renderLibrary();
+  const input = screen.getByRole("textbox", { name: "Effekte und Animationen suchen" });
+  await user.type(input, "blur");
+  for (const key of ["Home", "End", "ArrowLeft", "Enter"]) {
+    expect(fireEvent.keyDown(input, { key })).toBe(true);
+  }
+  for (const modifier of ["ctrlKey", "metaKey", "shiftKey", "altKey", "isComposing"]) {
+    expect(fireEvent.keyDown(input, { key: "ArrowDown", [modifier]: true })).toBe(true);
+  }
+  expect(document.activeElement).toBe(input);
+  await user.type(input, "xyz");
+  expect(fireEvent.keyDown(input, { key: "ArrowDown" })).toBe(true);
+  expect(document.activeElement).toBe(input);
+});
 
 it("shows local named values in the existing library and requires an explicit target; broken files stay readable", async () => {
   const user = userEvent.setup();
