@@ -1,13 +1,15 @@
 import { projectNameMatcher } from "../../lib/project-name-search";
 import { errorMessage } from "@/lib/error-message";
 import { startProject } from "../../lib/start-project";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { useRecentProjects } from "./use-recent-projects";
+import { recentProjectFolders } from "../lib/recent-project-folders";
 import type { ProjectOverviewProps } from "../types/project-overview";
 
 export function useProjectOverview(props: ProjectOverviewProps) {
   const { projects, storageError } = useRecentProjects(props.snapshot?.project.path);
+  const folderLabels = useMemo(() => recentProjectFolders(projects), [projects]);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("projects");
   const [pending, setPending] = useState(false);
@@ -70,7 +72,7 @@ export function useProjectOverview(props: ProjectOverviewProps) {
     storageError,
     compositions,
     filteredCompositions: matches ? compositions.filter((item) => matches(item.name)) : compositions,
-    projects,
+    folderLabels,
     filteredProjects: matches ? projects.filter((project) => matches(project.path)) : projects,
     run, fileAction, resumeProject,
   };

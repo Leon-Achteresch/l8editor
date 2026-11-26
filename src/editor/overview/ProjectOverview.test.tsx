@@ -94,6 +94,21 @@ it("shows empty search results and opens composition setup", async () => {
   expect(props.onCreate).toHaveBeenCalledOnce();
 });
 
+it("keeps duplicate project names distinguishable when searching and opens the chosen path", async () => {
+  const path = "/kunden/Sommer/Final/Intro.ecproj";
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([
+    { path, openedAt: 2 }, { path: "/kunden/Winter/Final/Intro.ecproj", openedAt: 1 },
+  ]));
+  const { user, props } = setup();
+  const summer = screen.getByRole("button", { name: "Intro.ecproj (Sommer/Final/) öffnen" });
+  expect(within(summer).getByText("Sommer/Final/")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Intro.ecproj (Winter/Final/) öffnen" })).toBeTruthy();
+  await user.type(screen.getByRole("searchbox"), "sommer");
+  expect(screen.queryByText("Winter/Final/")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Intro.ecproj (Sommer/Final/) öffnen" }));
+  expect(props.execute).toHaveBeenCalledWith("file.open", { path });
+});
+
 it("keeps unavailable project actions disabled and reports a disconnected engine", () => {
   setup({ snapshot: null, engineError: "Verbindung nicht verfügbar" });
   expect(screen.getByText("Kein Projekt geöffnet")).toBeTruthy();
