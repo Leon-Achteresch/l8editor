@@ -25,6 +25,28 @@ Für den Vergleich lädt der Benchmark die Frontendquellen und das Bun-Lockfile
 des gewählten Commits in ein temporäres Verzeichnis. Beide Frontends verwenden
 denselben Messablauf und dieselbe native Engine.
 
+### Kosten beim Sperren der Bedienelemente
+
+Eine Checkbox-Regel mit `:has(:disabled)` verteuerte in WebKit Änderungen am
+Sperrzustand von Buttons im ganzen Editor. Die Checkbox liest den Sperrzustand
+ihrer Feldgruppe jetzt aus deren `data-disabled`-Attribut. Einzeln deaktivierte
+Checkboxen und Checkboxen in deaktivierten Fieldsets verwenden weiterhin den
+nativen `:disabled`-Zustand.
+
+| Aktion | Vorher, hell (Median) | Danach, hell (Median / Maximum) | Danach, dunkel mit offener Textgruppe (Median / Maximum) |
+| --- | ---: | ---: | ---: |
+| Ebenenauswahl | 205 ms | 115 / 156 ms | 90 / 144 ms |
+| Nächster Frame | 222 ms | 133 / 188 ms | 98 / 120 ms |
+| Ebenentiming | 214 ms | 143 / 211 ms | 85 / 96 ms |
+| Rückgängig | 212 ms | 144 / 244 ms | 101 / 126 ms |
+
+Je zwölf Aktionen pro Fall auf demselben Mac, bei wechselnder Hintergrundlast.
+Der Vorher-Lauf enthielt zusätzlich native Zeitmessungen. Das Erzeugen des
+Editorzustands dauerte bei gewöhnlichen Aktionen rund 2 ms, das Rendern eines
+neuen Vorschaubilds etwa 5–6 ms. Beide abschließenden Läufe verwendeten das
+reguläre Stylesheet und lieferten pixelgleiche Endbilder. Einzelne Aktionen
+überschritten weiterhin das Budget von 100 ms.
+
 ## Frühere Messung mit 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem
