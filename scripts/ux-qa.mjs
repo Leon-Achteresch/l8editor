@@ -1246,7 +1246,7 @@ try {
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "c", code: "KeyC", bubbles: true }));
         document.dispatchEvent(new KeyboardEvent("keyup", { key: "c", code: "KeyC", bubbles: true }));
         await nextUiCheck();
-        assert(document.querySelector('button[aria-label="Schneiden"]').getAttribute("aria-pressed") === "false", "Hidden editor reacted to a shortcut");
+        assert(editor.querySelector(".layer-timeline")?.dataset.cutMode === "false", "Hidden editor reacted to a shortcut");
         const back = [...document.querySelectorAll('a')].find((link) => link.textContent.includes("Zum Editor"));
         assert(back, "Return link missing");
         click(back);

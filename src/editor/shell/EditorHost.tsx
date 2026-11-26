@@ -1,7 +1,8 @@
-import { useContext, useState } from "react";
+import { Suspense, useContext, useState } from "react";
+import { RoutePending } from "@/components/routing/RoutePending";
 import { ProjectMenuRegistrationContext } from "@/features/shell/lib/project-menu-context";
 import { useEditorVisible } from "../hooks/use-editor-visible";
-import { Editor } from "../Editor";
+import { LazyEditor } from "./LazyEditor";
 
 export function EditorHost() {
   const visible = useEditorVisible();
@@ -11,7 +12,7 @@ export function EditorHost() {
   if (!visited) return null;
   return <div className="editor-host" inert={!visible}>
     <ProjectMenuRegistrationContext value={visible ? registerProjectActions : null}>
-      <Editor />
+      <Suspense fallback={<RoutePending />}><LazyEditor /></Suspense>
     </ProjectMenuRegistrationContext>
   </div>;
 }
