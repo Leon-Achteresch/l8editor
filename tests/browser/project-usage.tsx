@@ -21,6 +21,13 @@ const snapshot = snapshotSchema.parse({
     { id: 11, name: "Master", type: "Composition", size: [1920, 1080], usageCount: 0 },
   ] }, comp: null, layer: null,
 });
+const large = new URLSearchParams(location.search).has("large");
+if (large) {
+  snapshot.project.items.push(...Array.from({ length: 5000 }, (_, index) => ({
+    id: 100 + index, name: `Aufnahme ${String(index + 1).padStart(4, "0")}.mov`,
+    type: "Footage", usageCount: 0,
+  })));
+}
 Object.defineProperty(globalThis, "isTauri", { value: true, configurable: true });
 Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { invoke: async (command: string, args: Record<string, unknown>) => {
   if (command === "l8engine_call" && args.command === "l8.thumbnail") return null;
@@ -39,5 +46,5 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Fehlendes Testwurzelelement");
 createRoot(root).render(<MotionProvider><QueryClientProvider client={new QueryClient()}><main className="editor studio-editor" style={{ padding: 24 }}>
   <h1>l8editor · Mediennutzung</h1><p>Synthetische UI-Testdaten · kein Dateizugriff</p>
-  <div style={{ width: 320, height: 420 }}><ProjectWorkspace project={snapshot.project} active busy={false} execute={async () => false} /></div>
+  <div style={{ width: 320, height: 420, display: "flex", flexDirection: "column" }}><ProjectWorkspace project={snapshot.project} active busy={false} execute={async () => false} /></div>
 </main></QueryClientProvider></MotionProvider>);

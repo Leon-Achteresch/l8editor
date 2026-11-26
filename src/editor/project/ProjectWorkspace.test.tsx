@@ -214,3 +214,37 @@ it("browses media with arrows without toggling folders or opening compositions a
   expect(fireEvent.keyDown(search, { key: "ArrowDown" })).toBe(true);
   expect(execute).not.toHaveBeenCalled();
 });
+
+it("navigates beyond the mounted media rows and returns from a single search hit to its position", async ({ onTestFinished }) => {
+  // Supply the two layout measurements missing from JSDOM. The real virtualizer handles the list.
+  const viewportHeight = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(168);
+  const rowHeight = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(28);
+  onTestFinished(() => {
+    viewportHeight.mockRestore();
+    rowHeight.mockRestore();
+  });
+  const items = Array.from({ length: 500 }, (_, i) => ({
+    id: i + 1, name: `Clip ${i + 1}`, type: "Footage", usageCount: 0,
+  }));
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace active busy={false} execute={vi.fn()}
+    project={{ ...project, items }} /></QueryClientProvider>);
+  const list = within(screen.getByRole("list", { name: "Projektelemente" }));
+  expect(list.getAllByRole("listitem").length).toBeLessThan(30);
+  expect(list.queryByRole("button", { name: /Clip 500/ })).toBeNull();
+  const search = screen.getByRole("searchbox");
+  await user.click(search);
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(list.getByRole("button", { name: /Clip 500/, pressed: true }));
+  expect(document.activeElement?.parentElement?.getAttribute("aria-posinset")).toBe("500");
+  await user.keyboard("{ArrowUp}{Home}");
+  expect(document.activeElement).toBe(list.getByText("Clip 1").closest("button"));
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(search);
+  await user.type(search, "Clip 499");
+  expect(list.getAllByRole("listitem")).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Im Projekt zeigen" }));
+  expect(document.activeElement).toBe(list.getByRole("button", { name: /Clip 499/, pressed: true }));
+  expect(document.activeElement?.parentElement?.getAttribute("aria-setsize")).toBe("500");
+  expect(list.getAllByRole("button").filter(button => button.tabIndex === 0)).toEqual([document.activeElement]);
+});

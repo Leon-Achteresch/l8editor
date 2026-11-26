@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { Ref, RefCallback } from "react";
 import type { ProjectItemRow } from "./project-workspace";
 
 export interface ProjectItemEntryProps {
@@ -6,6 +6,7 @@ export interface ProjectItemEntryProps {
   expanded: boolean;
   selected: boolean;
   buttonRef?: Ref<HTMLButtonElement>;
+  virtual?: { index: number; offset: number; count: number; measure: RefCallback<HTMLLIElement> };
   onSelect: () => void;
   onOpen?: () => void;
 }

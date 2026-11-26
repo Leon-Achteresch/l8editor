@@ -64,6 +64,22 @@ der Webansicht lieferte für 29 Antworten identische SHA-256-Prüfsummen. Darunt
 waren die Zustände aller acht Demoebenen, vollständige und tiefenbegrenzte
 Eigenschaftsbäume sowie ein PNG-Vorschaubild.
 
+### Suche in großen Medienlisten
+
+Im Chromium-Entwicklungsbuild enthielt das Projektpanel 5.007 sichtbare
+Wurzelelemente. Die Suche nach `Aufnahme 49` ergab 199 Treffer. Gemessen wurde
+vom Eingabeereignis bis zum zweiten Animationsframe, je drei Durchläufe bei
+identischem Medienbestand und einer Panelgröße von 320 × 420 px.
+
+| Aktion | Median vorher | Median mit begrenzter Zeilenzahl |
+| --- | ---: | ---: |
+| Treffer filtern | 142 ms | 23 ms |
+| Suche leeren | 932 ms | 32 ms |
+
+Im Ausgangszustand sank die Zahl der DOM-Elemente innerhalb der Liste von
+50.081 auf 131. Die Browser-Testseite `tests/browser/project-usage.html?large`
+verwendet synthetische Medien, ohne auf Dateien oder den nativen Decoder zuzugreifen.
+
 ## Frühere Messung mit 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem

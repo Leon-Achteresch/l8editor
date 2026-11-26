@@ -13,30 +13,45 @@ import { ProjectThumbnail } from "./ProjectThumbnail";
 import { ProjectUsageMenu } from "./usage/ProjectUsageMenu";
 import { ProjectItemEntry } from "./ProjectItemEntry";
 import { useProjectItemBrowser } from "./hooks/use-project-item-browser";
+import { useProjectListWindow } from "./hooks/use-project-list-window";
+import type { VirtualItem } from "@tanstack/react-virtual";
 import { PROJECT_ITEM_TYPE_LABELS } from "./lib/project-item-labels";
-import type { ProjectWorkspaceProps } from "./types/project-workspace";
+import type { ProjectItemRow, ProjectWorkspaceProps } from "./types/project-workspace";
 
 export function ProjectWorkspace(props: ProjectWorkspaceProps) {
   const { project, busy, unavailable, execute, onCreate } = props;
   const items = project?.items;
   const compositions = useProjectCompositions(items);
   const textComps = useMemo(() => compositions.map(({ id, name }) => ({ id, name })), [compositions]);
-  const { index, search, setSearch, rows, selectedRow, selectedButton, select, setSelected, expanded, reveal } = useProjectItemBrowser(items);
-  const { searchInput, results, resultsId, navigate } = useSearchResultNavigation(rows, "button", row => setSelected(row.item.id));
+  const { index, search, setSearch, rows, selectedIndex, selectedRow, selectedButton, select, setSelected, expanded, reveal, requestRowFocus } = useProjectItemBrowser(items);
+  const { windowed, viewport, virtualizer } = useProjectListWindow(rows, selectedIndex);
+  const { searchInput, results, resultsId, navigate } = useSearchResultNavigation(rows, "button", row => setSelected(row.item.id), windowed ? requestRowFocus : undefined);
   useProjectSearch(searchInput);
   const selectedItem = selectedRow?.item;
   const showUsage = selectedItem && selectedItem.type !== "Folder" && selectedItem.usageCount !== 0;
+  function entry(row: ProjectItemRow, slot?: VirtualItem) {
+    const selected = selectedItem?.id === row.item.id;
+    return <ProjectItemEntry key={row.item.id} row={row} expanded={expanded.has(row.item.id)} selected={selected}
+      virtual={slot && { index: slot.index, offset: slot.start, count: rows.length, measure: virtualizer.measureElement }}
+      buttonRef={selected ? selectedButton : undefined} onSelect={() => select(row.item)}
+      onOpen={!busy && row.item.type === "Composition" ? () => { void execute("comp.open", { comp: row.item.id }); } : undefined} />;
+  }
   return <section className="project-workspace project-panel" aria-label="Projekt und Medien">
     <div className="project-workspace-content">
-      <label className="project-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} type="search" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp" onKeyDown={navigate} aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+      <label className="project-search"><Search size={13} aria-hidden="true" /><Input ref={searchInput} type="search" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp" onKeyDown={navigate} aria-label="Projekt durchsuchen" placeholder="Projekt durchsuchen" value={search} onChange={event => {
+        if (viewport.current) viewport.current.scrollTop = 0;
+        setSearch(event.target.value);
+      }} /></label>
       {project && <TextReplaceLauncher comps={textComps} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
-      <ul className="project-item-list" id={resultsId} ref={results} aria-label="Projektelemente" onKeyDown={navigate}>{rows.map(row => <ProjectItemEntry key={row.item.id} row={row}
-        expanded={expanded.has(row.item.id)} selected={selectedItem?.id === row.item.id}
-        buttonRef={selectedItem?.id === row.item.id ? selectedButton : undefined} onSelect={() => select(row.item)}
-        onOpen={!busy && row.item.type === "Composition" ? () => { void execute("comp.open", { comp: row.item.id }); } : undefined} />)}</ul>
-      {!project ? <p role="status" className="project-list-empty">{unavailable ? "Projekt nicht verfügbar." : "Projekt wird geladen …"}</p>
-        : !project.items.length ? <p className="project-list-empty">Keine Projektelemente.</p>
-          : !rows.length && <p className="project-list-empty">Keine Treffer.</p>}
+      <div className="project-list-viewport" ref={viewport}>
+        <ul className="project-item-list" id={resultsId} ref={results} aria-label="Projektelemente" onKeyDown={navigate}
+          data-windowed={windowed || undefined} style={windowed ? { height: virtualizer.getTotalSize() } : undefined}>
+          {windowed ? virtualizer.getVirtualItems().map(slot => entry(rows[slot.index], slot)) : rows.map(row => entry(row))}
+        </ul>
+        {!project ? <p role="status" className="project-list-empty">{unavailable ? "Projekt nicht verfügbar." : "Projekt wird geladen …"}</p>
+          : !project.items.length ? <p className="project-list-empty">Keine Projektelemente.</p>
+            : !rows.length && <p className="project-list-empty">Keine Treffer.</p>}
+      </div>
     </div>
     {selectedItem && <div className="project-item-preview">
       <div className="project-preview-summary">

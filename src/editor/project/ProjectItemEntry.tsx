@@ -4,14 +4,16 @@ import { layerLabelColor } from "../timeline/lib/layer-label";
 import { ProjectThumbnail } from "./ProjectThumbnail";
 import type { ProjectItemEntryProps } from "./types/project-item-entry";
 
-export function ProjectItemEntry({ row, expanded, selected, buttonRef, onSelect, onOpen }: ProjectItemEntryProps) {
+export function ProjectItemEntry({ row, expanded, selected, buttonRef, onSelect, onOpen, virtual }: ProjectItemEntryProps) {
   const { item, depth, folderPath } = row;
   const folder = item.type === "Folder";
   const searching = folderPath !== undefined;
   const Chevron = expanded ? ChevronDown : ChevronRight;
   const pathLabel = folderPath ?? "Ordner unbekannt";
-  return <li>
-    <Button variant="ghost" ref={buttonRef} aria-pressed={selected} aria-expanded={folder && !searching ? expanded : undefined}
+  return <li ref={virtual?.measure} data-index={virtual?.index}
+    aria-posinset={virtual && virtual.index + 1} aria-setsize={virtual?.count}
+    style={virtual && { transform: `translateY(${virtual.offset}px)` }}>
+    <Button variant="ghost" ref={buttonRef} tabIndex={virtual && !selected ? -1 : undefined} aria-pressed={selected} aria-expanded={folder && !searching ? expanded : undefined}
       className={searching ? "project-search-result" : undefined} style={{ paddingLeft: 6 + depth * 12 }}
       onClick={onSelect} onDoubleClick={onOpen} onKeyDown={event => {
         if (event.key === "Enter" && onOpen) {

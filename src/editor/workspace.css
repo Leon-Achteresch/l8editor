@@ -47,12 +47,16 @@
 .inspector-content { overflow: auto; padding: 0 var(--l8-space-3) var(--l8-space-3); }
 .inspector-content:focus-visible, .library-panel-content:focus-visible { outline-offset: -2px; }
 
-.project-workspace { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.project-workspace-content { flex: 1; min-height: 0; overflow: auto; }
+.project-workspace { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.project-workspace-content { flex: 1; display: flex; flex-direction: column; min-height: min-content; }
+.project-workspace-content > .text-replace-launcher { align-self: flex-start; }
+.project-list-viewport { flex: 1; contain: size; min-height: calc(var(--l8-row) * 2); overflow: auto; }
 .project-search { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; padding: 8px 8px 4px; background: var(--l8-plate); color: var(--l8-ink-3); }
 .project-search > svg { position: absolute; left: 18px; pointer-events: none; }
 .project-search input[data-slot=input] { padding-left: 30px; }
 .project-item-list { margin: 0; padding: 4px 6px 8px; list-style: none; }
+.project-item-list[data-windowed] { position: relative; padding: 0; }
+.project-item-list[data-windowed] > li { position: absolute; top: 0; inset-inline: 6px; }
 .studio-editor .project-item-list button { justify-content: flex-start; gap: 8px; width: 100%; height: var(--l8-row); min-height: 0; padding: 0 8px 0 6px; border-radius: var(--l8-radius-sm); color: var(--l8-ink-2); font-size: var(--l8-type-sm); font-weight: 400; text-align: left; }
 .studio-editor .project-item-list button:hover { background: var(--l8-key); color: var(--l8-ink); }
 .studio-editor .project-item-list button[aria-pressed=true] { background: var(--l8-key-active); color: var(--l8-ink); }

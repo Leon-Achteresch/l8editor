@@ -6,19 +6,27 @@ export function useProjectItemBrowser(items: readonly ProjectItem[] | undefined)
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
-  const focusAfterReveal = useRef(false);
+  const focusAfterSelection = useRef(false);
   const selectedButton = useRef<HTMLButtonElement>(null);
   const index = useMemo(() => indexProjectItems(items ?? []), [items]);
   const rows = useMemo(() => projectItemRows(index, expanded, search), [index, expanded, search]);
-  const selectedRow = useMemo(() => rows.find(({ item }) => item.id === selected)
-    ?? rows.find(({ item }) => item.type !== "Folder") ?? rows[0], [rows, selected]);
+  const selectedIndex = useMemo(() => {
+    const index = selected === null ? -1 : rows.findIndex(({ item }) => item.id === selected);
+    if (index >= 0 || !rows.length) return index;
+    return Math.max(0, rows.findIndex(({ item }) => item.type !== "Folder"));
+  }, [rows, selected]);
+  const selectedRow = rows[selectedIndex];
 
   useLayoutEffect(() => {
-    if (focusAfterReveal.current) {
-      focusAfterReveal.current = false;
-      selectedButton.current?.focus();
+    if (focusAfterSelection.current && selectedButton.current) {
+      focusAfterSelection.current = false;
+      selectedButton.current.focus();
     }
-  }, [rows]);
+  });
+
+  function requestRowFocus() {
+    focusAfterSelection.current = true;
+  }
 
   function select(item: ProjectItem) {
     setSelected(item.id);
@@ -34,11 +42,11 @@ export function useProjectItemBrowser(items: readonly ProjectItem[] | undefined)
   function reveal() {
     if (selectedRow?.folderPath == null) return;
     const { item } = selectedRow;
-    focusAfterReveal.current = true;
+    requestRowFocus();
     setSelected(item.id);
     setExpanded(current => expandProjectItem(index, current, item));
     setSearch("");
   }
 
-  return { index, search, setSearch, rows, selectedRow, selectedButton, select, setSelected, expanded, reveal };
+  return { index, search, setSearch, rows, selectedIndex, selectedRow, selectedButton, select, setSelected, expanded, reveal, requestRowFocus };
 }
