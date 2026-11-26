@@ -1,12 +1,8 @@
 import type { SearchableCommand } from "@/types/command-search";
+import { foldCommandText } from "./fold-command-text";
 
 function normalize(value: string) {
-  return value
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/ß/g, "ss")
+  return foldCommandText(value.replace(/([a-z])([A-Z])/g, "$1 $2"))
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }

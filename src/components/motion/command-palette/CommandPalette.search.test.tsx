@@ -3,6 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { CommandPalette } from "../command-palette";
 
+it("highlights accent-insensitive matches using the original spelling", () => {
+  render(<CommandPalette open items={[{ id: "street", label: "Straße öffnen", onSelect: vi.fn() }]} />);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "offnen strasse" } });
+  const option = screen.getByRole("option");
+  expect(option.textContent).toBe("Straße öffnen");
+  expect(Array.from(option.querySelectorAll("mark"), mark => mark.textContent)).toEqual(["Straße", "öffnen"]);
+});
+
 it("retains default local filtering and closes after a normal command selection", async () => {
   const selected = vi.fn(), changed = vi.fn();
   render(<CommandPalette open onOpenChange={changed} items={[{ id: "save", label: "Save", onSelect: selected }, { id: "open", label: "Open", onSelect: vi.fn() }]} />);
