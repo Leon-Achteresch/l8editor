@@ -21,3 +21,17 @@ it("supports externally filtered results and leaves async selection open for its
   await userEvent.click(screen.getByRole("option"));
   expect(selected).toHaveBeenCalledOnce(); expect(changed).not.toHaveBeenCalledWith(false);
 });
+
+it("finds German spellings and acronym boundaries across command fields and refreshes changed entries", () => {
+  const item = { id: "a", label: "TXTImport", group: "Maßstab", onSelect: vi.fn() };
+  const { rerender } = render(<CommandPalette open items={[item]} />);
+  const input = screen.getByRole("combobox");
+  fireEvent.change(input, { target: { value: "txtimport" } });
+  expect(screen.getByRole("option", { name: "TXTImport" })).toBeTruthy();
+  fireEvent.change(input, { target: { value: "massstab imprt" } });
+  expect(screen.getByRole("option", { name: "TXTImport" })).toBeTruthy();
+  rerender(<CommandPalette open items={[{ ...item, label: "Skalieren" }]} />);
+  expect(screen.queryByRole("option")).toBeNull();
+  fireEvent.change(input, { target: { value: " skalieren " } });
+  expect(screen.getByRole("option", { name: "Skalieren" })).toBeTruthy();
+});

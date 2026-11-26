@@ -1,4 +1,4 @@
-import { searchCommands } from "@/lib/command-search";
+import { createCommandSearch } from "@/lib/command-search";
 
 import { useOnOpen } from "@/hooks/use-on-open";
 import { useRowCursor } from "@/hooks/use-row-cursor";
@@ -78,7 +78,9 @@ export function useCommandPalette({
     };
   }, [open]);
 
-  const matches = useMemo(() => filterItems ? searchCommands(items, query) : items, [items, query, filterItems]);
+  const needsIndex = filterItems && query.trim().length > 0;
+  const search = useMemo(() => needsIndex ? createCommandSearch(items) : null, [items, needsIndex]);
+  const matches = useMemo(() => search ? search(query) : items, [items, query, search]);
   const filtered = useMemo(
     () => (category ? matches.filter((item) => item.group === category) : matches),
     [matches, category],
