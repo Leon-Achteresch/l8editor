@@ -22,7 +22,7 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
   const [folderMode, setFolderMode] = useState(false);
   const disabled = busy || pending || Boolean(queue.data?.rendering);
   const profileTarget=destinations.selected.length===1?queue.data?.items.find(item=>item.id===destinations.selected[0]):undefined;
-  const folderPreview = useProjectFolderOutputs({ enabled: folderMode && !disabled && active !== false && Boolean(comp), root: destinations.folder,
+  const folderPreview = useProjectFolderOutputs({ enabled: folderMode && active !== false && Boolean(comp), busy: disabled, root: destinations.folder,
     selected: destinations.selected, revision, comp: comp?.id, sources: queue.data?.items ?? [] });
   return <section className="render-queue-panel" aria-label="Renderliste">
     <form onSubmit={async (event) => {

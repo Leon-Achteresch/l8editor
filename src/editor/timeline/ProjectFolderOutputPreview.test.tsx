@@ -97,6 +97,44 @@ it("hides a preview when the queue target disappears",async()=>{
   expect(view.execute).not.toHaveBeenCalled();view.client.clear();
 });
 
+it("requires a new preview after returning to the render tab during an outstanding check", async () => {
+  let finish: (data: unknown) => void = () => {};
+  vi.mocked(engineCall).mockImplementation(async command => command === "renderQueue.list"
+    ? queue : new Promise(resolve => { finish = resolve; }));
+  const view = setup();
+  const user = await select();
+  await user.click(screen.getByRole("button", { name: "Ordnerziele prüfen (1)" }));
+  await screen.findByText("Ordnerziele werden geprüft …");
+  view.rerenderPanel(1, false);
+  view.rerenderPanel(1, true);
+  await act(async () => { finish(preview); });
+  await waitFor(() => expect(screen.queryByText("Ordnerziele werden geprüft …")).toBeNull());
+  expect(screen.queryByText(/Vorschlag:/)).toBeNull();
+  vi.mocked(engineCall).mockImplementation(async command => command === "renderQueue.list" ? queue : preview);
+  await user.click(screen.getByRole("button", { name: "Ordnerziele prüfen (1)" }));
+  expect(await screen.findByText(/Vorschlag:/)).toBeTruthy();
+  view.client.clear();
+});
+
+it("keeps a checked preview after an unchanged refresh and clears it when a secondary output changes", async () => {
+  const item = queue.items[0];
+  let secondaryPath = "/other/title.mov";
+  vi.mocked(engineCall).mockImplementation(async command => command === "renderQueue.list"
+    ? { ...queue, items: [{ ...item, extraOutputs: [{ summary: "ProRes", outputPath: secondaryPath }] }] } : preview);
+  const view = setup();
+  const user = await select();
+  await user.click(screen.getByRole("button", { name: "Ordnerziele prüfen (1)" }));
+  await user.click(await screen.findByRole("checkbox", { name: /Angezeigte Dateinamen festschreiben/ }));
+  const refresh = () => view.client.refetchQueries({ queryKey: ["engine", "render-queue", 1] });
+  await act(refresh);
+  expect(screen.getByRole("button", { name: "Geprüfte Ordnerziele übernehmen (1)" })).toHaveProperty("disabled", false);
+  secondaryPath = preview.items[0].path;
+  await act(refresh);
+  await waitFor(() => expect(screen.queryByText(/Vorschlag:/)).toBeNull());
+  expect(view.execute).not.toHaveBeenCalled();
+  view.client.clear();
+});
+
 it("isolates a replacement project with reused IDs from the previous pending response",async()=>{
   let finish:(data:unknown)=>void=()=>{};
   vi.mocked(engineCall).mockImplementation(async command=>command==="renderQueue.list"?queue:new Promise(resolve=>{finish=resolve;}));

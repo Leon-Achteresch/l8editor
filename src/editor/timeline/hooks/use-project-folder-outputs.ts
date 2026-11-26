@@ -1,19 +1,22 @@
 import { useId, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { outputPathInput } from "../../lib/output-path";
 import { loadProjectFolderOutputs } from "../lib/project-folder-outputs";
-import type { ProjectFolderPreviewContext } from "../types/project-folder-outputs";
+import type { ProjectFolderPreviewContext, ProjectFolderPreviewSnapshot } from "../types/project-folder-outputs";
 
-export function useProjectFolderOutputs({enabled, root, selected, revision, comp, sources}: ProjectFolderPreviewContext) {
+export function useProjectFolderOutputs({ enabled, busy, root, selected, revision, comp, sources }: ProjectFolderPreviewContext) {
   const scope = useId();
   const sequence = useRef(0);
-  const [request, setRequest] = useState<{ key: string; sequence: number } | null>(null);
-  const params = { root: outputPathInput(root), items: [...selected].sort((a,b) => a-b) };
-  const key = JSON.stringify([revision, comp, params, sources.map(item => [item.id,item.compName,item.outputPath])]);
-  const current = enabled && request?.key === key;
+  const [request, setRequest] = useState<ProjectFolderPreviewSnapshot | null>(null);
+  // React Query shares unchanged queue items, and the selection changes only on user input.
+  // Keep these references on submit so idle panels never serialize queue paths or sort IDs.
+  const sameContext = request && enabled && request.revision === revision && request.comp === comp
+    && request.sources === sources && request.selected === selected && request.params.root === outputPathInput(root);
+  if (request && !sameContext) setRequest(null);
+  const current = Boolean(sameContext) && !busy;
   const query = useQuery({
-    queryKey: ["project-folder-outputs",scope,key,request?.sequence],
-    queryFn: () => loadProjectFolderOutputs(params),
+    queryKey: ["project-folder-outputs", scope, request?.sequence],
+    queryFn: current && request ? () => loadProjectFolderOutputs(request.params) : skipToken,
     enabled: current, retry: false, gcTime: 0, refetchOnWindowFocus: false,
   });
   return {
@@ -22,7 +25,13 @@ export function useProjectFolderOutputs({enabled, root, selected, revision, comp
     pending: current && query.isFetching,
     invalidate: () => setRequest(null),
     preview: () => {
-      if (enabled && params.root && params.items.length) setRequest({key,sequence:++sequence.current});
+      if (!enabled || busy || !selected.length) return;
+      const destination = outputPathInput(root);
+      if (!destination) return;
+      setRequest({
+        selected, revision, comp, sources, sequence: ++sequence.current,
+        params: { root: destination, items: [...selected].sort((a, b) => a - b) },
+      });
     },
   };
 }
