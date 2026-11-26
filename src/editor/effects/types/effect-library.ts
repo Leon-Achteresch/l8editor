@@ -23,9 +23,9 @@ export interface LibraryRowProps {
   selected: boolean;
   favorite: boolean;
   disabled: boolean;
-  onSelect: () => void;
-  onApply: () => void;
-  onFavorite: () => void;
+  onSelect: (key: string) => void;
+  onApply: (entry: LibraryEntry) => void;
+  onFavorite: (key: string) => void;
 }
 
 export interface LibraryDetailProps {

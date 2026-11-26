@@ -155,6 +155,25 @@ it("exposes the engine's builtin animation presets with descriptions and explici
   expect(execute).toHaveBeenCalledExactlyOnceWith("anim.applyBuiltinPreset", { comp: 1, layers: [2], preset: "wipeInFromLeft" });
 });
 
+it("uses the current target and edit lock when double-clicking an already selected effect", async () => {
+  const user = userEvent.setup();
+  const previous = vi.fn().mockResolvedValue(true);
+  const next = vi.fn().mockResolvedValue(true);
+  const view = renderLibrary({ context: { ...context, execute: previous } });
+  const effect = screen.getByRole("button", { name: "Tint" });
+  await user.click(effect);
+  const switchTarget = (busy: boolean) => view.rerender(<QueryClientProvider client={view.client}>
+    <EffectsPanel context={{ ...context, layer: 3, busy, execute: next }} tree={tree} />
+  </QueryClientProvider>);
+  switchTarget(true);
+  await user.dblClick(effect);
+  expect(next).not.toHaveBeenCalled();
+  switchTarget(false);
+  await user.dblClick(effect);
+  expect(next).toHaveBeenCalledExactlyOnceWith("effect.apply", { comp: 1, layers: [3], effect: "ec.color.tint" });
+  expect(previous).not.toHaveBeenCalled();
+});
+
 it("protects existing transform animation from builtin presets", async () => {
   const user = userEvent.setup();
   const execute = vi.fn();

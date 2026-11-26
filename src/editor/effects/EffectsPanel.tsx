@@ -46,7 +46,7 @@ export function EffectsPanel({ active = true, context, tree = null, onShowProper
       <SharedTooltipProvider><ul ref={results} id={resultsId} aria-label={library.kind === "effect" ? "Effekte" : "Animationsbibliothek"} onKeyDown={navigate}>
         {library.visible.map((entry) => <LibraryRow key={entry.key} entry={entry} selected={library.selection?.key === entry.key}
           favorite={library.preferences.favorites.includes(entry.key)} disabled={!context || context.busy || pending || Boolean(entry.error)}
-          onSelect={() => library.setSelected(entry.key)} onApply={() => void apply(entry)} onFavorite={() => library.toggleFavorite(entry.key)} />)}
+          onSelect={library.setSelected} onApply={apply} onFavorite={library.toggleFavorite} />)}
       </ul></SharedTooltipProvider>
     </div>
     <div className="effect-library-footer" data-selected={Boolean(library.selection)}>
