@@ -40,6 +40,7 @@
 .editor .layer-info-cell > .layer-expand { width:16px; height:18px; min-height:18px; padding:0; border:0; background:transparent; color:var(--l8-muted); }
 .editor .layer-info-cell > .layer-name { display:flex; justify-content:flex-start; gap:6px; width:100%; min-width:0; padding:0 4px; min-height:22px; height:22px; color:var(--l8-text); font-size:var(--l8-type-sm); font-weight:400; border:0; border-radius:var(--l8-radius-xs); }
 .layer-name > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.editor .layer-name:focus-visible { outline-offset:-2px; }
 .editor .layer-name[aria-pressed=true] { background:var(--ec-selected-name,var(--l8-selection)); color:var(--ec-selected-name-ink,var(--l8-text)); }
 .layer-timeline .layer-parent { display:flex; align-items:center; min-width:0; gap:3px; padding:0 3px; color:var(--l8-muted); }
 .layer-parent > svg { flex-shrink:0; }

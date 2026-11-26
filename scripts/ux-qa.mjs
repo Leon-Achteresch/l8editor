@@ -1278,6 +1278,31 @@ try {
       click(button("Ebenen"));
       await until(() => !layer.closest("[hidden]"));
     });
+    await record("browsing layer search results preserves the native selection, tool and playhead", async () => {
+      const before = await engineCall("l8.snapshot");
+      const field = document.querySelector('input[aria-label="Ebenen suchen"]');
+      const press = key => {
+        for (const type of ["keydown", "keyup"]) {
+          document.activeElement.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true, cancelable: true }));
+        }
+      };
+      await selectCanvasTool("Schneiden");
+      await ready();
+      input(field, "Tit");
+      await until(() => document.querySelector("button.layer-name:enabled")?.textContent === "Title");
+      field.focus();
+      assert(document.activeElement === field, "Layer search did not receive focus");
+      press("ArrowDown");
+      assert(document.activeElement.matches("button.layer-name") && document.activeElement.textContent === "Title", `Layer search left focus on ${document.activeElement.tagName} ${document.activeElement.className}`);
+      press("End"); press("Home"); press("Escape");
+      await ready();
+      assert(document.activeElement === field && field.value === "Tit", "Escape lost the filter or its focus");
+      assert(timelineCutActive(), "Returning to layer search cancelled the active tool");
+      const after = await engineCall("l8.snapshot");
+      assert(before.project.time === after.project.time && JSON.stringify(before.project.selectedLayers) === JSON.stringify(after.project.selectedLayers), "Browsing layers changed the native time or selection");
+      input(field, "");
+      await selectCanvasTool("Auswählen");
+    });
     await record("applying a fractional trim through the form snaps only the edited edge and supports undo", async () => {
       const initial = (await engineCall("l8.snapshot")).comp.layers[0];
       click(button("Spuren"));

@@ -1,15 +1,11 @@
 import { useId, useRef } from "react";
 import type { KeyboardEvent } from "react";
+import { nextSearchResultIndex, searchResultKey } from "../lib/search-result-navigation";
 
-function nextResultIndex(key: string, list: HTMLUListElement, count: number, fromSearch: boolean) {
-  if (key === "Home") return 0;
-  if (key === "End") return count - 1;
-  if (key !== "ArrowDown" && key !== "ArrowUp") return undefined;
+function focusedResultIndex(list: HTMLUListElement, fromSearch: boolean) {
   const row = fromSearch ? null : list.ownerDocument.activeElement?.closest("li");
   const position = row?.getAttribute("aria-posinset");
-  const current = position ? Number(position) - 1 : row ? Array.prototype.indexOf.call(list.children, row) : -1;
-  if (key === "ArrowDown") return Math.min(count - 1, current + 1);
-  return current < 0 ? count - 1 : Math.max(0, current - 1);
+  return position ? Number(position) - 1 : row ? Array.prototype.indexOf.call(list.children, row) : -1;
 }
 
 export function useSearchResultNavigation<T>(items: readonly T[], focusSelector: string, onSelect: (item: T) => void, focusAfterMount?: () => void) {
@@ -18,18 +14,18 @@ export function useSearchResultNavigation<T>(items: readonly T[], focusSelector:
   const resultsId = useId();
 
   function navigate(event: KeyboardEvent<HTMLInputElement | HTMLUListElement>) {
-    if (event.defaultPrevented || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const fromSearch = event.currentTarget === searchInput.current;
-    if (!fromSearch && event.key === "Escape") {
+    const key = searchResultKey(event.nativeEvent, fromSearch);
+    if (!key) return;
+    if (key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       searchInput.current?.focus();
       return;
     }
-    if (fromSearch && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const list = results.current;
     if (!list || !items.length) return;
-    const index = nextResultIndex(event.key, list, items.length, fromSearch);
+    const index = nextSearchResultIndex(key, focusedResultIndex(list, fromSearch), items.length);
     if (index === undefined) return;
     const row = focusAfterMount ? list.querySelector(`[aria-posinset="${index + 1}"]`) : list.children[index];
     const target = row?.querySelector<HTMLElement>(focusSelector);

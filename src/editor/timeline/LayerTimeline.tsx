@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { usePreviewTime } from "../playback/hooks/use-preview-time";
 import { projectNameMatcher } from "../lib/project-name-search";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
+import { useLayerSearchNavigation } from "./hooks/use-layer-search-navigation";
 import { snapTimelineTime } from "./lib/timeline-scale";
 import { TimelineLayerRow } from "./TimelineLayerRow";
 import { TimelineLayerProperties } from "./TimelineLayerProperties";
@@ -22,6 +23,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "layerZoom", 1);
   const [draft, setDraft] = useState<number | null>(null);
   const [search, setSearch] = useTimelineViewState(comp?.id, "search", "");
+  const { searchInput, results, resultsId, navigate, leaveResults, returnAfterSelection } = useLayerSearchNavigation();
   const [modes, setModes] = useTimelineViewState(comp?.id, "modes", false);
   const [hideShy, setHideShy] = useTimelineViewState(comp?.id, "hideShy", false);
   const [expanded, setExpanded] = useTimelineViewState(comp?.id, "expanded", {});
@@ -48,7 +50,8 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
     </Fragment>;
   }), [visible, stackIndices, propertyFilter, expanded, selectedLayers, selectedKeys, layers, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, comp, editorTime, revision, propertyTree, active]);
   const tools = <div className="layer-timeline-tools" hidden={!active} inert={!active}>
-    <label className="layer-search"><Search size={12} aria-hidden="true" /><Input type="search" aria-label="Ebenen suchen" placeholder="Ebenen suchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+    <label className="layer-search"><Search size={12} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Ebenen suchen" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp"
+      title="Mit den Pfeiltasten Treffer durchgehen, mit Eingabe auswählen. Escape führt zurück zur Suche." placeholder="Ebenen suchen" value={search} onKeyDown={navigate} onChange={(event) => setSearch(event.target.value)} /></label>
     <IconButton icon={<EffectcraftIcon kind="shy" size={14} />} title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />
     <IconButton icon={<Blend size={14} />} title="Schalter / Modi" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} />
   </div>;
@@ -65,7 +68,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
             <div className="layer-work-area" aria-label="Arbeitsbereich"><span style={{ left: `${(comp?.workArea?.[0] ?? 0) / duration * 100}%`, width: `${((comp?.workArea?.[1] ?? duration) - (comp?.workArea?.[0] ?? 0)) / duration * 100}%` }} /></div>
           </div>
         </div>
-        <div className="layer-timeline-body">
+        <div ref={results} id={resultsId} className="layer-timeline-body" onKeyDown={navigate} onBlur={leaveResults} onPointerDown={leaveResults} onClick={returnAfterSelection}>
           {rows}
           {visible.length === 0 && <div className="layer-timeline-empty">{search.trim() ? "Keine passenden Ebenen." : hideShy && layers.length ? "Schüchterne Ebenen sind ausgeblendet." : comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</div>}
         </div>
