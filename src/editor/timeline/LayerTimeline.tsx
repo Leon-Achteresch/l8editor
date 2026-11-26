@@ -17,7 +17,7 @@ import { timelineLayerSelection } from "./lib/timeline-layer-selection";
 import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import type { LayerTimelineProps } from "./types/row";
 
-export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "", toolsSlot, toolsHidden = false }: LayerTimelineProps) {
+export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "", toolsSlot, active = true }: LayerTimelineProps) {
   const time = usePreviewTime(clock, editorTime);
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "layerZoom", 1);
   const [draft, setDraft] = useState<number | null>(null);
@@ -44,10 +44,10 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
       <TimelineLayerRow cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} index={stackIndices.get(layer.id) ?? 0} parentIndex={layer.parent == null ? undefined : stackIndices.get(layer.parent)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
         onSelect={event => { void execute("layer.select", { layers: timelineLayerSelection(visible, layer.id, selectedLayers, event) }); }}
         onExpand={() => setExpanded((current) => ({ ...current, [key]: !open }))} />
-      {comp && open && <TimelineLayerProperties selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={editorTime} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
+      {comp && open && <TimelineLayerProperties active={active} selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={editorTime} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
     </Fragment>;
-  }), [visible, stackIndices, propertyFilter, expanded, selectedLayers, selectedKeys, layers, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, comp, editorTime, revision, propertyTree]);
-  const tools = <div className="layer-timeline-tools" hidden={toolsHidden} inert={toolsHidden}>
+  }), [visible, stackIndices, propertyFilter, expanded, selectedLayers, selectedKeys, layers, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, comp, editorTime, revision, propertyTree, active]);
+  const tools = <div className="layer-timeline-tools" hidden={!active} inert={!active}>
     <label className="layer-search"><Search size={12} aria-hidden="true" /><Input type="search" aria-label="Ebenen suchen" placeholder="Ebenen suchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
     <IconButton icon={<EffectcraftIcon kind="shy" size={14} />} title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />
     <IconButton icon={<Blend size={14} />} title="Schalter / Modi" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} />

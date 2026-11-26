@@ -59,3 +59,32 @@ it("shows layer tools only on the layers tab and keeps the search across tab cha
   expect(screen.getByRole("searchbox", { name: "Ebenen suchen" })).toHaveProperty("value", "Cl");
   expect(screen.getByRole("button", { name: "Clip verschieben" })).toBeTruthy();
 });
+
+it("opens only the requested view on startup and keeps input drafts when revisiting tabs", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(["engine", "render-queue", 0], { items: [], rendering: false });
+  const execute = vi.fn().mockResolvedValue(true);
+  const comp = { id: 1, name: "Main", width: 640, height: 360, duration: 5, frameRate: 30, layers: [
+    { id: 7, name: "Titel", type: "Text", in: 0, out: 5, start: 0, stretch: 100 },
+  ] };
+  const workspace = (view: TimelineWorkspaceProps["view"]) => <QueryClientProvider client={client}>
+    <Workspace view={view} onViewChange={vi.fn()} busy={false} time={0} selectedLayers={[7]} execute={execute} comp={comp} />
+  </QueryClientProvider>;
+  const { rerender } = render(workspace("render"));
+  for (const name of ["Ebenen", "Spuren"]) {
+    const tab = screen.getByRole("tab", { name });
+    expect(document.getElementById(tab.getAttribute("aria-controls") ?? "")?.childElementCount).toBe(0);
+  }
+  fireEvent.change(screen.getByRole("textbox", { name: "Render-Ausgabepfad" }), { target: { value: "/tmp/Titel.mp4" } });
+  rerender(workspace("tracks"));
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Clip-Anfang" }), { target: { value: "1" } });
+  fireEvent.change(screen.getByRole("slider", { name: "Timeline-Zoom" }), { target: { value: "3" } });
+  rerender(workspace("layers"));
+  expect(screen.getByRole("button", { name: "Titel", pressed: true })).toBeTruthy();
+  rerender(workspace("render"));
+  expect(screen.getByRole("textbox", { name: "Render-Ausgabepfad" })).toHaveProperty("value", "/tmp/Titel.mp4");
+  rerender(workspace("tracks"));
+  expect(screen.getByRole("slider", { name: "Timeline-Zoom" })).toHaveProperty("value", "3");
+  expect(screen.getByRole("spinbutton", { name: "Clip-Anfang" })).toHaveProperty("value", "1");
+  expect(execute).not.toHaveBeenCalled();
+});

@@ -11,7 +11,7 @@ export interface LayerTimelineProps extends TimelineProps {
   revision?: number;
   propertyFilter?: string;
   toolsSlot?: HTMLElement | null;
-  toolsHidden?: boolean;
+  active?: boolean;
 }
 
 export interface TimelineLayerRowProps extends TimelineCutTool {
@@ -48,6 +48,7 @@ export interface TimelineLayerBarProps extends TimelineCutTool {
 }
 
 export interface TimelinePropertiesProps {
+  active?: boolean;
   layer: TimelineLayer;
   comp: number;
   time: number;

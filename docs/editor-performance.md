@@ -80,6 +80,24 @@ Im Ausgangszustand sank die Zahl der DOM-Elemente innerhalb der Liste von
 50.081 auf 131. Die Browser-Testseite `tests/browser/project-usage.html?large`
 verwendet synthetische Medien, ohne auf Dateien oder den nativen Decoder zuzugreifen.
 
+### Erstes Öffnen der Timeline-Ansichten
+
+In einer Komposition mit 72 Textebenen, je einer Videospur pro Ebene und leerer
+Renderliste wurden zuvor alle drei Ansichten beim Öffnen der Timeline aufgebaut.
+Die Timeline erstellt jetzt jede Ansicht beim ersten Besuch und erhält danach
+ihre Eingaben. Bei ausgeblendeter Ebenenansicht pausieren neue Anfragen für
+aufgeklappte Eigenschaftsbäume.
+
+| Anfänglich geöffnete Ansicht | Vorher | Beim ersten Besuch laden | Eingesparte DOM-Elemente in verborgenen Tabpanels |
+| --- | ---: | ---: | ---: |
+| Ebenen | 586 ms | 555 ms | 661 |
+| Spuren | 313 ms | 104 ms | 6.455 |
+| Renderliste | 281 ms | 37 ms | 7.050 |
+
+Median aus jeweils vier Seitenaufrufen mit WebKit im Entwicklungsbuild bei
+1.360 × 840 px. Gemessen wurde ab dem React-Mount bis zum zweiten Animationsframe
+nach Erscheinen des aktiven Panels, mit synthetischen Ebenen und ohne Decoder.
+
 ## Frühere Messung mit 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem

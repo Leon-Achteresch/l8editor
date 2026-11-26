@@ -30,3 +30,22 @@ it("keeps properties mounted during a seek and prevents editing stale values", a
   expect(props.execute).not.toHaveBeenCalled();
   client.clear();
 });
+
+it("waits for the layers view and fetches only the latest frame when it becomes visible", async () => {
+  vi.mocked(engineCall).mockReset().mockResolvedValue({ properties: tree });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const props = { layer, comp: 1, duration: 5, frameRate: 30, busy: false, execute: vi.fn() };
+  const view = (time: number, active: boolean) => <QueryClientProvider client={client}>
+    <TimelineLayerProperties {...props} time={time} revision={time} active={active} />
+  </QueryClientProvider>;
+  const { rerender } = render(view(0, true));
+  await screen.findByRole("spinbutton", { name: "Opacity" });
+  rerender(view(1, false));
+  rerender(view(2, false));
+  await act(async () => { await client.invalidateQueries({ queryKey: ["engine", "timeline-properties"] }); });
+  expect(engineCall).toHaveBeenCalledTimes(1);
+  rerender(view(2, true));
+  await waitFor(() => expect(engineCall).toHaveBeenCalledTimes(2));
+  expect(engineCall).toHaveBeenLastCalledWith("layer.tree", { comp: 1, layer: layer.id, time: 2 });
+  client.clear();
+});
