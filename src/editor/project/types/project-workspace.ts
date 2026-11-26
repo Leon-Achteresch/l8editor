@@ -13,6 +13,7 @@ export interface ProjectWorkspaceProps {
   onCreate?: (event?: MouseEvent<HTMLButtonElement>) => void;
 }
 export type ProjectItem = NonNullable<ProjectWorkspaceProps["project"]>["items"][number];
+export type ProjectFolderKey = "ArrowLeft" | "ArrowRight";
 export interface ProjectItemRow {
   item: ProjectItem;
   depth: number;

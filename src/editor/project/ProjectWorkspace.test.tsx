@@ -248,3 +248,40 @@ it("navigates beyond the mounted media rows and returns from a single search hit
   expect(document.activeElement?.parentElement?.getAttribute("aria-setsize")).toBe("500");
   expect(list.getAllByRole("button").filter(button => button.tabIndex === 0)).toEqual([document.activeElement]);
 });
+
+it("opens, enters and leaves nested folders with plain arrow keys", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  const items = [
+    { id: 1, name: "Medien", type: "Folder" },
+    { id: 2, name: "Deutsch", type: "Folder", parent: 1 },
+    { id: 3, name: "Titel", type: "Composition", parent: 2, usageCount: 2 },
+    { id: 4, name: "Ende", type: "Composition" },
+  ];
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace active busy execute={execute} project={{ ...project, items }} /></QueryClientProvider>);
+  const search = screen.getByRole("searchbox");
+  await user.click(search);
+  await user.keyboard("{ArrowDown}{ArrowRight}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Medien", expanded: true }));
+  await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
+  const clip = screen.getByRole("button", { name: "Titel" });
+  expect(clip.getAttribute("aria-description")).toBe("2 direkte Ebenenverwendungen");
+  expect(document.activeElement).toBe(clip);
+  await user.keyboard("{ArrowRight}{ArrowLeft}{ArrowLeft}");
+  const child = screen.getByRole("button", { name: "Deutsch", expanded: false });
+  expect(document.activeElement).toBe(child);
+  expect(screen.queryByRole("button", { name: "Titel" })).toBeNull();
+  await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+  const root = screen.getByRole("button", { name: "Medien", expanded: false });
+  expect(document.activeElement).toBe(root);
+  for (const modifier of ["shiftKey", "metaKey", "ctrlKey", "altKey", "isComposing"]) {
+    expect(fireEvent.keyDown(root, { key: "ArrowRight", [modifier]: true })).toBe(true);
+  }
+  await user.keyboard("{Escape}");
+  await user.type(search, "Titel");
+  await user.keyboard("{ArrowDown}");
+  const match = screen.getByRole("button", { name: "Titel · Medien / Deutsch" });
+  expect(document.activeElement).toBe(match);
+  expect(fireEvent.keyDown(match, { key: "ArrowLeft" })).toBe(true);
+  expect(execute).not.toHaveBeenCalled();
+});

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { expandProjectItem, indexProjectItems, projectItemRows } from "../lib/project-items";
-import type { ProjectItem } from "../types/project-workspace";
+import type { ProjectFolderKey, ProjectItem } from "../types/project-workspace";
 
 export function useProjectItemBrowser(items: readonly ProjectItem[] | undefined) {
   const [search, setSearch] = useState("");
@@ -48,5 +48,22 @@ export function useProjectItemBrowser(items: readonly ProjectItem[] | undefined)
     setSearch("");
   }
 
-  return { index, search, setSearch, rows, selectedIndex, selectedRow, selectedButton, select, setSelected, expanded, reveal, requestRowFocus };
+  function navigateFolder(item: ProjectItem, key: ProjectFolderKey) {
+    const forward = key === "ArrowRight";
+    if (forward && item.type !== "Folder") return;
+    if (item.type === "Folder" && expanded.has(item.id) !== forward) {
+      select(item);
+      return;
+    }
+    const destination = forward ? index.children.get(item.id)?.[0]?.id : item.parent;
+    if (destination == null) return;
+    if (destination === selectedRow?.item.id && selectedButton.current) {
+      selectedButton.current.focus();
+      return;
+    }
+    requestRowFocus();
+    setSelected(destination);
+  }
+
+  return { index, search, setSearch, rows, selectedIndex, selectedRow, selectedButton, select, setSelected, expanded, reveal, requestRowFocus, navigateFolder };
 }

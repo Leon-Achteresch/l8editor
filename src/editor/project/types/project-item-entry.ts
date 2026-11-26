@@ -1,5 +1,5 @@
 import type { Ref, RefCallback } from "react";
-import type { ProjectItemRow } from "./project-workspace";
+import type { ProjectFolderKey, ProjectItem, ProjectItemRow } from "./project-workspace";
 
 export interface ProjectItemEntryProps {
   row: ProjectItemRow;
@@ -8,5 +8,6 @@ export interface ProjectItemEntryProps {
   buttonRef?: Ref<HTMLButtonElement>;
   virtual?: { index: number; offset: number; count: number; measure: RefCallback<HTMLLIElement> };
   onSelect: () => void;
+  onFolderKey: (item: ProjectItem, key: ProjectFolderKey) => void;
   onOpen?: () => void;
 }

@@ -23,7 +23,7 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
   const items = project?.items;
   const compositions = useProjectCompositions(items);
   const textComps = useMemo(() => compositions.map(({ id, name }) => ({ id, name })), [compositions]);
-  const { index, search, setSearch, rows, selectedIndex, selectedRow, selectedButton, select, setSelected, expanded, reveal, requestRowFocus } = useProjectItemBrowser(items);
+  const { index, search, setSearch, rows, selectedIndex, selectedRow, selectedButton, select, setSelected, expanded, reveal, requestRowFocus, navigateFolder } = useProjectItemBrowser(items);
   const { windowed, viewport, virtualizer } = useProjectListWindow(rows, selectedIndex);
   const { searchInput, results, resultsId, navigate } = useSearchResultNavigation(rows, "button", row => setSelected(row.item.id), windowed ? requestRowFocus : undefined);
   useProjectSearch(searchInput);
@@ -33,7 +33,7 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
     const selected = selectedItem?.id === row.item.id;
     return <ProjectItemEntry key={row.item.id} row={row} expanded={expanded.has(row.item.id)} selected={selected}
       virtual={slot && { index: slot.index, offset: slot.start, count: rows.length, measure: virtualizer.measureElement }}
-      buttonRef={selected ? selectedButton : undefined} onSelect={() => select(row.item)}
+      buttonRef={selected ? selectedButton : undefined} onSelect={() => select(row.item)} onFolderKey={navigateFolder}
       onOpen={!busy && row.item.type === "Composition" ? () => { void execute("comp.open", { comp: row.item.id }); } : undefined} />;
   }
   return <section className="project-workspace project-panel" aria-label="Projekt und Medien">
