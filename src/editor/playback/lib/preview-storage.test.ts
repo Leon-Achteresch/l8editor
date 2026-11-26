@@ -139,3 +139,38 @@ it("validates initial frames and completion markers before loading", () => {
   expect(invoke).not.toHaveBeenCalled();
   cache.dispose();
 });
+
+it("continues after an obsolete read fails and retries that block when playback returns", async () => {
+  let rejectOldRead: (cause: Error) => void = () => { throw new Error("Expected pending read"); };
+  let oldReads = 0;
+  invoke.mockImplementation(async (command: string, value: unknown) => {
+    if (command !== "l8engine_preview_read_block") return;
+    const { block, channel } = request(value);
+    if (block === 0 && ++oldReads === 1) {
+      return new Promise<void>((_, reject) => { rejectOldRead = reject; });
+    }
+    channel.onmessage(batch(options.frames.slice(block * 8, (block + 1) * 8).map(packet)));
+  });
+  const cache = createPreviewStorage({ ...options, firstFrame: 0 });
+  const signal = new AbortController().signal;
+  cache.mark({ frame: 7, block: 0, sealed: true });
+  const next = cache.waitForFrame(16, signal);
+  rejectOldRead(new Error("Obsolete read failed"));
+  cache.mark({ frame: 23, block: 2, sealed: true });
+  await next;
+  expect(cache.frames.has(16)).toBe(true);
+  expect(cache.error).toBeUndefined();
+  await cache.waitForFrame(0, signal);
+  expect(oldReads).toBe(2);
+  expect(cache.frames.has(0)).toBe(true);
+  cache.dispose();
+});
+
+it("reports a failed current read even if the bridge supplies no cause", async () => {
+  invoke.mockRejectedValueOnce(undefined);
+  const cache = createPreviewStorage({ ...options, firstFrame: 0 });
+  cache.mark({ frame: 7, block: 0, sealed: true });
+  await expect(cache.waitForFrame(4, new AbortController().signal)).rejects.toThrow("Cacheblock");
+  expect(invoke).toHaveBeenCalledTimes(1);
+  cache.dispose();
+});

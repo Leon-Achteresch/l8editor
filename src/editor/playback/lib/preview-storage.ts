@@ -36,9 +36,11 @@ export function createPreviewStorage({ id, frames: indices, firstFrame, width, h
     return Math.floor(position / PREVIEW_BLOCK_FRAMES);
   };
 
+  const needsBlock = (block: number) => block === wanted || block === wanted + 1;
+
   function trim() {
     for (const block of [...resident.keys()]) {
-      if (block === wanted || block === wanted + 1) continue;
+      if (needsBlock(block)) continue;
       const removed = resident.get(block);
       resident.delete(block);
       for (const frame of removed ?? []) frames.delete(frame);
@@ -55,7 +57,7 @@ export function createPreviewStorage({ id, frames: indices, firstFrame, width, h
       if (loading.size >= PREVIEW_RESIDENT_BLOCKS) break;
       if (!available.has(block) || resident.has(block) || loading.has(block)) continue;
       const task = readBlock(id, block).then((data) => {
-        if (disposed || (block !== wanted && block !== wanted + 1)) return;
+        if (disposed || !needsBlock(block)) return;
         const packets = parsePreviewBlock(data);
         const expected = ordered.slice(block * PREVIEW_BLOCK_FRAMES, (block + 1) * PREVIEW_BLOCK_FRAMES);
         if (packets.length !== expected.length || packets.some((packet, index) => packet.frame !== expected[index])) {
@@ -70,7 +72,7 @@ export function createPreviewStorage({ id, frames: indices, firstFrame, width, h
         resident.set(block, expected);
         trim();
       }).catch((cause: unknown) => {
-        if (!disposed) failure = cause;
+        if (!disposed && needsBlock(block)) failure = cause ?? new Error("Vorschau-Cacheblock konnte nicht gelesen werden.");
       }).finally(() => {
         loading.delete(block);
         notify();
