@@ -1,8 +1,8 @@
-import { isWindowsOutputPath, outputFolderPrefix } from "../../lib/output-path";
+import { isWindowsOutputPath, outputFolderPrefix, outputPathInput } from "../../lib/output-path";
 import type { QueueDestination, QueueOutputSource } from "../types/queue-destination";
 
 export function queueDestinations(items: readonly QueueOutputSource[], selected: readonly number[], folder: string): QueueDestination[] {
-  const destination = folder.trim();
+  const destination = outputPathInput(folder);
   const windows = isWindowsOutputPath(destination);
   if (/[\u0000-\u001f]/.test(destination) || (!windows && !destination.startsWith("/"))) throw new Error("Wähle einen absoluten Zielordner.");
   const prefix = outputFolderPrefix(destination);

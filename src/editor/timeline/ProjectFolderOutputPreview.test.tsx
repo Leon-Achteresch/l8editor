@@ -54,6 +54,16 @@ it.each(["root","selection","revision","inactive","unmount"])("discards late ans
   expect(view.execute).not.toHaveBeenCalled();view.client.clear();
 });
 
+it("requests the exact folder entered for a mirrored output preview", async () => {
+  vi.mocked(engineCall).mockImplementation(async command => command === "renderQueue.list" ? queue : null);
+  const view = setup();
+  const user = await select();
+  fireEvent.change(screen.getByRole("textbox", { name: "Zielordner für gewählte Renderaufträge" }), { target: { value: "/delivery " } });
+  await user.click(screen.getByRole("button", { name: "Ordnerziele prüfen (1)" }));
+  expect(engineCall).toHaveBeenCalledWith("renderQueue.previewProjectFolders", { root: "/delivery ", items: [4] });
+  view.client.clear();
+});
+
 it("reports native errors and malformed/empty responses; explicit retry fetches new data",async()=>{
   const native=vi.fn().mockRejectedValueOnce(new Error("Projektordner enthält Traversal.")).mockResolvedValueOnce({...preview,items:[]}).mockResolvedValue(preview);
   vi.mocked(engineCall).mockImplementation(async command=>command==="renderQueue.list"?queue:native());

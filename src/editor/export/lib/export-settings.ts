@@ -1,4 +1,4 @@
-import { outputFolderPrefix } from "../../lib/output-path";
+import { outputFolderPrefix, outputPathInput } from "../../lib/output-path";
 import type { ExportOptions } from "../types/export";
 
 export const EXPORT_FORMATS = [
@@ -156,7 +156,7 @@ export function exportFileName(name: string) {
 }
 
 export function exportPaths(folder: string, name: string, formats: string[]) {
-  const prefix = outputFolderPrefix(folder);
+  const prefix = outputFolderPrefix(outputPathInput(folder));
   const separator = prefix.slice(-1);
   return EXPORT_FORMATS.filter((format) => formats.includes(format.id)).map(
     (format) => ({

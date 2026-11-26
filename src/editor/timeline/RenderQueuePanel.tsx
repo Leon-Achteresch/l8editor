@@ -2,6 +2,7 @@ import { Illustration } from "@/components/illustration/Illustration";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { outputPathInput } from "../lib/output-path";
 import { useQueueDestinations } from "./hooks/use-queue-destinations";
 import { useRenderQueue } from "./hooks/use-render-queue";
 import { useProjectFolderOutputs } from "./hooks/use-project-folder-outputs";
@@ -23,7 +24,7 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
     <form onSubmit={async (event) => {
       event.preventDefault();
       if (disabled || !comp || !path.trim()) return;
-      if (await run("renderQueue.add", { comp: comp.id, output: path.trim() })) setPath("");
+      if (await run("renderQueue.add", { comp: comp.id, output: outputPathInput(path) })) setPath("");
     }}><label>Ausgabe<Input data-studio-control="field" aria-label="Render-Ausgabepfad" value={path} placeholder="/…/film.mp4" onChange={(event) => setPath(event.target.value)} disabled={disabled || !comp} /></label>
       <Button variant="secondary" size="sm" type="submit" disabled={disabled || !comp || !path.trim()}>Zur Renderliste</Button>
       {queue.data?.rendering ? <Button variant="secondary" size="sm" type="button" disabled={busy || pending} onClick={() => { void run("renderQueue.stop", {}); }}>Stoppen</Button>
