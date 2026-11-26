@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { TimelineProps } from "../types/timeline";
-import type { TimelineTrack } from "../types/timeline-track";
+import type { TimelineClip, TimelineTrack } from "../types/timeline-track";
 import { assignTimelineClip, resolveTimelineTracks, timelineClipsByTrack, timelineTrackLabels } from "../lib/timeline-tracks";
 
 export function useTimelineTracks({ comp, execute }: Pick<TimelineProps, "comp" | "execute">) {
@@ -24,7 +24,12 @@ export function useTimelineTracks({ comp, execute }: Pick<TimelineProps, "comp" 
     const snappedTime = Math.max(0, Math.min(latestStart, Math.round(time * comp.frameRate) / comp.frameRate));
     void saveTracks(assignTimelineClip(tracks, layer, target), { layer, time: snappedTime });
   };
-  const updateClip = (layer: number, target: string, start: number, end: number) =>
-    saveTracks(assignTimelineClip(tracks, layer, target), { layer, in: start, out: end });
+  // The engine snaps supplied edges. Omit untouched ones to preserve exact media timing.
+  const updateClip = (clip: TimelineClip, target: string, start: number, end: number) =>
+    saveTracks(assignTimelineClip(tracks, clip.id, target), {
+      layer: clip.id,
+      ...(start !== clip.in && { in: start }),
+      ...(end !== clip.out && { out: end }),
+    });
   return { tracks, labels, clips, addTrack, dropClip, updateClip };
 }

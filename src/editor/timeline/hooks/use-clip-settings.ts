@@ -14,6 +14,7 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
   const [end, setEnd] = useState(clip.out);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rejectedDraft, setRejectedDraft] = useState<string | null>(null);
   const saving = useRef(false);
   const currentClip = useRef({ source });
   if (currentClip.current.source !== source) currentClip.current = { source };
@@ -22,20 +23,27 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
   const draftKey = JSON.stringify([track, start, end]);
   if (previousSource !== source) {
     setPreviousSource(source);
-    setTrack(assigned); setStart(clip.in); setEnd(clip.out); setError(null);
+    setTrack(assigned); setStart(clip.in); setEnd(clip.out); setError(null); setRejectedDraft(null);
   }
-  const compatibleTracks = useMemo(() => {
-    const labels = timelineTrackLabels(tracks);
-    return tracks.flatMap((item, index) => (item.kind === "audio") === Boolean(clip.audioOnly)
-      ? [{ value: item.id, label: `${labels[index]} · ${item.name}` }] : []);
-  }, [tracks, clip.audioOnly]);
-  const valid = compatibleTracks.some((item) => item.value === track) && Number.isFinite(start) && Number.isFinite(end)
+  const kind = clip.audioOnly ? "audio" : "video";
+  const labels = useMemo(() => timelineTrackLabels(tracks), [tracks]);
+  const target = tracks.findIndex((item) => item.id === track && item.kind === kind);
+  const trackOptions = useMemo(() => {
+    const labelAt = (index: number) => `${labels[index]} · ${tracks[index].name}`;
+    return {
+      currentLabel: target < 0 ? "Spur wählen" : labelAt(target),
+      load: () => tracks.flatMap((item, index) => item.kind === kind ? [{ value: item.id, label: labelAt(index) }] : []),
+    };
+  }, [tracks, labels, target, kind]);
+  const validTiming = Number.isFinite(start) && Number.isFinite(end)
     && frameRate > 0 && start >= 0 && end <= duration && end - start >= 1 / frameRate - FRAME_DURATION_TOLERANCE;
+  const validation = target < 0 ? (clip.audioOnly ? "Audiospur wählen." : "Videospur wählen.")
+    : validTiming ? null : "Gültigen Zeitraum von mindestens einem Frame wählen.";
   const disabled = busy || pending || Boolean(clip.switches?.locked);
   const dirty = track !== assigned || start !== clip.in || end !== clip.out;
   async function save() {
     if (!dirty || committed.current.get(contextToken) === draftKey) return true;
-    if (!valid) { setError("Gültige Spur und einen Zeitraum von mindestens einem Frame wählen."); return false; }
+    if (validation) { setRejectedDraft(draftKey); return false; }
     if (disabled || saving.current) return false;
     saving.current = true; setPending(true); setError(null);
     try {
@@ -50,5 +58,5 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
       return false;
     } finally { saving.current = false; setPending(false); }
   }
-  return { track, setTrack, start, setStart, end, setEnd, compatibleTracks, valid, disabled, dirty, error, save };
+  return { track, setTrack, start, setStart, end, setEnd, trackOptions, validation, validationRejected: rejectedDraft === draftKey, disabled, dirty, error, save };
 }

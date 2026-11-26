@@ -98,6 +98,17 @@ Median aus jeweils vier Seitenaufrufen mit WebKit im Entwicklungsbuild bei
 1.360 × 840 px. Gemessen wurde ab dem React-Mount bis zum zweiten Animationsframe
 nach Erscheinen des aktiven Panels, mit synthetischen Ebenen und ohne Decoder.
 
+### Clip-Auswahl bei vielen Spuren
+
+Nach dem ersten Klick auf einen Clip zeigt das Feld „Spur“ sofort die zugewiesene
+Spur an. Die auswählbaren Audio- oder Videospuren werden erst bei Fokus oder
+beim Öffnen des Feldes geladen. In einer Komposition mit 300 Videospuren und
+je einem Textclip sank die Zeit vom Klick auf den ersten Clip bis zum zweiten
+Animationsframe im Median von 67 auf 33 ms. Vor dem Fokussieren des Feldes
+enthielt das Formular zuvor 300 unsichtbare Optionselemente, jetzt null.
+Gemessen wurden fünf frische Seitenaufrufe je Version in WebKit bei
+1.360 × 840 px im Entwicklungsbuild mit simulierter Engine-Auswahl.
+
 ## Frühere Messung mit 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem

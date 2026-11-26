@@ -1267,6 +1267,23 @@ try {
       click(button("Ebenen"));
       await until(() => !layer.closest("[hidden]"));
     });
+    await record("applying a fractional trim through the form snaps only the edited edge and supports undo", async () => {
+      const initial = (await engineCall("l8.snapshot")).comp.layers[0];
+      click(button("Spuren"));
+      const form = document.querySelector(".timeline-clip-settings");
+      const end = form.querySelector('input[aria-label="Clip-Ende"]');
+      input(end, "4.26");
+      await until(() => !form.querySelector('button[type="submit"]').disabled);
+      click(form.querySelector('button[type="submit"]'));
+      await ready();
+      const { comp } = await engineCall("l8.snapshot");
+      const expected = Math.round(4.26 * comp.frameRate) / comp.frameRate;
+      assert(Math.abs(comp.layers[0].out - expected) < 1e-6 && comp.layers[0].in === initial.in, "Fractional trim failed or changed the opposite edge");
+      click(button("Rückgängig")); await ready();
+      const restored = (await engineCall("l8.snapshot")).comp.layers[0];
+      assert(restored.id === initial.id && restored.out === initial.out && restored.in === initial.in, "Undo failed to restore clip timing");
+      click(button("Ebenen"));
+    });
     await record("repeated timeline cuts preserve time and track membership and undo separately", async () => {
       const initial = await engineCall("l8.snapshot");
       const title = initial.comp.layers[0];
