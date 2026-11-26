@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../../lib/engine";
 import type { ProjectItem } from "../types/project-workspace";
 
+const THUMBNAIL_CACHE_MS = 60_000;
+
 export function useProjectThumbnail(item: ProjectItem) {
   const generation = useContext(ProjectThumbnailContext);
   const ref = useRef<HTMLSpanElement>(null);
@@ -16,14 +18,15 @@ export function useProjectThumbnail(item: ProjectItem) {
   }, [folder]);
 
   const query = useQuery({
-    queryKey: ["project-thumbnail", generation, item],
+    queryKey: ["project-thumbnail", generation, item.id],
     queryFn: async () => {
       const result = await engineCall("l8.thumbnail", { item: item.id });
       return result === null ? null : frameSchema.parse(result).src;
     },
     enabled: !folder && visible,
-    staleTime: 0,
-    gcTime: 60_000,
+    // Edits invalidate this generation even while its thumbnails are still fresh.
+    staleTime: THUMBNAIL_CACHE_MS,
+    gcTime: THUMBNAIL_CACHE_MS,
     retry: false,
     refetchOnWindowFocus: false,
   });
