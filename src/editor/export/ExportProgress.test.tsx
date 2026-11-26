@@ -34,3 +34,32 @@ it("reports a rejected stop request and allows retrying it", async () => {
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("reports every queue state when a failed export precedes a completed or paused job", async () => {
+  const client = new QueryClient();
+  const user = userEvent.setup();
+  const view = (statuses: (string | { Failed: string })[]) => {
+    const items = statuses.map((status, i) => ({
+      id: i + 10, compName: ["Intro", "Titel", "Abspann", "Vorschau"][i], status,
+      statusLabel: typeof status === "string" ? status : "Failed",
+      renderSettingsSummary: "", outputModuleSummary: "", outputPath: `/out/${i + 1}.mp4`,
+    }));
+    return <QueryClientProvider client={client}>
+      <ExportProgress queue={renderQueueSchema.parse({ rendering: false, items })} execute={vi.fn()} />
+    </QueryClientProvider>;
+  };
+  const { rerender } = render(view([{ Failed: "Ziel gesperrt" }, "Done", "Done", "Unqueued"]));
+  const alert = screen.getByRole("alert");
+  expect(screen.getByText(/1 fehlgeschlagen · 2 abgeschlossen · 1 pausiert/)).toBe(alert);
+  expect(alert.textContent).toContain("Intro · /out/1.mp4 · Ziel gesperrt");
+  rerender(view([{ Failed: "Ziel gesperrt" }, { Failed: "Quelle fehlt" }, "Done"]));
+  expect(screen.getByText(/2 fehlgeschlagen/)).toBe(screen.getByRole("alert"));
+  expect(screen.queryByText("Titel · /out/2.mp4 · Quelle fehlt")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Fehlerdetails" }));
+  expect(screen.getByText("Intro · /out/1.mp4 · Ziel gesperrt")).toBeTruthy();
+  expect(screen.getByText("Titel · /out/2.mp4 · Quelle fehlt")).toBeTruthy();
+  rerender(view(["Done", "Done", "Queued"]));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("Renderliste · 2 abgeschlossen · 1 wartend")).toBe(screen.getByRole("status"));
+  expect(screen.queryByRole("button", { name: "Fehlerdetails" })).toBeNull();
+});

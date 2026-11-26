@@ -3,14 +3,14 @@ import { Button } from "@/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { exportProgressDetails } from "./lib/export-progress";
+import { ExportQueueSummary } from "./ExportQueueSummary";
 import type { ExportProgressProps } from "./types/progress";
 
 export function ExportProgress({ queue, execute }: ExportProgressProps) {
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const client = useQueryClient();
-  const latest = queue.items.at(-1);
-  if (!queue.rendering && !latest) return null;
+  if (!queue.rendering && !queue.items.length) return null;
   const { heading, fraction, details } = exportProgressDetails(queue);
   return (
     <section className="export-progress" aria-label="Exportstatus">
@@ -44,12 +44,7 @@ export function ExportProgress({ queue, execute }: ExportProgressProps) {
           <progress aria-label="Exportfortschritt" max={1} value={fraction} />
           <p>{details && <>{details} · </>}Du kannst diesen Dialog schließen.</p>
         </>
-      ) : (
-        <p role={latest?.status === "Failed" ? "alert" : "status"}>
-          {latest?.compName}: {latest?.statusLabel}
-          {latest?.failure ? ` · ${latest.failure}` : ""}
-        </p>
-      )}
+      ) : <ExportQueueSummary items={queue.items} />}
       {error && <p role="alert">{error}</p>}
     </section>
   );
