@@ -20,6 +20,7 @@ import { runContrastQa } from "./qa/contrast.mjs";
 import { runStartQa } from "./qa/start.mjs";
 import { runRenderQueueQa } from "./qa/render-queue.mjs";
 import { prepareProjectUsage, runProjectUsageQa } from "./qa/project-usage.mjs";
+import { prepareCompositionVariant, runCompositionVariantQa } from "./qa/composition-variant.mjs";
 import { runNavigationQa } from "./qa/navigation.mjs";
 import { runLayoutQa } from "./qa/layout.mjs";
 import { runPropertiesQa } from "./qa/properties.mjs";
@@ -202,6 +203,7 @@ try {
     await engineCall("layer.newText", { text: "Title", size: 60 });
   } else localStorage.removeItem(RECENT_PROJECTS_KEY);
   if (new URLSearchParams(location.search).get("scope") === "project-usage") await prepareProjectUsage(engineCall);
+  if (new URLSearchParams(location.search).get("scope") === "composition-variant") await prepareCompositionVariant(engineCall);
   if (new URLSearchParams(location.search).get("scope") === "small-text") {
     await engineCall("file.newProject");
     await engineCall("comp.new", { name: "Tiny text QA", width: 64, height: 36, duration: 2, frameRate: 30 });
@@ -364,6 +366,12 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") !== "small-text") await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "composition-variant") {
+    await runCompositionVariantQa({ engineCall, button, click, input, ready, until, record });
+    await restorePreview();
+    await invoke("benchmark_result", { result: { suite: "composition-variant", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "project-usage") {
     await runProjectUsageQa({ engineCall, button, click, input, ready, until, record });
     await restorePreview();

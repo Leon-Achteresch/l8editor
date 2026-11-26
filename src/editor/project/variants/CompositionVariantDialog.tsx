@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { useId } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCompositionVariant } from "./hooks/use-composition-variant";
@@ -7,6 +8,7 @@ import "./composition-variant.css";
 
 export function CompositionVariantDialog(props: CompositionVariantDialogProps) {
   const state = useCompositionVariant(props);
+  const copiesLabel = useId();
   const { tree, selected, disabled } = state;
   return <Dialog open onOpenChange={open => { if (!open && !state.pending) props.onClose(); }}>
     <DialogContent className="composition-variant-dialog" showCloseButton={!state.pending}>
@@ -19,8 +21,13 @@ export function CompositionVariantDialog(props: CompositionVariantDialogProps) {
         {state.query.isPending && <p role="status">Quellen werden gelesen …</p>}
         {state.query.isError && <div role="alert"><p>{state.query.error.message}</p><Button size="sm" variant="outline" disabled={state.query.isFetching || props.busy} onClick={() => void state.query.refetch()}>Erneut lesen</Button></div>}
         {tree && <>
-          <fieldset disabled={disabled}>
-            <legend>Eigene Kopien</legend>
+          <fieldset disabled={disabled} aria-labelledby={copiesLabel}>
+            <legend><span className="composition-variant-selection">
+              <span id={copiesLabel}>Eigene Kopien</span>
+              {tree.nodes.length > 2 && <Button variant="ghost" size="xs" disabled={disabled} onClick={state.toggleAll}>
+                {state.allSelected ? "Auswahl leeren" : "Alle auswählen"}
+              </Button>}
+            </span></legend>
             <div className="composition-variant-list">{tree.nodes.filter(node => node.id !== tree.root).map(node => {
               const parents = tree.nodes.filter(parent => parent.children.includes(node.id));
               const available = parents.some(parent => parent.id === tree.root || selected.includes(parent.id));
