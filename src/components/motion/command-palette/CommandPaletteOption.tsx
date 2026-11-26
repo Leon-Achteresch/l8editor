@@ -24,7 +24,7 @@ export function CommandPaletteOption({ item, index, uid, query, active, reduce, 
   >
     {active && <motion.span layoutId={`${uid}-active`} className="command-palette-highlight" aria-hidden="true" transition={reduce ? { duration: 0 } : HIGHLIGHT_SPRING} />}
     {Icon ? <Icon aria-hidden="true" /> : hasIcons && <span className="command-palette-icon-gap" aria-hidden="true" />}
-    <span className="command-palette-label"><CommandMatchText text={item.label} query={query} /></span>
+    <span className="command-palette-label"><CommandMatchText text={item.label} query={query} />{item.preview}</span>
     {item.badge && <span className="command-palette-badge">{item.badge}</span>}
     {item.disabled && item.reason ? <span className="command-palette-reason">{item.reason}</span> : item.hint && <CommandKeys hint={item.hint} />}
   </Button>;

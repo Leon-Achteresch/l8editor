@@ -9,6 +9,7 @@ export type CommandItem = {
   keywords?: string[];
   icon?: LucideIcon;
   badge?: ReactNode;
+  preview?: ReactNode;
   disabled?: boolean;
   reason?: string;
   onSelect: () => void;

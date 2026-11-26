@@ -31,12 +31,29 @@ it("does not query empty input and opens an exact native result via keyboard wit
   view.search("needle");
   const result = await screen.findByRole("option", { name: /Title.*effects\/#2\/slider/ });
   expect(result.textContent).toContain("Deaktiviert");
+  expect(result.querySelector("code")?.textContent).toBe(hit.excerpt);
+  expect(result.querySelector("code mark")).toBeNull();
   expect(screen.getByText("Other comp · #2")).toBeTruthy();
   view.input().focus();
   await user.keyboard("{ArrowDown}{Enter}");
   await waitFor(() => expect(view.props.execute).toHaveBeenCalledExactlyOnceWith("expr.reveal", { revision: 42, comp: 2, layer: 9, prop: 18, path: hit.path }));
   expect(view.props.onReveal).toHaveBeenCalledWith(hit);
   expect(view.props.onOpenChange).toHaveBeenCalledWith(false);
+});
+
+it("shows the original matched source and line for each identically named property", async () => {
+  const first = { ...hit, excerpt: "…😀İ + time * 2", line: 37, matchRange: [7, 11] };
+  const second = { ...hit, prop: 19, excerpt: "if (time < 4)", line: 2, matchRange: [4, 8] };
+  vi.mocked(engineCall).mockResolvedValue({ ...response("TIME"), total: 2, matches: [first, second] });
+  const view = setup();
+  view.search("TIME");
+  const [a, b] = await screen.findAllByRole("option");
+  expect(a.textContent).toContain("Zeile 37");
+  expect(a.querySelector("code mark")?.textContent).toBe("time");
+  expect(b.querySelector("code")?.textContent).toBe("if (time < 4)");
+  expect(b.querySelector("code mark")?.textContent).toBe("time");
+  await userEvent.click(b);
+  expect(view.props.execute).toHaveBeenCalledExactlyOnceWith("expr.reveal", { revision: 42, comp: 2, layer: 9, prop: 19, path: hit.path });
 });
 
 it("ignores older query responses and clears results immediately for empty input", async () => {
@@ -103,6 +120,8 @@ it("discards pending data and navigation after a same-path project replacement",
 it.each([
   null, { revision: 1, query: "needle", total: -1, matches: [] },
   { ...response("needle"), matches: [{ ...hit, path: "" }] }, response("wrong query"),
+  { ...response("needle"), matches: [{ ...hit, matchRange: [5, 4] }] },
+  { ...response("needle"), matches: [{ ...hit, matchRange: [0, 999] }] },
 ])("rejects malformed or mismatched responses safely: %j", async (value) => {
   vi.mocked(engineCall).mockResolvedValue(value);
   const view = setup(); view.search("needle");

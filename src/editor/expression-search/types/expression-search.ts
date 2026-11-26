@@ -3,6 +3,7 @@ import type { expressionHitSchema } from "../lib/expression-search";
 import type { ExecuteCommand } from "../../inspector/types/properties";
 
 export type ExpressionHit = z.infer<typeof expressionHitSchema>;
+export type ExpressionMatchPreviewProps = Pick<ExpressionHit, "excerpt" | "line" | "matchRange">;
 export interface ExpressionSearchProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;

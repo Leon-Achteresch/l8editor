@@ -15,7 +15,10 @@ Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { invoke: async (c
   if (command !== "l8engine_call" || args.command !== "expr.search") throw new Error("Nur synthetische Textsuche verfügbar.");
   const { query } = z.object({ query: z.string() }).parse(args.params);
   if (query === "Fehler") throw new Error("Synthetischer Lesefehler");
-  const matches = hits.filter((hit) => hit.excerpt.toLowerCase().includes(query.toLowerCase()));
+  const matches = hits.flatMap((hit) => {
+    const start = hit.excerpt.toLowerCase().indexOf(query.toLowerCase());
+    return start < 0 ? [] : [{ ...hit, line: 1, matchRange: [start, start + query.length] }];
+  });
   return { revision: 42, query, total: matches.length, matches };
 } }, configurable: true });
 const root = document.getElementById("root");
