@@ -66,7 +66,8 @@ export function ProjectOverview(props: ProjectOverviewProps) {
 
           <h2 className="studio-section-heading">Zuletzt geöffnet</h2>
           {state.filteredProjects.length > 0 ? <ul className="studio-recent-list" aria-label="Zuletzt verwendete Projekte">
-            {state.filteredProjects.map((recent) => <RecentProjectCard key={recent.path} project={recent} current={recent.path === project?.path} disabled={state.disabled} onOpen={() => { if (recent.path === project?.path) state.resumeProject(); else void state.run("file.open", { path: recent.path }); }} />)}
+            {state.filteredProjects.map((recent) => <RecentProjectCard key={recent.path} project={recent} folder={state.folderLabels.get(recent.path)} current={recent.path === project?.path} disabled={state.disabled}
+              onRemove={() => state.removeRecent(recent.path)} onOpen={() => { if (recent.path === project?.path) state.resumeProject(); else void state.run("file.open", { path: recent.path }); }} />)}
           </ul> : <div className="studio-library-empty"><Illustration name={state.search.trim() ? "search" : "projects"} size={132} /><p>{state.search.trim() ? "Keine Treffer" : "Noch keine Projekte"}</p></div>}
         </section>}
       </div>

@@ -1,9 +1,56 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { TimelineClipSettings } from "./TimelineClipSettings";
 
 const clip = { id: 7, name: "Title", type: "Text", in: 0, out: 5, start: 0, stretch: 100 };
 const tracks = [{ id: "v1", name: "Video", kind: "video" as const, layers: [7] }];
+
+it("shows the assigned track immediately and loads only compatible destinations on interaction", async () => {
+  const user = userEvent.setup();
+  const destinations = [
+    ...tracks,
+    { id: "a1", name: "Sprache", kind: "audio" as const, layers: [] },
+    { id: "v2", name: "Abspann", kind: "video" as const, layers: [] },
+  ];
+  const onChange = vi.fn().mockResolvedValue(true);
+  render(<TimelineClipSettings clip={clip} tracks={destinations} duration={5} frameRate={30} busy={false} onChange={onChange} />);
+  const trigger = screen.getByRole("combobox", { name: "Clip-Spur" });
+  expect(trigger.textContent).toBe("V2 · Video");
+  expect(screen.getByRole("form").querySelectorAll("option")).toHaveLength(0);
+  await user.tab();
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getAllByRole("option").map(item => item.textContent)).toEqual(["V2 · Video", "V1 · Abspann"]);
+  await user.keyboard("{End}{Enter}");
+  expect(trigger.textContent).toBe("V1 · Abspann");
+  await user.click(screen.getByRole("button", { name: "Übernehmen" }));
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("v2", 0, 5);
+});
+
+it("retains a timing draft and asks for an audio track when the selected destination disappears", async () => {
+  const user = userEvent.setup();
+  const audio = { ...clip, audioOnly: true };
+  const original = { id: "a1", name: "Sprache", kind: "audio" as const, layers: [clip.id] };
+  const other = { ...original, id: "a2", name: "Musik", layers: [] };
+  const onChange = vi.fn().mockResolvedValue(true);
+  const props = { clip: audio, duration: 5, frameRate: 30, busy: false, onChange };
+  const { rerender } = render(<TimelineClipSettings {...props} tracks={[original, other]} />);
+  await user.click(screen.getByRole("combobox", { name: "Clip-Spur" }));
+  await user.click(screen.getByRole("option", { name: "A2 · Musik" }));
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Clip-Anfang" }), { target: { value: "1" } });
+  rerender(<TimelineClipSettings {...props} tracks={[original]} />);
+  expect(screen.getByRole("combobox").textContent).toBe("Spur wählen");
+  expect(screen.getByRole("status").textContent).toBe("Audiospur wählen.");
+  expect(screen.getByRole("button", { name: "Übernehmen" })).toHaveProperty("disabled", true);
+  fireEvent.submit(screen.getByRole("form"));
+  expect(screen.getByRole("alert").textContent).toBe("Audiospur wählen.");
+  expect(onChange).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("combobox"));
+  await user.click(screen.getByRole("option", { name: "A1 · Sprache" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Übernehmen" }));
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("a1", 1, 5);
+});
 
 it("rejects unchanged or invalid track assignments and protects locked clips", () => {
   const onChange = vi.fn();

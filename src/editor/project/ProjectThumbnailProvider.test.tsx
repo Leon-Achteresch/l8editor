@@ -102,3 +102,52 @@ it("refreshes thumbnails at least every two seconds during continuous edits", as
   }
   expect(call).toHaveBeenCalledTimes(2);
 });
+
+it("reuses a recent thumbnail across filtering and selection and refreshes a hidden edit on return", async () => {
+  let frame = "first";
+  const call = vi.mocked(engineCall).mockReset().mockImplementation(async () => ({ src: `data:image/png;base64,${frame}`, time: 0 }));
+  const client = new QueryClient();
+  const view = (visible: boolean, revision: number, name = item.name) => <QueryClientProvider client={client}>
+    <ProjectThumbnailProvider generation={8} revision={revision}>
+      {visible && <ProjectThumbnail item={{ ...item, name, usageCount: 3 }} />}
+    </ProjectThumbnailProvider>
+  </QueryClientProvider>;
+  const { rerender } = render(view(true, 0));
+  await screen.findByRole("img");
+  rerender(view(false, 0));
+  rerender(view(true, 0));
+  expect(await screen.findByRole("img")).toHaveProperty("src", "data:image/png;base64,first");
+  expect(call).toHaveBeenCalledTimes(1);
+  rerender(view(true, 0, "Umbenannt"));
+  expect(screen.getByRole("img", { name: "Vorschau: Umbenannt" })).toBeTruthy();
+  expect(call).toHaveBeenCalledTimes(1);
+  vi.useFakeTimers();
+  try {
+    rerender(view(false, 1));
+    frame = "edited";
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(call).toHaveBeenCalledTimes(1);
+  rerender(view(true, 1, "Umbenannt"));
+  await waitFor(() => expect(screen.getByRole("img")).toHaveProperty("src", "data:image/png;base64,edited"));
+  expect(call).toHaveBeenCalledTimes(2);
+});
+
+it("discards a first render still in flight when an edit requests newer pixels", async () => {
+  let finish = (_frame: { src: string; time: number }) => {};
+  const call = vi.mocked(engineCall).mockReset()
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce({ src: "data:image/png;base64,edited", time: 0 });
+  const client = new QueryClient();
+  const view = (revision: number) => <QueryClientProvider client={client}><ProjectThumbnailProvider generation={1} revision={revision}>
+    <ProjectThumbnail item={item} />
+  </ProjectThumbnailProvider></QueryClientProvider>;
+  const { rerender } = render(view(0));
+  await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+  rerender(view(1));
+  expect(await screen.findByRole("img")).toHaveProperty("src", "data:image/png;base64,edited");
+  await act(async () => finish({ src: "data:image/png;base64,obsolete", time: 0 }));
+  expect(screen.getByRole("img")).toHaveProperty("src", "data:image/png;base64,edited");
+});

@@ -17,7 +17,7 @@ export function SubtitleImportForm(props: SubtitleImportProps) {
       const file = event.target.files?.[0]; event.target.value = ""; void flow.loadFile(file);
     }} /></label>
     <label>SRT-Text<MotionTextarea aria-label="SRT-Text" rows={6} value={flow.text} disabled={flow.disabled} onChange={event => flow.changeText(event.target.value)} placeholder={"1\n00:00:00,000 --> 00:00:02,000\nUntertitel"} /></label>
-    <p className="muted">UTF-8 · bis 200 Einträge. Zeiten ab Kompositionsbeginn, auf Frames gerundet; Ende exklusiv. Keine Überlappungen oder Kürzung. Mehrzeilen und Tags bleiben wörtlicher Text.</p>
+    <p className="muted">UTF-8 oder UTF-16 mit BOM · bis 256 kB und 200 Untertitel. Zeiten zählen ab Kompositionsbeginn und werden auf Frames gerundet. Am angegebenen Ende ist der Untertitel bereits ausgeblendet. Überlappende oder zu lange Untertitel werden abgewiesen. Zeilenumbrüche und Tags bleiben erhalten.</p>
     <label>Animation<StudioSelect aria-label="Untertitelanimation" options={SUBTITLE_ANIMATIONS} value={flow.animation ?? ""} disabled={flow.disabled} onValueChange={flow.changeAnimation} /></label>
     {flow.animation && flow.animation !== "none" && <p className="muted">Einblendung in der ersten Hälfte der Cue-Frames, danach lesbar bis zum Ende. Mindestens zwei Frames je Cue.</p>}
     <Button size="sm" variant="secondary" disabled={flow.disabled || !flow.text.trim() || !flow.animation} onClick={() => { void flow.preview(); }}>Vorschau prüfen</Button>

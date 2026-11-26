@@ -3,25 +3,30 @@ import type { RecentProject } from "../types/recent-project";
 
 export const RECENT_PROJECTS_KEY = "l8.recent-projects";
 export const MAX_RECENT_PROJECTS = 20;
-const recentProjectsSchema = z.array(z.object({
-  path: z.string().trim().min(1),
+const recentProjectSchema = z.object({
+  path: z.string().refine(path => path.trim().length > 0),
   openedAt: z.number().finite().nonnegative().max(8.64e15),
-}));
+});
 
 export function parseRecentProjects(value: string | null): RecentProject[] {
   if (!value) return [];
+  let entries: unknown;
   try {
-    const parsed = recentProjectsSchema.safeParse(JSON.parse(value));
-    if (!parsed.success) return [];
-    const paths = new Set<string>();
-    return parsed.data.sort((a, b) => b.openedAt - a.openedAt).filter(({ path }) => {
-      if (paths.has(path)) return false;
-      paths.add(path);
-      return true;
-    }).slice(0, MAX_RECENT_PROJECTS);
+    entries = JSON.parse(value);
   } catch {
     return [];
   }
+  if (!Array.isArray(entries)) return [];
+
+  const latestByPath = new Map<string, RecentProject>();
+  for (const entry of entries) {
+    const parsed = recentProjectSchema.safeParse(entry);
+    if (!parsed.success) continue;
+    const project = parsed.data;
+    const previous = latestByPath.get(project.path);
+    if (!previous || project.openedAt > previous.openedAt) latestByPath.set(project.path, project);
+  }
+  return [...latestByPath.values()].sort((a, b) => b.openedAt - a.openedAt).slice(0, MAX_RECENT_PROJECTS);
 }
 
 export function rememberProject(projects: RecentProject[], path: string, openedAt: number): RecentProject[] {

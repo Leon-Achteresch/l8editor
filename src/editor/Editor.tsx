@@ -1,7 +1,7 @@
 import { FontBatchProvider } from "./inspector/font-family/batch/FontBatchProvider";
 import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { LottieExportNotice } from "./export/LottieExportNotice";
-import { ExportDialog } from "./export/ExportDialog";
+import { ProjectExportDialog } from "./export/ProjectExportDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 import { useEditorVisible } from "./hooks/use-editor-visible";
 
@@ -116,21 +116,21 @@ export function Editor() {
       />
       <ExpressionSearchPalette key={`expressions:${projectGeneration}:${snapshot?.project.path ?? ""}`} open={expressionSearchOpen} onOpenChange={setExpressionSearchOpen}
         projectGeneration={projectGeneration} projectPath={snapshot?.project.path ?? null} revision={previewRevision} busy={busy} execute={execute} onReveal={revealExpression} />
-      {comp && <ExportDialog key={`${projectGeneration}:${comp.id}`} open={exportOpen} onOpenChange={setExportOpen}
-        engineError={error} project={snapshot?.project ?? null} comp={comp} busy={busy} execute={execute} />}
+      <ProjectExportDialog key={projectGeneration} open={exportOpen} onOpenChange={setExportOpen}
+        engineError={error} project={snapshot?.project ?? null} comp={comp ?? null} busy={busy} execute={execute} />
       <CommandPalette
         shortcut={visible ? "?" : ""}
         open={shortcutListOpen}
         onOpenChange={setShortcutListOpen}
         placeholder="Tastaturbefehle suchen ..."
-        items={bindings.map((binding) => ({
+        items={shortcutListOpen ? bindings.map((binding) => ({
           id: binding.key,
           label: binding.label,
           hint: binding.keys.join(" / "),
           group: binding.scope,
           keywords: [binding.command, ...binding.keys],
           onSelect: () => runShortcut(binding),
-        }))}
+        })) : []}
       />
       <AnimatePresence>
         {request?.command === "comp.new" && <CompositionCreateDialog key="comp-new" busy={busy} execute={execute} onClose={() => setRequest(null)} />}
@@ -161,7 +161,7 @@ export function Editor() {
               onTabChange={setLibraryTab}
               mediaCount={snapshot?.project.items.length ?? 0}
               media={<ProjectWorkspace generation={projectGeneration} revision={previewRevision} project={snapshot?.project ?? null} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
-              effects={<EffectsPanel context={propertyContext} tree={snapshot?.layer?.properties ?? null} onShowProperties={() => setInspectorTab("properties")} />}
+              effects={<EffectsPanel active={visible && libraryTab === "effects"} context={propertyContext} tree={snapshot?.layer?.properties ?? null} onShowProperties={() => setInspectorTab("properties")} />}
             />
           }
           viewer={

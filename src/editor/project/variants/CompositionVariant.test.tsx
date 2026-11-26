@@ -47,6 +47,39 @@ it("drops disconnected descendants while keeping shared nodes reachable from the
   expect(screen.getByRole("checkbox", { name: "Shared background kopieren" }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("button", { name: "Variante erstellen" })).toHaveProperty("disabled", true);
 });
+it("selects nested and shared compositions once and requires confirmation after bulk changes", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  setup({ execute });
+  await open();
+  await user.click(screen.getByRole("checkbox", { name: "Titles kopieren" }));
+  await user.click(screen.getByRole("checkbox", { name: "Auswahl als Variante kopieren" }));
+  await user.click(screen.getByRole("button", { name: "Alle auswählen" }));
+  expect(screen.getByRole("checkbox", { name: "Text kopieren" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("button", { name: "Variante erstellen" })).toHaveProperty("disabled", true);
+  expect(screen.getByText(/^4 Kopien\./)).toBeTruthy();
+  await user.click(screen.getByRole("checkbox", { name: "Auswahl als Variante kopieren" }));
+  await user.click(screen.getByRole("button", { name: "Auswahl leeren" }));
+  expect(screen.getByText(/^1 Kopie\./)).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "Text kopieren" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "Variante erstellen" })).toHaveProperty("disabled", true);
+  const selectAll = screen.getByRole("button", { name: "Alle auswählen" });
+  selectAll.focus();
+  await user.keyboard("{Enter}");
+  expect(execute).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("checkbox", { name: "Auswahl als Variante kopieren" }));
+  await user.click(screen.getByRole("button", { name: "Variante erstellen" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("project.duplicate", { variant: { root: 1, subcomps: [2, 3, 4], expectedRevision: 12, confirm: true } });
+});
+it.each([{ children: [] }, { children: [2] }])("omits the bulk action when there is at most one subcomposition (%j)", async ({ children }) => {
+  vi.mocked(engineCall).mockResolvedValueOnce({ ...tree, nodes: [
+    { ...tree.nodes[0], children }, ...children.map(id => ({ id, name: "Only child", children: [] })),
+  ] });
+  setup();
+  fireEvent.click(screen.getByRole("button", { name: "Variante …" }));
+  await screen.findByRole("checkbox", { name: "Auswahl als Variante kopieren" });
+  expect(screen.queryByRole("button", { name: "Alle auswählen" })).toBeNull();
+});
 it.each([{ generation: 2 }, { revision: 10 }, { root: 2, name: "Titles" }])("closes and forgets stale choices on context change %j", async next => {
   const view = setup(); await open();
   fireEvent.click(screen.getByRole("checkbox", { name: "Titles kopieren" }));

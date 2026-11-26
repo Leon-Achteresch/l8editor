@@ -1,15 +1,18 @@
 import { errorMessage } from "@/lib/error-message";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadRenderQueue } from "../../timeline/lib/render-queue";
+import { useProjectCompositions } from "../../project/hooks/use-project-compositions";
 import { chooseExportFolder } from "../lib/export-destination";
+import { windowsOutputFilenameError } from "../../lib/windows-output-filename-error";
 import {
   DEFAULT_EXPORT_OPTIONS,
   exportFileName,
+  exportPaths,
   exportRequest,
   exportValidation,
 } from "../lib/export-settings";
-import type { ExportDialogProps } from "../types/export";
+import type { CompositionExportDialogProps } from "../types/export";
 
 export function useExport({
   project,
@@ -17,10 +20,13 @@ export function useExport({
   comp,
   execute,
   busy,
-}: Pick<ExportDialogProps, "project" | "open" | "comp" | "execute" | "busy">) {
+  lastFolder = "",
+  onExportStarted,
+}: Omit<CompositionExportDialogProps, "onOpenChange" | "engineError">) {
   const [selectedComp, setSelectedComp] = useState(comp?.id ?? 0);
   const [name, setName] = useState(exportFileName(comp?.name ?? "Komposition"));
-  const [folder, setFolder] = useState("");
+  const [folderDraft, setFolder] = useState<string>();
+  const folder = folderDraft ?? lastFolder;
   const [formats, setFormats] = useState<string[]>(["h264"]);
   const [options, setOptions] = useState(DEFAULT_EXPORT_OPTIONS);
   const [choosingFolder, setChoosingFolder] = useState(false);
@@ -36,12 +42,15 @@ export function useExport({
     retry: false,
     refetchInterval: (query) => (open && query.state.data?.rendering ? 400 : false),
   });
-  const compositions =
-    project?.items.filter((item) => item.type === "Composition") ?? [];
-  const chosen = compositions.find((item) => item.id === selectedComp);
+  const compositions = useProjectCompositions(project?.items);
+  const compositionOptions = useMemo(() => compositions.map(item => ({ value: item.id, label: item.name })), [compositions]);
+  const chosen = useMemo(() => compositions.find(item => item.id === selectedComp), [compositions, selectedComp]);
   const duration = selectedComp === comp?.id ? comp.duration : chosen?.duration;
-  const validation = exportValidation(name, formats, options, duration);
+  const paths = exportPaths(folder, name, formats);
+  const validation = exportValidation(name, formats, options, duration)
+    ?? paths.map(output => windowsOutputFilenameError(output.path)).find(Boolean);
   const disabled = busy || pending || choosingFolder || Boolean(queue.data?.rendering);
+  const canStart = open && !disabled && queue.isSuccess && Boolean(chosen && !validation && folder.trim());
   const selectComposition = (id: number) => {
     setSelectedComp(id);
     const next = compositions.find((item) => item.id === id);
@@ -61,8 +70,7 @@ export function useExport({
     } finally { choosing.current = false; setChoosingFolder(false); }
   };
   const start = async () => {
-    if (locked.current || choosing.current || disabled || !chosen || validation || !folder.trim())
-      return;
+    if (!canStart || locked.current || choosing.current) return;
     locked.current = true;
     setPending(true);
     setError(null);
@@ -71,7 +79,8 @@ export function useExport({
         "renderQueue.export",
         exportRequest(selectedComp, folder, name, formats, options),
       );
-      if (!ok)
+      if (ok) onExportStarted?.(folder);
+      else
         setError(
           "Export konnte nicht gestartet werden. Bitte die Fehlermeldung im Editor prüfen.",
         );
@@ -88,7 +97,8 @@ export function useExport({
   return {
     selectedComp,
     selectComposition,
-    compositions,
+    compositionOptions,
+    canStart,
     name,
     setName,
     folder,
@@ -102,6 +112,7 @@ export function useExport({
     queue,
     disabled,
     validation,
+    paths,
     chooseFolder,
     start,
   };

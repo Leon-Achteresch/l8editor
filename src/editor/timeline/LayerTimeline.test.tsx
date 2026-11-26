@@ -35,6 +35,22 @@ it("selects, extends and toggles the original layer stack selection", () => {
   expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [] });
 });
 
+it("extends a filtered range from the original anchor without selecting hidden rows", () => {
+  const { execute } = setup({ selectedLayers: [9], comp: { ...comp, layers: [
+    { ...comp.layers[0], name: "Titel oben" }, comp.layers[1], { ...comp.layers[2], name: "Titel unten" },
+  ] } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Ebenen suchen" }), { target: { value: "Titel" } });
+  fireEvent.click(screen.getByRole("button", { name: "Titel oben" }), { shiftKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [9, 7] });
+});
+
+it("starts a new range at the clicked layer when the anchor is hidden", async () => {
+  const { execute, user } = setup({ selectedLayers: [8] });
+  await user.click(screen.getByRole("button", { name: "Schüchterne Ebenen ausblenden" }));
+  fireEvent.click(screen.getByRole("button", { name: "Background" }), { shiftKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [9] });
+});
+
 it("sends layer switches for the selected layers and supports Alt isolation", () => {
   const { execute } = setup({ selectedLayers: [7, 8] });
   fireEvent.click(screen.getByRole("button", { name: "Sichtbarkeit: Title" }));
@@ -58,8 +74,120 @@ it("filters layers and hides shy rows without changing the layer stack", async (
   const { user, execute } = setup();
   await user.click(screen.getByRole("button", { name: "Schüchterne Ebenen ausblenden" }));
   expect(screen.queryByRole("button", { name: "Shape" })).toBeNull();
+  expect(screen.getByText("2 von 3 Ebenen")).toBeTruthy();
   await user.type(screen.getByRole("searchbox", { name: "Ebenen suchen" }), "missing");
   expect(screen.getByText("Keine passenden Ebenen.")).toBeTruthy();
+  expect(screen.getByText("0 von 3 Ebenen")).toBeTruthy();
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("finds layer name fragments across spelling and word order while preserving the stack", async () => {
+  const { user, execute } = setup({ comp: { ...comp, layers: [
+    { ...comp.layers[0], name: "Straße · Überblick" },
+    { ...comp.layers[1], name: "Überblick Straße – Detail" },
+    { ...comp.layers[2], name: "Überblick" },
+  ] } });
+  const field = screen.getByRole("searchbox", { name: "Ebenen suchen" });
+  fireEvent.change(field, { target: { value: " uber  STRASSE " } });
+  expect(screen.getByText("2 von 3 Ebenen")).toBeTruthy();
+  const first = screen.getByRole("button", { name: "Straße · Überblick" });
+  const second = screen.getByRole("button", { name: "Überblick Straße – Detail" });
+  expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Überblick" })).toBeNull();
+  await user.clear(field);
+  expect(screen.getByText("3 Ebenen")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Überblick" })).toBeTruthy();
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("browses matching layer names without selecting them and returns to the filter with Escape", async () => {
+  const { user, execute } = setup({ comp: { ...comp, layers: [
+    { ...comp.layers[0], name: "Titel oben" },
+    comp.layers[1],
+    { ...comp.layers[2], name: "Titel unten" },
+  ] } });
+  const search = screen.getByRole("searchbox", { name: "Ebenen suchen" });
+  const first = screen.getByRole("button", { name: "Titel oben" });
+  const last = screen.getByRole("button", { name: "Titel unten" });
+  await user.click(screen.getByRole("button", { name: "Titel oben Eigenschaften" }));
+  await user.type(search, "titel{ArrowUp}");
+  expect(document.activeElement).toBe(last);
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(first);
+  await user.keyboard("{ArrowUp}{End}");
+  expect(document.activeElement).toBe(last);
+  await user.keyboard("{Home}");
+  expect(document.activeElement).toBe(first);
+  await user.keyboard("{ArrowDown}{ArrowDown}");
+  expect(document.activeElement).toBe(last);
+  expect(execute).not.toHaveBeenCalled();
+  await user.keyboard("{Enter}");
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.select", { layers: [9] });
+  expect(document.activeElement).toBe(search);
+  expect(search).toHaveProperty("value", "titel");
+  await user.keyboard("{ArrowUp}{Escape}");
+  expect(document.activeElement).toBe(search);
+  expect(search).toHaveProperty("value", "titel");
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(first);
+  await user.keyboard(" ");
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [7] });
+  expect(document.activeElement).toBe(search);
+});
+
+it("reserves result navigation for unmodified keys after entry through the search field", async () => {
+  const { user } = setup();
+  const search = screen.getByRole("searchbox", { name: "Ebenen suchen" });
+  const first = screen.getByRole("button", { name: "Title" });
+  await user.click(search);
+  for (const key of ["Home", "End", "ArrowRight", "Enter"]) {
+    expect(fireEvent.keyDown(search, { key })).toBe(true);
+  }
+  for (const modifier of ["ctrlKey", "metaKey", "shiftKey", "altKey", "isComposing"]) {
+    expect(fireEvent.keyDown(search, { key: "ArrowDown", [modifier]: true })).toBe(true);
+  }
+  await user.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(first);
+  await user.click(first);
+  expect(fireEvent.keyDown(first, { key: "End" })).toBe(true);
+  expect(document.activeElement).toBe(first);
+  await user.click(search);
+  await user.keyboard("{ArrowDown}{Tab}");
+  expect(document.activeElement).not.toBe(first);
+  await user.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(document.activeElement).toBe(first);
+  expect(fireEvent.keyDown(first, { key: "ArrowDown" })).toBe(true);
+  await user.type(search, "kein Treffer");
+  expect(fireEvent.keyDown(search, { key: "ArrowUp" })).toBe(true);
+  expect(document.activeElement).toBe(search);
+});
+
+it("keeps focus in search while the layer buttons are disabled", async () => {
+  const { user, execute } = setup({ busy: true });
+  const search = screen.getByRole("searchbox", { name: "Ebenen suchen" });
+  await user.click(search);
+  expect(fireEvent.keyDown(search, { key: "ArrowDown" })).toBe(true);
+  expect(document.activeElement).toBe(search);
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("leaves keyboard editing to expanded properties and parent menus after browsing", async () => {
+  const { user, execute } = setup();
+  const search = screen.getByRole("searchbox", { name: "Ebenen suchen" });
+  await user.click(screen.getByRole("button", { name: "Title Eigenschaften" }));
+  await user.click(search);
+  await user.keyboard("{ArrowDown}");
+  const property = screen.getByRole("spinbutton", { name: "Opacity" });
+  await user.click(property);
+  fireEvent.change(property, { target: { value: "65" } });
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(property);
+  expect(property).toHaveProperty("value", "80");
+  const parent = screen.getByRole("combobox", { name: "Title übergeordnete Ebene" });
+  await user.click(parent);
+  await user.keyboard("{ArrowDown}{Escape}");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(document.activeElement).toBe(parent);
   expect(execute).not.toHaveBeenCalled();
 });
 
@@ -166,6 +294,7 @@ it("explains when existing layers are hidden by the shy filter", async () => {
 
 it("does not offer descendants as a parent and still allows clearing an existing parent", async () => {
   const { user, execute } = setup({ comp: { ...comp, layers: comp.layers.map((layer) => ({ ...layer, parent: layer.id === 7 ? 8 : layer.id === 9 ? 7 : null })) } });
+  expect(screen.getByRole("combobox", { name: "Title übergeordnete Ebene" }).textContent).toBe("2. Shape");
   await user.click(screen.getByRole("combobox", { name: "Shape übergeordnete Ebene" }));
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Keine"]);
   await user.keyboard("{Escape}");

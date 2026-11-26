@@ -26,8 +26,9 @@ const itemSchema = z
       .default([]),
   })
   .transform((item) => {
-    const status = typeof item.status === "string" ? item.status : item.status ? "Failed" : undefined;
     const labelKey = item.statusLabel.replaceAll(" ", "");
+    const status = typeof item.status === "string" ? item.status : item.status ? "Failed"
+      : Object.hasOwn(labels, labelKey) ? labelKey : undefined;
     return {
       ...item,
       status,
@@ -41,6 +42,9 @@ export const renderQueueSchema = z.object({
   rendering: z.boolean(),
   progress: z
     .object({
+      current: z.number().int().nonnegative().nullable().optional(),
+      items_done: z.number().int().nonnegative().optional(),
+      items_total: z.number().int().nonnegative().optional(),
       done: z.number(),
       total: z.number(),
       elapsed: z.number(),
@@ -51,5 +55,5 @@ export const renderQueueSchema = z.object({
 });
 
 export async function loadRenderQueue() {
-  return renderQueueSchema.parse(await engineCall("renderQueue.list"));
+  return renderQueueSchema.parse(await engineCall("renderQueue.list", { summary: true }));
 }

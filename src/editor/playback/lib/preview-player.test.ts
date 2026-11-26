@@ -115,3 +115,47 @@ it.each([false, true])("holds the media clock through rendering or disk loading 
   expect(onError).not.toHaveBeenCalled();
   stop();
 });
+
+it.each(["loaded", "stopped", "failed"])("suspends display callbacks during a cache wait and handles %s", async outcome => {
+  const canvas = document.createElement("canvas");
+  Object.defineProperty(canvas, "getContext", { value: () => ({ putImageData }) });
+  const image = new ImageData(new Uint8ClampedArray(4), 1, 1);
+  const frames = new Map([[1, image]]);
+  const clock = createPreviewClock();
+  const onError = vi.fn();
+  const settings = previewSettingsSchema.parse({ loop: true, plan: { start: 0, first: 1, end: 1, step: 1, fps: 25 } });
+  let loaded = () => {};
+  let failed = (_error: Error) => {};
+  const waitForFrame = vi.fn((_frame: number, _signal: AbortSignal) =>
+    new Promise<void>((resolve, reject) => { loaded = resolve; failed = reject; }));
+  const stop = playPreview({ canvas, settings, buffer: { frames, width: 1, height: 1, pending: false,
+    preparedFrames: 2, waitForFrame, dispose: vi.fn() }, frameRate: 25, clock, onEnd: vi.fn(), onError });
+
+  tick(40);
+  expect(waitForFrame).toHaveBeenCalledExactlyOnceWith(0, expect.any(AbortSignal));
+  expect(callbacks.size).toBe(0);
+  tick(540);
+  expect(clock.getTime()).toBe(1 / 25);
+  if (outcome === "loaded") {
+    frames.set(0, image);
+    loaded();
+    await Promise.resolve();
+    tick(560);
+    expect(clock.getTime()).toBe(0);
+    tick(600);
+    expect(stop()).toBe(1);
+    expect(onError).not.toHaveBeenCalled();
+  } else {
+    if (outcome === "stopped") {
+      stop();
+      expect(waitForFrame.mock.calls[0][1].aborted).toBe(true);
+    }
+    const error = new Error("Disk unavailable");
+    failed(error);
+    await Promise.resolve();
+    if (outcome === "failed") expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+    else expect(onError).not.toHaveBeenCalled();
+    expect(callbacks.size).toBe(0);
+    stop();
+  }
+});

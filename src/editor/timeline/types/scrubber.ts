@@ -2,7 +2,7 @@ import type { ExecuteCommand } from "../../inspector/types/properties";
 import type { TimelineScrub } from "./timeline-scrub";
 
 export interface TimelineScrubberProps {
-  max: number;
+  duration: number;
   frameRate: number;
   position: number;
   disabled: boolean;

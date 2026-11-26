@@ -1,20 +1,23 @@
 import type { SearchableCommand } from "@/types/command-search";
+import { foldCommandText } from "./fold-command-text";
 
 function normalize(value: string) {
-  return value
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
+  return foldCommandText(value.replace(/([a-z])([A-Z])/g, "$1 $2"))
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 
-function tokenScore(token: string, field: string) {
-  const words = field.split(" ");
+function prepareField(value: string) {
+  const text = normalize(value);
+  const expanded = value.replace(/([A-Z])([A-Z][a-z])/g, "$1 $2");
+  const words = expanded === value ? text.split(" ") : normalize(expanded).split(" ");
+  return { text, words };
+}
+
+function tokenScore(token: string, { text, words }: ReturnType<typeof prepareField>) {
   if (words.includes(token)) return 100;
   if (words.some((word) => word.startsWith(token))) return 80;
-  if (field.includes(token)) return 60;
+  if (text.includes(token)) return 60;
   // Keep short queries precise; fuzzy abbreviations may skip at most two
   // letters within a word, rather than matching across a whole description.
   if (token.length < 3) return 0;
@@ -29,31 +32,37 @@ function tokenScore(token: string, field: string) {
   return 0;
 }
 
-/** Match every query word across fields and put direct name matches first. */
-export function searchCommands<T extends SearchableCommand>(items: T[], query: string): T[] {
-  const normalized = normalize(query);
-  if (!normalized) return items;
-  const tokens = normalized.split(/\s+/);
-  return items
-    .map((item) => {
-      const label = normalize(item.label);
-      const fields = [label, normalize(item.group ?? ""), ...(item.keywords ?? []).map(normalize)];
+export function createCommandSearch<T extends SearchableCommand>(items: T[]) {
+  const entries = items.map(item => ({
+    item,
+    fields: [item.label, item.group ?? "", ...(item.keywords ?? [])].map(prepareField),
+  }));
+
+  return (query: string): T[] => {
+    const normalized = normalize(query);
+    if (!normalized) return items;
+    const tokens = normalized.split(" ");
+    const matches: { item: T; score: number }[] = [];
+
+    for (const { item, fields } of entries) {
+      const label = fields[0].text;
       let score = label === normalized ? 10000 : label.startsWith(normalized) ? 2000 : 0;
       for (const token of tokens) {
-        const best = Math.max(
-          ...fields.map((field, index) => {
-            const match = tokenScore(token, field);
-            return match ? match + (index === 0 ? 40 : 0) : 0;
-          }),
-        );
-        if (!best) return { item, score: 0 };
+        let best = 0;
+        for (let index = 0; index < fields.length; index++) {
+          const match = tokenScore(token, fields[index]);
+          if (match) best = Math.max(best, match + (index === 0 ? 40 : 0));
+        }
+        if (!best) {
+          score = 0;
+          break;
+        }
         score += best;
       }
-      return { item, score };
-    })
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score)
-    .map(({ item }) => item);
+      if (score) matches.push({ item, score });
+    }
+    return matches.sort((a, b) => b.score - a.score).map(({ item }) => item);
+  };
 }
 
 export type { SearchableCommand } from "@/types/command-search";

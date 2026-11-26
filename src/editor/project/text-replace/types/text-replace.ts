@@ -27,7 +27,7 @@ export interface TextReplaceProps {
 export interface TextReplaceFormProps extends TextReplaceProps { onDone: () => void; onApplying: (value: boolean) => void }
 export interface TextReplaceSetupProps { comps: TextReplaceComp[]; flow: TextReplaceFlow }
 export interface TextReplaceCompPickerProps { comps: TextReplaceComp[]; selected: number[]; disabled: boolean; onToggle: (id: number) => void }
-export interface TextReplaceResultsProps { search: TextSearch; selected: TextMatch[]; disabled: boolean; onToggle: (match: TextMatch) => void }
+export interface TextReplaceResultsProps { search: TextSearch; selected: TextMatch[]; disabled: boolean; onToggle: (match: TextMatch) => void; onSelectAll: (checked: boolean) => void }
 export interface TextReplaceHitProps { target: TextSearchTarget; hit: TextHit; checked: boolean; disabled: boolean; onToggle: (match: TextMatch) => void }
 export interface TextReplaceSkippedProps { search: TextSearch }
 export interface TextReplacePlanProps { plan: TextReplacePlan }

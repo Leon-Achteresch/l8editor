@@ -19,6 +19,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn imported_footage_thumbnail_preserves_sampled_colours_alpha_and_partial_edges() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("sample-grid.png");
+        let source = image::RgbaImage::from_fn(769, 259, |x, y| {
+            image::Rgba([
+                if x % 3 == 0 { 255 } else { 0 },
+                if y % 5 == 0 { 255 } else { 0 },
+                255,
+                if (x + y) % 7 == 0 { 128 } else { 255 },
+            ])
+        });
+        source.save(&path).unwrap();
+        let mut backend = Backend::headless(l8engine_host::session());
+        let imported = backend
+            .exec("file.import", json!({"paths":[path]}))
+            .unwrap();
+        let result = thumbnail(&mut backend, json!({"item":imported["items"][0]})).unwrap();
+        let encoded = result["src"]
+            .as_str()
+            .unwrap()
+            .strip_prefix("data:image/png;base64,")
+            .unwrap();
+        let image = image::load_from_memory(&base64::decode(encoded).unwrap())
+            .unwrap()
+            .to_rgba8();
+        assert_eq!(image.dimensions(), (193, 65));
+        for (x, y, pixel) in image.enumerate_pixels() {
+            assert_eq!(pixel, source.get_pixel(x * 4, y * 4));
+        }
+    }
+
+    #[test]
     fn renders_a_bounded_png_without_changing_the_active_comp() {
         let mut backend = Backend::headless(l8engine_host::session());
         backend

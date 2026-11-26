@@ -97,18 +97,7 @@ impl Session {
                 let f = f.clone();
                 Some(Box::new(move || {
                     let img = l8engine_render::cineon_frame(footage.frame(item, &f, Tick(0))?, &f);
-                    // Point-sample down to at most `max_side` on the long side.
-                    let step = (img.width.max(img.height) as f32 / max_side.max(1) as f32).ceil().max(1.0) as u32;
-                    let (w, h) = (img.width.div_ceil(step), img.height.div_ceil(step));
-                    let full = img.to_rgba8();
-                    let mut px = Vec::with_capacity((w * h * 4) as usize);
-                    for y in 0..h {
-                        for x in 0..w {
-                            let i = (((y * step) * img.width + x * step) * 4) as usize;
-                            px.extend_from_slice(&full[i..i + 4]);
-                        }
-                    }
-                    Some((w, h, px))
+                    Some(img.thumbnail_rgba8(max_side))
                 }))
             }
             _ => None,

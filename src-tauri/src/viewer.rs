@@ -148,7 +148,7 @@ pub fn layers(backend: &mut Backend) -> Result<Value, String> {
             "isText": matches!(layer.source, LayerSource::Text),
         }));
     }
-    Ok(json!(result))
+    Ok(Value::Array(result))
 }
 
 #[cfg(test)]

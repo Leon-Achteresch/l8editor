@@ -44,3 +44,27 @@ it("matches native rounding and bounds individual frames including square and na
     expect(size.width * size.height).toBeLessThanOrEqual(PREVIEW_MAX_PIXELS);
   }
 });
+
+it("prepares exactly the unique frames visited before a loop repeats on every small skip grid", () => {
+  for (const loop of [false, true]) {
+    for (let step = 1; step <= 6; step++) {
+      for (let first = 4; first <= 19; first++) {
+        const plan = { start: 4, end: 19, first, step, fps: 25 };
+        const preview = { ...settings, loop, plan };
+        const visited = new Set<number>();
+        for (let tick = 0; tick < 32; tick++) {
+          const frame = previewFrameAt(preview, tick * step * 40);
+          if (frame === null) break;
+          visited.add(frame);
+        }
+        expect(previewFrames(preview)).toEqual([...visited].sort((a, b) => a - b));
+      }
+    }
+  }
+});
+
+it("applies the preparation limit to unique frames across both grids", () => {
+  const plan = { start: 0, end: 39_999, first: 200, step: 2, fps: 25 };
+  expect(previewFrames({ ...settings, plan })).toHaveLength(20_000);
+  expect(() => previewFrames({ ...settings, plan: { ...plan, first: 39_999 } })).toThrow("Arbeitsbereich");
+});

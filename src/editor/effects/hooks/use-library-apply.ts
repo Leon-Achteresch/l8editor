@@ -1,7 +1,7 @@
 import { engineCall } from "../../lib/engine";
 import { effectPresetContextSchema } from "../lib/effect-values";
 import { errorMessage } from "@/lib/error-message";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { hasTransformAnimation } from "../lib/has-transform-animation";
 import type { LibraryApplyContext, LibraryEntry, LibraryFeedback, LibraryTarget } from "../types/effect-library";
 
@@ -15,7 +15,7 @@ export function useLibraryApply({ context, tree, onApplied }: LibraryApplyContex
   const currentTarget = useRef<LibraryTarget>({ key });
   if (currentTarget.current.key !== key) currentTarget.current = { key };
   const target = currentTarget.current;
-  async function apply(entry: LibraryEntry) {
+  const apply = useCallback(async (entry: LibraryEntry) => {
     if (!context || context.busy || locked.current || entry.error) return;
     setFeedback(null);
     if (entry.kind === "preset" && (!tree || hasTransformAnimation(tree))) {
@@ -49,6 +49,6 @@ export function useLibraryApply({ context, tree, onApplied }: LibraryApplyContex
       locked.current = false;
       setPending(false);
     }
-  }
+  }, [context, tree, target, onApplied]);
   return { apply, pending, message: feedback?.target === target ? feedback?.message : null, error: feedback?.target === target ? feedback?.error : null };
 }

@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { queueDestinations } from "../lib/queue-destinations";
 import type { QueueDestination, QueueOutputSource } from "../types/queue-destination";
 
 export function useQueueDestinations(items: readonly QueueOutputSource[], apply: (outputs: readonly QueueDestination[]) => Promise<boolean>) {
   const [folder, setFolder] = useState("");
-  const [selected, setSelected] = useState<number[]>([]);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(() => new Set());
+  const selected = useMemo(() => [...selectedIds], [selectedIds]);
+  const selectedCount = items.reduce((count, item) => count + Number(selectedIds.has(item.id)), 0);
+  const allSelected = items.length > 0 && selectedCount === items.length;
+  const clearSelection = () => setSelectedIds(new Set());
   let preview: QueueDestination[] = [];
   let error: string | null = null;
   try {
@@ -14,10 +18,17 @@ export function useQueueDestinations(items: readonly QueueOutputSource[], apply:
   }
   return {
     folder, setFolder, selected, preview, error,
-    clearSelection: () => setSelected([]),
-    toggle: (id: number, checked: boolean) => setSelected(current => checked ? [...new Set([...current, id])] : current.filter(value => value !== id)),
+    selectedIds, allSelected, partiallySelected: selectedCount > 0 && !allSelected,
+    clearSelection,
+    toggleAll: (checked: boolean) => setSelectedIds(new Set(checked ? items.map(item => item.id) : [])),
+    toggle: (id: number, checked: boolean) => setSelectedIds(current => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    }),
     submit: async () => {
-      if (preview.length && await apply(preview)) setSelected([]);
+      if (preview.length && await apply(preview)) clearSelection();
     },
   };
 }

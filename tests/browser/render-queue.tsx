@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RenderQueuePanel } from "../../src/editor/timeline/RenderQueuePanel";
+import { renderQueueSchema } from "../../src/editor/timeline/lib/render-queue";
 import { MotionProvider } from "../../src/providers/motion-provider";
 import "../../src/App.css";
 import "../../src/editor/workspace.css";
@@ -16,13 +17,18 @@ Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { invoke: async (c
   throw new Error("Nur der Lesevertrag der synthetischen Renderliste ist verfügbar.");
 } }, configurable: true });
 const client = new QueryClient();
-client.setQueryData(["engine", "render-queue", 0], { items, rendering: false });
+client.setQueryData(["engine", "render-queue", 0], renderQueueSchema.parse({ items, rendering: false }));
 const execute = async (command: string, params: Record<string, unknown>) => {
-  if (command !== "renderQueue.setOutput") return false;
   const item = items.find(item => item.id === params.item);
-  if (!item || typeof params.path !== "string") return false;
-  item.outputPath = params.path;
-  client.setQueryData(["engine", "render-queue", 0], { items: [...items], rendering: false });
+  if (!item) return false;
+  if (command === "renderQueue.setOutput" && typeof params.path === "string") {
+    item.outputPath = params.path;
+  } else if (command === "renderQueue.setRender" && typeof params.render === "boolean") {
+    item.status = params.render ? "Queued" : "Unqueued";
+    item.statusLabel = item.status;
+  } else {
+    return false;
+  }
   return true;
 };
 

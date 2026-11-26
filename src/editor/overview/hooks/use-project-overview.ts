@@ -1,12 +1,16 @@
+import { projectNameMatcher } from "../../lib/project-name-search";
+import { useProjectCompositions } from "../../project/hooks/use-project-compositions";
 import { errorMessage } from "@/lib/error-message";
 import { startProject } from "../../lib/start-project";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { useRecentProjects } from "./use-recent-projects";
+import { recentProjectFolders } from "../lib/recent-project-folders";
 import type { ProjectOverviewProps } from "../types/project-overview";
 
 export function useProjectOverview(props: ProjectOverviewProps) {
-  const { projects, storageError } = useRecentProjects(props.snapshot?.project.path);
+  const { projects, storageError, forgetProject } = useRecentProjects(props.snapshot?.project.path);
+  const folderLabels = useMemo(() => recentProjectFolders(projects), [projects]);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("projects");
   const [pending, setPending] = useState(false);
@@ -14,8 +18,8 @@ export function useProjectOverview(props: ProjectOverviewProps) {
   const locked = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
   const searchInput = useRef<HTMLInputElement | null>(null);
-  const filter = search.trim().toLocaleLowerCase();
-  const compositions = (props.snapshot?.project.items ?? []).filter((item) => item.type === "Composition");
+  const matches = projectNameMatcher(search);
+  const compositions = useProjectCompositions(props.snapshot?.project.items);
   const disabled = props.busy || pending || !props.snapshot;
   const selectTab = (value: string) => {
     setTab(value);
@@ -68,9 +72,10 @@ export function useProjectOverview(props: ProjectOverviewProps) {
     error: actionError ?? props.engineError,
     storageError,
     compositions,
-    filteredCompositions: compositions.filter((item) => item.name.toLocaleLowerCase().includes(filter)),
-    projects,
-    filteredProjects: projects.filter((project) => project.path.toLocaleLowerCase().includes(filter)),
+    filteredCompositions: matches ? compositions.filter((item) => matches(item.name)) : compositions,
+    folderLabels,
+    filteredProjects: matches ? projects.filter((project) => matches(project.path)) : projects,
     run, fileAction, resumeProject,
+    removeRecent: (path: string) => { if (forgetProject(path)) searchInput.current?.focus(); },
   };
 }

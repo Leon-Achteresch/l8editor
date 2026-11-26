@@ -44,6 +44,20 @@ export async function runWorkspaceQa({ engineCall,button,click,input,ready,until
     input(search,""); await until(() => document.querySelectorAll('.layer-timeline-row').length===4);
     assert(JSON.stringify((await state()).comp)===before,"Local search mutated composition");
   });
+  await record("a filtered Shift range skips hidden layers and keeps its original anchor", async () => {
+    const search = document.querySelector('[aria-label="Ebenen suchen"]');
+    input(search, "t");
+    await until(() => document.querySelectorAll(".layer-timeline-row").length === 2);
+    await select("Title");
+    await select("Third", { shiftKey: true });
+    const [title, third] = ids(initial, ["Title", "Third"]);
+    const range = (await state()).project.selectedLayers;
+    assert(range.length === 2 && range[0] === title && range[1] === third, "Filtered selection lost its anchor or included a hidden layer");
+    await select("Title", { shiftKey: true });
+    assert(same((await state()).project.selectedLayers, [title]), "Shift-clicking the anchor should collapse the range");
+    input(search, "");
+    await until(() => document.querySelectorAll(".layer-timeline-row").length === 4);
+  });
   await select("Title");
   const switches = [["video","video"],["solo","solo"],["lock","locked"],["shy","shy"],["collapse","collapse"],["quality","quality"],["fx","effects"],["frameBlend","frame_blend"],["motionBlur","motion_blur"],["adjustment","adjustment"],["threeD","three_d"]];
   for (const [command,field] of switches) {
@@ -88,7 +102,7 @@ export async function runWorkspaceQa({ engineCall,button,click,input,ready,until
     await choose("Title übergeordnete Ebene","Keine"); assert((await state()).comp.layers.find((layer) => layer.name==="Title").parent===null,"Parent removal failed");
     await undo(); await undo();
   });
-  assert([...document.querySelectorAll('.layer-timeline button')].filter((control) => control.getAttribute("aria-label")==="Schalter / Modi"||control.textContent.trim()==="Schalter / Modi").length===1,"Duplicate mode action");
+  assert(document.querySelectorAll('.timeline-workspace button[aria-label="Schalter / Modi"]').length === 1, "Expected one timeline mode action");
   click(button("Schalter / Modi")); await nextUiCheck();
   for (const mode of ["Multiply","Screen","Overlay","Add","Difference","Soft Light","Hard Light","Normal"]) {
     await record(`timeline blending mode ${mode} applies and undoes`,async () => {
@@ -103,7 +117,7 @@ export async function runWorkspaceQa({ engineCall,button,click,input,ready,until
     for(let index=0;index<7;index++) { click(button("Timeline vergrößern")); await nextUiCheck(); }
     assert(zoom.value==="8"&&buttonDisabled("Timeline vergrößern"),"Maximum zoom not enforced");
     click(button("Spuren")); await nextUiCheck();
-    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.trim()==="UX verification")); await nextUiCheck();
+    click(button("Ebenen")); await nextUiCheck();
     assert(zoom.value==="8","Tab change reset zoom");
     for(let index=0;index<7;index++) { click(button("Timeline verkleinern")); await nextUiCheck(); }
     assert(zoom.value==="1"&&buttonDisabled("Timeline verkleinern"),"Minimum zoom not enforced");
@@ -113,7 +127,7 @@ export async function runWorkspaceQa({ engineCall,button,click,input,ready,until
     click(button("Vorheriger Frame")); await ready(); assert((await state()).project.time===0,"Previous passed first frame");
     click(button("Letzter Frame")); await ready(); const end=5-1/30; assert(Math.abs((await state()).project.time-end)<1e-8,"Last frame mismatch");
     click(button("Nächster Frame")); await ready(); assert(Math.abs((await state()).project.time-end)<1e-8,"Next passed last frame");
-    await seek(1.5); assert(document.querySelector('[aria-label="Timeline-Zeit"]').textContent==="00:00:01:15","Wrong timecode");
+    await seek(1.5); assert(document.querySelector('output[aria-label="Aktuelle Zeit"]')?.firstChild?.textContent === "00:00:01:15", "Wrong timecode");
     click(button("Anfang setzen")); await ready(); await seek(3); click(button("Ende setzen")); await ready();
     const area=(await state()).comp.workArea; assert(area[0]===1.5&&Math.abs(area[1]-(3+1/30))<1e-8,"Wrong work area"); await undo(); await undo();
   });

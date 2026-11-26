@@ -19,6 +19,8 @@ import { runIntegrityQa } from "./qa/integrity.mjs";
 import { runContrastQa } from "./qa/contrast.mjs";
 import { runStartQa } from "./qa/start.mjs";
 import { runRenderQueueQa } from "./qa/render-queue.mjs";
+import { prepareProjectUsage, runProjectUsageQa } from "./qa/project-usage.mjs";
+import { prepareCompositionVariant, runCompositionVariantQa } from "./qa/composition-variant.mjs";
 import { runNavigationQa } from "./qa/navigation.mjs";
 import { runLayoutQa } from "./qa/layout.mjs";
 import { runPropertiesQa } from "./qa/properties.mjs";
@@ -115,6 +117,9 @@ function button(name) {
   assert(target && !target.disabled, `Missing control: ${name}`);
   return target;
 }
+function openEffectsTab() {
+  click([...document.querySelectorAll('.library-panel [role="tab"]')].find((tab) => tab.textContent === "Effekte"));
+}
 function click(target) {
   assert(target && !target.disabled, "Control is missing or disabled");
   target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse", ctrlKey: false }));
@@ -161,6 +166,17 @@ async function record(name, check) {
   results.push(name);
   await invoke("benchmark_progress", { result: { check: name, passed: true } });
 }
+function timelineCutActive() {
+  return document.querySelector(".layer-timeline")?.dataset.cutMode === "true";
+}
+async function selectCanvasTool(title) {
+  click(button("Werkzeuge"));
+  const choice = () => Array.from(document.querySelectorAll('.canvas-tool-menu [role="menuitemradio"]'))
+    .find(item => item.getAttribute("aria-label") === title);
+  await until(choice);
+  click(choice());
+  await until(() => !document.querySelector(".canvas-tool-menu"));
+}
 async function checkTimelineToolKeys() {
     document.activeElement?.blur();
     const press = (key) => {
@@ -169,18 +185,18 @@ async function checkTimelineToolKeys() {
       target.dispatchEvent(new KeyboardEvent("keyup", { key, code: key === "Escape" ? key : `Key${key.toUpperCase()}`, bubbles: true }));
     };
     press("c");
-    await until(() => button("Schneiden").getAttribute("aria-pressed") === "true");
+    await until(() => timelineCutActive());
     press("v");
-    await until(() => button("Auswahl").getAttribute("aria-pressed") === "true");
+    await until(() => !timelineCutActive());
     press("c");
-    await until(() => button("Schneiden").getAttribute("aria-pressed") === "true");
+    await until(() => timelineCutActive());
     press("Escape");
-    await until(() => button("Auswahl").getAttribute("aria-pressed") === "true");
-    const name = document.querySelector('input[aria-label="Kompositionsname"]');
+    await until(() => !timelineCutActive());
+    const name = document.querySelector('input[aria-label="Ebenen suchen"]');
     name.focus();
     press("c");
     await nextUiCheck();
-    assert(button("Auswahl").getAttribute("aria-pressed") === "true", "Typing changed the timeline tool");
+    assert(!timelineCutActive(), "Typing changed the timeline tool");
     name.blur();
 }
 try {
@@ -200,6 +216,18 @@ try {
       : { name: "UX verification", width: 640, height: 360, duration: 5, frameRate: 30 });
     await engineCall("layer.newText", { text: "Title", size: 60 });
   } else localStorage.removeItem(RECENT_PROJECTS_KEY);
+  if (new URLSearchParams(location.search).get("scope") === "project-usage") await prepareProjectUsage(engineCall);
+  if (new URLSearchParams(location.search).get("scope") === "track-drop") {
+    const layer = (await engineCall("l8.snapshot")).layer.id;
+    await engineCall("layer.timing", { layers: [layer], out: 2.3 });
+    // Changing the composition rate leaves existing material at its original length.
+    await engineCall("comp.settings", { frameRate: 24 });
+    await engineCall("comp.setTimelineTracks", { tracks: [
+      { id: "original", kind: "video", name: "Original", layers: [layer] },
+      { id: "target", kind: "video", name: "Ziel", layers: [] },
+    ] });
+  }
+  if (new URLSearchParams(location.search).get("scope") === "composition-variant") await prepareCompositionVariant(engineCall);
   if (new URLSearchParams(location.search).get("scope") === "small-text") {
     await engineCall("file.newProject");
     await engineCall("comp.new", { name: "Tiny text QA", width: 64, height: 36, duration: 2, frameRate: 30 });
@@ -362,6 +390,43 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") !== "small-text") await until(() => document.querySelector('.layer-name'));
   await ready();
+  if (new URLSearchParams(location.search).get("scope") === "composition-variant") {
+    await runCompositionVariantQa({ engineCall, button, click, input, ready, until, record });
+    await restorePreview();
+    await invoke("benchmark_result", { result: { suite: "composition-variant", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "project-usage") {
+    await runProjectUsageQa({ engineCall, button, click, input, ready, until, record });
+    await restorePreview();
+    await invoke("benchmark_result", { result: { suite: "project-usage", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "track-drop") {
+    await record("moving a clip to the last fitting frame after a rate change preserves length and undoes atomically", async () => {
+      const before = await engineCall("l8.snapshot");
+      const original = before.comp.layers[0];
+      assert(Math.abs(original.out - 2.3) < 1e-6 && before.comp.frameRate === 24, "Mixed-rate fixture lost its clip duration");
+      click(button("Spuren"));
+      await until(() => document.querySelector(".timeline-track-clip:enabled"));
+      const clip = document.querySelector(".timeline-track-clip");
+      const target = document.querySelector('.timeline-track[aria-label="V1 Ziel"] .timeline-track-clips');
+      const dataTransfer = new DataTransfer();
+      clip.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, clientX: clip.getBoundingClientRect().left, dataTransfer }));
+      assert(dataTransfer.getData("application/x-l8-clip") === String(original.id), "Clip drag did not start");
+      target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, clientX: target.getBoundingClientRect().right - 1, dataTransfer }));
+      await ready();
+      const after = await engineCall("l8.snapshot");
+      const moved = after.comp.layers[0];
+      assert(Math.abs(moved.in - 64 / 24) < 1e-6 && Math.abs((moved.out - moved.in) - (original.out - original.in)) < 1e-6, "Drop missed the last fitting frame or changed the clip length");
+      assert(after.comp.timelineTracks.find(track => track.id === "target").layers.includes(original.id), "Clip did not move to destination track");
+      click(button("Rückgängig")); await ready();
+      assert(JSON.stringify((await engineCall("l8.snapshot")).comp) === JSON.stringify(before.comp), "Undo did not restore timing and assignment together");
+    });
+    await restorePreview();
+    await invoke("benchmark_result", { result: { suite: "track-drop", passed: true, checks: results } });
+    await new Promise(() => {});
+  }
   if (new URLSearchParams(location.search).get("scope") === "frame-failure") {
     await runFrameFailureQa({ engineCall, record, until, invoke, restorePreview });
     await restorePreview();
@@ -796,8 +861,16 @@ try {
     await new Promise(() => {});
   }
   if (["library", "effects"].includes(new URLSearchParams(location.search).get("scope"))) {
-    click(button("Effekte & Vorlagen"));
-    await until(() => document.querySelector('.effect-library-search input'));
+    await record("opening the effects tab loads the native effect catalog on demand", async () => {
+      const untouched = key => {
+        const state = queryClient.getQueryState(["engine", key]);
+        return !state || (state.status === "pending" && state.fetchStatus === "idle");
+      };
+      assert(untouched("effects") && untouched("effectValues"), "Effect catalogs requested on the media tab");
+      openEffectsTab();
+      await until(() => document.querySelector(".effect-library-entry"));
+      assert(untouched("builtinPresets"), "Animation presets requested on the effects tab");
+    });
     const search = document.querySelector('.effect-library-search input');
     const baseline = await engineCall("l8.snapshot");
     const pixelAudit = new URLSearchParams(location.search).has("pixels");
@@ -821,7 +894,7 @@ try {
       click(button("Animationen")); await nextUiCheck();
     });
     const effectsMode = new URLSearchParams(location.search).get("scope") === "effects";
-    if (effectsMode) { click(button("Effekte")); await nextUiCheck(); }
+    if (effectsMode) { click([...document.querySelectorAll(".effect-library-kinds button")].find((item) => item.textContent === "Effekte")); await nextUiCheck(); }
     const presets = await engineCall(effectsMode ? "effect.list" : "anim.builtinPresets");
     const applyLabel = effectsMode ? "Effekt anwenden" : "Vorlage anwenden";
     for (const preset of presets) {
@@ -952,6 +1025,11 @@ try {
       const after = await engineCall("l8.snapshot");
       assert(after.project.path === before.project.path && JSON.stringify(after.comp) === JSON.stringify(before.comp), "Missing file replaced current project");
       assert(!document.querySelector('.studio-overview button[disabled]'), "Failed open left controls locked");
+      click(recent.closest("li").querySelector('button[aria-label$="aus Verlauf entfernen"]'));
+      await until(() => !recent.isConnected);
+      const history = JSON.parse(localStorage.getItem(RECENT_PROJECTS_KEY));
+      assert(history.some(entry => entry.path === path) && !history.some(entry => entry.path === path + ".missing"), "Removing a missing entry changed unrelated history");
+      assert(document.activeElement?.getAttribute("aria-label") === "Projekte suchen", "Removing a recent entry lost keyboard focus");
       await escape();
     });
     await record("overview hands off composition creation and cancellation without mutation", async () => {
@@ -1168,7 +1246,7 @@ try {
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "c", code: "KeyC", bubbles: true }));
         document.dispatchEvent(new KeyboardEvent("keyup", { key: "c", code: "KeyC", bubbles: true }));
         await nextUiCheck();
-        assert(document.querySelector('button[aria-label="Schneiden"]').getAttribute("aria-pressed") === "false", "Hidden editor reacted to a shortcut");
+        assert(editor.querySelector(".layer-timeline")?.dataset.cutMode === "false", "Hidden editor reacted to a shortcut");
         const back = [...document.querySelectorAll('a')].find((link) => link.textContent.includes("Zum Editor"));
         assert(back, "Return link missing");
         click(back);
@@ -1214,10 +1292,78 @@ try {
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "timeline") {
+    await record("timeline tabs load on demand and retain unapplied clip and output drafts", async () => {
+      const workspace = document.querySelector(".timeline-workspace");
+      assert(!workspace.querySelector(".timeline-tracks, .render-queue-panel"), "Unvisited timeline panels mounted");
+      const layer = workspace.querySelector(".layer-name");
+      const before = (await engineCall("l8.snapshot")).comp.layers[0];
+      click(layer); await ready();
+      click(button("Spuren"));
+      const field = label => workspace.querySelector(`input[aria-label="${label}"]`);
+      await until(() => field("Clip-Anfang"));
+      input(field("Clip-Anfang"), "1");
+      click(button("Timeline vergrößern"));
+      click(button("Renderliste"));
+      await until(() => field("Render-Ausgabepfad"));
+      input(field("Render-Ausgabepfad"), "/tmp/Entwurf.mp4");
+      click(button("Spuren"));
+      await until(() => field("Clip-Anfang")?.value === "1" && !field("Clip-Anfang").closest("[hidden]"));
+      assert(workspace.querySelector(".timeline [aria-label='Timeline-Zoom']").value === "2", "Track zoom was lost");
+      const after = await engineCall("l8.snapshot");
+      assert(after.comp.layers[0].in === before.in && after.project.selectedLayers.includes(before.id), "Switching tabs changed the native clip or selection");
+      input(field("Clip-Anfang"), String(before.in));
+      click(button("Renderliste"));
+      await until(() => field("Render-Ausgabepfad")?.value === "/tmp/Entwurf.mp4");
+      input(field("Render-Ausgabepfad"), "");
+      click(button("Ebenen"));
+      await until(() => !layer.closest("[hidden]"));
+    });
+    await record("browsing layer search results preserves the native selection, tool and playhead", async () => {
+      const before = await engineCall("l8.snapshot");
+      const field = document.querySelector('input[aria-label="Ebenen suchen"]');
+      const press = key => {
+        for (const type of ["keydown", "keyup"]) {
+          document.activeElement.dispatchEvent(new KeyboardEvent(type, { key, code: key, bubbles: true, cancelable: true }));
+        }
+      };
+      await selectCanvasTool("Schneiden");
+      await ready();
+      input(field, "Tit");
+      await until(() => document.querySelector("button.layer-name:enabled")?.textContent === "Title");
+      field.focus();
+      assert(document.activeElement === field, "Layer search did not receive focus");
+      press("ArrowDown");
+      assert(document.activeElement.matches("button.layer-name") && document.activeElement.textContent === "Title", `Layer search left focus on ${document.activeElement.tagName} ${document.activeElement.className}`);
+      press("End"); press("Home"); press("Escape");
+      await ready();
+      assert(document.activeElement === field && field.value === "Tit", "Escape lost the filter or its focus");
+      assert(timelineCutActive(), "Returning to layer search cancelled the active tool");
+      const after = await engineCall("l8.snapshot");
+      assert(before.project.time === after.project.time && JSON.stringify(before.project.selectedLayers) === JSON.stringify(after.project.selectedLayers), "Browsing layers changed the native time or selection");
+      input(field, "");
+      await selectCanvasTool("Auswählen");
+    });
+    await record("applying a fractional trim through the form snaps only the edited edge and supports undo", async () => {
+      const initial = (await engineCall("l8.snapshot")).comp.layers[0];
+      click(button("Spuren"));
+      const form = document.querySelector(".timeline-clip-settings");
+      const end = form.querySelector('input[aria-label="Clip-Ende"]');
+      input(end, "4.26");
+      await until(() => !form.querySelector('button[type="submit"]').disabled);
+      click(form.querySelector('button[type="submit"]'));
+      await ready();
+      const { comp } = await engineCall("l8.snapshot");
+      const expected = Math.round(4.26 * comp.frameRate) / comp.frameRate;
+      assert(Math.abs(comp.layers[0].out - expected) < 1e-6 && comp.layers[0].in === initial.in, "Fractional trim failed or changed the opposite edge");
+      click(button("Rückgängig")); await ready();
+      const restored = (await engineCall("l8.snapshot")).comp.layers[0];
+      assert(restored.id === initial.id && restored.out === initial.out && restored.in === initial.in, "Undo failed to restore clip timing");
+      click(button("Ebenen"));
+    });
     await record("repeated timeline cuts preserve time and track membership and undo separately", async () => {
       const initial = await engineCall("l8.snapshot");
       const title = initial.comp.layers[0];
-      click(button("Schneiden"));
+      await selectCanvasTool("Schneiden");
       await until(() => document.querySelector(`button[aria-label="${title.name} schneiden"]`));
       const cutAt = async (layer, time) => {
         const index = (await engineCall("l8.snapshot")).comp.layers.findIndex((item) => item.id === layer.id);
@@ -1236,7 +1382,7 @@ try {
       const right = snapshot.comp.layers.find((layer) => layer.id !== title.id);
       assert(snapshot.comp.layers.find((layer) => layer.id === title.id).out === 2 && right.in === 2 && right.out === 5, "Wrong first cut boundaries");
       assert(snapshot.project.time === initial.project.time, "Cut moved the playhead");
-      assert(button("Schneiden").getAttribute("aria-pressed") === "true", "Cut mode ended after one cut");
+      assert(timelineCutActive(), "Cut mode ended after one cut");
       await cutAt(right, 3);
       snapshot = await engineCall("l8.snapshot");
       assert(snapshot.comp.layers.length === 3 && snapshot.project.time === initial.project.time, "Second cut failed or changed time");
@@ -1257,7 +1403,7 @@ try {
       const redone = await engineCall("l8.snapshot");
       assert(JSON.stringify(redone.comp.layers) === JSON.stringify(cutLayers) && redone.project.time === initial.project.time, "Cut Redo changed its boundaries or time");
       click(button("Rückgängig")); await ready(); click(button("Rückgängig")); await ready();
-      click(button("Auswahl"));
+      await selectCanvasTool("Auswählen");
     });
     await record("keyboard trim moves each edge by one frame and undo restores it", async () => {
       const initial = (await engineCall("l8.snapshot")).comp.layers[0];
@@ -1351,7 +1497,7 @@ try {
     await record("timeline tool keys are centrally routed and isolated from text input", checkTimelineToolKeys);
     await restorePreview();
     if (new URLSearchParams(location.search).has("hold")) {
-      click(button("Schneiden"));
+      await selectCanvasTool("Schneiden");
       await invoke("benchmark_progress", { result: { keyboardScreenshot: true } });
       await new Promise(() => {});
     }
@@ -1544,7 +1690,7 @@ try {
   await record("effects apply, reset, duplicate, remove and undo by instance", async () => {
     click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === "Title"));
     await ready();
-    click([...document.querySelectorAll('[role="tab"]')].find((item) => item.textContent === "Effekte & Vorlagen"));
+    openEffectsTab();
     await until(() => document.querySelector('input[aria-label="Effekte und Animationen suchen"]'));
     input(document.querySelector('input[aria-label="Effekte und Animationen suchen"]'), "Gaussian Blur");
     await until(() => document.querySelector('.effect-library-entry[aria-label="Gaussian Blur"]'));

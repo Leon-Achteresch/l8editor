@@ -9,7 +9,7 @@ export async function runRenderQueueQa({engineCall, button, click, input, ready,
     do { queue = await listing(); if (queue.items.some(item=>item.statusLabel===status)) return queue; await nextUiCheck(); } while(performance.now()-start<30000);
     throw new Error(`Missing ${status} item: ${JSON.stringify(queue)}`);
   };
-  const menu = async () => { click([...document.querySelectorAll('.render-queue-panel button')].find(item=>item.getAttribute('aria-label')?.startsWith("Renderauftrag "))); await until(()=>document.querySelector('[role="menu"]')); };
+  const menu = async (row = 0) => { click(document.querySelectorAll('.render-queue-panel button[aria-label^="Renderauftrag "]')[row]); await until(()=>document.querySelector('[role="menu"]')); };
   const item = label => [...document.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()===label);
   click([...document.querySelectorAll('[role="tab"]')].find(item=>item.textContent==="Renderliste"));
   await until(()=>document.querySelector('.render-queue-empty'));
@@ -24,6 +24,30 @@ export async function runRenderQueueQa({engineCall, button, click, input, ready,
     form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})); form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
     await ready(); await until(()=>document.querySelectorAll('.render-queue-panel tbody tr').length===1);
     assert((await listing()).items.length===1,"Duplicate native queue entries");
+  });
+  await record("a paused item skips another export and can be scheduled again", async () => {
+    await menu(); click(item("Pausieren")); await ready();
+    await until(() => control("Rendern")?.disabled && document.querySelector(".render-queue-panel tbody")?.textContent.includes("Pausiert"));
+    input(document.querySelector('[aria-label="Render-Ausgabepfad"]'), `${folder}/scheduled.mp4`); await nextUiCheck();
+    click(control("Zur Renderliste")); await ready();
+    await until(() => document.querySelectorAll(".render-queue-panel tbody tr").length === 2 && !control("Rendern")?.disabled);
+    click(control("Rendern")); await waitStatus("Done");
+    const queue = await listing();
+    assert(queue.items[0].status === "Unqueued" && queue.items[1].status === "Done", "Paused job was processed");
+    await until(() => document.querySelector(".render-queue-panel tbody")?.textContent.includes("Export abgeschlossen"));
+    click(button("Export"));
+    await until(() => {
+      const summary = document.querySelector('.export-dialog .export-progress [role="status"]')?.textContent;
+      return /1\s+pausiert/.test(summary) && /1\s+abgeschlossen/.test(summary);
+    });
+    click(document.querySelector('.export-dialog button[aria-label="Schließen"]'));
+    await until(() => !document.querySelector(".export-dialog"));
+    await menu(1); click(item("Entfernen")); await ready();
+    await until(() => document.querySelectorAll(".render-queue-panel tbody tr").length === 1);
+    await menu(); click(item("Wieder einplanen")); await ready();
+    await until(() => !control("Rendern")?.disabled);
+    const resumed = await listing();
+    assert(!resumed.rendering && resumed.items[0].status === "Queued" && resumed.items[0].outputPath === `${folder}/blocked.mp4`, "Wrong job or output resumed");
   });
   await record("failed native export can be retried through the row menu",async()=>{
     click(button("Rendern")); await waitStatus("Failed");

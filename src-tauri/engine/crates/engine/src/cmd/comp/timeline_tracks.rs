@@ -28,7 +28,14 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
                 .as_f64()
                 .filter(|time| time.is_finite() && *time >= 0.0 && *time <= duration.seconds())
                 .ok_or_else(|| bad("comp.setTimelineTracks", "invalid clip time"))?;
-            let target = frame_rate.snap_nearest(l8engine_time::Tick::from_seconds_f64(time));
+            let requested = l8engine_time::Tick::from_seconds_f64(time);
+            let mut target = frame_rate.snap_nearest(requested);
+            let latest_start = duration - (layer.out_point - layer.in_point);
+            // A clip retained from another frame rate may fit at the pointer but overrun after rounding.
+            // Explicit trims below set their own edges and are validated after the move.
+            if requested <= latest_start && target > latest_start && clip.get("in").is_none() && clip.get("out").is_none() {
+                target = frame_rate.snap(latest_start);
+            }
             let delta = target - layer.in_point;
             layer.in_point += delta;
             layer.out_point += delta;
@@ -186,6 +193,36 @@ mod tests {
         assert_eq!(restored["layers"].as_array().unwrap().len(), 2);
         let old = restored["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == background).unwrap();
         assert_eq!(old["out"], json!(10.0));
+    }
+
+    #[test]
+    fn timeline_tracks_snap_a_valid_drop_to_the_last_fitting_frame_without_shortening_the_clip() {
+        for rate in [24.0, 24_000.0 / 1001.0] {
+            let mut s = Session::default();
+            s.execute("comp.new", json!({"duration": 5, "frameRate": 30})).unwrap();
+            let id = s.execute("layer.newText", json!({"text": "Mixed rate"})).unwrap()["layer"].as_u64().unwrap();
+            s.execute("layer.timing", json!({"layers": [id], "out": 2.3})).unwrap();
+            s.execute("comp.settings", json!({"frameRate": rate})).unwrap();
+            let cid = comp_id(&s, &json!({})).unwrap();
+            let before = s.project.clone();
+            let comp = before.comp(cid).unwrap();
+            let original = comp.layer(LayerId(id)).unwrap();
+            let tracks = json!([{"id": "v1", "name": "Video", "kind": "video", "layers": [id]}]);
+            assert!(s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": id, "time": 2.8}})).is_err());
+            assert!(s.project.same_content(&before));
+
+            s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": id, "time": 2.7}})).unwrap();
+            let moved = s.project.comp(cid).unwrap().layer(LayerId(id)).unwrap();
+            assert_eq!(moved.in_point, comp.frame_rate.tick_of(64));
+            assert_eq!(moved.out_point - moved.in_point, original.out_point - original.in_point);
+            assert_eq!(moved.start_time - moved.in_point, original.start_time - original.in_point);
+            assert!(s.undo());
+            assert!(s.project.same_content(&before));
+
+            s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": id, "time": 2.7, "out": 4.8}})).unwrap();
+            let trimmed = s.project.comp(cid).unwrap().layer(LayerId(id)).unwrap();
+            assert_eq!(trimmed.in_point, comp.frame_rate.tick_of(65));
+        }
     }
 
     #[test]

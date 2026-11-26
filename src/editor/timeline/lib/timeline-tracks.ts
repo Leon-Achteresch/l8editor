@@ -26,8 +26,22 @@ export function assignTimelineClip(tracks: TimelineTrack[], layer: number, targe
   }));
 }
 
-export function timelineTrackLabel(tracks: TimelineTrack[], index: number): string {
-  const track = tracks[index];
-  if (track.kind === "audio") return `A${tracks.slice(0, index + 1).filter((item) => item.kind === "audio").length}`;
-  return `V${tracks.slice(index).filter((item) => item.kind === "video").length}`;
+export function timelineTrackLabels(tracks: TimelineTrack[]) {
+  let video = tracks.filter(track => track.kind === "video").length;
+  let audio = 0;
+  return tracks.map(track => track.kind === "audio" ? `A${++audio}` : `V${video--}`);
+}
+
+export function timelineClipsByTrack(tracks: TimelineTrack[], clips: TimelineClip[]) {
+  const buckets = tracks.map((): TimelineClip[] => []);
+  const trackByLayer = new Map<number, number>();
+  tracks.forEach((track, index) => {
+    for (const id of track.layers) trackByLayer.set(id, index);
+  });
+  // The composition stack determines paint order when clips overlap.
+  for (const clip of clips) {
+    const index = trackByLayer.get(clip.id);
+    if (index !== undefined) buckets[index].push(clip);
+  }
+  return buckets;
 }

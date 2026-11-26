@@ -27,8 +27,8 @@ it("opens one folder picker and cannot start an export using the old path while 
   await act(async () => { await result.current.start(); });
   expect(chooseExportFolder).toHaveBeenCalledOnce();
   expect(execute).not.toHaveBeenCalled();
-  await act(async () => { finish("/new"); await choosing; });
-  expect(result.current.folder).toBe("/new");
+  await act(async () => { finish("/new "); await choosing; });
+  expect(result.current.folder).toBe("/new ");
   await act(async () => { await result.current.start(); });
-  expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({ outputs: expect.arrayContaining([expect.objectContaining({ output: "/new/Intro_h264.mp4" })]) }));
+  expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({ outputs: expect.arrayContaining([expect.objectContaining({ output: "/new /Intro_h264.mp4" })]) }));
 });

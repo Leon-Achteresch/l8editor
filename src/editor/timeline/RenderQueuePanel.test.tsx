@@ -16,6 +16,7 @@ it("queues a composition at the given destination and renders the queue", async 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={execute} /></QueryClientProvider>);
   await screen.findByText("Keine Komposition in der Renderliste.");
+  expect(screen.getByRole("checkbox", { name: "Alle Renderaufträge auswählen" })).toHaveProperty("disabled", true);
   await user.type(screen.getByRole("textbox", { name: "Render-Ausgabepfad" }), "/tmp/intro.mp4");
   await user.click(screen.getByRole("button", { name: "Zur Renderliste" }));
   expect(execute).toHaveBeenCalledWith("renderQueue.add", { comp: 1, output: "/tmp/intro.mp4" });
@@ -41,6 +42,25 @@ it("accepts only one queue addition while the command is still pending", async (
   expect(execute).toHaveBeenCalledOnce();
   await act(async () => { finish(true); });
   client.clear();
+});
+
+it("explains reserved output names and allows adding the corrected path", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+  const client = new QueryClient();
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] };
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={comp} busy={false} execute={execute} /></QueryClientProvider>);
+  const input = screen.getByRole("textbox", { name: "Render-Ausgabepfad" });
+  const add = screen.getByRole("button", { name: "Zur Renderliste" });
+  fireEvent.change(input, { target: { value: "C:\\Exports\\con.mov" } });
+  expect(input.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+  expect(add).toHaveProperty("disabled", true);
+  await userEvent.click(add);
+  expect(execute).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: "C:\\Exports\\concert.mov" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  await userEvent.click(add);
+  expect(execute).toHaveBeenCalledWith("renderQueue.add", { comp: 1, output: "C:\\Exports\\concert.mov" });
 });
 
 it.each(["Failed", "UserStopped"])("retries a %s item and removes it through its row menu", async (status) => {
@@ -138,4 +158,71 @@ it("reports a partial move and stops requesting later changes after failure", as
   expect((await screen.findByRole("alert")).textContent).toContain("1 von 3");
   expect(execute).toHaveBeenCalledTimes(2);
   client.clear();
+});
+
+it("selects the current queue by keyboard and keeps later additions out of the selection", async () => {
+  const items = [1, 2, 3].map(id => ({
+    id, compName: `Comp ${id}`, statusLabel: "Queued", outputPath: `/old/${id}.mp4`,
+    renderSettingsSummary: "Best", outputModuleSummary: "H.264", extraOutputs: [],
+  }));
+  const initial = { items: items.slice(0, 2), rendering: false };
+  vi.mocked(engineCall).mockResolvedValue(initial);
+  const client = new QueryClient();
+  const execute = vi.fn().mockResolvedValue(true);
+  const user = userEvent.setup();
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] };
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={comp} busy={false} execute={execute} /></QueryClientProvider>);
+  const first = await screen.findByRole("checkbox", { name: "Renderauftrag Comp 1 auswählen" });
+  const all = screen.getByRole("checkbox", { name: "Alle Renderaufträge auswählen" });
+  await user.click(first);
+  expect(all).toHaveProperty("indeterminate", true);
+  all.focus();
+  await user.keyboard("[Space]");
+  expect(all).toHaveProperty("checked", true);
+  expect(all).toHaveProperty("indeterminate", false);
+  expect(screen.getByRole("checkbox", { name: "Renderauftrag Comp 2 auswählen" })).toHaveProperty("checked", true);
+  await user.click(screen.getByRole("checkbox", { name: "Auswahl aller Renderaufträge aufheben" }));
+  expect(first).toHaveProperty("checked", false);
+  await user.click(all);
+  await act(async () => { client.setQueryData(["engine", "render-queue", 0], { items, rendering: false }); });
+  expect(await screen.findByRole("checkbox", { name: "Renderauftrag Comp 3 auswählen" })).toHaveProperty("checked", false);
+  expect(all).toHaveProperty("indeterminate", true);
+  await user.type(screen.getByRole("textbox", { name: "Zielordner für gewählte Renderaufträge" }), "/out");
+  await user.click(screen.getByRole("button", { name: "Ausgabeziele übernehmen (2)" }));
+  await waitFor(() => expect(all).toHaveProperty("indeterminate", false));
+  expect(all).toHaveProperty("checked", false);
+  expect(execute.mock.calls).toEqual([
+    ["renderQueue.setOutput", { item: 1, path: "/out/1.mp4" }],
+    ["renderQueue.setOutput", { item: 2, path: "/out/2.mp4" }],
+  ]);
+  client.clear();
+});
+
+it("pauses a waiting job and schedules it again without starting the queue", async () => {
+  const item = { id: 42, compName: "Intro", statusLabel: "Queued", outputPath: "/out/intro.mp4", renderSettingsSummary: "Best", outputModuleSummary: "H.264" };
+  vi.mocked(engineCall).mockImplementation(async () => ({ items: [{ ...item }], rendering: false }));
+  const execute = vi.fn(async (_command: string, params?: Record<string, unknown>) => {
+    item.statusLabel = params?.render ? "Queued" : "Unqueued";
+    return true;
+  });
+  const client = new QueryClient();
+  const user = userEvent.setup();
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] };
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={comp} busy={false} execute={execute} /></QueryClientProvider>);
+  const menu = await screen.findByRole("button", { name: "Renderauftrag Intro" });
+  await user.click(menu);
+  await user.click(screen.getByRole("menuitem", { name: "Pausieren" }));
+  await screen.findByRole("cell", { name: "Pausiert" });
+  expect(screen.getByRole("button", { name: "Rendern" })).toHaveProperty("disabled", true);
+  await user.click(menu);
+  const schedule = screen.getByRole("menuitem", { name: "Wieder einplanen" });
+  schedule.focus();
+  await user.keyboard("{Enter}");
+  await screen.findByRole("cell", { name: "Wartet" });
+  expect(screen.getByRole("button", { name: "Rendern" })).toHaveProperty("disabled", false);
+  expect(screen.getByRole("cell", { name: "/out/intro.mp4" })).toBeTruthy();
+  expect(execute.mock.calls).toEqual([
+    ["renderQueue.setRender", { item: 42, render: false }],
+    ["renderQueue.setRender", { item: 42, render: true }],
+  ]);
 });

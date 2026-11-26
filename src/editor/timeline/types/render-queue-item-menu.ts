@@ -1,7 +1,8 @@
 export interface RenderQueueItemMenuProps {
   name: string;
   disabled: boolean;
-  retryable: boolean;
+  status?: string;
+  onSetQueued: (queued: boolean) => void;
   onRetry: () => void;
   onRemove: () => void;
 }

@@ -28,6 +28,13 @@ export function useTextReplace(props: TextReplaceFormProps) {
     toggleComp:(id:number)=>{if(disabled || lock.current)return;resetSearch();setComps(current=>current.includes(id)?current.filter(c=>c!==id):current.length<MAX_TEXT_REPLACE_COMPS?[...current,id]:current);},
     changeNeedle:(value:string)=>{if(disabled || lock.current)return;resetSearch();setNeedle(value);},
     changeReplacement:(value:string|null)=>{if(disabled || lock.current)return;invalidate();setReplacement(value);},
+    selectAllMatches:(checked:boolean)=>{
+      if(!search || disabled || lock.current)return;
+      invalidate();
+      setSelected(checked ? search.targets.flatMap(({ comp, layer, prop, hits }) =>
+        hits.filter(hit => hit.supported).map(({ start, end }) => ({ comp, layer, prop, start, end }))
+      ) : []);
+    },
     toggleMatch:(match:TextMatch)=>{if(disabled || lock.current)return;invalidate();setSelected(current=>current.some(m=>matchKey(m)===matchKey(match))?current.filter(m=>matchKey(m)!==matchKey(match)):[...current,match]);},
     find:()=>run("search",async()=>{
       if(!comps.length || !validLiteral(needle,true))return;resetSearch();

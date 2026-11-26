@@ -67,9 +67,10 @@ try {
     createElement(AppProviders, { queryClient: new QueryClient() }, createElement(Profiler, {
       id: "editor", onRender: (_id, phase, ms) => renders.push({ phase, ms }),
     }, createElement(AppShell, null, createElement(Editor))))));
-  await until(() => document.querySelector('.editor-status') && document.querySelector('.editor[aria-busy="false"]'));
-  const demo = [...document.querySelectorAll("button")].find((button) => button.textContent === "Demo öffnen");
-  if (!demo || demo.disabled) throw new Error("Demo action unavailable");
+  const demoButton = () => [...document.querySelectorAll("button")].find(button =>
+    ["Demo entdecken", "Demo öffnen"].includes(button.textContent.trim()) && !button.disabled);
+  await until(() => document.querySelector('.editor[aria-busy="false"]') && demoButton());
+  const demo = demoButton();
   const coldStart = performance.now();
   demo.click();
   await ready();
@@ -87,7 +88,8 @@ try {
       const started = performance.now();
       if (interaction === "selection") click(`.layer-timeline-row:nth-child(${index % 2 + 1}) .layer-name`);
       if (interaction === "nextFrame") {
-        const target = [...document.querySelectorAll(".transport button")].find((button) => button.textContent === "Weiter");
+        const target = document.querySelector('button[aria-label="Nächster Frame"]')
+          ?? [...document.querySelectorAll(".transport button")].find(button => button.textContent === "Weiter");
         if (!target || target.disabled) throw new Error("Frame action unavailable");
         target.click();
       }

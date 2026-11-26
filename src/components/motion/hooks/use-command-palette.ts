@@ -1,4 +1,4 @@
-import { searchCommands } from "@/lib/command-search";
+import { createCommandSearch } from "@/lib/command-search";
 
 import { useOnOpen } from "@/hooks/use-on-open";
 import { useRowCursor } from "@/hooks/use-row-cursor";
@@ -12,9 +12,10 @@ import { matchesPaletteShortcut } from "../lib/palette-shortcut";
 import type { CommandItem, CommandPaletteProps } from "../types/command-palette";
 
 const UNGROUPED = "Befehle";
+const EMPTY_ITEMS: CommandItem[] = [];
 
 export function useCommandPalette({
-  items,
+  items: suppliedItems,
   categories,
   shortcut = "k",
   open: controlledOpen,
@@ -24,6 +25,7 @@ export function useCommandPalette({
   const [internalOpen, setInternalOpen] = useState(false);
   const controlled = controlledOpen !== undefined;
   const open = controlled ? controlledOpen : internalOpen;
+  const items = open ? suppliedItems : EMPTY_ITEMS;
   const setOpen = useCallback(
     (v: boolean) => {
       if (!controlled) setInternalOpen(v);
@@ -31,6 +33,11 @@ export function useCommandPalette({
     },
     [controlled, onOpenChange],
   );
+  const selectItem = useCallback((item: CommandItem) => {
+    if (item.disabled) return;
+    item.onSelect();
+    if (closeOnSelect) setOpen(false);
+  }, [closeOnSelect, setOpen]);
 
   const [internalQuery, setInternalQuery] = useState("");
   const query = controlledQuery ?? internalQuery;
@@ -78,7 +85,9 @@ export function useCommandPalette({
     };
   }, [open]);
 
-  const matches = useMemo(() => filterItems ? searchCommands(items, query) : items, [items, query, filterItems]);
+  const needsIndex = open && filterItems && query.trim().length > 0;
+  const search = useMemo(() => needsIndex ? createCommandSearch(items) : null, [items, needsIndex]);
+  const matches = useMemo(() => search ? search(query) : items, [items, query, search]);
   const filtered = useMemo(
     () => (category ? matches.filter((item) => item.group === category) : matches),
     [matches, category],
@@ -101,28 +110,36 @@ export function useCommandPalette({
       groupItems.push(it);
       map.set(g, groupItems);
     });
-    return Array.from(map.entries());
+    let offset = 0;
+    return Array.from(map, ([name, items]) => {
+      const start = offset;
+      offset += items.length;
+      return { name, items, start };
+    });
   }, [filtered]);
 
   // Grouping reorders the list, so the rendered order is not the filtered
   // order whenever two groups interleave. Everything that has to agree on
   // "which row" — the highlight, the ids, Enter, the scroll — reads this one
   // array, so they cannot drift apart.
-  const rows = useMemo(() => grouped.flatMap(([, list]) => list), [grouped]);
+  const rows = useMemo(() => grouped.flatMap(group => group.items), [grouped]);
+  const canSearchAll = Boolean(category) && rows.length === 0 && matches.length > 0;
 
   const { activeIndex: active, moveTo, moveActive } = useRowCursor(rows, `${category}\u0000${query}`);
 
   // Clearing the query would drop the cursor on its own, but only if it had
   // changed; `moveTo(null)` covers reopening on an already-empty query.
   useOnOpen(open, () => {
-    setQuery("");
+    setInternalQuery("");
     setCategory("");
     moveTo(null);
   });
 
   useEffect(() => {
     if (!open) return;
-    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    const frame = requestAnimationFrame(() => {
+      if (!panelRef.current?.contains(document.activeElement)) inputRef.current?.focus();
+    });
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
@@ -133,23 +150,19 @@ export function useCommandPalette({
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.target instanceof HTMLElement && e.target.closest("[data-command-categories]")) return;
-    if (e.nativeEvent.isComposing) return;
+    if (e.defaultPrevented || e.nativeEvent.isComposing) return;
     const fromInput = e.target === inputRef.current;
-    if (e.key === "ArrowDown") {
+    const fromOption = e.target instanceof HTMLElement && Boolean(e.target.closest('[role="option"]'));
+    if (!fromInput && !fromOption) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      moveActive(1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      moveActive(-1);
-    } else if (e.key === "Enter") {
+      if (fromOption) inputRef.current?.focus();
+      moveActive(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Enter" && fromInput) {
       e.preventDefault();
       const it = rows[active];
-      if (it && !it.disabled) {
-        it.onSelect();
-        if (closeOnSelect) setOpen(false);
-      }
-    } else if (e.key === "Tab" && fromInput && categories?.length) {
+      if (it) selectItem(it);
+    } else if (e.key === "Tab" && fromInput && categories?.length && !canSearchAll) {
       e.preventDefault();
       cycleCategory(e.shiftKey ? -1 : 1);
     } else if (e.key === "Backspace" && fromInput && !query && category) {
@@ -173,6 +186,7 @@ export function useCommandPalette({
     category,
     setCategory,
     counts,
+    canSearchAll,
     total: matches.length,
     panelRef,
     uid,
@@ -185,6 +199,7 @@ export function useCommandPalette({
     rows,
     active,
     moveTo,
+    selectItem,
     onKeyDown,
   };
 }

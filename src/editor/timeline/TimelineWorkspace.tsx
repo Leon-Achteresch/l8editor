@@ -6,13 +6,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TrackTimeline } from "./TrackTimeline";
 import { LayerTimeline } from "./LayerTimeline";
 import { RenderQueuePanel } from "./RenderQueuePanel";
-import type { TimelineWorkspaceProps } from "./types/workspace";
+import type { TimelineView, TimelineWorkspaceProps } from "./types/workspace";
 import "./layer-timeline.css";
 import "./cut-tool.css";
 
 export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilter, cutTool, ...props }: TimelineWorkspaceProps) {
   const cut = { cutMode: cutTool.cutMode, pendingCut: cutTool.pendingCut, onCut: cutTool.onCut };
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
+  const [visited, setVisited] = useState<readonly TimelineView[]>([tab]);
+  if (!visited.includes(tab)) setVisited([...visited, tab]);
   return <Tabs className="timeline-workspace studio-panel" value={tab} onValueChange={(value) => { if (value === "layers" || value === "tracks" || value === "render") setTab(value); }}>
     <header className="studio-panel-bar timeline-workspace-bar">
       <TabsList className="timeline-panel-tabs" aria-label="Timeline-Ansichten">
@@ -26,8 +28,14 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
         <LayerCreationMenu busy={props.busy || !props.comp} execute={props.execute} />
       </div>
     </header>
-    <TabsContent className="timeline-tab-panel" value="layers" forceMount><LayerTimeline {...props} clock={tab === "layers" ? props.clock : undefined} toolsSlot={toolsSlot} toolsHidden={tab !== "layers"} {...cut} /></TabsContent>
-    <TabsContent className="timeline-tab-panel" value="tracks" forceMount><TrackTimeline {...props} clock={tab === "tracks" ? props.clock : undefined} {...cut} /></TabsContent>
-    <TabsContent className="timeline-tab-panel" value="render" forceMount><RenderQueuePanel active={tab === "render"} comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} /></TabsContent>
+    <TabsContent className="timeline-tab-panel" value="layers" forceMount>
+      {visited.includes("layers") && <LayerTimeline {...props} clock={tab === "layers" ? props.clock : undefined} toolsSlot={toolsSlot} active={tab === "layers"} {...cut} />}
+    </TabsContent>
+    <TabsContent className="timeline-tab-panel" value="tracks" forceMount>
+      {visited.includes("tracks") && <TrackTimeline {...props} clock={tab === "tracks" ? props.clock : undefined} {...cut} />}
+    </TabsContent>
+    <TabsContent className="timeline-tab-panel" value="render" forceMount>
+      {visited.includes("render") && <RenderQueuePanel active={tab === "render"} comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} />}
+    </TabsContent>
   </Tabs>;
 }

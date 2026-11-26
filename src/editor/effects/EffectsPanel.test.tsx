@@ -1,8 +1,9 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { EffectsPanel } from "./EffectsPanel";
+import { focusEffectLibrary } from "./lib/library-focus-event";
 import { engineCall } from "../lib/engine";
 import type { EffectsPanelProps, PropertyContext, PropertyGroup } from "../inspector/types/properties";
 
@@ -24,6 +25,46 @@ function renderLibrary(props: Partial<EffectsPanelProps> = {}) {
   ]);
   return { client, ...render(<QueryClientProvider client={client}><EffectsPanel context={context} tree={tree} {...props} /></QueryClientProvider>) };
 }
+
+it("loads only the requested catalog when a shortcut opens the hidden library", async () => {
+  const engine = vi.mocked(engineCall);
+  engine.mockClear();
+  engine.mockResolvedValue([{ id: "drift", name: "Drift", category: "Animation" }]);
+  const client = new QueryClient();
+  const panel = (active: boolean) => <QueryClientProvider client={client}><EffectsPanel context={null} active={active} /></QueryClientProvider>;
+  const { rerender } = render(panel(false));
+  expect(engine).not.toHaveBeenCalled();
+  act(() => { focusEffectLibrary("preset"); });
+  expect(engine).not.toHaveBeenCalled();
+  rerender(panel(true));
+  expect(await screen.findByRole("button", { name: "Drift" })).toBeTruthy();
+  expect(engine.mock.calls.map(([command]) => command)).toEqual(["anim.builtinPresets"]);
+  expect(screen.getByRole("button", { name: "Animationen" }).getAttribute("aria-pressed")).toBe("true");
+});
+
+it("refreshes saved effects on return while preserving the library search", async () => {
+  const user = userEvent.setup();
+  const engine = vi.mocked(engineCall);
+  engine.mockClear();
+  let saved: { path: string; name: string }[] = [];
+  engine.mockImplementation(async command => command === "anim.effectPresets" ? saved : []);
+  const client = new QueryClient();
+  const panel = (active: boolean) => <QueryClientProvider client={client}><EffectsPanel context={null} active={active} /></QueryClientProvider>;
+  const { rerender } = render(panel(true));
+  await screen.findByText("Keine passenden Effekte oder Vorlagen.");
+  expect(engine.mock.calls.map(([command]) => command).sort()).toEqual(["anim.effectPresets", "effect.list"]);
+  const search = screen.getByRole("textbox", { name: "Effekte und Animationen suchen" });
+  await user.type(search, "Licht");
+  rerender(panel(false));
+  engine.mockClear();
+  saved = [{ path: "/saved/licht.ecpreset", name: "Weiches Licht" }];
+  await act(async () => { await client.invalidateQueries({ queryKey: ["engine", "effectValues"] }); });
+  expect(engine).not.toHaveBeenCalled();
+  rerender(panel(true));
+  expect(await screen.findByRole("button", { name: "Weiches Licht" })).toBeTruthy();
+  expect(search).toHaveProperty("value", "Licht");
+  expect(engine.mock.calls.map(([command]) => command)).toEqual(["anim.effectPresets"]);
+});
 
 it("searches the registry, previews the selection and applies to the explicit layer", async () => {
   const user = userEvent.setup();
@@ -114,6 +155,25 @@ it("exposes the engine's builtin animation presets with descriptions and explici
   expect(execute).toHaveBeenCalledExactlyOnceWith("anim.applyBuiltinPreset", { comp: 1, layers: [2], preset: "wipeInFromLeft" });
 });
 
+it("uses the current target and edit lock when double-clicking an already selected effect", async () => {
+  const user = userEvent.setup();
+  const previous = vi.fn().mockResolvedValue(true);
+  const next = vi.fn().mockResolvedValue(true);
+  const view = renderLibrary({ context: { ...context, execute: previous } });
+  const effect = screen.getByRole("button", { name: "Tint" });
+  await user.click(effect);
+  const switchTarget = (busy: boolean) => view.rerender(<QueryClientProvider client={view.client}>
+    <EffectsPanel context={{ ...context, layer: 3, busy, execute: next }} tree={tree} />
+  </QueryClientProvider>);
+  switchTarget(true);
+  await user.dblClick(effect);
+  expect(next).not.toHaveBeenCalled();
+  switchTarget(false);
+  await user.dblClick(effect);
+  expect(next).toHaveBeenCalledExactlyOnceWith("effect.apply", { comp: 1, layers: [3], effect: "ec.color.tint" });
+  expect(previous).not.toHaveBeenCalled();
+});
+
 it("protects existing transform animation from builtin presets", async () => {
   const user = userEvent.setup();
   const execute = vi.fn();
@@ -192,6 +252,42 @@ it("moves the selection through the results with arrow keys", async () => {
   expect(screen.getByRole("button", { name: "Effekt anwenden" })).toBeTruthy();
 });
 
+it("previews the first or last filtered result from search and returns to editing with Escape", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn();
+  renderLibrary({ context: { ...context, execute } });
+  const input = screen.getByRole("textbox", { name: "Effekte und Animationen suchen" });
+  await user.click(input);
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Tint" }));
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(input);
+  await user.keyboard("blur{ArrowDown}");
+  const blur = screen.getByRole("button", { name: "Gaussian Blur" });
+  expect(document.activeElement).toBe(blur);
+  expect(blur.getAttribute("aria-pressed")).toBe("true");
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(input);
+  expect(input).toHaveProperty("value", "blur");
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it("keeps text editing, composition, modified arrows and empty results in the search field", async () => {
+  const user = userEvent.setup();
+  renderLibrary();
+  const input = screen.getByRole("textbox", { name: "Effekte und Animationen suchen" });
+  await user.type(input, "blur");
+  for (const key of ["Home", "End", "ArrowLeft", "Enter"]) {
+    expect(fireEvent.keyDown(input, { key })).toBe(true);
+  }
+  for (const modifier of ["ctrlKey", "metaKey", "shiftKey", "altKey", "isComposing"]) {
+    expect(fireEvent.keyDown(input, { key: "ArrowDown", [modifier]: true })).toBe(true);
+  }
+  expect(document.activeElement).toBe(input);
+  await user.type(input, "xyz");
+  expect(fireEvent.keyDown(input, { key: "ArrowDown" })).toBe(true);
+  expect(document.activeElement).toBe(input);
+});
 
 it("shows local named values in the existing library and requires an explicit target; broken files stay readable", async () => {
   const user = userEvent.setup();

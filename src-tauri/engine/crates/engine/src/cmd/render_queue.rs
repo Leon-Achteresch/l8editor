@@ -12,7 +12,7 @@ use l8engine_project::render_queue::{
 };
 use l8engine_project::render_templates::{RenderTemplates, TemplateKind, TemplateSlot};
 use l8engine_time::{FrameRate, Tick};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{CommandSpec, always, b_p, bad, comp_id, f_p, has_comp, str_p};
 use crate::{EngineError, Result, Session, cmd, query};
@@ -496,34 +496,35 @@ pub(super) fn requeue(it: &mut RenderQueueItem) {
     }
 }
 
+/// Fields shared by the queue panel and the full command response.
+fn item_summary(s: &Session, it: &RenderQueueItem) -> Map<String, Value> {
+    let extra: Vec<Value> =
+        it.extra_outputs.iter().map(|module| json!({"summary": module.summary(), "outputPath": s.resolve_module_output(it, module)})).collect();
+    let mut fields = Map::new();
+    fields.insert("id".into(), json!(it.id));
+    fields.insert("compName".into(), json!(s.project.item(it.comp).map(|item| item.name.as_str())));
+    fields.insert("status".into(), json!(it.status));
+    fields.insert("statusLabel".into(), json!(it.status.label()));
+    fields.insert("outputPath".into(), json!(s.resolve_output(it)));
+    fields.insert("renderSettingsSummary".into(), json!(it.settings.summary()));
+    fields.insert("outputModuleSummary".into(), json!(it.output.summary()));
+    fields.insert("extraOutputs".into(), Value::Array(extra));
+    fields
+}
+
 fn item_json(s: &Session, it: &RenderQueueItem, index: usize) -> Value {
     let comp = s.project.comp(it.comp);
-    let name = s.project.item(it.comp).map(|i| i.name.clone());
     let (w, h) = comp.map(|c| it.output.output_size(c, &it.settings)).unwrap_or((0, 0));
     let frames = comp.map(|c| it.settings.frame_count(c)).unwrap_or(0);
     let mut v = serde_json::to_value(it).unwrap_or(Value::Null);
     if let Some(o) = v.as_object_mut() {
+        o.extend(item_summary(s, it));
         o.insert("index".into(), json!(index + 1));
-        o.insert("compName".into(), json!(name));
-        o.insert("statusLabel".into(), json!(it.status.label()));
-        o.insert("outputPath".into(), json!(s.resolve_output(it)));
-        o.insert("renderSettingsSummary".into(), json!(it.settings.summary()));
-        o.insert("outputModuleSummary".into(), json!(it.output.summary()));
-        let extra: Vec<Value> = it
-            .extra_outputs
-            .iter()
-            .map(|om| {
-                let mut c = it.clone();
-                c.output = om.clone();
-                json!({"summary": om.summary(), "outputPath": s.resolve_output(&c)})
-            })
-            .collect();
         o.insert("outputModules".into(), json!(it.extra_outputs.len() + 1));
-        o.insert("extraOutputs".into(), json!(extra));
         o.insert("postRenderAction".into(), json!(it.post_render.label()));
         o.insert("logLabel".into(), json!(it.log.label()));
-        if let Some(p) = s.resolve_output(it) {
-            o.insert("logPath".into(), json!(l8engine_project::render_queue::log_path(&p)));
+        if let Some(path) = o.get("outputPath").and_then(Value::as_str) {
+            o.insert("logPath".into(), json!(l8engine_project::render_queue::log_path(path)));
         }
         o.insert("width".into(), json!(w));
         o.insert("height".into(), json!(h));
@@ -779,15 +780,28 @@ fn stop(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({"stopped": s.stop_render()}))
 }
 
-fn list(s: &mut Session, _: &Value) -> Result<Value> {
+fn list(s: &mut Session, p: &Value) -> Result<Value> {
+    let summary = match p.get("summary") {
+        None => false,
+        Some(Value::Bool(summary)) => *summary,
+        Some(_) => return Err(bad("renderQueue.list", "summary must be a boolean")),
+    };
     s.poll_render();
     let rendering = s.is_rendering();
     // If the worker just finished, publish its final updates before telling the UI to stop polling.
     if !rendering {
         s.poll_render();
     }
-    let items: Vec<Value> = s.project.render_queue.iter().enumerate().map(|(k, i)| item_json(s, i, k)).collect();
-    Ok(json!({"items": items, "rendering": rendering, "progress": s.render_progress()}))
+    let items: Vec<Value> = s
+        .project
+        .render_queue
+        .iter()
+        .enumerate()
+        .map(|(index, item)| if summary { Value::Object(item_summary(s, item)) } else { item_json(s, item, index) })
+        .collect();
+    let mut response = json!({"rendering": rendering, "progress": s.render_progress()});
+    response["items"] = Value::Array(items);
+    Ok(response)
 }
 
 fn formats(s: &mut Session, _: &Value) -> Result<Value> {
@@ -1160,7 +1174,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("renderQueue.duplicate", "Duplicate Render Item", [], None, "{item?|index?}", has_items, duplicate),
         cmd!("renderQueue.render", "Render", [], None, "{wait?: bool (default true; the UI renders in the background)}", has_queued, render),
         cmd!("renderQueue.stop", "Stop Rendering", [], None, "{}", rendering, stop),
-        query!("renderQueue.list", "Render Queue Items", "{}", list),
+        query!("renderQueue.list", "Render Queue Items", "{summary?: boolean (only status, labels and output paths)}", list),
         query!("renderQueue.templates", "Render Templates", "{}", templates),
         cmd!(
             "renderQueue.saveTemplate",

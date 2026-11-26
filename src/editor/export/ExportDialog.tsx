@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check, FolderOpen } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
@@ -17,19 +17,23 @@ import { ExportAdvancedOptions } from "./ExportAdvancedOptions";
 import { ExportProgress } from "./ExportProgress";
 import { SPRING_PRESS } from "@/lib/ease";
 import { useExport } from "./hooks/use-export";
-import { EXPORT_FORMATS, exportPaths } from "./lib/export-settings";
-import type { ExportDialogProps } from "./types/export";
+import { EXPORT_FORMATS } from "./lib/export-settings";
+import { exportScopeSummary } from "./lib/export-scope-summary";
+import type { CompositionExportDialogProps } from "./types/export";
 import "./export.css";
 
-export function ExportDialog(props: ExportDialogProps) {
+const COMMON_FORMATS = new Set(["h264", "prores", "webm", "gif", "png", "wav"]);
+
+export function ExportDialog(props: CompositionExportDialogProps) {
   const state = useExport(props);
+  const queue = state.queue.isError ? undefined : state.queue.data;
+  const showDraftErrors = !queue?.rendering;
   const [allFormats, setAllFormats] = useState(false);
+  const formatsId = useId();
+  const formatsToggle = useRef<HTMLButtonElement>(null);
   const visibleFormats = allFormats
     ? EXPORT_FORMATS
-    : EXPORT_FORMATS.filter((format) =>
-        ["h264", "prores", "webm", "gif", "png", "wav"].includes(format.id),
-      );
-  const paths = exportPaths(state.folder, state.name, state.formats);
+    : EXPORT_FORMATS.filter((format) => COMMON_FORMATS.has(format.id) || state.formats.includes(format.id));
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="export-dialog">
@@ -53,10 +57,7 @@ export function ExportDialog(props: ExportDialogProps) {
                 aria-label="Export Komposition"
                 value={state.selectedComp}
                 disabled={state.disabled}
-                options={state.compositions.map((item) => ({
-                  value: item.id,
-                  label: item.name,
-                }))}
+                options={state.compositionOptions}
                 onValueChange={(id) => state.selectComposition(Number(id))}
               />
             </label>
@@ -95,20 +96,23 @@ export function ExportDialog(props: ExportDialogProps) {
             <legend>
               Formate <span>Mehrere gleichzeitig möglich</span>
             </legend>
-            <div className="export-formats">
+            <div id={formatsId} className="export-formats">
               {visibleFormats.map((format) => (
                 <Button
                   key={format.id}
                   variant={state.formats.includes(format.id) ? "secondary" : "outline"}
                   type="button"
                   aria-pressed={state.formats.includes(format.id)}
-                  onClick={() =>
+                  onClick={(event) => {
+                    if (!allFormats && !COMMON_FORMATS.has(format.id) && event.currentTarget === document.activeElement) {
+                      formatsToggle.current?.focus();
+                    }
                     state.setFormats((current) =>
                       current.includes(format.id)
                         ? current.filter((id) => id !== format.id)
                         : [...current, format.id],
-                    )
-                  }
+                    );
+                  }}
                 >
                   <span className="export-format-check" aria-hidden="true">
                     <AnimatePresence initial={false}>
@@ -133,10 +137,12 @@ export function ExportDialog(props: ExportDialogProps) {
               ))}
             </div>
             <Button
+              ref={formatsToggle}
               className="export-more-formats"
               variant="ghost"
               type="button"
               aria-expanded={allFormats}
+              aria-controls={formatsId}
               onClick={() => setAllFormats(!allFormats)}
             >
               {allFormats ? "Weniger Formate" : `Alle ${EXPORT_FORMATS.length} Formate anzeigen`}
@@ -151,7 +157,7 @@ export function ExportDialog(props: ExportDialogProps) {
           </MotionDisclosure>
           {state.folder.trim() && (
             <div className="export-file-preview" aria-label="Ausgabedateien">
-              {paths.map((format) => (
+              {state.paths.map((format) => (
                 <p key={format.id} title={format.path}>
                   {format.path}
                 </p>
@@ -163,23 +169,14 @@ export function ExportDialog(props: ExportDialogProps) {
             </div>
           )}
           <div className="export-footer">
-            {state.validation && <p role="alert" className="export-error">{state.validation}</p>}
-            {state.error && <div className="export-error"><EditorErrorNotice error={props.engineError ?? state.error} /></div>}
+            {showDraftErrors && state.validation && <p role="alert" className="export-error">{state.validation}</p>}
+            {showDraftErrors && state.error && <div className="export-error"><EditorErrorNotice error={props.engineError ?? state.error} /></div>}
             {state.queue.isError && <p role="alert" className="export-error">Renderstatus nicht verfügbar. <Button variant="outline" type="button" onClick={() => void state.queue.refetch()}>Erneut laden</Button></p>}
-            {state.queue.data && !state.queue.isError && !state.error && !state.validation && <ExportProgress queue={state.queue.data} execute={props.execute} />}
-            <span>Standard: gesamte Komposition, Originalauflösung</span>
+            {queue && (queue.rendering || (!state.error && !state.validation)) && <ExportProgress queue={queue} execute={props.execute} />}
+            <span>{exportScopeSummary(state.options)}</span>
             <Button
               type="submit"
-              disabled={
-                state.disabled ||
-                Boolean(state.validation) ||
-                !state.folder.trim() ||
-                !state.compositions.some(
-                  (item) => item.id === state.selectedComp,
-                ) ||
-                state.queue.isPending ||
-                state.queue.isError
-              }
+              disabled={!state.canStart}
             >
               {state.pending
                 ? "Export startet …"

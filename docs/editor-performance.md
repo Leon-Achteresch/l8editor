@@ -6,7 +6,120 @@ Vorschaubilds. Exportdauer, vollständiges Hintergrundrendern, Anmeldung und
 Projektladen sind eigene Messgrößen. Ein bestandener Demolauf garantiert keine
 100 ms für beliebige Projekte, Betriebssysteme oder Hardware.
 
-## Aktueller Stand: 108 gemessene Aktionen unter 100 ms
+## Messung vom 26. November 2026
+
+Im hellen Editor auf macOS überschritt der Stand `07255f2` bei allen vier
+Demoaktionen das Budget. Jeder Wert stammt aus zwölf Aktionen mit
+`RAYON_NUM_THREADS=1` und geschlossenen Eigenschaftsgruppen. Das letzte
+angezeigte Bild stimmte in beiden Läufen pixelgenau mit der nativen PNG-Referenz
+überein.
+
+| Aktion | Median, aktueller Stand | Maximum, aktueller Stand | Median, historisches Frontend `f43f4eb` |
+| --- | ---: | ---: | ---: |
+| Ebenenauswahl | 240 ms | 263 ms | 252 ms |
+| Nächster Frame | 265 ms | 294 ms | 367 ms |
+| Ebenentiming | 250 ms | 265 ms | 291 ms |
+| Rückgängig | 261 ms | 276 ms | 312 ms |
+
+Für den Vergleich lädt der Benchmark die Frontendquellen und das Bun-Lockfile
+des gewählten Commits in ein temporäres Verzeichnis. Beide Frontends verwenden
+denselben Messablauf und dieselbe native Engine.
+
+### Kosten beim Sperren der Bedienelemente
+
+Eine Checkbox-Regel mit `:has(:disabled)` verteuerte in WebKit Änderungen am
+Sperrzustand von Buttons im ganzen Editor. Die Checkbox liest den Sperrzustand
+ihrer Feldgruppe jetzt aus deren `data-disabled`-Attribut. Einzeln deaktivierte
+Checkboxen und Checkboxen in deaktivierten Fieldsets verwenden weiterhin den
+nativen `:disabled`-Zustand.
+
+| Aktion | Vorher, hell (Median) | Danach, hell (Median / Maximum) | Danach, dunkel mit offener Textgruppe (Median / Maximum) |
+| --- | ---: | ---: | ---: |
+| Ebenenauswahl | 205 ms | 115 / 156 ms | 90 / 144 ms |
+| Nächster Frame | 222 ms | 133 / 188 ms | 98 / 120 ms |
+| Ebenentiming | 214 ms | 143 / 211 ms | 85 / 96 ms |
+| Rückgängig | 212 ms | 144 / 244 ms | 101 / 126 ms |
+
+Je zwölf Aktionen pro Fall auf demselben Mac, bei wechselnder Hintergrundlast.
+Der Vorher-Lauf enthielt zusätzlich native Zeitmessungen. Das Erzeugen des
+Editorzustands dauerte bei gewöhnlichen Aktionen rund 2 ms, das Rendern eines
+neuen Vorschaubilds etwa 5–6 ms. Beide abschließenden Läufe verwendeten das
+reguläre Stylesheet und lieferten pixelgleiche Endbilder. Einzelne Aktionen
+überschritten weiterhin das Budget von 100 ms.
+
+### Nativer Aufbau des Editorzustands
+
+Der Editor übernimmt fertig erzeugte JSON-Werte für Befehle, Ebenen und
+Eigenschaftsgruppen direkt in die Antwort. Zuvor serialisierte er diese Werte
+beim Einfügen erneut. Bei verschachtelten Gruppen betraf das alle bereits
+erzeugten Kinder.
+
+Der native Test `editor_phases` misst die Demo einschließlich der abschließenden
+JSON-Serialisierung. Fünf Läufe je Stand wechselten sich auf demselben Mac ab.
+Der Median der fünf Laufmediane sank für `l8.editorState` von **1,519 auf
+0,608 ms**, für `command.list` von **0,783 auf 0,416 ms** und für
+`l8.snapshot` von **0,246 auf 0,203 ms**. Jeder Lauf maß zwölf Abfragen.
+Diese Zeiten erfassen ausschließlich die native Verarbeitung. Ein Vergleich in
+der Webansicht lieferte für 29 Antworten identische SHA-256-Prüfsummen. Darunter
+waren die Zustände aller acht Demoebenen, vollständige und tiefenbegrenzte
+Eigenschaftsbäume sowie ein PNG-Vorschaubild.
+
+### Suche in großen Medienlisten
+
+Im Chromium-Entwicklungsbuild enthielt das Projektpanel 5.007 sichtbare
+Wurzelelemente. Die Suche nach `Aufnahme 49` ergab 199 Treffer. Gemessen wurde
+vom Eingabeereignis bis zum zweiten Animationsframe, je drei Durchläufe bei
+identischem Medienbestand und einer Panelgröße von 320 × 420 px.
+
+| Aktion | Median vorher | Median mit begrenzter Zeilenzahl |
+| --- | ---: | ---: |
+| Treffer filtern | 142 ms | 23 ms |
+| Suche leeren | 932 ms | 32 ms |
+
+Im Ausgangszustand sank die Zahl der DOM-Elemente innerhalb der Liste von
+50.081 auf 131. Die Browser-Testseite `tests/browser/project-usage.html?large`
+verwendet synthetische Medien, ohne auf Dateien oder den nativen Decoder zuzugreifen.
+
+### Erstes Öffnen der Timeline-Ansichten
+
+In einer Komposition mit 72 Textebenen, je einer Videospur pro Ebene und leerer
+Renderliste wurden zuvor alle drei Ansichten beim Öffnen der Timeline aufgebaut.
+Die Timeline erstellt jetzt jede Ansicht beim ersten Besuch und erhält danach
+ihre Eingaben. Bei ausgeblendeter Ebenenansicht pausieren neue Anfragen für
+aufgeklappte Eigenschaftsbäume.
+
+| Anfänglich geöffnete Ansicht | Vorher | Beim ersten Besuch laden | Eingesparte DOM-Elemente in verborgenen Tabpanels |
+| --- | ---: | ---: | ---: |
+| Ebenen | 586 ms | 555 ms | 661 |
+| Spuren | 313 ms | 104 ms | 6.455 |
+| Renderliste | 281 ms | 37 ms | 7.050 |
+
+Median aus jeweils vier Seitenaufrufen mit WebKit im Entwicklungsbuild bei
+1.360 × 840 px. Gemessen wurde ab dem React-Mount bis zum zweiten Animationsframe
+nach Erscheinen des aktiven Panels, mit synthetischen Ebenen und ohne Decoder.
+
+### Clip-Auswahl bei vielen Spuren
+
+Nach dem ersten Klick auf einen Clip zeigt das Feld „Spur“ sofort die zugewiesene
+Spur an. Die auswählbaren Audio- oder Videospuren werden erst bei Fokus oder
+beim Öffnen des Feldes geladen. In einer Komposition mit 300 Videospuren und
+je einem Textclip sank die Zeit vom Klick auf den ersten Clip bis zum zweiten
+Animationsframe im Median von 67 auf 33 ms. Vor dem Fokussieren des Feldes
+enthielt das Formular zuvor 300 unsichtbare Optionselemente, jetzt null.
+Gemessen wurden fünf frische Seitenaufrufe je Version in WebKit bei
+1.360 × 840 px im Entwicklungsbuild mit simulierter Engine-Auswahl.
+
+### Effektbibliothek beim Projektstart
+
+Solange der Medienbereich sichtbar ist, startet die Effektbibliothek keine
+Katalogabfrage. Beim Öffnen von „Effekte“ lädt sie das Effektverzeichnis und
+die eigenen Startwerte. Der direkte Aufruf der Animationsvorlagen lädt nur
+deren Katalog. Die nativen Tests in `scripts/ux-qa.mjs` prüfen den ersten
+Tabwechsel und wenden jeweils alle 308 Effekte und 68 Vorlagen an. Für jeden
+Eintrag dekodieren sie ein Vorschaubild und vergleichen die Ebeneneigenschaften
+nach dem Rückgängigmachen mit dem Ausgangszustand.
+
+## Frühere Messung mit 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem
 Apple M3: **108 Aktionen, maximal 98 ms**. Der helle Lauf verwendet die anfangs

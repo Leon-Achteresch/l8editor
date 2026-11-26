@@ -53,7 +53,9 @@ fn backend() -> Backend {
 fn wait(b: &mut Backend) -> Value {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
-        let list = b.exec("renderQueue.list", json!({})).unwrap();
+        let list = b
+            .exec("renderQueue.list", json!({"summary": true}))
+            .unwrap();
         if list["rendering"] == false {
             return list;
         }

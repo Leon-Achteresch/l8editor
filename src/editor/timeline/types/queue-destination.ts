@@ -6,4 +6,5 @@ export interface QueueDestination {
 export interface QueueOutputSource {
   id: number;
   outputPath: string | null;
+  extraOutputs?: readonly { outputPath: string | null }[];
 }

@@ -12,10 +12,13 @@ export function useProjectThumbnailRefresh(generation: number, revision: number)
     if (refreshed.current === revision) return;
     pendingSince.current ??= Date.now();
     const remaining = pendingSince.current + THUMBNAIL_REFRESH_MAX_WAIT_MS - Date.now();
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       refreshed.current = revision;
       pendingSince.current = null;
-      void client.invalidateQueries({ queryKey: ["project-thumbnail", generation] });
+      const scope = { queryKey: ["project-thumbnail", generation] };
+      // Invalidation alone reuses an in-flight first render when no pixels are cached yet.
+      await client.cancelQueries({ ...scope, fetchStatus: "fetching" });
+      await client.invalidateQueries(scope);
     }, Math.max(0, Math.min(THUMBNAIL_REFRESH_DELAY_MS, remaining)));
     return () => clearTimeout(timer);
   }, [client, generation, revision]);

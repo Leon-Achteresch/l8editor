@@ -23,3 +23,11 @@ it("names saved and untitled projects on both desktop platforms", () => {
   expect(projectFileName("C:\\work\\Film.ecproj")).toBe("Film.ecproj");
   expect(projectFileName(null)).toBe("Unbenanntes Projekt");
 });
+
+it("recovers valid entries from a partially corrupt history and preserves literal paths", () => {
+  const first = { path: "/video/Intro.ecproj", openedAt: 9 };
+  const second = { path: "/video/Abspann.ecproj ", openedAt: 2 };
+  const mixed = [null, first, { path: " ", openedAt: 10 }, second,
+    { ...first, openedAt: 1 }, { ...second, openedAt: "yesterday" }];
+  expect(parseRecentProjects(JSON.stringify(mixed))).toEqual([first, second]);
+});

@@ -1,9 +1,14 @@
+import { useMemo } from "react";
 import type { TimelineProps } from "../types/timeline";
-import type { TimelineTrack } from "../types/timeline-track";
-import { assignTimelineClip, resolveTimelineTracks } from "../lib/timeline-tracks";
+import type { TimelineClip, TimelineTrack } from "../types/timeline-track";
+import { assignTimelineClip, resolveTimelineTracks, timelineClipsByTrack, timelineTrackLabels } from "../lib/timeline-tracks";
 
 export function useTimelineTracks({ comp, execute }: Pick<TimelineProps, "comp" | "execute">) {
-  const tracks = resolveTimelineTracks(comp?.timelineTracks ?? [], comp?.layers ?? []);
+  const saved = comp?.timelineTracks;
+  const layers = comp?.layers;
+  const tracks = useMemo(() => resolveTimelineTracks(saved ?? [], layers ?? []), [saved, layers]);
+  const labels = useMemo(() => timelineTrackLabels(tracks), [tracks]);
+  const clips = useMemo(() => timelineClipsByTrack(tracks, layers ?? []), [tracks, layers]);
   const saveTracks = (next: TimelineTrack[], clip?: Record<string, unknown>) =>
     execute("comp.setTimelineTracks", { comp: comp?.id, tracks: next, ...(clip ? { clip } : {}) });
   const addTrack = (kind: TimelineTrack["kind"]) => {
@@ -19,7 +24,12 @@ export function useTimelineTracks({ comp, execute }: Pick<TimelineProps, "comp" 
     const snappedTime = Math.max(0, Math.min(latestStart, Math.round(time * comp.frameRate) / comp.frameRate));
     void saveTracks(assignTimelineClip(tracks, layer, target), { layer, time: snappedTime });
   };
-  const updateClip = (layer: number, target: string, start: number, end: number) =>
-    saveTracks(assignTimelineClip(tracks, layer, target), { layer, in: start, out: end });
-  return { tracks, addTrack, dropClip, updateClip };
+  // The engine snaps supplied edges. Omit untouched ones to preserve exact media timing.
+  const updateClip = (clip: TimelineClip, target: string, start: number, end: number) =>
+    saveTracks(assignTimelineClip(tracks, clip.id, target), {
+      layer: clip.id,
+      ...(start !== clip.in && { in: start }),
+      ...(end !== clip.out && { out: end }),
+    });
+  return { tracks, labels, clips, addTrack, dropClip, updateClip };
 }

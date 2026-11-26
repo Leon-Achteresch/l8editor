@@ -81,7 +81,23 @@ it("saves clip timing and explicit track assignment together", () => {
   fireEvent.change(screen.getByRole("spinbutton", { name: "Clip-Anfang" }), { target: { value: "2" } });
   fireEvent.submit(screen.getByRole("form", { name: "Clip bearbeiten" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("comp.setTimelineTracks", {
-    comp: 1, tracks: [{ ...tracks[0], layers: [] }, { ...tracks[1], layers: [7] }], clip: { layer: 7, in: 2, out: 5 },
+    comp: 1, tracks: [{ ...tracks[0], layers: [] }, { ...tracks[1], layers: [7] }], clip: { layer: 7, in: 2 },
+  });
+});
+
+it("moves a clip with subframe edges without resnapping its timing", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const clip = { id: 7, name: "Audio", type: "Footage", audioOnly: true, in: 0.012, out: 4.26, start: 0, stretch: 100 };
+  const tracks = [
+    { id: "a1", name: "O-Ton", kind: "audio" as const, layers: [7] },
+    { id: "a2", name: "Dialog", kind: "audio" as const, layers: [] },
+  ];
+  render(<TrackTimeline comp={{ ...comp, layers: [clip], timelineTracks: tracks }} time={0} selectedLayers={[7]} busy={false} execute={execute} />);
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Clip-Spur" }), { key: "ArrowDown" });
+  fireEvent.click(screen.getByRole("option", { name: "A2 · Dialog" }));
+  fireEvent.click(screen.getByRole("button", { name: "Übernehmen" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("comp.setTimelineTracks", {
+    comp: 1, tracks: [{ ...tracks[0], layers: [] }, { ...tracks[1], layers: [7] }], clip: { layer: 7 },
   });
 });
 

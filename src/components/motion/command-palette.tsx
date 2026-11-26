@@ -52,6 +52,7 @@ export function CommandPalette({
     category,
     setCategory,
     counts,
+    canSearchAll,
     total,
     panelRef,
     uid,
@@ -64,6 +65,7 @@ export function CommandPalette({
     rows,
     active,
     moveTo,
+    selectItem,
     onKeyDown,
   } = useCommandPalette({ items, categories, shortcut, open: controlledOpen, onOpenChange, query: controlledQuery, onQueryChange, filterItems, closeOnSelect });
 
@@ -165,7 +167,7 @@ export function CommandPalette({
                   {rows.length === 0 ? (
                     <div className="command-palette-empty" aria-live="polite">
                       <p>{emptyMessage}</p>
-                      {category && counts.size > 0 && (
+                      {canSearchAll && (
                         <Button variant="secondary" size="sm" onClick={() => {
                           setCategory("");
                           inputRef.current?.focus();
@@ -173,12 +175,11 @@ export function CommandPalette({
                       )}
                     </div>
                   ) : (
-                    grouped.map(([group, list]) => (
-                      <div key={group} role="group" aria-label={group} className="command-palette-group">
-                        <div aria-hidden className="command-palette-group-label">{group}</div>
-                        {list.map((it) => {
-                          // `rows` holds these very objects, in render order.
-                          const idx = rows.indexOf(it);
+                    grouped.map(({ name, items: groupItems, start }) => (
+                      <div key={name} role="group" aria-label={name} className="command-palette-group">
+                        <div aria-hidden className="command-palette-group-label">{name}</div>
+                        {groupItems.map((it, position) => {
+                          const idx = start + position;
                           return (
                             <CommandPaletteOption
                               key={it.id}
@@ -189,12 +190,8 @@ export function CommandPalette({
                               active={idx === active}
                               reduce={reduce}
                               hasIcons={hasIcons}
-                              onHover={() => moveTo(it.id)}
-                              onSelect={() => {
-                                if (it.disabled) return;
-                                it.onSelect();
-                                if (closeOnSelect) setOpen(false);
-                              }}
+                              onHover={moveTo}
+                              onSelect={selectItem}
                             />
                           );
                         })}
@@ -202,7 +199,7 @@ export function CommandPalette({
                     ))
                   )}
                 </div>
-                <CommandPaletteFooter count={rows.length} scoped={Boolean(categories?.length)} />
+                <CommandPaletteFooter count={rows.length} tabHint={canSearchAll ? "Zur Aktion" : categories?.length ? "Bereich" : undefined} />
               </motion.div>
             </div>
           )}

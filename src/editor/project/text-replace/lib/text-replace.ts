@@ -25,9 +25,10 @@ export const textSearchSchema = z.object({
     || data.targets.length+data.unsupported.length>data.textLayers) fail();
   for (const t of data.targets) {
     if (!data.comps.some(c => c.id===t.comp && c.name===t.compName)) fail();
+    const chars = Array.from(t.before.text);
     let previous=0;
     for (const h of t.hits) {
-      if (h.start<previous || h.end<=h.start || h.end>Array.from(t.before.text).length || Array.from(t.before.text).slice(h.start,h.end).join("")!==data.needle
+      if (h.start<previous || h.end<=h.start || h.end>chars.length || chars.slice(h.start,h.end).join("")!==data.needle
         || (h.supported ? !h.style || h.reason!==null : h.style!==null || !h.reason)) fail();
       previous=h.end;
     }

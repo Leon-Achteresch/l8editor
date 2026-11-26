@@ -95,6 +95,82 @@ it("reserves the command center chord instead of dispatching an engine shortcut 
   expect(props.execute).not.toHaveBeenCalled();
 });
 
+it("gives an active physical binding precedence over the typed character and editor fallback", () => {
+  const props = options();
+  props.bindings = [
+    { ...props.bindings[1], keys: ["p"] },
+    { ...props.bindings[0], keys: ["Physical+A"], scope: "Timeline" },
+  ];
+  renderHook(() => useEditorShortcuts(props));
+  const timeline = document.createElement("section");
+  timeline.className = "timeline-workspace";
+  timeline.tabIndex = 0;
+  document.body.append(timeline);
+  try {
+    fireEvent.keyDown(document, { key: "p", code: "KeyA" });
+    fireEvent.keyUp(document, { key: "p", code: "KeyA" });
+    expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+
+    timeline.focus();
+    fireEvent.keyDown(timeline, { key: "p", code: "KeyA" });
+    fireEvent.keyUp(timeline, { key: "p", code: "KeyA" });
+    expect(props.onPlayback).toHaveBeenCalledExactlyOnceWith("spacebar");
+    expect(props.execute).toHaveBeenCalledOnce();
+
+    fireEvent.keyDown(timeline, { key: "r", code: "KeyA" });
+    fireEvent.keyUp(timeline, { key: "r", code: "KeyA" });
+    expect(props.onPlayback).toHaveBeenCalledTimes(2);
+    expect(props.onReveal).not.toHaveBeenCalled();
+  } finally {
+    timeline.remove();
+  }
+});
+
+it("handles AZERTY punctuation by panel, keeps held one-shot keys consumed and respects typing", () => {
+  const props = options();
+  props.bindings = [
+    { ...props.bindings[0], keys: ["-"] },
+    { ...props.bindings[1], keys: ["Physical+6"], scope: "Timeline" },
+  ];
+  renderHook(() => useEditorShortcuts(props));
+  const timeline = document.createElement("section");
+  timeline.className = "timeline-workspace";
+  timeline.tabIndex = 0;
+  const field = timeline.appendChild(document.createElement("textarea"));
+  document.body.append(timeline);
+  const key = { key: "-", code: "Digit6" };
+  try {
+    timeline.focus();
+    fireEvent.keyDown(timeline, key);
+    fireEvent.keyDown(timeline, { ...key, repeat: true });
+    fireEvent.keyUp(timeline, key);
+    expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+    expect(props.onPlayback).not.toHaveBeenCalled();
+
+    field.focus();
+    expect(fireEvent.keyDown(field, key)).toBe(true);
+    fireEvent.keyUp(field, key);
+    expect(props.execute).toHaveBeenCalledOnce();
+    field.blur();
+    fireEvent.keyDown(document.body, key);
+    fireEvent.keyUp(document.body, key);
+    expect(props.onPlayback).toHaveBeenCalledExactlyOnceWith("spacebar");
+  } finally {
+    timeline.remove();
+  }
+});
+
+it("leaves focus traversal and the command center available with physical bindings", () => {
+  const props = options();
+  props.bindings = [{ ...props.bindings[1], keys: ["Physical+Tab", "Physical+Ctrl+Shift+A"] }];
+  renderHook(() => useEditorShortcuts(props));
+  for (const key of [{ key: "Tab", code: "Tab" }, { key: "P", code: "KeyA", ctrlKey: true, shiftKey: true }]) {
+    expect(fireEvent.keyDown(document.body, key)).toBe(true);
+    fireEvent.keyUp(document.body, key);
+  }
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
 it("keeps select menus and focused timeline sliders isolated from editor shortcuts", () => {
   const props = options();
   renderHook(() => useEditorShortcuts(props));

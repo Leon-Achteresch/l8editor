@@ -24,9 +24,9 @@ export function TextReplaceForm(props: TextReplaceFormProps) {
         initial={reducedMotion ? false : { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration }}>
         {flow.error && <p ref={focus.errorRef} tabIndex={-1} className="text-replace-alert" role="alert">{flow.error}</p>}
         {flow.plan ? <TextReplacePlanView plan={flow.plan} />
-          : flow.search ? <TextReplaceResults search={flow.search} selected={flow.selected} disabled={flow.disabled} onToggle={flow.toggleMatch} />
+          : flow.search ? <TextReplaceResults search={flow.search} selected={flow.selected} disabled={flow.disabled} onToggle={flow.toggleMatch} onSelectAll={flow.selectAllMatches} />
           : flow.task==="search" ? <TextReplaceEmpty title="Suche läuft" />
-          : <TextReplaceEmpty title="Noch keine Suche">Kompositionen markieren, wörtlich suchen, Treffer einzeln wählen.</TextReplaceEmpty>}
+          : <TextReplaceEmpty title="Noch keine Suche">Kompositionen markieren, wörtlich suchen, Treffer wählen.</TextReplaceEmpty>}
       </m.div>
     </div>
     <TextReplaceFooter flow={{...flow,preview:focus.preview}} />

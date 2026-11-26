@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import type { LibraryPreferences } from "../types/effect-library";
 
@@ -36,11 +36,11 @@ export function useLibraryPreferences() {
     window.addEventListener("storage", restore);
     return () => window.removeEventListener("storage", restore);
   }, []);
-  function toggleFavorite(key: string) {
+  const toggleFavorite = useCallback((key: string) => {
     setPreferences((current) => ({ ...current, favorites: current.favorites.includes(key) ? current.favorites.filter((item) => item !== key) : [...current.favorites, key] }));
-  }
-  function remember(key: string) {
+  }, []);
+  const remember = useCallback((key: string) => {
     setPreferences((current) => ({ ...current, recent: [key, ...current.recent.filter((item) => item !== key)].slice(0, RECENT_LIMIT) }));
-  }
+  }, []);
   return { preferences, toggleFavorite, remember, storageError };
 }

@@ -14,7 +14,7 @@ function setup() {
   const scrub = { seek: vi.fn(), commit: vi.fn().mockResolvedValue(true), cancel: vi.fn() };
   const onDraft = vi.fn();
   const execute = vi.fn();
-  const view = render(<TimelineScrubber max={4.9} frameRate={30} position={1} disabled={false} execute={execute} onDraft={onDraft} scrub={scrub} />);
+  const view = render(<TimelineScrubber duration={5} frameRate={30} position={1} disabled={false} execute={execute} onDraft={onDraft} scrub={scrub} />);
   return { ...view, scrub, onDraft, execute, slider: screen.getByRole("slider", { name: "Zeitposition" }) };
 }
 it("previews every input and commits once on pointer release, keeping the draft until completion", async () => {
@@ -68,7 +68,7 @@ it("captures pointer movement and cancels a draft on unmount", () => {
 it("scrubs continuously with the left button held, captures outside moves and commits the final frame", () => {
   const { scrub, slider } = setup();
   Object.defineProperty(slider, "setPointerCapture", { value: vi.fn() });
-  vi.spyOn(slider, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 0, 490, 30));
+  vi.spyOn(slider, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 0, 500, 30));
   fireEvent.pointerDown(slider, { button: 2, pointerId: 2, clientX: 300 });
   expect(scrub.seek).not.toHaveBeenCalled();
   fireEvent.pointerDown(slider, { button: 0, buttons: 1, pointerId: 1, clientX: 200 });
@@ -79,7 +79,7 @@ it("scrubs continuously with the left button held, captures outside moves and co
   fireEvent.pointerMove(slider, { buttons: 1, pointerId: 9, clientX: 900 });
   expect(scrub.seek).toHaveBeenLastCalledWith(2.5);
   fireEvent.pointerMove(slider, { buttons: 1, pointerId: 1, clientX: 900 });
-  expect(scrub.seek).toHaveBeenLastCalledWith(4.9);
+  expect(scrub.seek).toHaveBeenLastCalledWith(149 / 30);
   fireEvent.pointerUp(slider, { pointerId: 1, clientX: -50 });
   expect(scrub.commit).toHaveBeenCalledExactlyOnceWith(0);
   fireEvent.lostPointerCapture(slider, { pointerId: 1 });
@@ -90,7 +90,7 @@ it("scrubs continuously with the left button held, captures outside moves and co
 it("uses integer frames at NTSC boundaries and announces timecode", () => {
   const frameRate = 30000 / 1001;
   const onDraft = vi.fn();
-  render(<TimelineScrubber max={8990 / frameRate} frameRate={frameRate} position={8989 / frameRate} disabled={false} execute={vi.fn().mockResolvedValue(true)} onDraft={onDraft} />);
+  render(<TimelineScrubber duration={8991 / frameRate} frameRate={frameRate} position={8989 / frameRate} disabled={false} execute={vi.fn().mockResolvedValue(true)} onDraft={onDraft} />);
   const slider = screen.getByRole("slider", { name: "Zeitposition" });
   expect(slider.getAttribute("max")).toBe("8990");
   expect(slider.getAttribute("step")).toBe("1");

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { TextReplaceEmpty } from "./TextReplaceEmpty";
 import { TextReplaceHit } from "./TextReplaceHit";
 import { TextReplaceSkipped } from "./TextReplaceSkipped";
@@ -5,13 +6,18 @@ import { matchKey } from "./lib/text-replace";
 import { groupByComp, plural, targetName } from "./lib/text-replace-view";
 import type { TextReplaceResultsProps } from "./types/text-replace";
 
-export function TextReplaceResults({ search,selected,disabled,onToggle }: TextReplaceResultsProps) {
+export function TextReplaceResults({ search,selected,disabled,onToggle,onSelectAll }: TextReplaceResultsProps) {
   const chosen=new Set(selected.map(matchKey));
   const blocked=search.targets.reduce((count,target)=>count+target.hits.filter(hit=>!hit.supported).length,0);
+  const eligible = search.total - blocked;
+  const allSelected = chosen.size === eligible;
   return <div className="text-replace-results">
     <header className="text-replace-summary">
       <p className="text-replace-summary-title">{search.total} Treffer</p>
       <p className="text-replace-summary-meta">{plural(search.textLayers,"Textebene","Textebenen")} in {plural(search.comps.length,"Komposition","Kompositionen")} geprüft{blocked>0 && `, ${blocked} nicht wählbar`}</p>
+      {eligible > 1 && <Button type="button" className="text-replace-bulk-select" size="sm" variant="secondary" disabled={disabled} onClick={() => onSelectAll(!allSelected)}>
+        {allSelected ? "Auswahl aufheben" : "Alle wählbaren Treffer auswählen"}
+      </Button>}
     </header>
     {search.total===0 && <TextReplaceEmpty title="Keine Treffer">In den gewählten Kompositionen kommt der Text nicht vor.</TextReplaceEmpty>}
     {groupByComp(search.comps,search.targets).map(group=><section className="text-replace-group" key={group.comp.id} aria-label={`Komposition ${group.comp.name} #${group.comp.id}`}>

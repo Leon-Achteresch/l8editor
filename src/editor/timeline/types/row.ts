@@ -1,5 +1,5 @@
 import type { TimelineCutTool } from "./cut-tool";
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEventHandler } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand, PropertyGroup, PropertyContext, PropertyNode, PropertyValue, SelectedKey } from "../../inspector/types/properties";
 import type { TimelineProps } from "./timeline";
@@ -11,12 +11,13 @@ export interface LayerTimelineProps extends TimelineProps {
   revision?: number;
   propertyFilter?: string;
   toolsSlot?: HTMLElement | null;
-  toolsHidden?: boolean;
+  active?: boolean;
 }
 
 export interface TimelineLayerRowProps extends TimelineCutTool {
   layer: TimelineLayer;
   index: number;
+  parentIndex?: number;
   layers: TimelineLayer[];
   selectedLayers: number[];
   expanded: boolean;
@@ -25,6 +26,7 @@ export interface TimelineLayerRowProps extends TimelineCutTool {
   frameRate: number;
   busy: boolean;
   execute: ExecuteCommand;
+  onSelect: MouseEventHandler<HTMLButtonElement>;
   onExpand: () => void;
 }
 
@@ -46,6 +48,7 @@ export interface TimelineLayerBarProps extends TimelineCutTool {
 }
 
 export interface TimelinePropertiesProps {
+  active?: boolean;
   layer: TimelineLayer;
   comp: number;
   time: number;

@@ -71,6 +71,8 @@ it("remembers saved projects and sends recent and new projects through the edito
   const { user, props } = setup();
   const projects = screen.getByRole("list", { name: "Zuletzt verwendete Projekte" });
   expect(within(projects).getByRole("button", { name: "Film.ecproj öffnen" }).hasAttribute("disabled")).toBe(false);
+  await user.type(screen.getByRole("searchbox"), "trailer studio");
+  expect(within(projects).queryByRole("button", { name: "Film.ecproj öffnen" })).toBeNull();
   await user.click(within(projects).getByRole("button", { name: "Trailer.ecproj öffnen" }));
   expect(props.execute).toHaveBeenCalledWith("file.open", { path: "/studio/Trailer.ecproj" });
   expect(props.onOpenChange).toHaveBeenCalledWith(false);
@@ -90,6 +92,62 @@ it("shows empty search results and opens composition setup", async () => {
   await user.click(screen.getByRole("button", { name: "Neue Komposition" }));
   expect(props.onOpenChange).toHaveBeenCalledWith(false);
   expect(props.onCreate).toHaveBeenCalledOnce();
+});
+
+it("forgets one matching path, keeps edits from another window and returns to the active search", async () => {
+  const old = { path: "/alt/Trailer.ecproj", openedAt: 1 };
+  const other = { path: "/neu/Trailer.ecproj", openedAt: 2 };
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([old, other]));
+  const { props, user, unmount } = setup();
+  const search = screen.getByRole("searchbox");
+  await user.type(search, "Trailer");
+  const latest = { path: "/parallel/Heute.ecproj", openedAt: Date.now() };
+  const stored = JSON.parse(localStorage.getItem(RECENT_PROJECTS_KEY) ?? "[]");
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([latest, ...stored]));
+  const remove = screen.getByRole("button", { name: /Trailer\.ecproj.*alt.*aus Verlauf entfernen/ });
+  remove.focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(search);
+  expect(search).toHaveProperty("value", "Trailer");
+  expect(screen.getByRole("button", { name: "Trailer.ecproj öffnen" })).toHaveProperty("title", other.path);
+  expect(props.execute).not.toHaveBeenCalled();
+  expect(props.onOpenChange).not.toHaveBeenCalled();
+  unmount();
+  setup();
+  expect(screen.getByRole("button", { name: "Heute.ecproj öffnen" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Trailer.ecproj öffnen" })).toHaveProperty("title", other.path);
+  expect(screen.queryByTitle(old.path)).toBeNull();
+});
+
+it("keeps the recent entry available when storing its removal fails and allows retry", async () => {
+  const { user, props } = setup();
+  const button = screen.getByRole("button", { name: "Film.ecproj aus Verlauf entfernen" });
+  const original = localStorage.getItem(RECENT_PROJECTS_KEY);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("QuotaExceeded"); });
+  await user.click(button);
+  expect(screen.getByRole("alert").textContent).toContain("nicht aus dem Verlauf entfernt");
+  expect(localStorage.getItem(RECENT_PROJECTS_KEY)).toBe(original);
+  expect(button.isConnected).toBe(true);
+  await user.click(button);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("Noch keine Projekte")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Projekt fortsetzen" })).toBeTruthy();
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("keeps duplicate project names distinguishable when searching and opens the chosen path", async () => {
+  const path = "/kunden/Sommer/Final/Intro.ecproj";
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([
+    { path, openedAt: 2 }, { path: "/kunden/Winter/Final/Intro.ecproj", openedAt: 1 },
+  ]));
+  const { user, props } = setup();
+  const summer = screen.getByRole("button", { name: "Intro.ecproj (Sommer/Final/) öffnen" });
+  expect(within(summer).getByText("Sommer/Final/")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Intro.ecproj (Winter/Final/) öffnen" })).toBeTruthy();
+  await user.type(screen.getByRole("searchbox"), "sommer");
+  expect(screen.queryByText("Winter/Final/")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Intro.ecproj (Sommer/Final/) öffnen" }));
+  expect(props.execute).toHaveBeenCalledWith("file.open", { path });
 });
 
 it("keeps unavailable project actions disabled and reports a disconnected engine", () => {

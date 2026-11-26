@@ -27,6 +27,11 @@ export interface ExportOptions {
   proresProfile: string;
 }
 
+export interface CompositionExportDialogProps extends ExportDialogProps {
+  lastFolder?: string;
+  onExportStarted?: (folder: string) => void;
+}
+
 export interface ExportAdvancedOptionsProps {
   options: ExportOptions;
   onChange: (options: ExportOptions) => void;

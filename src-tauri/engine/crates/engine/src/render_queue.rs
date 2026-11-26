@@ -136,8 +136,39 @@ impl JobShared {
 pub struct RenderJob {
     pub shared: Arc<JobShared>,
     thread: Option<std::thread::JoinHandle<()>>,
+    outcome: RenderOutcome,
     /// Rendering in a worker ([`crate::offload`]).
     pub remote: Option<crate::offload::RemoteRender>,
+}
+
+/// Kept by the polling session because a worker can deliver each item before its final update.
+#[derive(Default)]
+struct RenderOutcome {
+    failed: usize,
+    first_failure: Option<String>,
+    stopped: bool,
+}
+
+impl RenderOutcome {
+    fn record(&mut self, status: &RenderStatus) {
+        match status {
+            RenderStatus::Failed(reason) => {
+                self.failed += 1;
+                self.first_failure.get_or_insert_with(|| reason.clone());
+            }
+            RenderStatus::UserStopped => self.stopped = true,
+            _ => {}
+        }
+    }
+
+    fn message(&self, state: &JobState) -> String {
+        match &self.first_failure {
+            Some(reason) if self.failed == 1 => format!("Render finished with 1 failed item(s): {reason}"),
+            Some(first) => format!("Render finished with {} failed item(s), first: {first}", self.failed),
+            None if self.stopped => "Render stopped".to_string(),
+            None => format!("Rendered {} item(s) in {:.1} s", state.items_total, state.elapsed),
+        }
+    }
 }
 
 impl RenderJob {
@@ -325,21 +356,25 @@ impl Session {
     /// the project's folder (an unsaved project's against ~/Movies or home). `None` when the comp is gone or the
     /// output is empty ("Needs Output").
     pub fn resolve_output(&self, item: &RenderQueueItem) -> Option<String> {
+        self.resolve_module_output(item, &item.output)
+    }
+
+    pub(crate) fn resolve_module_output(&self, item: &RenderQueueItem, module: &OutputModule) -> Option<String> {
         let comp = self.project.comp(item.comp)?;
-        let name = self.project.item(item.comp).map(|i| i.name.clone()).unwrap_or_default();
-        let tpl = item.output.output.trim();
+        let name = self.project.item(item.comp).map(|i| i.name.as_str()).unwrap_or_default();
+        let tpl = module.output.trim();
         if tpl.is_empty() {
             return None;
         }
-        let (w, h) = item.output.output_size(comp, &item.settings);
+        let (w, h) = module.output_size(comp, &item.settings);
         let rate = item.settings.rate(comp);
         let n = item.settings.frame_count(comp) as i64;
         let f0 = item.settings.first_frame(comp);
         let pname = self.project_name();
         let vars =
-            TemplateVars { comp_name: &name, project_name: &pname, width: w, height: h, frame_rate: rate.as_f64(), start_frame: f0, end_frame: f0 + n - 1 };
+            TemplateVars { comp_name: name, project_name: &pname, width: w, height: h, frame_rate: rate.as_f64(), start_frame: f0, end_frame: f0 + n - 1 };
         // The format's extension exactly once, whatever the name or a save dialog added (#293).
-        let p = item.output.format.with_extension(&expand_template(tpl, item.output.format, &vars).ok()?);
+        let p = module.format.with_extension(&expand_template(tpl, module.format, &vars).ok()?);
         let path = std::path::Path::new(&p);
         if path.is_absolute() {
             return Some(p);
@@ -527,7 +562,12 @@ impl Session {
             off.start(req, inbox.clone())?;
             let shared = Arc::new(JobShared::default());
             lock(&shared.state).items_total = ids.len();
-            self.render_job = Some(RenderJob { shared, thread: None, remote: Some(crate::offload::RemoteRender { id, inbox, ids: ids.clone() }) });
+            self.render_job = Some(RenderJob {
+                shared,
+                thread: None,
+                outcome: RenderOutcome::default(),
+                remote: Some(crate::offload::RemoteRender { id, inbox, ids: ids.clone() }),
+            });
             self.poll_render();
             return Ok(ids);
         }
@@ -545,7 +585,7 @@ impl Session {
         let shared = Arc::new(JobShared::default());
         if wait {
             l8engine_render::passes::block_on(run_work(work, &shared, &mut |_| {}));
-            self.render_job = Some(RenderJob { shared, thread: None, remote: None });
+            self.render_job = Some(RenderJob { shared, thread: None, outcome: RenderOutcome::default(), remote: None });
         } else {
             let sh = shared.clone();
             let thread = std::thread::Builder::new()
@@ -567,7 +607,7 @@ impl Session {
                     }
                 })
                 .map_err(|e| e.to_string())?;
-            self.render_job = Some(RenderJob { shared, thread: Some(thread), remote: None });
+            self.render_job = Some(RenderJob { shared, thread: Some(thread), outcome: RenderOutcome::default(), remote: None });
         }
         self.poll_render();
         Ok(ids)
@@ -607,7 +647,7 @@ impl Session {
     /// anything changed. Frontends call this every frame while rendering.
     pub fn poll_render(&mut self) -> bool {
         self.drain_remote_render();
-        let Some(job) = &self.render_job else { return false };
+        let Some(job) = &mut self.render_job else { return false };
         // Read completion before draining: a worker finishing between these reads must not
         // have its final status discarded when the completed job is dropped.
         let finished = job.is_finished();
@@ -626,6 +666,7 @@ impl Session {
                         }
                     }
                     ItemUpdate::Finished { id, status, seconds, output } => {
+                        job.outcome.record(status);
                         if let Some(i) = p.render_queue.iter_mut().find(|i| i.id == *id) {
                             i.status = status.clone();
                             i.render_time = Some(*seconds);
@@ -647,28 +688,13 @@ impl Session {
             if let Some(t) = job.thread.take() {
                 let _ = t.join();
             }
-            let st = job.shared.snapshot();
-            let failures: Vec<&str> = updates
-                .iter()
-                .filter_map(|u| if let ItemUpdate::Finished { status: RenderStatus::Failed(e), .. } = u { Some(e.as_str()) } else { None })
-                .collect();
-            let failed = failures.len();
-            let stopped = updates.iter().any(|u| matches!(u, ItemUpdate::Finished { status: RenderStatus::UserStopped, .. }));
-            // The reason is otherwise only in the Status column's tooltip (#568).
-            let msg = if let [only] = failures.as_slice() {
-                format!("Render finished with 1 failed item(s): {only}")
-            } else if let Some(first) = failures.first() {
-                format!("Render finished with {failed} failed item(s), first: {first}")
-            } else if stopped {
-                "Render stopped".to_string()
-            } else {
-                format!("Rendered {} item(s) in {:.1} s", st.items_total, st.elapsed)
-            };
+            let msg = job.outcome.message(&job.shared.snapshot());
+            let error = job.outcome.failed > 0;
             if self.project.render_prefs.notify {
                 // Notify: the frontend plays a sound and shows a system notification.
-                self.events.push(Event::Frontend { command: "renderQueue.notify".into(), params: serde_json::json!({"message": msg, "error": failed > 0}) });
+                self.events.push(Event::Frontend { command: "renderQueue.notify".into(), params: serde_json::json!({"message": msg, "error": error}) });
             }
-            self.events.push(Event::Toast { message: msg, error: failed > 0 });
+            self.events.push(Event::Toast { message: msg, error });
         }
         for (id, path) in post {
             if let Err(e) = self.post_render_action(id, &path) {

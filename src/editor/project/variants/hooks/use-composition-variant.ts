@@ -31,6 +31,13 @@ export function useCompositionVariant(props: CompositionVariantDialogProps) {
   });
   const tree = query.data;
   const disabled = props.busy || pending || query.isFetching || query.isError;
+  const allSelected = Boolean(tree && tree.nodes.length > 1 && selected.length === tree.nodes.length - 1);
+  const toggleAll = () => {
+    if (!tree || disabled) return;
+    setSelected(allSelected ? [] : tree.nodes.filter(node => node.id !== tree.root).map(node => node.id));
+    setConfirmed(false);
+    setError(null);
+  };
   const toggle = (id: number, checked: boolean) => {
     if (!tree || disabled) return;
     setSelected(current => connectedSubcomps(tree, checked ? [...current, id] : current.filter(value => value !== id)));
@@ -53,5 +60,5 @@ export function useCompositionVariant(props: CompositionVariantDialogProps) {
       if (mounted.current) { setPending(false); setSelected([]); }
     }
   };
-  return { query, tree, selected, confirmed, setConfirmed, disabled, pending, error, toggle, apply };
+  return { query, tree, selected, allSelected, confirmed, setConfirmed, disabled, pending, error, toggle, toggleAll, apply };
 }
