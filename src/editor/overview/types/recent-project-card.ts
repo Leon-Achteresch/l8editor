@@ -6,4 +6,5 @@ export interface RecentProjectCardProps {
   current: boolean;
   disabled: boolean;
   onOpen: () => void;
+  onRemove: () => void;
 }

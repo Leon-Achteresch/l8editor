@@ -29,5 +29,19 @@ export function useRecentProjects(path: string | null | undefined) {
     return () => window.removeEventListener("storage", onStorage);
   }, [path]);
 
-  return { projects, storageError };
+  function forgetProject(projectPath: string) {
+    try {
+      const stored = parseRecentProjects(localStorage.getItem(RECENT_PROJECTS_KEY));
+      const remaining = stored.filter(project => project.path !== projectPath);
+      localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify(remaining));
+      setProjects(remaining);
+      setStorageError(null);
+      return true;
+    } catch {
+      setStorageError("Der Eintrag konnte nicht aus dem Verlauf entfernt werden.");
+      return false;
+    }
+  }
+
+  return { projects, storageError, forgetProject };
 }

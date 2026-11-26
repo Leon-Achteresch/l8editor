@@ -9,7 +9,7 @@ import { recentProjectFolders } from "../lib/recent-project-folders";
 import type { ProjectOverviewProps } from "../types/project-overview";
 
 export function useProjectOverview(props: ProjectOverviewProps) {
-  const { projects, storageError } = useRecentProjects(props.snapshot?.project.path);
+  const { projects, storageError, forgetProject } = useRecentProjects(props.snapshot?.project.path);
   const folderLabels = useMemo(() => recentProjectFolders(projects), [projects]);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("projects");
@@ -76,5 +76,6 @@ export function useProjectOverview(props: ProjectOverviewProps) {
     folderLabels,
     filteredProjects: matches ? projects.filter((project) => matches(project.path)) : projects,
     run, fileAction, resumeProject,
+    removeRecent: (path: string) => { if (forgetProject(path)) searchInput.current?.focus(); },
   };
 }

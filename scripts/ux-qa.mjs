@@ -1025,6 +1025,11 @@ try {
       const after = await engineCall("l8.snapshot");
       assert(after.project.path === before.project.path && JSON.stringify(after.comp) === JSON.stringify(before.comp), "Missing file replaced current project");
       assert(!document.querySelector('.studio-overview button[disabled]'), "Failed open left controls locked");
+      click(recent.closest("li").querySelector('button[aria-label$="aus Verlauf entfernen"]'));
+      await until(() => !recent.isConnected);
+      const history = JSON.parse(localStorage.getItem(RECENT_PROJECTS_KEY));
+      assert(history.some(entry => entry.path === path) && !history.some(entry => entry.path === path + ".missing"), "Removing a missing entry changed unrelated history");
+      assert(document.activeElement?.getAttribute("aria-label") === "Projekte suchen", "Removing a recent entry lost keyboard focus");
       await escape();
     });
     await record("overview hands off composition creation and cancellation without mutation", async () => {
