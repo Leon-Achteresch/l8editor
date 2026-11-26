@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check, FolderOpen } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui/button";
@@ -21,14 +21,16 @@ import { EXPORT_FORMATS } from "./lib/export-settings";
 import type { CompositionExportDialogProps } from "./types/export";
 import "./export.css";
 
+const COMMON_FORMATS = new Set(["h264", "prores", "webm", "gif", "png", "wav"]);
+
 export function ExportDialog(props: CompositionExportDialogProps) {
   const state = useExport(props);
   const [allFormats, setAllFormats] = useState(false);
+  const formatsId = useId();
+  const formatsToggle = useRef<HTMLButtonElement>(null);
   const visibleFormats = allFormats
     ? EXPORT_FORMATS
-    : EXPORT_FORMATS.filter((format) =>
-        ["h264", "prores", "webm", "gif", "png", "wav"].includes(format.id),
-      );
+    : EXPORT_FORMATS.filter((format) => COMMON_FORMATS.has(format.id) || state.formats.includes(format.id));
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="export-dialog">
@@ -91,20 +93,23 @@ export function ExportDialog(props: CompositionExportDialogProps) {
             <legend>
               Formate <span>Mehrere gleichzeitig möglich</span>
             </legend>
-            <div className="export-formats">
+            <div id={formatsId} className="export-formats">
               {visibleFormats.map((format) => (
                 <Button
                   key={format.id}
                   variant={state.formats.includes(format.id) ? "secondary" : "outline"}
                   type="button"
                   aria-pressed={state.formats.includes(format.id)}
-                  onClick={() =>
+                  onClick={(event) => {
+                    if (!allFormats && !COMMON_FORMATS.has(format.id) && event.currentTarget === document.activeElement) {
+                      formatsToggle.current?.focus();
+                    }
                     state.setFormats((current) =>
                       current.includes(format.id)
                         ? current.filter((id) => id !== format.id)
                         : [...current, format.id],
-                    )
-                  }
+                    );
+                  }}
                 >
                   <span className="export-format-check" aria-hidden="true">
                     <AnimatePresence initial={false}>
@@ -129,10 +134,12 @@ export function ExportDialog(props: CompositionExportDialogProps) {
               ))}
             </div>
             <Button
+              ref={formatsToggle}
               className="export-more-formats"
               variant="ghost"
               type="button"
               aria-expanded={allFormats}
+              aria-controls={formatsId}
               onClick={() => setAllFormats(!allFormats)}
             >
               {allFormats ? "Weniger Formate" : `Alle ${EXPORT_FORMATS.length} Formate anzeigen`}

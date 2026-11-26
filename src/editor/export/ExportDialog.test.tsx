@@ -222,8 +222,8 @@ it("shows live progress, prevents concurrent starts and stops the job", async ()
   await waitFor(() => expect(execute).toHaveBeenCalledWith("renderQueue.stop"));
 });
 
-it("reveals every supported format without losing previously selected ones", async () => {
-  const { user } = setup();
+it("keeps selected formats visible and removable after collapsing the format list", async () => {
+  const { user, execute } = setup();
   expect(screen.queryByRole("button", { name: /MP4 · HEVC/ })).toBeNull();
   await user.click(
     screen.getByRole("button", { name: "Alle 14 Formate anzeigen" }),
@@ -234,10 +234,20 @@ it("reveals every supported format without losing previously selected ones", asy
       .getAttribute("aria-pressed"),
   ).toBe("true");
   await user.click(screen.getByRole("button", { name: /MP4 · HEVC/ }));
+  await user.click(screen.getByRole("button", { name: /EXR-Sequenz/ }));
   await user.click(screen.getByRole("button", { name: "Weniger Formate" }));
-  expect(
-    screen.getByRole("button", { name: "2 Formate exportieren" }),
-  ).toBeDefined();
+  const hevc = screen.getByRole("button", { name: /MP4 · HEVC/, pressed: true });
+  expect(screen.getByRole("button", { name: /EXR-Sequenz/, pressed: true })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /MP4 · AV1/ })).toBeNull();
+  hevc.focus();
+  await user.keyboard("{Enter}");
+  expect(screen.queryByRole("button", { name: /MP4 · HEVC/ })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Alle 14 Formate anzeigen" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Export Zielordner" }), { target: { value: "/out" } });
+  await user.click(screen.getByRole("button", { name: "2 Formate exportieren" }));
+  expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({
+    outputs: [expect.objectContaining({ format: "h264" }), expect.objectContaining({ format: "exr" })],
+  }));
 });
 
 it("does not load or poll the render queue while the export dialog is closed", () => {
