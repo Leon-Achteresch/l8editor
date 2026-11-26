@@ -12,9 +12,10 @@ import { matchesPaletteShortcut } from "../lib/palette-shortcut";
 import type { CommandItem, CommandPaletteProps } from "../types/command-palette";
 
 const UNGROUPED = "Befehle";
+const EMPTY_ITEMS: CommandItem[] = [];
 
 export function useCommandPalette({
-  items,
+  items: suppliedItems,
   categories,
   shortcut = "k",
   open: controlledOpen,
@@ -24,6 +25,7 @@ export function useCommandPalette({
   const [internalOpen, setInternalOpen] = useState(false);
   const controlled = controlledOpen !== undefined;
   const open = controlled ? controlledOpen : internalOpen;
+  const items = open ? suppliedItems : EMPTY_ITEMS;
   const setOpen = useCallback(
     (v: boolean) => {
       if (!controlled) setInternalOpen(v);
@@ -31,6 +33,11 @@ export function useCommandPalette({
     },
     [controlled, onOpenChange],
   );
+  const selectItem = useCallback((item: CommandItem) => {
+    if (item.disabled) return;
+    item.onSelect();
+    if (closeOnSelect) setOpen(false);
+  }, [closeOnSelect, setOpen]);
 
   const [internalQuery, setInternalQuery] = useState("");
   const query = controlledQuery ?? internalQuery;
@@ -78,7 +85,7 @@ export function useCommandPalette({
     };
   }, [open]);
 
-  const needsIndex = filterItems && query.trim().length > 0;
+  const needsIndex = open && filterItems && query.trim().length > 0;
   const search = useMemo(() => needsIndex ? createCommandSearch(items) : null, [items, needsIndex]);
   const matches = useMemo(() => search ? search(query) : items, [items, query, search]);
   const filtered = useMemo(
@@ -103,14 +110,19 @@ export function useCommandPalette({
       groupItems.push(it);
       map.set(g, groupItems);
     });
-    return Array.from(map.entries());
+    let offset = 0;
+    return Array.from(map, ([name, items]) => {
+      const start = offset;
+      offset += items.length;
+      return { name, items, start };
+    });
   }, [filtered]);
 
   // Grouping reorders the list, so the rendered order is not the filtered
   // order whenever two groups interleave. Everything that has to agree on
   // "which row" — the highlight, the ids, Enter, the scroll — reads this one
   // array, so they cannot drift apart.
-  const rows = useMemo(() => grouped.flatMap(([, list]) => list), [grouped]);
+  const rows = useMemo(() => grouped.flatMap(group => group.items), [grouped]);
 
   const { activeIndex: active, moveTo, moveActive } = useRowCursor(rows, `${category}\u0000${query}`);
 
@@ -147,10 +159,7 @@ export function useCommandPalette({
     } else if (e.key === "Enter") {
       e.preventDefault();
       const it = rows[active];
-      if (it && !it.disabled) {
-        it.onSelect();
-        if (closeOnSelect) setOpen(false);
-      }
+      if (it) selectItem(it);
     } else if (e.key === "Tab" && fromInput && categories?.length) {
       e.preventDefault();
       cycleCategory(e.shiftKey ? -1 : 1);
@@ -187,6 +196,7 @@ export function useCommandPalette({
     rows,
     active,
     moveTo,
+    selectItem,
     onKeyDown,
   };
 }

@@ -123,14 +123,14 @@ export function Editor() {
         open={shortcutListOpen}
         onOpenChange={setShortcutListOpen}
         placeholder="Tastaturbefehle suchen ..."
-        items={bindings.map((binding) => ({
+        items={shortcutListOpen ? bindings.map((binding) => ({
           id: binding.key,
           label: binding.label,
           hint: binding.keys.join(" / "),
           group: binding.scope,
           keywords: [binding.command, ...binding.keys],
           onSelect: () => runShortcut(binding),
-        }))}
+        })) : []}
       />
       <AnimatePresence>
         {request?.command === "comp.new" && <CompositionCreateDialog key="comp-new" busy={busy} execute={execute} onClose={() => setRequest(null)} />}

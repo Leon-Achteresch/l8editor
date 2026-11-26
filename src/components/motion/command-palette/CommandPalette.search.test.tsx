@@ -55,3 +55,26 @@ it("opens with the query supplied by its owner and only reports user edits", () 
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "neuer Text" } });
   expect(changed).toHaveBeenCalledExactlyOnceWith("neuer Text");
 });
+
+it("keeps pointer, keyboard and option identities aligned when interleaved groups reorder", async () => {
+  const choose = vi.fn();
+  const items = [
+    { id: "a", label: "Anlegen", group: "Datei", onSelect: () => choose("a") },
+    { id: "b", label: "Einfügen", group: "Bearbeiten", onSelect: () => choose("b") },
+    { id: "c", label: "Speichern", group: "Datei", onSelect: () => choose("c") },
+  ];
+  const view = render(<CommandPalette open items={items} closeOnSelect={false} />);
+  const field = screen.getByRole("combobox");
+  const active = () => document.getElementById(field.getAttribute("aria-activedescendant") ?? "");
+  fireEvent.keyDown(field, { key: "ArrowDown" });
+  expect(active()).toBe(screen.getByRole("option", { name: "Speichern" }));
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(choose).toHaveBeenLastCalledWith("c");
+  fireEvent.mouseMove(screen.getByRole("option", { name: "Einfügen" }));
+  view.rerender(<CommandPalette open items={[items[1], items[0], items[2]]} closeOnSelect={false} />);
+  expect(active()).toBe(screen.getByRole("option", { name: "Einfügen" }));
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(choose).toHaveBeenLastCalledWith("b");
+  await userEvent.click(screen.getByRole("option", { name: "Anlegen" }));
+  expect(choose).toHaveBeenLastCalledWith("a");
+});
