@@ -54,5 +54,5 @@ export const renderQueueSchema = z.object({
 });
 
 export async function loadRenderQueue() {
-  return renderQueueSchema.parse(await engineCall("renderQueue.list"));
+  return renderQueueSchema.parse(await engineCall("renderQueue.list", { summary: true }));
 }

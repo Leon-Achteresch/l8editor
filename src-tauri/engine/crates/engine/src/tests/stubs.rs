@@ -279,6 +279,37 @@ pub(crate) fn tmp_out(rel: &str) -> String {
 }
 
 #[test]
+fn queue_summary_preserves_status_and_module_specific_destinations() {
+    let (mut s, _) = rq();
+    assert_eq!(s.execute("renderQueue.list", json!({"summary": true})).unwrap()["items"], json!([]));
+    s.execute("renderQueue.add", json!({"output": tmp_out("summary/[compName]-[width]x[height].mp4")})).unwrap();
+    s.execute("render.addOutputModule", json!({"format": "prores", "output": tmp_out("summary/preview-[width]x[height].mov")})).unwrap();
+    s.execute("renderQueue.setOutputModule", json!({"index": 1, "module": 2, "resize": {"width": 100, "height": 76, "lockAspect": false}})).unwrap();
+    s.execute("renderQueue.add", json!({"output": tmp_out("summary/final.mp4")})).unwrap();
+    Arc::make_mut(&mut s.project).render_queue[0].status = l8engine_project::render_queue::RenderStatus::Failed("disk full".into());
+
+    let full = s.execute("renderQueue.list", json!({})).unwrap();
+    assert_eq!(s.execute("renderQueue.list", json!({"summary": false})).unwrap(), full);
+    assert!(full["items"][0]["settings"].is_object());
+    assert!(full["items"][0]["output"].is_object());
+    let compact = s.execute("renderQueue.list", json!({"summary": true})).unwrap();
+    assert_eq!(compact["rendering"], full["rendering"]);
+    assert_eq!(compact["progress"], full["progress"]);
+    let items = compact["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    for (index, item) in items.iter().enumerate() {
+        for (key, value) in item.as_object().unwrap() {
+            assert_eq!(value, &full["items"][index][key]);
+        }
+        assert!(item.get("settings").is_none() && item.get("output").is_none());
+    }
+    assert_eq!(items[0]["status"], json!({"Failed": "disk full"}));
+    assert_eq!(items[0]["outputPath"], tmp_out("summary/Main-400x300.mp4"));
+    assert_eq!(items[0]["extraOutputs"][0]["outputPath"], tmp_out("summary/preview-100x76.mov"));
+    assert!(s.execute("renderQueue.list", json!({"summary": "true"})).is_err());
+}
+
+#[test]
 fn add_output_module_encodes_twice() {
     let (mut s, ex) = rq();
     assert!(!s.is_enabled("render.addOutputModule"));

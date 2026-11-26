@@ -26,7 +26,7 @@ async function select(){
 it("only requests a preview after opt-in and explicit submit; never edits or renders",async()=>{
   vi.mocked(engineCall).mockImplementation(async command=>command==="renderQueue.list"?queue:preview);
   const view=setup();const user=await select();
-  expect(engineCall).toHaveBeenCalledExactlyOnceWith("renderQueue.list");
+  expect(engineCall).toHaveBeenCalledExactlyOnceWith("renderQueue.list", { summary: true });
   await user.click(screen.getByRole("button",{name:"Ordnerziele prüfen (1)"}));
   expect(await screen.findByText("Vorschlag: /delivery/Titles/English/Title.mp4")).toBeTruthy();
   expect(engineCall).toHaveBeenLastCalledWith("renderQueue.previewProjectFolders",{root:"/delivery",items:[4]});
