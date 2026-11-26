@@ -50,6 +50,7 @@ export function useExport({
   const validation = exportValidation(name, formats, options, duration)
     ?? paths.map(output => windowsOutputFilenameError(output.path)).find(Boolean);
   const disabled = busy || pending || choosingFolder || Boolean(queue.data?.rendering);
+  const canStart = open && !disabled && queue.isSuccess && Boolean(chosen && !validation && folder.trim());
   const selectComposition = (id: number) => {
     setSelectedComp(id);
     const next = compositions.find((item) => item.id === id);
@@ -69,8 +70,7 @@ export function useExport({
     } finally { choosing.current = false; setChoosingFolder(false); }
   };
   const start = async () => {
-    if (locked.current || choosing.current || disabled || !chosen || validation || !folder.trim())
-      return;
+    if (!canStart || locked.current || choosing.current) return;
     locked.current = true;
     setPending(true);
     setError(null);
@@ -98,7 +98,7 @@ export function useExport({
     selectedComp,
     selectComposition,
     compositionOptions,
-    hasSelectedComposition: Boolean(chosen),
+    canStart,
     name,
     setName,
     folder,

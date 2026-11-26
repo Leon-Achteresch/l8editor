@@ -26,6 +26,8 @@ const COMMON_FORMATS = new Set(["h264", "prores", "webm", "gif", "png", "wav"]);
 
 export function ExportDialog(props: CompositionExportDialogProps) {
   const state = useExport(props);
+  const queue = state.queue.isError ? undefined : state.queue.data;
+  const showDraftErrors = !queue?.rendering;
   const [allFormats, setAllFormats] = useState(false);
   const formatsId = useId();
   const formatsToggle = useRef<HTMLButtonElement>(null);
@@ -167,21 +169,14 @@ export function ExportDialog(props: CompositionExportDialogProps) {
             </div>
           )}
           <div className="export-footer">
-            {state.validation && <p role="alert" className="export-error">{state.validation}</p>}
-            {state.error && <div className="export-error"><EditorErrorNotice error={props.engineError ?? state.error} /></div>}
+            {showDraftErrors && state.validation && <p role="alert" className="export-error">{state.validation}</p>}
+            {showDraftErrors && state.error && <div className="export-error"><EditorErrorNotice error={props.engineError ?? state.error} /></div>}
             {state.queue.isError && <p role="alert" className="export-error">Renderstatus nicht verfügbar. <Button variant="outline" type="button" onClick={() => void state.queue.refetch()}>Erneut laden</Button></p>}
-            {state.queue.data && !state.queue.isError && !state.error && !state.validation && <ExportProgress queue={state.queue.data} execute={props.execute} />}
+            {queue && (queue.rendering || (!state.error && !state.validation)) && <ExportProgress queue={queue} execute={props.execute} />}
             <span>{exportScopeSummary(state.options)}</span>
             <Button
               type="submit"
-              disabled={
-                state.disabled ||
-                Boolean(state.validation) ||
-                !state.folder.trim() ||
-                !state.hasSelectedComposition ||
-                state.queue.isPending ||
-                state.queue.isError
-              }
+              disabled={!state.canStart}
             >
               {state.pending
                 ? "Export startet …"

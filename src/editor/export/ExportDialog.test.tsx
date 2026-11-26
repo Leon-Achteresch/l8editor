@@ -250,6 +250,41 @@ it("keeps selected formats visible and removable after collapsing the format lis
   }));
 });
 
+it("keeps the active job and its stop action available while an unfinished draft is locked", async () => {
+  const { user, client, execute } = setup();
+  await waitFor(() => expect(client.getQueryData(["engine", "render-queue"])).toBeDefined());
+  await user.click(screen.getByRole("button", { name: /MP4 · H.264/ }));
+  expect(await screen.findByText("Bitte mindestens ein Format auswählen.")).toBeTruthy();
+  const rendering = { items: [], rendering: true, progress: { done: 1, total: 4, elapsed: 1, remaining: 3 } };
+  await act(async () => { client.setQueryData(["engine", "render-queue"], rendering); });
+  const status = await screen.findByRole("region", { name: "Exportstatus" });
+  expect(within(status).getByRole("progressbar").getAttribute("value")).toBe("0.25");
+  expect(screen.queryByText("Bitte mindestens ein Format auswählen.")).toBeNull();
+  await user.click(within(status).getByRole("button", { name: "Stoppen" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("renderQueue.stop");
+  expect(await screen.findByText("Bitte mindestens ein Format auswählen.")).toBeTruthy();
+});
+
+it("keeps form submission disabled after a status check fails and enables it after a successful retry", async () => {
+  const { user, client, execute } = setup();
+  const queryKey = ["engine", "render-queue"];
+  await waitFor(() => expect(client.getQueryData(queryKey)).toBeDefined());
+  fireEvent.change(screen.getByRole("textbox", { name: "Export Zielordner" }), { target: { value: "/out" } });
+  vi.mocked(engineCall).mockRejectedValueOnce(new Error("Offline"));
+  await act(async () => { await client.invalidateQueries({ queryKey }); });
+  const retry = await screen.findByRole("button", { name: "Erneut laden" });
+  const start = screen.getByRole("button", { name: "Komposition exportieren" });
+  expect(start).toHaveProperty("disabled", true);
+  const form = start.closest("form");
+  if (!form) throw new Error("Exportformular fehlt.");
+  fireEvent.submit(form);
+  expect(execute).not.toHaveBeenCalled();
+  await user.click(retry);
+  await waitFor(() => expect(start).toHaveProperty("disabled", false));
+  await user.click(start);
+  expect(execute).toHaveBeenCalledExactlyOnceWith("renderQueue.export", expect.objectContaining({ comp: 1 }));
+});
+
 it("does not load or poll the render queue while the export dialog is closed", () => {
   vi.mocked(engineCall).mockClear();
   const client = new QueryClient();
