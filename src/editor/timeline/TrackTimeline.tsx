@@ -27,7 +27,7 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
   const selected = comp?.layers.find((clip) => selectedLayers.includes(clip.id));
   return <m.section {...reveal} className="timeline" data-cut-mode={cutMode} aria-label="Timeline">
     <div className="timeline-scroll"><div className="timeline-content" style={{ width: `${zoom * 100}%` }}>
-    <label className="timeline-scrubber"><span className="sr-only">Zeitposition</span><TimelineScrubber max={maxTime} frameRate={frameRate} position={position} disabled={busy || !comp}
+    <label className="timeline-scrubber"><span className="sr-only">Zeitposition</span><TimelineScrubber duration={comp?.duration ?? 0} frameRate={frameRate} position={position} disabled={busy || !comp}
       execute={execute} onDraft={setDraft} scrub={scrub} />
     </label>
 

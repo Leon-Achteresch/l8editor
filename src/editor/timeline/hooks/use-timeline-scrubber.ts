@@ -5,7 +5,7 @@ import type { TimelineScrubberProps, TimelineScrubPointer } from "../types/scrub
 
 const NAVIGATION_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 
-export function useTimelineScrubber({ execute, onDraft, scrub, max, frameRate, disabled }: TimelineScrubberProps) {
+export function useTimelineScrubber({ execute, onDraft, scrub, duration, frameRate, disabled }: TimelineScrubberProps) {
   const pointer = useRef<TimelineScrubPointer | null>(null);
   const draft = useRef<number | null>(null);
   const version = useRef(0);
@@ -39,7 +39,7 @@ export function useTimelineScrubber({ execute, onDraft, scrub, max, frameRate, d
   const movePointer = (event: PointerEvent<HTMLInputElement>) => {
     const drag = pointer.current;
     if (!drag || drag.id !== event.pointerId) return;
-    change(scrubTime(event.clientX, drag.left, drag.width, max, frameRate));
+    change(scrubTime(event.clientX, drag.left, drag.width, duration, frameRate));
   };
   return { change, commit, cancel, blur: () => { pointer.current = null; commit(); },
     pointerDown: (event: PointerEvent<HTMLInputElement>) => {
