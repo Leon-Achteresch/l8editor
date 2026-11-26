@@ -166,6 +166,7 @@ it("explains when existing layers are hidden by the shy filter", async () => {
 
 it("does not offer descendants as a parent and still allows clearing an existing parent", async () => {
   const { user, execute } = setup({ comp: { ...comp, layers: comp.layers.map((layer) => ({ ...layer, parent: layer.id === 7 ? 8 : layer.id === 9 ? 7 : null })) } });
+  expect(screen.getByRole("combobox", { name: "Title übergeordnete Ebene" }).textContent).toBe("2. Shape");
   await user.click(screen.getByRole("combobox", { name: "Shape übergeordnete Ebene" }));
   expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Keine"]);
   await user.keyboard("{Escape}");

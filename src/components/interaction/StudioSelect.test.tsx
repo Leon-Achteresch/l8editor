@@ -30,6 +30,23 @@ it("disables the trigger without submitting its form", async () => {
   expect(submit).not.toHaveBeenCalled();
 });
 
+it("defers large option lists until interaction and supports typeahead on the closed field", async () => {
+  const user = userEvent.setup();
+  const change = vi.fn(), load = vi.fn(() => options);
+  render(<StudioSelect aria-label="Eltern" value="" options={{ currentLabel: "Keine", load }} onValueChange={change} />);
+  const trigger = screen.getByRole("combobox", { name: "Eltern" });
+  expect(trigger.textContent).toBe("Keine");
+  expect(load).not.toHaveBeenCalled();
+  await user.tab();
+  await user.keyboard("e");
+  expect(change).toHaveBeenCalledWith("42");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getByRole("option", { name: "Ebene" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(trigger);
+});
+
 it("blocks selection when a field becomes disabled with its menu already open", async () => {
   const user = userEvent.setup();
   const change = vi.fn();

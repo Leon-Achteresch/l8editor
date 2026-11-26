@@ -27,18 +27,22 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
   const frameRate = comp?.frameRate ?? 30;
   const position = snapTimelineTime(draft ?? time, duration, frameRate);
   const layers = comp?.layers ?? [];
-  const visible = useMemo(() => layers.filter((layer) => layer.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) && !(hideShy && layer.switches?.shy)), [layers, search, hideShy]);
+  const stackIndices = useMemo(() => new Map(layers.map((layer, index) => [layer.id, index])), [layers]);
+  const visible = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return layers.filter(layer => (!query || layer.name.toLocaleLowerCase().includes(query)) && !(hideShy && layer.switches?.shy));
+  }, [layers, search, hideShy]);
   // Scrubbing changes the ruler at pointer frequency; the unchanged layer stack
   // (including its many switches and menus) does not need to render each time.
   const rows = useMemo(() => visible.map((layer) => {
     const key = `${propertyFilter}:${layer.id}`;
     const open = expanded[key] ?? Boolean(propertyFilter && selectedLayers.includes(layer.id));
     return <Fragment key={layer.id}>
-      <TimelineLayerRow cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} index={layers.indexOf(layer)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
+      <TimelineLayerRow cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} index={stackIndices.get(layer.id) ?? 0} parentIndex={layer.parent == null ? undefined : stackIndices.get(layer.parent)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
         onExpand={() => setExpanded((current) => ({ ...current, [key]: !open }))} />
       {comp && open && <TimelineLayerProperties selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={editorTime} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
     </Fragment>;
-  }), [visible, propertyFilter, expanded, selectedLayers, selectedKeys, layers, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, comp, editorTime, revision, propertyTree]);
+  }), [visible, stackIndices, propertyFilter, expanded, selectedLayers, selectedKeys, layers, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, comp, editorTime, revision, propertyTree]);
   const tools = <div className="layer-timeline-tools" hidden={toolsHidden} inert={toolsHidden}>
     <label className="layer-search"><Search size={12} aria-hidden="true" /><Input type="search" aria-label="Ebenen suchen" placeholder="Ebenen suchen" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
     <IconButton icon={<EffectcraftIcon kind="shy" size={14} />} title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />

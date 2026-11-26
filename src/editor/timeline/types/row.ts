@@ -17,6 +17,7 @@ export interface LayerTimelineProps extends TimelineProps {
 export interface TimelineLayerRowProps extends TimelineCutTool {
   layer: TimelineLayer;
   index: number;
+  parentIndex?: number;
   layers: TimelineLayer[];
   selectedLayers: number[];
   expanded: boolean;
