@@ -32,7 +32,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             use tauri::Manager;
-            app.manage(ai::anthropic::AiRequests::default());
+            app.manage(ai::requests::AiRequests::default());
             app.manage(canva::CanvaState::default());
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(preview::PreviewJobs::default());
@@ -47,8 +47,12 @@ pub fn run() {
         .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
             greet,
-            ai::anthropic::ai_anthropic_message,
-            ai::anthropic::ai_cancel,
+            ai::chat::ai_chat,
+            ai::chat::ai_models,
+            ai::requests::ai_cancel,
+            ai::profiles::ai_profiles,
+            ai::profiles::ai_custom_endpoint_set,
+            ai::profiles::ai_custom_endpoint_delete,
             ai::keys::ai_key_status,
             ai::keys::ai_key_set,
             ai::keys::ai_key_delete,

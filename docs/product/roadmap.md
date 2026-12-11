@@ -121,6 +121,8 @@ Status: erledigt. Der Issue-Chat ruft Anthropic bereits über `ai_anthropic_mess
 
 ### A3 · Anbieterschicht in Rust
 
+Status: erledigt. Befehle `ai_chat`, `ai_models`, `ai_cancel`, `ai_profiles`, `ai_custom_endpoint_set`/`_delete` (D30).
+
 - Pfade: neu `src-tauri/src/ai/` (`provider.rs`, `anthropic.rs`,
   `openai_compatible.rs`, `profiles.rs`), `src/features/ai-chat/lib/anthropic.ts`
   entfällt.

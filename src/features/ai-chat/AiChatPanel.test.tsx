@@ -6,7 +6,7 @@ import { AiChatPanel } from "./AiChatPanel";
 const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), toastError: vi.fn(), keychain: { key: null as string | null, broken: false } }));
 vi.mock("./lib/issue-link", () => ({ openIssueDraft: mocks.openIssueDraft }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class {} }));
 
 const KEY = "sk-ant-test-key";
 const LEGACY = "l8editor:anthropic-key";
@@ -26,7 +26,7 @@ beforeEach(() => {
   mocks.keychain.key = null;
   mocks.keychain.broken = false;
   mocks.invoke.mockImplementation(async (command: string, args: { key?: string; request?: unknown }) => {
-    if (command === "ai_anthropic_message") return anthropic(args.request);
+    if (command === "ai_chat") return { content: await anthropic(args.request), stop_reason: "end_turn" };
     if (mocks.keychain.broken) throw "Der System-Schlüsselbund ist nicht verfügbar.";
     if (command === "ai_key_set") mocks.keychain.key = args.key ?? null;
     if (command === "ai_key_delete") mocks.keychain.key = null;
@@ -96,7 +96,7 @@ it("cancels the running request in Rust when the conversation is reset", async (
   render(<AiChatPanel open onClose={vi.fn()} />);
   await user.type(await screen.findByLabelText("Nachricht"), "Zoom spinnt{Enter}");
   await user.click(screen.getByRole("button", { name: "Neues Gespräch" }));
-  const sent = mocks.invoke.mock.calls.find(([command]) => command === "ai_anthropic_message");
+  const sent = mocks.invoke.mock.calls.find(([command]) => command === "ai_chat");
   expect(mocks.invoke).toHaveBeenCalledWith("ai_cancel", { id: sent?.[1].id });
 });
 

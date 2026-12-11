@@ -1,71 +1,97 @@
 use super::*;
-use serde_json::json;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
-use std::sync::mpsc;
+use crate::ai::provider::{Message, Role, Tool};
+use crate::ai::requests::{AiRequests, CANCELLED};
+use crate::ai::test_server::{body_of, serve};
+use crate::ai::profiles::Protocol;
 
-fn serve_once(status: &'static str, body: &'static str) -> (String, mpsc::Receiver<String>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/v1/messages", listener.local_addr().unwrap());
-    let (sent, received) = mpsc::channel();
-    std::thread::spawn(move || {
-        let (stream, _) = listener.accept().unwrap();
-        let mut reader = BufReader::new(stream.try_clone().unwrap());
-        let mut head = String::new();
-        let mut length = 0;
-        loop {
-            let mut line = String::new();
-            reader.read_line(&mut line).unwrap();
-            if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                length = value.trim().parse().unwrap();
-            }
-            head.push_str(&line);
-            if line == "\r\n" {
-                break;
-            }
-        }
-        let mut payload = vec![0; length];
-        reader.read_exact(&mut payload).unwrap();
-        sent.send(head + &String::from_utf8(payload).unwrap()).unwrap();
-        let mut stream = stream;
-        write!(stream, "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len()).unwrap();
-    });
-    (url, received)
+const SSE: &str = "text/event-stream";
+
+fn request() -> ChatRequest {
+    ChatRequest {
+        model: "claude-sonnet-5-5".into(),
+        system: Some("Sei knapp.".into()),
+        messages: vec![Message { role: Role::User, content: vec![Block::Text { text: "Hallo".into() }] }],
+        tools: vec![Tool { name: "get_project".into(), description: "Projekt lesen".into(), input_schema: json!({"type": "object"}) }],
+        max_tokens: 1024,
+        single_tool_call: true,
+    }
+}
+
+fn run(endpoint: &Endpoint) -> (Result<ChatResponse, String>, Vec<StreamEvent>) {
+    let mut events = Vec::new();
+    let result = tauri::async_runtime::block_on(chat(endpoint, &request(), |event| events.push(event)));
+    (result, events)
 }
 
 #[test]
-fn sends_the_key_from_rust_and_returns_the_content_blocks() {
-    let (url, request) = serve_once("200 OK", r#"{"content":[{"type":"text","text":"Hallo"}]}"#);
-    let content = tauri::async_runtime::block_on(send(&url, "sk-ant-test", &json!({"messages": []}))).unwrap();
-    assert_eq!(content, json!([{"type": "text", "text": "Hallo"}]));
-    let request = request.recv().unwrap().to_ascii_lowercase();
-    assert!(request.contains("x-api-key: sk-ant-test"));
-    assert!(request.contains("anthropic-version: 2023-06-01"));
+fn streams_text_and_sends_the_key_only_in_rust() {
+    let served = serve(Protocol::Anthropic, "200 OK", SSE, concat!(
+        "event: message_start\ndata: {\"type\":\"message_start\"}\n\n",
+        "event: content_block_start\ndata: {\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
+        "event: content_block_delta\ndata: {\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hal\"}}\n\n",
+        "event: content_block_delta\r\ndata: {\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"lo\"}}\r\n\r\n",
+        "event: message_delta\ndata: {\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n",
+        "event: message_stop\ndata: {}\n\n",
+    ), false);
+    let (result, events) = run(&served.endpoint);
+    let response = result.unwrap();
+    assert_eq!(response.content, vec![Block::Text { text: "Hallo".into() }]);
+    assert_eq!(response.stop_reason, StopReason::EndTurn);
+    assert_eq!(events, vec![StreamEvent::Text { text: "Hal".into() }, StreamEvent::Text { text: "lo".into() }]);
+    let sent = served.request.recv().unwrap();
+    assert!(sent.to_ascii_lowercase().contains("x-api-key: sk-test-key-1234"));
+    let body = body_of(&sent);
+    assert_eq!(body["stream"], json!(true));
+    assert_eq!(body["system"], json!("Sei knapp."));
+    assert_eq!(body["tool_choice"]["disable_parallel_tool_use"], json!(true));
 }
 
 #[test]
-fn maps_error_responses_to_messages() {
-    let (url, _request) = serve_once("401 Unauthorized", r#"{"error":{"message":"invalid x-api-key"}}"#);
-    let error = tauri::async_runtime::block_on(send(&url, "sk-ant-bad", &json!({}))).unwrap_err();
-    assert_eq!(error, "Der API-Key ist ungültig.");
-    let (url, _request) = serve_once("400 Bad Request", r#"{"error":{"message":"bad model"}}"#);
-    let error = tauri::async_runtime::block_on(send(&url, "sk-ant-bad", &json!({}))).unwrap_err();
-    assert_eq!(error, "Anthropic: bad model");
+fn assembles_a_streamed_tool_call() {
+    let served = serve(Protocol::Anthropic, "200 OK", SSE, concat!(
+        "event: content_block_start\ndata: {\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"get_layer\",\"input\":{}}}\n\n",
+        "event: content_block_delta\ndata: {\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"layer\\\":\"}}\n\n",
+        "event: content_block_delta\ndata: {\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\" 2}\"}}\n\n",
+        "event: message_delta\ndata: {\"delta\":{\"stop_reason\":\"tool_use\"}}\n\n",
+    ), false);
+    let (result, events) = run(&served.endpoint);
+    let response = result.unwrap();
+    assert_eq!(response.content, vec![Block::ToolUse { id: "toolu_1".into(), name: "get_layer".into(), input: json!({"layer": 2}) }]);
+    assert_eq!(response.stop_reason, StopReason::ToolUse);
+    assert_eq!(events, vec![StreamEvent::ToolUse { name: "get_layer".into() }]);
 }
 
 #[test]
-fn cancelling_ends_a_running_request_and_frees_its_id() {
+fn maps_error_responses_and_stream_errors() {
+    let served = serve(Protocol::Anthropic, "401 Unauthorized", "application/json", r#"{"error":{"message":"invalid x-api-key"}}"#, false);
+    assert_eq!(run(&served.endpoint).0.unwrap_err(), "Der API-Key ist ungültig.");
+    let served = serve(Protocol::Anthropic, "400 Bad Request", "application/json", r#"{"error":{"message":"bad model"}}"#, false);
+    assert_eq!(run(&served.endpoint).0.unwrap_err(), "Anthropic: bad model");
+    let served = serve(Protocol::Anthropic, "200 OK", SSE, "event: error\ndata: {\"type\":\"error\",\"error\":{\"message\":\"Overloaded\"}}\n\n", false);
+    assert_eq!(run(&served.endpoint).0.unwrap_err(), "Anthropic: Overloaded");
+}
+
+#[test]
+fn a_cancelled_stream_ends_at_once() {
+    let served = serve(Protocol::Anthropic, "200 OK", SSE, "", true);
     let requests = AiRequests::default();
+    let chat_request = request();
     let result = tauri::async_runtime::block_on(async {
-        let work = requests.run("chat-1", std::future::pending::<Result<(), String>>());
+        let work = requests.run("chat-1", chat(&served.endpoint, &chat_request, |_| {}));
         let cancel = async {
-            tokio::task::yield_now().await;
+            while served.request.try_recv().is_err() {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
             assert!(requests.cancel("chat-1"));
         };
         tokio::join!(work, cancel).0
     });
     assert_eq!(result, Err(CANCELLED.to_string()));
-    assert!(!requests.cancel("chat-1"));
-    let again = tauri::async_runtime::block_on(requests.run("chat-1", async { Ok(1) }));
-    assert_eq!(again, Ok(1));
+}
+
+#[test]
+fn lists_models() {
+    let served = serve(Protocol::Anthropic, "200 OK", "application/json", r#"{"data":[{"id":"claude-sonnet-5-5"},{"id":"claude-haiku-5-5"}]}"#, false);
+    let models = tauri::async_runtime::block_on(models(&served.endpoint)).unwrap();
+    assert_eq!(models, vec!["claude-sonnet-5-5", "claude-haiku-5-5"]);
 }
