@@ -27,6 +27,12 @@ export interface ChatMessage {
 export interface AgentTurn {
   messages: ChatMessage[];
   pendingResults: ToolResultBlock[];
+  undoable: boolean;
+}
+
+export interface AgentAnswer {
+  id: string;
+  end: number;
 }
 
 export interface IssueDraft {

@@ -1,5 +1,5 @@
 use super::agent_prompt::{AGENT_TOOLS, DRAFT_ISSUE_TOOL, SYSTEM_PROMPT, agent_tools};
-use super::answer_undo::AnswerUndo;
+use super::answer_undo::{AnswerSteps, AnswerUndo};
 use super::chat::{chat, endpoint};
 use super::profiles::{Endpoint, ProfileId};
 use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StreamEvent, Tool};
@@ -30,6 +30,7 @@ pub trait ToolHost {
 pub struct AgentTurn {
     pub messages: Vec<Message>,
     pub pending_results: Vec<Block>,
+    pub undoable: bool,
 }
 
 pub async fn run_turn(
@@ -54,7 +55,7 @@ pub async fn run_turn(
                 let result = if step == MAX_STEPS { Err(STEP_LIMIT.to_string()) } else { call(host, name, input).await };
                 pending.push(result_block(id, result));
             }
-            return Ok(AgentTurn { messages: messages.split_off(start), pending_results: pending });
+            return Ok(AgentTurn { messages: messages.split_off(start), pending_results: pending, undoable: false });
         }
         let mut results = Vec::with_capacity(calls.len());
         for (id, name, input) in &calls {
@@ -152,6 +153,7 @@ pub async fn ai_agent(
     requests: tauri::State<'_, AiRequests>,
     engine: tauri::State<'_, Engine>,
     confirmations: tauri::State<'_, Confirmations>,
+    steps: tauri::State<'_, AnswerSteps>,
     id: String,
     profile: ProfileId,
     model: String,
@@ -163,7 +165,7 @@ pub async fn ai_agent(
         .run(&id, async {
             let mut provider = ProviderModel { endpoint: endpoint(profile).await?, on_event };
             let folded = app.clone();
-            let _undo = AnswerUndo::begin(&engine, move || {
+            let undo = AnswerUndo::begin(&engine, move || {
                 let _ = agent_tools::notify_changed(&folded);
             })
             .await?;
@@ -172,7 +174,14 @@ pub async fn ai_agent(
                 let _ = agent_tools::notify_changed(&app);
             };
             let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed };
-            run_turn(&mut provider, &host, &model, messages).await
+            let turn = run_turn(&mut provider, &host, &model, messages).await;
+            let step = undo.finish().await?;
+            let mut turn = turn?;
+            if let Some(step) = step {
+                steps.remember(&id, step);
+                turn.undoable = true;
+            }
+            Ok(turn)
         })
         .await
 }

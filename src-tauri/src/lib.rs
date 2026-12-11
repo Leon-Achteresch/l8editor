@@ -36,6 +36,7 @@ pub fn run() {
             app.manage(ai::requests::AiRequests::default());
             app.manage(canva::CanvaState::default());
             app.manage(confirm::Confirmations::default());
+            app.manage(ai::answer_undo::AnswerSteps::default());
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(preview::PreviewJobs::default());
             app.manage(preview_store::PreviewStores::default());
@@ -50,6 +51,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             greet,
             ai::agent::ai_agent,
+            ai::answer_undo::ai_undo_answer,
             ai::chat::ai_chat,
             confirm::ai_confirm,
             ai::chat::ai_models,

@@ -1,12 +1,18 @@
 use crate::l8engine::Engine;
-use l8engine_engine::{History, Session};
 use l8engine_engine::project::Project;
-use std::sync::Arc;
+use l8engine_engine::{History, Session};
+use serde_json::json;
+use std::collections::HashMap;
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex, Weak};
 
 pub const ANSWER_LABEL: &str = "AI Agent";
+pub const NOT_ON_TOP: &str = "Diese Antwort lässt sich nicht mehr einzeln zurücknehmen, weil danach weitere Änderungen folgten.";
+const DISCONNECTED: &str = "Engine-Verbindung unterbrochen";
 
 type Mark = (Arc<Project>, History);
 type OnFold = Box<dyn FnOnce() + Send>;
+pub type AnswerStep = Weak<Project>;
 
 pub struct AnswerUndo {
     engine: Engine,
@@ -17,31 +23,95 @@ pub struct AnswerUndo {
 impl AnswerUndo {
     pub async fn begin(engine: &Engine, on_fold: impl FnOnce() + Send + 'static) -> Result<Self, String> {
         let receiver = engine.with(|backend| backend.session().map(|session| (session.project.clone(), session.history.clone())))?;
-        let mark = tokio::task::spawn_blocking(move || receiver.recv())
-            .await
-            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
-            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?;
+        let mark = reply(receiver).await?;
         Ok(Self { engine: engine.clone(), mark, on_fold: Some(Box::new(on_fold)) })
+    }
+
+    pub async fn finish(mut self) -> Result<Option<AnswerStep>, String> {
+        let Some(fold) = self.fold_work() else { return Ok(None) };
+        reply(self.engine.with(fold)?).await
+    }
+
+    fn fold_work(&mut self) -> Option<impl FnOnce(&mut l8engine_automation::Backend) -> Option<AnswerStep> + Send + 'static> {
+        let (mark, on_fold) = (self.mark.take()?, self.on_fold.take()?);
+        Some(move |backend: &mut l8engine_automation::Backend| {
+            let step = backend.session().and_then(|session| fold(session, mark))?;
+            on_fold();
+            Some(step)
+        })
     }
 }
 
 impl Drop for AnswerUndo {
     fn drop(&mut self) {
-        let (Some(mark), Some(on_fold)) = (self.mark.take(), self.on_fold.take()) else { return };
-        let _ = self.engine.post(move |backend| {
-            if backend.session().is_some_and(|session| fold(session, mark)) {
-                on_fold();
-            }
-        });
+        if let Some(fold) = self.fold_work() {
+            let _ = self.engine.post(move |backend| {
+                fold(backend);
+            });
+        }
     }
 }
 
-fn fold(session: &mut Session, (before, history): Mark) -> bool {
+async fn reply<T: Send + 'static>(receiver: Receiver<T>) -> Result<T, String> {
+    tokio::task::spawn_blocking(move || receiver.recv())
+        .await
+        .map_err(|_| DISCONNECTED.to_string())?
+        .map_err(|_| DISCONNECTED.to_string())
+}
+
+fn fold(session: &mut Session, (before, history): Mark) -> Option<AnswerStep> {
     if Arc::ptr_eq(&session.project, &before) || session.history.undo.is_empty() {
-        return false;
+        return None;
     }
+    let step = Arc::downgrade(&before);
     let mut folded = history;
     folded.record(ANSWER_LABEL, before, session.prefs.general.undo_levels.max(1) as usize);
     session.history = folded;
-    true
+    Some(step)
+}
+
+fn on_top(session: &Session, step: &AnswerStep) -> bool {
+    session
+        .history
+        .undo
+        .last()
+        .is_some_and(|(label, before)| label == ANSWER_LABEL && std::ptr::eq(Arc::as_ptr(before), step.as_ptr()))
+}
+
+#[derive(Default)]
+pub struct AnswerSteps(Mutex<HashMap<String, AnswerStep>>);
+
+impl AnswerSteps {
+    pub fn remember(&self, id: &str, step: AnswerStep) {
+        if let Ok(mut steps) = self.0.lock() {
+            steps.insert(id.to_string(), step);
+        }
+    }
+
+    pub async fn undo(&self, engine: &Engine, id: &str) -> Result<(), String> {
+        let step = self.0.lock().map_err(|_| NOT_ON_TOP.to_string())?.get(id).cloned().ok_or(NOT_ON_TOP)?;
+        let undone = reply(engine.with(move |backend| {
+            if !backend.session().is_some_and(|session| on_top(session, &step)) {
+                return Err(NOT_ON_TOP.to_string());
+            }
+            crate::agent_tools::run_confined(backend, "undo", &json!({})).map(|_| ())
+        })?)
+        .await?;
+        if undone.is_ok() {
+            self.0.lock().map_err(|_| NOT_ON_TOP.to_string())?.remove(id);
+        }
+        undone
+    }
+}
+
+#[tauri::command]
+pub async fn ai_undo_answer(
+    app: tauri::AppHandle,
+    engine: tauri::State<'_, Engine>,
+    steps: tauri::State<'_, AnswerSteps>,
+    id: String,
+) -> Result<(), String> {
+    steps.undo(&engine, &id).await?;
+    let _ = crate::agent_tools::notify_changed(&app);
+    Ok(())
 }

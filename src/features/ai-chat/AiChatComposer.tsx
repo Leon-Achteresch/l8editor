@@ -18,7 +18,7 @@ export function AiChatComposer({ busy, onSend }: AiChatComposerProps) {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submit(); }
   };
   return <form className="ai-chat-composer" onSubmit={submit}>
-    <Textarea aria-label="Nachricht" placeholder="Problem oder Idee beschreiben …" rows={2} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown} />
+    <Textarea aria-label="Nachricht" placeholder="Änderung, Problem oder Idee …" rows={2} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown} />
     <IconButton type="submit" variant="default" icon={<ArrowUp size={15} />} title="Senden" tooltip="Enter · Umschalt + Enter für neue Zeile" tooltipSide="top" disabled={!ready} />
   </form>;
 }
