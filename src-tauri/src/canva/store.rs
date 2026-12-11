@@ -1,5 +1,5 @@
+use crate::keychain::{STORAGE_ERROR, run_keychain};
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
 
 const SERVICE: &str = "com.leon.l8editor.canva";
 const ACCOUNT: &str = "connection";
@@ -8,8 +8,6 @@ const PART_CHARS: usize = if cfg!(target_os = "windows") {
 } else {
     usize::MAX
 };
-const KEYCHAIN_TIMEOUT: Duration = Duration::from_secs(30);
-const STORAGE_ERROR: &str = "Der System-Schlüsselbund ist nicht verfügbar.";
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Tokens {
@@ -63,18 +61,6 @@ fn remove_from(start: usize) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-async fn run_keychain<T: Send + 'static>(
-    operation: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    tokio::time::timeout(
-        KEYCHAIN_TIMEOUT,
-        tauri::async_runtime::spawn_blocking(operation),
-    )
-    .await
-    .map_err(|_| STORAGE_ERROR.to_owned())?
-    .map_err(|_| STORAGE_ERROR.to_owned())?
 }
 
 pub async fn load() -> Result<Option<Connection>, String> {

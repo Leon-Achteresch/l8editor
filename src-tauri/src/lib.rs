@@ -1,6 +1,8 @@
 pub mod agent_tools;
+mod ai;
 mod canva;
 mod desktop;
+mod keychain;
 pub mod l8engine;
 pub mod license;
 mod preview;
@@ -44,6 +46,10 @@ pub fn run() {
         .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
             greet,
+            ai::anthropic::ai_anthropic_message,
+            ai::keys::ai_key_status,
+            ai::keys::ai_key_set,
+            ai::keys::ai_key_delete,
             canva::export::canva_save_export,
             canva::canva_status,
             canva::canva_open_portal,

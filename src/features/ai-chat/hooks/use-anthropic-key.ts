@@ -1,21 +1,28 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { errorMessage } from "@/lib/error-message";
+import { deleteAnthropicKey, loadAnthropicKey, storeAnthropicKey } from "../lib/ai-keys";
+import type { AiKeyStatus } from "../types/ai-key-status";
 
-const STORAGE_KEY = "l8editor:anthropic-key";
-
-function readKey() {
-  try { return localStorage.getItem(STORAGE_KEY) ?? ""; }
-  catch { return ""; }
-}
+const KEYCHAIN_FAILURE = "Der System-Schlüsselbund ist nicht verfügbar.";
+const MISSING: AiKeyStatus = { set: false, last4: null };
 
 export function useAnthropicKey() {
-  const [apiKey, setApiKey] = useState(readKey);
-  const save = (key: string) => {
-    try { localStorage.setItem(STORAGE_KEY, key); } catch { return; }
-    setApiKey(key);
+  const [status, setStatus] = useState<AiKeyStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    loadAnthropicKey().then(
+      (loaded) => { if (active) setStatus(loaded); },
+      (cause: unknown) => { if (active) { setStatus(MISSING); setError(errorMessage(cause, KEYCHAIN_FAILURE)); } },
+    );
+    return () => { active = false; };
+  }, []);
+  const update = async (change: () => Promise<AiKeyStatus>) => {
+    setError(null);
+    try { setStatus(await change()); }
+    catch (cause) { setError(errorMessage(cause, KEYCHAIN_FAILURE)); }
   };
-  const clear = () => {
-    try { localStorage.removeItem(STORAGE_KEY); } catch { return; }
-    setApiKey("");
-  };
-  return { apiKey, save, clear };
+  const save = (key: string) => update(() => storeAnthropicKey(key));
+  const clear = () => update(deleteAnthropicKey);
+  return { status, error, save, clear };
 }

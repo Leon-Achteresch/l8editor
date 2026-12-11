@@ -3,43 +3,86 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AiChatPanel } from "./AiChatPanel";
 
-const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn() }));
+const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), keychain: { key: null as string | null, broken: false } }));
 vi.mock("./lib/issue-link", () => ({ openIssueDraft: mocks.openIssueDraft }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true }));
 
 const KEY = "sk-ant-test-key";
+const LEGACY = "l8editor:anthropic-key";
 const draft = { kind: "bug", title: "Timeline: Zoom springt zurück", body: "### Beschreibung\nZoom springt." };
+const anthropic = vi.fn();
 
-function reply(...content: unknown[]) {
-  return Response.json({ content, stop_reason: "end_turn" });
+function status() {
+  return { set: mocks.keychain.key !== null, last4: mocks.keychain.key?.slice(-4) ?? null };
 }
 
-beforeEach(() => localStorage.clear());
-afterEach(() => { vi.restoreAllMocks(); mocks.openIssueDraft.mockReset(); });
+function reply(...content: unknown[]) {
+  return content;
+}
 
-it("stores the BYOK key locally and validates its format", async () => {
+beforeEach(() => {
+  localStorage.clear();
+  mocks.keychain.key = null;
+  mocks.keychain.broken = false;
+  mocks.invoke.mockImplementation(async (command: string, args: { key?: string; request?: unknown }) => {
+    if (command === "ai_anthropic_message") return anthropic(args.request);
+    if (mocks.keychain.broken) throw "Der System-Schlüsselbund ist nicht verfügbar.";
+    if (command === "ai_key_set") mocks.keychain.key = args.key ?? null;
+    if (command === "ai_key_delete") mocks.keychain.key = null;
+    return status();
+  });
+});
+afterEach(() => { vi.restoreAllMocks(); anthropic.mockReset(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); });
+
+it("stores the key in the system keychain and validates its format", async () => {
   const user = userEvent.setup();
   render(<AiChatPanel open onClose={vi.fn()} />);
-  await user.type(screen.getByLabelText("Anthropic-API-Key"), "falsch");
+  await user.type(await screen.findByLabelText("Anthropic-API-Key"), "falsch");
   await user.click(screen.getByRole("button", { name: "Speichern" }));
   expect(screen.getByRole("alert").textContent).toContain("sk-ant-");
   await user.clear(screen.getByLabelText("Anthropic-API-Key"));
   await user.type(screen.getByLabelText("Anthropic-API-Key"), KEY);
   await user.click(screen.getByRole("button", { name: "Speichern" }));
-  expect(localStorage.getItem("l8editor:anthropic-key")).toBe(KEY);
-  expect(screen.getByLabelText("Nachricht")).toBeTruthy();
+  expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
+  expect(mocks.keychain.key).toBe(KEY);
+  expect(localStorage.getItem(LEGACY)).toBeNull();
+});
+
+it("moves a key from local storage into the keychain once and deletes it there", async () => {
+  localStorage.setItem(LEGACY, KEY);
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_key_set", { provider: "anthropic", key: KEY });
+  expect(localStorage.getItem(LEGACY)).toBeNull();
+});
+
+it("removes the key from the keychain", async () => {
+  mocks.keychain.key = KEY;
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await user.click(await screen.findByRole("button", { name: "API-Key entfernen" }));
+  expect(await screen.findByLabelText("Anthropic-API-Key")).toBeTruthy();
+  expect(mocks.keychain.key).toBeNull();
+});
+
+it("reports a missing keychain instead of offering the chat", async () => {
+  mocks.keychain.broken = true;
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect((await screen.findByRole("alert")).textContent).toContain("Schlüsselbund");
+  expect(screen.queryByLabelText("Nachricht")).toBeNull();
 });
 
 it("asks follow-ups, opens a confirmed draft on GitHub and continues with the result", async () => {
-  localStorage.setItem("l8editor:anthropic-key", KEY);
+  mocks.keychain.key = KEY;
   const user = userEvent.setup();
-  const anthropic = vi.spyOn(globalThis, "fetch")
+  anthropic
     .mockResolvedValueOnce(reply({ type: "text", text: "Wann passiert das?" }))
     .mockResolvedValueOnce(reply({ type: "tool_use", id: "tool-1", name: "draft_issue", input: draft }))
     .mockResolvedValueOnce(reply({ type: "text", text: "Entwurf ist geöffnet." }));
   mocks.openIssueDraft.mockResolvedValue("https://github.com/o/r/issues/new");
   render(<AiChatPanel open onClose={vi.fn()} />);
 
-  await user.type(screen.getByLabelText("Nachricht"), "Zoom spinnt{Enter}");
+  await user.type(await screen.findByLabelText("Nachricht"), "Zoom spinnt{Enter}");
   expect(await screen.findByText("Wann passiert das?")).toBeTruthy();
   await user.type(screen.getByLabelText("Nachricht"), "Immer beim Scrollen{Enter}");
   await user.click(await screen.findByRole("button", { name: "Auf GitHub öffnen" }));
@@ -47,29 +90,28 @@ it("asks follow-ups, opens a confirmed draft on GitHub and continues with the re
   expect(mocks.openIssueDraft).toHaveBeenCalledWith(draft);
   expect(await screen.findByText("Auf GitHub geöffnet")).toBeTruthy();
   expect(await screen.findByText("Entwurf ist geöffnet.")).toBeTruthy();
-  const [, init] = anthropic.mock.calls[2];
-  expect(new Headers(init?.headers).get("x-api-key")).toBe(KEY);
-  const sent = JSON.parse(String(init?.body));
+  const [sent] = anthropic.mock.calls[2];
+  expect(JSON.stringify(sent)).not.toContain(KEY);
   expect(sent.messages.at(-1).content[0]).toMatchObject({ type: "tool_result", tool_use_id: "tool-1" });
 });
 
 it("answers a pending draft when the user writes instead and keeps errors retryable", async () => {
-  localStorage.setItem("l8editor:anthropic-key", KEY);
+  mocks.keychain.key = KEY;
   const user = userEvent.setup();
-  const anthropic = vi.spyOn(globalThis, "fetch")
+  anthropic
     .mockResolvedValueOnce(reply({ type: "tool_use", id: "tool-1", name: "draft_issue", input: draft }))
-    .mockResolvedValueOnce(Response.json({ error: { message: "overloaded" } }, { status: 529 }))
+    .mockRejectedValueOnce("Anthropic ist gerade überlastet. Bitte erneut versuchen.")
     .mockResolvedValueOnce(reply({ type: "text", text: "Angepasst." }));
   render(<AiChatPanel open onClose={vi.fn()} />);
 
-  await user.type(screen.getByLabelText("Nachricht"), "Zoom spinnt{Enter}");
+  await user.type(await screen.findByLabelText("Nachricht"), "Zoom spinnt{Enter}");
   await screen.findByRole("button", { name: "Auf GitHub öffnen" });
   await user.type(screen.getByLabelText("Nachricht"), "Titel bitte kürzer{Enter}");
   expect((await screen.findByRole("alert")).textContent).toContain("überlastet");
   expect(screen.getByText("Verworfen")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
   expect(await screen.findByText("Angepasst.")).toBeTruthy();
-  const sent = JSON.parse(String(anthropic.mock.calls[2][1]?.body));
+  const [sent] = anthropic.mock.calls[2];
   expect(sent.messages.at(-1).content.map((block: { type: string }) => block.type)).toEqual(["tool_result", "text"]);
   await waitFor(() => expect(mocks.openIssueDraft).not.toHaveBeenCalled());
 });
