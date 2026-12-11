@@ -123,6 +123,10 @@ Verworfen: Wiederherstellen eines alten Projektstands über spätere Änderungen
 Grund: Ein Werkzeugpfad für Agent und MCP hält Stufen und Confinement gleich; der Stdio-Zugang aus A7 findet die Datei ohne Tauri. Unter Windows schützt der Benutzerordner `%APPDATA%` die Dateien bereits auf den aktuellen Nutzer.
 Verworfen: Ein eigenes MCP-Protokoll neben `McpServer`; neues Token bei jedem Moduswechsel; „Nur lesen" als Voreinstellung.
 
+**DA10 · 2026-12-11 · `l8editor --mcp` leitet Zeilen ohne Tokio und ohne Fenster an den Endpunkt aus A6 weiter; den Konfigurationsordner bestimmt die App-Kennung aus dem einmal erzeugten Tauri-Kontext. Ohne Endpunktdatei, bei abgelehnter Verbindung oder wenn die App die Verbindung schließt, bekommt jede offene und jede weitere Anfrage den MCP-Fehler −32002 „l8editor MCP ist deaktiviert. In l8editor unter Einstellungen aktivieren."; der Zugang bleibt bis zum Ende von stdin offen.**
+Grund: Clients sehen sofort einen verständlichen Fehler statt hängender Anfragen; Release und Development finden jeweils ihren eigenen Endpunkt.
+Verworfen: Automatischer Neuaufbau der Verbindung nach dem Einschalten; Starten der App aus dem Zugang heraus.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

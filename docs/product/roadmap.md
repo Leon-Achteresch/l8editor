@@ -66,6 +66,7 @@ der genannte Schritt fehlt.
 | --- | --- | --- |
 | Apple Developer ID | Vorhandene Identität aus l8db weiterverwenden (`~/Projekte/l8db/src-tauri/tauri.signing.conf.json`). Keine neuen Kosten. | Sechs `APPLE_*`-Secrets im Repo l8editor setzen. |
 | Windows-Signatur | Zertifikat aus l8db weiterverwenden, falls vorhanden (`WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`). Sonst Certum Open Source Code Signing; Preis vor Kauf prüfen. | Secrets setzen oder Zertifikat kaufen. |
+| MCP mit Claude Code prüfen (A7) | In l8editor MCP einschalten (bis A8: `mcp.json` mit `{"enabled": true}` im App-Konfigurationsordner), dann `claude mcp add l8editor -- <Pfad zur App-Binärdatei> --mcp`. Zugang ist automatisch geprüft (Relay-Tests und Binärdatei gegen laufende App). | Befehl ausführen und in Claude Code `get_project` aufrufen lassen. |
 | Zahlungsanbieter | Polar als Merchant of Record (übernimmt EU-Umsatzsteuer, liefert Lizenzschlüssel). Alternative: Lemon Squeezy. Gebühren vor Abschluss prüfen. | Konto anlegen, Produkt anlegen, API-Token als Secret der Website hinterlegen. |
 | Preis | 49 € einmalig zum Start, danach 79 €; 12 Monate Updates enthalten, Verlängerung 29 €. 14 Tage Testphase. | Bestätigen oder ändern. |
 | Domain | `l8editor.app`; Verfügbarkeit ungeprüft. | Kaufen und DNS setzen. |
@@ -188,6 +189,8 @@ Status: erledigt. Endpunkt `src-tauri/src/mcp/` mit `mcp_settings`/`mcp_set_sett
   abgelehnte Bestätigung und Protokolleintrag. Schalter ist nach Installation aus.
 
 ### A7 · Stdio-Zugang `l8editor --mcp`
+
+Status: erledigt. `src-tauri/src/mcp/relay.rs`, Prüfung von `--mcp` vor dem Tauri-Builder (DA10). Offen: manuelle Prüfung mit Claude Code (Tabelle oben) und ein Test der Release-Binärdatei unter Windows (GUI-Subsystem mit umgeleitetem stdio).
 
 - Pfade: `src-tauri/src/lib.rs`, `src-tauri/src/main.rs`, neu
   `src-tauri/src/mcp/relay.rs`.
