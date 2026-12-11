@@ -237,6 +237,11 @@ nie einen Schlüssel.
   älterem Build (bleibt gültig), abgelaufene Testphase und Eigenbau. Keine
   Netzwerkzugriffe in der Prüfung.
 
+**Status:** Implementiert auf `feat/b2-offline-license`; Rust-Prüfungen und
+Build sind grün. Die vier Frontend-Dateien, die im Gesamtlauf fehlschlugen,
+bestanden isoliert. Nutzeraktion: Lizenzschlüsselpaar erzeugen und Schlüssel
+sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
+
 ### B3 · Pro-Schranke und Lizenzoberfläche
 
 - Pfade: neu `src/features/license/`, `src/features/settings/`,

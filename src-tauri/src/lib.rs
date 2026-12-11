@@ -1,6 +1,7 @@
 mod canva;
 mod desktop;
 mod l8engine;
+pub mod license;
 mod preview;
 mod preview_activity;
 mod preview_batch;
