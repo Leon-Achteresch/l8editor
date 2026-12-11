@@ -35,3 +35,20 @@ describe("production CSP check", () => {
     ]);
   });
 });
+
+describe("production CSP check against bypasses", () => {
+  it("reads directives case-insensitively", () => {
+    expect(productionCspProblems(withCsp(strict.replace("script-src 'self'", "Script-Src 'UNSAFE-INLINE'")))).toEqual(["script-src erlaubt 'unsafe-inline'."]);
+  });
+
+  it("judges a repeated directive by its first occurrence, like the browser", () => {
+    expect(productionCspProblems(withCsp(`script-src 'unsafe-eval'; ${strict}`))).toEqual(["script-src erlaubt 'unsafe-eval'."]);
+  });
+
+  it("checks element, attribute and worker script directives", () => {
+    expect(productionCspProblems(withCsp(`${strict}; script-src-elem 'self' 'unsafe-inline'; worker-src blob:`))).toEqual([
+      "script-src-elem erlaubt 'unsafe-inline'.",
+      "worker-src erlaubt blob:.",
+    ]);
+  });
+});

@@ -362,7 +362,7 @@ zeigt (Nutzer-Schritt).
 
 ### B1 · Produktionshärtung
 
-Status: erledigt. CSP in `src-tauri/tauri.conf.json` (DA16), `scripts/production-check.mjs` bricht `bun run build` ohne strenge CSP ab und läuft damit in CI und vor jedem Tauri-Build. `greet` und `src/greeting/` entfernt. Debug-Build mit CSP gestartet (Startseite, neues Projekt), Browser mit gleicher CSP ohne Verstoß.
+Status: erledigt. CSP in `src-tauri/tauri.conf.json` (DA16), `scripts/production-check.mjs` bricht `bun run build` ohne strenge CSP ab und läuft damit in CI und vor jedem Tauri-Build. `greet` und `src/greeting/` entfernt. Canva-Exporte lädt jetzt Rust statt der WebView. Debug-Build mit CSP gestartet (Startseite, neues Projekt), Browser mit gleicher CSP ohne Verstoß.
 
 - Pfade: `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json`,
   `src-tauri/src/lib.rs`, neu `scripts/production-check.mjs`,

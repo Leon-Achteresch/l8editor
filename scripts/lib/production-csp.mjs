@@ -1,21 +1,29 @@
 export const ALLOWED_CONNECT_SOURCES = ["ipc:", "http://ipc.localhost"];
-const UNSAFE_SCRIPT_SOURCES = ["'unsafe-inline'", "'unsafe-eval'", "*", "http:", "https:", "data:", "blob:"];
+const UNSAFE_SCRIPT_SOURCES = ["'unsafe-inline'", "'unsafe-eval'", "'wasm-unsafe-eval'", "*", "http:", "https:", "data:", "blob:"];
+const SCRIPT_DIRECTIVES = ["script-src", "script-src-elem", "script-src-attr", "worker-src"];
+
+function sourceList(sources) {
+  const list = Array.isArray(sources) ? sources : String(sources).split(/\s+/);
+  return list.filter(Boolean).map((source) => source.toLowerCase());
+}
+
+function firstWins(entries) {
+  const directives = {};
+  for (const [name, sources] of entries) {
+    const key = name.toLowerCase();
+    if (key && !(key in directives)) directives[key] = sourceList(sources);
+  }
+  return directives;
+}
 
 export function cspDirectives(csp) {
   if (typeof csp === "string") {
-    return Object.fromEntries(
-      csp
-        .split(";")
-        .map((directive) => directive.trim().split(/\s+/))
-        .filter(([name]) => name)
-        .map(([name, ...sources]) => [name, sources]),
-    );
+    return firstWins(csp.split(";").map((directive) => {
+      const [name = "", ...sources] = directive.trim().split(/\s+/);
+      return [name, sources];
+    }));
   }
-  if (csp && typeof csp === "object") {
-    return Object.fromEntries(
-      Object.entries(csp).map(([name, sources]) => [name, Array.isArray(sources) ? sources : String(sources).split(/\s+/).filter(Boolean)]),
-    );
-  }
+  if (csp && typeof csp === "object") return firstWins(Object.entries(csp));
   return null;
 }
 
@@ -24,9 +32,12 @@ export function productionCspProblems(config) {
   if (!directives || Object.keys(directives).length === 0) return ["app.security.csp fehlt."];
   const problems = [];
   if (!directives["default-src"]) problems.push("default-src fehlt.");
-  const scripts = directives["script-src"] ?? directives["default-src"] ?? [];
-  for (const source of scripts.filter((source) => UNSAFE_SCRIPT_SOURCES.includes(source))) {
-    problems.push(`script-src erlaubt ${source}.`);
+  const fallback = directives["script-src"] ?? directives["default-src"] ?? [];
+  for (const directive of SCRIPT_DIRECTIVES) {
+    const sources = directives[directive] ?? (directive === "script-src" ? fallback : []);
+    for (const source of sources.filter((source) => UNSAFE_SCRIPT_SOURCES.includes(source))) {
+      problems.push(`${directive} erlaubt ${source}.`);
+    }
   }
   const connect = directives["connect-src"];
   if (!connect) problems.push("connect-src fehlt.");
