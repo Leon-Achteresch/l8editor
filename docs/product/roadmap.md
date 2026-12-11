@@ -232,6 +232,8 @@ Status: erledigt. Zehn Aufgaben in `tests/agent-evals/tasks/`, Lauf über `src-t
 
 ### A10 · Editor-Kontext für den Agenten
 
+Status: erledigt. `src-tauri/src/ai/context.rs` liest vor jedem Modellaufruf `get_state` und `get_comp` (Eigenschaftspfade über `layer.tree`) im Engine-Thread und hängt „Aktueller Stand" an den Systemprompt; ist der Stand nicht lesbar, steht dort der Fehler und die Antwort läuft weiter. Evals `color-selected-layer` und `keyframe-at-playhead` (DA15).
+
 - Pfade: `src-tauri/src/ai/agent.rs`, `src-tauri/src/ai/agent_prompt.rs`, neu
   `src-tauri/src/ai/context.rs`, `tests/agent-evals/tasks/`.
 - Vor jedem Modellaufruf einer Antwort liest die Schleife den Editor-Stand über

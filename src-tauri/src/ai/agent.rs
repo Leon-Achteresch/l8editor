@@ -1,6 +1,7 @@
 use super::agent_prompt::{AGENT_TOOLS, DRAFT_ISSUE_TOOL, SYSTEM_PROMPT, agent_tools};
 use super::answer_undo::{AnswerSteps, AnswerUndo};
 use super::chat::{chat, endpoint};
+use super::context;
 use super::profiles::{Endpoint, ProfileId};
 use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StreamEvent, Tool};
 use super::requests::AiRequests;
@@ -23,6 +24,10 @@ pub trait Model {
 
 pub trait ToolHost {
     fn run(&self, name: &str, input: &Value) -> impl Future<Output = Result<String, String>> + Send;
+
+    fn context(&self) -> impl Future<Output = Option<String>> + Send {
+        async { None }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -43,7 +48,8 @@ pub async fn run_turn(
     let mut messages = history;
     let start = messages.len();
     for step in 1..=MAX_STEPS {
-        let response = model.respond(&request(model_name, &messages, &tools)).await?;
+        let system = system_prompt(host.context().await);
+        let response = model.respond(&request(model_name, &system, &messages, &tools)).await?;
         let calls: Vec<(String, String, Value)> = response.content.iter().filter_map(tool_use).collect();
         if !response.content.is_empty() {
             messages.push(Message { role: Role::Assistant, content: response.content });
@@ -66,10 +72,17 @@ pub async fn run_turn(
     unreachable!("the last step always returns")
 }
 
-fn request(model: &str, messages: &[Message], tools: &[Tool]) -> ChatRequest {
+fn system_prompt(context: Option<String>) -> String {
+    match context {
+        Some(context) => format!("{SYSTEM_PROMPT}\n\n{context}"),
+        None => SYSTEM_PROMPT.to_string(),
+    }
+}
+
+fn request(model: &str, system: &str, messages: &[Message], tools: &[Tool]) -> ChatRequest {
     ChatRequest {
         model: model.to_string(),
-        system: Some(SYSTEM_PROMPT.to_string()),
+        system: Some(system.to_string()),
         messages: messages.to_vec(),
         tools: tools.to_vec(),
         max_tokens: MAX_ANSWER_TOKENS,
@@ -127,16 +140,30 @@ impl ToolHost for EngineTools<'_> {
             return Err(DECLINED.into());
         }
         let (tool, args) = (name.to_string(), input.clone());
-        let receiver = self.engine.with(move |backend| agent_tools::run_confined(backend, &tool, &args))?;
-        let reply = tokio::task::spawn_blocking(move || receiver.recv())
-            .await
-            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
-            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?;
+        let reply = receive(self.engine.with(move |backend| agent_tools::run_confined(backend, &tool, &args))?).await?;
         if tier != Tier::Read {
             (self.changed)();
         }
         reply.map(reply_text)
     }
+
+    async fn context(&self) -> Option<String> {
+        Some(match read_context(self.engine).await {
+            Ok(snapshot) => context::section(&snapshot),
+            Err(error) => format!("{}:\n- Nicht lesbar: {error}", context::HEADING),
+        })
+    }
+}
+
+async fn read_context(engine: &Engine) -> Result<context::Snapshot, String> {
+    receive(engine.with(context::read)?).await?
+}
+
+async fn receive<T: Send + 'static>(receiver: std::sync::mpsc::Receiver<T>) -> Result<T, String> {
+    tokio::task::spawn_blocking(move || receiver.recv())
+        .await
+        .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+        .map_err(|_| "Engine-Verbindung unterbrochen".to_string())
 }
 
 fn reply_text(reply: Reply) -> String {
