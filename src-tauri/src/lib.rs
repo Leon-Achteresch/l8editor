@@ -6,6 +6,7 @@ mod desktop;
 mod keychain;
 pub mod l8engine;
 pub mod license;
+mod mcp;
 mod preview;
 mod preview_activity;
 mod preview_batch;
@@ -38,6 +39,8 @@ pub fn run() {
             app.manage(confirm::Confirmations::default());
             app.manage(ai::answer_undo::AnswerSteps::default());
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
+            app.manage(mcp::endpoint::McpEndpoint::default());
+            mcp::endpoint::restore(app.handle());
             app.manage(preview::PreviewJobs::default());
             app.manage(preview_store::PreviewStores::default());
             if app.config().plugins.0.contains_key("updater") {
@@ -76,6 +79,8 @@ pub fn run() {
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,
             l8engine::l8engine_live_preview,
+            mcp::endpoint::mcp_settings,
+            mcp::endpoint::mcp_set_settings,
             preview::l8engine_preview,
             preview::l8engine_preview_cancel,
             preview_store::l8engine_preview_read_block,
@@ -86,6 +91,10 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             preview_store::cleanup_on_exit(app, &event);
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                app.state::<mcp::endpoint::McpEndpoint>().stop();
+            }
             if let tauri::RunEvent::ExitRequested {
                 api, code: None, ..
             } = event

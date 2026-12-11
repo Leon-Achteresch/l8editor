@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 pub const ENGINE_CHANGED: &str = "engine:changed";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Tier {
     Read,

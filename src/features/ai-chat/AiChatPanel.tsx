@@ -4,19 +4,16 @@ import { IconButton } from "@/components/interaction/IconButton";
 import { Spinner } from "@/components/ui/spinner";
 import { AiChatConversation } from "./AiChatConversation";
 import { AiChatKeyForm } from "./AiChatKeyForm";
-import { AiConfirmDialog } from "./AiConfirmDialog";
 import { AiProfileSelect } from "./AiProfileSelect";
 import { useAiChat } from "./hooks/use-ai-chat";
 import { useAiProfile } from "./hooks/use-ai-profile";
 import { useAnthropicKey } from "./hooks/use-anthropic-key";
-import { useConfirmRequests } from "./hooks/use-confirm-requests";
 import type { AiChatPanelProps } from "./types/ai-chat-panel";
 import "./ai-chat.css";
 
 export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const key = useAnthropicKey();
   const ai = useAiProfile();
-  const confirmations = useConfirmRequests();
   const anthropic = ai.profile === "anthropic";
   const keyReady = key.status?.set === true;
   const ready = anthropic ? keyReady : true;
@@ -42,6 +39,5 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     {anthropic && key.status && !keyReady && <AiChatKeyForm error={key.error} onSave={key.save} />}
     {ai.modelError && <p className="ai-chat-notice" role="alert">{ai.modelError}</p>}
     {ready && <AiChatConversation chat={chat} />}
-    <AiConfirmDialog request={confirmations.request} onAnswer={confirmations.answer} />
   </aside>;
 }
