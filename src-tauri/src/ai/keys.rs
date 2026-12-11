@@ -57,7 +57,7 @@ fn account(provider: &str) -> Result<&str, String> {
         .ok_or_else(|| format!("Unbekannter Anbieter `{provider}`"))
 }
 
-fn valid_key(key: &str) -> Result<&str, String> {
+pub fn valid_key(key: &str) -> Result<&str, String> {
     let key = key.trim();
     let printable = key.chars().all(|c| c.is_ascii_graphic());
     let length = key.chars().count();
@@ -67,7 +67,7 @@ fn valid_key(key: &str) -> Result<&str, String> {
     Ok(key)
 }
 
-fn status_of(secret: Option<&str>) -> KeyStatus {
+pub fn status_of(secret: Option<&str>) -> KeyStatus {
     let last4 = secret.map(|secret| {
         let chars: Vec<char> = secret.chars().collect();
         chars[chars.len().saturating_sub(VISIBLE_CHARS)..].iter().collect()

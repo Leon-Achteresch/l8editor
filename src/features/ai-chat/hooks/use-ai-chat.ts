@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { sendChat } from "../lib/anthropic";
+import { sendChat } from "../lib/ai-chat-client";
 import { openIssueDraft } from "../lib/issue-link";
 import type { ChatMessage, IssueDraft, ToolUseBlock } from "../types/ai-chat";
 

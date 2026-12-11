@@ -1,57 +1,12 @@
-use super::keys::{self, Keychain};
-use crate::keychain::run_keychain;
-use serde_json::Value;
-use std::collections::HashMap;
-use std::sync::Mutex;
-use std::time::Duration;
-use tokio::sync::oneshot;
+use super::http::{client, is_success, read_json, read_sse};
+use super::profiles::Endpoint;
+use super::provider::{Block, ChatRequest, ChatResponse, StopReason, StreamEvent, ToolCallDraft};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
-const MESSAGES_URL: &str = "https://api.anthropic.com/v1/messages";
+pub const BASE_URL: &str = "https://api.anthropic.com/v1";
 const API_VERSION: &str = "2023-06-01";
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 const UNREACHABLE: &str = "Anthropic ist nicht erreichbar. Internetverbindung prüfen.";
-const CANCELLED: &str = "Anfrage abgebrochen.";
-const MAX_REQUEST_ID_CHARS: usize = 64;
-
-#[derive(Default)]
-pub struct AiRequests(Mutex<HashMap<String, oneshot::Sender<()>>>);
-
-impl AiRequests {
-    fn register(&self, id: &str) -> Result<oneshot::Receiver<()>, String> {
-        if id.is_empty() || id.len() > MAX_REQUEST_ID_CHARS {
-            return Err("Ungültige Anfrage".into());
-        }
-        let (cancel, cancelled) = oneshot::channel();
-        let mut requests = self.0.lock().map_err(|_| CANCELLED.to_string())?;
-        if requests.contains_key(id) {
-            return Err("Ungültige Anfrage".into());
-        }
-        requests.insert(id.to_string(), cancel);
-        Ok(cancelled)
-    }
-
-    fn finish(&self, id: &str) -> Option<oneshot::Sender<()>> {
-        self.0.lock().ok()?.remove(id)
-    }
-
-    pub fn cancel(&self, id: &str) -> bool {
-        self.finish(id).is_some_and(|cancel| cancel.send(()).is_ok())
-    }
-
-    pub async fn run<T>(
-        &self,
-        id: &str,
-        work: impl std::future::Future<Output = Result<T, String>>,
-    ) -> Result<T, String> {
-        let cancelled = self.register(id)?;
-        let result = tokio::select! {
-            result = work => result,
-            _ = cancelled => Err(CANCELLED.to_string()),
-        };
-        self.finish(id);
-        result
-    }
-}
 
 fn error_message(status: u16, data: &Value) -> String {
     match status {
@@ -65,56 +20,138 @@ fn error_message(status: u16, data: &Value) -> String {
     }
 }
 
-pub async fn send(url: &str, key: &str, request: &Value) -> Result<Value, String> {
-    let client = reqwest::Client::builder()
-        .timeout(REQUEST_TIMEOUT)
-        .build()
-        .map_err(|_| UNREACHABLE.to_string())?;
-    let response = client
-        .post(url)
-        .header("x-api-key", key)
-        .header("anthropic-version", API_VERSION)
-        .json(request)
+fn body(request: &ChatRequest) -> Value {
+    let mut body = json!({
+        "model": request.model,
+        "max_tokens": request.max_tokens,
+        "messages": request.messages,
+        "stream": true,
+    });
+    if let Some(system) = request.system.as_deref().filter(|system| !system.is_empty()) {
+        body["system"] = json!(system);
+    }
+    if !request.tools.is_empty() {
+        body["tools"] = json!(request.tools);
+        body["tool_choice"] = json!({"type": "auto", "disable_parallel_tool_use": request.single_tool_call});
+    }
+    body
+}
+
+fn request(endpoint: &Endpoint, builder: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    let builder = builder.header("anthropic-version", API_VERSION);
+    match endpoint.key.as_deref() {
+        Some(key) => builder.header("x-api-key", key),
+        None => builder,
+    }
+}
+
+enum Part {
+    Text(String),
+    Tool(ToolCallDraft),
+}
+
+#[derive(Default)]
+struct Stream {
+    parts: BTreeMap<u64, Part>,
+    stop_reason: Option<StopReason>,
+}
+
+impl Stream {
+    fn feed(&mut self, event: &str, data: &str, on_event: &mut impl FnMut(StreamEvent)) -> Result<(), String> {
+        let value: Value = serde_json::from_str(data).map_err(|_| "Anthropic hat eine ungültige Antwort geliefert.".to_string())?;
+        let index = value.get("index").and_then(Value::as_u64).unwrap_or_default();
+        match event {
+            "content_block_start" => self.start(index, &value["content_block"], on_event),
+            "content_block_delta" => self.delta(index, &value["delta"], on_event),
+            "message_delta" => {
+                self.stop_reason = value.pointer("/delta/stop_reason").and_then(Value::as_str).map(stop_reason);
+            }
+            "error" => return Err(error_message(0, &value)),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn start(&mut self, index: u64, block: &Value, on_event: &mut impl FnMut(StreamEvent)) {
+        let text = |key: &str| block.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
+        let part = match block.get("type").and_then(Value::as_str) {
+            Some("tool_use") => {
+                on_event(StreamEvent::ToolUse { name: text("name") });
+                Part::Tool(ToolCallDraft { id: text("id"), name: text("name"), arguments: String::new() })
+            }
+            _ => Part::Text(text("text")),
+        };
+        self.parts.insert(index, part);
+    }
+
+    fn delta(&mut self, index: u64, delta: &Value, on_event: &mut impl FnMut(StreamEvent)) {
+        let piece = |key: &str| delta.get(key).and_then(Value::as_str).unwrap_or_default();
+        match self.parts.get_mut(&index) {
+            Some(Part::Text(text)) => {
+                let added = piece("text");
+                if !added.is_empty() {
+                    text.push_str(added);
+                    on_event(StreamEvent::Text { text: added.to_string() });
+                }
+            }
+            Some(Part::Tool(tool)) => tool.arguments.push_str(piece("partial_json")),
+            None => {}
+        }
+    }
+
+    fn finish(self) -> Result<ChatResponse, String> {
+        let mut content = Vec::new();
+        for part in self.parts.into_values() {
+            match part {
+                Part::Text(text) if text.is_empty() => {}
+                Part::Text(text) => content.push(Block::Text { text }),
+                Part::Tool(tool) => content.push(tool.finish()?),
+            }
+        }
+        Ok(ChatResponse { content, stop_reason: self.stop_reason.unwrap_or(StopReason::Other) })
+    }
+}
+
+fn stop_reason(reason: &str) -> StopReason {
+    match reason {
+        "end_turn" | "stop_sequence" => StopReason::EndTurn,
+        "tool_use" => StopReason::ToolUse,
+        "max_tokens" => StopReason::MaxTokens,
+        _ => StopReason::Other,
+    }
+}
+
+pub async fn chat(
+    endpoint: &Endpoint,
+    chat: &ChatRequest,
+    mut on_event: impl FnMut(StreamEvent),
+) -> Result<ChatResponse, String> {
+    let url = format!("{}/messages", endpoint.base_url);
+    let response = request(endpoint, client()?.post(url).json(&body(chat)))
         .send()
         .await
         .map_err(|_| UNREACHABLE.to_string())?;
     let status = response.status().as_u16();
-    let data: Value = response.json().await.unwrap_or(Value::Null);
-    if !response_ok(status) {
+    if !is_success(status) {
+        return Err(error_message(status, &read_json(response).await));
+    }
+    let mut stream = Stream::default();
+    read_sse(response, |event, data| stream.feed(event, data, &mut on_event)).await?;
+    stream.finish()
+}
+
+pub async fn models(endpoint: &Endpoint) -> Result<Vec<String>, String> {
+    let url = format!("{}/models?limit=100", endpoint.base_url);
+    let response = request(endpoint, client()?.get(url))
+        .send()
+        .await
+        .map_err(|_| UNREACHABLE.to_string())?;
+    let status = response.status().as_u16();
+    let data = read_json(response).await;
+    if !is_success(status) {
         return Err(error_message(status, &data));
     }
-    data.get("content")
-        .filter(|content| content.is_array())
-        .cloned()
-        .ok_or_else(|| "Anthropic hat keine gültige Antwort geliefert.".into())
-}
-
-fn response_ok(status: u16) -> bool {
-    (200..300).contains(&status)
-}
-
-#[tauri::command]
-pub async fn ai_anthropic_message(
-    requests: tauri::State<'_, AiRequests>,
-    id: String,
-    request: Value,
-) -> Result<Value, String> {
-    if !request.is_object() {
-        return Err("Ungültige Anfrage".into());
-    }
-    requests
-        .run(&id, async {
-            let key = run_keychain(|| keys::read(&Keychain, "anthropic"))
-                .await?
-                .ok_or("Kein Anthropic-API-Key gespeichert.")?;
-            send(MESSAGES_URL, &key, &request).await
-        })
-        .await
-}
-
-#[tauri::command]
-pub fn ai_cancel(requests: tauri::State<'_, AiRequests>, id: String) -> bool {
-    requests.cancel(&id)
+    Ok(super::profiles::model_ids(&data))
 }
 
 #[cfg(test)]
