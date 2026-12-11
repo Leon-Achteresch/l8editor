@@ -2,34 +2,12 @@ use super::*;
 use crate::agent_tools::Tier;
 use crate::mcp::audit::{AuditEntry, Outcome, audit_path};
 use crate::mcp::session::{DECLINED, READ_ONLY};
+use crate::mcp::test_ui::TestUi;
 use serde_json::json;
 use std::io::{BufRead, BufReader as StdReader, Write};
 use std::net::TcpStream as StdStream;
-use std::sync::atomic::AtomicUsize;
 
 const READ_WAIT: Duration = Duration::from_secs(20);
-
-#[derive(Default)]
-struct TestUi {
-    approve: bool,
-    asked: Arc<AtomicUsize>,
-    changes: Arc<AtomicUsize>,
-    while_asking: Arc<Mutex<Option<Arc<AtomicBool>>>>,
-}
-
-impl Ui for TestUi {
-    async fn confirm(&self, _tool: &str, _args: &Value) -> bool {
-        self.asked.fetch_add(1, Ordering::Relaxed);
-        if let Some(flag) = self.while_asking.lock().unwrap().as_ref() {
-            flag.store(true, Ordering::Relaxed);
-        }
-        self.approve
-    }
-
-    fn changed(&self) {
-        self.changes.fetch_add(1, Ordering::Relaxed);
-    }
-}
 
 struct Client {
     reader: StdReader<StdStream>,

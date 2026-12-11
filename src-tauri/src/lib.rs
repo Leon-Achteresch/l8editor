@@ -25,6 +25,10 @@ fn greet(name: &str) -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    if std::env::args().any(|arg| arg == "--mcp") {
+        std::process::exit(mcp::relay::run(&mcp::config::config_dir(&context.config().identifier)));
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             desktop::show_main_window(app)
@@ -87,7 +91,7 @@ pub fn run() {
             preview_store::l8engine_preview_release,
             desktop::desktop_info
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             preview_store::cleanup_on_exit(app, &event);
