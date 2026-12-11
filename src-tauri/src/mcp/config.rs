@@ -73,9 +73,12 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let _ = std::fs::remove_file(path);
-    let mut file = private_options().write(true).create_new(true).open(path)?;
-    file.write_all(bytes)
+    let staged = path.with_extension("tmp");
+    let _ = std::fs::remove_file(&staged);
+    let mut file = private_options().write(true).create_new(true).open(&staged)?;
+    file.write_all(bytes)?;
+    drop(file);
+    std::fs::rename(&staged, path)
 }
 
 pub fn private_options() -> std::fs::OpenOptions {

@@ -26,7 +26,7 @@ fn greet(name: &str) -> String {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
-    if std::env::args().any(|arg| arg == "--mcp") {
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == "--mcp") {
         std::process::exit(mcp::relay::run(&mcp::config::config_dir(&context.config().identifier)));
     }
     tauri::Builder::default()

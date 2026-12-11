@@ -27,7 +27,7 @@ pub fn run(dir: &Path) -> i32 {
     }
 }
 
-pub fn relay<W: Write + Send + 'static>(dir: &Path, mut input: impl BufRead, output: W) -> std::io::Result<()> {
+pub fn relay<W: Write + Send + 'static>(dir: &Path, input: impl BufRead, output: W) -> std::io::Result<()> {
     let output = Arc::new(Mutex::new(output));
     let Some(stream) = connect(dir) else {
         return answer_disabled(input, &output);
@@ -37,18 +37,24 @@ pub fn relay<W: Write + Send + 'static>(dir: &Path, mut input: impl BufRead, out
         let (stream, output, upstream) = (stream.try_clone()?, output.clone(), upstream.clone());
         move || forward_replies(stream, &output, &upstream)
     });
-    let mut writer = &stream;
+    let forwarded = forward_requests(&stream, input, &upstream, &output);
+    let _ = stream.shutdown(Shutdown::Write);
+    let replied = replies.join().map_err(|_| std::io::Error::other("Antwort-Thread abgebrochen"))?;
+    forwarded.and(replied)
+}
+
+fn forward_requests<W: Write>(stream: &TcpStream, mut input: impl BufRead, upstream: &Mutex<Upstream>, output: &Output<W>) -> std::io::Result<()> {
+    let mut writer = stream;
     let mut line = String::new();
     while input.read_line(&mut line)? > 0 {
-        if track(&upstream, &line)? {
+        if track(upstream, &line)? {
             let _ = writer.write_all(line.as_bytes());
         } else {
-            reply_disabled(&request_ids(&line), &output)?;
+            reply_disabled(&request_ids(&line), output)?;
         }
         line.clear();
     }
-    let _ = stream.shutdown(Shutdown::Write);
-    replies.join().map_err(|_| std::io::Error::other("Antwort-Thread abgebrochen"))?
+    Ok(())
 }
 
 fn connect(dir: &Path) -> Option<TcpStream> {
@@ -67,6 +73,14 @@ fn track(upstream: &Mutex<Upstream>, line: &str) -> std::io::Result<bool> {
 }
 
 fn forward_replies<W: Write>(stream: TcpStream, output: &Output<W>, upstream: &Mutex<Upstream>) -> std::io::Result<()> {
+    let result = relay_replies(&stream, output, upstream);
+    if result.is_err() {
+        let _ = stream.shutdown(Shutdown::Both);
+    }
+    result
+}
+
+fn relay_replies<W: Write>(stream: &TcpStream, output: &Output<W>, upstream: &Mutex<Upstream>) -> std::io::Result<()> {
     for line in BufReader::new(stream).lines() {
         let Ok(line) = line else { break };
         if let Ok(mut upstream) = upstream.lock() {

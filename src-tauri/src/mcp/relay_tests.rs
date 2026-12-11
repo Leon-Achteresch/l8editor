@@ -91,3 +91,14 @@ fn a_stale_endpoint_file_with_a_wrong_token_answers_with_the_disabled_error() {
     assert_eq!(replies.len(), 2);
     assert!(replies.iter().all(|reply| reply["error"]["message"] == DISABLED), "{replies:?}");
 }
+
+#[test]
+fn a_broken_input_still_delivers_replies_already_requested() {
+    let dir = tempfile::tempdir().unwrap();
+    let _running = start(dir.path(), Engine::start().unwrap(), TestUi::default(), McpMode::Edit).unwrap();
+    let mut bytes = format!("{}\n", json!({"jsonrpc": "2.0", "id": 1, "method": "ping"})).into_bytes();
+    bytes.extend_from_slice(b"\xff\xfe\n");
+    let output = Captured::default();
+    assert!(relay(dir.path(), Cursor::new(bytes), output.clone()).is_err());
+    assert_eq!(output.replies()[0]["id"], 1);
+}

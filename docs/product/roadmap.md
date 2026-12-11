@@ -190,7 +190,7 @@ Status: erledigt. Endpunkt `src-tauri/src/mcp/` mit `mcp_settings`/`mcp_set_sett
 
 ### A7 · Stdio-Zugang `l8editor --mcp`
 
-Status: erledigt. `src-tauri/src/mcp/relay.rs`, Prüfung von `--mcp` vor dem Tauri-Builder (DA10). Offen: manuelle Prüfung mit Claude Code (Tabelle oben).
+Status: erledigt. `src-tauri/src/mcp/relay.rs`, Prüfung von `--mcp` vor dem Tauri-Builder (DA10). Offen: manuelle Prüfung mit Claude Code (Tabelle oben) und ein Test der Release-Binärdatei unter Windows (GUI-Subsystem mit umgeleitetem stdio).
 
 - Pfade: `src-tauri/src/lib.rs`, `src-tauri/src/main.rs`, neu
   `src-tauri/src/mcp/relay.rs`.
