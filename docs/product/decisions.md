@@ -127,6 +127,10 @@ Verworfen: Ein eigenes MCP-Protokoll neben `McpServer`; neues Token bei jedem Mo
 Grund: Clients sehen sofort einen verständlichen Fehler statt hängender Anfragen; Release und Development finden jeweils ihren eigenen Endpunkt.
 Verworfen: Automatischer Neuaufbau der Verbindung nach dem Einschalten; Starten der App aus dem Zugang heraus.
 
+**DA11 · 2026-12-11 · Der Ein-Klick-Eintrag schreibt in Claude Desktop, Claude Code (`~/.claude.json`) und Cursor nur den Schlüssel `mcpServers.l8editor` (`command` = App-Binärdatei, unter Linux die AppImage-Datei, `args` = `["--mcp"]`). Die Datei wird mit Reihenfolge der Schlüssel gelesen und geschrieben (`serde_json` mit `preserve_order`), vorher als `.bak` gesichert, atomar ersetzt, mit unveränderten Dateirechten und über Symlinks hinweg. Ist die Datei kein gültiges JSON-Objekt oder `mcpServers` kein Objekt, bricht der Eintrag mit Fehler ab und ändert nichts. Das Protokoll zeigt die letzten 200 Aufrufe und lädt alle vier Sekunden nach.**
+Grund: Fremde Einträge und Einstellungen der Clients bleiben Byte für Byte erhalten; ein Fehler im Client-Format darf nie Nutzerdaten überschreiben.
+Verworfen: `claude mcp add` aufrufen (setzt installierte CLI voraus, deckt Claude Desktop und Cursor nicht ab); weitere Clients wie in l8db (nicht in A8 gefordert).
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**
