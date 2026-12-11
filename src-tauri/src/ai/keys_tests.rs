@@ -48,7 +48,7 @@ fn status_reveals_only_whether_a_key_is_set_and_its_last_four_characters() {
 #[test]
 fn deleting_removes_the_key() {
     let store = MemoryStore::default();
-    set(&store, "anthropic", "sk-ant-1234").unwrap();
+    set(&store, "anthropic", "sk-ant-123456789").unwrap();
     assert_eq!(delete(&store, "anthropic"), Ok(KeyStatus { set: false, last4: None }));
     assert_eq!(read(&store, "anthropic"), Ok(None));
 }
@@ -56,14 +56,15 @@ fn deleting_removes_the_key() {
 #[test]
 fn a_missing_keychain_reports_an_error_instead_of_a_missing_key() {
     assert_eq!(status(&MissingStore, "anthropic"), Err(STORAGE_ERROR.into()));
-    assert_eq!(set(&MissingStore, "anthropic", "sk-ant-1234"), Err(STORAGE_ERROR.into()));
+    assert_eq!(set(&MissingStore, "anthropic", "sk-ant-123456789"), Err(STORAGE_ERROR.into()));
     assert_eq!(delete(&MissingStore, "anthropic"), Err(STORAGE_ERROR.into()));
 }
 
 #[test]
 fn unknown_providers_and_malformed_keys_are_refused() {
     let store = MemoryStore::default();
-    assert!(set(&store, "other", "sk-ant-1234").is_err());
+    assert!(set(&store, "custom", "sk-ant-123456789").is_err());
+    assert!(set(&store, "anthropic", "sk-ant-1").is_err());
     assert!(set(&store, "anthropic", "").is_err());
     assert!(set(&store, "anthropic", "sk ant").is_err());
     assert!(set(&store, "anthropic", &"x".repeat(MAX_KEY_CHARS + 1)).is_err());

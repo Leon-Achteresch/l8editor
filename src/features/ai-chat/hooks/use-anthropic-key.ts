@@ -19,8 +19,12 @@ export function useAnthropicKey() {
   }, []);
   const update = async (change: () => Promise<AiKeyStatus>) => {
     setError(null);
-    try { setStatus(await change()); }
-    catch (cause) { setError(errorMessage(cause, KEYCHAIN_FAILURE)); }
+    try { setStatus(await change()); return null; }
+    catch (cause) {
+      const message = errorMessage(cause, KEYCHAIN_FAILURE);
+      setError(message);
+      return message;
+    }
   };
   const save = (key: string) => update(() => storeAnthropicKey(key));
   const clear = () => update(deleteAnthropicKey);

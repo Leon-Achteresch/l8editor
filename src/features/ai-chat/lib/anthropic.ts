@@ -13,14 +13,17 @@ const blockSchema = z.discriminatedUnion("type", [
 const contentSchema = z.array(z.unknown());
 
 export async function sendChat(messages: ChatMessage[], signal?: AbortSignal): Promise<ContentBlock[]> {
-  const content = await invoke<unknown>("ai_anthropic_message", { request: {
+  const id = crypto.randomUUID();
+  const cancel = () => { void invoke("ai_cancel", { id }); };
+  signal?.addEventListener("abort", cancel, { once: true });
+  const content = await invoke<unknown>("ai_anthropic_message", { id, request: {
     model: CHAT_MODEL,
     max_tokens: MAX_TOKENS,
     system: ISSUE_SYSTEM_PROMPT,
     tools: ISSUE_TOOLS,
     tool_choice: { type: "auto", disable_parallel_tool_use: true },
     messages,
-  } });
+  } }).finally(() => signal?.removeEventListener("abort", cancel));
   signal?.throwIfAborted();
   return contentSchema.parse(content).flatMap((block) => {
     const parsed = blockSchema.safeParse(block);

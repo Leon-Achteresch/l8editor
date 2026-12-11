@@ -52,3 +52,20 @@ fn maps_error_responses_to_messages() {
     let error = tauri::async_runtime::block_on(send(&url, "sk-ant-bad", &json!({}))).unwrap_err();
     assert_eq!(error, "Anthropic: bad model");
 }
+
+#[test]
+fn cancelling_ends_a_running_request_and_frees_its_id() {
+    let requests = AiRequests::default();
+    let result = tauri::async_runtime::block_on(async {
+        let work = requests.run("chat-1", std::future::pending::<Result<(), String>>());
+        let cancel = async {
+            tokio::task::yield_now().await;
+            assert!(requests.cancel("chat-1"));
+        };
+        tokio::join!(work, cancel).0
+    });
+    assert_eq!(result, Err(CANCELLED.to_string()));
+    assert!(!requests.cancel("chat-1"));
+    let again = tauri::async_runtime::block_on(requests.run("chat-1", async { Ok(1) }));
+    assert_eq!(again, Ok(1));
+}

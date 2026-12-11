@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AiChatPanel } from "./AiChatPanel";
 
-const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), keychain: { key: null as string | null, broken: false } }));
+const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), toastError: vi.fn(), keychain: { key: null as string | null, broken: false } }));
 vi.mock("./lib/issue-link", () => ({ openIssueDraft: mocks.openIssueDraft }));
+vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true }));
 
 const KEY = "sk-ant-test-key";
@@ -32,7 +33,7 @@ beforeEach(() => {
     return status();
   });
 });
-afterEach(() => { vi.restoreAllMocks(); anthropic.mockReset(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); });
+afterEach(() => { vi.restoreAllMocks(); anthropic.mockReset(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); mocks.toastError.mockReset(); });
 
 it("stores the key in the system keychain and validates its format", async () => {
   const user = userEvent.setup();
@@ -63,6 +64,40 @@ it("removes the key from the keychain", async () => {
   await user.click(await screen.findByRole("button", { name: "API-Key entfernen" }));
   expect(await screen.findByLabelText("Anthropic-API-Key")).toBeTruthy();
   expect(mocks.keychain.key).toBeNull();
+});
+
+it("drops a legacy key the keychain refuses and says why", async () => {
+  localStorage.setItem(LEGACY, "sk-ant-abc def");
+  mocks.invoke.mockImplementation(async (command: string) => {
+    if (command === "ai_key_set") throw "Der API-Key ist ungültig.";
+    return status();
+  });
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect((await screen.findByRole("alert")).textContent).toContain("ungültig");
+  expect(localStorage.getItem(LEGACY)).toBeNull();
+});
+
+it("keeps the conversation and reports it when removing the key fails", async () => {
+  mocks.keychain.key = KEY;
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  const remove = await screen.findByRole("button", { name: "API-Key entfernen" });
+  mocks.keychain.broken = true;
+  await user.click(remove);
+  await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+  expect(screen.queryByLabelText("Anthropic-API-Key")).toBeNull();
+  expect(mocks.toastError).toHaveBeenCalledWith("Der System-Schlüsselbund ist nicht verfügbar.");
+});
+
+it("cancels the running request in Rust when the conversation is reset", async () => {
+  mocks.keychain.key = KEY;
+  const user = userEvent.setup();
+  anthropic.mockReturnValueOnce(new Promise(() => {}));
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await user.type(await screen.findByLabelText("Nachricht"), "Zoom spinnt{Enter}");
+  await user.click(screen.getByRole("button", { name: "Neues Gespräch" }));
+  const sent = mocks.invoke.mock.calls.find(([command]) => command === "ai_anthropic_message");
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_cancel", { id: sent?.[1].id });
 });
 
 it("reports a missing keychain instead of offering the chat", async () => {

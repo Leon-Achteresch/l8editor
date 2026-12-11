@@ -27,13 +27,15 @@ export async function deleteAnthropicKey(): Promise<AiKeyStatus> {
   return statusSchema.parse(await invoke<unknown>("ai_key_delete", { provider: PROVIDER }));
 }
 
+export async function migrateLegacyAnthropicKey(): Promise<void> {
+  const legacy = readLegacyKey();
+  if (!legacy) return;
+  try { await storeAnthropicKey(legacy); }
+  finally { localStorage.removeItem(LEGACY_STORAGE_KEY); }
+}
+
 export async function loadAnthropicKey(): Promise<AiKeyStatus> {
   requireDesktop();
-  const legacy = readLegacyKey();
-  if (legacy) {
-    const status = await storeAnthropicKey(legacy);
-    localStorage.removeItem(LEGACY_STORAGE_KEY);
-    return status;
-  }
+  await migrateLegacyAnthropicKey();
   return statusSchema.parse(await invoke<unknown>("ai_key_status", { provider: PROVIDER }));
 }

@@ -97,8 +97,8 @@ Verworfen: Nur die Liste aus der Roadmap.
 Grund: Ohne ihn wäre der Issue-Chat zwischen A2 und A3 ohne Schlüssel und damit kaputt; der WebView sieht den Schlüssel schon ab A2 nicht mehr.
 Verworfen: Einen Lese-Befehl für den Schlüssel bis A3 behalten; A2 und A3 in einem PR.
 
-**D29 · 2026-12-11 · Schlüssel liegen im Dienst `com.leon.l8editor.ai`, ein Konto je Anbieter (`anthropic`, `custom`); lokale Profile brauchen keinen.**
-Grund: A3 braucht neben Anthropic genau einen Schlüssel für eigene Endpunkte; eine feste Liste verhindert beliebige Einträge aus dem WebView.
+**D29 · 2026-12-11 · Schlüssel liegen im Dienst `com.leon.l8editor.ai`, ein Konto je Anbieter aus einer festen Liste (zunächst `anthropic`; A3 ergänzt `custom`); lokale Profile brauchen keinen. Schlüssel haben 12–512 druckbare ASCII-Zeichen, laufende Anfragen sind über `ai_cancel` abbrechbar.**
+Grund: Eine feste Liste verhindert beliebige Einträge aus dem WebView; die Mindestlänge verhindert, dass die angezeigten letzten vier Zeichen den ganzen Schlüssel verraten.
 Verworfen: Ein Konto pro Profil-ID.
 
 

@@ -1,7 +1,8 @@
 use crate::keychain::{STORAGE_ERROR, run_keychain};
 
 const SERVICE: &str = "com.leon.l8editor.ai";
-const PROVIDERS: &[&str] = &["anthropic", "custom"];
+const PROVIDERS: &[&str] = &["anthropic"];
+const MIN_KEY_CHARS: usize = 12;
 const MAX_KEY_CHARS: usize = 512;
 const VISIBLE_CHARS: usize = 4;
 
@@ -59,7 +60,8 @@ fn account(provider: &str) -> Result<&str, String> {
 fn valid_key(key: &str) -> Result<&str, String> {
     let key = key.trim();
     let printable = key.chars().all(|c| c.is_ascii_graphic());
-    if key.is_empty() || key.chars().count() > MAX_KEY_CHARS || !printable {
+    let length = key.chars().count();
+    if !(MIN_KEY_CHARS..=MAX_KEY_CHARS).contains(&length) || !printable {
         return Err("Der API-Key ist ungültig.".into());
     }
     Ok(key)
