@@ -107,6 +107,14 @@ Verworfen: Ein Konto pro Profil-ID.
 Grund: Der Issue-Chat und A4 sprechen schon dieses Format; weil Adresse und Schlüssel nur zusammen geändert werden, kann der WebView einen gespeicherten Schlüssel nicht an eine andere Adresse umleiten.
 Verworfen: Eigenes neutrales Format; Adresse des eigenen Endpunkts als Parameter jedes Aufrufs.
 
+**DA06 · 2026-12-11 · Alle Änderungen einer Agenten-Antwort werden zu einem Undo-Schritt „AI Agent" gefaltet, auch bei Abbruch; eine Antwort endet bei Text, bei `draft_issue` oder nach 24 Modellaufrufen. Werkzeugaufrufe, die das Modell danach noch verlangt, kommen als `pendingResults` an das Frontend, das sie der nächsten Nutzernachricht voranstellt.**
+Grund: Wie `engine.batch` bleibt der Verlauf lesbar und ein Klick nimmt die ganze Antwort zurück; die Anthropic- und OpenAI-Formate verlangen, dass jeder Werkzeugaufruf in der nächsten Nachricht beantwortet wird. Änderungen, die der Nutzer während einer laufenden Antwort selbst macht, landen im selben Schritt.
+Verworfen: Ein Undo-Schritt je Werkzeugaufruf; Fortsetzen der Schleife nach einem Entwurf ohne Nutzerantwort.
+
+**DA07 · 2026-12-11 · Rückfragen der Stufe `confirm` laufen über ein gemeinsames Register (`src-tauri/src/confirm.rs`, Ereignis `ai:confirm`, Antwort `ai_confirm`), das A6 mitbenutzt; ohne Antwort nach 60 s gilt die Rückfrage als abgelehnt. Bis A5 lehnt das Frontend jede Rückfrage sofort ab.**
+Grund: Agent und MCP-Endpunkt brauchen denselben Dialog; eine sofortige Ablehnung ist sicherer als Werkzeuge ohne Bestätigung.
+Verworfen: Getrennte Register für Agent und MCP.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

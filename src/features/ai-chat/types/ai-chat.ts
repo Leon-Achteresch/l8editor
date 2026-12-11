@@ -14,6 +14,7 @@ export interface ToolResultBlock {
   type: "tool_result";
   tool_use_id: string;
   content: string;
+  is_error?: boolean;
 }
 
 export type ContentBlock = TextBlock | ToolUseBlock | ToolResultBlock;
@@ -21,6 +22,11 @@ export type ContentBlock = TextBlock | ToolUseBlock | ToolResultBlock;
 export interface ChatMessage {
   role: "user" | "assistant";
   content: ContentBlock[];
+}
+
+export interface AgentTurn {
+  messages: ChatMessage[];
+  pendingResults: ToolResultBlock[];
 }
 
 export interface IssueDraft {

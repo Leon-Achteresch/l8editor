@@ -1,39 +1,46 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { sendChat } from "../lib/ai-chat-client";
+import { sendAgentTurn } from "../lib/ai-chat-client";
 import { openIssueDraft } from "../lib/issue-link";
-import type { ChatMessage, IssueDraft, ToolUseBlock } from "../types/ai-chat";
+import { DRAFT_ISSUE_TOOL } from "../lib/issue-prompt";
+import type { ChatMessage, ContentBlock, IssueDraft, ToolResultBlock, ToolUseBlock } from "../types/ai-chat";
+import { useConfirmRequests } from "./use-confirm-requests";
 
 const DISCARDED = "Vom Nutzer verworfen, nicht angelegt.";
 const OPENED = "Der Entwurf ist im Browser auf GitHub geöffnet. Der Nutzer sendet ihn dort selbst ab.";
 const SUPERSEDED = "Nicht angelegt. Der Nutzer antwortet stattdessen mit der folgenden Nachricht.";
 
-function pendingToolUse(messages: ChatMessage[]) {
+function pendingDraft(messages: ChatMessage[]) {
   const last = messages.at(-1);
   if (last?.role !== "assistant") return null;
-  return last.content.find((block): block is ToolUseBlock => block.type === "tool_use") ?? null;
+  return last.content.find((block): block is ToolUseBlock => block.type === "tool_use" && block.name === DRAFT_ISSUE_TOOL) ?? null;
 }
 
 export function useAiChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pendingResults, setPendingResults] = useState<ToolResultBlock[]>([]);
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+  useConfirmRequests();
 
-  const pending = pendingToolUse(messages);
+  const pending = pendingDraft(messages);
 
   async function advance(next: ChatMessage[]) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setMessages(next);
+    setPendingResults([]);
     setBusy(true);
     setError(null);
     try {
-      const content = await sendChat(next, controller.signal);
-      if (!controller.signal.aborted) setMessages([...next, { role: "assistant", content }]);
+      const turn = await sendAgentTurn(next, controller.signal);
+      if (controller.signal.aborted) return;
+      setMessages([...next, ...turn.messages]);
+      setPendingResults(turn.pendingResults);
     } catch (reason) {
       if (!controller.signal.aborted) setError(errorMessage(reason, "Anfrage fehlgeschlagen.").split("\n")[0]);
     } finally {
@@ -41,9 +48,13 @@ export function useAiChat() {
     }
   }
 
+  function answer(...content: ContentBlock[]): ChatMessage {
+    return { role: "user", content: [...pendingResults, ...content] };
+  }
+
   function send(text: string) {
-    const answer = pending ? [{ type: "tool_result" as const, tool_use_id: pending.id, content: SUPERSEDED }] : [];
-    void advance([...messages, { role: "user", content: [...answer, { type: "text", text }] }]);
+    const draft: ContentBlock[] = pending ? [{ type: "tool_result", tool_use_id: pending.id, content: SUPERSEDED }] : [];
+    void advance([...messages, answer(...draft, { type: "text", text })]);
   }
 
   async function confirm(id: string, draft: IssueDraft) {
@@ -52,7 +63,7 @@ export function useAiChat() {
     try {
       const url = await openIssueDraft(draft);
       setIssues((current) => ({ ...current, [id]: url }));
-      await advance([...messages, { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: OPENED }] }]);
+      await advance([...messages, answer({ type: "tool_result", tool_use_id: id, content: OPENED })]);
     } catch (reason) {
       setError(errorMessage(reason, "Issue-Entwurf konnte nicht geöffnet werden."));
       setBusy(false);
@@ -60,7 +71,7 @@ export function useAiChat() {
   }
 
   function discard(id: string) {
-    void advance([...messages, { role: "user", content: [{ type: "tool_result", tool_use_id: id, content: DISCARDED }] }]);
+    void advance([...messages, answer({ type: "tool_result", tool_use_id: id, content: DISCARDED })]);
   }
 
   function retry() {
@@ -70,6 +81,7 @@ export function useAiChat() {
   function reset() {
     request.current?.abort();
     setMessages([]);
+    setPendingResults([]);
     setIssues({});
     setBusy(false);
     setError(null);

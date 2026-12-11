@@ -138,6 +138,8 @@ Status: erledigt. Befehle `ai_chat`, `ai_models`, `ai_cancel`, `ai_profiles`, `a
 
 ### A4 · Agentenschleife mit Werkzeugen
 
+Status: erledigt. Befehl `ai_agent` (Schleife in Rust, ein Undo je Antwort, DA06), Rückfragen über `ai_confirm` (DA07).
+
 - Pfade: neu `src-tauri/src/ai/agent.rs`, `src/features/ai-chat/hooks/use-ai-chat.ts`,
   `src/features/ai-chat/types/`.
 - Schleife: Modell → Werkzeugaufrufe über A1 → Ergebnis → Modell, höchstens

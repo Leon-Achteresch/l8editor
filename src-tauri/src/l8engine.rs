@@ -29,11 +29,7 @@ pub(crate) enum Request {
         request: crate::preview::PreviewRequest,
         reply: Sender<Result<crate::preview::PreviewSource, String>>,
     },
-    Tool {
-        name: String,
-        args: Value,
-        reply: Sender<Result<l8engine_automation::tools::Reply, String>>,
-    },
+    With(Box<dyn FnOnce(&mut Backend) + Send>),
 }
 
 #[derive(Clone)]
@@ -71,8 +67,8 @@ impl Engine {
                             .and_then(|session| crate::preview::PreviewSource::capture(session, &request));
                         let _ = reply.send(source);
                     }
-                    Request::Tool { name, args, reply } => {
-                        let _ = reply.send(crate::agent_tools::run_confined(&mut backend, &name, &args));
+                    Request::With(work) => {
+                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&mut backend)));
                     }
                     Request::Call { command, mut params, reply, frame, tracking_abort } => {
                         if tracking_abort.is_some() {
@@ -139,13 +135,26 @@ impl Engine {
     }
 
     pub(crate) fn tool(&self, name: String, args: Value) -> Result<l8engine_automation::tools::Reply, String> {
-        let (reply, receiver) = mpsc::channel();
-        self.sender
-            .send(Request::Tool { name, args, reply })
-            .map_err(|_| "Engine ist nicht verfügbar".to_string())?;
-        receiver
+        self.with(move |backend| crate::agent_tools::run_confined(backend, &name, &args))?
             .recv()
             .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+    }
+
+    pub(crate) fn post(&self, work: impl FnOnce(&mut Backend) + Send + 'static) -> Result<(), String> {
+        self.sender
+            .send(Request::With(Box::new(work)))
+            .map_err(|_| "Engine ist nicht verfügbar".to_string())
+    }
+
+    pub(crate) fn with<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut Backend) -> T + Send + 'static,
+    ) -> Result<mpsc::Receiver<T>, String> {
+        let (reply, receiver) = mpsc::channel();
+        self.post(move |backend| {
+            let _ = reply.send(work(backend));
+        })?;
+        Ok(receiver)
     }
 
     pub(crate) fn clone_sender(&self) -> Sender<Request> {

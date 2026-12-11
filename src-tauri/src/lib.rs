@@ -1,6 +1,7 @@
 pub mod agent_tools;
 mod ai;
 mod canva;
+mod confirm;
 mod desktop;
 mod keychain;
 pub mod l8engine;
@@ -34,6 +35,7 @@ pub fn run() {
             use tauri::Manager;
             app.manage(ai::requests::AiRequests::default());
             app.manage(canva::CanvaState::default());
+            app.manage(confirm::Confirmations::default());
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(preview::PreviewJobs::default());
             app.manage(preview_store::PreviewStores::default());
@@ -47,7 +49,9 @@ pub fn run() {
         .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
             greet,
+            ai::agent::ai_agent,
             ai::chat::ai_chat,
+            confirm::ai_confirm,
             ai::chat::ai_models,
             ai::requests::ai_cancel,
             ai::profiles::ai_profiles,
