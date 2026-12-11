@@ -135,6 +135,18 @@ Verworfen: `claude mcp add` aufrufen (setzt installierte CLI voraus, deckt Claud
 Grund: Geprüft wird der Projektstand statt des Wortlauts; Aufnahmen machen CI ohne Netz und ohne Kosten reproduzierbar. Werte, die die Lesewerkzeuge nicht liefern (z. B. Farbe einer Farbfläche), werden nicht geprüft.
 Verworfen: Bewertung durch ein zweites Modell; Evals im Frontend mit gemockter Engine.
 
+**DA13 · 2026-12-11 · Die Modellwahl sitzt neben der Profilwahl in der Kopfleiste des KI-Chats und wird je Profil gespeichert; „Eigener Endpunkt" steht immer in der Profilwahl und wird im Chat-Panel an der Stelle des Schlüsselformulars eingerichtet. Das ersetzt aus DA08 „lokale Profile nehmen das erste Modell" und „erscheint erst, wenn er eingerichtet ist".**
+Grund: Schlüssel und Profil werden schon im Chat-Panel eingerichtet; jede Funktion bleibt genau einmal in der Oberfläche.
+Verworfen: Eigene Seite Einstellungen → KI; sie würde Profil und Schlüssel doppelt anbieten.
+
+**DA14 · 2026-12-11 · `tool_result` trägt ein optionales PNG; nur der Anthropic-Adapter übermittelt es, der OpenAI-kompatible Adapter sendet die Bildinfo als Text. Je Anfrage gehen höchstens zwei Bilder mit längster Seite 768 an das Modell.**
+Grund: Lokale Modelle ohne Bildeingabe brechen bei Bildteilen mit einem Fehler ab, und die Fähigkeit ist über `/models` nicht zuverlässig abfragbar; die Grenze hält Kosten und Kontext klein.
+Verworfen: `image_url` für alle Profile; Schalter „Bilder senden" je Profil.
+
+**DA15 · 2026-12-11 · Der Agent bekommt Auswahl, aktive Komposition und Zeitmarke bei jedem Modellaufruf als Abschnitt im Systemprompt, gelesen über `get_state` im Engine-Thread; `get_state` wird kein Werkzeug des Modells.**
+Grund: „Diese Ebene" funktioniert ohne zusätzlichen Werkzeugschritt, und der Stand ist auch nach eigenen Änderungen aktuell.
+Verworfen: `get_state` als Werkzeug im Satz; Kontext aus dem Frontend mitschicken.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

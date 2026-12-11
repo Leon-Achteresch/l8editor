@@ -271,3 +271,28 @@ fn tools_that_need_a_confirmation_are_declined_without_an_answer() {
     assert_eq!(result, Err(DECLINED.to_string()));
     assert_eq!(changes.load(Ordering::Relaxed), 0);
 }
+
+#[derive(Default)]
+struct Observed(AtomicUsize);
+
+impl ToolHost for Observed {
+    async fn run(&self, _: &str, _: &Value) -> Result<String, String> {
+        Ok("{}".into())
+    }
+
+    async fn context(&self) -> Option<String> {
+        Some(format!("Aktueller Stand:\n- Lesung {}", self.0.fetch_add(1, Ordering::SeqCst) + 1))
+    }
+}
+
+#[test]
+fn every_model_call_sees_the_editor_state_read_just_before_it() {
+    let mut model = Recorded::new(vec![vec![use_tool("a", "get_comp", json!({}))], vec![text("Fertig.")]]);
+    block_on(run_turn(&mut model, &Observed::default(), "m", user("Färbe diese Ebene rot."))).unwrap();
+
+    let systems: Vec<&str> = model.requests.iter().filter_map(|request| request.system.as_deref()).collect();
+    assert_eq!(systems.len(), 2);
+    assert!(systems[0].starts_with(SYSTEM_PROMPT) && systems[0].ends_with("Aktueller Stand:\n- Lesung 1"));
+    assert!(systems[1].ends_with("Aktueller Stand:\n- Lesung 2"));
+    assert!(model.requests.iter().all(|request| request.tools.iter().all(|tool| tool.name != "get_state")));
+}

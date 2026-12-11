@@ -257,6 +257,107 @@ Status: erledigt. Zehn Aufgaben in `tests/agent-evals/tasks/`, Lauf über `src-t
   Antworten in CI; Lauf gegen echte Modelle nur manuell.
 - Akzeptanz: CI-Lauf grün; Bericht nennt je Aufgabe bestanden oder Abweichung.
 
+### A10 · Editor-Kontext für den Agenten
+
+Status: erledigt. `src-tauri/src/ai/context.rs` liest vor jedem Modellaufruf `get_state` und `get_comp` (Eigenschaftspfade über `layer.tree`) im Engine-Thread und hängt „Aktueller Stand" an den Systemprompt; ist der Stand nicht lesbar, steht dort der Fehler und die Antwort läuft weiter. Evals `color-selected-layer` und `keyframe-at-playhead` (DA15).
+
+- Pfade: `src-tauri/src/ai/agent.rs`, `src-tauri/src/ai/agent_prompt.rs`, neu
+  `src-tauri/src/ai/context.rs`, `tests/agent-evals/tasks/`.
+- Vor jedem Modellaufruf einer Antwort liest die Schleife den Editor-Stand über
+  `get_state` (Stufe `read`, im Engine-Thread über `tools::run`) und hängt einen
+  kurzen Abschnitt „Aktueller Stand" an den Systemprompt: aktive Komposition
+  (Id, Name, Größe, Dauer), Zeitmarke, ausgewählte Ebenen (Id, Name),
+  ausgewählte Eigenschaften und Keyframes. Höchstens 20 Einträge je Liste,
+  danach nur die Anzahl.
+- `get_state` bleibt dem Modell verborgen; der Werkzeugsatz ändert sich nicht.
+  Der Prompt sagt, dass sich „diese Ebene", „hier" und „jetzt" auf Auswahl und
+  Zeitmarke beziehen.
+- Ohne offene Komposition steht im Abschnitt nur „Keine Komposition offen".
+- Akzeptanz: Zwei neue Evals („Ausgewählte Ebene rot färben", „Keyframe an der
+  Zeitmarke setzen") bestehen gegen Aufnahmen und scheitern ohne Agent. Rust-Test
+  für den Abschnitt mit und ohne Auswahl sowie für die Kürzung.
+
+### A11 · Modellwahl und eigener Endpunkt in der Oberfläche
+
+- Pfade: `src/features/ai-chat/` (neu `AiModelSelect.tsx`,
+  `AiChatEndpointForm.tsx`, `hooks/use-ai-profile.ts`, `hooks/use-custom-endpoint.ts`),
+  `src-tauri/src/ai/profiles.rs` nur bei Bedarf.
+- Modellwahl über `StudioSelect` in der Kopfleiste des Chats neben der
+  Profilwahl, gespeist aus `ai_models`. Die Wahl wird je Profil gespeichert;
+  fehlt das gespeicherte Modell in der Liste, gilt die Vorgabe (Anthropic:
+  `claude-sonnet-5-5`, sonst das erste gemeldete Modell).
+- „Eigener Endpunkt" steht immer in der Profilwahl. Ist er nicht eingerichtet,
+  zeigt das Panel an der Stelle des Schlüsselformulars ein Formular mit Adresse
+  und optionalem Schlüssel (`ai_custom_endpoint_set`); „Entfernen" ruft
+  `ai_custom_endpoint_delete`. Der Schlüssel wird nie zurückgegeben.
+- Lade-, Leer- und Fehlerzustand der Modellliste (Server nicht erreichbar, kein
+  Modell geladen) mit „Erneut versuchen".
+- Akzeptanz: Komponententests für Modellwechsel, gespeicherte Wahl je Profil,
+  Einrichten und Entfernen des Endpunkts, ungültige Adresse und nicht
+  erreichbaren Server. Screenshots der laufenden App geprüft.
+
+### A12 · Vorschaubild für das Modell
+
+- Pfade: `src-tauri/src/ai/provider.rs`, `agent.rs`, `anthropic.rs`,
+  `openai_compatible.rs`, `evals.rs`, `src/features/ai-chat/AiToolStep.tsx`,
+  `src/features/ai-chat/types/ai-chat.ts`.
+- Heute verwirft `reply_text` das PNG von `render_preview`; das Modell sieht nur
+  die Bildinfo. Neu trägt `tool_result` ein optionales Bild (PNG, Base64).
+- Der Anthropic-Adapter sendet es als Bildblock im `tool_result`. Der
+  OpenAI-kompatible Adapter sendet nur die Bildinfo mit dem Hinweis „Bild nicht
+  übermittelt" (DA14).
+- Für den Agenten ist `max_side` auf höchstens 768 begrenzt. Je Anfrage gehen
+  nur die zwei jüngsten Bilder an das Modell; ältere werden durch ihre Bildinfo
+  ersetzt.
+- Die Schrittzeile von `render_preview` zeigt das Bild als Miniatur.
+- Der Prompt verlangt nach sichtbaren Änderungen genau eine Kontrolle mit
+  `render_preview`.
+- Akzeptanz: Rust-Tests gegen den Testserver: Anthropic-Anfrage enthält den
+  Bildblock, OpenAI-kompatible Anfrage nicht; das dritte Bild verdrängt das
+  erste. Ein Eval mit `render_preview` läuft gegen Aufnahmen. Komponententest
+  für die Miniatur, Screenshot geprüft.
+
+### A13 · Lange Gespräche
+
+- Abhängig von A12.
+- Pfade: `src-tauri/src/ai/agent.rs`, neu `src-tauri/src/ai/history.rs`,
+  `anthropic.rs`, `openai_compatible.rs`, `http.rs`,
+  `src/features/ai-chat/hooks/use-ai-chat.ts`.
+- Vor jedem Modellaufruf kürzt Rust den Verlauf: Werkzeugergebnisse aus Antworten
+  vor den letzten beiden Nutzernachrichten, die länger als 2 000 Zeichen sind,
+  werden durch die ersten 500 Zeichen und den Hinweis „gekürzt, bei Bedarf neu
+  lesen" ersetzt. Der Verlauf im Frontend bleibt vollständig.
+- Der Anthropic-Adapter setzt `cache_control` auf Systemprompt, Werkzeugliste
+  und die letzte Nachricht vor der neuen.
+- Meldet der Anbieter ein überschrittenes Kontextfenster, zeigt der Chat „Das
+  Gespräch ist zu lang für dieses Modell." mit der Aktion „Neues Gespräch".
+- Akzeptanz: Rust-Tests für die Kürzung (alte lange Ergebnisse gekürzt, jüngste
+  unverändert, `tool_use`/`tool_result`-Paare bleiben vollständig), für
+  `cache_control` in der Anfrage und für die Fehlermeldung beider Adapter.
+  Alle Evals bleiben grün.
+
+### A14 · Startvorschläge im leeren Chat
+
+- Abhängig von A10.
+- Pfade: `src/features/ai-chat/AiChatConversation.tsx`, neu
+  `AiChatSuggestions.tsx`, `lib/suggestions.ts`, `types/`.
+- Der Leerzustand zeigt vier Vorschläge als Buttons (`ui/button`), passend zum
+  Stand: ohne Komposition z. B. „Komposition 1080p mit Titel anlegen", mit
+  ausgewählter Ebene z. B. „Auswahl weich einblenden". Ein Klick füllt das
+  Eingabefeld, sendet aber nicht.
+- Die Vorschläge sind eine feste Liste im Code; es gibt keine Verwaltung
+  eigener Vorlagen.
+- Erscheinen und Verschwinden mit den vorhandenen Motion-Helfern,
+  `prefers-reduced-motion` beachtet.
+- Akzeptanz: Komponententests für die Auswahl der Vorschläge je Stand und für
+  das Füllen des Eingabefelds. Jeder Vorschlag ist als Eval-Aufgabe vorhanden
+  oder wird als solche ergänzt. Screenshots geprüft.
+
+Nach A10–A14 ist Workstream A abgeschlossen (Einschätzung Fable): ein eigenes
+Paket „mehr Werkzeuge" entfällt, weil `command_run`/`command_batch` schon alle
+Engine-Befehle erreichen und Lücken erst der Eval-Lauf gegen ein echtes Modell
+zeigt (Nutzer-Schritt).
+
 ## Workstream B · Go-live
 
 ### B1 · Produktionshärtung

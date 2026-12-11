@@ -1,0 +1,94 @@
+{
+  "id": "color-selected-layer",
+  "prompt": "Färbe die ausgewählte Ebene rot.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.select",
+        "params": {
+          "layers": [
+            "Hintergrund"
+          ]
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "add_effect",
+        "input": {
+          "layer": "Hintergrund",
+          "effect": "Fill",
+          "values": {
+            "color": [
+              1,
+              0,
+              0,
+              1
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Die ausgewählte Ebene „Hintergrund“ ist jetzt rot gefüllt."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Hintergrund",
+        "path": "effects/#1/color"
+      },
+      "pointer": "/value",
+      "equals": [
+        1,
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}
