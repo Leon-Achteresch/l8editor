@@ -22,7 +22,7 @@ pub fn run() {
     let context = tauri::generate_context!();
     let first_arg = std::env::args_os().nth(1);
     if first_arg.as_deref().is_some_and(|arg| arg == "--version") {
-        println!("l8editor {}", env!("CARGO_PKG_VERSION"));
+        println!("l8editor {}", context.package_info().version);
         return;
     }
     if first_arg.as_deref().is_some_and(|arg| arg == "--mcp") {

@@ -39,7 +39,11 @@ export function runBinary(binary, args, input = "", timeoutMs = RUN_TIMEOUT_MS) 
     const child = spawn(binary, args, { stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
-    const timer = setTimeout(() => child.kill(), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, timeoutMs);
     child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
     child.on("error", (error) => {
@@ -48,7 +52,7 @@ export function runBinary(binary, args, input = "", timeoutMs = RUN_TIMEOUT_MS) 
     });
     child.on("close", (code, signal) => {
       clearTimeout(timer);
-      resolve({ stdout, stderr, code, timedOut: signal !== null });
+      resolve({ stdout, stderr, code, signal, timedOut });
     });
     child.stdin.on("error", () => {});
     child.stdin.end(input);
@@ -59,6 +63,7 @@ async function check(flag, run, describe) {
   try {
     const output = await run();
     if (output.timedOut) return { problem: `${flag}: Zeitüberschreitung.` };
+    if (output.code !== 0) return { problem: `${flag}: beendet mit ${output.code ?? output.signal}. ${output.stderr ?? ""}`.trim() };
     return describe(output);
   } catch (error) {
     return { problem: `${flag}: Start fehlgeschlagen (${error.message}).` };

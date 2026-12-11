@@ -139,6 +139,9 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
+          if [ "${{ matrix.target }}" = x86_64-apple-darwin ]; then
+            sudo softwareupdate --install-rosetta --agree-to-license
+          fi
           if [ "$RUNNER_OS" = macOS ]; then
             binary="src-tauri/target/${{ matrix.target }}/release/bundle/macos/l8editor.app/Contents/MacOS/l8editor"
           else

@@ -33,7 +33,7 @@ describe("acceptance smoke checks", () => {
     const calls = [];
     const run = async (binary, args, input) => {
       calls.push({ binary, args, input });
-      return args[0] === "--version" ? { stdout: "l8editor 1.5.0\n" } : { stdout: reply({ error: { code: MCP_DISABLED_CODE } }) };
+      return args[0] === "--version" ? { code: 0, stdout: "l8editor 1.5.0\n" } : { code: 0, stdout: reply({ error: { code: MCP_DISABLED_CODE } }) };
     };
     const outcomes = await acceptanceSmoke("/app/l8editor", "1.5.0", run);
     expect(outcomes.every((outcome) => outcome.passed)).toBe(true);
@@ -49,11 +49,21 @@ describe("acceptance smoke checks", () => {
     expect(outcomes).toEqual([{ problem: "--version: Start fehlgeschlagen (ENOENT)." }, { problem: "--mcp: Zeitüberschreitung." }]);
   });
 
+  it("fails a binary that exits with an error after printing", async () => {
+    const outcomes = await acceptanceSmoke("/app/l8editor", "1.5.0", async () => ({ code: 1, stdout: "l8editor 1.5.0\n", stderr: "kaputt" }));
+    expect(outcomes).toEqual([{ problem: "--version: beendet mit 1. kaputt" }, { problem: "--mcp: beendet mit 1. kaputt" }]);
+  });
+
   it("pipes input to a real process and collects its output", async () => {
     const echo = "process.stdin.pipe(process.stdout)";
-    const { stdout, timedOut } = await runBinary(process.execPath, ["-e", echo], initializeRequest());
-    expect(timedOut).toBe(false);
+    const { stdout, code, timedOut } = await runBinary(process.execPath, ["-e", echo], initializeRequest());
+    expect({ code, timedOut }).toEqual({ code: 0, timedOut: false });
     expect(stdout).toBe(initializeRequest());
+  });
+
+  it("tells a crash apart from a timeout", async () => {
+    const { code, timedOut } = await runBinary(process.execPath, ["-e", "process.exit(3)"]);
+    expect({ code, timedOut }).toEqual({ code: 3, timedOut: false });
   });
 
   it("stops a process that does not exit", async () => {
