@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as DevRouteImport } from "./routes/dev";
 import { Route as SettingsDesktopRouteImport } from "./routes/settings.desktop";
 import { Route as SettingsHealthRouteImport } from "./routes/settings.health";
+import { Route as SettingsMcpRouteImport } from "./routes/settings.mcp";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -34,18 +35,25 @@ const SettingsHealthRoute = SettingsHealthRouteImport.update({
   path: "/settings/health",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SettingsMcpRoute = SettingsMcpRouteImport.update({
+  id: "/settings/mcp",
+  path: "/settings/mcp",
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/dev": typeof DevRoute;
   "/settings/desktop": typeof SettingsDesktopRoute;
   "/settings/health": typeof SettingsHealthRoute;
+  "/settings/mcp": typeof SettingsMcpRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/dev": typeof DevRoute;
   "/settings/desktop": typeof SettingsDesktopRoute;
   "/settings/health": typeof SettingsHealthRoute;
+  "/settings/mcp": typeof SettingsMcpRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -53,13 +61,21 @@ export interface FileRoutesById {
   "/dev": typeof DevRoute;
   "/settings/desktop": typeof SettingsDesktopRoute;
   "/settings/health": typeof SettingsHealthRoute;
+  "/settings/mcp": typeof SettingsMcpRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/dev" | "/settings/desktop" | "/settings/health";
+  fullPaths:
+    "/" | "/dev" | "/settings/desktop" | "/settings/health" | "/settings/mcp";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/dev" | "/settings/desktop" | "/settings/health";
-  id: "__root__" | "/" | "/dev" | "/settings/desktop" | "/settings/health";
+  to: "/" | "/dev" | "/settings/desktop" | "/settings/health" | "/settings/mcp";
+  id:
+    | "__root__"
+    | "/"
+    | "/dev"
+    | "/settings/desktop"
+    | "/settings/health"
+    | "/settings/mcp";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -67,6 +83,7 @@ export interface RootRouteChildren {
   DevRoute: typeof DevRoute;
   SettingsDesktopRoute: typeof SettingsDesktopRoute;
   SettingsHealthRoute: typeof SettingsHealthRoute;
+  SettingsMcpRoute: typeof SettingsMcpRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -99,6 +116,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SettingsHealthRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/settings/mcp": {
+      id: "/settings/mcp";
+      path: "/settings/mcp";
+      fullPath: "/settings/mcp";
+      preLoaderRoute: typeof SettingsMcpRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -107,6 +131,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevRoute: DevRoute,
   SettingsDesktopRoute: SettingsDesktopRoute,
   SettingsHealthRoute: SettingsHealthRoute,
+  SettingsMcpRoute: SettingsMcpRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

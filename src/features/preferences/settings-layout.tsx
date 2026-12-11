@@ -1,4 +1,4 @@
-import { Activity, RefreshCw } from "lucide-react";
+import { Activity, Plug, RefreshCw } from "lucide-react";
 import { m } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
@@ -8,6 +8,7 @@ import "./preferences.css";
 
 const SECTIONS = [
   { id: "desktop", href: "#/settings/desktop", label: "App & Updates", icon: RefreshCw },
+  { id: "mcp", href: "#/settings/mcp", label: "MCP", icon: Plug },
   { id: "health", href: "#/settings/health", label: "Systemstatus", icon: Activity },
 ] as const;
 
