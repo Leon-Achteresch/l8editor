@@ -14,7 +14,7 @@ function pendingToolUse(messages: ChatMessage[]) {
   return last.content.find((block): block is ToolUseBlock => block.type === "tool_use") ?? null;
 }
 
-export function useAiChat(apiKey: string) {
+export function useAiChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -32,7 +32,7 @@ export function useAiChat(apiKey: string) {
     setBusy(true);
     setError(null);
     try {
-      const content = await sendChat(apiKey, next, controller.signal);
+      const content = await sendChat(next, controller.signal);
       if (!controller.signal.aborted) setMessages([...next, { role: "assistant", content }]);
     } catch (reason) {
       if (!controller.signal.aborted) setError(errorMessage(reason, "Anfrage fehlgeschlagen.").split("\n")[0]);

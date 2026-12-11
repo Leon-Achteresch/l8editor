@@ -4,7 +4,8 @@ Neue Einträge unten anhängen, bestehende nicht umschreiben. Eine Entscheidung
 wird durch einen neuen Eintrag ersetzt, der die alte Nummer nennt.
 Umsetzung und Pakete: [roadmap.md](roadmap.md).
 
-Format: Datum · Entscheidung · Grund · Verworfen.
+Format: Datum · Entscheidung · Grund · Verworfen. Einträge aus Workstream A tragen die
+Kennung `DAnn`, damit parallel arbeitende Streams keine Nummer doppelt vergeben.
 
 ## Geschäftsmodell und Go-live
 
@@ -86,14 +87,23 @@ Verworfen: Zweites Panel für den Agenten neben dem Issue-Chat.
 Grund: Prüfungen am Wortlaut sind instabil, und Läufe gegen echte Modelle kosten Geld.
 Verworfen: Evals gegen echte Modelle in CI.
 
-**D26 · 2026-12-11 · Das Confinement gilt nur für den einzelnen Werkzeugaufruf; die Wurzeln werden bei jedem Aufruf aus der Sitzung abgeleitet: Lesen im Projektordner und in den Ordnern importierter Medien, Schreiben im Projektordner und in der Voreinstellung „Standard-Ausgabeordner".**
+**DA01 · 2026-12-11 · Das Confinement gilt nur für den einzelnen Werkzeugaufruf; die Wurzeln werden bei jedem Aufruf aus der Sitzung abgeleitet: Lesen im Projektordner und in den Ordnern importierter Medien, Schreiben im Projektordner und in der Voreinstellung „Standard-Ausgabeordner".**
 Grund: Der Editor selbst bleibt unbeschränkt, und die Wurzeln folgen dem gerade offenen Projekt ohne eigenen Zustand. Ein ungespeichertes Projekt darf nichts schreiben.
 Verworfen: `Backend::confine` für die ganze Sitzung; es würde auch die Importe und Medien des Nutzers einschränken.
 
-**D27 · 2026-12-11 · Zur Stufe `confirm` gehören neben `open_project`, `save_project`, `run_script`, `file.*` und `renderQueue.render` alle Befehle, die laut Confinement Dateien schreiben oder Skripte ausführen, sowie `render_frame` mit `path`; Befehle in `engine.batch` werden mitgeprüft.**
+**DA02 · 2026-12-11 · Zur Stufe `confirm` gehören neben `open_project`, `save_project`, `run_script`, `file.*` und `renderQueue.render` alle Befehle, die laut Confinement Dateien schreiben oder Skripte ausführen, sowie `render_frame` mit `path`; Befehle in `engine.batch` werden mitgeprüft.**
 Grund: „Schreibt Dateien" soll vollständig erfasst sein, nicht nur über Namenspräfixe.
 Verworfen: Nur die Liste aus der Roadmap.
 
+**DA03 · 2026-12-11 · A2 bringt einen schlanken Rust-Aufruf der Anthropic Messages API (`ai_anthropic_message`) mit; A3 baut ihn zur Anbieterschicht aus.**
+Grund: Ohne ihn wäre der Issue-Chat zwischen A2 und A3 ohne Schlüssel und damit kaputt; der WebView sieht den Schlüssel schon ab A2 nicht mehr.
+Verworfen: Einen Lese-Befehl für den Schlüssel bis A3 behalten; A2 und A3 in einem PR.
+
+**DA04 · 2026-12-11 · Schlüssel liegen im Dienst `com.leon.l8editor.ai`, ein Konto je Anbieter aus einer festen Liste (zunächst `anthropic`; A3 ergänzt `custom`); lokale Profile brauchen keinen. Schlüssel haben 12–512 druckbare ASCII-Zeichen, laufende Anfragen sind über `ai_cancel` abbrechbar.**
+Grund: Eine feste Liste verhindert beliebige Einträge aus dem WebView; die Mindestlänge verhindert, dass die angezeigten letzten vier Zeichen den ganzen Schlüssel verraten.
+Verworfen: Ein Konto pro Profil-ID.
+
+## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**
 Grund: GPL-Code würde die Apache-2.0-Lizenz des Repositories brechen; Remotions Lizenz ist nicht frei.
