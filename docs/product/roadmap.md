@@ -37,30 +37,56 @@ Builds, Updates und Support.
 
 ## Go-live-Gates
 
-Go-live ist erreicht, wenn alle Punkte abgehakt sind.
+Go-live ist erreicht, wenn alle Punkte abgehakt sind. Unter jedem Punkt steht
+der Ist-Stand des Tages-Reviews vom 11.12.2026, 22:55 (erfüllt / offen / wartet
+auf Nutzer-Entscheidung). Ein Haken wird erst gesetzt, wenn auch der
+Nutzer-Schritt erledigt ist.
 
 - [ ] Agent bearbeitet ein Projekt per Sprache mit Anthropic und mit einem
       lokalen Modell (Ollama oder LM Studio); jede Antwort ist als Ganzes
       rücknehmbar (A1–A5).
+      Ist: im Code erfüllt (A1–A5 gemergt, beide Adapter gegen Testserver
+      geprüft). Offen: ein Lauf mit echtem Ollama oder LM Studio in B10.
 - [ ] Claude Desktop und Claude Code steuern die laufende App über den lokalen
       MCP-Server; Schalter standardmäßig aus (A6–A8).
+      Ist: im Code erfüllt (A6–A8 gemergt). Wartet auf Nutzer: Prüfung mit
+      Claude Code. Offen: `--mcp` mit der Windows-Release-Binärdatei (B10).
 - [ ] Kein Geheimnis im WebView: API-Schlüssel und Lizenz liegen im
       OS-Schlüsselbund, CSP ist gesetzt (A2, B1).
+      Ist: offen. Schlüssel und Lizenz liegen im Schlüsselbund (A2, B2);
+      `tauri.conf.json` hat weiter `"csp": null`, B1 ist nicht begonnen.
 - [ ] Lizenzprüfung arbeitet offline, Testphase und Kaufweg funktionieren im
       Testmodus des Zahlungsanbieters (B2–B4).
+      Ist: offen. B2 gemergt (PR #9); B3 und B4 nicht begonnen. Wartet auf
+      Nutzer: Zahlungsanbieter, Preis, Lizenzschlüsselpaar.
 - [ ] macOS-Builds notarisiert, Windows-Builds Authenticode-signiert,
       Update von der Vorversion geprüft (B5).
+      Ist: offen. B5 nicht begonnen. Wartet auf Nutzer: `APPLE_*`-Secrets und
+      Windows-Zertifikat.
 - [ ] Landingpage mit Download, Preis, Impressum, Datenschutz und
       Lizenzbedingungen ist online (B6, B7).
+      Ist: offen. B6 und B7 nicht begonnen. Wartet auf Nutzer: Domain, Hosting,
+      Prüfung der Rechtstexte.
 - [ ] NOTICE und Drittlizenzen vollständig, Markenhinweis vorhanden (B8).
+      Ist: offen, in Arbeit. `NOTICE` und `docs/third-party/` gibt es,
+      `TRADEMARK.md` und das Prüfskript fehlen.
 - [ ] Mindestens drei Pakete aus Workstream C ausgeliefert.
+      Ist: offen, 1 von 3 (C1 gemergt, PR #10); C2 in Arbeit, C3 folgt.
 - [ ] Erstabnahme auf macOS ARM, macOS Intel und Windows nach
       `docs/desktop-releases.md` dokumentiert.
+      Ist: offen. Bisher ohne Paket, jetzt B10. Die Abnahme selbst braucht
+      signierte Builds und damit die Secrets des Nutzers.
 
 ## Nutzer-Entscheidung, vorbereitet
 
 Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
+
+Reihenfolge für den Nutzer nach Wartezeit (Review 11.12.2026): zuerst
+Windows-Zertifikat, Zahlungsanbieter und Rechtstexte, weil dort eine Prüfung
+durch Dritte mehrere Tage dauern kann; dann Domain und Hosting; die Secrets und
+das Schlüsselpaar sind Minuten. B4, B5 und B6 sind ohne diese Schritte nur bis
+zum Testlauf fertigzustellen.
 
 | Thema | Vorschlag | Was der Nutzer tut |
 | --- | --- | --- |
@@ -75,6 +101,7 @@ der genannte Schritt fehlt.
 | Lizenz-Signierschlüssel | Ed25519; privater Schlüssel nur als Secret der Website, öffentlicher Schlüssel im Build. | Schlüsselpaar mit dem Skript aus B2 erzeugen und hinterlegen. |
 | Rechtstexte | Impressum und Datenschutz aus l8db-website anpassen; Lizenzbedingungen für Pro als Entwurf aus B7. | Final prüfen lassen und freigeben. |
 | Support-Adresse | `support@<domain>` | Postfach einrichten. |
+| Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
 ## Workstream A · KI & lokaler MCP
@@ -337,6 +364,24 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
 - Akzeptanz: Manifeste werden aus einem Release erzeugt und validiert; kein
   automatischer Push in fremde Repositories.
 
+### B10 · Erstabnahme vorbereiten
+
+- Pfade: `docs/desktop-releases.md`, neu `docs/product/acceptance.md`, neu
+  `scripts/acceptance-smoke.mjs`, `scripts/lib/`.
+- Ein Protokoll je Plattform (macOS ARM, macOS Intel, Windows) mit festen
+  Schritten: Installation, Update von 1.4.1, Signaturprüfung, Projekt öffnen
+  und exportieren, Agent mit Anthropic und mit Ollama oder LM Studio, MCP mit
+  `l8editor --mcp` (unter Windows mit umgeleitetem stdio, offen aus A7),
+  Lizenz eingeben, Testphase abgelaufen, Pro-Schranke.
+- Das Skript prüft ohne Oberfläche, was sich automatisieren lässt: die
+  installierte Binärdatei antwortet auf `--mcp` mit `initialize` oder dem
+  Fehler −32002, und die Version stimmt mit dem Release überein.
+- Abhängig von B3 und B5 für den vollständigen Lauf; Protokoll und Skript
+  entstehen vorher.
+- Akzeptanz: Das Skript läuft in `desktop-release.yml` gegen das gebaute
+  Artefakt jeder Plattform. Jeder Punkt des Protokolls nennt erwartetes
+  Ergebnis und das Gate, das er belegt.
+
 ## Workstream C · Features aus Open Source
 
 Regel: Aus GPL-Projekten (Kdenlive, Shotcut, Olive, Glaxnimate, Friction,
@@ -356,6 +401,17 @@ bauen.
 | C6 | Varianten aus CSV rendern | Remotion, Motion Canvas | Essential Graphics, Queue, Varianten (N01) | Ablauf im Editor, Pro |
 | C7 | Schnittlisten-Austausch | OpenTimelineIO | `crates/interchange` | Import/Export-Dialog |
 | C8 | Animiertes SVG exportieren | Friction, Glaxnimate | SVG nur Import | Export neu |
+| C9 | Proxy-Medien | Kdenlive, Shotcut | `file.createProxy`, `file.setProxy`, `file.useProxy`, `file.setProxyNone` | Ablauf im Editor |
+| C10 | Fehlende Medien neu verknüpfen | Kdenlive, Blender VSE | `footage.missing`, `footage.relink`, `file.relinkFootage` | Ablauf im Editor |
+| C11 | Tempo, Standbild, Rückwärts | Shotcut, Blender VSE „Speed Control" | `layer.timeStretch`, `layer.freezeFrame`, `layer.timeReverse`, `layer.enableTimeRemap` | Ablauf im Editor |
+| C12 | Audio zu Keyframes | Blender „Sound to Samples", Friction | `keys.audioToKeyframes` | Ablauf im Editor |
+| C13 | Keyframes glätten und streuen | Blender F-Kurven-Modifier, Glaxnimate | `keys.smooth`, `keys.wiggle` | Ablauf im Editor |
+
+Stand 11.12.2026: C1 ist gemergt (PR #10). C9–C13 wurden im Review ergänzt;
+für alle fünf hat die Engine den Befehl, im React-Editor wird er nicht
+aufgerufen (geprüft per Suche in `src/`). Schon vorhanden und deshalb kein
+Paket: Audio-Blenden, Keyframe-Schleifen, Peak-Muster, Auslieferungsprofile,
+Animationsvorgaben; Tracking ist im Viewer angebunden.
 
 ### C1 · Szenenerkennung
 
@@ -424,6 +480,55 @@ bauen.
 - Akzeptanz: Referenzdateien rendern im Browser bildgleich zu drei
   Prüfzeitpunkten.
 
+### C9 · Proxy-Medien
+
+- Pfade: `src/editor/project/` (neu `proxy/` mit `hooks/`, `types/`),
+  `src/editor/project/ProjectItemEntry.tsx`.
+- Am Medieneintrag „Proxy erstellen" mit Fortschritt, danach Umschalter
+  Original/Proxy je Eintrag und Kennzeichen am Eintrag. Der Export nutzt immer
+  das Original; die Oberfläche sagt das einmal.
+- Vor Beginn Parameter mit `describe_command` für die vier Befehle prüfen.
+- Akzeptanz: Tests für Erstellen, Umschalten, Entfernen und den Fehlerfall
+  (Zielordner nicht schreibbar). Screenshots geprüft.
+
+### C10 · Fehlende Medien neu verknüpfen
+
+- Pfade: `src/editor/project/ProjectOpenNotice.tsx`, neu
+  `src/editor/project/relink/`.
+- Nach dem Öffnen listet der vorhandene Hinweis fehlende Medien aus
+  `footage.missing`. „Ordner wählen" sucht dort nach gleichen Dateinamen und
+  zeigt die Zuordnung zur Bestätigung; einzelne Einträge lassen sich von Hand
+  wählen.
+- Akzeptanz: Ein Undo-Schritt für alle Zuordnungen; Test mit drei fehlenden
+  Dateien, von denen zwei gefunden werden; nicht gefundene bleiben gelistet.
+
+### C11 · Tempo, Standbild, Rückwärts
+
+- Pfade: `src/editor/timeline/TimelineClipSettings.tsx`,
+  `src/editor/timeline/hooks/`.
+- In den vorhandenen Clip-Einstellungen: Tempo in Prozent mit neuer Dauer als
+  Vorschau, „Rückwärts", „Standbild an der Zeitmarke". Kein zweiter Ort für
+  dieselben Werte.
+- Akzeptanz: Tests für Parameterweitergabe und für abgelehnte Werte (0 %,
+  Ebene ohne Quelle). Jede Aktion ist ein Undo-Schritt.
+
+### C12 · Audio zu Keyframes
+
+- Pfade: `src/editor/animation/` (neben `peak/`), `src/editor/hooks/`.
+- Aus dem Ton der Komposition eine Null-Ebene mit Amplituden-Keyframes
+  erzeugen und eine gewählte Eigenschaft per Ausdruck daran binden (Stärke
+  einstellbar). Ergänzt das Peak-Muster, ersetzt es nicht.
+- Akzeptanz: Test mit festem Engine-Ergebnis; ohne Tonspur erklärt die
+  Oberfläche, was fehlt; ein Undo-Schritt.
+
+### C13 · Keyframes glätten und streuen
+
+- Pfade: `src/editor/keyframes/` (neu `assist/` nach dem Muster von `loop/`).
+- Für ausgewählte Keyframes „Glätten" (Toleranz) und „Streuen" (Frequenz,
+  Stärke) mit Vorschau der Kurve vor dem Anwenden.
+- Akzeptanz: Tests für Parameterweitergabe, leere Auswahl und Abbruch ohne
+  Änderung; ein Undo-Schritt.
+
 Nicht übernommen: OpenFX-Host (Natron; braucht `unsafe`-FFI), Knoteneditor
 (Olive, Natron; anderes Bedienmodell), Stock-Medien-Suche (Kdenlive; fremde
 Nutzungsbedingungen und Schlüssel), Multicam (kein Bedarf im
@@ -458,8 +563,20 @@ Backends und ist kein Muster für B2–B4.
 
 ## Reihenfolge
 
-1. A1, A2, B2 und C1 parallel starten; sie berühren getrennte Pfade.
-2. A3 → A4 → A5 sowie A6 → A7 → A8.
-3. B1 nach A3, B3 nach A1/A6/B2.
-4. B4–B7 warten auf die Nutzer-Entscheidungen, werden aber lokal fertig
-   vorbereitet.
+Stand 11.12.2026, 22:55. Engpass ist Workstream B: Von zehn Paketen ist eines
+gemergt, und sechs der neun Gates hängen an B. Workstream A hat seine Gates im
+Code erfüllt und gibt deshalb Kapazität an B ab.
+
+1. Stream B: B8 → B3 → B5 → B4 → B6 → B7 → B9. B3 vor allem anderen nach B8,
+   weil ohne Pro-Schranke nichts verkauft wird und B4, B10 und C6 darauf
+   aufbauen.
+2. Stream A: A10 abschließen, dann B1 (CSP; kennt die Anbieterschicht) und
+   B10 (enthält die offenen Prüfungen aus A7), danach A11 → A12 → A13 → A14.
+   A11–A14 sind kein Gate und warten, solange ein B-Paket von A offen ist.
+3. Stream C: C2 → C3 (damit ist das Gate erfüllt) → C6 (die Stapelausgabe ist
+   Teil des Pro-Versprechens aus D03 und steht auf der Landingpage) → C7 → C10
+   → C9 → C11 → C4 → C13 → C12 → C5 → C8.
+4. B1 und B3 berühren beide `src-tauri/src/lib.rs` bzw. `agent_tools.rs` und
+   `mcp/endpoint.rs`: B1 zuerst mergen, B3 darauf rebasen.
+5. B4–B7 werden lokal bis zum Testlauf fertig; online gehen sie erst nach den
+   Nutzer-Entscheidungen. Release 1.5.0 nach `main` gibt nur der Nutzer frei.

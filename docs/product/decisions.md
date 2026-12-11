@@ -164,3 +164,17 @@ Verworfen: Die zurückgestellten N-Ideen pauschal freigeben.
 **D26 · 2026-12-11 · C1 ergänzt `layer.sceneEditDetection` um eine reine `detect`-Vorschau und vorgegebene `cuts` zum Anwenden.**
 Grund: Die vorhandene Analyse wendet ihre Ergebnisse sofort an; ohne diese kleine Ergänzung sind Vorschau und folgenloser Abbruch nicht möglich. Das Anwenden bleibt im bestehenden Engine-Befehl und kann beim Teilen mit der Spurzuordnung in einem Undo-Schritt gebündelt werden.
 Verworfen: Änderungen anwenden und beim Abbruch rückgängig machen; Schnittzeiten im Editor mit mehreren Einzelbefehlen nachbauen.
+
+## Tages-Reviews
+
+**D27 · 2026-12-11 · Workstream B ist der Engpass bis Go-live; Stream A übernimmt nach A10 die Pakete B1 und B10 und stellt A11–A14 dahinter. In Stream B rückt B3 direkt hinter B8.**
+Grund: Sechs von neun Gates hängen an B, dort ist erst B2 gemergt; die Gates aus A sind im Code erfüllt. B1 und die offenen Prüfungen aus A7 liegen im Code von Stream A.
+Verworfen: A11–A14 zuerst fertigstellen; sie sind kein Gate.
+
+**D28 · 2026-12-11 · C6 (Varianten aus CSV) folgt direkt auf C3; die Erstabnahme bekommt ein eigenes Paket B10.**
+Grund: Die Stapelausgabe gehört laut D03 zum Pro-Umfang und muss zum Verkaufsstart vorhanden sein; das Gate „Erstabnahme" hatte bisher kein Paket.
+Verworfen: C-Pakete weiter in Nummernfolge; Abnahme ohne festes Protokoll.
+
+**D29 · 2026-12-11 · Workstream C wird um C9–C13 ergänzt (Proxy-Medien, Medien neu verknüpfen, Tempo/Standbild/Rückwärts, Audio zu Keyframes, Keyframes glätten und streuen). Workstream A bekommt keine weiteren Pakete, solange A11–A14 offen sind.**
+Grund: Für alle fünf hat die Engine den Befehl, im Editor fehlt der Ablauf (D21); Vorbilder sind GPL-Projekte, übernommen wird nur die Idee (D20).
+Verworfen: Bewegungsverfolgung als Paket (im Viewer schon angebunden); Überwachter Ordner (kein Vorbild mit erkennbarem Nutzen für Motion Design).
