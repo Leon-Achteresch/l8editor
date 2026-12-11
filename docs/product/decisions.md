@@ -119,6 +119,10 @@ Verworfen: Getrennte Register für Agent und MCP.
 Grund: Ein Undo unter späteren Änderungen würde fremde Schritte mitnehmen; die Wahl gehört dorthin, wo sie wirkt, und braucht keine eigene Einstellungsseite.
 Verworfen: Wiederherstellen eines alten Projektstands über spätere Änderungen hinweg; Profilwahl unter Einstellungen.
 
+**DA09 · 2026-12-11 · Der Engine-Thread besitzt einen `McpServer`; über den Endpunkt laufen `initialize`, `tools/list` und Ressourcen durch `McpServer::handle`, `tools/call` dagegen durch Stufe, Rückfrage und `run_confined` wie im Agenten. Die Endpunktdatei heißt `mcp-endpoint.json` (`port`, `token`), Einstellungen stehen in `mcp.json` (`enabled`, `mode`), beides im Ordner `com.leon.l8editor` des Nutzer-Konfigurationsordners. Eingeschaltet gilt der Modus „Bearbeiten"; ein Moduswechsel wirkt sofort, ohne neues Token. Eine MCP-Rückfrage holt das Hauptfenster nach vorn.**
+Grund: Ein Werkzeugpfad für Agent und MCP hält Stufen und Confinement gleich; der Stdio-Zugang aus A7 findet die Datei ohne Tauri. Unter Windows schützt der Benutzerordner `%APPDATA%` die Dateien bereits auf den aktuellen Nutzer.
+Verworfen: Ein eigenes MCP-Protokoll neben `McpServer`; neues Token bei jedem Moduswechsel; „Nur lesen" als Voreinstellung.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

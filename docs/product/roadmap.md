@@ -170,6 +170,8 @@ Status: erledigt. Schrittzeilen, „Rückgängig" je Antwort, Bestätigungsdialo
 
 ### A6 · MCP-Endpunkt in der App
 
+Status: erledigt. Endpunkt `src-tauri/src/mcp/` mit `mcp_settings`/`mcp_set_settings`, Rückfrage-Dialog in der App-Shell, Protokoll `mcp-audit.jsonl` (DA09).
+
 - Pfade: neu `src-tauri/src/mcp/` (`endpoint.rs`, `config.rs`, `audit.rs`),
   `src-tauri/src/l8engine.rs`.
 - Bei eingeschaltetem Schalter lauscht die App auf `127.0.0.1` mit zufälligem
