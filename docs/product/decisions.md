@@ -151,6 +151,10 @@ Verworfen: `get_state` als Werkzeug im Satz; Kontext aus dem Frontend mitschicke
 Grund: Der Updater prüft in Rust, die WebView ruft den Endpunkt nie auf. Windows und Linux sprechen IPC über `http://ipc.localhost`. Motion, Radix und `chart.tsx` setzen Inline-Stile; Tauri ergänzt in `style-src` keine Nonces (`dangerousDisableAssetCspModification`), sonst würde `'unsafe-inline'` ignoriert. Zods Probe mit `Function("")` löst sonst einen CSP-Verstoß aus. Canva-Exporte lädt Rust (`canva_save_export`, nur `https://*.canva.com`); `img-src` erlaubt `https://*.canva.com` für die Vorschaubilder im Canva-Browser.
 Verworfen: Update-Endpunkt oder Canva-Hosts in `connect-src`; Nonces für Stile.
 
+**DA17 · 2026-12-12 · Die Binärdatei meldet ihre Version mit `--version`; der Smoke-Test der Erstabnahme prüft `--version` und `--mcp` und läuft in beiden Desktop-Workflows.**
+Grund: Ohne laufende App antwortet `--mcp` nur mit −32002, und `serverInfo` nennt die Engine-Version, nicht die App-Version. `--version` endet wie `--mcp` vor dem Start von Tauri und funktioniert damit ohne Oberfläche auf jeder Plattform. Unter Windows ruft `test-windows-installer.ps1` das Skript gegen die installierte `.exe` auf; das prüft `--mcp` mit umgeleitetem stdio ohne Konsole (offen aus A7). Der Development-Workflow führt es ebenfalls aus, damit Fehler vor dem ersten Release auffallen.
+Verworfen: Version im Fehler −32002 mitsenden; Version aus `Info.plist` bzw. den Dateieigenschaften der `.exe` lesen.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

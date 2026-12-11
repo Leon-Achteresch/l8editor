@@ -20,7 +20,12 @@ mod viewer;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
-    if std::env::args_os().nth(1).is_some_and(|arg| arg == "--mcp") {
+    let first_arg = std::env::args_os().nth(1);
+    if first_arg.as_deref().is_some_and(|arg| arg == "--version") {
+        println!("l8editor {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    if first_arg.as_deref().is_some_and(|arg| arg == "--mcp") {
         std::process::exit(mcp::relay::run(&mcp::config::config_dir(&context.config().identifier)));
     }
     tauri::Builder::default()

@@ -135,6 +135,17 @@ jobs:
           updaterJsonPreferNsis: true
           args: --target ${{ matrix.target }} --config src-tauri/tauri.release.conf.json
 
+      - name: Smoke test the built app
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            binary="src-tauri/target/${{ matrix.target }}/release/bundle/macos/l8editor.app/Contents/MacOS/l8editor"
+          else
+            binary="src-tauri/target/${{ matrix.target }}/release/l8editor"
+          fi
+          bun scripts/acceptance-smoke.mjs "$binary"
+
       - name: Install and launch the Windows release
         if: runner.os == 'Windows'
         shell: pwsh
