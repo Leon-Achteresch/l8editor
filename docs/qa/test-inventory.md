@@ -1,9 +1,10 @@
 # Vorhandene automatisierte Tests
 
-Stand: 3. November 2026. 159 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
+Stand: 3. November 2026. 158 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `scripts/lib/desktop-release-config.test.js`
 - `scripts/lib/playback-metrics.test.mjs`
+- `scripts/lib/production-csp.test.js`
 - `scripts/lib/tailwind-sources.test.js`
 - `src/auth/ClerkAccountMenu.test.tsx`
 - `src/brand/BrandLogo.test.tsx`
@@ -153,8 +154,6 @@ Stand: 3. November 2026. 159 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/features/shell/project-menu.test.tsx`
 - `src/features/shell/window-controls.test.tsx`
 - `src/features/shell/workspace-search.test.tsx`
-- `src/greeting/greeting-form.test.tsx`
-- `src/greeting/greeting.test.ts`
 - `src/hooks/use-webview-interactions.test.ts`
 - `src/lib/slider.test.ts`
 - `src/router.test.tsx`
