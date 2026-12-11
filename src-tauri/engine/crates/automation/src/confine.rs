@@ -447,6 +447,10 @@ fn prefs_keys(params: &Value) -> Vec<&str> {
     keys
 }
 
+pub fn writes_files(id: &str) -> bool {
+    keys_of(WRITES, id).is_some() || keys_of(MIXED_WRITES, id).is_some() || IMPLICIT_WRITES.contains(&id)
+}
+
 fn keys_of(table: &[(&str, &'static [&'static str])], id: &str) -> Option<&'static [&'static str]> {
     table.iter().find(|(c, _)| *c == id).map(|(_, k)| *k)
 }

@@ -1,6 +1,7 @@
+pub mod agent_tools;
 mod canva;
 mod desktop;
-mod l8engine;
+pub mod l8engine;
 pub mod license;
 mod preview;
 mod preview_activity;

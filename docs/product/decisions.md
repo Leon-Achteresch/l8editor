@@ -86,7 +86,14 @@ Verworfen: Zweites Panel für den Agenten neben dem Issue-Chat.
 Grund: Prüfungen am Wortlaut sind instabil, und Läufe gegen echte Modelle kosten Geld.
 Verworfen: Evals gegen echte Modelle in CI.
 
-## Features aus Open Source
+**D26 · 2026-12-11 · Das Confinement gilt nur für den einzelnen Werkzeugaufruf; die Wurzeln werden bei jedem Aufruf aus der Sitzung abgeleitet: Lesen im Projektordner und in den Ordnern importierter Medien, Schreiben im Projektordner und in der Voreinstellung „Standard-Ausgabeordner".**
+Grund: Der Editor selbst bleibt unbeschränkt, und die Wurzeln folgen dem gerade offenen Projekt ohne eigenen Zustand. Ein ungespeichertes Projekt darf nichts schreiben.
+Verworfen: `Backend::confine` für die ganze Sitzung; es würde auch die Importe und Medien des Nutzers einschränken.
+
+**D27 · 2026-12-11 · Zur Stufe `confirm` gehören neben `open_project`, `save_project`, `run_script`, `file.*` und `renderQueue.render` alle Befehle, die laut Confinement Dateien schreiben oder Skripte ausführen, sowie `render_frame` mit `path`; Befehle in `engine.batch` werden mitgeprüft.**
+Grund: „Schreibt Dateien" soll vollständig erfasst sein, nicht nur über Namenspräfixe.
+Verworfen: Nur die Liste aus der Roadmap.
+
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**
 Grund: GPL-Code würde die Apache-2.0-Lizenz des Repositories brechen; Remotions Lizenz ist nicht frei.
