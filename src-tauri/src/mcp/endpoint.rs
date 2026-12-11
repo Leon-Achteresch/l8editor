@@ -1,3 +1,4 @@
+use super::audit;
 use super::config::{self, EndpointFile, McpMode, McpSettings};
 use super::session::{Host, Ui};
 use crate::agent_tools;
@@ -180,6 +181,18 @@ pub fn mcp_settings(app: tauri::AppHandle) -> McpSettings {
 pub fn mcp_set_settings(app: tauri::AppHandle, settings: McpSettings) -> Result<(), String> {
     config::save_settings(&app_dir(&app), &settings)?;
     apply_to_app(&app, &settings)
+}
+
+const AUDIT_LIMIT: usize = 200;
+
+#[tauri::command]
+pub fn mcp_audit(app: tauri::AppHandle) -> Result<Vec<audit::AuditEntry>, String> {
+    audit::tail(&app_dir(&app), AUDIT_LIMIT)
+}
+
+#[tauri::command]
+pub fn mcp_clear_audit(app: tauri::AppHandle) -> Result<(), String> {
+    audit::clear(&app_dir(&app))
 }
 
 #[cfg(test)]

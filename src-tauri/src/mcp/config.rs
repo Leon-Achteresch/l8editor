@@ -26,19 +26,26 @@ pub struct EndpointFile {
     pub token: String,
 }
 
-pub fn config_dir(identifier: &str) -> PathBuf {
-    let home = std::env::var_os("HOME")
+pub fn home_dir() -> PathBuf {
+    std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    let base = if cfg!(target_os = "macos") {
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+pub fn app_support_dir() -> PathBuf {
+    let home = home_dir();
+    if cfg!(target_os = "macos") {
         home.join("Library/Application Support")
     } else if cfg!(target_os = "windows") {
         std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| home.join("AppData/Roaming"))
     } else {
         std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config"))
-    };
-    base.join(identifier)
+    }
+}
+
+pub fn config_dir(identifier: &str) -> PathBuf {
+    app_support_dir().join(identifier)
 }
 
 pub fn load_settings(dir: &Path) -> McpSettings {
