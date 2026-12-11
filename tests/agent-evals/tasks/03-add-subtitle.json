@@ -1,0 +1,109 @@
+{
+  "id": "add-subtitle",
+  "prompt": "Füge unten mittig den Untertitel „Jetzt neu“ in 48 px hinzu.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.newText",
+          "params": {
+            "text": "Jetzt neu",
+            "size": 48,
+            "position": [
+              960,
+              950
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Untertitel „Jetzt neu“ angelegt."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 3
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Jetzt neu",
+        "path": "text/sourceText"
+      },
+      "pointer": "/value",
+      "equals": "Jetzt neu"
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Jetzt neu",
+        "path": "transform/position"
+      },
+      "pointer": "/value/0",
+      "equals": 960
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Jetzt neu",
+        "path": "transform/position"
+      },
+      "pointer": "/value/1",
+      "equals": 950
+    }
+  ]
+}

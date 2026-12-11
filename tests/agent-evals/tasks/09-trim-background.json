@@ -1,0 +1,98 @@
+{
+  "id": "trim-background",
+  "prompt": "Kürze den Hintergrund so, dass er nach 3 Sekunden endet.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.timing",
+          "params": {
+            "layers": [
+              "Hintergrund"
+            ],
+            "out": 3
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Hintergrund endet jetzt bei 3 s."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Hintergrund"
+      },
+      "pointer": "/out",
+      "equals": 3
+    },
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Hintergrund"
+      },
+      "pointer": "/in",
+      "equals": 0
+    },
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Titel"
+      },
+      "pointer": "/out",
+      "equals": 6
+    }
+  ]
+}

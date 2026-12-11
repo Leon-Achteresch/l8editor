@@ -1,0 +1,100 @@
+{
+  "id": "move-title",
+  "prompt": "Setz den Titel nach links oben auf x 200, y 150.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "set_property",
+        "input": {
+          "layer": "Titel",
+          "path": "transform/position",
+          "value": [
+            200,
+            150
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Titel steht jetzt bei 200, 150."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/value/0",
+      "equals": 200
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/value/1",
+      "equals": 150
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys",
+      "length": 0
+    }
+  ]
+}
