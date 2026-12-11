@@ -74,8 +74,9 @@ Nutzer-Schritt erledigt ist.
       Ist: offen, 1 von 3 (C1 gemergt, PR #10); C2 in Arbeit, C3 folgt.
 - [ ] Erstabnahme auf macOS ARM, macOS Intel und Windows nach
       `docs/desktop-releases.md` dokumentiert.
-      Ist: offen. Bisher ohne Paket, jetzt B10. Die Abnahme selbst braucht
-      signierte Builds und damit die Secrets des Nutzers.
+      Ist: offen. Protokoll (`docs/product/acceptance.md`) und Smoke-Test
+      laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
+      Secrets des Nutzers.
 
 ## Nutzer-Entscheidung, vorbereitet
 
@@ -468,6 +469,8 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
   automatischer Push in fremde Repositories.
 
 ### B10 · Erstabnahme vorbereiten
+
+Status: Protokoll und Skript erledigt. `docs/product/acceptance.md` enthält elf Schritte mit erwartetem Ergebnis und Gate sowie je Plattform eine Ergebnistabelle. `scripts/acceptance-smoke.mjs` (Logik in `scripts/lib/acceptance-smoke.mjs`) prüft `--version` und `--mcp` (DA17) und läuft in `desktop-release.yml` gegen macOS-Bundle, Linux-Binärdatei und die installierte Windows-`.exe`, in `desktop-development.yml` ebenso. Die Abnahme selbst wartet auf signierte Builds (B5) und für die Schritte 9–11 auf B3 und B4.
 
 - Pfade: `docs/desktop-releases.md`, neu `docs/product/acceptance.md`, neu
   `scripts/acceptance-smoke.mjs`, `scripts/lib/`.
