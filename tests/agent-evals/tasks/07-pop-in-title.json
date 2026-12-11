@@ -1,0 +1,131 @@
+{
+  "id": "pop-in-title",
+  "prompt": "Lass den Titel in 0,5 Sekunden von 0 auf 100 % aufploppen, mit Easy Ease.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "add_keyframe",
+        "input": {
+          "layer": "Titel",
+          "path": "transform/scale",
+          "keys": [
+            {
+              "time": 0,
+              "value": [
+                0,
+                0
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": [
+                100,
+                100
+              ]
+            }
+          ],
+          "interpolation": "easyEase"
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Skalierung von 0 auf 100 % in 0,5 s mit Easy Ease."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/scale"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/scale"
+      },
+      "pointer": "/keys/0/value/0",
+      "equals": 0
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/scale"
+      },
+      "pointer": "/keys/1/time",
+      "equals": 0.5
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/scale"
+      },
+      "pointer": "/keys/1/value/0",
+      "equals": 100
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/scale"
+      },
+      "pointer": "/keys/1/value/1",
+      "equals": 100
+    }
+  ]
+}

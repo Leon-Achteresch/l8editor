@@ -131,6 +131,10 @@ Verworfen: Automatischer Neuaufbau der Verbindung nach dem Einschalten; Starten 
 Grund: Fremde Einträge und Einstellungen der Clients bleiben Byte für Byte erhalten; ein Fehler im Client-Format darf nie Nutzerdaten überschreiben.
 Verworfen: `claude mcp add` aufrufen (setzt installierte CLI voraus, deckt Claude Desktop und Cursor nicht ab); weitere Clients wie in l8db (nicht in A8 gefordert).
 
+**DA12 · 2026-12-11 · Agenten-Evals sind JSON-Dateien je Aufgabe (`setup`, `recording`, `checks` mit JSON-Pointer und `equals`/`length`) und laufen als Rust-Test durch dieselbe Schleife `run_turn` und dieselben `EngineTools` wie die App, gegen eine frische Engine je Aufgabe. Rückfragen der Stufe `confirm` werden abgelehnt. Ein Test stellt sicher, dass jede Aufgabe ohne Änderung durch den Agenten scheitert. CI führt nur die Aufnahmen aus (eigener Job auf Ubuntu); der Lauf gegen echte Modelle ist ein ignorierter Test mit `L8_EVAL_PROFILE`/`L8_EVAL_MODEL`, der Mitschnitte als neue Aufnahmen schreibt.**
+Grund: Geprüft wird der Projektstand statt des Wortlauts; Aufnahmen machen CI ohne Netz und ohne Kosten reproduzierbar. Werte, die die Lesewerkzeuge nicht liefern (z. B. Farbe einer Farbfläche), werden nicht geprüft.
+Verworfen: Bewertung durch ein zweites Modell; Evals im Frontend mit gemockter Engine.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

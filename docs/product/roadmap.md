@@ -67,6 +67,7 @@ der genannte Schritt fehlt.
 | Apple Developer ID | Vorhandene Identität aus l8db weiterverwenden (`~/Projekte/l8db/src-tauri/tauri.signing.conf.json`). Keine neuen Kosten. | Sechs `APPLE_*`-Secrets im Repo l8editor setzen. |
 | Windows-Signatur | Zertifikat aus l8db weiterverwenden, falls vorhanden (`WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`). Sonst Certum Open Source Code Signing; Preis vor Kauf prüfen. | Secrets setzen oder Zertifikat kaufen. |
 | MCP mit Claude Code prüfen (A7) | In l8editor unter Einstellungen → MCP einschalten und bei Claude Code „Eintragen" wählen (oder `claude mcp add l8editor -- <Pfad zur App-Binärdatei> --mcp`). Zugang ist automatisch geprüft (Relay-Tests und Binärdatei gegen laufende App). | Befehl ausführen und in Claude Code `get_project` aufrufen lassen. |
+| Agenten-Evals mit echtem Modell (A9) | Einmal je Modellwechsel gegen Claude Sonnet 5.5 laufen lassen; kostet wenige Cent Anbietergebühren. Abweichende Aufgaben zeigen, wo Werkzeuge oder Prompt nachgeschärft werden müssen; Mitschnitte können die Aufnahmen ersetzen. | Befehl aus `tests/agent-evals/README.md` mit `--ignored` ausführen und den Bericht ansehen. |
 | Zahlungsanbieter | Polar als Merchant of Record (übernimmt EU-Umsatzsteuer, liefert Lizenzschlüssel). Alternative: Lemon Squeezy. Gebühren vor Abschluss prüfen. | Konto anlegen, Produkt anlegen, API-Token als Secret der Website hinterlegen. |
 | Preis | 49 € einmalig zum Start, danach 79 €; 12 Monate Updates enthalten, Verlängerung 29 €. 14 Tage Testphase. | Bestätigen oder ändern. |
 | Domain | `l8editor.app`; Verfügbarkeit ungeprüft. | Kaufen und DNS setzen. |
@@ -219,6 +220,8 @@ Status: erledigt. Einstellungen → MCP (`src/features/mcp/`, Route `/settings/m
   geprüft.
 
 ### A9 · Agenten-Evals
+
+Status: erledigt. Zehn Aufgaben in `tests/agent-evals/tasks/`, Lauf über `src-tauri/src/ai/evals.rs` gegen die echte Engine, CI-Job `agent-evals` mit Bericht in der Zusammenfassung (DA12). Offen: Lauf gegen ein echtes Modell (Tabelle oben).
 
 - Pfade: neu `tests/agent-evals/`, `.github/workflows/validate.yml` (nur der
   Teil ohne Netz).
