@@ -103,6 +103,10 @@ Verworfen: Einen Lese-Befehl für den Schlüssel bis A3 behalten; A2 und A3 in e
 Grund: Eine feste Liste verhindert beliebige Einträge aus dem WebView; die Mindestlänge verhindert, dass die angezeigten letzten vier Zeichen den ganzen Schlüssel verraten.
 Verworfen: Ein Konto pro Profil-ID.
 
+**DA05 · 2026-12-11 · Das interne Nachrichtenformat ist das Blockformat der Anthropic Messages API (`text`, `tool_use`, `tool_result`); der OpenAI-kompatible Adapter übersetzt. Ein eigener Endpunkt wird mit Adresse und optionalem Schlüssel als ein Eintrag im Schlüsselbund gespeichert.**
+Grund: Der Issue-Chat und A4 sprechen schon dieses Format; weil Adresse und Schlüssel nur zusammen geändert werden, kann der WebView einen gespeicherten Schlüssel nicht an eine andere Adresse umleiten.
+Verworfen: Eigenes neutrales Format; Adresse des eigenen Endpunkts als Parameter jedes Aufrufs.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**
