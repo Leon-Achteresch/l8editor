@@ -10,7 +10,10 @@ export function useMcpAudit() {
   const query = useQuery({ queryKey: MCP_AUDIT_KEY, queryFn: readMcpAudit, refetchInterval: AUDIT_REFRESH_MS, retry: false });
   const mutation = useMutation({
     mutationFn: clearMcpAudit,
-    onSuccess: () => queryClient.setQueryData(MCP_AUDIT_KEY, []),
+    onSuccess: async () => {
+      await queryClient.cancelQueries({ queryKey: MCP_AUDIT_KEY });
+      queryClient.setQueryData(MCP_AUDIT_KEY, []);
+    },
   });
   return {
     entries: query.data,

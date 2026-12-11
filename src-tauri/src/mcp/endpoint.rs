@@ -186,7 +186,7 @@ pub fn mcp_set_settings(app: tauri::AppHandle, settings: McpSettings) -> Result<
 const AUDIT_LIMIT: usize = 200;
 
 #[tauri::command]
-pub fn mcp_audit(app: tauri::AppHandle) -> Vec<audit::AuditEntry> {
+pub fn mcp_audit(app: tauri::AppHandle) -> Result<Vec<audit::AuditEntry>, String> {
     audit::tail(&app_dir(&app), AUDIT_LIMIT)
 }
 

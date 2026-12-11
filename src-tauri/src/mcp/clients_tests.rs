@@ -58,11 +58,37 @@ fn register_and_remove_touch_only_the_own_entry() {
     expected["mcpServers"]["l8editor"] = root["mcpServers"]["l8editor"].clone();
     assert_eq!(root, expected);
     assert!(client(&paths, "claude-code").registered);
-    assert_eq!(std::fs::read_to_string(sibling(&config, ".bak")).unwrap(), FOREIGN);
+    assert_eq!(std::fs::read_to_string(sibling(&config, BACKUP_SUFFIX)).unwrap(), FOREIGN);
 
     register(&paths, "claude-code", false, Path::new(EXE)).unwrap();
     assert_eq!(std::fs::read_to_string(&config).unwrap(), FOREIGN);
     assert!(!client(&paths, "claude-code").registered);
+}
+
+#[test]
+fn removing_keeps_the_order_of_the_remaining_servers() {
+    let (_root, paths) = temp_paths();
+    let config = paths.home.join(".cursor/mcp.json");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    let text = "{\n  \"mcpServers\": {\n    \"zeta\": {},\n    \"l8editor\": {},\n    \"alpha\": {},\n    \"beta\": {}\n  }\n}\n";
+    std::fs::write(&config, text).unwrap();
+    std::fs::write(paths.home.join(".cursor/mcp.json.bak"), "own backup").unwrap();
+    register(&paths, "cursor", false, Path::new(EXE)).unwrap();
+    let servers: Vec<String> = read(&config)["mcpServers"].as_object().unwrap().keys().cloned().collect();
+    assert_eq!(servers, ["zeta", "alpha", "beta"]);
+    assert_eq!(std::fs::read_to_string(paths.home.join(".cursor/mcp.json.bak")).unwrap(), "own backup");
+}
+
+#[test]
+fn a_concurrent_change_is_never_overwritten() {
+    let (_root, paths) = temp_paths();
+    let config = paths.home.join(".claude.json");
+    std::fs::write(&config, FOREIGN).unwrap();
+    let next = updated_config(&config, Some(FOREIGN.as_bytes()), true, Path::new(EXE)).unwrap().unwrap();
+    std::fs::write(&config, "{\"changed\": true}").unwrap();
+    assert!(!write_config(&config, &next, Some(FOREIGN.as_bytes())).unwrap());
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), "{\"changed\": true}");
+    assert!(!sibling(&config, ".l8editor.tmp").exists());
 }
 
 #[test]

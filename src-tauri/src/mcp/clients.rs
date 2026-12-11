@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 const SERVER_KEY: &str = "l8editor";
 const SERVERS_KEY: &str = "mcpServers";
+const BACKUP_SUFFIX: &str = ".l8editor.bak";
+const WRITE_ATTEMPTS: usize = 3;
 
 struct ClientSpec {
     id: &'static str,
@@ -56,20 +58,27 @@ fn spec(id: &str) -> Result<&'static ClientSpec, String> {
     CLIENTS.iter().find(|spec| spec.id == id).ok_or_else(|| format!("Unbekannter Client: {id}"))
 }
 
-fn read_config(path: &Path) -> Result<Map<String, Value>, String> {
-    let bytes = match std::fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Map::new()),
-        Err(error) => return Err(format!("{}: {error}", path.display())),
-    };
-    if bytes.iter().all(u8::is_ascii_whitespace) {
-        return Ok(Map::new());
+fn read_bytes(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(format!("{}: {error}", path.display())),
     }
-    match serde_json::from_slice(&bytes) {
+}
+
+fn parse_config(path: &Path, bytes: Option<&[u8]>) -> Result<Map<String, Value>, String> {
+    let Some(bytes) = bytes.filter(|bytes| !bytes.iter().all(u8::is_ascii_whitespace)) else {
+        return Ok(Map::new());
+    };
+    match serde_json::from_slice(bytes) {
         Ok(Value::Object(root)) => Ok(root),
         Ok(_) => Err(format!("{} ist kein JSON-Objekt", path.display())),
         Err(error) => Err(format!("{}: {error}", path.display())),
     }
+}
+
+fn read_config(path: &Path) -> Result<Map<String, Value>, String> {
+    parse_config(path, read_bytes(path)?.as_deref())
 }
 
 fn is_registered(path: &Path) -> bool {
@@ -97,9 +106,22 @@ pub fn register(paths: &Paths, id: &str, on: bool, exe: &Path) -> Result<(), Str
     let spec = spec(id)?;
     let configured = paths.base(spec).join(spec.config);
     let path = std::fs::canonicalize(&configured).unwrap_or(configured);
-    let mut root = read_config(&path)?;
+    for _ in 0..WRITE_ATTEMPTS {
+        let original = read_bytes(&path)?;
+        let Some(next) = updated_config(&path, original.as_deref(), on, exe)? else {
+            return Ok(());
+        };
+        if write_config(&path, &next, original.as_deref()).map_err(|error| format!("{}: {error}", path.display()))? {
+            return Ok(());
+        }
+    }
+    Err(format!("{} wurde gleichzeitig geändert. Bitte erneut versuchen.", path.display()))
+}
+
+fn updated_config(path: &Path, original: Option<&[u8]>, on: bool, exe: &Path) -> Result<Option<Vec<u8>>, String> {
+    let mut root = parse_config(path, original)?;
     if !on && root.get(SERVERS_KEY).and_then(|servers| servers.get(SERVER_KEY)).is_none() {
-        return Ok(());
+        return Ok(None);
     }
     let Value::Object(servers) = root.entry(SERVERS_KEY).or_insert_with(|| json!({})) else {
         return Err(format!("{}: {SERVERS_KEY} ist kein JSON-Objekt", path.display()));
@@ -107,10 +129,10 @@ pub fn register(paths: &Paths, id: &str, on: bool, exe: &Path) -> Result<(), Str
     if on {
         servers.insert(SERVER_KEY.into(), json!({ "command": exe.display().to_string(), "args": ["--mcp"] }));
     } else {
-        servers.remove(SERVER_KEY);
+        servers.shift_remove(SERVER_KEY);
     }
     let text = serde_json::to_string_pretty(&root).map_err(|error| error.to_string())?;
-    write_config(&path, format!("{text}\n").as_bytes()).map_err(|error| format!("{}: {error}", path.display()))
+    Ok(Some(format!("{text}\n").into_bytes()))
 }
 
 fn sibling(path: &Path, suffix: &str) -> PathBuf {
@@ -118,13 +140,13 @@ fn sibling(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(format!("{name}{suffix}"))
 }
 
-fn write_config(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+fn write_config(path: &Path, bytes: &[u8], original: Option<&[u8]>) -> std::io::Result<bool> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let permissions = std::fs::metadata(path).ok().map(|metadata| metadata.permissions());
-    if permissions.is_some() {
-        std::fs::copy(path, sibling(path, ".bak"))?;
+    if let Some(original) = original {
+        std::fs::write(sibling(path, BACKUP_SUFFIX), original)?;
     }
     let staged = sibling(path, ".l8editor.tmp");
     let _ = std::fs::remove_file(&staged);
@@ -134,14 +156,28 @@ fn write_config(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(permissions) = permissions {
         std::fs::set_permissions(&staged, permissions)?;
     }
-    std::fs::rename(&staged, path)
+    let current = match std::fs::read(path) {
+        Ok(current) => Some(current),
+        Err(error) if error.kind() == ErrorKind::NotFound => None,
+        Err(error) => return Err(error),
+    };
+    if current.as_deref() != original {
+        std::fs::remove_file(&staged)?;
+        return Ok(false);
+    }
+    std::fs::rename(&staged, path)?;
+    Ok(true)
 }
 
 pub fn server_exe() -> Result<PathBuf, String> {
     if let Some(image) = std::env::var_os("APPIMAGE") {
         return Ok(PathBuf::from(image));
     }
-    std::env::current_exe().map_err(|error| format!("Programmpfad unbekannt: {error}"))
+    let exe = std::env::current_exe().map_err(|error| format!("Programmpfad unbekannt: {error}"))?;
+    if exe.to_string_lossy().contains("/AppTranslocation/") {
+        return Err("l8editor läuft aus einem temporären Ordner. App in „Programme“ verschieben und neu starten.".into());
+    }
+    Ok(exe)
 }
 
 pub fn server_command(exe: &Path) -> String {
