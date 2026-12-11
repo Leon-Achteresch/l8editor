@@ -1,3 +1,4 @@
+import "@/lib/zod-jitless";
 import { AppErrorBoundary } from "@/features/errors/app-error-boundary";
 import { MotionProvider } from "./providers/motion-provider";
 import React from "react";
@@ -9,7 +10,6 @@ import { createAppRouter } from "@/router";
 import "./App.css";
 import { DesktopProvider } from "@/features/desktop/desktop-provider";
 import { NativeShellProvider } from "@/features/desktop/native-shell-provider";
-
 const queryClient = createQueryClient();
 const router = createAppRouter(queryClient);
 

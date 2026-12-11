@@ -147,6 +147,10 @@ Verworfen: `image_url` für alle Profile; Schalter „Bilder senden" je Profil.
 Grund: „Diese Ebene" funktioniert ohne zusätzlichen Werkzeugschritt, und der Stand ist auch nach eigenen Änderungen aktuell.
 Verworfen: `get_state` als Werkzeug im Satz; Kontext aus dem Frontend mitschicken.
 
+**DA16 · 2026-12-11 · Die CSP erlaubt für `connect-src` nur `ipc:` und `http://ipc.localhost`; der Update-Endpunkt fehlt, Stile dürfen inline sein, Skripte nicht. Zod läuft ohne JIT.**
+Grund: Der Updater prüft in Rust, die WebView ruft den Endpunkt nie auf. Windows und Linux sprechen IPC über `http://ipc.localhost`. Motion, Radix und `chart.tsx` setzen Inline-Stile; Tauri ergänzt in `style-src` keine Nonces (`dangerousDisableAssetCspModification`), sonst würde `'unsafe-inline'` ignoriert. Zods Probe mit `Function("")` löst sonst einen CSP-Verstoß aus.
+Verworfen: Update-Endpunkt in `connect-src`; Nonces für Stile.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

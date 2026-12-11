@@ -17,12 +17,6 @@ mod preview_pool;
 mod preview_reuse;
 mod preview_store;
 mod viewer;
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
@@ -56,7 +50,6 @@ pub fn run() {
         })
         .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
-            greet,
             ai::agent::ai_agent,
             ai::answer_undo::ai_undo_answer,
             ai::chat::ai_chat,

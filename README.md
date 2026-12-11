@@ -10,7 +10,7 @@ bun run tauri dev  # Desktop-App mit Rust-Backend
 bun run dev        # Frontend im Browser, Port 1420
 ```
 
-Die Desktop-App benötigt die [Tauri-Systemvoraussetzungen](https://v2.tauri.app/start/prerequisites/), insbesondere Rust und die nativen Build-Werkzeuge. Der vorhandene `greet`-Befehl läuft nur in Tauri. Im Browser werden fehlende native Funktionen als verständlicher Fehler angezeigt.
+Die Desktop-App benötigt die [Tauri-Systemvoraussetzungen](https://v2.tauri.app/start/prerequisites/), insbesondere Rust und die nativen Build-Werkzeuge. Im Browser werden fehlende native Funktionen als verständlicher Fehler angezeigt.
 
 ## Eingerichtete Bibliotheken
 
@@ -24,7 +24,7 @@ Die Desktop-App benötigt die [Tauri-Systemvoraussetzungen](https://v2.tauri.app
 | [Zod](https://zod.dev/basics) | Validiert Formular-/IPC-Eingaben, native Antworten und gespeicherte Einstellungen. TypeScript-Typen werden aus den Schemas abgeleitet. Ungültige Namen lösen keinen nativen Aufruf aus. |
 | [Motion](https://motion.dev/docs/react-lazy-motion) | Paket `motion`, React-API aus `motion/react`. `MotionConfig` berücksichtigt die Systemeinstellung für reduzierte Bewegung. `LazyMotion` lädt Animationsfunktionen separat; Komponenten verwenden `m` statt `motion`. |
 
-Die Provider liegen in `src/providers/app-providers.tsx`. `src/main.tsx` erstellt genau einen Query-Client und einen Router pro Fenster. `src/App.tsx` enthält das Layout, die persistente Theme-Auswahl und den Route-Outlet. Das bisherige Begrüßungsbeispiel liegt in `src/greeting/` und zeigt die Bibliotheken im Zusammenspiel.
+Die Provider liegen in `src/providers/app-providers.tsx`. `src/main.tsx` erstellt genau einen Query-Client und einen Router pro Fenster. `src/App.tsx` enthält das Layout, die persistente Theme-Auswahl und den Route-Outlet.
 
 ## Neue Funktionen ergänzen
 

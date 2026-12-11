@@ -9,7 +9,7 @@
     "design:build": "bun scripts/build-design-system.mjs",
     "routes:generate": "bun --bun tsr generate",
     "typecheck": "bun run routes:generate && tsc --noEmit && tsc --project tsconfig.node.json --noEmit",
-    "build": "bun run typecheck && vite build",
+    "build": "bun scripts/production-check.mjs && bun run typecheck && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
