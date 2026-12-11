@@ -1,7 +1,7 @@
 pub mod agent;
 mod agent_prompt;
 pub mod anthropic;
-mod answer_undo;
+pub mod answer_undo;
 pub mod chat;
 mod http;
 pub mod keys;

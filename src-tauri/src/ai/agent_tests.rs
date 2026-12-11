@@ -181,16 +181,16 @@ fn the_agent_builds_an_animated_title_that_one_undo_removes() {
     let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed };
     let mut model = Recorded::new(title_animation());
 
-    let turn = block_on(async {
+    let (turn, step) = block_on(async {
         let counted = folds.clone();
-        let _undo = AnswerUndo::begin(&engine, move || {
+        let undo = AnswerUndo::begin(&engine, move || {
             counted.fetch_add(1, Ordering::Relaxed);
         })
         .await
         .unwrap();
-        run_turn(&mut model, &host, "m", user("Mach einen eingeblendeten Titel")).await
-    })
-    .unwrap();
+        let turn = run_turn(&mut model, &host, "m", user("Mach einen eingeblendeten Titel")).await;
+        (turn.unwrap(), undo.finish().await.unwrap())
+    });
 
     let errors: Vec<_> = turn.messages.iter().flat_map(results).filter(|(_, error)| *error).collect();
     assert!(errors.is_empty(), "{errors:?}");
@@ -202,8 +202,15 @@ fn the_agent_builds_an_animated_title_that_one_undo_removes() {
     assert_eq!(opacity["keys"].as_array().map(Vec::len), Some(2), "{opacity}");
     assert_eq!(folds.load(Ordering::Relaxed), 1);
 
+    let steps = AnswerSteps::default();
+    steps.remember("answer", step.unwrap());
+    read(&engine, "set_property", json!({"layer": "#1", "path": "transform/rotation", "value": 10}));
+    assert_eq!(block_on(steps.undo(&engine, "answer")), Err(crate::ai::answer_undo::NOT_ON_TOP.to_string()));
+    assert_eq!(comps(&engine), 1);
     read(&engine, "undo", json!({}));
+    assert_eq!(block_on(steps.undo(&engine, "answer")), Ok(()));
     assert_eq!(comps(&engine), 0);
+    assert!(block_on(steps.undo(&engine, "answer")).is_err());
 }
 
 struct Stalling {

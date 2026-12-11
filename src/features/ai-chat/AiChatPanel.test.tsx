@@ -1,9 +1,15 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AiChatPanel } from "./AiChatPanel";
 
-const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), toastError: vi.fn(), keychain: { key: null as string | null, broken: false } }));
+const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), toastError: vi.fn(), keychain: { key: null as string | null, broken: false }, events: new Map<string, (event: { payload: unknown }) => void>() }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (name: string, handler: (event: { payload: unknown }) => void) => {
+    mocks.events.set(name, handler);
+    return () => mocks.events.delete(name);
+  }),
+}));
 vi.mock("./lib/issue-link", () => ({ openIssueDraft: mocks.openIssueDraft }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class {} }));
@@ -12,6 +18,7 @@ const KEY = "sk-ant-test-key";
 const LEGACY = "l8editor:anthropic-key";
 const draft = { kind: "bug", title: "Timeline: Zoom springt zurück", body: "### Beschreibung\nZoom springt." };
 const anthropic = vi.fn();
+const models = vi.fn();
 
 function status() {
   return { set: mocks.keychain.key !== null, last4: mocks.keychain.key?.slice(-4) ?? null };
@@ -21,9 +28,14 @@ function reply(...content: unknown[]) {
   return content;
 }
 
+const PROFILES = [
+  { id: "anthropic", label: "Anthropic", needsKey: true, ready: true, defaultModel: "claude-sonnet-5-5" },
+  { id: "ollama", label: "Ollama", needsKey: false, ready: true, defaultModel: null },
+];
+
 function agentTurn(content: unknown) {
-  if (content && typeof content === "object" && "pendingResults" in content) return content;
-  return { messages: [{ role: "assistant", content }], pendingResults: [] };
+  if (content && typeof content === "object" && "pendingResults" in content) return { undoable: false, ...content };
+  return { messages: [{ role: "assistant", content }], pendingResults: [], undoable: false };
 }
 
 beforeEach(() => {
@@ -32,13 +44,16 @@ beforeEach(() => {
   mocks.keychain.broken = false;
   mocks.invoke.mockImplementation(async (command: string, args: { key?: string; messages?: unknown }) => {
     if (command === "ai_agent") return agentTurn(await anthropic(args));
+    if (command === "ai_profiles") return PROFILES;
+    if (command === "ai_models") return models(args);
+    if (command === "ai_confirm" || command === "ai_undo_answer" || command === "ai_cancel") return true;
     if (mocks.keychain.broken) throw "Der System-Schlüsselbund ist nicht verfügbar.";
     if (command === "ai_key_set") mocks.keychain.key = args.key ?? null;
     if (command === "ai_key_delete") mocks.keychain.key = null;
     return status();
   });
 });
-afterEach(() => { vi.restoreAllMocks(); anthropic.mockReset(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); mocks.toastError.mockReset(); });
+afterEach(() => { vi.restoreAllMocks(); anthropic.mockReset(); models.mockReset(); mocks.events.clear(); localStorage.clear(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); mocks.toastError.mockReset(); });
 
 it("stores the key in the system keychain and validates its format", async () => {
   const user = userEvent.setup();
@@ -178,4 +193,65 @@ it("shows the agent's answer after its tool steps and answers left-over tool cal
   const [sent] = anthropic.mock.calls[1];
   expect(sent.messages).toHaveLength(5);
   expect(sent.messages.at(-1).content.map((block: { type: string; tool_use_id?: string }) => block.tool_use_id ?? block.type)).toEqual(["t2", "text"]);
+});
+
+it("shows tool steps with their outcome and takes a whole answer back", async () => {
+  mocks.keychain.key = KEY;
+  const user = userEvent.setup();
+  anthropic.mockResolvedValueOnce({
+    messages: [
+      { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "command_run", input: { id: "comp.new" } }, { type: "tool_use", id: "t2", name: "add_effect", input: { effect: "Glow" } }] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "{}" }, { type: "tool_result", tool_use_id: "t2", content: "Unbekannter Effekt", is_error: true }] },
+      { role: "assistant", content: [{ type: "text", text: "Komposition angelegt." }] },
+    ],
+    pendingResults: [],
+    undoable: true,
+  });
+  render(<AiChatPanel open onClose={vi.fn()} />);
+
+  await user.type(await screen.findByLabelText("Nachricht"), "Neue Komposition mit Glow{Enter}");
+  expect(await screen.findByText("Komposition angelegt.")).toBeTruthy();
+  const steps = screen.getAllByRole("listitem");
+  expect(steps.map((step) => step.dataset.status)).toEqual(["done", "error"]);
+  expect(steps[0].textContent).toContain("comp.new");
+  expect(steps[1].textContent).toContain("Unbekannter Effekt");
+  const sent = mocks.invoke.mock.calls.find(([command]) => command === "ai_agent");
+  await user.click(screen.getByRole("button", { name: "Rückgängig" }));
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_undo_answer", { id: sent?.[1].id });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull());
+});
+
+it("asks before a confirm tool runs and sends the answer to Rust", async () => {
+  mocks.keychain.key = KEY;
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await screen.findByLabelText("Nachricht");
+  await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
+
+  act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-1", tool: "save_project", args: { path: "/a.ecproj" } } }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog.textContent).toContain("save_project");
+  expect(dialog.textContent).toContain("/a.ecproj");
+  await user.click(screen.getByRole("button", { name: "Ausführen" }));
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_confirm", { id: "confirm-1", approve: true });
+
+  act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-2", tool: "run_script", args: {} } }));
+  await screen.findByRole("alertdialog");
+  await user.click(screen.getByRole("button", { name: "Ablehnen" }));
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_confirm", { id: "confirm-2", approve: false });
+  expect(mocks.invoke).not.toHaveBeenCalledWith("ai_confirm", { id: "confirm-1", approve: false });
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+});
+
+it("switches to a local profile without a key and reports a missing server", async () => {
+  const user = userEvent.setup();
+  models.mockRejectedValueOnce("Ollama ist nicht erreichbar.");
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect(await screen.findByLabelText("Anthropic-API-Key")).toBeTruthy();
+
+  await user.click(await screen.findByRole("combobox", { name: "Anbieter" }));
+  await user.click(await screen.findByRole("option", { name: "Ollama" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("nicht erreichbar");
+  expect(screen.queryByLabelText("Anthropic-API-Key")).toBeNull();
+  expect(localStorage.getItem("l8editor:ai-profile")).toBe("ollama");
 });

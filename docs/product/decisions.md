@@ -115,6 +115,10 @@ Verworfen: Ein Undo-Schritt je Werkzeugaufruf; Fortsetzen der Schleife nach eine
 Grund: Agent und MCP-Endpunkt brauchen denselben Dialog; eine sofortige Ablehnung ist sicherer als Werkzeuge ohne Bestätigung.
 Verworfen: Getrennte Register für Agent und MCP.
 
+**DA08 · 2026-12-11 · „Rückgängig" je Antwort (`ai_undo_answer`) nimmt eine Antwort nur zurück, solange ihr Undo-Schritt oben auf dem Verlaufsstapel liegt; sonst meldet die App, dass danach weitere Änderungen folgten. Die Profilwahl sitzt in der Kopfleiste des KI-Chats; lokale Profile nehmen das erste Modell, das der Server meldet. Der eigene Endpunkt erscheint erst, wenn er eingerichtet ist.**
+Grund: Ein Undo unter späteren Änderungen würde fremde Schritte mitnehmen; die Wahl gehört dorthin, wo sie wirkt, und braucht keine eigene Einstellungsseite.
+Verworfen: Wiederherstellen eines alten Projektstands über spätere Änderungen hinweg; Profilwahl unter Einstellungen.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**
