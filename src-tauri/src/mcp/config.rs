@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const APP_IDENTIFIER: &str = "com.leon.l8editor";
 const SETTINGS_FILE: &str = "mcp.json";
 const ENDPOINT_FILE: &str = "mcp-endpoint.json";
 
@@ -27,7 +26,7 @@ pub struct EndpointFile {
     pub token: String,
 }
 
-pub fn config_dir() -> PathBuf {
+pub fn config_dir(identifier: &str) -> PathBuf {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
@@ -39,7 +38,7 @@ pub fn config_dir() -> PathBuf {
     } else {
         std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config"))
     };
-    base.join(APP_IDENTIFIER)
+    base.join(identifier)
 }
 
 pub fn load_settings(dir: &Path) -> McpSettings {

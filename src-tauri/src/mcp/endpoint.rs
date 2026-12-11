@@ -16,6 +16,8 @@ use tokio::sync::watch;
 const TOKEN_BYTES: usize = 32;
 const MAX_TOKEN_LINE: u64 = 256;
 const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
+const ACCEPT_RETRY: Duration = Duration::from_millis(250);
+const CONFIRM_ORIGIN: &str = "mcp";
 
 #[derive(Default)]
 pub struct McpEndpoint {
@@ -26,11 +28,13 @@ pub struct Running {
     dir: PathBuf,
     token: String,
     read_only: Arc<AtomicBool>,
+    open: Arc<AtomicBool>,
     _stop: watch::Sender<()>,
 }
 
 impl Drop for Running {
     fn drop(&mut self) {
+        self.open.store(false, Ordering::Relaxed);
         if config::read_endpoint(&self.dir).is_some_and(|file| file.token == self.token) {
             config::remove_endpoint(&self.dir);
         }
@@ -66,10 +70,11 @@ pub fn start<U: Ui>(dir: &Path, engine: Engine, ui: U, mode: McpMode) -> std::io
     let token = new_token()?;
     config::write_endpoint(dir, &EndpointFile { port: listener.local_addr()?.port(), token: token.clone() })?;
     let read_only = Arc::new(AtomicBool::new(mode == McpMode::Read));
-    let host = Arc::new(Host { engine, dir: dir.to_path_buf(), read_only: read_only.clone(), ui });
+    let open = Arc::new(AtomicBool::new(true));
+    let host = Arc::new(Host { engine, dir: dir.to_path_buf(), read_only: read_only.clone(), open: open.clone(), ui });
     let (stop, stopped) = watch::channel(());
     tauri::async_runtime::spawn(accept(listener, host, token.clone(), stopped));
-    Ok(Running { dir: dir.to_path_buf(), token, read_only, _stop: stop })
+    Ok(Running { dir: dir.to_path_buf(), token, read_only, open, _stop: stop })
 }
 
 fn new_token() -> std::io::Result<String> {
@@ -90,7 +95,10 @@ async fn accept<U: Ui>(listener: StdListener, host: Arc<Host<U>>, token: String,
                 Ok((stream, _)) => {
                     tauri::async_runtime::spawn(connection(stream, host.clone(), token.clone(), stopped.clone()));
                 }
-                Err(error) => eprintln!("MCP-Verbindung fehlgeschlagen: {error}"),
+                Err(error) => {
+                    eprintln!("MCP-Verbindung fehlgeschlagen: {error}");
+                    tokio::time::sleep(ACCEPT_RETRY).await;
+                }
             },
         }
     }
@@ -134,7 +142,11 @@ impl Ui for AppUi {
         let app = &self.0;
         crate::desktop::show_main_window(app);
         app.state::<Confirmations>()
-            .ask(tool, args, CONFIRM_TIMEOUT, |request| app.emit(CONFIRM_EVENT, request).map_err(|error| error.to_string()))
+            .ask(tool, args, CONFIRM_TIMEOUT, |request| {
+                let mut payload = serde_json::to_value(request).map_err(|error| error.to_string())?;
+                payload["origin"] = CONFIRM_ORIGIN.into();
+                app.emit(CONFIRM_EVENT, payload).map_err(|error| error.to_string())
+            })
             .await
     }
 
@@ -146,23 +158,27 @@ impl Ui for AppUi {
 fn apply_to_app(app: &tauri::AppHandle, settings: &McpSettings) -> Result<(), String> {
     use tauri::Manager;
     let ui = || AppUi(app.clone());
-    app.state::<McpEndpoint>().apply(&config::config_dir(), settings, &app.state::<Engine>(), ui)
+    app.state::<McpEndpoint>().apply(&app_dir(app), settings, &app.state::<Engine>(), ui)
+}
+
+fn app_dir(app: &tauri::AppHandle) -> PathBuf {
+    config::config_dir(&app.config().identifier)
 }
 
 pub fn restore(app: &tauri::AppHandle) {
-    if let Err(error) = apply_to_app(app, &config::load_settings(&config::config_dir())) {
+    if let Err(error) = apply_to_app(app, &config::load_settings(&app_dir(app))) {
         eprintln!("{error}");
     }
 }
 
 #[tauri::command]
-pub fn mcp_settings() -> McpSettings {
-    config::load_settings(&config::config_dir())
+pub fn mcp_settings(app: tauri::AppHandle) -> McpSettings {
+    config::load_settings(&app_dir(&app))
 }
 
 #[tauri::command]
 pub fn mcp_set_settings(app: tauri::AppHandle, settings: McpSettings) -> Result<(), String> {
-    config::save_settings(&config::config_dir(), &settings)?;
+    config::save_settings(&app_dir(&app), &settings)?;
     apply_to_app(&app, &settings)
 }
 

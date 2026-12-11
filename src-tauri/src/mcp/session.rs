@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const READ_ONLY: &str = "l8editor MCP ist im Nur-Lesen-Modus. In l8editor unter Einstellungen auf Bearbeiten umstellen.";
 pub const DECLINED: &str = "Der Nutzer hat den Aufruf in l8editor abgelehnt.";
+pub const CLOSED: &str = "l8editor MCP wurde während der Rückfrage ausgeschaltet.";
+const MAX_LOGGED_NAME: usize = 64;
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
 const INVALID_PARAMS: i64 = -32602;
@@ -26,6 +28,7 @@ pub struct Host<U> {
     pub engine: Engine,
     pub dir: PathBuf,
     pub read_only: Arc<AtomicBool>,
+    pub open: Arc<AtomicBool>,
     pub ui: U,
 }
 
@@ -101,7 +104,8 @@ impl<U: Ui> Host<U> {
         };
         let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
         let Called { tier, outcome, mut result } = self.call(name, args).await;
-        if let Err(error) = audit::record(&self.dir, &AuditEntry::now(name, tier, outcome)) {
+        let logged: String = name.chars().take(MAX_LOGGED_NAME).collect();
+        if let Err(error) = audit::record(&self.dir, &AuditEntry::now(&logged, tier, outcome)) {
             eprintln!("MCP-Protokoll nicht geschrieben: {error}");
         }
         modern_result_fields("tools/call", params, &mut result);
@@ -119,8 +123,16 @@ impl<U: Ui> Host<U> {
         if tier != Tier::Read && self.read_only.load(Ordering::Relaxed) {
             return refused(Some(tier), Outcome::ReadOnly, READ_ONLY);
         }
-        if tier == Tier::Confirm && !self.ui.confirm(name, &args).await {
-            return refused(Some(tier), Outcome::Declined, DECLINED);
+        if tier == Tier::Confirm {
+            if !self.ui.confirm(name, &args).await {
+                return refused(Some(tier), Outcome::Declined, DECLINED);
+            }
+            if !self.open.load(Ordering::Relaxed) {
+                return refused(Some(tier), Outcome::Declined, CLOSED);
+            }
+            if self.read_only.load(Ordering::Relaxed) {
+                return refused(Some(tier), Outcome::ReadOnly, READ_ONLY);
+            }
         }
         let tool = name.to_string();
         let ran = match self.engine.with(move |backend| agent_tools::run_confined(backend, &tool, &args)) {

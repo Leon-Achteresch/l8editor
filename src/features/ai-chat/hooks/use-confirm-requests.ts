@@ -1,11 +1,13 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { z } from "zod";
 import type { AiConfirmRequest } from "../types/ai-confirm-request";
 
 const CONFIRM_EVENT = "ai:confirm";
-const requestSchema = z.object({ id: z.string(), tool: z.string(), args: z.unknown() });
+const EXPIRED = "Die Rückfrage ist abgelaufen und wurde abgelehnt.";
+const requestSchema = z.object({ id: z.string(), tool: z.string(), args: z.unknown(), origin: z.literal("mcp").optional() });
 
 export function useConfirmRequests() {
   const [queue, setQueue] = useState<AiConfirmRequest[]>([]);
@@ -29,7 +31,10 @@ export function useConfirmRequests() {
   function answer(approve: boolean) {
     if (!request) return;
     setQueue((current) => current.filter((entry) => entry.id !== request.id));
-    invoke("ai_confirm", { id: request.id, approve }).catch((cause: unknown) => console.error("Die Antwort auf die Rückfrage ist nicht angekommen.", cause));
+    invoke<boolean>("ai_confirm", { id: request.id, approve }).then(
+      (delivered) => { if (approve && !delivered) toast.error(EXPIRED); },
+      (cause: unknown) => console.error("Die Antwort auf die Rückfrage ist nicht angekommen.", cause),
+    );
   }
 
   return { request, answer };

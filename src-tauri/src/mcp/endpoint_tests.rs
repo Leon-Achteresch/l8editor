@@ -14,11 +14,15 @@ struct TestUi {
     approve: bool,
     asked: Arc<AtomicUsize>,
     changes: Arc<AtomicUsize>,
+    while_asking: Arc<Mutex<Option<Arc<AtomicBool>>>>,
 }
 
 impl Ui for TestUi {
     async fn confirm(&self, _tool: &str, _args: &Value) -> bool {
         self.asked.fetch_add(1, Ordering::Relaxed);
+        if let Some(flag) = self.while_asking.lock().unwrap().as_ref() {
+            flag.store(true, Ordering::Relaxed);
+        }
         self.approve
     }
 
@@ -227,4 +231,19 @@ fn blocked_tools_are_refused_and_audited() {
     let result = client.call(1, "ui_click", json!({}));
     assert_eq!(result["isError"], true);
     assert_eq!(audit(dir.path())[0].outcome, Outcome::Unavailable);
+}
+
+#[test]
+fn switching_to_read_only_during_a_confirmation_refuses_the_approved_call() {
+    let dir = tempfile::tempdir().unwrap();
+    let ui = TestUi { approve: true, ..TestUi::default() };
+    let while_asking = ui.while_asking.clone();
+    let running = started(dir.path(), ui, McpMode::Edit);
+    while_asking.lock().unwrap().replace(running.read_only.clone());
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let target = dir.path().join("saved.ecproj");
+    let result = client.call(1, "save_project", json!({"path": target.to_string_lossy()}));
+    assert_eq!(text(&result), READ_ONLY);
+    assert!(!target.exists());
+    assert_eq!(audit(dir.path())[0].outcome, Outcome::ReadOnly);
 }
