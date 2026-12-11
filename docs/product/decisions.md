@@ -1,0 +1,113 @@
+# Entscheidungslog
+
+Neue Einträge unten anhängen, bestehende nicht umschreiben. Eine Entscheidung
+wird durch einen neuen Eintrag ersetzt, der die alte Nummer nennt.
+Umsetzung und Pakete: [roadmap.md](roadmap.md).
+
+Format: Datum · Entscheidung · Grund · Verworfen.
+
+## Geschäftsmodell und Go-live
+
+**D01 · 2026-12-11 · Verkauft wird „l8editor Pro" als einmalige Lizenz für die offiziellen Builds.**
+Grund: Passt zu Apache-2.0, braucht kein Konto und nimmt bestehenden Nutzern nichts weg.
+Verworfen: Bezahlte Downloads der signierten Builds; die Updates laufen offen über GitHub Releases und wären nicht zu schützen.
+
+**D02 · 2026-12-11 · Der gesamte Code bleibt Apache-2.0 in diesem Repository; ein Eigenbau ohne Lizenzschlüssel hat alle Funktionen.**
+Grund: Ein geschlossenes Pro-Modul würde zwei Codebasen und Misstrauen erzeugen; bezahlt wird für fertige Builds, Updates und Support.
+Verworfen: Open Core mit geschlossenem Zusatzmodul.
+
+**D03 · 2026-12-11 · Pro schaltet „KI & Automatisierung" frei: In-App-Agent, schreibender MCP-Zugriff, Stapelausgabe. Bearbeitung, Export und lesender MCP-Zugriff bleiben frei.**
+Grund: Der Kaufgrund ist gesparte Zeit; ein beschränkter Export würde die freie Version entwerten und Erstnutzer vertreiben.
+Verworfen: Exportgrenzen oder Wasserzeichen in der freien Version.
+
+**D04 · 2026-12-11 · Lizenz ist ein Ed25519-signiertes JSON, einmal online ausgestellt, danach offline geprüft; gültig für alle Builds bis `updatesUntil`.**
+Grund: Funktioniert ohne Netz und ohne eigenes Backend mit Zustand; ältere Builds bleiben dauerhaft nutzbar.
+Verworfen: Online-Prüfung bei jedem Start; Abo.
+
+**D05 · 2026-12-11 · Lizenzausstellung über eine zustandslose Funktion der Website, der Zahlungsanbieter bleibt austauschbar.**
+Grund: Die App kennt nur das eigene signierte Format; ein Anbieterwechsel ändert keinen App-Code.
+Verworfen: Lizenz-API des Anbieters direkt aus der App.
+
+**D06 · 2026-12-11 · Vorschlag Zahlungsanbieter: Polar als Merchant of Record; Preis 49 € zum Start, 12 Monate Updates, 14 Tage Testphase. Entscheidung liegt beim Nutzer.**
+Grund: Ein Merchant of Record übernimmt die EU-Umsatzsteuer; ein Einmalpreis passt zu einem Werkzeug ohne laufende Serverkosten.
+Verworfen: Stripe direkt; die Umsatzsteuer je Land läge dann beim Nutzer.
+
+**D07 · 2026-12-11 · Signatur über die vorhandene Apple Developer ID aus l8db; Windows-Authenticode wird im Workflow vorbereitet und greift, sobald Secrets gesetzt sind.**
+Grund: Keine neuen Kosten für macOS; unsignierte Windows-Installer mit SmartScreen-Warnung sind für ein Kaufprodukt nicht tragbar.
+Verworfen: Go-live mit unsignierten Windows-Builds.
+
+**D08 · 2026-12-11 · Der bestehende Release-Ablauf bleibt; kein release-please.**
+Grund: Versionsvergabe, Signaturprüfung und Freigabe sind in `desktop-release.yml` bereits abgenommen; ein Umbau bringt vor dem Verkauf nur Risiko.
+Verworfen: Übernahme von `release-please-config.json` aus OpenExecutive.
+
+**D09 · 2026-12-11 · Name und Logo „l8editor" sind offiziellen Builds vorbehalten (`TRADEMARK.md`).**
+Grund: Apache-2.0 gibt keine Markenrechte; so bleibt ein umbenannter Fork erlaubt, ein gleichnamiger Nachbau nicht.
+Verworfen: Kein Markenhinweis.
+
+## KI und MCP
+
+**D10 · 2026-12-11 · Agentenschleife und alle Anbieteraufrufe laufen in Rust; der WebView erhält nie einen Schlüssel.**
+Grund: Schlüssel im LocalStorage sind für jedes Skript im WebView lesbar, und die CSP kann danach geschlossen werden.
+Verworfen: Schleife im Frontend mit Schlüssel aus dem Schlüsselbund.
+
+**D11 · 2026-12-11 · API-Schlüssel und Lizenz liegen im OS-Schlüsselbund über das vorhandene `keyring`-Crate; der bisherige LocalStorage-Schlüssel wird einmal migriert und gelöscht.**
+Grund: Abhängigkeit und Muster sind mit `canva/store.rs` schon im Projekt.
+Verworfen: Verschlüsselte Datei im App-Ordner; `tauri-plugin-stronghold`.
+
+**D12 · 2026-12-11 · Zwei Anbieteradapter: Anthropic Messages API und OpenAI-kompatibles `/chat/completions` für Ollama, LM Studio und eigene Endpunkte.**
+Grund: Deckt Cloud und lokal mit zwei Protokollen ab; weitere Anbieter sind über den kompatiblen Endpunkt erreichbar.
+Verworfen: Eigener Adapter je Anbieter.
+
+**D13 · 2026-12-11 · Agent und MCP nutzen denselben Weg: `tools::run` im Engine-Thread der Tauri-App, gegen die laufende Sitzung.**
+Grund: Eine Stelle für Freigabestufen, Confinement und Lizenzschranke; Änderungen erscheinen sofort im Editor und im Undo-Verlauf.
+Verworfen: Zweite headless-Sitzung neben dem Editor; sie würde auf derselben Projektdatei konkurrieren.
+
+**D14 · 2026-12-11 · MCP-Clients verbinden sich über stdio mit `l8editor --mcp`; dieselbe Binärdatei leitet an einen Loopback-Endpunkt der laufenden App weiter.**
+Grund: stdio funktioniert in Claude Desktop, Claude Code und Cursor ohne Zusatzwerkzeug, und es muss keine zweite Binärdatei signiert und ausgeliefert werden.
+Verworfen: Streamable HTTP auf localhost; braucht einen HTTP-Server mit Origin-Prüfung und ist in Claude Desktop lokal nicht direkt eintragbar.
+
+**D15 · 2026-12-11 · Der Loopback-Endpunkt ist standardmäßig aus, nutzt einen Zufallsport und ein 256-Bit-Token aus einer nur für den Nutzer lesbaren Datei; das Token wechselt bei jedem Einschalten.**
+Grund: Andere lokale Prozesse und Webseiten dürfen den Editor nicht steuern können.
+Verworfen: Der Steuerkanal der egui-App (`--control`); er hat keine Authentifizierung.
+
+**D16 · 2026-12-11 · Drei Werkzeugstufen: `read` frei, `edit` rücknehmbar ohne Rückfrage, `confirm` mit Dialog in der App. `control`, `script_ui` und `ui_*` sind gesperrt.**
+Grund: Eine Rückfrage bei jeder Änderung macht den Agenten unbrauchbar; nicht rücknehmbare Aktionen (Sitzung ersetzen, Dateien schreiben, Skripte) brauchen eine Zustimmung.
+Verworfen: Bestätigung für jeden Aufruf; gar keine Bestätigung.
+
+**D17 · 2026-12-11 · Confinement ist in der App immer aktiv: Lesen im Projekt- und Medienordner, Schreiben im Projekt- und Exportordner.**
+Grund: Ein Modell darf über Befehlsparameter keine beliebigen Dateien lesen oder überschreiben.
+Verworfen: Confinement als abschaltbare Option.
+
+**D18 · 2026-12-11 · Es bleibt bei einem Chat-Panel; der Issue-Entwurf wird ein Werkzeug des Agenten.**
+Grund: `AGENTS.md` verlangt jede Funktion genau einmal in der Oberfläche.
+Verworfen: Zweites Panel für den Agenten neben dem Issue-Chat.
+
+**D19 · 2026-12-11 · Agentenqualität wird mit festen Aufgaben am Projektstand gemessen, in CI gegen aufgezeichnete Antworten.**
+Grund: Prüfungen am Wortlaut sind instabil, und Läufe gegen echte Modelle kosten Geld.
+Verworfen: Evals gegen echte Modelle in CI.
+
+## Features aus Open Source
+
+**D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**
+Grund: GPL-Code würde die Apache-2.0-Lizenz des Repositories brechen; Remotions Lizenz ist nicht frei.
+Verworfen: Einbinden von GPL-Bibliotheken als getrennter Prozess.
+
+**D21 · 2026-12-11 · Zuerst Abläufe für Funktionen bauen, die die Engine schon hat: Szenenerkennung, Vektorisieren, Stabilisieren, Schnittlisten-Austausch.**
+Grund: Kleine PRs mit sichtbarem Nutzen; die Rechenkerne sind vorhanden und getestet.
+Verworfen: Mit neuen Rechenkernen beginnen.
+
+**D22 · 2026-12-11 · Untertitel aus Sprache laufen über die Anbieterschicht (`/audio/transcriptions`), nicht über eine eingebettete Whisper-Bibliothek.**
+Grund: Keine neue native C++-Abhängigkeit und kein Modell-Download im Installer; lokale Server bleiben möglich.
+Verworfen: whisper.cpp direkt in die App binden.
+
+**D23 · 2026-12-11 · Lautheitsmessung wird aus ITU-R BS.1770 selbst umgesetzt.**
+Grund: Der Engine-Workspace hält Codecs und Signalverarbeitung als eigenen Code ohne `unsafe`.
+Verworfen: Fremde Bibliothek einbinden.
+
+**D24 · 2026-12-11 · Nicht übernommen: OpenFX-Host, Knoteneditor, Stock-Medien-Suche, Multicam.**
+Grund: OpenFX braucht `unsafe`-FFI, der Knoteneditor ein zweites Bedienmodell; die anderen beiden liegen außerhalb des Motion-Design-Fokus.
+Verworfen: Aufnahme in Workstream C.
+
+**D25 · 2026-12-11 · Die ruhende Feature-Recherche (`.feature-research/2026-11-14/`, `docs/feature-decisions.md`) bleibt abgeschlossen; nur F03 wird als C6 wieder aufgenommen.**
+Grund: Datengetriebene Varianten sind der stärkste Kaufgrund neben dem Agenten und passen zu Pro.
+Verworfen: Die zurückgestellten N-Ideen pauschal freigeben.
