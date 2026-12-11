@@ -41,3 +41,21 @@ pub fn record(dir: &Path, entry: &AuditEntry) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     super::config::private_options().append(true).create(true).open(audit_path(dir))?.write_all(&line)
 }
+
+pub fn tail(dir: &Path, limit: usize) -> Vec<AuditEntry> {
+    let Ok(text) = std::fs::read_to_string(audit_path(dir)) else {
+        return Vec::new();
+    };
+    text.lines().rev().filter_map(|line| serde_json::from_str(line).ok()).take(limit).collect()
+}
+
+pub fn clear(dir: &Path) -> Result<(), String> {
+    match std::fs::remove_file(audit_path(dir)) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(format!("Protokoll nicht geleert: {error}")),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+#[path = "audit_tests.rs"]
+mod tests;
