@@ -93,6 +93,13 @@ Verworfen: `Backend::confine` für die ganze Sitzung; es würde auch die Importe
 **D27 · 2026-12-11 · Zur Stufe `confirm` gehören neben `open_project`, `save_project`, `run_script`, `file.*` und `renderQueue.render` alle Befehle, die laut Confinement Dateien schreiben oder Skripte ausführen, sowie `render_frame` mit `path`; Befehle in `engine.batch` werden mitgeprüft.**
 Grund: „Schreibt Dateien" soll vollständig erfasst sein, nicht nur über Namenspräfixe.
 Verworfen: Nur die Liste aus der Roadmap.
+**D28 · 2026-12-11 · A2 bringt einen schlanken Rust-Aufruf der Anthropic Messages API (`ai_anthropic_message`) mit; A3 baut ihn zur Anbieterschicht aus.**
+Grund: Ohne ihn wäre der Issue-Chat zwischen A2 und A3 ohne Schlüssel und damit kaputt; der WebView sieht den Schlüssel schon ab A2 nicht mehr.
+Verworfen: Einen Lese-Befehl für den Schlüssel bis A3 behalten; A2 und A3 in einem PR.
+
+**D29 · 2026-12-11 · Schlüssel liegen im Dienst `com.leon.l8editor.ai`, ein Konto je Anbieter (`anthropic`, `custom`); lokale Profile brauchen keinen.**
+Grund: A3 braucht neben Anthropic genau einen Schlüssel für eigene Endpunkte; eine feste Liste verhindert beliebige Einträge aus dem WebView.
+Verworfen: Ein Konto pro Profil-ID.
 
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**
