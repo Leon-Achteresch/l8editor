@@ -11,6 +11,7 @@ import { useLayerSearchNavigation } from "./hooks/use-layer-search-navigation";
 import { snapTimelineTime } from "./lib/timeline-scale";
 import { TimelineLayerRow } from "./TimelineLayerRow";
 import { TimelineLayerProperties } from "./TimelineLayerProperties";
+import { SceneDetectionLauncher } from "./SceneDetectionLauncher";
 import { TimelineRuler } from "./TimelineRuler";
 import { TimelineZoom } from "./TimelineZoom";
 import { LAYER_SWITCHES } from "./lib/layer-switches";
@@ -31,6 +32,8 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
   const frameRate = comp?.frameRate ?? 30;
   const position = snapTimelineTime(draft ?? time, duration, frameRate);
   const layers = comp?.layers ?? [];
+  const sceneLayer = selectedLayers.length === 1 ? layers.find((layer) => layer.id === selectedLayers[0]) : undefined;
+  const canDetectScenes = Boolean(comp && sceneLayer && !sceneLayer.audioOnly && ["Footage", "Composition"].includes(sceneLayer.type));
   const stackIndices = useMemo(() => new Map(layers.map((layer, index) => [layer.id, index])), [layers]);
   const visible = useMemo(() => {
     const matches = projectNameMatcher(search);
@@ -79,6 +82,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
       <span className="studio-meta" aria-live="polite" aria-atomic="true">
         {visible.length < layers.length && `${visible.length} von `}{layers.length} {layers.length === 1 ? "Ebene" : "Ebenen"}
       </span><span className="studio-panel-bar-spacer" />
+      {canDetectScenes && comp && sceneLayer && <SceneDetectionLauncher comp={comp} layer={sceneLayer} busy={busy} execute={execute} />}
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "begin" }); }}>Anfang setzen</Button>
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => { void execute("comp.workArea", { set: "end" }); }}>Ende setzen</Button>
       <TimelineZoom zoom={zoom} onZoom={setZoom} />

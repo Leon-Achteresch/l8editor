@@ -323,7 +323,7 @@ bauen.
 
 | Nr. | Paket | Vorbild | Engine heute | Arbeit |
 | --- | --- | --- | --- | --- |
-| C1 | Szenenerkennung → Schnitte | Kdenlive, Blender VSE | `cmd/scene_detect.rs` | Ablauf im Editor |
+| C1 | Szenenerkennung → Schnitte | Kdenlive, Blender VSE | `cmd/scene_detect.rs` (`detect`-Vorschau, vorgegebene `cuts`) | Ablauf im Editor |
 | C2 | Bild vektorisieren | Glaxnimate „Trace Bitmap" | `layer.autoTrace` | Ablauf im Editor |
 | C3 | Stabilisieren | Kdenlive, Shotcut | `warp.analyze`, `warp.status`, `warp.cancel` | Ablauf im Editor mit Fortschritt |
 | C4 | Untertitel aus Sprache | Kdenlive, Shotcut | SRT-Import vorhanden (N06) | Transkription über A3 |
@@ -336,7 +336,8 @@ bauen.
 
 - Pfade: `src/editor/timeline/`, `src/editor/hooks/`.
 - Auf einer Videoebene „Szenen erkennen": Vorschau der Schnittpunkte, dann
-  Teilen in Ebenen oder Setzen von Markern.
+  Teilen in Ebenen oder Setzen von Markern. Die Analyse kann ohne Projektänderung
+  laufen und vorgegebene Schnittpunkte beim Anwenden wiederverwenden.
 - Akzeptanz: Ein Undo-Schritt; Abbruch ändert nichts; Test mit festem
   Engine-Ergebnis.
 

@@ -111,3 +111,7 @@ Verworfen: Aufnahme in Workstream C.
 **D25 · 2026-12-11 · Die ruhende Feature-Recherche (`.feature-research/2026-11-14/`, `docs/feature-decisions.md`) bleibt abgeschlossen; nur F03 wird als C6 wieder aufgenommen.**
 Grund: Datengetriebene Varianten sind der stärkste Kaufgrund neben dem Agenten und passen zu Pro.
 Verworfen: Die zurückgestellten N-Ideen pauschal freigeben.
+
+**D26 · 2026-12-11 · C1 ergänzt `layer.sceneEditDetection` um eine reine `detect`-Vorschau und vorgegebene `cuts` zum Anwenden.**
+Grund: Die vorhandene Analyse wendet ihre Ergebnisse sofort an; ohne diese kleine Ergänzung sind Vorschau und folgenloser Abbruch nicht möglich. Das Anwenden bleibt im bestehenden Engine-Befehl und kann beim Teilen mit der Spurzuordnung in einem Undo-Schritt gebündelt werden.
+Verworfen: Änderungen anwenden und beim Abbruch rückgängig machen; Schnittzeiten im Editor mit mehreren Einzelbefehlen nachbauen.

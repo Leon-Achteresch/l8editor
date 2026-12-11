@@ -374,7 +374,7 @@ Eine Deklaration oder ein Inventar-Query ist kein erfolgreicher Featuretest. **T
 | `layer.revealInFinder` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
 | `layer.revealSource` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
 | `layer.sampling` | `src-tauri/engine/crates/engine/src/cmd/layer_menu.rs` | offen | — |
-| `layer.sceneEditDetection` | `src-tauri/engine/crates/engine/src/cmd/scene_detect.rs` | offen | — |
+| `layer.sceneEditDetection` | `src-tauri/engine/crates/engine/src/cmd/scene_detect.rs` | Teilprüfung: Nativ | `detect` ohne Undo/Marker; vorgegebene `cuts`; Marker und Split; Cut-Validierung; atomarer Split plus Spurzuordnung |
 | `layer.select` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | Teilprüfung: Nativ | Title auswählen |
 | `layer.selectNext` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
 | `layer.selectPrevious` | `src-tauri/engine/crates/engine/src/cmd/layer.rs` | offen | — |
