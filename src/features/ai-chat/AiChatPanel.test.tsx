@@ -21,12 +21,17 @@ function reply(...content: unknown[]) {
   return content;
 }
 
+function agentTurn(content: unknown) {
+  if (content && typeof content === "object" && "pendingResults" in content) return content;
+  return { messages: [{ role: "assistant", content }], pendingResults: [] };
+}
+
 beforeEach(() => {
   localStorage.clear();
   mocks.keychain.key = null;
   mocks.keychain.broken = false;
-  mocks.invoke.mockImplementation(async (command: string, args: { key?: string; request?: unknown }) => {
-    if (command === "ai_chat") return { content: await anthropic(args.request), stop_reason: "end_turn" };
+  mocks.invoke.mockImplementation(async (command: string, args: { key?: string; messages?: unknown }) => {
+    if (command === "ai_agent") return agentTurn(await anthropic(args));
     if (mocks.keychain.broken) throw "Der System-Schlüsselbund ist nicht verfügbar.";
     if (command === "ai_key_set") mocks.keychain.key = args.key ?? null;
     if (command === "ai_key_delete") mocks.keychain.key = null;
@@ -96,7 +101,7 @@ it("cancels the running request in Rust when the conversation is reset", async (
   render(<AiChatPanel open onClose={vi.fn()} />);
   await user.type(await screen.findByLabelText("Nachricht"), "Zoom spinnt{Enter}");
   await user.click(screen.getByRole("button", { name: "Neues Gespräch" }));
-  const sent = mocks.invoke.mock.calls.find(([command]) => command === "ai_chat");
+  const sent = mocks.invoke.mock.calls.find(([command]) => command === "ai_agent");
   expect(mocks.invoke).toHaveBeenCalledWith("ai_cancel", { id: sent?.[1].id });
 });
 
@@ -149,4 +154,28 @@ it("answers a pending draft when the user writes instead and keeps errors retrya
   const [sent] = anthropic.mock.calls[2];
   expect(sent.messages.at(-1).content.map((block: { type: string }) => block.type)).toEqual(["tool_result", "text"]);
   await waitFor(() => expect(mocks.openIssueDraft).not.toHaveBeenCalled());
+});
+
+it("shows the agent's answer after its tool steps and answers left-over tool calls with the next message", async () => {
+  mocks.keychain.key = KEY;
+  const user = userEvent.setup();
+  anthropic
+    .mockResolvedValueOnce({
+      messages: [
+        { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "command_run", input: { id: "comp.new" } }] },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "{\"comp\":1}" }] },
+        { role: "assistant", content: [{ type: "text", text: "Zu viele Schritte." }, { type: "tool_use", id: "t2", name: "get_project", input: {} }] },
+      ],
+      pendingResults: [{ type: "tool_result", tool_use_id: "t2", content: "Nicht ausgeführt", is_error: true }],
+    })
+    .mockResolvedValueOnce(reply({ type: "text", text: "Weiter." }));
+  render(<AiChatPanel open onClose={vi.fn()} />);
+
+  await user.type(await screen.findByLabelText("Nachricht"), "Leg eine Komposition an{Enter}");
+  expect(await screen.findByText("Zu viele Schritte.")).toBeTruthy();
+  await user.type(screen.getByLabelText("Nachricht"), "Mach weiter{Enter}");
+  expect(await screen.findByText("Weiter.")).toBeTruthy();
+  const [sent] = anthropic.mock.calls[1];
+  expect(sent.messages).toHaveLength(5);
+  expect(sent.messages.at(-1).content.map((block: { type: string; tool_use_id?: string }) => block.tool_use_id ?? block.type)).toEqual(["t2", "text"]);
 });
