@@ -29,6 +29,11 @@ pub(crate) enum Request {
         request: crate::preview::PreviewRequest,
         reply: Sender<Result<crate::preview::PreviewSource, String>>,
     },
+    Tool {
+        name: String,
+        args: Value,
+        reply: Sender<Result<l8engine_automation::tools::Reply, String>>,
+    },
 }
 
 #[derive(Clone)]
@@ -65,6 +70,9 @@ impl Engine {
                         let source = backend.session().ok_or("Keine lokale Engine-Sitzung".into())
                             .and_then(|session| crate::preview::PreviewSource::capture(session, &request));
                         let _ = reply.send(source);
+                    }
+                    Request::Tool { name, args, reply } => {
+                        let _ = reply.send(crate::agent_tools::run_confined(&mut backend, &name, &args));
                     }
                     Request::Call { command, mut params, reply, frame, tracking_abort } => {
                         if tracking_abort.is_some() {
@@ -103,7 +111,7 @@ impl Engine {
     }
 
     #[cfg(test)]
-    fn call(&self, command: String, params: Value) -> Result<Value, String> {
+    pub(crate) fn call(&self, command: String, params: Value) -> Result<Value, String> {
         let tracking = self.tracking_requests.prepare(&command, &params)?;
         self.call_prepared(command, params, None, tracking)
     }
@@ -124,6 +132,16 @@ impl Engine {
                 frame,
                 tracking_abort: tracking.as_ref().map(|request| request.flag.clone()),
             })
+            .map_err(|_| "Engine ist nicht verfügbar".to_string())?;
+        receiver
+            .recv()
+            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+    }
+
+    pub(crate) fn tool(&self, name: String, args: Value) -> Result<l8engine_automation::tools::Reply, String> {
+        let (reply, receiver) = mpsc::channel();
+        self.sender
+            .send(Request::Tool { name, args, reply })
             .map_err(|_| "Engine ist nicht verfügbar".to_string())?;
         receiver
             .recv()

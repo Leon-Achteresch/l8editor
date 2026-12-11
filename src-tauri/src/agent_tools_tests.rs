@@ -1,0 +1,136 @@
+use super::*;
+use serde_json::json;
+use std::cell::Cell;
+
+fn json_of(reply: Reply) -> Value {
+    match reply {
+        Reply::Json(value) => value,
+        Reply::Image { info, .. } => info,
+    }
+}
+
+fn saved_engine(folder: &Path) -> Engine {
+    let engine = Engine::start().unwrap();
+    let path = folder.join("project.ecproj");
+    engine
+        .call("file.saveAs".into(), json!({"path": path.to_string_lossy()}))
+        .unwrap();
+    engine
+}
+
+#[test]
+fn tiers_follow_what_a_tool_can_undo() {
+    assert_eq!(tier("get_project", &json!({})), Ok(Tier::Read));
+    assert_eq!(tier("render_preview", &json!({})), Ok(Tier::Read));
+    assert_eq!(tier("set_property", &json!({})), Ok(Tier::Edit));
+    assert_eq!(tier("command_run", &json!({"id": "comp.new"})), Ok(Tier::Edit));
+    assert_eq!(tier("save_project", &json!({})), Ok(Tier::Confirm));
+    assert_eq!(tier("open_project", &json!({"new": true})), Ok(Tier::Confirm));
+    assert_eq!(tier("run_script", &json!({"code": "1"})), Ok(Tier::Confirm));
+    assert_eq!(tier("render_frame", &json!({})), Ok(Tier::Edit));
+    assert_eq!(tier("render_frame", &json!({"path": "/tmp/a.png"})), Ok(Tier::Confirm));
+    assert_eq!(tier("command_run", &json!({"id": "file.import"})), Ok(Tier::Confirm));
+    assert_eq!(tier("execute_command", &json!({"command": "comp.saveFrameAs"})), Ok(Tier::Confirm));
+    assert_eq!(
+        tier("command_batch", &json!({"steps": [{"id": "comp.new"}, {"id": "renderQueue.render"}]})),
+        Ok(Tier::Confirm)
+    );
+    assert_eq!(
+        tier(
+            "command_run",
+            &json!({"id": "engine.batch", "params": {"steps": [{"command": "file.save"}]}})
+        ),
+        Ok(Tier::Confirm)
+    );
+}
+
+#[test]
+fn tools_that_drive_the_window_or_control_channel_are_blocked() {
+    for name in ["control", "script_ui", "ui_click", "ui_inspect", "screenshot"] {
+        assert!(tier(name, &json!({})).is_err(), "{name}");
+    }
+    assert!(tier("no_such_tool", &json!({})).is_err());
+    let engine = Engine::start().unwrap();
+    let changed = Cell::new(false);
+    assert!(call(&engine, "control", &json!({}), true, || changed.set(true)).is_err());
+    assert!(!changed.get());
+}
+
+#[test]
+fn reading_runs_without_announcing_a_change() {
+    let engine = Engine::start().unwrap();
+    let changed = Cell::new(false);
+    let project = json_of(call(&engine, "get_project", &json!({}), false, || changed.set(true)).unwrap());
+    assert!(project.get("items").is_some());
+    assert!(!changed.get());
+}
+
+#[test]
+fn an_edit_changes_the_live_session_and_announces_it() {
+    let engine = Engine::start().unwrap();
+    let changed = Cell::new(false);
+    call(
+        &engine,
+        "command_run",
+        &json!({"id": "comp.new", "params": {"name": "Agent", "width": 64, "height": 36}}),
+        false,
+        || changed.set(true),
+    )
+    .unwrap();
+    assert!(changed.get());
+    let summary = engine.call("project.summary".into(), json!({})).unwrap();
+    assert!(summary.to_string().contains("Agent"));
+}
+
+#[test]
+fn a_confirm_tool_runs_only_once_confirmed() {
+    let folder = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    engine
+        .call("comp.new".into(), json!({"width": 64, "height": 36}))
+        .unwrap();
+    let changed = Cell::new(false);
+    assert!(call(&engine, "save_project", &json!({}), false, || changed.set(true)).is_err());
+    assert!(!changed.get());
+    let saved = json_of(call(&engine, "save_project", &json!({}), true, || changed.set(true)).unwrap());
+    assert_eq!(saved["dirty"], json!(false));
+    assert!(changed.get());
+}
+
+#[test]
+fn a_path_outside_the_project_folder_is_refused_and_the_editor_stays_unconfined() {
+    let folder = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    engine
+        .call("comp.new".into(), json!({"width": 64, "height": 36}))
+        .unwrap();
+    let target = outside.path().join("frame.png");
+    let refused = call(
+        &engine,
+        "render_frame",
+        &json!({"path": target.to_string_lossy()}),
+        true,
+        || {},
+    );
+    assert!(refused.is_err());
+    assert!(!target.exists());
+    let inside = folder.path().join("frame.png");
+    call(&engine, "render_frame", &json!({"path": inside.to_string_lossy()}), true, || {}).unwrap();
+    assert!(inside.exists());
+    let copy = outside.path().join("copy.ecproj");
+    engine
+        .call("file.saveCopy".into(), json!({"path": copy.to_string_lossy()}))
+        .unwrap();
+    assert!(copy.exists());
+}
+
+#[test]
+fn an_unsaved_project_may_write_nowhere() {
+    let session = l8engine_host::session();
+    let confinement = confinement(&session).unwrap();
+    let temp = std::env::temp_dir().join("l8editor-agent.png");
+    assert!(confinement
+        .check(&temp.to_string_lossy(), l8engine_automation::confine::Access::Write)
+        .is_err());
+}

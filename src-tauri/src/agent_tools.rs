@@ -1,0 +1,137 @@
+use crate::l8engine::Engine;
+use l8engine_automation::Backend;
+use l8engine_automation::confine::{Confinement, writes_files};
+use l8engine_automation::tools::{self, Reply};
+use l8engine_engine::Session;
+use l8engine_engine::commands::scripts::RUNS_SCRIPTS;
+use l8engine_engine::project::ItemKind;
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+
+pub const ENGINE_CHANGED: &str = "engine:changed";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tier {
+    Read,
+    Edit,
+    Confirm,
+}
+
+const READ_TOOLS: &[&str] = &[
+    "command_list",
+    "list_commands",
+    "describe_command",
+    "doc_inspect",
+    "render_preview",
+    "get_project",
+    "get_comp",
+    "get_layer",
+    "get_property",
+    "list_effects",
+    "list_fonts",
+    "get_state",
+    "history",
+];
+const CONFIRM_TOOLS: &[&str] = &["open_project", "save_project", "run_script"];
+const COMMAND_TOOLS: &[&str] = &["execute_command", "command_run", "batch", "command_batch"];
+const BLOCKED_TOOLS: &[&str] = &["control", "script_ui"];
+
+pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {
+    let tool = tools::find(name).ok_or_else(|| format!("Unbekanntes Werkzeug `{name}`"))?;
+    if tool.bridge_only || BLOCKED_TOOLS.contains(&name) || name.starts_with("ui_") {
+        return Err(format!("`{name}` ist in l8editor nicht verfügbar"));
+    }
+    if READ_TOOLS.contains(&name) {
+        return Ok(Tier::Read);
+    }
+    let writes_frame = name == "render_frame" && args.get("path").is_some_and(|path| !path.is_null());
+    let confirms = CONFIRM_TOOLS.contains(&name)
+        || writes_frame
+        || (COMMAND_TOOLS.contains(&name) && confirms_any(args));
+    Ok(if confirms { Tier::Confirm } else { Tier::Edit })
+}
+
+fn confirms_any(args: &Value) -> bool {
+    let single = command_of(args).map(|id| (id, args.get("params")));
+    let steps = args.get("steps").and_then(Value::as_array).into_iter().flatten();
+    single
+        .into_iter()
+        .chain(steps.filter_map(|step| command_of(step).map(|id| (id, step.get("params")))))
+        .any(|(id, params)| confirms_command(id, params))
+}
+
+fn command_of(value: &Value) -> Option<&str> {
+    value.get("command").or_else(|| value.get("id")).and_then(Value::as_str)
+}
+
+fn confirms_command(id: &str, params: Option<&Value>) -> bool {
+    if id == "engine.batch" {
+        return params.is_some_and(confirms_any);
+    }
+    id.starts_with("file.") || id == "renderQueue.render" || writes_files(id) || RUNS_SCRIPTS.contains(&id)
+}
+
+pub fn confinement(session: &Session) -> Result<Confinement, String> {
+    let project = session.path.as_deref().and_then(folder_of);
+    let media = session.project.items.values().filter_map(|item| match &item.kind {
+        ItemKind::Footage(footage) => folder_of(&footage.path),
+        _ => None,
+    });
+    let output = Some(session.prefs.export.default_output_folder.trim())
+        .filter(|folder| !folder.is_empty())
+        .map(PathBuf::from);
+    let read = usable_roots(project.iter().cloned().chain(media));
+    let write = usable_roots(project.into_iter().chain(output));
+    Confinement::new(&read, &write).map_err(|error| error.to_string())
+}
+
+fn folder_of(path: &str) -> Option<PathBuf> {
+    Path::new(path).parent().map(Path::to_path_buf)
+}
+
+fn usable_roots(folders: impl Iterator<Item = PathBuf>) -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = folders
+        .filter(|folder| folder.is_absolute() && folder.parent().is_some() && folder.is_dir())
+        .collect();
+    roots.sort();
+    roots.dedup();
+    roots
+}
+
+pub(crate) fn run_confined(backend: &mut Backend, name: &str, args: &Value) -> Result<Reply, String> {
+    tier(name, args)?;
+    let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+    let confinement = confinement(session)?;
+    backend
+        .scoped_confinement(confinement, |backend| tools::run(backend, name, args))
+        .map_err(|_| "L8 Engine hat das Werkzeug abgebrochen.".to_string())?
+        .map_err(|error| error.to_string())
+}
+
+pub fn call(
+    engine: &Engine,
+    name: &str,
+    args: &Value,
+    confirmed: bool,
+    changed: impl FnOnce(),
+) -> Result<Reply, String> {
+    let tier = tier(name, args)?;
+    if tier == Tier::Confirm && !confirmed {
+        return Err(format!("`{name}` braucht eine Bestätigung in l8editor"));
+    }
+    let result = engine.tool(name.to_string(), args.clone());
+    if tier != Tier::Read {
+        changed();
+    }
+    result
+}
+
+pub fn notify_changed(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::Emitter;
+    app.emit(ENGINE_CHANGED, ())
+}
+
+#[cfg(test)]
+#[path = "agent_tools_tests.rs"]
+mod tests;

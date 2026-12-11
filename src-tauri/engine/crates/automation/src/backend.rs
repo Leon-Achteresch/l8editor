@@ -50,6 +50,13 @@ impl Backend {
         self.confinement = Some(confinement);
     }
 
+    pub fn scoped_confinement<T>(&mut self, confinement: Confinement, f: impl FnOnce(&mut Self) -> T) -> std::thread::Result<T> {
+        let previous = self.confinement.replace(confinement);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
+        self.confinement = previous;
+        result
+    }
+
     pub fn confinement(&self) -> Option<&Confinement> {
         self.confinement.as_ref()
     }
