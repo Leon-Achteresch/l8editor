@@ -158,6 +158,8 @@ Status: erledigt. Befehl `ai_agent` (Schleife in Rust, ein Undo je Antwort, DA06
 
 ### A5 · Agenten-Oberfläche
 
+Status: erledigt. Schrittzeilen, „Rückgängig" je Antwort, Bestätigungsdialog, Profilwahl im Chat-Kopf (DA08). Offen für später: Modellwahl und Einrichtung des eigenen Endpunkts in der Oberfläche.
+
 - Pfade: `src/features/ai-chat/` (bestehende Komponenten erweitern, eine
   Komponente pro Datei), `src/features/settings/`.
 - Werkzeugschritte als kompakte Zeilen im Verlauf, „Rückgängig" je Antwort,
