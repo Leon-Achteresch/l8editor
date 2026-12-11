@@ -85,6 +85,8 @@ nie einen Schlüssel.
 
 ### A1 · Werkzeugaufruf im Engine-Thread
 
+Status: erledigt. Einstieg `agent_tools::call` (Stufe, Bestätigung, `engine:changed`).
+
 - Pfade: `src-tauri/src/l8engine.rs`, neu `src-tauri/src/agent_tools.rs`,
   `src-tauri/src/lib.rs`.
 - `Request::Tool { name, args, reply }` ruft `tools::run` auf dem bestehenden

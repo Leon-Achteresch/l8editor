@@ -7,7 +7,11 @@ import { useEditor } from "./use-editor";
 import type { Snapshot } from "../types/editor";
 import { editorPixelsPacket } from "../test/editor-pixels";
 
-const { invoke, deliver } = vi.hoisted(() => ({ invoke: vi.fn(), deliver: { current: (_packet: unknown) => {} } }));
+const { invoke, deliver, engineChanged } = vi.hoisted(() => ({ invoke: vi.fn(), deliver: { current: (_packet: unknown) => {} },
+  engineChanged: { current: () => {} } }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: async (event: string, handler: () => void) => { if (event === "engine:changed") engineChanged.current = handler; return () => {}; },
+}));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => true,
   Channel: class { constructor(callback: (packet: unknown) => void) { deliver.current = callback; } },
 }));
@@ -72,6 +76,20 @@ it("still requests new pixels after seeking, editing, undo, or an unknown comman
       params: expect.objectContaining({ command, render: true }) });
   }
   expect(result.current.frame).toBe("data:image/png;base64,frame1");
+});
+
+it("reloads state and pixels when an agent tool changed the engine", async () => {
+  const { snapshot } = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).toBe("data:image/png;base64,frame0"));
+  const revision = result.current.previewRevision;
+  snapshot.project.selectedLayers = [7];
+  invoke.mockClear();
+  await act(async () => { engineChanged.current(); });
+  await waitFor(() => expect(result.current.snapshot?.project.selectedLayers).toEqual([7]));
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("l8engine_editor_update", { onFrame: expect.anything(),
+    params: expect.objectContaining({ command: "project.summary", render: true, frameRevision: null }) });
+  expect(result.current.previewRevision).toBeGreaterThan(revision);
 });
 
 it("refreshes shortcut bindings on startup, after direct changes, and after arbitrary batches", async () => {

@@ -1,6 +1,7 @@
 import { errorMessage } from "@/lib/error-message";
 import { useLottieExportReport } from "../export/hooks/use-lottie-export-report";
 import { useEditorVisible } from "./use-editor-visible";
+import { useEngineChanged } from "./use-engine-changed";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
@@ -162,6 +163,13 @@ export function useEditor() {
     window.addEventListener(EDITOR_SAVED_STATE, refresh);
     return () => { window.removeEventListener(EDITOR_COMMAND_IDLE, wait); window.removeEventListener(EDITOR_SAVED_STATE, refresh); };
   }, [queue, connected]);
+  const reloadAfterTool = useCallback(() => {
+    frameCurrent.current = false;
+    setPreviewRevision((revision) => revision + 1);
+    void queue("project.summary");
+  }, [queue]);
+  const reportListenerFailure = useCallback((cause: unknown) => setError(errorMessage(cause, ENGINE_FAILURE)), []);
+  useEngineChanged(connected, reloadAfterTool, reportListenerFailure);
   useEffect(() => {
     if (!connected || !visible) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });
