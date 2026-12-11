@@ -52,7 +52,7 @@ impl Drop for AnswerUndo {
     }
 }
 
-async fn reply<T: Send + 'static>(receiver: Receiver<T>) -> Result<T, String> {
+pub(crate) async fn reply<T: Send + 'static>(receiver: Receiver<T>) -> Result<T, String> {
     tokio::task::spawn_blocking(move || receiver.recv())
         .await
         .map_err(|_| DISCONNECTED.to_string())?
