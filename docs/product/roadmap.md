@@ -106,7 +106,7 @@ Status: erledigt. Einstieg `agent_tools::call` (Stufe, Bestätigung, `engine:cha
 
 ### A2 · Schlüssel im OS-Schlüsselbund
 
-Status: erledigt. Der Issue-Chat ruft Anthropic bereits über `ai_anthropic_message` in Rust auf (D28).
+Status: erledigt. Der Issue-Chat ruft Anthropic bereits über `ai_anthropic_message` in Rust auf (DA03).
 
 - Pfade: neu `src-tauri/src/ai/keys.rs`, `src/features/ai-chat/hooks/use-anthropic-key.ts`,
   `src/features/ai-chat/AiChatKeyForm.tsx`.
