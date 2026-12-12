@@ -1,4 +1,4 @@
-use super::http::{client, is_success, read_json, read_sse};
+use super::http::{CONTEXT_TOO_LONG, client, exceeds_context, is_success, read_json, read_sse};
 use super::profiles::Endpoint;
 use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReason, StreamEvent, ToolCallDraft};
 use serde_json::{Value, json};
@@ -18,6 +18,10 @@ fn error_message(endpoint: &Endpoint, status: u16, data: &Value) -> String {
         .pointer("/error/message")
         .or_else(|| data.get("error"))
         .and_then(Value::as_str);
+    let code = data.pointer("/error/code").and_then(Value::as_str);
+    if code == Some("context_length_exceeded") || message.is_some_and(exceeds_context) {
+        return CONTEXT_TOO_LONG.into();
+    }
     match message {
         Some(message) => format!("{}: {message}", endpoint.label),
         None => format!("{} antwortet mit {status}.", endpoint.label),

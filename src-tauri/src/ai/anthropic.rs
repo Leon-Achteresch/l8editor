@@ -1,4 +1,4 @@
-use super::http::{client, is_success, read_json, read_sse};
+use super::http::{CONTEXT_TOO_LONG, client, exceeds_context, is_success, read_json, read_sse};
 use super::profiles::Endpoint;
 use super::provider::{Block, ChatRequest, ChatResponse, Message, StopReason, StreamEvent, ToolCallDraft};
 use serde_json::{Value, json};
@@ -14,6 +14,7 @@ fn error_message(status: u16, data: &Value) -> String {
         429 => "Zu viele Anfragen. Bitte kurz warten.".into(),
         529 => "Anthropic ist gerade überlastet. Bitte erneut versuchen.".into(),
         _ => match data.pointer("/error/message").and_then(Value::as_str) {
+            Some(message) if exceeds_context(message) => CONTEXT_TOO_LONG.into(),
             Some(message) => format!("Anthropic: {message}"),
             None => format!("Anthropic antwortet mit {status}."),
         },
@@ -45,18 +46,35 @@ fn block(block: &Block) -> Value {
     }
 }
 
+fn cache_point() -> Value {
+    json!({"type": "ephemeral"})
+}
+
+fn messages(request: &ChatRequest) -> Vec<Value> {
+    let mut messages: Vec<Value> = request.messages.iter().map(message).collect();
+    let previous = messages.len().checked_sub(2).and_then(|index| messages.get_mut(index));
+    if let Some(last_block) = previous.and_then(|message| message["content"].as_array_mut()).and_then(|content| content.last_mut()) {
+        last_block["cache_control"] = cache_point();
+    }
+    messages
+}
+
 fn body(request: &ChatRequest) -> Value {
     let mut body = json!({
         "model": request.model,
         "max_tokens": request.max_tokens,
-        "messages": request.messages.iter().map(message).collect::<Vec<_>>(),
+        "messages": messages(request),
         "stream": true,
     });
     if let Some(system) = request.system.as_deref().filter(|system| !system.is_empty()) {
-        body["system"] = json!(system);
+        body["system"] = json!([{"type": "text", "text": system, "cache_control": cache_point()}]);
     }
     if !request.tools.is_empty() {
-        body["tools"] = json!(request.tools);
+        let mut tools = json!(request.tools);
+        if let Some(last) = tools.as_array_mut().and_then(|tools| tools.last_mut()) {
+            last["cache_control"] = cache_point();
+        }
+        body["tools"] = tools;
         body["tool_choice"] = json!({"type": "auto", "disable_parallel_tool_use": request.single_tool_call});
     }
     body

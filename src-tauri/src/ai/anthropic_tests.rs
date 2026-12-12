@@ -42,7 +42,8 @@ fn streams_text_and_sends_the_key_only_in_rust() {
     assert!(sent.to_ascii_lowercase().contains("x-api-key: sk-test-key-1234"));
     let body = body_of(&sent);
     assert_eq!(body["stream"], json!(true));
-    assert_eq!(body["system"], json!("Sei knapp."));
+    assert_eq!(body["system"], json!([{"type": "text", "text": "Sei knapp.", "cache_control": {"type": "ephemeral"}}]));
+    assert_eq!(body["tools"][0]["cache_control"], json!({"type": "ephemeral"}));
     assert_eq!(body["tool_choice"]["disable_parallel_tool_use"], json!(true));
 }
 
@@ -69,6 +70,27 @@ fn maps_error_responses_and_stream_errors() {
     assert_eq!(run(&served.endpoint).0.unwrap_err(), "Anthropic: bad model");
     let served = serve(Protocol::Anthropic, "200 OK", SSE, "event: error\ndata: {\"type\":\"error\",\"error\":{\"message\":\"Overloaded\"}}\n\n", false);
     assert_eq!(run(&served.endpoint).0.unwrap_err(), "Anthropic: Overloaded");
+}
+
+#[test]
+fn a_too_long_conversation_is_named() {
+    let served = serve(Protocol::Anthropic, "400 Bad Request", "application/json", r#"{"error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}"#, false);
+    assert_eq!(run(&served.endpoint).0.unwrap_err(), "Das Gespräch ist zu lang für dieses Modell.");
+}
+
+#[test]
+fn caches_the_message_before_the_new_one() {
+    let served = serve(Protocol::Anthropic, "200 OK", SSE, "event: message_delta\ndata: {\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n", false);
+    let mut request = request();
+    request.messages.push(Message { role: Role::Assistant, content: vec![Block::Text { text: "Hi".into() }, Block::Text { text: "Was tun?".into() }] });
+    request.messages.push(Message { role: Role::User, content: vec![Block::Text { text: "Titel größer".into() }] });
+    tauri::async_runtime::block_on(chat(&served.endpoint, &request, |_| {})).unwrap();
+
+    let body = body_of(&served.request.recv().unwrap());
+    assert_eq!(body["messages"][1]["content"][1]["cache_control"], json!({"type": "ephemeral"}));
+    assert!(body["messages"][1]["content"][0].get("cache_control").is_none());
+    assert!(body["messages"][0]["content"][0].get("cache_control").is_none());
+    assert!(body["messages"][2]["content"][0].get("cache_control").is_none());
 }
 
 #[test]

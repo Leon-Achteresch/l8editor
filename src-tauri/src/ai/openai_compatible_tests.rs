@@ -85,6 +85,14 @@ fn maps_error_responses_and_stream_errors() {
 }
 
 #[test]
+fn a_too_long_conversation_is_named() {
+    let served = serve(Protocol::OpenAiCompatible, "400 Bad Request", "application/json", r#"{"error":{"message":"This model's maximum context length is 8192 tokens.","code":"context_length_exceeded"}}"#, false);
+    assert_eq!(run(&served.endpoint).0.unwrap_err(), "Das Gespräch ist zu lang für dieses Modell.");
+    let served = serve(Protocol::OpenAiCompatible, "200 OK", SSE, "data: {\"error\":\"the request exceeds the available context length\"}\n\n", false);
+    assert_eq!(run(&served.endpoint).0.unwrap_err(), "Das Gespräch ist zu lang für dieses Modell.");
+}
+
+#[test]
 fn an_unreachable_server_is_named() {
     let endpoint = Endpoint { label: "Ollama".into(), base_url: "http://127.0.0.1:9/v1".into(), key: None, protocol: Protocol::OpenAiCompatible };
     assert_eq!(run(&endpoint).0.unwrap_err(), "Ollama ist nicht erreichbar. Läuft der Server?");

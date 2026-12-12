@@ -6,6 +6,7 @@ pub mod answer_undo;
 pub mod chat;
 #[cfg(test)]
 mod evals;
+mod history;
 mod http;
 pub mod keys;
 pub mod openai_compatible;
