@@ -40,3 +40,16 @@ it("offers CSV variants once in the composition menu and hides the check query",
   expect(actions).toHaveLength(1);
   expect(actions[0]).toMatchObject({ label: "Varianten aus CSV …", menuGroup: "Komposition" });
 });
+
+it("offers timeline interchange once in the file menu and hides the format query", () => {
+  const command = (id: string, label: string) => ({ id, label, enabled: true, params: "{}", why: null });
+  const actions = editorCommandActions([
+    command("file.importTimeline", "Adobe Premiere Pro Project..."),
+    command("file.exportTimeline", "Adobe Premiere Pro Project..."),
+    command("file.timelineFormats", "Timeline Interchange Formats"),
+  ], [], false, vi.fn());
+  expect(actions.map(action => [action.label, action.menuGroup])).toEqual([
+    ["Schnittliste importieren …", "Datei"],
+    ["Schnittliste exportieren …", "Datei"],
+  ]);
+});

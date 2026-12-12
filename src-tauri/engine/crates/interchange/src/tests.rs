@@ -639,3 +639,32 @@ fn deeply_nested_documents_error_instead_of_overflowing_the_stack() {
     assert_eq!(super::import::xml_depth(b"<a><!-- <b><b> --><c x='>'/><![CDATA[<d>]]><e></e></a>"), 2);
     assert_eq!(super::import::json_depth(br#"{"a": "[[[{{", "b": [[1], {"c": "\\\"["}]}"#), 3);
 }
+
+#[test]
+fn round_trip_keeps_cut_dissolve_and_marker() {
+    let (mut doc, main) = edit();
+    let marker = fp::Marker {
+        id: fp::MarkerId(doc.alloc_id()),
+        start: secs(3.0),
+        duration: secs(0.0),
+        name: "Schnitt prüfen".into(),
+        comment: String::new(),
+        kind: fp::MarkerKind::Comment,
+        color: fp::Label::Green,
+    };
+    doc.sequence_mut(main).unwrap().markers = vec![marker];
+    for format in [TimelineFormat::Fcp7Xml, TimelineFormat::Fcpxml, TimelineFormat::Otio] {
+        let (bytes, _) = fc::export(&doc, main, format.fc(), &Default::default()).unwrap();
+        let name = format!("Main.{}", format.extension());
+        let (p, r) = import_doc(&bytes, &name, &mut probe);
+        let first = r.comps.iter().copied().find(|c| p.item(*c).unwrap().name == "Main").unwrap();
+        let out = export(&p, first, &ExportOptions { format, ..Default::default() }, &HashMap::new()).unwrap();
+        let (q, r) = import_doc(&out.bytes, &name, &mut probe);
+        let again = r.comps.iter().copied().find(|c| q.item(*c).unwrap().name == "Main").unwrap();
+        check_structure(&q, &r, format == TimelineFormat::Fcp7Xml);
+        let c = q.comp(again).unwrap();
+        assert_eq!(c.markers.len(), 1, "{format:?}");
+        assert!(near(c.markers[0].time, t(3.0)), "{format:?}");
+        assert_eq!(c.markers[0].comment, "Schnitt prüfen", "{format:?}");
+    }
+}

@@ -81,7 +81,7 @@ Nutzer-Schritt erledigt ist.
       laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32 und #29 wurden nach
+Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29 und #33 wurden nach
 `development` gemergt, während GitHub Actions wegen der Abrechnung nicht
 startete. Nachweis war ein lokaler Lauf der CI-Schritte (typecheck, test,
 build, `cargo test --lib` mit `ai::evals`, clippy, bei Engine-Änderungen
@@ -660,6 +660,13 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 - OTIO, FCPXML und EDL im Import- und Exportdialog anbieten; Bericht über
   nicht übertragene Ebenen.
 - Akzeptanz: Rundlauf einer Beispielsequenz mit Schnitt, Blende und Marker.
+- Ist (12.12.2026, Stream A): Datei ▸ „Schnittliste importieren …“ und
+  „Schnittliste exportieren …“ öffnen `TimelineInterchangeDialog`
+  (`src/editor/interchange/`) über `file.importTimeline` und
+  `file.exportTimeline`; Formate XML, FCPXML, OTIO, EDL, AAF, OMF. Der Bericht
+  nennt fehlende Medien und nicht übernommene bzw. nicht übertragene Ebenen.
+  Rundlauftest `round_trip_keeps_cut_dissolve_and_marker` in
+  `crates/interchange` für XML, FCPXML und OTIO (D37).
 
 ### C8 · Animiertes SVG
 
