@@ -280,6 +280,8 @@ Status: erledigt. `src-tauri/src/ai/context.rs` liest vor jedem Modellaufruf `ge
 
 ### A11 · Modellwahl und eigener Endpunkt in der Oberfläche
 
+Status: erledigt. `AiModelSelect` neben der Profilwahl, Liste aus `ai_models` mit Lade-, Leer- und Fehlerzustand und „Erneut versuchen“ (`AiChatNotice`, `hooks/use-ai-models.ts`); Wahl je Profil in `localStorage`, Vorgabe bei fehlendem Modell. „Eigener Endpunkt“ steht immer in der Profilwahl, `AiChatEndpointForm` prüft die Adresse vor `ai_custom_endpoint_set`, „Endpunkt entfernen“ in der Kopfleiste (`hooks/use-custom-endpoint.ts`). Der Titel „KI-Chat“ ist nur noch für Screenreader sichtbar (DA18). Rust unverändert. Screenshots der laufenden App mit Test-Server für `/v1/models` geprüft.
+
 - Pfade: `src/features/ai-chat/` (neu `AiModelSelect.tsx`,
   `AiChatEndpointForm.tsx`, `hooks/use-ai-profile.ts`, `hooks/use-custom-endpoint.ts`),
   `src-tauri/src/ai/profiles.rs` nur bei Bedarf.

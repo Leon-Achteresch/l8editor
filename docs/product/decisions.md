@@ -155,6 +155,10 @@ Verworfen: Update-Endpunkt oder Canva-Hosts in `connect-src`; Nonces für Stile.
 Grund: Ohne laufende App antwortet `--mcp` nur mit −32002, und `serverInfo` nennt die Engine-Version, nicht die App-Version. `--version` endet wie `--mcp` vor dem Start von Tauri und funktioniert damit ohne Oberfläche auf jeder Plattform. Unter Windows ruft `test-windows-installer.ps1` das Skript gegen die installierte `.exe` auf; das prüft `--mcp` mit umgeleitetem stdio ohne Konsole (offen aus A7). Der Development-Workflow führt es ebenfalls aus, damit Fehler vor dem ersten Release auffallen.
 Verworfen: Version im Fehler −32002 mitsenden; Version aus `Info.plist` bzw. den Dateieigenschaften der `.exe` lesen.
 
+**DA18 · 2026-12-12 · Die Kopfleiste des KI-Chats zeigt Anbieter- und Modellwahl statt des Titels „KI-Chat“; der Titel bleibt für Screenreader.**
+Grund: Bei 375 px Panelbreite passen Titel, zwei Auswahlfelder und drei Icon-Buttons nicht in eine Zeile, und der Titel wiederholt den Schalter der Hauptleiste. Lange Modellnamen werden gekürzt, die Liste zeigt sie vollständig.
+Verworfen: zweite Kopfzeile für die Modellwahl; Modellwahl im Eingabefeld.
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**
