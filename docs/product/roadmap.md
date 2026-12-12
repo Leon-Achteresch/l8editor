@@ -92,12 +92,12 @@ Nutzer.
       liegen vor (B10). Die Abnahme braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #26 bis #39 (B3, B4, B7, C2, C3, C4, C6, C7,
+Merges ohne Remote-CI (12.12.2026): #26 bis #40 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
 C9, C10, C11, A13, A14, A15) wurden nach `development` gemergt, während GitHub
 Actions wegen der Abrechnung nicht startete. Nachweis war ein lokaler Lauf der
 CI-Schritte (typecheck, test, build, `cargo test --lib` mit `ai::evals`,
 clippy, bei Engine-Änderungen `l8engine-engine`), festgehalten als Kommentar
-mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser vierzehn Merges. Nach
+mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser fünfzehn Merges. Nach
 Klärung der Abrechnung muss die CI einmal auf `development` nachlaufen, bevor
 etwas nach `main` geht. Bis dahin läuft nach jedem fünften Merge der volle
 lokale Prüflauf auf `development` selbst (nicht nur auf dem PR-Zweig).
@@ -108,7 +108,7 @@ Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
 
 Reihenfolge für den Nutzer (Review 12.12.2026): zuerst die GitHub-Abrechnung,
-weil vierzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
+weil fünfzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
 Actions nicht prüfbar ist. Dann Windows-Zertifikat, Zahlungsanbieter und
 Rechtstexte, weil dort eine Prüfung durch Dritte mehrere Tage dauern kann;
 dann Website-Repository, Domain und Hosting; die Secrets und das Schlüsselpaar
@@ -933,6 +933,12 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 - Akzeptanz: Engine-Test mit einer Ebene, die länger ist als ihre Precomp;
   die Analyse endet mit `outcome` „fertig".
 
+Status: umgesetzt. `analysis_times` in `analysis/warp.rs` lässt bei
+Precomp-Ebenen nur die Bilder zu, die die Precomp abdeckt (über
+`nested_time`, also mit Dehnung und Time Remap); das gilt auch für den
+3D-Kamera-Tracker. Test `warp_analysis_stops_where_a_longer_layers_precomp_ends`
+(D44).
+
 Nicht übernommen: OpenFX-Host (Natron; braucht `unsafe`-FFI), Knoteneditor
 (Olive, Natron; anderes Bedienmodell), Stock-Medien-Suche (Kdenlive; fremde
 Nutzungsbedingungen und Schlüssel), Multicam (kein Bedarf im
@@ -979,7 +985,7 @@ Engine-Befehl, zuletzt neue Engine-Arbeit.
    der Bildschirm frei ist; Abweichungen sofort beheben. Ohne sie ist die
    Pflichtprüfung aus `AGENTS.md` für vier gemergte Pakete offen.
 3. A15 (lokale Modelle prüfen, umgesetzt): sichert das Gate „lokales Modell" in B10.
-4. C3b (Warp-Analyse): Fehler in einem gemergten Paket.
+4. C3b (Warp-Analyse, umgesetzt): Fehler in einem gemergten Paket.
 5. C12 → C13 → C14 → C15: je ein Ablauf zu einem vorhandenen Befehl, klein
    und sichtbar auf der Landingpage.
 6. A16 (Agent kennt die Abläufe): nach C12 und C13, weil es deren Befehle
