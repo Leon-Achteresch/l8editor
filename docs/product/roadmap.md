@@ -74,14 +74,14 @@ Nutzer-Schritt erledigt ist.
       Berichts.
 - [ ] Mindestens drei Pakete aus Workstream C ausgeliefert.
       Ist (12.12.2026): im Code erfüllt, C1 (#10), C2 (#27) und C3 (#28)
-      gemergt. Stream A übernimmt C6, C7, C10, C9 (Codex-Pause bis 31.12.).
+      gemergt. Stream A übernimmt C6, C7, C10, C9, C11 (Codex-Pause bis 31.12.).
 - [ ] Erstabnahme auf macOS ARM, macOS Intel und Windows nach
       `docs/desktop-releases.md` dokumentiert.
       Ist: offen. Protokoll (`docs/product/acceptance.md`) und Smoke-Test
       laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29, #33, #34, #35 und #36 wurden nach
+Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29, #33, #34, #35, #36 und #37 wurden nach
 `development` gemergt, während GitHub Actions wegen der Abrechnung nicht
 startete. Nachweis war ein lokaler Lauf der CI-Schritte (typecheck, test,
 build, `cargo test --lib` mit `ai::evals`, clippy, bei Engine-Änderungen
@@ -721,6 +721,13 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   dieselben Werte.
 - Akzeptanz: Tests für Parameterweitergabe und für abgelehnte Werte (0 %,
   Ebene ohne Quelle). Jede Aktion ist ein Undo-Schritt.
+- Ist (12.12.2026, Stream A übernimmt von Codex): eigene Gruppe in den
+  Clip-Einstellungen der Spur-Timeline (`TimelineClipTime.tsx`,
+  `hooks/use-clip-time.ts`, `lib/clip-tempo.ts`): Tempo in Prozent mit neuer
+  Dauer als Vorschau (Enter oder Verlassen übernimmt, Richtung bleibt),
+  Schalter „Rückwärts“ und „Standbild an der Zeitmarke“ (nur Footage und
+  Komposition). Je ein Engine-Befehl, also ein Undo-Schritt (D40).
+  Screenshot offen: macOS-Systemdialoge lagen über allen Fenstern.
 
 ### C12 · Audio zu Keyframes
 
