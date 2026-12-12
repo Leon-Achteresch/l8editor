@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render as renderBare, screen, waitFor } from "@testing-library/react";
+import { render as renderBare, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -323,6 +323,21 @@ it("shows why the endpoint was refused and keeps the key optional", async () => 
   await user.click(screen.getByRole("button", { name: "Speichern" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Ungültige Adresse");
   expect(mocks.invoke).toHaveBeenCalledWith("ai_custom_endpoint_set", { baseUrl: "https://llm.example.com/v1", key: "secret-key" });
+});
+
+it("offers a new conversation when the conversation is too long for the model", async () => {
+  mocks.keychain.key = KEY;
+  const user = userEvent.setup();
+  anthropic.mockRejectedValueOnce("Das Gespräch ist zu lang für dieses Modell.");
+  render(<AiChatPanel open onClose={vi.fn()} />);
+
+  await user.type(await screen.findByLabelText("Nachricht"), "Noch eine Änderung{Enter}");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("zu lang für dieses Modell");
+  expect(within(alert).queryByRole("button", { name: "Erneut versuchen" })).toBeNull();
+  await user.click(within(alert).getByRole("button", { name: "Neues Gespräch" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText("Noch eine Änderung")).toBeNull();
 });
 
 it("retries an unreachable server and reports an empty model list", async () => {

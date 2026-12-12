@@ -14,6 +14,14 @@ pub fn client() -> Result<reqwest::Client, String> {
         .map_err(|_| "Der HTTP-Client konnte nicht starten.".into())
 }
 
+pub const CONTEXT_TOO_LONG: &str = "Das Gespräch ist zu lang für dieses Modell.";
+const CONTEXT_HINTS: [&str; 5] = ["prompt is too long", "context length", "context_length", "context window", "maximum context"];
+
+pub fn exceeds_context(message: &str) -> bool {
+    let message = message.to_ascii_lowercase();
+    CONTEXT_HINTS.iter().any(|hint| message.contains(hint))
+}
+
 pub fn is_success(status: u16) -> bool {
     (200..300).contains(&status)
 }

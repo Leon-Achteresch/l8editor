@@ -341,6 +341,12 @@ Status: erledigt. `tool_result` trägt ein optionales PNG (`image`, Base64). `En
   unverändert, `tool_use`/`tool_result`-Paare bleiben vollständig), für
   `cache_control` in der Anfrage und für die Fehlermeldung beider Adapter.
   Alle Evals bleiben grün.
+- Status: erledigt 12.12.2026. `ai/history.rs` kürzt vor jedem Aufruf alte
+  Werkzeugergebnisse über 2 000 Zeichen auf 500 plus Hinweis; Paare bleiben
+  vollständig, der Verlauf im Frontend unverändert. Anthropic setzt
+  `cache_control` auf System, letztes Werkzeug und die Nachricht vor der neuen.
+  Beide Adapter melden ein überschrittenes Kontextfenster einheitlich; der Chat
+  bietet dann „Neues Gespräch" statt „Erneut versuchen". Evals grün.
 
 ### A14 · Startvorschläge im leeren Chat
 

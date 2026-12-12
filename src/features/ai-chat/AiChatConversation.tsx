@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { AiChatComposer } from "./AiChatComposer";
 import { AiIssueDraftCard } from "./AiIssueDraftCard";
 import { AiToolStep } from "./AiToolStep";
+import { CONTEXT_TOO_LONG } from "./lib/context-limit";
 import { DRAFT_ISSUE_TOOL, parseIssueDraft } from "./lib/issue-prompt";
 import { toolResults } from "./lib/tool-results";
 import type { DraftState, ToolUseBlock } from "./types/ai-chat";
@@ -46,7 +47,9 @@ export function AiChatConversation({ chat }: AiChatConversationProps) {
       {chat.busy && <p className="ai-chat-status"><Spinner aria-hidden="true" />Denkt nach …</p>}
       {chat.error && <div className="ai-chat-error" role="alert">
         <span>{chat.error}</span>
-        {chat.messages.at(-1)?.role === "user" && <Button size="sm" variant="secondary" onClick={chat.retry}>Erneut versuchen</Button>}
+        {chat.error === CONTEXT_TOO_LONG
+          ? <Button size="sm" variant="secondary" onClick={chat.reset}>Neues Gespräch</Button>
+          : chat.messages.at(-1)?.role === "user" && <Button size="sm" variant="secondary" onClick={chat.retry}>Erneut versuchen</Button>}
       </div>}
       <div ref={end} />
     </div>

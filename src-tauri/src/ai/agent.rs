@@ -2,6 +2,7 @@ use super::agent_prompt::{AGENT_TOOLS, DRAFT_ISSUE_TOOL, SYSTEM_PROMPT, agent_to
 use super::answer_undo::{AnswerSteps, AnswerUndo};
 use super::chat::{chat, endpoint};
 use super::context;
+use super::history::compact;
 use super::profiles::{Endpoint, ProfileId};
 use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StreamEvent, Tool};
 use super::requests::AiRequests;
@@ -98,7 +99,7 @@ fn request(model: &str, system: &str, messages: &[Message], tools: &[Tool]) -> C
     ChatRequest {
         model: model.to_string(),
         system: Some(system.to_string()),
-        messages: recent_images(messages, IMAGES_PER_REQUEST),
+        messages: recent_images(&compact(messages), IMAGES_PER_REQUEST),
         tools: tools.to_vec(),
         max_tokens: MAX_ANSWER_TOKENS,
         single_tool_call: false,
