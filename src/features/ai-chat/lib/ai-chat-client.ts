@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
+import { withRecentImages } from "./recent-images";
 import type { AgentTurn, ChatMessage } from "../types/ai-chat";
 import type { AiTarget } from "../types/ai-profile";
 
@@ -22,7 +23,7 @@ export async function sendAgentTurn(id: string, target: AiTarget, messages: Chat
     id,
     profile: target.profile,
     model: target.model,
-    messages,
+    messages: withRecentImages(messages),
     onEvent: new Channel<unknown>(),
   }).finally(() => signal?.removeEventListener("abort", cancel));
   signal?.throwIfAborted();

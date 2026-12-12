@@ -20,7 +20,6 @@ pub const DECLINED: &str = "Vom Nutzer abgelehnt.";
 pub const MAX_PREVIEW_SIDE: u64 = 768;
 pub const IMAGES_PER_REQUEST: usize = 2;
 const PREVIEW_TOOL: &str = "render_preview";
-const DEFAULT_PREVIEW_SIDE: u64 = 960;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ToolOutput {
@@ -198,14 +197,13 @@ async fn receive<T: Send + 'static>(receiver: std::sync::mpsc::Receiver<T>) -> R
 }
 
 pub fn agent_input(name: &str, input: &Value) -> Value {
-    let mut input = input.clone();
-    if name == PREVIEW_TOOL
-        && let Some(fields) = input.as_object_mut()
-    {
-        let side = fields.get("max_side").and_then(Value::as_u64).unwrap_or(DEFAULT_PREVIEW_SIDE);
-        fields.insert("max_side".into(), side.min(MAX_PREVIEW_SIDE).into());
+    if name != PREVIEW_TOOL {
+        return input.clone();
     }
-    input
+    let mut fields = input.as_object().cloned().unwrap_or_default();
+    let side = fields.get("max_side").and_then(Value::as_u64).filter(|side| *side > 0).unwrap_or(MAX_PREVIEW_SIDE);
+    fields.insert("max_side".into(), side.min(MAX_PREVIEW_SIDE).into());
+    Value::Object(fields)
 }
 
 fn reply_output(reply: Reply) -> ToolOutput {

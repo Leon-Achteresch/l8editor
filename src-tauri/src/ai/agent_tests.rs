@@ -353,5 +353,8 @@ fn previews_for_the_agent_are_at_most_768_pixels_and_carry_the_png() {
 fn the_preview_side_limit_keeps_smaller_values_and_other_tools_untouched() {
     assert_eq!(agent_input("render_preview", &json!({})), json!({"max_side": 768}));
     assert_eq!(agent_input("render_preview", &json!({"max_side": 320})), json!({"max_side": 320}));
+    assert_eq!(agent_input("render_preview", &json!({"max_side": 0})), json!({"max_side": 768}));
+    assert_eq!(agent_input("render_preview", &json!({"max_side": "groß"})), json!({"max_side": 768}));
+    assert_eq!(agent_input("render_preview", &Value::Null), json!({"max_side": 768}));
     assert_eq!(agent_input("get_comp", &json!({"max_side": 2000})), json!({"max_side": 2000}));
 }
