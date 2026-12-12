@@ -1,20 +1,27 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { Illustration } from "@/components/illustration/Illustration";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useEditorStageStore } from "@/stores/editor-stage-store";
 import { AiChatComposer } from "./AiChatComposer";
 import { AiIssueDraftCard } from "./AiIssueDraftCard";
+import { AiChatSuggestions } from "./AiChatSuggestions";
 import { AiToolStep } from "./AiToolStep";
 import { CONTEXT_TOO_LONG } from "./lib/context-limit";
 import { DRAFT_ISSUE_TOOL, parseIssueDraft } from "./lib/issue-prompt";
+import { SUGGESTIONS } from "./lib/suggestions";
 import { toolResults } from "./lib/tool-results";
 import type { DraftState, ToolUseBlock } from "./types/ai-chat";
 import type { AiChatConversationProps } from "./types/ai-chat-conversation";
 
 export function AiChatConversation({ chat }: AiChatConversationProps) {
   const end = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [draft, setDraft] = useState("");
+  const stage = useEditorStageStore((state) => state.stage);
+  const pick = (text: string) => { setDraft(text); input.current?.focus(); };
   useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [chat.messages, chat.busy, chat.error]);
   const results = toolResults(chat.messages, chat.pendingResults);
   const draftState = (id: string): DraftState => {
@@ -24,7 +31,7 @@ export function AiChatConversation({ chat }: AiChatConversationProps) {
   };
   return <>
     <div className="ai-chat-log" role="log" aria-live="polite" aria-busy={chat.busy}>
-      {!chat.messages.length && <div className="ai-chat-empty"><Illustration name="feedback" size={132} /><p>Sag, was ich im Projekt ändern soll, oder beschreib ein Problem oder eine Idee für ein GitHub-Issue.</p></div>}
+      {!chat.messages.length && <div className="ai-chat-empty"><Illustration name="feedback" size={132} /><p>Sag, was ich im Projekt ändern soll, oder beschreib ein Problem oder eine Idee für ein GitHub-Issue.</p><AiChatSuggestions suggestions={SUGGESTIONS[stage]} onPick={pick} /></div>}
       {chat.messages.map((message, index) => {
         const own = message.role === "user";
         const steps = message.content.filter((block): block is ToolUseBlock => block.type === "tool_use" && block.name !== DRAFT_ISSUE_TOOL);
@@ -53,6 +60,6 @@ export function AiChatConversation({ chat }: AiChatConversationProps) {
       </div>}
       <div ref={end} />
     </div>
-    <AiChatComposer busy={chat.busy || !chat.ready} onSend={chat.send} />
+    <AiChatComposer busy={chat.busy || !chat.ready} text={draft} onTextChange={setDraft} onSend={chat.send} inputRef={input} />
   </>;
 }

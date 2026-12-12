@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render as renderBare, screen, waitFor, within } from "@testing-library/react";
+import { act, render as renderBare, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useEditorStageStore } from "@/stores/editor-stage-store";
 import { AiChatPanel } from "./AiChatPanel";
+import { SUGGESTIONS } from "./lib/suggestions";
 
 const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), toastError: vi.fn(), keychain: { key: null as string | null, broken: false, endpoint: null as string | null }, events: new Map<string, (event: { payload: unknown }) => void>() }));
 vi.mock("@tauri-apps/api/event", () => ({
@@ -70,7 +72,7 @@ beforeEach(() => {
     return status();
   });
 });
-afterEach(() => { vi.restoreAllMocks(); anthropic.mockReset(); models.mockReset(); mocks.events.clear(); localStorage.clear(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); mocks.toastError.mockReset(); });
+afterEach(() => { useEditorStageStore.getState().setStage("empty"); vi.restoreAllMocks(); anthropic.mockReset(); models.mockReset(); mocks.events.clear(); localStorage.clear(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); mocks.toastError.mockReset(); });
 
 it("stores the key in the system keychain and validates its format", async () => {
   const user = userEvent.setup();
@@ -338,6 +340,30 @@ it("offers a new conversation when the conversation is too long for the model", 
   await user.click(within(alert).getByRole("button", { name: "Neues Gespräch" }));
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByText("Noch eine Änderung")).toBeNull();
+});
+
+it("suggests prompts for the editor stage and only fills the message field", async () => {
+  mocks.keychain.key = KEY;
+  const user = userEvent.setup();
+  act(() => useEditorStageStore.getState().setStage("selection"));
+  render(<AiChatPanel open onClose={vi.fn()} />);
+
+  const list = await screen.findByRole("list", { name: "Vorschläge" });
+  expect(within(list).getAllByRole("button").map((button) => button.textContent)).toEqual([...SUGGESTIONS.selection]);
+  await user.click(within(list).getByRole("button", { name: "Färbe die ausgewählte Ebene rot." }));
+  const field = screen.getByLabelText("Nachricht");
+  expect((field as HTMLTextAreaElement).value).toBe("Färbe die ausgewählte Ebene rot.");
+  expect(document.activeElement).toBe(field);
+  expect(anthropic).not.toHaveBeenCalled();
+
+  act(() => useEditorStageStore.getState().setStage("empty"));
+  expect(await within(list).findByRole("button", { name: SUGGESTIONS.empty[0] })).toBeTruthy();
+  await waitFor(() => expect(within(list).queryByRole("button", { name: "Färbe die ausgewählte Ebene rot." })).toBeNull());
+
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Erledigt." }));
+  await user.type(field, "{Enter}");
+  expect(await screen.findByText("Erledigt.")).toBeTruthy();
+  expect(screen.queryByRole("list", { name: "Vorschläge" })).toBeNull();
 });
 
 it("retries an unreachable server and reports an empty model list", async () => {

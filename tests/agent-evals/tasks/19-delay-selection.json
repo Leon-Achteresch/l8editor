@@ -1,0 +1,93 @@
+{
+  "id": "delay-selection",
+  "prompt": "Lass die Auswahl eine Sekunde später starten.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.select",
+        "params": {
+          "layers": [
+            "Titel"
+          ]
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "layer.timing",
+          "params": {
+            "layers": [
+              "Titel"
+            ],
+            "delta": 1
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "„Titel“ beginnt jetzt bei 1 s."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Titel"
+      },
+      "pointer": "/start",
+      "equals": 1
+    },
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Hintergrund"
+      },
+      "pointer": "/start",
+      "equals": 0
+    }
+  ]
+}

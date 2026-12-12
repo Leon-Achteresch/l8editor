@@ -1,0 +1,66 @@
+{
+  "id": "new-square-comp",
+  "prompt": "Leg eine quadratische Komposition 1080 × 1080 mit dunklem Hintergrund an.",
+  "setup": [],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "comp.new",
+          "params": {
+            "name": "Main",
+            "width": 1080,
+            "height": 1080,
+            "frameRate": 30,
+            "duration": 6
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.newSolid",
+          "params": {
+            "name": "Hintergrund",
+            "color": "#202020"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Quadratische Komposition mit dunklem Hintergrund ist angelegt."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/width",
+      "equals": 1080
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/height",
+      "equals": 1080
+    },
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Hintergrund"
+      },
+      "pointer": "/start",
+      "equals": 0
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "new-4k-comp",
+  "prompt": "Leg eine 4K-Komposition mit 60 fps an.",
+  "setup": [],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "comp.new",
+          "params": {
+            "name": "Main",
+            "width": 3840,
+            "height": 2160,
+            "frameRate": 60,
+            "duration": 6
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "4K-Komposition 3840 × 2160 mit 60 fps ist angelegt."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/width",
+      "equals": 3840
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/height",
+      "equals": 2160
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/frameRate",
+      "equals": 60
+    }
+  ]
+}
