@@ -72,12 +72,21 @@ Nutzer-Schritt erledigt ist.
       Ist: im Code erfüllt (B8). Wartet auf Nutzer: rechtliche Prüfung des
       Berichts.
 - [ ] Mindestens drei Pakete aus Workstream C ausgeliefert.
-      Ist: offen, 1 von 3 (C1 gemergt, PR #10); C2 in Arbeit, C3 folgt.
+      Ist (12.12.2026): im Code erfüllt, C1 (#10), C2 (#27) und C3 (#28)
+      gemergt. Stream A übernimmt C6, C7, C10, C9 (Codex-Pause bis 31.12.).
 - [ ] Erstabnahme auf macOS ARM, macOS Intel und Windows nach
       `docs/desktop-releases.md` dokumentiert.
       Ist: offen. Protokoll (`docs/product/acceptance.md`) und Smoke-Test
       laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
       Secrets des Nutzers.
+
+Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31 und #32 wurden nach
+`development` gemergt, während GitHub Actions wegen der Abrechnung nicht
+startete. Nachweis war ein lokaler Lauf der CI-Schritte (typecheck, test,
+build, `cargo test --lib` mit `ai::evals`, clippy, bei Engine-Änderungen
+`l8engine-engine`), festgehalten als Kommentar mit Commit-SHA im PR. Der
+Windows-Job lief nicht. Nach Klärung der Abrechnung muss die CI einmal auf
+`development` nachlaufen, bevor etwas nach `main` geht.
 
 ## Nutzer-Entscheidung, vorbereitet
 
@@ -106,7 +115,7 @@ zum Testlauf fertigzustellen.
 | Support-Adresse | `support@<domain>` | Postfach einrichten. |
 | Missbrauchsschutz der Lizenzausstellung (B4) | Bei Polar ein Aktivierungslimit je Schlüssel setzen und `/api/license` beim Hosting drosseln; Erstattungen nach der Aktivierung bleiben ohne Wirkung auf die App (D04). | Limit und Drosselung festlegen oder bewusst verzichten. |
 | Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
-| GitHub Actions (seit 12.12.2026) | Jobs starten nicht: „recent account payments have failed or your spending limit needs to be increased". Ohne CI werden keine PRs gemergt; offen sind #27–#32. | Zahlung bzw. Ausgabenlimit unter GitHub → Billing & plans prüfen. |
+| GitHub Actions (seit 12.12.2026) | Jobs starten nicht: „recent account payments have failed or your spending limit needs to be increased". Merges nach `development` erfolgen bis dahin mit lokalem Nachweis (siehe Go-live-Gates); vor `main` muss die CI nachlaufen. | Zahlung bzw. Ausgabenlimit unter GitHub → Billing & plans prüfen. |
 | Repository öffentlich (B6) | Updates (`latest.json`) und Download-Links der Website lesen GitHub ohne Anmeldung; das geht nur mit öffentlichem Repository. | Vor dem Go-live auf öffentlich stellen. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
