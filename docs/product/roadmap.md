@@ -54,7 +54,7 @@ Nutzer.
       rücknehmbar (A1–A5).
       Ist: im Code erfüllt (A1–A14 gemergt, beide Adapter gegen Testserver
       geprüft). Offen: ein Lauf mit echtem Ollama oder LM Studio in B10; A15
-      fängt vorher Modelle ohne Werkzeugaufruf ab.
+      fängt vorher Modelle ohne Werkzeugaufruf ab (umgesetzt).
 - [ ] Claude Desktop und Claude Code steuern die laufende App über den lokalen
       MCP-Server; Schalter standardmäßig aus (A6–A8).
       Ist: im Code erfüllt (A6–A8 gemergt, Pro-Schranke für `edit`/`confirm`
@@ -434,6 +434,12 @@ Rest aus A14: Screenshot nachholen.
   nicht erreichbaren Server (kein Sperren, sondern der vorhandene
   Fehlerzustand). Komponententest für Hinweis und gesperrtes Senden.
   Schritt 7 in `acceptance.md` nennt ein Modell, das die Probe besteht.
+
+Status: umgesetzt, Screenshot offen (Systemdialoge über allen Fenstern).
+`src-tauri/src/ai/capability.rs` prüft mit `ai_model_tools` je Endpunkt und
+Modell einmal per Probeanfrage mit `get_project` und merkt das Ergebnis im
+Speicher; `use-tool-support.ts` zeigt bei „nur Text" oder Ablehnung den
+vorhandenen Hinweis und sperrt das Senden (D43).
   Screenshot geprüft.
 
 ### A16 · Agent kennt die Editor-Abläufe
@@ -972,7 +978,7 @@ Engine-Befehl, zuletzt neue Engine-Arbeit.
 2. Screenshots nachholen für A14, C6, C9 und C11 in einem Durchgang, sobald
    der Bildschirm frei ist; Abweichungen sofort beheben. Ohne sie ist die
    Pflichtprüfung aus `AGENTS.md` für vier gemergte Pakete offen.
-3. A15 (lokale Modelle prüfen): sichert das Gate „lokales Modell" in B10.
+3. A15 (lokale Modelle prüfen, umgesetzt): sichert das Gate „lokales Modell" in B10.
 4. C3b (Warp-Analyse): Fehler in einem gemergten Paket.
 5. C12 → C13 → C14 → C15: je ein Ablauf zu einem vorhandenen Befehl, klein
    und sichtbar auf der Landingpage.
