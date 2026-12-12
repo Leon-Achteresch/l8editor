@@ -103,6 +103,7 @@ zum Testlauf fertigzustellen.
 | Lizenz-Signierschlüssel | Ed25519; privater Schlüssel nur als Secret der Website, öffentlicher Schlüssel im Build. | Schlüsselpaar mit dem Skript aus B2 erzeugen und hinterlegen. |
 | Rechtstexte | Impressum und Datenschutz aus l8db-website anpassen; Lizenzbedingungen für Pro als Entwurf aus B7. | Final prüfen lassen und freigeben. |
 | Support-Adresse | `support@<domain>` | Postfach einrichten. |
+| Missbrauchsschutz der Lizenzausstellung (B4) | Bei Polar ein Aktivierungslimit je Schlüssel setzen und `/api/license` beim Hosting drosseln; Erstattungen nach der Aktivierung bleiben ohne Wirkung auf die App (D04). | Limit und Drosselung festlegen oder bewusst verzichten. |
 | Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
@@ -448,8 +449,11 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
   gegen die signierte Lizenz (`src-tauri/src/license/activation.rs`);
   Eigenbauten fragen nicht. Ein Rust-Test prüft eine von der Website signierte
   Lizenz. Lizenzen gelten jetzt auch für Builds vor dem Kaufdatum (D35).
-  Offen: Ende-zu-Ende mit Polar-Testmodus; Polar-Antwortfelder sind aus der
-  Dokumentation übernommen und ungeprüft.
+  Offen: Ende-zu-Ende mit Polar-Testmodus; Polar-Antwortfelder und -Statuscodes
+  sind aus der Dokumentation übernommen und ungeprüft. Bewusst nicht gelöst:
+  Eine Erstattung nach der Aktivierung entzieht Pro nicht (Lizenz ist offline,
+  D04), und ein Schlüssel kann beliebig oft getauscht werden (siehe
+  Nutzer-Tabelle, „Missbrauchsschutz der Lizenzausstellung").
 
 ### B5 · Signierte Releases
 
