@@ -66,8 +66,9 @@ Nutzer-Schritt erledigt ist.
       Windows-Zertifikat.
 - [ ] Landingpage mit Download, Preis, Impressum, Datenschutz und
       Lizenzbedingungen ist online (B6, B7).
-      Ist: offen. B7 als Entwurf erledigt, B6 nicht begonnen. Wartet auf
-      Nutzer: Domain, Hosting, Prüfung der Rechtstexte.
+      Ist (12.12.2026): B7 als Entwurf erledigt, B6 lokal erledigt (Website
+      ohne Remote). Wartet auf Nutzer: Domain, Hosting, Prüfung der
+      Rechtstexte.
 - [ ] NOTICE und Drittlizenzen vollständig, Markenhinweis vorhanden (B8).
       Ist: im Code erfüllt (B8). Wartet auf Nutzer: rechtliche Prüfung des
       Berichts.
@@ -80,7 +81,7 @@ Nutzer-Schritt erledigt ist.
       laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31 und #32 wurden nach
+Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32 und #29 wurden nach
 `development` gemergt, während GitHub Actions wegen der Abrechnung nicht
 startete. Nachweis war ein lokaler Lauf der CI-Schritte (typecheck, test,
 build, `cargo test --lib` mit `ai::evals`, clippy, bei Engine-Änderungen
