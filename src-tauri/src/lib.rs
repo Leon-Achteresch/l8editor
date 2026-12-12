@@ -66,6 +66,7 @@ pub fn run() {
             ai::profiles::ai_profiles,
             ai::profiles::ai_custom_endpoint_set,
             ai::profiles::ai_custom_endpoint_delete,
+            ai::transcribe::ai_transcribe,
             license::commands::license_status,
             license::commands::license_activate,
             license::commands::license_import,

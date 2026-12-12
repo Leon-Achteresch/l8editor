@@ -46,6 +46,15 @@ pub async fn read_json(mut response: reqwest::Response) -> Value {
     serde_json::from_slice(&body).unwrap_or(Value::Null)
 }
 
+pub async fn read_text(mut response: reqwest::Response) -> Result<String, String> {
+    let mut body = Vec::new();
+    let mut total = 0;
+    while let Some(chunk) = next_chunk(&mut response, &mut total).await? {
+        body.extend_from_slice(&chunk);
+    }
+    String::from_utf8(body).map_err(|_| "Die Antwort des Anbieters ist kein Text.".into())
+}
+
 pub async fn read_sse(
     mut response: reqwest::Response,
     mut on_event: impl FnMut(&str, &str) -> Result<(), String>,

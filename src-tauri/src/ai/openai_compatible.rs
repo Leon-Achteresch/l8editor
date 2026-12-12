@@ -6,11 +6,11 @@ use std::collections::BTreeMap;
 
 const IMAGE_NOT_SENT: &str = "(Bild nicht übermittelt)";
 
-fn unreachable(endpoint: &Endpoint) -> String {
+pub(super) fn unreachable(endpoint: &Endpoint) -> String {
     format!("{} ist nicht erreichbar. Läuft der Server?", endpoint.label)
 }
 
-fn error_message(endpoint: &Endpoint, status: u16, data: &Value) -> String {
+pub(super) fn error_message(endpoint: &Endpoint, status: u16, data: &Value) -> String {
     if status == 401 || status == 403 {
         return "Der API-Key ist ungültig.".into();
     }
@@ -102,7 +102,7 @@ fn body(request: &ChatRequest) -> Value {
     body
 }
 
-fn request(endpoint: &Endpoint, builder: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+pub(super) fn request(endpoint: &Endpoint, builder: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
     match endpoint.key.as_deref() {
         Some(key) => builder.bearer_auth(key),
         None => builder,

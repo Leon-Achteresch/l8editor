@@ -1,0 +1,20 @@
+import { StudioSelect } from "@/components/interaction/StudioSelect";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useSpeechTranscription } from "./hooks/use-speech-transcription";
+import type { SpeechTranscriptionProps } from "./types/speech-transcription";
+
+export function SpeechTranscription(props: SpeechTranscriptionProps) {
+  const speech = useSpeechTranscription(props);
+  if (speech.loading) return null;
+  if (!speech.profile) return <p className="muted">Für Untertitel aus Sprache im KI-Chat einen eigenen OpenAI-kompatiblen Endpunkt einrichten.</p>;
+  return <fieldset className="subtitle-import-speech" disabled={speech.locked}>
+    <legend>Aus Sprache</legend>
+    <StudioSelect aria-label="Transkriptionsprofil" options={speech.options} value={speech.profile} disabled={speech.locked} onValueChange={speech.choose} />
+    <Input aria-label="Transkriptionsmodell" value={speech.model} readOnly={speech.locked} onChange={(event) => speech.setModel(event.target.value)} />
+    <Button size="sm" variant="secondary" disabled={speech.locked || !speech.model.trim()} onClick={() => { void speech.transcribe(); }}>
+      {speech.pending ? "Transkribiere …" : "Transkribieren"}
+    </Button>
+    {speech.error && <p role="alert">{speech.error}</p>}
+  </fieldset>;
+}
