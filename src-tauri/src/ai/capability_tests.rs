@@ -4,7 +4,7 @@ use crate::ai::test_server::{body_of, serve};
 const SSE: &str = "text/event-stream";
 
 fn check(checks: &ModelChecks, endpoint: &Endpoint) -> Result<ToolSupport, String> {
-    tauri::async_runtime::block_on(checks.check(endpoint, "qwen3"))
+    tauri::async_runtime::block_on(checks.check(endpoint, "qwen3", false))
 }
 
 #[test]
@@ -48,4 +48,29 @@ fn an_unreachable_server_is_an_error_and_not_remembered() {
 fn anthropic_profiles_are_not_probed() {
     let endpoint = Endpoint { label: "Anthropic".into(), base_url: "http://127.0.0.1:9/v1".into(), key: None, protocol: Protocol::Anthropic };
     assert_eq!(check(&ModelChecks::default(), &endpoint), Ok(ToolSupport::Tools));
+}
+
+#[test]
+fn other_client_errors_are_errors_and_not_rejections() {
+    let served = serve(Protocol::OpenAiCompatible, "400 Bad Request", "application/json", "{\"error\":{\"message\":\"model qwen3 not found\"}}", false);
+    assert_eq!(check(&ModelChecks::default(), &served.endpoint), Err("Test: model qwen3 not found".into()));
+}
+
+#[test]
+fn a_truncated_answer_decides_nothing() {
+    let served = serve(Protocol::OpenAiCompatible, "200 OK", SSE, concat!(
+        "data: {\"choices\":[{\"delta\":{\"content\":\"Ich denke nach\"},\"finish_reason\":\"length\"}]}\n\n",
+        "data: [DONE]\n\n",
+    ), false);
+    let checks = ModelChecks::default();
+    assert!(check(&checks, &served.endpoint).is_err());
+    assert!(checks.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_recheck_probes_again() {
+    let first = serve(Protocol::OpenAiCompatible, "200 OK", SSE, "data: {\"choices\":[{\"delta\":{\"content\":\"Nein.\"},\"finish_reason\":\"stop\"}]}\n\n", false);
+    let checks = ModelChecks::default();
+    assert_eq!(check(&checks, &first.endpoint), Ok(ToolSupport::Text));
+    assert!(tauri::async_runtime::block_on(checks.check(&first.endpoint, "qwen3", true)).is_err());
 }

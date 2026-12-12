@@ -61,7 +61,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     {!locked && anthropic && key.status && !keyReady && <AiChatKeyForm error={key.error} onSave={key.save} />}
     {!locked && custom && ai.current && !endpointReady && <AiChatEndpointForm error={endpoint.error} onSave={endpoint.save} />}
     {ready && models.error && <AiChatNotice message={models.error} onRetry={models.retry} />}
-    {ready && tools.missing && <AiChatNotice message={NO_TOOLS} />}
+    {ready && tools.missing && <AiChatNotice message={NO_TOOLS} onRetry={tools.recheck} />}
     {ready && <AiChatConversation chat={chat} />}
   </aside>;
 }

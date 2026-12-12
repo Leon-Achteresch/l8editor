@@ -399,8 +399,10 @@ it("locks sending for a local model that cannot call tools but keeps the model c
   expect((await screen.findByRole("alert")).textContent).toContain("Dieses Modell kann keine Werkzeuge aufrufen.");
   await user.type(screen.getByLabelText("Nachricht"), "Hallo");
   expect(screen.getByRole("button", { name: "Senden" })).toHaveProperty("disabled", true);
+  await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+  await waitFor(() => expect(toolSupport).toHaveBeenCalledWith({ profile: "ollama", model: "qwen3:8b", recheck: true }));
   await choose(user, "Modell", "llama3.1:8b");
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(screen.getByRole("button", { name: "Senden" })).toHaveProperty("disabled", false);
-  expect(toolSupport).toHaveBeenCalledWith({ profile: "ollama", model: "llama3.1:8b" });
+  expect(toolSupport).toHaveBeenCalledWith({ profile: "ollama", model: "llama3.1:8b", recheck: false });
 });

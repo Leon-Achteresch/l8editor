@@ -30,6 +30,6 @@ export async function deleteCustomEndpoint(): Promise<AiProfile[]> {
   return profilesSchema.parse(await invoke<unknown>("ai_custom_endpoint_delete"));
 }
 
-export async function loadToolSupport(profile: AiProfileId, model: string): Promise<ToolSupport> {
-  return z.enum(["tools", "text", "rejected"]).parse(await invoke<unknown>("ai_model_tools", { profile, model }));
+export async function loadToolSupport(profile: AiProfileId, model: string, recheck: boolean): Promise<ToolSupport> {
+  return z.enum(["tools", "text", "rejected"]).parse(await invoke<unknown>("ai_model_tools", { profile, model, recheck }));
 }
