@@ -1,4 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as renderBare, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AiChatPanel } from "./AiChatPanel";
@@ -15,6 +17,12 @@ vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class {} }));
 
 const KEY = "sk-ant-test-key";
+const license = { status: { state: "trial", daysLeft: 14 } as Record<string, unknown> };
+
+function render(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderBare(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+}
 const LEGACY = "l8editor:anthropic-key";
 const draft = { kind: "bug", title: "Timeline: Zoom springt zurück", body: "### Beschreibung\nZoom springt." };
 const anthropic = vi.fn();
@@ -46,9 +54,11 @@ beforeEach(() => {
   mocks.keychain.key = null;
   mocks.keychain.broken = false;
   mocks.keychain.endpoint = null;
+  license.status = { state: "trial", daysLeft: 14 };
   models.mockImplementation(async ({ profile }: { profile: string }) => (profile === "anthropic" ? ["claude-sonnet-5-5", "claude-opus-5-5"] : ["qwen3:8b", "llama3.1:8b"]));
   mocks.invoke.mockImplementation(async (command: string, args: { key?: string | null; messages?: unknown; baseUrl?: string }) => {
     if (command === "ai_agent") return agentTurn(await anthropic(args));
+    if (command === "license_status") return license.status;
     if (command === "ai_profiles") return profiles();
     if (command === "ai_custom_endpoint_set") { mocks.keychain.endpoint = args.baseUrl ?? null; return profiles(); }
     if (command === "ai_custom_endpoint_delete") { mocks.keychain.endpoint = null; return profiles(); }
@@ -326,4 +336,13 @@ it("retries an unreachable server and reports an empty model list", async () => 
   await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
   await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("qwen3:8b"));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("shows the Pro gate instead of the chat once the trial has expired", async () => {
+  mocks.keychain.key = KEY;
+  license.status = { state: "expired" };
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect((await screen.findByRole("link", { name: "Lizenz öffnen" })).getAttribute("href")).toBe("#/settings/license");
+  expect(screen.queryByLabelText("Nachricht")).toBeNull();
+  expect(mocks.invoke).not.toHaveBeenCalledWith("ai_models", expect.anything());
 });

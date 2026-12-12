@@ -1,0 +1,2 @@
+.license-key-form { display:flex; gap:var(--l8-space-2); align-items:center; }
+.license-key-form [data-slot=input] { flex:1; min-width:0; font-family:var(--l8-font-mono); }
