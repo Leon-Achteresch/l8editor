@@ -1,6 +1,6 @@
 # Produkt-Roadmap bis Go-live
 
-Stand: 11.12.2026 · Basis: `development` nach 1.4.1 · Begründungen stehen in
+Stand: 12.12.2026 · Basis: `development` nach 1.4.1 · Begründungen stehen in
 [decisions.md](decisions.md). Jedes Paket ist ein PR nach `development`.
 Pakete eines Workstreams in der angegebenen Reihenfolge; die Workstreams laufen
 parallel. Für jedes Paket gelten `AGENTS.md` und die dortigen Pflichtprüfungen.
@@ -38,67 +38,83 @@ Builds, Updates und Support.
 ## Go-live-Gates
 
 Go-live ist erreicht, wenn alle Punkte abgehakt sind. Unter jedem Punkt steht
-der Ist-Stand des Tages-Reviews vom 11.12.2026, 22:55 (erfüllt / offen / wartet
-auf Nutzer-Entscheidung). Ein Haken wird erst gesetzt, wenn auch der
-Nutzer-Schritt erledigt ist.
+der Ist-Stand des Tages-Reviews vom 12.12.2026 (erfüllt / offen / wartet auf
+Nutzer-Entscheidung). Ein Haken wird erst gesetzt, wenn auch der Nutzer-Schritt
+erledigt ist und die Remote-CI auf `development` nachgelaufen ist.
+
+Kurzfassung 12.12.2026: Kein Gate ist abgehakt. Fünf Gates sind im Code
+erfüllt (Agent, MCP, Geheimnisse, Lizenzen/Marke, Workstream C), zwei sind
+lokal fertig und warten auf Konten (Kaufweg, Landingpage), zwei sind offen und
+hängen an Secrets (signierte Builds, Erstabnahme). Für Agenten bleibt bis zum
+Go-live nur Arbeit, die das Risiko der Abnahme senkt; alles Übrige liegt beim
+Nutzer.
 
 - [ ] Agent bearbeitet ein Projekt per Sprache mit Anthropic und mit einem
       lokalen Modell (Ollama oder LM Studio); jede Antwort ist als Ganzes
       rücknehmbar (A1–A5).
-      Ist: im Code erfüllt (A1–A5 gemergt, beide Adapter gegen Testserver
-      geprüft). Offen: ein Lauf mit echtem Ollama oder LM Studio in B10.
+      Ist: im Code erfüllt (A1–A14 gemergt, beide Adapter gegen Testserver
+      geprüft). Offen: ein Lauf mit echtem Ollama oder LM Studio in B10; A15
+      fängt vorher Modelle ohne Werkzeugaufruf ab.
 - [ ] Claude Desktop und Claude Code steuern die laufende App über den lokalen
       MCP-Server; Schalter standardmäßig aus (A6–A8).
-      Ist: im Code erfüllt (A6–A8 gemergt). Wartet auf Nutzer: Prüfung mit
-      Claude Code. Offen: `--mcp` mit der Windows-Release-Binärdatei (B10).
+      Ist: im Code erfüllt (A6–A8 gemergt, Pro-Schranke für `edit`/`confirm`
+      aus B3). Wartet auf Nutzer: Prüfung mit Claude Code. Offen: `--mcp` mit
+      der Windows-Release-Binärdatei (B10).
 - [ ] Kein Geheimnis im WebView: API-Schlüssel und Lizenz liegen im
       OS-Schlüsselbund, CSP ist gesetzt (A2, B1).
-      Ist: im Code erfüllt (12.12.2026): Schlüssel und Lizenz im
-      Schlüsselbund (A2, B2), CSP gesetzt und im Build geprüft (B1).
+      Ist: im Code erfüllt. Schlüssel und Lizenz im Schlüsselbund (A2, B2),
+      CSP gesetzt und im Build geprüft (B1). Kein Nutzer-Schritt; Haken nach
+      dem CI-Nachlauf.
 - [ ] Lizenzprüfung arbeitet offline, Testphase und Kaufweg funktionieren im
       Testmodus des Zahlungsanbieters (B2–B4).
-      Ist (12.12.2026): B2 und B3 gemergt; B4 lokal fertig (PR #32, Website
-      ohne Remote). Wartet auf Nutzer: Zahlungsanbieter, Preis,
-      Lizenzschlüsselpaar, Domain.
+      Ist: B2, B3 und B4 gemergt (#32); Website mit Lizenzausstellung lokal
+      fertig, ohne Remote. Offen: Ende-zu-Ende im Polar-Testmodus. Wartet auf
+      Nutzer: Zahlungsanbieter, Preis, Lizenzschlüsselpaar, Domain.
 - [ ] macOS-Builds notarisiert, Windows-Builds Authenticode-signiert,
       Update von der Vorversion geprüft (B5).
-      Ist: offen. B5 nicht begonnen. Wartet auf Nutzer: `APPLE_*`-Secrets und
-      Windows-Zertifikat.
+      Ist: offen. B5 nicht begonnen und für Agenten gesperrt. Wartet auf
+      Nutzer: `APPLE_*`-Secrets, Windows-Zertifikat, GitHub-Abrechnung.
 - [ ] Landingpage mit Download, Preis, Impressum, Datenschutz und
       Lizenzbedingungen ist online (B6, B7).
-      Ist (12.12.2026): B7 als Entwurf erledigt, B6 lokal erledigt (Website
-      ohne Remote). Wartet auf Nutzer: Domain, Hosting, Prüfung der
-      Rechtstexte.
+      Ist: B7 als Entwurf gemergt (#29), B6 lokal fertig (Website ohne Remote,
+      kein Deploy). Wartet auf Nutzer: Website-Repository, Domain, Hosting,
+      Prüfung der Rechtstexte.
 - [ ] NOTICE und Drittlizenzen vollständig, Markenhinweis vorhanden (B8).
       Ist: im Code erfüllt (B8). Wartet auf Nutzer: rechtliche Prüfung des
       Berichts.
 - [ ] Mindestens drei Pakete aus Workstream C ausgeliefert.
-      Ist (12.12.2026): im Code erfüllt, C1 (#10), C2 (#27) und C3 (#28)
-      gemergt. Stream A übernimmt C6, C7, C10, C9, C11 (Codex-Pause bis 31.12.).
+      Ist: im Code übererfüllt. Acht Pakete gemergt: C1 (#10), C2 (#27),
+      C3 (#28), C6 (#33), C7 (#34), C10 (#35), C9 (#36), C11 (#37); C4 in
+      Arbeit. Ausgeliefert sind sie erst mit Release 1.5.0. Screenshots für
+      C6, C9, C11 und A14 fehlen noch.
 - [ ] Erstabnahme auf macOS ARM, macOS Intel und Windows nach
       `docs/desktop-releases.md` dokumentiert.
       Ist: offen. Protokoll (`docs/product/acceptance.md`) und Smoke-Test
-      laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
+      liegen vor (B10). Die Abnahme braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29, #33, #34, #35, #36 und #37 wurden nach
-`development` gemergt, während GitHub Actions wegen der Abrechnung nicht
-startete. Nachweis war ein lokaler Lauf der CI-Schritte (typecheck, test,
-build, `cargo test --lib` mit `ai::evals`, clippy, bei Engine-Änderungen
-`l8engine-engine`), festgehalten als Kommentar mit Commit-SHA im PR. Der
-Windows-Job lief nicht. Nach Klärung der Abrechnung muss die CI einmal auf
-`development` nachlaufen, bevor etwas nach `main` geht.
+Merges ohne Remote-CI (12.12.2026): #26 bis #37 (B3, B4, B7, C2, C3, C6, C7,
+C9, C10, C11, A13, A14) wurden nach `development` gemergt, während GitHub
+Actions wegen der Abrechnung nicht startete. Nachweis war ein lokaler Lauf der
+CI-Schritte (typecheck, test, build, `cargo test --lib` mit `ai::evals`,
+clippy, bei Engine-Änderungen `l8engine-engine`), festgehalten als Kommentar
+mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser zwölf Merges. Nach
+Klärung der Abrechnung muss die CI einmal auf `development` nachlaufen, bevor
+etwas nach `main` geht. Bis dahin läuft nach jedem fünften Merge der volle
+lokale Prüflauf auf `development` selbst (nicht nur auf dem PR-Zweig).
 
 ## Nutzer-Entscheidung, vorbereitet
 
 Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
 
-Reihenfolge für den Nutzer nach Wartezeit (Review 11.12.2026): zuerst
-Windows-Zertifikat, Zahlungsanbieter und Rechtstexte, weil dort eine Prüfung
-durch Dritte mehrere Tage dauern kann; dann Domain und Hosting; die Secrets und
-das Schlüsselpaar sind Minuten. B4, B5 und B6 sind ohne diese Schritte nur bis
-zum Testlauf fertigzustellen.
+Reihenfolge für den Nutzer (Review 12.12.2026): zuerst die GitHub-Abrechnung,
+weil zwölf Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
+Actions nicht prüfbar ist. Dann Windows-Zertifikat, Zahlungsanbieter und
+Rechtstexte, weil dort eine Prüfung durch Dritte mehrere Tage dauern kann;
+dann Website-Repository, Domain und Hosting; die Secrets und das Schlüsselpaar
+sind Minuten. Der Code wartet an keiner Stelle mehr auf Agenten: B4 und B6
+sind bis zum Testlauf fertig, B5 und B9 sind für Agenten gesperrt.
 
 | Thema | Vorschlag | Was der Nutzer tut |
 | --- | --- | --- |
@@ -116,7 +132,10 @@ zum Testlauf fertigzustellen.
 | Support-Adresse | `support@<domain>` | Postfach einrichten. |
 | Missbrauchsschutz der Lizenzausstellung (B4) | Bei Polar ein Aktivierungslimit je Schlüssel setzen und `/api/license` beim Hosting drosseln; Erstattungen nach der Aktivierung bleiben ohne Wirkung auf die App (D04). | Limit und Drosselung festlegen oder bewusst verzichten. |
 | Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
-| GitHub Actions (seit 12.12.2026) | Jobs starten nicht: „recent account payments have failed or your spending limit needs to be increased". Merges nach `development` erfolgen bis dahin mit lokalem Nachweis (siehe Go-live-Gates); vor `main` muss die CI nachlaufen. | Zahlung bzw. Ausgabenlimit unter GitHub → Billing & plans prüfen. |
+| GitHub Actions (seit 12.12.2026, dringend) | Jobs starten nicht: „recent account payments have failed or your spending limit needs to be increased". Zwölf Merges (#26–#37) liegen mit lokalem Nachweis auf `development`, keiner lief unter Windows; vor `main` muss die CI nachlaufen. | Zahlung bzw. Ausgabenlimit unter GitHub → Billing & plans prüfen, danach die CI auf `development` neu starten. |
+| Website-Repository (B4, B6) | `~/Projekte/l8editor-website` ist ein lokales Repository ohne Remote. Privates GitHub-Repository `l8editor-website` anlegen; ohne Remote gibt es keine Sicherung und kein Deploy. | Repository anlegen und den Push freigeben. |
+| Signier-Workflow B5 und Paketkanäle B9 | Beides ist für Agenten gesperrt, weil es Secrets und fremde Konten berührt. Der Workflow-Teil von B5 (Authenticode-Schritt aus l8db, Verify-Job) und die Manifeste aus B9 lassen sich ohne Secrets vorbereiten. | Vorbereitung ohne Secrets freigeben oder selbst übernehmen. |
+| Modelle für die Objektmaske (C17) | Die Engine lädt Segmentierungsmodelle nach (`roto.models`); Herkunft und Lizenz der Gewichte sind ungeprüft. C17 startet erst nach dem Go-live. | Vor C17 Modellquelle und Lizenz bestätigen. |
 | Repository öffentlich (B6) | Updates (`latest.json`) und Download-Links der Website lesen GitHub ohne Anmeldung; das geht nur mit öffentlichem Repository. | Vor dem Go-live auf öffentlich stellen. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
@@ -390,10 +409,71 @@ Paket „mehr Werkzeuge" entfällt, weil `command_run`/`command_batch` schon all
 Engine-Befehle erreichen und Lücken erst der Eval-Lauf gegen ein echtes Modell
 zeigt (Nutzer-Schritt).
 
-Bestätigt 12.12.2026 (Fable): Workstream A ist mit A1–A14 fachlich
-abgeschlossen, sobald #30 und #31 gemergt sind; kein weiteres Paket vor dem
-Go-live. Rest: A14-Screenshot nachholen. Nach dem Go-live denkbar: Verlauf des
-KI-Chats über einen Neustart behalten (heute nur im React-State).
+Tagesreview 12.12.2026 (Fable): A1–A14 sind gemergt. Weil Stream A bis 31.12.
+allein arbeitet und die Gates beim Nutzer liegen, kommen drei Pakete dazu.
+A15 gehört vor das Go-live, weil es das Gate „lokales Modell" in der Abnahme
+absichert; A16 stärkt das Pro-Versprechen; A17 ist für nach dem Go-live.
+Rest aus A14: Screenshot nachholen.
+
+### A15 · Lokale Modelle: Werkzeugfähigkeit prüfen
+
+- Ziel: Wer ein lokales Modell ohne Werkzeugaufruf wählt, erfährt das vor der
+  ersten Antwort und nicht durch einen stummen oder wirren Verlauf.
+- Pfade: `src-tauri/src/ai/openai_compatible.rs`, `profiles.rs`, neu
+  `src-tauri/src/ai/capability.rs`, `src/features/ai-chat/AiModelSelect.tsx`,
+  `AiChatNotice.tsx`, `hooks/use-ai-models.ts`.
+- Umfang: Beim Wechsel auf ein Modell eines OpenAI-kompatiblen Profils sendet
+  Rust einmal eine kurze Probeanfrage mit einem Werkzeug (`get_project`) und
+  wertet aus: Werkzeugaufruf geliefert, nur Text geliefert, Anbieter lehnt
+  `tools` ab. Das Ergebnis wird je Profil und Modell gemerkt (im Speicher,
+  nicht dauerhaft). Bei „nur Text" oder Ablehnung zeigt der Chat den
+  vorhandenen Hinweis mit „Dieses Modell kann keine Werkzeuge aufrufen. Wähle
+  ein anderes Modell." und sperrt das Senden; die Modellwahl bleibt bedienbar.
+  Kein neuer Ort in der Oberfläche, keine Modell-Empfehlungsliste.
+- Abhängig von A11. Anthropic-Profile werden nicht geprüft.
+- Akzeptanz: Rust-Tests gegen den Testserver für die drei Fälle und für den
+  nicht erreichbaren Server (kein Sperren, sondern der vorhandene
+  Fehlerzustand). Komponententest für Hinweis und gesperrtes Senden.
+  Schritt 7 in `acceptance.md` nennt ein Modell, das die Probe besteht.
+  Screenshot geprüft.
+
+### A16 · Agent kennt die Editor-Abläufe
+
+- Ziel: Der Agent erledigt die Abläufe aus Workstream C in einem Satz, statt
+  sich die Befehle über `command_list` zu erraten.
+- Pfade: `src-tauri/src/ai/agent_prompt.rs`, neu
+  `src-tauri/src/ai/recipes.rs`, `tests/agent-evals/tasks/`,
+  `src/features/ai-chat/lib/suggestions.ts`.
+- Umfang: Ein kurzer Abschnitt „Abläufe" im Systemprompt mit je einer Zeile
+  für Szenen erkennen (`scene_detect` mit Vorschau, dann Schnitte), Tempo und
+  Rückwärts (`layer.timeStretch`, `layer.timeReverse`), Standbild
+  (`layer.freezeFrame`), Bild vektorisieren (`layer.autoTrace`), fehlende
+  Medien (`footage.missing`), Keyframes glätten (`keys.smooth`) und Audio zu
+  Keyframes (`keys.audioToKeyframes`). Der Abschnitt nennt nur Befehlsnamen
+  und Reihenfolge; Parameter liest das Modell weiter über `describe_command`.
+  Höchstens 1 200 Zeichen. `variants.queue` und Stabilisieren (Hintergrundjob)
+  bleiben draußen. Zwei Startvorschläge werden gegen Abläufe getauscht.
+- Abhängig von A10, A14. Kein neues Werkzeug.
+- Akzeptanz: Sechs neue Evals (je Ablauf eine, mit Prüfung des Projektstands)
+  bestehen gegen Aufnahmen; alle bisherigen bleiben grün. Rust-Test für die
+  Längengrenze des Abschnitts. Jeder Vorschlag bleibt eine Eval-Aufgabe.
+
+### A17 · Gesprächsverlauf je Projekt behalten
+
+- Ziel: Nach einem Neustart steht der letzte KI-Chat des Projekts wieder da.
+- Pfade: neu `src-tauri/src/ai/transcript.rs`,
+  `src/features/ai-chat/hooks/use-ai-chat.ts`, `AiChatPanel.tsx`.
+- Umfang: Rust speichert den Verlauf nach jeder Antwort als JSON im
+  App-Datenordner, benannt nach dem Hash des Projektpfads; nie im Projekt
+  selbst und nie mit Bilddaten (Vorschaubilder werden durch ihre Bildinfo
+  ersetzt). Höchstens das jüngste Gespräch je Projekt, höchstens 200
+  Nachrichten. „Neues Gespräch" löscht die Datei. „Rückgängig" je Antwort gibt
+  es nur für Antworten der laufenden Sitzung; ältere zeigen die Aktion nicht.
+  Ungespeicherte Projekte behalten nichts.
+- Nach dem Go-live. Abhängig von A13.
+- Akzeptanz: Rust-Tests für Speichern, Laden, Löschen, beschädigte Datei
+  (leerer Chat, Meldung im Log) und die Obergrenze. Komponententest: geladener
+  Verlauf ohne „Rückgängig". Screenshot geprüft.
 
 ## Workstream B · Go-live
 
@@ -580,10 +660,18 @@ bauen.
 | C11 | Tempo, Standbild, Rückwärts | Shotcut, Blender VSE „Speed Control" | `layer.timeStretch`, `layer.freezeFrame`, `layer.timeReverse`, `layer.enableTimeRemap` | Ablauf im Editor |
 | C12 | Audio zu Keyframes | Blender „Sound to Samples", Friction | `keys.audioToKeyframes` | Ablauf im Editor |
 | C13 | Keyframes glätten und streuen | Blender F-Kurven-Modifier, Glaxnimate | `keys.smooth`, `keys.wiggle` | Ablauf im Editor |
+| C14 | Standbild exportieren | Shotcut „Export Frame", Kdenlive „Extract Frame" | `comp.saveFrameAs`, `comp.saveFrameAsPsd`, `comp.saveFrameAsExr` | Ablauf im Editor |
+| C15 | Ausrichten und Verteilen | Glaxnimate und Friction „Align" | `layer.align`, `layer.distribute` | Ablauf im Editor |
+| C16 | Lottie importieren | Glaxnimate (Format: lottie-web, MIT) | `file.importLottie` (Export ist angebunden) | Ablauf im Editor mit Bericht |
+| C17 | Objektmaske | Kdenlive „Object Mask", Blender Masken | `roto.*`, `objectMatte.*`, `roto.models` | Ablauf im Viewer, nach Go-live |
+| C18 | Kamera-Tracking | Blender Motion Tracking | `camera.analyze`, `camera.solveStatus`, `camera.createFromSolve`, `camera.exportBlender` | Ablauf im Editor, nach Go-live |
 
-Stand 11.12.2026: C1 ist gemergt (PR #10). C9–C13 wurden im Review ergänzt;
-für alle fünf hat die Engine den Befehl, im React-Editor wird er nicht
-aufgerufen (geprüft per Suche in `src/`). Schon vorhanden und deshalb kein
+Stand 12.12.2026: Gemergt sind C1, C2, C3, C6, C7, C9, C10 und C11; C4 ist in
+Arbeit; offen sind C5, C8, C9b, C12 und C13. C14–C18 wurden im Review vom
+12.12. ergänzt: Für alle fünf registriert die Engine den Befehl
+(`src-tauri/engine/crates/engine/src/cmd/`), in `src/` wird er nicht
+aufgerufen (geprüft per Suche nach dem Befehlsnamen). Geprüft und verworfen,
+weil schon angebunden: Lottie-Export, Ausdruckssuche, Text ersetzen. Schon vorhanden und deshalb kein
 Paket: Audio-Blenden, Keyframe-Schleifen, Peak-Muster, Auslieferungsprofile,
 Animationsvorgaben; Tracking ist im Viewer angebunden.
 
@@ -746,10 +834,89 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 - Akzeptanz: Tests für Parameterweitergabe, leere Auswahl und Abbruch ohne
   Änderung; ein Undo-Schritt.
 
-Bekannter Engine-Fehler (12.12.2026, nicht Teil von C3): Die Warp-Analyse
-auf der Precomp-Ebene „Lower Third" im Demo-Projekt scheitert mit „no frame at
-9.009 s", weil das Ebenenende jenseits der Precomp-Dauer liegt. Die Analyse muss
-auf die Dauer der Quelle begrenzt werden.
+### C14 · Standbild exportieren
+
+- Ziel: Das Bild an der Zeitmarke als Datei sichern, ohne die Renderliste.
+- Pfade: `src/editor/export/` (neu `frame/` mit `hooks/`, `types/`), Menü
+  Komposition.
+- Umfang: Menü Komposition → „Standbild exportieren …" öffnet den
+  Speichern-Dialog mit den Formaten, die `comp.saveFrameAs` annimmt, dazu PSD
+  mit Ebenen und EXR über die beiden eigenen Befehle. Vorgabe: PNG, Name
+  „<Komposition> <Zeitcode>". Parameter vor Beginn mit `describe_command`
+  prüfen. Kein Eintrag in der Renderliste, keine Projektänderung.
+- Akzeptanz: Tests für die Parameterweitergabe je Format, den abgebrochenen
+  Dialog und den Fehlerfall (Ziel nicht schreibbar, Meldung sichtbar). Ohne
+  offene Komposition ist der Eintrag deaktiviert. Screenshot geprüft.
+
+### C15 · Ausrichten und Verteilen
+
+- Ziel: Mehrere Ebenen in einem Schritt bündig setzen oder gleichmäßig
+  verteilen.
+- Pfade: `src/editor/timeline/` oder `src/editor/viewer/` (dort, wo die
+  Ebenenauswahl schon Aktionen hat), neu `align/` mit `hooks/`, `types/`.
+- Umfang: Sechs Ausrichtungen (links, Mitte, rechts, oben, Mitte, unten) und
+  zwei Verteilungen (horizontal, vertikal) als `IconButton`-Gruppe an genau
+  einem Ort, dazu der Bezug „Auswahl" oder „Komposition" über `StudioSelect`.
+  Vorher prüfen, dass es keinen zweiten Ort für dieselbe Aktion gibt.
+  Parameter mit `describe_command` für beide Befehle prüfen.
+- Akzeptanz: Tests für Parameterweitergabe, deaktivierte Verteilung bei
+  weniger als drei Ebenen und deaktivierte Gruppe ohne Auswahl. Jede Aktion
+  ist ein Undo-Schritt. Screenshot geprüft.
+
+### C16 · Lottie importieren
+
+- Ziel: Eine Lottie-Datei als bearbeitbare Komposition öffnen; der Export ist
+  schon angebunden.
+- Pfade: `src/editor/project/` (vorhandener Import), `src/editor/export/`
+  (Warnliste des Lottie-Exports als Muster).
+- Umfang: Der vorhandene Medienimport erkennt `.json` und `.lottie` und ruft
+  `file.importLottie`; danach zeigt ein Bericht, was nicht übernommen wurde,
+  im selben Aufbau wie beim Schnittlisten-Import (C7). Kein eigener Dialog,
+  kein Code aus lottie-web oder Glaxnimate.
+- Akzeptanz: Test mit festem Engine-Ergebnis für Erfolg, Bericht mit
+  Warnungen und ungültige Datei. Rundlauf einer Beispieldatei (Export, Import)
+  ergibt dieselbe Ebenenzahl. Ein Undo-Schritt.
+
+### C17 · Objektmaske
+
+- Ziel: Ein Objekt mit wenigen Strichen freistellen und über die Zeit
+  verfolgen.
+- Pfade: `src/editor/viewer/` (neben dem Tracking), neu `roto/` mit `hooks/`,
+  `types/`.
+- Umfang: Im Viewer Striche für Vorder- und Hintergrund (`roto.stroke`),
+  Verfolgen mit Fortschritt und Abbruch (`roto.propagate`, `roto.status`,
+  `roto.cancel`), Einfrieren (`roto.freeze`). Fehlt das Modell, erklärt die
+  Oberfläche, was fehlt, statt still zu laden.
+- Nach dem Go-live und erst nach der Nutzer-Entscheidung zu Modellquelle und
+  Lizenz (Tabelle oben). Aus Kdenlive nur die Idee.
+- Akzeptanz: Tests für Strich, Fortschritt, Abbruch ohne Änderung und
+  fehlendes Modell. Ergebnis rücknehmbar. Screenshot geprüft.
+
+### C18 · Kamera-Tracking
+
+- Ziel: Aus einer Aufnahme eine 3D-Kamera lösen und Ebenen in die Szene
+  setzen.
+- Pfade: `src/editor/effects/` (Muster: Stabilisieren aus C3), neu
+  `camera-track/`.
+- Umfang: Analyse mit Fortschritt und Abbruch (`camera.analyze`,
+  `camera.solveStatus`, `camera.cancel`), danach „Kamera erstellen"
+  (`camera.createFromSolve`) und „Für Blender exportieren"
+  (`camera.exportBlender`). Punktauswahl und Bodenebene sind nicht Teil des
+  Pakets.
+- Nach dem Go-live.
+- Akzeptanz: Tests für Fortschritt, Abbruch, Fehlschlag mit Grund und das
+  Erstellen der Kamera in einem Undo-Schritt. Screenshot geprüft.
+
+### C3b · Warp-Analyse auf die Quelldauer begrenzen
+
+- Bekannter Engine-Fehler (12.12.2026): Die Warp-Analyse auf der Precomp-Ebene
+  „Lower Third" im Demo-Projekt scheitert mit „no frame at 9.009 s", weil das
+  Ebenenende jenseits der Precomp-Dauer liegt.
+- Pfade: `src-tauri/engine/crates/engine/src/analysis/warp.rs`.
+- Umfang: Die Analyse endet an der Dauer der Quelle. Betrifft das ausgelieferte
+  Paket C3 und steht deshalb vor neuen Features.
+- Akzeptanz: Engine-Test mit einer Ebene, die länger ist als ihre Precomp;
+  die Analyse endet mit `outcome` „fertig".
 
 Nicht übernommen: OpenFX-Host (Natron; braucht `unsafe`-FFI), Knoteneditor
 (Olive, Natron; anderes Bedienmodell), Stock-Medien-Suche (Kdenlive; fremde
@@ -785,25 +952,34 @@ Backends und ist kein Muster für B2–B4.
 
 ## Reihenfolge
 
-Stand 11.12.2026, 22:55. Engpass ist Workstream B: Von zehn Paketen ist eines
-gemergt, und sechs der neun Gates hängen an B. Workstream A hat seine Gates im
-Code erfüllt und gibt deshalb Kapazität an B ab.
+Stand 12.12.2026 (Tagesreview Fable). Der Engpass liegt nicht mehr im Code:
+Alle neun Gates warten auf den Nutzer (Abrechnung, Secrets, Konten, Prüfung
+der Rechtstexte) oder auf die Abnahme mit signierten Builds. Bis 31.12.
+arbeitet nur Stream A. Seine Reihenfolge folgt deshalb einer Regel: zuerst,
+was die Abnahme scheitern lassen kann, dann kleine Abläufe mit fertigem
+Engine-Befehl, zuletzt neue Engine-Arbeit.
 
-1. Stream B: B8 → B3 → B5 → B4 → B6 → B7 → B9. B3 vor allem anderen nach B8,
-   weil ohne Pro-Schranke nichts verkauft wird und B4, B10 und C6 darauf
-   aufbauen.
-2. Stream A: A10 abschließen, dann B1 (CSP; kennt die Anbieterschicht) und
-   B10 (enthält die offenen Prüfungen aus A7), danach A11 → A12 → A13 → A14.
-   A11–A14 sind kein Gate und warten, solange ein B-Paket von A offen ist.
-3. Stream C: C2 → C3 (damit ist das Gate erfüllt) → C6 (die Stapelausgabe ist
-   Teil des Pro-Versprechens aus D03 und steht auf der Landingpage) → C7 → C10
-   → C9 → C11 → C4 → C13 → C12 → C5 → C8.
-4. B1 und B3 berühren beide `src-tauri/src/lib.rs` bzw. `agent_tools.rs` und
-   `mcp/endpoint.rs`: B1 zuerst mergen, B3 darauf rebasen.
-5. B4–B7 werden lokal bis zum Testlauf fertig; online gehen sie erst nach den
-   Nutzer-Entscheidungen. Release 1.5.0 nach `main` gibt nur der Nutzer frei.
-6. Übernahme 12.12.2026 (Fable): Codex (Stream B und C) ist bis 31.12.2026
-   18:57 gesperrt. Stream A übernimmt nach A12 in dieser Reihenfolge: B8 (Stand
-   aus Stream B), B3, C2 (Stand aus Stream C), C3, B7 als Entwurf, B4 und B6
-   nur lokal, danach A13 und A14. B5 und B9 warten auf Secrets des Nutzers, C6
-   wartet auf Codex.
+1. C4 abschließen (in Arbeit).
+2. Screenshots nachholen für A14, C6, C9 und C11 in einem Durchgang, sobald
+   der Bildschirm frei ist; Abweichungen sofort beheben. Ohne sie ist die
+   Pflichtprüfung aus `AGENTS.md` für vier gemergte Pakete offen.
+3. A15 (lokale Modelle prüfen): sichert das Gate „lokales Modell" in B10.
+4. C3b (Warp-Analyse): Fehler in einem gemergten Paket.
+5. C12 → C13 → C14 → C15: je ein Ablauf zu einem vorhandenen Befehl, klein
+   und sichtbar auf der Landingpage.
+6. A16 (Agent kennt die Abläufe): nach C12 und C13, weil es deren Befehle
+   nennt; stärkt „KI & Automatisierung" als Kaufgrund.
+7. C16 → C5 → C9b → C8: Lottie-Import ist klein; Lautheit, Footage-Proxy und
+   SVG-Export sind neue Engine-Arbeit und kein Gate.
+8. Nach dem Go-live: A17, C17 (nach Nutzer-Entscheidung zu den Modellen), C18.
+9. Für Agenten gesperrt: B5, B9, Ende-zu-Ende mit dem Zahlungsanbieter,
+   Domain, Deploy, Prüfung der Rechtstexte, Abnahme mit signierten Builds,
+   Release 1.5.0 nach `main`. Gibt der Nutzer die Vorbereitung von B5 ohne
+   Secrets frei (Tabelle oben), rückt sie auf Platz 2.
+10. Solange die Remote-CI steht: nach jedem fünften Merge der volle lokale
+    Prüflauf auf `development`; der Windows-Job bleibt als Risiko offen.
+11. Codex (Stream B und C) ist bis 31.12.2026 18:57 gesperrt. Kommt er
+    zurück, übernimmt er Punkt 7; Stream A bleibt bei A15–A17 und B.
+
+Erledigt aus der Reihenfolge vom 11.12.: B1, B3, B4 (lokal), B6 (lokal), B7
+(Entwurf), B8, B10 (Protokoll), A10–A14, C2, C3, C6, C7, C9, C10, C11.
