@@ -9,7 +9,7 @@ pub struct LicenseClaims {
     pub updates_until: String,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LicenseEnvelope {
     pub payload: String,

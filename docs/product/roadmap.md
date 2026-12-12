@@ -409,6 +409,12 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
 - Abhängig von A1, A6, B2.
 - Akzeptanz: Ohne Lizenz nach der Testphase liefert ein `edit`-Werkzeug einen
   klaren Fehler mit Kaufhinweis; Lesen und Export funktionieren weiter.
+- Status: erledigt 12.12.2026 durch Stream A (Übernahme nach D27). Schranke in
+  `src-tauri/src/license/entitlement.rs`; `ai_agent` und alle MCP-Stufen außer
+  `read` prüfen sie, MCP protokolliert die Ablehnung als `locked`. Testphase
+  startet beim ersten Statusabruf. Eigenbauten ohne öffentlichen Schlüssel
+  bleiben frei (D31). Oberfläche unter Einstellungen → Lizenz, im KI-Chat ein
+  Hinweis mit Link dorthin. Kauf-Link ist Platzhalter bis B4 und Domain.
 
 ### B4 · Lizenzausstellung auf der Website
 

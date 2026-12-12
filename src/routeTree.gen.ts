@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as DevRouteImport } from "./routes/dev";
 import { Route as SettingsDesktopRouteImport } from "./routes/settings.desktop";
 import { Route as SettingsHealthRouteImport } from "./routes/settings.health";
+import { Route as SettingsLicenseRouteImport } from "./routes/settings.license";
 import { Route as SettingsMcpRouteImport } from "./routes/settings.mcp";
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const SettingsHealthRoute = SettingsHealthRouteImport.update({
   path: "/settings/health",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SettingsLicenseRoute = SettingsLicenseRouteImport.update({
+  id: "/settings/license",
+  path: "/settings/license",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SettingsMcpRoute = SettingsMcpRouteImport.update({
   id: "/settings/mcp",
   path: "/settings/mcp",
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   "/dev": typeof DevRoute;
   "/settings/desktop": typeof SettingsDesktopRoute;
   "/settings/health": typeof SettingsHealthRoute;
+  "/settings/license": typeof SettingsLicenseRoute;
   "/settings/mcp": typeof SettingsMcpRoute;
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   "/dev": typeof DevRoute;
   "/settings/desktop": typeof SettingsDesktopRoute;
   "/settings/health": typeof SettingsHealthRoute;
+  "/settings/license": typeof SettingsLicenseRoute;
   "/settings/mcp": typeof SettingsMcpRoute;
 }
 export interface FileRoutesById {
@@ -61,20 +69,33 @@ export interface FileRoutesById {
   "/dev": typeof DevRoute;
   "/settings/desktop": typeof SettingsDesktopRoute;
   "/settings/health": typeof SettingsHealthRoute;
+  "/settings/license": typeof SettingsLicenseRoute;
   "/settings/mcp": typeof SettingsMcpRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
-    "/" | "/dev" | "/settings/desktop" | "/settings/health" | "/settings/mcp";
+    | "/"
+    | "/dev"
+    | "/settings/desktop"
+    | "/settings/health"
+    | "/settings/license"
+    | "/settings/mcp";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/dev" | "/settings/desktop" | "/settings/health" | "/settings/mcp";
+  to:
+    | "/"
+    | "/dev"
+    | "/settings/desktop"
+    | "/settings/health"
+    | "/settings/license"
+    | "/settings/mcp";
   id:
     | "__root__"
     | "/"
     | "/dev"
     | "/settings/desktop"
     | "/settings/health"
+    | "/settings/license"
     | "/settings/mcp";
   fileRoutesById: FileRoutesById;
 }
@@ -83,6 +104,7 @@ export interface RootRouteChildren {
   DevRoute: typeof DevRoute;
   SettingsDesktopRoute: typeof SettingsDesktopRoute;
   SettingsHealthRoute: typeof SettingsHealthRoute;
+  SettingsLicenseRoute: typeof SettingsLicenseRoute;
   SettingsMcpRoute: typeof SettingsMcpRoute;
 }
 
@@ -116,6 +138,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SettingsHealthRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/settings/license": {
+      id: "/settings/license";
+      path: "/settings/license";
+      fullPath: "/settings/license";
+      preLoaderRoute: typeof SettingsLicenseRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/settings/mcp": {
       id: "/settings/mcp";
       path: "/settings/mcp";
@@ -131,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevRoute: DevRoute,
   SettingsDesktopRoute: SettingsDesktopRoute,
   SettingsHealthRoute: SettingsHealthRoute,
+  SettingsLicenseRoute: SettingsLicenseRoute,
   SettingsMcpRoute: SettingsMcpRoute,
 };
 export const routeTree = rootRouteImport

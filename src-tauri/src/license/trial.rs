@@ -13,7 +13,7 @@ pub enum TrialStatus {
     Expired,
 }
 
-fn trial_status_at(started_at: u64, now: u64) -> TrialStatus {
+pub fn trial_status_at(started_at: u64, now: u64) -> TrialStatus {
     if now < started_at {
         return TrialStatus::Expired;
     }
@@ -28,31 +28,30 @@ fn trial_status_at(started_at: u64, now: u64) -> TrialStatus {
     }
 }
 
-pub async fn trial_status() -> Result<TrialStatus, String> {
+pub fn now_secs() -> Result<u64, String> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .map_err(|_| STORAGE_ERROR.to_owned())
+}
+
+pub async fn trial_started() -> Result<u64, String> {
     tokio::time::timeout(
         KEYCHAIN_TIMEOUT,
         tauri::async_runtime::spawn_blocking(|| {
             let entry =
                 keyring::Entry::new(SERVICE, ACCOUNT).map_err(|_| STORAGE_ERROR.to_owned())?;
-            let started_at = match entry.get_password() {
-                Ok(value) => value.parse::<u64>().map_err(|_| STORAGE_ERROR.to_owned())?,
+            match entry.get_password() {
+                Ok(value) => value.parse::<u64>().map_err(|_| STORAGE_ERROR.to_owned()),
                 Err(keyring::Error::NoEntry) => {
-                    let now = SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .map_err(|_| STORAGE_ERROR.to_owned())?
-                        .as_secs();
+                    let now = now_secs()?;
                     entry
                         .set_password(&now.to_string())
                         .map_err(|_| STORAGE_ERROR.to_owned())?;
-                    now
+                    Ok(now)
                 }
-                Err(_) => return Err(STORAGE_ERROR.to_owned()),
-            };
-            let now = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_err(|_| STORAGE_ERROR.to_owned())?
-                .as_secs();
-            Ok(trial_status_at(started_at, now))
+                Err(_) => Err(STORAGE_ERROR.to_owned()),
+            }
         }),
     )
     .await
