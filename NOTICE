@@ -11,7 +11,7 @@ docs/third-party/engine-attribution.md.
 
 This product includes third-party Rust and npm components. Their selected
 licences, source links, available licence texts and bundled engine notices are
-included in public/third-party-licenses.txt in the application resources.
+shown in the application under "Lizenzen und Quellen".
 
 The l8editor name and logos are trademarks reserved for official builds. See
 TRADEMARK.md for the trademark policy.

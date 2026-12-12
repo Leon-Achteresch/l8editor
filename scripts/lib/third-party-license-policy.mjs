@@ -84,7 +84,7 @@ const KNOWN_LICENSES = new Set([...LICENSE_PRIORITY, "MPL-2.0", ...COPYLEFT_LICE
 const KNOWN_EXCEPTIONS = new Set(["LLVM-exception"])
 
 function tokenize(expression) {
-  const normalized = expression.replace(/\s*\/\s*/g, " OR ")
+  const normalized = expression.replace(/[A-Za-z0-9][A-Za-z0-9.+-]*(?:\s*\/\s*[A-Za-z0-9][A-Za-z0-9.+-]*)+/g, (group) => `(${group.split(/\s*\/\s*/).join(" OR ")})`)
   const tokens = normalized.match(/[A-Za-z0-9][A-Za-z0-9.+-]*|[()]/g) ?? []
   const remainder = normalized.replace(/[A-Za-z0-9][A-Za-z0-9.+-]*|[()]/g, "").replace(/\s/g, "")
   if (!tokens.length || remainder) throw new Error(`Unparseable SPDX expression: ${expression}`)
@@ -195,15 +195,18 @@ function selectBranch(node, metadata) {
     return `${selectBranch(node.left, metadata)} AND ${selectBranch(node.right, metadata)}`
   }
   const candidates = []
+  const failures = []
   for (const branch of flattenOr(node)) {
     try {
       const selected = selectBranch(branch, metadata)
       const ids = selected.split(/\s+AND\s+/).map((part) => part.split(" WITH ")[0])
       const priority = Math.max(...ids.map((id) => LICENSE_PRIORITY.indexOf(id)).map((rank) => rank < 0 ? LICENSE_PRIORITY.length : rank))
       candidates.push({ selected, priority })
-    } catch {}
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : String(error))
+    }
   }
-  if (!candidates.length) throw new Error(`No approved license option for ${metadata.name}`)
+  if (!candidates.length) throw new Error(`No approved license option for ${metadata.name}: ${failures.join("; ")}`)
   candidates.sort((left, right) => left.priority - right.priority || left.selected.localeCompare(right.selected))
   return candidates[0].selected
 }

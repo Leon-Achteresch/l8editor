@@ -1,9 +1,11 @@
 # Third-party notices
 
 `bun run build` runs `bun run third-party-licenses`, which generates
-`public/third-party-licenses.txt` for the platform being built. The file is not
-committed; the Vite public asset is included in the desktop application
-resources. The report lists the resolved runtime Rust and
+`src/generated/third-party-licenses.txt`. The file is not committed. The app
+shows it under „Lizenzen und Quellen“ → „Bibliotheken (Rust und npm)“. The
+Rust part lists the crates of every platform, the npm part the packages
+installed for the platform being built plus the build packages whose code ships
+(Tailwind CSS, Vite). The report lists the resolved runtime Rust and
 npm dependencies, selected SPDX licence for each package, available licence
 texts, source URLs, and the EffectCraft engine notices.
 

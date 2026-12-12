@@ -30,6 +30,15 @@ describe("third-party SPDX policy", () => {
     ).toThrow(/Copyleft/)
   })
 
+  it("binds legacy slash alternatives tighter than AND", () => {
+    expect(selectLicense("MIT/Apache-2.0", { ecosystem: "Rust", name: "example" })).toBe("Apache-2.0")
+    expect(() => selectLicense("MIT/Apache-2.0 AND GPL-3.0-only", { ecosystem: "Rust", name: "example" })).toThrow(/Copyleft/)
+  })
+
+  it("names why every option failed", () => {
+    expect(() => selectLicense("GPL-3.0-only OR AGPL-3.0-only", { ecosystem: "Rust", name: "example" })).toThrow(/example: .*GPL-3\.0-only/)
+  })
+
   it("rejects unknown identifiers and exceptions even inside an OR expression", () => {
     expect(() => selectLicense("MIT OR LicenseRef-Vendor", { name: "example" })).toThrow(/Unknown SPDX license/)
     expect(() => selectLicense("Apache-2.0 WITH Other-exception", { name: "example" })).toThrow(/Unknown SPDX exception/)

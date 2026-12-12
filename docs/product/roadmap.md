@@ -462,7 +462,7 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
 - Akzeptanz: Skript läuft in CI und schlägt bei unbekannter oder
   Copyleft-Lizenz fehl.
 
-Status: erledigt (Stream A hat den nicht committeten Stand aus Stream B übernommen, siehe „Reihenfolge“). `scripts/third-party-licenses.mjs` mit Regeln in `scripts/lib/third-party-license-policy.mjs` (Tests) erzeugt in `bun run build` den Bericht `public/third-party-licenses.txt` für die gebaute Plattform (D30); er landet in den App-Ressourcen. `TRADEMARK.md`, Hinweise in `NOTICE` und `README.md`, MPL-Text unter `docs/third-party/licenses/`. Rechtliche Prüfung des Berichts steht in der Nutzer-Tabelle.
+Status: erledigt (Stream A hat den nicht committeten Stand aus Stream B übernommen, siehe „Reihenfolge“). `scripts/third-party-licenses.mjs` mit Regeln in `scripts/lib/third-party-license-policy.mjs` (Tests) erzeugt in `bun run build` den Bericht `src/generated/third-party-licenses.txt` (D30); die App zeigt ihn unter „Lizenzen und Quellen“ → „Bibliotheken“. `TRADEMARK.md`, Hinweise in `NOTICE` und `README.md`, MPL-Text unter `docs/third-party/licenses/`. Rechtliche Prüfung des Berichts steht in der Nutzer-Tabelle.
 
 ### B9 · Paketkanäle
 

@@ -21,7 +21,8 @@ import {
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const tauriDir = join(root, "src-tauri")
-const output = join(root, "public", "third-party-licenses.txt")
+const output = join(root, "src", "generated", "third-party-licenses.txt")
+const BUNDLED_BUILD_PACKAGES = ["tailwindcss", "vite"]
 const mplLicenseText = readFileSync(join(root, "docs", "third-party", "licenses", "MPL-2.0.txt"), "utf8").trim()
 const licenseFile = /^(licen[cs]e|copying|copyright|notice|unlicense)([-._].*)?$/i
 
@@ -32,8 +33,15 @@ function licenseTexts(dir) {
   } catch {
     return []
   }
+  const isFile = (path) => {
+    try {
+      return statSync(path).isFile()
+    } catch {
+      return false
+    }
+  }
   return names
-    .filter((name) => licenseFile.test(name) && statSync(join(dir, name)).isFile())
+    .filter((name) => licenseFile.test(name) && isFile(join(dir, name)))
     .sort()
     .map((name) => readFileSync(join(dir, name), "utf8").replace(/\r\n?/g, "\n").trim())
     .filter(Boolean)
@@ -98,11 +106,18 @@ function resolvePackage(name, from) {
 function npmPackages() {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
   const result = new Map()
-  const stack = Object.keys(manifest.dependencies ?? {}).map((name) => [name, root])
+  const stack = [
+    ...Object.keys(manifest.dependencies ?? {}).map((name) => ({ name, from: root, required: true, walk: true })),
+    ...BUNDLED_BUILD_PACKAGES.map((name) => ({ name, from: root, required: true, walk: false })),
+  ]
   while (stack.length > 0) {
-    const [name, from] = stack.pop()
+    const { name, from, required, walk } = stack.pop()
     const dir = resolvePackage(name, from)
-    if (!dir || result.has(dir)) continue
+    if (!dir) {
+      if (required) throw new Error(`npm package ${name} is not installed; run bun install`)
+      continue
+    }
+    if (result.has(dir)) continue
     if (!dir.split(sep).includes("node_modules") && relative(root, dir) && !relative(root, dir).startsWith("..")) {
       continue
     }
@@ -121,12 +136,14 @@ function npmPackages() {
       repository: repository?.replace(/^git\+/, "").replace(/\.git$/, "") ?? null,
       texts: licenseTexts(dir),
     })
+    if (!walk) continue
+    const optional = new Set([...Object.keys(pkg.optionalDependencies ?? {}), ...Object.keys(pkg.peerDependencies ?? {})])
     for (const dependency of Object.keys({
       ...pkg.dependencies,
       ...pkg.optionalDependencies,
       ...pkg.peerDependencies,
     })) {
-      stack.push([dependency, dir])
+      stack.push({ name: dependency, from: dir, required: !optional.has(dependency), walk: true })
     }
   }
   return [...result.values()]
@@ -169,7 +186,7 @@ function preparePackages(packages) {
     if (pkg.license === "OFL-1.1" && pkg.texts.length === 0) {
       throw new Error(`OFL-1.1 license text is missing for ${pkg.name}`)
     }
-    return { ...pkg, selectedLicense, sourceUrl: packageSource(pkg) }
+    return { ...pkg, selectedLicense }
   })
 }
 
@@ -192,7 +209,9 @@ function render(packages) {
       .sort((left, right) => left.name.localeCompare(right.name) || left.version.localeCompare(right.version))
       .map((pkg) => {
         const authors = pkg.authors?.length ? `\nAuthors: ${pkg.authors.join(", ")}` : ""
-        return `${pkg.name} ${pkg.version} (${pkg.ecosystem})${authors}\nSource: ${packageSource(pkg)}`
+        const exact = pkg.ecosystem === "Rust" && pkg.source?.startsWith("registry+") ? `https://crates.io/crates/${pkg.name}/${pkg.version}` : null
+        const repository = exact && pkg.repository ? `\nRepository: ${packageSource(pkg)}` : ""
+        return `${pkg.name} ${pkg.version} (${pkg.ecosystem})${authors}\nSource: ${exact ?? packageSource(pkg)}${repository}`
       })
     const text = group.text.length
       ? group.text.join("\n\n-----\n\n")
