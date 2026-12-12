@@ -67,3 +67,8 @@ Canva-Import mit eigener Canva-Integration: [Canva](docs/canva.md).
 
 [Apache License 2.0](LICENSE). Hinweise zu enthaltener Software: [NOTICE](NOTICE).
 Sicherheitslücken bitte wie in [SECURITY.md](SECURITY.md) beschrieben melden.
+
+## Markenhinweis
+
+Der Quellcode steht unter Apache-2.0. Name und Logos „l8editor“ sind Marken
+und offiziellen Builds vorbehalten. Details: [TRADEMARK.md](TRADEMARK.md).

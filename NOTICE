@@ -8,3 +8,10 @@ The motion engine in src-tauri/engine is EffectCraft, used under the
 Apache License 2.0 (dual-licensed MIT OR Apache-2.0). Its copyright notices,
 font licences and asset attributions are in src-tauri/engine/NOTICE and
 docs/third-party/engine-attribution.md.
+
+This product includes third-party Rust and npm components. Their selected
+licences, source links, available licence texts and bundled engine notices are
+shown in the application under "Lizenzen und Quellen".
+
+The l8editor name and logos are trademarks reserved for official builds. See
+TRADEMARK.md for the trademark policy.

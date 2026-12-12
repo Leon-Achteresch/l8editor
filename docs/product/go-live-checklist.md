@@ -29,5 +29,7 @@ Signieren ausgestellter Lizenzen (B4).
   Website-Hosting als Secret setzen (B4).
 - Domain `l8editor.app` sichern und DNS für den Website-Host setzen (B6).
 - Rechtstexte prüfen und offene Angaben ergänzen (B7).
+- Bericht `src/generated/third-party-licenses.txt` und MPL-Quellbereitstellung sowie
+  Änderungs-Offenlegung vor Veröffentlichung rechtlich prüfen lassen (B8).
 - Repository `development` nach `main` zur Freigabe vorlegen, wenn alle
   Go-live-Gates erfüllt sind.
