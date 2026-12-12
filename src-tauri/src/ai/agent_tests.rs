@@ -42,9 +42,9 @@ impl Model for Repeating {
 struct Calls(Mutex<Vec<String>>);
 
 impl ToolHost for Calls {
-    async fn run(&self, name: &str, _: &Value) -> Result<String, String> {
+    async fn run(&self, name: &str, _: &Value) -> Result<ToolOutput, String> {
         self.0.lock().unwrap().push(name.to_string());
-        Ok(format!("{{\"ran\":\"{name}\"}}"))
+        Ok(format!("{{\"ran\":\"{name}\"}}").into())
     }
 }
 
@@ -125,7 +125,7 @@ fn an_answer_stops_after_the_step_limit_without_running_more_tools() {
 
     assert_eq!(host.0.lock().unwrap().len(), MAX_STEPS - 1);
     assert_eq!(turn.messages.len(), 2 * MAX_STEPS - 1);
-    assert_eq!(turn.pending_results, vec![Block::ToolResult { tool_use_id: "again".into(), content: STEP_LIMIT.into(), is_error: true }]);
+    assert_eq!(turn.pending_results, vec![Block::ToolResult { tool_use_id: "again".into(), content: STEP_LIMIT.into(), is_error: true, image: None }]);
 }
 
 fn saved_engine(folder: &Path) -> Engine {
@@ -276,8 +276,8 @@ fn tools_that_need_a_confirmation_are_declined_without_an_answer() {
 struct Observed(AtomicUsize);
 
 impl ToolHost for Observed {
-    async fn run(&self, _: &str, _: &Value) -> Result<String, String> {
-        Ok("{}".into())
+    async fn run(&self, _: &str, _: &Value) -> Result<ToolOutput, String> {
+        Ok("{}".to_string().into())
     }
 
     async fn context(&self) -> Option<String> {
@@ -295,4 +295,66 @@ fn every_model_call_sees_the_editor_state_read_just_before_it() {
     assert!(systems[0].starts_with(SYSTEM_PROMPT) && systems[0].ends_with("Aktueller Stand:\n- Lesung 1"));
     assert!(systems[1].ends_with("Aktueller Stand:\n- Lesung 2"));
     assert!(model.requests.iter().all(|request| request.tools.iter().all(|tool| tool.name != "get_state")));
+}
+
+struct Previews(AtomicUsize);
+
+impl ToolHost for Previews {
+    async fn run(&self, _: &str, _: &Value) -> Result<ToolOutput, String> {
+        let number = self.0.fetch_add(1, Ordering::SeqCst) + 1;
+        Ok(ToolOutput { text: format!("{{\"frame\":{number}}}"), image: Some(format!("png-{number}")) })
+    }
+}
+
+fn images(request: &ChatRequest) -> Vec<String> {
+    request
+        .messages
+        .iter()
+        .flat_map(|message| &message.content)
+        .filter_map(|block| match block {
+            Block::ToolResult { image: Some(image), .. } => Some(image.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn only_the_two_newest_previews_reach_the_model() {
+    let replies = (1..=3).map(|step| vec![use_tool(&format!("p{step}"), "render_preview", json!({}))]).chain([vec![text("Fertig.")]]).collect();
+    let mut model = Recorded::new(replies);
+    let turn = block_on(run_turn(&mut model, &Previews(AtomicUsize::new(0)), "m", user("Prüfe die Vorschau."))).unwrap();
+
+    let sent: Vec<Vec<String>> = model.requests.iter().map(images).collect();
+    assert_eq!(sent, vec![vec![], vec!["png-1".to_string()], vec!["png-1".into(), "png-2".into()], vec!["png-2".into(), "png-3".into()]]);
+    let last = model.requests.last().unwrap();
+    let first = last.messages.iter().flat_map(|message| &message.content).find(|block| matches!(block, Block::ToolResult { tool_use_id, .. } if tool_use_id == "p1"));
+    assert!(matches!(first, Some(Block::ToolResult { content, image: None, .. }) if content == "{\"frame\":1}"));
+    let kept: usize = turn.messages.iter().map(|message| message.content.iter().filter(|block| matches!(block, Block::ToolResult { image: Some(_), .. })).count()).sum();
+    assert_eq!(kept, 3);
+}
+
+#[test]
+fn previews_for_the_agent_are_at_most_768_pixels_and_carry_the_png() {
+    let folder = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    read(&engine, "command_run", json!({"id": "comp.new", "params": {"name": "Main", "width": 1920, "height": 1080, "frameRate": 30, "duration": 2}}));
+    let confirmations = Confirmations::default();
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+
+    let output = block_on(host.run("render_preview", &json!({"max_side": 1920}))).unwrap();
+
+    let info: Value = serde_json::from_str(&output.text).unwrap();
+    assert_eq!((info["width"].as_u64(), info["height"].as_u64()), (Some(768), Some(432)));
+    let png = l8engine_automation::base64::decode(&output.image.unwrap()).unwrap();
+    assert_eq!(&png[1..4], b"PNG");
+}
+
+#[test]
+fn the_preview_side_limit_keeps_smaller_values_and_other_tools_untouched() {
+    assert_eq!(agent_input("render_preview", &json!({})), json!({"max_side": 768}));
+    assert_eq!(agent_input("render_preview", &json!({"max_side": 320})), json!({"max_side": 320}));
+    assert_eq!(agent_input("render_preview", &json!({"max_side": 0})), json!({"max_side": 768}));
+    assert_eq!(agent_input("render_preview", &json!({"max_side": "groß"})), json!({"max_side": 768}));
+    assert_eq!(agent_input("render_preview", &Value::Null), json!({"max_side": 768}));
+    assert_eq!(agent_input("get_comp", &json!({"max_side": 2000})), json!({"max_side": 2000}));
 }

@@ -16,5 +16,6 @@ export function AiToolStep({ call, result }: AiToolStepProps) {
     <code>{call.name}</code>
     {detail && <span className="ai-tool-step-detail">{detail}</span>}
     {result?.is_error && <p className="ai-tool-step-error">{result.content}</p>}
+    {result?.image && <img className="ai-tool-step-preview" src={`data:image/png;base64,${result.image}`} alt={`Vorschau von ${call.name}`} />}
   </div>;
 }

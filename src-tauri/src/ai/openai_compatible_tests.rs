@@ -18,7 +18,7 @@ fn request() -> ChatRequest {
             },
             Message {
                 role: Role::User,
-                content: vec![Block::ToolResult { tool_use_id: "call_a".into(), content: "{\"name\":\"Titel\"}".into(), is_error: false }],
+                content: vec![Block::ToolResult { tool_use_id: "call_a".into(), content: "{\"name\":\"Titel\"}".into(), is_error: false, image: None }],
             },
         ],
         tools: vec![Tool { name: "get_layer".into(), description: "Ebene lesen".into(), input_schema: json!({"type": "object"}) }],
@@ -113,4 +113,17 @@ fn lists_models() {
     let served = serve(Protocol::OpenAiCompatible, "200 OK", "application/json", r#"{"object":"list","data":[{"id":"qwen3"},{"id":"llama3.2"}]}"#, false);
     let models = tauri::async_runtime::block_on(models(&served.endpoint)).unwrap();
     assert_eq!(models, vec!["qwen3", "llama3.2"]);
+}
+
+#[test]
+fn sends_only_the_image_info_with_a_hint() {
+    let served = serve(Protocol::OpenAiCompatible, "200 OK", SSE, "data: {\"choices\":[{\"delta\":{\"content\":\"Gut.\"},\"finish_reason\":\"stop\"}]}\n\n", false);
+    let mut request = request();
+    request.messages[2].content = vec![Block::ToolResult { tool_use_id: "call_a".into(), content: "{\"width\":768}".into(), is_error: false, image: Some("UE5HREFUQQ==".into()) }];
+    tauri::async_runtime::block_on(chat(&served.endpoint, &request, |_| {})).unwrap();
+
+    let sent = served.request.recv().unwrap();
+    assert!(!sent.contains("UE5HREFUQQ=="));
+    let body = body_of(&sent);
+    assert_eq!(body["messages"][3], json!({"role": "tool", "tool_call_id": "call_a", "content": "{\"width\":768}\n(Bild nicht übermittelt)"}));
 }

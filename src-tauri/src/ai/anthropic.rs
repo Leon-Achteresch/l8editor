@@ -1,6 +1,6 @@
 use super::http::{client, is_success, read_json, read_sse};
 use super::profiles::Endpoint;
-use super::provider::{Block, ChatRequest, ChatResponse, StopReason, StreamEvent, ToolCallDraft};
+use super::provider::{Block, ChatRequest, ChatResponse, Message, StopReason, StreamEvent, ToolCallDraft};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -20,11 +20,36 @@ fn error_message(status: u16, data: &Value) -> String {
     }
 }
 
+fn message(message: &Message) -> Value {
+    let content: Vec<Value> = message.content.iter().map(block).collect();
+    json!({"role": message.role, "content": content})
+}
+
+fn block(block: &Block) -> Value {
+    match block {
+        Block::ToolResult { tool_use_id, content, is_error, image: Some(image) } => {
+            let mut result = json!({
+                "type": "tool_result",
+                "tool_use_id": tool_use_id,
+                "content": [
+                    {"type": "text", "text": content},
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": image}},
+                ],
+            });
+            if *is_error {
+                result["is_error"] = json!(true);
+            }
+            result
+        }
+        other => json!(other),
+    }
+}
+
 fn body(request: &ChatRequest) -> Value {
     let mut body = json!({
         "model": request.model,
         "max_tokens": request.max_tokens,
-        "messages": request.messages,
+        "messages": request.messages.iter().map(message).collect::<Vec<_>>(),
         "stream": true,
     });
     if let Some(system) = request.system.as_deref().filter(|system| !system.is_empty()) {

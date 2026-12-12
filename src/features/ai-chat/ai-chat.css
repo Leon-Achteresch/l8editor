@@ -42,6 +42,7 @@
 .ai-tool-step[data-status=done] svg { color:var(--l8-success); }
 .ai-tool-step[data-status=error] svg, .ai-tool-step-error { color:var(--l8-danger); }
 .ai-tool-step[data-status=open] svg { color:var(--l8-ink-3); }
+.ai-tool-step-preview { grid-column:2 / -1; display:block; max-width:100%; max-height:140px; margin:4px 0 2px; border:1px solid var(--l8-line); border-radius:var(--l8-radius-sm); background:var(--l8-key); }
 .ai-tool-step-error { grid-column:2 / -1; margin:0; font-size:var(--l8-type-2xs); line-height:1.4; }
 .ai-chat-undo { align-self:flex-start; }
 .ai-confirm-args { max-height:200px; overflow:auto; margin:0; padding:8px 10px; border-radius:var(--l8-radius-md); background:var(--l8-field); font-size:var(--l8-type-2xs); line-height:1.45; white-space:pre-wrap; word-break:break-word; }
