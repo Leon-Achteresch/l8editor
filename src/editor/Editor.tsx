@@ -3,6 +3,7 @@ import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { LottieExportNotice } from "./export/LottieExportNotice";
 import { ProjectExportDialog } from "./export/ProjectExportDialog";
 import { VariantsDialog } from "./variants/VariantsDialog";
+import { KeyframeAssistDialog } from "./keyframes/assist/KeyframeAssistDialog";
 import { AudioKeyframesDialog } from "./animation/audio/AudioKeyframesDialog";
 import { TimelineInterchangeDialog } from "./interchange/TimelineInterchangeDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
@@ -93,6 +94,8 @@ export function Editor() {
     setInterchangeOpen,
     audioKeys,
     setAudioKeysOpen,
+    keyAssist,
+    setKeyAssistOpen,
     selectedLayer,
     propertyContext,
     action,
@@ -132,6 +135,8 @@ export function Editor() {
         comp={comp ?? null} execute={execute} />
       <AudioKeyframesDialog key={`audio-keys:${projectGeneration}:${audioKeys.run}`} open={audioKeys.open} onOpenChange={setAudioKeysOpen}
         comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} execute={execute} />
+      <KeyframeAssistDialog key={`key-assist:${projectGeneration}:${keyAssist.run}`} mode={keyAssist.mode} open={keyAssist.open} onOpenChange={setKeyAssistOpen}
+        selectedKeyCount={snapshot?.project.selectedKeys?.length ?? 0} execute={execute} />
       <CommandPalette
         shortcut={visible ? "?" : ""}
         open={shortcutListOpen}

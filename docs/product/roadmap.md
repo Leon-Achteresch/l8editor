@@ -93,12 +93,12 @@ Nutzer.
       liegen vor (B10). Die Abnahme braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #26 bis #42 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
-C9, C10, C11, C12, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
+Merges ohne Remote-CI (12.12.2026): #26 bis #43 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
+C9, C10, C11, C12, C13, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
 Actions wegen der Abrechnung nicht startete. Nachweis war ein lokaler Lauf der
 CI-Schritte (typecheck, test, build, `cargo test --lib` mit `ai::evals`,
 clippy, bei Engine-Änderungen `l8engine-engine`), festgehalten als Kommentar
-mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser siebzehn Merges. Nach
+mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser achtzehn Merges. Nach
 Klärung der Abrechnung muss die CI einmal auf `development` nachlaufen, bevor
 etwas nach `main` geht. Bis dahin läuft nach jedem fünften Merge der volle
 lokale Prüflauf auf `development` selbst (nicht nur auf dem PR-Zweig).
@@ -109,7 +109,7 @@ Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
 
 Reihenfolge für den Nutzer (Review 12.12.2026): zuerst die GitHub-Abrechnung,
-weil siebzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
+weil achtzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
 Actions nicht prüfbar ist. Dann Windows-Zertifikat, Zahlungsanbieter und
 Rechtstexte, weil dort eine Prüfung durch Dritte mehrere Tage dauern kann;
 dann Website-Repository, Domain und Hosting; die Secrets und das Schlüsselpaar
@@ -137,7 +137,7 @@ sind bis zum Testlauf fertig, B5 und B9 sind für Agenten gesperrt.
 | Signier-Workflow B5 und Paketkanäle B9 | Beides ist für Agenten gesperrt, weil es Secrets und fremde Konten berührt. Der Workflow-Teil von B5 (Authenticode-Schritt aus l8db, Verify-Job) und die Manifeste aus B9 lassen sich ohne Secrets vorbereiten. | Vorbereitung ohne Secrets freigeben oder selbst übernehmen. |
 | Modelle für die Objektmaske (C17) | Die Engine lädt Segmentierungsmodelle nach (`roto.models`); Herkunft und Lizenz der Gewichte sind ungeprüft. C17 startet erst nach dem Go-live. | Vor C17 Modellquelle und Lizenz bestätigen. |
 | Repository öffentlich (B6) | Updates (`latest.json`) und Download-Links der Website lesen GitHub ohne Anmeldung; das geht nur mit öffentlichem Repository. | Vor dem Go-live auf öffentlich stellen. |
-| Restliche Screenshots (A14, A15, C4, C9) | KI-Chat und „Aus Sprache“ lesen den Schlüsselbund; eine Entwicklungsinstanz (`com.leon.l8editor.shotcheck`) hat am 12.12. eine Abfrage für `com.leon.l8editor.ai` geöffnet, die Agenten nicht beantworten. Das Proxy-Menü öffnet sich nur mit echtem Mausklick. | Abfrage ablehnen; die vier Ansichten in der Abnahme (B10) einmal ansehen. |
+| Restliche Screenshots (A14, A15, C4, C9, C13) | KI-Chat und „Aus Sprache“ lesen den Schlüsselbund; eine Entwicklungsinstanz (`com.leon.l8editor.shotcheck`) hat am 12.12. eine Abfrage für `com.leon.l8editor.ai` geöffnet, die Agenten nicht beantworten. Das Proxy-Menü öffnet sich nur mit echtem Mausklick, ebenso lassen sich Keyframes für „Keyframes glätten/streuen“ (C13) nur mit der Maus auswählen. | Abfrage ablehnen; die fünf Ansichten in der Abnahme (B10) einmal ansehen. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
 ## Workstream A · KI & lokaler MCP
@@ -674,7 +674,7 @@ bauen.
 | C17 | Objektmaske | Kdenlive „Object Mask", Blender Masken | `roto.*`, `objectMatte.*`, `roto.models` | Ablauf im Viewer, nach Go-live |
 | C18 | Kamera-Tracking | Blender Motion Tracking | `camera.analyze`, `camera.solveStatus`, `camera.createFromSolve`, `camera.exportBlender` | Ablauf im Editor, nach Go-live |
 
-Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10 und C11; C12 liegt als PR vor; offen sind C5, C8, C9b und C13. C14–C18 wurden im Review vom
+Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10, C11 und C12; C13 liegt als PR vor; offen sind C5, C8 und C9b. C14–C18 wurden im Review vom
 12.12. ergänzt: Für alle fünf registriert die Engine den Befehl
 (`src-tauri/engine/crates/engine/src/cmd/`), in `src/` wird er nicht
 aufgerufen (geprüft per Suche nach dem Befehlsnamen). Geprüft und verworfen,
@@ -860,6 +860,13 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   Stärke) mit Vorschau der Kurve vor dem Anwenden.
 - Akzeptanz: Tests für Parameterweitergabe, leere Auswahl und Abbruch ohne
   Änderung; ein Undo-Schritt.
+- Stand 12.12.2026 (D46): Animation → „Keyframes glätten …“ und „Keyframes
+  streuen …“ öffnen `src/editor/keyframes/assist/KeyframeAssistDialog.tsx`.
+  `keys.smooth` und `keys.wiggle` nehmen `preview: true` an und liefern je
+  Eigenschaft die Kurve vorher und nachher, ohne das Projekt zu ändern;
+  „Anwenden“ geht erst nach der Vorschau und ist ein Undo-Schritt.
+  Screenshot offen (Nutzer-Schritt): Ohne Keyframe-Auswahl ist der Befehl
+  gesperrt, und Keyframes lassen sich nur mit echtem Mausklick wählen.
 
 ### C14 · Standbild exportieren
 
