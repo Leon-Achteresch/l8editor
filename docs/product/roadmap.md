@@ -105,6 +105,7 @@ zum Testlauf fertigzustellen.
 | Support-Adresse | `support@<domain>` | Postfach einrichten. |
 | Missbrauchsschutz der Lizenzausstellung (B4) | Bei Polar ein Aktivierungslimit je Schlüssel setzen und `/api/license` beim Hosting drosseln; Erstattungen nach der Aktivierung bleiben ohne Wirkung auf die App (D04). | Limit und Drosselung festlegen oder bewusst verzichten. |
 | Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
+| GitHub Actions (seit 12.12.2026) | Jobs starten nicht: „recent account payments have failed or your spending limit needs to be increased". Ohne CI werden keine PRs gemergt; offen sind #27–#32. | Zahlung bzw. Ausgabenlimit unter GitHub → Billing & plans prüfen. |
 | Repository öffentlich (B6) | Updates (`latest.json`) und Download-Links der Website lesen GitHub ohne Anmeldung; das geht nur mit öffentlichem Repository. | Vor dem Go-live auf öffentlich stellen. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
