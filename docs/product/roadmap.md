@@ -439,6 +439,17 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
   signierte Format aus B2.
 - Akzeptanz: Tests mit nachgebildetem Anbieter für gültig, ungültig, erstattet.
   Ende-zu-Ende im Testmodus des Anbieters, sobald das Konto besteht.
+- Status: lokal erledigt 12.12.2026 durch Stream A. Website
+  `~/Projekte/l8editor-website` (lokales Repository ohne Remote, Commit
+  „Issue signed l8editor Pro licenses …"): `POST /api/license` und Seite
+  `/license` für den Datei-Download; Polar hinter `LicenseProvider`; Tests für
+  gültig, unbekannt, erstattet, Anbieter nicht erreichbar und fehlende
+  Konfiguration. Die App tauscht einen Kaufschlüssel ohne Punkt einmal online
+  gegen die signierte Lizenz (`src-tauri/src/license/activation.rs`);
+  Eigenbauten fragen nicht. Ein Rust-Test prüft eine von der Website signierte
+  Lizenz. Lizenzen gelten jetzt auch für Builds vor dem Kaufdatum (D35).
+  Offen: Ende-zu-Ende mit Polar-Testmodus; Polar-Antwortfelder sind aus der
+  Dokumentation übernommen und ungeprüft.
 
 ### B5 · Signierte Releases
 
