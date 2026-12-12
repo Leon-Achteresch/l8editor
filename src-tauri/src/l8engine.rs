@@ -116,7 +116,6 @@ impl Engine {
         })
     }
 
-    #[cfg(test)]
     pub(crate) fn call(&self, command: String, params: Value) -> Result<Value, String> {
         let tracking = self.tracking_requests.prepare(&command, &params)?;
         self.call_prepared(command, params, None, tracking)
@@ -344,12 +343,17 @@ fn frame_png(
         "width": frame.width, "height": frame.height, "time": frame.time}))
 }
 
+pub const PRO_COMMANDS: &[&str] = &["variants.queue"];
+
 #[tauri::command]
 pub async fn l8engine_call(
     engine: tauri::State<'_, Engine>,
     command: String,
     params: Value,
 ) -> Result<Value, String> {
+    if PRO_COMMANDS.contains(&command.as_str()) {
+        return Err(format!("`{command}` läuft nur über die Pro-Prüfung."));
+    }
     let tracking = engine.tracking_requests.prepare(&command, &params)?;
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {

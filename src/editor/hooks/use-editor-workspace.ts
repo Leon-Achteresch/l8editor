@@ -101,6 +101,7 @@ export function useEditorWorkspace() {
   const openShortcuts = useCallback(() => setShortcutListOpen(true), []);
   const [exportOpen, setExportOpen] = useState(false);
   const openExport = useCallback(() => setExportOpen(true), []);
+  const [variantsOpen, setVariantsOpen] = useState(false);
   const selectedLayer = comp?.layers.find(
     (layer) => layer.id === snapshot?.project.selectedLayers[0],
   );
@@ -160,6 +161,10 @@ export function useEditorWorkspace() {
       }
       if (command.id === "renderQueue.add") {
         openExport();
+        return;
+      }
+      if (command.id === "variants.queue") {
+        setVariantsOpen(true);
         return;
       }
       if (command.id === "comp.new") {
@@ -223,6 +228,8 @@ export function useEditorWorkspace() {
     openExport,
     exportOpen,
     setExportOpen,
+    variantsOpen,
+    setVariantsOpen,
     selectedLayer,
     propertyContext,
     action,

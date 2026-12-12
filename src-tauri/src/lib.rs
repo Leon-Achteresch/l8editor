@@ -16,6 +16,7 @@ mod preview_encoding;
 mod preview_pool;
 mod preview_reuse;
 mod preview_store;
+mod variants;
 mod viewer;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -82,6 +83,7 @@ pub fn run() {
             canva::canva_request,
             desktop::open_issue_draft,
             l8engine::l8engine_call,
+            variants::variants_queue,
             l8engine::l8engine_cancel_tracking,
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,

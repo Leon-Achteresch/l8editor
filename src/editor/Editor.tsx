@@ -2,6 +2,7 @@ import { FontBatchProvider } from "./inspector/font-family/batch/FontBatchProvid
 import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { LottieExportNotice } from "./export/LottieExportNotice";
 import { ProjectExportDialog } from "./export/ProjectExportDialog";
+import { VariantsDialog } from "./variants/VariantsDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 import { useEditorVisible } from "./hooks/use-editor-visible";
 
@@ -84,6 +85,8 @@ export function Editor() {
     openExport,
     exportOpen,
     setExportOpen,
+    variantsOpen,
+    setVariantsOpen,
     selectedLayer,
     propertyContext,
     action,
@@ -118,6 +121,7 @@ export function Editor() {
         projectGeneration={projectGeneration} projectPath={snapshot?.project.path ?? null} revision={previewRevision} busy={busy} execute={execute} onReveal={revealExpression} />
       <ProjectExportDialog key={projectGeneration} open={exportOpen} onOpenChange={setExportOpen}
         engineError={error} project={snapshot?.project ?? null} comp={comp ?? null} busy={busy} execute={execute} />
+      <VariantsDialog key={`variants:${projectGeneration}`} open={variantsOpen} onOpenChange={setVariantsOpen} project={snapshot?.project ?? null} comp={comp ?? null} />
       <CommandPalette
         shortcut={visible ? "?" : ""}
         open={shortcutListOpen}

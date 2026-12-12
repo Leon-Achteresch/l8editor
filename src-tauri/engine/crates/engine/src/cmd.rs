@@ -24,6 +24,7 @@ mod effect;
 pub use effect::CryptoProbeJob;
 pub(crate) use effect::{CryptoProbeSlot, crypto_probe_job, crypto_probe_ready, keep_crypto_probe, kept_crypto_probe};
 pub mod essential;
+pub mod variants;
 pub mod expr_tools;
 mod expression_search;
 mod file;
@@ -266,6 +267,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(app_more::specs());
         v.extend(keys_more::specs());
         v.extend(essential::specs());
+        v.extend(variants::specs());
         v.extend(expr_tools::specs());
         v.extend(expression_search::specs());
         v.extend(proxy::specs());
