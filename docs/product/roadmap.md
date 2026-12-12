@@ -81,7 +81,7 @@ Nutzer-Schritt erledigt ist.
       laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29, #33, #34 und #35 wurden nach
+Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29, #33, #34, #35 und #36 wurden nach
 `development` gemergt, während GitHub Actions wegen der Abrechnung nicht
 startete. Nachweis war ein lokaler Lauf der CI-Schritte (typecheck, test,
 build, `cargo test --lib` mit `ai::evals`, clippy, bei Engine-Änderungen
