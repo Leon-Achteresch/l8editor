@@ -53,12 +53,13 @@ Nutzer-Schritt erledigt ist.
       Claude Code. Offen: `--mcp` mit der Windows-Release-Binärdatei (B10).
 - [ ] Kein Geheimnis im WebView: API-Schlüssel und Lizenz liegen im
       OS-Schlüsselbund, CSP ist gesetzt (A2, B1).
-      Ist: offen. Schlüssel und Lizenz liegen im Schlüsselbund (A2, B2);
-      `tauri.conf.json` hat weiter `"csp": null`, B1 ist nicht begonnen.
+      Ist: im Code erfüllt (12.12.2026): Schlüssel und Lizenz im
+      Schlüsselbund (A2, B2), CSP gesetzt und im Build geprüft (B1).
 - [ ] Lizenzprüfung arbeitet offline, Testphase und Kaufweg funktionieren im
       Testmodus des Zahlungsanbieters (B2–B4).
-      Ist: offen. B2 gemergt (PR #9); B3 und B4 nicht begonnen. Wartet auf
-      Nutzer: Zahlungsanbieter, Preis, Lizenzschlüsselpaar.
+      Ist (12.12.2026): B2 und B3 gemergt; B4 lokal fertig (PR #32, Website
+      ohne Remote). Wartet auf Nutzer: Zahlungsanbieter, Preis,
+      Lizenzschlüsselpaar, Domain.
 - [ ] macOS-Builds notarisiert, Windows-Builds Authenticode-signiert,
       Update von der Vorversion geprüft (B5).
       Ist: offen. B5 nicht begonnen. Wartet auf Nutzer: `APPLE_*`-Secrets und
@@ -378,6 +379,11 @@ Nach A10–A14 ist Workstream A abgeschlossen (Einschätzung Fable): ein eigenes
 Paket „mehr Werkzeuge" entfällt, weil `command_run`/`command_batch` schon alle
 Engine-Befehle erreichen und Lücken erst der Eval-Lauf gegen ein echtes Modell
 zeigt (Nutzer-Schritt).
+
+Bestätigt 12.12.2026 (Fable): Workstream A ist mit A1–A14 fachlich
+abgeschlossen, sobald #30 und #31 gemergt sind; kein weiteres Paket vor dem
+Go-live. Rest: A14-Screenshot nachholen. Nach dem Go-live denkbar: Verlauf des
+KI-Chats über einen Neustart behalten (heute nur im React-State).
 
 ## Workstream B · Go-live
 
