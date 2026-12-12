@@ -68,8 +68,8 @@ Nutzer-Schritt erledigt ist.
       Ist: offen. B6 und B7 nicht begonnen. Wartet auf Nutzer: Domain, Hosting,
       Prüfung der Rechtstexte.
 - [ ] NOTICE und Drittlizenzen vollständig, Markenhinweis vorhanden (B8).
-      Ist: offen, in Arbeit. `NOTICE` und `docs/third-party/` gibt es,
-      `TRADEMARK.md` und das Prüfskript fehlen.
+      Ist: im Code erfüllt (B8). Wartet auf Nutzer: rechtliche Prüfung des
+      Berichts.
 - [ ] Mindestens drei Pakete aus Workstream C ausgeliefert.
       Ist: offen, 1 von 3 (C1 gemergt, PR #10); C2 in Arbeit, C3 folgt.
 - [ ] Erstabnahme auf macOS ARM, macOS Intel und Windows nach
@@ -98,6 +98,7 @@ zum Testlauf fertigzustellen.
 | Zahlungsanbieter | Polar als Merchant of Record (übernimmt EU-Umsatzsteuer, liefert Lizenzschlüssel). Alternative: Lemon Squeezy. Gebühren vor Abschluss prüfen. | Konto anlegen, Produkt anlegen, API-Token als Secret der Website hinterlegen. |
 | Preis | 49 € einmalig zum Start, danach 79 €; 12 Monate Updates enthalten, Verlängerung 29 €. 14 Tage Testphase. | Bestätigen oder ändern. |
 | Domain | `l8editor.app`; Verfügbarkeit ungeprüft. | Kaufen und DNS setzen. |
+| Drittlizenzen (B8) | Bericht umfasst Rust/npm-Abhängigkeiten und eingebettete Engine-Hinweise. MPL-2.0 und OFL-Ausnahmen sind namentlich beschränkt (D30). | Bericht und Quellhinweise mit Rechtsberatung prüfen, besonders MPL-Quellbereitstellung und Änderungen an MPL-Dateien. |
 | Hosting der Website | Wie l8db-website (Next.js). Die Website enthält genau eine zustandslose Funktion zur Lizenzausstellung. | Projekt anlegen, Deploy freigeben. |
 | Lizenz-Signierschlüssel | Ed25519; privater Schlüssel nur als Secret der Website, öffentlicher Schlüssel im Build. | Schlüsselpaar mit dem Skript aus B2 erzeugen und hinterlegen. |
 | Rechtstexte | Impressum und Datenschutz aus l8db-website anpassen; Lizenzbedingungen für Pro als Entwurf aus B7. | Final prüfen lassen und freigeben. |
@@ -461,6 +462,8 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
 - Akzeptanz: Skript läuft in CI und schlägt bei unbekannter oder
   Copyleft-Lizenz fehl.
 
+Status: erledigt (Stream A hat den nicht committeten Stand aus Stream B übernommen, siehe „Reihenfolge“). `scripts/third-party-licenses.mjs` mit Regeln in `scripts/lib/third-party-license-policy.mjs` (Tests) erzeugt in `bun run build` den Bericht `public/third-party-licenses.txt` für die gebaute Plattform (D30); er landet in den App-Ressourcen. `TRADEMARK.md`, Hinweise in `NOTICE` und `README.md`, MPL-Text unter `docs/third-party/licenses/`. Rechtliche Prüfung des Berichts steht in der Nutzer-Tabelle.
+
 ### B9 · Paketkanäle
 
 - Pfade: neu `packaging/` (Homebrew, winget), neu
@@ -688,3 +691,8 @@ Code erfüllt und gibt deshalb Kapazität an B ab.
    `mcp/endpoint.rs`: B1 zuerst mergen, B3 darauf rebasen.
 5. B4–B7 werden lokal bis zum Testlauf fertig; online gehen sie erst nach den
    Nutzer-Entscheidungen. Release 1.5.0 nach `main` gibt nur der Nutzer frei.
+6. Übernahme 12.12.2026 (Fable): Codex (Stream B und C) ist bis 31.12.2026
+   18:57 gesperrt. Stream A übernimmt nach A12 in dieser Reihenfolge: B8 (Stand
+   aus Stream B), B3, C2 (Stand aus Stream C), C3, B7 als Entwurf, B4 und B6
+   nur lokal, danach A13 und A14. B5 und B9 warten auf Secrets des Nutzers, C6
+   wartet auf Codex.
