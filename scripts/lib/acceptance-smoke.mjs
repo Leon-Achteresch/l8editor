@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 export const MCP_DISABLED_CODE = -32002;
 const INITIALIZE_ID = 1;
 const PROTOCOL_VERSION = "2025-06-18";
-const RUN_TIMEOUT_MS = 15_000;
+const RUN_TIMEOUT_MS = 60_000;
 const VERSION_PATTERN = /^l8editor (\S+)$/m;
 
 export function initializeRequest() {
