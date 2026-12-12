@@ -1,0 +1,8 @@
+.relink { display:grid; gap:8px; margin-top:8px; }
+.relink-list { display:grid; gap:2px; max-height:160px; overflow:auto; margin:0; padding:0; list-style:none; }
+.relink-entry { display:flex; align-items:center; gap:8px; min-width:0; }
+.relink-entry-text { display:flex; flex:1; flex-direction:column; min-width:0; }
+.relink-entry-name { font-weight:500; }
+.relink-entry-path, .relink-entry-link { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.8; }
+.relink-entry-link { color:var(--foreground); opacity:1; }
+.relink-actions { display:flex; justify-content:flex-end; gap:8px; }

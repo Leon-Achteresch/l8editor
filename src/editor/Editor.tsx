@@ -161,7 +161,7 @@ export function Editor() {
         )}
       </AnimatePresence>
       {lottieExportReport && <LottieExportNotice key={`lottie:${projectGeneration}:${lottieExportReport.actionId}`} result={lottieExportReport.result} />}
-      {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} />}
+      {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} generation={projectGeneration} execute={execute} />}
       {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
         <EditorLayout groups={layoutProfiles.groups}
           library={

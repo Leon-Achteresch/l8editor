@@ -324,4 +324,31 @@ mod tests {
         assert!(s.execute("footage.relink", json!({"item": 999_999, "path": target})).is_err());
         let _ = std::fs::remove_dir_all(d);
     }
+
+    #[test]
+    fn batched_relinks_are_one_undo_step_and_leave_the_unfound_file_missing() {
+        let d = temp("batch");
+        std::fs::create_dir_all(d.join("x")).unwrap();
+        std::fs::create_dir_all(d.join("y")).unwrap();
+        std::fs::write(d.join("x/a.mov"), b"x").unwrap();
+        std::fs::write(d.join("y/b.mov"), b"x").unwrap();
+        let mut s = Session::default();
+        let a = add(&mut s, "/gone/one/a.mov");
+        let b = add(&mut s, "/gone/two/b.mov");
+        let c = add(&mut s, "/gone/three/c.mov");
+        let undo = s.history.undo.len();
+        let target = |f: &str| d.join(f).to_string_lossy().to_string();
+        let steps = json!([
+            {"command": "footage.relink", "params": {"item": a.0, "path": target("x/a.mov")}},
+            {"command": "footage.relink", "params": {"item": b.0, "path": target("y/b.mov")}},
+        ]);
+        s.execute("engine.batch", json!({"label": "Relink Missing Footage", "steps": steps})).unwrap();
+        assert_eq!(s.history.undo.len(), undo + 1);
+        assert_eq!((path_of(&s, a), path_of(&s, b)), (target("x/a.mov"), target("y/b.mov")));
+        let missing = s.execute("footage.missing", json!({})).unwrap();
+        assert_eq!(missing["missing"], json!([{"item": c.0, "name": "c.mov", "path": "/gone/three/c.mov"}]));
+        s.execute("edit.undo", json!({})).unwrap();
+        assert_eq!((path_of(&s, a), path_of(&s, b)), ("/gone/one/a.mov".to_string(), "/gone/two/b.mov".to_string()));
+        let _ = std::fs::remove_dir_all(d);
+    }
 }
