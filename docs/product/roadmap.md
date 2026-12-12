@@ -513,7 +513,7 @@ bauen.
 | Nr. | Paket | Vorbild | Engine heute | Arbeit |
 | --- | --- | --- | --- | --- |
 | C1 | Szenenerkennung → Schnitte | Kdenlive, Blender VSE | `cmd/scene_detect.rs` (`detect`-Vorschau, vorgegebene `cuts`) | Ablauf im Editor |
-| C2 | Bild vektorisieren | Glaxnimate „Trace Bitmap" | `layer.autoTrace` | Ablauf im Editor |
+| C2 | Bild vektorisieren | Glaxnimate „Trace Bitmap" | `layer.autoTrace` | Editor-Ablauf + Formebenen-Ausgabe und Vorschau in der Engine |
 | C3 | Stabilisieren | Kdenlive, Shotcut | `warp.analyze`, `warp.status`, `warp.cancel` | Ablauf im Editor mit Fortschritt |
 | C4 | Untertitel aus Sprache | Kdenlive, Shotcut | SRT-Import vorhanden (N06) | Transkription über A3 |
 | C5 | Lautheit messen und angleichen | Kdenlive, Shotcut | nicht vorhanden | Messung nach ITU-R BS.1770 neu |
@@ -543,11 +543,13 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 
 ### C2 · Bild vektorisieren
 
-- Pfade: `src/editor/inspector/` oder vorhandenes Ebenenmenü, `src/editor/hooks/`.
-- Aus einer Bildebene eine Formebene erzeugen, Schwellwert und Toleranz mit
-  Vorschau.
-- Akzeptanz: Ergebnis ist eine bearbeitbare Formebene; Test für
-  Parameterweitergabe und Fehlerfall.
+- Status: erledigt 12.12.2026 durch Stream A (Übernahme des Stands aus Stream C, D32).
+- Pfade: `src/editor/timeline/`, `src-tauri/engine/crates/engine/src/cmd/autotrace.rs`.
+- Im Ebenenmenü auf einer Bild- oder Videoebene „Bild vektorisieren“ öffnen;
+  Schwellwert, Toleranz und Umkehrung ändern die folgenlose Vorschau. Anwenden
+  erstellt eine schwarze, bearbeitbare Formebene in einem Undo-Schritt.
+- Akzeptanz: Parameterweitergabe, Fehlerfall, Vorschau ohne Historieneintrag,
+  Formebenen-Ergebnis und Abbruch ohne Projektänderung sind getestet.
 
 ### C3 · Stabilisieren
 

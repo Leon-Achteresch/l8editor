@@ -210,3 +210,7 @@ Verworfen: Alle Copyleft-Optionen ablehnen und Tauri/CSS sowie Audio-Dekodierung
 **D31 · 2026-12-12 · B3: Die Pro-Schranke gilt nur in Builds mit öffentlichem Lizenzschlüssel; Lizenzschlüssel sind `payload.signature` oder die JSON-Hülle aus der Lizenzdatei; der Kauf-Link ist bis B4 `https://l8editor.app/pro`.**
 Grund: Eigenbauten aus dem Quelltext können keine Lizenz prüfen und sollen voll nutzbar bleiben (Open Core). Beide Schlüsselformen tragen dieselbe signierte Nutzlast, so reicht ein Prüfpfad. Die Testphase beginnt beim ersten Statusabruf und liegt im Schlüsselbund, damit eine Neuinstallation sie nicht zurücksetzt.
 Verworfen: Schranke nur in der Oberfläche; Testphase als Datei im App-Verzeichnis.
+
+**D32 · 2026-12-12 · C2 ergänzt `layer.autoTrace` um eine schreibfreie Vorschau und `output: "shape"`; die bestehende Maskenausgabe bleibt Standard. Die erste Version zeichnet am aktuellen Frame die Luminanz mit einem schwarzen Even-Odd-Pfad-Fill nach.**
+Grund: Die Masken des vorhandenen Befehls erfüllen die Akzeptanz einer Formebene nicht; anwenden und beim Abbruch rückgängig machen würde die Historie verändern. Eine Luminanzspur eignet sich für Fotos und transparente Bilder ohne zusätzliche Kanalwahl.
+Verworfen: Masken auf einer Farbfläche als Formebene ausgeben; animierte oder mehrfarbige Vektorisierung.
