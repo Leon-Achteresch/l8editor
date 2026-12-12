@@ -26,6 +26,8 @@ import type { ExpressionFilterTarget, ExpressionHit } from "../expression-search
 import { resolveExpressionFilter } from "../expression-search/lib/resolve-expression-filter";
 import { useEditorVisible } from "./use-editor-visible";
 import { isTimelineInterchangeCommand } from "../interchange/lib/timeline-interchange-commands";
+import { keyframeAssistMode } from "../keyframes/assist/lib/keyframe-assist";
+import type { KeyframeAssistState } from "../keyframes/assist/types/keyframe-assist";
 import { AUDIO_KEYFRAMES_COMMAND } from "../animation/audio/lib/audio-keyframes";
 import type { TimelineInterchangeState } from "../interchange/types/timeline-interchange";
 
@@ -71,6 +73,7 @@ export function useEditorWorkspace() {
     if (binding.command === "expr.search") { setExpressionSearchOpen(true); return; }
     if (binding.command === "variants.queue") { setVariantsOpen(true); return; }
     if (binding.command === AUDIO_KEYFRAMES_COMMAND) { openAudioKeys(); return; }
+    if (openKeyAssist(binding.command)) return;
     if (isTimelineInterchangeCommand(binding.command)) { openInterchange(binding.command); return; }
     if (activateTimelineTool(binding.command)) return;
     if (activateViewerShortcut(binding.command)) return;
@@ -112,6 +115,13 @@ export function useEditorWorkspace() {
   const openInterchange = (command: string) => setInterchange((current) => ({ mode: command === "file.exportTimeline" ? "export" : "import", open: true, run: current.run + 1 }));
   const [audioKeys, setAudioKeys] = useState({ open: false, run: 0 });
   const openAudioKeys = () => setAudioKeys((current) => ({ open: true, run: current.run + 1 }));
+  const [keyAssist, setKeyAssist] = useState<KeyframeAssistState>({ mode: "smooth", open: false, run: 0 });
+  const openKeyAssist = (command: string) => {
+    const mode = keyframeAssistMode(command);
+    if (mode) setKeyAssist((current) => ({ mode, open: true, run: current.run + 1 }));
+    return mode !== null;
+  };
+  const setKeyAssistOpen = (open: boolean) => setKeyAssist((current) => ({ ...current, open }));
   const setAudioKeysOpen = (open: boolean) => setAudioKeys((current) => ({ ...current, open }));
   const setInterchangeOpen = (open: boolean) => setInterchange((current) => ({ ...current, open }));
   const selectedLayer = comp?.layers.find(
@@ -183,6 +193,7 @@ export function useEditorWorkspace() {
         openAudioKeys();
         return;
       }
+      if (openKeyAssist(command.id)) return;
       if (isTimelineInterchangeCommand(command.id)) {
         openInterchange(command.id);
         return;
@@ -254,6 +265,8 @@ export function useEditorWorkspace() {
     setInterchangeOpen,
     audioKeys,
     setAudioKeysOpen,
+    keyAssist,
+    setKeyAssistOpen,
     selectedLayer,
     propertyContext,
     action,

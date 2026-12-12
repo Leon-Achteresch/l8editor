@@ -185,3 +185,28 @@ fn motion_sketch_records_position_keys() {
     assert!(p.keys.iter().any(|k| k.time == t && k.value.as_vec2() == [20.0, 0.0]));
     assert!(s.execute("motion.sketch", json!({"layer": l, "points": [[1, 2]]})).is_err());
 }
+
+#[test]
+fn preview_returns_both_curves_and_leaves_the_project_alone() {
+    let (mut s, l) = setup();
+    let keys: Vec<(f64, serde_json::Value)> = (0..=60).map(|f| (f as f64 / 30.0, json!(f as f64 * 1.5 + if f % 2 == 0 { 0.2 } else { -0.2 }))).collect();
+    animate(&mut s, l, "transform/opacity", &keys);
+    select(&mut s, l, "transform/opacity");
+    let project = serde_json::to_value(&*s.project).unwrap();
+    let undo = s.history.undo.len();
+    let selection = s.state.selected_keys.clone();
+    let smooth = s.execute("keys.smooth", json!({"tolerance": 1.0, "preview": true})).unwrap();
+    let wiggle = s.execute("keys.wiggle", json!({"apply": "temporal", "frequency": 5, "magnitude": 10, "preview": true})).unwrap();
+    assert_eq!(serde_json::to_value(&*s.project).unwrap(), project);
+    assert_eq!(s.history.undo.len(), undo);
+    assert_eq!(s.state.selected_keys, selection);
+    let p = &smooth["properties"][0];
+    assert_eq!(p["layer"], l);
+    assert_eq!(p["keysBefore"], 61);
+    assert!(p["keysAfter"].as_u64().unwrap() < 10, "{p}");
+    assert_eq!(p["before"].as_array().unwrap().len(), 61);
+    assert_eq!(p["before"][60]["time"], 2.0);
+    assert_ne!(wiggle["properties"][0]["after"], wiggle["properties"][0]["before"]);
+    let applied = s.execute("keys.smooth", json!({"tolerance": 1.0})).unwrap();
+    assert_eq!(applied["after"], p["keysAfter"]);
+}
