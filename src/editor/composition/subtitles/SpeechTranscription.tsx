@@ -7,7 +7,8 @@ import type { SpeechTranscriptionProps } from "./types/speech-transcription";
 export function SpeechTranscription(props: SpeechTranscriptionProps) {
   const speech = useSpeechTranscription(props);
   if (speech.loading) return null;
-  if (!speech.profile) return <p className="muted">Für Untertitel aus Sprache im KI-Chat einen eigenen OpenAI-kompatiblen Endpunkt einrichten.</p>;
+  if (!speech.profile) return speech.error ? <p role="alert">{speech.error}</p>
+    : <p className="muted">Für Untertitel aus Sprache im KI-Chat einen eigenen OpenAI-kompatiblen Endpunkt mit Transkription einrichten.</p>;
   return <fieldset className="subtitle-import-speech" disabled={speech.locked}>
     <legend>Aus Sprache</legend>
     <StudioSelect aria-label="Transkriptionsprofil" options={speech.options} value={speech.profile} disabled={speech.locked} onValueChange={speech.choose} />

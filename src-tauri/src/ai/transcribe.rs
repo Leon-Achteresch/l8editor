@@ -1,11 +1,14 @@
 use super::chat::endpoint;
-use super::http::{client, is_success, read_json, read_text};
+use super::http::{is_success, read_json, read_text};
 use super::openai_compatible::{error_message, request, unreachable};
 use super::profiles::{Endpoint, ProfileId, Protocol};
 use super::requests::AiRequests;
 use crate::l8engine::Engine;
 use serde_json::json;
+use std::time::Duration;
 
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const READ_TIMEOUT: Duration = Duration::from_secs(600);
 const MAX_UPLOAD_BYTES: usize = 25 * 1024 * 1024;
 const MAX_MODEL_CHARS: usize = 200;
 const BOUNDARY: &str = "l8editor-speech-7f3c9a1e";
@@ -41,11 +44,22 @@ pub async fn transcribe(endpoint: &Endpoint, model: &str, wav: &[u8]) -> Result<
         return Err("Der Ton ist zu lang für eine Transkription (höchstens 25 MB).".into());
     }
     let url = format!("{}/audio/transcriptions", endpoint.base_url);
-    let builder = client()?
+    let client = reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .read_timeout(READ_TIMEOUT)
+        .build()
+        .map_err(|_| "Der HTTP-Client konnte nicht starten.".to_string())?;
+    let builder = client
         .post(url)
         .header(reqwest::header::CONTENT_TYPE, format!("multipart/form-data; boundary={BOUNDARY}"))
         .body(multipart(model, wav));
-    let response = request(endpoint, builder).send().await.map_err(|_| unreachable(endpoint))?;
+    let response = request(endpoint, builder).send().await.map_err(|error| {
+        if error.is_timeout() {
+            format!("{} antwortet nicht rechtzeitig.", endpoint.label)
+        } else {
+            unreachable(endpoint)
+        }
+    })?;
     let status = response.status().as_u16();
     if !is_success(status) {
         return Err(error_message(endpoint, status, &read_json(response).await));

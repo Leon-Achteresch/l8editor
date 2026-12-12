@@ -6,7 +6,7 @@ use std::io::Write;
 
 const RATE: u32 = 16_000;
 const CHUNK_FRAMES: usize = RATE as usize;
-const MAX_SECONDS: f64 = 780.0;
+const MAX_SECONDS: f64 = 600.0;
 
 fn wav_header(samples: usize) -> Vec<u8> {
     let data = (samples * 2) as u32;
@@ -39,7 +39,7 @@ fn speech_mix(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let seconds = comp.duration.seconds();
     if seconds > MAX_SECONDS {
-        return Err(bad("audio.speechMix", "the composition is longer than 13 minutes"));
+        return Err(bad("audio.speechMix", "the composition is longer than 10 minutes"));
     }
     if !l8engine_render::audio::comp_has_audio(&s.project, cid) {
         return Err(bad("audio.speechMix", "the composition has no audio"));

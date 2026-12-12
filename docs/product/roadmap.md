@@ -715,14 +715,15 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 - Abhängig von A3. Ohne passendes Profil erklärt die Oberfläche, was fehlt.
 - Akzeptanz: Test mit Testserver; Vorschau und bestätigter Import wie bei N06.
 - Ist (12.12.2026, Stream A): Gruppe „Aus Sprache“ im vorhandenen
-  Untertitel-Import (`SpeechTranscription.tsx`): Profil (bereite
-  OpenAI-kompatible Profile, Anthropic ausgenommen), Modell (Vorgabe
+  Untertitel-Import (`SpeechTranscription.tsx`): Profil (nur der
+  eigene Endpunkt; Ollama und LM Studio bieten keine Transkription), Modell (Vorgabe
   `whisper-1`), „Transkribieren“. Die Engine mischt die ganze Komposition mit
   `audio.speechMix` als 16-kHz-Mono-WAV in eine temporäre Datei,
   `ai_transcribe` (`src-tauri/src/ai/transcribe.rs`) lädt sie per Multipart
   an `/audio/transcriptions` (`response_format=srt`), das SRT landet im
   Textfeld und durchläuft Vorschau und Bestätigung wie bei N06 (D42).
-  Grenzen: höchstens 13 Minuten bzw. 25 MB. Screenshot offen
+  Grenzen: höchstens 10 Minuten (passt zu 200 Untertiteln) und 25 MB;
+  das Modell muss SRT liefern (z. B. `whisper-1`, nicht `gpt-4o-transcribe`). Screenshot offen
   (Systemdialoge).
 
 ### C5 · Lautheit
