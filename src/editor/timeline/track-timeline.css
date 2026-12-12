@@ -26,6 +26,7 @@
 .editor .timeline .timeline-track-clip:focus-visible { outline: 2px solid var(--l8-ink); outline-offset: -2px; }
 .timeline-text-symbol { font-family: serif; margin-right: 6px; font-weight: bold; }
 .timeline-clip-settings { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--l8-type-xs); white-space: nowrap; }
+.timeline-clip-settings + .timeline-clip-time { margin-left: 8px; }
 .timeline-clip-settings > strong { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1100px) { .timeline-clip-settings > strong { display: none; } }
 .editor .timeline-clip-settings label { display: flex; align-items: center; gap: 6px; color: var(--l8-ink-3); }

@@ -2,6 +2,7 @@ import { FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { FileButton } from "@/components/interaction/FileButton";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { VariantsProNotice } from "./VariantsProNotice";
@@ -30,14 +31,10 @@ export function VariantsDialog(props: VariantsDialogProps) {
               Vorlage
               <StudioSelect aria-label="Vorlage" value={state.template} options={state.templateOptions} onValueChange={(id) => state.setTemplate(Number(id))} />
             </label>
-            <label className="export-field">
-              CSV-Datei
-              <Input aria-label="CSV-Datei" type="file" accept=".csv,text/csv" onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                void state.loadFile(file);
-              }} />
-            </label>
+            <div className="export-field">
+              <span aria-hidden="true">CSV-Datei</span>
+              <FileButton label="CSV-Datei" accept=".csv,text/csv" onFile={(file) => void state.loadFile(file)} />
+            </div>
             <div className="export-destination">
               <label className="export-field">
                 Zielordner

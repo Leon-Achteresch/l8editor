@@ -85,19 +85,20 @@ Nutzer.
 - [ ] Mindestens drei Pakete aus Workstream C ausgeliefert.
       Ist: im Code übererfüllt. Acht Pakete gemergt: C1 (#10), C2 (#27),
       C3 (#28), C6 (#33), C7 (#34), C10 (#35), C9 (#36), C11 (#37), C4 (#38). Ausgeliefert sind sie erst mit Release 1.5.0. Screenshots für
-      C6, C9, C11 und A14 fehlen noch.
+      C6, C11 und C4 geprüft (12.12.); offen bleiben das Proxy-Menü (C9),
+      der KI-Chat (A14, A15) und „Aus Sprache“ (C4), siehe Reihenfolge Punkt 2.
 - [ ] Erstabnahme auf macOS ARM, macOS Intel und Windows nach
       `docs/desktop-releases.md` dokumentiert.
       Ist: offen. Protokoll (`docs/product/acceptance.md`) und Smoke-Test
       liegen vor (B10). Die Abnahme braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #26 bis #40 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
-C9, C10, C11, A13, A14, A15) wurden nach `development` gemergt, während GitHub
+Merges ohne Remote-CI (12.12.2026): #26 bis #41 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
+C9, C10, C11, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
 Actions wegen der Abrechnung nicht startete. Nachweis war ein lokaler Lauf der
 CI-Schritte (typecheck, test, build, `cargo test --lib` mit `ai::evals`,
 clippy, bei Engine-Änderungen `l8engine-engine`), festgehalten als Kommentar
-mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser fünfzehn Merges. Nach
+mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser sechzehn Merges. Nach
 Klärung der Abrechnung muss die CI einmal auf `development` nachlaufen, bevor
 etwas nach `main` geht. Bis dahin läuft nach jedem fünften Merge der volle
 lokale Prüflauf auf `development` selbst (nicht nur auf dem PR-Zweig).
@@ -108,7 +109,7 @@ Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
 
 Reihenfolge für den Nutzer (Review 12.12.2026): zuerst die GitHub-Abrechnung,
-weil fünfzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
+weil sechzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
 Actions nicht prüfbar ist. Dann Windows-Zertifikat, Zahlungsanbieter und
 Rechtstexte, weil dort eine Prüfung durch Dritte mehrere Tage dauern kann;
 dann Website-Repository, Domain und Hosting; die Secrets und das Schlüsselpaar
@@ -136,6 +137,7 @@ sind bis zum Testlauf fertig, B5 und B9 sind für Agenten gesperrt.
 | Signier-Workflow B5 und Paketkanäle B9 | Beides ist für Agenten gesperrt, weil es Secrets und fremde Konten berührt. Der Workflow-Teil von B5 (Authenticode-Schritt aus l8db, Verify-Job) und die Manifeste aus B9 lassen sich ohne Secrets vorbereiten. | Vorbereitung ohne Secrets freigeben oder selbst übernehmen. |
 | Modelle für die Objektmaske (C17) | Die Engine lädt Segmentierungsmodelle nach (`roto.models`); Herkunft und Lizenz der Gewichte sind ungeprüft. C17 startet erst nach dem Go-live. | Vor C17 Modellquelle und Lizenz bestätigen. |
 | Repository öffentlich (B6) | Updates (`latest.json`) und Download-Links der Website lesen GitHub ohne Anmeldung; das geht nur mit öffentlichem Repository. | Vor dem Go-live auf öffentlich stellen. |
+| Restliche Screenshots (A14, A15, C4, C9) | KI-Chat und „Aus Sprache“ lesen den Schlüsselbund; eine Entwicklungsinstanz (`com.leon.l8editor.shotcheck`) hat am 12.12. eine Abfrage für `com.leon.l8editor.ai` geöffnet, die Agenten nicht beantworten. Das Proxy-Menü öffnet sich nur mit echtem Mausklick. | Abfrage ablehnen; die vier Ansichten in der Abnahme (B10) einmal ansehen. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
 ## Workstream A · KI & lokaler MCP
@@ -412,7 +414,7 @@ Tagesreview 12.12.2026 (Fable): A1–A14 sind gemergt. Weil Stream A bis 31.12.
 allein arbeitet und die Gates beim Nutzer liegen, kommen drei Pakete dazu.
 A15 gehört vor das Go-live, weil es das Gate „lokales Modell" in der Abnahme
 absichert; A16 stärkt das Pro-Versprechen; A17 ist für nach dem Go-live.
-Rest aus A14: Screenshot nachholen.
+Rest aus A14: Screenshot nachholen (KI-Chat braucht die Schlüsselbund-Freigabe).
 
 ### A15 · Lokale Modelle: Werkzeugfähigkeit prüfen
 
@@ -435,7 +437,8 @@ Rest aus A14: Screenshot nachholen.
   Fehlerzustand). Komponententest für Hinweis und gesperrtes Senden.
   Schritt 7 in `acceptance.md` nennt ein Modell, das die Probe besteht.
 
-Status: umgesetzt, Screenshot offen (Systemdialoge über allen Fenstern).
+Status: umgesetzt, Screenshot offen (der KI-Chat fragt beim Öffnen den
+Schlüsselbund ab; die Abfrage beantwortet nur der Nutzer).
 `src-tauri/src/ai/capability.rs` prüft mit `ai_model_tools` je Endpunkt und
 Modell einmal per Probeanfrage mit `get_project` und merkt das Ergebnis im
 Speicher; `use-tool-support.ts` zeigt bei „nur Text" oder Ablehnung den
@@ -729,8 +732,9 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   an `/audio/transcriptions` (`response_format=srt`), das SRT landet im
   Textfeld und durchläuft Vorschau und Bestätigung wie bei N06 (D42).
   Grenzen: höchstens 10 Minuten (passt zu 200 Untertiteln) und 25 MB;
-  das Modell muss SRT liefern (z. B. `whisper-1`, nicht `gpt-4o-transcribe`). Screenshot offen
-  (Systemdialoge).
+  das Modell muss SRT liefern (z. B. `whisper-1`, nicht `gpt-4o-transcribe`). Screenshot: SRT-Teil geprüft;
+  „Aus Sprache“ lädt die Profile aus dem Schlüsselbund und blieb hinter
+  einer Schlüsselbund-Abfrage leer (offen, Nutzer-Schritt).
 
 ### C5 · Lautheit
 
@@ -754,8 +758,9 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   `variants.queue` legt je Zeile eine Komposition im Ordner „Varianten“ mit
   einer Instanz der Vorlage und einen Renderauftrag an, ein Undo-Schritt.
   Pro-Schranke im Tauri-Befehl `variants_queue`; `l8engine_call` lehnt
-  `variants.queue` auch in Batch- und Skriptschritten ab. Offen: Screenshot der laufenden App (Systemdialoge
-  von macOS lagen über dem Fenster).
+  `variants.queue` auch in Batch- und Skriptschritten ab. Screenshot geprüft (12.12.); das
+  native Dateifeld „Choose File“ ist dabei durch einen Button „Datei wählen …“
+  ersetzt worden, ebenso beim SRT-Import.
 
 ### C7 · Schnittlisten-Austausch
 
@@ -794,7 +799,8 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   Kompositionen (Renderliste, Fortschritt am Eintrag, Fehler mit Meldung),
   „Proxy-Datei wählen …“ für Video und Bilder, Umschalter Original/Proxy,
   Entfernen; Kennzeichen „P“ am Eintrag. `project.summary` meldet
-  `proxy: {enabled}`. Export bleibt beim Original (D39). Offen: Screenshot;
+  `proxy: {enabled}`. Export bleibt beim Original (D39). Screenshot: Schaltfläche „Proxy“ geprüft, das
+  Menü öffnet sich ohne echten Mausklick nicht (offen, Nutzer-Schritt);
   Footage-Proxy per Transcode als eigenes Paket C9b.
 - C9b (offen): Proxy für Footage per Transcode in der Engine (Hintergrundjob,
   halbe Auflösung, ProRes), danach „Proxy erstellen“ auch für Medien.
@@ -830,7 +836,8 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   Dauer als Vorschau (Enter oder Verlassen übernimmt, Richtung bleibt),
   Schalter „Rückwärts“ und „Standbild an der Zeitmarke“ (nur Footage und
   Komposition). Je ein Engine-Befehl, also ein Undo-Schritt (D40).
-  Screenshot offen: macOS-Systemdialoge lagen über allen Fenstern.
+  Screenshot geprüft (12.12.); zwischen „Übernehmen“ und „Tempo“ fehlte der
+  Abstand, behoben.
 
 ### C12 · Audio zu Keyframes
 
@@ -981,9 +988,11 @@ was die Abnahme scheitern lassen kann, dann kleine Abläufe mit fertigem
 Engine-Befehl, zuletzt neue Engine-Arbeit.
 
 1. C4 abschließen (erledigt, #38).
-2. Screenshots nachholen für A14, C6, C9 und C11 in einem Durchgang, sobald
-   der Bildschirm frei ist; Abweichungen sofort beheben. Ohne sie ist die
-   Pflichtprüfung aus `AGENTS.md` für vier gemergte Pakete offen.
+2. Screenshots (erledigt für C6, C11 und den SRT-Teil von C4, zwei
+   Abweichungen behoben). Offen: KI-Chat (A14, A15) und „Aus Sprache“ (C4)
+   warten auf eine Schlüsselbund-Freigabe der Entwicklungsinstanz, das
+   Proxy-Menü (C9) öffnet sich nur mit echtem Mausklick. Beides kann nur der
+   Nutzer, es fällt deshalb in die Abnahme (B10).
 3. A15 (lokale Modelle prüfen, umgesetzt): sichert das Gate „lokales Modell" in B10.
 4. C3b (Warp-Analyse, umgesetzt): Fehler in einem gemergten Paket.
 5. C12 → C13 → C14 → C15: je ein Ablauf zu einem vorhandenen Befehl, klein
