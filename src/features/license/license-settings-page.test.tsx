@@ -61,3 +61,9 @@ it("hides key entry and purchase for self-built apps", async () => {
   expect(screen.queryByLabelText("Lizenzschlüssel")).toBeNull();
   expect(screen.queryByRole("button", { name: "Pro kaufen" })).toBeNull();
 });
+
+it("names the problem with a stored license", async () => {
+  runtime.status = { state: "expired", licenseProblem: "Updates nur bis 1. Januar 2026." };
+  renderPage();
+  expect(await screen.findByText(/Gespeicherte Lizenz: Updates nur bis 1. Januar 2026./)).toBeTruthy();
+});

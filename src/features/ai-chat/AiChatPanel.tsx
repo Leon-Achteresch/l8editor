@@ -29,7 +29,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const custom = ai.profile === "custom";
   const keyReady = key.status?.set === true;
   const endpointReady = ai.current?.ready === true;
-  const ready = !locked && (anthropic ? keyReady : custom ? endpointReady : true);
+  const ready = !license.isPending && !locked && (anthropic ? keyReady : custom ? endpointReady : true);
   const models = useAiModels(ai.current, ready);
   const chat = useAiChat(ready && models.model ? { profile: ai.profile, model: models.model } : null);
   const report = (failure: string | null) => {

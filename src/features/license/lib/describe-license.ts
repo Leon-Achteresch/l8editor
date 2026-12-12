@@ -8,6 +8,11 @@ function day(value: string) {
 }
 
 export function describeLicense(status: LicenseStatus) {
+  const summary = summarize(status);
+  return "licenseProblem" in status && status.licenseProblem ? `${summary} Gespeicherte Lizenz: ${status.licenseProblem}` : summary;
+}
+
+function summarize(status: LicenseStatus) {
   switch (status.state) {
     case "selfBuilt": return "Eigenbau: alle Funktionen frei, keine Lizenz nötig.";
     case "licensed": return `Aktiv für ${status.email}. Updates bis ${day(status.updatesUntil)}.`;

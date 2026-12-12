@@ -8,8 +8,8 @@ const LICENSE_FILTERS = [{ name: "l8editor-Lizenz", extensions: ["json", "l8lice
 const statusSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("selfBuilt") }),
   z.object({ state: z.literal("licensed"), email: z.string(), updatesUntil: z.string() }),
-  z.object({ state: z.literal("trial"), daysLeft: z.number().int().nonnegative() }),
-  z.object({ state: z.literal("expired") }),
+  z.object({ state: z.literal("trial"), daysLeft: z.number().int().nonnegative(), licenseProblem: z.string().optional() }),
+  z.object({ state: z.literal("expired"), licenseProblem: z.string().optional() }),
 ]);
 
 export function hasPro(status: LicenseStatus) {

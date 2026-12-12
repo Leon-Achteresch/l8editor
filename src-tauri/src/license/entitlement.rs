@@ -12,7 +12,7 @@ pub const MCP_LOCKED: &str = "Bearbeiten über MCP gehört zu l8editor Pro, und 
 pub enum Snapshot {
     SelfBuilt,
     Licensed(LicenseClaims),
-    Trial { started_at: u64 },
+    Trial { started_at: u64, problem: Option<String> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -20,13 +20,20 @@ pub enum Snapshot {
 pub enum Entitlement {
     SelfBuilt,
     Licensed { email: String, updates_until: String },
-    Trial { days_left: u64 },
-    Expired,
+    Trial {
+        days_left: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        license_problem: Option<String>,
+    },
+    Expired {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        license_problem: Option<String>,
+    },
 }
 
 impl Entitlement {
     pub fn pro(&self) -> bool {
-        !matches!(self, Entitlement::Expired)
+        !matches!(self, Entitlement::Expired { .. })
     }
 }
 
@@ -34,10 +41,13 @@ pub fn entitlement_at(snapshot: &Snapshot, now: u64) -> Entitlement {
     match snapshot {
         Snapshot::SelfBuilt => Entitlement::SelfBuilt,
         Snapshot::Licensed(claims) => Entitlement::Licensed { email: claims.email.clone(), updates_until: claims.updates_until.clone() },
-        Snapshot::Trial { started_at } => match trial_status_at(*started_at, now) {
-            TrialStatus::Active { seconds_remaining } => Entitlement::Trial { days_left: seconds_remaining.div_ceil(SECONDS_PER_DAY) },
-            TrialStatus::Expired => Entitlement::Expired,
-        },
+        Snapshot::Trial { started_at, problem } => {
+            let license_problem = problem.clone();
+            match trial_status_at(*started_at, now) {
+                TrialStatus::Active { seconds_remaining } => Entitlement::Trial { days_left: seconds_remaining.div_ceil(SECONDS_PER_DAY), license_problem },
+                TrialStatus::Expired => Entitlement::Expired { license_problem },
+            }
+        }
     }
 }
 
@@ -69,21 +79,25 @@ async fn load_snapshot() -> Result<Snapshot, String> {
     if !build_sells_pro() {
         return Ok(Snapshot::SelfBuilt);
     }
-    if let Some(envelope) = load_license().await?
-        && let Ok(LicenseStatus::Licensed(claims)) = verify_current_build_license(&envelope)
-    {
-        return Ok(Snapshot::Licensed(claims));
-    }
-    Ok(Snapshot::Trial { started_at: trial_started().await? })
+    let problem = match load_license().await? {
+        None => None,
+        Some(envelope) => match verify_current_build_license(&envelope) {
+            Ok(LicenseStatus::Licensed(claims)) => return Ok(Snapshot::Licensed(claims)),
+            Ok(LicenseStatus::UnlicensedBuild) => None,
+            Err(problem) => Some(problem),
+        },
+    };
+    Ok(Snapshot::Trial { started_at: trial_started().await?, problem })
 }
 
 pub fn parse_key(text: &str) -> Result<LicenseEnvelope, String> {
-    let text = text.trim();
+    let text = text.trim_start_matches('\u{feff}').trim();
     if text.starts_with('{') {
-        return serde_json::from_str(text).map_err(|_| "Die Lizenzdatei ist ungültig.".to_owned());
+        return serde_json::from_str(text).map_err(|_| "Die Lizenz ist ungültig.".to_owned());
     }
+    let text: String = text.chars().filter(|c| !c.is_whitespace()).collect();
     let (payload, signature) = text.split_once('.').ok_or("Der Lizenzschlüssel ist ungültig.")?;
-    if payload.is_empty() || signature.is_empty() || signature.contains('.') || text.chars().any(char::is_whitespace) {
+    if payload.is_empty() || signature.is_empty() || signature.contains('.') {
         return Err("Der Lizenzschlüssel ist ungültig.".into());
     }
     Ok(LicenseEnvelope { payload: payload.to_owned(), signature: signature.to_owned() })

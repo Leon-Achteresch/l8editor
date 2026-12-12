@@ -41,10 +41,10 @@ async fn activate(licenses: &Licenses, text: &str) -> Result<Entitlement, String
 
 fn read_license_file(path: &str) -> Result<String, String> {
     let file = std::fs::File::open(path).map_err(|_| "Die Lizenzdatei lässt sich nicht öffnen.".to_owned())?;
-    let mut text = String::new();
-    file.take(MAX_LICENSE_FILE_BYTES + 1).read_to_string(&mut text).map_err(|_| "Die Lizenzdatei ist ungültig.".to_owned())?;
-    if text.len() as u64 > MAX_LICENSE_FILE_BYTES {
+    let mut bytes = Vec::new();
+    file.take(MAX_LICENSE_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(|_| "Die Lizenzdatei lässt sich nicht lesen.".to_owned())?;
+    if bytes.len() as u64 > MAX_LICENSE_FILE_BYTES {
         return Err("Die Lizenzdatei ist zu groß.".into());
     }
-    Ok(text)
+    String::from_utf8(bytes).map_err(|_| "Die Lizenzdatei ist ungültig.".to_owned())
 }

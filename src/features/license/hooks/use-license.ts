@@ -4,10 +4,11 @@ import { activateLicense, importLicenseFile, readLicenseStatus } from "../lib/li
 import type { LicenseStatus } from "../types/license-status";
 
 const LICENSE_KEY = ["license", "status"] as const;
+const REFRESH_MS = 60 * 60 * 1000;
 
 export function useLicense() {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: LICENSE_KEY, queryFn: readLicenseStatus, retry: false });
+  const query = useQuery({ queryKey: LICENSE_KEY, queryFn: readLicenseStatus, retry: false, refetchInterval: REFRESH_MS });
   const store = (status: LicenseStatus | null) => { if (status) queryClient.setQueryData(LICENSE_KEY, status); };
   const activate = useMutation({ mutationFn: activateLicense, onSuccess: store });
   const load = useMutation({ mutationFn: importLicenseFile, onSuccess: store });
