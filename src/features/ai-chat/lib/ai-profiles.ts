@@ -7,13 +7,24 @@ const profileSchema = z.object({
   label: z.string(),
   needsKey: z.boolean(),
   ready: z.boolean(),
+  baseUrl: z.string().nullable(),
   defaultModel: z.string().nullable(),
 });
 
+const profilesSchema = z.array(profileSchema);
+
 export async function loadProfiles(): Promise<AiProfile[]> {
-  return z.array(profileSchema).parse(await invoke<unknown>("ai_profiles"));
+  return profilesSchema.parse(await invoke<unknown>("ai_profiles"));
 }
 
 export async function loadModels(profile: AiProfileId): Promise<string[]> {
   return z.array(z.string()).parse(await invoke<unknown>("ai_models", { profile }));
+}
+
+export async function setCustomEndpoint(baseUrl: string, key: string | null): Promise<AiProfile[]> {
+  return profilesSchema.parse(await invoke<unknown>("ai_custom_endpoint_set", { baseUrl, key }));
+}
+
+export async function deleteCustomEndpoint(): Promise<AiProfile[]> {
+  return profilesSchema.parse(await invoke<unknown>("ai_custom_endpoint_delete"));
 }

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AiChatPanel } from "./AiChatPanel";
 
-const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), toastError: vi.fn(), keychain: { key: null as string | null, broken: false }, events: new Map<string, (event: { payload: unknown }) => void>() }));
+const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), toastError: vi.fn(), keychain: { key: null as string | null, broken: false, endpoint: null as string | null }, events: new Map<string, (event: { payload: unknown }) => void>() }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (name: string, handler: (event: { payload: unknown }) => void) => {
     mocks.events.set(name, handler);
@@ -28,10 +28,13 @@ function reply(...content: unknown[]) {
   return content;
 }
 
-const PROFILES = [
-  { id: "anthropic", label: "Anthropic", needsKey: true, ready: true, defaultModel: "claude-sonnet-5-5" },
-  { id: "ollama", label: "Ollama", needsKey: false, ready: true, defaultModel: null },
-];
+function profiles() {
+  return [
+    { id: "anthropic", label: "Anthropic", needsKey: true, ready: mocks.keychain.key !== null, baseUrl: null, defaultModel: "claude-sonnet-5-5" },
+    { id: "ollama", label: "Ollama", needsKey: false, ready: true, baseUrl: "http://localhost:11434/v1", defaultModel: null },
+    { id: "custom", label: "Eigener Endpunkt", needsKey: false, ready: mocks.keychain.endpoint !== null, baseUrl: mocks.keychain.endpoint, defaultModel: null },
+  ];
+}
 
 function agentTurn(content: unknown) {
   if (content && typeof content === "object" && "pendingResults" in content) return { undoable: false, ...content };
@@ -42,9 +45,13 @@ beforeEach(() => {
   localStorage.clear();
   mocks.keychain.key = null;
   mocks.keychain.broken = false;
-  mocks.invoke.mockImplementation(async (command: string, args: { key?: string; messages?: unknown }) => {
+  mocks.keychain.endpoint = null;
+  models.mockImplementation(async ({ profile }: { profile: string }) => (profile === "anthropic" ? ["claude-sonnet-5-5", "claude-opus-5-5"] : ["qwen3:8b", "llama3.1:8b"]));
+  mocks.invoke.mockImplementation(async (command: string, args: { key?: string | null; messages?: unknown; baseUrl?: string }) => {
     if (command === "ai_agent") return agentTurn(await anthropic(args));
-    if (command === "ai_profiles") return PROFILES;
+    if (command === "ai_profiles") return profiles();
+    if (command === "ai_custom_endpoint_set") { mocks.keychain.endpoint = args.baseUrl ?? null; return profiles(); }
+    if (command === "ai_custom_endpoint_delete") { mocks.keychain.endpoint = null; return profiles(); }
     if (command === "ai_models") return models(args);
     if (command === "ai_confirm" || command === "ai_undo_answer" || command === "ai_cancel") return true;
     if (mocks.keychain.broken) throw "Der System-Schlüsselbund ist nicht verfügbar.";
@@ -232,4 +239,91 @@ it("switches to a local profile without a key and reports a missing server", asy
   expect((await screen.findByRole("alert")).textContent).toContain("nicht erreichbar");
   expect(screen.queryByLabelText("Anthropic-API-Key")).toBeNull();
   expect(localStorage.getItem("l8editor:ai-profile")).toBe("ollama");
+});
+
+async function choose(user: ReturnType<typeof userEvent.setup>, name: string, option: string) {
+  await user.click(await screen.findByRole("combobox", { name }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+it("sends with the chosen model and keeps the choice per profile", async () => {
+  const user = userEvent.setup();
+  mocks.keychain.key = KEY;
+  anthropic.mockResolvedValue(reply({ type: "text", text: "Fertig." }));
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("claude-sonnet-5-5"));
+  await choose(user, "Modell", "claude-opus-5-5");
+  await user.type(screen.getByLabelText("Nachricht"), "Hallo{Enter}");
+  await waitFor(() => expect(anthropic).toHaveBeenCalledWith(expect.objectContaining({ profile: "anthropic", model: "claude-opus-5-5" })));
+
+  await choose(user, "Anbieter", "Ollama");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("qwen3:8b"));
+  await choose(user, "Modell", "llama3.1:8b");
+  await choose(user, "Anbieter", "Anthropic");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("claude-opus-5-5"));
+  expect(localStorage.getItem("l8editor:ai-model:ollama")).toBe("llama3.1:8b");
+});
+
+it("falls back to the default when the stored model is gone", async () => {
+  mocks.keychain.key = KEY;
+  localStorage.setItem("l8editor:ai-model:anthropic", "claude-retired-1");
+  localStorage.setItem("l8editor:ai-model:ollama", "gone:1b");
+  const { unmount } = render(<AiChatPanel open onClose={vi.fn()} />);
+  await waitFor(() => expect(models).toHaveBeenCalledWith({ profile: "anthropic" }));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("claude-sonnet-5-5"));
+  unmount();
+  localStorage.setItem("l8editor:ai-profile", "ollama");
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("qwen3:8b"));
+});
+
+it("sets up a custom endpoint, rejects an invalid address and removes it again", async () => {
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await choose(user, "Anbieter", "Eigener Endpunkt");
+  await user.type(await screen.findByLabelText("Adresse"), "localhost:8000");
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  expect(screen.getByRole("alert").textContent).toContain("Ungültige Adresse");
+  expect(mocks.invoke).not.toHaveBeenCalledWith("ai_custom_endpoint_set", expect.anything());
+
+  await user.clear(screen.getByLabelText("Adresse"));
+  await user.type(screen.getByLabelText("Adresse"), "http://localhost:8000/v1");
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_custom_endpoint_set", { baseUrl: "http://localhost:8000/v1", key: null });
+  expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("qwen3:8b"));
+
+  await user.click(screen.getByRole("button", { name: "Endpunkt entfernen" }));
+  expect(await screen.findByLabelText("Adresse")).toBeTruthy();
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_custom_endpoint_delete");
+  expect(screen.queryByLabelText("Nachricht")).toBeNull();
+});
+
+it("shows why the endpoint was refused and keeps the key optional", async () => {
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await choose(user, "Anbieter", "Eigener Endpunkt");
+  const original = mocks.invoke.getMockImplementation();
+  mocks.invoke.mockImplementation(async (command: string, args: unknown) => {
+    if (command === "ai_custom_endpoint_set") throw "Ungültige Adresse";
+    return original?.(command, args);
+  });
+  await user.type(await screen.findByLabelText("Adresse"), "https://llm.example.com/v1");
+  await user.type(screen.getByLabelText("API-Key (optional)"), "secret-key");
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Ungültige Adresse");
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_custom_endpoint_set", { baseUrl: "https://llm.example.com/v1", key: "secret-key" });
+});
+
+it("retries an unreachable server and reports an empty model list", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("l8editor:ai-profile", "ollama");
+  models.mockRejectedValueOnce("Ollama ist nicht erreichbar.").mockResolvedValueOnce([]);
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect((await screen.findByRole("alert")).textContent).toContain("nicht erreichbar");
+  await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("kein Modell geladen");
+  await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("qwen3:8b"));
+  expect(screen.queryByRole("alert")).toBeNull();
 });

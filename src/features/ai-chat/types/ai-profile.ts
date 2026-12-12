@@ -5,6 +5,7 @@ export interface AiProfile {
   label: string;
   needsKey: boolean;
   ready: boolean;
+  baseUrl: string | null;
   defaultModel: string | null;
 }
 
