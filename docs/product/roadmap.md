@@ -674,7 +674,7 @@ bauen.
 | C17 | Objektmaske | Kdenlive „Object Mask", Blender Masken | `roto.*`, `objectMatte.*`, `roto.models` | Ablauf im Viewer, nach Go-live |
 | C18 | Kamera-Tracking | Blender Motion Tracking | `camera.analyze`, `camera.solveStatus`, `camera.createFromSolve`, `camera.exportBlender` | Ablauf im Editor, nach Go-live |
 
-Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10 und C11; C12 liegt als PR vor; offen sind C5, C8, C9b und C13. C14–C18 wurden im Review vom
+Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10, C11 und C12; C13 liegt als PR vor; offen sind C5, C8 und C9b. C14–C18 wurden im Review vom
 12.12. ergänzt: Für alle fünf registriert die Engine den Befehl
 (`src-tauri/engine/crates/engine/src/cmd/`), in `src/` wird er nicht
 aufgerufen (geprüft per Suche nach dem Befehlsnamen). Geprüft und verworfen,
@@ -860,6 +860,11 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   Stärke) mit Vorschau der Kurve vor dem Anwenden.
 - Akzeptanz: Tests für Parameterweitergabe, leere Auswahl und Abbruch ohne
   Änderung; ein Undo-Schritt.
+- Stand 12.12.2026 (D46): Animation → „Keyframes glätten …“ und „Keyframes
+  streuen …“ öffnen `src/editor/keyframes/assist/KeyframeAssistDialog.tsx`.
+  `keys.smooth` und `keys.wiggle` nehmen `preview: true` an und liefern je
+  Eigenschaft die Kurve vorher und nachher, ohne das Projekt zu ändern;
+  „Anwenden“ geht erst nach der Vorschau und ist ein Undo-Schritt.
 
 ### C14 · Standbild exportieren
 
