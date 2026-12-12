@@ -13,6 +13,6 @@ it("detects semicolons, skips empty lines and fills missing cells", () => {
 it("rejects empty files, missing and duplicate headers and open quotes", () => {
   expect(() => parseCsv("")).toThrow("leer");
   expect(() => parseCsv("id,\na,b")).toThrow("Überschrift");
-  expect(() => parseCsv("id,id\na,b")).toThrow("eindeutig");
+  expect(() => parseCsv("id,ID\na,b")).toThrow("eindeutig");
   expect(() => parseCsv('id\n"a')).toThrow("Anführungszeichen");
 });

@@ -345,14 +345,26 @@ fn frame_png(
 
 pub const PRO_COMMANDS: &[&str] = &["variants.queue"];
 
+pub fn reaches_pro_command(command: &str, params: &Value) -> bool {
+    fn mentions(value: &Value) -> bool {
+        match value {
+            Value::String(text) => PRO_COMMANDS.iter().any(|pro| text.contains(pro)),
+            Value::Array(items) => items.iter().any(mentions),
+            Value::Object(map) => map.values().any(mentions),
+            _ => false,
+        }
+    }
+    PRO_COMMANDS.contains(&command) || mentions(params)
+}
+
 #[tauri::command]
 pub async fn l8engine_call(
     engine: tauri::State<'_, Engine>,
     command: String,
     params: Value,
 ) -> Result<Value, String> {
-    if PRO_COMMANDS.contains(&command.as_str()) {
-        return Err(format!("`{command}` läuft nur über die Pro-Prüfung."));
+    if reaches_pro_command(&command, &params) {
+        return Err("Varianten aus CSV laufen nur über die Pro-Prüfung.".into());
     }
     let tracking = engine.tracking_requests.prepare(&command, &params)?;
     let engine = engine.inner().clone();

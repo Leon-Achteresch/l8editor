@@ -7,6 +7,7 @@ import { useProjectCompositions } from "../../project/hooks/use-project-composit
 import { chooseExportFolder } from "../../export/lib/export-destination";
 import { parseCsv } from "../lib/parse-csv";
 import { planVariants, queueVariants } from "../lib/variant-plan";
+import { DEFAULT_VARIANT_FORMAT } from "../lib/variant-formats";
 import type { CsvTable } from "../types/csv-table";
 import type { VariantRequest, VariantsDialogProps } from "../types/variants";
 
@@ -16,8 +17,8 @@ export function useVariants({ open, project, comp, onOpenChange }: VariantsDialo
   const [table, setTable] = useState<CsvTable | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [folder, setFolder] = useState("");
-  const [format, setFormat] = useState("h264");
-  const [acceptWarnings, setAcceptWarnings] = useState(false);
+  const [format, setFormat] = useState(DEFAULT_VARIANT_FORMAT);
+  const [acceptedRequest, setAcceptedRequest] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const license = useLicense();
   const compositions = useProjectCompositions(project?.items);
@@ -40,7 +41,6 @@ export function useVariants({ open, project, comp, onOpenChange }: VariantsDialo
   });
   const loadFile = async (file: File | undefined) => {
     if (!file) return;
-    setAcceptWarnings(false);
     try {
       setTable(parseCsv(await file.text()));
       setFileError(null);
@@ -57,6 +57,9 @@ export function useVariants({ open, project, comp, onOpenChange }: VariantsDialo
       setFileError(errorMessage(cause, "Ordner nicht wählbar."));
     }
   };
+  const requestKey = JSON.stringify(request);
+  const acceptWarnings = acceptedRequest === requestKey;
+  const setAcceptWarnings = (accepted: boolean) => setAcceptedRequest(accepted ? requestKey : null);
   const data = plan.data;
   const warnings = data?.rows.some(row => row.warnings.length > 0) ?? false;
   const blocked = !data || data.problems.length > 0 || data.rows.some(row => row.errors.length > 0);

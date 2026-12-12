@@ -1,5 +1,6 @@
 import type { CsvTable } from "../types/csv-table";
 
+export const ID_COLUMN = "id";
 const BYTE_ORDER_MARK = "﻿";
 
 function delimiterOf(text: string) {
@@ -43,6 +44,6 @@ export function parseCsv(source: string): CsvTable {
   if (!headerRow) throw new Error("Die CSV ist leer.");
   const headers = headerRow.map(header => header.trim());
   if (headers.some(header => header === "")) throw new Error("Jede Spalte braucht eine Überschrift.");
-  if (new Set(headers).size !== headers.length) throw new Error("Spaltenüberschriften müssen eindeutig sein.");
+  if (new Set(headers.map(header => header.toLowerCase())).size !== headers.length) throw new Error("Spaltenüberschriften müssen eindeutig sein.");
   return { headers, rows: rows.map(row => headers.map((_, column) => row[column] ?? "")) };
 }

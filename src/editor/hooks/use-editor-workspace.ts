@@ -66,6 +66,7 @@ export function useEditorWorkspace() {
   const busy = timelineBusy || Boolean(scrub?.active);
   const requestShortcut = (binding: ShortcutBinding) => {
     if (binding.command === "expr.search") { setExpressionSearchOpen(true); return; }
+    if (binding.command === "variants.queue") { setVariantsOpen(true); return; }
     if (activateTimelineTool(binding.command)) return;
     if (activateViewerShortcut(binding.command)) return;
     if (binding.command === "app.commandPalette")

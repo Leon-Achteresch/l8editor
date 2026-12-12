@@ -51,7 +51,7 @@ it("checks every row and queues the table once all rows are ready", async () => 
   expect(within(table).getAllByText("Bereit")).toHaveLength(2);
   expect(within(table).getByText("Zwei")).toBeTruthy();
   expect(mocks.engineCall).toHaveBeenLastCalledWith("variants.plan", { comp: 1, folder: "/out", format: "h264", columns: ["id", "Titel"], rows: [["a", "Eins"], ["b", "Zwei"]] });
-  await user.click(screen.getByRole("button", { name: "2 Aufträge einreihen" }));
+  await user.click(screen.getByRole("button", { name: "Einreihen" }));
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   expect(mocks.invoke).toHaveBeenCalledWith("variants_queue", { params: { comp: 1, folder: "/out", format: "h264", columns: ["id", "Titel"], rows: [["a", "Eins"], ["b", "Zwei"]], acceptWarnings: false } });
 });
@@ -62,7 +62,7 @@ it("blocks rows with errors and asks to confirm warnings", async () => {
   await loadCsv(user, "id,Titel\na,x\nb,y\n");
   expect(await screen.findByText("Titel: Text läuft über")).toBeTruthy();
   expect(screen.getByText("Titel: Text breiter als Bild")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "2 Aufträge einreihen" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("button", { name: "Einreihen" }).hasAttribute("disabled")).toBe(true);
   expect(screen.getByRole("checkbox")).toBeTruthy();
 });
 
@@ -74,5 +74,16 @@ it("reports unreadable files and the Pro notice after the trial", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("Anführungszeichen");
   await loadCsv(user, "id\na\n");
   expect(await screen.findByText(/gehören zu l8editor Pro/)).toBeTruthy();
-  expect(screen.getByRole("button", { name: "1 Auftrag einreihen" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("button", { name: "Einreihen" }).hasAttribute("disabled")).toBe(true);
+});
+
+it("asks again to confirm warnings when the plan changes", async () => {
+  mocks.engineCall.mockResolvedValue({ columns: [], problems: [], rows: [row("a", [], [{ code: "text-wide", column: "Titel" }])], maxRows: 50 });
+  const { user } = setup();
+  await loadCsv(user, "id,Titel\na,x\n");
+  await user.click(await screen.findByRole("checkbox"));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Einreihen" }).hasAttribute("disabled")).toBe(false));
+  await user.click(screen.getByRole("button", { name: "Ordner wählen" }));
+  await waitFor(() => expect(screen.getByRole("checkbox").getAttribute("aria-checked")).toBe("false"));
+  expect(screen.getByRole("button", { name: "Einreihen" }).hasAttribute("disabled")).toBe(true);
 });

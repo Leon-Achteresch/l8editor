@@ -1,8 +1,9 @@
+import { ID_COLUMN } from "./lib/parse-csv";
 import { variantIssueLabel } from "./lib/variant-issue-label";
 import type { VariantsTableProps } from "./types/variants";
 
 export function VariantsTable({ table, plan }: VariantsTableProps) {
-  const valueColumns = table.headers.map((name, index) => ({ name, index })).filter(column => column.name.trim().toLowerCase() !== "id");
+  const valueColumns = table.headers.map((name, index) => ({ name, index })).filter(column => column.name.trim().toLowerCase() !== ID_COLUMN);
   return (
     <div className="variants-table-scroll">
       <table className="variants-table">

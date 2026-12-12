@@ -69,7 +69,7 @@ export function VariantsDialog(props: VariantsDialogProps) {
             {(state.fileError ?? state.planError ?? state.queueError) && <p role="alert" className="export-error">{state.fileError ?? state.planError ?? state.queueError}</p>}
             <span>{plan ? `${ready} von ${plan.rows.length} bereit · höchstens ${plan.maxRows}` : "CSV wählen"}</span>
             <Button type="submit" disabled={!state.canQueue}>
-              {state.pending ? "Wird eingereiht …" : plan?.rows.length === 1 ? "1 Auftrag einreihen" : `${plan?.rows.length ?? 0} Aufträge einreihen`}
+              {state.pending ? "Wird eingereiht …" : "Einreihen"}
             </Button>
           </div>
         </form>

@@ -651,7 +651,7 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   `variants.queue` legt je Zeile eine Komposition im Ordner „Varianten“ mit
   einer Instanz der Vorlage und einen Renderauftrag an, ein Undo-Schritt.
   Pro-Schranke im Tauri-Befehl `variants_queue`; `l8engine_call` lehnt
-  `variants.queue` ab. Offen: Screenshot der laufenden App (Systemdialoge
+  `variants.queue` auch in Batch- und Skriptschritten ab. Offen: Screenshot der laufenden App (Systemdialoge
   von macOS lagen über dem Fenster).
 
 ### C7 · Schnittlisten-Austausch

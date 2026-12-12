@@ -12,6 +12,8 @@ const LABELS: Record<string, string> = {
   "id-column-missing": "Spalte „id“ fehlt",
   "folder-invalid": "Zielordner wählen",
   "rows-empty": "Keine Zeilen",
+  "rows-too-many": "Höchstens 50 Zeilen",
+  "template-empty": "Vorlage hat keine Essential-Graphics-Felder",
   "column-unsupported": "Feldtyp nicht unterstützt",
   "column-ambiguous": "Feldname mehrdeutig",
 };

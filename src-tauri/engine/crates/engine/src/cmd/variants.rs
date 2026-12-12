@@ -17,6 +17,7 @@ const ID_COLUMN: &str = "id";
 const FOLDER_NAME: &str = "Varianten";
 const MAX_ID_CHARS: usize = 80;
 const LAYOUT_TOLERANCE: f64 = 0.5;
+const RESERVED_NAMES: &[&str] = &["con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -65,7 +66,8 @@ fn template_controls(project: &Project, comp: ItemId) -> Vec<(String, Option<Con
         .into_iter()
         .filter(|c| matches!(c.kind, EgKind::Property { .. } | EgKind::Mirror { .. }))
         .map(|c| {
-            let kind = essential::source_prop(project, comp, c).and_then(|(_, pr)| essential::effective_type(c, pr));
+            let master = eg.resolve(c.id).unwrap_or(c);
+            let kind = essential::source_prop(project, comp, c).and_then(|(_, pr)| essential::effective_type(master, pr));
             (c.name.trim().to_lowercase(), kind, c.id)
         })
         .collect()
@@ -110,6 +112,8 @@ fn valid_id(id: &str) -> bool {
         && id.chars().count() <= MAX_ID_CHARS
         && !id.starts_with('.')
         && !id.ends_with('.')
+        && !id.ends_with(' ')
+        && !RESERVED_NAMES.contains(&id.split('.').next().unwrap_or("").trim().to_lowercase().as_str())
         && id.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' '))
 }
 
@@ -200,13 +204,13 @@ struct Plan {
 fn plan(s: &Session, r: &Request) -> Result<Plan> {
     const C: &str = "variants.plan";
     let template = ItemId(r.comp);
+    let format = OutputFormat::from_name(&r.format).filter(|f| !f.is_sequence() && !f.is_audio_only()).ok_or_else(|| bad(C, "choose a movie format"))?;
     let has_controls = s.project.comp(template).and_then(|c| c.essential.as_ref()).is_some_and(|e| !e.controls.is_empty());
     if !has_controls {
-        return Err(bad(C, "the composition has no Essential Graphics controls"));
+        return Ok(Plan { rows: vec![], problems: vec![issue("template-empty", None)], columns: vec![] });
     }
-    let format = OutputFormat::from_name(&r.format).filter(|f| !f.is_sequence() && !f.is_audio_only()).ok_or_else(|| bad(C, "choose a movie format"))?;
     if r.rows.len() > MAX_ROWS {
-        return Err(bad(C, format!("at most {MAX_ROWS} rows")));
+        return Ok(Plan { rows: vec![], problems: vec![issue("rows-too-many", None)], columns: vec![] });
     }
     let columns: Vec<Column> = r.columns.iter().map(|name| classify(&s.project, template, name)).collect();
     let mut problems = vec![];
@@ -268,19 +272,17 @@ fn item_id(result: &Value, key: &str) -> Result<ItemId> {
     result.get(key).and_then(Value::as_u64).map(ItemId).ok_or_else(|| bad("variants.queue", format!("no `{key}` in {result}")))
 }
 
-fn queue_row(s: &mut Session, r: &Request, row: &Row, folder: ItemId, size: (u32, u32, f64, f64)) -> Result<Value> {
-    let (width, height, frame_rate, duration) = size;
-    let comp = item_id(
-        &s.execute("comp.new", json!({"name": row.name, "width": width, "height": height, "frameRate": frame_rate, "duration": duration, "open": false}))?,
-        "comp",
-    )?;
+fn queue_row(s: &mut Session, r: &Request, row: &Row, folder: ItemId, settings: &Value, span: &Value) -> Result<Value> {
+    let mut params = settings.clone();
+    params["name"] = json!(row.name);
+    let comp = item_id(&s.execute("comp.new", params)?, "comp")?;
     s.execute("project.move", json!({"items": [comp.0], "folder": folder.0}))?;
     let layer = s.execute("layer.addItem", json!({"comp": comp.0, "item": r.comp}))?;
     let layer = layer.get("layer").cloned().unwrap_or(Value::Null);
     for (control, value) in &row.values {
         s.execute("essential.set", json!({"comp": comp.0, "layer": layer, "control": control, "value": value}))?;
     }
-    let item = s.execute("renderQueue.add", json!({"comp": comp.0, "format": r.format, "output": row.output}))?;
+    let item = s.execute("renderQueue.add", json!({"comp": comp.0, "format": r.format, "output": row.output, "start": span[0], "end": span[1]}))?;
     Ok(item.get("item").cloned().unwrap_or(Value::Null))
 }
 
@@ -295,11 +297,15 @@ fn queue(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(C, "confirm the warnings with acceptWarnings"));
     }
     let template = s.project.comp(ItemId(r.comp)).ok_or(crate::EngineError::NoComp)?;
-    let size = (template.width, template.height, template.frame_rate.as_f64(), template.duration.seconds());
+    let settings = json!({
+        "width": template.width, "height": template.height, "frameRate": template.frame_rate.as_f64(), "duration": template.duration.seconds(),
+        "pixelAspect": template.pixel_aspect, "background": template.background, "open": false,
+    });
+    let span = json!([template.work_area.0.seconds(), template.work_area.1.seconds()]);
     let (project, history, state, event_mark) = (s.project.clone(), s.history.clone(), s.state.clone(), s.events.len());
     let run = |s: &mut Session| -> Result<Vec<Value>> {
         let folder = variant_folder(s)?;
-        plan.rows.iter().map(|row| queue_row(s, &r, row, folder, size)).collect()
+        plan.rows.iter().map(|row| queue_row(s, &r, row, folder, &settings, &span)).collect()
     };
     match run(s) {
         Ok(items) => {

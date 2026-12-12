@@ -17,3 +17,7 @@ pub async fn variants_queue(
     crate::agent_tools::notify_changed(&app).map_err(|e| e.to_string())?;
     Ok(result)
 }
+
+#[cfg(test)]
+#[path = "variants_tests.rs"]
+mod tests;

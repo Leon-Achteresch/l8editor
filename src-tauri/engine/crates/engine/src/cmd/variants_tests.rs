@@ -79,7 +79,9 @@ fn queue_refuses_problems_and_changes_nothing() {
     assert_eq!(plan["problems"][0]["code"], "id-column-missing");
     assert!(s.execute("variants.queue", unknown).is_err());
     let rows: Vec<Value> = (0..=crate::commands::variants::MAX_ROWS).map(|n| json!([format!("r{n}"), "x", ""])).collect();
-    assert!(s.execute("variants.plan", request(comp, &dir, json!(rows))).is_err());
+    let too_many = request(comp, &dir, json!(rows));
+    assert_eq!(s.execute("variants.plan", too_many.clone()).unwrap()["problems"][0]["code"], "rows-too-many");
+    assert!(s.execute("variants.queue", too_many).is_err());
     assert!(s.execute("engine.batch", json!({"steps": [{"command": "variants.queue", "params": request(comp, &dir, json!([["b", "x", ""]]))}]})).is_err());
     assert_eq!(s.project.render_queue.len(), jobs);
     assert!(s.project.find_by_name("Varianten").is_none());
@@ -113,4 +115,37 @@ fn wide_point_text_needs_confirmation() {
     let mut accepted = wide;
     accepted["acceptWarnings"] = json!(true);
     assert_eq!(s.execute("variants.queue", accepted).unwrap()["queued"], 1);
+}
+
+#[test]
+fn colours_numbers_and_the_work_area_reach_each_variant() {
+    let (mut s, comp) = template();
+    let solid = s.project.comp(l8engine_project::ItemId(comp)).unwrap().layers.iter().find(|l| l.name == "BG").unwrap().id.0;
+    s.execute("effect.apply", json!({"layer": solid, "effect": "Fill"})).unwrap();
+    s.execute("essential.addProperty", json!({"layer": solid, "path": "effects/#1/color", "name": "Farbe"})).unwrap();
+    s.execute("comp.workArea", json!({"start": 0.5, "end": 1.5})).unwrap();
+    let dir = folder("typed");
+    let rows = json!({"comp": comp, "folder": dir.to_string_lossy(), "format": "h264", "columns": ["ID", "Farbe", "Deckkraft"], "rows": [["rot", "#ff0000", "25,5"], ["con", "#00ff00", "10"], ["blau", "blau", "10"]]});
+    let plan = s.execute("variants.plan", rows).unwrap();
+    let errors: Vec<Vec<String>> = plan["rows"].as_array().unwrap().iter().map(|r| codes(r, "errors")).collect();
+    assert_eq!(errors, [vec![], vec!["id-invalid".to_string()], vec!["value-invalid".into()]]);
+    let one = json!({"comp": comp, "folder": dir.to_string_lossy(), "format": "h264", "columns": ["id", "Farbe", "Deckkraft"], "rows": [["rot", "#ff0000", "25,5"]]});
+    s.execute("variants.queue", one).unwrap();
+    let variant = s.project.find_by_name("Card · rot").unwrap().id;
+    let layer = s.project.comp(variant).unwrap().layers[0].id.0;
+    let instance = s.execute("essential.instance", json!({"comp": variant.0, "layer": layer})).unwrap();
+    let value = |name: &str| instance["controls"].as_array().unwrap().iter().find(|c| c["name"] == name).unwrap()["value"].clone();
+    assert_eq!(value("Deckkraft"), json!(25.5));
+    assert_eq!(value("Farbe")[0], json!(1.0));
+    let job = s.project.render_queue.last().unwrap();
+    assert!(format!("{:?}", job.settings.time_span).contains("Custom"));
+}
+
+#[test]
+fn a_template_without_controls_is_a_problem_not_an_error() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name": "Leer", "width": 100, "height": 100})).unwrap();
+    let comp = s.active_comp_id().unwrap().0;
+    let plan = s.execute("variants.plan", request(comp, &folder("empty"), json!([["a", "x", ""]]))).unwrap();
+    assert_eq!(plan["problems"][0]["code"], "template-empty");
 }
