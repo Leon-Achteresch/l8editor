@@ -1,0 +1,91 @@
+{
+  "id": "portrait-comp",
+  "prompt": "Stell die Komposition auf Hochformat 1080 × 1920 mit 25 fps um.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "comp.settings",
+          "params": {
+            "width": 1080,
+            "height": 1920,
+            "frameRate": 25
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Komposition ist jetzt 1080 × 1920 bei 25 fps."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/width",
+      "equals": 1080
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/height",
+      "equals": 1920
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/frameRate",
+      "equals": 25
+    }
+  ]
+}

@@ -9,7 +9,7 @@ it("offers settings navigation once and closes with Escape, returning focus to t
   const trigger = screen.getByRole("button", { name: "Einstellungen" });
   await user.click(trigger);
   expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
-  expect(screen.getAllByRole("link")).toHaveLength(2);
+  expect(screen.getAllByRole("link")).toHaveLength(3);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(document.activeElement).toBe(trigger);

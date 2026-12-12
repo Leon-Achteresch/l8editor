@@ -15,10 +15,24 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.4.3'
+      - uses: dtolnay/rust-toolchain@stable
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run test --maxWorkers=2
       - run: bun run build
+
+  agent-evals:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev
+      - name: Run agent evals against recorded answers
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked ai::evals -- --nocapture
 
   windows-installer:
     if: github.base_ref == 'main'

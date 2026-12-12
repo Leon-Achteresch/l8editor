@@ -5,6 +5,7 @@ import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { LEGAL_NOTICES_EVENT } from "./lib/legal-notices-event";
+import { ThirdPartyLicenses } from "./ThirdPartyLicenses";
 import license from "../../../src-tauri/engine/LICENSE-MIT?raw";
 import apacheLicense from "../../../src-tauri/engine/LICENSE-APACHE?raw";
 import notice from "../../../src-tauri/engine/NOTICE?raw";
@@ -28,5 +29,6 @@ export function LegalNotices() {
       <MotionDisclosure title="Alternative Lizenz (Apache-2.0)"><pre>{apacheLicense}</pre></MotionDisclosure>
       <MotionDisclosure title="Copyright und Drittanbieterhinweise"><pre>{notice}</pre></MotionDisclosure>
       <MotionDisclosure title="Herkunft und Lizenzen der ursprünglichen Assets"><pre>{attribution}</pre></MotionDisclosure>
+      <MotionDisclosure lazy title="Bibliotheken (Rust und npm)"><ThirdPartyLicenses /></MotionDisclosure>
     </m.dialog>;
 }

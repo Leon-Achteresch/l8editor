@@ -8,6 +8,8 @@ $install = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D
 if ($install.ExitCode -ne 0) { throw "Silent installation failed: $($install.ExitCode)" }
 $executable = Get-ChildItem $installDirectory -Filter '*.exe' | Where-Object { $_.Name -notmatch 'uninstall' } | Select-Object -First 1
 if (-not $executable) { throw 'Installed application executable is missing.' }
+bun scripts/acceptance-smoke.mjs $executable.FullName
+if ($LASTEXITCODE -ne 0) { throw 'Acceptance smoke test failed.' }
 $application = Start-Process -FilePath $executable.FullName -PassThru
 try {
   if ($application.WaitForExit(15000)) { throw "Installed application exited during startup: $($application.ExitCode)" }

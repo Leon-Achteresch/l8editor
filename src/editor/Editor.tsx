@@ -2,6 +2,10 @@ import { FontBatchProvider } from "./inspector/font-family/batch/FontBatchProvid
 import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { LottieExportNotice } from "./export/LottieExportNotice";
 import { ProjectExportDialog } from "./export/ProjectExportDialog";
+import { VariantsDialog } from "./variants/VariantsDialog";
+import { KeyframeAssistDialog } from "./keyframes/assist/KeyframeAssistDialog";
+import { AudioKeyframesDialog } from "./animation/audio/AudioKeyframesDialog";
+import { TimelineInterchangeDialog } from "./interchange/TimelineInterchangeDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 import { useEditorVisible } from "./hooks/use-editor-visible";
 
@@ -84,6 +88,14 @@ export function Editor() {
     openExport,
     exportOpen,
     setExportOpen,
+    variantsOpen,
+    setVariantsOpen,
+    interchange,
+    setInterchangeOpen,
+    audioKeys,
+    setAudioKeysOpen,
+    keyAssist,
+    setKeyAssistOpen,
     selectedLayer,
     propertyContext,
     action,
@@ -118,6 +130,13 @@ export function Editor() {
         projectGeneration={projectGeneration} projectPath={snapshot?.project.path ?? null} revision={previewRevision} busy={busy} execute={execute} onReveal={revealExpression} />
       <ProjectExportDialog key={projectGeneration} open={exportOpen} onOpenChange={setExportOpen}
         engineError={error} project={snapshot?.project ?? null} comp={comp ?? null} busy={busy} execute={execute} />
+      <VariantsDialog key={`variants:${projectGeneration}`} open={variantsOpen} onOpenChange={setVariantsOpen} project={snapshot?.project ?? null} comp={comp ?? null} />
+      <TimelineInterchangeDialog key={`interchange:${projectGeneration}:${interchange.run}`} mode={interchange.mode} open={interchange.open} onOpenChange={setInterchangeOpen}
+        comp={comp ?? null} execute={execute} />
+      <AudioKeyframesDialog key={`audio-keys:${projectGeneration}:${audioKeys.run}`} open={audioKeys.open} onOpenChange={setAudioKeysOpen}
+        comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} execute={execute} />
+      <KeyframeAssistDialog key={`key-assist:${projectGeneration}:${keyAssist.run}`} mode={keyAssist.mode} open={keyAssist.open} onOpenChange={setKeyAssistOpen}
+        selectedKeyCount={snapshot?.project.selectedKeys?.length ?? 0} execute={execute} />
       <CommandPalette
         shortcut={visible ? "?" : ""}
         open={shortcutListOpen}
@@ -152,7 +171,7 @@ export function Editor() {
         )}
       </AnimatePresence>
       {lottieExportReport && <LottieExportNotice key={`lottie:${projectGeneration}:${lottieExportReport.actionId}`} result={lottieExportReport.result} />}
-      {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} />}
+      {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} generation={projectGeneration} execute={execute} />}
       {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
         <EditorLayout groups={layoutProfiles.groups}
           library={

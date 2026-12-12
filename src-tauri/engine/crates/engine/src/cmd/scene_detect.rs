@@ -45,6 +45,7 @@ impl LayerFrames {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
+    Detect,
     Markers,
     Split,
     SplitPrecompose,
@@ -87,16 +88,41 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(c, "scene edit detection needs a footage or precomp layer"));
     }
     let mode = match str_p(p, "mode").unwrap_or("markers") {
+        "detect" => Mode::Detect,
         "markers" | "createMarkers" => Mode::Markers,
         "split" | "splitLayers" => Mode::Split,
         "splitPrecompose" | "splitAndPrecompose" => Mode::SplitPrecompose,
-        x => return Err(bad(c, format!("mode: markers|split|splitPrecompose, not `{x}`"))),
+        x => return Err(bad(c, format!("mode: detect|markers|split|splitPrecompose, not `{x}`"))),
     };
     let fr = comp.frame_rate;
     let (a, b) = (fr.frame_at(fr.snap_nearest(layer.in_point.max(Tick::ZERO))), fr.frame_at(layer.out_point.min(comp.duration) - Tick(1)));
     let times: Vec<Tick> = (a..=b).map(|f| fr.tick_of(f)).collect();
     if times.len() < 2 {
         return Err(bad(c, "the layer is too short"));
+    }
+    let supplied_cuts = p
+        .get("cuts")
+        .map(|value| {
+            let values = value.as_array().ok_or_else(|| bad(c, "`cuts` must be an array of seconds"))?;
+            let mut cuts = Vec::with_capacity(values.len());
+            for value in values {
+                let seconds = value.as_f64().filter(|seconds| seconds.is_finite()).ok_or_else(|| bad(c, "`cuts` must contain finite seconds"))?;
+                let time = fr.snap_nearest(Tick::from_seconds_f64(seconds));
+                if time <= layer.in_point || time >= layer.out_point {
+                    return Err(bad(c, "each cut must be inside the layer"));
+                }
+                cuts.push(time);
+            }
+            cuts.sort();
+            cuts.dedup();
+            Ok::<_, EngineError>(cuts)
+        })
+        .transpose()?;
+    if mode == Mode::Detect && supplied_cuts.is_some() {
+        return Err(bad(c, "`detect` does not accept `cuts`"));
+    }
+    if let Some(cuts) = supplied_cuts {
+        return apply(s, cid, lid, mode, &cuts);
     }
     let o = CutOpts { threshold: f_p(p, "threshold").map(|t| (t as f32).clamp(0.01, 1.0)).unwrap_or(CutOpts::default().threshold), ..Default::default() };
     let lf = LayerFrames::new(s, cid, lid);
@@ -111,6 +137,9 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn apply(s: &mut Session, cid: ItemId, lid: LayerId, mode: Mode, cuts: &[Tick]) -> Result<Value> {
     let secs: Vec<f64> = cuts.iter().map(|t| t.seconds()).collect();
+    if mode == Mode::Detect {
+        return Ok(json!({"cuts": secs, "layers": [lid.0]}));
+    }
     if cuts.is_empty() {
         return Ok(json!({"cuts": secs, "layers": [lid.0]}));
     }
@@ -175,7 +204,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Scene Edit Detection...",
         ["Layer"],
         None,
-        "{layer?, mode?: markers|split|splitPrecompose, threshold? (0…1, 0.25), wait?: bool}",
+        "{layer?, mode?: detect|markers|split|splitPrecompose, cuts?: [comp seconds] (skip analysis), threshold? (0…1, 0.25), wait?: bool}",
         has_layers,
         run
     )]

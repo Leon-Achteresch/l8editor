@@ -1,0 +1,50 @@
+{
+  "id": "new-portrait-comp",
+  "prompt": "Leg eine Hochformat-Komposition 1080 × 1920 mit 30 fps an.",
+  "setup": [],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "comp.new",
+          "params": {
+            "name": "Main",
+            "width": 1080,
+            "height": 1920,
+            "frameRate": 30,
+            "duration": 6
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Hochformat-Komposition 1080 × 1920 mit 30 fps ist angelegt."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/width",
+      "equals": 1080
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/height",
+      "equals": 1920
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/frameRate",
+      "equals": 30
+    }
+  ]
+}

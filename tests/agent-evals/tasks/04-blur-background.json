@@ -1,0 +1,81 @@
+{
+  "id": "blur-background",
+  "prompt": "Zeichne den Hintergrund mit 12 Pixeln weich.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "add_effect",
+        "input": {
+          "layer": "Hintergrund",
+          "effect": "Gaussian Blur",
+          "values": {
+            "blurriness": 12
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Gaußscher Weichzeichner mit 12 px auf dem Hintergrund."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Hintergrund",
+        "path": "effects/#1/blurriness"
+      },
+      "pointer": "/value",
+      "equals": 12
+    }
+  ]
+}

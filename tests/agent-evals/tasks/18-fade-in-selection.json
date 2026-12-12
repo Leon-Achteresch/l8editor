@@ -1,0 +1,100 @@
+{
+  "id": "fade-in-selection",
+  "prompt": "Blende die Auswahl in der ersten Sekunde weich ein.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.select",
+        "params": {
+          "layers": [
+            "Titel"
+          ]
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "add_keyframe",
+        "input": {
+          "layer": "Titel",
+          "path": "transform/opacity",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 1,
+              "value": 100
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "„Titel“ blendet jetzt in der ersten Sekunde ein."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/opacity"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/opacity"
+      },
+      "pointer": "/keys/1/value",
+      "equals": 100
+    }
+  ]
+}

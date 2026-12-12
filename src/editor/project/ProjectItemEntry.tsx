@@ -12,11 +12,13 @@ export function ProjectItemEntry({ row, expanded, selected, buttonRef, onSelect,
   const pathLabel = folderPath ?? "Ordner unbekannt";
   const usage = !folder && item.usageCount !== undefined
     ? `${item.usageCount} direkte Ebenenverwendung${item.usageCount === 1 ? "" : "en"}` : undefined;
+  const proxy = item.proxy ? (item.proxy.enabled ? "Proxy aktiv" : "Proxy vorhanden, Original aktiv") : undefined;
+  const description = [usage, proxy].filter(Boolean).join(" · ") || undefined;
   return <li ref={virtual?.measure} data-index={virtual?.index}
     aria-posinset={virtual && virtual.index + 1} aria-setsize={virtual?.count}
     style={virtual && { transform: `translateY(${virtual.offset}px)` }}>
     <Button variant="ghost" ref={buttonRef} tabIndex={virtual && !selected ? -1 : undefined} aria-pressed={selected} aria-expanded={folder && !searching ? expanded : undefined}
-      aria-label={searching ? `${item.name} · ${pathLabel}` : item.name} aria-description={usage}
+      aria-label={searching ? `${item.name} · ${pathLabel}` : item.name} aria-description={description}
       className={searching ? "project-search-result" : undefined} style={{ paddingLeft: 6 + depth * 12 }}
       onClick={onSelect} onDoubleClick={onOpen} onKeyDown={event => {
         if (!searching && (event.key === "ArrowLeft" || event.key === "ArrowRight")
@@ -38,6 +40,7 @@ export function ProjectItemEntry({ row, expanded, selected, buttonRef, onSelect,
         <span className="project-item-name">{item.name}</span>
         {searching && <span className="project-item-path" title={pathLabel}>{pathLabel}</span>}
       </span>
+      {proxy && <span className="project-item-proxy" data-enabled={item.proxy?.enabled || undefined} title={proxy}>P</span>}
       {usage && <span className="project-item-usage" aria-label={usage}
         title="Direkte Ebenenverwendungen im gesamten Projekt; keine Prüfung von Expressions oder Sichtbarkeit.">{item.usageCount}×</span>}
       <i aria-hidden="true" style={{ background: layerLabelColor(item.label, item.type) }} />

@@ -1,0 +1,34 @@
+# Agenten-Evals
+
+Neunzehn feste Aufgaben für den Agenten (A4, A10, A12). Jede Datei in `tasks/` enthält:
+
+- `prompt`: die Bitte an den Agenten,
+- `setup`: Werkzeugaufrufe, die den Ausgangsstand herstellen,
+- `recording`: aufgezeichnete Modellantworten (Blöcke `text` und `tool_use`),
+- `checks`: Prüfungen des Projektstands. Ein Lesewerkzeug wird mit `input`
+  aufgerufen, `pointer` wählt einen Wert (JSON-Pointer), `equals` oder `length`
+  legt fest, was erwartet wird. Zahlen gelten bis 0,001 als gleich.
+
+Geprüft wird der Projektstand, nicht der Wortlaut der Antwort.
+
+## Lauf gegen Aufnahmen (CI)
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml --lib ai::evals -- --nocapture
+```
+
+Der Bericht nennt je Aufgabe „bestanden“ oder die Abweichung und die Zahl der
+fehlgeschlagenen Werkzeugaufrufe. In GitHub Actions steht er in der Zusammenfassung.
+
+## Lauf gegen ein echtes Modell (nur manuell)
+
+```sh
+L8_EVAL_PROFILE=anthropic L8_EVAL_MODEL=claude-sonnet-5-5 \
+  cargo test --manifest-path src-tauri/Cargo.toml --lib ai::evals::tests::live -- --ignored --nocapture
+```
+
+Profile: `anthropic`, `ollama`, `lmstudio`, `custom` (Schlüssel aus dem
+Schlüsselbund wie in der App). `L8_EVAL_TASK=<id>` beschränkt den Lauf auf eine
+Aufgabe. Bericht und Mitschnitte (`<id>.recording.json`) liegen danach im
+temporären Ordner `l8editor-agent-evals`; ein Mitschnitt kann als neue
+`recording` übernommen werden.

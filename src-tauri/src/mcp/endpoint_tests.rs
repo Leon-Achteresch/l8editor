@@ -1,0 +1,248 @@
+use super::*;
+use crate::agent_tools::Tier;
+use crate::mcp::audit::{AuditEntry, Outcome, audit_path};
+use crate::mcp::session::{DECLINED, READ_ONLY};
+use crate::mcp::test_ui::TestUi;
+use serde_json::json;
+use std::io::{BufRead, BufReader as StdReader, Write};
+use std::net::TcpStream as StdStream;
+
+const READ_WAIT: Duration = Duration::from_secs(20);
+
+struct Client {
+    reader: StdReader<StdStream>,
+    writer: StdStream,
+}
+
+impl Client {
+    fn connect(dir: &Path, token: &str) -> Client {
+        let file = config::read_endpoint(dir).expect("endpoint file");
+        let stream = StdStream::connect((Ipv4Addr::LOCALHOST, file.port)).unwrap();
+        stream.set_read_timeout(Some(READ_WAIT)).unwrap();
+        let mut client = Client { reader: StdReader::new(stream.try_clone().unwrap()), writer: stream };
+        client.send_line(token);
+        client
+    }
+
+    fn send_line(&mut self, line: &str) {
+        let _ = writeln!(self.writer, "{line}");
+    }
+
+    fn reply(&mut self) -> Option<Value> {
+        let mut line = String::new();
+        match self.reader.read_line(&mut line) {
+            Ok(0) | Err(_) => None,
+            Ok(_) => Some(serde_json::from_str(&line).unwrap()),
+        }
+    }
+
+    fn closed(&mut self) -> bool {
+        let mut line = String::new();
+        loop {
+            line.clear();
+            match self.reader.read_line(&mut line) {
+                Ok(0) => return true,
+                Ok(_) => continue,
+                Err(_) => return false,
+            }
+        }
+    }
+
+    fn request(&mut self, id: u64, method: &str, params: Value) -> Value {
+        self.send_line(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}).to_string());
+        self.reply().expect("reply")
+    }
+
+    fn call(&mut self, id: u64, name: &str, arguments: Value) -> Value {
+        self.request(id, "tools/call", json!({"name": name, "arguments": arguments}))["result"].clone()
+    }
+}
+
+fn token(dir: &Path) -> String {
+    config::read_endpoint(dir).unwrap().token
+}
+
+fn text(result: &Value) -> &str {
+    result["content"][0]["text"].as_str().unwrap_or_default()
+}
+
+fn audit(dir: &Path) -> Vec<AuditEntry> {
+    std::fs::read_to_string(audit_path(dir))
+        .unwrap_or_default()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+fn started(dir: &Path, ui: TestUi, mode: McpMode) -> Running {
+    start(dir, Engine::start().unwrap(), ui, mode).unwrap()
+}
+
+#[test]
+fn the_switch_is_off_after_installation() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = config::load_settings(dir.path());
+    assert!(!settings.enabled);
+    let endpoint = McpEndpoint::default();
+    endpoint.apply(dir.path(), &settings, &Engine::start().unwrap(), TestUi::default).unwrap();
+    assert!(config::read_endpoint(dir.path()).is_none());
+}
+
+#[test]
+fn switching_off_closes_the_endpoint_and_removes_its_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let endpoint = McpEndpoint::default();
+    let engine = Engine::start().unwrap();
+    let on = McpSettings { enabled: true, mode: McpMode::Edit };
+    endpoint.apply(dir.path(), &on, &engine, TestUi::default).unwrap();
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    assert!(client.request(1, "ping", json!({})).get("result").is_some());
+    let port = config::read_endpoint(dir.path()).unwrap().port;
+    endpoint.apply(dir.path(), &McpSettings { enabled: false, ..on }, &engine, TestUi::default).unwrap();
+    assert!(config::read_endpoint(dir.path()).is_none());
+    assert!(client.closed());
+    assert!(StdStream::connect((Ipv4Addr::LOCALHOST, port)).is_err());
+}
+
+#[test]
+fn each_start_writes_a_private_file_with_a_fresh_token() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = {
+        let _running = started(dir.path(), TestUi::default(), McpMode::Edit);
+        token(dir.path())
+    };
+    let running = started(dir.path(), TestUi::default(), McpMode::Edit);
+    let second = token(dir.path());
+    assert_eq!(second.len(), 64);
+    assert_ne!(first, second);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(config::endpoint_path(dir.path())).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    drop(running);
+}
+
+#[test]
+fn a_wrong_token_is_disconnected_without_an_answer() {
+    let dir = tempfile::tempdir().unwrap();
+    let _running = started(dir.path(), TestUi::default(), McpMode::Edit);
+    let mut client = Client::connect(dir.path(), "wrong");
+    client.send_line(&json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}).to_string());
+    assert!(client.reply().is_none());
+}
+
+#[test]
+fn the_right_token_serves_initialize_and_lists_only_app_tools() {
+    let dir = tempfile::tempdir().unwrap();
+    let _running = started(dir.path(), TestUi::default(), McpMode::Edit);
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let init = client.request(1, "initialize", json!({"protocolVersion": "2025-06-18"}));
+    assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
+    let tools = client.request(2, "tools/list", json!({}));
+    let names: Vec<&str> = tools["result"]["tools"].as_array().unwrap().iter().filter_map(|tool| tool["name"].as_str()).collect();
+    assert!(names.contains(&"get_project") && names.contains(&"command_run") && names.contains(&"save_project"));
+    assert!(!names.iter().any(|name| name.starts_with("ui_") || *name == "control"));
+}
+
+#[test]
+fn read_only_mode_lists_and_runs_only_reading_tools() {
+    let dir = tempfile::tempdir().unwrap();
+    let ui = TestUi::default();
+    let changes = ui.changes.clone();
+    let _running = started(dir.path(), ui, McpMode::Read);
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let tools = client.request(1, "tools/list", json!({}));
+    assert!(tools["result"]["tools"].as_array().unwrap().iter().all(|tool| tool["name"] != "command_run"));
+    let refused = client.call(2, "command_run", json!({"id": "comp.new", "params": {"width": 64, "height": 36}}));
+    assert_eq!(refused["isError"], true);
+    assert_eq!(text(&refused), READ_ONLY);
+    let read = client.call(3, "get_project", json!({}));
+    assert_eq!(read["isError"], false);
+    assert_eq!(changes.load(Ordering::Relaxed), 0);
+    let outcomes: Vec<Outcome> = audit(dir.path()).iter().map(|entry| entry.outcome).collect();
+    assert_eq!(outcomes, [Outcome::ReadOnly, Outcome::Ok]);
+}
+
+#[test]
+fn a_declined_confirmation_does_not_run_the_tool() {
+    let dir = tempfile::tempdir().unwrap();
+    let ui = TestUi::default();
+    let asked = ui.asked.clone();
+    let _running = started(dir.path(), ui, McpMode::Edit);
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let target = dir.path().join("saved.ecproj");
+    let result = client.call(1, "save_project", json!({"path": target.to_string_lossy()}));
+    assert_eq!(result["isError"], true);
+    assert_eq!(text(&result), DECLINED);
+    assert_eq!(asked.load(Ordering::Relaxed), 1);
+    assert!(!target.exists());
+    let entry = &audit(dir.path())[0];
+    assert_eq!((entry.tool.as_str(), entry.tier, entry.outcome), ("save_project", Some(Tier::Confirm), Outcome::Declined));
+}
+
+#[test]
+fn an_edit_runs_in_the_live_session_and_is_audited_without_content() {
+    let dir = tempfile::tempdir().unwrap();
+    let ui = TestUi::default();
+    let changes = ui.changes.clone();
+    let engine = Engine::start().unwrap();
+    let _running = start(dir.path(), engine.clone(), ui, McpMode::Edit).unwrap();
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let result = client.call(1, "command_run", json!({"id": "comp.new", "params": {"name": "SecretComp", "width": 64, "height": 36}}));
+    assert_eq!(result["isError"], false);
+    assert_eq!(changes.load(Ordering::Relaxed), 1);
+    assert!(engine.call("project.summary".into(), json!({})).unwrap().to_string().contains("SecretComp"));
+    let log = std::fs::read_to_string(audit_path(dir.path())).unwrap();
+    assert!(!log.contains("SecretComp"));
+    let entry = &audit(dir.path())[0];
+    assert_eq!((entry.tool.as_str(), entry.tier, entry.outcome), ("command_run", Some(Tier::Edit), Outcome::Ok));
+    assert!(entry.time > 0);
+}
+
+#[test]
+fn blocked_tools_are_refused_and_audited() {
+    let dir = tempfile::tempdir().unwrap();
+    let _running = started(dir.path(), TestUi::default(), McpMode::Edit);
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let result = client.call(1, "ui_click", json!({}));
+    assert_eq!(result["isError"], true);
+    assert_eq!(audit(dir.path())[0].outcome, Outcome::Unavailable);
+}
+
+#[test]
+fn switching_to_read_only_during_a_confirmation_refuses_the_approved_call() {
+    let dir = tempfile::tempdir().unwrap();
+    let ui = TestUi { approve: true, ..TestUi::default() };
+    let while_asking = ui.while_asking.clone();
+    let running = started(dir.path(), ui, McpMode::Edit);
+    while_asking.lock().unwrap().replace(running.read_only.clone());
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let target = dir.path().join("saved.ecproj");
+    let result = client.call(1, "save_project", json!({"path": target.to_string_lossy()}));
+    assert_eq!(text(&result), READ_ONLY);
+    assert!(!target.exists());
+    assert_eq!(audit(dir.path())[0].outcome, Outcome::ReadOnly);
+}
+
+#[test]
+fn without_pro_edits_are_refused_with_the_purchase_hint_and_reading_stays_free() {
+    let dir = tempfile::tempdir().unwrap();
+    let ui = TestUi { approve: true, locked: Some(crate::license::MCP_LOCKED), ..TestUi::default() };
+    let (asked, changes) = (ui.asked.clone(), ui.changes.clone());
+    let engine = Engine::start().unwrap();
+    let _running = start(dir.path(), engine.clone(), ui, McpMode::Edit).unwrap();
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let edit = client.call(1, "command_run", json!({"id": "comp.new", "params": {"name": "Gesperrt", "width": 64, "height": 36}}));
+    assert_eq!((edit["isError"].as_bool(), text(&edit)), (Some(true), crate::license::MCP_LOCKED));
+    assert!(text(&edit).contains("Einstellungen → Lizenz"));
+    let confirm = client.call(2, "save_project", json!({"path": dir.path().join("p.ecproj").to_string_lossy()}));
+    assert_eq!(text(&confirm), crate::license::MCP_LOCKED);
+    let read = client.call(3, "get_project", json!({}));
+    assert_eq!(read["isError"], false);
+    assert_eq!((asked.load(Ordering::Relaxed), changes.load(Ordering::Relaxed)), (0, 0));
+    assert!(!engine.call("project.summary".into(), json!({})).unwrap().to_string().contains("Gesperrt"));
+    let outcomes: Vec<Outcome> = audit(dir.path()).iter().map(|entry| entry.outcome).collect();
+    assert_eq!(outcomes, [Outcome::Locked, Outcome::Locked, Outcome::Ok]);
+}

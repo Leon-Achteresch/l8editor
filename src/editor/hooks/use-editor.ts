@@ -1,6 +1,9 @@
 import { errorMessage } from "@/lib/error-message";
 import { useLottieExportReport } from "../export/hooks/use-lottie-export-report";
+import { editorStage } from "@/lib/editor-stage";
+import { useEditorStageStore } from "@/stores/editor-stage-store";
 import { useEditorVisible } from "./use-editor-visible";
+import { useEngineChanged } from "./use-engine-changed";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
@@ -39,7 +42,7 @@ export function useEditor() {
   const commandsRevision = useRef<number | undefined>(undefined);
   const frameRevision = useRef<number | undefined>(undefined);
   const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; frameCurrent.current = false; }; }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; frameCurrent.current = false; useEditorStageStore.getState().setStage("empty"); }; }, []);
   const applyState = useCallback((state: EditorState, pixels?: EditorPixels) => {
     if (!state.commands && (state.commandsRevision === undefined || state.commandsRevision !== commandsRevision.current)) {
       throw new Error("Die Befehlsliste ist nicht synchron. Bitte erneut versuchen.");
@@ -53,6 +56,7 @@ export function useEditor() {
     const sourceChanged = (previous?.viewerPin?.comp ?? previous?.comp?.id) !== (next.viewerPin?.comp ?? next.comp?.id);
     if (sourceChanged && !state.raster?.reused) { setFrame(null); frameCurrent.current = false; frameRevision.current = undefined; }
     setSnapshot(next);
+    useEditorStageStore.getState().setStage(editorStage(next));
     currentSnapshot.current = next;
     if (state.commands) {
       const nextCommands = state.commands;
@@ -162,6 +166,13 @@ export function useEditor() {
     window.addEventListener(EDITOR_SAVED_STATE, refresh);
     return () => { window.removeEventListener(EDITOR_COMMAND_IDLE, wait); window.removeEventListener(EDITOR_SAVED_STATE, refresh); };
   }, [queue, connected]);
+  const reloadAfterTool = useCallback(() => {
+    frameCurrent.current = false;
+    setPreviewRevision((revision) => revision + 1);
+    void queue("project.summary");
+  }, [queue]);
+  const reportListenerFailure = useCallback((cause: unknown) => setError(errorMessage(cause, ENGINE_FAILURE)), []);
+  useEngineChanged(connected, reloadAfterTool, reportListenerFailure);
   useEffect(() => {
     if (!connected || !visible) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });

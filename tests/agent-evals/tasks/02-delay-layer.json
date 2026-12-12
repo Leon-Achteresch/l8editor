@@ -1,0 +1,98 @@
+{
+  "id": "delay-layer",
+  "prompt": "Lass Ebene 2 zwei Sekunden später starten.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.timing",
+          "params": {
+            "layers": [
+              "Hintergrund"
+            ],
+            "delta": 2
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ebene 2 „Hintergrund“ beginnt jetzt bei 2 s."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Hintergrund"
+      },
+      "pointer": "/start",
+      "equals": 2
+    },
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Hintergrund"
+      },
+      "pointer": "/in",
+      "equals": 2
+    },
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Titel"
+      },
+      "pointer": "/start",
+      "equals": 0
+    }
+  ]
+}

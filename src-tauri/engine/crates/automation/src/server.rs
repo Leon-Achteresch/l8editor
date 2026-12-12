@@ -288,7 +288,7 @@ pub(crate) fn is_modern(params: &Value) -> bool {
 /// fields are added for them. Sessions that negotiated an older revision through `initialize` keep
 /// the legacy shape. The tool and resource lists never change while the server runs (cacheable
 /// for ten minutes); reads follow the project, so they are never cached.
-pub(crate) fn modern_result_fields(method: &str, params: &Value, result: &mut Value) {
+pub fn modern_result_fields(method: &str, params: &Value, result: &mut Value) {
     let ttl_ms = match method {
         "tools/list" | "resources/list" | "resources/templates/list" | "prompts/list" => Some(600_000),
         "resources/read" => Some(0),

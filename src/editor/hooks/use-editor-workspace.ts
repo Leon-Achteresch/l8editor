@@ -25,6 +25,13 @@ import { useEditor } from "../hooks/use-editor";
 import type { ExpressionFilterTarget, ExpressionHit } from "../expression-search/types/expression-search";
 import { resolveExpressionFilter } from "../expression-search/lib/resolve-expression-filter";
 import { useEditorVisible } from "./use-editor-visible";
+import { isTimelineInterchangeCommand } from "../interchange/lib/timeline-interchange-commands";
+import { keyframeAssistMode } from "../keyframes/assist/lib/keyframe-assist";
+import type { KeyframeAssistState } from "../keyframes/assist/types/keyframe-assist";
+import { AUDIO_KEYFRAMES_COMMAND } from "../animation/audio/lib/audio-keyframes";
+import { isFrameExportCommand } from "../export/frame/lib/frame-export";
+import { useFrameExport } from "../export/frame/hooks/use-frame-export";
+import type { TimelineInterchangeState } from "../interchange/types/timeline-interchange";
 
 export function useEditorWorkspace() {
   const {
@@ -62,10 +69,16 @@ export function useEditorWorkspace() {
   useEffect(() => { if (!visible) stopHiddenPlayback(); }, [visible]);
   const scrubSession = useScrubPreview({ comp: pinnedAway ? null : snapshot?.comp ?? null, revision: previewRevision, execute });
   const scrub = pinnedAway ? undefined : scrubSession;
+  const exportFrame = useFrameExport({ comp: snapshot?.comp ?? null, time: snapshot?.project.time ?? 0, execute });
   const timelineBusy = engineBusy || playing;
   const busy = timelineBusy || Boolean(scrub?.active);
   const requestShortcut = (binding: ShortcutBinding) => {
     if (binding.command === "expr.search") { setExpressionSearchOpen(true); return; }
+    if (binding.command === "variants.queue") { setVariantsOpen(true); return; }
+    if (binding.command === AUDIO_KEYFRAMES_COMMAND) { openAudioKeys(); return; }
+    if (openKeyAssist(binding.command)) return;
+    if (isFrameExportCommand(binding.command)) { void exportFrame(); return; }
+    if (isTimelineInterchangeCommand(binding.command)) { openInterchange(binding.command); return; }
     if (activateTimelineTool(binding.command)) return;
     if (activateViewerShortcut(binding.command)) return;
     if (binding.command === "app.commandPalette")
@@ -101,6 +114,20 @@ export function useEditorWorkspace() {
   const openShortcuts = useCallback(() => setShortcutListOpen(true), []);
   const [exportOpen, setExportOpen] = useState(false);
   const openExport = useCallback(() => setExportOpen(true), []);
+  const [variantsOpen, setVariantsOpen] = useState(false);
+  const [interchange, setInterchange] = useState<TimelineInterchangeState>({ mode: "import", open: false, run: 0 });
+  const openInterchange = (command: string) => setInterchange((current) => ({ mode: command === "file.exportTimeline" ? "export" : "import", open: true, run: current.run + 1 }));
+  const [audioKeys, setAudioKeys] = useState({ open: false, run: 0 });
+  const openAudioKeys = () => setAudioKeys((current) => ({ open: true, run: current.run + 1 }));
+  const [keyAssist, setKeyAssist] = useState<KeyframeAssistState>({ mode: "smooth", open: false, run: 0 });
+  const openKeyAssist = (command: string) => {
+    const mode = keyframeAssistMode(command);
+    if (mode) setKeyAssist((current) => ({ mode, open: true, run: current.run + 1 }));
+    return mode !== null;
+  };
+  const setKeyAssistOpen = (open: boolean) => setKeyAssist((current) => ({ ...current, open }));
+  const setAudioKeysOpen = (open: boolean) => setAudioKeys((current) => ({ ...current, open }));
+  const setInterchangeOpen = (open: boolean) => setInterchange((current) => ({ ...current, open }));
   const selectedLayer = comp?.layers.find(
     (layer) => layer.id === snapshot?.project.selectedLayers[0],
   );
@@ -160,6 +187,23 @@ export function useEditorWorkspace() {
       }
       if (command.id === "renderQueue.add") {
         openExport();
+        return;
+      }
+      if (command.id === "variants.queue") {
+        setVariantsOpen(true);
+        return;
+      }
+      if (command.id === AUDIO_KEYFRAMES_COMMAND) {
+        openAudioKeys();
+        return;
+      }
+      if (openKeyAssist(command.id)) return;
+      if (isFrameExportCommand(command.id)) {
+        void exportFrame();
+        return;
+      }
+      if (isTimelineInterchangeCommand(command.id)) {
+        openInterchange(command.id);
         return;
       }
       if (command.id === "comp.new") {
@@ -223,6 +267,14 @@ export function useEditorWorkspace() {
     openExport,
     exportOpen,
     setExportOpen,
+    variantsOpen,
+    setVariantsOpen,
+    interchange,
+    setInterchangeOpen,
+    audioKeys,
+    setAudioKeysOpen,
+    keyAssist,
+    setKeyAssistOpen,
     selectedLayer,
     propertyContext,
     action,

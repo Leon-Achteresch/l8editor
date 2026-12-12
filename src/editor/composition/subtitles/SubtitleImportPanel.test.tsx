@@ -6,6 +6,7 @@ import fixture from "./test/srt-preview.json";
 import type { SubtitleImportProps } from "./types/subtitle-import";
 
 vi.mock("../../lib/engine", () => ({ engineCall: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn().mockResolvedValue([]) }));
 const base: SubtitleImportProps = { comp: { id: 1, name: "Intro", frameRate: 25, duration: 3 }, generation: 1, revision: 14, busy: false, execute: async () => true };
 const text = "1\n00:00:00,010 --> 00:00:01,010\nHallo 🌿\nZweite Zeile\n\n2\n00:00:01,040 --> 00:00:02,000\n$1.layer";
 beforeEach(() => { vi.mocked(engineCall).mockReset().mockResolvedValue(fixture); });

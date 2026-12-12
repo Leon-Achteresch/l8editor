@@ -1,3 +1,4 @@
 export interface AiChatKeyFormProps {
-  onSave: (key: string) => void;
+  error: string | null;
+  onSave: (key: string) => Promise<string | null>;
 }

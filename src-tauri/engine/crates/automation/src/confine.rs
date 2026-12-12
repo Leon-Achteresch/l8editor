@@ -108,6 +108,7 @@ const MIXED_WRITES: &[(&str, &[&str])] = &[("templates.create", &["projectPath",
 
 /// Commands that write files named by these parameters.
 const WRITES: &[(&str, &[&str])] = &[
+    ("audio.speechMix", &["path"]),
     ("camera.exportBlender", &["path"]),
     ("file.save", &["path"]),
     ("file.saveAs", &["path"]),
@@ -445,6 +446,10 @@ fn prefs_keys(params: &Value) -> Vec<&str> {
         keys.extend(m.keys().map(String::as_str));
     }
     keys
+}
+
+pub fn writes_files(id: &str) -> bool {
+    keys_of(WRITES, id).is_some() || keys_of(MIXED_WRITES, id).is_some() || IMPLICIT_WRITES.contains(&id)
 }
 
 fn keys_of(table: &[(&str, &'static [&'static str])], id: &str) -> Option<&'static [&'static str]> {

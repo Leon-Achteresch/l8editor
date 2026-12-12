@@ -1,0 +1,14 @@
+.mcp-path, .mcp-command { display:block; min-width:0; overflow:hidden; color:var(--l8-ink-3); font-family:var(--l8-font-mono); font-size:var(--l8-type-xs); text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; }
+.mcp-command { color:var(--l8-ink-2); }
+.mcp-client-control { display:flex; align-items:center; gap:12px; }
+.settings-feature-state[data-registered=false] { color:var(--l8-ink-faint); }
+.mcp-audit-list { display:flex; flex-direction:column; max-height:280px; margin:0; padding:0; overflow-y:auto; list-style:none; border:1px solid var(--l8-line); border-radius:var(--l8-radius-sm); }
+.mcp-audit-item { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; column-gap:12px; min-height:30px; padding:0 10px; font-size:var(--l8-type-xs); font-variant-numeric:tabular-nums; }
+.mcp-audit-item + .mcp-audit-item { border-top:1px solid var(--l8-line); }
+.mcp-audit-item > time { color:var(--l8-ink-3); }
+.mcp-audit-tool { overflow:hidden; color:var(--l8-ink); font-family:var(--l8-font-mono); text-overflow:ellipsis; white-space:nowrap; }
+.mcp-audit-tier { color:var(--l8-ink-3); }
+.mcp-audit-outcome { min-width:88px; color:var(--l8-ink-2); text-align:right; }
+.mcp-audit-outcome[data-outcome=ok] { color:var(--l8-success); }
+.mcp-audit-outcome[data-outcome=failed], .mcp-audit-outcome[data-outcome=declined] { color:var(--l8-danger); }
+.mcp-audit-outcome[data-outcome=read_only], .mcp-audit-outcome[data-outcome=unavailable] { color:var(--l8-warning); }

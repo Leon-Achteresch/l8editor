@@ -437,14 +437,19 @@ fn shot_frame(f: u32) -> Image {
 #[test]
 fn scene_edit_detection_finds_cuts() {
     let (mut s, cid, clip, _) = setup(80, 48, 1.0, shot_frame);
+    let undo_before = s.history.undo.len();
+    let detected = s.execute("layer.sceneEditDetection", json!({"mode": "detect", "wait": true})).unwrap();
+    assert_eq!(detected["cuts"], json!([0.4, 0.72]));
+    assert_eq!(s.history.undo.len(), undo_before);
+    assert!(s.project.comp(cid).unwrap().layer(clip).unwrap().markers.is_empty());
     // Markers.
-    let r = s.execute("layer.sceneEditDetection", json!({"mode": "markers", "wait": true})).unwrap();
+    let r = s.execute("layer.sceneEditDetection", json!({"mode": "markers", "cuts": detected["cuts"], "wait": true})).unwrap();
     assert_eq!(r["cuts"], json!([0.4, 0.72]));
     let l = s.project.comp(cid).unwrap().layer(clip).unwrap();
     assert_eq!(l.markers.iter().map(|m| m.time.seconds()).collect::<Vec<_>>(), vec![0.4, 0.72]);
     s.undo();
     // Split Layers.
-    let r = s.execute("layer.sceneEditDetection", json!({"mode": "split", "wait": true})).unwrap();
+    let r = s.execute("layer.sceneEditDetection", json!({"mode": "split", "cuts": detected["cuts"], "wait": true})).unwrap();
     let ids: Vec<u64> = r["layers"].as_array().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
     assert_eq!(ids.len(), 3);
     let comp = s.project.comp(cid).unwrap();
@@ -452,6 +457,20 @@ fn scene_edit_detection_finds_cuts() {
     assert_eq!(spans, vec![(0.0, 0.4), (0.4, 0.72), (0.72, 1.0)]);
     s.undo();
     assert_eq!(s.project.comp(cid).unwrap().layers.len(), 1);
+    s.execute("engine.batch", json!({
+        "label": "Szenen teilen", "atomic": true,
+        "steps": [
+            {"command": "layer.sceneEditDetection", "params": {"comp": cid.0, "layer": clip.0, "mode": "split", "cuts": [0.4, 0.72], "wait": true}},
+            {"command": "comp.setTimelineTracks", "params": {"comp": cid.0, "tracks": [{"id": "video-1", "name": "Video 1", "kind": "video", "layers": ["$1.layers.0", "$1.layers.1", "$1.layers.2"]}]}}
+        ]
+    })).unwrap();
+    let split_comp = s.project.comp(cid).unwrap();
+    assert_eq!(split_comp.layers.len(), 3);
+    assert_eq!(split_comp.timeline_tracks[0].layers.len(), 3);
+    assert_eq!(s.history.undo.last().unwrap().0, "Szenen teilen");
+    s.undo();
+    assert_eq!(s.project.comp(cid).unwrap().layers.len(), 1);
+    assert!(s.project.comp(cid).unwrap().timeline_tracks.is_empty());
     // Split and Precompose: three precomp layers, one undo step.
     let r = s.execute("layer.sceneEditDetection", json!({"mode": "splitPrecompose", "wait": true})).unwrap();
     let comp = s.project.comp(cid).unwrap();
@@ -462,6 +481,13 @@ fn scene_edit_detection_finds_cuts() {
     }
     assert_eq!(s.history.undo.last().unwrap().0, "Scene Edit Detection");
     s.undo();
+    assert_eq!(s.project.comp(cid).unwrap().layers.len(), 1);
+}
+
+#[test]
+fn scene_edit_detection_rejects_cuts_outside_the_layer() {
+    let (mut s, cid, _, _) = setup(80, 48, 1.0, shot_frame);
+    assert!(s.execute("layer.sceneEditDetection", json!({"mode": "split", "cuts": [-0.1], "wait": true})).is_err());
     assert_eq!(s.project.comp(cid).unwrap().layers.len(), 1);
 }
 
@@ -530,6 +556,24 @@ fn auto_trace_matches_shapes() {
     s.undo();
     let r = s.execute("layer.autoTrace", json!({"layer": clip.0, "channel": "luminance", "invert": true, "threshold": 50})).unwrap();
     assert!(r["masks"].as_u64().unwrap() >= 1);
+}
+
+#[test]
+fn auto_trace_previews_without_history_and_creates_an_editable_shape_layer() {
+    let (mut s, cid, clip, _) = setup(80, 60, 0.4, disc_frame);
+    let history = s.history.undo.len();
+    let preview = s.execute("layer.autoTrace", json!({"layer": clip.0, "channel": "luminance", "preview": true, "threshold": 50})).unwrap();
+    assert!(preview["count"].as_u64().unwrap() > 0);
+    assert!(!preview["paths"].as_array().unwrap().is_empty());
+    assert_eq!(s.history.undo.len(), history);
+
+    let result = s.execute("layer.autoTrace", json!({"layer": clip.0, "channel": "luminance", "output": "shape", "threshold": 50})).unwrap();
+    assert!(result["paths"].as_u64().unwrap() > 0);
+    let shape = LayerId(result["layer"].as_u64().unwrap());
+    let layer = s.project.comp(cid).unwrap().layer(shape).unwrap();
+    assert!(matches!(layer.source, LayerSource::Shape));
+    assert_eq!(s.history.undo.len(), history + 1);
+    assert!(layer.props.sub("contents").is_some_and(|contents| !contents.children.is_empty()));
 }
 
 // ---------------------------------------------------------------- Align Video to Data

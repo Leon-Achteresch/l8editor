@@ -10,21 +10,21 @@ bun run tauri dev  # Desktop-App mit Rust-Backend
 bun run dev        # Frontend im Browser, Port 1420
 ```
 
-Die Desktop-App benötigt die [Tauri-Systemvoraussetzungen](https://v2.tauri.app/start/prerequisites/), insbesondere Rust und die nativen Build-Werkzeuge. Der vorhandene `greet`-Befehl läuft nur in Tauri. Im Browser werden fehlende native Funktionen als verständlicher Fehler angezeigt.
+Die Desktop-App benötigt die [Tauri-Systemvoraussetzungen](https://v2.tauri.app/start/prerequisites/), insbesondere Rust und die nativen Build-Werkzeuge. Im Browser werden fehlende native Funktionen als verständlicher Fehler angezeigt.
 
 ## Eingerichtete Bibliotheken
 
 | Bibliothek | Einrichtung und Einstieg |
 | --- | --- |
 | [TanStack Router](https://tanstack.com/router/latest/docs/installation/with-vite) | Dateibasierte Routen in `src/routes/`, automatische Code-Aufteilung durch das Vite-Plugin, typisierte Navigation und Query-Client im Router-Kontext. Hash-History funktioniert auch mit Tauri-Protokollen und beim Neuladen ohne Server-Rewrites. |
-| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) | `src/lib/query-client.ts` erstellt einen gemeinsamen Client außerhalb des React-Renderzyklus. Standardwerte: 60 s Frische, 5 min Cache-Aufbewahrung, ein Query-Retry, kein Fokus-Refetch und keine Mutation-Retries. Die Begrüßung verwendet typisierte `queryOptions` mit normalisiertem Cache-Key. Lokale IPC-Abfragen laufen auch offline. |
-| [TanStack Pacer](https://tanstack.com/pacer/latest/docs/framework/react/quick-start) | Zentraler `PacerProvider` und gemeinsame Debounce-Optionen in `src/lib/pacer.ts` (300 ms). Das Formular validiert während der Eingabe verzögert und beim Absenden sofort. Ausstehende Validierungen werden beim Absenden und Unmount abgebrochen. |
+| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) | `src/lib/query-client.ts` erstellt einen gemeinsamen Client außerhalb des React-Renderzyklus. Standardwerte: 60 s Frische, 5 min Cache-Aufbewahrung, ein Query-Retry, kein Fokus-Refetch und keine Mutation-Retries. Lokale IPC-Abfragen laufen auch offline. |
+| [TanStack Pacer](https://tanstack.com/pacer/latest/docs/framework/react/quick-start) | Zentraler `PacerProvider` und gemeinsame Debounce-Optionen in `src/lib/pacer.ts` (300 ms). |
 | [TanStack Hotkeys](https://tanstack.com/hotkeys/latest/docs/framework/react/quick-start) | Zentraler `HotkeysProvider`, typisierte Shortcuts in `src/lib/hotkeys.ts`. `Mod+K` fokussiert das Namensfeld: Cmd auf macOS, Ctrl auf Windows/Linux. Die sichtbare Beschriftung verwendet dieselbe Definition. |
 | [Zustand](https://zustand.docs.pmnd.rs/reference/integrations/persisting-store-data) | `src/stores/ui-store.ts` hält die Theme-Präferenz (`system`, `light`, `dark`) mit gezielten Selektoren, versionierter Local-Storage-Persistenz und Redux-DevTools-Anbindung im Entwicklungsmodus. Nur Daten werden gespeichert; Zod prüft sie beim Wiederherstellen. |
-| [Zod](https://zod.dev/basics) | Validiert Formular-/IPC-Eingaben, native Antworten und gespeicherte Einstellungen. TypeScript-Typen werden aus den Schemas abgeleitet. Ungültige Namen lösen keinen nativen Aufruf aus. |
+| [Zod](https://zod.dev/basics) | Validiert Formular-/IPC-Eingaben, native Antworten und gespeicherte Einstellungen. TypeScript-Typen werden aus den Schemas abgeleitet. Läuft ohne JIT (`src/lib/zod-jitless.ts`), damit die CSP kein `eval` erlauben muss. |
 | [Motion](https://motion.dev/docs/react-lazy-motion) | Paket `motion`, React-API aus `motion/react`. `MotionConfig` berücksichtigt die Systemeinstellung für reduzierte Bewegung. `LazyMotion` lädt Animationsfunktionen separat; Komponenten verwenden `m` statt `motion`. |
 
-Die Provider liegen in `src/providers/app-providers.tsx`. `src/main.tsx` erstellt genau einen Query-Client und einen Router pro Fenster. `src/App.tsx` enthält das Layout, die persistente Theme-Auswahl und den Route-Outlet. Das bisherige Begrüßungsbeispiel liegt in `src/greeting/` und zeigt die Bibliotheken im Zusammenspiel.
+Die Provider liegen in `src/providers/app-providers.tsx`. `src/main.tsx` erstellt genau einen Query-Client und einen Router pro Fenster. `src/App.tsx` enthält das Layout, die persistente Theme-Auswahl und den Route-Outlet.
 
 ## Neue Funktionen ergänzen
 
@@ -67,3 +67,8 @@ Canva-Import mit eigener Canva-Integration: [Canva](docs/canva.md).
 
 [Apache License 2.0](LICENSE). Hinweise zu enthaltener Software: [NOTICE](NOTICE).
 Sicherheitslücken bitte wie in [SECURITY.md](SECURITY.md) beschrieben melden.
+
+## Markenhinweis
+
+Der Quellcode steht unter Apache-2.0. Name und Logos „l8editor“ sind Marken
+und offiziellen Builds vorbehalten. Details: [TRADEMARK.md](TRADEMARK.md).

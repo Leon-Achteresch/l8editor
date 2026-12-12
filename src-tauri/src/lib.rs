@@ -1,6 +1,12 @@
+pub mod agent_tools;
+mod ai;
 mod canva;
+mod confirm;
 mod desktop;
-mod l8engine;
+mod keychain;
+pub mod l8engine;
+pub mod license;
+mod mcp;
 mod preview;
 mod preview_activity;
 mod preview_batch;
@@ -10,15 +16,19 @@ mod preview_encoding;
 mod preview_pool;
 mod preview_reuse;
 mod preview_store;
+mod variants;
 mod viewer;
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    let first_arg = std::env::args_os().nth(1);
+    if first_arg.as_deref().is_some_and(|arg| arg == "--version") {
+        println!("l8editor {}", context.package_info().version);
+        return;
+    }
+    if first_arg.as_deref().is_some_and(|arg| arg == "--mcp") {
+        std::process::exit(mcp::relay::run(&mcp::config::config_dir(&context.config().identifier)));
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             desktop::show_main_window(app)
@@ -28,8 +38,15 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             use tauri::Manager;
+            app.manage(ai::requests::AiRequests::default());
             app.manage(canva::CanvaState::default());
+            app.manage(confirm::Confirmations::default());
+            app.manage(ai::answer_undo::AnswerSteps::default());
+            app.manage(ai::capability::ModelChecks::default());
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
+            app.manage(mcp::endpoint::McpEndpoint::default());
+            app.manage(license::Licenses::default());
+            mcp::endpoint::restore(app.handle());
             app.manage(preview::PreviewJobs::default());
             app.manage(preview_store::PreviewStores::default());
             if app.config().plugins.0.contains_key("updater") {
@@ -41,7 +58,24 @@ pub fn run() {
         })
         .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
-            greet,
+            ai::agent::ai_agent,
+            ai::answer_undo::ai_undo_answer,
+            ai::chat::ai_chat,
+            confirm::ai_confirm,
+            ai::chat::ai_models,
+            ai::capability::ai_model_tools,
+            ai::requests::ai_cancel,
+            ai::profiles::ai_profiles,
+            ai::profiles::ai_custom_endpoint_set,
+            ai::profiles::ai_custom_endpoint_delete,
+            ai::transcribe::ai_transcribe,
+            license::commands::license_status,
+            license::commands::license_activate,
+            license::commands::license_import,
+            license::commands::license_open_purchase,
+            ai::keys::ai_key_status,
+            ai::keys::ai_key_set,
+            ai::keys::ai_key_delete,
             canva::export::canva_save_export,
             canva::canva_status,
             canva::canva_open_portal,
@@ -52,20 +86,32 @@ pub fn run() {
             canva::canva_request,
             desktop::open_issue_draft,
             l8engine::l8engine_call,
+            variants::variants_queue,
             l8engine::l8engine_cancel_tracking,
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,
             l8engine::l8engine_live_preview,
+            mcp::endpoint::mcp_settings,
+            mcp::endpoint::mcp_set_settings,
+            mcp::endpoint::mcp_audit,
+            mcp::endpoint::mcp_clear_audit,
+            mcp::clients::mcp_clients,
+            mcp::clients::mcp_register_client,
+            mcp::clients::mcp_server_command,
             preview::l8engine_preview,
             preview::l8engine_preview_cancel,
             preview_store::l8engine_preview_read_block,
             preview_store::l8engine_preview_release,
             desktop::desktop_info
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             preview_store::cleanup_on_exit(app, &event);
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                app.state::<mcp::endpoint::McpEndpoint>().stop();
+            }
             if let tauri::RunEvent::ExitRequested {
                 api, code: None, ..
             } = event

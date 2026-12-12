@@ -35,6 +35,14 @@ it("selects, extends and toggles the original layer stack selection", () => {
   expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [] });
 });
 
+it("offers scene detection only for one selected video source", () => {
+  const footage = { ...comp.layers[0], id: 12, name: "Video", type: "Footage" };
+  const { rerender } = setup({ comp: { ...comp, layers: [footage] }, selectedLayers: [12] });
+  expect(screen.getByRole("button", { name: "Szenen erkennen" })).toBeTruthy();
+  rerender(<QueryClientProvider client={new QueryClient()}><LayerTimeline {...{ comp: { ...comp, layers: [{ ...footage, audioOnly: true }] }, time: 1, selectedLayers: [12], propertyTree: tree, busy: false, execute: vi.fn() }} /></QueryClientProvider>);
+  expect(screen.queryByRole("button", { name: "Szenen erkennen" })).toBeNull();
+});
+
 it("extends a filtered range from the original anchor without selecting hidden rows", () => {
   const { execute } = setup({ selectedLayers: [9], comp: { ...comp, layers: [
     { ...comp.layers[0], name: "Titel oben" }, comp.layers[1], { ...comp.layers[2], name: "Titel unten" },

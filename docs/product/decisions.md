@@ -1,0 +1,276 @@
+# Entscheidungslog
+
+Neue Einträge unten anhängen, bestehende nicht umschreiben. Eine Entscheidung
+wird durch einen neuen Eintrag ersetzt, der die alte Nummer nennt.
+Umsetzung und Pakete: [roadmap.md](roadmap.md).
+
+Format: Datum · Entscheidung · Grund · Verworfen. Einträge aus Workstream A tragen die
+Kennung `DAnn`, damit parallel arbeitende Streams keine Nummer doppelt vergeben.
+
+## Geschäftsmodell und Go-live
+
+**D01 · 2026-12-11 · Verkauft wird „l8editor Pro" als einmalige Lizenz für die offiziellen Builds.**
+Grund: Passt zu Apache-2.0, braucht kein Konto und nimmt bestehenden Nutzern nichts weg.
+Verworfen: Bezahlte Downloads der signierten Builds; die Updates laufen offen über GitHub Releases und wären nicht zu schützen.
+
+**D02 · 2026-12-11 · Der gesamte Code bleibt Apache-2.0 in diesem Repository; ein Eigenbau ohne Lizenzschlüssel hat alle Funktionen.**
+Grund: Ein geschlossenes Pro-Modul würde zwei Codebasen und Misstrauen erzeugen; bezahlt wird für fertige Builds, Updates und Support.
+Verworfen: Open Core mit geschlossenem Zusatzmodul.
+
+**D03 · 2026-12-11 · Pro schaltet „KI & Automatisierung" frei: In-App-Agent, schreibender MCP-Zugriff, Stapelausgabe. Bearbeitung, Export und lesender MCP-Zugriff bleiben frei.**
+Grund: Der Kaufgrund ist gesparte Zeit; ein beschränkter Export würde die freie Version entwerten und Erstnutzer vertreiben.
+Verworfen: Exportgrenzen oder Wasserzeichen in der freien Version.
+
+**D04 · 2026-12-11 · Lizenz ist ein Ed25519-signiertes JSON, einmal online ausgestellt, danach offline geprüft; gültig für alle Builds bis `updatesUntil`.**
+Grund: Funktioniert ohne Netz und ohne eigenes Backend mit Zustand; ältere Builds bleiben dauerhaft nutzbar.
+Verworfen: Online-Prüfung bei jedem Start; Abo.
+
+**D05 · 2026-12-11 · Lizenzausstellung über eine zustandslose Funktion der Website, der Zahlungsanbieter bleibt austauschbar.**
+Grund: Die App kennt nur das eigene signierte Format; ein Anbieterwechsel ändert keinen App-Code.
+Verworfen: Lizenz-API des Anbieters direkt aus der App.
+
+**D06 · 2026-12-11 · Vorschlag Zahlungsanbieter: Polar als Merchant of Record; Preis 49 € zum Start, 12 Monate Updates, 14 Tage Testphase. Entscheidung liegt beim Nutzer.**
+Grund: Ein Merchant of Record übernimmt die EU-Umsatzsteuer; ein Einmalpreis passt zu einem Werkzeug ohne laufende Serverkosten.
+Verworfen: Stripe direkt; die Umsatzsteuer je Land läge dann beim Nutzer.
+
+**D07 · 2026-12-11 · Signatur über die vorhandene Apple Developer ID aus l8db; Windows-Authenticode wird im Workflow vorbereitet und greift, sobald Secrets gesetzt sind.**
+Grund: Keine neuen Kosten für macOS; unsignierte Windows-Installer mit SmartScreen-Warnung sind für ein Kaufprodukt nicht tragbar.
+Verworfen: Go-live mit unsignierten Windows-Builds.
+
+**D08 · 2026-12-11 · Der bestehende Release-Ablauf bleibt; kein release-please.**
+Grund: Versionsvergabe, Signaturprüfung und Freigabe sind in `desktop-release.yml` bereits abgenommen; ein Umbau bringt vor dem Verkauf nur Risiko.
+Verworfen: Übernahme von `release-please-config.json` aus OpenExecutive.
+
+**D09 · 2026-12-11 · Name und Logo „l8editor" sind offiziellen Builds vorbehalten (`TRADEMARK.md`).**
+Grund: Apache-2.0 gibt keine Markenrechte; so bleibt ein umbenannter Fork erlaubt, ein gleichnamiger Nachbau nicht.
+Verworfen: Kein Markenhinweis.
+
+## KI und MCP
+
+**D10 · 2026-12-11 · Agentenschleife und alle Anbieteraufrufe laufen in Rust; der WebView erhält nie einen Schlüssel.**
+Grund: Schlüssel im LocalStorage sind für jedes Skript im WebView lesbar, und die CSP kann danach geschlossen werden.
+Verworfen: Schleife im Frontend mit Schlüssel aus dem Schlüsselbund.
+
+**D11 · 2026-12-11 · API-Schlüssel und Lizenz liegen im OS-Schlüsselbund über das vorhandene `keyring`-Crate; der bisherige LocalStorage-Schlüssel wird einmal migriert und gelöscht.**
+Grund: Abhängigkeit und Muster sind mit `canva/store.rs` schon im Projekt.
+Verworfen: Verschlüsselte Datei im App-Ordner; `tauri-plugin-stronghold`.
+
+**D12 · 2026-12-11 · Zwei Anbieteradapter: Anthropic Messages API und OpenAI-kompatibles `/chat/completions` für Ollama, LM Studio und eigene Endpunkte.**
+Grund: Deckt Cloud und lokal mit zwei Protokollen ab; weitere Anbieter sind über den kompatiblen Endpunkt erreichbar.
+Verworfen: Eigener Adapter je Anbieter.
+
+**D13 · 2026-12-11 · Agent und MCP nutzen denselben Weg: `tools::run` im Engine-Thread der Tauri-App, gegen die laufende Sitzung.**
+Grund: Eine Stelle für Freigabestufen, Confinement und Lizenzschranke; Änderungen erscheinen sofort im Editor und im Undo-Verlauf.
+Verworfen: Zweite headless-Sitzung neben dem Editor; sie würde auf derselben Projektdatei konkurrieren.
+
+**D14 · 2026-12-11 · MCP-Clients verbinden sich über stdio mit `l8editor --mcp`; dieselbe Binärdatei leitet an einen Loopback-Endpunkt der laufenden App weiter.**
+Grund: stdio funktioniert in Claude Desktop, Claude Code und Cursor ohne Zusatzwerkzeug, und es muss keine zweite Binärdatei signiert und ausgeliefert werden.
+Verworfen: Streamable HTTP auf localhost; braucht einen HTTP-Server mit Origin-Prüfung und ist in Claude Desktop lokal nicht direkt eintragbar.
+
+**D15 · 2026-12-11 · Der Loopback-Endpunkt ist standardmäßig aus, nutzt einen Zufallsport und ein 256-Bit-Token aus einer nur für den Nutzer lesbaren Datei; das Token wechselt bei jedem Einschalten.**
+Grund: Andere lokale Prozesse und Webseiten dürfen den Editor nicht steuern können.
+Verworfen: Der Steuerkanal der egui-App (`--control`); er hat keine Authentifizierung.
+
+**D16 · 2026-12-11 · Drei Werkzeugstufen: `read` frei, `edit` rücknehmbar ohne Rückfrage, `confirm` mit Dialog in der App. `control`, `script_ui` und `ui_*` sind gesperrt.**
+Grund: Eine Rückfrage bei jeder Änderung macht den Agenten unbrauchbar; nicht rücknehmbare Aktionen (Sitzung ersetzen, Dateien schreiben, Skripte) brauchen eine Zustimmung.
+Verworfen: Bestätigung für jeden Aufruf; gar keine Bestätigung.
+
+**D17 · 2026-12-11 · Confinement ist in der App immer aktiv: Lesen im Projekt- und Medienordner, Schreiben im Projekt- und Exportordner.**
+Grund: Ein Modell darf über Befehlsparameter keine beliebigen Dateien lesen oder überschreiben.
+Verworfen: Confinement als abschaltbare Option.
+
+**D18 · 2026-12-11 · Es bleibt bei einem Chat-Panel; der Issue-Entwurf wird ein Werkzeug des Agenten.**
+Grund: `AGENTS.md` verlangt jede Funktion genau einmal in der Oberfläche.
+Verworfen: Zweites Panel für den Agenten neben dem Issue-Chat.
+
+**D19 · 2026-12-11 · Agentenqualität wird mit festen Aufgaben am Projektstand gemessen, in CI gegen aufgezeichnete Antworten.**
+Grund: Prüfungen am Wortlaut sind instabil, und Läufe gegen echte Modelle kosten Geld.
+Verworfen: Evals gegen echte Modelle in CI.
+
+**DA01 · 2026-12-11 · Das Confinement gilt nur für den einzelnen Werkzeugaufruf; die Wurzeln werden bei jedem Aufruf aus der Sitzung abgeleitet: Lesen im Projektordner und in den Ordnern importierter Medien, Schreiben im Projektordner und in der Voreinstellung „Standard-Ausgabeordner".**
+Grund: Der Editor selbst bleibt unbeschränkt, und die Wurzeln folgen dem gerade offenen Projekt ohne eigenen Zustand. Ein ungespeichertes Projekt darf nichts schreiben.
+Verworfen: `Backend::confine` für die ganze Sitzung; es würde auch die Importe und Medien des Nutzers einschränken.
+
+**DA02 · 2026-12-11 · Zur Stufe `confirm` gehören neben `open_project`, `save_project`, `run_script`, `file.*` und `renderQueue.render` alle Befehle, die laut Confinement Dateien schreiben oder Skripte ausführen, sowie `render_frame` mit `path`; Befehle in `engine.batch` werden mitgeprüft.**
+Grund: „Schreibt Dateien" soll vollständig erfasst sein, nicht nur über Namenspräfixe.
+Verworfen: Nur die Liste aus der Roadmap.
+
+**DA03 · 2026-12-11 · A2 bringt einen schlanken Rust-Aufruf der Anthropic Messages API (`ai_anthropic_message`) mit; A3 baut ihn zur Anbieterschicht aus.**
+Grund: Ohne ihn wäre der Issue-Chat zwischen A2 und A3 ohne Schlüssel und damit kaputt; der WebView sieht den Schlüssel schon ab A2 nicht mehr.
+Verworfen: Einen Lese-Befehl für den Schlüssel bis A3 behalten; A2 und A3 in einem PR.
+
+**DA04 · 2026-12-11 · Schlüssel liegen im Dienst `com.leon.l8editor.ai`, ein Konto je Anbieter aus einer festen Liste (zunächst `anthropic`; A3 ergänzt `custom`); lokale Profile brauchen keinen. Schlüssel haben 12–512 druckbare ASCII-Zeichen, laufende Anfragen sind über `ai_cancel` abbrechbar.**
+Grund: Eine feste Liste verhindert beliebige Einträge aus dem WebView; die Mindestlänge verhindert, dass die angezeigten letzten vier Zeichen den ganzen Schlüssel verraten.
+Verworfen: Ein Konto pro Profil-ID.
+
+**DA05 · 2026-12-11 · Das interne Nachrichtenformat ist das Blockformat der Anthropic Messages API (`text`, `tool_use`, `tool_result`); der OpenAI-kompatible Adapter übersetzt. Ein eigener Endpunkt wird mit Adresse und optionalem Schlüssel als ein Eintrag im Schlüsselbund gespeichert.**
+Grund: Der Issue-Chat und A4 sprechen schon dieses Format; weil Adresse und Schlüssel nur zusammen geändert werden, kann der WebView einen gespeicherten Schlüssel nicht an eine andere Adresse umleiten.
+Verworfen: Eigenes neutrales Format; Adresse des eigenen Endpunkts als Parameter jedes Aufrufs.
+
+**DA06 · 2026-12-11 · Alle Änderungen einer Agenten-Antwort werden zu einem Undo-Schritt „AI Agent" gefaltet, auch bei Abbruch; eine Antwort endet bei Text, bei `draft_issue` oder nach 24 Modellaufrufen. Werkzeugaufrufe, die das Modell danach noch verlangt, kommen als `pendingResults` an das Frontend, das sie der nächsten Nutzernachricht voranstellt.**
+Grund: Wie `engine.batch` bleibt der Verlauf lesbar und ein Klick nimmt die ganze Antwort zurück; die Anthropic- und OpenAI-Formate verlangen, dass jeder Werkzeugaufruf in der nächsten Nachricht beantwortet wird. Änderungen, die der Nutzer während einer laufenden Antwort selbst macht, landen im selben Schritt.
+Verworfen: Ein Undo-Schritt je Werkzeugaufruf; Fortsetzen der Schleife nach einem Entwurf ohne Nutzerantwort.
+
+**DA07 · 2026-12-11 · Rückfragen der Stufe `confirm` laufen über ein gemeinsames Register (`src-tauri/src/confirm.rs`, Ereignis `ai:confirm`, Antwort `ai_confirm`), das A6 mitbenutzt; ohne Antwort nach 60 s gilt die Rückfrage als abgelehnt. Bis A5 lehnt das Frontend jede Rückfrage sofort ab.**
+Grund: Agent und MCP-Endpunkt brauchen denselben Dialog; eine sofortige Ablehnung ist sicherer als Werkzeuge ohne Bestätigung.
+Verworfen: Getrennte Register für Agent und MCP.
+
+**DA08 · 2026-12-11 · „Rückgängig" je Antwort (`ai_undo_answer`) nimmt eine Antwort nur zurück, solange ihr Undo-Schritt oben auf dem Verlaufsstapel liegt; sonst meldet die App, dass danach weitere Änderungen folgten. Die Profilwahl sitzt in der Kopfleiste des KI-Chats; lokale Profile nehmen das erste Modell, das der Server meldet. Der eigene Endpunkt erscheint erst, wenn er eingerichtet ist.**
+Grund: Ein Undo unter späteren Änderungen würde fremde Schritte mitnehmen; die Wahl gehört dorthin, wo sie wirkt, und braucht keine eigene Einstellungsseite.
+Verworfen: Wiederherstellen eines alten Projektstands über spätere Änderungen hinweg; Profilwahl unter Einstellungen.
+
+**DA09 · 2026-12-11 · Der Engine-Thread besitzt einen `McpServer`; über den Endpunkt laufen `initialize`, `tools/list` und Ressourcen durch `McpServer::handle`, `tools/call` dagegen durch Stufe, Rückfrage und `run_confined` wie im Agenten. Die Endpunktdatei heißt `mcp-endpoint.json` (`port`, `token`), Einstellungen stehen in `mcp.json` (`enabled`, `mode`), beides im Konfigurationsordner der App-Kennung (Release und Development getrennt). Eingeschaltet gilt der Modus „Bearbeiten"; ein Moduswechsel gilt sofort für Aufrufe, ohne neues Token, und wird nach einer Rückfrage erneut geprüft. Eine MCP-Rückfrage holt das Hauptfenster nach vorn und nennt im Dialog den MCP-Client als Herkunft; eine abgelaufene Rückfrage meldet die App beim Bestätigen.**
+Grund: Ein Werkzeugpfad für Agent und MCP hält Stufen und Confinement gleich; der Stdio-Zugang aus A7 findet die Datei ohne Tauri. Unter Windows schützt der Benutzerordner `%APPDATA%` die Dateien bereits auf den aktuellen Nutzer.
+Verworfen: Ein eigenes MCP-Protokoll neben `McpServer`; neues Token bei jedem Moduswechsel; „Nur lesen" als Voreinstellung.
+
+**DA10 · 2026-12-11 · `l8editor --mcp` leitet Zeilen ohne Tokio und ohne Fenster an den Endpunkt aus A6 weiter; den Konfigurationsordner bestimmt die App-Kennung aus dem einmal erzeugten Tauri-Kontext. Ohne Endpunktdatei, bei abgelehnter Verbindung oder wenn die App die Verbindung schließt, bekommt jede offene und jede weitere Anfrage den MCP-Fehler −32002 „l8editor MCP ist deaktiviert. In l8editor unter Einstellungen aktivieren."; der Zugang bleibt bis zum Ende von stdin offen.**
+Grund: Clients sehen sofort einen verständlichen Fehler statt hängender Anfragen; Release und Development finden jeweils ihren eigenen Endpunkt.
+Verworfen: Automatischer Neuaufbau der Verbindung nach dem Einschalten; Starten der App aus dem Zugang heraus.
+
+**DA11 · 2026-12-11 · Der Ein-Klick-Eintrag schreibt in Claude Desktop, Claude Code (`~/.claude.json`) und Cursor nur den Schlüssel `mcpServers.l8editor` (`command` = App-Binärdatei, unter Linux die AppImage-Datei, `args` = `["--mcp"]`). Die Datei wird mit Reihenfolge der Schlüssel gelesen und geschrieben (`serde_json` mit `preserve_order`), vorher als `.l8editor.bak` gesichert, atomar ersetzt, mit unveränderten Dateirechten und über Symlinks hinweg; ändert ein Client die Datei währenddessen, wird neu gelesen statt überschrieben. Läuft die App aus einem temporären macOS-Ordner (App Translocation), wird nichts eingetragen. Ist die Datei kein gültiges JSON-Objekt oder `mcpServers` kein Objekt, bricht der Eintrag mit Fehler ab und ändert nichts. Das Protokoll zeigt die letzten 200 Aufrufe aus höchstens den letzten 256 KiB der Datei und lädt alle vier Sekunden nach.**
+Grund: Fremde Einträge und Einstellungen der Clients bleiben Byte für Byte erhalten; ein Fehler im Client-Format darf nie Nutzerdaten überschreiben.
+Verworfen: `claude mcp add` aufrufen (setzt installierte CLI voraus, deckt Claude Desktop und Cursor nicht ab); weitere Clients wie in l8db (nicht in A8 gefordert).
+
+**DA12 · 2026-12-11 · Agenten-Evals sind JSON-Dateien je Aufgabe (`setup`, `recording`, `checks` mit JSON-Pointer und `equals`/`length`) und laufen als Rust-Test durch dieselbe Schleife `run_turn` und dieselben `EngineTools` wie die App, gegen eine frische Engine je Aufgabe. Rückfragen der Stufe `confirm` werden abgelehnt. Ein Test stellt sicher, dass jede Aufgabe ohne Änderung durch den Agenten scheitert. CI führt nur die Aufnahmen aus (eigener Job auf Ubuntu); der Lauf gegen echte Modelle ist ein ignorierter Test mit `L8_EVAL_PROFILE`/`L8_EVAL_MODEL`, der Mitschnitte als neue Aufnahmen schreibt.**
+Grund: Geprüft wird der Projektstand statt des Wortlauts; Aufnahmen machen CI ohne Netz und ohne Kosten reproduzierbar. Werte, die die Lesewerkzeuge nicht liefern (z. B. Farbe einer Farbfläche), werden nicht geprüft.
+Verworfen: Bewertung durch ein zweites Modell; Evals im Frontend mit gemockter Engine.
+
+**DA13 · 2026-12-11 · Die Modellwahl sitzt neben der Profilwahl in der Kopfleiste des KI-Chats und wird je Profil gespeichert; „Eigener Endpunkt" steht immer in der Profilwahl und wird im Chat-Panel an der Stelle des Schlüsselformulars eingerichtet. Das ersetzt aus DA08 „lokale Profile nehmen das erste Modell" und „erscheint erst, wenn er eingerichtet ist".**
+Grund: Schlüssel und Profil werden schon im Chat-Panel eingerichtet; jede Funktion bleibt genau einmal in der Oberfläche.
+Verworfen: Eigene Seite Einstellungen → KI; sie würde Profil und Schlüssel doppelt anbieten.
+
+**DA14 · 2026-12-11 · `tool_result` trägt ein optionales PNG; nur der Anthropic-Adapter übermittelt es, der OpenAI-kompatible Adapter sendet die Bildinfo als Text. Je Anfrage gehen höchstens zwei Bilder mit längster Seite 768 an das Modell.**
+Grund: Lokale Modelle ohne Bildeingabe brechen bei Bildteilen mit einem Fehler ab, und die Fähigkeit ist über `/models` nicht zuverlässig abfragbar; die Grenze hält Kosten und Kontext klein.
+Verworfen: `image_url` für alle Profile; Schalter „Bilder senden" je Profil.
+
+**DA15 · 2026-12-11 · Der Agent bekommt Auswahl, aktive Komposition und Zeitmarke bei jedem Modellaufruf als Abschnitt im Systemprompt, gelesen über `get_state` im Engine-Thread; `get_state` wird kein Werkzeug des Modells.**
+Grund: „Diese Ebene" funktioniert ohne zusätzlichen Werkzeugschritt, und der Stand ist auch nach eigenen Änderungen aktuell.
+Verworfen: `get_state` als Werkzeug im Satz; Kontext aus dem Frontend mitschicken.
+
+**DA16 · 2026-12-11 · Die CSP erlaubt für `connect-src` nur `ipc:` und `http://ipc.localhost`; der Update-Endpunkt fehlt, Stile dürfen inline sein, Skripte nicht. Zod läuft ohne JIT.**
+Grund: Der Updater prüft in Rust, die WebView ruft den Endpunkt nie auf. Windows und Linux sprechen IPC über `http://ipc.localhost`. Motion, Radix und `chart.tsx` setzen Inline-Stile; Tauri ergänzt in `style-src` keine Nonces (`dangerousDisableAssetCspModification`), sonst würde `'unsafe-inline'` ignoriert. Zods Probe mit `Function("")` löst sonst einen CSP-Verstoß aus. Canva-Exporte lädt Rust (`canva_save_export`, nur `https://*.canva.com`); `img-src` erlaubt `https://*.canva.com` für die Vorschaubilder im Canva-Browser.
+Verworfen: Update-Endpunkt oder Canva-Hosts in `connect-src`; Nonces für Stile.
+
+**DA17 · 2026-12-12 · Die Binärdatei meldet ihre Version mit `--version`; der Smoke-Test der Erstabnahme prüft `--version` und `--mcp` und läuft in beiden Desktop-Workflows.**
+Grund: Ohne laufende App antwortet `--mcp` nur mit −32002, und `serverInfo` nennt die Engine-Version, nicht die App-Version. `--version` endet wie `--mcp` vor dem Start von Tauri und funktioniert damit ohne Oberfläche auf jeder Plattform. Unter Windows ruft `test-windows-installer.ps1` das Skript gegen die installierte `.exe` auf; das prüft `--mcp` mit umgeleitetem stdio ohne Konsole (offen aus A7). Der Development-Workflow führt es ebenfalls aus, damit Fehler vor dem ersten Release auffallen.
+Verworfen: Version im Fehler −32002 mitsenden; Version aus `Info.plist` bzw. den Dateieigenschaften der `.exe` lesen.
+
+**DA18 · 2026-12-12 · Die Kopfleiste des KI-Chats zeigt Anbieter- und Modellwahl statt des Titels „KI-Chat“; der Titel bleibt für Screenreader.**
+Grund: Bei 375 px Panelbreite passen Titel, zwei Auswahlfelder und drei Icon-Buttons nicht in eine Zeile, und der Titel wiederholt den Schalter der Hauptleiste. Lange Modellnamen werden gekürzt, die Liste zeigt sie vollständig.
+Verworfen: zweite Kopfzeile für die Modellwahl; Modellwahl im Eingabefeld.
+
+## Features aus Open Source
+
+**D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**
+Grund: GPL-Code würde die Apache-2.0-Lizenz des Repositories brechen; Remotions Lizenz ist nicht frei.
+Verworfen: Einbinden von GPL-Bibliotheken als getrennter Prozess.
+
+**D21 · 2026-12-11 · Zuerst Abläufe für Funktionen bauen, die die Engine schon hat: Szenenerkennung, Vektorisieren, Stabilisieren, Schnittlisten-Austausch.**
+Grund: Kleine PRs mit sichtbarem Nutzen; die Rechenkerne sind vorhanden und getestet.
+Verworfen: Mit neuen Rechenkernen beginnen.
+
+**D22 · 2026-12-11 · Untertitel aus Sprache laufen über die Anbieterschicht (`/audio/transcriptions`), nicht über eine eingebettete Whisper-Bibliothek.**
+Grund: Keine neue native C++-Abhängigkeit und kein Modell-Download im Installer; lokale Server bleiben möglich.
+Verworfen: whisper.cpp direkt in die App binden.
+
+**D23 · 2026-12-11 · Lautheitsmessung wird aus ITU-R BS.1770 selbst umgesetzt.**
+Grund: Der Engine-Workspace hält Codecs und Signalverarbeitung als eigenen Code ohne `unsafe`.
+Verworfen: Fremde Bibliothek einbinden.
+
+**D24 · 2026-12-11 · Nicht übernommen: OpenFX-Host, Knoteneditor, Stock-Medien-Suche, Multicam.**
+Grund: OpenFX braucht `unsafe`-FFI, der Knoteneditor ein zweites Bedienmodell; die anderen beiden liegen außerhalb des Motion-Design-Fokus.
+Verworfen: Aufnahme in Workstream C.
+
+**D25 · 2026-12-11 · Die ruhende Feature-Recherche (`.feature-research/2026-11-14/`, `docs/feature-decisions.md`) bleibt abgeschlossen; nur F03 wird als C6 wieder aufgenommen.**
+Grund: Datengetriebene Varianten sind der stärkste Kaufgrund neben dem Agenten und passen zu Pro.
+Verworfen: Die zurückgestellten N-Ideen pauschal freigeben.
+
+**D26 · 2026-12-11 · C1 ergänzt `layer.sceneEditDetection` um eine reine `detect`-Vorschau und vorgegebene `cuts` zum Anwenden.**
+Grund: Die vorhandene Analyse wendet ihre Ergebnisse sofort an; ohne diese kleine Ergänzung sind Vorschau und folgenloser Abbruch nicht möglich. Das Anwenden bleibt im bestehenden Engine-Befehl und kann beim Teilen mit der Spurzuordnung in einem Undo-Schritt gebündelt werden.
+Verworfen: Änderungen anwenden und beim Abbruch rückgängig machen; Schnittzeiten im Editor mit mehreren Einzelbefehlen nachbauen.
+
+## Tages-Reviews
+
+**D27 · 2026-12-11 · Workstream B ist der Engpass bis Go-live; Stream A übernimmt nach A10 die Pakete B1 und B10 und stellt A11–A14 dahinter. In Stream B rückt B3 direkt hinter B8.**
+Grund: Sechs von neun Gates hängen an B, dort ist erst B2 gemergt; die Gates aus A sind im Code erfüllt. B1 und die offenen Prüfungen aus A7 liegen im Code von Stream A.
+Verworfen: A11–A14 zuerst fertigstellen; sie sind kein Gate.
+
+**D28 · 2026-12-11 · C6 (Varianten aus CSV) folgt direkt auf C3; die Erstabnahme bekommt ein eigenes Paket B10.**
+Grund: Die Stapelausgabe gehört laut D03 zum Pro-Umfang und muss zum Verkaufsstart vorhanden sein; das Gate „Erstabnahme" hatte bisher kein Paket.
+Verworfen: C-Pakete weiter in Nummernfolge; Abnahme ohne festes Protokoll.
+
+**D29 · 2026-12-11 · Workstream C wird um C9–C13 ergänzt (Proxy-Medien, Medien neu verknüpfen, Tempo/Standbild/Rückwärts, Audio zu Keyframes, Keyframes glätten und streuen). Workstream A bekommt keine weiteren Pakete, solange A11–A14 offen sind.**
+Grund: Für alle fünf hat die Engine den Befehl, im Editor fehlt der Ablauf (D21); Vorbilder sind GPL-Projekte, übernommen wird nur die Idee (D20).
+Verworfen: Bewegungsverfolgung als Paket (im Viewer schon angebunden); Überwachter Ordner (kein Vorbild mit erkennbarem Nutzen für Motion Design).
+
+**D30 · 2026-12-12 · Abhängigkeiten müssen permissiv lizenziert sein; unveränderte MPL-2.0-Registry-Crates sind nur über eine namentliche Allowlist zulässig, OFL-1.1 nur für `@fontsource-variable/inter`. Der Bericht `src/generated/third-party-licenses.txt` entsteht in `bun run build`, wird nicht eingecheckt und steht in der App unter „Lizenzen und Quellen“.**
+Grund: Die MPL-2.0-Pakete aus Tauri/CSS und Symphonia sind ohne Lizenzverschlechterung nicht ersetzbar. MPL-2.0 erlaubt das Gesamtwerk unter Apache-2.0, verlangt aber Quellhinweis und Lizenztext für jeden Empfänger sowie die Offenlegung geänderter MPL-Dateien; die Allowlist verlangt daher Registry-Quellen, Repository-URL und vollständigen MPL-Text. SPDX-`OR` wählt deterministisch eine bekannte permissive Option, bei `AND` muss jeder Teil bestehen; andere Copyleft-Lizenzen, unbekannte Ausdrücke und fehlende Angaben brechen den Build ab. Optionale npm-Abhängigkeiten unterscheiden sich je Plattform, deshalb erzeugt jeder Build seinen eigenen Bericht statt einer eingecheckten Datei, die nur für eine Plattform stimmt.
+Verworfen: Alle Copyleft-Optionen ablehnen und Tauri/CSS sowie Audio-Dekodierung ersetzen; LGPL trotz statischer Verknüpfung erlauben; alle OFL-Pakete pauschal zulassen; den Bericht einchecken (aus Stream B übernommen als D27-Entwurf, Nummer war bereits vergeben).
+
+**D31 · 2026-12-12 · B3: Die Pro-Schranke gilt nur in Builds mit öffentlichem Lizenzschlüssel; Lizenzschlüssel sind `payload.signature` oder die JSON-Hülle aus der Lizenzdatei; der Kauf-Link ist bis B4 `https://l8editor.app/pro`.**
+Grund: Eigenbauten aus dem Quelltext können keine Lizenz prüfen und sollen voll nutzbar bleiben (Open Core). Beide Schlüsselformen tragen dieselbe signierte Nutzlast, so reicht ein Prüfpfad. Die Testphase beginnt beim ersten Statusabruf und liegt im Schlüsselbund, damit eine Neuinstallation sie nicht zurücksetzt.
+Verworfen: Schranke nur in der Oberfläche; Testphase als Datei im App-Verzeichnis.
+
+**D32 · 2026-12-12 · C2 ergänzt `layer.autoTrace` um eine schreibfreie Vorschau und `output: "shape"`; die bestehende Maskenausgabe bleibt Standard. Die erste Version zeichnet am aktuellen Frame die Luminanz mit einem schwarzen Even-Odd-Pfad-Fill nach.**
+Grund: Die Masken des vorhandenen Befehls erfüllen die Akzeptanz einer Formebene nicht; anwenden und beim Abbruch rückgängig machen würde die Historie verändern. Eine Luminanzspur eignet sich für Fotos und transparente Bilder ohne zusätzliche Kanalwahl.
+Verworfen: Masken auf einer Farbfläche als Formebene ausgeben; animierte oder mehrfarbige Vektorisierung.
+
+**D33 · 2026-12-12 · C3 zeigt die Stabilisierung im Effekt selbst statt in einem eigenen Dialog; `warp.status` liefert zusätzlich `outcome`, den Ausgang der letzten Analyse.**
+Grund: Stärke und Zuschnitt sind bereits Parameter des Effekts, ein Dialog würde sie doppeln. Die Desktop-App leitet Engine-Toasts nicht weiter, ohne `outcome` bliebe ein Fehlschlag stumm. Die gespeicherte Analyse (`analysis`, `analysisKey`) wird im Inspektor ausgeblendet.
+Verworfen: Abbruch über `tracking_requests.rs` (die Analyse läuft im Hintergrund und hat mit `warp.cancel` einen eigenen Abbruch); Engine-Toasts allgemein an die Oberfläche durchreichen (eigenes Paket).
+
+**D34 · 2026-12-12 · B7: Die Rechtstexte liegen als Markdown-Entwürfe in `docs/product/` (`imprint.md`, `privacy.md`, `license-terms.md`); B6 rendert die Website-Seiten daraus. Die Lizenz gilt für eine Person auf allen eigenen Geräten; Erstattung freiwillig 14 Tage.**
+Grund: Das Repository `l8editor-website` existiert noch nicht und hat keinen Remote; Entwürfe im Hauptrepository sind per PR prüfbar und bleiben die einzige Quelle. Personenbindung passt zur Lizenz ohne Gerätekennung (D04) und braucht keine Aktivierungszählung.
+Verworfen: Gerätezahl begrenzen (bräuchte ein Backend mit Zustand); Texte direkt als Next.js-Seiten ohne Vorlage im Hauptrepository.
+
+**D35 · 2026-12-12 · B4: Die Lizenz trägt als `issued` das Kaufdatum und gilt für jeden Build bis `updatesUntil`, auch für Builds vor dem Kauf; die App tauscht einen Kaufschlüssel einmal bei `https://l8editor.app/api/license` gegen die signierte Lizenz.**
+Grund: Wer nach der Testphase kauft, hat fast immer einen Build, der älter als der Kauf ist; die bisherige Prüfung `issued > Build-Datum` hätte genau diese Käufer abgewiesen und widersprach D04. Der Tausch in der App erspart den Umweg über die Lizenzdatei; ohne Netz bleibt die Datei von `/license`.
+Verworfen: Ausstellungsdatum auf den Build-Tag zurückdatieren (die App kennt ihn beim Kauf nicht); Polar direkt aus der App fragen (D05).
+
+**D36 · 2026-12-12 · C6 legt je CSV-Zeile eine eigene Komposition „<Vorlage> · <ID>“ mit einer Instanz der Vorlage und einen Renderauftrag an; Spalten werden per Name den Essential-Graphics-Feldern zugeordnet, `id` ist Pflicht, höchstens 50 Zeilen. Absatztext, der seine Box verlässt, blockiert die Zeile; Punkttext breiter als die Komposition ist eine Warnung mit Bestätigung. Die Pro-Schranke sitzt im Tauri-Befehl `variants_queue`; der generische Engine-Aufruf lehnt jeden Aufruf ab, der `variants.queue` direkt, in Batch-Schritten oder in Skripten nennt.**
+Grund: So nutzt C6 nur vorhandene Befehle (Essential Graphics, Render-Queue), und jede Variante bleibt sichtbar, korrigierbar und per Undo entfernbar. Der Überlauf nutzt denselben Textlayout-Pfad wie der Renderer. Eine leere Zelle übernimmt den Wert der Vorlage. Vorhandene Zieldateien und Varianten blockieren, es wird nichts überschrieben (Entscheidung Fable).
+Verworfen: Overrides je Renderauftrag in der Engine (ändert Queue-Datenmodell und Projektdatei); Spaltenzuordnung per Oberfläche; automatisches Verkleinern von Text; die Schranke nur in der Oberfläche.
+
+**D37 · 2026-12-12 · C7: Import und Export von Schnittlisten laufen über einen gemeinsamen Dialog unter Datei; Export nutzt die geöffnete Komposition, Standardformat OpenTimelineIO, nicht übertragbare Ebenen werden standardmäßig weggelassen und im Bericht genannt, Vorrendern als ProRes 4444 ist wählbar. Die Engine-Hinweise erscheinen im Bericht unübersetzt.**
+Grund: Die Engine (`crates/interchange`) kann alle sechs Formate bereits; der Dialog braucht nur Ziel, Format und den Umgang mit nicht darstellbaren Ebenen. Weglassen hält den Export schnell und der Bericht macht die Lücke sichtbar; Vorrendern kann Minuten dauern. Die Hinweise sind frei formuliert und enthalten Ebenennamen, eine Übersetzung bräuchte Codes in der Engine.
+Verworfen: eigener Dialog je Richtung; Kompositionswahl im Dialog (die geöffnete Komposition genügt); Export im Hintergrund als Job (der Bericht bräuchte dann die Job-Ablage).
+
+**D38 · 2026-12-12 · C10: Fehlende Medien werden im Öffnungshinweis neu verknüpft. Die Ordnersuche nutzt `file.relinkFootage` nur als Trockenlauf (eindeutiger Dateiname, passende Metadaten); übernommen wird erst nach Bestätigung, zusammen mit den von Hand gewählten Dateien, als ein `engine.batch` aus `footage.relink`-Schritten.**
+Grund: So entsteht ein Undo-Schritt für Ordnertreffer und Handauswahl, ohne neuen Engine-Befehl. `footage.relink` verknüpft zusätzlich Dateien, die mit derselben Datei umgezogen sind; mehrdeutige Treffer bleiben offen und werden von Hand gewählt.
+Verworfen: `file.relinkFootage` direkt anwenden (keine Bestätigung, Handauswahl wäre ein zweiter Undo-Schritt); eigener Dialog oder Palettenbefehl (der vorhandene Hinweis ist der eine Ort).
+
+**D39 · 2026-12-12 · C9 nutzt nur die vorhandenen Proxy-Befehle: „Proxy erstellen“ gibt es für Kompositionen (Renderauftrag mit Nachaktion „Als Proxy setzen“, sofort gerendert), Footage bekommt eine vorhandene Datei per „Proxy-Datei wählen …“. Umschalten und Entfernen gelten für beide. Export und Renderliste ohne Vorlage nutzen immer das Original (`ProxyUse::UseNone`).**
+Grund: `file.createProxy` rendert nur Kompositionen; ein Transcode für Medien wäre ein eigenes Engine-Paket mit Job, Abbruch, Zielordner, Alpha und Farbraum (C9b). Der Export erzwingt schon `UseNone`, die Oberfläche sagt es einmal im Proxy-Menü (Entscheidung Fable).
+Verworfen: Footage-Transcode jetzt mitbauen; Proxy-Schalter am Listeneintrag selbst (zweiter Ort neben dem Menü).
+
+**D40 · 2026-12-12 · C11: Tempo, Rückwärts und Standbild sitzen in den Clip-Einstellungen der Spur-Timeline und rufen je einen vorhandenen Befehl (`layer.timeStretch` mit `percent` und `hold: in`, `layer.timeReverse`, `layer.freezeFrame`). Tempo ist der Kehrwert der Dehnung (50 % Tempo = 200 % Dehnung); das Vorzeichen der Dehnung bleibt, damit ein rückwärts laufender Clip rückwärts bleibt.**
+Grund: Die Engine kann alles schon, jede Aktion ist ein Undo-Schritt. Prozent Tempo ist für Schnittnutzer verständlicher als Dehnung. Standbild nur für Footage und Kompositionen, weil die Engine Zeit-Remapping nur dort erlaubt.
+Verworfen: Tempo in den Entwurf von Spur/Anfang/Ende aufnehmen (zwei Befehle, zwei Undo-Schritte); eigener Dialog für Time Stretch (zweiter Ort für denselben Wert).
+
+**D41 · 2026-12-12 · Tagesreview: Bis zum Go-live arbeitet Stream A in der Reihenfolge C4, Screenshots (A14, C6, C9, C11), A15, C3b, C12–C15, A16, C16, C5, C9b, C8. Neu sind A15–A17 und C14–C18; A17, C17 und C18 kommen nach dem Go-live. B5 und B9 bleiben für Agenten gesperrt.**
+Grund: Alle Gates warten auf den Nutzer oder auf signierte Builds; Agentenarbeit zählt nur, wenn sie die Abnahme absichert (A15 für das lokale Modell, C3b und Screenshots für gemergte Pakete) oder mit wenig Aufwand sichtbaren Nutzen bringt (Abläufe zu vorhandenen Engine-Befehlen). Neue Engine-Arbeit (C5, C8, C9b) ist kein Gate und steht deshalb hinten.
+Verworfen: Workstream A als abgeschlossen behandeln (das Gate „lokales Modell" ist nur gegen einen Testserver geprüft); C5 und C8 vor den kleinen Abläufen; Überwachter Ordner und Inhaltsbasierte Füllung als Pakete (kein Open-Source-Vorbild bzw. Modellfrage wie C17).
+
+**D42 · 2026-12-12 · C4: Untertitel aus Sprache laufen über ein OpenAI-kompatibles Profil. Die Engine schreibt mit dem Abfragebefehl `audio.speechMix` die ganze Komposition als 16-kHz-Mono-PCM-WAV in eine temporäre Datei; Rust (`ai_transcribe`) lädt sie per selbst gebautem Multipart an `/audio/transcriptions` mit `response_format=srt` und gibt den Text in das vorhandene SRT-Feld, Vorschau und bestätigter Import bleiben unverändert.**
+Grund: Keine neue Abhängigkeit (reqwest ohne `multipart`-Feature, WAV von Hand), der API-Key bleibt in Rust, Zeiten zählen ab Kompositionsbeginn wie beim SRT-Import. 16 kHz Mono reicht für Sprache; die Grenze von 10 Minuten bleibt unter 25 MB und passt zu höchstens 200 Untertiteln im Import. Nur das Profil „Eigener Endpunkt“ wird angeboten, weil Ollama und LM Studio `/audio/transcriptions` nicht haben.
+Verworfen: Ton über die Renderliste rendern (legt einen Renderauftrag im Projekt an); WAV als Base64 durch die Engine-Antwort reichen (doppelter Speicher); Arbeitsbereich statt ganzer Komposition (SRT-Zeiten müssten verschoben werden); `verbose_json` anfragen und SRT selbst bauen (erst nötig, wenn Modelle ohne SRT-Ausgabe gefragt sind).
+
+**D43 · 2026-12-12 · A15: Beim Wechsel auf ein Modell eines OpenAI-kompatiblen Profils prüft Rust (`ai_model_tools`) einmal mit einer Probeanfrage, die nur das Werkzeug `get_project` anbietet. Werkzeugaufruf heißt geeignet, reiner Text oder HTTP 400/422 mit einem Hinweis auf Werkzeuge heißt ungeeignet; das Ergebnis gilt je Basis-URL und Modell bis zum Neustart, „Erneut versuchen“ im Hinweis prüft neu. Eine abgeschnittene Antwort und andere Fehler, etwa ein nicht erreichbarer Server, sperren nicht und werden nicht gemerkt.**
+Grund: Ollama lehnt `tools` für Modelle ohne Werkzeugvorlage mit 400 ab, andere Server antworten nur mit Text; beides führte bisher zu einem stummen Verlauf. Die Basis-URL im Schlüssel trennt Ergebnisse, wenn der eigene Endpunkt wechselt. Ein Fehler der Probe darf das Senden nicht sperren, sonst blockiert ein kurz hängender Server den Chat; der Chat zeigt den Fehler dann selbst.
+Verworfen: Ergebnis dauerhaft speichern (Modelle werden unter gleichem Namen neu gezogen); Senden während der Probe sperren (lokale Modelle laden bis zu Sekunden); Modell-Empfehlungsliste; Prüfung für Anthropic.
+
+**D44 · 2026-12-12 · C3b: Warp-Stabilizer- und 3D-Kamera-Analyse einer Precomp-Ebene laufen nur über die Bilder, die die Precomp abdeckt: führende Bilder vor ihrem Beginn fallen weg, die Analyse endet beim ersten Bild nach ihrem Ende.**
+Grund: Der Renderer liefert außerhalb der Precomp kein Bild, die Analyse brach dann mit „no frame at …“ ab. Die Prüfung nutzt `nested_time` wie der Renderer, deshalb stimmen Dehnung und Time Remap überein; der Bildbereich bleibt zusammenhängend, wie es der Analyzer braucht.
+Verworfen: fehlende Bilder überspringen (Lücken verfälschen die Bewegung); Fehler in eine Meldung übersetzen (die Analyse wäre weiter unmöglich).
+
+**D45 · 2026-12-12 · C12: Die Bindung einer Eigenschaft an den Ton setzt die Engine selbst: `keys.audioToKeyframes` nimmt optional `bind {layer, path, strength}` und setzt nach der Null-Ebene den Ausdruck `value + <Both Channels> * Stärke` (bei Vektoren auf jede Achse) im selben Undo-Schritt. Gebunden werden nur Skalierung, Position, Drehung und Deckkraft der einen gewählten Ebene.**
+Grund: Nur die Engine kennt den Namen der neuen Null-Ebene („Audio Amplitude 2“ bei einer zweiten), der Verweis entsteht deshalb über denselben Weg wie das Pick-Whip und bleibt eindeutig. Ein `engine.batch` aus dem Frontend müsste den Namen raten. Die Tonprüfung nutzt `hasAudio` der Ebenen und sperrt den Dialog mit einer Erklärung.
+Verworfen: Ausdruck im Frontend über `engine.batch` bauen (Name der Null-Ebene unbekannt); Peak-Muster erweitern (anderer Zweck, feste Keyframes statt Ton); freie Wahl jeder Eigenschaft (erst nötig, wenn gefragt).
+
+**D46 · 2026-12-12 · C13: Die Vorschau für Glätten und Streuen rechnet die Engine: `keys.smooth` und `keys.wiggle` nehmen `preview: true` und geben je Eigenschaft die abgetastete Kurve vorher und nachher (höchstens 240 Punkte, Compzeit) samt Keyframe-Anzahl zurück, ohne Projekt, Auswahl oder Verlauf zu ändern. Vorschau und Anwenden teilen dieselbe Planung (`plan_selection`), Streuen nutzt den festen Startwert, deshalb setzt „Anwenden“ genau die gezeigte Kurve.**
+Grund: Die Algorithmen liegen nur in Rust; eine Kopie im Frontend würde abweichen. Ausführen und Rückgängig als Vorschau würde Verlauf und Auswahl berühren. Streuen läuft zeitlich (`apply: temporal`), weil das für jede Eigenschaft gilt, räumlich nur für Position.
+Verworfen: eigener Abfragebefehl je Assistent (zwei Befehle mehr für dieselbe Rechnung); Vorschau im Kurveneditor (der Dialog bleibt ein Ort); Würfeln eines neuen Startwerts (erst nötig, wenn gefragt).
+
+**D47 · 2026-12-12 · C14: „Standbild exportieren …“ ist ein Eintrag mit einem nativen Speichern-Dialog; die Endung der gewählten Datei wählt den Befehl (`.png` → `comp.saveFrameAs`, `.psd` → `comp.saveFrameAsPsd`, `.exr` → `comp.saveFrameAsExr`). Die Zeitmarke wird als `time` mitgegeben, der Vorgabename ist „<Komposition> <Zeitcode>.png“ mit `-` statt `:`.**
+Grund: Jede Funktion einmal in der Oberfläche; die drei Engine-Befehle sind dieselbe Aufgabe in drei Formaten. PSD und EXR sind deshalb in der Befehlssuche ausgeblendet und öffnen über Tastenkürzel denselben Dialog.
+Verworfen: eigener Dialog mit Formatauswahl vor dem Speichern-Dialog (ein Schritt mehr ohne Gewinn); drei Menüeinträge (doppelte Funktion); Endungsweiche in der Engine (das Frontend kennt das Ziel bereits).

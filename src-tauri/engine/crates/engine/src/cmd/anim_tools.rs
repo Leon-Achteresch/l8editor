@@ -255,46 +255,95 @@ fn parse_wiggle(p: &Value) -> Result<WiggleOpts> {
     })
 }
 
-/// Shared driver: for every property with ≥ `min` selected keys, replace its keys with
-/// `f(keys, first, last, spatial, layer_maps)`; select every key in each range afterwards.
-#[allow(clippy::type_complexity)]
-fn run_on_selection(
-    s: &mut Session,
-    label: &str,
-    cmd: &str,
-    min: usize,
-    f: &dyn Fn(&[Keyframe], usize, usize, bool, FrameRate, &dyn Fn(Tick) -> Tick, &dyn Fn(Tick) -> Tick, Uid) -> Vec<Keyframe>,
-) -> Result<Value> {
-    let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
+type KeysFn<'a> = dyn Fn(&[Keyframe], usize, usize, bool, FrameRate, &dyn Fn(Tick) -> Tick, &dyn Fn(Tick) -> Tick, Uid) -> Vec<Keyframe> + 'a;
+
+struct Planned {
+    layer: LayerId,
+    prop: Uid,
+    t0: Tick,
+    t1: Tick,
+    before: Vec<Keyframe>,
+    after: Vec<Keyframe>,
+}
+
+const PREVIEW_POINTS: usize = 240;
+
+fn plan_selection(s: &Session, cmd: &str, min: usize, f: &KeysFn) -> Result<Vec<Planned>> {
+    let comp = s.active_comp().ok_or(EngineError::NoComp)?;
     let groups = grouped_selection(s);
     if !groups.values().any(|v| v.len() >= min) {
         return Err(bad(cmd, format!("select at least {min} keyframes of a property")));
     }
-    let (mut before, mut after) = (0usize, 0usize);
+    let fr = comp.frame_rate;
+    let mut out = vec![];
+    for ((lid, uid), times) in groups {
+        let Some(l) = comp.layer(lid) else { continue };
+        let to_comp = |t: Tick| l.comp_time(t);
+        let to_layer = |t: Tick| l.layer_time(t);
+        let Some(pr) = l.props.find(uid) else { continue };
+        if times.len() < min || !pr.value.interpolates() {
+            continue;
+        }
+        let (Some(a), Some(b)) = (l8engine_keyframe::key_at(&pr.keys, times[0]), l8engine_keyframe::key_at(&pr.keys, *times.last().unwrap_or(&times[0])))
+        else {
+            continue;
+        };
+        let after = f(&pr.keys, a, b, pr.spatial, fr, &to_comp, &to_layer, uid);
+        out.push(Planned { layer: lid, prop: uid, t0: pr.keys[a].time, t1: pr.keys[b].time, before: pr.keys.clone(), after });
+    }
+    Ok(out)
+}
+
+fn in_range(keys: &[Keyframe], t0: Tick, t1: Tick) -> Vec<Tick> {
+    keys.iter().filter(|k| k.time >= t0 && k.time <= t1).map(|k| k.time).collect()
+}
+
+fn preview_curve(s: &Session, p: &Planned, keys: &[Keyframe]) -> Value {
+    let Some((comp, l, pr)) = s.active_comp().and_then(|c| c.layer(p.layer).and_then(|l| l.props.find(p.prop).map(|pr| (c, l, pr)))) else { return json!([]) };
+    let samples = sample_curve(keys, p.t0, p.t1, pr.spatial, comp.frame_rate, &|t| l.comp_time(t), &|t| l.layer_time(t));
+    let step = samples.len().div_ceil(PREVIEW_POINTS).max(1);
+    let last = samples.len().saturating_sub(1);
+    let points: Vec<Value> = samples
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % step == 0 || *i == last)
+        .map(|(_, (t, v))| json!({"time": l.comp_time(*t).seconds(), "value": v}))
+        .collect();
+    json!(points)
+}
+
+fn preview_selection(s: &Session, plans: &[Planned]) -> Value {
+    let props: Vec<Value> = plans
+        .iter()
+        .map(|p| {
+            let name =
+                s.active_comp().and_then(|c| c.layer(p.layer)).map(|l| (l.name.clone(), l.props.find(p.prop).map(|pr| pr.name.clone()).unwrap_or_default()));
+            let (layer_name, prop_name) = name.unwrap_or_default();
+            json!({
+                "layer": p.layer.0, "prop": p.prop, "layerName": layer_name, "name": prop_name,
+                "keysBefore": in_range(&p.before, p.t0, p.t1).len(), "keysAfter": in_range(&p.after, p.t0, p.t1).len(),
+                "before": preview_curve(s, p, &p.before), "after": preview_curve(s, p, &p.after),
+            })
+        })
+        .collect();
+    json!({"properties": props})
+}
+
+fn run_on_selection(s: &mut Session, p: &Value, label: &str, cmd: &str, min: usize, f: &KeysFn) -> Result<Value> {
+    let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
+    let plans = plan_selection(s, cmd, min, f)?;
+    if p.get("preview").and_then(Value::as_bool).unwrap_or(false) {
+        return Ok(preview_selection(s, &plans));
+    }
+    let before: usize = plans.iter().map(|p| in_range(&p.before, p.t0, p.t1).len()).sum();
+    let after: usize = plans.iter().map(|p| in_range(&p.after, p.t0, p.t1).len()).sum();
     s.edit(label, None, |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
-        let fr = comp.frame_rate;
         let mut sel = super::anim::locked_selection(comp, &st.selected_keys);
-        for ((lid, uid), times) in groups {
-            let Some(l) = comp.layer_mut(lid) else { continue };
-            let lc = l.clone();
-            let to_comp = |t: Tick| lc.comp_time(t);
-            let to_layer = |t: Tick| lc.layer_time(t);
-            let Some(pr) = l.props.find_mut(uid) else { continue };
-            if times.len() < min || !pr.value.interpolates() {
-                continue;
-            }
-            let (Some(a), Some(b)) = (l8engine_keyframe::key_at(&pr.keys, times[0]), l8engine_keyframe::key_at(&pr.keys, *times.last().unwrap_or(&times[0])))
-            else {
-                continue;
-            };
-            let in_range = |k: &Keyframe| k.time >= pr.keys[a].time && k.time <= pr.keys[b].time;
-            before += pr.keys.iter().filter(|k| in_range(k)).count();
-            let (t0, t1) = (pr.keys[a].time, pr.keys[b].time);
-            pr.keys = f(&pr.keys, a, b, pr.spatial, fr, &to_comp, &to_layer, uid);
-            let n: Vec<Tick> = pr.keys.iter().filter(|k| k.time >= t0 && k.time <= t1).map(|k| k.time).collect();
-            after += n.len();
-            sel.extend(n.into_iter().map(|time| KeyRef { layer: lid, prop: uid, time }));
+        for p in &plans {
+            let Some(pr) = comp.layer_mut(p.layer).and_then(|l| l.props.find_mut(p.prop)) else { continue };
+            pr.keys = p.after.clone();
+            sel.extend(in_range(&p.after, p.t0, p.t1).into_iter().map(|time| KeyRef { layer: p.layer, prop: p.prop, time }));
         }
         st.selected_keys = sel;
         Ok(())
@@ -304,12 +353,12 @@ fn run_on_selection(
 
 fn wiggle(s: &mut Session, p: &Value) -> Result<Value> {
     let o = parse_wiggle(p)?;
-    run_on_selection(s, "Wiggler", "keys.wiggle", 2, &|keys, a, b, spatial, fr, tc, tl, uid| wiggle_keys(keys, a, b, spatial, fr, tc, tl, &o, uid))
+    run_on_selection(s, p, "Wiggler", "keys.wiggle", 2, &|keys, a, b, spatial, fr, tc, tl, uid| wiggle_keys(keys, a, b, spatial, fr, tc, tl, &o, uid))
 }
 
 fn smooth(s: &mut Session, p: &Value) -> Result<Value> {
     let tol = f_p(p, "tolerance").unwrap_or(1.0).max(0.0);
-    run_on_selection(s, "Smoother", "keys.smooth", 3, &|keys, a, b, spatial, fr, tc, tl, _| {
+    run_on_selection(s, p, "Smoother", "keys.smooth", 3, &|keys, a, b, spatial, fr, tc, tl, _| {
         let samples = sample_curve(keys, keys[a].time, keys[b].time, spatial, fr, tc, tl);
         smooth_keys(keys, a, b, &samples, tol, spatial)
     })
@@ -393,11 +442,11 @@ pub fn specs() -> Vec<CommandSpec> {
             "Wiggler",
             [],
             None,
-            "{apply?: spatial|temporal, noise?: smooth|jagged, dimensions?: one|same|independent, dimension? (index for `one`), frequency? (keys/s, 5), magnitude?, seed?}",
+            "{apply?: spatial|temporal, noise?: smooth|jagged, dimensions?: one|same|independent, dimension? (index for `one`), frequency? (keys/s, 5), magnitude?, seed?, preview? (curves before/after, no change)}",
             has_keys,
             wiggle
         ),
-        cmd!("keys.smooth", "Smoother", [], None, "{tolerance? (property units, 1)}", has_keys, smooth),
+        cmd!("keys.smooth", "Smoother", [], None, "{tolerance? (property units, 1), preview? (curves before/after, no change)}", has_keys, smooth),
         cmd!(
             "motion.sketch",
             "Motion Sketch",

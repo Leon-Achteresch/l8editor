@@ -1,6 +1,8 @@
-import { Camera, Crosshair, Lightbulb, Plus, Shapes, Square, Type } from "lucide-react";
+import { Camera, Crosshair, Lightbulb, Plus, Shapes, Square, Type, WandSparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useState } from "react";
+import { VectorizeDialog } from "./VectorizeDialog";
 import type { LayerCreationMenuProps } from "./types/layer-creation-menu";
 
 const LAYERS = [
@@ -12,11 +14,16 @@ const LAYERS = [
   { label: "Licht", command: "layer.newLight", icon: Lightbulb },
 ] as const;
 
-export function LayerCreationMenu({ busy, execute }: LayerCreationMenuProps) {
-  return <DropdownMenu>
+export function LayerCreationMenu({ busy, execute, comp, layer }: LayerCreationMenuProps) {
+  const [vectorizeOpen, setVectorizeOpen] = useState(false);
+  return <>
+    <DropdownMenu>
     <DropdownMenuTrigger asChild><Button size="xs" variant="ghost" disabled={busy}><Plus size={13} aria-hidden="true" />Neue Ebene</Button></DropdownMenuTrigger>
     <DropdownMenuContent align="start" data-density="compact">
       {LAYERS.map(({ label, command, icon: Icon, ...options }) => <DropdownMenuItem key={command} onSelect={() => { void execute(command, "params" in options ? options.params : {}); }}><Icon size={14} aria-hidden="true" />{label}</DropdownMenuItem>)}
+      {comp && layer && !layer.audioOnly && ["Footage", "Composition"].includes(layer.type) && <DropdownMenuItem disabled={busy} onSelect={() => setVectorizeOpen(true)}><WandSparkles size={14} aria-hidden="true" />Bild vektorisieren …</DropdownMenuItem>}
     </DropdownMenuContent>
-  </DropdownMenu>;
+    </DropdownMenu>
+    {comp && layer && <VectorizeDialog comp={comp} layer={layer} busy={busy} execute={execute} open={vectorizeOpen} onOpenChange={setVectorizeOpen} />}
+  </>;
 }

@@ -120,13 +120,59 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             .collect()
     };
     let n_masks = frames.iter().map(Vec::len).max().unwrap_or(0);
+    let preview = b_p(p, "preview").unwrap_or(false);
+    let output = str_p(p, "output").unwrap_or("masks");
+    if output != "masks" && output != "shape" {
+        return Err(bad(c, "output: masks|shape"));
+    }
+    if output == "shape" && work_area {
+        return Err(bad(c, "shape output supports the current frame only"));
+    }
+    let (sw, sh) = l8engine_render::source_size(&s.project, &layer);
+    if preview {
+        return Ok(json!({
+            "paths": frames.first().into_iter().flatten().map(|trace| &trace.path).collect::<Vec<_>>(),
+            "width": sw,
+            "height": sh,
+            "count": frames.first().map_or(0, Vec::len),
+        }));
+    }
     if n_masks == 0 {
         return Err(bad(c, "nothing to trace: no pixels pass the threshold"));
     }
     let new_layer = b_p(p, "applyToNewLayer").unwrap_or(false);
-    let (sw, sh) = l8engine_render::source_size(&s.project, &layer);
     let layer_times: Vec<Tick> = times.iter().map(|t| layer.layer_time(*t)).collect();
     let target = s.edit("Auto-trace", None, |proj, st| {
+        if output == "shape" {
+            let name = format!("Vektorisierung {}", layer.name);
+            let mut l = build::layer(proj, &comp, &name, LayerSource::Shape, (sw.max(1), sh.max(1)), None);
+            l.start_time = layer.start_time;
+            l.in_point = layer.in_point;
+            l.out_point = layer.out_point;
+            l.stretch = layer.stretch;
+            l.parent = layer.parent;
+            if let (Some(dst), Some(src)) = (l.props.sub_mut("transform"), layer.transform()) {
+                let mut tr = src.clone();
+                tr.reassign_uids(&mut proj.next_id);
+                *dst = tr;
+            }
+            let id = l.id;
+            let cm = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
+            let at = cm.layers.iter().position(|x| x.id == lid).unwrap_or(0);
+            cm.layers.insert(at, l);
+            let mut next = proj.next_id;
+            let contents = super::layer_mut(proj, cid, id)?.props.sub_mut("contents").ok_or_else(|| bad(c, "shape layer has no contents"))?;
+            let mut items = frames.first().into_iter().flatten().map(|trace| build::shape_path(&mut Ids(&mut next), trace.path.clone())).collect::<Vec<_>>();
+            let mut fill = build::shape_fill(&mut Ids(&mut next), [0.0, 0.0, 0.0, 1.0]);
+            if let Some(rule) = fill.get_mut("rule") {
+                rule.value = KV::Enum(1);
+            }
+            items.push(fill);
+            contents.children.push(build::shape_group(&mut Ids(&mut next), "Vektorisierung", items).into());
+            proj.next_id = next;
+            st.selected_layers = vec![id];
+            return Ok(id);
+        }
         let target = if new_layer {
             // A solid the size of the layer, in the same place, carries the masks.
             let folder = proj.folder_named("Solids").unwrap_or_else(|| proj.add_item("Solids", Label::Yellow, None, ItemKind::Folder));
@@ -197,6 +243,9 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         st.selected_layers = vec![target];
         Ok(target)
     })?;
+    if output == "shape" {
+        return Ok(json!({"layer": target.0, "paths": frames.first().map_or(0, Vec::len)}));
+    }
     Ok(json!({"layer": target.0, "masks": n_masks, "frames": times.len()}))
 }
 
@@ -206,7 +255,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Auto-trace...",
         ["Layer"],
         None,
-        "{layer?, timeSpan?: currentFrame|workArea, channel?: alpha|red|green|blue|luminance, invert?, blur? (px, 1), tolerance? (px, 1), threshold? (%, 50), minimumArea? (px, 10), cornerRoundness? (%, 50), applyToNewLayer?}",
+        "{layer?, timeSpan?: currentFrame|workArea, channel?: alpha|red|green|blue|luminance, invert?, blur? (px, 1), tolerance? (px, 1), threshold? (%, 50), minimumArea? (px, 10), cornerRoundness? (%, 50), applyToNewLayer?, preview?, output?: masks|shape}",
         has_layers,
         run
     )]

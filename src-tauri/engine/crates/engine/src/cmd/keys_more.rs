@@ -3,8 +3,8 @@
 
 use l8engine_color::Label;
 use l8engine_keyframe::{Keyframe, Value as KV};
-use l8engine_project::LayerId;
 use l8engine_project::build::Ids;
+use l8engine_project::{ItemId, LayerId};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
 
@@ -74,6 +74,7 @@ pub fn amplitudes(buf: &[f32]) -> (f64, f64, f64) {
 fn audio_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
+    let bind = audio_binding(s, p, cid)?;
     let fr = comp.frame_rate;
     let (a, b) = comp.work_area;
     let (f0, f1) = (fr.frame_at(fr.snap_nearest(a)), fr.frame_at(fr.snap_nearest(b)).max(fr.frame_at(fr.snap_nearest(a)) + 1));
@@ -90,6 +91,7 @@ fn audio_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
     let r = grouped(s, "Convert Audio to Keyframes", |s| {
         let nl = s.execute("layer.newNull", json!({"comp": cid.0, "name": "Audio Amplitude"}))?["layer"].as_u64().unwrap_or(0);
         let lid = LayerId(nl);
+        let mut both = None;
         s.edit("Convert Audio to Keyframes", None, |proj, st| {
             let mut next = proj.next_id;
             let l = layer_mut(proj, cid, lid)?;
@@ -105,6 +107,7 @@ fn audio_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
                             Keyframe::new(*t - start, KV::Scalar((v * 100.0).round() / 100.0))
                         })
                         .collect();
+                    both = Some(pr.uid);
                 }
                 fx.children.push(g.into());
             }
@@ -112,9 +115,58 @@ fn audio_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
             st.selected_layers = vec![lid];
             Ok(())
         })?;
+        if let (Some(b), Some(uid)) = (&bind, both) {
+            bind_to_amplitude(s, cid, lid, uid, b)?;
+        }
         Ok(json!({"layer": nl, "frames": rows.len(), "peak": peak}))
     })?;
     Ok(r)
+}
+
+struct AudioBinding {
+    layer: LayerId,
+    path: String,
+    dims: usize,
+    strength: f64,
+}
+
+const MAX_STRENGTH: f64 = 10_000.0;
+
+fn audio_binding(s: &Session, p: &Value, cid: ItemId) -> Result<Option<AudioBinding>> {
+    const C: &str = "keys.audioToKeyframes";
+    let Some(b) = p.get("bind").filter(|b| !b.is_null()) else { return Ok(None) };
+    let path = str_p(b, "path").ok_or_else(|| bad(C, "`bind` needs `layer` and `path`"))?.to_string();
+    let (Some(fields), Some(_)) = (b.as_object(), b.get("layer")) else { return Err(bad(C, "`bind` needs `layer` and `path`")) };
+    let mut target = fields.clone();
+    target.insert("comp".into(), json!(cid.0));
+    target.remove("prop");
+    let (_, lid, uid) = super::prop::prop_ref(s, &Value::Object(target), C)?;
+    let strength = b.get("strength").and_then(Value::as_f64).unwrap_or(1.0);
+    if !strength.is_finite() || strength.abs() > MAX_STRENGTH {
+        return Err(bad(C, format!("`bind.strength` must be a number between -{MAX_STRENGTH} and {MAX_STRENGTH}")));
+    }
+    let prop = s.project.comp(cid).and_then(|c| c.layer(lid)).and_then(|l| l.props.find(uid)).ok_or(EngineError::NoComp)?;
+    let dims = match prop.value {
+        KV::Scalar(_) => 1,
+        KV::Vec2(_) => 2,
+        KV::Vec3(_) => 3,
+        _ => return Err(bad(C, format!("`{path}` is not a number or a vector"))),
+    };
+    Ok(Some(AudioBinding { layer: lid, path, dims, strength }))
+}
+
+fn bind_to_amplitude(s: &mut Session, cid: ItemId, null: LayerId, slider: u64, b: &AudioBinding) -> Result<()> {
+    let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
+    let (Some(from), Some(target)) = (comp.layer(b.layer), comp.layer(null)) else { return Err(EngineError::NoComp) };
+    let source =
+        super::link::reference(comp, from, target, slider, true).ok_or_else(|| bad("keys.audioToKeyframes", "the amplitude slider can't be referenced"))?;
+    let amount = format!("{source} * {}", b.strength);
+    let expression = match b.dims {
+        1 => format!("value + {amount}"),
+        n => format!("var amp = {amount};\nvalue + [{}]", vec!["amp"; n].join(", ")),
+    };
+    s.execute("prop.setExpression", json!({"comp": cid.0, "layer": b.layer.0, "path": b.path, "expression": expression}))?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------- RPF Camera Import
@@ -239,7 +291,15 @@ fn rpf_camera_import(s: &mut Session, p: &Value) -> Result<Value> {
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!("keys.audioToKeyframes", "Convert Audio to Keyframes", ["Animation", "Keyframe Assistant"], None, "{comp?}", has_comp, audio_to_keys),
+        cmd!(
+            "keys.audioToKeyframes",
+            "Convert Audio to Keyframes",
+            ["Animation", "Keyframe Assistant"],
+            None,
+            "{comp?, bind?: {layer, path, strength?}}",
+            has_comp,
+            audio_to_keys
+        ),
         cmd!(
             "keys.rpfCameraImport",
             "RPF Camera Import",

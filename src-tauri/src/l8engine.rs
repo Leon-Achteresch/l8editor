@@ -1,5 +1,5 @@
 //! A dedicated owner thread preserves L8 Engine's session and undo history across IPC calls.
-use l8engine_automation::{Backend, base64};
+use l8engine_automation::{Backend, McpServer, base64};
 use serde_json::{Value, json};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, atomic::AtomicBool};
@@ -29,6 +29,8 @@ pub(crate) enum Request {
         request: crate::preview::PreviewRequest,
         reply: Sender<Result<crate::preview::PreviewSource, String>>,
     },
+    With(Box<dyn FnOnce(&mut Backend) + Send>),
+    Mcp(Box<dyn FnOnce(&mut McpServer) + Send>),
 }
 
 #[derive(Clone)]
@@ -41,20 +43,28 @@ impl Engine {
     pub fn start() -> Result<Self, String> {
         let (sender, receiver) = mpsc::channel::<Request>();
         std::thread::Builder::new().name("l8engine-session".into()).spawn(move || {
-            let mut backend = Backend::headless(l8engine_host::session());
+            let mut server = McpServer::new(Backend::headless(l8engine_host::session()));
             let mut commands = editor_commands::CommandCache::default();
             let mut frames = editor_pixels::FrameCache::default();
             for request in receiver {
+                let request = match request {
+                    Request::Mcp(work) => {
+                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&mut server)));
+                        continue;
+                    }
+                    request => request,
+                };
+                let backend = server.backend();
                 match request {
                     Request::Scrub { comp, time, reply } => {
                         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            scrub_frame::render(&mut backend, comp, time)
+                            scrub_frame::render(backend, comp, time)
                         })).unwrap_or_else(|_| Err("L8 Engine hat die Vorschau abgebrochen.".into()));
                         let _ = reply.send(result);
                     }
                     Request::LivePreview { params, reply } => {
                         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            let (mut preview, time) = crate::viewer::preview(&mut backend, params)?;
+                            let (mut preview, time) = crate::viewer::preview(backend, params)?;
                             crate::preview_pool::run(|| {
                                 editor_pixels::render_sized(&mut preview, time, crate::viewer::LIVE_PREVIEW_MAX_SIDE).map(|(_, pixels)| pixels)
                             })?
@@ -66,6 +76,10 @@ impl Engine {
                             .and_then(|session| crate::preview::PreviewSource::capture(session, &request));
                         let _ = reply.send(source);
                     }
+                    Request::Mcp(_) => {}
+                    Request::With(work) => {
+                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(backend)));
+                    }
                     Request::Call { command, mut params, reply, frame, tracking_abort } => {
                         if tracking_abort.is_some() {
                             let arguments = if command == "l8.editorUpdate" { params.get_mut("params") } else { Some(&mut params) };
@@ -75,8 +89,8 @@ impl Engine {
                         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                             let known_revision = params.get("commandsRevision").and_then(Value::as_u64);
                             let result = match (command.as_str(), frame) {
-                                ("l8.editorUpdate", Some(channel)) => editor_state::update_pixels(&mut backend, params, channel, &mut frames),
-                                _ => dispatch(&mut backend, &command, params),
+                                ("l8.editorUpdate", Some(channel)) => editor_state::update_pixels(backend, params, channel, &mut frames),
+                                _ => dispatch(backend, &command, params),
                             };
                             if command == "l8.workspaceRestore"
                                 || backend.session().is_none_or(|session| {
@@ -102,8 +116,7 @@ impl Engine {
         })
     }
 
-    #[cfg(test)]
-    fn call(&self, command: String, params: Value) -> Result<Value, String> {
+    pub(crate) fn call(&self, command: String, params: Value) -> Result<Value, String> {
         let tracking = self.tracking_requests.prepare(&command, &params)?;
         self.call_prepared(command, params, None, tracking)
     }
@@ -128,6 +141,42 @@ impl Engine {
         receiver
             .recv()
             .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+    }
+
+    pub(crate) fn tool(&self, name: String, args: Value) -> Result<l8engine_automation::tools::Reply, String> {
+        self.with(move |backend| crate::agent_tools::run_confined(backend, &name, &args))?
+            .recv()
+            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+    }
+
+    pub(crate) fn post(&self, work: impl FnOnce(&mut Backend) + Send + 'static) -> Result<(), String> {
+        self.sender
+            .send(Request::With(Box::new(work)))
+            .map_err(|_| "Engine ist nicht verfügbar".to_string())
+    }
+
+    pub(crate) fn with<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut Backend) -> T + Send + 'static,
+    ) -> Result<mpsc::Receiver<T>, String> {
+        let (reply, receiver) = mpsc::channel();
+        self.post(move |backend| {
+            let _ = reply.send(work(backend));
+        })?;
+        Ok(receiver)
+    }
+
+    pub(crate) fn serve<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut McpServer) -> T + Send + 'static,
+    ) -> Result<mpsc::Receiver<T>, String> {
+        let (reply, receiver) = mpsc::channel();
+        self.sender
+            .send(Request::Mcp(Box::new(move |server| {
+                let _ = reply.send(work(server));
+            })))
+            .map_err(|_| "Engine ist nicht verfügbar".to_string())?;
+        Ok(receiver)
     }
 
     pub(crate) fn clone_sender(&self) -> Sender<Request> {
@@ -294,12 +343,29 @@ fn frame_png(
         "width": frame.width, "height": frame.height, "time": frame.time}))
 }
 
+pub const PRO_COMMANDS: &[&str] = &["variants.queue"];
+
+pub fn reaches_pro_command(command: &str, params: &Value) -> bool {
+    fn mentions(value: &Value) -> bool {
+        match value {
+            Value::String(text) => PRO_COMMANDS.iter().any(|pro| text.contains(pro)),
+            Value::Array(items) => items.iter().any(mentions),
+            Value::Object(map) => map.values().any(mentions),
+            _ => false,
+        }
+    }
+    PRO_COMMANDS.contains(&command) || mentions(params)
+}
+
 #[tauri::command]
 pub async fn l8engine_call(
     engine: tauri::State<'_, Engine>,
     command: String,
     params: Value,
 ) -> Result<Value, String> {
+    if reaches_pro_command(&command, &params) {
+        return Err("Varianten aus CSV laufen nur über die Pro-Prüfung.".into());
+    }
     let tracking = engine.tracking_requests.prepare(&command, &params)?;
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {

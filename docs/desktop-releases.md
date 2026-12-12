@@ -88,9 +88,15 @@ nicht eingerichtet.
 signierten Build. Die generierte Datei `src-tauri/tauri.release.conf.json`
 enthält nur den öffentlichen Schlüssel und den Update-Endpunkt.
 
-Für die Erstabnahme zwei signierte Versionen nacheinander bereitstellen.
-Die ältere Version auf den Zielsystemen installieren und Update,
-Projekt-Speicherschutz und Neustart prüfen.
+### Erstabnahme
+
+Für die Erstabnahme zwei signierte Versionen nacheinander bereitstellen und
+das Protokoll in [`docs/product/acceptance.md`](product/acceptance.md) je
+Plattform abarbeiten. Was ohne Oberfläche geht, prüft
+`bun scripts/acceptance-smoke.mjs <Binärdatei> [Version]`: `--version` muss die
+Release-Version melden, `--mcp` auf `initialize` antworten oder bei
+ausgeschaltetem MCP mit dem Fehler −32002. Beide Workflows führen das Skript
+gegen das gebaute Artefakt jeder Plattform aus.
 
 [Tauri Updater](https://v2.tauri.app/plugin/updater/) ·
 [GitHub Actions-Artefakte](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)

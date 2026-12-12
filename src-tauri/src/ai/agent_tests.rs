@@ -1,0 +1,360 @@
+use super::*;
+use crate::ai::provider::StopReason;
+use serde_json::json;
+use std::collections::VecDeque;
+use std::path::Path;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+struct Recorded {
+    replies: VecDeque<Vec<Block>>,
+    requests: Vec<ChatRequest>,
+}
+
+impl Recorded {
+    fn new(replies: Vec<Vec<Block>>) -> Self {
+        Self { replies: replies.into(), requests: Vec::new() }
+    }
+}
+
+impl Model for Recorded {
+    async fn respond(&mut self, request: &ChatRequest) -> Result<ChatResponse, String> {
+        self.requests.push(request.clone());
+        let content = self.replies.pop_front().ok_or("Keine Aufnahme mehr")?;
+        let stop_reason = if content.iter().any(|block| matches!(block, Block::ToolUse { .. })) {
+            StopReason::ToolUse
+        } else {
+            StopReason::EndTurn
+        };
+        Ok(ChatResponse { content, stop_reason })
+    }
+}
+
+struct Repeating;
+
+impl Model for Repeating {
+    async fn respond(&mut self, _: &ChatRequest) -> Result<ChatResponse, String> {
+        Ok(ChatResponse { content: vec![use_tool("again", "get_project", json!({}))], stop_reason: StopReason::ToolUse })
+    }
+}
+
+#[derive(Default)]
+struct Calls(Mutex<Vec<String>>);
+
+impl ToolHost for Calls {
+    async fn run(&self, name: &str, _: &Value) -> Result<ToolOutput, String> {
+        self.0.lock().unwrap().push(name.to_string());
+        Ok(format!("{{\"ran\":\"{name}\"}}").into())
+    }
+}
+
+fn text(text: &str) -> Block {
+    Block::Text { text: text.into() }
+}
+
+fn use_tool(id: &str, name: &str, input: Value) -> Block {
+    Block::ToolUse { id: id.into(), name: name.into(), input }
+}
+
+fn user(text_content: &str) -> Vec<Message> {
+    vec![Message { role: Role::User, content: vec![text(text_content)] }]
+}
+
+fn results(message: &Message) -> Vec<(String, bool)> {
+    message
+        .content
+        .iter()
+        .filter_map(|block| match block {
+            Block::ToolResult { content, is_error, .. } => Some((content.clone(), *is_error)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn block_on<T>(future: impl Future<Output = T>) -> T {
+    tauri::async_runtime::block_on(future)
+}
+
+#[test]
+fn tool_results_go_back_to_the_model_until_it_answers() {
+    let mut model = Recorded::new(vec![
+        vec![text("Ich schaue nach."), use_tool("a", "get_project", json!({})), use_tool("b", "execute_command", json!({}))],
+        vec![text("Fertig.")],
+    ]);
+    let host = Calls::default();
+    let turn = block_on(run_turn(&mut model, &host, "m", user("Was ist offen?"))).unwrap();
+
+    assert_eq!(*host.0.lock().unwrap(), ["get_project"]);
+    assert_eq!(turn.messages.len(), 3);
+    assert_eq!(turn.messages[1].role, Role::User);
+    let answered = results(&turn.messages[1]);
+    assert_eq!(answered[0], ("{\"ran\":\"get_project\"}".to_string(), false));
+    assert!(answered[1].1 && answered[1].0.contains("execute_command"));
+    assert_eq!(turn.messages[2].content, vec![text("Fertig.")]);
+    assert!(turn.pending_results.is_empty());
+
+    let request = &model.requests[0];
+    let names: Vec<&str> = request.tools.iter().map(|tool| tool.name.as_str()).collect();
+    assert!(names.contains(&"command_batch") && names.contains(&DRAFT_ISSUE_TOOL));
+    assert!(!names.contains(&"execute_command") && !names.contains(&"batch") && !names.contains(&"list_commands"));
+    assert!(request.system.as_deref().is_some_and(|system| system.contains("draft_issue")));
+    assert_eq!(model.requests[1].messages.len(), 3);
+}
+
+#[test]
+fn a_draft_stops_the_answer_and_returns_its_siblings_results() {
+    let draft = json!({"kind": "bug", "title": "Timeline: Zoom", "body": "Zoom springt."});
+    let mut model = Recorded::new(vec![vec![
+        use_tool("a", "get_project", json!({})),
+        use_tool("d", DRAFT_ISSUE_TOOL, draft),
+    ]]);
+    let host = Calls::default();
+    let turn = block_on(run_turn(&mut model, &host, "m", user("Zoom spinnt"))).unwrap();
+
+    assert_eq!(turn.messages.len(), 1);
+    assert_eq!(turn.messages[0].role, Role::Assistant);
+    assert_eq!(turn.pending_results.len(), 1);
+    assert!(matches!(&turn.pending_results[0], Block::ToolResult { tool_use_id, is_error: false, .. } if tool_use_id == "a"));
+    assert_eq!(model.requests.len(), 1);
+}
+
+#[test]
+fn an_answer_stops_after_the_step_limit_without_running_more_tools() {
+    let host = Calls::default();
+    let turn = block_on(run_turn(&mut Repeating, &host, "m", user("Los"))).unwrap();
+
+    assert_eq!(host.0.lock().unwrap().len(), MAX_STEPS - 1);
+    assert_eq!(turn.messages.len(), 2 * MAX_STEPS - 1);
+    assert_eq!(turn.pending_results, vec![Block::ToolResult { tool_use_id: "again".into(), content: STEP_LIMIT.into(), is_error: true, image: None }]);
+}
+
+fn saved_engine(folder: &Path) -> Engine {
+    let engine = Engine::start().unwrap();
+    let path = folder.join("project.ecproj");
+    engine.call("file.saveAs".into(), json!({"path": path.to_string_lossy()})).unwrap();
+    engine
+}
+
+fn read(engine: &Engine, name: &str, args: Value) -> Value {
+    match engine.tool(name.into(), args).unwrap() {
+        Reply::Json(value) => value,
+        Reply::Image { info, .. } => info,
+    }
+}
+
+fn comps(engine: &Engine) -> usize {
+    read(engine, "get_project", json!({}))["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["type"] == "Composition")
+        .count()
+}
+
+fn title_animation() -> Vec<Vec<Block>> {
+    vec![
+        vec![use_tool("1", "command_run", json!({"id": "comp.new", "params": {"name": "Titel", "width": 1280, "height": 720, "frameRate": 30, "duration": 4}}))],
+        vec![use_tool("2", "command_run", json!({"id": "layer.newText", "params": {"text": "Hallo", "size": 96}}))],
+        vec![use_tool("3", "add_keyframe", json!({"layer": "#1", "path": "transform/opacity", "keys": [{"time": 0, "value": 0}, {"time": 1, "value": 100}]}))],
+        vec![text("Titel mit Einblendung angelegt.")],
+    ]
+}
+
+fn decline(_: &crate::confirm::ConfirmRequest) -> Result<(), String> {
+    Err("Kein Fenster".into())
+}
+
+fn counter(changes: &AtomicUsize) -> impl Fn() + Sync + '_ {
+    move || {
+        changes.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+#[test]
+fn the_agent_builds_an_animated_title_that_one_undo_removes() {
+    let folder = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    let confirmations = Confirmations::default();
+    let changes = AtomicUsize::new(0);
+    let folds = std::sync::Arc::new(AtomicUsize::new(0));
+    let changed = counter(&changes);
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed };
+    let mut model = Recorded::new(title_animation());
+
+    let (turn, step) = block_on(async {
+        let counted = folds.clone();
+        let undo = AnswerUndo::begin(&engine, move || {
+            counted.fetch_add(1, Ordering::Relaxed);
+        })
+        .await
+        .unwrap();
+        let turn = run_turn(&mut model, &host, "m", user("Mach einen eingeblendeten Titel")).await;
+        (turn.unwrap(), undo.finish().await.unwrap())
+    });
+
+    let errors: Vec<_> = turn.messages.iter().flat_map(results).filter(|(_, error)| *error).collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(changes.load(Ordering::Relaxed), 3);
+    assert_eq!(comps(&engine), 1);
+    let comp = read(&engine, "get_comp", json!({}));
+    assert_eq!(comp["layers"].as_array().unwrap().len(), 1);
+    let opacity = read(&engine, "get_property", json!({"layer": "#1", "path": "transform/opacity"}));
+    assert_eq!(opacity["keys"].as_array().map(Vec::len), Some(2), "{opacity}");
+    assert_eq!(folds.load(Ordering::Relaxed), 1);
+
+    let steps = AnswerSteps::default();
+    steps.remember("answer", step.unwrap());
+    read(&engine, "set_property", json!({"layer": "#1", "path": "transform/rotation", "value": 10}));
+    assert_eq!(block_on(steps.undo(&engine, "answer")), Err(crate::ai::answer_undo::NOT_ON_TOP.to_string()));
+    assert_eq!(comps(&engine), 1);
+    read(&engine, "undo", json!({}));
+    assert_eq!(block_on(steps.undo(&engine, "answer")), Ok(()));
+    assert_eq!(comps(&engine), 0);
+    assert!(block_on(steps.undo(&engine, "answer")).is_err());
+}
+
+struct Stalling {
+    inner: Recorded,
+}
+
+impl Model for Stalling {
+    async fn respond(&mut self, request: &ChatRequest) -> Result<ChatResponse, String> {
+        if self.inner.replies.len() == 2 {
+            std::future::pending::<()>().await;
+        }
+        self.inner.respond(request).await
+    }
+}
+
+#[test]
+fn a_cancelled_answer_leaves_one_undoable_step() {
+    let folder = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    let confirmations = Confirmations::default();
+    let changes = AtomicUsize::new(0);
+    let changed = counter(&changes);
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed };
+    let mut model = Stalling { inner: Recorded::new(title_animation()) };
+    let requests = AiRequests::default();
+
+    let cancelled = block_on(async {
+        let answer = requests.run("turn", async {
+            let _undo = AnswerUndo::begin(&engine, || {}).await?;
+            run_turn(&mut model, &host, "m", user("Titel")).await
+        });
+        let cancel = async {
+            while changes.load(Ordering::Relaxed) < 2 {
+                tokio::task::yield_now().await;
+            }
+            assert!(requests.cancel("turn"));
+        };
+        tokio::join!(answer, cancel).0
+    });
+
+    assert_eq!(cancelled, Err(crate::ai::requests::CANCELLED.to_string()));
+    assert_eq!(read(&engine, "get_comp", json!({}))["layers"].as_array().unwrap().len(), 1);
+    read(&engine, "undo", json!({}));
+    assert_eq!(comps(&engine), 0);
+}
+
+#[test]
+fn tools_that_need_a_confirmation_are_declined_without_an_answer() {
+    let folder = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    let confirmations = Confirmations::default();
+    let changes = AtomicUsize::new(0);
+    let changed = counter(&changes);
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed };
+
+    let result = block_on(host.run("command_run", &json!({"id": "file.save"})));
+
+    assert_eq!(result, Err(DECLINED.to_string()));
+    assert_eq!(changes.load(Ordering::Relaxed), 0);
+}
+
+#[derive(Default)]
+struct Observed(AtomicUsize);
+
+impl ToolHost for Observed {
+    async fn run(&self, _: &str, _: &Value) -> Result<ToolOutput, String> {
+        Ok("{}".to_string().into())
+    }
+
+    async fn context(&self) -> Option<String> {
+        Some(format!("Aktueller Stand:\n- Lesung {}", self.0.fetch_add(1, Ordering::SeqCst) + 1))
+    }
+}
+
+#[test]
+fn every_model_call_sees_the_editor_state_read_just_before_it() {
+    let mut model = Recorded::new(vec![vec![use_tool("a", "get_comp", json!({}))], vec![text("Fertig.")]]);
+    block_on(run_turn(&mut model, &Observed::default(), "m", user("Färbe diese Ebene rot."))).unwrap();
+
+    let systems: Vec<&str> = model.requests.iter().filter_map(|request| request.system.as_deref()).collect();
+    assert_eq!(systems.len(), 2);
+    assert!(systems[0].starts_with(SYSTEM_PROMPT) && systems[0].ends_with("Aktueller Stand:\n- Lesung 1"));
+    assert!(systems[1].ends_with("Aktueller Stand:\n- Lesung 2"));
+    assert!(model.requests.iter().all(|request| request.tools.iter().all(|tool| tool.name != "get_state")));
+}
+
+struct Previews(AtomicUsize);
+
+impl ToolHost for Previews {
+    async fn run(&self, _: &str, _: &Value) -> Result<ToolOutput, String> {
+        let number = self.0.fetch_add(1, Ordering::SeqCst) + 1;
+        Ok(ToolOutput { text: format!("{{\"frame\":{number}}}"), image: Some(format!("png-{number}")) })
+    }
+}
+
+fn images(request: &ChatRequest) -> Vec<String> {
+    request
+        .messages
+        .iter()
+        .flat_map(|message| &message.content)
+        .filter_map(|block| match block {
+            Block::ToolResult { image: Some(image), .. } => Some(image.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn only_the_two_newest_previews_reach_the_model() {
+    let replies = (1..=3).map(|step| vec![use_tool(&format!("p{step}"), "render_preview", json!({}))]).chain([vec![text("Fertig.")]]).collect();
+    let mut model = Recorded::new(replies);
+    let turn = block_on(run_turn(&mut model, &Previews(AtomicUsize::new(0)), "m", user("Prüfe die Vorschau."))).unwrap();
+
+    let sent: Vec<Vec<String>> = model.requests.iter().map(images).collect();
+    assert_eq!(sent, vec![vec![], vec!["png-1".to_string()], vec!["png-1".into(), "png-2".into()], vec!["png-2".into(), "png-3".into()]]);
+    let last = model.requests.last().unwrap();
+    let first = last.messages.iter().flat_map(|message| &message.content).find(|block| matches!(block, Block::ToolResult { tool_use_id, .. } if tool_use_id == "p1"));
+    assert!(matches!(first, Some(Block::ToolResult { content, image: None, .. }) if content == "{\"frame\":1}"));
+    let kept: usize = turn.messages.iter().map(|message| message.content.iter().filter(|block| matches!(block, Block::ToolResult { image: Some(_), .. })).count()).sum();
+    assert_eq!(kept, 3);
+}
+
+#[test]
+fn previews_for_the_agent_are_at_most_768_pixels_and_carry_the_png() {
+    let folder = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    read(&engine, "command_run", json!({"id": "comp.new", "params": {"name": "Main", "width": 1920, "height": 1080, "frameRate": 30, "duration": 2}}));
+    let confirmations = Confirmations::default();
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+
+    let output = block_on(host.run("render_preview", &json!({"max_side": 1920}))).unwrap();
+
+    let info: Value = serde_json::from_str(&output.text).unwrap();
+    assert_eq!((info["width"].as_u64(), info["height"].as_u64()), (Some(768), Some(432)));
+    let png = l8engine_automation::base64::decode(&output.image.unwrap()).unwrap();
+    assert_eq!(&png[1..4], b"PNG");
+}
+
+#[test]
+fn the_preview_side_limit_keeps_smaller_values_and_other_tools_untouched() {
+    assert_eq!(agent_input("render_preview", &json!({})), json!({"max_side": 768}));
+    assert_eq!(agent_input("render_preview", &json!({"max_side": 320})), json!({"max_side": 320}));
+    assert_eq!(agent_input("render_preview", &json!({"max_side": 0})), json!({"max_side": 768}));
+    assert_eq!(agent_input("render_preview", &json!({"max_side": "groß"})), json!({"max_side": 768}));
+    assert_eq!(agent_input("render_preview", &Value::Null), json!({"max_side": 768}));
+    assert_eq!(agent_input("get_comp", &json!({"max_side": 2000})), json!({"max_side": 2000}));
+}

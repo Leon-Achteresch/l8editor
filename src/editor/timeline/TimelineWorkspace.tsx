@@ -25,7 +25,7 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
       <div className="timeline-workspace-tools" ref={setToolsSlot} />
       <div className="timeline-workspace-actions" role="toolbar" aria-label="Timeline-Aktionen">
         {props.propertyFilter && <Button size="xs" variant="secondary" onClick={onClearFilter} aria-label="Eigenschaftenfilter zurücksetzen">{propertyFilterLabel(props.propertyFilter)} · Alle anzeigen</Button>}
-        <LayerCreationMenu busy={props.busy || !props.comp} execute={props.execute} />
+        <LayerCreationMenu busy={props.busy || !props.comp} execute={props.execute} comp={props.comp} layer={props.comp?.layers.find(layer => layer.id === props.selectedLayers[0])} />
       </div>
     </header>
     <TabsContent className="timeline-tab-panel" value="layers" forceMount>
