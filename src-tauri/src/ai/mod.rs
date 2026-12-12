@@ -14,4 +14,4 @@ pub mod profiles;
 pub mod provider;
 pub mod requests;
 #[cfg(test)]
-mod test_server;
+pub(crate) mod test_server;

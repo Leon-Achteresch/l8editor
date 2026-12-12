@@ -54,9 +54,6 @@ pub fn verify_license(
     if claims.issued > claims.updates_until {
         return Err("Das Update-Fenster der Lizenz ist ungültig.".to_owned());
     }
-    if claims.issued.as_str() > build_date {
-        return Err("Das Ausstellungsdatum der Lizenz liegt in der Zukunft.".to_owned());
-    }
     if build_date > claims.updates_until.as_str() {
         return Err("Das Update-Fenster dieser Lizenz ist abgelaufen.".to_owned());
     }
@@ -144,8 +141,26 @@ mod tests {
     }
 
     #[test]
-    fn rejects_license_issued_after_the_build_date() {
+    fn accepts_license_bought_after_the_build_date() {
         let (license, public_key) = signed_license();
-        assert!(verify_license(&license, Some(&public_key), "2025-12-31").is_err());
+        assert!(matches!(
+            verify_license(&license, Some(&public_key), "2025-12-31"),
+            Ok(LicenseStatus::Licensed(_))
+        ));
+    }
+
+    #[test]
+    fn accepts_a_license_signed_by_the_website() {
+        let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).expect("test seed is valid");
+        let public_key = base64::engine::general_purpose::STANDARD.encode(key.public_key().as_ref());
+        let license = LicenseEnvelope {
+            payload: "eyJwcm9kdWN0IjoibDhlZGl0b3ItcHJvIiwiZW1haWwiOiJraW1AZXhhbXBsZS5jb20iLCJpc3N1ZWQiOiIyMDI2LTEyLTEyIiwidXBkYXRlc1VudGlsIjoiMjAyNy0xMi0xMiJ9".into(),
+            signature: "rBAWoQ+gSE2hS7+/GLxco6DbzmIWiPO+/2IS+vWs3cPt+eHtxzlMXS4DzviORyjYLmD/2hlC4Qz+Is8sUzjiBQ==".into(),
+        };
+        let Ok(LicenseStatus::Licensed(claims)) = verify_license(&license, Some(&public_key), "2026-12-01") else {
+            panic!("website license must verify");
+        };
+        assert_eq!(claims.email, "kim@example.com");
+        assert_eq!(claims.updates_until, "2027-12-12");
     }
 }

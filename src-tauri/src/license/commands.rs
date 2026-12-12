@@ -1,4 +1,6 @@
 use super::entitlement::{Entitlement, Licenses, parse_key};
+use super::activation::{ACTIVATION_URL, exchange_purchase_key, is_purchase_key};
+use super::verify::build_sells_pro;
 use super::{LicenseStatus, save_license, verify_current_build_license};
 use std::io::Read;
 
@@ -28,7 +30,16 @@ pub fn license_open_purchase() -> Result<(), String> {
 }
 
 async fn activate(licenses: &Licenses, text: &str) -> Result<Entitlement, String> {
-    let envelope = parse_key(text)?;
+    let envelope = match parse_key(text) {
+        Ok(envelope) => envelope,
+        Err(_) if is_purchase_key(text) => {
+            if !build_sells_pro() {
+                return Err(SELF_BUILT.into());
+            }
+            exchange_purchase_key(ACTIVATION_URL, text).await?
+        }
+        Err(error) => return Err(error),
+    };
     match verify_current_build_license(&envelope)? {
         LicenseStatus::UnlicensedBuild => Err(SELF_BUILT.into()),
         LicenseStatus::Licensed(claims) => {

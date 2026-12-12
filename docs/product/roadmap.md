@@ -53,12 +53,13 @@ Nutzer-Schritt erledigt ist.
       Claude Code. Offen: `--mcp` mit der Windows-Release-Binärdatei (B10).
 - [ ] Kein Geheimnis im WebView: API-Schlüssel und Lizenz liegen im
       OS-Schlüsselbund, CSP ist gesetzt (A2, B1).
-      Ist: offen. Schlüssel und Lizenz liegen im Schlüsselbund (A2, B2);
-      `tauri.conf.json` hat weiter `"csp": null`, B1 ist nicht begonnen.
+      Ist: im Code erfüllt (12.12.2026): Schlüssel und Lizenz im
+      Schlüsselbund (A2, B2), CSP gesetzt und im Build geprüft (B1).
 - [ ] Lizenzprüfung arbeitet offline, Testphase und Kaufweg funktionieren im
       Testmodus des Zahlungsanbieters (B2–B4).
-      Ist: offen. B2 gemergt (PR #9); B3 und B4 nicht begonnen. Wartet auf
-      Nutzer: Zahlungsanbieter, Preis, Lizenzschlüsselpaar.
+      Ist (12.12.2026): B2 und B3 gemergt; B4 lokal fertig (PR #32, Website
+      ohne Remote). Wartet auf Nutzer: Zahlungsanbieter, Preis,
+      Lizenzschlüsselpaar, Domain.
 - [ ] macOS-Builds notarisiert, Windows-Builds Authenticode-signiert,
       Update von der Vorversion geprüft (B5).
       Ist: offen. B5 nicht begonnen. Wartet auf Nutzer: `APPLE_*`-Secrets und
@@ -71,12 +72,21 @@ Nutzer-Schritt erledigt ist.
       Ist: im Code erfüllt (B8). Wartet auf Nutzer: rechtliche Prüfung des
       Berichts.
 - [ ] Mindestens drei Pakete aus Workstream C ausgeliefert.
-      Ist: offen, 1 von 3 (C1 gemergt, PR #10); C2 in Arbeit, C3 folgt.
+      Ist (12.12.2026): im Code erfüllt, C1 (#10), C2 (#27) und C3 (#28)
+      gemergt. Stream A übernimmt C6, C7, C10, C9 (Codex-Pause bis 31.12.).
 - [ ] Erstabnahme auf macOS ARM, macOS Intel und Windows nach
       `docs/desktop-releases.md` dokumentiert.
       Ist: offen. Protokoll (`docs/product/acceptance.md`) und Smoke-Test
       laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
       Secrets des Nutzers.
+
+Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31 und #32 wurden nach
+`development` gemergt, während GitHub Actions wegen der Abrechnung nicht
+startete. Nachweis war ein lokaler Lauf der CI-Schritte (typecheck, test,
+build, `cargo test --lib` mit `ai::evals`, clippy, bei Engine-Änderungen
+`l8engine-engine`), festgehalten als Kommentar mit Commit-SHA im PR. Der
+Windows-Job lief nicht. Nach Klärung der Abrechnung muss die CI einmal auf
+`development` nachlaufen, bevor etwas nach `main` geht.
 
 ## Nutzer-Entscheidung, vorbereitet
 
@@ -103,7 +113,10 @@ zum Testlauf fertigzustellen.
 | Lizenz-Signierschlüssel | Ed25519; privater Schlüssel nur als Secret der Website, öffentlicher Schlüssel im Build. | Schlüsselpaar mit dem Skript aus B2 erzeugen und hinterlegen. |
 | Rechtstexte | Impressum und Datenschutz aus l8db-website anpassen; Lizenzbedingungen für Pro als Entwurf aus B7. | Final prüfen lassen und freigeben. |
 | Support-Adresse | `support@<domain>` | Postfach einrichten. |
+| Missbrauchsschutz der Lizenzausstellung (B4) | Bei Polar ein Aktivierungslimit je Schlüssel setzen und `/api/license` beim Hosting drosseln; Erstattungen nach der Aktivierung bleiben ohne Wirkung auf die App (D04). | Limit und Drosselung festlegen oder bewusst verzichten. |
 | Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
+| GitHub Actions (seit 12.12.2026) | Jobs starten nicht: „recent account payments have failed or your spending limit needs to be increased". Merges nach `development` erfolgen bis dahin mit lokalem Nachweis (siehe Go-live-Gates); vor `main` muss die CI nachlaufen. | Zahlung bzw. Ausgabenlimit unter GitHub → Billing & plans prüfen. |
+| Repository öffentlich (B6) | Updates (`latest.json`) und Download-Links der Website lesen GitHub ohne Anmeldung; das geht nur mit öffentlichem Repository. | Vor dem Go-live auf öffentlich stellen. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
 ## Workstream A · KI & lokaler MCP
@@ -376,6 +389,11 @@ Paket „mehr Werkzeuge" entfällt, weil `command_run`/`command_batch` schon all
 Engine-Befehle erreichen und Lücken erst der Eval-Lauf gegen ein echtes Modell
 zeigt (Nutzer-Schritt).
 
+Bestätigt 12.12.2026 (Fable): Workstream A ist mit A1–A14 fachlich
+abgeschlossen, sobald #30 und #31 gemergt sind; kein weiteres Paket vor dem
+Go-live. Rest: A14-Screenshot nachholen. Nach dem Go-live denkbar: Verlauf des
+KI-Chats über einen Neustart behalten (heute nur im React-State).
+
 ## Workstream B · Go-live
 
 ### B1 · Produktionshärtung
@@ -439,6 +457,20 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
   signierte Format aus B2.
 - Akzeptanz: Tests mit nachgebildetem Anbieter für gültig, ungültig, erstattet.
   Ende-zu-Ende im Testmodus des Anbieters, sobald das Konto besteht.
+- Status: lokal erledigt 12.12.2026 durch Stream A. Website
+  `~/Projekte/l8editor-website` (lokales Repository ohne Remote, Commit
+  „Issue signed l8editor Pro licenses …"): `POST /api/license` und Seite
+  `/license` für den Datei-Download; Polar hinter `LicenseProvider`; Tests für
+  gültig, unbekannt, erstattet, Anbieter nicht erreichbar und fehlende
+  Konfiguration. Die App tauscht einen Kaufschlüssel ohne Punkt einmal online
+  gegen die signierte Lizenz (`src-tauri/src/license/activation.rs`);
+  Eigenbauten fragen nicht. Ein Rust-Test prüft eine von der Website signierte
+  Lizenz. Lizenzen gelten jetzt auch für Builds vor dem Kaufdatum (D35).
+  Offen: Ende-zu-Ende mit Polar-Testmodus; Polar-Antwortfelder und -Statuscodes
+  sind aus der Dokumentation übernommen und ungeprüft. Bewusst nicht gelöst:
+  Eine Erstattung nach der Aktivierung entzieht Pro nicht (Lizenz ist offline,
+  D04), und ein Schlüssel kann beliebig oft getauscht werden (siehe
+  Nutzer-Tabelle, „Missbrauchsschutz der Lizenzausstellung").
 
 ### B5 · Signierte Releases
 
@@ -462,6 +494,13 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
   Plattform aus den GitHub Releases.
 - Akzeptanz: `next build` grün, Seiten lokal per Screenshot geprüft,
   Download-Links zeigen auf das neueste Release.
+- Status: lokal erledigt 12.12.2026 durch Stream A in
+  `~/Projekte/l8editor-website` (ohne Remote, kein Deploy). Schlankes Gerüst
+  statt Kopie von l8db-website: Hero mit Editor-Screenshot, Funktionen, Preis
+  (Vorschlag D06), Download je Plattform aus dem neuesten GitHub-Release
+  (stündlich, sonst Releases-Seite), Rechtsseiten aus den B7-Entwürfen,
+  `/license`. `next build`, Tests und Screenshots geprüft. Solange das
+  Repository privat ist, zeigen alle Download-Links auf die Releases-Seite.
 
 ### B7 · Rechtstexte als Entwurf
 

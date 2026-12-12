@@ -1,3 +1,4 @@
+mod activation;
 pub mod commands;
 mod entitlement;
 mod store;
