@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AgentTurn, ChatMessage } from "../types/ai-chat";
 import type { AiTarget } from "../types/ai-profile";
 
-const toolResultSchema = z.object({ type: z.literal("tool_result"), tool_use_id: z.string(), content: z.string(), is_error: z.boolean().optional() });
+const toolResultSchema = z.object({ type: z.literal("tool_result"), tool_use_id: z.string(), content: z.string(), is_error: z.boolean().optional(), image: z.string().optional() });
 const blockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string() }),
   z.object({ type: z.literal("tool_use"), id: z.string(), name: z.string(), input: z.unknown() }),

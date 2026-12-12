@@ -17,13 +17,29 @@ pub const MAX_STEPS: usize = 24;
 pub const MAX_ANSWER_TOKENS: u32 = 8_192;
 pub const STEP_LIMIT: &str = "Nicht ausgeführt: Die Antwort hat die Höchstzahl an Schritten erreicht.";
 pub const DECLINED: &str = "Vom Nutzer abgelehnt.";
+pub const MAX_PREVIEW_SIDE: u64 = 768;
+pub const IMAGES_PER_REQUEST: usize = 2;
+const PREVIEW_TOOL: &str = "render_preview";
+const DEFAULT_PREVIEW_SIDE: u64 = 960;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ToolOutput {
+    pub text: String,
+    pub image: Option<String>,
+}
+
+impl From<String> for ToolOutput {
+    fn from(text: String) -> Self {
+        Self { text, image: None }
+    }
+}
 
 pub trait Model {
     fn respond(&mut self, request: &ChatRequest) -> impl Future<Output = Result<ChatResponse, String>> + Send;
 }
 
 pub trait ToolHost {
-    fn run(&self, name: &str, input: &Value) -> impl Future<Output = Result<String, String>> + Send;
+    fn run(&self, name: &str, input: &Value) -> impl Future<Output = Result<ToolOutput, String>> + Send;
 
     fn context(&self) -> impl Future<Output = Option<String>> + Send {
         async { None }
@@ -83,7 +99,7 @@ fn request(model: &str, system: &str, messages: &[Message], tools: &[Tool]) -> C
     ChatRequest {
         model: model.to_string(),
         system: Some(system.to_string()),
-        messages: messages.to_vec(),
+        messages: recent_images(messages, IMAGES_PER_REQUEST),
         tools: tools.to_vec(),
         max_tokens: MAX_ANSWER_TOKENS,
         single_tool_call: false,
@@ -97,19 +113,34 @@ fn tool_use(block: &Block) -> Option<(String, String, Value)> {
     }
 }
 
-async fn call(host: &impl ToolHost, name: &str, input: &Value) -> Result<String, String> {
+pub fn recent_images(messages: &[Message], keep: usize) -> Vec<Message> {
+    let mut messages = messages.to_vec();
+    let mut kept = 0;
+    for block in messages.iter_mut().rev().flat_map(|message| message.content.iter_mut().rev()) {
+        if let Block::ToolResult { image: image @ Some(_), .. } = block {
+            if kept < keep {
+                kept += 1;
+            } else {
+                *image = None;
+            }
+        }
+    }
+    messages
+}
+
+async fn call(host: &impl ToolHost, name: &str, input: &Value) -> Result<ToolOutput, String> {
     if !AGENT_TOOLS.contains(&name) {
         return Err(format!("Unbekanntes Werkzeug `{name}`"));
     }
     host.run(name, input).await
 }
 
-fn result_block(id: &str, result: Result<String, String>) -> Block {
-    let (content, is_error) = match result {
-        Ok(content) => (content, false),
-        Err(error) => (error, true),
+fn result_block(id: &str, result: Result<ToolOutput, String>) -> Block {
+    let (content, is_error, image) = match result {
+        Ok(output) => (output.text, false, output.image),
+        Err(error) => (error, true, None),
     };
-    Block::ToolResult { tool_use_id: id.to_string(), content, is_error }
+    Block::ToolResult { tool_use_id: id.to_string(), content, is_error, image }
 }
 
 pub struct ProviderModel {
@@ -134,17 +165,17 @@ pub struct EngineTools<'a> {
 }
 
 impl ToolHost for EngineTools<'_> {
-    async fn run(&self, name: &str, input: &Value) -> Result<String, String> {
+    async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
         let tier = agent_tools::tier(name, input)?;
         if tier == Tier::Confirm && !self.confirmations.ask(name, input, CONFIRM_TIMEOUT, self.announce).await {
             return Err(DECLINED.into());
         }
-        let (tool, args) = (name.to_string(), input.clone());
+        let (tool, args) = (name.to_string(), agent_input(name, input));
         let reply = receive(self.engine.with(move |backend| agent_tools::run_confined(backend, &tool, &args))?).await?;
         if tier != Tier::Read {
             (self.changed)();
         }
-        reply.map(reply_text)
+        reply.map(reply_output)
     }
 
     async fn context(&self) -> Option<String> {
@@ -166,10 +197,21 @@ async fn receive<T: Send + 'static>(receiver: std::sync::mpsc::Receiver<T>) -> R
         .map_err(|_| "Engine-Verbindung unterbrochen".to_string())
 }
 
-fn reply_text(reply: Reply) -> String {
+pub fn agent_input(name: &str, input: &Value) -> Value {
+    let mut input = input.clone();
+    if name == PREVIEW_TOOL
+        && let Some(fields) = input.as_object_mut()
+    {
+        let side = fields.get("max_side").and_then(Value::as_u64).unwrap_or(DEFAULT_PREVIEW_SIDE);
+        fields.insert("max_side".into(), side.min(MAX_PREVIEW_SIDE).into());
+    }
+    input
+}
+
+fn reply_output(reply: Reply) -> ToolOutput {
     match reply {
-        Reply::Json(value) => value.to_string(),
-        Reply::Image { info, .. } => info.to_string(),
+        Reply::Json(value) => value.to_string().into(),
+        Reply::Image { png, info } => ToolOutput { text: info.to_string(), image: Some(l8engine_automation::base64::encode(&png)) },
     }
 }
 

@@ -4,6 +4,8 @@ use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReaso
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+const IMAGE_NOT_SENT: &str = "(Bild nicht übermittelt)";
+
 fn unreachable(endpoint: &Endpoint) -> String {
     format!("{} ist nicht erreichbar. Läuft der Server?", endpoint.label)
 }
@@ -38,7 +40,8 @@ fn convert(message: &Message, out: &mut Vec<Value>) {
     match message.role {
         Role::User => {
             for block in &message.content {
-                if let Block::ToolResult { tool_use_id, content, .. } = block {
+                if let Block::ToolResult { tool_use_id, content, image, .. } = block {
+                    let content = if image.is_some() { format!("{content}\n{IMAGE_NOT_SENT}") } else { content.clone() };
                     out.push(json!({"role": "tool", "tool_call_id": tool_use_id, "content": content}));
                 }
             }

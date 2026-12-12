@@ -301,6 +301,8 @@ Status: erledigt. `AiModelSelect` neben der Profilwahl, Liste aus `ai_models` mi
 
 ### A12 · Vorschaubild für das Modell
 
+Status: erledigt. `tool_result` trägt ein optionales PNG (`image`, Base64). `EngineTools` begrenzt `max_side` von `render_preview` auf 768 und gibt das Bild mit; je Anfrage gehen nur die zwei jüngsten Bilder mit (`recent_images`), ältere bleiben als Bildinfo. Anthropic sendet einen Bildblock im `tool_result`, der OpenAI-kompatible Adapter die Bildinfo mit „(Bild nicht übermittelt)“ (DA14). Prompt verlangt nach sichtbaren Änderungen genau eine Kontrolle. Miniatur in `AiToolStep`. Eval `scale-title-and-check` (13 Aufgaben). In der laufenden App mit lokalem Testserver geprüft.
+
 - Pfade: `src-tauri/src/ai/provider.rs`, `agent.rs`, `anthropic.rs`,
   `openai_compatible.rs`, `evals.rs`, `src/features/ai-chat/AiToolStep.tsx`,
   `src/features/ai-chat/types/ai-chat.ts`.

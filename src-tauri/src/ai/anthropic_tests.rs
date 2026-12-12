@@ -95,3 +95,30 @@ fn lists_models() {
     let models = tauri::async_runtime::block_on(models(&served.endpoint)).unwrap();
     assert_eq!(models, vec!["claude-sonnet-5-5", "claude-haiku-5-5"]);
 }
+
+#[test]
+fn sends_a_preview_as_an_image_block_inside_the_tool_result() {
+    let served = serve(Protocol::Anthropic, "200 OK", SSE, "event: message_delta\ndata: {\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n", false);
+    let mut request = request();
+    request.messages.push(Message { role: Role::Assistant, content: vec![Block::ToolUse { id: "toolu_1".into(), name: "render_preview".into(), input: json!({}) }] });
+    request.messages.push(Message {
+        role: Role::User,
+        content: vec![
+            Block::ToolResult { tool_use_id: "toolu_1".into(), content: "{\"width\":768}".into(), is_error: false, image: Some("UE5HREFUQQ==".into()) },
+            Block::ToolResult { tool_use_id: "toolu_2".into(), content: "Fehler".into(), is_error: true, image: None },
+        ],
+    });
+    tauri::async_runtime::block_on(chat(&served.endpoint, &request, |_| {})).unwrap();
+
+    let body = body_of(&served.request.recv().unwrap());
+    assert_eq!(body["messages"][2]["content"][0], json!({
+        "type": "tool_result",
+        "tool_use_id": "toolu_1",
+        "content": [
+            {"type": "text", "text": "{\"width\":768}"},
+            {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "UE5HREFUQQ=="}},
+        ],
+    }));
+    assert_eq!(body["messages"][2]["content"][1], json!({"type": "tool_result", "tool_use_id": "toolu_2", "content": "Fehler", "is_error": true}));
+    assert_eq!(body["messages"][0], json!({"role": "user", "content": [{"type": "text", "text": "Hallo"}]}));
+}
