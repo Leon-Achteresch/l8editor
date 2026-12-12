@@ -219,6 +219,10 @@ Verworfen: Masken auf einer Farbfläche als Formebene ausgeben; animierte oder m
 Grund: Stärke und Zuschnitt sind bereits Parameter des Effekts, ein Dialog würde sie doppeln. Die Desktop-App leitet Engine-Toasts nicht weiter, ohne `outcome` bliebe ein Fehlschlag stumm. Die gespeicherte Analyse (`analysis`, `analysisKey`) wird im Inspektor ausgeblendet.
 Verworfen: Abbruch über `tracking_requests.rs` (die Analyse läuft im Hintergrund und hat mit `warp.cancel` einen eigenen Abbruch); Engine-Toasts allgemein an die Oberfläche durchreichen (eigenes Paket).
 
+**D34 · 2026-12-12 · B7: Die Rechtstexte liegen als Markdown-Entwürfe in `docs/product/` (`imprint.md`, `privacy.md`, `license-terms.md`); B6 rendert die Website-Seiten daraus. Die Lizenz gilt für eine Person auf allen eigenen Geräten; Erstattung freiwillig 14 Tage.**
+Grund: Das Repository `l8editor-website` existiert noch nicht und hat keinen Remote; Entwürfe im Hauptrepository sind per PR prüfbar und bleiben die einzige Quelle. Personenbindung passt zur Lizenz ohne Gerätekennung (D04) und braucht keine Aktivierungszählung.
+Verworfen: Gerätezahl begrenzen (bräuchte ein Backend mit Zustand); Texte direkt als Next.js-Seiten ohne Vorlage im Hauptrepository.
+
 **D35 · 2026-12-12 · B4: Die Lizenz trägt als `issued` das Kaufdatum und gilt für jeden Build bis `updatesUntil`, auch für Builds vor dem Kauf; die App tauscht einen Kaufschlüssel einmal bei `https://l8editor.app/api/license` gegen die signierte Lizenz.**
 Grund: Wer nach der Testphase kauft, hat fast immer einen Build, der älter als der Kauf ist; die bisherige Prüfung `issued > Build-Datum` hätte genau diese Käufer abgewiesen und widersprach D04. Der Tausch in der App erspart den Umweg über die Lizenzdatei; ohne Netz bleibt die Datei von `/license`.
 Verworfen: Ausstellungsdatum auf den Build-Tag zurückdatieren (die App kennt ihn beim Kauf nicht); Polar direkt aus der App fragen (D05).

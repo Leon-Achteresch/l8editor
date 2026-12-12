@@ -66,8 +66,8 @@ Nutzer-Schritt erledigt ist.
       Windows-Zertifikat.
 - [ ] Landingpage mit Download, Preis, Impressum, Datenschutz und
       Lizenzbedingungen ist online (B6, B7).
-      Ist: offen. B6 und B7 nicht begonnen. Wartet auf Nutzer: Domain, Hosting,
-      Prüfung der Rechtstexte.
+      Ist: offen. B7 als Entwurf erledigt, B6 nicht begonnen. Wartet auf
+      Nutzer: Domain, Hosting, Prüfung der Rechtstexte.
 - [ ] NOTICE und Drittlizenzen vollständig, Markenhinweis vorhanden (B8).
       Ist: im Code erfüllt (B8). Wartet auf Nutzer: rechtliche Prüfung des
       Berichts.
@@ -111,7 +111,7 @@ zum Testlauf fertigzustellen.
 | Drittlizenzen (B8) | Bericht umfasst Rust/npm-Abhängigkeiten und eingebettete Engine-Hinweise. MPL-2.0 und OFL-Ausnahmen sind namentlich beschränkt (D30). | Bericht und Quellhinweise mit Rechtsberatung prüfen, besonders MPL-Quellbereitstellung und Änderungen an MPL-Dateien. |
 | Hosting der Website | Wie l8db-website (Next.js). Die Website enthält genau eine zustandslose Funktion zur Lizenzausstellung. | Projekt anlegen, Deploy freigeben. |
 | Lizenz-Signierschlüssel | Ed25519; privater Schlüssel nur als Secret der Website, öffentlicher Schlüssel im Build. | Schlüsselpaar mit dem Skript aus B2 erzeugen und hinterlegen. |
-| Rechtstexte | Impressum und Datenschutz aus l8db-website anpassen; Lizenzbedingungen für Pro als Entwurf aus B7. | Final prüfen lassen und freigeben. |
+| Rechtstexte | Entwürfe aus B7: `docs/product/imprint.md`, `privacy.md`, `license-terms.md`; offene Angaben stehen am Ende jeder Datei. | Offene Angaben ausfüllen, prüfen lassen und freigeben. |
 | Support-Adresse | `support@<domain>` | Postfach einrichten. |
 | Missbrauchsschutz der Lizenzausstellung (B4) | Bei Polar ein Aktivierungslimit je Schlüssel setzen und `/api/license` beim Hosting drosseln; Erstattungen nach der Aktivierung bleiben ohne Wirkung auf die App (D04). | Limit und Drosselung festlegen oder bewusst verzichten. |
 | Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
@@ -510,6 +510,9 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
   Lizenzbedingungen für Pro: Einzelperson, Geräte, Update-Zeitraum, Erstattung.
 - Akzeptanz: Jeder Text trägt den Vermerk „Entwurf, nicht geprüft"; offene
   Angaben sind als Liste für den Nutzer aufgeführt.
+- Status: Entwurf erledigt 12.12.2026 durch Stream A. `docs/product/imprint.md`,
+  `privacy.md` und `license-terms.md` tragen den Vermerk und je eine Liste
+  offener Angaben. Die Website-Seiten entstehen in B6 aus diesen Texten (D34).
 
 ### B8 · Lizenzen und Marke
 
@@ -705,6 +708,11 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   Stärke) mit Vorschau der Kurve vor dem Anwenden.
 - Akzeptanz: Tests für Parameterweitergabe, leere Auswahl und Abbruch ohne
   Änderung; ein Undo-Schritt.
+
+Bekannter Engine-Fehler (12.12.2026, nicht Teil von C3): Die Warp-Analyse
+auf der Precomp-Ebene „Lower Third" im Demo-Projekt scheitert mit „no frame at
+9.009 s", weil das Ebenenende jenseits der Precomp-Dauer liegt. Die Analyse muss
+auf die Dauer der Quelle begrenzt werden.
 
 Nicht übernommen: OpenFX-Host (Natron; braucht `unsafe`-FFI), Knoteneditor
 (Olive, Natron; anderes Bedienmodell), Stock-Medien-Suche (Kdenlive; fremde
