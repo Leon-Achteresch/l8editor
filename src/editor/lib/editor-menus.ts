@@ -1,7 +1,7 @@
 export const EDITOR_MENUS = [
   { label: "Datei", commands: ["file.newProject", "file.open", "file.save", "file.saveAs", "file.import", "file.importTimeline", "file.exportTimeline", "file.openDemoProject"] },
   { label: "Bearbeiten", commands: ["edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.clear", "edit.selectAll"] },
-  { label: "Komposition", commands: ["comp.new", "comp.settings", "renderQueue.add", "variants.queue", "comp.close"] },
+  { label: "Komposition", commands: ["comp.new", "comp.settings", "renderQueue.add", "comp.saveFrameAs", "variants.queue", "comp.close"] },
   { label: "Ebene", commands: ["layer.newText", "layer.newSolid", "layer.newShape", "layer.newNull", "layer.newCamera", "layer.newLight", "layer.rename", "layer.precompose", "edit.splitLayer"] },
   { label: "Effekt", commands: ["effect.applyLast", "effect.copy", "effect.paste", "effect.removeAll"] },
   { label: "Animation", commands: ["keys.easyEase", "keys.easyEaseIn", "keys.easyEaseOut", "keys.delete", "keys.copy", "keys.paste", "keys.smooth", "keys.wiggle", "keys.audioToKeyframes"] },

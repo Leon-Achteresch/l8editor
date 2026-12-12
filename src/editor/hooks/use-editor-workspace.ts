@@ -29,6 +29,8 @@ import { isTimelineInterchangeCommand } from "../interchange/lib/timeline-interc
 import { keyframeAssistMode } from "../keyframes/assist/lib/keyframe-assist";
 import type { KeyframeAssistState } from "../keyframes/assist/types/keyframe-assist";
 import { AUDIO_KEYFRAMES_COMMAND } from "../animation/audio/lib/audio-keyframes";
+import { isFrameExportCommand } from "../export/frame/lib/frame-export";
+import { useFrameExport } from "../export/frame/hooks/use-frame-export";
 import type { TimelineInterchangeState } from "../interchange/types/timeline-interchange";
 
 export function useEditorWorkspace() {
@@ -67,6 +69,7 @@ export function useEditorWorkspace() {
   useEffect(() => { if (!visible) stopHiddenPlayback(); }, [visible]);
   const scrubSession = useScrubPreview({ comp: pinnedAway ? null : snapshot?.comp ?? null, revision: previewRevision, execute });
   const scrub = pinnedAway ? undefined : scrubSession;
+  const exportFrame = useFrameExport({ comp: snapshot?.comp ?? null, time: snapshot?.project.time ?? 0, execute });
   const timelineBusy = engineBusy || playing;
   const busy = timelineBusy || Boolean(scrub?.active);
   const requestShortcut = (binding: ShortcutBinding) => {
@@ -74,6 +77,7 @@ export function useEditorWorkspace() {
     if (binding.command === "variants.queue") { setVariantsOpen(true); return; }
     if (binding.command === AUDIO_KEYFRAMES_COMMAND) { openAudioKeys(); return; }
     if (openKeyAssist(binding.command)) return;
+    if (isFrameExportCommand(binding.command)) { void exportFrame(); return; }
     if (isTimelineInterchangeCommand(binding.command)) { openInterchange(binding.command); return; }
     if (activateTimelineTool(binding.command)) return;
     if (activateViewerShortcut(binding.command)) return;
@@ -194,6 +198,10 @@ export function useEditorWorkspace() {
         return;
       }
       if (openKeyAssist(command.id)) return;
+      if (isFrameExportCommand(command.id)) {
+        void exportFrame();
+        return;
+      }
       if (isTimelineInterchangeCommand(command.id)) {
         openInterchange(command.id);
         return;

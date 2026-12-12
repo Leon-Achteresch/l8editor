@@ -9,7 +9,7 @@ export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "comp.new": "Neue Komposition …", "comp.settings": "Einstellungen …", "comp.close": "Komposition schließen",
   "renderQueue.add": "Zur Renderliste hinzufügen", "layer.newText": "Textebene", "layer.newSolid": "Farbfläche",
   "layer.newShape": "Formebene", "layer.newNull": "Null-Objekt", "layer.newCamera": "Kamera", "layer.newLight": "Licht",
-  "layer.rename": "Umbenennen …", "layer.timeStretch": "Tempo ändern …", "layer.timeReverse": "Rückwärts abspielen", "layer.freezeFrame": "Standbild an der Zeitmarke", "layer.precompose": "Vorkomposition …", "edit.splitLayer": "Ebene teilen",
+  "comp.saveFrameAs": "Standbild exportieren …", "layer.rename": "Umbenennen …", "layer.timeStretch": "Tempo ändern …", "layer.timeReverse": "Rückwärts abspielen", "layer.freezeFrame": "Standbild an der Zeitmarke", "layer.precompose": "Vorkomposition …", "edit.splitLayer": "Ebene teilen",
   "effect.apply": "Effekt hinzufügen …", "anim.applyBuiltinPreset": "Animationsvorlage …",
   "effect.applyLast": "Letzten Effekt anwenden", "effect.copy": "Effekte kopieren", "effect.paste": "Effekte einfügen",
   "effect.removeAll": "Alle Effekte entfernen", "keys.easyEase": "Easy Ease", "keys.audioToKeyframes": "Audio zu Keyframes …", "keys.smooth": "Keyframes glätten …", "keys.wiggle": "Keyframes streuen …", "keys.easyEaseIn": "Easy Ease In",

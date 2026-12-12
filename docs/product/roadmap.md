@@ -93,12 +93,12 @@ Nutzer.
       liegen vor (B10). Die Abnahme braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #26 bis #43 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
-C9, C10, C11, C12, C13, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
+Merges ohne Remote-CI (12.12.2026): #26 bis #44 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
+C9, C10, C11, C12, C13, C14, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
 Actions wegen der Abrechnung nicht startete. Nachweis war ein lokaler Lauf der
 CI-Schritte (typecheck, test, build, `cargo test --lib` mit `ai::evals`,
 clippy, bei Engine-Änderungen `l8engine-engine`), festgehalten als Kommentar
-mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser achtzehn Merges. Nach
+mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser neunzehn Merges. Nach
 Klärung der Abrechnung muss die CI einmal auf `development` nachlaufen, bevor
 etwas nach `main` geht. Bis dahin läuft nach jedem fünften Merge der volle
 lokale Prüflauf auf `development` selbst (nicht nur auf dem PR-Zweig).
@@ -109,7 +109,7 @@ Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
 
 Reihenfolge für den Nutzer (Review 12.12.2026): zuerst die GitHub-Abrechnung,
-weil achtzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
+weil neunzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
 Actions nicht prüfbar ist. Dann Windows-Zertifikat, Zahlungsanbieter und
 Rechtstexte, weil dort eine Prüfung durch Dritte mehrere Tage dauern kann;
 dann Website-Repository, Domain und Hosting; die Secrets und das Schlüsselpaar
@@ -674,7 +674,7 @@ bauen.
 | C17 | Objektmaske | Kdenlive „Object Mask", Blender Masken | `roto.*`, `objectMatte.*`, `roto.models` | Ablauf im Viewer, nach Go-live |
 | C18 | Kamera-Tracking | Blender Motion Tracking | `camera.analyze`, `camera.solveStatus`, `camera.createFromSolve`, `camera.exportBlender` | Ablauf im Editor, nach Go-live |
 
-Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10, C11 und C12; C13 liegt als PR vor; offen sind C5, C8 und C9b. C14–C18 wurden im Review vom
+Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10, C11, C12 und C13; C14 liegt als PR vor; offen sind C5, C8, C9b und C15–C18. C14–C18 wurden im Review vom
 12.12. ergänzt: Für alle fünf registriert die Engine den Befehl
 (`src-tauri/engine/crates/engine/src/cmd/`), in `src/` wird er nicht
 aufgerufen (geprüft per Suche nach dem Befehlsnamen). Geprüft und verworfen,
@@ -881,6 +881,11 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 - Akzeptanz: Tests für die Parameterweitergabe je Format, den abgebrochenen
   Dialog und den Fehlerfall (Ziel nicht schreibbar, Meldung sichtbar). Ohne
   offene Komposition ist der Eintrag deaktiviert. Screenshot geprüft.
+- Stand 12.12.2026 (D47): Komposition → „Standbild exportieren …“ (auch
+  `Cmd+Alt+S`) öffnet den nativen Speichern-Dialog mit „<Komposition>
+  <Zeitcode>.png“; die Endung `.png`, `.psd` oder `.exr` wählt den Befehl
+  (`src/editor/export/frame/`). Abbruch ändert nichts, Schreibfehler zeigt die
+  Engine-Meldung. Screenshot geprüft (Dialog mit Vorgabename, Abbruch).
 
 ### C15 · Ausrichten und Verteilen
 
