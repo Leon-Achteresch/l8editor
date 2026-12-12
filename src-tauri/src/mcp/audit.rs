@@ -14,6 +14,7 @@ pub enum Outcome {
     Declined,
     ReadOnly,
     Unavailable,
+    Locked,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

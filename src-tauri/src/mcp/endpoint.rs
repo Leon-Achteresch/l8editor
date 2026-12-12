@@ -151,6 +151,11 @@ impl Ui for AppUi {
             .await
     }
 
+    async fn may_edit(&self) -> Result<(), String> {
+        use tauri::Manager;
+        self.0.state::<crate::license::Licenses>().require_pro(crate::license::MCP_LOCKED).await
+    }
+
     fn changed(&self) {
         let _ = agent_tools::notify_changed(&self.0);
     }

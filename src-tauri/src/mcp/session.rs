@@ -21,6 +21,7 @@ const INTERNAL_ERROR: i64 = -32603;
 
 pub trait Ui: Send + Sync + 'static {
     fn confirm(&self, tool: &str, args: &Value) -> impl Future<Output = bool> + Send;
+    fn may_edit(&self) -> impl Future<Output = Result<(), String>> + Send;
     fn changed(&self);
 }
 
@@ -122,6 +123,11 @@ impl<U: Ui> Host<U> {
         }
         if tier != Tier::Read && self.read_only.load(Ordering::Relaxed) {
             return refused(Some(tier), Outcome::ReadOnly, READ_ONLY);
+        }
+        if tier != Tier::Read
+            && let Err(locked) = self.ui.may_edit().await
+        {
+            return refused(Some(tier), Outcome::Locked, &locked);
         }
         if tier == Tier::Confirm {
             if !self.ui.confirm(name, &args).await {

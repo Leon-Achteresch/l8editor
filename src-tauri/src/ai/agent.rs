@@ -221,6 +221,7 @@ pub async fn ai_agent(
     engine: tauri::State<'_, Engine>,
     confirmations: tauri::State<'_, Confirmations>,
     steps: tauri::State<'_, AnswerSteps>,
+    licenses: tauri::State<'_, crate::license::Licenses>,
     id: String,
     profile: ProfileId,
     model: String,
@@ -228,6 +229,7 @@ pub async fn ai_agent(
     on_event: tauri::ipc::Channel<StreamEvent>,
 ) -> Result<AgentTurn, String> {
     use tauri::Emitter;
+    licenses.require_pro(crate::license::AGENT_LOCKED).await?;
     requests
         .run(&id, async {
             let mut provider = ProviderModel { endpoint: endpoint(profile).await?, on_event };

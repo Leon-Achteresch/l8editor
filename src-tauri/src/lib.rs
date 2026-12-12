@@ -43,6 +43,7 @@ pub fn run() {
             app.manage(ai::answer_undo::AnswerSteps::default());
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(mcp::endpoint::McpEndpoint::default());
+            app.manage(license::Licenses::default());
             mcp::endpoint::restore(app.handle());
             app.manage(preview::PreviewJobs::default());
             app.manage(preview_store::PreviewStores::default());
@@ -64,6 +65,10 @@ pub fn run() {
             ai::profiles::ai_profiles,
             ai::profiles::ai_custom_endpoint_set,
             ai::profiles::ai_custom_endpoint_delete,
+            license::commands::license_status,
+            license::commands::license_activate,
+            license::commands::license_import,
+            license::commands::license_open_purchase,
             ai::keys::ai_key_status,
             ai::keys::ai_key_set,
             ai::keys::ai_key_delete,

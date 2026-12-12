@@ -225,3 +225,24 @@ fn switching_to_read_only_during_a_confirmation_refuses_the_approved_call() {
     assert!(!target.exists());
     assert_eq!(audit(dir.path())[0].outcome, Outcome::ReadOnly);
 }
+
+#[test]
+fn without_pro_edits_are_refused_with_the_purchase_hint_and_reading_stays_free() {
+    let dir = tempfile::tempdir().unwrap();
+    let ui = TestUi { approve: true, locked: Some(crate::license::MCP_LOCKED), ..TestUi::default() };
+    let (asked, changes) = (ui.asked.clone(), ui.changes.clone());
+    let engine = Engine::start().unwrap();
+    let _running = start(dir.path(), engine.clone(), ui, McpMode::Edit).unwrap();
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let edit = client.call(1, "command_run", json!({"id": "comp.new", "params": {"name": "Gesperrt", "width": 64, "height": 36}}));
+    assert_eq!((edit["isError"].as_bool(), text(&edit)), (Some(true), crate::license::MCP_LOCKED));
+    assert!(text(&edit).contains("Einstellungen → Lizenz"));
+    let confirm = client.call(2, "save_project", json!({"path": dir.path().join("p.ecproj").to_string_lossy()}));
+    assert_eq!(text(&confirm), crate::license::MCP_LOCKED);
+    let read = client.call(3, "get_project", json!({}));
+    assert_eq!(read["isError"], false);
+    assert_eq!((asked.load(Ordering::Relaxed), changes.load(Ordering::Relaxed)), (0, 0));
+    assert!(!engine.call("project.summary".into(), json!({})).unwrap().to_string().contains("Gesperrt"));
+    let outcomes: Vec<Outcome> = audit(dir.path()).iter().map(|entry| entry.outcome).collect();
+    assert_eq!(outcomes, [Outcome::Locked, Outcome::Locked, Outcome::Ok]);
+}

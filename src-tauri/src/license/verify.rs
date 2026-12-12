@@ -11,6 +11,10 @@ pub enum LicenseStatus {
     UnlicensedBuild,
 }
 
+pub fn build_sells_pro() -> bool {
+    option_env!("L8EDITOR_LICENSE_PUBLIC_KEY").is_some()
+}
+
 pub fn verify_current_build_license(license: &LicenseEnvelope) -> Result<LicenseStatus, String> {
     verify_license(
         license,
