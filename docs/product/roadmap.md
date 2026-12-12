@@ -73,7 +73,7 @@ Nutzer.
 - [ ] macOS-Builds notarisiert, Windows-Builds Authenticode-signiert,
       Update von der Vorversion geprüft (B5).
       Ist: offen. B5 nicht begonnen und für Agenten gesperrt. Wartet auf
-      Nutzer: `APPLE_*`-Secrets, Windows-Zertifikat, GitHub-Abrechnung.
+      Nutzer: `APPLE_*`-Secrets, Windows-Zertifikat.
 - [ ] Landingpage mit Download, Preis, Impressum, Datenschutz und
       Lizenzbedingungen ist online (B6, B7).
       Ist: B7 als Entwurf gemergt (#29), B6 lokal fertig (Website ohne Remote,
@@ -93,24 +93,23 @@ Nutzer.
       liegen vor (B10). Die Abnahme braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #26 bis #44 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
-C9, C10, C11, C12, C13, C14, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
-Actions wegen der Abrechnung nicht startete. Nachweis war ein lokaler Lauf der
-CI-Schritte (typecheck, test, build, `cargo test --lib` mit `ai::evals`,
-clippy, bei Engine-Änderungen `l8engine-engine`), festgehalten als Kommentar
-mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser neunzehn Merges. Nach
-Klärung der Abrechnung muss die CI einmal auf `development` nachlaufen, bevor
-etwas nach `main` geht. Bis dahin läuft nach jedem fünften Merge der volle
-lokale Prüflauf auf `development` selbst (nicht nur auf dem PR-Zweig).
+Remote-CI (12.12.2026): Der Abrechnungs-Blocker ist gelöst, weil das
+Repository öffentlich ist; GitHub Actions läuft wieder. Vorher wurden #26 bis
+#44 (B3, B4, B7, C2, C3, C3b, C4, C6, C7, C9, C10, C11, C12, C13, C14, A13,
+A14, A15, Screenshot-Durchgang) mit lokalem Nachweis nach `development`
+gemergt, ohne Windows-Lauf. Der Nachlauf auf `development` deckt diese
+neunzehn Merges ab und war grün, auch der
+Windows-Job (Lauf 48974544892 auf Merge-Commit f5d96f3). Ab #45 wird nur noch mit grüner Remote-CI
+gemergt. Weil das Repository öffentlich ist, gehören keine Secrets, Tokens,
+lokalen Pfade oder persönlichen Daten in Commits, Doku, PR-Texte oder
+Screenshots.
 
 ## Nutzer-Entscheidung, vorbereitet
 
 Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
 
-Reihenfolge für den Nutzer (Review 12.12.2026): zuerst die GitHub-Abrechnung,
-weil neunzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
-Actions nicht prüfbar ist. Dann Windows-Zertifikat, Zahlungsanbieter und
+Reihenfolge für den Nutzer (Review 12.12.2026): zuerst Windows-Zertifikat, Zahlungsanbieter und
 Rechtstexte, weil dort eine Prüfung durch Dritte mehrere Tage dauern kann;
 dann Website-Repository, Domain und Hosting; die Secrets und das Schlüsselpaar
 sind Minuten. Der Code wartet an keiner Stelle mehr auf Agenten: B4 und B6
@@ -132,7 +131,6 @@ sind bis zum Testlauf fertig, B5 und B9 sind für Agenten gesperrt.
 | Support-Adresse | `support@<domain>` | Postfach einrichten. |
 | Missbrauchsschutz der Lizenzausstellung (B4) | Bei Polar ein Aktivierungslimit je Schlüssel setzen und `/api/license` beim Hosting drosseln; Erstattungen nach der Aktivierung bleiben ohne Wirkung auf die App (D04). | Limit und Drosselung festlegen oder bewusst verzichten. |
 | Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
-| GitHub Actions (seit 12.12.2026, dringend) | Jobs starten nicht: „recent account payments have failed or your spending limit needs to be increased". Zwölf Merges (#26–#37) liegen mit lokalem Nachweis auf `development`, keiner lief unter Windows; vor `main` muss die CI nachlaufen. | Zahlung bzw. Ausgabenlimit unter GitHub → Billing & plans prüfen, danach die CI auf `development` neu starten. |
 | Website-Repository (B4, B6) | `~/Projekte/l8editor-website` ist ein lokales Repository ohne Remote. Privates GitHub-Repository `l8editor-website` anlegen; ohne Remote gibt es keine Sicherung und kein Deploy. | Repository anlegen und den Push freigeben. |
 | Signier-Workflow B5 und Paketkanäle B9 | Beides ist für Agenten gesperrt, weil es Secrets und fremde Konten berührt. Der Workflow-Teil von B5 (Authenticode-Schritt aus l8db, Verify-Job) und die Manifeste aus B9 lassen sich ohne Secrets vorbereiten. | Vorbereitung ohne Secrets freigeben oder selbst übernehmen. |
 | Modelle für die Objektmaske (C17) | Die Engine lädt Segmentierungsmodelle nach (`roto.models`); Herkunft und Lizenz der Gewichte sind ungeprüft. C17 startet erst nach dem Go-live. | Vor C17 Modellquelle und Lizenz bestätigen. |
@@ -674,7 +672,7 @@ bauen.
 | C17 | Objektmaske | Kdenlive „Object Mask", Blender Masken | `roto.*`, `objectMatte.*`, `roto.models` | Ablauf im Viewer, nach Go-live |
 | C18 | Kamera-Tracking | Blender Motion Tracking | `camera.analyze`, `camera.solveStatus`, `camera.createFromSolve`, `camera.exportBlender` | Ablauf im Editor, nach Go-live |
 
-Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10, C11, C12 und C13; C14 liegt als PR vor; offen sind C5, C8, C9b und C15–C18. C14–C18 wurden im Review vom
+Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10, C11, C12, C13 und C14; C15 liegt als PR vor; offen sind C5, C8, C9b und C16–C18. C14–C18 wurden im Review vom
 12.12. ergänzt: Für alle fünf registriert die Engine den Befehl
 (`src-tauri/engine/crates/engine/src/cmd/`), in `src/` wird er nicht
 aufgerufen (geprüft per Suche nach dem Befehlsnamen). Geprüft und verworfen,
@@ -901,6 +899,13 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 - Akzeptanz: Tests für Parameterweitergabe, deaktivierte Verteilung bei
   weniger als drei Ebenen und deaktivierte Gruppe ohne Auswahl. Jede Aktion
   ist ein Undo-Schritt. Screenshot geprüft.
+- Stand 12.12.2026 (D48): Die Vorschau-Leiste des Viewers hat die Schaltfläche
+  „Ausrichten“ (`src/editor/viewer/align/`). Sie öffnet ein Popover mit dem
+  Bezug „Auswahl“ oder „Komposition“, sechs Ausrichtungen und zwei
+  Verteilungen; ohne Auswahl ist sie gesperrt, Verteilen erst ab drei Ebenen,
+  Ausrichten an der Auswahl erst ab zwei. `layer.align` und
+  `layer.distribute` sind in der Befehlssuche ausgeblendet. Screenshot geprüft
+  (Popover, „Links ausrichten“ auf acht Ebenen).
 
 ### C16 · Lottie importieren
 
@@ -998,7 +1003,7 @@ Backends und ist kein Muster für B2–B4.
 ## Reihenfolge
 
 Stand 12.12.2026 (Tagesreview Fable). Der Engpass liegt nicht mehr im Code:
-Alle neun Gates warten auf den Nutzer (Abrechnung, Secrets, Konten, Prüfung
+Alle neun Gates warten auf den Nutzer (Secrets, Konten, Prüfung
 der Rechtstexte) oder auf die Abnahme mit signierten Builds. Bis 31.12.
 arbeitet nur Stream A. Seine Reihenfolge folgt deshalb einer Regel: zuerst,
 was die Abnahme scheitern lassen kann, dann kleine Abläufe mit fertigem
