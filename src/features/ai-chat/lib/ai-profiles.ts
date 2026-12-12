@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 import type { AiProfile, AiProfileId } from "../types/ai-profile";
+import type { ToolSupport } from "../types/tool-support";
 
 const profileSchema = z.object({
   id: z.enum(["anthropic", "ollama", "lmstudio", "custom"]),
@@ -27,4 +28,8 @@ export async function setCustomEndpoint(baseUrl: string, key: string | null): Pr
 
 export async function deleteCustomEndpoint(): Promise<AiProfile[]> {
   return profilesSchema.parse(await invoke<unknown>("ai_custom_endpoint_delete"));
+}
+
+export async function loadToolSupport(profile: AiProfileId, model: string, recheck: boolean): Promise<ToolSupport> {
+  return z.enum(["tools", "text", "rejected"]).parse(await invoke<unknown>("ai_model_tools", { profile, model, recheck }));
 }

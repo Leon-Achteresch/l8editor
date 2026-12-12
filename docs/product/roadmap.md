@@ -54,7 +54,7 @@ Nutzer.
       rücknehmbar (A1–A5).
       Ist: im Code erfüllt (A1–A14 gemergt, beide Adapter gegen Testserver
       geprüft). Offen: ein Lauf mit echtem Ollama oder LM Studio in B10; A15
-      fängt vorher Modelle ohne Werkzeugaufruf ab.
+      fängt vorher Modelle ohne Werkzeugaufruf ab (umgesetzt).
 - [ ] Claude Desktop und Claude Code steuern die laufende App über den lokalen
       MCP-Server; Schalter standardmäßig aus (A6–A8).
       Ist: im Code erfüllt (A6–A8 gemergt, Pro-Schranke für `edit`/`confirm`
@@ -92,12 +92,12 @@ Nutzer.
       liegen vor (B10). Die Abnahme braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #26 bis #38 (B3, B4, B7, C2, C3, C4, C6, C7,
-C9, C10, C11, A13, A14) wurden nach `development` gemergt, während GitHub
+Merges ohne Remote-CI (12.12.2026): #26 bis #39 (B3, B4, B7, C2, C3, C4, C6, C7,
+C9, C10, C11, A13, A14, A15) wurden nach `development` gemergt, während GitHub
 Actions wegen der Abrechnung nicht startete. Nachweis war ein lokaler Lauf der
 CI-Schritte (typecheck, test, build, `cargo test --lib` mit `ai::evals`,
 clippy, bei Engine-Änderungen `l8engine-engine`), festgehalten als Kommentar
-mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser dreizehn Merges. Nach
+mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser vierzehn Merges. Nach
 Klärung der Abrechnung muss die CI einmal auf `development` nachlaufen, bevor
 etwas nach `main` geht. Bis dahin läuft nach jedem fünften Merge der volle
 lokale Prüflauf auf `development` selbst (nicht nur auf dem PR-Zweig).
@@ -108,7 +108,7 @@ Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
 
 Reihenfolge für den Nutzer (Review 12.12.2026): zuerst die GitHub-Abrechnung,
-weil dreizehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
+weil vierzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
 Actions nicht prüfbar ist. Dann Windows-Zertifikat, Zahlungsanbieter und
 Rechtstexte, weil dort eine Prüfung durch Dritte mehrere Tage dauern kann;
 dann Website-Repository, Domain und Hosting; die Secrets und das Schlüsselpaar
@@ -434,6 +434,12 @@ Rest aus A14: Screenshot nachholen.
   nicht erreichbaren Server (kein Sperren, sondern der vorhandene
   Fehlerzustand). Komponententest für Hinweis und gesperrtes Senden.
   Schritt 7 in `acceptance.md` nennt ein Modell, das die Probe besteht.
+
+Status: umgesetzt, Screenshot offen (Systemdialoge über allen Fenstern).
+`src-tauri/src/ai/capability.rs` prüft mit `ai_model_tools` je Endpunkt und
+Modell einmal per Probeanfrage mit `get_project` und merkt das Ergebnis im
+Speicher; `use-tool-support.ts` zeigt bei „nur Text" oder Ablehnung den
+vorhandenen Hinweis und sperrt das Senden (D43).
   Screenshot geprüft.
 
 ### A16 · Agent kennt die Editor-Abläufe
@@ -972,7 +978,7 @@ Engine-Befehl, zuletzt neue Engine-Arbeit.
 2. Screenshots nachholen für A14, C6, C9 und C11 in einem Durchgang, sobald
    der Bildschirm frei ist; Abweichungen sofort beheben. Ohne sie ist die
    Pflichtprüfung aus `AGENTS.md` für vier gemergte Pakete offen.
-3. A15 (lokale Modelle prüfen): sichert das Gate „lokales Modell" in B10.
+3. A15 (lokale Modelle prüfen, umgesetzt): sichert das Gate „lokales Modell" in B10.
 4. C3b (Warp-Analyse): Fehler in einem gemergten Paket.
 5. C12 → C13 → C14 → C15: je ein Ablauf zu einem vorhandenen Befehl, klein
    und sichtbar auf der Landingpage.

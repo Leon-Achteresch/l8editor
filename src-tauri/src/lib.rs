@@ -42,6 +42,7 @@ pub fn run() {
             app.manage(canva::CanvaState::default());
             app.manage(confirm::Confirmations::default());
             app.manage(ai::answer_undo::AnswerSteps::default());
+            app.manage(ai::capability::ModelChecks::default());
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(mcp::endpoint::McpEndpoint::default());
             app.manage(license::Licenses::default());
@@ -62,6 +63,7 @@ pub fn run() {
             ai::chat::ai_chat,
             confirm::ai_confirm,
             ai::chat::ai_models,
+            ai::capability::ai_model_tools,
             ai::requests::ai_cancel,
             ai::profiles::ai_profiles,
             ai::profiles::ai_custom_endpoint_set,

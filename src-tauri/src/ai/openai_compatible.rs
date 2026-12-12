@@ -186,11 +186,16 @@ fn stop_reason(reason: &str) -> StopReason {
     }
 }
 
-pub async fn chat(
+pub(super) enum Reply {
+    Done(ChatResponse),
+    Refused(u16, Value),
+}
+
+pub(super) async fn exchange(
     endpoint: &Endpoint,
     chat: &ChatRequest,
     mut on_event: impl FnMut(StreamEvent),
-) -> Result<ChatResponse, String> {
+) -> Result<Reply, String> {
     let url = format!("{}/chat/completions", endpoint.base_url);
     let response = request(endpoint, client()?.post(url).json(&body(chat)))
         .send()
@@ -198,11 +203,18 @@ pub async fn chat(
         .map_err(|_| unreachable(endpoint))?;
     let status = response.status().as_u16();
     if !is_success(status) {
-        return Err(error_message(endpoint, status, &read_json(response).await));
+        return Ok(Reply::Refused(status, read_json(response).await));
     }
     let mut stream = Stream::default();
     read_sse(response, |_, data| stream.feed(endpoint, data, &mut on_event)).await?;
-    stream.finish()
+    stream.finish().map(Reply::Done)
+}
+
+pub async fn chat(endpoint: &Endpoint, chat: &ChatRequest, on_event: impl FnMut(StreamEvent)) -> Result<ChatResponse, String> {
+    match exchange(endpoint, chat, on_event).await? {
+        Reply::Done(response) => Ok(response),
+        Reply::Refused(status, data) => Err(error_message(endpoint, status, &data)),
+    }
 }
 
 pub async fn models(endpoint: &Endpoint) -> Result<Vec<String>, String> {

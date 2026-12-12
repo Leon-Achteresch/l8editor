@@ -29,6 +29,7 @@ const LEGACY = "l8editor:anthropic-key";
 const draft = { kind: "bug", title: "Timeline: Zoom springt zurück", body: "### Beschreibung\nZoom springt." };
 const anthropic = vi.fn();
 const models = vi.fn();
+const toolSupport = vi.fn();
 
 function status() {
   return { set: mocks.keychain.key !== null, last4: mocks.keychain.key?.slice(-4) ?? null };
@@ -57,6 +58,7 @@ beforeEach(() => {
   mocks.keychain.broken = false;
   mocks.keychain.endpoint = null;
   license.status = { state: "trial", daysLeft: 14 };
+  toolSupport.mockImplementation(async () => "tools");
   models.mockImplementation(async ({ profile }: { profile: string }) => (profile === "anthropic" ? ["claude-sonnet-5-5", "claude-opus-5-5"] : ["qwen3:8b", "llama3.1:8b"]));
   mocks.invoke.mockImplementation(async (command: string, args: { key?: string | null; messages?: unknown; baseUrl?: string }) => {
     if (command === "ai_agent") return agentTurn(await anthropic(args));
@@ -65,6 +67,7 @@ beforeEach(() => {
     if (command === "ai_custom_endpoint_set") { mocks.keychain.endpoint = args.baseUrl ?? null; return profiles(); }
     if (command === "ai_custom_endpoint_delete") { mocks.keychain.endpoint = null; return profiles(); }
     if (command === "ai_models") return models(args);
+    if (command === "ai_model_tools") return toolSupport(args);
     if (command === "ai_confirm" || command === "ai_undo_answer" || command === "ai_cancel") return true;
     if (mocks.keychain.broken) throw "Der System-Schlüsselbund ist nicht verfügbar.";
     if (command === "ai_key_set") mocks.keychain.key = args.key ?? null;
@@ -72,7 +75,7 @@ beforeEach(() => {
     return status();
   });
 });
-afterEach(() => { useEditorStageStore.getState().setStage("empty"); vi.restoreAllMocks(); anthropic.mockReset(); models.mockReset(); mocks.events.clear(); localStorage.clear(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); mocks.toastError.mockReset(); });
+afterEach(() => { toolSupport.mockReset(); useEditorStageStore.getState().setStage("empty"); vi.restoreAllMocks(); anthropic.mockReset(); models.mockReset(); mocks.events.clear(); localStorage.clear(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); mocks.toastError.mockReset(); });
 
 it("stores the key in the system keychain and validates its format", async () => {
   const user = userEvent.setup();
@@ -386,4 +389,20 @@ it("shows the Pro gate instead of the chat once the trial has expired", async ()
   expect((await screen.findByRole("link", { name: "Lizenz öffnen" })).getAttribute("href")).toBe("#/settings/license");
   expect(screen.queryByLabelText("Nachricht")).toBeNull();
   expect(mocks.invoke).not.toHaveBeenCalledWith("ai_models", expect.anything());
+});
+
+it("locks sending for a local model that cannot call tools but keeps the model choice usable", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("l8editor:ai-profile", "ollama");
+  toolSupport.mockImplementation(async ({ model }: { model: string }) => (model === "qwen3:8b" ? "text" : "tools"));
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect((await screen.findByRole("alert")).textContent).toContain("Dieses Modell kann keine Werkzeuge aufrufen.");
+  await user.type(screen.getByLabelText("Nachricht"), "Hallo");
+  expect(screen.getByRole("button", { name: "Senden" })).toHaveProperty("disabled", true);
+  await user.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+  await waitFor(() => expect(toolSupport).toHaveBeenCalledWith({ profile: "ollama", model: "qwen3:8b", recheck: true }));
+  await choose(user, "Modell", "llama3.1:8b");
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(screen.getByRole("button", { name: "Senden" })).toHaveProperty("disabled", false);
+  expect(toolSupport).toHaveBeenCalledWith({ profile: "ollama", model: "llama3.1:8b", recheck: false });
 });
