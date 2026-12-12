@@ -310,6 +310,7 @@ impl Session {
             return Err("a Warp Stabilizer analysis is already running".into());
         }
         self.poll_warp_job();
+        self.warp_outcome = None;
         self.warp_pending.retain(|x| *x != (comp, layer, effect));
         let c = self.project.comp(comp).ok_or("no composition")?;
         let l = c.layer(layer).ok_or("no layer")?;
@@ -378,6 +379,7 @@ impl Session {
             let _ = t.join();
         }
         let st = job.progress();
+        self.warp_outcome = Some(st.clone());
         let result = lock(&job.shared.result).take();
         match (result, &st.error) {
             (Some(a), None) if !st.cancelled => {

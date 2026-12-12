@@ -147,6 +147,8 @@ pub struct Session {
     pub mask_job: Option<mask_track::MaskTrackJob>,
     /// The running (or finished, not yet polled) Warp Stabilizer analysis.
     pub warp_job: Option<warp::WarpJob>,
+    /// How the last polled Warp Stabilizer analysis ended (`warp.status` reports it).
+    pub warp_outcome: Option<warp::WarpProgress>,
     /// Warp Stabilizers waiting for (re-)analysis: (comp, layer, effect uid).
     pub warp_pending: Vec<(ItemId, LayerId, Uid)>,
     /// The running (or finished, not yet polled) 3D Camera Tracker analysis.
@@ -309,6 +311,7 @@ impl Default for Session {
             tracking_abort: None,
             mask_job: None,
             warp_job: None,
+            warp_outcome: None,
             warp_pending: vec![],
             camera_job: None,
             camera_pending: vec![],

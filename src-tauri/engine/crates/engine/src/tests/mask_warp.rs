@@ -425,6 +425,7 @@ fn warp_analysis_invalidates_and_cancels() {
     }
     let st = s.execute("warp.status", json!({"layer": clip.0, "effect": fx2})).unwrap();
     assert_eq!(st["analyzed"], false, "{st}");
+    assert_eq!(st["outcome"]["cancelled"], true, "{st}");
     // Time Remap changes invalidate too.
     s.execute("layer.enableTimeRemap", json!({"layers": [clip.0]})).unwrap();
     assert_eq!(s.execute("warp.status", json!({"layer": clip.0, "effect": fx})).unwrap()["analyzed"], false);
