@@ -1,7 +1,7 @@
+import { FileButton } from "@/components/interaction/FileButton";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { SUBTITLE_ANIMATIONS, subtitleAnimationLabel } from "./lib/subtitle-animation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
 import { useSubtitleImport } from "./hooks/use-subtitle-import";
@@ -14,9 +14,7 @@ export function SubtitleImportForm(props: SubtitleImportProps) {
   const flow = useSubtitleImport(props);
   return <div className="subtitle-import">
     <p><strong>{props.comp.name}</strong> · {props.comp.frameRate.toFixed(3)} fps · {subtitleTime(props.comp.duration)}</p>
-    <label>SRT-Datei<Input aria-label="SRT-Datei" type="file" accept=".srt" disabled={flow.disabled} onChange={event => {
-      const file = event.target.files?.[0]; event.target.value = ""; void flow.loadFile(file);
-    }} /></label>
+    <div className="subtitle-import-file"><span aria-hidden="true">SRT-Datei</span><FileButton label="SRT-Datei" accept=".srt" disabled={flow.disabled} onFile={file => void flow.loadFile(file)} /></div>
     <SpeechTranscription comp={props.comp.id} disabled={flow.disabled} onText={flow.changeText} />
     <label>SRT-Text<MotionTextarea aria-label="SRT-Text" rows={6} value={flow.text} disabled={flow.disabled} onChange={event => flow.changeText(event.target.value)} placeholder={"1\n00:00:00,000 --> 00:00:02,000\nUntertitel"} /></label>
     <p className="muted">UTF-8 oder UTF-16 mit BOM · bis 256 kB und 200 Untertitel. Zeiten zählen ab Kompositionsbeginn und werden auf Frames gerundet. Am angegebenen Ende ist der Untertitel bereits ausgeblendet. Überlappende oder zu lange Untertitel werden abgewiesen. Zeilenumbrüche und Tags bleiben erhalten.</p>
