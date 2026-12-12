@@ -661,3 +661,26 @@ fn warp_plan_is_solved_in_the_job_not_on_the_page() {
     assert_eq!(here["warp"], json!(w));
     assert_eq!(here["autoScale"], st["autoScale"]);
 }
+
+#[test]
+fn warp_analysis_stops_where_a_longer_layers_precomp_ends() {
+    let (mut s, clip, solid) = setup(shaky);
+    s.execute("edit.clear", json!({"layers": [solid.0]})).unwrap();
+    s.execute("layer.precompose", json!({"layers": [clip.0], "name": "Inner"})).unwrap();
+    let cid = s.active_comp_id().unwrap();
+    let pre = s.active_comp().unwrap().layers[0].id;
+    s.edit("longer", None, |p, _| {
+        let comp = p.comp_mut(cid).unwrap();
+        comp.duration = Tick::from_seconds_f64(2.0);
+        comp.layer_mut(pre).unwrap().out_point = Tick::from_seconds_f64(2.0);
+        Ok(())
+    })
+    .unwrap();
+    s.execute("layer.select", json!({"layers": [pre.0]})).unwrap();
+    s.execute("effect.apply", json!({"effect": "Warp Stabilizer"})).unwrap();
+    let r = s.execute_checked("warp.analyze", json!({"layer": pre.0, "wait": true})).unwrap();
+    assert_eq!(r["frames"], 25, "{r}");
+    assert_eq!(r["status"]["analyzed"], true, "{r}");
+    assert_eq!(r["status"]["outcome"]["error"], json!(null), "{r}");
+    assert_eq!(r["status"]["outcome"]["finished"], true, "{r}");
+}

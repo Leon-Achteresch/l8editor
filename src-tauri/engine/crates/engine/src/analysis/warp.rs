@@ -255,8 +255,7 @@ async fn run_work(w: WarpWork, shared: &WarpShared) {
     s.finished = true;
 }
 
-/// Frames to analyse: every comp frame from the layer's In to its Out point (inside the comp).
-pub(crate) fn analysis_times(comp: &l8engine_project::Comp, layer: &Layer) -> Vec<Tick> {
+pub(crate) fn analysis_times(p: &Project, comp_id: ItemId, comp: &l8engine_project::Comp, layer: &Layer) -> Vec<Tick> {
     let fd = comp.frame_duration();
     let lo = comp.frame_rate.snap_nearest(layer.in_point.max(Tick::ZERO));
     let hi = layer.out_point.min(comp.duration);
@@ -266,7 +265,11 @@ pub(crate) fn analysis_times(comp: &l8engine_project::Comp, layer: &Layer) -> Ve
         v.push(t);
         t += fd;
     }
-    v
+    let LayerSource::Comp { item } = layer.source else { return v };
+    let Some(nested) = p.comp(item) else { return v };
+    let ctx = EvalCtx::new(p, comp_id, comp, Tick::ZERO);
+    let covered = |t: &Tick| nested.covers(ctx.at(*t).nested_time(layer));
+    v.into_iter().skip_while(|t| !covered(t)).take_while(covered).collect()
 }
 
 impl Session {
@@ -320,7 +323,7 @@ impl Session {
         if l.switches.adjustment {
             return Err("Warp Stabilizer needs footage, not an adjustment layer".into());
         }
-        let times = analysis_times(c, l);
+        let times = analysis_times(&self.project, comp, c, l);
         if times.len() < 2 {
             return Err("the layer must be at least two frames long".into());
         }

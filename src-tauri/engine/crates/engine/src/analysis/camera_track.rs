@@ -316,7 +316,7 @@ impl Session {
         if l.switches.adjustment {
             return Err("3D Camera Tracker needs footage, not an adjustment layer".into());
         }
-        let times = analysis_times(c, l);
+        let times = analysis_times(&self.project, comp, c, l);
         if times.len() < 2 {
             return Err("the layer must be at least two frames long".into());
         }
@@ -518,7 +518,7 @@ pub fn placed(project: &Project, cid: ItemId, lid: LayerId, uid: Uid) -> Option<
     let k0 = solve.first_solved()?;
     let comp_size = [comp.width as f64, comp.height as f64];
     let world = solve.world(comp_size, solve.frames[k0].focal * scale);
-    let mut times = analysis_times(comp, layer);
+    let mut times = analysis_times(project, cid, comp, layer);
     times.truncate(solve.frames.len());
     Some(Placed { solve, world, scale, times, comp_size })
 }
