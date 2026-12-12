@@ -674,7 +674,7 @@ bauen.
 | C17 | Objektmaske | Kdenlive „Object Mask", Blender Masken | `roto.*`, `objectMatte.*`, `roto.models` | Ablauf im Viewer, nach Go-live |
 | C18 | Kamera-Tracking | Blender Motion Tracking | `camera.analyze`, `camera.solveStatus`, `camera.createFromSolve`, `camera.exportBlender` | Ablauf im Editor, nach Go-live |
 
-Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10 und C11; offen sind C5, C8, C9b, C12 und C13. C14–C18 wurden im Review vom
+Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10 und C11; C12 liegt als PR vor; offen sind C5, C8, C9b und C13. C14–C18 wurden im Review vom
 12.12. ergänzt: Für alle fünf registriert die Engine den Befehl
 (`src-tauri/engine/crates/engine/src/cmd/`), in `src/` wird er nicht
 aufgerufen (geprüft per Suche nach dem Befehlsnamen). Geprüft und verworfen,
@@ -847,6 +847,11 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   einstellbar). Ergänzt das Peak-Muster, ersetzt es nicht.
 - Akzeptanz: Test mit festem Engine-Ergebnis; ohne Tonspur erklärt die
   Oberfläche, was fehlt; ein Undo-Schritt.
+- Stand 12.12.2026 (D45): Animation → „Audio zu Keyframes …“ öffnet
+  `src/editor/animation/audio/AudioKeyframesDialog.tsx`. Bei genau einer
+  gewählten Ebene bindet es Skalierung, Position, Drehung oder Deckkraft mit
+  einer Stärke an „Both Channels“; `keys.audioToKeyframes` nimmt dafür `bind`
+  an und setzt Null-Ebene und Ausdruck in einem Undo-Schritt.
 
 ### C13 · Keyframes glätten und streuen
 
