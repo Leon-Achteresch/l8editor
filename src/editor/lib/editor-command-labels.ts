@@ -12,7 +12,7 @@ export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "layer.rename": "Umbenennen …", "layer.timeStretch": "Tempo ändern …", "layer.timeReverse": "Rückwärts abspielen", "layer.freezeFrame": "Standbild an der Zeitmarke", "layer.precompose": "Vorkomposition …", "edit.splitLayer": "Ebene teilen",
   "effect.apply": "Effekt hinzufügen …", "anim.applyBuiltinPreset": "Animationsvorlage …",
   "effect.applyLast": "Letzten Effekt anwenden", "effect.copy": "Effekte kopieren", "effect.paste": "Effekte einfügen",
-  "effect.removeAll": "Alle Effekte entfernen", "keys.easyEase": "Easy Ease", "keys.easyEaseIn": "Easy Ease In",
+  "effect.removeAll": "Alle Effekte entfernen", "keys.easyEase": "Easy Ease", "keys.audioToKeyframes": "Audio zu Keyframes …", "keys.easyEaseIn": "Easy Ease In",
   "keys.easyEaseOut": "Easy Ease Out", "keys.delete": "Keyframes löschen", "keys.copy": "Keyframes kopieren",
   "keys.paste": "Keyframes einfügen", "view.zoomIn": "Vergrößern", "view.zoomOut": "Verkleinern", "view.grid": "Raster anzeigen",
 };

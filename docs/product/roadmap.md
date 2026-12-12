@@ -93,12 +93,12 @@ Nutzer.
       liegen vor (B10). Die Abnahme braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #26 bis #41 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
-C9, C10, C11, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
+Merges ohne Remote-CI (12.12.2026): #26 bis #42 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
+C9, C10, C11, C12, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
 Actions wegen der Abrechnung nicht startete. Nachweis war ein lokaler Lauf der
 CI-Schritte (typecheck, test, build, `cargo test --lib` mit `ai::evals`,
 clippy, bei Engine-Änderungen `l8engine-engine`), festgehalten als Kommentar
-mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser sechzehn Merges. Nach
+mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser siebzehn Merges. Nach
 Klärung der Abrechnung muss die CI einmal auf `development` nachlaufen, bevor
 etwas nach `main` geht. Bis dahin läuft nach jedem fünften Merge der volle
 lokale Prüflauf auf `development` selbst (nicht nur auf dem PR-Zweig).
@@ -109,7 +109,7 @@ Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
 
 Reihenfolge für den Nutzer (Review 12.12.2026): zuerst die GitHub-Abrechnung,
-weil sechzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
+weil siebzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
 Actions nicht prüfbar ist. Dann Windows-Zertifikat, Zahlungsanbieter und
 Rechtstexte, weil dort eine Prüfung durch Dritte mehrere Tage dauern kann;
 dann Website-Repository, Domain und Hosting; die Secrets und das Schlüsselpaar
@@ -674,7 +674,7 @@ bauen.
 | C17 | Objektmaske | Kdenlive „Object Mask", Blender Masken | `roto.*`, `objectMatte.*`, `roto.models` | Ablauf im Viewer, nach Go-live |
 | C18 | Kamera-Tracking | Blender Motion Tracking | `camera.analyze`, `camera.solveStatus`, `camera.createFromSolve`, `camera.exportBlender` | Ablauf im Editor, nach Go-live |
 
-Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10 und C11; offen sind C5, C8, C9b, C12 und C13. C14–C18 wurden im Review vom
+Stand 12.12.2026: Gemergt sind C1, C2, C3, C4, C6, C7, C9, C10 und C11; C12 liegt als PR vor; offen sind C5, C8, C9b und C13. C14–C18 wurden im Review vom
 12.12. ergänzt: Für alle fünf registriert die Engine den Befehl
 (`src-tauri/engine/crates/engine/src/cmd/`), in `src/` wird er nicht
 aufgerufen (geprüft per Suche nach dem Befehlsnamen). Geprüft und verworfen,
@@ -847,6 +847,11 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   einstellbar). Ergänzt das Peak-Muster, ersetzt es nicht.
 - Akzeptanz: Test mit festem Engine-Ergebnis; ohne Tonspur erklärt die
   Oberfläche, was fehlt; ein Undo-Schritt.
+- Stand 12.12.2026 (D45): Animation → „Audio zu Keyframes …“ öffnet
+  `src/editor/animation/audio/AudioKeyframesDialog.tsx`. Bei genau einer
+  gewählten Ebene bindet es Skalierung, Position, Drehung oder Deckkraft mit
+  einer Stärke an „Both Channels“; `keys.audioToKeyframes` nimmt dafür `bind`
+  an und setzt Null-Ebene und Ausdruck in einem Undo-Schritt.
 
 ### C13 · Keyframes glätten und streuen
 

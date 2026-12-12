@@ -632,6 +632,31 @@ fn convert_audio_to_keyframes_makes_the_amplitude_null() {
 }
 
 #[test]
+fn convert_audio_to_keyframes_binds_a_property_in_the_same_undo_step() {
+    let mut s = session();
+    let a = solid(&mut s, "#ff0000");
+    let undo = s.history.undo.len();
+    s.execute("keys.audioToKeyframes", json!({"bind": {"layer": a, "path": "transform/scale", "strength": 0.5}})).unwrap();
+    assert_eq!(s.history.undo.len(), undo + 1);
+    let expr = layer(&s, a).props.prop("transform/scale").unwrap().expr.clone().unwrap();
+    assert!(expr.enabled, "{}", expr.text);
+    assert!(expr.text.contains("Audio Amplitude") && expr.text.contains("Both Channels") && expr.text.contains("* 0.5"), "{}", expr.text);
+    assert!(expr.text.ends_with("value + [amp, amp, amp]"), "{}", expr.text);
+    s.execute("keys.audioToKeyframes", json!({"bind": {"layer": a, "path": "transform/opacity"}})).unwrap();
+    let opacity = layer(&s, a).props.prop("transform/opacity").unwrap().expr.clone().unwrap();
+    assert!(opacity.enabled && opacity.text.starts_with("value + ") && opacity.text.ends_with("* 1"), "{}", opacity.text);
+    assert!(opacity.text.contains("layer(\"Audio Amplitude 2\")"), "binds the newest null: {}", opacity.text);
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(layer(&s, a).props.prop("transform/scale").unwrap().expr.is_none());
+    assert_eq!(s.active_comp().unwrap().layers.len(), 1);
+    for bad in [json!({"layer": a, "path": "transform/scale", "strength": 1e9}), json!({"path": "transform/scale"}), json!({"layer": a, "path": "nope"})] {
+        assert!(s.execute("keys.audioToKeyframes", json!({"bind": bad})).is_err());
+        assert_eq!(s.active_comp().unwrap().layers.len(), 1);
+    }
+}
+
+#[test]
 fn keyframe_labels_and_label_groups() {
     let mut s = session();
     let a = solid(&mut s, "#ff0000");

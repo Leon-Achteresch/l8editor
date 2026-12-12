@@ -4,6 +4,6 @@ export const EDITOR_MENUS = [
   { label: "Komposition", commands: ["comp.new", "comp.settings", "renderQueue.add", "variants.queue", "comp.close"] },
   { label: "Ebene", commands: ["layer.newText", "layer.newSolid", "layer.newShape", "layer.newNull", "layer.newCamera", "layer.newLight", "layer.rename", "layer.precompose", "edit.splitLayer"] },
   { label: "Effekt", commands: ["effect.applyLast", "effect.copy", "effect.paste", "effect.removeAll"] },
-  { label: "Animation", commands: ["keys.easyEase", "keys.easyEaseIn", "keys.easyEaseOut", "keys.delete", "keys.copy", "keys.paste"] },
+  { label: "Animation", commands: ["keys.easyEase", "keys.easyEaseIn", "keys.easyEaseOut", "keys.delete", "keys.copy", "keys.paste", "keys.audioToKeyframes"] },
   { label: "Ansicht", commands: ["view.zoomIn", "view.zoomOut", "view.grid"] },
 ] as const;
