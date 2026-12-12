@@ -558,6 +558,24 @@ fn auto_trace_matches_shapes() {
     assert!(r["masks"].as_u64().unwrap() >= 1);
 }
 
+#[test]
+fn auto_trace_previews_without_history_and_creates_an_editable_shape_layer() {
+    let (mut s, cid, clip, _) = setup(80, 60, 0.4, disc_frame);
+    let history = s.history.undo.len();
+    let preview = s.execute("layer.autoTrace", json!({"layer": clip.0, "channel": "luminance", "preview": true, "threshold": 50})).unwrap();
+    assert!(preview["count"].as_u64().unwrap() > 0);
+    assert!(!preview["paths"].as_array().unwrap().is_empty());
+    assert_eq!(s.history.undo.len(), history);
+
+    let result = s.execute("layer.autoTrace", json!({"layer": clip.0, "channel": "luminance", "output": "shape", "threshold": 50})).unwrap();
+    assert!(result["paths"].as_u64().unwrap() > 0);
+    let shape = LayerId(result["layer"].as_u64().unwrap());
+    let layer = s.project.comp(cid).unwrap().layer(shape).unwrap();
+    assert!(matches!(layer.source, LayerSource::Shape));
+    assert_eq!(s.history.undo.len(), history + 1);
+    assert!(layer.props.sub("contents").is_some_and(|contents| !contents.children.is_empty()));
+}
+
 // ---------------------------------------------------------------- Align Video to Data
 
 #[test]
