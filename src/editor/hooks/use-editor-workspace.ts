@@ -25,6 +25,8 @@ import { useEditor } from "../hooks/use-editor";
 import type { ExpressionFilterTarget, ExpressionHit } from "../expression-search/types/expression-search";
 import { resolveExpressionFilter } from "../expression-search/lib/resolve-expression-filter";
 import { useEditorVisible } from "./use-editor-visible";
+import { isTimelineInterchangeCommand } from "../interchange/lib/timeline-interchange-commands";
+import type { TimelineInterchangeState } from "../interchange/types/timeline-interchange";
 
 export function useEditorWorkspace() {
   const {
@@ -67,6 +69,7 @@ export function useEditorWorkspace() {
   const requestShortcut = (binding: ShortcutBinding) => {
     if (binding.command === "expr.search") { setExpressionSearchOpen(true); return; }
     if (binding.command === "variants.queue") { setVariantsOpen(true); return; }
+    if (isTimelineInterchangeCommand(binding.command)) { openInterchange(binding.command); return; }
     if (activateTimelineTool(binding.command)) return;
     if (activateViewerShortcut(binding.command)) return;
     if (binding.command === "app.commandPalette")
@@ -103,6 +106,9 @@ export function useEditorWorkspace() {
   const [exportOpen, setExportOpen] = useState(false);
   const openExport = useCallback(() => setExportOpen(true), []);
   const [variantsOpen, setVariantsOpen] = useState(false);
+  const [interchange, setInterchange] = useState<TimelineInterchangeState>({ mode: "import", open: false, run: 0 });
+  const openInterchange = (command: string) => setInterchange((current) => ({ mode: command === "file.exportTimeline" ? "export" : "import", open: true, run: current.run + 1 }));
+  const setInterchangeOpen = (open: boolean) => setInterchange((current) => ({ ...current, open }));
   const selectedLayer = comp?.layers.find(
     (layer) => layer.id === snapshot?.project.selectedLayers[0],
   );
@@ -168,6 +174,10 @@ export function useEditorWorkspace() {
         setVariantsOpen(true);
         return;
       }
+      if (isTimelineInterchangeCommand(command.id)) {
+        openInterchange(command.id);
+        return;
+      }
       if (command.id === "comp.new") {
         create();
         return;
@@ -231,6 +241,8 @@ export function useEditorWorkspace() {
     setExportOpen,
     variantsOpen,
     setVariantsOpen,
+    interchange,
+    setInterchangeOpen,
     selectedLayer,
     propertyContext,
     action,

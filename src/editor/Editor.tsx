@@ -3,6 +3,7 @@ import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { LottieExportNotice } from "./export/LottieExportNotice";
 import { ProjectExportDialog } from "./export/ProjectExportDialog";
 import { VariantsDialog } from "./variants/VariantsDialog";
+import { TimelineInterchangeDialog } from "./interchange/TimelineInterchangeDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 import { useEditorVisible } from "./hooks/use-editor-visible";
 
@@ -87,6 +88,8 @@ export function Editor() {
     setExportOpen,
     variantsOpen,
     setVariantsOpen,
+    interchange,
+    setInterchangeOpen,
     selectedLayer,
     propertyContext,
     action,
@@ -122,6 +125,8 @@ export function Editor() {
       <ProjectExportDialog key={projectGeneration} open={exportOpen} onOpenChange={setExportOpen}
         engineError={error} project={snapshot?.project ?? null} comp={comp ?? null} busy={busy} execute={execute} />
       <VariantsDialog key={`variants:${projectGeneration}`} open={variantsOpen} onOpenChange={setVariantsOpen} project={snapshot?.project ?? null} comp={comp ?? null} />
+      <TimelineInterchangeDialog key={`interchange:${projectGeneration}:${interchange.run}`} mode={interchange.mode} open={interchange.open} onOpenChange={setInterchangeOpen}
+        comp={comp ?? null} execute={execute} />
       <CommandPalette
         shortcut={visible ? "?" : ""}
         open={shortcutListOpen}
