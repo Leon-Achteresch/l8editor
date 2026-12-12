@@ -93,12 +93,12 @@ Nutzer.
       liegen vor (B10). Die Abnahme braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #26 bis #43 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
-C9, C10, C11, C12, C13, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
+Merges ohne Remote-CI (12.12.2026): #26 bis #44 (B3, B4, B7, C2, C3, C3b, C4, C6, C7,
+C9, C10, C11, C12, C13, C14, A13, A14, A15, Screenshot-Durchgang) wurden nach `development` gemergt, während GitHub
 Actions wegen der Abrechnung nicht startete. Nachweis war ein lokaler Lauf der
 CI-Schritte (typecheck, test, build, `cargo test --lib` mit `ai::evals`,
 clippy, bei Engine-Änderungen `l8engine-engine`), festgehalten als Kommentar
-mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser achtzehn Merges. Nach
+mit Commit-SHA im PR. Der Windows-Job lief für keinen dieser neunzehn Merges. Nach
 Klärung der Abrechnung muss die CI einmal auf `development` nachlaufen, bevor
 etwas nach `main` geht. Bis dahin läuft nach jedem fünften Merge der volle
 lokale Prüflauf auf `development` selbst (nicht nur auf dem PR-Zweig).
@@ -109,7 +109,7 @@ Nichts davon wird von Agenten ausgelöst. Alles ist so vorbereitet, dass nur
 der genannte Schritt fehlt.
 
 Reihenfolge für den Nutzer (Review 12.12.2026): zuerst die GitHub-Abrechnung,
-weil achtzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
+weil neunzehn Merges ohne Windows-Lauf auf `development` liegen und B5 ohne
 Actions nicht prüfbar ist. Dann Windows-Zertifikat, Zahlungsanbieter und
 Rechtstexte, weil dort eine Prüfung durch Dritte mehrere Tage dauern kann;
 dann Website-Repository, Domain und Hosting; die Secrets und das Schlüsselpaar
