@@ -53,3 +53,8 @@ it("offers timeline interchange once in the file menu and hides the format query
     ["Schnittliste exportieren …", "Datei"],
   ]);
 });
+
+it("leaves relinking to the open notice", () => {
+  const command = (id: string) => ({ id, label: id, enabled: true, params: "{}", why: null });
+  expect(editorCommandActions([command("footage.missing"), command("footage.relink"), command("file.relinkFootage")], [], false, vi.fn())).toEqual([]);
+});

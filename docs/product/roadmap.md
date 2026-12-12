@@ -81,7 +81,7 @@ Nutzer-Schritt erledigt ist.
       laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29, #33 und #34 wurden nach
+Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29, #33, #34 und der C10-PR wurden nach
 `development` gemergt, während GitHub Actions wegen der Abrechnung nicht
 startete. Nachweis war ein lokaler Lauf der CI-Schritte (typecheck, test,
 build, `cargo test --lib` mit `ai::evals`, clippy, bei Engine-Änderungen
@@ -697,6 +697,11 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   wählen.
 - Akzeptanz: Ein Undo-Schritt für alle Zuordnungen; Test mit drei fehlenden
   Dateien, von denen zwei gefunden werden; nicht gefundene bleiben gelistet.
+- Ist (12.12.2026, Stream A): Der Öffnungshinweis listet `footage.missing`;
+  „Ordner wählen“ sucht per `file.relinkFootage` (Trockenlauf) und zeigt die
+  Zuordnung, einzelne Einträge per Dateiauswahl. „Verknüpfen“ schickt alle
+  Zuordnungen als `engine.batch` mit `footage.relink` (ein Undo-Schritt, D38).
+  Die drei Befehle sind aus der Befehlspalette ausgeblendet.
 
 ### C11 · Tempo, Standbild, Rückwärts
 
