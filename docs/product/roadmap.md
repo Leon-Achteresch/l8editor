@@ -645,6 +645,14 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   Renderauftrag mit eingefrorenem Stand. Löst das Entscheidungstor F03 ab.
 - Akzeptanz: Zehn Zeilen ergeben zehn Aufträge mit geprüften Zielpfaden;
   Überlauf von Text wird vor dem Rendern gemeldet.
+- Status: umgesetzt 12.12.2026 durch Stream A (Übernahme nach Codex-Pause,
+  D36). Befehlspalette/Menü Komposition → „Varianten aus CSV …“. Engine
+  `variants.plan` prüft Spalten, IDs, Zielpfade, Werte und Textüberlauf;
+  `variants.queue` legt je Zeile eine Komposition im Ordner „Varianten“ mit
+  einer Instanz der Vorlage und einen Renderauftrag an, ein Undo-Schritt.
+  Pro-Schranke im Tauri-Befehl `variants_queue`; `l8engine_call` lehnt
+  `variants.queue` auch in Batch- und Skriptschritten ab. Offen: Screenshot der laufenden App (Systemdialoge
+  von macOS lagen über dem Fenster).
 
 ### C7 · Schnittlisten-Austausch
 

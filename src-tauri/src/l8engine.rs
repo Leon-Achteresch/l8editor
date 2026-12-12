@@ -116,7 +116,6 @@ impl Engine {
         })
     }
 
-    #[cfg(test)]
     pub(crate) fn call(&self, command: String, params: Value) -> Result<Value, String> {
         let tracking = self.tracking_requests.prepare(&command, &params)?;
         self.call_prepared(command, params, None, tracking)
@@ -344,12 +343,29 @@ fn frame_png(
         "width": frame.width, "height": frame.height, "time": frame.time}))
 }
 
+pub const PRO_COMMANDS: &[&str] = &["variants.queue"];
+
+pub fn reaches_pro_command(command: &str, params: &Value) -> bool {
+    fn mentions(value: &Value) -> bool {
+        match value {
+            Value::String(text) => PRO_COMMANDS.iter().any(|pro| text.contains(pro)),
+            Value::Array(items) => items.iter().any(mentions),
+            Value::Object(map) => map.values().any(mentions),
+            _ => false,
+        }
+    }
+    PRO_COMMANDS.contains(&command) || mentions(params)
+}
+
 #[tauri::command]
 pub async fn l8engine_call(
     engine: tauri::State<'_, Engine>,
     command: String,
     params: Value,
 ) -> Result<Value, String> {
+    if reaches_pro_command(&command, &params) {
+        return Err("Varianten aus CSV laufen nur über die Pro-Prüfung.".into());
+    }
     let tracking = engine.tracking_requests.prepare(&command, &params)?;
     let engine = engine.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {

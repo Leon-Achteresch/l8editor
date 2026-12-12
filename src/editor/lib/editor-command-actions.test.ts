@@ -33,3 +33,10 @@ it("keeps the first assigned shortcut when a command has several parameterized b
     [binding, { ...binding, key: "second", keys: ["F2"] }], false, vi.fn());
   expect(actions[0].hint).toBe("Ctrl+N");
 });
+
+it("offers CSV variants once in the composition menu and hides the check query", () => {
+  const command = (id: string, label: string) => ({ id, label, enabled: true, params: "{}", why: null });
+  const actions = editorCommandActions([command("variants.queue", "Queue CSV Variants"), command("variants.plan", "Check CSV variants")], [], false, vi.fn());
+  expect(actions).toHaveLength(1);
+  expect(actions[0]).toMatchObject({ label: "Varianten aus CSV …", menuGroup: "Komposition" });
+});

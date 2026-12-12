@@ -11,7 +11,7 @@ use crate::{EngineError, Result, Session};
 
 /// Commands that can't run inside a batch (they nest batches), besides the commands that run
 /// scripts ([`super::scripts::RUNS_SCRIPTS`]).
-const NOT_IN_BATCH: &[&str] = &["engine.batch", "text.importSrt", "anim.applyPeakPattern"];
+const NOT_IN_BATCH: &[&str] = &["engine.batch", "text.importSrt", "anim.applyPeakPattern", "variants.queue"];
 
 /// Resolve a `$N` / `$N.key.0.key` reference against the results so far.
 fn reference(s: &str, results: &[Value]) -> Option<Result<Value>> {
@@ -103,22 +103,7 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
             Err(e) => {
                 let id = step.get("command").or_else(|| step.get("id")).and_then(Value::as_str).unwrap_or("?");
                 let note = if atomic {
-                    // The snapshot is the intermediate state the failing step left: comparing it
-                    // with the restored editor detects a restart or cross-comp switch inside the
-                    // batch, so the pre-batch token is never revived. Do not restore
-                    // `ime_revision`: a transient text edit inside the batch already advanced
-                    // this process-monotonic high-water mark, and rewinding it would reuse a
-                    // stamp (letting a wide-selection composition look current). An unrelated
-                    // failed batch did not advance it, so its value stays exactly as it was.
-                    let edited = crate::commands::text_edit::active_editor_snapshot(s);
-                    let interim_revision = s.ime_revision;
-                    s.project = project;
-                    s.history = history;
-                    s.state = state;
-                    s.events.truncate(event_mark);
-                    s.sanitize_after_replacement(edited.as_ref());
-                    s.ime_revision = s.ime_revision.max(interim_revision);
-                    s.bump();
+                    roll_back(s, project, history, state, event_mark);
                     "; the batch was rolled back (nothing changed)".to_string()
                 } else {
                     fold(s, &project, &history, &label);
@@ -136,8 +121,26 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"steps": results.len(), "results": results}))
 }
 
+pub(super) fn roll_back(s: &mut Session, project: Arc<l8engine_project::Project>, history: crate::History, state: crate::EditorState, event_mark: usize) {
+    // The snapshot is the intermediate state the failing step left: comparing it with the
+    // restored editor detects a restart or cross-comp switch inside the batch, so the pre-batch
+    // token is never revived. Do not restore `ime_revision`: a transient text edit inside the
+    // batch already advanced this process-monotonic high-water mark, and rewinding it would reuse
+    // a stamp (letting a wide-selection composition look current). An unrelated failed batch did
+    // not advance it, so its value stays exactly as it was.
+    let edited = crate::commands::text_edit::active_editor_snapshot(s);
+    let interim_revision = s.ime_revision;
+    s.project = project;
+    s.history = history;
+    s.state = state;
+    s.events.truncate(event_mark);
+    s.sanitize_after_replacement(edited.as_ref());
+    s.ime_revision = s.ime_revision.max(interim_revision);
+    s.bump();
+}
+
 /// Fold the undo steps recorded since the project was `snap` into one step called `label`.
-fn fold(s: &mut Session, snap: &Arc<l8engine_project::Project>, before: &crate::History, label: &str) {
+pub(super) fn fold(s: &mut Session, snap: &Arc<l8engine_project::Project>, before: &crate::History, label: &str) {
     if Arc::ptr_eq(&s.project, snap) || s.history.undo.is_empty() {
         return;
     }

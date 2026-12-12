@@ -6,7 +6,7 @@ import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { ProjectMenuAction } from "@/features/shell/types/project-menu";
 
 const COMMAND_GROUPS: Record<string, string> = {
-  file: "Datei", edit: "Bearbeiten", comp: "Komposition", renderQueue: "Komposition",
+  file: "Datei", edit: "Bearbeiten", comp: "Komposition", renderQueue: "Komposition", variants: "Komposition",
   layer: "Ebene", effect: "Effekt", keys: "Animation", view: "Ansicht", app: "Hilfe",
 };
 
@@ -20,7 +20,7 @@ export function editorCommandActions(commands: EngineCommand[], bindings: Shortc
   for (const binding of bindings) {
     if (!bindingsByCommand.has(binding.command)) bindingsByCommand.set(binding.command, binding);
   }
-  return commands.filter((command) => command.id !== "expr.reveal").map((command) => {
+  return commands.filter((command) => command.id !== "expr.reveal" && command.id !== "variants.plan").map((command) => {
     const menuGroup = MENU_LABELS.get(command.id);
     const binding = bindingsByCommand.get(command.id);
     const unsupported = unsupportedFrontendCommand(command.id);
