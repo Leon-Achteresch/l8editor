@@ -26,6 +26,7 @@ import type { ExpressionFilterTarget, ExpressionHit } from "../expression-search
 import { resolveExpressionFilter } from "../expression-search/lib/resolve-expression-filter";
 import { useEditorVisible } from "./use-editor-visible";
 import { isTimelineInterchangeCommand } from "../interchange/lib/timeline-interchange-commands";
+import { AUDIO_KEYFRAMES_COMMAND } from "../animation/audio/lib/audio-keyframes";
 import type { TimelineInterchangeState } from "../interchange/types/timeline-interchange";
 
 export function useEditorWorkspace() {
@@ -69,6 +70,7 @@ export function useEditorWorkspace() {
   const requestShortcut = (binding: ShortcutBinding) => {
     if (binding.command === "expr.search") { setExpressionSearchOpen(true); return; }
     if (binding.command === "variants.queue") { setVariantsOpen(true); return; }
+    if (binding.command === AUDIO_KEYFRAMES_COMMAND) { openAudioKeys(); return; }
     if (isTimelineInterchangeCommand(binding.command)) { openInterchange(binding.command); return; }
     if (activateTimelineTool(binding.command)) return;
     if (activateViewerShortcut(binding.command)) return;
@@ -108,6 +110,9 @@ export function useEditorWorkspace() {
   const [variantsOpen, setVariantsOpen] = useState(false);
   const [interchange, setInterchange] = useState<TimelineInterchangeState>({ mode: "import", open: false, run: 0 });
   const openInterchange = (command: string) => setInterchange((current) => ({ mode: command === "file.exportTimeline" ? "export" : "import", open: true, run: current.run + 1 }));
+  const [audioKeys, setAudioKeys] = useState({ open: false, run: 0 });
+  const openAudioKeys = () => setAudioKeys((current) => ({ open: true, run: current.run + 1 }));
+  const setAudioKeysOpen = (open: boolean) => setAudioKeys((current) => ({ ...current, open }));
   const setInterchangeOpen = (open: boolean) => setInterchange((current) => ({ ...current, open }));
   const selectedLayer = comp?.layers.find(
     (layer) => layer.id === snapshot?.project.selectedLayers[0],
@@ -172,6 +177,10 @@ export function useEditorWorkspace() {
       }
       if (command.id === "variants.queue") {
         setVariantsOpen(true);
+        return;
+      }
+      if (command.id === AUDIO_KEYFRAMES_COMMAND) {
+        openAudioKeys();
         return;
       }
       if (isTimelineInterchangeCommand(command.id)) {
@@ -243,6 +252,8 @@ export function useEditorWorkspace() {
     setVariantsOpen,
     interchange,
     setInterchangeOpen,
+    audioKeys,
+    setAudioKeysOpen,
     selectedLayer,
     propertyContext,
     action,
