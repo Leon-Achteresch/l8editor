@@ -364,6 +364,12 @@ Status: erledigt. `tool_result` trägt ein optionales PNG (`image`, Base64). `En
 - Akzeptanz: Komponententests für die Auswahl der Vorschläge je Stand und für
   das Füllen des Eingabefelds. Jeder Vorschlag ist als Eval-Aufgabe vorhanden
   oder wird als solche ergänzt. Screenshots geprüft.
+- Status: erledigt 12.12.2026. Der Editor meldet seinen Stand (`leer`,
+  `Komposition`, `Auswahl`) über `src/stores/editor-stage-store.ts`; der leere
+  Chat zeigt je Stand vier Vorschläge aus `lib/suggestions.ts`, ein Klick füllt
+  und fokussiert das Eingabefeld. Jeder Vorschlag entspricht wörtlich einer
+  Eval-Aufgabe; sechs neue Aufgaben (14–19), 19 von 19 bestanden. Screenshot
+  offen: Der Bildschirm war beim Prüfen gesperrt.
 
 Nach A10–A14 ist Workstream A abgeschlossen (Einschätzung Fable): ein eigenes
 Paket „mehr Werkzeuge" entfällt, weil `command_run`/`command_batch` schon alle

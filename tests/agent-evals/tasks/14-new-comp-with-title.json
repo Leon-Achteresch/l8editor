@@ -1,0 +1,67 @@
+{
+  "id": "new-comp-with-title",
+  "prompt": "Leg eine Komposition in 1080p mit dem Titel „Hallo“ an.",
+  "setup": [],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "comp.new",
+          "params": {
+            "name": "Main",
+            "width": 1920,
+            "height": 1080,
+            "frameRate": 30,
+            "duration": 6
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.newText",
+          "params": {
+            "text": "Hallo",
+            "name": "Titel",
+            "size": 96
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Komposition „Main“ in 1920 × 1080 mit dem Titel „Hallo“ ist angelegt."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/width",
+      "equals": 1920
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/height",
+      "equals": 1080
+    },
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Titel"
+      },
+      "pointer": "/start",
+      "equals": 0
+    }
+  ]
+}
