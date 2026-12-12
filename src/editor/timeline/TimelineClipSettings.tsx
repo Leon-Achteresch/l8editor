@@ -4,13 +4,14 @@ import { Input } from "@/components/ui/input";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { useClipSettings } from "./hooks/use-clip-settings";
 import { Button } from "@/components/ui/button";
+import { TimelineClipTime } from "./TimelineClipTime";
 import type { TimelineClipSettingsProps } from "./types/timeline-track";
 
 export function TimelineClipSettings(props: TimelineClipSettingsProps) {
-  const { clip, duration, frameRate, audioFade } = props;
+  const { clip, duration, frameRate, audioFade, clipTime } = props;
   const { track, setTrack, start, setStart, end, setEnd, trackOptions, validation, validationRejected, disabled, dirty, error, save } = useClipSettings(props);
   const formRef = useEditorDraftCommit(dirty, save);
-  return <form ref={formRef} noValidate data-editor-draft data-editor-draft-dirty={dirty || undefined} className="timeline-clip-settings" aria-label="Clip bearbeiten" onSubmit={(event) => {
+  return <><form ref={formRef} noValidate data-editor-draft data-editor-draft-dirty={dirty || undefined} className="timeline-clip-settings" aria-label="Clip bearbeiten" onSubmit={(event) => {
     event.preventDefault();
     void save();
   }}>
@@ -24,5 +25,7 @@ export function TimelineClipSettings(props: TimelineClipSettingsProps) {
     <span>s</span><Button variant="secondary" type="submit" size="sm" disabled={disabled || Boolean(validation) || !dirty}>Übernehmen</Button>
     {validation ? <span role={validationRejected ? "alert" : "status"} title={validation}>{validation}</span>
       : error && <span role="alert" title={error}>{error}</span>}
-  </form>;
+  </form>
+  {clipTime && <TimelineClipTime clip={clip} comp={clipTime.comp} execute={clipTime.execute} disabled={disabled || dirty} />}
+  </>;
 }
