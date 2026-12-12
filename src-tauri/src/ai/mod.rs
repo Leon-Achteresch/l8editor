@@ -13,5 +13,6 @@ pub mod openai_compatible;
 pub mod profiles;
 pub mod provider;
 pub mod requests;
+pub mod transcribe;
 #[cfg(test)]
 pub(crate) mod test_server;

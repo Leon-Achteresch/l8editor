@@ -9,3 +9,6 @@
 .subtitle-import-preview li > span { white-space:pre-wrap; overflow-wrap:anywhere; }
 .subtitle-import .subtitle-import-confirm { flex-direction:row; align-items:flex-start; }
 .subtitle-import [role=alert] { color:var(--l8-danger); }
+.subtitle-import-speech { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:center; gap:6px; min-width:0; margin:0; padding:0; border:0; }
+.subtitle-import-speech legend { grid-column:1 / -1; padding:0; margin-bottom:6px; color:var(--l8-ink-3); }
+.subtitle-import-speech [role=alert] { grid-column:1 / -1; }
