@@ -137,7 +137,7 @@ sind bis zum Testlauf fertig, B5 und B9 sind für Agenten gesperrt.
 | Signier-Workflow B5 und Paketkanäle B9 | Beides ist für Agenten gesperrt, weil es Secrets und fremde Konten berührt. Der Workflow-Teil von B5 (Authenticode-Schritt aus l8db, Verify-Job) und die Manifeste aus B9 lassen sich ohne Secrets vorbereiten. | Vorbereitung ohne Secrets freigeben oder selbst übernehmen. |
 | Modelle für die Objektmaske (C17) | Die Engine lädt Segmentierungsmodelle nach (`roto.models`); Herkunft und Lizenz der Gewichte sind ungeprüft. C17 startet erst nach dem Go-live. | Vor C17 Modellquelle und Lizenz bestätigen. |
 | Repository öffentlich (B6) | Updates (`latest.json`) und Download-Links der Website lesen GitHub ohne Anmeldung; das geht nur mit öffentlichem Repository. | Vor dem Go-live auf öffentlich stellen. |
-| Restliche Screenshots (A14, A15, C4, C9) | KI-Chat und „Aus Sprache“ lesen den Schlüsselbund; eine Entwicklungsinstanz (`com.leon.l8editor.shotcheck`) hat am 12.12. eine Abfrage für `com.leon.l8editor.ai` geöffnet, die Agenten nicht beantworten. Das Proxy-Menü öffnet sich nur mit echtem Mausklick. | Abfrage ablehnen; die vier Ansichten in der Abnahme (B10) einmal ansehen. |
+| Restliche Screenshots (A14, A15, C4, C9, C13) | KI-Chat und „Aus Sprache“ lesen den Schlüsselbund; eine Entwicklungsinstanz (`com.leon.l8editor.shotcheck`) hat am 12.12. eine Abfrage für `com.leon.l8editor.ai` geöffnet, die Agenten nicht beantworten. Das Proxy-Menü öffnet sich nur mit echtem Mausklick, ebenso lassen sich Keyframes für „Keyframes glätten/streuen“ (C13) nur mit der Maus auswählen. | Abfrage ablehnen; die fünf Ansichten in der Abnahme (B10) einmal ansehen. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
 ## Workstream A · KI & lokaler MCP
@@ -865,6 +865,8 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
   `keys.smooth` und `keys.wiggle` nehmen `preview: true` an und liefern je
   Eigenschaft die Kurve vorher und nachher, ohne das Projekt zu ändern;
   „Anwenden“ geht erst nach der Vorschau und ist ein Undo-Schritt.
+  Screenshot offen (Nutzer-Schritt): Ohne Keyframe-Auswahl ist der Befehl
+  gesperrt, und Keyframes lassen sich nur mit echtem Mausklick wählen.
 
 ### C14 · Standbild exportieren
 
