@@ -105,6 +105,7 @@ zum Testlauf fertigzustellen.
 | Support-Adresse | `support@<domain>` | Postfach einrichten. |
 | Missbrauchsschutz der Lizenzausstellung (B4) | Bei Polar ein Aktivierungslimit je Schlüssel setzen und `/api/license` beim Hosting drosseln; Erstattungen nach der Aktivierung bleiben ohne Wirkung auf die App (D04). | Limit und Drosselung festlegen oder bewusst verzichten. |
 | Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
+| Repository öffentlich (B6) | Updates (`latest.json`) und Download-Links der Website lesen GitHub ohne Anmeldung; das geht nur mit öffentlichem Repository. | Vor dem Go-live auf öffentlich stellen. |
 | Erster Pro-Release | Version 1.5.0 nach Abschluss aller Gates. | PR `development` → `main` freigeben. |
 
 ## Workstream A · KI & lokaler MCP
@@ -477,6 +478,13 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
   Plattform aus den GitHub Releases.
 - Akzeptanz: `next build` grün, Seiten lokal per Screenshot geprüft,
   Download-Links zeigen auf das neueste Release.
+- Status: lokal erledigt 12.12.2026 durch Stream A in
+  `~/Projekte/l8editor-website` (ohne Remote, kein Deploy). Schlankes Gerüst
+  statt Kopie von l8db-website: Hero mit Editor-Screenshot, Funktionen, Preis
+  (Vorschlag D06), Download je Plattform aus dem neuesten GitHub-Release
+  (stündlich, sonst Releases-Seite), Rechtsseiten aus den B7-Entwürfen,
+  `/license`. `next build`, Tests und Screenshots geprüft. Solange das
+  Repository privat ist, zeigen alle Download-Links auf die Releases-Seite.
 
 ### B7 · Rechtstexte als Entwurf
 
