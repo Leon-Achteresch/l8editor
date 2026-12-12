@@ -100,7 +100,7 @@ fn warp_apply(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn warp_status(s: &mut Session, p: &Value) -> Result<Value> {
     s.poll_warp(false);
-    let mut out = json!({"running": s.is_warp_analyzing(), "progress": s.warp_progress(), "banner": s.warp_progress().map(|p| p.banner())});
+    let mut out = json!({"running": s.is_warp_analyzing(), "progress": s.warp_progress(), "banner": s.warp_progress().map(|p| p.banner()), "outcome": s.warp_outcome});
     let Ok((cid, lid, uid)) = warp_p(s, p, "warp.status") else { return Ok(out) };
     // (the project's `Arc`: the borrows outlive starting a job below)
     let project = s.project.clone();

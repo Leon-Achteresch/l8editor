@@ -558,6 +558,11 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 - Analyse mit Fortschritt und Abbruch, danach Stärke und Zuschnitt einstellbar.
 - Akzeptanz: Abbruch beendet die Analyse; Fortschritt sichtbar; Ergebnis
   rücknehmbar.
+- Status: erledigt 12.12.2026 durch Stream A (Übernahme nach Codex-Pause).
+  Im Inspektor zeigt der Warp Stabilizer Analysestand, „Analysieren", Fortschritt
+  mit „Abbrechen" und den Grund eines Fehlschlags; Stärke und Zuschnitt sind die
+  Effektparameter (Stabilization, Borders). Das Ergebnis ist ein Undo-Schritt der
+  Engine. `warp.status` meldet neu `outcome` (D33).
 
 ### C4 · Untertitel aus Sprache
 

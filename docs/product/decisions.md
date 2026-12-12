@@ -214,3 +214,7 @@ Verworfen: Schranke nur in der Oberfläche; Testphase als Datei im App-Verzeichn
 **D32 · 2026-12-12 · C2 ergänzt `layer.autoTrace` um eine schreibfreie Vorschau und `output: "shape"`; die bestehende Maskenausgabe bleibt Standard. Die erste Version zeichnet am aktuellen Frame die Luminanz mit einem schwarzen Even-Odd-Pfad-Fill nach.**
 Grund: Die Masken des vorhandenen Befehls erfüllen die Akzeptanz einer Formebene nicht; anwenden und beim Abbruch rückgängig machen würde die Historie verändern. Eine Luminanzspur eignet sich für Fotos und transparente Bilder ohne zusätzliche Kanalwahl.
 Verworfen: Masken auf einer Farbfläche als Formebene ausgeben; animierte oder mehrfarbige Vektorisierung.
+
+**D33 · 2026-12-12 · C3 zeigt die Stabilisierung im Effekt selbst statt in einem eigenen Dialog; `warp.status` liefert zusätzlich `outcome`, den Ausgang der letzten Analyse.**
+Grund: Stärke und Zuschnitt sind bereits Parameter des Effekts, ein Dialog würde sie doppeln. Die Desktop-App leitet Engine-Toasts nicht weiter, ohne `outcome` bliebe ein Fehlschlag stumm. Die gespeicherte Analyse (`analysis`, `analysisKey`) wird im Inspektor ausgeblendet.
+Verworfen: Abbruch über `tracking_requests.rs` (die Analyse läuft im Hintergrund und hat mit `warp.cancel` einen eigenen Abbruch); Engine-Toasts allgemein an die Oberfläche durchreichen (eigenes Paket).
