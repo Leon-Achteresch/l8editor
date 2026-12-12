@@ -58,6 +58,9 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
             if let Some(d) = i.duration() {
                 o["duration"] = json!(d.seconds());
             }
+            if let Some(px) = &i.proxy {
+                o["proxy"] = json!({"enabled": px.enabled});
+            }
             if let ItemKind::Comp(c) = &i.kind {
                 o["layers"] = json!(c.layers.len());
                 o["frameRate"] = json!(c.frame_rate.as_f64());

@@ -8,7 +8,7 @@ use l8engine_project::render_queue::ProxyUse;
 use l8engine_project::{AlphaMode, Footage, FootageKind, ItemId, ItemKind};
 use l8engine_raster::Image;
 use l8engine_time::{FrameRate, Tick};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::Session;
 use crate::render::{FootageSource, RenderOpts};
@@ -135,6 +135,11 @@ fn footage_proxy_follows_use_proxy_and_proxy_use() {
         assert!(blue(px(&s, c, 0.0, o, x, y)), "proxy at {x},{y}");
     }
     assert!(s.project.item(full).unwrap().proxy.as_ref().unwrap().enabled);
+    let proxy_of = |s: &mut Session| {
+        let summary = s.execute("project.summary", json!({})).unwrap();
+        summary["items"].as_array().unwrap().iter().find(|i| i["id"] == full.0).unwrap()["proxy"].clone()
+    };
+    assert_eq!(proxy_of(&mut s), json!({"enabled": true}));
     // Render Settings ▸ Proxy Use.
     assert!(red(px(&s, c, 0.0, RenderOpts { proxy: ProxyUse::UseNone, ..o }, 8, 8)));
     assert!(red(px(&s, c, 0.0, RenderOpts { proxy: ProxyUse::UseCompOnly, ..o }, 8, 8)));
@@ -148,6 +153,7 @@ fn footage_proxy_follows_use_proxy_and_proxy_use() {
     assert!(blue(px(&s, c, 0.0, o, 8, 8)));
     s.execute("file.setProxyNone", json!({"item": full.0})).unwrap();
     assert!(s.project.item(full).unwrap().proxy.is_none());
+    assert_eq!(proxy_of(&mut s), Value::Null);
     assert!(red(px(&s, c, 0.0, RenderOpts { proxy: ProxyUse::UseAll, ..o }, 8, 8)));
     // Render queue items carry Proxy Use (Best Settings: none).
     let r = s.execute("renderQueue.add", json!({"proxyUse": "all"})).unwrap();

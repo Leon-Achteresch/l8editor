@@ -81,7 +81,7 @@ Nutzer-Schritt erledigt ist.
       laufen (B10). Die Abnahme selbst braucht signierte Builds und damit die
       Secrets des Nutzers.
 
-Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29, #33, #34 und #35 wurden nach
+Merges ohne Remote-CI (12.12.2026): #27, #28, #30, #31, #32, #29, #33, #34, #35 und #36 wurden nach
 `development` gemergt, während GitHub Actions wegen der Abrechnung nicht
 startete. Nachweis war ein lokaler Lauf der CI-Schritte (typecheck, test,
 build, `cargo test --lib` mit `ai::evals`, clippy, bei Engine-Änderungen
@@ -686,6 +686,15 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 - Vor Beginn Parameter mit `describe_command` für die vier Befehle prüfen.
 - Akzeptanz: Tests für Erstellen, Umschalten, Entfernen und den Fehlerfall
   (Zielordner nicht schreibbar). Screenshots geprüft.
+- Ist (12.12.2026, Stream A): Menü „Proxy“ in der Vorschau des gewählten
+  Projekteintrags (`src/editor/project/proxy/`): „Proxy erstellen“ für
+  Kompositionen (Renderliste, Fortschritt am Eintrag, Fehler mit Meldung),
+  „Proxy-Datei wählen …“ für Video und Bilder, Umschalter Original/Proxy,
+  Entfernen; Kennzeichen „P“ am Eintrag. `project.summary` meldet
+  `proxy: {enabled}`. Export bleibt beim Original (D39). Offen: Screenshot;
+  Footage-Proxy per Transcode als eigenes Paket C9b.
+- C9b (offen): Proxy für Footage per Transcode in der Engine (Hintergrundjob,
+  halbe Auflösung, ProRes), danach „Proxy erstellen“ auch für Medien.
 
 ### C10 · Fehlende Medien neu verknüpfen
 

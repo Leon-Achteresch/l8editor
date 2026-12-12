@@ -66,6 +66,8 @@
 .project-item-path { color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
 .project-item-name, .project-item-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-item-usage { flex-shrink: 0; min-width: 3ch; color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-variant-numeric: tabular-nums; text-align: right; }
+.project-item-proxy { flex-shrink: 0; padding: 0 4px; border: 1px solid currentColor; border-radius: var(--l8-radius-sm); color: var(--l8-ink-3); font-size: var(--l8-type-2xs); font-weight: 600; line-height: 14px; }
+.project-item-proxy[data-enabled] { background: var(--l8-ink-2); border-color: var(--l8-ink-2); color: var(--l8-plate); }
 .project-item-list i { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; }
 .project-list-empty { padding: 20px 14px; color: var(--l8-ink-3); font-size: var(--l8-type-sm); }
 .project-thumbnail { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 22px; overflow: hidden; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); background: var(--l8-stage); color: var(--l8-ink-3); }

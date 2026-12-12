@@ -11,6 +11,8 @@ import { FolderTree, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProjectThumbnail } from "./ProjectThumbnail";
 import { ProjectUsageMenu } from "./usage/ProjectUsageMenu";
+import { ProjectProxyMenu } from "./proxy/ProjectProxyMenu";
+import { hasProxyActions } from "./proxy/lib/project-proxy";
 import { ProjectItemEntry } from "./ProjectItemEntry";
 import { useProjectItemBrowser } from "./hooks/use-project-item-browser";
 import { useProjectListWindow } from "./hooks/use-project-list-window";
@@ -61,9 +63,10 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
           <span>{PROJECT_ITEM_TYPE_LABELS[selectedItem.type] ?? selectedItem.type}{selectedItem.size ? ` · ${selectedItem.size.join(" × ")}` : ""}{selectedItem.frameRate ? ` · ${Number(selectedItem.frameRate.toFixed(2))} fps` : ""}</span>
         </div>
       </div>
-      {(showUsage || selectedRow.folderPath != null || selectedItem.type === "Composition") && <div className="project-preview-actions">
+      {(showUsage || selectedRow.folderPath != null || selectedItem.type === "Composition" || hasProxyActions(selectedItem)) && <div className="project-preview-actions">
         {selectedRow.folderPath != null && <Button variant="ghost" size="sm" onClick={reveal}><FolderTree aria-hidden="true" />Im Projekt zeigen</Button>}
         {showUsage && <ProjectUsageMenu key={selectedItem.id} itemId={selectedItem.id} index={index} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
+        {hasProxyActions(selectedItem) && <ProjectProxyMenu key={selectedItem.id} item={selectedItem} busy={busy} execute={execute} />}
         {selectedItem.type === "Composition" && <CompositionVariant root={selectedItem.id} name={selectedItem.name} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
       </div>}
     </div>}

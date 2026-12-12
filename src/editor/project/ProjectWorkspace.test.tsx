@@ -285,3 +285,13 @@ it("opens, enters and leaves nested folders with plain arrow keys", async () => 
   expect(fireEvent.keyDown(match, { key: "ArrowLeft" })).toBe(true);
   expect(execute).not.toHaveBeenCalled();
 });
+
+it("marks items whose proxy is in use and those that fall back to the original", () => {
+  const items = [
+    { id: 5, name: "clip.mov", type: "Video", parent: null, proxy: { enabled: true } },
+    { id: 6, name: "still.png", type: "Image", parent: null, proxy: { enabled: false } },
+  ];
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={{ ...project, items }} active busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  expect(screen.getByRole("button", { name: "clip.mov" }).getAttribute("aria-description")).toContain("Proxy aktiv");
+  expect(screen.getByRole("button", { name: "still.png" }).getAttribute("aria-description")).toContain("Original aktiv");
+});
