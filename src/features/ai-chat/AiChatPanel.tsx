@@ -16,8 +16,11 @@ import { useAiModels } from "./hooks/use-ai-models";
 import { useAiProfile } from "./hooks/use-ai-profile";
 import { useAnthropicKey } from "./hooks/use-anthropic-key";
 import { useCustomEndpoint } from "./hooks/use-custom-endpoint";
+import { useToolSupport } from "./hooks/use-tool-support";
 import type { AiChatPanelProps } from "./types/ai-chat-panel";
 import "./ai-chat.css";
+
+const NO_TOOLS = "Dieses Modell kann keine Werkzeuge aufrufen. Wähle ein anderes Modell.";
 
 export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const license = useLicense();
@@ -31,7 +34,8 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const endpointReady = ai.current?.ready === true;
   const ready = !license.isPending && !locked && (anthropic ? keyReady : custom ? endpointReady : true);
   const models = useAiModels(ai.current, ready);
-  const chat = useAiChat(ready && models.model ? { profile: ai.profile, model: models.model } : null);
+  const tools = useToolSupport(ready ? ai.current : null, models.model);
+  const chat = useAiChat(ready && models.model && !tools.missing ? { profile: ai.profile, model: models.model } : null);
   const report = (failure: string | null) => {
     if (failure) toast.error(failure);
     else chat.reset();
@@ -57,6 +61,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     {!locked && anthropic && key.status && !keyReady && <AiChatKeyForm error={key.error} onSave={key.save} />}
     {!locked && custom && ai.current && !endpointReady && <AiChatEndpointForm error={endpoint.error} onSave={endpoint.save} />}
     {ready && models.error && <AiChatNotice message={models.error} onRetry={models.retry} />}
+    {ready && tools.missing && <AiChatNotice message={NO_TOOLS} />}
     {ready && <AiChatConversation chat={chat} />}
   </aside>;
 }

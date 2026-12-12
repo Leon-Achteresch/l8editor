@@ -3,6 +3,7 @@ mod agent_prompt;
 mod context;
 pub mod anthropic;
 pub mod answer_undo;
+pub mod capability;
 pub mod chat;
 #[cfg(test)]
 mod evals;
