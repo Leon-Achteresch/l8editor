@@ -27,6 +27,9 @@ export interface CanvasToolbarProps {
   onGrid: () => void;
   snapping: boolean;
   onSnapping: () => void;
+  selectedLayers: number[];
+  busy: boolean;
+  execute: ExecuteCommand;
 }
 
 export interface CanvasSelectionProps {

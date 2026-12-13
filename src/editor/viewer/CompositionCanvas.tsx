@@ -43,7 +43,8 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); cutTool?.select(); setTool(next); }} onToolFocus={() => stageRef.current?.focus()} busy={busy} canTrack={tracking.canTrack}
       cutMode={cutTool?.cutMode} canCut={cutTool?.available} onCut={cutTool && (() => { interaction.cancel(); tracking.cancel(); setTool("select"); cutTool.activate(); })} />
     <CanvasToolbar color={color} onColor={setColor} scale={layout.scale} onZoom={changeZoom}
-      grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)} />
+      grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)}
+      selectedLayers={selectedLayers} busy={busy} execute={props.execute} />
     <div ref={viewportRef} className="viewer canvas-viewport" data-tool={tool} data-dragging={Boolean(interaction.gesture)} aria-busy={busy}
       onPointerDown={(event) => interaction.begin(event)} onPointerMove={interaction.move} onPointerUp={(event) => { void interaction.end(event); }} onPointerCancel={interaction.cancel} onLostPointerCapture={interaction.lostCapture}>
       <div ref={stageRef} className="canvas-stage" role="region" aria-label="Komposition bearbeiten" aria-describedby={hintId} tabIndex={0}
