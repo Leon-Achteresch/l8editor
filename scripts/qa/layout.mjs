@@ -47,7 +47,7 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
     click(document.querySelector('a[href="#/"]')); await until(() => !document.querySelector('.preferences-page')); await ready();
     assert(document.querySelector('.canvas-stage') === viewer, "Returning from settings replaced viewer");
   });
-  const field = document.querySelector('.property-panel [aria-label="Opacity"]');
+  const field = document.querySelector('.property-panel [aria-label="Deckkraft"]');
   field.focus();
   await report({ layoutResizeRequested: "compact" }); await until(() => window.innerWidth <= 1100, 180000);
   await record("compact desktop keeps all panes and the focused field usable", async () => {
@@ -61,7 +61,7 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
   await report({ layoutResizeRequested: "stacked" }); await until(() => window.innerWidth <= 900, 180000);
   await record("stacked layout disables separators without replacing the project", async () => {
     await until(() => separator("Breite Inspector").getAttribute("aria-disabled") === "true");
-    assert(document.querySelector('.canvas-stage') === viewer && document.querySelector('.property-panel [aria-label="Opacity"]') === field, "Stacking remounted content");
+    assert(document.querySelector('.canvas-stage') === viewer && document.querySelector('.property-panel [aria-label="Deckkraft"]') === field, "Stacking remounted content");
     assert(document.querySelector('.app-header').getBoundingClientRect().top >= 0, "Stacking scrolled the header away");
     for (const name of ["project", "viewer", "inspector", "timeline"]) {
       const rect = pane(name).getBoundingClientRect();

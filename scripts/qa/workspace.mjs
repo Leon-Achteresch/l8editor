@@ -102,8 +102,8 @@ export async function runWorkspaceQa({ engineCall,button,click,input,ready,until
     await choose("Title übergeordnete Ebene","Keine"); assert((await state()).comp.layers.find((layer) => layer.name==="Title").parent===null,"Parent removal failed");
     await undo(); await undo();
   });
-  assert(document.querySelectorAll('.timeline-workspace button[aria-label="Schalter / Modi"]').length === 1, "Expected one timeline mode action");
-  click(button("Schalter / Modi")); await nextUiCheck();
+  assert(document.querySelectorAll('.timeline-workspace button[aria-label="Schalter / Füllmethode"]').length === 1, "Expected one timeline mode action");
+  click(button("Schalter / Füllmethode")); await nextUiCheck();
   for (const mode of ["Multiply","Screen","Overlay","Add","Difference","Soft Light","Hard Light","Normal"]) {
     await record(`timeline blending mode ${mode} applies and undoes`,async () => {
       const before=(await state()).comp.layers.find((layer) => layer.name==="Title").blendMode;
@@ -111,7 +111,7 @@ export async function runWorkspaceQa({ engineCall,button,click,input,ready,until
       if (mode!==before) await undo();
     });
   }
-  click(button("Schalter / Modi")); await nextUiCheck();
+  click(button("Schalter / Füllmethode")); await nextUiCheck();
   await record("timeline zoom bounds and tab changes preserve local search and zoom",async () => {
     const zoom=document.querySelector('[aria-label="Timeline-Zoom"]');
     for(let index=0;index<7;index++) { click(button("Timeline vergrößern")); await nextUiCheck(); }

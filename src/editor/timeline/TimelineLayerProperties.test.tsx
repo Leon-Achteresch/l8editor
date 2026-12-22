@@ -17,11 +17,11 @@ it("keeps properties mounted during a seek and prevents editing stale values", a
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const props = { layer, comp: 1, time: 0, duration: 5, frameRate: 30, busy: false, revision: 0, execute: vi.fn() };
   const { rerender } = render(<QueryClientProvider client={client}><TimelineLayerProperties {...props} /></QueryClientProvider>);
-  const input = await screen.findByRole("spinbutton", { name: "Opacity" });
+  const input = await screen.findByRole("spinbutton", { name: "Deckkraft" });
   let resolve: (value: unknown) => void = () => { throw new Error("Missing pending query"); };
   vi.mocked(engineCall).mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
   rerender(<QueryClientProvider client={client}><TimelineLayerProperties {...props} time={1} /></QueryClientProvider>);
-  expect(screen.getByRole("spinbutton", { name: "Opacity" })).toBe(input);
+  expect(screen.getByRole("spinbutton", { name: "Deckkraft" })).toBe(input);
   expect(input).toHaveProperty("readOnly", true);
   expect(screen.queryByText("Eigenschaften werden geladen …")).toBeNull();
   await act(async () => { resolve({ properties: { ...tree, children: [{ ...tree.children[0], value: 60 }] } }); });
@@ -39,7 +39,7 @@ it("waits for the layers view and fetches only the latest frame when it becomes 
     <TimelineLayerProperties {...props} time={time} revision={time} active={active} />
   </QueryClientProvider>;
   const { rerender } = render(view(0, true));
-  await screen.findByRole("spinbutton", { name: "Opacity" });
+  await screen.findByRole("spinbutton", { name: "Deckkraft" });
   rerender(view(1, false));
   rerender(view(2, false));
   await act(async () => { await client.invalidateQueries({ queryKey: ["engine", "timeline-properties"] }); });

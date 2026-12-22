@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PropertyPanel } from "./PropertyPanel";
 import { INSPECTOR_TABS } from "./lib/inspector-tabs";
@@ -9,7 +10,7 @@ export function Inspector({ tree, context, name, expanded, revealPath, compositi
       <header className="studio-panel-bar">
         <TabsList aria-label="Inspector-Bereiche">
           <TabsTrigger value="properties">Eigenschaften</TabsTrigger>
-          <TabsTrigger value="composition">Komposition</TabsTrigger>
+          <TabsTrigger value="composition"><GlossaryTerm>Komposition</GlossaryTerm></TabsTrigger>
         </TabsList>
       </header>
       <TabsContent className="inspector-content" value="properties" forceMount><PropertyPanel tree={tree} context={context} name={name} expanded={expanded} revealPath={revealPath} /></TabsContent>

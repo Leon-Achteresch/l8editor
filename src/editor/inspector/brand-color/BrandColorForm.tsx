@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { useId } from "react";
 import { ArrowRight } from "lucide-react";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
@@ -15,16 +16,16 @@ export function BrandColorForm(props: BrandColorFormProps) {
   const nameId = useId();
   const hexId = useId();
 
-  if (roles.isPending) return <p className="studio-note" role="status">Color Controls werden geladen …</p>;
+  if (roles.isPending) return <p className="studio-note" role="status">Farbrollen werden geladen …</p>;
   if (roles.isError) return <div className="grid justify-items-start gap-3">
-    <p role="alert" className="studio-error">{errorMessage(roles.error, "Color Controls konnten nicht geladen werden.")}</p>
+    <p role="alert" className="studio-error">{errorMessage(roles.error, "Farbrollen konnten nicht geladen werden.")}</p>
     <Button size="sm" variant="outline" disabled={roles.isFetching} onClick={() => { void roles.refetch(); }}>Erneut laden</Button>
   </div>;
 
   return <>
     <p className="studio-note">{roles.data.targetName}</p>
     <div className="studio-field">
-      <span aria-hidden="true">Farbrolle</span>
+      <span aria-hidden="true"><GlossaryTerm side="left">Farbrolle</GlossaryTerm></span>
       <StudioSelect aria-label="Farbrolle" value={selection} disabled={disabled} onValueChange={select} options={[
         { value: "", label: "Rolle wählen", disabled: true },
         ...roles.data.roles.map((role) => ({
@@ -44,7 +45,7 @@ export function BrandColorForm(props: BrandColorFormProps) {
         RGB-Hex
         <Input id={hexId} value={hex} disabled={disabled} onChange={(event) => changeHex(event.target.value)} placeholder="#RRGGBB" maxLength={7} className="font-mono" spellCheck={false} />
       </label>
-      <p className="studio-note col-span-2">Neues Color Control auf {props.context.layerName ?? "der Zielebene"}</p>
+      <p className="studio-note col-span-2">Neue Farbrolle auf {props.context.layerName ?? "der Zielebene"}</p>
     </div>}
     {plan && <div role="status" className="studio-box grid gap-2">
       <p className="break-words text-xs font-medium">{plan.roleName} · {plan.roleLayerName}</p>

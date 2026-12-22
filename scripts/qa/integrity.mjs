@@ -19,7 +19,7 @@ export async function runIntegrityQa({engineCall,button,click,ready,until,nextUi
   });
   await record("project find works from focused fields without removing them from Tab order",async()=>{
     const search=document.querySelector('[aria-label="Projekt durchsuchen"]');
-    for(const selector of ['[aria-label="Kompositionsname"]','[aria-label="Opacity"]']){
+    for(const selector of ['[aria-label="Kompositionsname"]','[aria-label="Deckkraft"]']){
       const field=document.querySelector(selector);const original=field.value;field.focus();
       press('f',{metaKey:true});await until(()=>document.activeElement===search);
       assert(search.tabIndex===0&&field.value===original,"Find altered field value or keyboard order");

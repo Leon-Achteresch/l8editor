@@ -54,7 +54,7 @@ export async function runGradientQa({engineCall,click,input,ready,until,nextUiCh
 
   await record('native gradient blend mode is a named selection with exact engine value and Undo',async()=>{
     const group=document.querySelector('.gradient-input').closest('.property-group');
-    const control=group.querySelector('[aria-label="Blend Mode"]');
+    const control=group.querySelector('[aria-label="Füllmethode"]');
     assert(control?.getAttribute('role')==='combobox','Blend mode is still a number');
     const path=initial.node.path.replace(/\/[^/]+$/,'/blend');
     function find(node){if(node.path===path)return node;for(const child of node.children??[]){const result=find(child);if(result)return result;}}

@@ -14,7 +14,7 @@ export function BrandColorBinding(props: BrandColorBindingProps) {
     || context.projectGeneration === undefined || context.revision === undefined;
   return <Dialog open={open} onOpenChange={(next) => { if (!applying) setOpen(next); }}>
     <IconButton data-brand-color="" ref={trigger} size="icon-xs" icon={<Link2 size={13} />} title={`${property.name} mit Markenfarbe verknüpfen`}
-      tooltip="Ein Color Control als Farbrolle wählen" disabled={disabled} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} />
+      tooltip="Farbrolle für diese Farbe wählen" disabled={disabled} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} />
     <DialogContent showCloseButton={!applying} onCloseAutoFocus={(event) => {
       if (!trigger.current) return;
       event.preventDefault();
@@ -22,7 +22,7 @@ export function BrandColorBinding(props: BrandColorBindingProps) {
     }}>
       <DialogHeader>
         <DialogTitle>Markenfarbe verknüpfen</DialogTitle>
-        <DialogDescription>Das Color Control steuert den RGB-Wert dieser Formfarbe.</DialogDescription>
+        <DialogDescription>Die Farbrolle steuert die Farbe dieser Form.</DialogDescription>
       </DialogHeader>
       {open && <BrandColorForm {...props} onApplying={setApplying} onClose={() => setOpen(false)} />}
     </DialogContent>

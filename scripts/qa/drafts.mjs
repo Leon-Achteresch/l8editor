@@ -1,7 +1,7 @@
 export async function runDraftQa({engineCall,emitTo,input,button,click,ready,until,nextUiCheck,record}) {
   const findOpacity = (node) => node?.name === "Opacity" ? node : node?.children?.map(findOpacity).find(Boolean);
   await record("native Save commits the focused property draft before writing the project",async () => {
-    const field=document.querySelector('.property-panel input[aria-label="Opacity"]');
+    const field=document.querySelector('.property-panel input[aria-label="Deckkraft"]');
     if (!field) throw new Error("Opacity field missing");
     field.focus(); input(field,"42"); await nextUiCheck();
     if(findOpacity((await engineCall("l8.snapshot")).layer.properties).value!==100) throw new Error("Fixture already committed before Save");
@@ -46,8 +46,8 @@ export async function runDraftQa({engineCall,emitTo,input,button,click,ready,unt
   });
   await record("native Save commits an expanded timeline property",async () => {
     click(button("Title Eigenschaften"));
-    await until(()=>document.querySelector('.layer-property-cell input[aria-label="Opacity"]'));
-    await saveFocused(document.querySelector('.layer-property-cell input[aria-label="Opacity"]'),"63",state=>findOpacity(state.layer?.properties)?.value===63);
+    await until(()=>document.querySelector('.layer-property-cell input[aria-label="Deckkraft"]'));
+    await saveFocused(document.querySelector('.layer-property-cell input[aria-label="Deckkraft"]'),"63",state=>findOpacity(state.layer?.properties)?.value===63);
   });
   await record("native Save commits Unicode canvas text before writing the project",async () => {
     click(button("Text bearbeiten")); await until(()=>document.querySelector('[aria-label="Text in der Vorschau"]'));

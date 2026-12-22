@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { isKeyAtPlayhead, keyCompTime, keyEditBatch, parsePropertyDraft, propertyGroupSchema } from "./properties";
+import { propertyTerm } from "./property-labels";
 import type { PropertyContext, PropertyValue } from "../types/properties";
 
 const property: PropertyValue = { path: "transform/position", uid: 9, name: "Position", type: "vec2", value: [20, 30], keys: [{ time: 0.5, value: [20,30], in: "Linear", out: "Linear" }] };
@@ -30,6 +31,44 @@ it("decodes nested native property groups and supplies empty key lists", () => {
   ] });
   expect(group.children).toHaveLength(1);
   expect(() => propertyGroupSchema.parse({ path: "", uid: 0, name: "Root", children: [{ invalid: true }] })).toThrow();
+});
+
+it("shows engine properties in German but keeps effects, their parameters and the paths as delivered", () => {
+  const group = propertyGroupSchema.parse({ path: "", uid: 0, name: "Titel", children: [
+    { path: "transform/anchor", uid: 1, name: "Anchor Point", type: "vec2", value: [0, 0] },
+    { path: "effects", uid: 2, name: "Effects", children: [{ path: "effects/#1", uid: 3, name: "Offset", children: [
+      { path: "effects/#1/color", uid: 4, name: "Color", type: "color", value: [0, 0, 0, 1] },
+    ] }] },
+  ] });
+  expect(group).toMatchObject({ name: "Titel", children: [
+    { path: "transform/anchor", name: "Ankerpunkt" },
+    { path: "effects", name: "Effekte", children: [{ name: "Offset", children: [{ name: "Color" }] }] },
+  ] });
+});
+
+it("keeps names the user gave to shapes, masks and animators", () => {
+  const group = propertyGroupSchema.parse({ path: "", uid: 0, name: "Form", children: [
+    { path: "contents", uid: 1, name: "Contents", children: [{ path: "contents/group", uid: 2, name: "Start", children: [
+      { path: "contents/group/transform", uid: 3, name: "Transform", children: [] },
+      { path: "contents/group/contents/rect#2", uid: 4, name: "Zoom", children: [{ path: "contents/group/contents/rect#2/size", uid: 5, name: "Size", type: "vec2", value: [10, 10] }] },
+    ] }] },
+    { path: "masks", uid: 6, name: "Masks", children: [{ path: "masks/mask", uid: 7, name: "Color", children: [] }] },
+  ] });
+  expect(group).toMatchObject({ children: [
+    { name: "Inhalt", children: [{ name: "Start", children: [{ name: "Transformieren" }, { name: "Zoom", children: [{ name: "Größe" }] }] }] },
+    { name: "Masken", children: [{ name: "Color" }] },
+  ] });
+});
+
+it("explains a property by its place, not by a matching word", () => {
+  expect(propertyTerm("transform/scale", "Skalierung")).toBe("scale");
+  expect(propertyTerm("contents/rect/size", "Größe")).toBeNull();
+  expect(propertyTerm("effects/#1", "Grid")).toBeNull();
+  expect(propertyTerm("effects/#1/threshold", "Threshold")).toBeNull();
+  expect(propertyTerm("masks/mask", "Kamera")).toBeNull();
+  expect(propertyTerm("text/animators/animator/selectors/rangeSelector/advanced/shape", "Shape")).toBeNull();
+  expect(propertyTerm("motionTrackers/tracker", "Anfang")).toBeNull();
+  expect(propertyTerm("transform/position", "Position")).toBe("position");
 });
 
 it("saves native plain Source Text literally, including quotes, line breaks and JSON-like text", () => {

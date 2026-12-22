@@ -72,7 +72,7 @@ it("changes parents and blending modes through engine commands", async () => {
   await user.click(screen.getByRole("combobox", { name: "Title übergeordnete Ebene" }));
   await user.click(screen.getByRole("option", { name: "2. Shape" }));
   expect(execute).toHaveBeenLastCalledWith("layer.setParent", { layers: [7], parent: 8 });
-  await user.click(screen.getByRole("button", { name: "Schalter / Modi", pressed: false }));
+  await user.click(screen.getByRole("button", { name: "Schalter / Füllmethode", pressed: false }));
   await user.click(screen.getByRole("combobox", { name: "Title Füllmethode" }));
   await user.click(screen.getByRole("option", { name: "Multiply" }));
   expect(execute).toHaveBeenLastCalledWith("layer.setBlendMode", { layers: [7], mode: "Multiply" });
@@ -290,7 +290,7 @@ it("cuts at the clicked frame in cut mode without selecting, dragging or showing
 
 it("offers one visible switch-mode action", () => {
   setup();
-  expect(screen.getAllByRole("button", { name: "Schalter / Modi" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Schalter / Füllmethode" })).toHaveLength(1);
 });
 
 it("explains when existing layers are hidden by the shy filter", async () => {

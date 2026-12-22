@@ -1,8 +1,13 @@
 import { parsePathDraft } from "./path-input";
 import { parseGradientDraft } from "./gradient";
 import { textDocumentSchema } from "./text-document";
+import { propertyLabel } from "./property-labels";
 import { z } from "zod";
 import type { PropertyContext, PropertyGroup, PropertyNode, PropertyValue } from "../types/properties";
+
+function withLabel<T extends { path: string; name: string }>(node: T): T {
+  return { ...node, name: propertyLabel(node.path, node.name) };
+}
 
 const keySchema = z.object({ time: z.number().finite(), value: z.unknown(), in: z.string(), out: z.string() });
 const propertyValueSchema: z.ZodType<PropertyValue> = z.object({
@@ -10,11 +15,11 @@ const propertyValueSchema: z.ZodType<PropertyValue> = z.object({
   document: z.unknown().optional(),
   keys: z.array(keySchema).default([]), expression: z.string().optional(),
   options: z.array(z.object({ value: z.number(), label: z.string() })).optional(),
-});
+}).transform(withLabel);
 const propertyNodeSchema: z.ZodType<PropertyNode> = z.lazy(() => z.union([propertyValueSchema, propertyGroupSchema]));
 export const propertyGroupSchema: z.ZodType<PropertyGroup> = z.object({
   path: z.string(), uid: z.number(), name: z.string(), children: z.array(propertyNodeSchema),
-});
+}).transform(withLabel);
 export const layerPropertiesSchema = z.object({ properties: propertyGroupSchema });
 
 export function propertyToDraft(value: unknown): string {

@@ -1550,28 +1550,28 @@ try {
   await record("inspector input survives edit and seek", async () => {
     click(document.querySelector('.layer-name'));
     await ready();
-    await until(() => document.querySelector('.property-panel input[aria-label="Opacity"]'));
-    const field = document.querySelector('.property-panel input[aria-label="Opacity"]');
+    await until(() => document.querySelector('.property-panel input[aria-label="Deckkraft"]'));
+    const field = document.querySelector('.property-panel input[aria-label="Deckkraft"]');
     field.focus();
     input(field, "64");
     await Promise.resolve();
     field.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await ready();
-    assert(field === document.querySelector('.property-panel input[aria-label="Opacity"]'), "Opacity remounted on edit");
+    assert(field === document.querySelector('.property-panel input[aria-label="Deckkraft"]'), "Opacity remounted on edit");
     assert(field.value === "64", "Opacity did not save");
     click(button("Nächster Frame"));
     await ready();
-    assert(field === document.querySelector('.property-panel input[aria-label="Opacity"]'), "Opacity remounted on seek");
+    assert(field === document.querySelector('.property-panel input[aria-label="Deckkraft"]'), "Opacity remounted on seek");
   });
   await record("keyframes add, interpolate, delete and restore with undo", async () => {
     const findProperty = (node, path) => node?.path === path ? node : node?.children?.map((child) => findProperty(child, path)).find(Boolean);
     const opacity = async () => findProperty((await engineCall("l8.snapshot")).layer?.properties, "transform/opacity");
-    click(button("Opacity Keyframe setzen"));
+    click(button("Deckkraft Keyframe setzen"));
     await ready();
     assert((await opacity()).keys.length === 1, "First opacity key missing");
     click(button("Nächster Frame"));
     await ready();
-    const field = document.querySelector('.property-panel input[aria-label="Opacity"]');
+    const field = document.querySelector('.property-panel input[aria-label="Deckkraft"]');
     input(field, "32");
     await Promise.resolve();
     field.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -1580,10 +1580,10 @@ try {
     const disclosure = [...document.querySelectorAll('.keyframe-strip .motion-disclosure-trigger')].find((item) => item.textContent.includes("2 Keyframes"));
     assert(disclosure, "Keyframe controls missing");
     click(disclosure);
-    await until(() => document.querySelector('button[aria-label^="Opacity Easy Ease"]'));
-    click(document.querySelector('button[aria-label^="Opacity Easy Ease"]'));
+    await until(() => document.querySelector('button[aria-label^="Deckkraft Easy Ease"]'));
+    click(document.querySelector('button[aria-label^="Deckkraft Easy Ease"]'));
     await ready();
-    click(document.querySelector('button[aria-label^="Opacity Keyframe"][aria-label$="löschen"]'));
+    click(document.querySelector('button[aria-label^="Deckkraft Keyframe"][aria-label$="löschen"]'));
     await ready();
     assert((await opacity()).keys.length === 1, "Keyframe deletion failed");
     click(button("Rückgängig"));
@@ -1703,7 +1703,7 @@ try {
     assert((await effects()).length === 1, "Effect was not applied");
     click(button("Parameter bearbeiten"));
     await until(() => document.querySelector('.property-panel .motion-disclosure-trigger')?.closest('[role="tabpanel"]')?.getAttribute("data-state") === "active");
-    const disclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Effects");
+    const disclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Effekte");
     assert(disclosure, "Applied effects group missing");
     click(disclosure);
     await until(() => document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
@@ -1742,7 +1742,7 @@ try {
     }
   });
   await record("all creation menu layer types are undoable", async () => {
-    const expected = [["Text", "Text"], ["Farbfläche", "Solid"], ["Null", "Null"], ["Kamera", "Camera"], ["Licht", "Light"]];
+    const expected = [["Text", "Text"], ["Farbfläche", "Solid"], ["Null-Objekt", "Null"], ["Kamera", "Camera"], ["Licht", "Light"]];
     const initial = (await engineCall("l8.snapshot")).comp.layers.length;
     for (const [label, type] of expected) {
       click(button("Neue Ebene"));

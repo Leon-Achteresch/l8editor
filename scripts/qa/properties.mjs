@@ -15,9 +15,9 @@ export async function runPropertiesQa({ engineCall, button, click, input, ready,
   };
   const property = async path => find((await state()).layer.properties, path);
   const disclosure = name => [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find(item => item.textContent.trim().endsWith(name));
-  click(disclosure("Light Options")); await until(() => document.querySelector('.property-panel [aria-label="Color R"]'));
+  click(disclosure("Lichtoptionen")); await until(() => document.querySelector('.property-panel [aria-label="Farbe R"]'));
   await record("RGBA edits preserve other components, undo and recover from an empty alpha", async () => {
-    const field = document.querySelector('.property-panel [aria-label="Color A"]');
+    const field = document.querySelector('.property-panel [aria-label="Farbe A"]');
     const before = (await property("lightOptions/color")).value;
     await submit(field, "0.25"); assert((await property("lightOptions/color")).value[3] === .25, "Alpha was not written");
     assert(JSON.stringify((await property("lightOptions/color")).value.slice(0,3))===JSON.stringify(before.slice(0,3)),"Alpha changed RGB");
@@ -28,7 +28,7 @@ export async function runPropertiesQa({ engineCall, button, click, input, ready,
     assert(field.value === String(before[3]), "Escape did not restore alpha");
   });
   await record("Boolean and enum controls write immediately and each undo in one step", async () => {
-    await choose("Casts Shadows", "An"); assert((await property("lightOptions/castsShadows")).value === true, "Boolean did not change");
+    await choose("Wirft Schatten", "An"); assert((await property("lightOptions/castsShadows")).value === true, "Boolean did not change");
     await undo(); assert((await property("lightOptions/castsShadows")).value === false, "Boolean did not undo");
     await choose("Falloff", "Smooth"); assert((await property("lightOptions/falloff")).value === 1, "Enum did not change");
     await undo(); assert((await property("lightOptions/falloff")).value === 0, "Enum did not undo");
@@ -39,23 +39,23 @@ export async function runPropertiesQa({ engineCall, button, click, input, ready,
   await record("a locked layer keeps inspector values readable and disables writes and keyframe edits",async () => {
     const before=JSON.stringify((await state()).layer.properties);
     click(button("Sperren: Title")); await ready();
-    const field=document.querySelector('.property-panel [aria-label="Opacity"]');
+    const field=document.querySelector('.property-panel [aria-label="Deckkraft"]');
     assert(field.readOnly,"Locked property remains editable");
-    assert(document.querySelector('.property-panel [aria-label="Opacity übernehmen"]').disabled,"Locked Apply remains enabled");
-    assert(document.querySelector('.property-panel [aria-label="Opacity Keyframe setzen"]').disabled,"Locked key action remains enabled");
+    assert(document.querySelector('.property-panel [aria-label="Deckkraft übernehmen"]').disabled,"Locked Apply remains enabled");
+    assert(document.querySelector('.property-panel [aria-label="Deckkraft Keyframe setzen"]').disabled,"Locked key action remains enabled");
     field.closest("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})); await nextUiCheck();
     assert(JSON.stringify((await state()).layer.properties)===before,"Locked property changed");
     click(button("Sperren: Title")); await ready(); assert(!field.readOnly,"Unlock did not restore editing");
   });
 
   await record("an existing key is updated without duplication and supports Undo and Redo", async () => {
-    const field = document.querySelector('.property-panel [aria-label="Opacity"]');
+    const field = document.querySelector('.property-panel [aria-label="Deckkraft"]');
     await submit(field, "80");
     assert((await opacity()).keys.length === 3 && (await opacity()).keys[0].value === 80, "Updating key created a duplicate or wrong value");
     await undo(); assert((await opacity()).keys[0].value === 100, "Key update did not undo");
     await redo(); assert((await opacity()).keys[0].value === 80, "Key update did not redo"); await undo();
   });
-  const key = time => document.querySelector(`.property-panel button[aria-label="Opacity Keyframe bei ${time.toFixed(3)} Sekunden"]`);
+  const key = time => document.querySelector(`.property-panel button[aria-label="Deckkraft Keyframe bei ${time.toFixed(3)} Sekunden"]`);
   await record("keyframe navigation, Shift multi-selection and toggle expose the actual selected state", async () => {
     click(key(1)); await ready(); assert((await state()).project.time === 1, "Key navigation missed time");
     key(2).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })); await ready();
@@ -98,8 +98,8 @@ export async function runPropertiesQa({ engineCall, button, click, input, ready,
     assert(Math.abs(selected.project.time-entry.time)<1e-8&&selected.project.selectedKeys[0].time===entry.stored,"Wrong stretch key selected");
     const before=(await opacity()).keys.length;
     click([...document.querySelectorAll('.property-panel button')].find(item=>item.textContent.trim().endsWith(`${before} Keyframes bearbeiten`)));
-    await until(()=>document.querySelector(`.property-panel button[aria-label="Opacity Keyframe bei ${entry.time.toFixed(3)} Sekunden löschen"]`));
-    click(document.querySelector(`.property-panel button[aria-label="Opacity Keyframe bei ${entry.time.toFixed(3)} Sekunden löschen"]`)); await ready();
+    await until(()=>document.querySelector(`.property-panel button[aria-label="Deckkraft Keyframe bei ${entry.time.toFixed(3)} Sekunden löschen"]`));
+    click(document.querySelector(`.property-panel button[aria-label="Deckkraft Keyframe bei ${entry.time.toFixed(3)} Sekunden löschen"]`)); await ready();
     assert((await opacity()).keys.length===before-1,"Wrong stretched key deletion"); await undo();
     assert((await opacity()).keys.length===before,"Stretched key deletion did not undo");
     const disclosure=[...document.querySelectorAll('.property-panel button')].find(item=>item.textContent.trim().endsWith(`${before} Keyframes bearbeiten`));
