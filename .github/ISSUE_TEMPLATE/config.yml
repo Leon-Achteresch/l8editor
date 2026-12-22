@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sicherheitslücke melden
+    url: https://github.com/Leon-Achteresch/l8editor/security/policy
+    about: Sicherheitslücken bitte nicht öffentlich melden.

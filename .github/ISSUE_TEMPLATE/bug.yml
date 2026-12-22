@@ -1,0 +1,39 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet.
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was passiert, und was hast du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Projekt öffnen
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Steht unter Einstellungen → App & Updates.
+      placeholder: 1.5.0
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Betriebssystem
+      options: [Windows, macOS Apple Silicon, macOS Intel, 'Linux (AppImage)', 'Linux (deb)', 'Linux (rpm)', Eigenbau]
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, Meldungen, Beispielprojekt
+      description: Bitte keine Schlüssel und keine privaten Medien anhängen.
