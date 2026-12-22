@@ -1,4 +1,38 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use l8engine_keyframe::Value;
+use l8engine_project::Project;
+use l8engine_text::fonts::{FaceId, face, fallback_for};
+
 use super::prefs;
+
+pub struct UsedFont {
+    pub family: String,
+    pub missing: bool,
+    pub faces: BTreeSet<FaceId>,
+}
+
+pub fn used_fonts(project: &Project) -> Vec<UsedFont> {
+    let mut letters: BTreeMap<(String, String), BTreeSet<char>> = BTreeMap::new();
+    for layer in project.comps().flat_map(|(_, comp)| comp.layers.iter()) {
+        layer.props.walk("", &mut |_, property| {
+            for value in std::iter::once(&property.value).chain(property.keys.iter().map(|key| &key.value)) {
+                let Value::Text(document) = value else { continue };
+                let runs = document.runs.iter().map(|run| (run.style.font.clone(), run.style.style.clone()));
+                for font in std::iter::once((document.font.clone(), document.style.clone())).chain(runs) {
+                    letters.entry(font).or_default().extend(document.text.chars().filter(|letter| !letter.is_whitespace() && !letter.is_control()));
+                }
+            }
+        });
+    }
+    let used = letters.into_iter().map(|((family, style), letters)| {
+        let resolved = l8engine_text::resolve(&family, &style);
+        let main = face(resolved.face);
+        let substitutes = letters.into_iter().filter(|letter| !main.has_char(*letter)).map(|letter| fallback_for(letter, resolved.face));
+        UsedFont { family, missing: resolved.missing, faces: std::iter::once(resolved.face).chain(substitutes).collect() }
+    });
+    used.collect()
+}
 
 pub fn text_families() -> Vec<String> {
     l8engine_text::families().into_iter().map(|(f, _)| f).collect()

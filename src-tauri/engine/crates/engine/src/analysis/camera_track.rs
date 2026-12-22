@@ -123,7 +123,7 @@ fn str_of(g: &PropGroup, m: &str) -> String {
 }
 
 /// What a tracker's tracks are made from: the layer's frames and Detailed Analysis.
-fn tracks_key(project: &Project, cid: ItemId, l: &Layer, g: &PropGroup) -> String {
+pub(crate) fn tracks_key(project: &Project, cid: ItemId, l: &Layer, g: &PropGroup) -> String {
     let detailed = l8engine_effects::warp_stab::param(&static_params(g), "advanced/detailedAnalysis").is_some_and(Value::as_bool);
     format!("{}{}", signature(project, cid, l), if detailed { "+detailed" } else { "" })
 }

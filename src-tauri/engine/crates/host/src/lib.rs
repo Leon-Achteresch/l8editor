@@ -10,6 +10,7 @@ use std::sync::Arc;
 use l8engine_engine::project::render_queue::OutputFormat;
 use l8engine_engine::{ExportJob, ExportResult, Exporter, Importer, Session};
 use l8engine_project::Footage;
+pub use l8engine_media::is_importable;
 pub use l8engine_script as script;
 
 pub mod app_dirs;

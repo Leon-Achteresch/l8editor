@@ -213,6 +213,13 @@ impl Face {
         let f = self.font()?;
         Some(self.shaper.get_or_init(|| harfrust::ShaperData::new(&f)))
     }
+    fn is_gone(&self) -> bool {
+        matches!(&self.info.data, FaceData::File(path) if !path.exists())
+    }
+    pub fn embedding_bits(&self) -> Option<u16> {
+        use skrifa::raw::TableProvider;
+        self.font()?.os2().ok().map(|table| table.fs_type())
+    }
     pub fn units_per_em(&self) -> f32 {
         self.font().map(|f| f.metrics(Size::unscaled(), LocationRef::default()).units_per_em as f32).filter(|u| *u > 0.0).unwrap_or(1000.0)
     }
@@ -344,10 +351,14 @@ pub fn add_source(src: &dyn FontSource) -> usize {
     let mut d = db().write().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut n = 0;
     for f in faces {
-        let dup = d.faces.iter().any(|g| g.info.family.eq_ignore_ascii_case(&f.family) && g.info.style.eq_ignore_ascii_case(&f.style));
-        if !dup {
-            push(&mut d, f);
-            n += 1;
+        let known = d.faces.iter().position(|g| g.info.family.eq_ignore_ascii_case(&f.family) && g.info.style.eq_ignore_ascii_case(&f.style));
+        match known {
+            Some(id) if d.faces[id].is_gone() => d.faces[id] = Arc::new(Face { id, info: f, bytes: OnceLock::new(), shaper: OnceLock::new() }),
+            Some(_) => {}
+            None => {
+                push(&mut d, f);
+                n += 1;
+            }
         }
     }
     // A new face can belong to one of a script's usual families.

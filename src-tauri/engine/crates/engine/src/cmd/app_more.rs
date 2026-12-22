@@ -156,6 +156,8 @@ fn save_copy_xml(s: &mut Session, p: &Value) -> Result<Value> {
     let xml = crate::xml_project::to_xml(&s.project.to_file_json_with_view(&s.saved_view(), false)?).map_err(EngineError::Other)?;
     s.write_output(path, xml.as_bytes())?;
     s.toast(format!("Saved an XML copy to {path}"));
+    let from = s.path.clone();
+    super::file::carry_project_fonts(s, from.as_deref(), path);
     Ok(json!({"path": path, "bytes": xml.len()}))
 }
 

@@ -132,7 +132,7 @@ pub fn signature(p: &Project, comp: ItemId, layer: &Layer) -> String {
     format!("{:016x}", fnv(&s))
 }
 
-fn is_warp(g: &PropGroup) -> bool {
+pub(crate) fn is_warp(g: &PropGroup) -> bool {
     matches!(&g.kind, GroupKind::Effect { effect } if effect == warp_stab::ID)
 }
 

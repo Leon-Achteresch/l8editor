@@ -81,6 +81,8 @@ fn save_copy(s: &mut Session, p: &Value) -> Result<Value> {
     s.refuse_export(path)?;
     let json = super::file::file_text(s, path)?;
     s.write_output(path, json.as_bytes())?;
+    let from = s.path.clone();
+    super::file::carry_project_fonts(s, from.as_deref(), path);
     Ok(json!({"path": path, "bytes": json.len()}))
 }
 

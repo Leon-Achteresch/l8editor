@@ -29,7 +29,7 @@ pub mod essential;
 pub mod variants;
 pub mod expr_tools;
 mod expression_search;
-mod file;
+pub(crate) mod file;
 pub(crate) mod file_more;
 mod focus;
 pub mod footage_panel;

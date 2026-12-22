@@ -40,6 +40,50 @@ fn demo(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({"comp": s.state.active_comp.map(|c| c.0)}))
 }
 
+pub const PROJECT_FONTS_FOLDER: &str = "Schriften";
+
+fn load_project_fonts(project: &str) {
+    let folder = std::path::Path::new(project).with_file_name(PROJECT_FONTS_FOLDER);
+    if folder.is_dir() {
+        l8engine_text::fonts::scan_system();
+        l8engine_text::fonts::add_source(&l8engine_text::fonts::DirectorySource { dirs: vec![folder] });
+    }
+}
+
+pub(super) fn carry_project_fonts(s: &mut Session, from: Option<&str>, to: &str) {
+    if let Err(error) = copy_project_fonts(&s.project, from, to) {
+        s.toast(format!("Project fonts were not copied next to {to}: {error}"));
+    }
+}
+
+fn copy_project_fonts(project: &Project, from: Option<&str>, to: &str) -> std::io::Result<()> {
+    use l8engine_text::fonts::{DirectorySource, FaceData, FontSource, face};
+    let folder = |project: &str| std::path::Path::new(project).with_file_name(PROJECT_FONTS_FOLDER);
+    let target = folder(to);
+    let Some(source) = from.map(folder).filter(|source| *source != target && source.is_dir()) else { return Ok(()) };
+    let names = |id| (face(id).info.family.clone(), face(id).info.style.clone());
+    let used: std::collections::BTreeSet<_> = crate::fonts::used_fonts(project).into_iter().flat_map(|font| font.faces).map(names).collect();
+    let present = (DirectorySource { dirs: vec![source] }).faces().into_iter().filter(|face| used.contains(&(face.family.clone(), face.style.clone())));
+    let files: std::collections::BTreeSet<_> = present.filter_map(|face| if let FaceData::File(file) = face.data { Some(file) } else { None }).collect();
+    for file in files {
+        let bytes = std::fs::read(&file)?;
+        for number in 1.. {
+            let place = target.join(number.to_string());
+            let copy = place.join(file.file_name().unwrap_or_default());
+            match std::fs::read(&copy) {
+                Ok(present) if present == bytes => break,
+                Ok(_) => {}
+                Err(_) => {
+                    std::fs::create_dir_all(&place)?;
+                    std::fs::write(&copy, &bytes)?;
+                    break;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("file.open", "missing `path`"))?;
     let bytes = s.services.read_file(path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
@@ -52,6 +96,7 @@ pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
     // written by hand) is found next to the project file, as After Effects looks for footage
     // relative to the project (#652).
     let refused = crate::doc_path::resolve_footage(&mut proj, Some(path));
+    load_project_fonts(path);
     s.replace_project(proj, Some(path.to_string()));
     s.stored_paths.add(&s.project, Some(path));
     s.restore_view(&l8engine_project::saved_view(&text));
@@ -95,10 +140,11 @@ pub(crate) fn file_text(s: &Session, path: &str) -> Result<String> {
 fn save_to(s: &mut Session, path: &str) -> Result<Value> {
     let json = file_text(s, path)?;
     s.services.write_file(path, json.as_bytes()).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
-    s.path = Some(path.to_string());
+    let previous = s.path.replace(path.to_string());
     s.mark_saved();
     s.note_project_path(path);
     s.toast(format!("Saved {path}"));
+    carry_project_fonts(s, previous.as_deref(), path);
     Ok(json!({"path": path, "bytes": json.len()}))
 }
 
