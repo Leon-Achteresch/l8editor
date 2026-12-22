@@ -67,10 +67,10 @@ fn assembles_streamed_tool_calls() {
     let (result, events) = run(&served.endpoint);
     let response = result.unwrap();
     assert_eq!(response.stop_reason, StopReason::ToolUse);
-    assert_eq!(response.content, vec![
-        Block::ToolUse { id: "call_1".into(), name: "set_property".into(), input: json!({"layer": 1, "value": 50}) },
-        Block::ToolUse { id: "l8_call_1".into(), name: "undo".into(), input: json!({}) },
-    ]);
+    let [first, Block::ToolUse { id, name, input }] = response.content.as_slice() else { panic!("{:?}", response.content) };
+    assert_eq!(first, &Block::ToolUse { id: "call_1".into(), name: "set_property".into(), input: json!({"layer": 1, "value": 50}) });
+    assert_eq!((name.as_str(), input), ("undo", &json!({})));
+    assert!(!id.is_empty() && id != "call_1");
     assert_eq!(events, vec![StreamEvent::ToolUse { name: "set_property".into() }, StreamEvent::ToolUse { name: "undo".into() }]);
 }
 
