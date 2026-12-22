@@ -1,3 +1,5 @@
+#[path = "../src/agent_tools.rs"]
+mod agent_tools;
 #[path = "../src/desktop.rs"]
 mod desktop;
 #[path = "../src/drag_layers.rs"]
