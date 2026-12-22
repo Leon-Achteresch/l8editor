@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from "react";
-import { Search, ArrowUpRight, Settings2 } from "lucide-react";
+import { Search } from "lucide-react";
 import { BrandLogo } from "@/brand/BrandLogo";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
@@ -64,15 +64,6 @@ export function ProjectMenu({ onSearch }: ProjectMenuProps) {
                 </TabsTrigger>
               ))}
             </TabsList>
-            <a
-              className="l8-command-settings"
-              href="#/settings/desktop"
-              onClick={() => setOpen(false)}
-            >
-              <Settings2 size={15} aria-hidden="true" />
-              App & Updates
-              <ArrowUpRight size={12} aria-hidden="true" />
-            </a>
           </aside>
           {COMMAND_CATEGORIES.map(({ label }) => (
             <TabsContent key={label} value={label} className="l8-command-actions">

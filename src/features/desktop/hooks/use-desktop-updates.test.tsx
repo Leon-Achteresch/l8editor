@@ -95,7 +95,7 @@ describe("desktop update lifecycle", () => {
 
   it("checks automatically and installs only on request", async () => {
     const update = availableUpdate();
-    const { result } = renderHook(() => useDesktopUpdates(false));
+    const { result } = renderHook(() => useDesktopUpdates("notify"));
     await waitFor(() => expect(result.current.phase).toBe("available"));
     expect(check).toHaveBeenCalledWith({ timeout: 30_000 });
     expect(update.download).not.toHaveBeenCalled();
@@ -116,7 +116,7 @@ describe("desktop update lifecycle", () => {
 
   it("keeps the downloaded update when saving is cancelled or fails", async () => {
     const update = availableUpdate();
-    const { result } = renderHook(() => useDesktopUpdates(false));
+    const { result } = renderHook(() => useDesktopUpdates("notify"));
     await waitFor(() => expect(result.current.phase).toBe("available"));
     await act(() => result.current.download());
     vi.mocked(protectUnsavedProject).mockResolvedValue(false);
@@ -133,7 +133,7 @@ describe("desktop update lifecycle", () => {
   it("does not install a failed or unsigned download and allows retry", async () => {
     const update = availableUpdate();
     vi.mocked(update.download).mockRejectedValueOnce(new Error("Bad signature"));
-    const { result } = renderHook(() => useDesktopUpdates(false));
+    const { result } = renderHook(() => useDesktopUpdates("notify"));
     await waitFor(() => expect(result.current.phase).toBe("available"));
     await act(() => result.current.download());
     expect(result.current.phase).toBe("available");
@@ -146,7 +146,7 @@ describe("desktop update lifecycle", () => {
 
   it("allows retry after a connection error without exposing native error details", async () => {
     vi.mocked(check).mockRejectedValueOnce(new Error("private-header-value")).mockResolvedValue(null);
-    const { result } = renderHook(() => useDesktopUpdates(false));
+    const { result } = renderHook(() => useDesktopUpdates("notify"));
     await waitFor(() => expect(result.current.phase).toBe("error"));
     expect(result.current.error).not.toContain("private-header-value");
     await act(() => result.current.check());
@@ -156,7 +156,7 @@ describe("desktop update lifecycle", () => {
 
   it("does not check from an unconfigured build", async () => {
     info.data.updatesConfigured = false;
-    const { result } = renderHook(() => useDesktopUpdates(false));
+    const { result } = renderHook(() => useDesktopUpdates("notify"));
     await act(() => result.current.check());
     expect(check).not.toHaveBeenCalled();
     expect(result.current.phase).toBe("unavailable");
@@ -166,7 +166,7 @@ describe("desktop update lifecycle", () => {
     const update = availableUpdate();
     let resolveCheck: (value: Update | null) => void = () => {};
     vi.mocked(check).mockReturnValue(new Promise((resolve) => { resolveCheck = resolve; }));
-    const { unmount } = renderHook(() => useDesktopUpdates(false));
+    const { unmount } = renderHook(() => useDesktopUpdates("notify"));
     await waitFor(() => expect(check).toHaveBeenCalled());
     unmount();
     await act(async () => { resolveCheck(update); });
@@ -176,7 +176,7 @@ describe("desktop update lifecycle", () => {
   it("blocks duplicate requests while checking", async () => {
     let resolveCheck: (value: Update | null) => void = () => {};
     vi.mocked(check).mockReturnValue(new Promise((resolve) => { resolveCheck = resolve; }));
-    const { result } = renderHook(() => useDesktopUpdates(false));
+    const { result } = renderHook(() => useDesktopUpdates("notify"));
     await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
     await act(() => result.current.check());
     expect(check).toHaveBeenCalledTimes(1);
@@ -185,7 +185,7 @@ describe("desktop update lifecycle", () => {
 
   it("does not install after the desktop provider unmounts during the save prompt", async () => {
     const update = availableUpdate();
-    const { result, unmount } = renderHook(() => useDesktopUpdates(false));
+    const { result, unmount } = renderHook(() => useDesktopUpdates("notify"));
     await waitFor(() => expect(result.current.phase).toBe("available"));
     await act(() => result.current.download());
     let finishSaving: (saved: boolean) => void = () => {};

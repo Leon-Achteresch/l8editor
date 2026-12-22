@@ -12,7 +12,7 @@ vi.mock("@/features/ai-chat/AiChatPanel", async (original) => {
   } };
 });
 
-it("navigates to editor panels through the command palette and exposes the central settings destinations", async () => {
+it("navigates to editor panels through the command palette and opens the settings page", async () => {
   const user = userEvent.setup();
   const scroll = vi.fn();
   render(<AppShell><section className="library-panel" aria-label="Projektinhalt">Medien</section></AppShell>);
@@ -24,8 +24,7 @@ it("navigates to editor panels through the command palette and exposes the centr
   expect(scroll).toHaveBeenCalled();
   expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Einstellungen" }));
-  expect(screen.getByRole("link", { name: /App & Updates/ }).getAttribute("href")).toBe("#/settings/desktop");
-  expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
+  expect(window.location.hash).toBe("#/settings/general");
 });
 
 it("filters workspace search results and handles empty results", async () => {

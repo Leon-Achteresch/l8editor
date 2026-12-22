@@ -28,7 +28,7 @@ geschützt“ auf „Weitere Informationen“ → „Trotzdem ausführen“ klic
 
 ## Feedback
 
-Fehler und Wünsche bitte mit Version (unter „App & Updates“), Betriebssystem
+Fehler und Wünsche bitte mit Version (unter Einstellungen → „Updates & System“), Betriebssystem
 und kurzen Schritten zum Nachstellen als
 [GitHub-Issue](https://github.com/Leon-Achteresch/l8editor/issues) melden
 oder im Editor über den KI-Chat vorbereiten.

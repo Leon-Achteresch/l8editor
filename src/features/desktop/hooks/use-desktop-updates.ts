@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { announcedReleases } from "@/features/release-notes/lib/releases-between";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { exportIsRunning, updateSpaceProblem } from "../lib/update-safety";
+import type { EditorSettings } from "@/types/editor-settings";
 import type { DesktopUpdates, UpdateState } from "../types/updates";
 import { useDesktopInfo } from "./use-desktop-info";
 
@@ -20,7 +21,8 @@ async function closeUpdate(update: Update | null) {
   catch { console.warn("Die native Update-Ressource konnte nicht freigegeben werden."); }
 }
 
-export function useDesktopUpdates(automatic = true): DesktopUpdates {
+export function useDesktopUpdates(mode: EditorSettings["updates"]["mode"] = "install"): DesktopUpdates {
+  const automatic = mode === "install";
   const { data: info } = useDesktopInfo();
   const [state, setState] = useState<UpdateState>(INITIAL_STATE);
   const pending = useRef<Update | null>(null);
@@ -138,13 +140,13 @@ export function useDesktopUpdates(automatic = true): DesktopUpdates {
   }, []);
 
   useEffect(() => {
-    if (!info?.updatesConfigured) return;
+    if (!info?.updatesConfigured || mode === "manual") return;
     const run = () => { if (navigator.onLine && document.visibilityState === "visible") void check(); };
     run();
     const timer = window.setInterval(run, CHECK_INTERVAL_MS);
     window.addEventListener("online", run);
     return () => { window.clearInterval(timer); window.removeEventListener("online", run); };
-  }, [info, check]);
+  }, [info, check, mode]);
 
   useEffect(() => {
     if (automatic && state.phase === "available" && !state.error) void download();

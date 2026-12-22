@@ -7,17 +7,23 @@ import { SettingsGroup } from "@/features/preferences/settings-group";
 import { SettingsRow } from "@/features/preferences/settings-row";
 import { BUNDLED_RELEASES } from "@/features/release-notes/lib/bundled-releases";
 import { ReleaseHistory } from "@/features/release-notes/ReleaseHistory";
+import { SettingRow } from "@/features/settings/setting-row";
+import { SettingSelect } from "@/features/settings/setting-select";
+import { UPDATE_OPTIONS } from "@/features/settings/lib/setting-options";
+import { useEditorSettings } from "@/stores/editor-settings-store";
 import { DesktopUpdateContext } from "./lib/update-context";
 import { useDesktopInfo } from "./hooks/use-desktop-info";
 
 export function UpdateSettings() {
   const { data: info, isPending, isError } = useDesktopInfo();
   const updates = useContext(DesktopUpdateContext);
+  const mode = useEditorSettings((state) => state.updates.mode);
+  const change = useEditorSettings((state) => state.change);
   const phase = updates?.phase ?? "idle";
   const enabled = Boolean(info?.updatesConfigured);
   const busy = ["checking", "downloading", "installing"].includes(phase);
   const messages = {
-    idle: "Sucht beim Start und alle vier Stunden automatisch.",
+    idle: mode === "manual" ? "Sucht nur, wenn du es startest." : "Sucht beim Start und alle vier Stunden automatisch.",
     unavailable: "In diesem Build deaktiviert.",
     checking: "Suche nach Updates …", current: "Du verwendest die aktuelle Version.",
     available: `Version ${updates?.version} ist verfügbar.`,
@@ -28,8 +34,9 @@ export function UpdateSettings() {
   };
   const status = isPending ? "App-Version wird ermittelt …" : isError ? "App-Informationen nicht verfügbar." : !info ? "In der Desktop-App verfügbar." : !enabled ? messages.unavailable : messages[phase];
   const details = Boolean(updates?.error || phase === "downloading" || updates?.notes || updates?.checkedAt);
-  return <SettingsGroup id="desktop-updates-title" title="Updates">
-    <SettingsRow title="Version" control={<span className="settings-value">{info ? `v${info.version} · ${info.platform} ${info.arch}` : "Browser"}</span>} />
+  return <SettingsGroup title="Updates">
+    <SettingRow id="updates.status" control={<span className="settings-value">{info ? `v${info.version}` : "Browser"}</span>} />
+    {enabled && <SettingSelect id="updates.mode" value={mode} options={UPDATE_OPTIONS} onChange={(next) => change("updates", { mode: next })} />}
     <SettingsRow title="Status" description={<span role="status"><motion.span key={status} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: EASE_OUT }}>{status}</motion.span></span>} control={info && <div className="desktop-update-actions">
       {phase === "available" && <Button variant="default" size="sm" onClick={() => void updates?.download()}>Update laden</Button>}
       {phase === "downloaded" && <Button variant="default" size="sm" onClick={() => void updates?.install()}>Speichern & installieren</Button>}

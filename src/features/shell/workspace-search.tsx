@@ -3,8 +3,12 @@ import { CommandPalette } from "@/components/motion/command-palette";
 import { commandIcon } from "./lib/command-icon";
 import { formatCommandShortcut } from "./lib/command-shortcut";
 import { ProjectMenuContext } from "./lib/project-menu-context";
+import { SETTING_ENTRIES } from "@/features/settings/lib/search-settings";
+import { settingsLink } from "@/features/settings/lib/settings-link";
 import type { WorkspaceSearchProps } from "./types/workspace-search";
 import { focusWorkspaceSection, WORKSPACE_SECTIONS } from "./lib/workspace-navigation";
+
+const SETTINGS_GROUP = "Einstellungen";
 
 export function WorkspaceSearch({ open, onOpenChange }: WorkspaceSearchProps) {
   const actions = useContext(ProjectMenuContext);
@@ -13,7 +17,10 @@ export function WorkspaceSearch({ open, onOpenChange }: WorkspaceSearchProps) {
     ...WORKSPACE_SECTIONS.filter((section) => !actions.some((action) => action.id === `panel.${section.selector}`)).map((section) => ({
       id: section.selector, label: section.label, group: "Fenster", onSelect: () => focusWorkspaceSection(section.selector),
     })),
-    { id: "app.updates", label: "App & Updates", group: "Hilfe", onSelect: () => { window.location.hash = "/settings/desktop"; } },
+    ...SETTING_ENTRIES.map(([id, setting]) => ({
+      id: `setting.${id}`, label: setting.title, group: SETTINGS_GROUP, keywords: [setting.keywords ?? ""],
+      onSelect: () => { window.location.hash = settingsLink(setting.section, id); },
+    })),
   ] : [];
   return <CommandPalette open={open} onOpenChange={onOpenChange} shortcut="shift+p"
     label="Befehlszentrale" placeholder="Befehl suchen …"

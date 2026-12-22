@@ -27,11 +27,8 @@ it("renders the index route, applies preferences, and recovers from unknown rout
   expect(screen.queryByRole("button", { name: /tanstack|devtools/i })).toBeNull();
   expect(router.options.context?.queryClient).toBe(client);
   await user.click(screen.getByRole("button", { name: "Einstellungen" }));
-  const settings = screen.getByRole("link", { name: "App & Updates" });
-  expect(settings.getAttribute("href")).toBe("#/settings/desktop");
-  await user.click(settings);
-  // Memory history does not consume the desktop hash link.
-  await act(async () => { history.push("/settings/desktop"); });
+  expect(window.location.hash).toBe("#/settings/general");
+  await act(async () => { history.push("/settings/appearance"); });
   await user.click(await screen.findByRole("button", { name: "Dunkel" }));
   expect(document.documentElement.dataset.theme).toBe("dark");
 
@@ -54,7 +51,7 @@ it("reads desktop routes from the URL hash", () => {
   }
 });
 
-it("renders backend diagnostics on the health route", async () => {
+it("keeps the former health link working", async () => {
   const client = createQueryClient();
   clients.push(client);
   const router = createAppRouter(
@@ -67,6 +64,7 @@ it("renders backend diagnostics on the health route", async () => {
       <RouterProvider router={router} />
     </AppProviders>,
   );
-  expect(await screen.findByRole("heading", { name: "Systemstatus" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Updates & System" })).toBeTruthy();
+  expect(router.state.location.pathname).toBe("/settings/desktop");
   expect(screen.getByRole("link", { name: "Zum Editor" }).getAttribute("href")).toBe("#/");
 });

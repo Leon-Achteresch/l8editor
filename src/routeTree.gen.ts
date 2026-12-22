@@ -11,10 +11,8 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as DevRouteImport } from "./routes/dev";
-import { Route as SettingsDesktopRouteImport } from "./routes/settings.desktop";
-import { Route as SettingsHealthRouteImport } from "./routes/settings.health";
-import { Route as SettingsLicenseRouteImport } from "./routes/settings.license";
-import { Route as SettingsMcpRouteImport } from "./routes/settings.mcp";
+import { Route as SettingsIndexRouteImport } from "./routes/settings.index";
+import { Route as SettingsSectionRouteImport } from "./routes/settings.$section";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -26,86 +24,49 @@ const DevRoute = DevRouteImport.update({
   path: "/dev",
   getParentRoute: () => rootRouteImport,
 } as any);
-const SettingsDesktopRoute = SettingsDesktopRouteImport.update({
-  id: "/settings/desktop",
-  path: "/settings/desktop",
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: "/settings/",
+  path: "/settings/",
   getParentRoute: () => rootRouteImport,
 } as any);
-const SettingsHealthRoute = SettingsHealthRouteImport.update({
-  id: "/settings/health",
-  path: "/settings/health",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const SettingsLicenseRoute = SettingsLicenseRouteImport.update({
-  id: "/settings/license",
-  path: "/settings/license",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const SettingsMcpRoute = SettingsMcpRouteImport.update({
-  id: "/settings/mcp",
-  path: "/settings/mcp",
+const SettingsSectionRoute = SettingsSectionRouteImport.update({
+  id: "/settings/$section",
+  path: "/settings/$section",
   getParentRoute: () => rootRouteImport,
 } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/dev": typeof DevRoute;
-  "/settings/desktop": typeof SettingsDesktopRoute;
-  "/settings/health": typeof SettingsHealthRoute;
-  "/settings/license": typeof SettingsLicenseRoute;
-  "/settings/mcp": typeof SettingsMcpRoute;
+  "/settings/$section": typeof SettingsSectionRoute;
+  "/settings/": typeof SettingsIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/dev": typeof DevRoute;
-  "/settings/desktop": typeof SettingsDesktopRoute;
-  "/settings/health": typeof SettingsHealthRoute;
-  "/settings/license": typeof SettingsLicenseRoute;
-  "/settings/mcp": typeof SettingsMcpRoute;
+  "/settings/$section": typeof SettingsSectionRoute;
+  "/settings": typeof SettingsIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/dev": typeof DevRoute;
-  "/settings/desktop": typeof SettingsDesktopRoute;
-  "/settings/health": typeof SettingsHealthRoute;
-  "/settings/license": typeof SettingsLicenseRoute;
-  "/settings/mcp": typeof SettingsMcpRoute;
+  "/settings/$section": typeof SettingsSectionRoute;
+  "/settings/": typeof SettingsIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths:
-    | "/"
-    | "/dev"
-    | "/settings/desktop"
-    | "/settings/health"
-    | "/settings/license"
-    | "/settings/mcp";
+  fullPaths: "/" | "/dev" | "/settings/$section" | "/settings/";
   fileRoutesByTo: FileRoutesByTo;
-  to:
-    | "/"
-    | "/dev"
-    | "/settings/desktop"
-    | "/settings/health"
-    | "/settings/license"
-    | "/settings/mcp";
-  id:
-    | "__root__"
-    | "/"
-    | "/dev"
-    | "/settings/desktop"
-    | "/settings/health"
-    | "/settings/license"
-    | "/settings/mcp";
+  to: "/" | "/dev" | "/settings/$section" | "/settings";
+  id: "__root__" | "/" | "/dev" | "/settings/$section" | "/settings/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   DevRoute: typeof DevRoute;
-  SettingsDesktopRoute: typeof SettingsDesktopRoute;
-  SettingsHealthRoute: typeof SettingsHealthRoute;
-  SettingsLicenseRoute: typeof SettingsLicenseRoute;
-  SettingsMcpRoute: typeof SettingsMcpRoute;
+  SettingsSectionRoute: typeof SettingsSectionRoute;
+  SettingsIndexRoute: typeof SettingsIndexRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -124,32 +85,18 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof DevRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    "/settings/desktop": {
-      id: "/settings/desktop";
-      path: "/settings/desktop";
-      fullPath: "/settings/desktop";
-      preLoaderRoute: typeof SettingsDesktopRouteImport;
+    "/settings/": {
+      id: "/settings/";
+      path: "/settings";
+      fullPath: "/settings/";
+      preLoaderRoute: typeof SettingsIndexRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    "/settings/health": {
-      id: "/settings/health";
-      path: "/settings/health";
-      fullPath: "/settings/health";
-      preLoaderRoute: typeof SettingsHealthRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/settings/license": {
-      id: "/settings/license";
-      path: "/settings/license";
-      fullPath: "/settings/license";
-      preLoaderRoute: typeof SettingsLicenseRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/settings/mcp": {
-      id: "/settings/mcp";
-      path: "/settings/mcp";
-      fullPath: "/settings/mcp";
-      preLoaderRoute: typeof SettingsMcpRouteImport;
+    "/settings/$section": {
+      id: "/settings/$section";
+      path: "/settings/$section";
+      fullPath: "/settings/$section";
+      preLoaderRoute: typeof SettingsSectionRouteImport;
       parentRoute: typeof rootRouteImport;
     };
   }
@@ -158,10 +105,8 @@ declare module "@tanstack/react-router" {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DevRoute: DevRoute,
-  SettingsDesktopRoute: SettingsDesktopRoute,
-  SettingsHealthRoute: SettingsHealthRoute,
-  SettingsLicenseRoute: SettingsLicenseRoute,
-  SettingsMcpRoute: SettingsMcpRoute,
+  SettingsSectionRoute: SettingsSectionRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

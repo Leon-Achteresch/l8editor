@@ -1240,7 +1240,7 @@ try {
       await until(() => document.querySelector('[aria-label="Timeline-Zoom"]').value === "2");
       for (const path of ["/settings/desktop", "/settings/health", "/settings/desktop"]) {
         await router.navigate({ to: path });
-        await until(() => document.querySelector('.editor-host[inert]') && document.querySelector('.preferences-page'));
+        await until(() => document.querySelector('.editor-host[inert]') && document.querySelector('.settings-page'));
         assert(editor.isConnected, "Navigating to settings unmounted the editor");
         document.activeElement?.blur();
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "c", code: "KeyC", bubbles: true }));

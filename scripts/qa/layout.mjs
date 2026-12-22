@@ -32,8 +32,8 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
     }
   });
   await record("theme choices apply and persist while settings retain the mounted project", async () => {
-    click(button("Einstellungen")); await until(() => document.querySelector('.settings-popover'));
-    click(document.querySelector('.settings-popover a[href="#/settings/desktop"]')); await until(() => document.querySelector('.preferences-page .appearance-options'));
+    click(button("Einstellungen")); await until(() => document.querySelector('.settings-page'));
+    click(document.querySelector('.settings-navigation a[href="#/settings/appearance"]')); await until(() => document.querySelector('.settings-page .appearance-options'));
     for (const [label, value] of [["Dunkel", "dark"], ["Hell", "light"], ["System", "system"]]) {
       const control = [...document.querySelectorAll('.appearance-options button')].find(item => item.textContent.trim() === label);
       click(control); await until(() => document.documentElement.dataset.theme === value);
@@ -44,7 +44,7 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
     }
     const info = await engineCall("project.summary");
     assert(info.activeComp === initial.comp.id && document.querySelector('.editor') === editor, "Settings replaced the editor");
-    click(document.querySelector('a[href="#/"]')); await until(() => !document.querySelector('.preferences-page')); await ready();
+    click(document.querySelector('a[href="#/"]')); await until(() => !document.querySelector('.settings-page')); await ready();
     assert(document.querySelector('.canvas-stage') === viewer, "Returning from settings replaced viewer");
   });
   const field = document.querySelector('.property-panel [aria-label="Deckkraft"]');

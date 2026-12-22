@@ -63,7 +63,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
       if (action.data === "desktop.quit") { void quit(); return; }
       if (!sessionActive.current) return;
       if (action.data === "desktop.settings" || action.data === "desktop.updates") {
-        window.location.hash = "/settings/desktop";
+        window.location.hash = action.data === "desktop.updates" ? "/settings/desktop" : "/settings/general";
         if (action.data === "desktop.updates") void check.current();
         return;
       }
