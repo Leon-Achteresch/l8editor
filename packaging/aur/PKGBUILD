@@ -1,0 +1,21 @@
+pkgname=l8editor-bin
+pkgver=1.5.0
+pkgrel=1
+pkgdesc='Motion design and video editor'
+arch=('x86_64')
+url='https://github.com/Leon-Achteresch/l8editor'
+license=('Apache-2.0')
+depends=('alsa-lib' 'gtk3' 'webkit2gtk-4.1')
+provides=('l8editor')
+conflicts=('l8editor')
+options=('!strip' '!debug')
+source=("https://github.com/Leon-Achteresch/l8editor/releases/download/v${pkgver}/l8editor_${pkgver}_amd64.deb")
+sha256sums=('f5ba160c7eb1bb3ed172a50b056c681e0ba8341383a325ec345800ba1e2605f6')
+
+package() {
+  bsdtar -xf data.tar.* -C "$pkgdir"
+  install -d "$pkgdir/usr/lib/l8editor"
+  mv "$pkgdir/usr/bin/l8editor" "$pkgdir/usr/lib/l8editor/l8editor"
+  ln -s /usr/lib/l8editor/l8editor "$pkgdir/usr/bin/l8editor"
+  touch "$pkgdir/usr/lib/l8editor/managed-by-package-manager"
+}

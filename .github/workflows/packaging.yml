@@ -1,0 +1,143 @@
+name: Package manifests
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - 'Casks/**'
+      - 'packaging/**'
+      - 'scripts/update-packaging.mjs'
+      - 'scripts/lib/packaging.mjs'
+      - '.github/workflows/packaging.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packaging-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generated:
+    name: Manifests match the release
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Regenerate the manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bun scripts/update-packaging.mjs "v$(jq -r .version packaging/scoop/l8editor.json)"
+          git diff --exit-code
+
+  windows:
+    name: winget and Scoop
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install with winget
+        run: |
+          winget validate --manifest packaging/winget --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw 'winget rejected the manifest.' }
+          winget settings --enable LocalManifestFiles
+          winget install --manifest packaging/winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw 'winget could not install the package.' }
+          $version = (Get-Content packaging/scoop/l8editor.json | ConvertFrom-Json).version
+          $output = & "$env:LOCALAPPDATA\l8editor\l8editor.exe" --version | Out-String
+          if ($output.Trim() -ne "l8editor $version") { throw "Unexpected version: $output" }
+          winget uninstall --manifest packaging/winget --silent --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw 'winget could not remove the package.' }
+      - name: Install with Scoop
+        run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\install-scoop.ps1"
+          & "$env:RUNNER_TEMP\install-scoop.ps1" -RunAsAdmin
+          $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
+          scoop install packaging/scoop/l8editor.json
+          $directory = "$env:USERPROFILE\scoop\apps\l8editor\current"
+          if (-not (Test-Path "$directory\managed-by-package-manager")) { throw 'The updater marker is missing.' }
+          $version = (Get-Content packaging/scoop/l8editor.json | ConvertFrom-Json).version
+          $output = & "$directory\l8editor.exe" --version | Out-String
+          if ($output.Trim() -ne "l8editor $version") { throw "Unexpected version: $output" }
+          scoop uninstall l8editor
+          if (Test-Path $directory) { throw 'Scoop left the application behind.' }
+
+  homebrew:
+    name: Homebrew
+    runs-on: macos-26
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install with Homebrew
+        run: |
+          version=$(jq -r .version packaging/scoop/l8editor.json)
+          tap="$(brew --repository)/Library/Taps/leon-achteresch/homebrew-l8editor"
+          mkdir -p "$tap"
+          cp -R Casks "$tap/"
+          git -C "$tap" init -q
+          git -C "$tap" add .
+          git -C "$tap" -c user.name=ci -c user.email=ci@localhost commit -qm cask
+          brew style --cask leon-achteresch/l8editor/l8editor
+          brew install --cask leon-achteresch/l8editor/l8editor
+          test "$(/Applications/l8editor.app/Contents/MacOS/l8editor --version)" = "l8editor $version"
+          brew uninstall --cask l8editor
+          test ! -e /Applications/l8editor.app
+
+  arch:
+    name: Arch Linux
+    runs-on: ubuntu-22.04
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and install with makepkg
+        run: |
+          version=$(sed -n 's/^pkgver=//p' packaging/aur/PKGBUILD)
+          pacman -Syu --noconfirm --needed namcap
+          useradd --create-home builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          cp -R packaging/aur /home/builder/aur
+          chown -R builder /home/builder/aur
+          cd /home/builder/aur
+          sudo -u builder makepkg --printsrcinfo | diff .SRCINFO -
+          sudo -u builder makepkg --syncdeps --install --noconfirm
+          namcap PKGBUILD ./*.pkg.tar.zst
+          ! ldd /usr/lib/l8editor/l8editor | grep 'not found'
+          test "$(l8editor --version)" = "l8editor $version"
+          test -e /usr/lib/l8editor/managed-by-package-manager
+          pacman -R --noconfirm l8editor-bin
+          test ! -e /usr/bin/l8editor
+
+  flatpak:
+    name: Flatpak
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and install with flatpak-builder
+        run: |
+          version=$(jq -r .version packaging/scoop/l8editor.json)
+          sudo apt-get update -q
+          sudo apt-get install -yq flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --install --install-deps-from=flathub --force-clean build packaging/flatpak/com.leon.l8editor.yml
+          ! flatpak run --command=ldd com.leon.l8editor /app/lib/l8editor/l8editor | grep 'not found'
+          test "$(flatpak run com.leon.l8editor --version)" = "l8editor $version"
+          flatpak uninstall --user -y com.leon.l8editor

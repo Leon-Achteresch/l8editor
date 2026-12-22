@@ -1,0 +1,32 @@
+id: com.leon.l8editor
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: l8editor
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --filesystem=home
+  - --talk-name=org.freedesktop.secrets
+modules:
+  - name: l8editor
+    buildsystem: simple
+    build-commands:
+      - ar x l8editor.deb
+      - tar -xf data.tar.gz
+      - install -Dm755 usr/bin/l8editor /app/lib/l8editor/l8editor
+      - touch /app/lib/l8editor/managed-by-package-manager
+      - install -d /app/bin
+      - ln -s /app/lib/l8editor/l8editor /app/bin/l8editor
+      - install -Dm644 usr/share/icons/hicolor/128x128/apps/l8editor.png /app/share/icons/hicolor/128x128/apps/com.leon.l8editor.png
+      - install -Dm644 usr/share/applications/l8editor.desktop /app/share/applications/com.leon.l8editor.desktop
+      - desktop-file-edit --set-icon=com.leon.l8editor --add-category=AudioVideo --add-category=Video /app/share/applications/com.leon.l8editor.desktop
+    sources:
+      - type: file
+        url: https://github.com/Leon-Achteresch/l8editor/releases/download/v1.5.0/l8editor_1.5.0_amd64.deb
+        sha256: f5ba160c7eb1bb3ed172a50b056c681e0ba8341383a325ec345800ba1e2605f6
+        dest-filename: l8editor.deb

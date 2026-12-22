@@ -1,0 +1,18 @@
+pkgbase = l8editor-bin
+	pkgdesc = Motion design and video editor
+	pkgver = 1.5.0
+	pkgrel = 1
+	url = https://github.com/Leon-Achteresch/l8editor
+	arch = x86_64
+	license = Apache-2.0
+	depends = alsa-lib
+	depends = gtk3
+	depends = webkit2gtk-4.1
+	provides = l8editor
+	conflicts = l8editor
+	options = !strip
+	options = !debug
+	source = https://github.com/Leon-Achteresch/l8editor/releases/download/v1.5.0/l8editor_1.5.0_amd64.deb
+	sha256sums = f5ba160c7eb1bb3ed172a50b056c681e0ba8341383a325ec345800ba1e2605f6
+
+pkgname = l8editor-bin
