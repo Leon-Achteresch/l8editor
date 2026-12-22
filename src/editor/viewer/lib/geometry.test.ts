@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMatrix, drawBox, hitLayer, inverseMatrix, nearestCorner, pointInQuad, snapMove, transformBatch, transformDraft } from "./geometry";
+import { gestureView } from "./gesture-view";
 import { canvasGesture, viewerLayer } from "../test/fixtures";
 
 describe("canvas hit testing", () => {
@@ -79,6 +80,15 @@ it("does not snap a layer to its own children, which move along", () => {
   const gesture = canvasGesture({ current: [110, 60] });
   expect(snapMove(gesture, [viewerLayer(), child], 320, 180, 6).delta).toEqual([10, 0]);
   expect(snapMove(gesture, [viewerLayer(), { ...child, parent: null }], 320, 180, 6).delta).toEqual([13, 0]);
+});
+
+it("does not snap a layer to a grandchild whose parent is hidden", () => {
+  const grandchild = viewerLayer({ id: 3, parent: 2, quad: [[73, 20], [90, 20], [90, 25], [73, 25]] });
+  const gesture = canvasGesture({ current: [110, 60] });
+  const comp = { id: 1, width: 320, height: 180, layers: [{ id: 1 }, { id: 2, parent: 1 }, { id: 3, parent: 2 }] };
+  const drag = (layers: typeof comp.layers) => gestureView({ ...gesture, dragged: true }, { comp: { ...comp, layers }, layers: [viewerLayer(), grandchild], time: 0, scale: 1, snapping: true });
+  expect(drag(comp.layers).guides).toEqual({});
+  expect(drag([{ id: 1 }, { id: 2 }, { id: 3, parent: 2 }]).guides).toEqual({ x: 73 });
 });
 
 it("finds the corner a scale handle belongs to", () => {

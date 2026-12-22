@@ -111,12 +111,12 @@ export function transformDraft(layer: ViewerLayer, gesture: TransformMotion, del
   return { layer, position, scale, rotation, matrix, quad: [quad[0], quad[1], quad[2], quad[3]] };
 }
 
-export function snapMove(gesture: CanvasGesture, scene: ViewerLayer[], width: number, height: number, threshold: number) {
+export function snapMove(gesture: CanvasGesture, scene: ViewerLayer[], width: number, height: number, threshold: number, hierarchy: readonly LayerLink[] = scene) {
   const delta = moveDelta(gesture);
   const guides: SnapGuides = {};
   if (!gesture.layers.length) return { delta, guides };
   const bounds = boxFromPoints(gesture.layers.flatMap((layer) => layer.quad));
-  const follows = followsAny(new Set(gesture.layers.map((layer) => layer.id)), scene);
+  const follows = followsAny(new Set(gesture.layers.map((layer) => layer.id)), hierarchy);
   const targets = scene.filter((layer) => !gesture.selection.includes(layer.id) && !follows(layer)).map((layer) => boxFromPoints(layer.quad));
   targets.push([0, 0, width, height]);
   for (const axis of [0, 1]) {

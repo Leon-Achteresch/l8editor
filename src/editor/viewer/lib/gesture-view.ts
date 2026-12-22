@@ -11,7 +11,7 @@ export function transforms(gesture: CanvasGesture): gesture is CanvasGesture & {
 export function gestureView(gesture: CanvasGesture, { comp, layers, scale, snapping }: GestureScene): GestureView {
   if (!gesture.dragged || !transforms(gesture)) return { gesture, drafts: [], guides: {} };
   const { delta, guides } = gesture.mode === "move" && snapping && !gesture.alt
-    ? snapMove(gesture, layers, comp.width, comp.height, SNAP_DISTANCE / scale)
+    ? snapMove(gesture, layers, comp.width, comp.height, SNAP_DISTANCE / scale, comp.layers)
     : { delta: moveDelta(gesture), guides: {} };
   return { gesture, guides, drafts: gesture.layers.map((layer) => transformDraft(layer, gesture, delta)) };
 }
