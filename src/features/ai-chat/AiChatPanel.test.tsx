@@ -62,7 +62,7 @@ function agentTurn(content: unknown) {
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PROFILE, "anthropic");
-  useProjectStore.setState({ path: null, epoch: 0 });
+  useProjectStore.setState({ path: null, epoch: 0, userEpoch: null });
   transcripts.clear();
   cliStatus.mockImplementation(async () => ({ ready: true, hint: null }));
   mocks.keychain.key = null;
@@ -615,7 +615,7 @@ it("drops a running answer when another project is opened", async () => {
   const turn = hangingTurn();
   await user.type(field, "Leg los{Enter}");
   await screen.findByText("Denkt nach …");
-  act(() => useProjectStore.getState().setProject("/b.ecproj", 2));
+  act(() => { useProjectStore.getState().markOpenedByUser(2); useProjectStore.getState().setProject("/b.ecproj", 2); });
   expect(mocks.invoke).toHaveBeenCalledWith("ai_cancel", { id: turn.sent().id });
   await turn.finish({ messages: [{ role: "assistant", content: [{ type: "text", text: "Halb fertig" }] }], pendingResults: [], error: "Anfrage abgebrochen." });
   expect(screen.queryByText("Halb fertig")).toBeNull();
@@ -625,6 +625,45 @@ it("drops a running answer when another project is opened", async () => {
   expect(kept).toContain("Leg los");
   expect(kept).toContain("Halb fertig");
   expect(kept).toContain("gestoppt");
+});
+
+it("keeps the answer running when the agent itself opens another project", async () => {
+  const { user, field } = await openChat();
+  const turn = hangingTurn();
+  await user.type(field, "Öffne die Demo und mach den Titel rot{Enter}");
+  await screen.findByText("Denkt nach …");
+  act(() => useProjectStore.getState().setProject("/demo.ecproj", 1));
+  expect(mocks.invoke).not.toHaveBeenCalledWith("ai_cancel", expect.anything());
+  await turn.finish({ messages: [{ role: "assistant", content: [{ type: "text", text: "Der Titel ist rot." }] }], pendingResults: [], undoable: false });
+  expect(await screen.findByText("Der Titel ist rot.")).toBeTruthy();
+  expect(screen.getByText("Öffne die Demo und mach den Titel rot")).toBeTruthy();
+  await waitFor(() => expect(JSON.stringify(transcripts.get("/demo.ecproj"))).toContain("Der Titel ist rot."));
+});
+
+it("stops the answer but keeps the chat when the same file is loaded again", async () => {
+  useProjectStore.setState({ path: "/a.ecproj", epoch: 1 });
+  const { user, field } = await openChat();
+  const turn = hangingTurn();
+  await user.type(field, "Leg los{Enter}");
+  await screen.findByText("Denkt nach …");
+  act(() => { useProjectStore.getState().markOpenedByUser(2); useProjectStore.getState().setProject("/a.ecproj", 2); });
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_cancel", { id: turn.sent().id });
+  await turn.finish({ messages: [{ role: "assistant", content: [{ type: "text", text: "Halb fertig" }] }], pendingResults: [], undoable: false, error: "Anfrage abgebrochen." });
+  expect(screen.getByText("Halb fertig")).toBeTruthy();
+  expect(screen.getByText("Gestoppt")).toBeTruthy();
+  await waitFor(() => expect(JSON.stringify(transcripts.get("/a.ecproj"))).toContain("Halb fertig"));
+});
+
+it("loads the chat of a project that an MCP client opens while the chat is idle", async () => {
+  transcripts.set("/b.ecproj", stored);
+  useProjectStore.setState({ path: "/a.ecproj", epoch: 1 });
+  const { user, field } = await openChat();
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Antwort A." }));
+  await user.type(field, "Frage A{Enter}");
+  expect(await screen.findByText("Antwort A.")).toBeTruthy();
+  act(() => useProjectStore.getState().setProject("/b.ecproj", 2));
+  expect(await screen.findByText("Ist rot.")).toBeTruthy();
+  expect(JSON.stringify(transcripts.get("/b.ecproj"))).not.toContain("Antwort A.");
 });
 
 it("does not send a chat with a local model to another provider", async () => {
@@ -676,6 +715,7 @@ it("lets the user answer only the open card", async () => {
   await user.type(field, "Zwei Fehler{Enter}");
   expect(await screen.findByText("Zweiter Fehler")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Verwerfen" })).toHaveLength(1);
+  expect(screen.getByText("Zurückgestellt")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Verwerfen" }));
   expect(await screen.findByText("Weiter mit dem zweiten.")).toBeTruthy();
   const content = anthropic.mock.calls[1][0].messages.at(-1).content;

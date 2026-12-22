@@ -12,7 +12,7 @@ export function AiIssueDraftCard({ call, result, busy, onAnswer }: AiCardProps) 
   const [error, setError] = useState<string | null>(null);
   const draft = parseIssueDraft(call.input);
   if (!draft) return <p className="ai-chat-status">Der Entwurf ist unvollständig. Beschreib kurz, was fehlt.</p>;
-  const status = !result ? "pending" : result.content === ISSUE_OPENED ? "opened" : "discarded";
+  const status = !result ? "pending" : result.is_error ? "postponed" : result.content === ISSUE_OPENED ? "opened" : "discarded";
   const Icon = draft.kind === "bug" ? Bug : Lightbulb;
   const open = async () => {
     setOpening(true);
@@ -32,6 +32,7 @@ export function AiIssueDraftCard({ call, result, busy, onAnswer }: AiCardProps) 
         <Button size="sm" variant="ghost" disabled={busy || opening} onClick={() => onAnswer(ISSUE_DISCARDED)}>Verwerfen</Button>
       </>}
       {status === "opened" && <span>Auf GitHub geöffnet</span>}
+      {status === "postponed" && <span>Zurückgestellt</span>}
       {status === "discarded" && <span>Verworfen</span>}
     </footer>
   </article>;

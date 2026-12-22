@@ -423,3 +423,15 @@ fn an_answer_that_opens_another_project_cannot_bring_the_first_one_back() {
     assert_eq!(read(&engine, "get_comp", json!({}))["layers"].as_array().unwrap().len(), 0);
     assert_eq!(read(&engine, "get_project", json!({}))["path"], json!(other.to_string_lossy()));
 }
+
+#[test]
+fn a_failed_answer_puts_every_result_right_behind_its_calls() {
+    let mut log = TurnLog::new(&|_| {});
+    log.assistant(vec![use_tool("a", "get_comp", json!({})), use_tool("b", "get_comp", json!({})), use_tool("d", DRAFT_ISSUE_TOOL, json!({}))]);
+    log.pending_results.push(result_block("a", Ok("{}".to_string().into())));
+    let turn = finished_turn(log, Err(CANCELLED.into()), false);
+    assert!(turn.pending_results.is_empty());
+    assert_eq!(turn.messages.len(), 2);
+    let ids: Vec<&str> = turn.messages[1].content.iter().filter_map(|block| if let Block::ToolResult { tool_use_id, .. } = block { Some(tool_use_id.as_str()) } else { None }).collect();
+    assert_eq!(ids, ["a", "b", "d"]);
+}

@@ -24,6 +24,7 @@ function logFailure(what: string) {
 export function useAiChat(target: AiTarget | null) {
   const path = useProjectStore((state) => state.path);
   const epoch = useProjectStore((state) => state.epoch);
+  const userEpoch = useProjectStore((state) => state.userEpoch);
   const [conversation, setConversation] = useState<Conversation>(EMPTY);
   const [live, setLive] = useState<LiveAnswer | null>(null);
   const [stopping, setStopping] = useState(false);
@@ -55,8 +56,12 @@ export function useAiChat(target: AiTarget | null) {
 
   useEffect(() => {
     if (current) return;
-    if (project?.epoch === epoch && messages.length) {
-      setConversation((latest) => ({ ...latest, project: { path, epoch } }));
+    const renamed = project?.epoch === epoch;
+    const reloaded = path !== null && project?.path === path;
+    const openedByAgent = running.current !== null && userEpoch !== epoch;
+    if (messages.length && (renamed || reloaded || openedByAgent)) {
+      if (!renamed && !openedByAgent) stop();
+      setConversation((latest) => ({ ...latest, project: { path, epoch }, answers: renamed ? latest.answers : [] }));
       return;
     }
     clear(project?.path ?? null);
@@ -68,7 +73,7 @@ export function useAiChat(target: AiTarget | null) {
       }),
       logFailure("Der Chatverlauf konnte nicht geladen werden."),
     );
-  }, [current, project, epoch, path, messages.length]);
+  }, [current, project, epoch, userEpoch, path, messages.length]);
 
   useEffect(() => {
     if (!current || busy || !path || !messages.length) return;

@@ -4,5 +4,7 @@ export interface OpenProject {
 }
 
 export interface ProjectState extends OpenProject {
+  userEpoch: number | null;
+  markOpenedByUser: (epoch: number) => void;
   setProject: (path: string | null, epoch: number) => void;
 }

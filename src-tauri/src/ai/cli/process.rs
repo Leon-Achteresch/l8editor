@@ -93,7 +93,17 @@ impl Drop for Process {
     }
 }
 
-pub fn stop_all() {
+pub struct StopAtExit;
+
+impl tauri::Resource for StopAtExit {}
+
+impl Drop for StopAtExit {
+    fn drop(&mut self) {
+        stop_all();
+    }
+}
+
+fn stop_all() {
     let running = RUNNING.lock().map(|mut running| std::mem::take(&mut *running)).unwrap_or_default();
     for (pid, folder) in running {
         remove_files(&folder);

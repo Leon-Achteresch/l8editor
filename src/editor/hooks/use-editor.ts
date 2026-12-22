@@ -117,6 +117,7 @@ export function useEditor() {
       if (projectReplaced && !update.pixels && !update.state.frame && !update.state.raster?.reused) {
         setFrame(null); frameCurrent.current = false; frameRevision.current = undefined;
       }
+      if (projectReplaced) useProjectStore.getState().markOpenedByUser(update.state.snapshot.project.epoch ?? 0);
       applyState(update.state, update.pixels);
       if (projectReplaced && update.state.projectOpenReport) setProjectOpenReport(update.state.projectOpenReport);
       if (command === "file.exportLottie" && (update.state.commandSucceeded ?? !update.state.error) && update.state.lottieExportResult) {

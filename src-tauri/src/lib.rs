@@ -49,6 +49,7 @@ pub fn run() {
             app.manage(mcp::endpoint::McpEndpoint::default());
             app.manage(license::Licenses::default());
             mcp::endpoint::restore(app.handle());
+            app.resources_table().add(ai::cli::process::StopAtExit);
             app.manage(preview::PreviewJobs::default());
             app.manage(preview_store::PreviewStores::default());
             if app.config().plugins.0.contains_key("updater") {
@@ -116,7 +117,6 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<mcp::endpoint::McpEndpoint>().stop();
-                ai::cli::process::stop_all();
             }
             if let tauri::RunEvent::ExitRequested {
                 api, code: None, ..

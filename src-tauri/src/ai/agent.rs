@@ -301,6 +301,9 @@ pub async fn ai_agent(
 pub(super) fn finished_turn(mut log: TurnLog<'_>, outcome: Result<(), String>, undoable: bool) -> AgentTurn {
     let error = outcome.err();
     if let Some(error) = &error {
+        for result in std::mem::take(&mut log.pending_results) {
+            log.result(result);
+        }
         log.interrupt(if error == CANCELLED { STOPPED } else { INTERRUPTED });
     }
     AgentTurn { messages: log.messages, pending_results: log.pending_results, undoable, error }
