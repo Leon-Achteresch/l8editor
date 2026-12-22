@@ -3,7 +3,7 @@ import type { PreviewPlan, PreviewSettings } from "../types/preview";
 import { PREVIEW_MAX_PIXELS, PREVIEW_MAX_SIDE } from "./preview-limits";
 export { PREVIEW_MAX_SIDE } from "./preview-limits";
 
-const MAX_PREVIEW_FRAMES = 20_000;
+const MAX_PREVIEW_FRAMES = 40_000;
 const SAME_RATE = 0.01;
 
 export const previewSettingsSchema = z.object({

@@ -58,9 +58,9 @@ it("prepares exactly the unique frames visited before a loop repeats on every sm
 });
 
 it("applies the preparation limit to unique frames across both grids", () => {
-  const plan = { start: 0, end: 39_999, first: 200, step: 2, fps: 25 };
-  expect(previewFrames({ ...settings, plan })).toHaveLength(20_000);
-  expect(() => previewFrames({ ...settings, plan: { ...plan, first: 39_999 } })).toThrow("Arbeitsbereich");
+  const plan = { start: 0, end: 79_999, first: 200, step: 2, fps: 25 };
+  expect(previewFrames({ ...settings, plan })).toHaveLength(40_000);
+  expect(() => previewFrames({ ...settings, plan: { ...plan, first: 79_999 } })).toThrow("Arbeitsbereich");
 });
 
 it("takes the exact project rate unless another preview rate was chosen on purpose", () => {
