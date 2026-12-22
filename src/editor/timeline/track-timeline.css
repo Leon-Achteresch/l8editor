@@ -13,26 +13,21 @@
 .editor .track-timeline .timeline-track-clip[aria-pressed=true] { background: var(--l8-accent-soft); color: var(--l8-ink); border-color: var(--l8-accent); border-left-color: var(--clip-edge); box-shadow: 0 0 0 1px var(--l8-accent); }
 .editor .track-timeline .timeline-track-clip:focus-visible { outline: 2px solid var(--l8-ink); outline-offset: -2px; }
 .timeline-text-symbol { font-family: serif; margin-right: 6px; font-weight: bold; }
-.timeline-clip-settings { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--l8-type-xs); white-space: nowrap; }
+.track-timeline .layer-timeline-footer { gap: var(--l8-space-2); overflow-x: auto; scrollbar-width: none; }
+.timeline-clip-settings { display: flex; align-items: center; flex: none; gap: 8px; min-width: 0; font-size: var(--l8-type-xs); white-space: nowrap; }
 .timeline-clip-settings + .timeline-clip-time { margin-left: 8px; }
 .timeline-clip-settings > strong { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1100px) { .timeline-clip-settings > strong { display: none; } }
 .editor .timeline-clip-settings label { display: flex; align-items: center; gap: 6px; color: var(--l8-ink-3); }
 .editor .timeline-clip-settings input { width: 64px; font: var(--l8-type-xs) var(--l8-font-mono); }
 .timeline-clip-settings [data-slot=select-trigger] { width: 120px; min-width: 0; }
 .timeline-clip-settings > span { color: var(--l8-ink-3); }
 .timeline-clip-settings > span[role] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .timeline-clip-settings > span[role=alert] { color: var(--l8-danger); }
-.layer-timeline-footer:has(.timeline-clip-settings > span[role]) > .studio-panel-bar-spacer ~ button { display: none; }
-
-@media (max-width: 650px) {
-  .layer-timeline-footer:has([data-audio-fade]) {
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  .layer-timeline-footer:has([data-audio-fade]) > * { flex-shrink: 0; }
-  .timeline-clip-settings:has([data-audio-fade]) { gap: 4px; }
-  .editor .timeline-clip-settings:has([data-audio-fade]) label { gap: 4px; }
-  .editor .timeline-clip-settings:has([data-audio-fade]) input { width: 48px; }
-  .timeline-clip-settings:has([data-audio-fade]) [data-slot=select-trigger] { width: 86px; }
+@container timeline (max-width: 1000px) {
+  .timeline-clip-settings > strong, .track-timeline .layer-timeline-zoom input { display: none; }
+}
+@container timeline (max-width: 760px) {
+  .timeline-clip-settings { gap: 6px; }
+  .timeline-clip-settings:not([data-editor-draft-dirty]) > button[type=submit] { display: none; }
+  .timeline-clip-settings [data-slot=select-trigger] { width: 96px; }
 }

@@ -1,6 +1,5 @@
 import { Input } from "@/components/ui/input";
 import { Fragment, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { Blend, Diamond, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
@@ -14,6 +13,7 @@ import { TimelineLayerProperties } from "./TimelineLayerProperties";
 import { SceneDetectionLauncher } from "./SceneDetectionLauncher";
 import { TimelineNavigation } from "./TimelineNavigation";
 import { TimelinePlayhead } from "./TimelinePlayhead";
+import { TimelineTools } from "./TimelineTools";
 import { TimelineZoom } from "./TimelineZoom";
 import { LAYER_SWITCHES } from "./lib/layer-switches";
 import { timelineLayerSelection } from "./lib/timeline-layer-selection";
@@ -53,14 +53,13 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
       {comp && open && <TimelineLayerProperties active={active} selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={editorTime} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
     </Fragment>;
   }), [visible, stackIndices, propertyFilter, expanded, selectedLayers, selectedKeys, layers, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, comp, editorTime, revision, propertyTree, active]);
-  const tools = <div className="layer-timeline-tools" hidden={!active} inert={!active}>
-    <label className="layer-search"><Search size={12} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Ebenen suchen" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp"
-      title="Mit den Pfeiltasten Treffer durchgehen, mit Eingabe auswählen. Escape führt zurück zur Suche." placeholder="Ebenen suchen" value={search} onKeyDown={navigate} onChange={(event) => setSearch(event.target.value)} /></label>
-    <IconButton icon={<EffectcraftIcon kind="shy" size={14} />} title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />
-    <IconButton icon={<Blend size={14} />} title="Schalter / Modi" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} />
-  </div>;
   return <section className="layer-timeline" data-cut-mode={cutMode} aria-label="Timeline">
-    {toolsSlot === undefined ? <div className="studio-panel-bar" data-edge="top">{tools}</div> : toolsSlot && createPortal(tools, toolsSlot)}
+    <TimelineTools slot={toolsSlot} active={active}>
+      <label className="layer-search"><Search size={12} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Ebenen suchen" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp"
+        title="Mit den Pfeiltasten Treffer durchgehen, mit Eingabe auswählen. Escape führt zurück zur Suche." placeholder="Ebenen suchen" value={search} onKeyDown={navigate} onChange={(event) => setSearch(event.target.value)} /></label>
+      <IconButton icon={<EffectcraftIcon kind="shy" size={14} />} title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />
+      <IconButton icon={<Blend size={14} />} title="Schalter / Modi" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} />
+    </TimelineTools>
     <div className="layer-timeline-scroll">
       <div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
         <div className="layer-timeline-top">

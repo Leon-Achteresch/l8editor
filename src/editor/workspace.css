@@ -159,7 +159,7 @@
 .inspector pre { display: block; max-height: 260px; overflow: auto; padding: 8px 10px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); background: var(--l8-well); color: var(--l8-ink-2); font: var(--l8-type-2xs)/1.6 var(--l8-font-mono); overflow-wrap: anywhere; }
 .inspector-content > .motion-disclosure { margin-top: 12px; border-top: 1px solid var(--l8-line); }
 
-.timeline-workspace { gap: 0; }
+.timeline-workspace { container: timeline / inline-size; }
 .timeline-workspace-tools { display: flex; align-items: center; flex: 1; min-width: 0; }
 .timeline-workspace-tools:empty { display: block; }
 .timeline-workspace-actions { display: flex; align-items: center; flex-shrink: 0; gap: var(--l8-space-2); }

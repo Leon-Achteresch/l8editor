@@ -12,4 +12,6 @@ export interface TimelineProps extends TimelineCutTool {
   execute: ExecuteCommand;
   clock?: PreviewClock;
   scrub?: TimelineScrub;
+  toolsSlot?: HTMLElement | null;
+  active?: boolean;
 }

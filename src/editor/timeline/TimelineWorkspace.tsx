@@ -32,7 +32,7 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
       {visited.includes("layers") && <LayerTimeline {...props} clock={tab === "layers" ? props.clock : undefined} toolsSlot={toolsSlot} active={tab === "layers"} {...cut} />}
     </TabsContent>
     <TabsContent className="timeline-tab-panel" value="tracks" forceMount>
-      {visited.includes("tracks") && <TrackTimeline {...props} clock={tab === "tracks" ? props.clock : undefined} {...cut} />}
+      {visited.includes("tracks") && <TrackTimeline {...props} clock={tab === "tracks" ? props.clock : undefined} toolsSlot={toolsSlot} active={tab === "tracks"} {...cut} />}
     </TabsContent>
     <TabsContent className="timeline-tab-panel" value="render" forceMount>
       {visited.includes("render") && <RenderQueuePanel active={tab === "render"} comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} />}

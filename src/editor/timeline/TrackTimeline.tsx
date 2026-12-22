@@ -1,10 +1,12 @@
 import { snapTimelineTime } from "./lib/timeline-scale";
 import "./track-timeline.css";
 import { m } from "motion/react";
+import { Plus } from "lucide-react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Button } from "@/components/ui/button";
 import { TimelineNavigation } from "./TimelineNavigation";
 import { TimelinePlayhead } from "./TimelinePlayhead";
+import { TimelineTools } from "./TimelineTools";
 import { TimelineZoom } from "./TimelineZoom";
 import { TimelineTrack } from "./TimelineTrack";
 import { TimelineClipSettings } from "./TimelineClipSettings";
@@ -14,7 +16,7 @@ import type { TimelineProps } from "./types/timeline";
 import { usePreviewTime } from "../playback/hooks/use-preview-time";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 
-export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, scrub, cutMode, pendingCut, onCut }: TimelineProps) {
+export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, scrub, cutMode, pendingCut, onCut, toolsSlot, active = true }: TimelineProps) {
   const time = usePreviewTime(clock, editorTime);
   const { reveal } = useMotionFeedback();
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "tracksZoom", 1);
@@ -25,6 +27,10 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
   const { tracks, labels, clips, addTrack, dropClip, updateClip } = useTimelineTracks({ comp, execute });
   const selected = comp?.layers.find((clip) => selectedLayers.includes(clip.id));
   return <m.section {...reveal} className="layer-timeline track-timeline" data-cut-mode={cutMode} aria-label="Timeline">
+    <TimelineTools slot={toolsSlot} active={active}>
+      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}><Plus aria-hidden="true" />Videospur</Button>
+      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}><Plus aria-hidden="true" />Audiospur</Button>
+    </TimelineTools>
     <div className="layer-timeline-scroll"><div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
       <div className="layer-timeline-top">
         <div className="layer-column-labels"><span>Spur</span></div>
@@ -41,8 +47,6 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
         onChange={(target, start, end) => updateClip(selected, target, start, end)} />
         : <span className="studio-meta">{comp?.layers.length ?? 0} {comp?.layers.length === 1 ? "Ebene" : "Ebenen"}</span>}
       <span className="studio-panel-bar-spacer" />
-      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}>+ Videospur</Button>
-      <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}>+ Audiospur</Button>
       <TimelineZoom zoom={zoom} onZoom={setZoom} />
     </footer>
   </m.section>;
