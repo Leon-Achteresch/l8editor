@@ -1,5 +1,5 @@
 import { dueTick } from "./frame-tick";
-import { previewFrameAtTick } from "./preview-plan";
+import { playedRate, previewFrameAtTick } from "./preview-plan";
 import type { FramePlayer, FramePlayerOptions } from "../types/frame-player";
 
 const LOOKAHEAD = 16;
@@ -7,7 +7,7 @@ const CLOCK_INTERVAL_MS = 100;
 const LATE_LIMIT_MS = 300;
 
 export function playFrames({ settings, frameRate, canvas, ready, loader, presenter, media, clock, onStall, onEnd, onError }: FramePlayerOptions): FramePlayer {
-  const period = 1000 * settings.plan.step / settings.plan.fps;
+  const period = 1000 * settings.plan.step / playedRate(settings.plan, frameRate);
   let tick = -1;
   let cursor = 0;
   let frame = settings.plan.first;
@@ -15,6 +15,7 @@ export function playFrames({ settings, frameRate, canvas, ready, loader, present
   let animation = 0;
   let clockAt = -Infinity;
   let lateSince: number | null = null;
+  let early = false;
   let state: "playing" | "stalled" | "stopped" = "playing";
 
   const upcoming = (count: number) => {
@@ -51,13 +52,14 @@ export function playFrames({ settings, frameRate, canvas, ready, loader, present
     if (state !== "playing") return;
     animation = requestAnimationFrame(step);
     try {
-      const due = Math.max(tick, dueTick(media.elapsed(now), lateSince === null ? tick : -Infinity, period));
+      const elapsed = media.elapsed(now);
+      const due = Math.max(tick, dueTick(elapsed, lateSince === null ? tick : -Infinity, period, early));
       const target = previewFrameAtTick(settings, due);
       cursor = due;
       if (target === null) { stop(); clock.update(frame / frameRate); onEnd(); return; }
       if (due !== tick) {
         const pixels = loader.get(target);
-        if (pixels) show(due, target, pixels);
+        if (pixels) { show(due, target, pixels); early = due * period > elapsed; }
         else if (!ready.has(target)) { stall(now); return; }
         else if (now - (lateSince ??= now) > LATE_LIMIT_MS) { stall(now); return; }
       }

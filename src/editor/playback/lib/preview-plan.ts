@@ -4,6 +4,7 @@ import { PREVIEW_MAX_PIXELS, PREVIEW_MAX_SIDE } from "./preview-limits";
 export { PREVIEW_MAX_SIDE } from "./preview-limits";
 
 const MAX_PREVIEW_FRAMES = 20_000;
+const SAME_RATE = 0.01;
 
 export const previewSettingsSchema = z.object({
   loop: z.boolean(),
@@ -17,6 +18,10 @@ export const previewSettingsSchema = z.object({
     fps: z.number().positive(),
   }).refine((plan) => plan.start <= plan.first && plan.first <= plan.end, "Ungültiger Vorschaubereich"),
 });
+
+export function playedRate({ fps }: Pick<PreviewPlan, "fps">, frameRate: number): number {
+  return Math.abs(fps - frameRate) > SAME_RATE ? fps : frameRate;
+}
 
 function frameCount(start: number, plan: PreviewPlan) {
   return Math.floor((plan.end - start) / plan.step) + 1;

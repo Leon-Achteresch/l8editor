@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { previewFrameAtTick, previewFrames, previewSettingsSchema, previewSize } from "./preview-plan";
+import { playedRate, previewFrameAtTick, previewFrames, previewSettingsSchema, previewSize } from "./preview-plan";
 import { PREVIEW_MAX_PIXELS } from "./preview-limits";
 
 const settings = previewSettingsSchema.parse({ loop: true, plan: { start: 3, end: 14, first: 8, step: 3, fps: 30 } });
@@ -61,4 +61,19 @@ it("applies the preparation limit to unique frames across both grids", () => {
   const plan = { start: 0, end: 39_999, first: 200, step: 2, fps: 25 };
   expect(previewFrames({ ...settings, plan })).toHaveLength(20_000);
   expect(() => previewFrames({ ...settings, plan: { ...plan, first: 39_999 } })).toThrow("Arbeitsbereich");
+});
+
+it("takes the exact project rate unless another preview rate was chosen on purpose", () => {
+  expect(playedRate({ fps: 23.976 }, 24_000 / 1001)).toBe(24_000 / 1001);
+  expect(playedRate({ fps: 29.97 }, 30_000 / 1001)).toBe(30_000 / 1001);
+  expect(playedRate({ fps: 24 }, 24_000 / 1001)).toBe(24);
+  expect(playedRate({ fps: 12 }, 24)).toBe(12);
+});
+
+it("visits every tick of very short and skipping ranges", () => {
+  const plan = { start: 5, first: 5, end: 7, step: 1, fps: 24 };
+  expect([0, 1, 2, 3, 4].map((tick) => previewFrameAtTick({ loop: true, plan }, tick))).toEqual([5, 6, 7, 5, 6]);
+  expect([0, 1, 2].map((tick) => previewFrameAtTick({ loop: true, plan: { ...plan, end: 5 } }, tick))).toEqual([5, 5, 5]);
+  expect([0, 1, 2].map((tick) => previewFrameAtTick({ loop: false, plan: { ...plan, step: 5 } }, tick))).toEqual([5, null, null]);
+  expect(previewFrames({ loop: true, plan: { ...plan, step: 5 } })).toEqual([5]);
 });
