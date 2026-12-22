@@ -70,6 +70,10 @@ pub(crate) async fn reply<T: Send + 'static>(receiver: Receiver<T>) -> Result<T,
         .map_err(|_| DISCONNECTED.to_string())
 }
 
+pub async fn project_epoch(engine: &Engine) -> Result<Option<u64>, String> {
+    reply(engine.with(|backend| backend.session().map(|session| session.script_ui.project_epoch))?).await
+}
+
 fn fold(session: &mut Session, mark: Mark) -> Option<AnswerStep> {
     let Mark { project: before, history, epoch } = mark;
     let replaced = session.script_ui.project_epoch != epoch;

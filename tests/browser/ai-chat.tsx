@@ -50,7 +50,7 @@ const PROFILES = [
 ].map(([id, label, defaultModel]) => ({ id, label, defaultModel, needsKey: id === "anthropic", ready: id !== "custom" && id !== "anthropic", baseUrl: null }));
 
 function answer(onEvent: { onmessage: (event: TurnEvent) => void }): Promise<AgentTurn> | AgentTurn {
-  const done = { messages: [...STEPS, say(LONG)], pendingResults: [], undoable: true, error: null };
+  const done = { messages: [...STEPS, say(LONG)], pendingResults: [], undoable: true, projectEpoch: null, error: null };
   if (state === "error") return { ...done, messages: STEPS.slice(0, 4), error: "Codex hat keine Verbindung. Prüfe das Internet und versuche es erneut." };
   if (state === "stopped") return { ...done, messages: STEPS.slice(0, 4), error: "Anfrage abgebrochen." };
   if (state !== "running") return done;

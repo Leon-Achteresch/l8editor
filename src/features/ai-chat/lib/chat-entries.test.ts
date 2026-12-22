@@ -47,7 +47,7 @@ it("answers left-over calls before the note so the history stays valid", () => {
 
   const continued = { ...conversation, pendingResults: [], messages: [...conversation.messages, user(left, { type: "text", text: "Weiter" }), assistant({ type: "text", text: "Ja." })] };
   expect(withUndone(continued, "first").messages).toBe(continued.messages);
-  expect(historyAfter(conversation.messages.slice(0, 1), { messages: [assistant(call("a"))], pendingResults: [left], undoable: true, error: CANCELLED })).toEqual({
+  expect(historyAfter(conversation.messages.slice(0, 1), { messages: [assistant(call("a"))], pendingResults: [left], undoable: true, projectEpoch: null, error: CANCELLED })).toEqual({
     messages: [...conversation.messages, user(left, { type: "text", text: STOPPED_NOTE })], pendingResults: [],
   });
 });

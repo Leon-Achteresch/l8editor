@@ -30,6 +30,7 @@ export function useAiChat(target: AiTarget | null) {
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<ChatError | null>(null);
   const running = useRef<RunningAnswer | null>(null);
+  const answeredEpoch = useRef<number | null>(null);
   const { messages, pendingResults, answers, local, project } = conversation;
   const busy = live !== null;
   const card = pendingCard(messages);
@@ -58,7 +59,7 @@ export function useAiChat(target: AiTarget | null) {
     if (current) return;
     const renamed = project?.epoch === epoch;
     const reloaded = path !== null && project?.path === path;
-    const openedByAgent = running.current !== null && userEpoch !== epoch;
+    const openedByAgent = userEpoch !== epoch && (running.current !== null || answeredEpoch.current === epoch);
     if (messages.length && (renamed || reloaded || openedByAgent)) {
       if (!renamed && !openedByAgent) stop();
       setConversation((latest) => ({ ...latest, project: { path, epoch }, answers: renamed ? latest.answers : [] }));
@@ -98,6 +99,7 @@ export function useAiChat(target: AiTarget | null) {
         if (answer.savePath) saveTranscript(answer.savePath, { ...history, local: nowLocal }).catch(logFailure("Der Chatverlauf konnte nicht gespeichert werden."));
         return;
       }
+      answeredEpoch.current = turn.projectEpoch;
       const finished = { id: answer.id, end: next.length + turn.messages.length - 1, undone: false };
       setConversation((latest) => ({ ...latest, ...history, answers: turn.undoable ? [...latest.answers, finished] : latest.answers }));
       setError(turn.error && turn.error !== CANCELLED ? { message: turn.error, retry: true } : null);

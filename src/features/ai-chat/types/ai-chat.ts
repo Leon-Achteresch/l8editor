@@ -37,6 +37,7 @@ export interface AgentTurn {
   messages: ChatMessage[];
   pendingResults: ToolResultBlock[];
   undoable: boolean;
+  projectEpoch: number | null;
   error: string | null;
 }
 

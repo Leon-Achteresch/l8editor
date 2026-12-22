@@ -427,6 +427,8 @@ fn an_answer_that_opens_another_project_cannot_bring_the_first_one_back() {
     let engine = saved_engine(folder.path());
     read(&engine, "command_run", json!({"id": "comp.new", "params": {"name": "Zweites", "width": 640, "height": 360, "frameRate": 30, "duration": 2}}));
     engine.call("file.saveCopy".into(), json!({"path": other.to_string_lossy()})).unwrap();
+    let epoch = || block_on(project_epoch(&engine)).unwrap().unwrap();
+    let before = epoch();
     let step = block_on(async {
         let undo = AnswerUndo::begin(&engine, || {}).await.unwrap();
         engine.call("file.open".into(), json!({"path": other.to_string_lossy()})).unwrap();
@@ -434,6 +436,7 @@ fn an_answer_that_opens_another_project_cannot_bring_the_first_one_back() {
         undo.finish().await.unwrap()
     });
     assert!(step.is_none());
+    assert_ne!(epoch(), before);
     read(&engine, "undo", json!({}));
     assert_eq!(comps(&engine), 1);
     assert_eq!(read(&engine, "get_comp", json!({}))["layers"].as_array().unwrap().len(), 0);

@@ -55,8 +55,8 @@ function profiles() {
 }
 
 function agentTurn(content: unknown) {
-  if (content && typeof content === "object" && "pendingResults" in content) return { undoable: false, error: null, ...content };
-  return { messages: [{ role: "assistant", content }], pendingResults: [], undoable: false, error: null };
+  if (content && typeof content === "object" && "pendingResults" in content) return { undoable: false, projectEpoch: null, error: null, ...content };
+  return { messages: [{ role: "assistant", content }], pendingResults: [], undoable: false, projectEpoch: null, error: null };
 }
 
 beforeEach(() => {
@@ -638,6 +638,21 @@ it("keeps the answer running when the agent itself opens another project", async
   expect(await screen.findByText("Der Titel ist rot.")).toBeTruthy();
   expect(screen.getByText("Öffne die Demo und mach den Titel rot")).toBeTruthy();
   await waitFor(() => expect(JSON.stringify(transcripts.get("/demo.ecproj"))).toContain("Der Titel ist rot."));
+});
+
+it("keeps the answer when the project the agent opened shows up only afterwards", async () => {
+  transcripts.set("/b.ecproj", stored);
+  useProjectStore.setState({ path: "/a.ecproj", epoch: 1, userEpoch: 1 });
+  const { user, field } = await openChat();
+  const turn = hangingTurn();
+  await user.type(field, "Öffne Projekt B{Enter}");
+  await turn.finish({ messages: [{ role: "assistant", content: [{ type: "text", text: "Projekt B ist offen." }] }], pendingResults: [], projectEpoch: 2 });
+  expect(await screen.findByText("Projekt B ist offen.")).toBeTruthy();
+  act(() => useProjectStore.getState().setProject("/b.ecproj", 2));
+  await waitFor(() => expect(JSON.stringify(transcripts.get("/b.ecproj"))).toContain("Projekt B ist offen."));
+  expect(screen.getByText("Projekt B ist offen.")).toBeTruthy();
+  act(() => { useProjectStore.getState().markOpenedByUser(3); useProjectStore.getState().setProject("/c.ecproj", 3); });
+  await waitFor(() => expect(screen.queryByText("Projekt B ist offen.")).toBeNull());
 });
 
 it("stops the answer but keeps the chat when the same file is loaded again", async () => {

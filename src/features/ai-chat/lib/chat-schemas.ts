@@ -15,7 +15,7 @@ const historySchema = z.object({ messages: z.array(messageSchema), pendingResult
 
 export const transcriptSchema = historySchema.extend({ local: z.boolean() });
 
-export const turnSchema = historySchema.extend({ undoable: z.boolean(), error: z.string().nullable() });
+export const turnSchema = historySchema.extend({ undoable: z.boolean(), projectEpoch: z.number().nullable(), error: z.string().nullable() });
 
 export const turnEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string() }),

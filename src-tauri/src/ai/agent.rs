@@ -1,5 +1,5 @@
 use super::agent_prompt::SYSTEM_PROMPT;
-use super::answer_undo::{AnswerSteps, AnswerUndo};
+use super::answer_undo::{AnswerSteps, AnswerUndo, project_epoch};
 use super::chat::{chat, endpoint};
 use super::chat_tools::{ENGINE_TOOLS, chat_tools, is_card};
 use super::cli;
@@ -66,6 +66,7 @@ pub struct AgentTurn {
     pub messages: Vec<Message>,
     pub pending_results: Vec<Block>,
     pub undoable: bool,
+    pub project_epoch: Option<u64>,
     pub error: Option<String>,
 }
 
@@ -299,7 +300,8 @@ pub async fn ai_agent(
     if let Some(step) = step {
         steps.remember(&id, step);
     }
-    Ok(finished_turn(log, outcome, undoable))
+    let project_epoch = project_epoch(&engine).await.unwrap_or_default();
+    Ok(AgentTurn { project_epoch, ..finished_turn(log, outcome, undoable) })
 }
 
 pub(super) fn finished_turn(mut log: TurnLog<'_>, outcome: Result<(), String>, undoable: bool) -> AgentTurn {
@@ -310,7 +312,7 @@ pub(super) fn finished_turn(mut log: TurnLog<'_>, outcome: Result<(), String>, u
         }
         log.interrupt(if error == CANCELLED { STOPPED } else { INTERRUPTED });
     }
-    AgentTurn { messages: log.messages, pending_results: log.pending_results, undoable, error }
+    AgentTurn { messages: log.messages, pending_results: log.pending_results, undoable, project_epoch: None, error }
 }
 
 #[cfg(test)]
