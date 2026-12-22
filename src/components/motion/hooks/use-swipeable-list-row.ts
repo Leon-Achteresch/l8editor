@@ -1,6 +1,7 @@
 import type { SwipeableListRowProps } from "@/components/motion/types/swipeable-list-row";
 
-import { animate, useMotionValue, useReducedMotion, type PanInfo } from "motion/react";
+import { animate, useMotionValue, type PanInfo } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useCallback, useEffect, useId, useRef, type KeyboardEvent } from "react";
 import {
   CLOSE_DISTANCE_RATIO,

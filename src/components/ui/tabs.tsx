@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { SelectionIndicator } from "@/components/motion/selection-indicator";
 import { EASE_OUT } from "@/lib/ease";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"

@@ -6,5 +6,5 @@ export type UiPreferences = z.infer<typeof uiPreferencesSchema>;
 
 export type UiState = UiPreferences & {
   setTheme: (theme: UiPreferences["theme"]) => void;
-  setExplainTerms: (explainTerms: boolean) => void;
+  change: (values: Partial<UiPreferences>) => void;
 };

@@ -4,7 +4,7 @@ import { useOnOpen } from "@/hooks/use-on-open";
 import { useRowCursor } from "@/hooks/use-row-cursor";
 import { useTouchCapable } from "@/hooks/use-touch-capable";
 
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { usePaletteFocus } from "./use-palette-focus";

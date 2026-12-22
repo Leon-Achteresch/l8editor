@@ -1,6 +1,7 @@
 import { SPRING_LAYOUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import type { SelectionIndicatorProps } from "./types/selection-indicator";
 
 export function SelectionIndicator({ layoutId, className }: SelectionIndicatorProps) {

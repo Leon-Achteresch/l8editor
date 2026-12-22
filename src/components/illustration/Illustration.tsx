@@ -1,4 +1,5 @@
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { ILLUSTRATION_SOURCES } from "./lib/illustration-sources";
 import type { IllustrationProps } from "./types/illustration";

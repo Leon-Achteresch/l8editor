@@ -194,6 +194,9 @@
 }
 
 [data-density=compact] { --l8-control-sm: 24px; --l8-control-md: 24px; --l8-control-lg: 28px; --l8-control-text: var(--l8-type-xs); --l8-control-inset: 6px; }
+:root[data-ui-density=comfortable], :root[data-ui-density=comfortable] [data-density=compact] { --l8-control-sm: 28px; --l8-control-md: 32px; --l8-control-lg: 36px; --l8-control-text: var(--l8-type-sm); --l8-control-inset: 10px; --l8-row: 32px; --l8-panel-bar: 46px; }
 [data-slot=dialog-content] { --l8-control-md: var(--l8-control-lg); }
 @media (pointer: coarse) { :root { --l8-control-sm: 44px; --l8-control-md: 44px; --l8-control-lg: 44px; } }
 @media (prefers-reduced-motion: reduce) { :root { --l8-duration-fast: 0ms; --l8-duration-base: 0ms; } }
+:root[data-motion=reduced] { --l8-duration-fast: 0ms; --l8-duration-base: 0ms; }
+:root[data-motion=reduced] :is(*, ::before, ::after) { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }

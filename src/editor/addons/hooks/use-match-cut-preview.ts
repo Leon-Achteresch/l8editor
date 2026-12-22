@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import type { MatchCutPlan } from "../types/text-match-cut";
 
 export function useMatchCutPreview(plan: MatchCutPlan | null, playing: boolean) {

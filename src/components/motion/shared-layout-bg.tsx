@@ -2,7 +2,8 @@
 
 import { SPRING_LAYOUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
-import { AnimatePresence, type HTMLMotionProps, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, type HTMLMotionProps, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import {
   Children,
   cloneElement,

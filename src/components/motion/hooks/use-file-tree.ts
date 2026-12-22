@@ -1,4 +1,4 @@
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { flattenItems, itemsFromChildren } from "../lib/file-tree";
