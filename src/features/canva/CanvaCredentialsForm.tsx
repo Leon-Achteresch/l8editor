@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CanvaCredentialsFormProps } from "./types/canva";
@@ -16,6 +15,6 @@ export function CanvaCredentialsForm({ redirectUri, pending, onSave, onOpenPorta
     </ol>
     <div className="studio-field"><Label htmlFor="canva-client-id">Client-ID</Label><Input id="canva-client-id" autoComplete="off" spellCheck={false} required value={clientId} onChange={event => setClientId(event.target.value)} /></div>
     <div className="studio-field"><Label htmlFor="canva-client-secret">Client-Secret</Label><Input id="canva-client-secret" type="password" autoComplete="off" required value={clientSecret} onChange={event => setClientSecret(event.target.value)} /></div>
-    <DialogFooter><span className="studio-note">Bleibt im System-Schlüsselbund dieses Geräts.</span><Button type="submit" disabled={pending || !clientId.trim() || !clientSecret.trim()}>Speichern</Button></DialogFooter>
+    <div className="studio-actions"><span className="studio-note mr-auto">Bleibt im System-Schlüsselbund dieses Geräts.</span><Button type="submit" disabled={pending || !clientId.trim() || !clientSecret.trim()}>Speichern</Button></div>
   </form>;
 }

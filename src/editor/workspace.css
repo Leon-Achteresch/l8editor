@@ -141,7 +141,7 @@
 .property-actions > :is([data-action=values], [data-brand-color]) { grid-column: 1; }
 .property-actions > [data-action=key] { grid-column: 2; }
 .property-actions > :is([data-action=apply], [data-peak-pattern]) { grid-column: 3; }
-.property-field form:not([data-editor-draft-dirty]) [data-action=apply], .property-field form[data-editor-draft-dirty] [data-peak-pattern] { display: none; }
+.property-field form:not([data-editor-draft-dirty]) [data-action=apply]:not(:focus), .property-field form[data-editor-draft-dirty] [data-peak-pattern], .property-actions:has([data-action=apply]:focus) [data-peak-pattern] { display: none; }
 .property-field textarea { padding: 4px 6px; font-size: var(--l8-type-xs); }
 .numeric-vector { display: flex; gap: 3px; }
 .numeric-vector label { position: relative; flex: 1; min-width: 0; }
@@ -166,8 +166,6 @@
 .timeline-workspace-actions { display: flex; align-items: center; flex-shrink: 0; gap: var(--l8-space-2); }
 .timeline-tab-panel { flex: 1; display: flex; min-width: 0; min-height: 0; }
 
-.button-row { display: flex; gap: 6px; margin: 8px 0; }
-.button-row > * { flex: 1; }
 
 @media (min-width: 951px) {
   .app-workspace-shell .editor { height: calc(100dvh - var(--app-header-height)); min-height: 0; }

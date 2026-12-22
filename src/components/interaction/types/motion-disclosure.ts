@@ -8,4 +8,5 @@ export interface MotionDisclosureProps {
   lazy?: boolean;
   disabled?: boolean;
   className?: string;
+  onOpenChange?: (open: boolean) => void;
 }

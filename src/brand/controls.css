@@ -13,6 +13,7 @@
     font: 400 var(--l8-control-text)/1.4 var(--l8-font-sans);
     transition: border-color var(--l8-duration-fast), box-shadow var(--l8-duration-fast);
   }
+  [data-studio-control=field].font-mono { font-family: var(--l8-font-mono); }
   [data-studio-control=field]:hover:not(:disabled, :focus) { border-color: var(--l8-field-line-hover); }
   [data-studio-control=field]:focus { outline: none; border-color: var(--l8-focus); box-shadow: 0 0 0 3px var(--l8-focus-ring); }
   [data-studio-control=field]::placeholder { color: var(--l8-ink-3); }

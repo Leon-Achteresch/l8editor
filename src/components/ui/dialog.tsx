@@ -83,7 +83,6 @@ function DialogContent({
   children,
   size = "sm",
   showCloseButton = true,
-  onOpenAutoFocus,
   onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
@@ -94,10 +93,9 @@ function DialogContent({
   const requested = React.useContext(DialogOpen)
   const open = requested && present
   const opener = React.useRef<Element | null>(null)
-  const rememberOpener = (event: Event) => {
-    opener.current = document.activeElement
-    onOpenAutoFocus?.(event)
-  }
+  const wasOpen = React.useRef(false)
+  if (open && !wasOpen.current) opener.current = document.activeElement
+  wasOpen.current = open
   const restoreOpener = (event: Event) => {
     onCloseAutoFocus?.(event)
     const target = opener.current
@@ -113,7 +111,7 @@ function DialogContent({
       {open && (
         <DialogPortal forceMount key="dialog">
           <DialogOverlay forceMount />
-          <DialogPrimitive.Content data-slot="dialog-content" forceMount asChild onOpenAutoFocus={rememberOpener} onCloseAutoFocus={restoreOpener} {...props}>
+          <DialogPrimitive.Content data-slot="dialog-content" forceMount asChild onCloseAutoFocus={restoreOpener} {...props}>
             <motion.div
               className={cn(
                 "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-xl bg-popover p-6 text-(length:--l8-type-md) text-popover-foreground shadow-(--l8-shadow-float) ring-1 ring-(--l8-line-strong) outline-none *:min-w-0",

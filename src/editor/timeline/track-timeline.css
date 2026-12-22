@@ -14,6 +14,7 @@
 .editor .track-timeline .timeline-track-clip:focus-visible { outline: 2px solid var(--l8-ink); outline-offset: -2px; }
 .timeline-text-symbol { font-family: serif; margin-right: 6px; font-weight: bold; }
 .track-timeline .layer-timeline-footer { gap: var(--l8-space-2); overflow-x: auto; scrollbar-width: none; }
+.track-timeline .layer-timeline-zoom { position: sticky; right: 0; background: var(--ec-timeline-bg); }
 .timeline-clip-settings { display: flex; align-items: center; flex: none; gap: 8px; min-width: 0; font-size: var(--l8-type-xs); white-space: nowrap; }
 .timeline-clip-settings + .timeline-clip-time { margin-left: 8px; }
 .timeline-clip-settings > strong { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }

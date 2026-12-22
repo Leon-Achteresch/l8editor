@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { scrubTime } from "./scrub-time";
 import { snapTimelineTime, timelineFrameTickSpacing, timelinePercent, timelineTicks } from "./timeline-scale";
 
 it("keeps ruler labels on whole frames and reduces their density in narrow views", () => {
@@ -45,11 +46,20 @@ const FRAME_RATES = [10, 23.976, 24, 24000 / 1001, 25, 29.97, 30000 / 1001, 30, 
 const DURATIONS = [.05, .5, 5, 5.01, 61, 600, 3700];
 const TIMELINE_WIDTHS = [320, 860, 1900].flatMap((width) => [1, 2, 3, 5, 8].map((zoom) => width * zoom));
 
-it("places a keyframe on the ruler tick of its frame at every zoom and frame rate", () => {
+it.each([
+  [24000 / 1001, 10.01, 120, 50], [30000 / 1001, 10.01, 150, 50], [60000 / 1001, 10.01, 450, 75], [24, 5, 30, 25], [25, 8, 50, 25], [30, 5, 0, 0], [120, 10, 1200, 100],
+])("places frame markers at %f fps where the ruler shows them", (frameRate, duration, frame, percent) => {
+  expect(timelinePercent(frame / frameRate, duration)).toBeCloseTo(percent, 9);
+  const tick = timelineTicks(duration, frameRate, duration * frameRate * 100).find((item) => item.frame === frame);
+  expect(tick?.position).toBeCloseTo(percent, 9);
+});
+
+it("scrubs to exactly the frame whose marker is under the pointer at every zoom and frame rate", () => {
   for (const frameRate of FRAME_RATES) for (const duration of DURATIONS) for (const width of TIMELINE_WIDTHS) {
-    for (const tick of timelineTicks(duration, frameRate, width)) {
-      const keyframe = timelinePercent(tick.frame / frameRate, duration);
-      expect(Math.abs(keyframe - tick.position) / 100 * width).toBeLessThan(.01);
+    const last = Math.round(snapTimelineTime(duration, duration, frameRate) * frameRate);
+    for (const frame of new Set([0, 1, Math.floor(last / 3), Math.floor(last / 2), last - 1, last].filter((value) => value >= 0 && value <= last))) {
+      const marker = 200 + timelinePercent(frame / frameRate, duration) / 100 * width;
+      expect(Math.round(scrubTime(marker, 200, width, duration, frameRate) * frameRate)).toBe(frame);
     }
   }
 });

@@ -9,7 +9,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
     <input
       type={type}
       data-slot="input"
-      data-studio-control={plain ? undefined : "field"}
+      data-studio-control={plain && type !== "range" ? undefined : "field"}
       className={cn(
         plain
           ? "disabled:cursor-not-allowed disabled:opacity-50"
