@@ -1,0 +1,16 @@
+name: Branch checks
+
+on:
+  push:
+    branches: ['work/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    uses: ./.github/workflows/desktop-checks.yml
