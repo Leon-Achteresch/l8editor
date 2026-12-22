@@ -1,6 +1,6 @@
 import ts from "typescript";
 
-const COMPARING_CALLS = /(?:includes|has|literal|enum|startsWith|endsWith|closest|matches|querySelector(?:All)?|getItem|setItem|normalize)$/;
+const COMPARING_CALLS = /(?:includes|has|literal|enum|startsWith|endsWith|closest|matches|querySelector(?:All)?|getItem|setItem|getExtension|normalize)$/;
 const VISIBLE = /^\P{L}*\p{Lu}|\s/u;
 const SVG_PATH = /^M-?[\d.]/;
 
