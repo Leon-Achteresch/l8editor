@@ -9,9 +9,6 @@ import { TimelineInterchangeDialog } from "./interchange/TimelineInterchangeDial
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 import { useEditorVisible } from "./hooks/use-editor-visible";
 
-import { CommandPalette } from "@/components/motion/command-palette";
-
-import { EDITOR_COMMAND_LABELS } from "./lib/editor-command-labels";
 import { filterProperties } from "./inspector/lib/filter-properties";
 import { ShortcutDialog } from "./shortcuts/ShortcutDialog";
 
@@ -31,6 +28,7 @@ import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
 import { useTimelineViewStates } from "./timeline/hooks/use-timeline-view-states";
 import { useTimelineCutTool } from "./timeline/hooks/use-timeline-cut-tool";
 import { EditorToolbar } from "./shell/EditorToolbar";
+import { EditorSession } from "./session/EditorSession";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
 import { ProjectOverview } from "./overview/ProjectOverview";
 import { PreviewControls } from "./viewer/PreviewControls";
@@ -67,8 +65,6 @@ export function Editor() {
     timelineBusy,
     request,
     setRequest,
-    shortcutListOpen,
-    setShortcutListOpen,
     propertyFilter,
     clearPropertyFilter,
     expressionSearchOpen, setExpressionSearchOpen, revealExpression,
@@ -86,7 +82,6 @@ export function Editor() {
     cache,
     previewClock,
     busy,
-    runShortcut,
     comp,
     active,
     openExport,
@@ -114,6 +109,7 @@ export function Editor() {
   return (
     <FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
     <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
+      <EditorSession snapshot={snapshot} busy={busy} execute={execute} onOverview={() => setOverviewOpen(true)} />
       <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
       <EditorToolbar
         layoutProfiles={(active || hasProject) ? <LayoutProfilesPopover controller={layoutProfiles} /> : undefined}
@@ -141,20 +137,6 @@ export function Editor() {
         comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} execute={execute} />
       <KeyframeAssistDialog key={`key-assist:${projectGeneration}:${keyAssist.run}`} mode={keyAssist.mode} open={keyAssist.open} onOpenChange={setKeyAssistOpen}
         selectedKeyCount={snapshot?.project.selectedKeys?.length ?? 0} execute={execute} />
-      <CommandPalette
-        shortcut={visible ? "?" : ""}
-        open={shortcutListOpen}
-        onOpenChange={setShortcutListOpen}
-        placeholder="Tastaturbefehle suchen ..."
-        items={shortcutListOpen ? bindings.map((binding) => ({
-          id: binding.key,
-          label: (binding.params && binding.command !== "help.docs" ? undefined : EDITOR_COMMAND_LABELS[binding.command]) ?? binding.label,
-          hint: binding.keys.join(" / "),
-          group: binding.scope,
-          keywords: [binding.command, binding.label, ...binding.keys],
-          onSelect: () => runShortcut(binding),
-        })) : []}
-      />
       <AnimatePresence>
         {request?.command === "comp.new" && <CompositionCreateDialog key="comp-new" busy={busy} execute={execute} onClose={() => setRequest(null)} />}
       </AnimatePresence>

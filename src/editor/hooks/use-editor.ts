@@ -164,7 +164,9 @@ export function useEditor() {
       if (isEditorDraftCommit(event)) event.detail.respond(queue.whenIdle().then(() => mounted.current));
     };
     const refresh = (event: Event) => {
-      if (isEditorDraftCommit(event)) event.detail.respond(queue("project.summary"));
+      if (!isEditorDraftCommit(event)) return;
+      bindingsLoaded.current = false;
+      event.detail.respond(queue("project.summary"));
     };
     window.addEventListener(EDITOR_COMMAND_IDLE, wait);
     window.addEventListener(EDITOR_SAVED_STATE, refresh);
