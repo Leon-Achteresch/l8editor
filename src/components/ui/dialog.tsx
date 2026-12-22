@@ -3,6 +3,7 @@
 import { IconButton } from "@/components/interaction/IconButton";
 
 import { EASE_OUT, OVERLAY_EXIT, SPRING_PANEL } from "@/lib/ease"
+import { focusOrigin } from "@/lib/focus-origin"
 import { AnimatePresence, motion, usePresence } from "motion/react"
 import * as React from "react"
 import { cn } from "cn"
@@ -92,14 +93,14 @@ function DialogContent({
   const [present, safeToRemove] = usePresence()
   const requested = React.useContext(DialogOpen)
   const open = requested && present
-  const opener = React.useRef<Element | null>(null)
-  const wasOpen = React.useRef(false)
-  if (open && !wasOpen.current) opener.current = document.activeElement
-  wasOpen.current = open
+  const opener = React.useRef<HTMLElement | null>(null)
+  React.useEffect(() => {
+    if (open) opener.current = focusOrigin()
+  }, [open])
   const restoreOpener = (event: Event) => {
     onCloseAutoFocus?.(event)
     const target = opener.current
-    if (event.defaultPrevented || !(target instanceof HTMLElement) || target === document.body || !target.isConnected) return
+    if (event.defaultPrevented || !target?.isConnected) return
     event.preventDefault()
     target.focus({ preventScroll: true })
   }

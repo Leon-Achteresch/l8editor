@@ -60,6 +60,14 @@ it("requires one explicit queue target and loads nothing while the library is cl
  expect(engineCall).not.toHaveBeenCalled();view.unmount();client.clear();
 });
 
+it("inspects a selected target only while the library is open",async()=>{
+ const client=new QueryClient();const content=(revision:number)=><QueryClientProvider client={client}><DeliveryProfiles target={{id:4,name:"Title"}} revision={revision} disabled={false} run={vi.fn()}/></QueryClientProvider>;
+ const view=render(content(1));expect(engineCall).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByText("Lokale Lieferprofile"));await screen.findByText("1. H.264 · RGB");expect(engineCall).toHaveBeenCalledOnce();
+ fireEvent.click(screen.getByText("Lokale Lieferprofile"));view.rerender(content(2));
+ expect(engineCall).toHaveBeenCalledOnce();view.unmount();client.clear();
+});
+
 it("ignores a previous project's late result even when target IDs are reused",async()=>{
  let oldFinish:(value:unknown)=>void=()=>{};
  vi.mocked(engineCall).mockImplementationOnce(()=>new Promise(resolve=>{oldFinish=resolve;})).mockResolvedValue({...snapshot,summaries:["New H.264","New PNG"]});

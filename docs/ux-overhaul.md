@@ -103,7 +103,8 @@ Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüf
 | Panel | `studio-panel` mit höchstens einer Kopf- und einer Fußleiste (`studio-panel-bar`), beide `--l8-panel-bar` hoch | `src/brand/controls.css` |
 | Felder und Buttons | Höhe, Schrift und Innenabstand nur über `--l8-control-*`. Editor und Popover sind kompakt (24 px), Dialoge groß (32 px) | `src/brand/tokens.css`, `ui/input`, `ui/button`, `StudioSelect` |
 | Checkbox | Immer `ui/checkbox`, auch für „teilweise gewählt“ | `src/components/ui/checkbox.tsx` |
-| Dialog | `DialogContent` mit `size="sm"`, `"md"` oder `"lg"`, alle Aktionen in `DialogFooter`: Bestätigung oder Hinweis links, dann „Prüfen“, dann die Hauptaktion. Keine eigenen Breiten, Innenabstände oder `<dialog>`-Elemente. Der Fokus geht beim Schließen von selbst zum Auslöser zurück | `src/components/ui/dialog.tsx` |
+| Dialog | `DialogContent` mit `size="sm"`, `"md"` oder `"lg"`, alle Aktionen in `DialogFooter`: Bestätigung oder Hinweis links, dann „Prüfen“, dann die Hauptaktion. Keine eigenen Breiten, Innenabstände oder `<dialog>`-Elemente. Der Fokus geht beim Schließen von selbst zum Auslöser zurück, auch aus Menüs und der Befehlspalette | `src/components/ui/dialog.tsx` |
+| Befehlsname | Palette, Menü, Kürzelliste und Dialogtitel lesen denselben Namen aus `EDITOR_COMMAND_LABELS` | `src/editor/lib/editor-command-labels.ts` |
 | Formular | `studio-form`, `studio-fields`, `studio-field`, `studio-confirm`, `studio-note`, `studio-error`, `studio-table`, `studio-scroll`, `studio-code` | `src/brand/forms.css` |
 | Popover | Rahmen, Schatten und kompakte Dichte kommen aus `PopoverContent` | `src/components/ui/popover.tsx` |
 | Aufklappen | `MotionDisclosure`, kein natives `<details>` in Panels und Dialogen | `src/components/interaction/MotionDisclosure.tsx` |
