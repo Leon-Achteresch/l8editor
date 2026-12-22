@@ -52,6 +52,8 @@ export function useEditorWorkspace() {
     projectGeneration,
     projectOpenReport,
     lottieExportReport,
+    incomingHandover,
+    closeIncomingHandover,
   } = useEditor();
   const [request, setRequest] = useState<ShortcutBinding | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
@@ -121,6 +123,9 @@ export function useEditorWorkspace() {
   const [exportOpen, setExportOpen] = useState(false);
   const openExport = useCallback(() => setExportOpen(true), []);
   const [variantsOpen, setVariantsOpen] = useState(false);
+  const [handover, setHandover] = useState({ open: false, run: 0 });
+  const openHandover = useCallback(() => setHandover((current) => ({ open: true, run: current.run + 1 })), []);
+  const setHandoverOpen = (open: boolean) => setHandover((current) => ({ ...current, open }));
   const [interchange, setInterchange] = useState<TimelineInterchangeState>({ mode: "import", open: false, run: 0 });
   const openInterchange = (command: string) => setInterchange((current) => ({ mode: command === "file.exportTimeline" ? "export" : "import", open: true, run: current.run + 1 }));
   const [audioKeys, setAudioKeys] = useState({ open: false, run: 0 });
@@ -177,6 +182,7 @@ export function useEditorWorkspace() {
     onShortcuts: openShortcuts,
     onExport: openExport,
     onOverview: openOverview,
+    onHandover: openHandover,
     onCommand: (command) => {
       if (command.id === "expr.search") { setExpressionSearchOpen(true); return; }
       if (command.id === "file.openDemoProject") {
@@ -241,6 +247,10 @@ export function useEditorWorkspace() {
     projectGeneration,
     projectOpenReport,
     lottieExportReport,
+    incomingHandover,
+    closeIncomingHandover,
+    handover,
+    setHandoverOpen,
     request,
     setRequest,
     expressionSearchOpen, setExpressionSearchOpen,

@@ -14,4 +14,5 @@ export interface ProjectMenuOptions {
   onShortcuts: () => void;
   onExport?: () => void;
   onOverview?: () => void;
+  onHandover?: () => void;
 }

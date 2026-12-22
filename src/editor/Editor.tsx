@@ -15,6 +15,9 @@ import { ShortcutDialog } from "./shortcuts/ShortcutDialog";
 
 import { AnimatePresence, m } from "motion/react";
 import { ProjectOpenNotice } from "./project/ProjectOpenNotice";
+import { AcceptHandoverDialog } from "./handover/AcceptHandoverDialog";
+import { HandoverDialog } from "./handover/HandoverDialog";
+import { HandoverNotice } from "./handover/HandoverNotice";
 import { EditorErrorNotice } from "./shell/EditorErrorNotice";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 
@@ -61,6 +64,10 @@ export function Editor() {
     projectGeneration,
     projectOpenReport,
     lottieExportReport,
+    incomingHandover,
+    closeIncomingHandover,
+    handover,
+    setHandoverOpen,
     scrub,
     pinnedAway,
     timelineBusy,
@@ -138,6 +145,8 @@ export function Editor() {
         comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} execute={execute} />
       <KeyframeAssistDialog key={`key-assist:${projectGeneration}:${keyAssist.run}`} mode={keyAssist.mode} open={keyAssist.open} onOpenChange={setKeyAssistOpen}
         selectedKeyCount={snapshot?.project.selectedKeys?.length ?? 0} execute={execute} />
+      <HandoverDialog key={`handover:${handover.run}`} open={handover.open} onOpenChange={setHandoverOpen} />
+      {incomingHandover && <AcceptHandoverDialog key={incomingHandover} path={incomingHandover} execute={execute} onClose={closeIncomingHandover} />}
       <AnimatePresence>
         {request?.command === "comp.new" && <CompositionCreateDialog key="comp-new" busy={busy} execute={execute} onClose={() => setRequest(null)} />}
       </AnimatePresence>
@@ -159,6 +168,7 @@ export function Editor() {
       </AnimatePresence>
       {lottieExportReport && <LottieExportNotice key={`lottie:${projectGeneration}:${lottieExportReport.actionId}`} result={lottieExportReport.result} />}
       {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} generation={projectGeneration} execute={execute} />}
+      {projectOpenReport && <HandoverNotice key={`handed:${projectGeneration}`} path={projectOpenReport.path} />}
       {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} onFirstSteps={openFirstSteps} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
         <EditorLayout groups={layoutProfiles.groups}
           library={

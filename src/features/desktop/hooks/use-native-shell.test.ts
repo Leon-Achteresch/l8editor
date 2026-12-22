@@ -19,7 +19,7 @@ const native = vi.hoisted(() => ({
   close: vi.fn<TauriWindow["onCloseRequested"]>(),
   message: vi.fn(), exit: vi.fn(), unlisten: vi.fn(),
 }));
-vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn().mockResolvedValue([]) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: native.listen }));
 vi.mock("@tauri-apps/api/window", async (original) => ({ ...await original<typeof import("@tauri-apps/api/window")>(), getCurrentWindow: () => ({ onCloseRequested: native.close }) }));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: native.drop }) }));
@@ -56,7 +56,7 @@ function close() {
   return event;
 }
 
-it.each(["/tmp/QA project.ecproj", "/tmp/Grüße.ECPROJX"])("opens a dropped project instead of importing it as media: %s", (path) => {
+it.each(["/tmp/QA project.ecproj", "/tmp/Grüße.ECPROJX", "/tmp/Übergabe.l8pack"])("opens a dropped project instead of importing it as media: %s", (path) => {
   renderHook(() => useNativeShell(vi.fn(), false));
   act(() => { drop({ type: "drop", paths: [path] }); });
   expect(dispatchDesktopCommand).toHaveBeenCalledExactlyOnceWith("file.open", { path });
@@ -182,7 +182,7 @@ it("retains one native subscription after sign-out and stops forwarding session 
   view.rerender(createElement(NativeShellProvider, null, "Signed out"));
   act(() => { action("file.open"); action("desktop.updates"); action("desktop.quit"); });
   await waitFor(() => expect(native.exit).toHaveBeenCalledExactlyOnceWith(0));
-  expect(native.listen).toHaveBeenCalledOnce();
+  expect(native.listen.mock.calls.filter(([event]) => event === "desktop:action")).toHaveLength(1);
   expect(dispatchDesktopCommand).toHaveBeenCalledTimes(1);
   expect(checkUpdates).not.toHaveBeenCalled();
 });
@@ -202,7 +202,7 @@ it("uses current update controls and blocks quit throughout installation", async
   expect(first).not.toHaveBeenCalled();
   act(() => { action("desktop.quit"); });
   await waitFor(() => expect(native.exit).toHaveBeenCalledExactlyOnceWith(0));
-  expect(native.listen).toHaveBeenCalledOnce();
+  expect(native.listen.mock.calls.filter(([event]) => event === "desktop:action")).toHaveLength(1);
 });
 
 it("rechecks the installation lock after an outstanding quit prompt resolves", async () => {

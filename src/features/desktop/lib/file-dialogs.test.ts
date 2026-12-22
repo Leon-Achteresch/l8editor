@@ -9,7 +9,7 @@ describe("native file commands", () => {
     vi.mocked(open).mockResolvedValueOnce("/studio/test.ecproj").mockResolvedValueOnce(null);
     expect(await resolveFileCommand("file.open", {})).toEqual({ path: "/studio/test.ecproj" });
     expect(await resolveFileCommand("file.open", {})).toBeNull();
-    expect(open).toHaveBeenCalledWith(expect.objectContaining({ filters: [{ name: "L8 Projekt", extensions: ["ecproj", "ecprojx"] }], multiple: false }));
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ filters: [{ name: "L8 Projekt", extensions: ["ecproj", "ecprojx", "l8pack"] }], multiple: false }));
   });
   it("saves known projects directly but always prompts for Save As", async () => {
     expect(await resolveFileCommand("file.save", {}, "/studio/old.ecproj")).toEqual({ path: "/studio/old.ecproj" });
@@ -32,7 +32,7 @@ describe("native file commands", () => {
 it("includes XML projects in the project picker", async () => {
   vi.mocked(open).mockResolvedValue("/studio/project.ecprojx");
   expect(await resolveFileCommand("file.open", {})).toEqual({ path: "/studio/project.ecprojx" });
-  expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ filters: [{ name: "L8 Projekt", extensions: ["ecproj", "ecprojx"] }] }));
+  expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ filters: [{ name: "L8 Projekt", extensions: ["ecproj", "ecprojx", "l8pack"] }] }));
 });
 
 it("uses a native XML copy picker with a separate filename and preserves cancellation", async () => {

@@ -85,3 +85,21 @@ it("retains the current report when unsaved-project protection cancels opening b
   expect(updateEditor).not.toHaveBeenCalled();
   expect(result.current.projectOpenReport).toEqual(report);
 });
+
+it("hands a dropped package to the accept dialog instead of the engine", async () => {
+  const { result } = await setup();
+  vi.mocked(updateEditor).mockClear();
+  await act(async () => { expect(await result.current.execute("file.open", { path: "/Post/Film.l8pack" })).toBe(true); });
+  expect(result.current.incomingHandover).toBe("/Post/Film.l8pack");
+  expect(result.current.projectOpenReport).toEqual(report);
+  expect(updateEditor).not.toHaveBeenCalled();
+  await act(async () => {
+    await result.current.execute("file.open", { path: "/Post/Film.l8pack" });
+    await result.current.execute("file.open", { path: "/Post/Trailer.l8pack" });
+  });
+  expect(result.current.incomingHandover).toBe("/Post/Film.l8pack");
+  act(() => result.current.closeIncomingHandover());
+  expect(result.current.incomingHandover).toBe("/Post/Trailer.l8pack");
+  act(() => result.current.closeIncomingHandover());
+  expect(result.current.incomingHandover).toBeNull();
+});

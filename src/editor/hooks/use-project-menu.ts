@@ -15,13 +15,14 @@ const GLOSSARY_KEYWORDS = ["Glossar", "Lexikon", "Was ist", ...GLOSSARY_IDS.map(
 const SHORTCUTS_COMMAND = "app.keyboardShortcuts";
 const SHORTCUTS_LABEL = EDITOR_COMMAND_LABELS[SHORTCUTS_COMMAND];
 
-export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport, onOverview }: ProjectMenuOptions) {
+export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport, onOverview, onHandover }: ProjectMenuOptions) {
   const register = useContext(ProjectMenuRegistrationContext);
-  const callbacks = useRef({ onCommand, onRequest, onShortcuts, onExport, onOverview });
-  useLayoutEffect(() => { callbacks.current = { onCommand, onRequest, onShortcuts, onExport, onOverview }; });
+  const callbacks = useRef({ onCommand, onRequest, onShortcuts, onExport, onOverview, onHandover });
+  useLayoutEffect(() => { callbacks.current = { onCommand, onRequest, onShortcuts, onExport, onOverview, onHandover }; });
   const hasEngineActions = Boolean(commands && onCommand);
   const hasExport = Boolean(onExport);
   const hasOverview = Boolean(onOverview);
+  const hasHandover = Boolean(onHandover);
   useEffect(() => {
     if (!register) return;
     const requestFile = (command: string, label: string) => {
@@ -44,12 +45,13 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
     register([
       ...(hasOverview ? [{ id: "app.projects", label: "Projekte", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Studio", "Übersicht", "Projekt wechseln"], onSelect: () => { if (!busy) callbacks.current.onOverview?.(); } }] : []),
       ...(engineActions.length ? engineActions : fallbackActions),
+      ...(hasHandover ? [{ id: "app.handover", label: "Projekt übergeben …", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Übergabe", "Weitergeben", "Paket", "Urlaub", "Vertretung"], onSelect: () => { if (!busy) callbacks.current.onHandover?.(); } }] : []),
       ...(engineActions.length ? [{ id: "app.shortcuts", label: SHORTCUTS_LABEL, group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
       { id: "app.glossary", label: "Begriffe erklären", group: "Hilfe", menuGroup: "Hilfe", hint: "F1", keywords: GLOSSARY_KEYWORDS, onSelect: () => openGlossary() },
       { id: FIRST_STEPS_COMMAND, label: EDITOR_COMMAND_LABELS[FIRST_STEPS_COMMAND], group: "Hilfe", menuGroup: "Hilfe", disabled: busy, keywords: ["Führung", "Anleitung", "Tutorial", "Einstieg"], onSelect: openFirstSteps },
       { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openLegalNotices },
     ]);
-  }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview]);
+  }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview, hasHandover]);
   useEffect(() => () => register?.([]), [register]);
 }

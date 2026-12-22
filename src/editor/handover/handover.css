@@ -1,0 +1,23 @@
+.handover-contents { display: grid; gap: var(--l8-space-3); font-size: var(--l8-type-sm); }
+.handover-size { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--l8-space-2); margin: 0; color: var(--l8-ink-3); font-variant-numeric: tabular-nums; }
+.handover-size strong { color: var(--l8-ink); font-weight: var(--l8-weight-medium); }
+.handover-text { font: 400 var(--l8-control-text)/1.5 var(--l8-font-sans); }
+.handover-list { display: grid; gap: 6px; min-width: 0; }
+.handover-list h3 { margin: 0; color: var(--l8-ink-2); font-size: var(--l8-type-sm); font-weight: var(--l8-weight-medium); }
+.handover-list ul { max-height: 96px; margin: 0; padding: var(--l8-space-2) var(--l8-space-3) var(--l8-space-2) var(--l8-space-6); overflow: auto; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); list-style: disc; }
+.handover-list li { overflow-wrap: anywhere; }
+.handover-note { display: grid; gap: var(--l8-space-3); max-height: min(220px, 28vh); margin: 0; padding: var(--l8-space-3); overflow: auto; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); background: var(--l8-well); font-size: var(--l8-type-sm); }
+.handover-note dt { color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
+.handover-note dd { margin: 2px 0 0; color: var(--l8-ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+.handover-progress { display: grid; gap: var(--l8-space-3); font-size: var(--l8-type-sm); }
+.handover-progress p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--l8-space-2); margin: 0; }
+.handover-progress p > strong { font-weight: var(--l8-weight-medium); }
+.handover-progress p > span { color: var(--l8-ink-3); font-variant-numeric: tabular-nums; }
+.handover-saved { display: grid; gap: 4px; margin: 0; font-size: var(--l8-type-sm); overflow-wrap: anywhere; }
+.handover-saved > strong { font-weight: var(--l8-weight-medium); }
+.handover-saved > span { color: var(--l8-ink-3); }
+.handover-notice { display: flex; flex-shrink: 0; align-items: flex-start; gap: 10px; margin: 0 6px 6px; padding: 10px 14px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-lg); background: var(--l8-float); color: var(--l8-ink-2); font-size: var(--l8-type-sm); }
+.handover-notice > svg { flex-shrink: 0; margin-top: 2px; }
+.handover-notice-body { flex: 1; min-width: 0; }
+.handover-notice .handover-note { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.handover-notice-body > p { margin: 0; overflow-wrap: anywhere; }

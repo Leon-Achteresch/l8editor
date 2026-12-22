@@ -14,6 +14,7 @@ import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
 import { isTauri } from "@tauri-apps/api/core";
 import { isFileDialogCommand, resolveFileCommand } from "@/features/desktop/lib/file-dialogs";
+import { isHandoverPackage } from "@/features/desktop/lib/project-files";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
 import { registerDesktopCommands } from "@/features/desktop/lib/editor-commands";
 import type { EditorFrame, EditorPixels } from "../types/frame";
@@ -37,6 +38,8 @@ export function useEditor() {
   const [previewRevision, setPreviewRevision] = useState(0);
   const [projectOpenReport, setProjectOpenReport] = useState<ProjectOpenReport | null>(null);
   const [projectGeneration, setProjectGeneration] = useState(0);
+  const [incomingHandovers, setIncomingHandovers] = useState<string[]>([]);
+  const closeIncomingHandover = useCallback(() => setIncomingHandovers((current) => current.slice(1)), []);
   const currentProjectGeneration = useRef(0);
   const currentSnapshot = useRef<Snapshot | null>(null);
   const frameCurrent = useRef(false);
@@ -96,6 +99,11 @@ export function useEditor() {
       // native work can overlap that commit. Only file dialogs need this await.
       const resolved = isTauri() && isFileDialogCommand(command) ? await resolveFileCommand(command, params, currentSnapshot.current?.project.path) : params;
       if (!resolved) return false;
+      if (command === "file.open" && typeof resolved.path === "string" && isHandoverPackage(resolved.path)) {
+        const { path } = resolved;
+        setIncomingHandovers((current) => current.includes(path) ? current : [...current, path]);
+        return true;
+      }
       // The outer boundary prepared drafts; waiting for this queue entry here would deadlock.
       if (isTauri() && PROJECT_REPLACEMENT_COMMANDS.has(command) && !await protectUnsavedProject("Projekt wechseln", true, { draftsPrepared: true })) return false;
       if (!mounted.current) return false;
@@ -184,5 +192,5 @@ export function useEditor() {
     if (!connected || !visible) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });
   }, [execute, connected, visible]);
-  return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision, projectGeneration, projectOpenReport, lottieExportReport };
+  return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision, projectGeneration, projectOpenReport, lottieExportReport, incomingHandover: incomingHandovers.at(0) ?? null, closeIncomingHandover };
 }
