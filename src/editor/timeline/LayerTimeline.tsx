@@ -12,7 +12,8 @@ import { snapTimelineTime } from "./lib/timeline-scale";
 import { TimelineLayerRow } from "./TimelineLayerRow";
 import { TimelineLayerProperties } from "./TimelineLayerProperties";
 import { SceneDetectionLauncher } from "./SceneDetectionLauncher";
-import { TimelineRuler } from "./TimelineRuler";
+import { TimelineNavigation } from "./TimelineNavigation";
+import { TimelinePlayhead } from "./TimelinePlayhead";
 import { TimelineZoom } from "./TimelineZoom";
 import { LAYER_SWITCHES } from "./lib/layer-switches";
 import { timelineLayerSelection } from "./lib/timeline-layer-selection";
@@ -66,16 +67,13 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
           <div className="layer-column-labels"><div className="layer-feature-headings" aria-hidden="true"><EffectcraftIcon kind="eye" size={11} /><EffectcraftIcon kind="speaker" size={11} /><EffectcraftIcon kind="solo" size={11} /><EffectcraftIcon kind="lock" size={11} /></div><Diamond size={9} aria-hidden="true" /><span>#</span><span /><span>Ebenenname</span>
             {modes ? <span className="layer-mode-heading">Füllmethode</span> : <div className="layer-switch-headings" aria-hidden="true">{LAYER_SWITCHES.map((spec) => <EffectcraftIcon key={spec.command} kind={spec.icon} size={11} />)}</div>}
             <span className="layer-parent-heading"><EffectcraftIcon kind="pickWhip" size={11} />Übergeordnet</span></div>
-          <div className="layer-time-navigation">
-            <TimelineRuler duration={duration} frameRate={frameRate} position={position} busy={busy} active={Boolean(comp)} execute={execute} onDraft={setDraft} scrub={scrub} />
-            <div className="layer-work-area" aria-label="Arbeitsbereich"><span style={{ left: `${(comp?.workArea?.[0] ?? 0) / duration * 100}%`, width: `${((comp?.workArea?.[1] ?? duration) - (comp?.workArea?.[0] ?? 0)) / duration * 100}%` }} /></div>
-          </div>
+          <TimelineNavigation duration={duration} frameRate={frameRate} position={position} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} />
         </div>
         <div ref={results} id={resultsId} className="layer-timeline-body" onKeyDown={navigate} onBlur={leaveResults} onPointerDown={leaveResults} onClick={returnAfterSelection}>
           {rows}
           {visible.length === 0 && <div className="layer-timeline-empty">{search.trim() ? "Keine passenden Ebenen." : hideShy && layers.length ? "Schüchterne Ebenen sind ausgeblendet." : comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</div>}
         </div>
-        <div className="layer-playhead-area" aria-hidden="true"><i style={{ left: `${position / duration * 100}%` }} /></div>
+        <TimelinePlayhead position={position} duration={duration} />
       </div>
     </div>
     <footer className="studio-panel-bar layer-timeline-footer">

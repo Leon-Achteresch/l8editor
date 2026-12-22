@@ -80,7 +80,7 @@ try {
       const tab = [...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.includes("Spuren"));
       tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       tab.click();
-      await paint(); await until(() => document.querySelector(".timeline-scrubber"));
+      await paint(); await until(() => document.querySelector(".track-timeline .layer-timeline-ruler"));
     }
     const before = await engineCall("project.summary");
     submissions.length = 0; inputs.clear(); requests = 0; sampleInputs = 0; recording = true;

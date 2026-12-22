@@ -1,3 +1,4 @@
+import { timelinePercent } from "./lib/timeline-scale";
 import { useTimelineCutPreview } from "./hooks/use-timeline-cut-preview";
 import { TimelineCutPreview } from "./TimelineCutPreview";
 import { timelineDropTime } from "./lib/timeline-drop-time";
@@ -22,7 +23,7 @@ export function TimelineTrack({ track, label, clips, duration, busy, selectedLay
       if (time !== null) onDropClip(layer, track.id, time);
     }}>
       {clips.map((clip) => <Button className="timeline-track-clip" key={clip.id} data-clip-type={clip.type} aria-label={clip.name} title={cutMode ? undefined : clip.name} data-cut-hover={preview?.layer === clip.id} aria-pressed={selectedLayers.includes(clip.id)} disabled={(!cutMode && busy) || clip.switches?.locked} aria-disabled={busy || clip.switches?.locked} draggable={!busy && !cutMode && !clip.switches?.locked}
-        style={{ left: `${Math.max(0, clip.in) / duration * 100}%`, width: `${Math.max(0, Math.min(duration, clip.out) - Math.max(0, clip.in)) / duration * 100}%` }}
+        style={{ left: `${timelinePercent(Math.max(0, clip.in), duration)}%`, width: `${timelinePercent(Math.max(0, Math.min(duration, clip.out) - Math.max(0, clip.in)), duration)}%` }}
         onPointerEnter={(event) => cut.locate(clip, event)} onPointerMove={(event) => cut.locate(clip, event)} onPointerLeave={cut.leave}
         onDragStart={(event) => {
           const row = event.currentTarget.parentElement;

@@ -5,3 +5,12 @@ export interface TimelineRulerProps extends Omit<TimelineScrubberProps, "max" | 
   busy: boolean;
   active: boolean;
 }
+
+export interface TimelineNavigationProps extends TimelineRulerProps {
+  workArea?: readonly [number, number];
+}
+
+export interface TimelinePlayheadProps {
+  position: number;
+  duration: number;
+}

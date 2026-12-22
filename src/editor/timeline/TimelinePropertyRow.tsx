@@ -1,3 +1,4 @@
+import { timelinePercent } from "./lib/timeline-scale";
 import { Input } from "@/components/ui/input";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { Diamond } from "lucide-react";
@@ -31,7 +32,7 @@ export function TimelinePropertyRow({ property, context, depth }: TimelineProper
         const time = keyCompTime(key.time, context);
         if (time < 0 || time >= context.duration) return null;
         return <IconButton key={key.time} icon={<Diamond size={10} fill="currentColor" />} title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`} tooltip={`${key.in} / ${key.out} · Shift-Klick: Mehrfachauswahl`}
-          aria-pressed={isKeySelected(property, context, key.time)} disabled={context.busy} style={{ left: `${time / context.duration * 100}%` }}
+          aria-pressed={isKeySelected(property, context, key.time)} disabled={context.busy} style={{ left: `${timelinePercent(time, context.duration)}%` }}
           onClick={(event) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, event.shiftKey || event.metaKey || event.ctrlKey)); }} />;
       })}
     </div>

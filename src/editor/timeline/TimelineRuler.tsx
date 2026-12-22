@@ -1,14 +1,16 @@
 import { TimelineScrubber } from "./TimelineScrubber";
 import { useRef } from "react";
 import { useElementWidth } from "./hooks/use-element-width";
-import { timelineTicks } from "./lib/timeline-scale";
+import { timelineFrameTickSpacing, timelineTicks } from "./lib/timeline-scale";
+import type { CSSProperties } from "react";
 import type { TimelineRulerProps } from "./types/ruler";
 
 export function TimelineRuler({ duration, frameRate, position, busy, active, execute, onDraft, scrub }: TimelineRulerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useElementWidth(ref);
   const ticks = timelineTicks(duration, frameRate, width);
-  return <div className="layer-timeline-ruler" ref={ref}>
+  const style: CSSProperties & Record<"--ruler-tick-spacing", string> = { "--ruler-tick-spacing": `${timelineFrameTickSpacing(duration, frameRate, width)}%` };
+  return <div className="layer-timeline-ruler" ref={ref} style={style}>
     <div aria-hidden="true" className="layer-ruler-labels">{ticks.map((tick) => <span key={tick.frame} style={{ left: `${tick.position}%` }}>{tick.label}</span>)}</div>
     <TimelineScrubber duration={duration} frameRate={frameRate} position={position}
       disabled={busy || !active} execute={execute} onDraft={onDraft} scrub={scrub} />

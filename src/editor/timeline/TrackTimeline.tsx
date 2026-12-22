@@ -3,9 +3,9 @@ import "./track-timeline.css";
 import { m } from "motion/react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Button } from "@/components/ui/button";
-import { TimelineScrubber } from "./TimelineScrubber";
+import { TimelineNavigation } from "./TimelineNavigation";
+import { TimelinePlayhead } from "./TimelinePlayhead";
 import { TimelineZoom } from "./TimelineZoom";
-import { timelineTimecode } from "./lib/timeline-timecode";
 import { TimelineTrack } from "./TimelineTrack";
 import { TimelineClipSettings } from "./TimelineClipSettings";
 import { useTimelineTracks } from "./hooks/use-timeline-tracks";
@@ -19,29 +19,27 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
   const { reveal } = useMotionFeedback();
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "tracksZoom", 1);
   const [draft, setDraft] = useState<number | null>(null);
-  const maxTime = comp ? snapTimelineTime(comp.duration, comp.duration, comp.frameRate) : 0;
-  const position = Math.min(maxTime, draft ?? time);
   const duration = Math.max(comp?.duration ?? 1, 0.001);
   const frameRate = comp?.frameRate || 30;
+  const position = snapTimelineTime(draft ?? time, duration, frameRate);
   const { tracks, labels, clips, addTrack, dropClip, updateClip } = useTimelineTracks({ comp, execute });
   const selected = comp?.layers.find((clip) => selectedLayers.includes(clip.id));
-  return <m.section {...reveal} className="timeline" data-cut-mode={cutMode} aria-label="Timeline">
-    <div className="timeline-scroll"><div className="timeline-content" style={{ width: `${zoom * 100}%` }}>
-    <label className="timeline-scrubber"><span className="sr-only">Zeitposition</span><TimelineScrubber duration={comp?.duration ?? 0} frameRate={frameRate} position={position} disabled={busy || !comp}
-      execute={execute} onDraft={setDraft} scrub={scrub} />
-    </label>
-
-    <div className="timeline-ruler" aria-hidden="true">{Array.from({ length: 9 }, (_, tick) => <span key={tick}>{timelineTimecode(duration * tick / 8, frameRate)}</span>)}</div>
-    <div className="timeline-tracks">{tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={labels[index]} clips={clips[index]} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} />)}</div>
-    <div className="timeline-cursor-area" aria-hidden="true"><b className="timeline-cursor" style={{ left: `${100 * position / duration}%` }} /></div>
-    {!comp?.layers.length && <p className="timeline-empty">Deine Ebenen erscheinen hier.</p>}
+  return <m.section {...reveal} className="layer-timeline track-timeline" data-cut-mode={cutMode} aria-label="Timeline">
+    <div className="layer-timeline-scroll"><div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
+      <div className="layer-timeline-top">
+        <div className="layer-column-labels"><span>Spur</span></div>
+        <TimelineNavigation duration={duration} frameRate={frameRate} position={position} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} />
+      </div>
+      {tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={labels[index]} clips={clips[index]} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} />)}
+      {!comp?.layers.length && <p className="layer-timeline-empty">{comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</p>}
+      <TimelinePlayhead position={position} duration={duration} />
     </div></div>
     <footer className="studio-panel-bar layer-timeline-footer">
       {selected ? <TimelineClipSettings key={`${comp?.id}:${selected.id}`} clip={selected} tracks={tracks} duration={duration} frameRate={frameRate} busy={busy}
         audioFade={comp && selectedLayers.length === 1 && selected.audioOnly && selected.hasAudio !== false ? { comp: comp.id, execute } : undefined}
         clipTime={comp && selectedLayers.length === 1 ? { comp: comp.id, execute } : undefined}
         onChange={(target, start, end) => updateClip(selected, target, start, end)} />
-        : <span className="studio-meta">{comp?.layers.length ?? 0} Ebenen</span>}
+        : <span className="studio-meta">{comp?.layers.length ?? 0} {comp?.layers.length === 1 ? "Ebene" : "Ebenen"}</span>}
       <span className="studio-panel-bar-spacer" />
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}>+ Videospur</Button>
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}>+ Audiospur</Button>

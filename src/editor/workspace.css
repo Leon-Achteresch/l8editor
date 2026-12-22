@@ -146,7 +146,7 @@
 .property-field .numeric-vector input[data-slot=input] { padding-left: 14px; padding-right: 2px; }
 .studio-editor .motion-disclosure-body { padding-block: 2px 6px; }
 .keyframe-track { position: relative; height: 24px; margin: 8px 12px 2px; background: linear-gradient(var(--l8-line-strong), var(--l8-line-strong)) center / 100% 1px no-repeat; }
-.keyframe-track > button { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.keyframe-track > button { position: absolute; top: 50%; transform: translate(calc(-50% + .5px), -50%); }
 .keyframe-track > button[aria-pressed=true] { background: var(--l8-accent); color: var(--l8-accent-ink); }
 .keyframe-playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--l8-accent); pointer-events: none; }
 .keyframe-strip .motion-disclosure-trigger { height: 26px; color: var(--l8-ink-3); font-weight: 500; }

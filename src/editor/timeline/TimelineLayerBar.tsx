@@ -1,3 +1,4 @@
+import { timelinePercent } from "./lib/timeline-scale";
 import { useTimelineCutPreview } from "./hooks/use-timeline-cut-preview";
 import { TimelineCutPreview } from "./TimelineCutPreview";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
   const end = Math.min(duration, drag.endTime);
   return <div className="layer-time-cell" data-selected={selected}>
     <Button variant="secondary" className="layer-duration-bar" aria-label={`${layer.name} ${cutMode ? "schneiden" : "verschieben"}`} data-cut-hover={Boolean(preview)} aria-pressed={selected}
-      disabled={(!cutMode && busy) || layer.switches?.locked} aria-disabled={busy || layer.switches?.locked} style={{ left: `${start / duration * 100}%`, width: `${Math.max(0, end - start) / duration * 100}%` }}
+      disabled={(!cutMode && busy) || layer.switches?.locked} aria-disabled={busy || layer.switches?.locked} style={{ left: `${timelinePercent(start, duration)}%`, width: `${timelinePercent(Math.max(0, end - start), duration)}%` }}
       onPointerDown={(event) => { if (!cutMode) drag.begin(event, "move"); }} onPointerEnter={(event) => cut.locate(layer, event)} onPointerLeave={cut.leave}
       onPointerMove={(event) => { cut.locate(layer, event); if (!cutMode) drag.move(event); }} onPointerUp={drag.end} onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel}
       onClick={(event) => {
@@ -33,8 +34,8 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
       className="layer-trim-handle" aria-label={`${layer.name} ${edge === "in" ? "Anfang" : "Ende"}`} aria-valuemin={edge === "in" ? 0 : layer.in + 1 / frameRate}
       aria-valuemax={edge === "in" ? layer.out - 1 / frameRate : duration} aria-valuenow={layer[edge]} aria-disabled={busy || layer.switches?.locked}
       style={{ left: edge === "in"
-        ? `clamp(var(--trim-handle-half), calc(${start / duration * 100}% - var(--trim-handle-half)), calc(100% - var(--trim-handle-size) - var(--trim-handle-half)))`
-        : `clamp(calc(var(--trim-handle-size) + var(--trim-handle-half)), calc(${end / duration * 100}% + var(--trim-handle-half)), calc(100% - var(--trim-handle-half)))` }}
+        ? `clamp(var(--trim-handle-half), calc(${timelinePercent(start, duration)}% - var(--trim-handle-half)), calc(100% - var(--trim-handle-size) - var(--trim-handle-half)))`
+        : `clamp(calc(var(--trim-handle-size) + var(--trim-handle-half)), calc(${timelinePercent(end, duration)}% + var(--trim-handle-half)), calc(100% - var(--trim-handle-half)))` }}
       onPointerDown={(event) => drag.begin(event, edge)} onPointerMove={drag.move} onPointerUp={drag.end} onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel}
       onKeyDown={(event) => {
         if (busy || layer.switches?.locked || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
