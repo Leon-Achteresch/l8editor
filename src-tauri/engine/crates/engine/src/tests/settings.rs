@@ -364,6 +364,27 @@ fn new_layers_start_at_the_current_time_when_asked() {
     s.execute("prefs.set", json!({"key": "general.createLayersAtCompStart", "value": false})).unwrap();
     s.execute("layer.addItem", json!({"item": nested})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers[0].start_time.seconds().round(), 2.0);
+    for command in ["layer.newText", "layer.newSolid", "layer.newShape", "layer.newNull", "layer.newAdjustment"] {
+        s.execute(command, json!({})).unwrap();
+        let comp = s.active_comp().unwrap();
+        let layer = &comp.layers[0];
+        assert_eq!((layer.start_time.seconds().round(), layer.in_point, layer.out_point), (2.0, layer.start_time, comp.duration), "{command}");
+    }
+}
+
+#[test]
+fn a_new_text_layer_keeps_the_given_duration_and_at_least_one_frame() {
+    let mut s = session_with_comp();
+    let frame = s.active_comp().unwrap().frame_rate.frame_duration();
+    for (duration, expected) in [(json!(1.5), 1.5), (json!(0.0), 5.0), (json!(-2), 5.0), (json!("viel"), 5.0)] {
+        s.execute("comp.settings", json!({"duration": 5})).unwrap();
+        s.execute("layer.newText", json!({"text": "Titel", "duration": duration})).unwrap();
+        let layer = &s.active_comp().unwrap().layers[0];
+        assert!((layer.out_point.seconds() - expected).abs() < 0.03, "{duration}: {}", layer.out_point.seconds());
+        assert_eq!(layer.in_point, l8engine_time::Tick::ZERO);
+    }
+    s.execute("layer.newText", json!({"text": "Kurz", "duration": 0.0001})).unwrap();
+    assert_eq!(s.active_comp().unwrap().layers[0].out_point, frame);
 }
 
 #[test]
