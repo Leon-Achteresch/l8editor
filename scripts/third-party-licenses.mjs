@@ -23,7 +23,13 @@ const root = fileURLToPath(new URL("..", import.meta.url))
 const tauriDir = join(root, "src-tauri")
 const output = join(root, "src", "generated", "third-party-licenses.txt")
 const BUNDLED_BUILD_PACKAGES = ["tailwindcss", "vite"]
-const mplLicenseText = readFileSync(join(root, "docs", "third-party", "licenses", "MPL-2.0.txt"), "utf8").trim()
+const readLicense = (...path) => readFileSync(join(root, ...path), "utf8").replace(/\r\n?/g, "\n").trim()
+const STANDARD_LICENSE_TEXTS = new Map([
+  ["Apache-2.0", readLicense("LICENSE")],
+  ["BSD-3-Clause", readLicense("docs", "third-party", "licenses", "BSD-3-Clause.txt")],
+  ["MIT", readLicense("docs", "third-party", "licenses", "MIT.txt")],
+  ["MPL-2.0", readLicense("docs", "third-party", "licenses", "MPL-2.0.txt")],
+])
 const licenseFile = /^(licen[cs]e|copying|copyright|notice|unlicense)([-._].*)?$/i
 
 function licenseTexts(dir) {
@@ -78,7 +84,6 @@ function rustPackages() {
         const file = join(dir, pkg.license_file)
         if (existsSync(file)) texts.push(readFileSync(file, "utf8").replace(/\r\n?/g, "\n").trim())
       }
-      if (pkg.license === "MPL-2.0" && texts.length === 0) texts.push(mplLicenseText)
       return {
         name: pkg.name,
         version: pkg.version,
@@ -180,20 +185,17 @@ function preparePackages(packages) {
       const detail = error instanceof Error ? error.message : String(error)
       throw new Error(`${pkg.ecosystem} package ${pkg.name}@${pkg.version}: ${detail}`)
     }
-    if (pkg.license === "MPL-2.0" && pkg.texts.length === 0) {
-      throw new Error(`MPL-2.0 license text is missing for ${pkg.name}`)
-    }
-    if (pkg.license === "OFL-1.1" && pkg.texts.length === 0) {
-      throw new Error(`OFL-1.1 license text is missing for ${pkg.name}`)
-    }
-    return { ...pkg, selectedLicense }
+    const standardText = STANDARD_LICENSE_TEXTS.get(selectedLicense)
+    const texts = pkg.texts.length === 0 && standardText ? [standardText] : pkg.texts
+    if (texts.length === 0) throw new Error(`${selectedLicense} license text is missing for ${pkg.name}`)
+    return { ...pkg, selectedLicense, texts }
   })
 }
 
 function render(packages) {
   const groups = new Map()
   for (const pkg of packages) {
-    const key = `${pkg.selectedLicense}\u0000${pkg.texts.join("\n\n-----\n\n") || `SPDX:${pkg.selectedLicense}`}`
+    const key = `${pkg.selectedLicense}\u0000${pkg.texts.join("\n\n-----\n\n")}`
     const group = groups.get(key) ?? { license: pkg.selectedLicense, text: pkg.texts, members: [] }
     group.members.push(pkg)
     groups.set(key, group)
@@ -213,9 +215,7 @@ function render(packages) {
         const repository = exact && pkg.repository ? `\nRepository: ${packageSource(pkg)}` : ""
         return `${pkg.name} ${pkg.version} (${pkg.ecosystem})${authors}\nSource: ${exact ?? packageSource(pkg)}${repository}`
       })
-    const text = group.text.length
-      ? group.text.join("\n\n-----\n\n")
-      : `No license file was included in the package. SPDX license text: https://spdx.org/licenses/${group.license}.html`
+    const text = group.text.join("\n\n-----\n\n")
     const heading = group.license === "OFL-1.1" ? "Fonts (OFL-1.1)" : `Selected license: ${group.license}`
     const fontNote = group.license === "OFL-1.1" ? ["Font files are distributed from the named npm package unchanged.", ""] : []
     return [`${"=".repeat(80)}`, heading, "", ...fontNote, ...members, "", text].join("\n")
