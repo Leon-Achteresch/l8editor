@@ -1,0 +1,91 @@
+name: Desktop updater
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - '.github/workflows/desktop-updater.yml'
+      - 'scripts/qa/updater-*.mjs'
+      - 'src/features/desktop/**'
+      - 'src-tauri/Cargo.lock'
+      - 'src-tauri/src/desktop.rs'
+      - 'src-tauri/tauri*.conf.json'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Update an installed app (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            runner: macos-26
+            target: aarch64-apple-darwin
+            bundle: app
+          - platform: linux-x64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundle: appimage
+          - platform: windows-x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    env:
+      APPLE_SIGNING_IDENTITY: '-'
+      BUNDLE: src-tauri/target/${{ matrix.target }}/debug/bundle
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          target: ${{ matrix.target }}
+          cache-key: desktop-debug-${{ matrix.target }}
+      - name: Create a throwaway signing key
+        run: |
+          mkdir updater
+          bun run tauri signer generate --ci --password '' --write-keys updater/test.key
+          bun scripts/qa/updater-config.mjs updater/test.key.pub updater
+      - name: Build an older and a newer version
+        run: |
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat updater/test.key)"
+          for version in old new; do
+            bun run tauri build --ci --debug --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --config "updater/updater-$version.conf.json" -- --locked
+            mkdir "updater/$version"
+            find "$BUNDLE" -maxdepth 2 -type f \( -name '*.AppImage*' -o -name '*-setup.exe*' -o -name '*.app.tar.gz*' \) -exec mv {} "updater/$version/" \;
+            rm -rf "$BUNDLE"
+          done
+          ls updater/old updater/new
+      - name: Update on macOS
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil create -size 30m -fs HFS+ -volname l8full -attach "$RUNNER_TEMP/full.dmg"
+          bun scripts/qa/updater-e2e.mjs updater/old updater/new /Volumes/l8full
+      - name: Update on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -yq xvfb dbus-x11 libfuse2
+          mkdir "$RUNNER_TEMP/full"
+          sudo mount -t tmpfs -o size=30m,mode=1777 tmpfs "$RUNNER_TEMP/full"
+          dbus-run-session -- xvfb-run -a bun scripts/qa/updater-e2e.mjs updater/old updater/new "$RUNNER_TEMP/full"
+      - name: Update on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $disk = Join-Path $env:RUNNER_TEMP 'full.vhdx'
+          @("create vdisk file=`"$disk`" maximum=64 type=expandable", "select vdisk file=`"$disk`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', 'assign letter=Q') | Set-Content "$env:RUNNER_TEMP\disk.txt"
+          diskpart /s "$env:RUNNER_TEMP\disk.txt"
+          if (-not (Test-Path Q:\)) { throw 'The small disk is missing.' }
+          bun scripts/qa/updater-e2e.mjs updater/old updater/new Q:\
+          exit $LASTEXITCODE
