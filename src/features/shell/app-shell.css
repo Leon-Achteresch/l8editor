@@ -37,11 +37,10 @@
 .editor-toolbar-actions { order: 2; display: flex; align-items: center; flex-shrink: 0; gap: 6px; margin-left: auto; }
 .editor-history { display: flex; gap: 2px; }
 .app-header:has(.editor-toolbar) .app-header-actions { order: 3; margin-left: 0; padding-left: 6px; border-left: 1px solid var(--l8-line); }
-.app-header:has(.editor-toolbar) .app-header-search { width: clamp(180px, calc(100% - 900px), 420px); }
+.app-header:has(.editor-toolbar) .app-header-search { width: clamp(180px, calc(100% - 960px), 420px); }
 
 .app-header-mac { --app-window-inset: 80px; padding-left: var(--app-window-inset); }
 .app-header-custom-controls { padding-right: 150px; }
-.app-header-custom-controls .app-header-search { max-width: calc(100% - 440px); }
 .window-controls { position: absolute; inset: 0 0 0 auto; display: flex; }
 .app-shell .window-controls button { display: flex; align-items: center; justify-content: center; width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--l8-ink-3); }
 .app-shell .window-controls button:hover { background: var(--l8-key); color: var(--l8-ink); }
@@ -50,7 +49,10 @@
 
 @media (max-width: 1100px) {
   .editor-breadcrumb > :is(button:first-child, .editor-breadcrumb-divider) { display: none; }
-  .app-header:has(.editor-toolbar) .app-header-search { width: clamp(140px, calc(100% - 680px), 320px); }
+}
+@media (max-width: 1280px) {
+  .app-header:has(.editor-toolbar) .app-header-search { position: static; order: 1; flex: 1 1 0; width: auto; min-width: 36px; max-width: 420px; margin-inline: auto; transform: none; }
+  .app-header:has(.editor-toolbar) .editor-breadcrumb { flex: 0 1 auto; max-width: 36%; }
 }
 @media (max-width: 760px) {
   .app-header .app-header-search { position: static; transform: none; flex: 1; width: auto; min-width: 36px; }

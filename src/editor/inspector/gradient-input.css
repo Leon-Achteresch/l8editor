@@ -7,6 +7,6 @@
 .gradient-input-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--l8-space-2); }
 .gradient-input-fields label { display: grid; gap: var(--l8-space-1); min-width: 0; color: var(--l8-ink-2); font-size: var(--l8-type-2xs); }
 .gradient-input textarea { width: 100%; min-height: 80px; resize: vertical; }
-.studio-editor .property-field-gradient form { grid-template-columns: minmax(0,1fr) 48px; }
+.studio-editor .property-field-gradient form { grid-template-columns: minmax(0,1fr) 72px; }
 .studio-editor .property-field-gradient .property-label > .gradient-input { grid-column: 1 / -1; grid-row: 2; }
 .studio-editor .property-field-gradient .property-actions { grid-column: 2; }

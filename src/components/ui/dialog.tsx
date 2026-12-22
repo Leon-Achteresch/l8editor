@@ -39,6 +39,7 @@ function Dialog({
 function DialogTrigger({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
+  if (props.asChild) return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
   return <Button asChild variant="ghost"><DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} /></Button>
 }
 
@@ -51,6 +52,7 @@ function DialogPortal({
 function DialogClose({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Close>) {
+  if (props.asChild) return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
   return <Button asChild variant="ghost"><DialogPrimitive.Close data-slot="dialog-close" {...props} /></Button>
 }
 

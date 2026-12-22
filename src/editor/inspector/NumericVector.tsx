@@ -12,7 +12,7 @@ export function NumericVector({ name, value, resetKey = "", busy, onChange }: Nu
   }
   const axes = value.length === 4 ? ["R", "G", "B", "A"] : ["X", "Y", "Z"];
   return <div className="numeric-vector">
-    {parts.map((part, index) => <label key={index}><small>{axes[index]}</small><Input data-studio-control="field"
+    {parts.map((part, index) => <label key={index} title={axes[index]}><small>{axes[index]}</small><Input data-studio-control="field"
       aria-label={`${name} ${axes[index]}`} type="number" step="any" value={part} readOnly={busy}
       onChange={(event) => {
         const next = parts.map((current, axis) => axis === index ? event.target.value : current);

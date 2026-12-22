@@ -27,7 +27,7 @@
     padding-right: 6px;
     cursor: pointer;
   }
-  [data-slot=select-trigger] [data-slot=select-value] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-slot=select-trigger] [data-slot=select-value] { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   input[data-studio-control=field][type=range] { -webkit-appearance: none; appearance: none; height: 18px; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: ew-resize; }
   input[data-studio-control=field][type=range]:focus { box-shadow: none; }
   input[data-studio-control=field][type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: var(--l8-radius-pill); background: var(--l8-key-active); }
@@ -74,6 +74,7 @@
   :has(> * > .selection-indicator) { isolation: isolate; }
   .selection-indicator { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--l8-key-active); pointer-events: none; }
   :is([data-studio-control=segmented], [data-slot=tabs-list]) > button::after { content: none; }
+  :is([data-studio-control=segmented], [data-slot=tabs-list]) > button:focus-visible { outline-offset: -2px; }
   [data-slot=tabs-content][data-state=inactive] { display: none; }
 
   [data-studio-count] {
@@ -102,7 +103,7 @@
   .motion-disclosure-trigger:hover:not(:disabled) { background: transparent; color: var(--l8-ink); }
   .motion-disclosure-trigger[aria-expanded=true] { background: transparent; color: var(--l8-ink); }
   .motion-disclosure-trigger > span { display: inline-flex; justify-content: center; width: 12px; font-size: var(--l8-type-lg); color: var(--l8-ink-3); }
-  .motion-disclosure-content { overflow: hidden; }
+  .motion-disclosure-content { position: relative; overflow: hidden; }
   .motion-disclosure-body { padding: 2px 0 10px; }
 
   @media (pointer: coarse) {
@@ -111,7 +112,7 @@
 }
 
 @layer studio {
-  .studio-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-lg); background: var(--l8-plate); }
+  .studio-panel { display: flex; flex-direction: column; gap: 0; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-lg); background: var(--l8-plate); }
   .studio-panel-bar { display: flex; align-items: center; flex-shrink: 0; gap: var(--l8-space-2); height: var(--l8-panel-bar); padding: 0 var(--l8-space-2); color: var(--l8-ink-3); font-size: var(--l8-type-sm); }
   header.studio-panel-bar, .studio-panel-bar[data-edge=top] { border-bottom: 1px solid var(--l8-line); }
   footer.studio-panel-bar, .studio-panel-bar[data-edge=bottom] { border-top: 1px solid var(--l8-line); }

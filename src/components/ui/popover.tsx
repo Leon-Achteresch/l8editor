@@ -35,6 +35,7 @@ function Popover({
 function PopoverTrigger({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
+  if (props.asChild) return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
   return <Button asChild variant="ghost"><PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} /></Button>
 }
 

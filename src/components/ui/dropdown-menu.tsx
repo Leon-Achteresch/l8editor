@@ -21,6 +21,7 @@ function DropdownMenuPortal({
 function DropdownMenuTrigger({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  if (props.asChild) return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
   return (
     <Button asChild variant="ghost"><DropdownMenuPrimitive.Trigger
       data-slot="dropdown-menu-trigger"

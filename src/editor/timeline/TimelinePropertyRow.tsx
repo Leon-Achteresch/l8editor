@@ -1,4 +1,5 @@
-import { timelinePercent } from "./lib/timeline-scale";
+import { propertyIndent } from "./lib/property-indent";
+import { KeyframeMarker } from "../keyframes/KeyframeMarker";
 import { Input } from "@/components/ui/input";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { Diamond } from "lucide-react";
@@ -15,7 +16,7 @@ export function TimelinePropertyRow({ property, context, depth }: TimelineProper
   const formRef = useEditorDraftCommit(draft !== propertyDraft(property), save);
   const vector = Array.isArray(property.value) && property.value.every((value): value is number => typeof value === "number") ? property.value : null;
   return <div className="layer-property-row">
-    <form ref={formRef} data-editor-draft className="layer-property-cell" style={{ paddingLeft: 116 + depth * 12 }} onSubmit={(event) => { event.preventDefault(); void save(); }}
+    <form ref={formRef} data-editor-draft className="layer-property-cell" style={{ paddingLeft: propertyIndent(depth) }} onSubmit={(event) => { event.preventDefault(); void save(); }}
       onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); reset(); return; } if (event.key === "Enter" && event.target instanceof HTMLInputElement) { event.preventDefault(); void save(); } }}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }}>
       <IconButton icon={<EffectcraftIcon kind="stopwatch" size={12} />} title={`${property.name} Keyframe setzen`} tooltip="Am Abspielkopf einen Keyframe setzen" aria-pressed={property.keys.length > 0} disabled={context.busy} onClick={() => { void save(true); }} />
@@ -31,9 +32,9 @@ export function TimelinePropertyRow({ property, context, depth }: TimelineProper
       {property.keys.map((key) => {
         const time = keyCompTime(key.time, context);
         if (time < 0 || time >= context.duration) return null;
-        return <IconButton key={key.time} icon={<Diamond size={10} fill="currentColor" />} title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`} tooltip={`${key.in} / ${key.out} · Shift-Klick: Mehrfachauswahl`}
-          aria-pressed={isKeySelected(property, context, key.time)} disabled={context.busy} style={{ left: `${timelinePercent(time, context.duration)}%` }}
-          onClick={(event) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, event.shiftKey || event.metaKey || event.ctrlKey)); }} />;
+        return <KeyframeMarker key={key.time} property={property.name} time={time} duration={context.duration} tooltip={`${key.in} / ${key.out} · Shift-Klick: Mehrfachauswahl`}
+          selected={isKeySelected(property, context, key.time)} disabled={context.busy}
+          onSelect={(toggle) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, toggle)); }} />;
       })}
     </div>
   </div>;

@@ -1,3 +1,4 @@
+import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Illustration } from "@/components/illustration/Illustration";
 import { Input } from "@/components/ui/input";
@@ -37,7 +38,7 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
     </form>
     {pathError && <p role="alert" className="studio-error" id={pathErrorId}>{pathError}</p>}
     <form onSubmit={(event) => { event.preventDefault(); if (disabled) return; if (folderMode) folderPreview.preview(); else void destinations.submit(); }}>
-      <label>Zielordner für Auswahl<Input aria-label="Zielordner für gewählte Renderaufträge" value={destinations.folder} onChange={(event) => { folderPreview.invalidate(); destinations.setFolder(event.target.value); }} disabled={disabled} placeholder="/…/Lieferung" /></label>
+      <label>Zielordner<Input aria-label="Zielordner für gewählte Renderaufträge" value={destinations.folder} onChange={(event) => { folderPreview.invalidate(); destinations.setFolder(event.target.value); }} disabled={disabled} placeholder="/…/Lieferung" /></label>
       <Button variant="secondary" size="sm" type="submit" disabled={disabled || folderPreview.pending || (folderMode ? !destinations.selected.length || !destinations.folder.trim() : !destinations.preview.length)}>{folderMode ? `Ordnerziele prüfen (${destinations.selected.length})` : `Ausgabeziele übernehmen (${destinations.selected.length})`}</Button>
       <label className="studio-confirm render-queue-folder-mode"><Checkbox checked={folderMode} onCheckedChange={value => { folderPreview.invalidate(); setFolderMode(value === true); }} disabled={disabled} />Projektordner spiegeln</label>
     </form>
@@ -48,7 +49,7 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
       return success;
     }}/>}
     {!folderMode && destinations.error && <p role="alert" className="studio-error">{destinations.error}</p>}
-    {!folderMode && !!destinations.preview.length && <details className="studio-details"><summary>Neue Hauptausgaben prüfen</summary><ul>{destinations.preview.map(output => <li key={output.item}>{output.path}</li>)}</ul><p>Weitere Ausgabemodule bleiben unverändert.</p></details>}
+    {!folderMode && !!destinations.preview.length && <MotionDisclosure className="render-queue-disclosure" title="Neue Hauptausgaben prüfen"><ul>{destinations.preview.map(output => <li key={output.item}>{output.path}</li>)}</ul><p>Weitere Ausgabemodule bleiben unverändert.</p></MotionDisclosure>}
     {error && <p role="alert" className="studio-error">{error}</p>}
     <DeliveryProfiles target={profileTarget?{id:profileTarget.id,name:profileTarget.compName??String(profileTarget.id)}:undefined} revision={revision} disabled={disabled||active===false} run={run}/>
     {queue.isLoading && <p role="status" className="studio-note">Renderliste wird geladen …</p>}

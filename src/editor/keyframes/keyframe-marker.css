@@ -1,0 +1,5 @@
+.studio-editor .keyframe-marker { position: absolute; top: 50%; width: 18px; height: 18px; min-height: 18px; padding: 0; border: 0; transform: translate(calc(-50% + .5px), -50%); background: transparent; color: var(--l8-ink-2); }
+.studio-editor .keyframe-marker svg { width: 10px; height: 10px; }
+.studio-editor .keyframe-marker:hover { color: var(--l8-accent); }
+.studio-editor .keyframe-marker[aria-pressed=true] { z-index: 1; background: var(--l8-accent-soft); box-shadow: 0 0 0 1px var(--l8-accent); color: var(--l8-accent); }
+.studio-editor .keyframe-marker:focus-visible { outline-offset: 1px; }

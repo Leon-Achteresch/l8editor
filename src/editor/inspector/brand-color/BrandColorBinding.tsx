@@ -3,7 +3,6 @@ import { Link2 } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BrandColorForm } from "./BrandColorForm";
-import "./brand-color.css";
 import type { BrandColorBindingProps } from "./types/brand-color";
 
 export function BrandColorBinding(props: BrandColorBindingProps) {

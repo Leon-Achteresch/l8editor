@@ -11,7 +11,7 @@ export function VectorValueActions(props: VectorValueActionsProps) {
   const axes = props.property.type === "vec3" ? "XYZ" : "XY";
   return <div className="vector-value-actions">
     <div className="property-actions"><DropdownMenu>
-      <DropdownMenuTrigger asChild><IconButton size="icon-xs" icon={<MoreHorizontal size={13}/>} title={`${props.property.name} Wertaktionen`} tooltip="Nur XY-/XYZ-Werte kopieren und einsetzen" disabled={props.context.busy}/></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><IconButton data-action="values" size="icon-xs" icon={<MoreHorizontal size={13}/>} title={`${props.property.name} Wertaktionen`} tooltip="Nur XY-/XYZ-Werte kopieren und einsetzen" disabled={props.context.busy}/></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="vector-value-menu" data-density="compact">
         <DropdownMenuItem disabled={actions.disabled} onSelect={() => { void actions.run("copy"); }}><Copy size={14}/>{axes}-Wert kopieren</DropdownMenuItem>
         <DropdownMenuItem disabled={actions.disabled || !actions.compatible} onSelect={() => { void actions.run("paste"); }}><ClipboardPaste size={14}/>Nur Werte einsetzen</DropdownMenuItem>

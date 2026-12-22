@@ -21,5 +21,5 @@ export function nearestKeyframe(entries: KeyframeEntry[], time: number) {
 export function keyframeDensityPath(entries: KeyframeEntry[], duration: number) {
   if (!(duration>0)) return "";
   const positions=new Set(entries.map(entry=>Math.round(OVERVIEW_SEGMENTS*Math.max(0,Math.min(1,entry.time/duration)))));
-  return [...positions].map(x=>`M${x}4V16`).join(" ");
+  return [...positions].map(x=>`M${x} 4V16`).join(" ");
 }

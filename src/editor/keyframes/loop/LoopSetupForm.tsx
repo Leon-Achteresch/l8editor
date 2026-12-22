@@ -1,3 +1,4 @@
+import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,14 +21,14 @@ export function LoopSetupForm(props:LoopSetupFormProps) {
       <p>Periode {flow.plan.settings.periodSeconds} s · Versatz {flow.plan.settings.offsetSeconds} s</p>
       <div className="studio-scroll" role="region" aria-label="Zeitzuordnung des Loops" tabIndex={0}><table className="studio-table"><thead><tr><th title="Kompositionssekunden, bis 9 Nachkommastellen">Zeit (s)</th><th>Quellzeit (s)</th><th>Wert</th></tr></thead><tbody>{flow.plan.samples.map(sample=><tr key={sample.compSeconds}><td>{formatLoopTime(sample.compSeconds)}</td><td>{formatLoopTime(sample.sourceCompSeconds)}</td><td>{loopValue(sample.valueJson)}</td></tr>)}</tbody></table></div>
       <p className="studio-note">Werte der Expressionruntime an sechs Prüfpunkten. Keine gerenderte Animationsvorschau. Am Periodenende springt Cycle auf den ersten Wert.</p>
-      <details className="studio-details"><summary>Expression und Keybereich</summary><pre className="studio-code">{flow.plan.expression}</pre><ul>{source.keys.filter(key=>key.selected).map(key=><li key={key.layerTick}>{formatLoopTime(key.compSeconds)} s · {loopValue(key.valueJson)}</li>)}</ul></details>
+      <MotionDisclosure title="Expression und Keybereich"><pre className="studio-code">{flow.plan.expression}</pre><ul>{source.keys.filter(key=>key.selected).map(key=><li key={key.layerTick}>{formatLoopTime(key.compSeconds)} s · {loopValue(key.valueJson)}</li>)}</ul></MotionDisclosure>
       {!flow.plan.changed ? <p role="status">Keine Änderung.</p> : <>
         {source.expressionBefore && <p>Die vorhandene eigene Loop-Expression wird ersetzt.</p>}
         <label className="studio-confirm"><Checkbox checked={flow.confirmed} disabled={flow.disabled} onCheckedChange={value=>flow.setConfirmed(value===true)} />Gezeigte Loop-Expression übernehmen</label>
         <Button className="justify-self-end" disabled={flow.disabled || !flow.confirmed} onClick={()=>void flow.apply()}>Loop anwenden</Button>
       </>}
     </section>}
-    <details className="studio-details"><summary>Grenzen</summary><p className="studio-note">Ein zusammenhängender Bereich von 2–128 Keys auf Position, Skalierung, Drehung oder Deckkraft. Keine gemuteten Keys, fremden/deaktivierten Expressions, getrennten Positionsachsen, gesperrten Ebenen oder Time Remap. Positiver Stretch; Keyzeiten müssen exakt in Kompositionssekunden zurücklesbar sein. Bereich/Periode 0,001–86400 s, Versatz ±86400 s. Die Runtime behält verdeckte 2D-Komponenten an der ursprünglichen Zeit. Nach Retiming oder Dimensionswechsel neu prüfen.</p></details>
+    <MotionDisclosure title="Grenzen"><p className="studio-note">Ein zusammenhängender Bereich von 2–128 Keys auf Position, Skalierung, Drehung oder Deckkraft. Keine gemuteten Keys, fremden/deaktivierten Expressions, getrennten Positionsachsen, gesperrten Ebenen oder Time Remap. Positiver Stretch; Keyzeiten müssen exakt in Kompositionssekunden zurücklesbar sein. Bereich/Periode 0,001–86400 s, Versatz ±86400 s. Die Runtime behält verdeckte 2D-Komponenten an der ursprünglichen Zeit. Nach Retiming oder Dimensionswechsel neu prüfen.</p></MotionDisclosure>
     {flow.pending && <p role="status" className="studio-note">Loop wird geprüft oder übernommen …</p>}
     {flow.error && <p role="alert" className="studio-error">{flow.error}</p>}
   </div>;

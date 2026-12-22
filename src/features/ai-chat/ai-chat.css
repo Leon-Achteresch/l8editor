@@ -33,7 +33,6 @@
 .ai-issue-draft[data-status=discarded] { opacity:.65; }
 .ai-chat-pickers { display:flex; flex:1; min-width:0; gap:4px; margin-right:4px; }
 .ai-chat-header [data-slot=select-trigger] { flex:0 1 auto; width:auto; min-width:0; max-width:160px; }
-.ai-chat-header [data-slot=select-value] { display:block; }
 .ai-chat-notice { display:flex; align-items:center; justify-content:space-between; gap:var(--l8-space-2); margin:0; padding:var(--l8-space-2) 8px var(--l8-space-2) 14px; border-bottom:1px solid var(--l8-line); background:var(--l8-danger-surface); color:var(--l8-danger); font-size:var(--l8-type-xs); }
 .ai-tool-steps { display:flex; flex-direction:column; gap:2px; padding:6px 8px; border:1px solid var(--l8-line); border-radius:var(--l8-radius-md); background:var(--l8-raised); }
 .ai-tool-step { display:grid; grid-template-columns:12px auto minmax(0, 1fr); align-items:center; column-gap:6px; min-height:20px; font-size:var(--l8-type-xs); color:var(--l8-ink-2); animation:ai-tool-step-in var(--l8-duration-base) var(--l8-ease-out); }

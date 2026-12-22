@@ -1,3 +1,4 @@
+import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { useContext } from "react";
 import { motion } from "motion/react";
 import { EASE_OUT } from "@/lib/ease";
@@ -36,7 +37,7 @@ export function UpdateSettings() {
       {details && <>
         {updates?.error && <p role="alert">{updates.error}</p>}
         {phase === "downloading" && <progress className="desktop-update-progress" aria-label="Update herunterladen" value={updates?.total ? updates.downloaded : undefined} max={updates?.total ?? undefined} />}
-        {updates?.notes && <details className="desktop-release-notes"><summary>Was ist neu?</summary><pre>{updates.notes}</pre></details>}
+        {updates?.notes && <MotionDisclosure title="Was ist neu?"><pre className="studio-code">{updates.notes}</pre></MotionDisclosure>}
         {updates?.checkedAt && <p className="settings-meta">Zuletzt geprüft: {new Date(updates.checkedAt).toLocaleString("de-DE")}</p>}
       </>}
     </SettingsRow>

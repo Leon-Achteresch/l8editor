@@ -5,8 +5,7 @@ import { KEYFRAME_MARKER_LIMIT, orderedKeyframes } from "./lib/keyframe-navigati
 import { timelinePercent } from "../timeline/lib/timeline-scale";
 import "./keyframes.css";
 import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
-import { Diamond } from "lucide-react";
-import { IconButton } from "@/components/interaction/IconButton";
+import { KeyframeMarker } from "./KeyframeMarker";
 import { keyCompTime, keySelectionBatch, isKeySelected } from "../inspector/lib/properties";
 import type { KeyframeStripProps } from "../inspector/types/properties";
 
@@ -18,11 +17,9 @@ export function KeyframeStrip({ property, context }: KeyframeStripProps) {
       {property.keys.map((key) => {
         const time = keyCompTime(key.time, context);
         const outside = time < 0 || time >= context.duration;
-        return <IconButton icon={<Diamond size={10} fill="currentColor" />} key={key.time} type="button" size="icon-xs" disabled={context.busy || outside}
-          aria-pressed={isKeySelected(property, context, key.time)} title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`}
+        return <KeyframeMarker key={key.time} property={property.name} time={time} duration={context.duration} selected={isKeySelected(property, context, key.time)} disabled={context.busy || outside}
           tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : " · Shift-Klick: Mehrfachauswahl"}`}
-          style={{ left: `${Math.min(100, Math.max(0, timelinePercent(time, context.duration)))}%` }}
-          onClick={(event) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, event.shiftKey || event.metaKey || event.ctrlKey)); }} />;
+          onSelect={(toggle) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, toggle)); }} />;
       })}
       <i className="keyframe-playhead" style={{ left: `${timelinePercent(context.time, context.duration)}%` }} />
     </div>}
