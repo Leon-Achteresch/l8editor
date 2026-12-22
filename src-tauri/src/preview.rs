@@ -124,6 +124,13 @@ impl PreviewSource {
         renderer.comp_frame(self.comp, time).to_rgba8_over(self.background)
     }
 
+    pub fn time_of(&self, frame: u32, frame_rate: f64) -> Tick {
+        match self.project.comp(self.comp).map(|comp| comp.frame_rate) {
+            Some(rate) if rate.as_f64() == frame_rate => rate.tick_of(i64::from(frame)),
+            _ => Tick::from_seconds_f64(f64::from(frame) / frame_rate),
+        }
+    }
+
     pub fn keys(&self) -> Result<FrameKeys, String> {
         FrameKeys::new(&self.project, self.comp, &self.opts).ok_or("Keine aktive Komposition".into())
     }
@@ -160,7 +167,7 @@ impl PreviewRun {
         let mut jobs: Vec<Job> = vec![];
         let mut positions = HashMap::new();
         for frame in request.ordered_frames() {
-            let time = Tick::from_seconds_f64(frame as f64 / request.frame_rate);
+            let time = source.time_of(frame, request.frame_rate);
             let key = frame_keys.at(time);
             keys.insert(frame, key);
             let position = *positions.entry(key).or_insert_with(|| {
@@ -176,28 +183,42 @@ impl PreviewRun {
         self.cancelled.load(Ordering::Relaxed)
     }
 
-    fn cached(&self, store: &FrameStore) -> Vec<[u32; 2]> {
-        ranges(self.jobs.iter().filter(|job| store.contains(job.key)).flat_map(|job| job.frames.iter().copied()).collect())
+    fn plan(&self, store: &FrameStore) -> (Vec<[u32; 2]>, Vec<&Job>) {
+        let (cached, missing): (Vec<_>, Vec<_>) = self.jobs.iter().partition(|job| store.contains(job.key));
+        (ranges(cached.iter().flat_map(|job| job.frames.iter().copied()).collect()), missing)
     }
 
-    pub fn produce(&self, store: &FrameStore, send: &(dyn Fn(PreviewProgress) -> Result<(), String> + Sync)) -> Result<(), String> {
+    fn produce<'a>(&'a self, mut missing: Vec<&'a Job>, store: &FrameStore, send: &(dyn Fn(PreviewProgress) -> Result<(), String> + Sync)) -> Result<(), String> {
         let _activity = crate::preview_activity::PreviewActivity::begin();
         let pinned: HashSet<u64> = self.jobs.iter().map(|job| job.key).collect();
-        let missing: Vec<&Job> = self.jobs.iter().filter(|job| !store.contains(job.key)).collect();
         let report = Report { pending: Mutex::new((vec![], None)), send };
-        let next = AtomicUsize::new(0);
         let full = AtomicBool::new(false);
+        while !missing.is_empty() && !self.stopped() && !full.load(Ordering::Relaxed) {
+            self.render_jobs(&missing, store, &pinned, &report, &full)?;
+            missing = self.plan(store).1;
+        }
+        if self.stopped() {
+            return Err(ENDED.into());
+        }
+        report.flush()?;
+        send(PreviewProgress::Finished { complete: !full.load(Ordering::Relaxed) })
+    }
+
+    fn render_jobs(&self, jobs: &[&Job], store: &FrameStore, pinned: &HashSet<u64>, report: &Report, full: &AtomicBool) -> Result<(), String> {
+        let next = AtomicUsize::new(0);
         let failure = Mutex::new(None);
         let work = || -> Result<(), String> {
             while !self.stopped() && !full.load(Ordering::Relaxed) {
-                let Some(job) = missing.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
-                let packed = pack_rgba(&self.source.render(job.time), self.source.width);
-                if self.stopped() {
-                    break;
-                }
-                if store.insert(job.key, &packed, &pinned)? == Stored::Full {
-                    full.store(true, Ordering::Relaxed);
-                    break;
+                let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
+                if !store.contains(job.key) {
+                    let packed = pack_rgba(&self.source.render(job.time), self.source.width);
+                    if self.stopped() {
+                        break;
+                    }
+                    if store.insert(job.key, &packed, pinned)? == Stored::Full {
+                        full.store(true, Ordering::Relaxed);
+                        break;
+                    }
                 }
                 report.add(&job.frames)?;
             }
@@ -212,14 +233,7 @@ impl PreviewRun {
                 }
             }
         })?;
-        if let Some(error) = failure.into_inner().map_err(|_| UNAVAILABLE)? {
-            return Err(error);
-        }
-        if self.stopped() {
-            return Err(ENDED.into());
-        }
-        report.flush()?;
-        send(PreviewProgress::Finished { complete: !full.load(Ordering::Relaxed) })
+        failure.into_inner().map_err(|_| UNAVAILABLE)?.map_or(Ok(()), Err)
     }
 }
 
@@ -300,15 +314,17 @@ impl Previews {
         self.store.get_or_init(FrameStore::open)
     }
 
-    fn activate(&self, run: Arc<PreviewRun>) -> Result<(), String> {
-        let mut state = self.state()?;
-        if state.cancelled.contains(&run.id) {
-            return Err(ENDED.into());
+    fn activate(&self, run: Arc<PreviewRun>, shared: &SharedFrames) -> Result<(), String> {
+        {
+            let mut state = self.state()?;
+            if state.cancelled.contains(&run.id) {
+                return Err(ENDED.into());
+            }
+            if let Some(previous) = state.active.replace(run) {
+                previous.cancelled.store(true, Ordering::Relaxed);
+            }
         }
-        if let Some(previous) = state.active.replace(run) {
-            previous.cancelled.store(true, Ordering::Relaxed);
-        }
-        Ok(())
+        shared.wait_for_writes()
     }
 
     fn active(&self, id: &str) -> Result<Arc<PreviewRun>, String> {
@@ -331,11 +347,20 @@ impl Previews {
         Ok(())
     }
 
-    fn load(&self, id: &str, frame: u32, fill: impl FnOnce(&[u8], &PreviewRun) -> Result<Vec<u8>, String>) -> Result<Vec<u8>, String> {
+    fn load(&self, shared: &SharedFrames, id: &str, frame: u32, offset: Option<usize>) -> Result<Vec<u8>, String> {
         let run = self.active(id)?;
         let key = run.keys.get(&frame).ok_or("Dieses Bild gehört nicht zur Vorschau")?;
         let packed = self.store().read(*key)?.ok_or("Vorschaubild wird noch gerendert")?;
-        fill(&packed, &run)
+        let (width, bytes) = (run.source.width, run.source.width as usize * run.source.height as usize * 4);
+        let Some(offset) = offset else {
+            let mut rgba = vec![0; bytes];
+            return unpack(&packed, width, &mut rgba).map(|()| rgba);
+        };
+        shared.write(offset, bytes, |target| {
+            self.active(id)?;
+            unpack(&packed, width, target)
+        })?;
+        Ok(vec![])
     }
 }
 
@@ -351,28 +376,31 @@ fn unpack(packed: &[u8], width: u32, target: &mut [u8]) -> Result<(), String> {
 pub async fn l8engine_preview(
     engine: tauri::State<'_, crate::l8engine::Engine>,
     previews: tauri::State<'_, Previews>,
+    shared: tauri::State<'_, Arc<SharedFrames>>,
     request: PreviewRequest,
     on_progress: Channel<PreviewProgress>,
 ) -> Result<PreviewStart, String> {
     request.validate()?;
-    let (sender, previews) = (engine.clone_sender(), previews.inner().clone());
+    let (sender, previews, shared) = (engine.clone_sender(), previews.inner().clone(), shared.inner().clone());
     blocking(move || {
         let source = crate::l8engine::Engine::preview_source(sender, &request)?;
         let run = Arc::new(PreviewRun::new(source, &request)?);
-        previews.activate(run.clone())?;
-        let start = PreviewStart { width: run.source.width, height: run.source.height, cached: run.cached(previews.store()) };
+        previews.activate(run.clone(), &shared)?;
+        let (sent, started) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("l8-preview-run".into())
             .spawn(move || {
+                let (cached, missing) = run.plan(previews.store());
+                let _ = sent.send(PreviewStart { width: run.source.width, height: run.source.height, cached });
                 let send = |progress| on_progress.send(progress).map_err(|error| error.to_string());
-                if let Err(error) = run.produce(previews.store(), &send)
+                if let Err(error) = run.produce(missing, previews.store(), &send)
                     && error != ENDED
                 {
                     let _ = send(PreviewProgress::Failed { error });
                 }
             })
             .map_err(|error| format!("Vorschau konnte nicht gestartet werden: {error}"))?;
-        Ok(start)
+        started.recv().map_err(|_| UNAVAILABLE.into())
     })
     .await
 }
@@ -387,7 +415,7 @@ pub async fn l8engine_preview_cached(
     let (sender, previews) = (engine.clone_sender(), previews.inner().clone());
     blocking(move || {
         let source = crate::l8engine::Engine::preview_source(sender, &request)?;
-        Ok(PreviewRun::new(source, &request)?.cached(previews.store()))
+        Ok(PreviewRun::new(source, &request)?.plan(previews.store()).0)
     })
     .await
 }
@@ -401,18 +429,7 @@ pub async fn l8engine_preview_frame(
     offset: Option<usize>,
 ) -> Result<Response, String> {
     let (previews, shared) = (previews.inner().clone(), shared.inner().clone());
-    blocking(move || {
-        previews.load(&id, frame, |packed, run| {
-            let (width, bytes) = (run.source.width, run.source.width as usize * run.source.height as usize * 4);
-            let Some(offset) = offset else {
-                let mut rgba = vec![0; bytes];
-                return unpack(packed, width, &mut rgba).map(|()| rgba);
-            };
-            shared.write(offset, bytes, |target| unpack(packed, width, target)).map(|()| vec![])
-        })
-    })
-    .await
-    .map(Response::new)
+    blocking(move || previews.load(&shared, &id, frame, offset)).await.map(Response::new)
 }
 
 #[tauri::command]

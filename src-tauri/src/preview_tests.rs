@@ -38,7 +38,7 @@ fn store() -> FrameStore {
 
 fn produce(run: &PreviewRun, store: &FrameStore) -> (Vec<u32>, Option<bool>) {
     let seen = Mutex::new((vec![], None));
-    run.produce(store, &|progress| {
+    run.produce(run.plan(store).1, store, &|progress| {
         let mut seen = seen.lock().unwrap();
         match progress {
             PreviewProgress::Frames { frames } => seen.0.extend(frames),
@@ -85,13 +85,13 @@ fn an_edit_renders_only_the_frames_it_changes_and_undo_finds_the_old_ones() {
     produce(&original, &store);
     exec(&mut backend, "prop.set", json!({"layer":clip,"path":"transform/position","value":[40,18,0]}));
     let edited = run(&mut backend, &request);
-    assert_eq!(edited.cached(&store), vec![[0, 9], [20, 39]]);
+    assert_eq!(edited.plan(&store).0, vec![[0, 9], [20, 39]]);
     assert_eq!(produce(&edited, &store).0, (10..20).collect::<Vec<_>>());
     for frame in [0, 9, 10, 19, 20, 39] {
         assert_eq!(pixels(&edited, &store, frame), edited.source.render(Tick::from_seconds_f64(frame as f64 / 10.0)), "frame {frame}");
     }
     exec(&mut backend, "edit.undo", json!({}));
-    assert_eq!(run(&mut backend, &request).cached(&store), vec![[0, 39]]);
+    assert_eq!(run(&mut backend, &request).plan(&store).0, vec![[0, 39]]);
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn trimming_a_clip_keeps_its_remaining_frames() {
     produce(&run(&mut backend, &request), &store);
     exec(&mut backend, "layer.timing", json!({"layers":[clip],"in":1,"out":3}));
     let trimmed = run(&mut backend, &request);
-    assert_eq!(trimmed.cached(&store), vec![[0, 39]]);
+    assert_eq!(trimmed.plan(&store).0, vec![[0, 39]]);
     for frame in [9, 10, 25, 30] {
         assert_eq!(pixels(&trimmed, &store, frame), trimmed.source.render(Tick::from_seconds_f64(frame as f64 / 10.0)), "frame {frame}");
     }
@@ -122,24 +122,24 @@ fn edits_without_visible_effect_keep_every_frame() {
         ("time.set", json!({"time":1.5})),
     ] {
         exec(&mut backend, command, params);
-        assert_eq!(run(&mut backend, &request).cached(&store), vec![[0, 39]], "{command}");
+        assert_eq!(run(&mut backend, &request).plan(&store).0, vec![[0, 39]], "{command}");
     }
 }
 
 #[test]
 fn changes_reach_frames_through_parents_and_adjustments() {
     let (mut backend, base, clip) = scene();
-    let null = exec(&mut backend, "layer.newNull", json!({}))["layer"].as_u64().unwrap();
-    exec(&mut backend, "layer.setParent", json!({"layers":[clip],"parent":null}));
+    let parent = exec(&mut backend, "layer.newNull", json!({}))["layer"].as_u64().unwrap();
+    exec(&mut backend, "layer.setParent", json!({"layers":[clip],"parent":parent}));
     let request = request(&mut backend, 0..40, 64);
     let store = store();
     produce(&run(&mut backend, &request), &store);
-    exec(&mut backend, "prop.set", json!({"layer":null,"path":"transform/position","value":[50,30,0]}));
+    exec(&mut backend, "prop.set", json!({"layer":parent,"path":"transform/position","value":[50,30,0]}));
     let moved = run(&mut backend, &request);
     assert!(!store.contains(moved.keys[&15]));
     produce(&moved, &store);
     exec(&mut backend, "prop.set", json!({"layer":base,"path":"transform/opacity","value":50}));
-    assert_eq!(run(&mut backend, &request).cached(&store), Vec::<[u32; 2]>::new());
+    assert_eq!(run(&mut backend, &request).plan(&store).0, Vec::<[u32; 2]>::new());
 }
 
 #[test]
@@ -150,14 +150,14 @@ fn expressions_and_time_effects_invalidate_the_whole_range() {
     let store = store();
     produce(&run(&mut backend, &request), &store);
     exec(&mut backend, "prop.set", json!({"layer":clip,"path":"transform/position","value":[40,18,0]}));
-    assert!(run(&mut backend, &request).cached(&store).is_empty());
+    assert!(run(&mut backend, &request).plan(&store).0.is_empty());
     let _ = base;
 }
 
 #[test]
 fn identical_frames_are_rendered_once() {
     let (mut backend, _, clip) = scene();
-    exec(&mut backend, "layer.delete", json!({"layers":[clip]}));
+    exec(&mut backend, "edit.clear", json!({"layers":[clip]}));
     let request = request(&mut backend, 0..40, 64);
     let run = run(&mut backend, &request);
     assert_eq!(run.jobs.len(), 1);
@@ -192,12 +192,12 @@ fn a_cancelled_run_stops_and_keeps_finished_frames() {
     let mut backend = demo();
     let request = request(&mut backend, 0..300, 160);
     let (first, store) = (run(&mut backend, &request), store());
-    let outcome = first.produce(&store, &|_| {
+    let outcome = first.produce(first.plan(&store).1, &store, &|_| {
         first.cancelled.store(true, Ordering::Relaxed);
         Ok(())
     });
     assert_eq!(outcome, Err(ENDED.into()));
-    let kept: u32 = first.cached(&store).iter().map(|range| range[1] - range[0] + 1).sum();
+    let kept: u32 = first.plan(&store).0.iter().map(|range| range[1] - range[0] + 1).sum();
     assert!((1..300).contains(&kept));
     let (rest, complete) = produce(&run(&mut backend, &request), &store);
     assert_eq!((rest.len() as u32 + kept, complete), (300, Some(true)));
@@ -209,14 +209,14 @@ fn new_runs_replace_old_ones_and_early_cancellation_wins() {
     let previews = Previews::default();
     let mut request = request(&mut backend, 0..5, 64);
     let first = Arc::new(run(&mut backend, &request));
-    previews.activate(first.clone()).unwrap();
+    previews.activate(first.clone(), &SharedFrames::default()).unwrap();
     request.id = "second".into();
-    previews.activate(Arc::new(run(&mut backend, &request))).unwrap();
+    previews.activate(Arc::new(run(&mut backend, &request)), &SharedFrames::default()).unwrap();
     assert!(first.stopped());
     assert!(previews.active("test").is_err() && previews.active("second").is_ok());
     previews.cancel("third").unwrap();
     request.id = "third".into();
-    assert!(previews.activate(Arc::new(run(&mut backend, &request))).is_err());
+    assert!(previews.activate(Arc::new(run(&mut backend, &request)), &SharedFrames::default()).is_err());
     assert!(previews.active("second").is_ok());
 }
 
@@ -256,6 +256,189 @@ fn sound_chunks_join_without_gaps_and_silent_comps_stay_empty() {
     assert!(whole.iter().any(|&byte| byte != 0));
     let parts = [source.mix(Tick(0), 2_400, 48_000), source.mix(Tick::from_units(2_400, 48_000), 2_400, 48_000)].concat();
     assert_eq!(parts, whole);
+}
+
+fn rate_scene(frame_rate: f64, first: u32) -> (Backend, PreviewRequest) {
+    let mut backend = Backend::headless(l8engine_host::session());
+    exec(&mut backend, "comp.new", json!({"width":64,"height":36,"duration":4,"frameRate":frame_rate}));
+    let clip = exec(&mut backend, "layer.newSolid", json!({"color":"#ffffff"}))["layer"].as_u64().unwrap();
+    let mut request = request(&mut backend, 0..first * 2, 64);
+    let session = backend.session().unwrap();
+    let rate = session.project.comp(session.active_comp_id().unwrap()).unwrap().frame_rate;
+    let start = rate.tick_of(i64::from(first)).seconds();
+    exec(&mut backend, "layer.timing", json!({"layers":[clip],"in":start}));
+    request.frame_rate = rate.as_f64();
+    (backend, request)
+}
+
+#[test]
+fn clips_appear_on_their_exact_frame_at_fractional_rates() {
+    for frame_rate in [23.976, 24.0, 25.0, 29.97, 59.94, 60.0, 12.3] {
+        let (mut backend, request) = rate_scene(frame_rate, 21);
+        let session = backend.session().unwrap();
+        let comp = session.project.comp(session.active_comp_id().unwrap()).unwrap();
+        let start = comp.layers.iter().next().unwrap().in_point;
+        let expected: Vec<bool> = request.frames.iter().map(|&frame| comp.frame_rate.tick_of(i64::from(frame)) >= start).collect();
+        assert!(!expected[20] && expected[21], "{frame_rate}: scene");
+        let (run, store) = (run(&mut backend, &request), store());
+        assert_eq!(produce(&run, &store).1, Some(true));
+        let shown: Vec<bool> = request.frames.iter().map(|&frame| pixels(&run, &store, frame)[0] == 255).collect();
+        assert_eq!(shown, expected, "{frame_rate}");
+        assert_eq!(run.jobs.len(), 2, "{frame_rate}");
+    }
+}
+
+#[test]
+fn long_ranges_at_fractional_rates_stay_on_their_frames() {
+    let (mut backend, request) = rate_scene(23.976, 2);
+    let source = run(&mut backend, &request).source;
+    for frame in [0, 1, 999, 19_999] {
+        let time = source.time_of(frame, request.frame_rate);
+        assert_eq!(time, Tick::from_units(i64::from(frame) * 1001, 24_000));
+        assert_eq!(time, Tick::from_seconds_f64(f64::from(frame) / request.frame_rate));
+    }
+}
+
+#[test]
+fn large_compositions_stay_within_the_output_limit() {
+    for (width, height, expected) in [(3840, 2160, (1920, 1080)), (2160, 3840, (1080, 1920)), (64, 36, (64, 36)), (4000, 4000, (1440, 1440))] {
+        let mut backend = Backend::headless(l8engine_host::session());
+        exec(&mut backend, "comp.new", json!({"width":width,"height":height,"duration":1,"frameRate":10}));
+        exec(&mut backend, "layer.newSolid", json!({"color":"#203040"}));
+        let request = request(&mut backend, 0..1, MAX_SIDE);
+        let (run, store) = (run(&mut backend, &request), store());
+        assert_eq!((run.source.width, run.source.height), expected);
+        assert_eq!(produce(&run, &store), (vec![0], Some(true)));
+        assert_eq!(pixels(&run, &store, 0)[..4], [0x20, 0x30, 0x40, 255]);
+    }
+}
+
+#[test]
+fn keys_for_the_longest_range_are_fast() {
+    let mut backend = Backend::headless(l8engine_host::session());
+    exec(&mut backend, "comp.new", json!({"width":64,"height":36,"duration":700,"frameRate":30}));
+    for index in 0..50 {
+        let layer = exec(&mut backend, "layer.newShape", json!({"kind":"rect","size":[12,12],"position":[20,18],"fill":"#ff0000"}))["layer"].as_u64().unwrap();
+        exec(&mut backend, "prop.addKey", json!({"layer":layer,"path":"transform/position","time":0,"value":[index,18,0]}));
+        exec(&mut backend, "prop.addKey", json!({"layer":layer,"path":"transform/position","time":600,"value":[60,index,0]}));
+        exec(&mut backend, "effect.apply", json!({"layers":[layer],"effect":"Gaussian Blur"}));
+    }
+    let request = request(&mut backend, 0..MAX_FRAMES as u32, 64);
+    let source = PreviewSource::capture(backend.session().unwrap(), &request).unwrap();
+    let started = Instant::now();
+    let run = PreviewRun::new(source, &request).unwrap();
+    let elapsed = started.elapsed();
+    println!("keys for {MAX_FRAMES} frames and 50 layers: {elapsed:?}");
+    assert_eq!(run.jobs.len(), MAX_FRAMES);
+    assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
+}
+
+#[test]
+fn a_single_frame_range_works() {
+    let (mut backend, ..) = scene();
+    let mut request = request(&mut backend, 15..16, 64);
+    request.first_frame = Some(15);
+    let (run, store) = (run(&mut backend, &request), store());
+    assert_eq!(produce(&run, &store), (vec![15], Some(true)));
+    assert_eq!(run.plan(&store).0, vec![[15, 15]]);
+}
+
+#[test]
+fn damaged_or_missing_frames_are_reported() {
+    let (mut backend, ..) = scene();
+    let request = request(&mut backend, 0..20, 64);
+    let previews = Previews::default();
+    previews.store.set(store()).ok().unwrap();
+    let run = Arc::new(run(&mut backend, &request));
+    previews.activate(run.clone(), &SharedFrames::default()).unwrap();
+    let read = |frame| previews.load(&SharedFrames::default(), "test", frame, None);
+    assert!(read(0).unwrap_err().contains("noch gerendert"));
+    assert!(read(99).unwrap_err().contains("gehört nicht"));
+    previews.store().insert(run.keys[&0], &[1, 2, 3], &HashSet::new()).unwrap();
+    assert!(read(0).unwrap_err().contains("beschädigt"));
+    produce(&run, previews.store());
+    assert_eq!(read(15).unwrap(), run.source.render(run.source.time_of(15, 10.0)));
+}
+
+#[test]
+fn a_second_run_right_after_the_first_finishes_with_every_frame() {
+    let mut backend = demo();
+    let mut request = request(&mut backend, 0..60, 160);
+    let probe = {
+        let run = run(&mut backend, &request);
+        pack_rgba(&run.source.render(Tick(0)), run.source.width).len() as u64
+    };
+    for budget in [1 << 30, probe * 90] {
+        let previews = Previews::default();
+        previews.store.set(FrameStore::with_budget(budget, probe * 4)).ok().unwrap();
+        request.id = "first".into();
+        let first = Arc::new(run(&mut backend, &request));
+        request.id = "second".into();
+        request.max_side = 158;
+        let second = Arc::new(run(&mut backend, &request));
+        request.max_side = 160;
+        previews.activate(first.clone(), &SharedFrames::default()).unwrap();
+        let (replaced, ready) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let old = scope.spawn(|| {
+                first.produce(first.plan(previews.store()).1, previews.store(), &|_| {
+                    previews.activate(second.clone(), &SharedFrames::default())?;
+                    replaced.send(()).map_err(|error| error.to_string())
+                })
+            });
+            ready.recv().unwrap();
+            assert_eq!(produce(&second, previews.store()).1, Some(true));
+            assert_eq!(old.join().unwrap(), Err(ENDED.into()));
+        });
+        assert_eq!(second.plan(previews.store()).0, vec![[0, 59]]);
+        for frame in [0, 30, 59] {
+            assert_eq!(pixels(&second, previews.store(), frame), second.source.render(second.source.time_of(frame, request.frame_rate)));
+        }
+    }
+}
+
+#[test]
+fn frames_another_run_adds_or_drops_are_still_reported() {
+    let mut backend = demo();
+    let request = request(&mut backend, 0..20, 64);
+    let (run, store) = (run(&mut backend, &request), store());
+    let (cached, missing) = run.plan(&store);
+    assert!(cached.is_empty());
+    for frame in 0..10 {
+        store.insert(run.keys[&frame], &pack_rgba(&run.source.render(run.source.time_of(frame, request.frame_rate)), run.source.width), &HashSet::new()).unwrap();
+    }
+    let cleared = AtomicBool::new(false);
+    let seen = Mutex::new(HashSet::new());
+    run.produce(missing, &store, &|progress| {
+        if let PreviewProgress::Frames { frames } = progress {
+            seen.lock().unwrap().extend(frames);
+        }
+        if cleared.swap(true, Ordering::Relaxed) { Ok(()) } else { store.clear() }
+    })
+    .unwrap();
+    assert_eq!(seen.into_inner().unwrap(), (0..20).collect());
+    assert_eq!(run.plan(&store).0, vec![[0, 19]]);
+}
+
+#[test]
+fn an_old_run_cannot_write_into_the_slots_of_the_new_one() {
+    let (mut backend, ..) = scene();
+    let mut request = request(&mut backend, 0..20, 64);
+    let previews = Previews::default();
+    previews.store.set(store()).ok().unwrap();
+    let bytes = 64 * 36 * 4;
+    let shared = crate::preview_shared::tests::shared(bytes);
+    let first = Arc::new(run(&mut backend, &request));
+    previews.activate(first.clone(), &shared).unwrap();
+    produce(&first, previews.store());
+    assert_eq!(previews.load(&shared, "test", 15, Some(0)).unwrap(), Vec::<u8>::new());
+    let expected = first.source.render(first.source.time_of(15, 10.0));
+    assert_eq!(crate::preview_shared::tests::read(&shared, 0, bytes), expected);
+    request.id = "second".into();
+    previews.activate(Arc::new(run(&mut backend, &request)), &shared).unwrap();
+    assert_eq!(previews.load(&shared, "test", 0, Some(0)).unwrap_err(), ENDED);
+    assert_eq!(crate::preview_shared::tests::read(&shared, 0, bytes), expected);
+    assert!(previews.load(&shared, "second", 0, Some(1)).is_err());
 }
 
 #[test]
