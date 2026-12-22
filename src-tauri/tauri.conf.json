@@ -27,6 +27,10 @@
   },
   "bundle": {
     "active": true,
+    "category": "Video",
+    "shortDescription": "Motion design and video editor",
+    "homepage": "https://github.com/Leon-Achteresch/l8editor",
+    "license": "Apache-2.0",
     "targets": "all",
     "icon": [
       "icons/32x32.png",
