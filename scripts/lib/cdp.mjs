@@ -45,8 +45,7 @@ export async function connectPage(port) {
     let failure = "";
     while (Date.now() < deadline) {
       try {
-        const value = await evaluate(expression);
-        if (value) return value;
+        if (await evaluate(`Boolean(${expression})`)) return;
       } catch (error) {
         if (socket.readyState !== WebSocket.OPEN) throw error;
         failure = ` (${error.message})`;

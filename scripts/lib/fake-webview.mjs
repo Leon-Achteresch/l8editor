@@ -63,7 +63,11 @@ export async function openFakeWebView({ html, engine, state, onLoad = () => {}, 
   };
   const methods = {
     "Runtime.evaluate": async ({ expression }) => {
-      try { return { result: { value: await (0, eval)(expression) } }; }
+      try {
+        const value = await (0, eval)(expression);
+        if (value instanceof Node) throw new Error("Object reference chain is too long");
+        return { result: { value } };
+      }
       catch (error) { return { exceptionDetails: { exception: { description: String(error) } } }; }
     },
     "Page.reload": async () => { load(); return {}; },
