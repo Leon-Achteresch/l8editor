@@ -360,9 +360,25 @@ pub fn reaches_pro_command(command: &str, params: &Value) -> bool {
     PRO_COMMANDS.contains(&command) || mentions(params)
 }
 
+fn purges_frames(command: &str, params: &Value) -> bool {
+    let (command, params) = match command {
+        "l8.editorUpdate" => (params["command"].as_str().unwrap_or_default(), &params["params"]),
+        _ => (command, params),
+    };
+    command == "edit.purge" && matches!(params["what"].as_str().unwrap_or("all"), "all" | "memoryAndDisk" | "memory" | "image" | "disk" | "3d")
+}
+
+fn purge_after(purge: bool, result: Result<Value, String>, previews: &crate::preview::Previews) -> Result<Value, String> {
+    if purge && result.as_ref().is_ok_and(|response| response["error"].is_null()) {
+        previews.purge()?;
+    }
+    result
+}
+
 #[tauri::command]
 pub async fn l8engine_call(
     engine: tauri::State<'_, Engine>,
+    previews: tauri::State<'_, crate::preview::Previews>,
     command: String,
     params: Value,
 ) -> Result<Value, String> {
@@ -370,9 +386,10 @@ pub async fn l8engine_call(
         return Err("Varianten aus CSV laufen nur über die Pro-Prüfung.".into());
     }
     let tracking = engine.tracking_requests.prepare(&command, &params)?;
-    let engine = engine.inner().clone();
+    let (engine, previews) = (engine.inner().clone(), previews.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
-        engine.call_prepared(command, params, None, tracking)
+        let purge = purges_frames(&command, &params);
+        purge_after(purge, engine.call_prepared(command, params, None, tracking), &previews)
     })
     .await
     .map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
@@ -381,15 +398,17 @@ pub async fn l8engine_call(
 #[tauri::command]
 pub async fn l8engine_editor_update(
     engine: tauri::State<'_, Engine>,
+    previews: tauri::State<'_, crate::preview::Previews>,
     params: Value,
     on_frame: tauri::ipc::Channel<tauri::ipc::Response>,
 ) -> Result<Value, String> {
     let tracking = engine
         .tracking_requests
         .prepare("l8.editorUpdate", &params)?;
-    let engine = engine.inner().clone();
+    let (engine, previews) = (engine.inner().clone(), previews.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
-        engine.call_prepared("l8.editorUpdate".into(), params, Some(on_frame), tracking)
+        let purge = purges_frames("l8.editorUpdate", &params);
+        purge_after(purge, engine.call_prepared("l8.editorUpdate".into(), params, Some(on_frame), tracking), &previews)
     })
     .await
     .map_err(|error| format!("Engine-Auftrag fehlgeschlagen: {error}"))?
@@ -455,6 +474,29 @@ mod text_direction_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn purging_the_engine_caches_also_ends_the_preview() {
+        for what in ["all", "memoryAndDisk", "memory", "image", "disk", "3d"] {
+            let params = json!({"what":what});
+            assert!(purges_frames("edit.purge", &params), "{what}");
+            assert!(purges_frames("l8.editorUpdate", &json!({"command":"edit.purge","params":params})), "{what}");
+        }
+        assert!(purges_frames("edit.purge", &json!({})));
+        for (command, params) in [
+            ("edit.purge", json!({"what":"snapshot"})),
+            ("edit.purgeUndo", json!({})),
+            ("l8.editorUpdate", json!({"command":"edit.undo","params":{"what":"all"}})),
+            ("l8.editorUpdate", json!({})),
+        ] {
+            assert!(!purges_frames(command, &params), "{command} {params}");
+        }
+        let engine = Engine::start().unwrap();
+        let previews = crate::preview::Previews::default();
+        let result = engine.call("edit.purge".into(), json!({"what":"memory"}));
+        assert_eq!(purge_after(true, result, &previews).unwrap()["purged"], "memory");
+        assert!(purge_after(true, Err("x".into()), &previews).is_err());
+    }
 
     #[test]
     fn workspace_checkpoint_round_trips_without_changing_local_save_state() {

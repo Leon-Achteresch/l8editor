@@ -442,6 +442,24 @@ fn an_old_run_cannot_write_into_the_slots_of_the_new_one() {
 }
 
 #[test]
+fn stopping_ends_the_run_and_purging_also_empties_the_cache() {
+    let (mut backend, ..) = scene();
+    let request = request(&mut backend, 0..20, 64);
+    let previews = Previews::default();
+    previews.stop().unwrap();
+    previews.purge().unwrap();
+    previews.store.set(store()).ok().unwrap();
+    for purge in [false, true] {
+        let run = Arc::new(run(&mut backend, &request));
+        previews.activate(run.clone(), &SharedFrames::default()).unwrap();
+        produce(&run, previews.store());
+        if purge { previews.purge() } else { previews.stop() }.unwrap();
+        assert!(run.stopped() && previews.active("test").is_err());
+        assert_eq!(run.plan(previews.store()).0.is_empty(), purge);
+    }
+}
+
+#[test]
 fn progress_ranges_merge_neighbours() {
     assert_eq!(ranges(vec![]), Vec::<[u32; 2]>::new());
     assert_eq!(ranges(vec![4, 0, 1, 2, 9, 8]), vec![[0, 2], [4, 4], [8, 9]]);

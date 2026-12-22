@@ -59,6 +59,11 @@ pub fn run() {
             app.set_menu(desktop::menu(app.handle())?)?;
             Ok(())
         })
+        .on_page_load(|webview, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Started {
+                preview::reset_on_page_load(webview);
+            }
+        })
         .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
             ai::agent::ai_agent,

@@ -327,6 +327,18 @@ impl Previews {
         shared.wait_for_writes()
     }
 
+    pub fn stop(&self) -> Result<(), String> {
+        if let Some(run) = self.state()?.active.take() {
+            run.cancelled.store(true, Ordering::Relaxed);
+        }
+        Ok(())
+    }
+
+    pub fn purge(&self) -> Result<(), String> {
+        self.stop()?;
+        self.store.get().map_or(Ok(()), FrameStore::clear)
+    }
+
     fn active(&self, id: &str) -> Result<Arc<PreviewRun>, String> {
         self.state()?.active.as_ref().filter(|run| run.id == id).cloned().ok_or(ENDED.into())
     }
@@ -450,6 +462,14 @@ pub async fn l8engine_preview_audio(
 #[tauri::command]
 pub fn l8engine_preview_cancel(previews: tauri::State<'_, Previews>, id: String) -> Result<(), String> {
     previews.cancel(&id)
+}
+
+pub fn reset_on_page_load(webview: &tauri::Webview) {
+    use tauri::Manager;
+    let Some(previews) = webview.try_state::<Previews>() else { return };
+    if let Err(error) = previews.stop().and_then(|()| crate::playback_priority::set(webview, false)) {
+        eprintln!("Vorschau konnte beim Neuladen nicht beendet werden: {error}");
+    }
 }
 
 pub fn cleanup_on_exit(app: &tauri::AppHandle, event: &tauri::RunEvent) {
