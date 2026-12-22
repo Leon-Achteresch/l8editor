@@ -30,7 +30,7 @@ function setup() {
   const execute = vi.fn().mockResolvedValue(true);
   const hook = renderHook((options: Partial<ScrubPreviewOptions>) => useScrubPreview({ comp, revision: 0, execute, ...options }), { initialProps: {} });
   const canvas = document.createElement("canvas");
-  Object.defineProperty(canvas, "getContext", { value: () => ({ putImageData }) });
+  Object.defineProperty(canvas, "getContext", { value: (type: string) => type === "2d" ? { putImageData } : null });
   hook.result.current.surface.canvasRef.current = canvas;
   return { execute, ...hook };
 }
@@ -132,7 +132,7 @@ it("draws subsequent frames without rendering the editor hook again", async () =
   const renders = vi.fn();
   const hook = renderHook(() => { renders(); return useScrubPreview({ comp, revision: 0, execute: vi.fn() }); });
   const canvas = document.createElement("canvas");
-  Object.defineProperty(canvas, "getContext", { value: () => ({ putImageData }) });
+  Object.defineProperty(canvas, "getContext", { value: (type: string) => type === "2d" ? { putImageData } : null });
   hook.result.current.surface.canvasRef.current = canvas;
   act(() => hook.result.current.seek(1)); await paint();
   // React may perform one final same-state bailout after activation.

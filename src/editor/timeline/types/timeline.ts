@@ -1,6 +1,7 @@
 import type { TimelineCutTool } from "./cut-tool";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand, SelectedKey } from "../../inspector/types/properties";
+import type { FrameCache } from "../../playback/types/frame-cache";
 import type { PreviewClock } from "../../playback/types/preview";
 import type { TimelineScrub } from "./timeline-scrub";
 export interface TimelineProps extends TimelineCutTool {
@@ -11,6 +12,7 @@ export interface TimelineProps extends TimelineCutTool {
   busy: boolean;
   execute: ExecuteCommand;
   clock?: PreviewClock;
+  cache?: FrameCache;
   scrub?: TimelineScrub;
   toolsSlot?: HTMLElement | null;
   active?: boolean;

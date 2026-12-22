@@ -1,0 +1,2 @@
+.cache-bar { position: absolute; inset: auto 0 0; height: 2px; pointer-events: none; }
+.cache-bar span { position: absolute; inset-block: 0; background: var(--l8-success); }

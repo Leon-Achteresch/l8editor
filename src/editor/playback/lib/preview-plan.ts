@@ -1,12 +1,13 @@
 import { z } from "zod";
 import type { PreviewPlan, PreviewSettings } from "../types/preview";
 import { PREVIEW_MAX_PIXELS, PREVIEW_MAX_SIDE } from "./preview-limits";
-export { PREVIEW_MAX_SIDE, PREVIEW_MEMORY_BYTES } from "./preview-limits";
+export { PREVIEW_MAX_SIDE } from "./preview-limits";
 
 const MAX_PREVIEW_FRAMES = 20_000;
 
 export const previewSettingsSchema = z.object({
   loop: z.boolean(),
+  includeAudio: z.boolean().default(true),
   moveTimeToPreviewTime: z.boolean().default(true),
   resolution: z.enum(["auto", "full", "half", "third", "quarter", "custom"]).default("auto"),
   customResolution: z.number().int().min(1).max(40).default(2),
@@ -21,16 +22,14 @@ function frameCount(start: number, plan: PreviewPlan) {
   return Math.floor((plan.end - start) / plan.step) + 1;
 }
 
-export function previewFrameAt(settings: PreviewSettings, elapsedMs: number): number | null {
-  const { plan, loop } = settings;
-  const tick = Math.floor(Math.max(0, elapsedMs) * plan.fps / (1000 * plan.step));
+export function previewFrameAtTick({ plan, loop }: Pick<PreviewSettings, "loop" | "plan">, tick: number): number | null {
   const initialCount = frameCount(plan.first, plan);
   if (tick < initialCount) return plan.first + tick * plan.step;
   if (!loop) return null;
   return plan.start + ((tick - initialCount) % frameCount(plan.start, plan)) * plan.step;
 }
 
-export function previewFrames(settings: PreviewSettings): number[] {
+export function previewFrames(settings: Pick<PreviewSettings, "loop" | "plan">): number[] {
   const { plan, loop } = settings;
   const first = loop ? plan.start : plan.first;
   const hasSecondGrid = loop && (plan.first - first) % plan.step !== 0;

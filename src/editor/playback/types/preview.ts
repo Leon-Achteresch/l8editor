@@ -1,24 +1,12 @@
 import type { RefObject } from "react";
 import type { z } from "zod";
 import type { previewSettingsSchema } from "../lib/preview-plan";
-import type { PreviewDelta } from "./preview-stream";
+import type { FrameRange } from "./frame-cache";
+import type { LiveValue } from "./live-value";
+import type { PreviewTarget } from "./preview-session";
 
 export type PreviewSettings = z.infer<typeof previewSettingsSchema>;
 export type PreviewPlan = PreviewSettings["plan"];
-
-export type PreviewBufferFrame = ImageData | PreviewDelta;
-
-export interface PreviewBuffer {
-  frames: Map<number, PreviewBufferFrame>;
-  width: number;
-  height: number;
-  readonly pending: boolean;
-  readonly preparedFrames: number;
-  readonly error?: unknown;
-  preload?: (frame: number) => void;
-  waitForFrame?: (frame: number, signal: AbortSignal) => Promise<void>;
-  dispose: () => void;
-}
 
 export interface PreviewClock {
   subscribe: (listener: () => void) => () => void;
@@ -26,32 +14,43 @@ export interface PreviewClock {
   update: (time: number | null) => void;
 }
 
+export type PlaybackPhase = "idle" | "preparing" | "playing" | "buffering" | "stopping";
+
+export interface PreviewProgress {
+  share: number;
+  waitMs: number | null;
+}
+
 export interface PlaybackSurface {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   active: boolean;
   preparing: boolean;
-  progress: number;
+  progress?: LiveValue<PreviewProgress>;
+  notice: string | null;
 }
 
-export interface PreviewBufferOptions {
-  comp: number;
-  settings: PreviewSettings;
-  width: number;
-  height: number;
-  frameRate: number;
-  signal: AbortSignal;
-  onProgress: (progress: number) => void;
-  onReady?: (buffer: PreviewBuffer) => void;
+export interface PreparationProgressProps {
+  progress: LiveValue<PreviewProgress>;
 }
 
-export interface PreviewPlayerOptions {
+export interface PreviewRunOptions {
+  target: PreviewTarget;
   settings: PreviewSettings;
-  buffer: PreviewBuffer;
   canvas: HTMLCanvasElement;
-  frameRate: number;
   clock: PreviewClock;
-  onEnd: (frame: number) => void;
+  signal: AbortSignal;
+  onPhase: (phase: "playing" | "buffering") => void;
+  onProgress: (progress: PreviewProgress) => void;
+  onCached: (ranges: readonly FrameRange[]) => void;
+  onTruncated: (seconds: number) => void;
+  onEnd: () => void;
   onError: (error: unknown) => void;
+}
+
+export interface PreviewRun {
+  frame: () => number;
+  started: () => boolean;
+  stop: () => void;
 }
 
 export interface PlaybackTimeProps {
@@ -63,6 +62,6 @@ export interface PlaybackTimeProps {
 export interface PlaybackRun {
   controller: AbortController;
   settings?: PreviewSettings;
-  stopPlayer?: () => number;
+  preview?: PreviewRun;
   finishing: boolean;
 }

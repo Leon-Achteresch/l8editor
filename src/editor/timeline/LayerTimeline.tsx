@@ -19,7 +19,7 @@ import { timelineLayerSelection } from "./lib/timeline-layer-selection";
 import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import type { LayerTimelineProps } from "./types/row";
 
-export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "", toolsSlot, active = true }: LayerTimelineProps) {
+export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, cache, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "", toolsSlot, active = true }: LayerTimelineProps) {
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "layerZoom", 1);
   const [draft, setDraft] = useState<number | null>(null);
   const [search, setSearch] = useTimelineViewState(comp?.id, "search", "");
@@ -63,7 +63,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
           <div className="layer-column-labels"><div className="layer-feature-headings" aria-hidden="true"><EffectcraftIcon kind="eye" size={11} /><EffectcraftIcon kind="speaker" size={11} /><EffectcraftIcon kind="solo" size={11} /><EffectcraftIcon kind="lock" size={11} /></div><Diamond size={9} aria-hidden="true" /><span>#</span><span /><span>Ebenenname</span>
             {modes ? <span className="layer-mode-heading"><GlossaryTerm>Füllmethode</GlossaryTerm></span> : <div className="layer-switch-headings" aria-hidden="true">{LAYER_SWITCHES.map((spec) => <EffectcraftIcon key={spec.command} kind={spec.icon} size={11} />)}</div>}
             <span className="layer-parent-heading"><EffectcraftIcon kind="pickWhip" size={11} /><GlossaryTerm>Übergeordnet</GlossaryTerm></span></div>
-          <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} />
+          <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />
         </div>
         <div ref={results} id={resultsId} className="layer-timeline-body" onKeyDown={navigate} onBlur={leaveResults} onPointerDown={leaveResults} onClick={returnAfterSelection}>
           {rows}

@@ -26,7 +26,9 @@ pub use channels3d::AuxChannels;
 pub use warp::{Sampling, WarpOpts, accumulate_warp, composite_warp, composite_warp_changed, composite_warp_reference, composite_warps, resample};
 mod recycle;
 mod rgba_delta;
+mod rgba_pack;
 pub use rgba_delta::changed_rgba_rows;
+pub use rgba_pack::{pack_rgba, unpack_rgba};
 
 pub type Px = [f32; 4];
 

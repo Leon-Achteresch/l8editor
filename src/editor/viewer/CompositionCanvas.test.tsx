@@ -249,7 +249,7 @@ it("switches tools and toggles the grid through shortcuts with the tool menu clo
 });
 
 it("lets Escape reach playback controls while the focused canvas is playing", () => {
-  const { stage } = setup({ busy: true, playback: { active: true, preparing: false, progress: 1, canvasRef: { current: null } } });
+  const { stage } = setup({ busy: true, playback: { active: true, preparing: false, notice: null, canvasRef: { current: null } } });
   const stop = vi.fn();
   document.addEventListener("keydown", stop);
   fireEvent.keyDown(stage, { key: "Escape" });

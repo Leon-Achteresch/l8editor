@@ -81,6 +81,7 @@ export function Editor() {
     togglePlayback,
     surface,
     clock,
+    cache,
     previewClock,
     busy,
     runShortcut,
@@ -245,6 +246,7 @@ export function Editor() {
                 scrub={scrub}
                 execute={execute}
                 clock={clock}
+                cache={cache}
               />
             </TimelineViewContext>
           }

@@ -15,7 +15,7 @@ import { useState } from "react";
 import type { TimelineProps } from "./types/timeline";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 
-export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, scrub, cutMode, pendingCut, onCut, toolsSlot, active = true }: TimelineProps) {
+export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, cache, scrub, cutMode, pendingCut, onCut, toolsSlot, active = true }: TimelineProps) {
   const { reveal } = useMotionFeedback();
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "tracksZoom", 1);
   const [draft, setDraft] = useState<number | null>(null);
@@ -31,7 +31,7 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
     <div className="layer-timeline-scroll"><div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
       <div className="layer-timeline-top">
         <div className="layer-column-labels"><GlossaryTerm>Spur</GlossaryTerm></div>
-        <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} />
+        <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />
       </div>
       {tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={labels[index]} clips={clips[index]} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} />)}
       {!comp?.layers.length && <p className="layer-timeline-empty">{comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</p>}

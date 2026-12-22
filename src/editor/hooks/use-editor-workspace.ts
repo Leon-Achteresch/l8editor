@@ -59,7 +59,7 @@ export function useEditorWorkspace() {
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("media");
   const [timelineView, setTimelineView] = useState<TimelineView>("layers");
   const pinnedAway = Boolean(snapshot?.viewerPin && snapshot.viewerPin.comp !== snapshot.comp?.id);
-  const { playing, playbackError, togglePlayback, surface, clock } = usePlayback({
+  const { playing, playbackError, togglePlayback, surface, clock, cache } = usePlayback({
     snapshot: pinnedAway ? null : snapshot,
     busy: engineBusy,
     execute,
@@ -260,6 +260,7 @@ export function useEditorWorkspace() {
     togglePlayback,
     surface: scrub?.active ? scrub.surface : surface,
     clock,
+    cache,
     previewClock: scrub?.active ? scrub.clock : clock,
     busy,
     runShortcut,

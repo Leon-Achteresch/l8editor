@@ -1,28 +1,33 @@
-//! Native preview production is independent of WebView timers and window focus.
-use crate::preview_encoding::{PreviewEncoder, reference_packet};
+use crate::frame_keys::FrameKeys;
+use crate::frame_store::{FrameStore, Stored};
+use crate::preview_shared::SharedFrames;
 use l8engine_engine::{
     Session,
     project::{ItemId, Project},
+    raster::{pack_rgba, unpack_rgba},
     render::{Accelerator, ExprHost, FootageSource, LayerCache, RenderOpts, Renderer, frame_size},
     time::Tick,
 };
-use rayon::prelude::*;
-use serde::Deserialize;
-use std::collections::{HashMap, VecDeque};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+    Arc, Mutex, MutexGuard, OnceLock,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
+use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, Response};
 
 const MAX_FRAMES: usize = 20_000;
 const MAX_SIDE: u32 = 1920;
 const MAX_PIXELS: u64 = 1920 * 1080;
-const MAX_BYTES: usize = 256 * 1024 * 1024;
 const LAYER_CACHE_BYTES: usize = 128 * 1024 * 1024;
 const RECENT_CANCELLATIONS: usize = 32;
-const PARALLEL_FRAMES: usize = 4;
-const STARTUP_PACKETS: usize = 4;
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(50);
+const MAX_AUDIO_FRAMES: u32 = 480_000;
+const AUDIO_RATES: std::ops::RangeInclusive<u32> = 8_000..=192_000;
+const UNAVAILABLE: &str = "Vorschau ist nicht verfügbar";
+const ENDED: &str = "Vorschau beendet";
 
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,13 +47,11 @@ impl PreviewRequest {
             || self.id.len() > 128
             || self.frames.is_empty()
             || self.frames.len() > MAX_FRAMES
-            || self.frames.windows(2).any(|p| p[0] >= p[1])
+            || self.frames.windows(2).any(|pair| pair[0] >= pair[1])
             || !self.frame_rate.is_finite()
             || self.frame_rate <= 0.0
             || !(1..=MAX_SIDE).contains(&self.max_side)
-            || self
-                .first_frame
-                .is_some_and(|frame| self.frames.binary_search(&frame).is_err())
+            || self.first_frame.is_some_and(|frame| self.frames.binary_search(&frame).is_err())
         {
             return Err("Ungültiger Vorschauauftrag".into());
         }
@@ -57,26 +60,24 @@ impl PreviewRequest {
 
     fn ordered_frames(&self) -> Vec<u32> {
         let mut frames = self.frames.clone();
-        if let Some(first) = self
-            .first_frame
-            .and_then(|frame| frames.binary_search(&frame).ok())
-        {
+        if let Some(first) = self.first_frame.and_then(|frame| frames.binary_search(&frame).ok()) {
             frames.rotate_left(first);
         }
         frames
     }
 }
 
-/// Only share immutable render inputs, never the editor's mutable session/history.
 pub struct PreviewSource {
     project: Arc<Project>,
     comp: ItemId,
     footage: Arc<dyn FootageSource>,
     expr: Option<Arc<dyn ExprHost>>,
     accel: Option<Arc<dyn Accelerator>>,
-    cache: Arc<LayerCache>,
+    cache: LayerCache,
     opts: RenderOpts,
-    stored: bool,
+    background: [f32; 3],
+    pub width: u32,
+    pub height: u32,
 }
 
 impl PreviewSource {
@@ -86,10 +87,7 @@ impl PreviewSource {
             .active_comp_id()
             .filter(|id| id.0 == request.comp)
             .ok_or("Die Vorschau gehört zu einer anderen Komposition")?;
-        let c = session
-            .project
-            .comp(comp)
-            .ok_or("Keine aktive Komposition")?;
+        let c = session.project.comp(comp).ok_or("Keine aktive Komposition")?;
         let longest = c.width.max(c.height).max(1);
         let mut side = request.max_side.min(longest);
         let (scale, width, height) = loop {
@@ -100,307 +98,353 @@ impl PreviewSource {
             }
             side -= 1;
         };
-        let bytes = width as usize * height as usize * 4;
         Ok(Self {
             project: session.project.clone(),
             comp,
             footage: session.footage.clone(),
             expr: session.expr.clone(),
             accel: session.accel.clone(),
-            // A cancelled snapshot must not repopulate the live cache after an edit/purge.
-            cache: Arc::new(LayerCache::new(LAYER_CACHE_BYTES)),
-            stored: request.frames.len() > MAX_BYTES / bytes,
+            cache: LayerCache::new(LAYER_CACHE_BYTES),
             opts: session.render_opts(RenderOpts {
                 scale,
                 backend: l8engine_engine::render::Backend::Auto,
                 ..Default::default()
             }),
+            background: c.background,
+            width,
+            height,
         })
     }
 
-    pub fn render(&self, frame: u32, frame_rate: f64) -> (u32, u32, Vec<u8>) {
+    pub fn render(&self, time: Tick) -> Vec<u8> {
         let mut renderer = Renderer::new(&self.project, self.footage.as_ref(), self.opts);
         renderer.expr = self.expr.as_deref();
         renderer.accel = self.accel.as_deref();
         renderer.cache = Some(&self.cache);
-        let image =
-            renderer.comp_frame(self.comp, Tick::from_seconds_f64(frame as f64 / frame_rate));
-        // The composition is kept alive by this immutable project snapshot.
-        let background = self
-            .project
-            .comp(self.comp)
-            .map(|c| c.background)
-            .unwrap_or_default();
-        (image.width, image.height, image.to_rgba8_over(background))
+        renderer.comp_frame(self.comp, time).to_rgba8_over(self.background)
     }
 
-    pub fn produce(
-        &self,
-        request: &PreviewRequest,
-        cancelled: &AtomicBool,
-        send: impl FnMut(Vec<u8>) -> Result<(), String> + Send,
-    ) -> Result<(), String> {
-        let _activity = crate::preview_activity::PreviewActivity::begin();
-        // The compositor contains many small parallel passes. Enter the pool once,
-        // rather than waking a worker and waiting on a latch for every pass.
-        crate::preview_pool::run(|| self.produce_frames(request, cancelled, send))?
+    pub fn keys(&self) -> Result<FrameKeys, String> {
+        FrameKeys::new(&self.project, self.comp, &self.opts).ok_or("Keine aktive Komposition".into())
     }
 
-    fn produce_frames(
-        &self,
-        request: &PreviewRequest,
-        cancelled: &AtomicBool,
-        mut send: impl FnMut(Vec<u8>) -> Result<(), String>,
-    ) -> Result<(), String> {
-        let reuse = crate::preview_reuse::reusable_comp(&self.project, self.comp);
-        let frames = request.ordered_frames();
-        if !reuse && rayon::current_num_threads() > 1 {
-            return self.produce_parallel(request, &frames, cancelled, send);
+    fn mix(&self, start: Tick, frames: usize, rate: u32) -> Vec<u8> {
+        if !l8engine_engine::render::audio::comp_has_audio(&self.project, self.comp) {
+            return vec![];
         }
-        let mut encoder = if self.stored {
-            PreviewEncoder::stored()
-        } else {
-            PreviewEncoder::new(request.frames.len())
-        };
-        let mut rendered = HashMap::new();
-        let mut previous_frame = None;
-        for (position, &frame) in frames.iter().enumerate() {
-            if cancelled.load(Ordering::Relaxed) {
-                return Ok(());
-            }
-            // Wrapping to the beginning starts a new reference chain, so wire
-            // references always point to an earlier numeric frame as well.
-            if previous_frame.is_some_and(|previous| previous > frame) {
-                rendered.clear();
-            }
-            previous_frame = Some(frame);
-            if self.stored && position.is_multiple_of(crate::preview_store::BLOCK_FRAMES) {
-                rendered.clear();
-                encoder.restart_block();
-            }
-            let signature = if reuse {
-                let time = Tick::from_seconds_f64(frame as f64 / request.frame_rate);
-                self.project.comp(self.comp).map(|comp| {
-                    comp.layers
-                        .iter()
-                        .map(|layer| layer.is_active_at(time))
-                        .collect::<Vec<_>>()
-                })
-            } else {
-                None
-            };
-            if let Some(previous) = signature
-                .as_ref()
-                .and_then(|key| rendered.get(key))
-                .copied()
-            {
-                send(reference_packet(frame, previous))?;
-                continue;
-            }
-            let (width, height, rgba) = self.render(frame, request.frame_rate);
-            if cancelled.load(Ordering::Relaxed) {
-                return Ok(());
-            }
-            send(encoder.encode(frame, width, height, rgba))?;
-            if let Some(key) = signature {
-                rendered.insert(key, frame);
-            }
-        }
-        Ok(())
-    }
-
-    fn produce_parallel(
-        &self,
-        request: &PreviewRequest,
-        frames: &[u32],
-        cancelled: &AtomicBool,
-        mut send: impl FnMut(Vec<u8>) -> Result<(), String>,
-    ) -> Result<(), String> {
-        // Bound in-flight pixel buffers independently of range length. Parallel
-        // frames amortize row scheduling while sharing the processed-layer cache.
-        let mut encoder = if self.stored {
-            PreviewEncoder::stored()
-        } else {
-            PreviewEncoder::new(request.frames.len())
-        };
-        let Some((&first, rest)) = frames.split_first() else {
-            return Ok(());
-        };
-        if cancelled.load(Ordering::Relaxed) {
-            return Ok(());
-        }
-        let (width, height, rgba) = self.render(first, request.frame_rate);
-        if cancelled.load(Ordering::Relaxed) {
-            return Ok(());
-        }
-        send(encoder.encode(first, width, height, rgba))?;
-        for frames in rest.chunks(PARALLEL_FRAMES) {
-            let rendered: Vec<_> = frames
-                .par_iter()
-                .map(|&frame| {
-                    if cancelled.load(Ordering::Relaxed) {
-                        return None;
-                    }
-                    Some((frame, self.render(frame, request.frame_rate)))
-                })
-                .collect();
-            for image in rendered {
-                if cancelled.load(Ordering::Relaxed) {
-                    return Ok(());
-                }
-                if let Some((frame, (width, height, rgba))) = image {
-                    send(encoder.encode(frame, width, height, rgba))?;
-                }
-            }
-        }
-        Ok(())
+        l8engine_engine::render::audio::mix_comp(&self.project, self.footage.as_ref(), self.expr.as_deref(), self.comp, start, frames, rate)
+            .into_iter()
+            .flat_map(f32::to_le_bytes)
+            .collect()
     }
 }
 
-struct ActivePreview {
+struct Job {
+    key: u64,
+    time: Tick,
+    frames: Vec<u32>,
+}
+
+pub struct PreviewRun {
     id: String,
-    cancelled: Arc<AtomicBool>,
+    source: PreviewSource,
+    keys: HashMap<u32, u64>,
+    jobs: Vec<Job>,
+    cancelled: AtomicBool,
+}
+
+impl PreviewRun {
+    fn new(source: PreviewSource, request: &PreviewRequest) -> Result<Self, String> {
+        let frame_keys = source.keys()?;
+        let mut keys = HashMap::with_capacity(request.frames.len());
+        let mut jobs: Vec<Job> = vec![];
+        let mut positions = HashMap::new();
+        for frame in request.ordered_frames() {
+            let time = Tick::from_seconds_f64(frame as f64 / request.frame_rate);
+            let key = frame_keys.at(time);
+            keys.insert(frame, key);
+            let position = *positions.entry(key).or_insert_with(|| {
+                jobs.push(Job { key, time, frames: vec![] });
+                jobs.len() - 1
+            });
+            jobs[position].frames.push(frame);
+        }
+        Ok(Self { id: request.id.clone(), source, keys, jobs, cancelled: AtomicBool::new(false) })
+    }
+
+    fn stopped(&self) -> bool {
+        self.cancelled.load(Ordering::Relaxed)
+    }
+
+    fn cached(&self, store: &FrameStore) -> Vec<[u32; 2]> {
+        ranges(self.jobs.iter().filter(|job| store.contains(job.key)).flat_map(|job| job.frames.iter().copied()).collect())
+    }
+
+    pub fn produce(&self, store: &FrameStore, send: &(dyn Fn(PreviewProgress) -> Result<(), String> + Sync)) -> Result<(), String> {
+        let _activity = crate::preview_activity::PreviewActivity::begin();
+        let pinned: HashSet<u64> = self.jobs.iter().map(|job| job.key).collect();
+        let missing: Vec<&Job> = self.jobs.iter().filter(|job| !store.contains(job.key)).collect();
+        let report = Report { pending: Mutex::new((vec![], None)), send };
+        let next = AtomicUsize::new(0);
+        let full = AtomicBool::new(false);
+        let failure = Mutex::new(None);
+        let work = || -> Result<(), String> {
+            while !self.stopped() && !full.load(Ordering::Relaxed) {
+                let Some(job) = missing.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
+                let packed = pack_rgba(&self.source.render(job.time), self.source.width);
+                if self.stopped() {
+                    break;
+                }
+                if store.insert(job.key, &packed, &pinned)? == Stored::Full {
+                    full.store(true, Ordering::Relaxed);
+                    break;
+                }
+                report.add(&job.frames)?;
+            }
+            Ok(())
+        };
+        crate::preview_pool::each_frame_worker(self.source.width as u64 * self.source.height as u64, || {
+            let outcome = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("L8 Engine hat die Vorschau abgebrochen.".into()));
+            if let Err(error) = outcome {
+                self.cancelled.store(true, Ordering::Relaxed);
+                if let Ok(mut slot) = failure.lock() {
+                    slot.get_or_insert(error);
+                }
+            }
+        })?;
+        if let Some(error) = failure.into_inner().map_err(|_| UNAVAILABLE)? {
+            return Err(error);
+        }
+        if self.stopped() {
+            return Err(ENDED.into());
+        }
+        report.flush()?;
+        send(PreviewProgress::Finished { complete: !full.load(Ordering::Relaxed) })
+    }
+}
+
+type PendingFrames = (Vec<u32>, Option<Instant>);
+
+struct Report<'a> {
+    pending: Mutex<PendingFrames>,
+    send: &'a (dyn Fn(PreviewProgress) -> Result<(), String> + Sync),
+}
+
+impl Report<'_> {
+    fn add(&self, frames: &[u32]) -> Result<(), String> {
+        let mut pending = self.pending.lock().map_err(|_| UNAVAILABLE)?;
+        pending.0.extend_from_slice(frames);
+        if pending.1.is_some_and(|sent| sent.elapsed() < PROGRESS_INTERVAL) {
+            return Ok(());
+        }
+        self.send_pending(&mut pending)
+    }
+
+    fn flush(&self) -> Result<(), String> {
+        self.send_pending(&mut *self.pending.lock().map_err(|_| UNAVAILABLE)?)
+    }
+
+    fn send_pending(&self, pending: &mut PendingFrames) -> Result<(), String> {
+        pending.1 = Some(Instant::now());
+        let frames = std::mem::take(&mut pending.0);
+        if frames.is_empty() { Ok(()) } else { (self.send)(PreviewProgress::Frames { frames }) }
+    }
+}
+
+fn ranges(mut frames: Vec<u32>) -> Vec<[u32; 2]> {
+    frames.sort_unstable();
+    let mut out: Vec<[u32; 2]> = vec![];
+    for frame in frames {
+        match out.last_mut() {
+            Some(range) if frame <= range[1] + 1 => range[1] = frame,
+            _ => out.push([frame, frame]),
+        }
+    }
+    out
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PreviewProgress {
+    Frames { frames: Vec<u32> },
+    Finished { complete: bool },
+    Failed { error: String },
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewStart {
+    width: u32,
+    height: u32,
+    cached: Vec<[u32; 2]>,
 }
 
 #[derive(Default)]
-struct JobState {
-    active: Option<ActivePreview>,
+struct RunState {
+    active: Option<Arc<PreviewRun>>,
     cancelled: VecDeque<String>,
 }
 
-#[derive(Default)]
-pub struct PreviewJobs(Mutex<JobState>);
+#[derive(Clone, Default)]
+pub struct Previews {
+    runs: Arc<Mutex<RunState>>,
+    store: Arc<OnceLock<FrameStore>>,
+}
 
-impl PreviewJobs {
-    fn start(&self, id: &str) -> Result<Arc<AtomicBool>, String> {
-        let mut slot = self.0.lock().map_err(|_| "Vorschau ist nicht verfügbar")?;
-        // IPC cancellation can arrive before the async start command is polled.
-        if slot.cancelled.iter().any(|cancelled| cancelled == id) {
-            return Ok(Arc::new(AtomicBool::new(true)));
+impl Previews {
+    fn state(&self) -> Result<MutexGuard<'_, RunState>, String> {
+        self.runs.lock().map_err(|_| UNAVAILABLE.into())
+    }
+
+    fn store(&self) -> &FrameStore {
+        self.store.get_or_init(FrameStore::open)
+    }
+
+    fn activate(&self, run: Arc<PreviewRun>) -> Result<(), String> {
+        let mut state = self.state()?;
+        if state.cancelled.contains(&run.id) {
+            return Err(ENDED.into());
         }
-        if let Some(previous) = slot.active.take() {
+        if let Some(previous) = state.active.replace(run) {
             previous.cancelled.store(true, Ordering::Relaxed);
         }
-        let cancelled = Arc::new(AtomicBool::new(false));
-        slot.active = Some(ActivePreview {
-            id: id.into(),
-            cancelled: cancelled.clone(),
-        });
-        Ok(cancelled)
+        Ok(())
+    }
+
+    fn active(&self, id: &str) -> Result<Arc<PreviewRun>, String> {
+        self.state()?.active.as_ref().filter(|run| run.id == id).cloned().ok_or(ENDED.into())
     }
 
     fn cancel(&self, id: &str) -> Result<(), String> {
-        let mut slot = self.0.lock().map_err(|_| "Vorschau ist nicht verfügbar")?;
-        if slot.active.as_ref().is_some_and(|job| job.id == id) {
-            if let Some(job) = slot.active.take() {
-                job.cancelled.store(true, Ordering::Relaxed);
-            }
+        let mut state = self.state()?;
+        if state.active.as_ref().is_some_and(|run| run.id == id)
+            && let Some(run) = state.active.take()
+        {
+            run.cancelled.store(true, Ordering::Relaxed);
         }
-        if !slot.cancelled.iter().any(|cancelled| cancelled == id) {
-            slot.cancelled.push_back(id.into());
-            if slot.cancelled.len() > RECENT_CANCELLATIONS {
-                slot.cancelled.pop_front();
+        if !state.cancelled.iter().any(|known| known == id) {
+            state.cancelled.push_back(id.into());
+            if state.cancelled.len() > RECENT_CANCELLATIONS {
+                state.cancelled.pop_front();
             }
         }
         Ok(())
     }
 
-    fn finish(&self, id: &str) -> Result<(), String> {
-        let mut slot = self.0.lock().map_err(|_| "Vorschau ist nicht verfügbar")?;
-        if slot.active.as_ref().is_some_and(|job| job.id == id) {
-            slot.active = None;
-        }
-        Ok(())
+    fn load(&self, id: &str, frame: u32, fill: impl FnOnce(&[u8], &PreviewRun) -> Result<Vec<u8>, String>) -> Result<Vec<u8>, String> {
+        let run = self.active(id)?;
+        let key = run.keys.get(&frame).ok_or("Dieses Bild gehört nicht zur Vorschau")?;
+        let packed = self.store().read(*key)?.ok_or("Vorschaubild wird noch gerendert")?;
+        fill(&packed, &run)
     }
+}
+
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|error| format!("Vorschau fehlgeschlagen: {error}"))?
+}
+
+fn unpack(packed: &[u8], width: u32, target: &mut [u8]) -> Result<(), String> {
+    unpack_rgba(packed, width, target).ok_or("Das gespeicherte Vorschaubild ist beschädigt".into())
 }
 
 #[tauri::command]
 pub async fn l8engine_preview(
     engine: tauri::State<'_, crate::l8engine::Engine>,
-    jobs: tauri::State<'_, PreviewJobs>,
-    stores: tauri::State<'_, crate::preview_store::PreviewStores>,
+    previews: tauri::State<'_, Previews>,
     request: PreviewRequest,
-    on_frame: Channel<Response>,
-) -> Result<(), String> {
+    on_progress: Channel<PreviewProgress>,
+) -> Result<PreviewStart, String> {
     request.validate()?;
-    let cancelled = jobs.start(&request.id)?;
-    let sender = engine.clone_sender();
-    let id = request.id.clone();
-    let cache_stores = stores.inner().clone();
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        if cancelled.load(Ordering::Relaxed) {
-            return Err("Vorschau abgebrochen".into());
-        }
+    let (sender, previews) = (engine.clone_sender(), previews.inner().clone());
+    blocking(move || {
         let source = crate::l8engine::Engine::preview_source(sender, &request)?;
-        let store = if source.stored {
-            Some(cache_stores.start(&request.id, &cancelled)?)
-        } else {
-            None
-        };
-        let mut batch = crate::preview_batch::PreviewBatch::default();
-        let mut startup_packets = 0;
-        let mut emitted: usize = 0;
-        let send = |bytes| {
-            on_frame
-                .send(Response::new(bytes))
-                .map_err(|e| e.to_string())
-        };
-        source.produce(&request, &cancelled, |packet| {
-            let block_ready = store.is_some()
-                && ((emitted + 1).is_multiple_of(crate::preview_store::BLOCK_FRAMES)
-                    || emitted + 1 == request.frames.len());
-            let packet = if let Some(store) = &store {
-                let notification = store.append(&packet, emitted + 1 == request.frames.len())?;
-                if emitted < STARTUP_PACKETS {
-                    packet
-                } else {
-                    notification
+        let run = Arc::new(PreviewRun::new(source, &request)?);
+        previews.activate(run.clone())?;
+        let start = PreviewStart { width: run.source.width, height: run.source.height, cached: run.cached(previews.store()) };
+        std::thread::Builder::new()
+            .name("l8-preview-run".into())
+            .spawn(move || {
+                let send = |progress| on_progress.send(progress).map_err(|error| error.to_string());
+                if let Err(error) = run.produce(previews.store(), &send)
+                    && error != ENDED
+                {
+                    let _ = send(PreviewProgress::Failed { error });
                 }
-            } else {
-                packet
-            };
-            emitted += 1;
-            if let Some(bytes) = batch.push(packet) {
-                send(bytes)?;
-            }
-            let startup = startup_packets < STARTUP_PACKETS;
-            if startup {
-                startup_packets += 1;
-            }
-            // Readers can prefetch each sealed block immediately; waiting for
-            // another progress batch would introduce avoidable playback stalls.
-            if startup || block_ready {
-                if let Some(bytes) = batch.take() {
-                    send(bytes)?;
-                }
-            }
-            Ok(())
-        })?;
-        if cancelled.load(Ordering::Relaxed) {
-            return Err("Vorschau abgebrochen".into());
-        }
-        if let Some(bytes) = batch.take() {
-            send(bytes)?;
-        }
-        Ok(())
+            })
+            .map_err(|error| format!("Vorschau konnte nicht gestartet werden: {error}"))?;
+        Ok(start)
     })
     .await
-    .map_err(|e| format!("Vorschau fehlgeschlagen: {e}"));
-    jobs.finish(&id)?;
-    if !matches!(&result, Ok(Ok(()))) {
-        stores.release(&id)?;
-    }
-    result?
 }
 
 #[tauri::command]
-pub async fn l8engine_preview_cancel(
-    jobs: tauri::State<'_, PreviewJobs>,
-    stores: tauri::State<'_, crate::preview_store::PreviewStores>,
+pub async fn l8engine_preview_cached(
+    engine: tauri::State<'_, crate::l8engine::Engine>,
+    previews: tauri::State<'_, Previews>,
+    request: PreviewRequest,
+) -> Result<Vec<[u32; 2]>, String> {
+    request.validate()?;
+    let (sender, previews) = (engine.clone_sender(), previews.inner().clone());
+    blocking(move || {
+        let source = crate::l8engine::Engine::preview_source(sender, &request)?;
+        Ok(PreviewRun::new(source, &request)?.cached(previews.store()))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn l8engine_preview_frame(
+    previews: tauri::State<'_, Previews>,
+    shared: tauri::State<'_, Arc<SharedFrames>>,
     id: String,
-) -> Result<(), String> {
-    jobs.cancel(&id)?;
-    crate::preview_store::release_in_background(stores.inner().clone(), id).await
+    frame: u32,
+    offset: Option<usize>,
+) -> Result<Response, String> {
+    let (previews, shared) = (previews.inner().clone(), shared.inner().clone());
+    blocking(move || {
+        previews.load(&id, frame, |packed, run| {
+            let (width, bytes) = (run.source.width, run.source.width as usize * run.source.height as usize * 4);
+            let Some(offset) = offset else {
+                let mut rgba = vec![0; bytes];
+                return unpack(packed, width, &mut rgba).map(|()| rgba);
+            };
+            shared.write(offset, bytes, |target| unpack(packed, width, target)).map(|()| vec![])
+        })
+    })
+    .await
+    .map(Response::new)
+}
+
+#[tauri::command]
+pub async fn l8engine_preview_audio(
+    previews: tauri::State<'_, Previews>,
+    id: String,
+    start: f64,
+    frames: u32,
+    rate: u32,
+) -> Result<Response, String> {
+    if !start.is_finite() || start < 0.0 || !(1..=MAX_AUDIO_FRAMES).contains(&frames) || !AUDIO_RATES.contains(&rate) {
+        return Err("Ungültiger Tonausschnitt".into());
+    }
+    let run = previews.active(&id)?;
+    blocking(move || Ok(run.source.mix(Tick::from_seconds_f64(start), frames as usize, rate))).await.map(Response::new)
+}
+
+#[tauri::command]
+pub fn l8engine_preview_cancel(previews: tauri::State<'_, Previews>, id: String) -> Result<(), String> {
+    previews.cancel(&id)
+}
+
+pub fn cleanup_on_exit(app: &tauri::AppHandle, event: &tauri::RunEvent) {
+    use tauri::Manager;
+    if !matches!(event, tauri::RunEvent::Exit) {
+        return;
+    }
+    if let Some(store) = app.state::<Previews>().store.get()
+        && let Err(error) = store.clear()
+    {
+        eprintln!("Vorschaucache konnte beim Beenden nicht freigegeben werden: {error}");
+    }
 }
 
 #[cfg(test)]

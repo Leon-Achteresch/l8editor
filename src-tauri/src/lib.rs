@@ -3,19 +3,19 @@ mod ai;
 mod canva;
 mod confirm;
 mod desktop;
+mod drag_layers;
+mod frame_keys;
+mod frame_store;
 mod keychain;
 pub mod l8engine;
 pub mod license;
 mod mcp;
+mod playback_priority;
 mod preview;
 mod preview_activity;
-mod preview_batch;
-#[cfg(test)]
-mod preview_benchmark;
-mod preview_encoding;
 mod preview_pool;
-mod preview_reuse;
-mod preview_store;
+mod preview_shared;
+mod system_limits;
 mod variants;
 mod viewer;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -50,8 +50,8 @@ pub fn run() {
             app.manage(license::Licenses::default());
             mcp::endpoint::restore(app.handle());
             app.resources_table().add(ai::cli::process::StopAtExit);
-            app.manage(preview::PreviewJobs::default());
-            app.manage(preview_store::PreviewStores::default());
+            app.manage(preview::Previews::default());
+            app.manage(std::sync::Arc::<preview_shared::SharedFrames>::default());
             if app.config().plugins.0.contains_key("updater") {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -106,14 +106,18 @@ pub fn run() {
             mcp::clients::mcp_server_command,
             preview::l8engine_preview,
             preview::l8engine_preview_cancel,
-            preview_store::l8engine_preview_read_block,
-            preview_store::l8engine_preview_release,
+            preview::l8engine_preview_cached,
+            preview::l8engine_preview_frame,
+            preview::l8engine_preview_audio,
+            preview_shared::l8engine_preview_share,
+            drag_layers::l8engine_drag_layers,
+            playback_priority::l8engine_playback_priority,
             desktop::desktop_info
         ])
         .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
-            preview_store::cleanup_on_exit(app, &event);
+            preview::cleanup_on_exit(app, &event);
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<mcp::endpoint::McpEndpoint>().stop();
