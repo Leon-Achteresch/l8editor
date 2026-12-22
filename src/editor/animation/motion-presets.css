@@ -2,7 +2,7 @@
 .motion-presets header, .motion-preset-timing { display: flex; align-items: center; justify-content: space-between; gap: var(--l8-space-2); }
 .motion-presets header > span { display: flex; align-items: center; gap: 6px; color: var(--l8-ink-2); font-size: var(--l8-type-xs); font-weight: var(--l8-weight-medium); }
 .motion-presets small, .motion-preset-timing > span { color: var(--l8-ink-3); font-size: var(--l8-type-2xs); }
-.motion-preset-direction { display: flex; gap: var(--l8-space-1); margin-top: var(--l8-space-2); }
+.motion-preset-direction { display: flex; margin-top: var(--l8-space-2); }
 .motion-preset-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--l8-space-1); margin: var(--l8-space-2) 0; }
 .motion-preset-grid .motion-preset-card { display: flex; flex-direction: column; gap: 6px; height: auto; min-width: 0; padding: 4px 2px 6px; font-size: var(--l8-type-2xs); }
 .motion-preset-card[aria-pressed=true] { outline: 1px solid var(--l8-line-strong); outline-offset: -1px; }
@@ -11,7 +11,6 @@
 .motion-sample-subject { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--l8-ink); }
 .motion-sample-subject > span { font: var(--l8-weight-strong) var(--l8-type-xl)/1 var(--l8-font-sans); letter-spacing: -1px; }
 .motion-sample-subject > i { width: 22px; height: 3px; border-radius: var(--l8-radius-2xs); background: var(--l8-primary); }
-.motion-preset-timing > div { display: flex; gap: 2px; }
 .motion-presets .motion-preset-apply { justify-content: space-between; width: 100%; margin-top: var(--l8-space-2); }
 .motion-presets p { margin-top: var(--l8-space-2); color: var(--l8-ink-3); font-size: var(--l8-type-xs); line-height: 1.5; }
 .motion-presets [role=alert] { color: var(--l8-danger); }

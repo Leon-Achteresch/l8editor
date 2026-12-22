@@ -40,12 +40,7 @@ export function PeakPatternForm(props: PeakFormProps) {
         Die Zeiten werden auf Frames gerundet. Wähle einen freien Bereich innerhalb der Ebene.
       </p>
     </div>
-    <div className="studio-actions">
-      <Button variant="secondary" disabled={flow.disabled || !flow.valid} onClick={() => void flow.preview()}>
-        Puls prüfen
-      </Button>
-      {flow.pending && <p role="status" className="studio-note">{flow.applying ? "Puls wird gesetzt …" : "Puls wird geprüft …"}</p>}
-    </div>
+    {flow.pending && <p role="status" className="studio-note">{flow.applying ? "Puls wird gesetzt …" : "Puls wird geprüft …"}</p>}
     {flow.error && <p role="alert" className="studio-error">{flow.error}</p>}
     {flow.plan && <section className="studio-form" aria-label="Pulsplan">
       <p className="studio-note">{flow.plan.name}</p>
@@ -57,15 +52,15 @@ export function PeakPatternForm(props: PeakFormProps) {
           <td>{row.value.join(" · ")}</td>
         </tr>)}</tbody>
       </table>
-      {flow.plan.changed ? <DialogFooter>
-        <label className="studio-confirm mr-auto">
-          <Checkbox checked={flow.confirmed} disabled={flow.disabled} onCheckedChange={(value) => flow.setConfirmed(value === true)} />
-          Drei geprüfte Keyframes gemeinsam setzen
-        </label>
-        <Button disabled={flow.disabled || !flow.confirmed} onClick={() => void flow.apply()}>
-          Puls anwenden
-        </Button>
-      </DialogFooter> : <p role="status" className="studio-note">Keine Änderung nötig.</p>}
+      {!flow.plan.changed && <p role="status" className="studio-note">Keine Änderung nötig.</p>}
     </section>}
+    <DialogFooter>
+      {flow.plan?.changed && <label className="studio-confirm mr-auto">
+        <Checkbox checked={flow.confirmed} disabled={flow.disabled} onCheckedChange={(value) => flow.setConfirmed(value === true)} />
+        Drei geprüfte Keyframes gemeinsam setzen
+      </label>}
+      <Button variant="outline" disabled={flow.disabled || !flow.valid} onClick={() => void flow.preview()}>Puls prüfen</Button>
+      {flow.plan?.changed && <Button disabled={flow.disabled || !flow.confirmed} onClick={() => void flow.apply()}>Puls anwenden</Button>}
+    </DialogFooter>
   </>;
 }

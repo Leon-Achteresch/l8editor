@@ -9,7 +9,7 @@ export function GuideProfileLibrary(props: GuideProfilesProps) {
   const library = useGuideProfiles(props);
   const blocked = props.busy || library.pending || Boolean(library.stored.problem);
   return <div className="studio-form guide-profile-library">
-    <p>Ziel: <strong>{props.target.name}</strong> · {props.target.width} × {props.target.height}</p>
+    <p className="studio-note">Ziel: <strong>{props.target.name}</strong> · {props.target.width} × {props.target.height}</p>
     <label className="studio-field">Lokales Profil<StudioSelect aria-label="Schutzbereichsprofil" value={library.selected} disabled={blocked} onValueChange={library.select}
       options={[{ value: "", label: "Aktuelle Guides speichern" }, ...library.stored.profiles.map(profile => ({ value: profile.name, label: profile.name }))]} /></label>
     {!library.selected && <form className="studio-form" onSubmit={event => { event.preventDefault(); library.save(); }}>
@@ -21,8 +21,8 @@ export function GuideProfileLibrary(props: GuideProfilesProps) {
     </form>}
     {library.profile && <dl><dt>Plattform</dt><dd>{library.profile.platform}</dd><dt>Format</dt><dd>{library.profile.document.width} × {library.profile.document.height} · {library.profile.usage === "ad" ? "Werbung" : "Normalbeitrag"}</dd><dt>Geprüft am</dt><dd>{library.profile.reviewedOn}</dd></dl>}
     {library.inspection.isFetching && <p role="status" className="studio-note">Guides werden geprüft …</p>}
-    {library.data && <p>{library.data.document.guides.length} Guides · Pixel / Prozent bleiben erhalten.</p>}
-    {library.data && !library.data.document.guides.length && <p>Erst Guides über die vorhandenen View-Befehle anlegen oder importieren.</p>}
+    {library.data && <p className="studio-note">{library.data.document.guides.length} Guides · Pixel / Prozent bleiben erhalten.</p>}
+    {library.data && !library.data.document.guides.length && <p className="studio-note">Erst Guides über die vorhandenen View-Befehle anlegen oder importieren.</p>}
     {library.selected && library.data && <GuideProfileApply key={JSON.stringify([library.profile, library.data])} count={library.data.document.guides.length} disabled={blocked} onApply={() => { void library.apply(); }} />}
     <p className="studio-note">Nur gleiches Pixelformat. Bestehende Guides bleiben erhalten. Prüfdatum ist eine eigene Angabe, keine Plattformfreigabe oder Schutzgarantie.</p>
     {library.message && <p role="status" className="studio-note">{library.message}</p>}

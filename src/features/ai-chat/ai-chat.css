@@ -1,4 +1,4 @@
-.ai-chat { display:flex; flex-direction:column; flex-shrink:0; width:clamp(300px, 26vw, 380px); height:calc(100dvh - var(--app-header-height)); position:sticky; top:var(--app-header-height); border-top:1px solid var(--l8-line); border-left:1px solid var(--l8-line); background:var(--l8-plate); color:var(--l8-ink); font-size:var(--l8-type-sm); transition:opacity var(--l8-duration-base) var(--l8-ease-out), translate var(--l8-duration-base) var(--l8-ease-out); }
+.ai-chat { display:flex; flex-direction:column; flex-shrink:0; width:clamp(300px, 26vw, 380px); height:calc(100dvh - var(--app-header-height) - 6px); margin:0 6px 6px 0; border-radius:var(--l8-radius-lg); overflow:hidden; position:sticky; top:var(--app-header-height); border:1px solid var(--l8-line); background:var(--l8-plate); color:var(--l8-ink); font-size:var(--l8-type-sm); transition:opacity var(--l8-duration-base) var(--l8-ease-out), translate var(--l8-duration-base) var(--l8-ease-out); }
 @starting-style { .ai-chat { opacity:0; translate:12px 0; } }
 .ai-chat[hidden] { display:none; }
 @media (prefers-reduced-motion: reduce) { .ai-chat { transition:none; } }

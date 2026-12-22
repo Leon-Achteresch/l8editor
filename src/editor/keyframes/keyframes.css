@@ -20,4 +20,4 @@
 .property-panel .motion-disclosure-content:has(.keyframe-editor) { overflow: clip; }
 .keyframe-disclosure > .motion-disclosure-trigger { position: sticky; top: 0; z-index: 2; height: var(--keyframe-heading-height); min-height: var(--keyframe-heading-height); background: var(--l8-plate); }
 
-.keyframe-editor .keyframe-row[data-selected=true] { background: var(--l8-key-active); border-radius: var(--l8-radius-xs); }
+.keyframe-editor .keyframe-row[data-selected=true] { background: var(--l8-key-active); border-radius: var(--l8-radius-sm); }
