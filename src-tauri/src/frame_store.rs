@@ -1,10 +1,13 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
+use std::io::ErrorKind;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-const SEGMENT_BYTES: u64 = 128 * 1024 * 1024;
+const MIN_SEGMENT_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_OPEN_FILES: u64 = 64;
 const DISK_SHARE: u64 = 4;
 const MAX_BUDGET: u64 = 24 * 1024 * 1024 * 1024;
+const WINDOWS_DISK_FULL: [i32; 2] = [39, 112];
 const FALLBACK_BUDGET: u64 = 4 * 1024 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -18,6 +21,7 @@ struct Entry {
 struct Segment {
     id: u64,
     file: Arc<File>,
+    end: u64,
     bytes: u64,
     keys: Vec<u64>,
 }
@@ -45,7 +49,8 @@ pub enum Stored {
 impl FrameStore {
     pub fn open() -> Self {
         let free = crate::system_limits::free_disk(&std::env::temp_dir()).unwrap_or(FALLBACK_BUDGET * DISK_SHARE);
-        Self::with_budget((free / DISK_SHARE).min(MAX_BUDGET), SEGMENT_BYTES)
+        let budget = (free / DISK_SHARE).min(MAX_BUDGET);
+        Self::with_budget(budget, segment_size(budget))
     }
 
     pub fn with_budget(budget: u64, segment_bytes: u64) -> Self {
@@ -61,37 +66,43 @@ impl FrameStore {
     }
 
     pub fn insert(&self, key: u64, packed: &[u8], pinned: &HashSet<u64>) -> Result<Stored, String> {
-        let needed = packed.len() as u64;
-        let (file, offset, segment) = {
-            let mut contents = self.lock()?;
-            if contents.index.contains_key(&key) {
-                return Ok(Stored::Kept);
-            }
-            while contents.bytes + needed > self.budget {
-                let Some(position) = contents.segments.iter().position(|segment| !segment.keys.iter().any(|key| pinned.contains(key))) else {
+        self.insert_with(key, packed, pinned, write_at)
+    }
+
+    fn insert_with(&self, key: u64, packed: &[u8], pinned: &HashSet<u64>, write: impl Fn(&File, &[u8], u64) -> std::io::Result<()>) -> Result<Stored, String> {
+        loop {
+            let place = match self.lock()?.reserve(key, packed.len() as u64, self.budget, self.segment_bytes, pinned) {
+                Ok(Reserved::Place(place)) => place,
+                Ok(Reserved::Known) => return Ok(Stored::Kept),
+                Ok(Reserved::Full) => return Ok(Stored::Full),
+                Err(error) if disk_is_full(&error) => {
+                    if self.lock()?.evict_oldest(pinned) {
+                        continue;
+                    }
                     return Ok(Stored::Full);
-                };
-                contents.evict(position);
+                }
+                Err(error) => return Err(format!("Vorschauspeicher konnte nicht angelegt werden: {error}")),
+            };
+            let outcome = write(&place.file, packed, place.offset);
+            let mut contents = self.lock()?;
+            match outcome {
+                Ok(()) => {
+                    if contents.segments.iter().any(|segment| segment.id == place.segment) {
+                        contents.index.insert(key, place);
+                    }
+                    return Ok(Stored::Kept);
+                }
+                Err(error) => {
+                    contents.release(key, &place);
+                    if !disk_is_full(&error) {
+                        return Err(format!("Vorschauspeicher konnte nicht geschrieben werden: {error}"));
+                    }
+                    if !contents.evict_oldest(pinned) {
+                        return Ok(Stored::Full);
+                    }
+                }
             }
-            if contents.segments.back().is_none_or(|segment| segment.bytes + needed > self.segment_bytes) {
-                let file = tempfile::tempfile().map_err(|error| format!("Vorschauspeicher konnte nicht angelegt werden: {error}"))?;
-                let id = contents.next;
-                contents.next += 1;
-                contents.segments.push_back(Segment { id, file: Arc::new(file), bytes: 0, keys: vec![] });
-            }
-            contents.bytes += needed;
-            let segment = contents.segments.back_mut().ok_or("Vorschauspeicher ist nicht verfügbar")?;
-            let offset = segment.bytes;
-            segment.bytes += needed;
-            segment.keys.push(key);
-            (segment.file.clone(), offset, segment.id)
-        };
-        write_at(&file, packed, offset).map_err(|error| format!("Vorschauspeicher konnte nicht geschrieben werden: {error}"))?;
-        let mut contents = self.lock()?;
-        if contents.segments.iter().any(|candidate| candidate.id == segment) {
-            contents.index.insert(key, Entry { segment, file, offset, bytes: packed.len() });
         }
-        Ok(Stored::Kept)
     }
 
     pub fn read(&self, key: u64) -> Result<Option<Vec<u8>>, String> {
@@ -112,13 +123,64 @@ impl FrameStore {
     }
 }
 
+enum Reserved {
+    Place(Entry),
+    Known,
+    Full,
+}
+
 impl Contents {
-    fn evict(&mut self, position: usize) {
-        if let Some(segment) = self.segments.remove(position) {
-            self.bytes -= segment.bytes;
-            self.index.retain(|_, entry| entry.segment != segment.id);
+    fn reserve(&mut self, key: u64, needed: u64, budget: u64, segment_bytes: u64, pinned: &HashSet<u64>) -> std::io::Result<Reserved> {
+        if self.index.contains_key(&key) {
+            return Ok(Reserved::Known);
+        }
+        while self.bytes + needed > budget {
+            if !self.evict_oldest(pinned) {
+                return Ok(Reserved::Full);
+            }
+        }
+        if self.segments.back().is_none_or(|segment| segment.end + needed > segment_bytes) {
+            let file = Arc::new(tempfile::tempfile()?);
+            self.segments.push_back(Segment { id: self.next, file, end: 0, bytes: 0, keys: vec![] });
+            self.next += 1;
+        }
+        let Some(segment) = self.segments.back_mut() else { return Ok(Reserved::Full) };
+        let place = Entry { segment: segment.id, file: segment.file.clone(), offset: segment.end, bytes: needed as usize };
+        segment.end += needed;
+        segment.bytes += needed;
+        segment.keys.push(key);
+        self.bytes += needed;
+        Ok(Reserved::Place(place))
+    }
+
+    fn release(&mut self, key: u64, place: &Entry) {
+        let Some(segment) = self.segments.iter_mut().find(|segment| segment.id == place.segment) else { return };
+        let bytes = place.bytes as u64;
+        if let Some(position) = segment.keys.iter().rposition(|known| *known == key) {
+            segment.keys.swap_remove(position);
+        }
+        segment.bytes -= bytes;
+        self.bytes -= bytes;
+        if segment.end == place.offset + bytes {
+            segment.end = place.offset;
         }
     }
+
+    fn evict_oldest(&mut self, pinned: &HashSet<u64>) -> bool {
+        let oldest = self.segments.iter().position(|segment| !segment.keys.is_empty() && !segment.keys.iter().any(|key| pinned.contains(key)));
+        let Some(segment) = oldest.and_then(|position| self.segments.remove(position)) else { return false };
+        self.bytes -= segment.bytes;
+        self.index.retain(|_, entry| entry.segment != segment.id);
+        true
+    }
+}
+
+fn segment_size(budget: u64) -> u64 {
+    budget.div_ceil(MAX_OPEN_FILES).max(MIN_SEGMENT_BYTES)
+}
+
+fn disk_is_full(error: &std::io::Error) -> bool {
+    matches!(error.kind(), ErrorKind::StorageFull | ErrorKind::QuotaExceeded) || (cfg!(windows) && error.raw_os_error().is_some_and(|code| WINDOWS_DISK_FULL.contains(&code)))
 }
 
 #[cfg(windows)]
@@ -127,7 +189,7 @@ fn write_at(file: &File, mut bytes: &[u8], mut offset: u64) -> std::io::Result<(
     while !bytes.is_empty() {
         let written = file.seek_write(bytes, offset)?;
         if written == 0 {
-            return Err(std::io::ErrorKind::WriteZero.into());
+            return Err(ErrorKind::WriteZero.into());
         }
         bytes = &bytes[written..];
         offset += written as u64;
@@ -141,7 +203,7 @@ fn read_at(file: &File, mut bytes: &mut [u8], mut offset: u64) -> std::io::Resul
     while !bytes.is_empty() {
         let read = file.seek_read(bytes, offset)?;
         if read == 0 {
-            return Err(std::io::ErrorKind::UnexpectedEof.into());
+            return Err(ErrorKind::UnexpectedEof.into());
         }
         bytes = &mut bytes[read..];
         offset += read as u64;
@@ -197,6 +259,75 @@ mod tests {
         store.clear().unwrap();
         assert!(!store.contains(1));
         assert_eq!(store.insert(2, &[2; 30], &HashSet::from([1])).unwrap(), Stored::Kept);
+    }
+
+    #[test]
+    fn a_frame_larger_than_the_budget_or_a_segment_is_handled() {
+        let store = FrameStore::with_budget(100, 20);
+        assert_eq!(store.insert(1, &[1; 50], &HashSet::new()).unwrap(), Stored::Kept);
+        assert_eq!(store.read(1).unwrap().unwrap(), vec![1; 50]);
+        assert_eq!(store.insert(2, &[2; 101], &HashSet::new()).unwrap(), Stored::Full);
+        assert_eq!(store.insert(3, &[3; 100], &HashSet::new()).unwrap(), Stored::Kept);
+        assert!(!store.contains(1) && store.contains(3));
+    }
+
+    #[test]
+    fn recognises_a_full_disk() {
+        assert!(disk_is_full(&ErrorKind::StorageFull.into()));
+        assert!(disk_is_full(&ErrorKind::QuotaExceeded.into()));
+        assert!(!disk_is_full(&ErrorKind::PermissionDenied.into()));
+        #[cfg(windows)]
+        for code in WINDOWS_DISK_FULL {
+            assert!(disk_is_full(&std::io::Error::from_raw_os_error(code)));
+        }
+    }
+
+    #[test]
+    fn a_full_disk_drops_old_frames_and_tries_again() {
+        let store = FrameStore::with_budget(1_000, 20);
+        for key in 0..6u64 {
+            store.insert(key, &[1; 10], &HashSet::new()).unwrap();
+        }
+        let failures = std::cell::Cell::new(2);
+        let write = |file: &File, bytes: &[u8], offset: u64| {
+            if failures.get() > 0 {
+                failures.set(failures.get() - 1);
+                return Err(ErrorKind::StorageFull.into());
+            }
+            write_at(file, bytes, offset)
+        };
+        assert_eq!(store.insert_with(6, &[6; 10], &HashSet::from([0, 6]), write).unwrap(), Stored::Kept);
+        assert_eq!(store.read(6).unwrap().unwrap(), vec![6; 10]);
+        assert!([0, 1].iter().all(|key| store.contains(*key)));
+        assert!((2..6).all(|key| !store.contains(key)));
+        assert_eq!(store.lock().unwrap().bytes, 30);
+    }
+
+    #[test]
+    fn failed_writes_leave_no_trace() {
+        for (kind, pinned) in [(ErrorKind::StorageFull, HashSet::from([1, 2])), (ErrorKind::PermissionDenied, HashSet::new())] {
+            let store = FrameStore::with_budget(40, 40);
+            store.insert(1, &[1; 10], &pinned).unwrap();
+            for _ in 0..10 {
+                let outcome = store.insert_with(2, &[2; 10], &pinned, |_, _, _| Err(kind.into()));
+                assert!(if kind == ErrorKind::StorageFull { outcome == Ok(Stored::Full) } else { outcome.is_err() });
+            }
+            {
+                let contents = store.lock().unwrap();
+                assert_eq!((contents.bytes, contents.segments.len()), (10, 1));
+                assert_eq!((contents.segments[0].end, contents.segments[0].bytes, &contents.segments[0].keys), (10, 10, &vec![1]));
+            }
+            assert_eq!(store.insert(2, &[2; 30], &pinned).unwrap(), Stored::Kept);
+            assert_eq!((store.read(1).unwrap().unwrap(), store.read(2).unwrap().unwrap()), (vec![1; 10], vec![2; 30]));
+        }
+    }
+
+    #[test]
+    fn the_largest_cache_keeps_few_files_open() {
+        for budget in [0, FALLBACK_BUDGET, MAX_BUDGET] {
+            assert!(budget.div_ceil(segment_size(budget)) <= MAX_OPEN_FILES);
+        }
+        assert_eq!(segment_size(FALLBACK_BUDGET), MIN_SEGMENT_BYTES);
     }
 
     #[test]
