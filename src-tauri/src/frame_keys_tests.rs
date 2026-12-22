@@ -505,6 +505,16 @@ fn replaced_media_counts_as_content() {
 }
 
 #[test]
+fn reloaded_media_never_shows_the_old_picture() {
+    let (mut p, folder, items, _) = with_images();
+    image::RgbaImage::from_pixel(128, 72, image::Rgba([0, 255, 0, 255])).save(folder.path().join("0.png")).unwrap();
+    p.update("file replaced while the pool still holds the old picture");
+    p.exec("file.reloadFootage", json!({"items":[items[0].0]}));
+    let rendered = p.update("reloaded footage");
+    assert!((10..30).all(|frame| rendered.contains(&frame)));
+}
+
+#[test]
 fn editor_only_changes_keep_every_frame() {
     let mut p = Preview::new();
     let base = p.solid("#203040");

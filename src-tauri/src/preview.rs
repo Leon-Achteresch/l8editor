@@ -76,6 +76,7 @@ pub struct PreviewSource {
     cache: LayerCache,
     opts: RenderOpts,
     background: [f32; 3],
+    epoch: u64,
     pub width: u32,
     pub height: u32,
 }
@@ -111,6 +112,7 @@ impl PreviewSource {
                 ..Default::default()
             }),
             background: c.background,
+            epoch: session.cache_epoch(),
             width,
             height,
         })
@@ -132,7 +134,7 @@ impl PreviewSource {
     }
 
     pub fn keys(&self) -> Result<FrameKeys, String> {
-        FrameKeys::new(&self.project, self.comp, &self.opts).ok_or("Keine aktive Komposition".into())
+        FrameKeys::new(&self.project, self.comp, &self.opts, self.epoch).ok_or("Keine aktive Komposition".into())
     }
 
     fn mix(&self, start: Tick, frames: usize, rate: u32) -> Vec<u8> {
@@ -297,6 +299,7 @@ pub struct PreviewStart {
 struct RunState {
     active: Option<Arc<PreviewRun>>,
     cancelled: VecDeque<String>,
+    stops: u64,
 }
 
 #[derive(Clone, Default)]
@@ -314,10 +317,14 @@ impl Previews {
         self.store.get_or_init(FrameStore::open)
     }
 
-    fn activate(&self, run: Arc<PreviewRun>, shared: &SharedFrames) -> Result<(), String> {
+    fn stops(&self) -> Result<u64, String> {
+        Ok(self.state()?.stops)
+    }
+
+    fn activate(&self, run: Arc<PreviewRun>, stops: u64, shared: &SharedFrames) -> Result<(), String> {
         {
             let mut state = self.state()?;
-            if state.cancelled.contains(&run.id) {
+            if state.stops != stops || state.cancelled.contains(&run.id) {
                 return Err(ENDED.into());
             }
             if let Some(previous) = state.active.replace(run) {
@@ -328,7 +335,9 @@ impl Previews {
     }
 
     pub fn stop(&self) -> Result<(), String> {
-        if let Some(run) = self.state()?.active.take() {
+        let mut state = self.state()?;
+        state.stops += 1;
+        if let Some(run) = state.active.take() {
             run.cancelled.store(true, Ordering::Relaxed);
         }
         Ok(())
@@ -394,10 +403,11 @@ pub async fn l8engine_preview(
 ) -> Result<PreviewStart, String> {
     request.validate()?;
     let (sender, previews, shared) = (engine.clone_sender(), previews.inner().clone(), shared.inner().clone());
+    let stops = previews.stops()?;
     blocking(move || {
         let source = crate::l8engine::Engine::preview_source(sender, &request)?;
         let run = Arc::new(PreviewRun::new(source, &request)?);
-        previews.activate(run.clone(), &shared)?;
+        previews.activate(run.clone(), stops, &shared)?;
         let (sent, started) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("l8-preview-run".into())

@@ -164,6 +164,7 @@ pub struct Session {
     /// Roto Brush instances edited since their last propagation: (comp, layer, effect uid).
     pub roto_pending: Vec<(ItemId, LayerId, Uid)>,
     pub events: Vec<Event>,
+    pub(crate) drained_purges: u64,
     /// Commands executed: (id, params).
     pub journal: Vec<(String, Value)>,
     /// Processed-layer pixels reused across frames and edits (content-keyed, never stale).
@@ -320,6 +321,7 @@ impl Default for Session {
             models_dir: None,
             roto_pending: vec![],
             events: vec![],
+            drained_purges: 0,
             journal: vec![],
             layer_cache: Arc::new(LayerCache::default()),
             crypto_probe: Default::default(),

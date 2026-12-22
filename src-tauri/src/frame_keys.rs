@@ -81,10 +81,11 @@ pub struct FrameKeys {
 }
 
 impl FrameKeys {
-    pub fn new(project: &Project, id: ItemId, opts: &RenderOpts) -> Option<Self> {
+    pub fn new(project: &Project, id: ItemId, opts: &RenderOpts, epoch: u64) -> Option<Self> {
         let comp = project.comp(id)?;
         let mut base = KeyHasher::default();
         base.debug(opts);
+        base.debug(&epoch);
         if any_expression(comp) {
             disk_cache::comp_content_key(&without_editor_state(project), id).hash(&mut base.0);
             return Some(Self { base: base.finish(), layers: None });

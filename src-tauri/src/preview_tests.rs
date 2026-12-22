@@ -209,15 +209,27 @@ fn new_runs_replace_old_ones_and_early_cancellation_wins() {
     let previews = Previews::default();
     let mut request = request(&mut backend, 0..5, 64);
     let first = Arc::new(run(&mut backend, &request));
-    previews.activate(first.clone(), &SharedFrames::default()).unwrap();
+    previews.activate(first.clone(), 0, &SharedFrames::default()).unwrap();
     request.id = "second".into();
-    previews.activate(Arc::new(run(&mut backend, &request)), &SharedFrames::default()).unwrap();
+    previews.activate(Arc::new(run(&mut backend, &request)), 0, &SharedFrames::default()).unwrap();
     assert!(first.stopped());
     assert!(previews.active("test").is_err() && previews.active("second").is_ok());
     previews.cancel("third").unwrap();
     request.id = "third".into();
-    assert!(previews.activate(Arc::new(run(&mut backend, &request)), &SharedFrames::default()).is_err());
+    assert!(previews.activate(Arc::new(run(&mut backend, &request)), 0, &SharedFrames::default()).is_err());
     assert!(previews.active("second").is_ok());
+}
+
+#[test]
+fn a_reload_also_ends_a_run_that_is_still_starting() {
+    let mut backend = demo();
+    let previews = Previews::default();
+    let request = request(&mut backend, 0..5, 64);
+    let stops = previews.stops().unwrap();
+    previews.stop().unwrap();
+    assert!(previews.activate(Arc::new(run(&mut backend, &request)), stops, &SharedFrames::default()).is_err());
+    let stops = previews.stops().unwrap();
+    assert!(previews.activate(Arc::new(run(&mut backend, &request)), stops, &SharedFrames::default()).is_ok());
 }
 
 #[test]
@@ -350,7 +362,7 @@ fn damaged_or_missing_frames_are_reported() {
     let previews = Previews::default();
     previews.store.set(store()).ok().unwrap();
     let run = Arc::new(run(&mut backend, &request));
-    previews.activate(run.clone(), &SharedFrames::default()).unwrap();
+    previews.activate(run.clone(), 0, &SharedFrames::default()).unwrap();
     let read = |frame| previews.load(&SharedFrames::default(), "test", frame, None);
     assert!(read(0).unwrap_err().contains("noch gerendert"));
     assert!(read(99).unwrap_err().contains("gehört nicht"));
@@ -377,12 +389,12 @@ fn a_second_run_right_after_the_first_finishes_with_every_frame() {
         request.max_side = 158;
         let second = Arc::new(run(&mut backend, &request));
         request.max_side = 160;
-        previews.activate(first.clone(), &SharedFrames::default()).unwrap();
+        previews.activate(first.clone(), 0, &SharedFrames::default()).unwrap();
         let (replaced, ready) = std::sync::mpsc::channel();
         std::thread::scope(|scope| {
             let old = scope.spawn(|| {
                 first.produce(first.plan(previews.store()).1, previews.store(), &|_| {
-                    previews.activate(second.clone(), &SharedFrames::default())?;
+                    previews.activate(second.clone(), 0, &SharedFrames::default())?;
                     replaced.send(()).map_err(|error| error.to_string())
                 })
             });
@@ -429,13 +441,13 @@ fn an_old_run_cannot_write_into_the_slots_of_the_new_one() {
     let bytes = 64 * 36 * 4;
     let shared = crate::preview_shared::tests::shared(bytes);
     let first = Arc::new(run(&mut backend, &request));
-    previews.activate(first.clone(), &shared).unwrap();
+    previews.activate(first.clone(), 0, &shared).unwrap();
     produce(&first, previews.store());
     assert_eq!(previews.load(&shared, "test", 15, Some(0)).unwrap(), Vec::<u8>::new());
     let expected = first.source.render(first.source.time_of(15, 10.0));
     assert_eq!(crate::preview_shared::tests::read(&shared, 0, bytes), expected);
     request.id = "second".into();
-    previews.activate(Arc::new(run(&mut backend, &request)), &shared).unwrap();
+    previews.activate(Arc::new(run(&mut backend, &request)), 0, &shared).unwrap();
     assert_eq!(previews.load(&shared, "test", 0, Some(0)).unwrap_err(), ENDED);
     assert_eq!(crate::preview_shared::tests::read(&shared, 0, bytes), expected);
     assert!(previews.load(&shared, "second", 0, Some(1)).is_err());
@@ -451,7 +463,7 @@ fn stopping_ends_the_run_and_purging_also_empties_the_cache() {
     previews.store.set(store()).ok().unwrap();
     for purge in [false, true] {
         let run = Arc::new(run(&mut backend, &request));
-        previews.activate(run.clone(), &SharedFrames::default()).unwrap();
+        previews.activate(run.clone(), previews.stops().unwrap(), &SharedFrames::default()).unwrap();
         produce(&run, previews.store());
         if purge { previews.purge() } else { previews.stop() }.unwrap();
         assert!(run.stopped() && previews.active("test").is_err());
