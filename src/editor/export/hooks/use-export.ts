@@ -6,12 +6,14 @@ import { useProjectCompositions } from "../../project/hooks/use-project-composit
 import { chooseExportFolder } from "../lib/export-destination";
 import { windowsOutputFilenameError } from "../../lib/windows-output-filename-error";
 import {
-  DEFAULT_EXPORT_OPTIONS,
   exportFileName,
   exportPaths,
   exportRequest,
   exportValidation,
 } from "../lib/export-settings";
+import { exportDefaults } from "../lib/export-defaults";
+import { useEditorSettings } from "@/stores/editor-settings-store";
+import { useEngineSettings } from "@/features/settings/hooks/use-engine-settings";
 import type { CompositionExportDialogProps } from "../types/export";
 
 export function useExport({
@@ -26,9 +28,11 @@ export function useExport({
   const [selectedComp, setSelectedComp] = useState(comp?.id ?? 0);
   const [name, setName] = useState(exportFileName(comp?.name ?? "Komposition"));
   const [folderDraft, setFolder] = useState<string>();
-  const folder = folderDraft ?? lastFolder;
-  const [formats, setFormats] = useState<string[]>(["h264"]);
-  const [options, setOptions] = useState(DEFAULT_EXPORT_OPTIONS);
+  const { settings } = useEngineSettings();
+  const folder = folderDraft ?? (lastFolder || settings?.export.defaultOutputFolder || "");
+  const [defaults] = useState(() => exportDefaults(useEditorSettings.getState().export));
+  const [formats, setFormats] = useState(defaults.formats);
+  const [options, setOptions] = useState(defaults.options);
   const [choosingFolder, setChoosingFolder] = useState(false);
   const choosing = useRef(false);
   const [pending, setPending] = useState(false);

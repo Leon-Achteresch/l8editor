@@ -11,6 +11,7 @@ import type { GestureView } from "../types/gesture";
 import type { CanvasGesture, Point, TextEdit, TransformMode } from "../types/scene";
 import { useAfterCommit } from "./use-after-commit";
 import { useCanvasPreview } from "./use-canvas-preview";
+import { newTextLength } from "../../lib/new-text-length";
 
 const DRAG_THRESHOLD = 3;
 
@@ -100,7 +101,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     let success = false;
     try {
       success = textEdit.layer === null
-        ? await execute("layer.newText", { text, position: textEdit.position, fill: color, justify: "left" })
+        ? await execute("layer.newText", { text, position: textEdit.position, fill: color, justify: "left", ...newTextLength() })
         : await execute("layer.setText", { comp: comp.id, layer: textEdit.layer, text });
     } finally { if (!success && releasing.current === token) releasing.current = null; }
     if (success) { setTextEdit(null); setTool("select"); release(token); stageRef.current?.focus(); }

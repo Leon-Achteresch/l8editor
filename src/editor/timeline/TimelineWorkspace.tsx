@@ -3,6 +3,8 @@ import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { propertyFilterLabel } from "../inspector/lib/property-filter-label";
 import { LayerCreationMenu } from "./LayerCreationMenu";
 import { useState } from "react";
+import { useSnapTargets } from "./hooks/use-snap-targets";
+import { SnapTargetsContext } from "./lib/snap-context";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TrackTimeline } from "./TrackTimeline";
@@ -17,7 +19,8 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const [visited, setVisited] = useState<readonly TimelineView[]>([tab]);
   if (!visited.includes(tab)) setVisited([...visited, tab]);
-  return <Tabs className="timeline-workspace studio-panel" value={tab} onValueChange={(value) => { if (value === "layers" || value === "tracks" || value === "render") setTab(value); }}>
+  const snapTargets = useSnapTargets(props.comp, props.time);
+  return <SnapTargetsContext value={snapTargets}><Tabs className="timeline-workspace studio-panel" value={tab} onValueChange={(value) => { if (value === "layers" || value === "tracks" || value === "render") setTab(value); }}>
     <header className="studio-panel-bar timeline-workspace-bar">
       <TabsList className="timeline-panel-tabs" aria-label="Timeline-Ansichten">
         <TabsTrigger value="layers" {...guideAnchor("timeline.layers")}><GlossaryTerm>Ebenen</GlossaryTerm></TabsTrigger>
@@ -39,5 +42,5 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
     <TabsContent className="timeline-tab-panel" value="render" forceMount>
       {visited.includes("render") && <RenderQueuePanel active={tab === "render"} comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} />}
     </TabsContent>
-  </Tabs>;
+  </Tabs></SnapTargetsContext>;
 }

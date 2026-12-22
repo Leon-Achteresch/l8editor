@@ -1,5 +1,7 @@
 import { renderHook } from "@testing-library/react";
+import { createElement, type PropsWithChildren } from "react";
 import { expect, it, vi } from "vitest";
+import { SnapTargetsContext } from "../lib/snap-context";
 import { useTimelineTracks } from "./use-timeline-tracks";
 import type { Snapshot } from "../../types/editor";
 
@@ -30,4 +32,16 @@ it("keeps a dropped clip inside the composition and snaps to frames", () => {
   expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, time: 3 } }));
   result.current.dropClip(7, "v2", 0.049);
   expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, time: 1 / 30 } }));
+});
+
+it("snaps a dropped clip to a cut, the playhead or the end only within the tolerance", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const wrapper = ({ children }: PropsWithChildren) => createElement(SnapTargetsContext, { value: () => [1.5, 4] }, children);
+  const { result } = renderHook(() => useTimelineTracks({ comp, execute }), { wrapper });
+  result.current.dropClip(7, "v2", 1.45, 0.1);
+  expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, time: 1.5 } }));
+  result.current.dropClip(7, "v2", 2.05, 0.1);
+  expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, time: 2 } }));
+  result.current.dropClip(7, "v2", 1.4, 0);
+  expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, time: 1.4 } }));
 });

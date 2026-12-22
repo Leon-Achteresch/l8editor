@@ -13,11 +13,13 @@ import { TimelineClipSettings } from "./TimelineClipSettings";
 import { useTimelineTracks } from "./hooks/use-timeline-tracks";
 import { useState } from "react";
 import type { TimelineProps } from "./types/timeline";
+import { useTimelineWheel } from "./hooks/use-timeline-wheel";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 
 export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, cache, scrub, cutMode, pendingCut, onCut, toolsSlot, active = true }: TimelineProps) {
   const { reveal } = useMotionFeedback();
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "tracksZoom", 1);
+  const scroller = useTimelineWheel({ zoom, onZoom: setZoom });
   const [draft, setDraft] = useState<number | null>(null);
   const duration = Math.max(comp?.duration ?? 1, 0.001);
   const frameRate = comp?.frameRate || 30;
@@ -28,7 +30,7 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("video")}><Plus aria-hidden="true" />Videospur</Button>
       <Button size="sm" variant="ghost" disabled={busy || !comp} onClick={() => addTrack("audio")}><Plus aria-hidden="true" />Audiospur</Button>
     </TimelineTools>
-    <div className="layer-timeline-scroll"><div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
+    <div ref={scroller} className="layer-timeline-scroll"><div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
       <div className="layer-timeline-top">
         <div className="layer-column-labels"><GlossaryTerm>Spur</GlossaryTerm></div>
         <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />

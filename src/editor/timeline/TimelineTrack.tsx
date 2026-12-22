@@ -2,6 +2,7 @@ import { timelinePercent } from "./lib/timeline-scale";
 import { useTimelineCutPreview } from "./hooks/use-timeline-cut-preview";
 import { TimelineCutPreview } from "./TimelineCutPreview";
 import { timelineDropTime } from "./lib/timeline-drop-time";
+import { snapTolerance } from "./lib/snap-edges";
 import { Button } from "@/components/ui/button";
 import type { TimelineTrackProps } from "./types/timeline-track";
 
@@ -20,7 +21,7 @@ export function TimelineTrack({ track, label, clips, duration, busy, selectedLay
       const rect = event.currentTarget.getBoundingClientRect();
       if (!Number.isSafeInteger(layer) || layer <= 0 || !Number.isFinite(offset)) return;
       const time = timelineDropTime(event.clientX, rect.left, rect.width, duration, offset);
-      if (time !== null) onDropClip(layer, track.id, time);
+      if (time !== null) onDropClip(layer, track.id, time, event.altKey ? 0 : snapTolerance(rect.width, duration));
     }}>
       {clips.map((clip) => <Button className="timeline-track-clip" key={clip.id} data-clip-type={clip.type} aria-label={clip.name} title={cutMode ? undefined : clip.name} data-cut-hover={preview?.layer === clip.id} aria-pressed={selectedLayers.includes(clip.id)} disabled={(!cutMode && busy) || clip.switches?.locked} aria-disabled={busy || clip.switches?.locked} draggable={!busy && !cutMode && !clip.switches?.locked}
         style={{ left: `${timelinePercent(Math.max(0, clip.in), duration)}%`, width: `${timelinePercent(Math.max(0, Math.min(duration, clip.out) - Math.max(0, clip.in)), duration)}%` }}

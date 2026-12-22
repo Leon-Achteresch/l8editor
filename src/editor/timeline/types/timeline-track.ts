@@ -20,7 +20,7 @@ export interface TimelineTrackProps extends TimelineCutTool {
   busy: boolean;
   selectedLayers: number[];
   execute: ExecuteCommand;
-  onDropClip: (layer: number, track: string, time: number) => void;
+  onDropClip: (layer: number, track: string, time: number, tolerance?: number) => void;
 }
 export interface TimelineClipSettingsProps {
   clip: TimelineClip;

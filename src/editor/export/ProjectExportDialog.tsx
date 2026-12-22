@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useEditorSettings } from "@/stores/editor-settings-store";
 import { ExportDialog } from "./ExportDialog";
 import type { ExportDialogProps } from "./types/export";
 
 export function ProjectExportDialog(props: ExportDialogProps) {
   const [lastFolder, setLastFolder] = useState("");
+  const defaults = useEditorSettings((state) => state.export);
   if (!props.comp) return null;
-  return <ExportDialog key={props.comp.id} {...props} lastFolder={lastFolder} onExportStarted={setLastFolder} />;
+  return <ExportDialog key={`${props.comp.id}:${JSON.stringify(defaults)}`} {...props} lastFolder={lastFolder} onExportStarted={setLastFolder} />;
 }

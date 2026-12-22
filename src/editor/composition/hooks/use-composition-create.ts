@@ -1,12 +1,15 @@
 import { errorMessage } from "@/lib/error-message";
 import { useRef, useState } from "react";
+import { compositionDefaults } from "../lib/composition-defaults";
 import { COMPOSITION_FORMATS, invalidCompositionFields, parseCompositionSettings } from "../lib/composition-settings";
 import type { CompositionSettingsDraft } from "../types/composition-settings";
 import type { CompositionCreateDialogProps } from "../types/composition-create";
 
 export function useCompositionCreate({ execute, onClose }: CompositionCreateDialogProps) {
   const creating = useRef(false);
-  const [draft, setDraft] = useState<CompositionSettingsDraft>({ name: "Neue Komposition", width: "1920", height: "1080", frameRate: "30", duration: "5" });
+  const [{ background, ...defaults }] = useState(compositionDefaults);
+  const [draft, setDraft] = useState<CompositionSettingsDraft>({ name: "Neue Komposition", width: String(defaults.width), height: String(defaults.height),
+    frameRate: String(defaults.frameRate), duration: String(defaults.duration) });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const format = COMPOSITION_FORMATS.find((item) => String(item.width) === draft.width && String(item.height) === draft.height)?.value ?? "custom";
@@ -27,7 +30,7 @@ export function useCompositionCreate({ execute, onClose }: CompositionCreateDial
       const params = parseCompositionSettings(draft);
       creating.current = true;
       setPending(true);
-      if (await execute("comp.new", params)) onClose();
+      if (await execute("comp.new", { ...params, ...(background && { background }) })) onClose();
       else setError("Komposition konnte nicht erstellt werden. Bitte erneut versuchen.");
     } catch (cause) {
       setError(errorMessage(cause, "Komposition konnte nicht erstellt werden."));

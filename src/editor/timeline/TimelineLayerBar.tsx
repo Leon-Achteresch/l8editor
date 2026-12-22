@@ -14,7 +14,7 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
   const start = Math.max(0, drag.start);
   const end = Math.min(duration, drag.endTime);
   return <div className="layer-time-cell" data-guide-track data-selected={selected}>
-    <Button variant="secondary" className="layer-duration-bar" aria-label={`${layer.name} ${cutMode ? "schneiden" : "verschieben"}`} data-cut-hover={Boolean(preview)} aria-pressed={selected}
+    <Button variant="secondary" className="layer-duration-bar" aria-label={`${layer.name} ${cutMode ? "schneiden" : "verschieben"}`} data-cut-hover={Boolean(preview)} data-snapped={drag.snapped || undefined} aria-pressed={selected}
       disabled={(!cutMode && busy) || layer.switches?.locked} aria-disabled={busy || layer.switches?.locked} style={{ left: `${timelinePercent(start, duration)}%`, width: `${timelinePercent(Math.max(0, end - start), duration)}%` }}
       onPointerDown={(event) => { if (!cutMode) drag.begin(event, "move"); }} onPointerEnter={(event) => cut.locate(layer, event)} onPointerLeave={cut.leave}
       onPointerMove={(event) => { cut.locate(layer, event); if (!cutMode) drag.move(event); }} onPointerUp={drag.end} onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel}

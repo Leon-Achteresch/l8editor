@@ -2,6 +2,7 @@ import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
+import { AUDIO_OPTIONS, CHANNEL_OPTIONS, PRORES_OPTIONS, QUALITY_OPTIONS, RESOLUTION_OPTIONS, SAMPLE_RATE_OPTIONS } from "./lib/export-option-labels";
 import type { ExportAdvancedOptionsProps } from "./types/export";
 
 export function ExportAdvancedOptions({
@@ -19,7 +20,7 @@ export function ExportAdvancedOptions({
       | "audioChannels"
       | "proresProfile",
     label: string,
-    entries: [string, string][],
+    entries: readonly { value: string; label: string }[],
   ) => (
     <label className="studio-field">
       <GlossaryTerm>{label}</GlossaryTerm>
@@ -27,7 +28,7 @@ export function ExportAdvancedOptions({
         aria-label={label}
         value={options[key]}
         disabled={disabled}
-        options={entries.map(([value, text]) => ({ value, label: text }))}
+        options={entries}
         onValueChange={(value) => onChange({ ...options, [key]: value })}
       />
     </label>
@@ -35,15 +36,11 @@ export function ExportAdvancedOptions({
   return (
     <div className="studio-fields">
       {select("timeSpan", "Zeitbereich", [
-        ["comp", "Gesamte Komposition"],
-        ["workArea", "Arbeitsbereich"],
-        ["custom", "Eigener Bereich"],
+        { value: "comp", label: "Gesamte Komposition" },
+        { value: "workArea", label: "Arbeitsbereich" },
+        { value: "custom", label: "Eigener Bereich" },
       ])}
-      {select("resolution", "Auflösung", [
-        ["full", "Original · volle Auflösung"],
-        ["half", "½ · halbe Auflösung"],
-        ["quarter", "¼ · Vorschau"],
-      ])}
+      {select("resolution", "Auflösung", RESOLUTION_OPTIONS)}
       {options.timeSpan === "custom" && (
         <>
           <label className="studio-field">
@@ -106,30 +103,11 @@ export function ExportAdvancedOptions({
           }
         />
       </label>
-      {select("quality", "Renderqualität", [
-        ["best", "Beste Qualität"],
-        ["draft", "Entwurf · schneller"],
-      ])}
-      {select("proresProfile", "ProRes-Profil", [
-        ["proxy", "Proxy"],
-        ["lt", "LT"],
-        ["standard", "422"],
-        ["hq", "422 HQ"],
-      ])}
-      {select("audio", "Audio", [
-        ["auto", "Wenn vorhanden"],
-        ["on", "Immer einschließen"],
-        ["off", "Ohne Audio"],
-      ])}
-      {select("sampleRate", "Abtastrate", [
-        ["48000", "48 kHz"],
-        ["44100", "44,1 kHz"],
-        ["96000", "96 kHz"],
-      ])}
-      {select("audioChannels", "Audiokanäle", [
-        ["stereo", "Stereo"],
-        ["mono", "Mono"],
-      ])}
+      {select("quality", "Renderqualität", QUALITY_OPTIONS)}
+      {select("proresProfile", "ProRes-Profil", PRORES_OPTIONS)}
+      {select("audio", "Audio", AUDIO_OPTIONS)}
+      {select("sampleRate", "Abtastrate", SAMPLE_RATE_OPTIONS)}
+      {select("audioChannels", "Audiokanäle", CHANNEL_OPTIONS)}
       <div className="export-toggles">
         <Button
           variant={options.transparency ? "default" : "outline"}

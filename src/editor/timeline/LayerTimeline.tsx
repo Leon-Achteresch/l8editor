@@ -5,6 +5,7 @@ import { Blend, Diamond, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
 import { projectNameMatcher } from "../lib/project-name-search";
+import { useTimelineWheel } from "./hooks/use-timeline-wheel";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 import { useLayerSearchNavigation } from "./hooks/use-layer-search-navigation";
 import { TimelineLayerRow } from "./TimelineLayerRow";
@@ -21,6 +22,7 @@ import type { LayerTimelineProps } from "./types/row";
 
 export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, cache, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "", toolsSlot, active = true }: LayerTimelineProps) {
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "layerZoom", 1);
+  const scroller = useTimelineWheel({ zoom, onZoom: setZoom });
   const [draft, setDraft] = useState<number | null>(null);
   const [search, setSearch] = useTimelineViewState(comp?.id, "search", "");
   const { searchInput, results, resultsId, navigate, leaveResults, returnAfterSelection } = useLayerSearchNavigation();
@@ -57,7 +59,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
       <IconButton icon={<EffectcraftIcon kind="shy" size={14} />} term="shy" title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />
       <IconButton icon={<Blend size={14} />} term="blendMode" title="Schalter / Füllmethode" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} />
     </TimelineTools>
-    <div className="layer-timeline-scroll">
+    <div ref={scroller} className="layer-timeline-scroll">
       <div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
         <div className="layer-timeline-top">
           <div className="layer-column-labels"><div className="layer-feature-headings" aria-hidden="true"><EffectcraftIcon kind="eye" size={11} /><EffectcraftIcon kind="speaker" size={11} /><EffectcraftIcon kind="solo" size={11} /><EffectcraftIcon kind="lock" size={11} /></div><Diamond size={9} aria-hidden="true" /><span>#</span><span /><span>Ebenenname</span>
