@@ -345,7 +345,7 @@ it("keeps a readable export failure beside the submit action with optional techn
   await user.type(screen.getByRole("textbox", { name: "Export Zielordner" }), "/out");
   await user.click(screen.getByRole("button", { name: "Komposition exportieren" }));
   const alert = await screen.findByRole("alert");
-  expect(alert.closest(".export-footer")).not.toBeNull();
+  expect(alert.closest('[data-slot="dialog-footer"]')).not.toBeNull();
   expect(alert.textContent).toContain("Die Ausgabe würde eine Projektquelle überschreiben.");
   expect(screen.queryByText("Intro: Export abgeschlossen")).toBeNull();
   expect(screen.queryByText(error)).toBeNull();

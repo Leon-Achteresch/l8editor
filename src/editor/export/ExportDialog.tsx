@@ -10,6 +10,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -36,7 +37,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
     : EXPORT_FORMATS.filter((format) => COMMON_FORMATS.has(format.id) || state.formats.includes(format.id));
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="export-dialog">
+      <DialogContent size="lg" className="export-dialog">
         <DialogHeader>
           <DialogTitle>Komposition exportieren</DialogTitle>
           <DialogDescription>
@@ -45,13 +46,14 @@ export function ExportDialog(props: CompositionExportDialogProps) {
           </DialogDescription>
         </DialogHeader>
         <form
+          className="studio-form"
           onSubmit={(event) => {
             event.preventDefault();
             void state.start();
           }}
         >
-          <fieldset disabled={state.disabled} className="export-main-fields">
-            <label className="export-field">
+          <fieldset disabled={state.disabled} className="studio-fields">
+            <label className="studio-field">
               Komposition
               <StudioSelect
                 aria-label="Export Komposition"
@@ -61,7 +63,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
                 onValueChange={(id) => state.selectComposition(Number(id))}
               />
             </label>
-            <label className="export-field">
+            <label className="studio-field">
               Dateiname
               <Input
                 aria-label="Export Dateiname"
@@ -69,8 +71,8 @@ export function ExportDialog(props: CompositionExportDialogProps) {
                 onChange={(event) => state.setName(event.target.value)}
               />
             </label>
-            <div className="export-destination">
-              <label className="export-field">
+            <div className="studio-field-row">
+              <label className="studio-field">
                 Zielordner
                 <Input
                   aria-label="Export Zielordner"
@@ -168,12 +170,12 @@ export function ExportDialog(props: CompositionExportDialogProps) {
               </span>
             </div>
           )}
-          <div className="export-footer">
-            {showDraftErrors && state.validation && <p role="alert" className="export-error">{state.validation}</p>}
-            {showDraftErrors && state.error && <div className="export-error"><EditorErrorNotice error={props.engineError ?? state.error} /></div>}
-            {state.queue.isError && <p role="alert" className="export-error">Renderstatus nicht verfügbar. <Button variant="outline" type="button" onClick={() => void state.queue.refetch()}>Erneut laden</Button></p>}
+          <DialogFooter>
+            {showDraftErrors && state.validation && <p role="alert" className="studio-error">{state.validation}</p>}
+            {showDraftErrors && state.error && <div className="studio-error"><EditorErrorNotice error={props.engineError ?? state.error} /></div>}
+            {state.queue.isError && <p role="alert" className="studio-error">Renderstatus nicht verfügbar. <Button variant="outline" type="button" onClick={() => void state.queue.refetch()}>Erneut laden</Button></p>}
             {queue && (queue.rendering || (!state.error && !state.validation)) && <ExportProgress queue={queue} execute={props.execute} />}
-            <span>{exportScopeSummary(state.options)}</span>
+            <span className="studio-note">{exportScopeSummary(state.options)}</span>
             <Button
               type="submit"
               disabled={!state.canStart}
@@ -182,7 +184,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
                 ? "Export startet …"
                 : `${state.formats.length > 1 ? `${state.formats.length} Formate` : "Komposition"} exportieren`}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

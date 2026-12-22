@@ -15,7 +15,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
   const state = useProjectOverview(props);
   const project = props.snapshot?.project;
   return <Dialog open={props.open} onOpenChange={(open) => { if (!state.pending) props.onOpenChange(open); }}>
-    <DialogContent className="studio-overview" showCloseButton={!state.pending}
+    <DialogContent size="md" className="studio-overview" showCloseButton={!state.pending}
       onOpenAutoFocus={(event) => {
         state.opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         state.selectTab("projects");

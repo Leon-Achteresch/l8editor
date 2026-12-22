@@ -20,7 +20,7 @@ export function ExportAdvancedOptions({
     label: string,
     entries: [string, string][],
   ) => (
-    <label className="export-field">
+    <label className="studio-field">
       {label}
       <StudioSelect
         aria-label={label}
@@ -32,7 +32,7 @@ export function ExportAdvancedOptions({
     </label>
   );
   return (
-    <div className="export-options">
+    <div className="studio-fields">
       {select("timeSpan", "Zeitbereich", [
         ["comp", "Gesamte Komposition"],
         ["workArea", "Arbeitsbereich"],
@@ -45,7 +45,7 @@ export function ExportAdvancedOptions({
       ])}
       {options.timeSpan === "custom" && (
         <>
-          <label className="export-field">
+          <label className="studio-field">
             Start (s)
             <Input
               aria-label="Export Start"
@@ -59,7 +59,7 @@ export function ExportAdvancedOptions({
               }
             />
           </label>
-          <label className="export-field">
+          <label className="studio-field">
             Ende (s)
             <Input
               aria-label="Export Ende"
@@ -75,7 +75,7 @@ export function ExportAdvancedOptions({
           </label>
         </>
       )}
-      <label className="export-field">
+      <label className="studio-field">
         Bildrate (fps)
         <Input
           aria-label="Export Bildrate"
@@ -91,7 +91,7 @@ export function ExportAdvancedOptions({
           }
         />
       </label>
-      <label className="export-field">
+      <label className="studio-field">
         Video-Bitrate (kbit/s)
         <Input
           aria-label="Video-Bitrate"
@@ -153,7 +153,7 @@ export function ExportAdvancedOptions({
           Bewegungsunschärfe {options.motionBlur ? "an" : "aus"}
         </Button>
       </div>
-      <p className="export-note">
+      <p className="studio-note">
         Transparenz: ProRes 4444, WebM und geeignete Bildsequenzen. MP4 bleibt
         ohne Alpha. Bitrate gilt für MP4; ProRes verwendet das Profil.
       </p>

@@ -14,7 +14,7 @@ export function AddonLauncher({ busy, execute }: AddonsProps) {
   const Tool = selected?.Tool;
   return <Dialog open={open} onOpenChange={(next) => { if (!busy) setOpen(next); }}>
     <span className="addons-launcher"><DialogTrigger asChild><IconButton disabled={busy} icon={<Puzzle size={15} />} title="Addons" tooltip="Zusätzliche Werkzeuge öffnen" size="icon-sm" /></DialogTrigger></span>
-    <DialogContent className="addons-dialog" showCloseButton={!busy}>
+    <DialogContent size="md" className="addons-dialog" showCloseButton={!busy}>
       <DialogHeader><DialogTitle>Addons</DialogTitle><DialogDescription className="sr-only">{selected?.description ?? "Zusätzliche Werkzeuge für deine Timeline."}</DialogDescription></DialogHeader>
       <div className="addons-workspace">
         {ADDONS.length > 1 && <nav className="addons-catalog" aria-label="Verfügbare Addons">
@@ -23,7 +23,7 @@ export function AddonLauncher({ busy, execute }: AddonsProps) {
         {selected && Tool ? <section className="addons-detail" aria-label={selected.name}>
           <header><h2>{selected.name}</h2></header>
           <Tool key={selected.id} busy={busy} execute={execute} onCreated={() => setOpen(false)} />
-        </section> : <p>Keine Addons verfügbar.</p>}
+        </section> : <p className="studio-note">Keine Addons verfügbar.</p>}
       </div>
     </DialogContent>
   </Dialog>;

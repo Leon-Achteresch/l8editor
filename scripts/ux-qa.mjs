@@ -727,8 +727,8 @@ try {
     const runExport = async () => {
       const expected = [...document.querySelectorAll('.export-file-preview p')].map((item) => item.textContent);
       const count = (await engineCall("renderQueue.list")).items.length;
-      await until(() => [...document.querySelectorAll('.export-footer button[type="submit"]')].some((item) => !item.disabled));
-      click([...document.querySelectorAll('.export-footer button[type="submit"]')].find((item) => !item.disabled));
+      await until(() => [...document.querySelectorAll('.export-dialog [data-slot="dialog-footer"] button[type="submit"]')].some((item) => !item.disabled));
+      click([...document.querySelectorAll('.export-dialog [data-slot="dialog-footer"] button[type="submit"]')].find((item) => !item.disabled));
       const start = performance.now();
       let queue;
       while (true) {
@@ -749,9 +749,9 @@ try {
       const count = (await engineCall("renderQueue.list")).items.length;
       click(formatButton(EXPORT_FORMATS[0].label)); await nextUiCheck();
       assert(document.querySelector('.export-dialog [role="alert"]').textContent.includes("mindestens ein Format"), "Missing no-format warning");
-      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "No-format export enabled");
+      assert(document.querySelector('.export-dialog [data-slot="dialog-footer"] button[type="submit"]').disabled, "No-format export enabled");
       click(formatButton(EXPORT_FORMATS[0].label)); input(name,"bad/name"); await nextUiCheck();
-      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "Invalid filename export enabled");
+      assert(document.querySelector('.export-dialog [data-slot="dialog-footer"] button[type="submit"]').disabled, "Invalid filename export enabled");
       assert((await engineCall("renderQueue.list")).items.length === count, "Validation created a job");
       input(name,"QA_Überprüfung"); await nextUiCheck();
     });
@@ -779,10 +779,10 @@ try {
     await until(() => document.querySelector('[aria-label="Export Bildrate"]')?.closest('[aria-hidden="false"]'));
     await record("export validates numeric and custom-range options without a job", async () => {
       const rate = document.querySelector('[aria-label="Export Bildrate"]'); input(rate,"0.5"); await nextUiCheck();
-      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "Invalid FPS accepted"); input(rate,""); await nextUiCheck();
+      assert(document.querySelector('.export-dialog [data-slot="dialog-footer"] button[type="submit"]').disabled, "Invalid FPS accepted"); input(rate,""); await nextUiCheck();
       await select("Zeitbereich","Eigener Bereich");
       input(document.querySelector('[aria-label="Export Start"]'),"0.2"); input(document.querySelector('[aria-label="Export Ende"]'),"0.1"); await nextUiCheck();
-      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "Reversed custom range accepted");
+      assert(document.querySelector('.export-dialog [data-slot="dialog-footer"] button[type="submit"]').disabled, "Reversed custom range accepted");
       input(document.querySelector('[aria-label="Export Start"]'),"0.1"); input(document.querySelector('[aria-label="Export Ende"]'),"0.2"); await nextUiCheck();
     });
     await record("export applies half resolution, custom frame rate and time range", async () => {
@@ -797,11 +797,11 @@ try {
     await record("export protects an imported source file against replacement", async () => {
       await oneFormat("h264"); input(name,"QA_Protected"); await nextUiCheck();
       const before = await engineCall("renderQueue.list");
-      click([...document.querySelectorAll('.export-footer button[type="submit"]')].find((item) => !item.disabled));
-      await until(() => document.querySelector('.export-dialog .export-error'));
+      click([...document.querySelectorAll('.export-dialog [data-slot="dialog-footer"] button[type="submit"]')].find((item) => !item.disabled));
+      await until(() => document.querySelector('.export-dialog .studio-error'));
       await until(() => !document.querySelector('[aria-label="Export Dateiname"]').matches(":disabled"));
       assert(!(await engineCall("renderQueue.list")).rendering, "Protected source export still running");
-      await invoke("benchmark_progress", { result: { sourceProtection:document.querySelector('.export-dialog .export-error').textContent,previousJobs:before.items.length } });
+      await invoke("benchmark_progress", { result: { sourceProtection:document.querySelector('.export-dialog .studio-error').textContent,previousJobs:before.items.length } });
     });
     await restorePreview();
     await invoke("benchmark_progress", { result: { exportFormatsReady:true,checks:results } });

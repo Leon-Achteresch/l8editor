@@ -12,10 +12,10 @@ export function AudioFadeDialogBody(props: AudioFadeDialogBodyProps) {
     queryKey: ["audio-fades", session, props.target], queryFn: () => readFadeState(props.target),
     gcTime: 0, staleTime: 0, retry: false, refetchOnWindowFocus: false,
   });
-  if (query.isPending || query.isFetching) return <p role="status" className="text-xs text-muted-foreground">Clipzustand wird geladen …</p>;
+  if (query.isPending || query.isFetching) return <p role="status" className="studio-note">Clipzustand wird geladen …</p>;
   const reload = () => { void query.refetch(); };
   if (query.isError) return <div className="grid justify-items-start gap-3">
-    <p role="alert" className="text-xs text-destructive">{errorMessage(query.error, "Audiofades sind nicht verfügbar.")}</p>
+    <p role="alert" className="studio-error">{errorMessage(query.error, "Audiofades sind nicht verfügbar.")}</p>
     <Button variant="outline" size="sm" disabled={props.disabled} onClick={reload}>Neu laden</Button>
   </div>;
   return <AudioFadeForm {...props} state={query.data} reload={reload} />;

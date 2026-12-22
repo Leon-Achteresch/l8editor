@@ -1,9 +1,6 @@
 .font-batch-controls { display:flex; flex-wrap:wrap; gap:var(--l8-space-2); margin-block:var(--l8-space-3); }
-.font-batch-dialog { width:min(540px,calc(100vw - 32px)); max-width:540px; max-height:calc(100dvh - 32px); overflow:auto; }
-.font-batch-dialog > *, .font-batch-sources { min-width:0; }
 .font-batch-targets { list-style:none; padding:0; margin:0; max-height:22vh; overflow:auto; }
 .font-batch-targets li { display:flex; justify-content:space-between; align-items:center; gap:var(--l8-space-2); padding-block:var(--l8-space-1); border-bottom:1px solid var(--l8-line); font-size:var(--l8-type-xs); }
 .font-batch-targets span { min-width:0; overflow-wrap:anywhere; }
 .font-batch-targets small { flex-shrink:0; color:var(--l8-ink-3); }
 .font-batch-sources { display:grid; gap:var(--l8-space-2); max-height:30vh; overflow:auto; }
-.font-batch-dialog [role=alert] { color:var(--l8-danger); }

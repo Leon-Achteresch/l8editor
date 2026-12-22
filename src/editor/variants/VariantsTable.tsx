@@ -5,8 +5,8 @@ import type { VariantsTableProps } from "./types/variants";
 export function VariantsTable({ table, plan }: VariantsTableProps) {
   const valueColumns = table.headers.map((name, index) => ({ name, index })).filter(column => column.name.trim().toLowerCase() !== ID_COLUMN);
   return (
-    <div className="variants-table-scroll">
-      <table className="variants-table">
+    <div className="studio-scroll" tabIndex={0}>
+      <table className="studio-table variants-table">
         <thead>
           <tr>
             <th scope="col">ID</th>

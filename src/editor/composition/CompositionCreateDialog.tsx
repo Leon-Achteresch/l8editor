@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CompositionSettingsFields } from "./CompositionSettingsFields";
 import { useCompositionDialogFocus } from "./hooks/use-composition-dialog-focus";
 import { useCompositionCreate } from "./hooks/use-composition-create";
@@ -18,11 +18,11 @@ export function CompositionCreateDialog(props: CompositionCreateDialogProps) {
       </DialogHeader>
       <form className="composition-settings-form" noValidate onSubmit={(event) => { event.preventDefault(); if (!disabled) void state.create(); }}>
         <CompositionSettingsFields {...state} busy={disabled} autoFocus />
-        {state.error && <p role="alert">{state.error}</p>}
-        <footer>
+        {state.error && <p role="alert" className="studio-error">{state.error}</p>}
+        <DialogFooter>
           <Button variant="outline" disabled={state.pending} onClick={props.onClose}>Abbrechen</Button>
           <Button type="submit" disabled={disabled}>{state.pending ? "Wird erstellt …" : "Komposition erstellen"}</Button>
-        </footer>
+        </DialogFooter>
       </form>
     </DialogContent>
   </Dialog>;

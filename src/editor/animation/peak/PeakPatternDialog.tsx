@@ -27,7 +27,7 @@ export function PeakPatternDialog({ property, context, path, dirty }: PeakDialog
       onClick={() => setOpen(true)}
     />
     <DialogContent
-      className="peak-pattern-dialog sm:max-w-lg"
+      size="md"
       showCloseButton={!applying}
       onCloseAutoFocus={(event) => {
         if (!trigger.current) return;

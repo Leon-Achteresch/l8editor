@@ -23,7 +23,7 @@
 .effect-library-footer { flex-shrink: 0; margin: 0 -10px; padding: var(--l8-space-2) var(--l8-space-3); border-top: 1px solid var(--l8-line); background: var(--l8-plate); }
 .effect-library-detail { display: flex; flex-direction: column; gap: var(--l8-space-3); }
 .effect-library-detail-copy { display: flex; flex-direction: column; gap: var(--l8-space-1); }
-.effect-library-detail-copy > small { color: var(--l8-ink-3); font-size: 9px; letter-spacing: .04em; }
+.effect-library-detail-copy > small { color: var(--l8-ink-3); font-size: var(--l8-type-2xs); letter-spacing: .04em; }
 .effect-library-detail-copy > strong { color: var(--l8-ink); font-size: var(--l8-type-md); font-weight: var(--l8-weight-strong); overflow-wrap: anywhere; }
 .effect-library-detail-copy > p { color: var(--l8-ink-2); font-size: var(--l8-type-xs); line-height: 1.5; }
 .effect-library-destination { display: flex; gap: 6px; align-items: center; color: var(--l8-ink-3); font-size: var(--l8-type-2xs); }

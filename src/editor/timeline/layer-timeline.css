@@ -58,11 +58,11 @@
 .editor .layer-duration-bar:disabled { opacity:.55; }
 /* Keep both hit areas inside the scroller and separate even on a one-frame clip. */
 .layer-trim-handle { --trim-handle-size:8px; --trim-handle-half:calc(var(--trim-handle-size) / 2); position:absolute; top:1px; bottom:1px; width:var(--trim-handle-size); transform:translateX(-50%); cursor:ew-resize; touch-action:none; }
-.layer-trim-handle:hover,.layer-trim-handle:focus-visible { background:color-mix(in srgb,var(--layer-color),white 40%); }
+.layer-trim-handle:hover,.layer-trim-handle:focus-visible { background:color-mix(in srgb,var(--layer-color),var(--l8-ink) 40%); }
 .layer-trim-handle[aria-disabled=true] { pointer-events:none; }
 .layer-playhead-area { position:absolute; z-index:9; top:0; left:var(--layer-header-width); right:0; bottom:0; pointer-events:none; }
 .layer-playhead-area > i { position:absolute; top:0; bottom:0; width:1px; background:var(--l8-accent); }
-.layer-playhead-area > i::before { content:''; display:block; position:sticky; top:0; margin-left:-5px; width:11px; height:12px; border-radius:3px 3px 6px 6px; background:var(--l8-accent); }
+.layer-playhead-area > i::before { content:''; display:block; position:sticky; top:0; margin-left:-5px; width:11px; height:12px; border-radius:var(--l8-radius-2xs) var(--l8-radius-2xs) var(--l8-radius-xs) var(--l8-radius-xs); background:var(--l8-accent); }
 .layer-timeline-empty { padding:32px 16px 0 calc(var(--layer-header-width) + 20px); font-size:var(--l8-type-sm); color:var(--l8-muted); white-space:normal; }
 .layer-timeline-footer { padding-left:var(--l8-space-3); gap:2px; }
 .layer-timeline-zoom { display:flex; align-items:center; gap:2px; margin-left:var(--l8-space-2); }

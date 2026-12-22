@@ -1,5 +1,7 @@
+// @vitest-environment node
 import ts from "typescript";
 import { expect, it } from "vitest";
+import { sourceStyles } from "@/brand/lib/source-styles";
 
 const sources = import.meta.glob<string>("/src/**/*.{ts,tsx}", {
   query: "?raw", import: "default", eager: true,
@@ -35,10 +37,9 @@ it("keeps native button creation inside the shared Button component", () => {
 
 
 it("leaves shared button appearance to ui/button instead of global brand overrides", () => {
-  const styles = import.meta.glob<string>("/src/brand/*.css", {
-    query: "?raw", import: "default", eager: true,
-  });
-  const overrides = Object.entries(styles).filter(([, css]) =>
+  const styles = Object.entries(sourceStyles()).filter(([path]) => path.startsWith("/src/brand/"));
+  expect(styles.length).toBeGreaterThan(0);
+  const overrides = styles.filter(([, css]) =>
     /\[data-slot\s*=\s*["']?button["']?\s*\]/.test(css));
   expect(overrides.map(([path]) => path), "Define button variants in ui/button").toEqual([]);
 });

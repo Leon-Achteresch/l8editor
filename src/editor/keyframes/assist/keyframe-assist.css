@@ -23,16 +23,11 @@
 }
 
 .keyframe-assist-after {
-  stroke: var(--l8-primary);
+  stroke: var(--l8-accent);
 }
 
 .keyframe-assist-curve figcaption {
-  color: var(--l8-ink-2);
+  color: var(--l8-ink-3);
   font-size: var(--l8-type-xs);
-}
-
-.keyframe-assist-actions {
-  display: flex;
-  grid-column: 2;
-  gap: var(--l8-space-2);
+  overflow-wrap: anywhere;
 }

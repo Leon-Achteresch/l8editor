@@ -16,12 +16,12 @@ export function BrandColorBinding(props: BrandColorBindingProps) {
   return <Dialog open={open} onOpenChange={(next) => { if (!applying) setOpen(next); }}>
     <IconButton data-brand-color="" ref={trigger} size="icon-xs" icon={<Link2 size={13} />} title={`${property.name} mit Markenfarbe verknüpfen`}
       tooltip="Ein Color Control als Farbrolle wählen" disabled={disabled} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} />
-    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-sm" showCloseButton={!applying} onCloseAutoFocus={(event) => {
+    <DialogContent showCloseButton={!applying} onCloseAutoFocus={(event) => {
       if (!trigger.current) return;
       event.preventDefault();
       trigger.current.focus();
     }}>
-      <DialogHeader className="pr-7">
+      <DialogHeader>
         <DialogTitle>Markenfarbe verknüpfen</DialogTitle>
         <DialogDescription>Das Color Control steuert den RGB-Wert dieser Formfarbe.</DialogDescription>
       </DialogHeader>

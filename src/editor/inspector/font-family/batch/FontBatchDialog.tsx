@@ -14,12 +14,12 @@ export function FontBatchDialog(props: FontBatchDialogProps) {
     queryFn: () => readFontBatchPlan(targets), enabled: Boolean(targets.length) && !props.context.busy,
     retry: false, gcTime: 0, refetchOnWindowFocus: false, placeholderData: undefined });
   return <Dialog open onOpenChange={open => { if (!open && !applying) props.onClose(); }}>
-    <DialogContent className="font-batch-dialog" showCloseButton={!applying}>
+    <DialogContent size="md" showCloseButton={!applying}>
       <DialogHeader><DialogTitle>Schriften gemeinsam zuordnen</DialogTitle><DialogDescription>Nur gemerkte Textebenen. Basis und alle Textkeys; übrige Formatierung bleibt erhalten.</DialogDescription></DialogHeader>
       {(!inspection.data || inspection.isFetching || inspection.isError) && <ul className="font-batch-targets" aria-label="Sammelauswahl">{props.entries.map(entry => <li key={`${entry.comp}:${entry.layer}`}><span>{entry.name}</span><Button size="sm" variant="ghost" disabled={props.context.busy || applying} aria-label={`${entry.name} entfernen`} onClick={() => props.remove(entry)}>Entfernen</Button></li>)}</ul>}
-      {!targets.length && <p>Keine Textebenen gewählt.</p>}
-      {inspection.isFetching && <p role="status">Ziele und Fontinventar werden gelesen …</p>}
-      {inspection.isError && <div role="alert"><p>{inspection.error.message}</p><Button size="sm" variant="outline" onClick={() => void inspection.refetch()}>Erneut prüfen</Button></div>}
+      {!targets.length && <p className="studio-note">Keine Textebenen gewählt.</p>}
+      {inspection.isFetching && <p role="status" className="studio-note">Ziele und Fontinventar werden gelesen …</p>}
+      {inspection.isError && <div role="alert" className="studio-error studio-actions"><p>{inspection.error.message}</p><Button size="sm" variant="outline" onClick={() => void inspection.refetch()}>Erneut prüfen</Button></div>}
       {inspection.data && !inspection.isFetching && !inspection.isError && <FontBatchMapping key={JSON.stringify([props.context.revision, targets, inspection.data])} plan={inspection.data} context={props.context} onDone={props.onClose} onApplying={setApplying} remove={props.remove} />}
     </DialogContent>
   </Dialog>;

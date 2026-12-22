@@ -14,11 +14,11 @@ export function AudioFadeButton(props: AudioFadeButtonProps) {
       tooltip={props.configured ? "Eingestellte Clipfades prüfen und ändern" : "Fade-in und Fade-out am Clip einstellen"}
       disabled={props.disabled} size="icon-xs" variant={props.configured ? "secondary" : "ghost"}
       aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} />
-    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-sm" showCloseButton={!applying} onCloseAutoFocus={(event) => {
+    <DialogContent showCloseButton={!applying} onCloseAutoFocus={(event) => {
       event.preventDefault();
       trigger.current?.focus();
     }}>
-      <DialogHeader className="pr-7">
+      <DialogHeader>
         <DialogTitle>Audiofades</DialogTitle>
         <DialogDescription className="break-words">{props.name} · Fades folgen den Clipgrenzen. Bei kurzen Clips werden sie proportional gekürzt.</DialogDescription>
       </DialogHeader>

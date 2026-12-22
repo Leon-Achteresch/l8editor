@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { useId } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCompositionVariant } from "./hooks/use-composition-variant";
 import type { CompositionVariantDialogProps } from "./types/composition-variant";
 import "./composition-variant.css";
@@ -16,10 +16,10 @@ export function CompositionVariantDialog(props: CompositionVariantDialogProps) {
         <DialogTitle>Variante erstellen</DialogTitle>
         <DialogDescription>Eigene Unterkompositionen wählen. Andere Quellen bleiben geteilt; Expressions bleiben wörtlich erhalten.</DialogDescription>
       </DialogHeader>
-      <form onSubmit={event => { event.preventDefault(); void state.apply(); }}>
-        <p>Hauptkopie: <strong>{props.name}</strong></p>
-        {state.query.isPending && <p role="status">Quellen werden gelesen …</p>}
-        {state.query.isError && <div role="alert"><p>{state.query.error.message}</p><Button size="sm" variant="outline" disabled={state.query.isFetching || props.busy} onClick={() => void state.query.refetch()}>Erneut lesen</Button></div>}
+      <form className="studio-form" onSubmit={event => { event.preventDefault(); void state.apply(); }}>
+        <p className="studio-note">Hauptkopie: <strong>{props.name}</strong></p>
+        {state.query.isPending && <p role="status" className="studio-note">Quellen werden gelesen …</p>}
+        {state.query.isError && <div role="alert" className="studio-error studio-actions"><p>{state.query.error.message}</p><Button size="sm" variant="outline" disabled={state.query.isFetching || props.busy} onClick={() => void state.query.refetch()}>Erneut lesen</Button></div>}
         {tree && <>
           <fieldset disabled={disabled} aria-labelledby={copiesLabel}>
             <legend><span className="composition-variant-selection">
@@ -36,13 +36,13 @@ export function CompositionVariantDialog(props: CompositionVariantDialogProps) {
                 <span><strong>{node.name}</strong><small>In: {parents.map(parent => parent.name).join(", ")}</small></span>
               </label>;
             })}</div>
-            {tree.nodes.length === 1 && <p>Keine Unterkompositionen.</p>}
+            {tree.nodes.length === 1 && <p className="studio-note">Keine Unterkompositionen.</p>}
           </fieldset>
-          <p>{selected.length + 1} Kopie{selected.length ? "n" : ""}. Namen werden nummeriert; Projektordner bleiben erhalten.</p>
-          <label className="composition-variant-confirm"><Checkbox checked={state.confirmed} disabled={disabled} onCheckedChange={checked => state.setConfirmed(checked === true)} />Auswahl als Variante kopieren</label>
+          <p className="studio-note">{selected.length + 1} Kopie{selected.length ? "n" : ""}. Namen werden nummeriert; Projektordner bleiben erhalten.</p>
+          <label className="studio-confirm composition-variant-confirm"><Checkbox checked={state.confirmed} disabled={disabled} onCheckedChange={checked => state.setConfirmed(checked === true)} />Auswahl als Variante kopieren</label>
         </>}
-        {state.error && <p role="alert">{state.error}</p>}
-        <footer><Button variant="outline" disabled={state.pending} onClick={props.onClose}>Abbrechen</Button><Button type="submit" disabled={disabled || !tree || !state.confirmed}>{state.pending ? "Wird kopiert …" : "Variante erstellen"}</Button></footer>
+        {state.error && <p role="alert" className="studio-error">{state.error}</p>}
+        <DialogFooter><Button variant="outline" disabled={state.pending} onClick={props.onClose}>Abbrechen</Button><Button type="submit" disabled={disabled || !tree || !state.confirmed}>{state.pending ? "Wird kopiert …" : "Variante erstellen"}</Button></DialogFooter>
       </form>
     </DialogContent>
   </Dialog>;

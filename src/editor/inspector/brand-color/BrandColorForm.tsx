@@ -15,16 +15,16 @@ export function BrandColorForm(props: BrandColorFormProps) {
   const nameId = useId();
   const hexId = useId();
 
-  if (roles.isPending) return <p className="text-muted-foreground" role="status">Color Controls werden geladen …</p>;
+  if (roles.isPending) return <p className="studio-note" role="status">Color Controls werden geladen …</p>;
   if (roles.isError) return <div className="grid justify-items-start gap-3">
-    <p role="alert">{errorMessage(roles.error, "Color Controls konnten nicht geladen werden.")}</p>
+    <p role="alert" className="studio-error">{errorMessage(roles.error, "Color Controls konnten nicht geladen werden.")}</p>
     <Button size="sm" variant="outline" disabled={roles.isFetching} onClick={() => { void roles.refetch(); }}>Erneut laden</Button>
   </div>;
 
   return <>
-    <p className="break-words text-xs text-muted-foreground">{roles.data.targetName}</p>
-    <div className="grid gap-1.5 [&_[data-slot=select-trigger]]:w-full">
-      <span className="text-xs font-medium" aria-hidden="true">Farbrolle</span>
+    <p className="studio-note">{roles.data.targetName}</p>
+    <div className="studio-field">
+      <span aria-hidden="true">Farbrolle</span>
       <StudioSelect aria-label="Farbrolle" value={selection} disabled={disabled} onValueChange={select} options={[
         { value: "", label: "Rolle wählen", disabled: true },
         ...roles.data.roles.map((role) => ({
@@ -36,17 +36,17 @@ export function BrandColorForm(props: BrandColorFormProps) {
       ]} />
     </div>
     {selection === NEW_BRAND_ROLE && <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-      <label htmlFor={nameId} className="grid gap-1.5 text-xs font-medium">
+      <label htmlFor={nameId} className="studio-field">
         Rollenname
         <Input id={nameId} value={name} disabled={disabled} onChange={(event) => changeName(event.target.value)} autoComplete="off" />
       </label>
-      <label htmlFor={hexId} className="grid gap-1.5 text-xs font-medium">
+      <label htmlFor={hexId} className="studio-field">
         RGB-Hex
         <Input id={hexId} value={hex} disabled={disabled} onChange={(event) => changeHex(event.target.value)} placeholder="#RRGGBB" maxLength={7} className="font-mono" spellCheck={false} />
       </label>
-      <p className="col-span-2 text-xs text-muted-foreground">Neues Color Control auf {props.context.layerName ?? "der Zielebene"}</p>
+      <p className="studio-note col-span-2">Neues Color Control auf {props.context.layerName ?? "der Zielebene"}</p>
     </div>}
-    {plan && <div role="status" className="grid gap-2 rounded-lg border border-border px-3 py-2.5">
+    {plan && <div role="status" className="studio-box grid gap-2">
       <p className="break-words text-xs font-medium">{plan.roleName} · {plan.roleLayerName}</p>
       <div className="flex flex-wrap items-end gap-x-3 gap-y-1 text-xs">
         <span className="grid gap-1"><span className="text-muted-foreground">Grundwert</span><BrandSwatch color={plan.before} /></span>
@@ -54,10 +54,10 @@ export function BrandColorForm(props: BrandColorFormProps) {
         <span className="grid gap-1"><span className="text-muted-foreground">Gebundener Wert</span><BrandSwatch color={plan.after} /></span>
       </div>
     </div>}
-    {failure && <p className="break-words text-xs text-destructive" role="alert">{failure}</p>}
+    {failure && <p className="studio-error" role="alert">{failure}</p>}
     <DialogFooter>
-      <Button size="sm" variant="outline" onClick={props.onClose} disabled={pending && Boolean(plan)}>Abbrechen</Button>
-      <Button size="sm" disabled={disabled || !choice} onClick={() => { void run(); }}>
+      <Button variant="outline" onClick={props.onClose} disabled={pending && Boolean(plan)}>Abbrechen</Button>
+      <Button disabled={disabled || !choice} onClick={() => { void run(); }}>
         {plan ? (pending ? "Verknüpft …" : "Verknüpfen") : (pending ? "Prüft …" : "Vorschau prüfen")}
       </Button>
     </DialogFooter>

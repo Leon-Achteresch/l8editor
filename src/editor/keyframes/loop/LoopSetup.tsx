@@ -14,7 +14,7 @@ export function LoopSetup({property,context}:PropertyFieldProps) {
   const disabled=context.busy || context.locked || !supported || !chosen || context.projectGeneration===undefined || context.revision===undefined;
   return <div className="loop-setup-entry">
     <Button size="sm" variant="outline" disabled={disabled} onClick={()=>setDialog({scope,open:true})}>Loop einrichten …</Button>
-    {!supported ? <small>Nur numerische Transformwerte. Time Remap und andere Typen bleiben offen.</small> : !chosen && <small>Mindestens zwei zusammenhängende Keys dieser Property auswählen.</small>}
+    {!supported ? <small className="studio-note">Nur numerische Transformwerte. Time Remap und andere Typen bleiben offen.</small> : !chosen && <small className="studio-note">Mindestens zwei zusammenhängende Keys dieser Property auswählen.</small>}
     {dialog.scope===scope && dialog.open && <LoopSetupDialog property={property} context={context} onClose={()=>setDialog(current=>current.scope===scope?{...current,open:false}:current)} />}
   </div>;
 }

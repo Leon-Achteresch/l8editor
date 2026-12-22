@@ -14,6 +14,8 @@
   --l8-type-xl: 18px;
   --l8-type-2xl: 24px;
   --l8-type-display: clamp(28px, 3vw, 40px);
+  --l8-type-hero: clamp(36px, 4vw, 52px);
+  --l8-type-touch: 16px;
   --l8-space-1: 4px;
   --l8-space-2: 8px;
   --l8-space-3: 12px;
@@ -36,6 +38,8 @@
   --l8-control-sm: 24px;
   --l8-control-md: 28px;
   --l8-control-lg: 32px;
+  --l8-control-text: var(--l8-type-sm);
+  --l8-control-inset: 10px;
   --l8-panel-bar: 40px;
   --l8-row: 28px;
   --l8-duration-fast: 110ms;
@@ -79,6 +83,7 @@
   --l8-warning-surface: #f8eed8;
   --l8-danger: #be3348;
   --l8-danger-surface: #f9e8e4;
+  --l8-danger-ink: #fffdf9;
   --l8-label-violet: #7c66f0;
   --l8-label-coral: #e2603f;
   --l8-label-teal: #1f9e8e;
@@ -90,6 +95,9 @@
   --l8-shadow-key: none;
   --l8-shadow-well: none;
   --l8-shadow-primary: var(--l8-primary-edge);
+  --l8-shadow-thumb: 0 0 0 1px rgb(0 0 0 / .3);
+  --l8-appearance-ground: light-dark(#f6f2ea, #10110e);
+  --l8-appearance-ink: light-dark(#d9d0bf, #45493c);
   --l8-shadow-float: 0 0 0 1px rgb(54 44 24 / .07), 0 12px 32px -12px rgb(54 44 24 / .18);
   --l8-overlay: rgb(40 34 20 / .28);
   color-scheme: light;
@@ -134,6 +142,7 @@
   --l8-warning-surface: #2a2010;
   --l8-danger: #f87171;
   --l8-danger-surface: #2c1516;
+  --l8-danger-ink: #0d0f06;
   --l8-label-violet: #a594ff;
   --l8-label-coral: #ff8f73;
   --l8-label-teal: #5fd4c4;
@@ -184,6 +193,7 @@
   --chart-5: var(--l8-label-coral);
 }
 
-[data-density=compact] { --l8-control-md: 26px; --l8-control-lg: 28px; }
+[data-density=compact] { --l8-control-sm: 24px; --l8-control-md: 24px; --l8-control-lg: 28px; --l8-control-text: var(--l8-type-xs); --l8-control-inset: 6px; }
+[data-slot=dialog-content] { --l8-control-md: var(--l8-control-lg); }
 @media (pointer: coarse) { :root { --l8-control-sm: 44px; --l8-control-md: 44px; --l8-control-lg: 44px; } }
 @media (prefers-reduced-motion: reduce) { :root { --l8-duration-fast: 0ms; --l8-duration-base: 0ms; } }

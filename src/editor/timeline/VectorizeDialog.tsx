@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { vectorTracePathData } from "./lib/vector-trace-preview";
@@ -19,22 +19,22 @@ export function VectorizeDialog(props: VectorizeDialogProps) {
   const pathData = state.preview?.paths.map((path) => vectorTracePathData(path)).filter((path): path is string => path !== null) ?? [];
 
   return <Dialog open={props.open} onOpenChange={changeOpen}>
-    <DialogContent className="vectorize-dialog" showCloseButton={!pending}>
+    <DialogContent showCloseButton={!pending}>
       <DialogHeader>
         <DialogTitle>Bild vektorisieren</DialogTitle>
         <DialogDescription>Konturen aus „{props.layer.name}“ als bearbeitbare Formebene erstellen.</DialogDescription>
       </DialogHeader>
-      <label className="vectorize-control">
+      <label className="studio-field">
         <span>Schwellwert <strong>{state.threshold} %</strong></span>
         <Input type="range" min="0" max="100" step="1" value={state.threshold} aria-label="Schwellwert" disabled={pending}
           onChange={event => state.setThreshold(Number(event.target.value))} />
       </label>
-      <label className="vectorize-control">
+      <label className="studio-field">
         <span>Toleranz <strong>{state.tolerance.toFixed(1)} px</strong></span>
         <Input type="range" min="0.1" max="10" step="0.1" value={state.tolerance} aria-label="Toleranz" disabled={pending}
           onChange={event => state.setTolerance(Number(event.target.value))} />
       </label>
-      <label className="vectorize-invert">
+      <label className="studio-confirm">
         <span>Umkehren</span>
         <Switch aria-label="Umkehren" checked={state.invert} disabled={pending} onCheckedChange={state.setInvert} />
       </label>
@@ -48,11 +48,11 @@ export function VectorizeDialog(props: VectorizeDialogProps) {
         </>}
         {state.preview && !state.preview.count && !state.previewing && <p>Keine Konturen bei diesem Schwellwert.</p>}
       </section>
-      {state.error && <p role="alert" className="vectorize-error">{state.error}</p>}
-      <footer className="vectorize-footer">
+      {state.error && <p role="alert" className="studio-error">{state.error}</p>}
+      <DialogFooter>
         <Button variant="outline" disabled={state.applying} onClick={() => changeOpen(false)}>Abbrechen</Button>
         <Button disabled={pending || state.previewing || !state.preview?.count} onClick={() => void state.apply()}>{state.applying ? "Wird erstellt …" : "Formebene erstellen"}</Button>
-      </footer>
+      </DialogFooter>
     </DialogContent>
   </Dialog>;
 }
