@@ -1,3 +1,4 @@
+import { useDensity } from "@/hooks/use-density";
 import { FontBatchProvider } from "./inspector/font-family/batch/FontBatchProvider";
 import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
 import { LottieExportNotice } from "./export/LottieExportNotice";
@@ -45,6 +46,7 @@ import { EffectsPanel } from "./effects/EffectsPanel";
 import "./workspace.css";
 
 export function Editor() {
+  const density = useDensity();
   const { reveal } = useMotionFeedback();
   const visible = useEditorVisible();
   const {
@@ -107,7 +109,7 @@ export function Editor() {
   const layoutProfiles = useLayoutProfiles(active || hasProject);
   return (
     <FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
-    <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
+    <div className="editor studio-editor" data-density={density} aria-busy={busy}>
       <EditorSession snapshot={snapshot} busy={busy} execute={execute} onOverview={() => setOverviewOpen(true)} />
       <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
       <EditorToolbar

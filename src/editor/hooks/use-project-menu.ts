@@ -12,6 +12,8 @@ import { FIRST_STEPS_COMMAND, openFirstSteps } from "@/features/guide/lib/first-
 import { isTauri } from "@tauri-apps/api/core";
 
 const GLOSSARY_KEYWORDS = ["Glossar", "Lexikon", "Was ist", ...GLOSSARY_IDS.map((id) => GLOSSARY[id].term)];
+const SHORTCUTS_COMMAND = "app.keyboardShortcuts";
+const SHORTCUTS_LABEL = EDITOR_COMMAND_LABELS[SHORTCUTS_COMMAND];
 
 export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport, onOverview }: ProjectMenuOptions) {
   const register = useContext(ProjectMenuRegistrationContext);
@@ -34,15 +36,15 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       { id: "import", label: "Medium importieren …", disabled: busy, onSelect: () => requestFile("file.import", "Medium importieren") },
       { id: "export", label: "Export …", disabled: busy || !active, onSelect: hasExport ? () => callbacks.current.onExport?.() : () => focusWorkspaceSection(".export-panel") },
       { id: "demo", label: "Demo öffnen", disabled: busy, onSelect: () => { void execute("file.openDemoProject"); } },
-      { id: "shortcuts", label: "Tastaturbefehle", onSelect: () => callbacks.current.onShortcuts() },
+      { id: "shortcuts", label: SHORTCUTS_LABEL, onSelect: () => callbacks.current.onShortcuts() },
     ];
-    const engineActions = commands && hasEngineActions ? editorCommandActions(commands, bindings ?? [], busy, (command) => callbacks.current.onCommand?.(command)) : [];
+    const engineActions = commands && hasEngineActions ? editorCommandActions(commands, bindings ?? [], busy, (command) => callbacks.current.onCommand?.(command)).filter((action) => action.id !== SHORTCUTS_COMMAND) : [];
     const fallbackGroups: Record<string, string> = { new: "Komposition", export: "Komposition", shortcuts: "Hilfe" };
     const fallbackActions = fileActions.map((action) => ({ ...action, group: fallbackGroups[action.id] ?? "Datei", menuGroup: fallbackGroups[action.id] ?? "Datei" }));
     register([
       ...(hasOverview ? [{ id: "app.projects", label: "Projekte", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Studio", "Übersicht", "Projekt wechseln"], onSelect: () => { if (!busy) callbacks.current.onOverview?.(); } }] : []),
       ...(engineActions.length ? engineActions : fallbackActions),
-      ...(engineActions.length ? [{ id: "app.shortcuts", label: "Tastaturbefehle", group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
+      ...(engineActions.length ? [{ id: "app.shortcuts", label: SHORTCUTS_LABEL, group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
       { id: "app.glossary", label: "Begriffe erklären", group: "Hilfe", menuGroup: "Hilfe", hint: "F1", keywords: GLOSSARY_KEYWORDS, onSelect: () => openGlossary() },
       { id: FIRST_STEPS_COMMAND, label: EDITOR_COMMAND_LABELS[FIRST_STEPS_COMMAND], group: "Hilfe", menuGroup: "Hilfe", disabled: busy, keywords: ["Führung", "Anleitung", "Tutorial", "Einstieg"], onSelect: openFirstSteps },

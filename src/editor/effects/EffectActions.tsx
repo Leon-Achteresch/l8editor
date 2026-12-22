@@ -1,3 +1,4 @@
+import { useDensity } from "@/hooks/use-density";
 import { Copy, Save, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -7,12 +8,13 @@ import type { EffectActionsProps } from "./types/effect-actions";
 import "./effect-actions.css";
 
 export function EffectActions(props: EffectActionsProps) {
+  const density = useDensity();
   const { run, disabled, error } = useEffectActions(props);
   const saving = useSaveEffectValues(props);
   return <div className="effect-actions">
     <DropdownMenu>
       <DropdownMenuTrigger asChild><IconButton icon={<MoreHorizontal size={14} />} title={`${props.effect.name} bearbeiten`} tooltip="Startwerte speichern, Effekt zurücksetzen, duplizieren oder entfernen" size="icon-xs" disabled={disabled || saving.pending} /></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" data-density="compact" className="min-w-56">
+      <DropdownMenuContent align="end" data-density={density} className="min-w-56">
         <DropdownMenuItem title="Werte am Abspielkopf vor Expressions, ohne Keyframes" disabled={disabled || saving.pending} onSelect={() => { void saving.saveValues(); }}><Save size={14} aria-hidden="true" />Startwerte speichern …</DropdownMenuItem>
         <DropdownMenuItem disabled={disabled || saving.pending} onSelect={() => { void run("effect.reset"); }}><RotateCcw size={14} aria-hidden="true" />Zurücksetzen</DropdownMenuItem>
         <DropdownMenuItem disabled={disabled || saving.pending} onSelect={() => { void run("effect.duplicate"); }}><Copy size={14} aria-hidden="true" />Duplizieren</DropdownMenuItem>

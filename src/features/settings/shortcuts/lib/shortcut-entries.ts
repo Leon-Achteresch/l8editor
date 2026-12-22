@@ -1,8 +1,7 @@
-import { HIDDEN_COMMANDS } from "@/editor/lib/editor-command-actions";
-import { unsupportedFrontendCommand } from "@/editor/lib/frontend-command-support";
-import { reachableShortcut } from "@/editor/shortcuts/lib/keyboard-layout";
+import { worksInEditor } from "@/editor/lib/frontend-command-support";
+import { shortcutPosition } from "@/editor/shortcuts/lib/keyboard-layout";
 import { shortcutLabel } from "@/editor/shortcuts/lib/shortcut-labels";
-import { toReactHotkey } from "@/editor/shortcuts/lib/shortcuts";
+import { usesMacKeyboard } from "@/editor/shortcuts/lib/shortcuts";
 import { formatCommandShortcut } from "@/features/shell/lib/command-shortcut";
 import { templateKeys } from "./shortcut-presets";
 import type { KeyboardLayout } from "@/editor/shortcuts/types/keyboard-layout";
@@ -12,29 +11,18 @@ const GROUPS: Record<string, string> = {
   File: "Datei", Edit: "Bearbeiten", Composition: "Komposition", Layer: "Ebene", Effect: "Effekt", Animation: "Animation", View: "Ansicht", "Tools & Panels": "Werkzeuge",
 };
 const COMMAND_GROUPS: Record<string, string> = {
-  time: "Zeitmarke", keys: "Animation", anim: "Animation", prop: "Animation", layer: "Ebene", path: "Ebene", edit: "Bearbeiten", comp: "Komposition", file: "Datei", project: "Datei",
+  time: "Zeitmarke", renderQueue: "Komposition", keys: "Animation", anim: "Animation", prop: "Animation", layer: "Ebene", path: "Ebene", edit: "Bearbeiten", comp: "Komposition", file: "Datei", project: "Datei",
 };
 const GROUP_ORDER = ["Werkzeuge", "Zeitmarke", "Bearbeiten", "Datei", "Komposition", "Ebene", "Animation", "Effekt", "Ansicht", "Weitere"];
 const API_ONLY = "Commands";
 const APPLICATION = "Application";
-const FOREIGN_WINDOWS = /^(window|help)\./;
-const NATIVE_QUIT = "app.quit";
-
-const chords = new Map<string, string>();
 
 function chord(keys: string, layout: KeyboardLayout) {
-  const reachable = reachableShortcut(keys, layout);
-  let identity = chords.get(reachable);
-  if (identity === undefined) {
-    identity = JSON.stringify(toReactHotkey(reachable));
-    chords.set(reachable, identity);
-  }
-  return identity;
+  return shortcutPosition(keys, usesMacKeyboard(), layout);
 }
 
 function offered({ command, key, path }: ShortcutCommand) {
-  if (FOREIGN_WINDOWS.test(command) || command === NATIVE_QUIT || HIDDEN_COMMANDS.has(command) || unsupportedFrontendCommand(command)) return false;
-  return (path[0] !== API_ONLY && command !== "app.settings") || Boolean(shortcutLabel(key));
+  return worksInEditor(command) && ((path[0] !== API_ONLY && command !== "app.settings") || Boolean(shortcutLabel(key)));
 }
 
 function scopesOverlap(a: string, b: string) {

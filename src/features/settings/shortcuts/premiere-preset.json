@@ -3,7 +3,7 @@
   "overrides": {
     "edit.splitLayer": ["Cmd+K"],
     "comp.settings": [],
-    "editor.export": ["Cmd+M"],
+    "renderQueue.export": ["Cmd+M"],
     "renderQueue.add": [],
     "edit.duplicate": ["Cmd+Shift+/"],
     "editor.toggleSnapping": ["S"],

@@ -17,7 +17,7 @@ export function WorkspaceSearch({ open, onOpenChange }: WorkspaceSearchProps) {
     ...WORKSPACE_SECTIONS.filter((section) => !actions.some((action) => action.id === `panel.${section.selector}`)).map((section) => ({
       id: section.selector, label: section.label, group: "Fenster", onSelect: () => focusWorkspaceSection(section.selector),
     })),
-    ...SETTING_ENTRIES.map(([id, setting]) => ({
+    ...SETTING_ENTRIES.filter(([, setting]) => !actions.some((action) => action.label === setting.title)).map(([id, setting]) => ({
       id: `setting.${id}`, label: setting.title, group: SETTINGS_GROUP, keywords: [setting.keywords ?? ""],
       onSelect: () => { window.location.hash = settingsLink(setting.section, id); },
     })),

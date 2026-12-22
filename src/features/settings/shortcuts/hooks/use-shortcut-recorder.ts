@@ -1,9 +1,10 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { recordedShortcut } from "@/editor/shortcuts/lib/recorded-shortcut";
 import { usesMacKeyboard } from "@/editor/shortcuts/lib/shortcuts";
 import type { ShortcutRecorderOptions } from "../types/shortcut-table";
 
 export function useShortcutRecorder({ recording, onRecorded, onProblem, onCancel }: ShortcutRecorderOptions) {
+  const button = useRef<HTMLButtonElement>(null);
   const press = useEffectEvent((event: KeyboardEvent) => {
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     if (event.key === "Tab" && plain) { onCancel(); return; }
@@ -18,8 +19,10 @@ export function useShortcutRecorder({ recording, onRecorded, onProblem, onCancel
   });
   useEffect(() => {
     if (!recording) return;
+    button.current?.focus();
     const listen = (event: KeyboardEvent) => press(event);
     window.addEventListener("keydown", listen, true);
     return () => window.removeEventListener("keydown", listen, true);
   }, [recording]);
+  return button;
 }

@@ -93,3 +93,16 @@ it("imports a shortcut file and rejects foreign files", async () => {
   await userEvent.upload(input, new File([JSON.stringify(preset)], "b.json", { type: "application/json" }));
   await waitFor(() => expect(changes()).toEqual([["shortcuts.import", { preset }]]));
 });
+
+it("records a further shortcut at its own button and stops when the focus leaves", async () => {
+  show();
+  const duplicate = await row("Duplizieren");
+  await userEvent.click(duplicate.getByRole("button", { name: "Weiteres Kürzel" }));
+  expect(document.activeElement).toBe(duplicate.getByRole("button", { name: /Neue Tasten/ }));
+  const search = screen.getByRole("searchbox", { name: "Befehl oder Taste suchen" });
+  await userEvent.click(search);
+  expect(duplicate.queryByText("Tasten drücken …")).toBeNull();
+  await userEvent.keyboard("d");
+  expect(search).toHaveProperty("value", "d");
+  expect(changes()).toEqual([]);
+});

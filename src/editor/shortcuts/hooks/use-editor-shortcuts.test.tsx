@@ -483,7 +483,8 @@ it("opens the existing parameter dialog before applying an explicit output-name 
 it("follows changed tool keys from the table instead of the built-in ones", () => {
   const props = options();
   const tool = (command: string, keys: string[]) => ({ key: command, command, label: command, scope: "Application", keys });
-  props.bindings = [tool("editor.cutTool", ["X"]), tool("editor.reveal.position", ["G"]), tool("editor.workAreaIn", ["I"]), tool("editor.trimOut", ["W"]), tool("editor.export", ["Cmd+M"])];
+  props.bindings = [tool("editor.cutTool", ["X"]), tool("editor.reveal.position", ["G"]), tool("editor.workAreaIn", ["I"]), tool("editor.trimOut", ["W"]), tool("renderQueue.export", ["Cmd+M"])];
+  props.commands.push({ id: "renderQueue.export", label: "Export", enabled: true, params: "{}", why: null });
   renderHook(() => useEditorShortcuts(props));
   const press = (key: string, code: string, modifiers = {}) => { fireEvent.keyDown(document, { key, code, ...modifiers }); fireEvent.keyUp(document, { key, code, ...modifiers }); };
   press("c", "KeyC");
@@ -492,7 +493,7 @@ it("follows changed tool keys from the table instead of the built-in ones", () =
   expect(props.onReveal).not.toHaveBeenCalled();
   press("x", "KeyX");
   press("m", "KeyM", { ctrlKey: true });
-  expect(vi.mocked(props.onRequest).mock.calls.map(([binding]) => binding.command)).toEqual(["editor.cutTool", "editor.export"]);
+  expect(vi.mocked(props.onRequest).mock.calls.map(([binding]) => binding.command)).toEqual(["editor.cutTool", "renderQueue.export"]);
   press("g", "KeyG");
   expect(props.onReveal).toHaveBeenCalledExactlyOnceWith("position");
   press("i", "KeyI");
@@ -506,5 +507,15 @@ it("does not trim without a selection", () => {
   props.bindings = [{ key: "editor.trimIn", command: "editor.trimIn", label: "Trim", scope: "Application", keys: ["Q"] }];
   renderHook(() => useEditorShortcuts(props));
   fireEvent.keyDown(document, { key: "q", code: "KeyQ" });
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("prefers a command that works here when a hidden one shares the key", () => {
+  const props = options();
+  props.commands.push({ id: "help.docs", label: "Help", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "help.docs", command: "help.docs", label: "Help", scope: "Application", keys: ["F1"] }, { key: "editor.cutTool", command: "editor.cutTool", label: "Schnitt", scope: "Application", keys: ["F1"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "F1", code: "F1" });
+  expect(vi.mocked(props.onRequest).mock.calls.map(([binding]) => binding.command)).toEqual(["editor.cutTool"]);
   expect(props.execute).not.toHaveBeenCalled();
 });

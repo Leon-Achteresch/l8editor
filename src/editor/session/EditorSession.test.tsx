@@ -6,7 +6,7 @@ import { DEFAULT_EDITOR_SETTINGS } from "@/lib/editor-settings";
 import { useBackupRequest } from "@/stores/backup-request-store";
 import { useEditorSettings } from "@/stores/editor-settings-store";
 import { engineCall, snapshotSchema } from "../lib/engine";
-import { RECENT_PROJECTS_KEY } from "../overview/lib/recent-projects";
+import { parseRecentProjects, RECENT_PROJECTS_KEY } from "../overview/lib/recent-projects";
 import { EditorSession } from "./EditorSession";
 
 const events = vi.hoisted(() => ({ emit: (payload: unknown) => { void payload; } }));
@@ -35,6 +35,7 @@ beforeEach(() => {
 });
 
 it("offers the backup after a crash and links it to the original project", async () => {
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: RECOVERY.path, openedAt: 9 }, { path: RECOVERY.project, openedAt: 5 }]));
   start({ damaged: false, recovery: RECOVERY });
   expect(await screen.findByText(/„Intro/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Sicherung öffnen" }));
@@ -42,6 +43,7 @@ it("offers the backup after a crash and links it to the original project", async
   expect(execute.mock.calls).toEqual([["file.open", { path: RECOVERY.path }], ["project.summary", {}]]);
   expect(engineCall).toHaveBeenCalledWith("l8.adoptBackup", { path: RECOVERY.path, project: RECOVERY.project });
   expect(engineCall).toHaveBeenLastCalledWith("l8.startReport", { done: true });
+  expect(parseRecentProjects(localStorage.getItem(RECENT_PROJECTS_KEY)).map((project) => project.path)).toEqual([RECOVERY.project]);
 });
 
 it("keeps asking when the backup cannot be opened", async () => {

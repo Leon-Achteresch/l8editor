@@ -1,7 +1,7 @@
 import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
 import { toast } from "sonner";
 import { startProject } from "../../lib/start-project";
-import { unsupportedFrontendCommand } from "../../lib/frontend-command-support";
+import { unsupportedFrontendCommand, worksInEditor } from "../../lib/frontend-command-support";
 import type { ShortcutChord } from "../types/shortcut-chord";
 import { shortcutScopeActive, shortcutScopePriority } from "../lib/shortcut-scope";
 import { useHotkeys } from "@tanstack/react-hotkeys";
@@ -66,7 +66,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
       onPlayback(key.includes("Num") ? (key.includes("Shift") ? "shiftNumpad0" : key.includes("Alt") ? "altNumpad0" : "numpad0") : key.includes("Shift") ? "shiftSpacebar" : "spacebar");
       return;
     }
-    if (binding.command === "comp.new") { if (commandIndex.get(binding.command)?.enabled) onRequest(binding); return; }
+    if (binding.command === "comp.new" || binding.command === "renderQueue.export") { if (commandIndex.get(binding.command)?.enabled) onRequest(binding); return; }
     if (binding.command.startsWith(REVEAL_PREFIX)) {
       if (snapshot.project.selectedLayers.length) onReveal(binding.command.slice(REVEAL_PREFIX.length));
       return;
@@ -92,7 +92,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
   const chords = useMemo(() => {
     const groups = new Map<string, ShortcutChord>();
     const backspaceAssigned = bindings.some((binding) => binding.keys.some((key) => /^Backspace$/i.test(key)));
-    for (const binding of bindings) {
+    for (const binding of [...bindings].sort((a, b) => Number(worksInEditor(b.command)) - Number(worksInEditor(a.command)))) {
       // The native menu owns quit and its unsaved-project guard.
       if (isTauri() && binding.command === "app.quit") continue;
       if (!binding.command.startsWith("editor.") && !commandIndex.get(binding.command)?.enabled) continue;

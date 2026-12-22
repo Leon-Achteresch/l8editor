@@ -74,3 +74,12 @@ it("does not jump to a cut before the clip is moved", () => {
   fireEvent.pointerUp(bar, { pointerId: 1, clientX: 1 });
   expect(execute).not.toHaveBeenCalled();
 });
+
+it("keeps a clip that is longer than the composition in place instead of jumping left", () => {
+  const { bar, execute } = snappingBar([], { id: 1, name: "Clip", type: "Footage", in: 2, out: 14, start: 2, stretch: 100 });
+  fireEvent.pointerDown(bar, { pointerId: 1, clientX: 0, button: 0 });
+  fireEvent.pointerMove(bar, { pointerId: 1, clientX: 20 });
+  expect(bar.style.left).toBe("20%");
+  fireEvent.pointerUp(bar, { pointerId: 1, clientX: -100 });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], delta: -1 });
+});

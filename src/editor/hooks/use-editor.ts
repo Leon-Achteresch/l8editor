@@ -174,6 +174,7 @@ export function useEditor() {
   }, [queue, connected]);
   const reloadAfterTool = useCallback(() => {
     frameCurrent.current = false;
+    bindingsLoaded.current = false;
     setPreviewRevision((revision) => revision + 1);
     void queue("project.summary");
   }, [queue]);

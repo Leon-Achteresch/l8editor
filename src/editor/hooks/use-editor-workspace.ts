@@ -90,7 +90,7 @@ export function useEditorWorkspace() {
       document.querySelector<HTMLButtonElement>(".app-header-search")?.click();
     else if (binding.command === "app.keyboardShortcuts") openShortcuts();
     else if (binding.command === "editor.toggleSnapping") toggleSnapping();
-    else if (binding.command === "editor.export") setExportOpen(true);
+    else if (binding.command === "renderQueue.export") setExportOpen(true);
     else if (binding.command === "effect.apply" || binding.command === "anim.applyBuiltinPreset") {
       setLibraryTab("effects");
       focusEffectLibrary(binding.command === "effect.apply" ? "effect" : "preset");

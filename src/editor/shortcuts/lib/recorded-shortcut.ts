@@ -11,16 +11,18 @@ const RESERVED: Record<string, string> = {
   "Alt+F4": "Dieses Kürzel schließt immer das Fenster.",
 };
 const PRINTABLE_ASCII = /^[\x21-\x7e]$/;
+const LETTER = /^[a-z]$/i;
 const NAMED_KEY = /^(F\d{1,2}|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Insert|Delete|Backspace|Enter|Escape)$/;
 
-function keyName({ key, code }: KeyPress) {
+function keyName({ key, code, shiftKey }: KeyPress) {
   if (code.startsWith("Numpad")) {
     const position = code.slice("Numpad".length);
     return /^\d$/.test(position) ? `Num${position}` : NUMPAD_KEYS[position] ? `Num${NUMPAD_KEYS[position]}` : null;
   }
   if (/^Digit\d$/.test(code)) return code.slice("Digit".length);
   if (NAMED_KEYS[key]) return NAMED_KEYS[key];
-  if (PRINTABLE_ASCII.test(key)) return key.toUpperCase();
+  const shiftedCharacter = key === "+" || (shiftKey && !LETTER.test(key));
+  if (PRINTABLE_ASCII.test(key) && !(shiftedCharacter && US_KEY_NAMES.has(code))) return key.toUpperCase();
   if (NAMED_KEY.test(key)) return key;
   const position = US_KEY_NAMES.get(code);
   return position ? `Physical+${position}` : null;

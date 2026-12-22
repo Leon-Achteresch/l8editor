@@ -31,6 +31,17 @@ export function reachableShortcut(shortcut: string, map = layout) {
   return POSITION_KEYS.has(key) && ![...map.values()].includes(key) ? `Physical+${shortcut}` : shortcut;
 }
 
+function keyPosition(key: string, map: KeyboardLayout) {
+  return [...map ?? []].find(([, printed]) => printed === key.toLowerCase())?.[0] ?? physicalKeyCode(key);
+}
+
+export function shortcutPosition(shortcut: string, mac: boolean, map = layout) {
+  const { modifiers, key } = splitShortcut(reachableShortcut(shortcut, map));
+  const physical = modifiers[0] === "Physical";
+  const held = modifiers.filter((modifier) => modifier !== "Physical").map((modifier) => !mac && modifier === "Ctrl" ? "Cmd" : modifier);
+  return [...new Set(held)].sort().concat(physical ? physicalKeyCode(key) : keyPosition(key, map)).join("+");
+}
+
 export function printedShortcut(shortcut: string, map = layout) {
   const { modifiers, key } = splitShortcut(reachableShortcut(shortcut, map));
   const printed = modifiers[0] === "Physical" ? map?.get(physicalKeyCode(key))?.toLocaleUpperCase("de") : undefined;

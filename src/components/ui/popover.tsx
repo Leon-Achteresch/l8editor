@@ -1,3 +1,4 @@
+import { useDensity } from "@/hooks/use-density";
 import { Button } from "@/components/ui/button";
 "use client"
 
@@ -47,13 +48,14 @@ function PopoverContent({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   const open = React.useContext(PopoverOpen)
+  const density = useDensity()
   return (
     <AnimatePresence>
       {open && (
         <PopoverPrimitive.Portal forceMount key="popover">
           <PopoverPrimitive.Content
             data-slot="popover-content"
-            data-density="compact"
+            data-density={density}
             forceMount
             asChild
             align={align}
