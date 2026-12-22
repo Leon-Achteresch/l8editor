@@ -3,7 +3,7 @@
 Quelloffener Motion-Design- und Videoeditor für Windows, macOS und Linux.
 Er läuft lokal auf deinem Rechner, ohne Konto und ohne Server.
 
-![Editor mit Vorschau, Timeline und Eigenschaften](docs/screenshots/editor-dark.png)
+![Editor mit Vorschau, Timeline und Eigenschaften](docs/screenshots/editor.png)
 
 - **Bearbeiten** · Kompositionen, Ebenen, Text, Formen, Masken, Keyframes und
   Effekte in einer Timeline
@@ -79,9 +79,9 @@ sha256sum l8editor_<Version>_amd64.deb            # Linux
 
 1. l8editor starten und **Demo entdecken** wählen, um ein fertiges Projekt
    anzusehen, oder **Neues Projekt** für ein leeres.
-2. Bilder, Videos und Ton über **Datei → Medien importieren …** laden.
+2. Bilder, Videos und Ton im Bereich **Medien** über **Importieren …** laden.
 3. Ebene in der Timeline wählen und rechts ihre Eigenschaften ändern.
-4. Mit **Strg/Cmd + S** speichern und danach das Video exportieren.
+4. Mit **Strg/Cmd + S** speichern und oben rechts über **Export** ausgeben.
 
 Mehr dazu: [Canva verbinden](docs/canva.md) ·
 [Untertitel importieren](docs/subtitle-import.md) ·
