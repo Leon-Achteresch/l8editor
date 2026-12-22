@@ -87,8 +87,8 @@ it("previews dragging then commits one undoable edit at the current composition 
   fireEvent.pointerDown(viewport, point(100, 60));
   fireEvent.pointerMove(viewport, point(120, 80));
   expect(execute).not.toHaveBeenCalled();
-  const corner = viewport.querySelector(".canvas-selection polygon")?.getAttribute("points")?.split(" ")[0].split(",").map(Number);
-  expect(corner).toEqual([expect.closeTo(80), expect.closeTo(60)]);
+  const corner = () => viewport.querySelector(".canvas-selection polygon")?.getAttribute("points")?.split(" ")[0].split(",").map(Number);
+  await waitFor(() => expect(corner()).toEqual([expect.closeTo(80), expect.closeTo(60)]));
   await waitFor(() => expect(screen.getByRole("img").getAttribute("width")).toBe("2"));
   fireEvent.pointerUp(viewport, point(120, 80));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));

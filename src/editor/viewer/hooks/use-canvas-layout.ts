@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createLiveValue } from "../../playback/lib/live-value";
 import type { Point } from "../types/scene";
 
 const CANVAS_PADDING = 16;
@@ -7,7 +8,7 @@ export function useCanvasLayout(width: number, height: number) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 640, height: 360 });
   const [zoom, setZoom] = useState<number | null>(null);
-  const [pan, setPan] = useState<Point>([0, 0]);
+  const [pan] = useState(() => createLiveValue<Point>([0, 0]));
   useEffect(() => {
     const element = viewportRef.current;
     if (!element) return;
@@ -23,10 +24,10 @@ export function useCanvasLayout(width: number, height: number) {
   const fit = Math.max(.01, Math.min((size.width - CANVAS_PADDING * 2) / width, (size.height - CANVAS_PADDING * 2) / height));
   const scale = zoom ?? fit;
   const layout = { width: width * scale, height: height * scale, scale,
-    left: (size.width - width * scale) / 2 + pan[0], top: (size.height - height * scale) / 2 + pan[1] };
+    left: (size.width - width * scale) / 2, top: (size.height - height * scale) / 2 };
   const changeZoom = (factor: number | null) => {
     setZoom(factor === null ? null : Math.min(8, Math.max(.02, scale * factor)));
-    if (factor === null) setPan([0, 0]);
+    if (factor === null) pan.set([0, 0]);
   };
-  return { viewportRef, layout, pan, setPan, changeZoom };
+  return { viewportRef, layout, pan, changeZoom };
 }

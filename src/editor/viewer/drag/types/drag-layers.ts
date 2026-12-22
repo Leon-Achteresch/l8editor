@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import type { LiveValue } from "../../../playback/types/live-value";
 import type { Matrix } from "../../types/scene";
 
 export interface DragLayer {
@@ -24,14 +25,44 @@ export interface DragPlacement {
   matrix: Matrix;
 }
 
+export interface PlacedLayer {
+  clip: Float32Array<ArrayBuffer>;
+  softness: [number, number];
+}
+
+export interface DragTexture {
+  texture: WebGLTexture | null;
+  width: number;
+  height: number;
+}
+
+export interface LoadedDragScene {
+  comp: { width: number; height: number };
+  width: number;
+  height: number;
+  cover: PlacedLayer | null;
+  below: DragTexture;
+  above: DragTexture | null;
+  layers: { layer: DragLayer; image: DragTexture }[];
+}
+
 export interface DragCompositor {
+  load: (scene: DragScene, comp: { width: number; height: number }) => boolean;
   draw: (placements: readonly DragPlacement[]) => void;
+  unload: () => void;
   dispose: () => void;
+}
+
+export interface DragRequest {
+  layers: number[];
+  side: number;
+  onUnavailable: () => void;
 }
 
 export type DragState = "idle" | "loading" | "ready" | "unsupported";
 
 export interface DragCanvasProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
-  visible: boolean;
+  visible: LiveValue<boolean>;
+  canvasKey: number;
 }

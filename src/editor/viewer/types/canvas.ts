@@ -1,9 +1,11 @@
-import type { PointerEvent, RefObject } from "react";
+import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { EditorFrame } from "../../types/frame";
 import type { ExecuteCommand } from "../../inspector/types/properties";
+import type { LiveValue } from "../../playback/types/live-value";
 import type { PlaybackSurface } from "../../playback/types/preview";
 import type { TimelineCutController } from "../../timeline/types/cut-tool";
+import type { GestureView } from "./gesture";
 import type { CanvasGesture, CanvasLayout, Point, TextEdit, TransformMode, ViewerLayer, ViewerTool } from "./scene";
 
 export interface CompositionCanvasProps {
@@ -39,7 +41,40 @@ export interface CanvasSelectionProps {
   height: number;
   scale: number;
   busy: boolean;
-  onTransform: (event: PointerEvent<HTMLButtonElement>, mode: TransformMode) => void;
+  onTransform: BeginTransform;
+}
+
+export type BeginTransform = (event: PointerEvent<HTMLButtonElement>, mode: TransformMode) => void;
+
+export interface CanvasHandleProps {
+  corner: number | null;
+  busy: boolean;
+  onTransform: BeginTransform;
+}
+
+export interface CanvasStageProps {
+  stageRef: RefObject<HTMLDivElement | null>;
+  layout: CanvasLayout;
+  pan: LiveValue<Point>;
+  hintId: string;
+  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  onDoubleClick: () => void;
+  children: ReactNode;
+}
+
+export interface CanvasGestureLayerProps {
+  view: LiveValue<GestureView | null>;
+  layers: ViewerLayer[];
+  selectedLayers: number[];
+  playing: boolean;
+  busy: boolean;
+  tool: ViewerTool;
+  color: string;
+  width: number;
+  height: number;
+  scale: number;
+  trackPoint?: Point;
+  onTransform: BeginTransform;
 }
 
 export interface CanvasTextEditorProps {
@@ -59,8 +94,7 @@ export interface CanvasInteractionOptions extends CompositionCanvasProps {
   setTool: (tool: ViewerTool) => void;
   color: string;
   snapping: boolean;
-  setPan: (pan: Point) => void;
-  pan: Point;
+  pan: LiveValue<Point>;
 }
 
 export interface CanvasOverlaysProps {

@@ -20,9 +20,12 @@ export interface CanvasGesture {
   pointer: number;
   start: Point;
   current: Point;
+  grab: Point;
+  dragged: boolean;
   mode: TransformMode | "draw" | "pan" | "marquee";
   layers: ViewerLayer[];
   selection: number[];
+  click: number[];
   shift: boolean;
   alt: boolean;
 }

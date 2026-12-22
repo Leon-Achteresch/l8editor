@@ -9,5 +9,5 @@ export function viewerLayer(overrides: Partial<ViewerLayer> = {}): ViewerLayer {
 }
 
 export function canvasGesture(overrides: Partial<CanvasGesture> = {}): CanvasGesture {
-  return { pointer: 1, mode: "move", start: [100, 60], current: [120, 80], layers: [viewerLayer()], selection: [1], shift: false, alt: false, ...overrides };
+  return { pointer: 1, mode: "move", start: [100, 60], current: [120, 80], grab: [0, 0], dragged: true, layers: [viewerLayer()], selection: [1], click: [1], shift: false, alt: false, ...overrides };
 }

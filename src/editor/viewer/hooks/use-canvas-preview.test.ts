@@ -25,7 +25,7 @@ it("renders content while dragging and coalesces pending moves to the latest req
   act(() => { result.current.request(request(1)); result.current.request(request(2)); result.current.request(request(3)); });
   expect(invoke).toHaveBeenCalledTimes(1);
   await act(async () => { finish(packet(1)); });
-  await waitFor(() => expect(red(result.current.frame)).toBe(3));
+  await waitFor(() => expect(red(result.current.frame.get())).toBe(3));
   expect(invoke).toHaveBeenCalledTimes(2);
   expect(invoke).toHaveBeenLastCalledWith("l8engine_live_preview", { params: request(3) });
 });
@@ -36,7 +36,7 @@ it("discards in-flight results and queued edits on cancellation", async () => {
   const { result } = renderHook(useCanvasPreview);
   act(() => { result.current.request(request(1)); result.current.request(request(2)); result.current.clear(); });
   await act(async () => { finish(packet(1)); });
-  expect(result.current.frame).toBeNull();
+  expect(result.current.frame.get()).toBeNull();
   expect(invoke).toHaveBeenCalledTimes(1);
 });
 
@@ -46,6 +46,6 @@ it("reports renderer failures and lets a later request recover", async () => {
   act(() => result.current.request(request(1)));
   await waitFor(() => expect(result.current.error).toBe("Frame decoding failed"));
   act(() => result.current.request(request(1)));
-  await waitFor(() => expect(red(result.current.frame)).toBe(9));
+  await waitFor(() => expect(red(result.current.frame.get())).toBe(9));
   expect(result.current.error).toBeNull();
 });
