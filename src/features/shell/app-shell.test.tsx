@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { AppShell } from "./app-shell";
@@ -23,7 +23,7 @@ it("navigates to editor panels through the command palette and opens the setting
   expect(document.activeElement).toBe(panel);
   expect(scroll).toHaveBeenCalled();
   expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+  await user.click(within(screen.getByRole("navigation", { name: "Hauptnavigation" })).getByRole("button", { name: "Einstellungen" }));
   expect(window.location.hash).toBe("#/settings/general");
 });
 

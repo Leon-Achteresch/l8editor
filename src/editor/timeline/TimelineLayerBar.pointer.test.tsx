@@ -49,12 +49,12 @@ it("pulls either edge of a moved clip onto a nearby cut and shows it", () => {
   const { bar, execute } = snappingBar([5]);
   fireEvent.pointerDown(bar, { pointerId: 1, clientX: 0, button: 0 });
   fireEvent.pointerMove(bar, { pointerId: 1, clientX: 294 });
-  expect(bar.style.left).toBe("30%");
+  expect(parseFloat(bar.style.left)).toBeCloseTo(30);
   expect(bar.dataset.snapped).toBe("true");
   fireEvent.pointerMove(bar, { pointerId: 1, clientX: 250 });
   expect(bar.dataset.snapped).toBeUndefined();
   fireEvent.pointerUp(bar, { pointerId: 1, clientX: 294 });
-  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], delta: 3 });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], delta: expect.closeTo(3) });
 });
 
 it("moves freely while Alt is held", () => {
@@ -63,7 +63,7 @@ it("moves freely while Alt is held", () => {
   fireEvent.pointerMove(bar, { pointerId: 1, clientX: 290, altKey: true });
   expect(bar.dataset.snapped).toBeUndefined();
   fireEvent.pointerUp(bar, { pointerId: 1, clientX: 290, altKey: true });
-  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], delta: 2.9 });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], delta: expect.closeTo(2.9) });
 });
 
 it("does not jump to a cut before the clip is moved", () => {

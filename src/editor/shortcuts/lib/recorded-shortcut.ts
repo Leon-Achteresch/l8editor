@@ -1,3 +1,4 @@
+import type { KeyPress } from "../types/key-press";
 import { US_KEY_NAMES } from "./physical-key-code";
 
 const MODIFIER_KEYS = new Set(["Control", "Shift", "Alt", "Meta", "AltGraph", "CapsLock", "NumLock", "ScrollLock", "Fn"]);
@@ -11,8 +12,6 @@ const RESERVED: Record<string, string> = {
 };
 const PRINTABLE_ASCII = /^[\x21-\x7e]$/;
 const NAMED_KEY = /^(F\d{1,2}|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Insert|Delete|Backspace|Enter|Escape)$/;
-
-type KeyPress = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { getModifierState?: (key: string) => boolean };
 
 function keyName({ key, code }: KeyPress) {
   if (code.startsWith("Numpad")) {
