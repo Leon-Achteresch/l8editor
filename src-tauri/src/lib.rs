@@ -96,6 +96,7 @@ pub fn run() {
             canva::canva_disconnect,
             canva::canva_request,
             desktop::open_issue_draft,
+            desktop::update_missing_space,
             l8engine::l8engine_call,
             variants::variants_queue,
             l8engine::l8engine_cancel_tracking,

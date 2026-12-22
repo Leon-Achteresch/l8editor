@@ -1,0 +1,26 @@
+[
+  {
+    "version": "1.5.0",
+    "date": "2026-12-12",
+    "new": [
+      { "de": "Der KI-Chat bearbeitet dein Projekt selbst und zeigt jeden Schritt. Jede Antwort lässt sich mit einem Klick rückgängig machen.", "en": "The AI chat edits your project itself and shows every step. Each answer can be undone with one click." },
+      { "de": "Claude Desktop, Claude Code und andere Programme können die geöffnete App über MCP steuern, wenn du es einschaltest.", "en": "Claude Desktop, Claude Code and other programs can control the open app over MCP once you switch it on." },
+      { "de": "Schnitte in einem Video automatisch vorschlagen lassen, prüfen und übernehmen.", "en": "Let the app suggest the cuts in a video, then check and apply them." },
+      { "de": "Bilder in Vektorformen umwandeln.", "en": "Turn images into vector shapes." },
+      { "de": "Untertitel aus gesprochener Sprache erzeugen.", "en": "Create subtitles from speech." },
+      { "de": "Varianten eines Videos aus einer CSV-Datei rendern.", "en": "Render variants of a video from a CSV file." },
+      { "de": "Mit Proxy-Medien laufen auch große Dateien flüssig.", "en": "Proxy media keeps large files smooth to edit." },
+      { "de": "Fehlende Medien neu verknüpfen.", "en": "Relink missing media." },
+      { "de": "Tempo, Rückwärts und Standbild direkt in den Clip-Einstellungen.", "en": "Speed, reverse and freeze frame right in the clip settings." },
+      { "de": "Einzelbilder als PNG, PSD mit Ebenen oder EXR exportieren.", "en": "Export single frames as PNG, PSD with layers or EXR." }
+    ],
+    "improved": [
+      { "de": "Stabilisieren zeigt den Fortschritt und lässt sich abbrechen.", "en": "Stabilizing shows its progress and can be cancelled." },
+      { "de": "Keyframes glätten und streuen, mit Vorschau der Kurve.", "en": "Smooth and scatter keyframes with a preview of the curve." },
+      { "de": "API-Schlüssel liegen jetzt im Schlüsselbund deines Systems.", "en": "API keys are now stored in the keychain of your system." }
+    ],
+    "fixed": [
+      { "de": "Warp- und Kamera-Analyse enden jetzt am Ende der verschachtelten Komposition.", "en": "Warp and camera analysis now stop at the end of the nested composition." }
+    ]
+  }
+]

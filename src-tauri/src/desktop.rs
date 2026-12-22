@@ -41,6 +41,34 @@ pub fn desktop_info(app: AppHandle) -> DesktopInfo {
     }
 }
 
+const SPACE_RESERVE: u64 = 200 * 1024 * 1024;
+
+fn missing_space(free: u64, download: u64, app: u64) -> Option<u64> {
+    let needed = download
+        .saturating_mul(2)
+        .saturating_add(app)
+        .saturating_add(SPACE_RESERVE);
+    needed.checked_sub(free).filter(|missing| *missing > 0)
+}
+
+#[tauri::command]
+pub async fn update_missing_space(download: u64) -> Option<u64> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let app = std::env::var_os("APPIMAGE")
+            .map(std::path::PathBuf::from)
+            .or_else(|| std::env::current_exe().ok())?;
+        let size = std::fs::metadata(&app).map_or(0, |file| file.len());
+        [app.parent()?, &std::env::temp_dir()]
+            .into_iter()
+            .filter_map(l8engine_engine::sysinfo::disk_space)
+            .filter_map(|(_, free)| missing_space(free, download, size))
+            .max()
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 const ISSUE_DRAFT_PATH: &str = "/Leon-Achteresch/l8editor/issues/new";
 
 #[tauri::command]
@@ -141,7 +169,15 @@ pub fn emit_action(app: &AppHandle, action: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{PACKAGE_MANAGER_MARKER, managed_by_package_manager};
+    use super::{PACKAGE_MANAGER_MARKER, SPACE_RESERVE, managed_by_package_manager, missing_space};
+
+    #[test]
+    fn an_update_needs_room_for_the_download_the_new_app_and_a_reserve() {
+        assert_eq!(missing_space(SPACE_RESERVE + 250, 100, 50), None);
+        assert_eq!(missing_space(SPACE_RESERVE + 249, 100, 50), Some(1));
+        assert_eq!(missing_space(0, 0, 0), Some(SPACE_RESERVE));
+        assert_eq!(missing_space(u64::MAX, u64::MAX, u64::MAX), None);
+    }
 
     #[test]
     fn package_managers_switch_off_the_updater_with_a_marker_next_to_the_app() {

@@ -6,7 +6,7 @@ import { DesktopUpdateContext } from "./lib/update-context";
 import type { DesktopUpdates } from "./types/updates";
 
 it("lets the user dismiss a notice without losing the pending update", async () => {
-  const updates: DesktopUpdates = { phase: "available", version: "0.2.0", notes: null, downloaded: 0, total: null, checkedAt: null, error: null,
+  const updates: DesktopUpdates = { phase: "available", version: "0.2.0", notes: null, releases: [], downloaded: 0, total: null, checkedAt: null, error: null, waitingForExport: false,
     check: vi.fn(), download: vi.fn(), install: vi.fn(), restart: vi.fn() };
   const { rerender } = render(<DesktopUpdateContext value={updates}><UpdateNotice /></DesktopUpdateContext>);
   expect(screen.getByRole("link", { name: "Zum Update" }).getAttribute("href")).toBe("#/settings/desktop");

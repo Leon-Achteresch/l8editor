@@ -3,12 +3,14 @@ import { Update, check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { protectUnsavedProject } from "../lib/project-safety";
+import { exportIsRunning, updateSpaceProblem } from "../lib/update-safety";
 import { useDesktopUpdates } from "./use-desktop-updates";
 
 const info = vi.hoisted(() => ({ data: { version: "0.1.0", platform: "macos", arch: "aarch64", updatesConfigured: true } }));
 vi.mock("./use-desktop-info", () => ({ useDesktopInfo: () => info }));
 vi.mock("@tauri-apps/plugin-updater", async (original) => ({ ...await original<typeof import("@tauri-apps/plugin-updater")>(), check: vi.fn() }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn() }));
+vi.mock("../lib/update-safety", () => ({ exportIsRunning: vi.fn(), updateSpaceProblem: vi.fn() }));
 vi.mock("../lib/project-safety", () => ({ protectUnsavedProject: vi.fn() }));
 
 function availableUpdate() {
@@ -28,10 +30,69 @@ beforeEach(() => {
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
   vi.mocked(check).mockReset();
   vi.mocked(protectUnsavedProject).mockReset().mockResolvedValue(true);
+  vi.mocked(exportIsRunning).mockReset().mockResolvedValue(false);
+  vi.mocked(updateSpaceProblem).mockReset().mockResolvedValue(null);
   info.data.updatesConfigured = true;
 });
 
 describe("desktop update lifecycle", () => {
+  it("waits for a running export and installs once it is finished", async () => {
+    vi.useFakeTimers();
+    try {
+      const update = availableUpdate();
+      vi.mocked(exportIsRunning).mockResolvedValue(true);
+      const { result } = renderHook(() => useDesktopUpdates());
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(result.current).toMatchObject({ phase: "downloaded", waitingForExport: true });
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(update.install).not.toHaveBeenCalled();
+      expect(protectUnsavedProject).not.toHaveBeenCalled();
+      vi.mocked(exportIsRunning).mockResolvedValue(false);
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(update.install).toHaveBeenCalledTimes(1);
+      expect(result.current).toMatchObject({ phase: "installed", waitingForExport: false });
+      vi.mocked(exportIsRunning).mockResolvedValue(true);
+      await act(() => result.current.restart());
+      expect(relaunch).not.toHaveBeenCalled();
+      expect(result.current.error).toContain("Export");
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("does not end an export that started while the save question was open", async () => {
+    const update = availableUpdate();
+    vi.mocked(exportIsRunning).mockResolvedValueOnce(false).mockResolvedValue(true);
+    const { result } = renderHook(() => useDesktopUpdates());
+    await waitFor(() => expect(result.current).toMatchObject({ phase: "downloaded", waitingForExport: true }));
+    expect(protectUnsavedProject).toHaveBeenCalledTimes(1);
+    expect(update.install).not.toHaveBeenCalled();
+  });
+
+  it("keeps the running app when the disk is too full and allows another attempt", async () => {
+    const update = availableUpdate();
+    vi.mocked(updateSpaceProblem).mockResolvedValueOnce("Zu wenig Speicherplatz");
+    const { result } = renderHook(() => useDesktopUpdates());
+    await waitFor(() => expect(result.current.error).toBe("Zu wenig Speicherplatz"));
+    expect(updateSpaceProblem).toHaveBeenCalledWith(100);
+    expect(result.current.phase).toBe("downloaded");
+    expect(update.install).not.toHaveBeenCalled();
+    await act(() => result.current.install());
+    expect(update.install).toHaveBeenCalledTimes(1);
+  });
+
+  it("announces every skipped version and ignores damaged notes", async () => {
+    const note = { de: "Masken", en: "Masks" };
+    const release = (version: string) => ({ version, date: "2026-12-23", new: [note], improved: [], fixed: [] });
+    const announce = async (releaseNotes: unknown) => {
+      vi.mocked(check).mockResolvedValue(new Update({ rid: 1, currentVersion: "0.1.0", version: "0.3.0", body: "Text", rawJson: { releaseNotes } }));
+      const { result } = renderHook(() => useDesktopUpdates(false));
+      await waitFor(() => expect(result.current.phase).toBe("available"));
+      return result.current;
+    };
+    expect((await announce(["0.4.0", "0.2.0", "0.3.0", "0.1.0"].map(release))).releases.map(({ version }) => version)).toEqual(["0.3.0", "0.2.0"]);
+    expect(await announce([{ ...release("0.3.0"), new: [{ de: "<img src=x>", en: "x" }] }])).toMatchObject({ releases: [], notes: "Text" });
+    expect((await announce(undefined)).releases).toEqual([]);
+  });
+
   it("checks automatically and installs only on request", async () => {
     const update = availableUpdate();
     const { result } = renderHook(() => useDesktopUpdates(false));
@@ -41,7 +102,7 @@ describe("desktop update lifecycle", () => {
     await act(() => result.current.download());
     expect(result.current.phase).toBe("downloaded");
     expect(result.current.downloaded).toBe(100);
-    expect(update.download).toHaveBeenCalledWith(expect.any(Function), { timeout: 120_000 });
+    expect(update.download).toHaveBeenCalledWith(expect.any(Function), { timeout: 3_600_000 });
     expect(update.install).not.toHaveBeenCalled();
     await act(() => result.current.install());
     expect(protectUnsavedProject).toHaveBeenCalledWith("Update installieren");
