@@ -1,11 +1,16 @@
 const TITLES = ["VORSCHAU", "Bewegung mit Unschärfe", "Ebene für Ebene"];
 const SHAPES = [["rect", "#7065ee"], ["ellipse", "#ee6593"], ["rect", "#22c39a"], ["ellipse", "#f0b429"]];
 
+const DEMO_BACKGROUND = [0.03, 0.035, 0.07];
+const BLACK = [0, 0, 0];
+const INVISIBLE_SHADE = 0.001;
+
+const uncached = ([red, green, blue]) => [red + Math.random() * INVISIBLE_SHADE, green, blue];
+
 export async function buildProject(call, { kind, fps, seconds = 10, width = 1920, height = 1080, clip }) {
   if (kind === "demo") {
     await call("file.openDemoProject", {});
-    const info = await call("comp.settings", { frameRate: fps, width, height });
-    return info;
+    return call("comp.settings", { frameRate: fps, width, height, background: uncached(DEMO_BACKGROUND) });
   }
   await call("file.newProject", {});
   await call("comp.new", { name: `Takt ${kind}`, width, height, duration: seconds, frameRate: fps });
@@ -37,4 +42,5 @@ export async function buildProject(call, { kind, fps, seconds = 10, width = 1920
     for (const effect of ["ec.color.curves", "ec.stylize.glow", "ec.blur.gaussian"]) await call("effect.apply", { effect });
   }
   await call("layer.deselectAll", {}).catch(() => {});
+  return call("comp.settings", { background: uncached(BLACK) });
 }

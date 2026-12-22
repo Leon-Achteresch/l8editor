@@ -1,5 +1,6 @@
 const CONNECT_TIMEOUT_MS = 90_000;
 const RETRY_MS = 250;
+const POLL_MS = 50;
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -41,16 +42,27 @@ export async function connectPage(port) {
   };
   const until = async (expression, timeoutMs = 30_000) => {
     const deadline = Date.now() + timeoutMs;
+    let failure = "";
     while (Date.now() < deadline) {
-      const value = await evaluate(expression);
-      if (value) return value;
-      await pause(50);
+      try {
+        const value = await evaluate(expression);
+        if (value) return value;
+      } catch (error) {
+        if (socket.readyState !== WebSocket.OPEN) throw error;
+        failure = ` (${error.message})`;
+      }
+      await pause(POLL_MS);
     }
-    throw new Error(`Timed out: ${expression}`);
+    throw new Error(`Timed out: ${expression}${failure}`);
+  };
+  const reload = async (ready, timeoutMs = 60_000) => {
+    await evaluate("window.__beforeReload = true");
+    await send("Page.reload");
+    await until(`!window.__beforeReload && document.readyState === "complete" && Boolean(${ready})`, timeoutMs);
   };
   const screenshot = async (path) => {
     const { data } = await send("Page.captureScreenshot", { format: "png" });
     await Bun.write(path, Buffer.from(data, "base64"));
   };
-  return { send, evaluate, until, screenshot, close: () => socket.close() };
+  return { send, evaluate, until, reload, screenshot, close: () => socket.close() };
 }
