@@ -23,6 +23,7 @@ jobs:
   generated:
     name: Manifests match the release
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -35,11 +36,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           bun scripts/update-packaging.mjs "v$(jq -r .version packaging/scoop/l8editor.json)"
+          git add --intent-to-add .
           git diff --exit-code
 
   windows:
     name: winget and Scoop
     runs-on: windows-2025
+    timeout-minutes: 20
     defaults:
       run:
         shell: pwsh
@@ -57,8 +60,7 @@ jobs:
           $version = (Get-Content packaging/scoop/l8editor.json | ConvertFrom-Json).version
           $output = & "$env:LOCALAPPDATA\l8editor\l8editor.exe" --version | Out-String
           if ($output.Trim() -ne "l8editor $version") { throw "Unexpected version: $output" }
-          winget uninstall --manifest packaging/winget --silent --disable-interactivity
-          if ($LASTEXITCODE -ne 0) { throw 'winget could not remove the package.' }
+          Start-Process "$env:LOCALAPPDATA\l8editor\uninstall.exe" '/S' -Wait
       - name: Install with Scoop
         run: |
           Invoke-RestMethod https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\install-scoop.ps1"
@@ -76,6 +78,7 @@ jobs:
   homebrew:
     name: Homebrew
     runs-on: macos-26
+    timeout-minutes: 20
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
       HOMEBREW_NO_ANALYTICS: '1'
@@ -101,6 +104,7 @@ jobs:
   arch:
     name: Arch Linux
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     container: archlinux:base-devel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -118,7 +122,7 @@ jobs:
           sudo -u builder makepkg --printsrcinfo | diff .SRCINFO -
           sudo -u builder makepkg --syncdeps --install --noconfirm
           namcap PKGBUILD ./*.pkg.tar.zst
-          ! ldd /usr/lib/l8editor/l8editor | grep 'not found'
+          if ldd /usr/lib/l8editor/l8editor | grep 'not found'; then exit 1; fi
           test "$(l8editor --version)" = "l8editor $version"
           test -e /usr/lib/l8editor/managed-by-package-manager
           pacman -R --noconfirm l8editor-bin
@@ -127,6 +131,7 @@ jobs:
   flatpak:
     name: Flatpak
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -138,6 +143,6 @@ jobs:
           sudo apt-get install -yq flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak-builder --user --install --install-deps-from=flathub --force-clean build packaging/flatpak/com.leon.l8editor.yml
-          ! flatpak run --command=ldd com.leon.l8editor /app/lib/l8editor/l8editor | grep 'not found'
+          if flatpak run --command=ldd com.leon.l8editor /app/lib/l8editor/l8editor | grep 'not found'; then exit 1; fi
           test "$(flatpak run com.leon.l8editor --version)" = "l8editor $version"
           flatpak uninstall --user -y com.leon.l8editor

@@ -11,9 +11,10 @@ und die Vorlage ausfüllen. Sicherheitslücken bitte nur wie in
 
 ## Code beitragen
 
-1. Repository forken und klonen, dann die Voraussetzungen aus dem
-   [README](README.md#selbst-bauen) installieren.
-2. Von `development` abzweigen: `git switch -c mein-thema origin/development`.
+1. Voraussetzungen aus dem [README](README.md#selbst-bauen) installieren.
+2. Repository forken, dabei **Copy the main branch only** abwählen. Den Fork
+   klonen und von `development` abzweigen:
+   `git switch -c mein-thema origin/development`.
 3. `bun install --frozen-lockfile` und `bun run tauri dev` starten.
 4. Ändern, testen, in kleinen Commits sichern.
 5. Pull Request gegen `development` öffnen. `main` enthält nur Releases.
@@ -29,8 +30,8 @@ bun run test
 cargo test --manifest-path src-tauri/Cargo.toml --lib --locked
 ```
 
-Die CI führt dieselben Prüfungen auf Linux, macOS und Windows aus. Einen
-einzelnen Test startet `bun run test src/pfad/zur/datei.test.tsx`.
+Die CI wiederholt Typprüfung und Frontend-Tests auf Linux und die Rust-Tests
+auf Linux, macOS und Windows. Einen einzelnen Test startet `bun run test src/pfad/zur/datei.test.tsx`.
 
 ## Regeln für den Code
 

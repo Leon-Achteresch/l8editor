@@ -1,74 +1,157 @@
 # l8editor
 
-Quelloffener Motion-Design- und Videoeditor für den Desktop. Tauri 2, React 19, TypeScript und Vite mit Bun als Paketmanager.
+Quelloffener Motion-Design- und Videoeditor für Windows, macOS und Linux.
+Er läuft lokal auf deinem Rechner, ohne Konto und ohne Server.
 
-## Starten
+![Editor mit Vorschau, Timeline und Eigenschaften](docs/screenshots/editor-dark.png)
 
-```sh
-bun install --frozen-lockfile
-bun run tauri dev  # Desktop-App mit Rust-Backend
-bun run dev        # Frontend im Browser, Port 1420
+- **Bearbeiten** · Kompositionen, Ebenen, Text, Formen, Masken, Keyframes und
+  Effekte in einer Timeline
+- **Exportieren** · MP4 (H.264, HEVC, AV1), MOV (ProRes), WebM (VP9), GIF,
+  PNG-Sequenz und Lottie
+- **Automatisieren** · KI-Chat mit eigenem Schlüssel oder lokalem Modell und
+  MCP-Zugang für andere Programme
+- **Alles offen** · Der gesamte Code steht unter Apache-2.0. Ein Eigenbau hat
+  alle Funktionen, ohne Lizenzschlüssel.
+
+## Installieren
+
+Alle Dateien liegen im
+[neuesten Release](https://github.com/Leon-Achteresch/l8editor/releases/latest).
+Die App lädt spätere Versionen selbst.
+
+**Die Installer sind noch nicht signiert.** Windows und macOS warnen deshalb
+beim ersten Start. Die Schritte unten zeigen, wie du die App trotzdem öffnest.
+Prüfe vorher die [Prüfsumme](#download-prüfen), wenn du sichergehen willst.
+
+### Windows 10 und 11 (x64)
+
+1. `l8editor_<Version>_x64-setup.exe` herunterladen und starten.
+2. Meldet SmartScreen „Der Computer wurde durch Windows geschützt“:
+   **Weitere Informationen** → **Trotzdem ausführen**.
+
+Mit [Scoop](https://scoop.sh) geht es in einem Befehl:
+
+```powershell
+scoop install https://raw.githubusercontent.com/Leon-Achteresch/l8editor/main/packaging/scoop/l8editor.json
 ```
 
-Die Desktop-App benötigt die [Tauri-Systemvoraussetzungen](https://v2.tauri.app/start/prerequisites/), insbesondere Rust und die nativen Build-Werkzeuge. Im Browser werden fehlende native Funktionen als verständlicher Fehler angezeigt.
+### macOS (Apple Silicon und Intel)
 
-## Eingerichtete Bibliotheken
+1. `l8editor_<Version>_aarch64.dmg` für Apple Silicon oder
+   `l8editor_<Version>_x64.dmg` für Intel herunterladen.
+2. Image öffnen und **l8editor** in den Ordner **Programme** ziehen.
+3. App einmal öffnen und die Warnung schließen.
+4. **Systemeinstellungen** → **Datenschutz & Sicherheit** → bei l8editor
+   **Dennoch öffnen** wählen.
 
-| Bibliothek | Einrichtung und Einstieg |
+Mit [Homebrew](https://brew.sh), Schritt 3 und 4 bleiben nötig:
+
+```sh
+brew tap leon-achteresch/l8editor https://github.com/Leon-Achteresch/l8editor
+brew install --cask leon-achteresch/l8editor/l8editor
+```
+
+### Linux (x64)
+
+| System | Installieren |
 | --- | --- |
-| [TanStack Router](https://tanstack.com/router/latest/docs/installation/with-vite) | Dateibasierte Routen in `src/routes/`, automatische Code-Aufteilung durch das Vite-Plugin, typisierte Navigation und Query-Client im Router-Kontext. Hash-History funktioniert auch mit Tauri-Protokollen und beim Neuladen ohne Server-Rewrites. |
-| [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview) | `src/lib/query-client.ts` erstellt einen gemeinsamen Client außerhalb des React-Renderzyklus. Standardwerte: 60 s Frische, 5 min Cache-Aufbewahrung, ein Query-Retry, kein Fokus-Refetch und keine Mutation-Retries. Lokale IPC-Abfragen laufen auch offline. |
-| [TanStack Pacer](https://tanstack.com/pacer/latest/docs/framework/react/quick-start) | Zentraler `PacerProvider` und gemeinsame Debounce-Optionen in `src/lib/pacer.ts` (300 ms). |
-| [TanStack Hotkeys](https://tanstack.com/hotkeys/latest/docs/framework/react/quick-start) | Zentraler `HotkeysProvider`, typisierte Shortcuts in `src/lib/hotkeys.ts`. `Mod+K` fokussiert das Namensfeld: Cmd auf macOS, Ctrl auf Windows/Linux. Die sichtbare Beschriftung verwendet dieselbe Definition. |
-| [Zustand](https://zustand.docs.pmnd.rs/reference/integrations/persisting-store-data) | `src/stores/ui-store.ts` hält die Theme-Präferenz (`system`, `light`, `dark`) mit gezielten Selektoren, versionierter Local-Storage-Persistenz und Redux-DevTools-Anbindung im Entwicklungsmodus. Nur Daten werden gespeichert; Zod prüft sie beim Wiederherstellen. |
-| [Zod](https://zod.dev/basics) | Validiert Formular-/IPC-Eingaben, native Antworten und gespeicherte Einstellungen. TypeScript-Typen werden aus den Schemas abgeleitet. Läuft ohne JIT (`src/lib/zod-jitless.ts`), damit die CSP kein `eval` erlauben muss. |
-| [Motion](https://motion.dev/docs/react-lazy-motion) | Paket `motion`, React-API aus `motion/react`. `MotionConfig` berücksichtigt die Systemeinstellung für reduzierte Bewegung. `LazyMotion` lädt Animationsfunktionen separat; Komponenten verwenden `m` statt `motion`. |
+| Debian 12, Ubuntu 22.04 und neuer | `sudo apt install ./l8editor_<Version>_amd64.deb` |
+| Fedora | `sudo dnf install ./l8editor-<Version>-1.x86_64.rpm` |
+| Andere (AppImage) | `chmod +x l8editor_<Version>_amd64.AppImage`, dann starten |
+| Arch Linux | Ordner [`packaging/aur`](packaging/aur) laden, darin `makepkg -si` |
 
-Die Provider liegen in `src/providers/app-providers.tsx`. `src/main.tsx` erstellt genau einen Query-Client und einen Router pro Fenster. `src/App.tsx` enthält das Layout, die persistente Theme-Auswahl und den Route-Outlet.
+Startet das AppImage wegen FUSE nicht, hilft der Zusatz
+`--appimage-extract-and-run`.
 
-## Neue Funktionen ergänzen
+### Download prüfen
 
-- Neue Seiten als `src/routes/<seite>.tsx` mit `createFileRoute` anlegen. Vite aktualisiert `src/routeTree.gen.ts` automatisch. Die generierte Datei nicht manuell bearbeiten; sie gehört mit ins Repository.
-- Gemeinsame Query-Definitionen mit `queryOptions` beim jeweiligen Feature ablegen. Loader greifen über `context.queryClient.ensureQueryData(...)` auf denselben Cache wie `useQuery` zu.
-- Asynchrone Backend-Daten in Query halten, globale UI-Einstellungen in Zustand und kurzlebige Formularwerte lokal in React.
-- Eingaben und externe Daten an der Grenze mit Zod validieren; für erwartbare Eingabefehler `safeParse` verwenden.
-- Hooks aus `@tanstack/react-pacer` direkt verwenden; für Debouncer `defaultDebounceOptions` importieren, da die Hook-Typen `wait` auch mit einem Provider verlangen.
-- Shortcuts in `src/lib/hotkeys.ts` deklarieren und mit `useHotkey` in der Komponente registrieren, zu der die Aktion gehört. Dialoge können eigene `HotkeysProvider`-Scopes bekommen.
-- Animationen mit `import { m } from "motion/react"` ergänzen. Der globale Provider konfiguriert Übergänge und reduzierte Bewegung.
-
-Der Alias `@/` zeigt in Vite, TypeScript und Vitest auf `src/`.
-
-## Devtools und Prüfungen
-
-Router- und Query-Devtools werden im Entwicklungsmodus bei Bedarf geladen (unten links bzw. rechts). Produktions-Builds enthalten diese Panels nicht. Der Zustand-Store ist über die Redux-DevTools-Erweiterung sichtbar, falls installiert.
+GitHub zeigt neben jeder Datei im Release die SHA-256-Prüfsumme. Sie muss mit
+deiner Datei übereinstimmen:
 
 ```sh
-bun run routes:generate # Routen ohne laufenden Dev-Server generieren
-bun run typecheck       # Routen generieren, App und Konfigurationen typprüfen
-bun run test            # Vitest-Tests einmal ausführen
-bun run test:watch      # Tests im Watch-Modus
-bun run build           # Typprüfung und Frontend-Produktionsbuild
-bun run desktop:build   # Signierter Desktop-Release, siehe docs/desktop-releases.md
+Get-FileHash .\l8editor_<Version>_x64-setup.exe   # Windows PowerShell
+shasum -a 256 l8editor_<Version>_aarch64.dmg      # macOS
+sha256sum l8editor_<Version>_amd64.deb            # Linux
 ```
 
-Vitest verwendet jsdom und React Testing Library. Die Tests prüfen Routing und Hash-History, Query-Caching und Offline-IPC, Zod-Datengrenzen, Pacer-Debouncing, Shortcut-Lebenszyklen, Fehleranzeige und Zustand-Persistenz einschließlich ungültiger gespeicherter Daten. Native IPC-Aufrufe werden dabei gemockt; die Tests starten keine Desktop-App.
+## Erste Schritte
 
-## Desktop und Updates
+1. l8editor starten und **Demo entdecken** wählen, um ein fertiges Projekt
+   anzusehen, oder **Neues Projekt** für ein leeres.
+2. Bilder, Videos und Ton über **Datei → Medien importieren …** laden.
+3. Ebene in der Timeline wählen und rechts ihre Eigenschaften ändern.
+4. Mit **Strg/Cmd + S** speichern und danach das Video exportieren.
 
-Native Dateidialoge, Drag-and-drop, Fensterzustand, Einzelinstanz und Schutz
-ungespeicherter Projekte sind integriert. Die App läuft lokal, ohne Konto und
-ohne Backend. „App & Updates“ ist im Projektmenü und im nativen App-Menü
-erreichbar. Signierte Updates kommen direkt aus den öffentlichen
-[GitHub Releases](https://github.com/Leon-Achteresch/l8editor/releases).
-Release-Ablauf: [Desktop-Releases](docs/desktop-releases.md).
-Canva-Import mit eigener Canva-Integration: [Canva](docs/canva.md).
+Mehr dazu: [Canva verbinden](docs/canva.md) ·
+[Untertitel importieren](docs/subtitle-import.md) ·
+[Varianten einer Komposition](docs/composition-variants.md)
+
+## Selbst bauen
+
+### 1. Voraussetzungen
+
+Überall nötig: [Git](https://git-scm.com), [Bun](https://bun.sh) und
+[Rust über rustup](https://rustup.rs). Die passende Rust-Version installiert
+rustup beim ersten Bau selbst.
+
+**Windows** · Visual Studio Build Tools mit der Arbeitsauslastung
+**Desktopentwicklung mit C++**. Darin müssen diese Bestandteile gewählt sein:
+
+- **MSVC C++-Buildtools für x64/x86** (enthält Compiler, Linker und Bibliotheken)
+- **Windows 11 SDK**
+
+```powershell
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+Meldet der Linker `LNK1104: msvcrt.lib`, fehlen die C++-Bibliotheken. Dann im
+Visual Studio Installer **Ändern** wählen und beide Bestandteile nachinstallieren.
+
+**macOS** · `xcode-select --install`
+
+**Debian und Ubuntu**
+
+```sh
+sudo apt install build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev
+```
+
+Andere Linux-Systeme: [Voraussetzungen von Tauri](https://v2.tauri.app/start/prerequisites/)
+und zusätzlich die Entwicklungsdateien von ALSA.
+
+### 2. Klonen und starten
+
+```sh
+git clone --branch development https://github.com/Leon-Achteresch/l8editor.git
+cd l8editor
+bun install --frozen-lockfile
+bun run tauri dev
+```
+
+Der erste Start übersetzt die ganze Engine und dauert deutlich länger als
+spätere Starts. `bun run dev` zeigt nur die Oberfläche im Browser, ohne Engine.
+
+### 3. Installer bauen
+
+```sh
+bun run tauri build
+```
+
+Schlüssel oder Konten sind nicht nötig. Die Installer liegen danach unter
+`src-tauri/target/release/bundle`. Ein Eigenbau aktualisiert sich nicht selbst,
+weil ihm der Schlüssel für signierte Updates fehlt.
+
+## Mitmachen
+
+[CONTRIBUTING.md](CONTRIBUTING.md) erklärt den Ablauf,
+[Aufbau des Projekts](docs/architecture.md) zeigt, wo was liegt.
+Release-Ablauf und Paketkanäle: [Desktop-Releases](docs/desktop-releases.md) ·
+[Paketkanäle](packaging/README.md).
 
 ## Lizenz
 
-[Apache License 2.0](LICENSE). Hinweise zu enthaltener Software: [NOTICE](NOTICE).
-Sicherheitslücken bitte wie in [SECURITY.md](SECURITY.md) beschrieben melden.
-
-## Markenhinweis
-
-Der Quellcode steht unter Apache-2.0. Name und Logos „l8editor“ sind Marken
-und offiziellen Builds vorbehalten. Details: [TRADEMARK.md](TRADEMARK.md).
+[Apache License 2.0](LICENSE). Enthaltene Software, Schriften und deren
+Lizenzen: [NOTICE](NOTICE) und in der App unter **Lizenzen und Quellen**.
+Name und Logo „l8editor“ sind offiziellen Builds vorbehalten, siehe
+[TRADEMARK.md](TRADEMARK.md). Sicherheitslücken bitte wie in
+[SECURITY.md](SECURITY.md) beschrieben melden.

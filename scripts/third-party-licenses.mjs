@@ -31,6 +31,7 @@ const STANDARD_LICENSE_TEXTS = new Map([
   ["MPL-2.0", readLicense("docs", "third-party", "licenses", "MPL-2.0.txt")],
 ])
 const licenseFile = /^(licen[cs]e|copying|copyright|notice|unlicense)([-._].*)?$/i
+const noticeOnly = /^(copyright|notice)/i
 
 function licenseTexts(dir) {
   let names
@@ -49,8 +50,8 @@ function licenseTexts(dir) {
   return names
     .filter((name) => licenseFile.test(name) && isFile(join(dir, name)))
     .sort()
-    .map((name) => readFileSync(join(dir, name), "utf8").replace(/\r\n?/g, "\n").trim())
-    .filter(Boolean)
+    .map((name) => ({ name, text: readFileSync(join(dir, name), "utf8").replace(/\r\n?/g, "\n").trim() }))
+    .filter(({ text }) => text)
 }
 
 function rustPackages() {
@@ -82,7 +83,7 @@ function rustPackages() {
       const texts = licenseTexts(dir)
       if (pkg.license_file) {
         const file = join(dir, pkg.license_file)
-        if (existsSync(file)) texts.push(readFileSync(file, "utf8").replace(/\r\n?/g, "\n").trim())
+        if (existsSync(file)) texts.push({ name: "LICENSE", text: readFileSync(file, "utf8").replace(/\r\n?/g, "\n").trim() })
       }
       return {
         name: pkg.name,
@@ -92,7 +93,7 @@ function rustPackages() {
         license: pkg.license ?? "",
         source: pkg.source,
         repository: pkg.repository,
-        texts: [...new Set(texts)],
+        texts,
       }
     })
 }
@@ -186,7 +187,8 @@ function preparePackages(packages) {
       throw new Error(`${pkg.ecosystem} package ${pkg.name}@${pkg.version}: ${detail}`)
     }
     const standardText = STANDARD_LICENSE_TEXTS.get(selectedLicense)
-    const texts = pkg.texts.length === 0 && standardText ? [standardText] : pkg.texts
+    const complete = pkg.texts.some(({ name }) => !noticeOnly.test(name))
+    const texts = [...new Set([...pkg.texts.map(({ text }) => text), ...(complete || !standardText ? [] : [standardText])])]
     if (texts.length === 0) throw new Error(`${selectedLicense} license text is missing for ${pkg.name}`)
     return { ...pkg, selectedLicense, texts }
   })
@@ -210,7 +212,7 @@ function render(packages) {
     const members = group.members
       .sort((left, right) => left.name.localeCompare(right.name) || left.version.localeCompare(right.version))
       .map((pkg) => {
-        const authors = pkg.authors?.length ? `\nAuthors: ${pkg.authors.join(", ")}` : ""
+        const authors = `\nAuthors: ${pkg.authors?.length ? pkg.authors.join(", ") : `The ${pkg.name} contributors`}`
         const exact = pkg.ecosystem === "Rust" && pkg.source?.startsWith("registry+") ? `https://crates.io/crates/${pkg.name}/${pkg.version}` : null
         const repository = exact && pkg.repository ? `\nRepository: ${packageSource(pkg)}` : ""
         return `${pkg.name} ${pkg.version} (${pkg.ecosystem})${authors}\nSource: ${exact ?? packageSource(pkg)}${repository}`

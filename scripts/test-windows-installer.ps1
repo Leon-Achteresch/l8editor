@@ -63,7 +63,7 @@ function Test-Window([string]$Executable) {
 function Test-Package([string]$Pattern) {
   $installer = Find-Installer $InstallerDirectory $Pattern
   if (-not $installer) { throw "No installer matches $Pattern in $InstallerDirectory." }
-  $product, $version = $installer.Name -split '_'
+  $product, $version = ($installer.Name -split '_')[0, 1]
   $directory = Join-Path $env:LOCALAPPDATA "L8EditorInstallerTest$($installer.Extension.TrimStart('.'))"
 
   if ($PreviousDirectory) {
@@ -91,5 +91,5 @@ function Test-Package([string]$Pattern) {
   Write-Output "$($installer.Name): installed, upgraded, started and removed."
 }
 
-Test-Package '*-setup.exe'
 Test-Package '*.msi'
+Test-Package '*-setup.exe'

@@ -39,7 +39,7 @@ jobs:
             bundles: app,dmg
             previous: app
           - platform: macos-x64
-            runner: macos-26
+            runner: macos-15-intel
             target: x86_64-apple-darwin
             bundles: app,dmg
             previous: app
@@ -54,6 +54,7 @@ jobs:
             bundles: nsis,msi
             previous: nsis,msi
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     env:
       APPLE_SIGNING_IDENTITY: '-'
       BUNDLE: src-tauri/target/${{ matrix.target }}/${{ inputs.profile }}/bundle
@@ -83,7 +84,7 @@ jobs:
           mkdir -p installers
           find "$BUNDLE" -maxdepth 2 -type f \( -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*-setup.exe' -o -name '*.msi' \) -exec cp {} installers/ \;
           cd installers
-          shasum -a 256 -- * > "SHA256SUMS-${{ matrix.platform }}"
+          $(command -v sha256sum || echo shasum -a 256) -- * > "SHA256SUMS-${{ matrix.platform }}"
           cat "SHA256SUMS-${{ matrix.platform }}"
       - name: Package the same app as an older version for the upgrade test
         run: |
@@ -98,9 +99,7 @@ jobs:
           ls previous
       - name: Install, start, upgrade and remove the macOS app
         if: runner.os == 'macOS'
-        run: |
-          if [ "${{ matrix.target }}" = x86_64-apple-darwin ]; then sudo softwareupdate --install-rosetta --agree-to-license; fi
-          bash scripts/test-macos-app.sh installers/*.dmg previous/*.app
+        run: bash scripts/test-macos-app.sh installers/*.dmg previous/*.app
       - name: Install, start, upgrade and remove the Linux packages
         if: runner.os == 'Linux'
         run: bash scripts/test-linux-packages.sh installers previous

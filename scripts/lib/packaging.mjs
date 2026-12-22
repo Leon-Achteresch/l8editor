@@ -88,6 +88,7 @@ function homebrew(version, arm, intel) {
   end
 
   auto_updates true
+  depends_on :macos
 
   app "l8editor.app"
 
