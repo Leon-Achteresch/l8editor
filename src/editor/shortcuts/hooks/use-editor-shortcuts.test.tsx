@@ -479,3 +479,32 @@ it("opens the existing parameter dialog before applying an explicit output-name 
   expect(props.onRequest).toHaveBeenCalledExactlyOnceWith(binding);
   expect(props.execute).not.toHaveBeenCalled();
 });
+
+it("follows changed tool keys from the table instead of the built-in ones", () => {
+  const props = options();
+  const tool = (command: string, keys: string[]) => ({ key: command, command, label: command, scope: "Application", keys });
+  props.bindings = [tool("editor.cutTool", ["X"]), tool("editor.reveal.position", ["G"]), tool("editor.workAreaIn", ["I"]), tool("editor.trimOut", ["W"]), tool("editor.export", ["Cmd+M"])];
+  renderHook(() => useEditorShortcuts(props));
+  const press = (key: string, code: string, modifiers = {}) => { fireEvent.keyDown(document, { key, code, ...modifiers }); fireEvent.keyUp(document, { key, code, ...modifiers }); };
+  press("c", "KeyC");
+  press("p", "KeyP");
+  expect(props.onRequest).not.toHaveBeenCalled();
+  expect(props.onReveal).not.toHaveBeenCalled();
+  press("x", "KeyX");
+  press("m", "KeyM", { ctrlKey: true });
+  expect(vi.mocked(props.onRequest).mock.calls.map(([binding]) => binding.command)).toEqual(["editor.cutTool", "editor.export"]);
+  press("g", "KeyG");
+  expect(props.onReveal).toHaveBeenCalledExactlyOnceWith("position");
+  press("i", "KeyI");
+  press("w", "KeyW");
+  expect(vi.mocked(props.execute).mock.calls).toEqual([["comp.workArea", { set: "begin" }], ["layer.timing", { op: "trimOutToTime" }]]);
+});
+
+it("does not trim without a selection", () => {
+  const props = options();
+  if (props.snapshot) props.snapshot.project.selectedLayers = [];
+  props.bindings = [{ key: "editor.trimIn", command: "editor.trimIn", label: "Trim", scope: "Application", keys: ["Q"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "q", code: "KeyQ" });
+  expect(props.execute).not.toHaveBeenCalled();
+});

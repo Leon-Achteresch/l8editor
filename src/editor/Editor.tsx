@@ -53,7 +53,6 @@ export function Editor() {
     setOverviewOpen,
     snapshot,
     commands,
-    bindings,
     frame,
     error,
     previewRevision,

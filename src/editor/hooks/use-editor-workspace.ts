@@ -25,6 +25,7 @@ import { useEditor } from "../hooks/use-editor";
 import type { ExpressionFilterTarget, ExpressionHit } from "../expression-search/types/expression-search";
 import { resolveExpressionFilter } from "../expression-search/lib/resolve-expression-filter";
 import { useEditorVisible } from "./use-editor-visible";
+import { toggleSnapping } from "../timeline/lib/toggle-snapping";
 import { isTimelineInterchangeCommand } from "../interchange/lib/timeline-interchange-commands";
 import { keyframeAssistMode } from "../keyframes/assist/lib/keyframe-assist";
 import type { KeyframeAssistState } from "../keyframes/assist/types/keyframe-assist";
@@ -33,6 +34,10 @@ import { isFrameExportCommand } from "../export/frame/lib/frame-export";
 import { useFrameExport } from "../export/frame/hooks/use-frame-export";
 import { EDITOR_COMMAND_LABELS } from "../lib/editor-command-labels";
 import type { TimelineInterchangeState } from "../interchange/types/timeline-interchange";
+
+function openShortcuts() {
+  window.location.hash = "/settings/shortcuts";
+}
 
 export function useEditorWorkspace() {
   const {
@@ -51,7 +56,6 @@ export function useEditorWorkspace() {
   const [request, setRequest] = useState<ShortcutBinding | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const openOverview = useCallback(() => setOverviewOpen(true), []);
-  const [shortcutListOpen, setShortcutListOpen] = useState(false);
   const [propertyFilter, setPropertyFilter] = useState("");
   const [expressionFilterTarget, setExpressionFilterTarget] = useState<ExpressionFilterTarget | null>(null);
   const [expressionSearchOpen, setExpressionSearchOpen] = useState(false);
@@ -84,14 +88,16 @@ export function useEditorWorkspace() {
     if (activateViewerShortcut(binding.command)) return;
     if (binding.command === "app.commandPalette")
       document.querySelector<HTMLButtonElement>(".app-header-search")?.click();
-    else if (binding.command === "app.keyboardShortcuts") setShortcutListOpen(true);
+    else if (binding.command === "app.keyboardShortcuts") openShortcuts();
+    else if (binding.command === "editor.toggleSnapping") toggleSnapping();
+    else if (binding.command === "editor.export") setExportOpen(true);
     else if (binding.command === "effect.apply" || binding.command === "anim.applyBuiltinPreset") {
       setLibraryTab("effects");
       focusEffectLibrary(binding.command === "effect.apply" ? "effect" : "preset");
     }
     else if (binding.command === "comp.settings") { setInspectorTab("composition"); focusCompositionSettings(); }
     else if (binding.command === "app.find") { setLibraryTab("media"); focusProjectSearch(); }
-    else if (binding.command === "app.settings") window.location.hash = "/settings/desktop";
+    else if (binding.command === "app.settings") window.location.hash = "/settings/general";
     else setRequest(binding);
   };
   const runShortcut = useEditorShortcuts({
@@ -112,7 +118,6 @@ export function useEditorWorkspace() {
   });
   const comp = snapshot?.comp;
   const active = Boolean(comp);
-  const openShortcuts = useCallback(() => setShortcutListOpen(true), []);
   const [exportOpen, setExportOpen] = useState(false);
   const openExport = useCallback(() => setExportOpen(true), []);
   const [variantsOpen, setVariantsOpen] = useState(false);
@@ -227,7 +232,6 @@ export function useEditorWorkspace() {
     setOverviewOpen,
     snapshot,
     commands,
-    bindings,
     frame,
     error: scrub?.error ?? error,
     scrub,
@@ -239,8 +243,6 @@ export function useEditorWorkspace() {
     lottieExportReport,
     request,
     setRequest,
-    shortcutListOpen,
-    setShortcutListOpen,
     expressionSearchOpen, setExpressionSearchOpen,
     revealExpression: (hit: ExpressionHit) => {
       setExpressionFilterTarget({ generation: projectGeneration, comp: hit.comp, layer: hit.layer });
@@ -263,7 +265,6 @@ export function useEditorWorkspace() {
     cache,
     previewClock: scrub?.active ? scrub.clock : clock,
     busy,
-    runShortcut,
     comp,
     active,
     openExport,

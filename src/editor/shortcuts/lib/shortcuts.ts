@@ -13,6 +13,16 @@ export const shortcutTableSchema = z.object({
   commands: z.array(z.object({ key: z.string(), command: z.string(), label: z.string(), scope: z.string(), params: z.record(z.string(), z.unknown()).nullable().optional(), keys: z.array(z.string()) })),
 });
 
+const KEEPS_ALT_LETTERS = /Win|Linux/i;
+
+function platform() {
+  return globalThis.navigator?.platform ?? "";
+}
+
+export function usesMacKeyboard() {
+  return /Mac|iPad|iPhone/i.test(platform());
+}
+
 export function toReactHotkey(shortcut: string) {
   const physical = shortcut.startsWith("Physical+");
   const source = shortcut.replace(/^Physical\+/, "").replace(/\bCmd\+/g, "Mod+").replace(/\bCtrl\+/g, "Control+");
@@ -21,7 +31,7 @@ export function toReactHotkey(shortcut: string) {
   const key = parts[last];
   const position = NUMPAD_CODES.get(key) ?? key.replace(/^Num(\d)$/, "Numpad$1");
   // Option changes event.key on macOS (for example N becomes ~).
-  const optionLetter = parts.includes("Alt") && /^[A-Z]$/i.test(key);
+  const optionLetter = !KEEPS_ALT_LETTERS.test(platform()) && parts.includes("Alt") && /^[A-Z]$/i.test(key);
   if (physical || optionLetter || position.startsWith("Numpad") || /^Key[A-Z]$/.test(key)) {
     parts[last] = `[${physicalKeyCode(position)}]`;
   }
