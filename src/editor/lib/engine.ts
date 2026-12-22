@@ -19,7 +19,7 @@ const viewerPinSchema = z.object({
 });
 
 export const snapshotSchema = z.object({
-  project: z.object({ path: z.string().nullable(), dirty: z.boolean(), time: z.number(), selectedLayers: z.array(z.number()),
+  project: z.object({ epoch: z.number().optional(), path: z.string().nullable(), dirty: z.boolean(), time: z.number(), selectedLayers: z.array(z.number()),
     selectedKeys: z.array(z.object({ layer: z.number(), prop: z.number(), time: z.number().finite() })).optional(),
     items: z.array(z.object({ id: z.number(), name: z.string(), type: z.string(), ...projectItemDetails })) }),
   layer: layerPropertiesSchema.nullable(),

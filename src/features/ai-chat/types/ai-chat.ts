@@ -1,3 +1,5 @@
+import type { OpenProject } from "@/types/project-state";
+
 export interface TextBlock {
   type: "text";
   text: string;
@@ -57,12 +59,22 @@ export interface AgentAnswer {
 export interface Transcript {
   messages: ChatMessage[];
   pendingResults: ToolResultBlock[];
+  local: boolean;
 }
 
 export interface Conversation extends Transcript {
   answers: AgentAnswer[];
-  project: string | null;
-  generation: number | null;
+  project: OpenProject | null;
+}
+
+export interface ChatError {
+  message: string;
+  retry: boolean;
+}
+
+export interface RunningAnswer {
+  id: string;
+  savePath: string | null;
 }
 
 export interface IssueDraft {

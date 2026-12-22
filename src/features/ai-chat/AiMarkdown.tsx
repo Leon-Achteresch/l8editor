@@ -1,8 +1,9 @@
+import { memo } from "react";
 import { AiMarkdownInline } from "./AiMarkdownInline";
 import { parseMarkdown } from "./lib/markdown";
 import type { AiMarkdownProps } from "./types/ai-markdown";
 
-export function AiMarkdown({ text }: AiMarkdownProps) {
+export const AiMarkdown = memo(function AiMarkdown({ text }: AiMarkdownProps) {
   return <div className="ai-markdown">
     {parseMarkdown(text).map((block, index) => {
       if (block.type === "code") return <pre key={index}><code>{block.text}</code></pre>;
@@ -14,4 +15,4 @@ export function AiMarkdown({ text }: AiMarkdownProps) {
       return <Tag key={index}><AiMarkdownInline tokens={block.children} /></Tag>;
     })}
   </div>;
-}
+});

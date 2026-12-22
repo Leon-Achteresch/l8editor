@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const MAX_OUTPUT_TOKENS: u32 = 32_000;
 
@@ -94,6 +96,12 @@ pub struct ChatResponse {
 pub enum StreamEvent {
     Text { text: String },
     ToolUse { name: String },
+}
+
+pub fn new_call_id() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let started = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_nanos());
+    format!("call_{started:x}_{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
 #[derive(Default)]

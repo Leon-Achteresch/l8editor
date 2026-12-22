@@ -16,7 +16,7 @@ export function AiChatEntryView({ entry, chat, results, running }: AiChatEntryVi
   if (entry.kind === "steps") return <AiToolSteps calls={entry.calls} results={results} running={running} />;
   if (entry.kind === "card") {
     const Card = CHAT_CARDS.get(entry.call.name);
-    return Card ? <Card call={entry.call} result={results.get(entry.call.id)} busy={chat.busy || !chat.ready} onAnswer={(content) => chat.answerCard(entry.call.id, content)} /> : null;
+    return Card ? <Card call={entry.call} result={results.get(entry.call.id)} busy={!chat.ready || chat.pendingCardId !== entry.call.id} onAnswer={(content) => chat.answerCard(entry.call.id, content)} /> : null;
   }
   if (entry.answer.undone) return <p className="ai-chat-status">Zurückgenommen</p>;
   return <Button className="ai-chat-undo" size="sm" variant="ghost" disabled={chat.busy} onClick={() => void chat.undo(entry.answer.id)}><Undo2 aria-hidden="true" />Rückgängig</Button>;

@@ -14,6 +14,8 @@ pub struct Transcript {
     pub messages: Vec<Message>,
     #[serde(default)]
     pub pending_results: Vec<Block>,
+    #[serde(default)]
+    pub local: bool,
 }
 
 fn file_of(dir: &Path, project: &str) -> PathBuf {
@@ -39,8 +41,13 @@ fn newest(mut messages: Vec<Message>) -> Vec<Message> {
     if excess == 0 {
         return messages;
     }
-    let start = messages.iter().skip(excess).position(starts_conversation).map_or(messages.len(), |offset| excess + offset);
-    messages.split_off(start)
+    if let Some(offset) = messages.iter().skip(excess).position(starts_conversation) {
+        return messages.split_off(excess + offset);
+    }
+    let request = messages.iter().rposition(starts_conversation).map(|index| messages[index].clone());
+    let answer = messages.iter().skip(excess + 1).position(|message| message.role == Role::Assistant);
+    let rest = answer.map_or(messages.len(), |offset| excess + 1 + offset);
+    request.into_iter().chain(messages.split_off(rest)).collect()
 }
 
 pub fn save(dir: &Path, project: &str, transcript: Transcript) -> Result<(), String> {
@@ -48,7 +55,7 @@ pub fn save(dir: &Path, project: &str, transcript: Transcript) -> Result<(), Str
         .into_iter()
         .map(|message| Message { role: message.role, content: message.content.into_iter().map(without_image).collect() })
         .collect();
-    let kept = Transcript { messages, pending_results: transcript.pending_results.into_iter().map(without_image).collect() };
+    let kept = Transcript { messages, local: transcript.local, pending_results: transcript.pending_results.into_iter().map(without_image).collect() };
     let json = serde_json::to_vec(&kept).map_err(|error| error.to_string())?;
     write_private(&file_of(dir, project), &json).map_err(|error| format!("Chatverlauf nicht gespeichert: {error}"))
 }

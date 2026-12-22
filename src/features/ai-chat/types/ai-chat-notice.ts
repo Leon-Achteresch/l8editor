@@ -1,4 +1,5 @@
 export interface AiChatNoticeProps {
   message: string;
-  onRetry: () => void;
+  action?: string;
+  onAction: () => void;
 }

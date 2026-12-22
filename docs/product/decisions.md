@@ -170,19 +170,23 @@ Verworfen: Teilantworten verwerfen; Rückgängig automatisch beim Abbruch (nimmt
 
 **DA21 · 2026-12-22 · Erweiterungspunkte des Chats: Werkzeuge der Engine, Karten und Bilder.**
 - Werkzeug der Engine: Name in `ENGINE_TOOLS` (`src-tauri/src/ai/chat_tools.rs`) und deutsche Bezeichnung in `lib/tool-labels.ts`. Stufe und Confinement kommen aus `agent_tools.rs`. Neue Befehle der Engine brauchen nichts davon, sie laufen über `command_run`; ein wiederkehrender Ablauf bekommt eine Zeile in `recipes.rs`.
-- Karte: ein Werkzeug, das die Antwort beendet und auf den Nutzer wartet, etwa der Issue-Entwurf. Name in `CARD_TOOLS` samt Schema in `chat_tools.rs`, Komponente mit `AiCardProps` in `lib/chat-cards.ts`. Die Karte ruft `onAnswer(text)`; der Text geht als Werkzeugergebnis ans Modell, das danach weitermacht. So lassen sich ein Feedback-Entwurf oder geführte Schritte, die Elemente der Oberfläche markieren, ohne Änderung an der Schleife ergänzen.
+- Karte: ein Werkzeug, das die Antwort beendet und auf den Nutzer wartet, etwa der Issue-Entwurf. Name in `CARD_TOOLS` samt Schema in `chat_tools.rs`, Komponente mit `AiCardProps` in `lib/chat-cards.ts`. Die Karte ruft `onAnswer(text)`; der Text geht als Werkzeugergebnis ans Modell, das danach weitermacht. Je Antwort geht eine Karte; weitere bekommen ein Fehlerergebnis und kommen in der nächsten Antwort. So lassen sich ein Feedback-Entwurf oder geführte Schritte, die Elemente der Oberfläche markieren, ohne Änderung an der Schleife ergänzen.
 - Bilder: `chat.send(text, bilder)` nimmt Blöcke `{type: "image", media_type, data}`. Alle vier Wege (Anthropic, OpenAI-kompatibel, Codex, Claude Code) senden sie, der Chat zeigt sie als Miniatur, der gespeicherte Verlauf enthält sie nicht. Einzelbilder eines Videos sind mehrere solche Blöcke; die CLIs bekommen je Antwort höchstens die zwölf jüngsten.
 Jede Erweiterung bekommt mindestens eine Eval-Aufgabe.
 Grund: Feedback-Chat, Onboarding, Referenzvideo und 3D-Szenen kommen als eigene Pakete und sollen die Schleife und die Adapter nicht anfassen müssen.
 Verworfen: allgemeines Plugin-System; Werkzeuge, die mitten in der Antwort im Frontend laufen (die Karte deckt die bekannten Fälle ab).
 
-**DA22 · 2026-12-22 · A17: Der Verlauf je Projekt liegt unter `chats/<SHA-256 des Projektpfads>.json` im App-Datenordner. Das Frontend speichert nach jeder Antwort und beim ersten Speichern eines neuen Projekts; beim Projektwechsel wechselt der Chat mit.**
-Grund: Wer ein neues Projekt anlegt, chattet und danach zum ersten Mal speichert, erwartet den Verlauf nach dem Neustart; ein Speichern nur nach Antworten würde ihn verlieren. Bilder werden nie geschrieben, höchstens 200 Nachrichten bleiben und beginnen immer mit einer Nutzernachricht.
+**DA22 · 2026-12-22 · A17: Der Verlauf je Projekt liegt unter `chats/<SHA-256 des Projektpfads>.json` im App-Datenordner. Das Frontend speichert nach jeder Antwort und beim ersten Speichern eines neuen Projekts; beim Projektwechsel wechselt der Chat mit. Einen Wechsel erkennt es an der Projekt-Epoche der Engine (`project.epoch` im Snapshot), nicht am Pfad.**
+Grund: Wer ein neues Projekt anlegt, chattet und danach zum ersten Mal speichert, erwartet den Verlauf nach dem Neustart; ein Speichern nur nach Antworten würde ihn verlieren. Die Epoche ändert sich auch, wenn der Agent oder ein MCP-Client ein Projekt öffnet, und bleibt bei „Speichern unter“ gleich; dieselbe Epoche verhindert, dass „Rückgängig“ ein Projekt in ein anderes zurückholt. Läuft beim Wechsel eine Antwort, wird sie gestoppt und ihre fertigen Schritte bleiben im Verlauf des alten Projekts. Bilder werden nie geschrieben, höchstens 200 Nachrichten bleiben und beginnen immer mit einer Nutzernachricht.
 Verworfen: Verlauf in der Projektdatei (würde beim Weitergeben mitwandern); mehrere Gespräche je Projekt.
 
 **DA23 · 2026-12-22 · A16: Der Systemprompt bekommt zwei Abschnitte aus `recipes.rs`, „Häufige Wünsche“ und „Abläufe“, je höchstens 1 200 Zeichen. Ein Test prüft, dass jeder genannte Befehl existiert.**
 Grund: Beim Durchspielen von 14 Anfänger-Aufträgen über MCP führten vier Stellen still zu falschen Ergebnissen oder Suchen: Vorlagen beginnen an der Zeitmarke (ein „Fade Out“ am Anfang macht die Ebene für den Rest unsichtbar), neue Flächen liegen vorn, der Drehpunkt von Text liegt auf der Grundlinie, Farbnamen lehnt die Engine ab. Dazu nannten Werkzeugbeschreibungen `execute_command`, das der Agent nicht hat; `chat_tools.rs` ersetzt den Namen. Zwei Startvorschläge zeigen jetzt Einflug und Ausblenden, weil Szenenerkennung und Tempo ohne Videoclip ins Leere laufen.
 Verworfen: eigene Werkzeuge je Wunsch; längere Anleitungen im Prompt (kosten bei jeder Anfrage).
+
+**DA24 · 2026-12-22 · Beim Anbieterwechsel bleibt das Gespräch stehen. Lief es ganz oder teilweise auf dem eigenen Gerät (Adresse `localhost`), sendet der Chat es nicht an einen anderen Anbieter, sondern bietet „Neues Gespräch“ an.**
+Grund: Der Verlauf geht mit jeder Anfrage mit. Wer Ollama oder LM Studio wählt, darf sich darauf verlassen, dass Inhalte auf dem Gerät bleiben (privacy.md).
+Verworfen: Chat bei jedem Wechsel leeren (verliert Gespräche ohne Grund); Verlauf stillschweigend weglassen (das Modell antwortet dann ohne Zusammenhang).
 
 ## Features aus Open Source
 

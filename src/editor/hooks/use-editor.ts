@@ -58,7 +58,7 @@ export function useEditor() {
     if (sourceChanged && !state.raster?.reused) { setFrame(null); frameCurrent.current = false; frameRevision.current = undefined; }
     setSnapshot(next);
     useEditorStageStore.getState().setStage(editorStage(next));
-    useProjectStore.getState().setPath(next.project.path ?? null);
+    useProjectStore.getState().setProject(next.project.path, next.project.epoch ?? 0);
     currentSnapshot.current = next;
     if (state.commands) {
       const nextCommands = state.commands;
@@ -117,7 +117,6 @@ export function useEditor() {
       if (projectReplaced && !update.pixels && !update.state.frame && !update.state.raster?.reused) {
         setFrame(null); frameCurrent.current = false; frameRevision.current = undefined;
       }
-      if (projectReplaced) useProjectStore.getState().replace(update.state.snapshot.project.path ?? null);
       applyState(update.state, update.pixels);
       if (projectReplaced && update.state.projectOpenReport) setProjectOpenReport(update.state.projectOpenReport);
       if (command === "file.exportLottie" && (update.state.commandSucceeded ?? !update.state.error) && update.state.lottieExportResult) {

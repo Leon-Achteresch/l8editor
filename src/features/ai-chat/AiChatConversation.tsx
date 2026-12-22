@@ -31,10 +31,10 @@ export function AiChatConversation({ chat }: AiChatConversationProps) {
       {chat.stopping ? <p className="ai-chat-status"><Spinner aria-hidden="true" />Wird gestoppt …</p>
         : waiting && <p className="ai-chat-status"><Spinner aria-hidden="true" />Denkt nach …</p>}
       {chat.error && <div className="ai-chat-error" role="alert">
-        <span>{chat.error}</span>
-        {chat.error === CONTEXT_TOO_LONG
+        <span>{chat.error.message}</span>
+        {chat.error.message === CONTEXT_TOO_LONG
           ? <Button size="sm" variant="secondary" onClick={chat.reset}>Neues Gespräch</Button>
-          : <Button size="sm" variant="secondary" disabled={!chat.ready} onClick={chat.retry}>Erneut versuchen</Button>}
+          : chat.error.retry && <Button size="sm" variant="secondary" disabled={!chat.ready} onClick={chat.retry}>Erneut versuchen</Button>}
       </div>}
     </div>
     <AiChatComposer ready={chat.ready} busy={chat.busy} stopping={chat.stopping} text={draft} onTextChange={setDraft} onSend={send} onStop={chat.stop} inputRef={input} />

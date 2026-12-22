@@ -11,9 +11,11 @@ const blockSchema = z.discriminatedUnion("type", [
 
 const messageSchema = z.object({ role: z.enum(["user", "assistant"]), content: z.array(blockSchema) });
 
-export const transcriptSchema = z.object({ messages: z.array(messageSchema), pendingResults: z.array(toolResultSchema) });
+const historySchema = z.object({ messages: z.array(messageSchema), pendingResults: z.array(toolResultSchema) });
 
-export const turnSchema = transcriptSchema.extend({ undoable: z.boolean(), error: z.string().nullable() });
+export const transcriptSchema = historySchema.extend({ local: z.boolean() });
+
+export const turnSchema = historySchema.extend({ undoable: z.boolean(), error: z.string().nullable() });
 
 export const turnEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string() }),

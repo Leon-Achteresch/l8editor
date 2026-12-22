@@ -1,6 +1,7 @@
 import type { InlineToken, MarkdownBlock } from "../types/markdown";
 
-const FENCE = /^\s*(`{3,}|~{3,})/;
+const FENCE = /^\s*(`{3,}(?!.*`)|~{3,})/;
+const MAX_INLINE_CHARS = 5_000;
 const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*$/;
 const BULLET = /^\s*[-*+]\s+(.*)$/;
 const NUMBERED = /^\s*(\d{1,9})[.)]\s+(.*)$/;
@@ -17,6 +18,7 @@ function inlineToken(match: RegExpExecArray): InlineToken {
 }
 
 export function parseInline(text: string): InlineToken[] {
+  if (text.length > MAX_INLINE_CHARS) return [{ type: "text", text }];
   const tokens: InlineToken[] = [];
   let rest = text;
   for (let match = INLINE.exec(rest); match; match = INLINE.exec(rest)) {

@@ -12,4 +12,5 @@ export interface AiProfile {
 export interface AiTarget {
   profile: AiProfileId;
   model: string;
+  local: boolean;
 }

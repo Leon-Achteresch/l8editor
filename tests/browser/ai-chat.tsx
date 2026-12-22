@@ -68,12 +68,12 @@ Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { transformCallbac
   if (command === "ai_profiles") return PROFILES;
   if (command === "ai_models") return ["default", "sonnet", "opus", "haiku"];
   if (command === "ai_cli_status") return state === "setup" ? { ready: false, hint: "Installiere Codex von OpenAI und melde dich darin mit deinem ChatGPT-Konto an." } : { ready: true, hint: null };
-  if (command === "ai_transcript_load") return TRANSCRIPTS[state] ? { messages: TRANSCRIPTS[state], pendingResults: [] } : null;
+  if (command === "ai_transcript_load") return TRANSCRIPTS[state] ? { messages: TRANSCRIPTS[state], pendingResults: [], local: false } : null;
   if (command === "ai_key_status") return { set: false, last4: null };
   if (command === "license_status") return { state: "trial", daysLeft: 14 };
   return null;
 } }, configurable: true });
-useProjectStore.setState({ path: "/synthetisch.ecproj", generation: 1 });
+useProjectStore.setState({ path: "/synthetisch.ecproj", epoch: 1 });
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Fehlendes Testwurzelelement");

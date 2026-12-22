@@ -4,13 +4,13 @@ mod events;
 #[cfg(test)]
 mod fake_cli;
 mod launch;
-mod process;
+pub mod process;
 mod program;
 pub mod status;
 
 use super::agent::{ToolHost, call, result_block, system_prompt};
 use super::chat_tools::{chat_tools, is_card};
-use super::provider::{Block, Message};
+use super::provider::{Block, Message, new_call_id};
 use super::turn_log::TurnLog;
 use bridge::{Bridge, ToolRequest};
 use events::{CliEvent, failure_message};
@@ -94,7 +94,7 @@ pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[M
                     return Err(TOO_MANY_CALLS.into());
                 }
                 let ToolRequest { name, input, reply } = request;
-                let id = format!("cli_{}_{calls}", history.len());
+                let id = new_call_id();
                 log.tool_use(Block::ToolUse { id: id.clone(), name: name.clone(), input: input.clone() });
                 if is_card(&name) {
                     return Ok(());

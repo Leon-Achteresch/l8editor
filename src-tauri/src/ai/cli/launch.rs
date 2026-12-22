@@ -11,17 +11,21 @@ const SERVERS_FILE: &str = "servers.json";
 const WORK_FOLDER: &str = "work";
 const STARTUP_TIMEOUT_SECONDS: u32 = 60;
 const TOOL_TIMEOUT_SECONDS: u32 = 600;
-const CODEX_DISABLED: [&str; 13] = [
+const CODEX_DISABLED: [&str; 17] = [
     "shell_tool",
     "unified_exec",
     "multi_agent",
     "apps",
     "plugins",
+    "remote_plugin",
     "hooks",
     "goals",
     "memories",
     "image_generation",
     "browser_use",
+    "browser_use_external",
+    "browser_use_full_cdp_access",
+    "in_app_browser",
     "computer_use",
     "view_image",
     "tool_suggest",

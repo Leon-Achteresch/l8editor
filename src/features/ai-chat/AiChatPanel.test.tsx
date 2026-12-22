@@ -62,7 +62,7 @@ function agentTurn(content: unknown) {
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PROFILE, "anthropic");
-  useProjectStore.setState({ path: null, generation: 0 });
+  useProjectStore.setState({ path: null, epoch: 0 });
   transcripts.clear();
   cliStatus.mockImplementation(async () => ({ ready: true, hint: null }));
   mocks.keychain.key = null;
@@ -553,11 +553,11 @@ it("keeps finished steps after a failure and continues from there", async () => 
   expect(anthropic.mock.calls[1][0].messages.at(-1)).toEqual({ role: "user", content: [{ type: "text", text: "Mach bitte weiter." }] });
 });
 
-const stored = { messages: [{ role: "user", content: [{ type: "text", text: "Titel rot" }] }, { role: "assistant", content: [{ type: "text", text: "Ist rot." }] }], pendingResults: [] };
+const stored = { messages: [{ role: "user", content: [{ type: "text", text: "Titel rot" }] }, { role: "assistant", content: [{ type: "text", text: "Ist rot." }] }], pendingResults: [], local: false };
 
 it("brings the conversation of the project back without an undo and deletes it on a new conversation", async () => {
   transcripts.set("/a.ecproj", stored);
-  useProjectStore.setState({ path: "/a.ecproj", generation: 1 });
+  useProjectStore.setState({ path: "/a.ecproj", epoch: 1 });
   const { user } = await openChat();
   expect(await screen.findByText("Ist rot.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull();
@@ -567,7 +567,7 @@ it("brings the conversation of the project back without an undo and deletes it o
 });
 
 it("still says after a restart that an answer was taken back", async () => {
-  useProjectStore.setState({ path: "/a.ecproj", generation: 1 });
+  useProjectStore.setState({ path: "/a.ecproj", epoch: 1 });
   const { user, field, view } = await openChat();
   anthropic.mockResolvedValueOnce({ messages: [{ role: "assistant", content: [{ type: "text", text: "Titel ist rot." }] }], pendingResults: [], undoable: true });
   await user.type(field, "Titel rot{Enter}");
@@ -581,19 +581,19 @@ it("still says after a restart that an answer was taken back", async () => {
 
 it("switches the conversation with the project and saves each one under its own path", async () => {
   transcripts.set("/b.ecproj", stored);
-  useProjectStore.setState({ path: "/a.ecproj", generation: 1 });
+  useProjectStore.setState({ path: "/a.ecproj", epoch: 1 });
   const { user, field } = await openChat();
   anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Antwort A." }));
   await user.type(field, "Frage A{Enter}");
   expect(await screen.findByText("Antwort A.")).toBeTruthy();
   await waitFor(() => expect(JSON.stringify(transcripts.get("/a.ecproj"))).toContain("Antwort A."));
 
-  act(() => useProjectStore.getState().replace("/b.ecproj"));
+  act(() => useProjectStore.getState().setProject("/b.ecproj", 2));
   expect(await screen.findByText("Ist rot.")).toBeTruthy();
   expect(screen.queryByText("Antwort A.")).toBeNull();
   expect(JSON.stringify(transcripts.get("/b.ecproj"))).not.toContain("Antwort A.");
 
-  act(() => useProjectStore.getState().replace(null));
+  act(() => useProjectStore.getState().setProject(null, 3));
   await waitFor(() => expect(screen.queryByText("Ist rot.")).toBeNull());
   expect(transcripts.size).toBe(2);
 });
@@ -604,23 +604,82 @@ it("keeps the conversation when an unsaved project gets its first file", async (
   await user.type(field, "Neue Komposition{Enter}");
   expect(await screen.findByText("Angelegt.")).toBeTruthy();
   expect(transcripts.size).toBe(0);
-  act(() => useProjectStore.getState().setPath("/neu.ecproj"));
+  act(() => useProjectStore.getState().setProject("/neu.ecproj", 0));
   await waitFor(() => expect(JSON.stringify(transcripts.get("/neu.ecproj"))).toContain("Angelegt."));
   expect(screen.getByText("Angelegt.")).toBeTruthy();
 });
 
 it("drops a running answer when another project is opened", async () => {
-  useProjectStore.setState({ path: "/a.ecproj", generation: 1 });
+  useProjectStore.setState({ path: "/a.ecproj", epoch: 1 });
   const { user, field } = await openChat();
   const turn = hangingTurn();
   await user.type(field, "Leg los{Enter}");
   await screen.findByText("Denkt nach …");
-  act(() => useProjectStore.getState().replace("/b.ecproj"));
+  act(() => useProjectStore.getState().setProject("/b.ecproj", 2));
   expect(mocks.invoke).toHaveBeenCalledWith("ai_cancel", { id: turn.sent().id });
-  await turn.finish(reply({ type: "text", text: "Zu spät." }));
-  expect(screen.queryByText("Zu spät.")).toBeNull();
+  await turn.finish({ messages: [{ role: "assistant", content: [{ type: "text", text: "Halb fertig" }] }], pendingResults: [], error: "Anfrage abgebrochen." });
+  expect(screen.queryByText("Halb fertig")).toBeNull();
   expect(screen.queryByText("Leg los")).toBeNull();
   expect(transcripts.has("/b.ecproj")).toBe(false);
+  const kept = JSON.stringify(transcripts.get("/a.ecproj"));
+  expect(kept).toContain("Leg los");
+  expect(kept).toContain("Halb fertig");
+  expect(kept).toContain("gestoppt");
+});
+
+it("does not send a chat with a local model to another provider", async () => {
+  localStorage.setItem(PROFILE, "ollama");
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await waitFor(async () => expect((await screen.findByRole("combobox", { name: "Modell" })).textContent).toBe("qwen3:8b"));
+  anthropic.mockResolvedValue(reply({ type: "text", text: "Lokal beantwortet." }));
+  await user.type(await screen.findByLabelText("Nachricht"), "Geheimer Titel{Enter}");
+  expect(await screen.findByText("Lokal beantwortet.")).toBeTruthy();
+
+  await choose(user, "Anbieter", "ChatGPT (über Codex)");
+  const notice = await screen.findByRole("alert");
+  expect(notice.textContent).toContain("blieb bisher auf deinem Gerät");
+  await user.type(screen.getByLabelText("Nachricht"), "Weiter{Enter}");
+  expect(anthropic).toHaveBeenCalledTimes(1);
+
+  await user.click(within(notice).getByRole("button", { name: "Neues Gespräch" }));
+  expect(screen.queryByText("Lokal beantwortet.")).toBeNull();
+  await user.type(screen.getByLabelText("Nachricht"), "{Enter}");
+  await waitFor(() => expect(anthropic).toHaveBeenCalledTimes(2));
+  expect(JSON.stringify(anthropic.mock.calls[1][0].messages)).not.toContain("Geheimer Titel");
+});
+
+it("explains a failed undo without offering to run the agent again", async () => {
+  const { user, field } = await openChat();
+  anthropic.mockResolvedValueOnce({ messages: [{ role: "assistant", content: [{ type: "text", text: "Titel ist rot." }] }], pendingResults: [], undoable: true });
+  await user.type(field, "Titel rot{Enter}");
+  const original = mocks.invoke.getMockImplementation();
+  mocks.invoke.mockImplementation(async (command: string, args: unknown) => {
+    if (command === "ai_undo_answer") throw "Diese Antwort lässt sich nicht mehr einzeln zurücknehmen.";
+    return original?.(command, args);
+  });
+  await user.click(await screen.findByRole("button", { name: "Rückgängig" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("nicht mehr einzeln");
+  expect(within(alert).queryByRole("button")).toBeNull();
+  expect(screen.getByRole("button", { name: "Rückgängig" })).toBeTruthy();
+});
+
+it("lets the user answer only the open card", async () => {
+  const { user, field } = await openChat();
+  anthropic
+    .mockResolvedValueOnce({
+      messages: [{ role: "assistant", content: [use("d1", "draft_issue", draft), use("d2", "draft_issue", { ...draft, title: "Zweiter Fehler" })] }],
+      pendingResults: [{ ...result("d2", "Nicht angezeigt"), is_error: true }],
+    })
+    .mockResolvedValueOnce(reply({ type: "text", text: "Weiter mit dem zweiten." }));
+  await user.type(field, "Zwei Fehler{Enter}");
+  expect(await screen.findByText("Zweiter Fehler")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Verwerfen" })).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Verwerfen" }));
+  expect(await screen.findByText("Weiter mit dem zweiten.")).toBeTruthy();
+  const content = anthropic.mock.calls[1][0].messages.at(-1).content;
+  expect(content.map((block: { tool_use_id: string }) => block.tool_use_id)).toEqual(["d2", "d1"]);
 });
 
 it("folds long step lists of a finished answer", async () => {

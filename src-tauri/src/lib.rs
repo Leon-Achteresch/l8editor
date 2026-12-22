@@ -116,6 +116,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<mcp::endpoint::McpEndpoint>().stop();
+                ai::cli::process::stop_all();
             }
             if let tauri::RunEvent::ExitRequested {
                 api, code: None, ..

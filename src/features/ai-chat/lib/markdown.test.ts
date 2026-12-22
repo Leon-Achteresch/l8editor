@@ -29,6 +29,9 @@ it("splits headings, lists, quotes, code and paragraphs", () => {
 it("handles unfinished code blocks and very long answers while streaming", () => {
   expect(parseMarkdown("```\nhalb")).toEqual([{ type: "code", text: "halb" }]);
   expect(parseMarkdown("")).toEqual([]);
+  expect(parseMarkdown("```foo``` ist gut\nund weiter")).toEqual([{ type: "paragraph", children: [{ type: "code", text: "foo" }, text(" ist gut\nund weiter")] }]);
+  const brackets = "[".repeat(200_000);
+  expect(parseMarkdown(brackets)).toEqual([{ type: "paragraph", children: [text(brackets)] }]);
   const long = "Ein **fetter** Satz mit `code` und *mehr*.\n\n".repeat(3_000);
   const started = performance.now();
   expect(parseMarkdown(long)).toHaveLength(3_000);

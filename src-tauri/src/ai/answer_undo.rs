@@ -10,7 +10,12 @@ pub const ANSWER_LABEL: &str = "AI Agent";
 pub const NOT_ON_TOP: &str = "Diese Antwort lässt sich nicht mehr einzeln zurücknehmen, weil danach weitere Änderungen folgten.";
 const DISCONNECTED: &str = "Engine-Verbindung unterbrochen";
 
-type Mark = (Arc<Project>, History);
+struct Mark {
+    project: Arc<Project>,
+    history: History,
+    epoch: u64,
+}
+
 type OnFold = Box<dyn FnOnce() + Send>;
 pub type AnswerStep = Weak<Project>;
 
@@ -20,9 +25,15 @@ pub struct AnswerUndo {
     on_fold: Option<OnFold>,
 }
 
+impl Mark {
+    fn of(session: &Session) -> Self {
+        Self { project: session.project.clone(), history: session.history.clone(), epoch: session.script_ui.project_epoch }
+    }
+}
+
 impl AnswerUndo {
     pub async fn begin(engine: &Engine, on_fold: impl FnOnce() + Send + 'static) -> Result<Self, String> {
-        let receiver = engine.with(|backend| backend.session().map(|session| (session.project.clone(), session.history.clone())))?;
+        let receiver = engine.with(|backend| backend.session().map(|session| Mark::of(session)))?;
         let mark = reply(receiver).await?;
         Ok(Self { engine: engine.clone(), mark, on_fold: Some(Box::new(on_fold)) })
     }
@@ -59,8 +70,10 @@ pub(crate) async fn reply<T: Send + 'static>(receiver: Receiver<T>) -> Result<T,
         .map_err(|_| DISCONNECTED.to_string())
 }
 
-fn fold(session: &mut Session, (before, history): Mark) -> Option<AnswerStep> {
-    if Arc::ptr_eq(&session.project, &before) || session.history.undo.is_empty() {
+fn fold(session: &mut Session, mark: Mark) -> Option<AnswerStep> {
+    let Mark { project: before, history, epoch } = mark;
+    let replaced = session.script_ui.project_epoch != epoch;
+    if replaced || Arc::ptr_eq(&session.project, &before) || session.history.undo.is_empty() {
         return None;
     }
     let step = Arc::downgrade(&before);

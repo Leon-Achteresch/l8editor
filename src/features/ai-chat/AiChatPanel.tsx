@@ -19,11 +19,12 @@ import { useAnthropicKey } from "./hooks/use-anthropic-key";
 import { useCliStatus } from "./hooks/use-cli-status";
 import { useCustomEndpoint } from "./hooks/use-custom-endpoint";
 import { useToolSupport } from "./hooks/use-tool-support";
-import { isCliProfile } from "./lib/ai-profiles";
+import { isCliProfile, runsLocally } from "./lib/ai-profiles";
 import type { AiProfileId } from "./types/ai-profile";
 import type { AiChatPanelProps } from "./types/ai-chat-panel";
 import "./ai-chat.css";
 
+const LOCAL_CHAT = "Dieses Gespräch blieb bisher auf deinem Gerät. Für diesen Anbieter beginnst du ein neues.";
 const NO_TOOLS = "Dieses Modell kann keine Werkzeuge aufrufen. Wähle ein anderes Modell.";
 
 export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
@@ -41,7 +42,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const ready = !license.isPending && !locked && ai.current !== null && (viaCli ? cli.ready : anthropic ? keyReady : custom ? endpointReady : true);
   const models = useAiModels(ai.current, ready);
   const tools = useToolSupport(ready ? ai.current : null, models.model);
-  const chat = useAiChat(ready && ai.profile && models.model && !tools.missing ? { profile: ai.profile, model: models.model } : null);
+  const chat = useAiChat(ready && ai.profile && ai.current && models.model && !tools.missing ? { profile: ai.profile, model: models.model, local: runsLocally(ai.current) } : null);
   const report = (failure: string | null) => {
     if (failure) toast.error(failure);
   };
@@ -64,8 +65,9 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     {!locked && anthropic && !key.status && <p className="ai-chat-status" role="status"><Spinner aria-hidden="true" />Schlüsselbund wird gelesen …</p>}
     {!locked && anthropic && key.status && !keyReady && <AiChatKeyForm error={key.error} onSave={key.save} />}
     {!locked && custom && ai.current && !endpointReady && <AiChatEndpointForm error={endpoint.error} onSave={endpoint.save} />}
-    {ready && models.error && <AiChatNotice message={models.error} onRetry={models.retry} />}
-    {ready && tools.missing && <AiChatNotice message={NO_TOOLS} onRetry={tools.recheck} />}
+    {ready && models.error && <AiChatNotice message={models.error} onAction={models.retry} />}
+    {ready && tools.missing && <AiChatNotice message={NO_TOOLS} onAction={tools.recheck} />}
+    {ready && chat.staysLocal && <AiChatNotice message={LOCAL_CHAT} action="Neues Gespräch" onAction={chat.reset} />}
     {ready && <AiChatConversation chat={chat} />}
   </aside>;
 }

@@ -8,7 +8,7 @@ fn text(role: Role, text: &str) -> Message {
 }
 
 fn transcript(messages: Vec<Message>) -> Transcript {
-    Transcript { messages, pending_results: Vec::new() }
+    Transcript { messages, pending_results: Vec::new(), local: true }
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn images_are_never_written() {
         Message { role: Role::Assistant, content: vec![Block::ToolUse { id: "a".into(), name: "render_preview".into(), input: json!({}) }] },
         Message { role: Role::User, content: vec![result(Some("GEHEIM"))] },
     ];
-    save(dir.path(), PROJECT, Transcript { messages, pending_results: vec![result(Some("GEHEIM"))] }).unwrap();
+    save(dir.path(), PROJECT, Transcript { messages, pending_results: vec![result(Some("GEHEIM"))], local: false }).unwrap();
     assert!(!std::fs::read_to_string(file_of(dir.path(), PROJECT)).unwrap().contains("GEHEIM"));
     let loaded = load(dir.path(), PROJECT).unwrap().unwrap();
     assert_eq!(loaded.messages[0].content, [Block::Text { text: IMAGE_NOTE.into() }]);
@@ -52,6 +52,21 @@ fn only_the_newest_messages_stay_and_they_start_with_a_request() {
     assert!(kept.len() <= MAX_MESSAGES && kept.len() > MAX_MESSAGES - 4);
     assert!(starts_conversation(&kept[0]));
     assert_eq!(kept.last().cloned(), last);
+}
+
+#[test]
+fn a_single_very_long_answer_keeps_its_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let call = |id: usize| Message { role: Role::Assistant, content: vec![Block::ToolUse { id: id.to_string(), name: "get_comp".into(), input: json!({}) }] };
+    let done = |id: usize| Message { role: Role::User, content: vec![Block::ToolResult { tool_use_id: id.to_string(), content: "{}".into(), is_error: false, image: None }] };
+    let steps = (0..130).flat_map(|step| [call(step), done(step)]);
+    let messages: Vec<Message> = [text(Role::User, "Alles ordnen")].into_iter().chain(steps).collect();
+    save(dir.path(), PROJECT, transcript(messages)).unwrap();
+    let kept = load(dir.path(), PROJECT).unwrap().unwrap().messages;
+    assert!(kept.len() <= MAX_MESSAGES && kept.len() > MAX_MESSAGES - 4, "{}", kept.len());
+    assert_eq!(kept[0], text(Role::User, "Alles ordnen"));
+    assert_eq!(kept[1].role, Role::Assistant);
+    assert_eq!(kept.last(), Some(&done(129)));
 }
 
 #[test]

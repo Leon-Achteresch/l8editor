@@ -1,6 +1,6 @@
 use super::http::{CONTEXT_TOO_LONG, client, exceeds_context, is_success, read_json, read_sse};
 use super::profiles::Endpoint;
-use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReason, StreamEvent, ToolCallDraft};
+use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReason, StreamEvent, ToolCallDraft, new_call_id};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -176,9 +176,9 @@ impl Stream {
             content.push(Block::Text { text: self.text });
         }
         let has_calls = !self.calls.is_empty();
-        for (index, mut call) in self.calls {
+        for mut call in self.calls.into_values() {
             if call.id.is_empty() {
-                call.id = format!("l8_call_{index}");
+                call.id = new_call_id();
             }
             content.push(call.finish()?);
         }

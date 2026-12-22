@@ -6,7 +6,7 @@ use super::cli;
 use super::context;
 use super::history::compact;
 use super::profiles::{Endpoint, ProfileId};
-use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, Tool};
+use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, Tool, new_call_id};
 use super::recipes::{BASICS, RECIPES};
 use super::requests::{AiRequests, CANCELLED};
 use super::turn_log::{TurnEvent, TurnLog};
@@ -16,12 +16,15 @@ use crate::l8engine::Engine;
 use l8engine_automation::tools::Reply;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashSet;
 use std::future::Future;
 
 pub const MAX_STEPS: usize = 24;
 pub const MAX_ANSWER_TOKENS: u32 = 8_192;
 pub const STEP_LIMIT: &str = "Nicht ausgeführt: Die Antwort hat die Höchstzahl an Schritten erreicht.";
 pub const DECLINED: &str = "Vom Nutzer abgelehnt.";
+const ONE_CARD: &str = "Nicht angezeigt: Je Antwort geht nur eine Karte. Ruf das Werkzeug danach erneut auf.";
+const MAX_ID_CHARS: usize = 64;
 const STOPPED: &str = "Vom Nutzer abgebrochen.";
 const INTERRUPTED: &str = "Unterbrochen, bevor ein Ergebnis kam.";
 pub const MAX_PREVIEW_SIDE: u64 = 768;
@@ -83,12 +86,19 @@ pub async fn run_turn(
                 }
             })
             .await?;
-        let calls: Vec<(String, String, Value)> = response.content.iter().filter_map(tool_use).collect();
-        log.assistant(response.content);
-        let waits_for_user = calls.iter().any(|(_, name, _)| is_card(name));
-        if calls.is_empty() || waits_for_user || step == MAX_STEPS {
-            for (id, name, input) in calls.iter().filter(|(_, name, _)| !is_card(name)) {
-                let result = if step == MAX_STEPS { Err(STEP_LIMIT.to_string()) } else { call(host, name, input).await };
+        let content = with_unique_ids(response.content, &messages);
+        let calls: Vec<(String, String, Value)> = content.iter().filter_map(tool_use).collect();
+        log.assistant(content);
+        let card = calls.iter().position(|(_, name, _)| is_card(name));
+        if calls.is_empty() || card.is_some() || step == MAX_STEPS {
+            for (_, (id, name, input)) in calls.iter().enumerate().filter(|(index, _)| Some(*index) != card) {
+                let result = if is_card(name) {
+                    Err(ONE_CARD.to_string())
+                } else if step == MAX_STEPS {
+                    Err(STEP_LIMIT.to_string())
+                } else {
+                    call(host, name, input).await
+                };
                 log.pending_results.push(result_block(id, result));
             }
             return Ok(());
@@ -113,6 +123,23 @@ fn request(model: &str, system: &str, messages: &[Message], tools: &[Tool]) -> C
         max_tokens: MAX_ANSWER_TOKENS,
         single_tool_call: false,
     }
+}
+
+fn with_unique_ids(mut content: Vec<Block>, earlier: &[Message]) -> Vec<Block> {
+    let used = earlier.iter().flat_map(|message| &message.content).filter_map(tool_use);
+    let mut known: HashSet<String> = used.map(|(id, _, _)| id).collect();
+    for block in &mut content {
+        if let Block::ToolUse { id, .. } = block
+            && !(is_portable_id(id) && known.insert(id.clone()))
+        {
+            *id = new_call_id();
+        }
+    }
+    content
+}
+
+fn is_portable_id(id: &str) -> bool {
+    (1..=MAX_ID_CHARS).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
 }
 
 fn tool_use(block: &Block) -> Option<(String, String, Value)> {

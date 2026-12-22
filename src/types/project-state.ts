@@ -1,6 +1,8 @@
-export interface ProjectState {
+export interface OpenProject {
   path: string | null;
-  generation: number;
-  setPath: (path: string | null) => void;
-  replace: (path: string | null) => void;
+  epoch: number;
+}
+
+export interface ProjectState extends OpenProject {
+  setProject: (path: string | null, epoch: number) => void;
 }

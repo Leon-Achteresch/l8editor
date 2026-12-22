@@ -276,9 +276,12 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
         return project_thumbnail::thumbnail(backend, params);
     }
     if command == "l8.snapshot" {
-        let project = backend
+        let mut project = backend
             .exec("project.summary", json!({}))
             .map_err(|e| e.to_string())?;
+        if let Some(session) = backend.session() {
+            project["epoch"] = json!(session.script_ui.project_epoch);
+        }
         let comp = if project["activeComp"].is_null() {
             Value::Null
         } else {

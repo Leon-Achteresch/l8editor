@@ -138,7 +138,10 @@ fn an_answer_stops_after_the_step_limit_without_running_more_tools() {
 
     assert_eq!(host.0.lock().unwrap().len(), MAX_STEPS - 1);
     assert_eq!(turn.messages.len(), 2 * MAX_STEPS - 1);
-    assert_eq!(turn.pending_results, vec![Block::ToolResult { tool_use_id: "again".into(), content: STEP_LIMIT.into(), is_error: true, image: None }]);
+    let ids: Vec<String> = turn.messages.iter().flat_map(|message| &message.content).filter_map(tool_use).map(|(id, _, _)| id).collect();
+    assert_eq!(ids.iter().collect::<HashSet<_>>().len(), MAX_STEPS);
+    let open = ids.last().cloned().unwrap();
+    assert_eq!(turn.pending_results, vec![Block::ToolResult { tool_use_id: open, content: STEP_LIMIT.into(), is_error: true, image: None }]);
 }
 
 fn saved_engine(folder: &Path) -> Engine {
@@ -381,4 +384,42 @@ fn a_failure_after_a_change_keeps_the_steps_so_far() {
     assert_eq!(turn.error.as_deref(), Some("Keine Aufnahme mehr"));
     assert_eq!(turn.messages.len(), 2);
     assert!(turn.undoable);
+}
+
+#[test]
+fn a_second_card_gets_its_own_result_so_the_history_stays_valid() {
+    let draft = |id: &str| use_tool(id, DRAFT_ISSUE_TOOL, json!({"kind": "bug", "title": "Zoom", "body": "Springt."}));
+    let mut model = Recorded::new(vec![vec![draft("a"), draft("b")]]);
+    let turn = block_on(turn_of(&mut model, &Calls::default(), "m", user("Zwei Fehler"))).unwrap();
+    assert_eq!(turn.messages[0].content.len(), 2);
+    assert_eq!(turn.pending_results, vec![Block::ToolResult { tool_use_id: "b".into(), content: ONE_CARD.into(), is_error: true, image: None }]);
+}
+
+#[test]
+fn ids_other_providers_would_refuse_are_replaced() {
+    let content = with_unique_ids(vec![use_tool("ok-1", "a", json!({})), use_tool("ok-1", "b", json!({})), use_tool("functions.a:0", "c", json!({})), use_tool("", "d", json!({}))], &[]);
+    let ids: Vec<String> = content.iter().filter_map(tool_use).map(|(id, _, _)| id).collect();
+    assert_eq!(ids[0], "ok-1");
+    assert!(ids.iter().all(|id| is_portable_id(id)));
+    assert_eq!(ids.iter().collect::<HashSet<_>>().len(), 4);
+}
+
+#[test]
+fn an_answer_that_opens_another_project_cannot_bring_the_first_one_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let other = folder.path().join("other.ecproj");
+    let engine = saved_engine(folder.path());
+    read(&engine, "command_run", json!({"id": "comp.new", "params": {"name": "Zweites", "width": 640, "height": 360, "frameRate": 30, "duration": 2}}));
+    engine.call("file.saveCopy".into(), json!({"path": other.to_string_lossy()})).unwrap();
+    let step = block_on(async {
+        let undo = AnswerUndo::begin(&engine, || {}).await.unwrap();
+        engine.call("file.open".into(), json!({"path": other.to_string_lossy()})).unwrap();
+        read(&engine, "command_run", json!({"id": "layer.newText", "params": {"text": "Neu"}}));
+        undo.finish().await.unwrap()
+    });
+    assert!(step.is_none());
+    read(&engine, "undo", json!({}));
+    assert_eq!(comps(&engine), 1);
+    assert_eq!(read(&engine, "get_comp", json!({}))["layers"].as_array().unwrap().len(), 0);
+    assert_eq!(read(&engine, "get_project", json!({}))["path"], json!(other.to_string_lossy()));
 }

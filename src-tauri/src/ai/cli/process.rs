@@ -1,6 +1,7 @@
 use super::launch::Launch;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Mutex;
 use std::time::Duration;
 use tempfile::TempDir;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -13,6 +14,8 @@ const LINE_BUFFER: usize = 256;
 const ERROR_TIMEOUT: Duration = Duration::from_secs(5);
 const CLEANUP_ATTEMPTS: usize = 30;
 const CLEANUP_PAUSE: Duration = Duration::from_millis(100);
+
+static RUNNING: Mutex<Vec<(u32, PathBuf)>> = Mutex::new(Vec::new());
 
 pub struct Process {
     pub lines: mpsc::Receiver<String>,
@@ -35,6 +38,9 @@ impl Process {
         let (sender, lines) = mpsc::channel(LINE_BUFFER);
         tauri::async_runtime::spawn(read_lines(stdout, sender));
         let errors = tauri::async_runtime::spawn(read_errors(stderr));
+        if let (Some(pid), Ok(mut running)) = (child.id(), RUNNING.lock()) {
+            running.push((pid, folder.path().to_path_buf()));
+        }
         Ok(Self { lines, errors: Some(errors), running: Some((child, folder)) })
     }
 
@@ -78,9 +84,21 @@ impl Drop for Process {
                 stop_tree(pid);
             }
             let _ = child.start_kill();
+            if let Ok(mut running) = RUNNING.lock() {
+                running.retain(|(_, path)| path != folder.path());
+            }
             drop(child);
             remove(folder.path());
         });
+    }
+}
+
+pub fn stop_all() {
+    let running = RUNNING.lock().map(|mut running| std::mem::take(&mut *running)).unwrap_or_default();
+    for (pid, folder) in running {
+        remove_files(&folder);
+        stop_tree(pid);
+        remove(&folder);
     }
 }
 
