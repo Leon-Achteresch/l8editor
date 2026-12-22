@@ -15,22 +15,24 @@ const parameters = new URLSearchParams(location.search);
 const inputs = new Map();
 const submissions = [];
 let requests = 0;
-let presenting = null;
 let recording = false;
 let sampleInputs = 0;
-const commands = [];
-window.addEventListener("scrub-benchmark-command", (event) => commands.push(event.detail));
+let capture = null;
 window.addEventListener("scrub-benchmark-request", () => requests++);
-window.addEventListener("scrub-benchmark-present", (event) => { presenting = event.detail.time; });
-const original = CanvasRenderingContext2D.prototype.putImageData;
-CanvasRenderingContext2D.prototype.putImageData = function (...args) {
-  original.apply(this, args);
-  if (recording && this.canvas.classList.contains("playback-canvas") && presenting !== null) {
-    const input = inputs.get(presenting);
-    submissions.push({ time: presenting, at: performance.now(), latencyMs: performance.now() - input });
-    presenting = null;
-  }
-};
+window.addEventListener("scrub-benchmark-present", ({ detail: { time, canvas } }) => {
+  if (!recording) return;
+  const at = performance.now();
+  submissions.push({ time, at, latencyMs: at - inputs.get(time) });
+  if (capture?.time === time) capture.pixels = pixelsOf(canvas);
+});
+function pixelsOf(source) {
+  const copy = document.createElement("canvas");
+  copy.width = source.naturalWidth ?? source.width;
+  copy.height = source.naturalHeight ?? source.height;
+  const context = copy.getContext("2d");
+  context.drawImage(source, 0, 0);
+  return context.getImageData(0, 0, copy.width, copy.height).data;
+}
 async function until(check) {
   const started = performance.now();
   while (!check()) {
@@ -44,7 +46,7 @@ const idle = () => until(() => document.querySelector('.editor[aria-busy="false"
 const slider = () => document.querySelector('input[aria-label="Zeitposition"]');
 function seek(time) {
   const field = slider();
-  if (!field || field.disabled) throw new Error(`Scrubber disabled while dragging (inputs=${sampleInputs}, busy=${document.querySelector(".editor")?.getAttribute("aria-busy")}, commands=${JSON.stringify(commands)})`);
+  if (!field || field.disabled) throw new Error(`Scrubber disabled while dragging (inputs=${sampleInputs}, busy=${document.querySelector(".editor")?.getAttribute("aria-busy")})`);
   inputs.set(time, performance.now());
   sampleInputs++;
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, String(time));
@@ -55,13 +57,8 @@ async function checkPixels(time) {
   const image = new Image();
   image.src = (await engineCall("l8.frame", { time })).src;
   await image.decode();
-  const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
-  const context = canvas.getContext("2d");
-  context.drawImage(image, 0, 0);
-  const expected = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  const displayed = document.querySelector(".canvas-stage canvas.playback-canvas:not([hidden])") ?? document.querySelector(".canvas-stage canvas.composition-frame");
-  const actual = displayed.getContext("2d").getImageData(0, 0, displayed.width, displayed.height).data;
+  const expected = pixelsOf(image);
+  const actual = capture?.pixels ?? pixelsOf(document.querySelector(".canvas-stage canvas.composition-frame"));
   if (actual.length !== expected.length || !actual.every((value, index) => value === expected[index])) throw new Error(`Pixel mismatch at ${time}`);
 }
 try {
@@ -94,10 +91,12 @@ try {
     const during = await engineCall("project.summary");
     if (JSON.stringify(during) !== JSON.stringify(before)) throw new Error("Scrubbing mutated editor state before release");
     for (const time of [.4, 4.8]) {
+      capture = { time, pixels: null };
       seek(time);
-      await until(() => submissions.at(-1)?.time === time);
+      await until(() => capture.pixels && submissions.at(-1)?.time === time);
       await checkPixels(time);
     }
+    capture = null;
     // Stress coalescing: a burst must not produce 100 obsolete native requests.
     const requestStart = requests;
     for (let index = 0; index < 100; index++) seek(index / 30);
