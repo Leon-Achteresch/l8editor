@@ -5,7 +5,6 @@ pkgbase = l8editor-bin
 	url = https://github.com/Leon-Achteresch/l8editor
 	arch = x86_64
 	license = Apache-2.0
-	depends = alsa-lib
 	depends = gtk3
 	depends = webkit2gtk-4.1
 	provides = l8editor

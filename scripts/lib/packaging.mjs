@@ -103,7 +103,7 @@ end
 }
 
 function aur(version, deb) {
-  const depends = ["alsa-lib", "gtk3", "webkit2gtk-4.1"];
+  const depends = ["gtk3", "webkit2gtk-4.1"];
   const source = deb.url.replaceAll(version, "${pkgver}");
   return {
     "packaging/aur/PKGBUILD": `pkgname=l8editor-bin
