@@ -228,7 +228,7 @@ fn rejects_invalid_requests() {
     for change in [
         (|r: &mut PreviewRequest| r.frames.clear()) as fn(&mut PreviewRequest),
         |r| r.frames = vec![2, 1],
-        |r| r.frames = (0..20_001).collect(),
+        |r| r.frames = (0..=MAX_FRAMES as u32).collect(),
         |r| r.frame_rate = f64::NAN,
         |r| r.frame_rate = 0.0,
         |r| r.max_side = 0,
@@ -292,7 +292,7 @@ fn clips_appear_on_their_exact_frame_at_fractional_rates() {
 fn long_ranges_at_fractional_rates_stay_on_their_frames() {
     let (mut backend, request) = rate_scene(23.976, 2);
     let source = run(&mut backend, &request).source;
-    for frame in [0, 1, 999, 19_999] {
+    for frame in [0, 1, 999, MAX_FRAMES as u32 - 1] {
         let time = source.time_of(frame, request.frame_rate);
         assert_eq!(time, Tick::from_units(i64::from(frame) * 1001, 24_000));
         assert_eq!(time, Tick::from_seconds_f64(f64::from(frame) / request.frame_rate));
@@ -316,11 +316,11 @@ fn large_compositions_stay_within_the_output_limit() {
 #[test]
 fn keys_for_the_longest_range_are_fast() {
     let mut backend = Backend::headless(l8engine_host::session());
-    exec(&mut backend, "comp.new", json!({"width":64,"height":36,"duration":700,"frameRate":30}));
+    exec(&mut backend, "comp.new", json!({"width":64,"height":36,"duration":1400,"frameRate":30}));
     for index in 0..50 {
         let layer = exec(&mut backend, "layer.newShape", json!({"kind":"rect","size":[12,12],"position":[20,18],"fill":"#ff0000"}))["layer"].as_u64().unwrap();
         exec(&mut backend, "prop.addKey", json!({"layer":layer,"path":"transform/position","time":0,"value":[index,18,0]}));
-        exec(&mut backend, "prop.addKey", json!({"layer":layer,"path":"transform/position","time":600,"value":[60,index,0]}));
+        exec(&mut backend, "prop.addKey", json!({"layer":layer,"path":"transform/position","time":1390,"value":[60,index,0]}));
         exec(&mut backend, "effect.apply", json!({"layers":[layer],"effect":"Gaussian Blur"}));
     }
     let request = request(&mut backend, 0..MAX_FRAMES as u32, 64);

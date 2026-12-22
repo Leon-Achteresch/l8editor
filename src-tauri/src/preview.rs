@@ -18,7 +18,7 @@ use std::sync::{
 use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, Response};
 
-const MAX_FRAMES: usize = 20_000;
+const MAX_FRAMES: usize = 40_000;
 const MAX_SIDE: u32 = 1920;
 const MAX_PIXELS: u64 = 1920 * 1080;
 const LAYER_CACHE_BYTES: usize = 128 * 1024 * 1024;
