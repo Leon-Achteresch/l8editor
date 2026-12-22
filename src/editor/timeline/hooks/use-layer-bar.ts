@@ -37,8 +37,8 @@ export function useLayerBar({ layer, duration, frameRate, busy, execute }: Timel
     const free = Math.round((event.clientX - current.x) / current.width * duration * frameRate) / frameRate;
     const raw = free + (magnet(event, current.operation, free, snapTolerance(current.width, duration)) ?? 0);
     if (current.operation === "in") return snapTimelineTime(layer.in + raw, Math.min(duration, layer.out), frameRate) - layer.in;
-    if (current.operation === "out") return Math.max(layer.in + 1 / frameRate, Math.min(duration, layer.out + raw)) - layer.out;
-    return Math.max(-layer.in, Math.min(Math.max(0, duration - layer.out), raw));
+    if (current.operation === "out") return Math.max(layer.in + 1 / frameRate, Math.min(Math.max(duration, layer.out), layer.out + raw)) - layer.out;
+    return Math.max(Math.min(0, -layer.in), Math.min(Math.max(0, duration - layer.out), raw));
   };
   const move = (event: LayerBarPointerEvent) => {
     if (!gesture.current || gesture.current.pointer !== event.pointerId) return;

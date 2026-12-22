@@ -35,7 +35,16 @@ const READ_TOOLS: &[&str] = &[
 ];
 const CONFIRM_TOOLS: &[&str] = &["open_project", "save_project", "run_script"];
 const COMMAND_TOOLS: &[&str] = &["execute_command", "command_run", "batch", "command_batch"];
-const LASTING_COMMANDS: &[&str] = &["playback.settings.set", "view.assign3dShortcut", "window.assignWorkspaceShortcut"];
+const LASTING_COMMANDS: &[&str] = &[
+    "comp.deletePreset",
+    "comp.savePreset",
+    "face.model.select",
+    "playback.settings.set",
+    "roto.model.select",
+    "view.assign3dShortcut",
+    "view.extendedViewer",
+    "window.assignWorkspaceShortcut",
+];
 const BLOCKED_TOOLS: &[&str] = &["control", "script_ui"];
 
 pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {

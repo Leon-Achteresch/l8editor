@@ -10,7 +10,7 @@ export const SETTINGS = {
   "appearance.scale": { section: "appearance", title: "Größe der Oberfläche", keywords: "ui zoom schrift skalierung prozent" },
   "appearance.density": { section: "appearance", title: "Dichte", description: "Abstände und Höhe der Bedienelemente im Editor.", keywords: "kompakt komfortabel" },
   "appearance.motion": { section: "appearance", title: "Bewegung", description: "Reduziert schaltet Übergänge der Oberfläche ab.", keywords: "animation reduzierte bewegung barrierefrei" },
-  "appearance.explainTerms": { section: "appearance", title: "Begriffe erklären", description: "Erklärt Fachbegriffe beim Zeigen mit der Maus. F1 öffnet alle Begriffe.", keywords: "glossar hilfe tooltip fachwort anfänger" },
+  "appearance.explainTerms": { section: "appearance", title: "Begriffe beim Zeigen erklären", description: "F1 öffnet alle Begriffe.", keywords: "glossar hilfe tooltip fachwort anfänger" },
 
   "project.format": { section: "project", title: "Format", description: "Gilt für neue Projekte und Kompositionen.", keywords: "auflösung hochformat quadrat full hd 4k breite höhe seitenverhältnis" },
   "project.frameRate": { section: "project", title: "Bildrate", keywords: "fps frames framerate" },

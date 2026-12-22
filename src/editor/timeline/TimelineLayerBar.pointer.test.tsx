@@ -83,3 +83,12 @@ it("keeps a clip that is longer than the composition in place instead of jumping
   fireEvent.pointerUp(bar, { pointerId: 1, clientX: -100 });
   expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], delta: -1 });
 });
+
+it("keeps a clip that starts before the composition in place", () => {
+  const { bar, execute } = snappingBar([], { id: 1, name: "Clip", type: "Footage", in: -6, out: 4, start: -6, stretch: 100 });
+  fireEvent.pointerDown(bar, { pointerId: 1, clientX: 0, button: 0 });
+  fireEvent.pointerMove(bar, { pointerId: 1, clientX: -20 });
+  expect(bar.style.width).toBe("40%");
+  fireEvent.pointerUp(bar, { pointerId: 1, clientX: 100 });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], delta: 1 });
+});

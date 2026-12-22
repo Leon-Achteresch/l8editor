@@ -46,7 +46,7 @@ fn tiers_follow_what_a_tool_can_undo() {
 
 #[test]
 fn lasting_settings_need_a_confirmation() {
-    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut"] {
+    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
     for id in ["prefs.get", "shortcuts.list"] {
