@@ -159,6 +159,31 @@ Verworfen: Version im Fehler −32002 mitsenden; Version aus `Info.plist` bzw. d
 Grund: Bei 375 px Panelbreite passen Titel, zwei Auswahlfelder und drei Icon-Buttons nicht in eine Zeile, und der Titel wiederholt den Schalter der Hauptleiste. Lange Modellnamen werden gekürzt, die Liste zeigt sie vollständig.
 Verworfen: zweite Kopfzeile für die Modellwahl; Modellwahl im Eingabefeld.
 
+**DA19 · 2026-12-22 · Zwei Profile ohne API-Schlüssel: „ChatGPT (über Codex)“ und „Claude (über Claude Code)“. l8editor startet je Antwort die installierte, vom Nutzer selbst angemeldete CLI nicht interaktiv (`codex exec --json`, `claude --print`) und liest deren Ereignisse. Die CLI bekommt nur die Werkzeuge des Agenten über einen eigenen lokalen Zugang mit Einmal-Token; jeder Aufruf läuft durch `EngineTools` und damit durch dieselben Stufen, dieselbe Rückfrage und dasselbe Confinement (D13, D16, D17).**
+Grund: Nutzer haben ein ChatGPT- oder Claude-Konto, aber keinen API-Schlüssel. Shell, Dateizugriff, Websuche, Subagenten, Hooks, Plugins und eigene MCP-Server der CLI sind abgeschaltet; Codex läuft zusätzlich in der Nur-Lesen-Sandbox ohne Freigaben. Kennt eine CLI-Version einen dieser Schalter nicht, bricht sie ab, statt offen zu laufen. Konten und Einstellungen der CLIs bleiben unberührt, Sitzungen werden nicht gespeichert; l8editor schickt den gekürzten Verlauf mit.
+Bedingung: Anthropic erlaubt das Starten von Claude Code aus einem Produkt nur mit unveränderter Binärdatei, eigener Anmeldung jedes Nutzers und Zustimmung zu den Commercial Terms (code.claude.com/docs/en/legal-and-compliance, Stand 22.12.2026). Die App bietet deshalb keine Anmeldung an und liest keine Zugangsdaten; sie nennt nur den Befehl. Die Zustimmung klärt der Anbieter der App vor einem Release.
+Verworfen: `codex app-server` (als experimentell gekennzeichnet, lädt die MCP-Server aus der Nutzerkonfiguration mit); Mitlaufen über den MCP-Schalter der Einstellungen (der gilt für fremde Programme und ist standardmäßig aus); Anmeldung in der App.
+
+**DA20 · 2026-12-22 · Eine Antwort ist ein Protokoll (`TurnLog`), das Text, Werkzeugaufrufe und Ergebnisse sofort an den Chat sendet. Abbruch und Fehler behalten, was bis dahin fertig ist, und auch diese Teilantwort ist als Ganzes rücknehmbar.**
+Grund: Bisher zeigte der Chat bis zum Ende nur „Denkt nach …“, und bei einem Fehler im fünften Schritt blieben die Änderungen ohne sichtbaren Verlauf und ohne „Rückgängig“ im Projekt. Offene Aufrufe bekommen beim Abbruch ein Fehlerergebnis, damit der Verlauf für jeden Anbieter gültig bleibt. „Gestoppt“ und „Zurückgenommen“ stehen als Notiz im Verlauf (`lib/chat-notes.ts`): Der Chat zeigt sie auch nach einem Neustart, und das Modell führt eine gestoppte Bitte nicht mit der nächsten Nachricht aus.
+Verworfen: Teilantworten verwerfen; Rückgängig automatisch beim Abbruch (nimmt gewollte Schritte mit).
+
+**DA21 · 2026-12-22 · Erweiterungspunkte des Chats: Werkzeuge der Engine, Karten und Bilder.**
+- Werkzeug der Engine: Name in `ENGINE_TOOLS` (`src-tauri/src/ai/chat_tools.rs`) und deutsche Bezeichnung in `lib/tool-labels.ts`. Stufe und Confinement kommen aus `agent_tools.rs`. Neue Befehle der Engine brauchen nichts davon, sie laufen über `command_run`; ein wiederkehrender Ablauf bekommt eine Zeile in `recipes.rs`.
+- Karte: ein Werkzeug, das die Antwort beendet und auf den Nutzer wartet, etwa der Issue-Entwurf. Name in `CARD_TOOLS` samt Schema in `chat_tools.rs`, Komponente mit `AiCardProps` in `lib/chat-cards.ts`. Die Karte ruft `onAnswer(text)`; der Text geht als Werkzeugergebnis ans Modell, das danach weitermacht. So lassen sich ein Feedback-Entwurf oder geführte Schritte, die Elemente der Oberfläche markieren, ohne Änderung an der Schleife ergänzen.
+- Bilder: `chat.send(text, bilder)` nimmt Blöcke `{type: "image", media_type, data}`. Alle vier Wege (Anthropic, OpenAI-kompatibel, Codex, Claude Code) senden sie, der Chat zeigt sie als Miniatur, der gespeicherte Verlauf enthält sie nicht. Einzelbilder eines Videos sind mehrere solche Blöcke; die CLIs bekommen je Antwort höchstens die zwölf jüngsten.
+Jede Erweiterung bekommt mindestens eine Eval-Aufgabe.
+Grund: Feedback-Chat, Onboarding, Referenzvideo und 3D-Szenen kommen als eigene Pakete und sollen die Schleife und die Adapter nicht anfassen müssen.
+Verworfen: allgemeines Plugin-System; Werkzeuge, die mitten in der Antwort im Frontend laufen (die Karte deckt die bekannten Fälle ab).
+
+**DA22 · 2026-12-22 · A17: Der Verlauf je Projekt liegt unter `chats/<SHA-256 des Projektpfads>.json` im App-Datenordner. Das Frontend speichert nach jeder Antwort und beim ersten Speichern eines neuen Projekts; beim Projektwechsel wechselt der Chat mit.**
+Grund: Wer ein neues Projekt anlegt, chattet und danach zum ersten Mal speichert, erwartet den Verlauf nach dem Neustart; ein Speichern nur nach Antworten würde ihn verlieren. Bilder werden nie geschrieben, höchstens 200 Nachrichten bleiben und beginnen immer mit einer Nutzernachricht.
+Verworfen: Verlauf in der Projektdatei (würde beim Weitergeben mitwandern); mehrere Gespräche je Projekt.
+
+**DA23 · 2026-12-22 · A16: Der Systemprompt bekommt zwei Abschnitte aus `recipes.rs`, „Häufige Wünsche“ und „Abläufe“, je höchstens 1 200 Zeichen. Ein Test prüft, dass jeder genannte Befehl existiert.**
+Grund: Beim Durchspielen von 14 Anfänger-Aufträgen über MCP führten vier Stellen still zu falschen Ergebnissen oder Suchen: Vorlagen beginnen an der Zeitmarke (ein „Fade Out“ am Anfang macht die Ebene für den Rest unsichtbar), neue Flächen liegen vorn, der Drehpunkt von Text liegt auf der Grundlinie, Farbnamen lehnt die Engine ab. Dazu nannten Werkzeugbeschreibungen `execute_command`, das der Agent nicht hat; `chat_tools.rs` ersetzt den Namen. Zwei Startvorschläge zeigen jetzt Einflug und Ausblenden, weil Szenenerkennung und Tempo ohne Videoclip ins Leere laufen.
+Verworfen: eigene Werkzeuge je Wunsch; längere Anleitungen im Prompt (kosten bei jeder Anfrage).
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

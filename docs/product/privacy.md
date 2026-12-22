@@ -70,11 +70,13 @@ Folgende Verbindungen entstehen nur, wenn du sie einrichtest oder auslöst. Die
 App überträgt die Daten direkt an den jeweiligen Anbieter; wir erhalten davon
 nichts. Es gelten die Datenschutzbestimmungen dieser Anbieter.
 
-- KI-Assistent mit deinem eigenen Schlüssel bei Anthropic oder einem
-  OpenAI-kompatiblen Anbieter deiner Wahl. Dabei gehen deine Eingaben,
-  Projektangaben (Ebenen, Zeiten, Eigenschaften) und auf Anfrage Vorschaubilder
-  des Projekts an diesen Anbieter. Mit Ollama oder LM Studio bleibt alles auf
-  deinem Gerät.
+- KI-Assistent über dein ChatGPT-Konto (installiertes Codex), dein
+  Claude-Konto (installiertes Claude Code) oder mit deinem eigenen Schlüssel
+  bei Anthropic oder einem OpenAI-kompatiblen Anbieter deiner Wahl. Dabei gehen
+  deine Eingaben, der bisherige Chatverlauf, Projektangaben (Ebenen, Zeiten,
+  Eigenschaften) und bei Bedarf Vorschaubilder des Projekts an diesen Anbieter.
+  l8editor liest die Zugangsdaten von Codex und Claude Code nicht. Mit Ollama
+  oder LM Studio bleibt alles auf deinem Gerät.
 - Canva-Verbindung zum Importieren deiner Designs. Die Anmeldung läuft über
   Canva; die App lädt die gewählten Designs von Canva herunter.
 - Fehler melden: Der Link öffnet ein neues GitHub-Issue im Browser. Der Inhalt
@@ -86,7 +88,9 @@ nichts. Es gelten die Datenschutzbestimmungen dieser Anbieter.
 
 API-Schlüssel, Lizenz und Testphase liegen im Schlüsselbund deines
 Betriebssystems. Projekte, Einstellungen und das MCP-Protokoll
-(`mcp-audit.jsonl`) bleiben auf deinem Gerät.
+(`mcp-audit.jsonl`) bleiben auf deinem Gerät. Der letzte Chat mit dem
+KI-Assistenten liegt je Projekt ohne Bilder im Ordner `chats` der App-Daten;
+„Neues Gespräch“ löscht ihn.
 
 ## 7. Empfänger in Drittländern
 

@@ -445,6 +445,8 @@ vorhandenen Hinweis und sperrt das Senden (D43).
 
 ### A16 · Agent kennt die Editor-Abläufe
 
+Status: erledigt 22.12.2026. `src-tauri/src/ai/recipes.rs` hängt „Häufige Wünsche“ und „Abläufe“ an den Systemprompt, 14 neue Evals (33 insgesamt), zwei Startvorschläge getauscht (DA23). Szenen erkennt `layer.sceneEditDetection`; einen Befehl `scene_detect` gibt es nicht.
+
 - Ziel: Der Agent erledigt die Abläufe aus Workstream C in einem Satz, statt
   sich die Befehle über `command_list` zu erraten.
 - Pfade: `src-tauri/src/ai/agent_prompt.rs`, neu
@@ -466,6 +468,8 @@ vorhandenen Hinweis und sperrt das Senden (D43).
 
 ### A17 · Gesprächsverlauf je Projekt behalten
 
+Status: erledigt 22.12.2026. `src-tauri/src/ai/transcript.rs` und `hooks/use-ai-chat.ts` (DA22); in der laufenden App über einen Neustart geprüft.
+
 - Ziel: Nach einem Neustart steht der letzte KI-Chat des Projekts wieder da.
 - Pfade: neu `src-tauri/src/ai/transcript.rs`,
   `src/features/ai-chat/hooks/use-ai-chat.ts`, `AiChatPanel.tsx`.
@@ -480,6 +484,10 @@ vorhandenen Hinweis und sperrt das Senden (D43).
 - Akzeptanz: Rust-Tests für Speichern, Laden, Löschen, beschädigte Datei
   (leerer Chat, Meldung im Log) und die Obergrenze. Komponententest: geladener
   Verlauf ohne „Rückgängig". Screenshot geprüft.
+
+### A18 · KI-Chat ohne API-Schlüssel
+
+Status: erledigt 22.12.2026. Profile „ChatGPT (über Codex)“ und „Claude (über Claude Code)“ in `src-tauri/src/ai/cli/` (DA19), Streaming, Stoppen und Teilantworten (DA20), Erweiterungspunkte (DA21). Tests mit einer Fake-CLI für Erfolg, Absturz, Zeitüberschreitung, kaputte Ausgabe, fehlende Anmeldung, Nutzungslimit und Abbruch im Werkzeugaufruf; in der laufenden App mit echtem Claude Code und mit der echten Codex-CLI gegen einen lokalen Modellserver geprüft. Offen: ein Lauf mit einem echten ChatGPT-Modell; Zustimmung zu den Commercial Terms von Anthropic vor einem Release.
 
 ## Workstream B · Go-live
 
