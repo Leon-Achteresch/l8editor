@@ -7,6 +7,7 @@ mod drag_layers;
 mod feedback;
 mod frame_keys;
 mod frame_store;
+mod handover;
 mod keychain;
 pub mod l8engine;
 pub mod license;
@@ -36,9 +37,11 @@ pub fn run() {
     }
     feedback::crash::install(mcp::config::config_dir(&context.config().identifier));
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            desktop::show_main_window(app)
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, folder| {
+            desktop::show_main_window(app);
+            handover::commands::open_arguments(app, arguments.into_iter().map(Into::into), folder.as_ref());
         }))
+        .manage(handover::commands::Handover::default())
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
@@ -68,6 +71,7 @@ pub fn run() {
             app.resources_table().add(ai::cli::process::StopAtExit);
             app.manage(preview::Previews::default());
             app.manage(std::sync::Arc::<preview_shared::SharedFrames>::default());
+            handover::commands::open_arguments(app.handle(), std::env::args_os(), &std::env::current_dir().unwrap_or_default());
             if app.config().plugins.0.contains_key("updater") {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -133,6 +137,13 @@ pub fn run() {
             mcp::clients::mcp_clients,
             mcp::clients::mcp_register_client,
             mcp::clients::mcp_server_command,
+            handover::commands::handover_overview,
+            handover::commands::handover_pack,
+            handover::commands::handover_describe,
+            handover::commands::handover_accept,
+            handover::commands::handover_cancel,
+            handover::commands::handover_opened,
+            handover::commands::handover_note,
             preview::l8engine_preview,
             preview::l8engine_preview_cancel,
             preview::l8engine_preview_cached,
@@ -151,7 +162,14 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<mcp::endpoint::McpEndpoint>().stop();
+                app.state::<handover::commands::Handover>().stop();
                 app.state::<l8engine::Engine>().shut_down();
+            }
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                use tauri::Manager;
+                let files = urls.iter().filter_map(|url| url.to_file_path().ok());
+                app.state::<handover::commands::Handover>().open_files(app, files);
             }
             if let tauri::RunEvent::ExitRequested {
                 api, code: None, ..

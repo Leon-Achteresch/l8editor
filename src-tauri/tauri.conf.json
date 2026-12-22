@@ -32,6 +32,15 @@
     "homepage": "https://github.com/Leon-Achteresch/l8editor",
     "license": "Apache-2.0",
     "targets": "all",
+    "fileAssociations": [
+      {
+        "ext": ["l8pack"],
+        "name": "l8editor-Übergabe",
+        "description": "l8editor-Übergabe",
+        "mimeType": "application/x-l8editor-handover",
+        "role": "Editor"
+      }
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
