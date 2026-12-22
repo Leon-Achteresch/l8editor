@@ -1,7 +1,7 @@
 use l8engine_automation::Backend;
 use l8engine_engine::{
     color::BlendMode,
-    project::{Comp, ItemId, Layer, LayerId, Project},
+    project::{Comp, ItemId, Layer, LayerId, Project, Quality},
     raster::Image,
     render::{RenderOpts, Renderer, frame_size},
 };
@@ -43,8 +43,17 @@ fn split(backend: &mut Backend, params: &Value) -> Result<Vec<u8>, String> {
     let ctx = renderer.eval_ctx(id, time).ok_or("Keine aktive Komposition")?;
     let visible = renderer.visible_layers(&ctx);
     let Some(run) = separable_run(&renderer, comp, &visible, &moved) else {
-        return Ok(packet(json!({"layers": []}), &[]));
+        return Ok(unsupported());
     };
+    let mut buffers = vec![];
+    for layer in &visible[run.clone()] {
+        let Some(buffer) = renderer.layer_buf(&ctx, layer) else { continue };
+        if renderer.placement(&ctx, layer, &buffer).matrices.len() != 1 {
+            return Ok(unsupported());
+        }
+        let opacity = layer.transform().map_or(100.0, |transform| ctx.f(layer, transform, "opacity", 100.0));
+        buffers.push((layer.id, buffer, (opacity / 100.0).clamp(0.0, 1.0)));
+    }
     let hidden_from = |from: usize| visible[from..].iter().map(|layer| layer.id).collect::<BTreeSet<_>>();
     let render = |hidden: BTreeSet<LayerId>| -> Option<Image> {
         let project = without_layers(&session.project, id, &hidden)?;
@@ -61,29 +70,30 @@ fn split(backend: &mut Backend, params: &Value) -> Result<Vec<u8>, String> {
     let (width, height) = frame_size(comp.width, comp.height, scale);
     let mut blobs = vec![below.to_rgba8_over(comp.background)];
     let mut layers = vec![];
-    for layer in &visible[run] {
-        let Some(buffer) = renderer.layer_buf(&ctx, layer) else { continue };
-        let opacity = layer.transform().map_or(100.0, |transform| ctx.f(layer, transform, "opacity", 100.0));
-        layers.push(json!({"id": layer.id.0, "width": buffer.img.width, "height": buffer.img.height,
-            "offset": buffer.offset, "scale": buffer.scale, "opacity": (opacity / 100.0).clamp(0.0, 1.0)}));
+    for (layer, buffer, opacity) in &buffers {
+        layers.push(json!({"id": layer.0, "width": buffer.img.width, "height": buffer.img.height,
+            "offset": buffer.offset, "scale": buffer.scale, "opacity": opacity}));
         blobs.push(premultiplied(&buffer.img));
     }
     blobs.extend(above.as_ref().map(premultiplied));
     if blobs.iter().map(Vec::len).sum::<usize>() > MAX_PACKET_BYTES {
-        return Ok(packet(json!({"layers": []}), &[]));
+        return Ok(unsupported());
     }
     Ok(packet(json!({"width": width, "height": height, "layers": layers, "above": above.is_some()}), &blobs))
 }
 
 fn separable_run(renderer: &Renderer, comp: &Comp, visible: &[&Layer], moved: &BTreeSet<LayerId>) -> Option<std::ops::Range<usize>> {
     let pipe = renderer.pipe();
-    if pipe.linear || pipe.to_blend().is_some() || depends_on(comp, moved) {
+    let converts = pipe.linear || pipe.to_blend().is_some() || pipe.output().is_some() || pipe.output_hdr().is_some();
+    let moves_scene = comp.layers.iter().any(|layer| moved.contains(&layer.id) && (layer.is_3d() || layer.environment));
+    if converts || moves_scene || depends_on(comp, moved) {
         return None;
     }
     let start = visible.iter().position(|layer| moved.contains(&layer.id))?;
     let end = start + visible[start..].iter().take_while(|layer| moved.contains(&layer.id)).count();
     let shown = visible.iter().filter(|layer| moved.contains(&layer.id)).count();
-    (shown == end - start && visible[start..].iter().all(|layer| composites_plainly(layer))).then_some(start..end)
+    let plain = visible[start..].iter().all(|layer| composites_plainly(layer)) && visible[start..end].iter().all(|layer| renderer.quality(layer) != Quality::Wireframe);
+    (shown == end - start && plain).then_some(start..end)
 }
 
 fn composites_plainly(layer: &Layer) -> bool {
@@ -120,6 +130,10 @@ fn premultiplied(image: &Image) -> Vec<u8> {
     out
 }
 
+fn unsupported() -> Vec<u8> {
+    packet(json!({"layers": []}), &[])
+}
+
 fn packet(meta: Value, blobs: &[Vec<u8>]) -> Vec<u8> {
     let mut meta = meta.to_string().into_bytes();
     meta.resize(meta.len().next_multiple_of(4), b' ');
@@ -132,3 +146,7 @@ fn packet(meta: Value, blobs: &[Vec<u8>]) -> Vec<u8> {
     }
     out
 }
+
+#[cfg(test)]
+#[path = "drag_layers_tests.rs"]
+mod tests;
