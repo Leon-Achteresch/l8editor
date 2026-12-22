@@ -93,3 +93,25 @@ Voraussetzung ist der laufende Vite-Server. Diese Prüfung erzeugt ein eigenes P
 ## Grenzen der Bewertung
 
 Windows-WebView2, echte Offline-/Ruhezustandswechsel und ein Produktions-Login müssen separat auf der jeweiligen Umgebung geprüft werden. Code- und Mocktests ersetzen diese Laufzeitbedingungen nicht. Größere neue Engine-Funktionen wie ein Graph-Editor, ziehbare Keyframes oder hochauflösende adaptive Renderstufen sind eigenständige Produktarbeit und werden hier nicht als bestehende Funktionen dargestellt.
+
+## Regeln für einheitliche Panels
+
+Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüft die Regeln, die sich automatisch prüfen lassen.
+
+| Bereich | Regel | Quelle |
+| --- | --- | --- |
+| Panel | `studio-panel` mit höchstens einer Kopf- und einer Fußleiste (`studio-panel-bar`), beide `--l8-panel-bar` hoch | `src/brand/controls.css` |
+| Felder und Buttons | Höhe, Schrift und Innenabstand nur über `--l8-control-*`. Editor und Popover sind kompakt (24 px), Dialoge groß (32 px) | `src/brand/tokens.css`, `ui/input`, `ui/button`, `StudioSelect` |
+| Checkbox | Immer `ui/checkbox`, auch für „teilweise gewählt“ | `src/components/ui/checkbox.tsx` |
+| Dialog | `DialogContent` mit `size="sm"`, `"md"` oder `"lg"`, Aktionen in `DialogFooter`. Keine eigenen Breiten, Innenabstände oder `<dialog>`-Elemente | `src/components/ui/dialog.tsx` |
+| Formular | `studio-form`, `studio-fields`, `studio-field`, `studio-confirm`, `studio-note`, `studio-error`, `studio-table`, `studio-scroll`, `studio-code` | `src/brand/forms.css` |
+| Popover | Rahmen, Schatten und kompakte Dichte kommen aus `PopoverContent` | `src/components/ui/popover.tsx` |
+| Farbe, Schriftgröße, Radius | Nur Tokens. Farben, die Projektinhalt sind (zum Beispiel Ebenenfarben), stehen in TypeScript | `src/brand/tokens.css` |
+
+### Zeitachse und Keyframes
+
+- Jede Position auf einer Zeitachse kommt aus `timelinePercent` in `src/editor/timeline/lib/timeline-scale.ts`: Lineal, Abspielkopf, Ebenenbalken, Clips, Keyframes, Schnittvorschau.
+- „Ebenen“ und „Spuren“ benutzen dasselbe Lineal (`TimelineNavigation`) und denselben Abspielkopf (`TimelinePlayhead`). Neue Ansichten übernehmen beides.
+- Kurze Linealstriche liegen immer auf ganzen Frames, jede Beschriftung auf einem solchen Strich.
+- Keyframe-Rauten sitzen senkrecht in der Zeilenmitte und waagerecht auf der Mitte der Abspielkopf-Linie.
+- Zeilenhöhen stehen nur in `--layer-row-height`, `--layer-top-height`, `--timeline-track-height` und `--timeline-clip-height`.

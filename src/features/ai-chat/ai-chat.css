@@ -2,7 +2,7 @@
 @starting-style { .ai-chat { opacity:0; translate:12px 0; } }
 .ai-chat[hidden] { display:none; }
 @media (prefers-reduced-motion: reduce) { .ai-chat { transition:none; } }
-.ai-chat-header { display:flex; align-items:center; gap:2px; flex-shrink:0; height:40px; padding:0 6px 0 8px; border-bottom:1px solid var(--l8-line); }
+.ai-chat-header { display:flex; align-items:center; gap:2px; flex-shrink:0; height:var(--l8-panel-bar); padding:0 var(--l8-space-2); border-bottom:1px solid var(--l8-line); }
 .ai-chat-log { display:flex; flex-direction:column; gap:var(--l8-space-3); flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:var(--l8-space-4) 12px; }
 .ai-chat-text { white-space:pre-wrap; font-size:var(--l8-type-sm); }
 .ai-chat [data-slot=bubble][data-variant=ghost] { max-width:100%; }
