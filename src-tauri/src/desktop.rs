@@ -13,6 +13,14 @@ pub struct DesktopInfo {
     updates_configured: bool,
 }
 
+const PACKAGE_MANAGER_MARKER: &str = "managed-by-package-manager";
+
+fn managed_by_package_manager(executable: &std::path::Path) -> bool {
+    executable
+        .parent()
+        .is_some_and(|directory| directory.join(PACKAGE_MANAGER_MARKER).exists())
+}
+
 #[tauri::command]
 pub fn desktop_info(app: AppHandle) -> DesktopInfo {
     DesktopInfo {
@@ -28,7 +36,8 @@ pub fn desktop_info(app: AppHandle) -> DesktopInfo {
                     .get("endpoints")
                     .and_then(serde_json::Value::as_array)
                     .is_some_and(|endpoints| !endpoints.is_empty())
-        }),
+        }) && !std::env::current_exe()
+            .is_ok_and(|path| managed_by_package_manager(&path)),
     }
 }
 
@@ -127,5 +136,19 @@ pub fn show_main_window(app: &AppHandle) {
 pub fn emit_action(app: &AppHandle, action: &str) {
     if let Err(error) = app.emit_to("main", "desktop:action", action) {
         eprintln!("Desktop action could not be delivered: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PACKAGE_MANAGER_MARKER, managed_by_package_manager};
+
+    #[test]
+    fn package_managers_switch_off_the_updater_with_a_marker_next_to_the_app() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let executable = directory.path().join("l8editor");
+        assert!(!managed_by_package_manager(&executable));
+        std::fs::write(directory.path().join(PACKAGE_MANAGER_MARKER), "").expect("marker");
+        assert!(managed_by_package_manager(&executable));
     }
 }
