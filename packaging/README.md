@@ -20,6 +20,10 @@ die App über jeden Kanal.
 | Flatpak | `flatpak/com.leon.l8editor.yml` | Lokal mit `flatpak-builder`, nicht bei Flathub eingereicht |
 | winget | `winget/` | Nicht bei `microsoft/winget-pkgs` eingereicht |
 
+Der Installer ist nicht signiert. Bei winget fragt Windows deshalb vor dem
+Start nach, auch mit `--silent`. Die CI schaltet diese Abfrage mit
+`SEE_MASK_NOZONECHECKS` ab, weil dort niemand bestätigen kann.
+
 Scoop, Arch und Flatpak legen `managed-by-package-manager` neben die
 App-Datei. Damit schaltet l8editor den eingebauten Updater ab, und Updates
 kommen nur über den Paketmanager. Release 1.5.0 kennt diese Datei noch nicht.

@@ -51,6 +51,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install with winget
+        env:
+          SEE_MASK_NOZONECHECKS: '1'
         run: |
           winget validate --manifest packaging/winget --disable-interactivity
           if ($LASTEXITCODE -ne 0) { throw 'winget rejected the manifest.' }
