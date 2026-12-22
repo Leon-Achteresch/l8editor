@@ -1,3 +1,4 @@
+import { playbackShowsPixels } from "./canvas-pixels.mjs";
 export async function runCreationQa({ engineCall, button, click, input, ready, until, nextUiCheck, record }) {
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const state = () => engineCall("l8.snapshot");
@@ -83,7 +84,7 @@ export async function runCreationQa({ engineCall, button, click, input, ready, u
     document.activeElement?.blur(); click(button("Vorschau wiedergeben"));
     await until(()=>document.querySelector('.playback-canvas:not([hidden])'));
     const canvas=document.querySelector('.playback-canvas:not([hidden])');
-    assert(canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data.some((value,index)=>index%4!==3&&value>30),"Single frame playback was blank");
+    assert(await playbackShowsPixels(canvas),"Single frame playback was blank");
     click(button("Vorschau anhalten")); await until(()=>!document.querySelector('.playback-canvas:not([hidden])')); await ready();
     assert((await state()).project.time===0,"Single frame playback committed a later time");
   });

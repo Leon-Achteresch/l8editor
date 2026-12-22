@@ -13,9 +13,7 @@ import { pruneUnusedUiStyles } from "./lib/tailwind-sources.mjs";
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const scratch = await mkdtemp(join(tmpdir(), "l8-preview-benchmark-"));
 const directory = join(scratch, "dist");
-const editorUi = process.argv.includes("--editor") || process.argv.includes("--scrub");
-const entry = process.argv.includes("--scrub") ? "scrub-benchmark.html" : process.argv.includes("--fps") ? "playback-fps-benchmark.html"
-  : process.argv.includes("--editor") ? "editor-benchmark.html" : "preview-benchmark.html";
+const entry = process.argv.includes("--scrub") ? "scrub-benchmark.html" : "editor-benchmark.html";
 // Rebuild the same UI harness against the specified pre-optimization sources
 // without changing the working tree or other in-progress user edits.
 const baselineRef = process.argv.find((argument) => argument.startsWith("--baseline-ref="))?.slice("--baseline-ref=".length);
@@ -33,7 +31,7 @@ try {
     configFile: false, root, base: "/",
     define: { __L8_BENCHMARK_BASELINE__: JSON.stringify(baselineRef ?? null) },
     plugins: [
-      ...(baselinePrunesUi && editorUi ? [pruneUnusedUiStyles(root)] : []),
+      ...(baselinePrunesUi ? [pruneUnusedUiStyles(root)] : []),
       { name: "editor-benchmark-profile", enforce: "pre", transform(code, id) {
         if (process.argv.includes("--scrub")) {
           if (id === join(root, "src/editor/hooks/use-editor.ts")) return code.replace('    if (locked.current) return false;', '    window.dispatchEvent(new CustomEvent("scrub-benchmark-command", { detail: { command, params } })); if (locked.current) return false;');
@@ -51,7 +49,7 @@ try {
         return code.replace('return invoke<unknown>("l8engine_call", { command, params });',
           'const started = performance.now(); try { return await invoke<unknown>("l8engine_call", { command, params }); } finally { window.dispatchEvent(new CustomEvent("editor-benchmark-ipc", { detail: { command, ms: performance.now() - started } })); }');
       } },
-      ...(editorUi ? [tailwindcss()] : []),
+      tailwindcss(),
     ],
     resolve: { alias: { "@": join(root, "src"), ...(historicalEditor ? { "../src/editor/Editor": join(root, "src/editor/editor.tsx") } : {}), ...(process.argv.includes("--profile")
       ? { "react-dom/client": createRequire(join(root, "package.json")).resolve("react-dom/profiling") } : {}) } },

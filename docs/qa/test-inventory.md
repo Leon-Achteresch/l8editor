@@ -3,7 +3,6 @@
 Stand: 3. November 2026. 158 Testdateien; Dateiliste, keine Coverage-Zusage. Ausführungsnachweise stehen im [Feature-Audit](feature-audit.md).
 
 - `scripts/lib/desktop-release-config.test.js`
-- `scripts/lib/playback-metrics.test.mjs`
 - `scripts/lib/production-csp.test.js`
 - `scripts/lib/tailwind-sources.test.js`
 - `src/auth/ClerkAccountMenu.test.tsx`
@@ -57,7 +56,6 @@ Stand: 3. November 2026. 158 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/hooks/use-editor-project-switch.test.ts`
 - `src/editor/hooks/use-editor-shortcuts.test.tsx`
 - `src/editor/hooks/use-editor.test.ts`
-- `src/editor/hooks/use-playback-storage.test.ts`
 - `src/editor/hooks/use-playback.test.ts`
 - `src/editor/hooks/use-project-menu.test.tsx`
 - `src/editor/hooks/use-property-draft.test.ts`
@@ -89,13 +87,7 @@ Stand: 3. November 2026. 158 Testdateien; Dateiliste, keine Coverage-Zusage. Aus
 - `src/editor/overview/ProjectOverview.test.tsx`
 - `src/editor/overview/hooks/use-recent-projects.test.ts`
 - `src/editor/overview/lib/recent-projects.test.ts`
-- `src/editor/playback/lib/preview-buffer.test.ts`
-- `src/editor/playback/lib/preview-packet.test.ts`
 - `src/editor/playback/lib/preview-plan.test.ts`
-- `src/editor/playback/lib/preview-player.test.ts`
-- `src/editor/playback/lib/preview-raster.test.ts`
-- `src/editor/playback/lib/preview-storage.test.ts`
-- `src/editor/playback/lib/preview-stream.test.ts`
 - `src/editor/project-panel.test.tsx`
 - `src/editor/project/ProjectThumbnail.test.tsx`
 - `src/editor/project/ProjectThumbnailProvider.test.tsx`

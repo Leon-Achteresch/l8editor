@@ -1,3 +1,5 @@
+import { playbackShowsPixels } from "./canvas-pixels.mjs";
+
 // Runs only inside the disposable native UX verification session.
 export async function runPlaybackQa({ engineCall, button, click, input, ready, until, nextUiCheck, record }) {
   const press = (key, code, extra = {}) => {
@@ -31,10 +33,6 @@ export async function runPlaybackQa({ engineCall, button, click, input, ready, u
     click(button("Vorschau anhalten"));
     await until(() => !active() && document.querySelector('button[aria-label="Vorschau wiedergeben"]')); await ready();
   };
-  const visiblePixels = (canvas) => {
-    const pixels = canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
-    return pixels.some((value,index) => index%4 !== 3 && value > 30 && pixels[index-index%4+3] > 0);
-  };
   for (const [label, factor] of [["Auto",1],["Voll",1],["Halb",2],["Drittel",3],["Viertel",4],["Benutzerdefiniert",1],["Benutzerdefiniert",40]]) {
     await record(`playback renders ${label} at factor ${factor} and stops cleanly`, async () => {
       await openOptions(); await select("Vorschauauflösung",label);
@@ -42,7 +40,7 @@ export async function runPlaybackQa({ engineCall, button, click, input, ready, u
       await escape(); await start();
       const canvas = active(); const side = Math.max(1,Math.floor(128/factor));
       if (canvas.width !== side || canvas.height !== Math.max(1,Math.round(72*side/128))) throw new Error(`Wrong preview dimensions ${canvas.width}×${canvas.height}`);
-      if (!visiblePixels(canvas)) throw new Error("Playback is blank");
+      if (!await playbackShowsPixels(canvas)) throw new Error("Playback is blank");
       await stop();
     });
   }
