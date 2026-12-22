@@ -6,7 +6,14 @@ Vorschaubilds. Exportdauer, vollständiges Hintergrundrendern, Anmeldung und
 Projektladen sind eigene Messgrößen. Ein bestandener Demolauf garantiert keine
 100 ms für beliebige Projekte, Betriebssysteme oder Hardware.
 
-## Messung vom 26. November 2026
+**Alle Messwerte auf dieser Seite stammen aus dem November 2026: alte Vorschau-Pipeline,
+Mac (soweit angegeben Apple M3, macOS).** Gewöhnliche Editorupdates nutzen weiter den
+hier beschriebenen RGBA-Weg. Seit dem 22. Dezember 2026 sind Wiedergabe und Ziehen
+umgebaut: Beim Verschieben, Skalieren und Drehen setzt WebGL die Ebenen zusammen
+([Vorschau-Rendering](preview-performance.md#ziehen-im-viewer)). Das misst
+`scripts/drag-pacing.mjs`, siehe [Wiedergabe in Projekt-FPS](playback-fps.md#wiederholen).
+
+## Alte Pipeline, Mac: Messung vom 26. November 2026
 
 Im hellen Editor auf macOS überschritt der Stand `07255f2` bei allen vier
 Demoaktionen das Budget. Jeder Wert stammt aus zwölf Aktionen mit
@@ -119,7 +126,7 @@ Tabwechsel und wenden jeweils alle 308 Effekte und 68 Vorlagen an. Für jeden
 Eintrag dekodieren sie ein Vorschaubild und vergleichen die Ebeneneigenschaften
 nach dem Rückgängigmachen mit dem Ausgangszustand.
 
-## Frühere Messung mit 108 Aktionen unter 100 ms
+## Alte Pipeline, Apple M3: 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem
 Apple M3: **108 Aktionen, maximal 98 ms**. Der helle Lauf verwendet die anfangs
@@ -146,7 +153,7 @@ einem ruhigen Rechner ohne parallele eigene Builds oder Tests; daraus folgt
 keine universelle Beschleunigungsquote. Demo-Öffnen: 153 ms vorher, 107 ms in der
 PNG-Kontrolle, 94/78 ms aktuell hell/dunkel; kein vollständiger App-Kaltstart.
 
-Die wesentlichen Änderungen dieser Runde:
+Die wesentlichen Änderungen dieser Runde (Stand November 2026):
 
 - Normale Editorupdates übertragen native RGBA-Pixel binär über einen
   Tauri-Channel und zeichnen sie vor dem Paint direkt in ein Canvas. PNG-
@@ -175,9 +182,9 @@ Die Komposition bleibt 1920 × 1080, die interaktive Vorschau unverändert maxim
 960 px an der langen Seite. Der Cache hält nur ein Paket, höchstens 3.686.412
 Byte (etwa 3,52 MiB), und wird ohne aktive Komposition geleert. Dies ist keine
 Grenze für den gesamten Speicherverbrauch: Render-, Transfer-, IPC-, JavaScript-
-und Canvas-Puffer kommen hinzu. Der vorhandene PNG-Pfad bleibt für temporäre
+und Canvas-Puffer kommen hinzu. Der vorhandene PNG-Pfad blieb damals für temporäre
 Drag-Vorschauen und die Fehlerwiederherstellung verfügbar; die Full-HD-
-Wiedergabepipeline und Exporte bleiben unverändert.
+Wiedergabepipeline und Exporte blieben in dieser Runde unverändert.
 
 Die Rohpixel stimmen in Rust bei 0,0/0,4/4,8 Sekunden exakt mit dem decodierten
 bisherigen PNG überein. Beide finalen WebView-Läufe vergleichen zusätzlich am
@@ -193,7 +200,7 @@ Textgruppe visuell geprüft. Die bestehende Chunkwarnung über 500 kB bleibt.
 Rohdaten, Samples und Grenzen:
 [editor-performance-round2-results.json](editor-performance-round2-results.json).
 
-## Historischer Stand: erste Runde unter fremder CPU-Last
+## Alte Pipeline, Apple M3: erste Runde unter fremder CPU-Last
 
 **In der ersten Runde wurde das 100-ms-Ziel noch verfehlt.** Die damaligen finalen
 Läufe auf dem Apple M3 mit 16 GiB RAM liefen bei starker fremder CPU-Last
@@ -278,7 +285,7 @@ oder Tests parallel zur Messung starten.
 
 ```sh
 # Aktueller Editor mit vollständigen Styles, getrenntes Terminal:
-bun scripts/serve-preview-benchmark.mjs --editor
+bun scripts/serve-preview-benchmark.mjs
 
 # 12 Aktionen je Fall: Auswahl, nächster Frame, Ebenentiming, Undo.
 # Die App endet bei einem Budgetverstoß mit Exitcode 1.
@@ -292,11 +299,11 @@ L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?dark&expandedProperties&inspect
 
 # Kontrolle dieser Runde, bisheriges Frontend mit aktueller nativer Binary:
 # Zuerst den aktuellen Server beenden. Der Arbeitsbaum wird nicht verändert.
-bun scripts/serve-preview-benchmark.mjs --editor --baseline-ref=223e21a
+bun scripts/serve-preview-benchmark.mjs --baseline-ref=223e21a
 
 # Vergleichsserver mit den ursprünglichen Quellen und der damaligen CSS-Erfassung:
 # Zuerst den aktuellen Server beenden. Der Arbeitsbaum wird nicht verändert.
-bun scripts/serve-preview-benchmark.mjs --editor \
+bun scripts/serve-preview-benchmark.mjs \
   --baseline-ref=f43f4eb18879364b7adc46d215d98429d0b7ce4c
 
 # Ordnerberechnung mit 5.000 offenen Ordnern und 5.000 Kompositionen:
@@ -305,7 +312,7 @@ bun scripts/benchmark-project-items.mjs \
 bun scripts/benchmark-project-items.mjs
 
 # Profiling-Build mit React-Commit-Dauern und IPC-Zeiten (kein Budgetnachweis):
-bun scripts/serve-preview-benchmark.mjs --editor --profile
+bun scripts/serve-preview-benchmark.mjs --profile
 
 # Explizite native Experimente; bleiben im normalen Testlauf ignoriert:
 cargo test --manifest-path src-tauri/Cargo.toml --lib editor_phases -- --ignored --nocapture

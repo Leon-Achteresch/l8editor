@@ -2,6 +2,8 @@
 
 Stand: 2. November 2026. Auftrag: Reload-Gefühl beseitigen, vertraute Editor-Abläufe schaffen und breit testen. Unabhängiges Code-Audit mit Claude Opus 5.5, Effort High; Umsetzung und Gegenprüfung in der laufenden Tauri-WebView.
 
+Nachtrag vom 22. Dezember 2026: Die Vorschau wurde ersetzt. „RAM-Vorschau“ und „Preview-Cache“ in dieser Liste meinen die alte Pipeline. Heute hängt der Cache je Bild nur vom Inhalt ab, deshalb verwirft auch eine Bearbeitung nur die geänderten Bilder: [Vorschau-Rendering](preview-performance.md).
+
 ## Arbeitsmodell und Entscheidung
 
 Drei Richtungen wurden abgewogen: ein geführter Assistent, eine räumliche Canvas-Oberfläche und ein dauerhaft sichtbarer Panel-Arbeitsplatz. Gewählt ist der Panel-Arbeitsplatz: Projekt/Medien, Kompositionsviewer, Ebenen-Timeline und kontextbezogene Eigenschaften. Er passt zur vorhandenen Engine und reduziert den Umstieg von einem Motion-Editor. Ein Vergleich mit tatsächlich geöffneten After-Effects-, Effectcraft- oder Palmier-Pro-Versionen wurde nicht durchgeführt; die Bewertung betrifft das vertraute Arbeitsmodell.
@@ -88,11 +90,11 @@ L8_PREVIEW_BENCHMARK_URL=http://localhost:1420/scripts/ux-qa.html \
   cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark -- --inspect
 ```
 
-Voraussetzung ist der laufende Vite-Server. Diese Prüfung erzeugt ein eigenes Projekt in einer separaten Engine-Sitzung. Sie arbeitet nicht am geöffneten Nutzerprojekt. Sie prüft reale Property-Übernahmen und Seek, tatsächliche Reiterwechsel, Ebenenerstellung, Undo/Redo und das Schließen der letzten Komposition. Ergebnisse erscheinen als `PREVIEW_CASE` und `PREVIEW_WEBVIEW`. Ein vorhandener Demo-Projektstand in der eigentlichen App bleibt davon unberührt.
+Voraussetzung ist der laufende Vite-Server (`bun run dev`). Diese Prüfung erzeugt ein eigenes Projekt in einer separaten Engine-Sitzung. Sie arbeitet nicht am geöffneten Nutzerprojekt. Sie prüft reale Property-Übernahmen und Seek, tatsächliche Reiterwechsel, Ebenenerstellung, Undo/Redo und das Schließen der letzten Komposition. Ergebnisse erscheinen als `PREVIEW_CASE` und `PREVIEW_WEBVIEW`. Ein vorhandener Demo-Projektstand in der eigentlichen App bleibt davon unberührt.
 
 ## Grenzen der Bewertung
 
-Windows-WebView2, echte Offline-/Ruhezustandswechsel und ein Produktions-Login müssen separat auf der jeweiligen Umgebung geprüft werden. Code- und Mocktests ersetzen diese Laufzeitbedingungen nicht. Größere neue Engine-Funktionen wie ein Graph-Editor, ziehbare Keyframes oder hochauflösende adaptive Renderstufen sind eigenständige Produktarbeit und werden hier nicht als bestehende Funktionen dargestellt.
+Windows-WebView2, echte Offline-/Ruhezustandswechsel und ein Produktions-Login müssen separat auf der jeweiligen Umgebung geprüft werden. Code- und Mocktests ersetzen diese Laufzeitbedingungen nicht. Größere neue Engine-Funktionen wie ein Graph-Editor, ziehbare Keyframes oder hochauflösende adaptive Renderstufen waren zu diesem Stand eigenständige Produktarbeit und werden hier nicht als bestehende Funktionen dargestellt.
 
 ## Regeln für einheitliche Panels
 

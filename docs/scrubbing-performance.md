@@ -1,14 +1,15 @@
 # Live-Scrubbing der Timeline
 
-Stand: 2. November 2026. Die Vorschau aktualisiert sich beim gedrückten linken
+Stand: 22. Dezember 2026. Die Vorschau aktualisiert sich beim gedrückten linken
 Mausknopf während des Ziehens. Beide Timeline-Ansichten verwenden denselben
 Scrubber mit Pointer Capture. Mausbewegungen außerhalb des Reglers werden weiter
 verarbeitet; Zeitpunkte werden auf gültige Kompositionsframes begrenzt.
 
 Der Vorschaupfad verändert weder Projektzeit noch Auswahl oder Undo-Verlauf.
 Er rendert nur das angeforderte Bild und überträgt rohe RGBA-Pixel über binäres
-Tauri-IPC. Die Canvas wird direkt beschrieben; der Editor rendert nicht für
-jedes Vorschaubild neu. Die unveränderten Ebenenzeilen sind während der lokalen
+Tauri-IPC. Seit dem 22. Dezember 2026 zeichnet derselbe WebGL-Weg wie bei der
+Wiedergabe (`frame-presenter`), ohne WebGL2 `putImageData`. Der Editor rendert nicht
+für jedes Vorschaubild neu. Die unveränderten Ebenenzeilen sind während der lokalen
 Zeitänderung ebenfalls wiederverwendbar. Erst beim Loslassen wird `time.set`
 einmal ausgeführt. Das letzte Vorschaubild bleibt bis zum Editor-Update sichtbar.
 
@@ -18,7 +19,11 @@ verwendete Bilder bleiben im LRU-Cache (höchstens 28,2 MiB bei 960 × 960 Pixel
 unabhängig von der Projektlänge. Inhaltsänderungen und Kompositionswechsel leeren
 den Cache. Späte Antworten nach Abbruch, Commit oder Unmount werden verworfen.
 
-## Messung in der nativen WebView
+## Alte Pipeline, Apple M3: Messung in der nativen WebView (2. November 2026)
+
+**Historisch:** gemessen vor dem Wechsel auf WebGL und den größeren Worker-Pool
+([Vorschau-Rendering](preview-performance.md)). Für den heutigen Stand gibt es noch
+keine Messung.
 
 Apple M3, 16 GiB RAM, optimierter Entwicklungsbuild des Renderers und
 Produktionsbuild der React-Oberfläche. Animierte Full-HD-Demo, 30 fps,
@@ -67,13 +72,18 @@ und prüfen unveränderte Projekt- und Undo-Daten sowie ungültige Eingaben.
 
 ## Wiederholen
 
+Zuerst den Server starten, dann in einem zweiten Terminal (Git Bash, macOS oder Linux)
+den Harness:
+
 ```sh
 bun scripts/serve-preview-benchmark.mjs --scrub
+
 L8_PREVIEW_BENCHMARK_URL=http://127.0.0.1:1422 cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
 RAYON_NUM_THREADS=1 L8_PREVIEW_BENCHMARK_URL=http://127.0.0.1:1422 cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
 ```
 
-Der Server friert die Frontend-Module für den Lauf ein. `?manual` in der URL
-öffnet die vollständige Oberfläche mit Demo ohne automatische Eingaben;
-`?inspect` lässt das Fenster nach erfolgreicher Messung offen. Der native Harness
-verwendet eine separate, wegwerfbare Engine-Sitzung.
+Der Server friert die Frontend-Module für den Lauf ein und setzt Messpunkte in den
+Quelltext. Passt eine Stelle nicht mehr, bricht er mit deren Dateinamen ab.
+`?manual` in der URL öffnet die vollständige Oberfläche mit Demo ohne automatische
+Eingaben; `?inspect` lässt das Fenster nach erfolgreicher Messung offen. Der native
+Harness verwendet eine separate, wegwerfbare Engine-Sitzung.

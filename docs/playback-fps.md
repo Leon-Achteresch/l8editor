@@ -5,6 +5,27 @@ Bildrate des Projekts ab. Die Wiedergabe beginnt, sobald der Rest nachweislich
 schneller fertig wird, als er gebraucht wird. Ein grüner Balken im Zeitlineal zeigt
 die fertigen Frames.
 
+## Aufbau
+
+1. **Vorrendern:** Play schickt einen Auftrag mit einem festen Projektstand an die
+   Engine. Eigene Worker rendern ab dem gewählten Startbild. Jedes fertige Bild landet
+   einzeln und verlustfrei gepackt in einem Cache auf der Festplatte. Sein Schlüssel
+   hängt nur vom sichtbaren Inhalt ab, deshalb rendert eine Bearbeitung nur die Bilder
+   neu, die sie verändert.
+2. **Start:** Die Wiedergabe wartet, bis der Rest bei der gemessenen Rendergeschwindigkeit
+   rechtzeitig fertig wird. Bis dahin zeigt der Viewer Fortschritt und Restzeit.
+3. **Bild:** Unter Windows entpackt die App die nächsten Bilder direkt in einen
+   Speicher, den sie mit der WebView teilt. WebGL zeichnet daraus und lädt das nächste
+   Bild schon vorab auf die Grafikkarte.
+4. **Takt:** Hat das Projekt Ton, gibt er die Zeit vor, sonst die Systemuhr. Kommt ein
+   fertiges Bild zu spät, wird es ausgelassen. Fehlt es noch, pausiert die Wiedergabe
+   und läuft danach von selbst weiter.
+5. **Ziehen:** Beim Verschieben, Skalieren und Drehen liegen Hintergrund, bewegte Ebenen
+   und Vordergrund als Texturen bereit. WebGL setzt sie bei jeder Mausbewegung neu
+   zusammen, die Engine rendert erst wieder beim Loslassen.
+
+Einzelheiten, Grenzen und die alten Messwerte: [Vorschau-Rendering](preview-performance.md).
+
 ## Vorher (22. Dezember 2026, Commit 483266f)
 
 Windows 11, WebView2 159, i9-12900 (24 Threads), Intel UHD 770, 32 GB RAM. Echte App,
@@ -28,3 +49,89 @@ Getrennt gemessen für die Demo:
 | `putImageData` | 1,6 ms, höchstens 9 ms | kein Engpass |
 
 Ziehen einer Ebene im Viewer: P95 Bildabstand 79 ms (Demo) und 83 ms (Video).
+
+## Wiederholen
+
+Die Skripte steuern die laufende App über die Entwicklerschnittstelle von WebView2 und
+gehen deshalb nur unter Windows. **Sie ersetzen das geöffnete Projekt ohne Nachfrage.**
+Nur in einer eigenen App-Instanz ohne ungespeicherte Arbeit starten. Das Fenster muss
+sichtbar bleiben; Builds und andere Tests währenddessen anhalten.
+
+1. App mit offener Schnittstelle starten (Git Bash):
+
+   ```sh
+   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9231 bun run tauri dev
+   ```
+
+   In PowerShell zuerst
+   `$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9231"` setzen,
+   dann `bun run tauri dev`.
+
+2. In einem zweiten Terminal messen:
+
+   ```sh
+   bun scripts/preview-pacing.mjs --port 9231 --out vorher.json
+   bun scripts/drag-pacing.mjs --port 9231 --out ziehen-vorher.json
+   ```
+
+3. Nach einer Änderung vergleichen:
+
+   ```sh
+   bun scripts/preview-pacing.mjs --port 9231 --compare vorher.json
+   bun scripts/drag-pacing.mjs --port 9231 --compare ziehen-vorher.json
+   ```
+
+Für eine Abnahme länger und mit schwereren Projekten messen. `real` hat sieben bewegte
+Ebenen mit Bewegungsunschärfe, `heavy` zusätzlich eine Einstellungsebene mit Kurven,
+Glow und Unschärfe. `--clip` legt ein Video darunter:
+
+```sh
+bun scripts/preview-pacing.mjs --port 9231 --project demo,real,heavy --clip C:/Pfad/zum/video.mp4 --seconds 30
+```
+
+| Exitcode | Bedeutung |
+| ---: | --- |
+| 0 | Alle Fälle im Budget |
+| 1 | Verstoß, Fehler oder deutlich schlechter als die Vergleichsdatei |
+| 2 | Kein Verstoß, aber der Bildschirm ist langsamer als die Projekt-FPS |
+
+| Prüfung | Vorgabe | Option |
+| --- | --- | --- |
+| Pünktliche Bilder | mindestens 99 % | `--on-time` |
+| Hänger über 250 ms, ab 0,5 s nach dem ersten Bild | 0 | `--hangs` |
+| Abweichung von der Referenz, drei Bilder je Projekt | 0 von 255 | `--pixels` |
+| Start aus fertigem Cache | nur Anzeige | `--restart <ms>` |
+| Ziehen: P95 der Bildabstände | 17 ms oder ein Bildschirmtakt, plus Timerauflösung | `--p95` |
+| Ziehen: Endlage wie zuletzt gezeigt, ein Undo-Schritt | immer | – |
+
+Pünktlich heißt: spätestens einen Bildschirmtakt plus 1 ms nach dem Sollzeitpunkt
+gezeichnet. Ausgelassene Bilder zählen als unpünktlich. Jeder Fall läuft zweimal: mit
+leerem Cache ab dem ersten Bild und mit fertigem Cache drei Sekunden vor dem Ende, damit
+der Schleifensprung enthalten ist. Gemessen werden die Zeichenbefehle in der WebView,
+nicht das Licht am Bildschirm.
+
+Der reine Renderdurchsatz der CPU, ohne App und Anzeige:
+
+```sh
+cargo run --manifest-path src-tauri/Cargo.toml --example render-throughput -- --kinds=demo,real --workers=4,10,16,22
+```
+
+## Entscheidung: Rendern auf der CPU
+
+Auf der Intel UHD 770 rendert der GPU-Pfad der Engine langsamer als die CPU:
+
+| Projekt, 1920 × 1080 | GPU | CPU |
+| --- | --- | --- |
+| Demo | 14,8 / 24,6 / 32,1 FPS bei 1 / 2 / 4 gleichzeitigen Frames | 43,8 / 83,4 / 72,1 / 114,0 FPS bei 4 / 10 / 16 / 22 Workern |
+| Video mit sieben bewegten Ebenen | 3,1 FPS | 5,1 / 10,9 / 15,2 / 14,4 FPS bei 4 / 10 / 16 / 22 Workern |
+
+Die Vorschau nutzt deshalb weiter die CPU mit höchstens 16 Workern (D50 im
+[Entscheidungslog](product/decisions.md)). `render-throughput` misst nur die CPU; der
+GPU-Vergleich vom 22. Dezember 2026 war einmalig. Auf Rechnern mit eigener Grafikkarte
+kann er anders ausgehen und ist dort nicht gemessen.
+
+## Verweise
+
+- [Vorschau-Rendering](preview-performance.md): Technik, Grenzen, Messwerte der alten Pipeline
+- [Live-Scrubbing](scrubbing-performance.md) und [Reaktionszeiten im Editor](editor-performance.md)
+- Auswertung: `scripts/lib/pacing-metrics.mjs`, Testprojekte: `scripts/lib/pacing-projects.mjs`
