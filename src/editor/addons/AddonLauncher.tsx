@@ -16,7 +16,7 @@ export function AddonLauncher({ busy, execute }: AddonsProps) {
     <span className="addons-launcher"><DialogTrigger asChild><IconButton disabled={busy} icon={<Puzzle size={15} />} title="Addons" tooltip="Zusätzliche Werkzeuge öffnen" size="icon-sm" /></DialogTrigger></span>
     <DialogContent size="md" className="addons-dialog" showCloseButton={!busy}>
       <DialogHeader><DialogTitle>Addons</DialogTitle><DialogDescription className="sr-only">{selected?.description ?? "Zusätzliche Werkzeuge für deine Timeline."}</DialogDescription></DialogHeader>
-      <div className="addons-workspace">
+      <div>
         {ADDONS.length > 1 && <nav className="addons-catalog" aria-label="Verfügbare Addons">
           {ADDONS.map((addon) => <Button key={addon.id} className="addons-catalog-item" variant={addon.id === selected?.id ? "secondary" : "ghost"} size="sm" aria-label={addon.name} aria-pressed={addon.id === selected?.id} disabled={busy} onClick={() => setSelectedId(addon.id)}><addon.Icon size={15} aria-hidden="true" />{addon.name}</Button>)}
         </nav>}

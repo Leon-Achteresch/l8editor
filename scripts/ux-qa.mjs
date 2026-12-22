@@ -1121,15 +1121,15 @@ try {
     };
     await record("addon validates empty and oversized text without editing the project", async () => {
       click(button("Addons"));
-      await until(() => document.querySelector('.match-cut-form input'));
-      const text = document.querySelector('.match-cut-form input');
+      await until(() => document.querySelector('.match-cut-tool form input'));
+      const text = document.querySelector('.match-cut-tool form input');
       input(text, "");
       await until(() => document.querySelector('.match-cut-result [role="alert"]'));
       assert([...document.querySelectorAll("button")].find((item) => item.textContent.trim() === "Match Cut erstellen")?.disabled, "Empty addon text can generate");
       for (const character of ["🌿", "e\u0301", "👨‍👩‍👧‍👦"]) {
         input(text, character.repeat(49));
         await until(() => text.value === character.repeat(48));
-        assert(!document.querySelector('.match-cut-form button[type="submit"]').disabled, "48 visible characters are rejected");
+        assert(!document.querySelector('.match-cut-tool form button[type="submit"]').disabled, "48 visible characters are rejected");
       }
       const snapshot = await engineCall("l8.snapshot");
       assert(snapshot.comp.id === initial.comp.id && snapshot.comp.layers.length === initial.comp.layers.length, "Addon validation edited the project");
@@ -1138,8 +1138,8 @@ try {
     });
     await record("addon preview plays, pauses and closes without editing the project", async () => {
       click(button("Addons"));
-      await until(() => document.querySelector('.match-cut-form input'));
-      input(document.querySelector('.match-cut-form input'), "Grüße & L8");
+      await until(() => document.querySelector('.match-cut-tool form input'));
+      input(document.querySelector('.match-cut-tool form input'), "Grüße & L8");
       await nextUiCheck();
       const play = button("Vorschau abspielen");
       if (play.disabled) assert(matchMedia("(prefers-reduced-motion: reduce)").matches, "Preview is disabled without reduced motion");
@@ -1157,9 +1157,9 @@ try {
     });
     if (new URLSearchParams(location.search).get("pause") === "options") {
       click(button("Addons"));
-      await until(() => document.querySelector('.match-cut-form input'));
-      input(document.querySelector('.match-cut-form input'), "Grüße & L8");
-      click([...document.querySelectorAll('.match-cut-form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
+      await until(() => document.querySelector('.match-cut-tool form input'));
+      input(document.querySelector('.match-cut-tool form input'), "Grüße & L8");
+      click([...document.querySelectorAll('.match-cut-tool form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
       await until(() => document.querySelector('button[aria-label="Match-Cut-Stil"]'));
       await restorePreview();
       await invoke("benchmark_progress", { result: { addonOptionsScreenshot: true } });
@@ -1168,17 +1168,17 @@ try {
     for (const [format, width, height] of [["9:16", 1080, 1920], ["1:1", 1080, 1080], ["16:9", 1920, 1080]]) for (const style of ["Zeitung", "Schreibmaschine", "Magazin"]) for (const duration of [1, 5]) for (const rate of [3, 12]) {
       await record(`addon ${format}/${style}/${duration}s/${rate}cuts generates and undoes`, async () => {
         click(button("Addons"));
-        await until(() => document.querySelector('.match-cut-form input'));
-        input(document.querySelector('.match-cut-form input'), "Grüße & L8");
+        await until(() => document.querySelector('.match-cut-tool form input'));
+        input(document.querySelector('.match-cut-tool form input'), "Grüße & L8");
         click(button(format));
-        click([...document.querySelectorAll('.match-cut-form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
+        click([...document.querySelectorAll('.match-cut-tool form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
         await until(() => document.querySelector('button[aria-label="Match-Cut-Stil"]'));
         await choose("Match-Cut-Stil", style);
         await choose("Match-Cut-Dauer", `${duration} s`);
         await choose("Schnitte pro Sekunde", `${rate} Schnitte/s`);
         const highlight = style === "Zeitung" ? "Gelb" : style === "Schreibmaschine" ? "Apricot" : "Salbei";
         await choose("Markierungsfarbe", highlight);
-        await until(() => !document.querySelector('.match-cut-form button[type="submit"]').disabled);
+        await until(() => !document.querySelector('.match-cut-tool form button[type="submit"]').disabled);
         click(button("Match Cut erstellen"));
         await until(() => document.querySelector('.match-cut-result [role="status"]'));
         await ready();
@@ -1294,7 +1294,7 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "timeline") {
     await record("timeline tabs load on demand and retain unapplied clip and output drafts", async () => {
       const workspace = document.querySelector(".timeline-workspace");
-      assert(!workspace.querySelector(".timeline-tracks, .render-queue-panel"), "Unvisited timeline panels mounted");
+      assert(!workspace.querySelector(".track-timeline, .render-queue-panel"), "Unvisited timeline panels mounted");
       const layer = workspace.querySelector(".layer-name");
       const before = (await engineCall("l8.snapshot")).comp.layers[0];
       click(layer); await ready();
@@ -1308,7 +1308,7 @@ try {
       input(field("Render-Ausgabepfad"), "/tmp/Entwurf.mp4");
       click(button("Spuren"));
       await until(() => field("Clip-Anfang")?.value === "1" && !field("Clip-Anfang").closest("[hidden]"));
-      assert(workspace.querySelector(".timeline [aria-label='Timeline-Zoom']").value === "2", "Track zoom was lost");
+      assert(workspace.querySelector(".track-timeline [aria-label='Timeline-Zoom']").value === "2", "Track zoom was lost");
       const after = await engineCall("l8.snapshot");
       assert(after.comp.layers[0].in === before.in && after.project.selectedLayers.includes(before.id), "Switching tabs changed the native clip or selection");
       input(field("Clip-Anfang"), String(before.in));

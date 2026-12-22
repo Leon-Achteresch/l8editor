@@ -17,7 +17,7 @@ export function LegalNotices() {
     return () => window.removeEventListener(LEGAL_NOTICES_EVENT, show);
   }, []);
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogContent size="lg" className="legal-notices">
+    <DialogContent size="lg">
       <DialogHeader>
         <BrandLogo />
         <DialogTitle>l8editor · Lizenzen und Quellen</DialogTitle>

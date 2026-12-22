@@ -1,6 +1,6 @@
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { MATCH_CUT_STYLES } from "./lib/text-match-cut-settings";
-import type { MatchCutOptionsProps } from "./types/match-cut-options";
+import type { MatchCutOptionsProps } from "./types/studio-fields";
 
 export function MatchCutOptions({ settings, disabled, onChange }: MatchCutOptionsProps) {
   return <div className="studio-fields">
