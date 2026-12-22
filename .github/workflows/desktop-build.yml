@@ -1,0 +1,116 @@
+name: Desktop build
+
+on:
+  workflow_call:
+    inputs:
+      profile:
+        description: Cargo profile, debug or release.
+        type: string
+        default: debug
+      config:
+        description: Tauri configuration merged over src-tauri/tauri.conf.json.
+        type: string
+        default: src-tauri/tauri.development.conf.json
+      version:
+        description: Version to build. Empty keeps the version in the source.
+        type: string
+        default: ''
+      artifact-prefix:
+        description: Prefix of the uploaded artifact names.
+        type: string
+        default: l8editor-development
+      retention-days:
+        type: number
+        default: 14
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and install (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            runner: macos-26
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+            previous: app
+          - platform: macos-x64
+            runner: macos-26
+            target: x86_64-apple-darwin
+            bundles: app,dmg
+            previous: app
+          - platform: linux-x64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb,rpm
+            previous: deb,rpm
+          - platform: windows-x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+            previous: nsis,msi
+    runs-on: ${{ matrix.runner }}
+    env:
+      APPLE_SIGNING_IDENTITY: '-'
+      BUNDLE: src-tauri/target/${{ matrix.target }}/${{ inputs.profile }}/bundle
+      PROFILE_FLAG: ${{ inputs.profile == 'debug' && '--debug' || '' }}
+      TAURI_CONFIG_FILE: ${{ inputs.config }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          target: ${{ matrix.target }}
+          cache-key: desktop-${{ inputs.profile }}-${{ matrix.target }}
+          save-cache: 'true'
+      - name: Apply the requested version
+        if: inputs.version != ''
+        env:
+          DESKTOP_RELEASE_VERSION: ${{ inputs.version }}
+        run: bun scripts/set-desktop-version.mjs
+      - name: Build the installers
+        run: bun run tauri build --ci $PROFILE_FLAG --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config "$TAURI_CONFIG_FILE" -- --locked
+      - name: Collect the installers and checksums
+        run: |
+          mkdir -p installers
+          find "$BUNDLE" -maxdepth 2 -type f \( -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*-setup.exe' -o -name '*.msi' \) -exec cp {} installers/ \;
+          cd installers
+          shasum -a 256 -- * > "SHA256SUMS-${{ matrix.platform }}"
+          cat "SHA256SUMS-${{ matrix.platform }}"
+      - name: Package the same app as an older version for the upgrade test
+        run: |
+          echo '{"version":"0.0.1"}' > previous.conf.json
+          bun run tauri bundle --ci $PROFILE_FLAG --target ${{ matrix.target }} --bundles ${{ matrix.previous }} --config "$TAURI_CONFIG_FILE" --config previous.conf.json
+          mkdir previous
+          if [ "$RUNNER_OS" = macOS ]; then
+            mv "$BUNDLE"/macos/*.app previous/
+          else
+            find "$BUNDLE" -maxdepth 2 -type f -name '*0.0.1*' -exec mv {} previous/ \;
+          fi
+          ls previous
+      - name: Install, start, upgrade and remove the macOS app
+        if: runner.os == 'macOS'
+        run: |
+          if [ "${{ matrix.target }}" = x86_64-apple-darwin ]; then sudo softwareupdate --install-rosetta --agree-to-license; fi
+          bash scripts/test-macos-app.sh installers/*.dmg previous/*.app
+      - name: Install, start, upgrade and remove the Linux packages
+        if: runner.os == 'Linux'
+        run: bash scripts/test-linux-packages.sh installers previous
+      - name: Install, start, upgrade and remove the Windows installers
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1 -InstallerDirectory installers -PreviousDirectory previous
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.artifact-prefix }}-${{ matrix.platform }}
+          path: installers/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
