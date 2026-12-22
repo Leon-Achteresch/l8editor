@@ -27,6 +27,13 @@ export interface CanvasGesture {
   alt: boolean;
 }
 
+export type TransformMotion = Pick<CanvasGesture, "start" | "current" | "mode" | "shift">;
+
+export interface SnapGuides {
+  x?: number;
+  y?: number;
+}
+
 export interface TextEdit {
   layer: number | null;
   text: string;

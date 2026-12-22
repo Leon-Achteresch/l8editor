@@ -1,4 +1,6 @@
-import type { CanvasGesture, Matrix, Point, TransformDraft, ViewerLayer } from "../types/scene";
+import { followsAny } from "./layer-ancestry";
+import type { LayerLink } from "../types/layer-link";
+import type { CanvasGesture, Matrix, Point, SnapGuides, TransformDraft, TransformMotion, ViewerLayer } from "../types/scene";
 
 export const IDENTITY: Matrix = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 
@@ -54,13 +56,18 @@ export function drawBox(start: Point, end: Point, square: boolean): [number, num
   return [Math.min(start[0], start[0] + delta[0]), Math.min(start[1], start[1] + delta[1]), Math.abs(delta[0]), Math.abs(delta[1])];
 }
 
-export function moveDelta(gesture: CanvasGesture): Point {
+export function nearestCorner(quad: ViewerLayer["quad"], point: Point): Point {
+  const distance = (corner: Point) => Math.hypot(corner[0] - point[0], corner[1] - point[1]);
+  return quad.reduce((nearest, corner) => distance(corner) < distance(nearest) ? corner : nearest);
+}
+
+export function moveDelta(gesture: TransformMotion): Point {
   const delta: Point = [gesture.current[0] - gesture.start[0], gesture.current[1] - gesture.start[1]];
   if (gesture.shift) delta[Math.abs(delta[0]) > Math.abs(delta[1]) ? 1 : 0] = 0;
   return delta;
 }
 
-export function transformDraft(layer: ViewerLayer, gesture: CanvasGesture, delta = moveDelta(gesture)): TransformDraft {
+export function transformDraft(layer: ViewerLayer, gesture: TransformMotion, delta = moveDelta(gesture)): TransformDraft {
   const position: ViewerLayer["position"] = [...layer.position];
   const scale: ViewerLayer["scale"] = [...layer.scale];
   let rotation = layer.rotation;
@@ -106,10 +113,11 @@ export function transformDraft(layer: ViewerLayer, gesture: CanvasGesture, delta
 
 export function snapMove(gesture: CanvasGesture, scene: ViewerLayer[], width: number, height: number, threshold: number) {
   const delta = moveDelta(gesture);
-  const guides: { x?: number; y?: number } = {};
+  const guides: SnapGuides = {};
   if (!gesture.layers.length) return { delta, guides };
   const bounds = boxFromPoints(gesture.layers.flatMap((layer) => layer.quad));
-  const targets = scene.filter((layer) => !gesture.selection.includes(layer.id)).map((layer) => boxFromPoints(layer.quad));
+  const follows = followsAny(new Set(gesture.layers.map((layer) => layer.id)), scene);
+  const targets = scene.filter((layer) => !gesture.selection.includes(layer.id) && !follows(layer)).map((layer) => boxFromPoints(layer.quad));
   targets.push([0, 0, width, height]);
   for (const axis of [0, 1]) {
     if (gesture.shift && delta[axis] === 0) continue;
@@ -132,11 +140,11 @@ export function snapMove(gesture: CanvasGesture, scene: ViewerLayer[], width: nu
   return { delta, guides };
 }
 
-export function transformBatch(comp: number, time: number, drafts: TransformDraft[], mode: CanvasGesture["mode"], selection: number[]) {
-  const selectedParents = new Set(drafts.map((draft) => draft.layer.id));
+export function transformBatch(comp: number, time: number, drafts: TransformDraft[], mode: CanvasGesture["mode"], selection: number[], hierarchy: readonly LayerLink[] = []) {
+  const follows = followsAny(new Set(drafts.map((draft) => draft.layer.id)), hierarchy);
   const steps: { command: string; params: Record<string, unknown> }[] = [{ command: "layer.select", params: { comp, layers: selection } }];
   for (const draft of drafts) {
-    if (mode === "move" && draft.layer.parent !== null && selectedParents.has(draft.layer.parent)) continue;
+    if (mode === "move" && follows(draft.layer)) continue;
     const base = { comp, layer: draft.layer.id, time, timeBase: "comp" };
     const set = (path: string, value: unknown) => steps.push({ command: "prop.set", params: { ...base, path, value } });
     if (mode === "move" && draft.layer.separated) {
