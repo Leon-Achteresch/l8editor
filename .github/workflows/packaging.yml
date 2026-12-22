@@ -68,7 +68,7 @@ jobs:
           Invoke-RestMethod https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\install-scoop.ps1"
           & "$env:RUNNER_TEMP\install-scoop.ps1" -RunAsAdmin
           $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
-          scoop install packaging/scoop/l8editor.json
+          scoop install "$PWD\packaging\scoop\l8editor.json"
           $directory = "$env:USERPROFILE\scoop\apps\l8editor\current"
           if (-not (Test-Path "$directory\managed-by-package-manager")) { throw 'The updater marker is missing.' }
           $version = (Get-Content packaging/scoop/l8editor.json | ConvertFrom-Json).version
