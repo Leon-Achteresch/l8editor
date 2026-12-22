@@ -33,6 +33,7 @@ it.each([
   [press("q", "KeyQ", { ctrlKey: true }), /beendet/],
   [press("P", "KeyP", { ctrlKey: true, shiftKey: true }), /Befehlszentrale/],
   [press("F4", "F4", { altKey: true }), /schließt/],
+  [press("F1", "F1"), /Begriffserklärungen/],
   [press("@", "KeyQ", { ctrlKey: true, altKey: true }, true), /AltGr/],
   [press("Tab", "Tab", { ctrlKey: true }), /Tab/],
   [press("AudioVolumeUp", "AudioVolumeUp"), /nicht belegen/],

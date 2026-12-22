@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
 import { engineCall } from "@/editor/lib/engine";
 import { errorMessage } from "@/lib/error-message";
-import { DEFAULT_UI_PREFERENCES, useUiStore } from "@/stores/ui-store";
+import { DEFAULT_UI_PREFERENCES, uiPreferencesSchema, useUiStore } from "@/stores/ui-store";
 import { useEditorSettings } from "@/stores/editor-settings-store";
 import { pickEngineValues } from "../lib/engine-settings";
 import { engineKeys, localSections } from "../lib/reset-settings";
@@ -32,7 +32,7 @@ export function useResetSettings() {
       if (sections.includes("appearance")) appearance.change(DEFAULT_UI_PREFERENCES);
       editor.restore(localSections(sections));
       toast.success(`${label} zurückgesetzt.`, { action: { label: "Rückgängig", onClick: () => {
-        if (sections.includes("appearance")) appearance.change({ theme: appearance.theme, density: appearance.density, motion: appearance.motion, scale: appearance.scale });
+        if (sections.includes("appearance")) appearance.change(uiPreferencesSchema.parse(appearance));
         useEditorSettings.setState(Object.fromEntries(localSections(sections).map((section) => [section, editor[section]])));
         if (keys.length) void saveAll(pickEngineValues(current, keys)).catch(() => undefined);
         if (shortcuts) void activatePreset(shortcuts.preset).catch((cause) => { toast.error(errorMessage(cause, "Tastenkürzel konnten nicht zurückgeholt werden.")); });

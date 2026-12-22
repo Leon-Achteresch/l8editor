@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef } from "react";
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { SettingsRow } from "@/features/preferences/settings-row";
 import { FocusedSettingContext } from "./lib/focused-setting-context";
 import { SETTINGS } from "./lib/catalogue";
@@ -14,5 +15,5 @@ export function SettingRow({ id, description, control, children }: SettingRowPro
     row.current?.scrollIntoView({ block: "center" });
     row.current?.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), a[href]")?.focus({ preventScroll: true });
   }, [focused]);
-  return <SettingsRow ref={row} highlighted={focused} title={setting.title} description={description ?? setting.description} control={control}>{children}</SettingsRow>;
+  return <SettingsRow ref={row} highlighted={focused} title={<GlossaryTerm>{setting.title}</GlossaryTerm>} description={description ?? setting.description} control={control}>{children}</SettingsRow>;
 }

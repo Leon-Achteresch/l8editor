@@ -3,7 +3,7 @@ import type { ReactNode, Ref } from "react";
 export interface SettingsRowProps {
   ref?: Ref<HTMLDivElement>;
   highlighted?: boolean;
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   control?: ReactNode;
   children?: ReactNode;
