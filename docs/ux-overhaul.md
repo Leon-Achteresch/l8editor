@@ -116,6 +116,7 @@ Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüf
 
 - Jede Position auf einer Zeitachse kommt aus `timelinePercent` in `src/editor/timeline/lib/timeline-scale.ts`: Lineal, Abspielkopf, Ebenenbalken, Clips, Keyframes, Schnittvorschau.
 - „Ebenen“ und „Spuren“ benutzen dasselbe Lineal (`TimelineNavigation`) und denselben Abspielkopf (`TimelinePlayhead`). Neue Ansichten übernehmen beides.
+- Während der Wiedergabe zeichnen nur Abspielkopf und Zeitregler neu. Sie lesen die laufende Zeit mit `useTimelinePosition`; Ansichten, Zeilen und Clips abonnieren sie nicht selbst.
 - Ansichtseigene Werkzeuge kommen über `TimelineTools` in die Kopfleiste. Die Fußleiste enthält links die Angaben zur Auswahl und rechts den Zoom.
 - Der Zeitbereich hat links und rechts den Rand `--layer-time-gutter`, damit Rauten am ersten und letzten Frame ganz sichtbar sind. Elemente mit Zeitposition liegen in `.layer-time-cell` oder `.timeline-track-clips`; Mauspositionen immer gegen deren Rechteck umrechnen.
 - Rauten kommen immer aus `KeyframeMarker`.
