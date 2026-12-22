@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { isKeyAtPlayhead, keyCompTime, keyEditBatch, parsePropertyDraft, propertyGroupSchema } from "./properties";
-import { propertyTerm } from "./property-labels";
+import { propertyLabel, propertyTerm } from "./property-labels";
 import type { PropertyContext, PropertyValue } from "../types/properties";
 
 const property: PropertyValue = { path: "transform/position", uid: 9, name: "Position", type: "vec2", value: [20, 30], keys: [{ time: 0.5, value: [20,30], in: "Linear", out: "Linear" }] };
@@ -33,16 +33,18 @@ it("decodes nested native property groups and supplies empty key lists", () => {
   expect(() => propertyGroupSchema.parse({ path: "", uid: 0, name: "Root", children: [{ invalid: true }] })).toThrow();
 });
 
-it("shows engine properties in German but keeps effects, their parameters and the paths as delivered", () => {
+it("shows engine properties and effect parameters in German but keeps effect names and paths as delivered", () => {
   const group = propertyGroupSchema.parse({ path: "", uid: 0, name: "Titel", children: [
     { path: "transform/anchor", uid: 1, name: "Anchor Point", type: "vec2", value: [0, 0] },
     { path: "effects", uid: 2, name: "Effects", children: [{ path: "effects/#1", uid: 3, name: "Offset", children: [
       { path: "effects/#1/color", uid: 4, name: "Color", type: "color", value: [0, 0, 0, 1] },
+      { path: "effects/#1/zoom", uid: 5, name: "Zoom", type: "scalar", value: 1 },
+      { path: "effects/#1/knee", uid: 6, name: "Knee (dB)", type: "scalar", value: 1 },
     ] }] },
   ] });
   expect(group).toMatchObject({ name: "Titel", children: [
     { path: "transform/anchor", name: "Ankerpunkt" },
-    { path: "effects", name: "Effekte", children: [{ name: "Offset", children: [{ name: "Color" }] }] },
+    { path: "effects", name: "Effekte", children: [{ name: "Offset", children: [{ path: "effects/#1/color", name: "Farbe" }, { name: "Zoom" }, { name: "Knee (dB)" }] }] },
   ] });
 });
 
@@ -60,13 +62,21 @@ it("keeps names the user gave to shapes, masks and animators", () => {
   ] });
 });
 
+it("translates numbered default names of shapes and masks but no other name in that place", () => {
+  expect(propertyLabel("contents/group", "Group 1")).toBe("Gruppe 1");
+  expect(propertyLabel("contents/group/contents/rect", "Rectangle Path 12")).toBe("Rechteck 12");
+  expect(propertyLabel("masks/mask#2", "Mask 2")).toBe("Maske 2");
+  for (const name of ["Mask", "Group 1 Kopie", "Start 1", "Mein Fill 1", "Group"]) expect(propertyLabel("contents/group", name)).toBe(name);
+});
+
 it("explains a property by its place, not by a matching word", () => {
   expect(propertyTerm("transform/scale", "Skalierung")).toBe("scale");
   expect(propertyTerm("contents/rect/size", "Größe")).toBeNull();
   expect(propertyTerm("effects/#1", "Grid")).toBeNull();
-  expect(propertyTerm("effects/#1/threshold", "Threshold")).toBeNull();
+  expect(propertyTerm("effects/#1/threshold", "Schwellwert")).toBeNull();
+  expect(propertyTerm("effects/#1/scale", "Skalierung")).toBeNull();
   expect(propertyTerm("masks/mask", "Kamera")).toBeNull();
-  expect(propertyTerm("text/animators/animator/selectors/rangeSelector/advanced/shape", "Shape")).toBeNull();
+  expect(propertyTerm("text/animators/animator/selectors/rangeSelector/advanced/shape", "Auswahlform")).toBeNull();
   expect(propertyTerm("motionTrackers/tracker", "Anfang")).toBeNull();
   expect(propertyTerm("transform/position", "Position")).toBe("position");
 });

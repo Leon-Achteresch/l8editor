@@ -131,9 +131,9 @@
 .property-group .property-group > .motion-disclosure { border-top: 0; }
 .property-field { padding-block: 2px; }
 .inspector-content { container: inspector / inline-size; }
-.property-field form { display: grid; grid-template-columns: 68px minmax(0, 1fr) 72px; align-items: center; gap: 4px; }
+.property-field form { display: grid; grid-template-columns: 76px minmax(0, 1fr) 72px; align-items: center; gap: 4px; }
 .property-label { display: contents; }
-.property-label > span { grid-column: 1; grid-row: 1; display: block; min-width: 0; overflow: hidden; color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-weight: var(--l8-weight-medium); line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.property-label > span { grid-column: 1; grid-row: 1; display: -webkit-box; min-width: 0; overflow: hidden; color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-weight: var(--l8-weight-medium); line-height: 1.2; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .property-label > span > small { display: none; }
 .property-label > :not(span) { grid-column: 2; grid-row: 1; }
 .property-actions { grid-column: 3; grid-row: 1; display: grid; grid-template-columns: repeat(3, 24px); justify-content: end; }

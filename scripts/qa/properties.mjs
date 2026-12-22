@@ -30,7 +30,7 @@ export async function runPropertiesQa({ engineCall, button, click, input, ready,
   await record("Boolean and enum controls write immediately and each undo in one step", async () => {
     await choose("Wirft Schatten", "An"); assert((await property("lightOptions/castsShadows")).value === true, "Boolean did not change");
     await undo(); assert((await property("lightOptions/castsShadows")).value === false, "Boolean did not undo");
-    await choose("Falloff", "Smooth"); assert((await property("lightOptions/falloff")).value === 1, "Enum did not change");
+    await choose("Lichtabfall", "Smooth"); assert((await property("lightOptions/falloff")).value === 1, "Enum did not change");
     await undo(); assert((await property("lightOptions/falloff")).value === 0, "Enum did not undo");
   });
   const title = [...document.querySelectorAll('.layer-name')].find(item => item.textContent.trim() === "Title");

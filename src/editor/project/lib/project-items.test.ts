@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { indexProjectItems, projectItemRows } from "./project-items";
+import { projectItemName } from "./project-item-name";
 import type { ProjectItem } from "../types/project-workspace";
 
 function rowsFor(items: ProjectItem[], expanded: number[], search: string) {
@@ -59,4 +60,16 @@ it("keeps hits with missing or circular folder ancestry searchable with unknown 
     { id: 4, name: "Clip", type: "Footage", parent: 99 },
   ];
   expect(rowsFor(broken, [], "Clip").map(row => row.folderPath)).toEqual([null, null]);
+});
+
+it("shows the default folder for solids in German and finds it by both names", () => {
+  const solids: ProjectItem[] = [
+    { id: 1, name: "Solids", type: "Folder" },
+    { id: 2, name: "White Solid 1", type: "Solid", parent: 1 },
+    { id: 3, name: "Solids", type: "Composition" },
+  ];
+  expect(rowsFor(solids, [], "Farbfl").map(({ item }) => item)).toEqual([solids[0]]);
+  expect(rowsFor(solids, [], "solids").map(({ item }) => item.id)).toEqual([1, 3]);
+  expect(rowsFor(solids, [], "white")).toEqual([{ item: solids[1], depth: 0, folderPath: "Farbflächen" }]);
+  expect(solids.map(projectItemName)).toEqual(["Farbflächen", "White Solid 1", "Solids"]);
 });

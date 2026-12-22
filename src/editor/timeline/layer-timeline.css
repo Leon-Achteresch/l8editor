@@ -78,7 +78,7 @@
 .layer-property-cell { position:sticky; z-index:3; left:0; display:flex; align-items:center; height:var(--layer-row-height); min-width:0; padding-right:8px; border-right:1px solid var(--l8-border); border-bottom:1px solid color-mix(in srgb,var(--l8-border),transparent 50%); background:var(--l8-panel); gap:5px; }
 .editor .layer-property-cell button { width:18px; min-height:18px; height:18px; padding:0; border:0; border-radius:var(--l8-radius-xs); background:transparent; color:var(--l8-muted); }
 .editor .layer-property-cell button[aria-pressed=true],.editor .layer-property-cell .property-current-key { color:var(--l8-accent); }
-.layer-property-name { min-width:50px; width:96px; color:var(--l8-secondary); font-size:var(--l8-type-xs); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.layer-property-name { min-width:50px; width:122px; color:var(--l8-secondary); font-size:var(--l8-type-xs); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .layer-property-value { flex:1; min-width:40px; max-width:180px; }
 .editor .layer-property-value input,.editor .layer-property-value [data-slot=select-trigger] { display:flex; min-height:20px; height:20px; width:100%; padding:0 4px; border:0; border-radius:var(--l8-radius-2xs); background:transparent; color:var(--l8-accent); font:var(--l8-type-xs) var(--l8-font-mono); }
 .editor .layer-property-value input:is(:hover,:focus) { background:var(--l8-control); }

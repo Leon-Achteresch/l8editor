@@ -1,39 +1,30 @@
 import { glossaryIdFor } from "@/components/glossary/lib/glossary";
 import type { GlossaryId } from "@/components/glossary/types/glossary";
+import labels from "./property-labels.json";
 
 const EFFECT_PATH = "effects/";
+const EFFECT_PARAMETER_PATH = /^effects\/[^/]+\/./;
 const USER_NAMED_PATH = /(?:^|\/)(?:contents|masks|animators|selectors|motionTrackers|tracker)(?:#\d+)?\/[^/]+$/;
+const NUMBERED_NAME = /^(.+) (\d+)$/;
 
-export const PROPERTY_LABELS: ReadonlyMap<string, string> = new Map(Object.entries({
-  "Transform": "Transformieren", "Anchor Point": "Ankerpunkt", "Position": "Position", "Scale": "Skalierung", "Rotation": "Drehung",
-  "X Rotation": "X-Drehung", "Y Rotation": "Y-Drehung", "Z Rotation": "Z-Drehung", "Orientation": "Ausrichtung im Raum",
-  "Opacity": "Deckkraft", "X Position": "X-Position", "Y Position": "Y-Position", "Z Position": "Z-Position",
-  "Time Remap": "Zeitverzerrung", "Effects": "Effekte", "Contents": "Inhalt", "Audio Levels": "Lautstärke",
-  "Masks": "Masken", "Mask Path": "Maskenpfad", "Mask Feather": "Weiche Maskenkante", "Mask Opacity": "Maskendeckkraft",
-  "Mask Expansion": "Maskenausdehnung", "Source Text": "Textinhalt", "Path Options": "Pfadoptionen", "More Options": "Weitere Optionen",
-  "Grouping Alignment": "Gruppenausrichtung", "Animators": "Textanimatoren", "Tracking Amount": "Laufweite", "Line Spacing": "Zeilenabstand",
-  "Size": "Größe", "Color": "Farbe", "Colors": "Farben", "Blend Mode": "Füllmethode", "Stroke Width": "Konturbreite",
-  "Stroke Color": "Konturfarbe", "Stroke Opacity": "Konturdeckkraft", "Fill Color": "Füllfarbe", "Fill Opacity": "Fülldeckkraft",
-  "Fill Rule": "Füllregel", "Roundness": "Eckenrundung", "Path": "Pfad", "Start Point": "Startpunkt", "End Point": "Endpunkt",
-  "Start": "Anfang", "End": "Ende", "Offset": "Versatz", "Skew": "Neigung", "Skew Axis": "Neigungsachse", "Amount": "Stärke",
-  "Angle": "Winkel", "Radius": "Radius", "Points": "Punkte", "Center": "Mittelpunkt", "Camera Options": "Kameraoptionen",
-  "Zoom": "Kamerazoom", "Depth of Field": "Tiefenschärfe", "Focus Distance": "Fokusabstand", "Aperture": "Blendenöffnung",
-  "Blur Level": "Unschärfe", "Point of Interest": "Blickpunkt", "Light Options": "Lichtoptionen", "Intensity": "Helligkeit",
-  "Cone Angle": "Lichtkegel", "Cone Feather": "Weicher Kegelrand", "Casts Shadows": "Wirft Schatten",
-  "Shadow Darkness": "Schattenstärke", "Shadow Diffusion": "Schattenweichheit", "Material Options": "Materialoptionen",
-  "Accepts Shadows": "Nimmt Schatten an", "Accepts Lights": "Nimmt Licht an", "Geometry Options": "Geometrieoptionen",
-}));
+export const PROPERTY_LABELS: ReadonlyMap<string, string> = new Map(Object.entries(labels.properties));
+const EFFECT_PARAMETER_LABELS: ReadonlyMap<string, string> = new Map([...PROPERTY_LABELS, ...Object.entries(labels.effects)]);
+const DEFAULT_ITEM_LABELS: ReadonlyMap<string, string> = new Map(Object.entries(labels.items));
+const EXPLAINABLE_LABELS: ReadonlySet<string> = new Set(PROPERTY_LABELS.values());
 
-const TRANSLATED = new Set(PROPERTY_LABELS.values());
-
-function hasEngineName(path: string): boolean {
-  return !path.startsWith(EFFECT_PATH) && !USER_NAMED_PATH.test(path);
+function defaultItemLabel(name: string): string {
+  const [, base = "", number = ""] = NUMBERED_NAME.exec(name) ?? [];
+  const label = DEFAULT_ITEM_LABELS.get(base);
+  return label ? `${label} ${number}` : name;
 }
 
 export function propertyLabel(path: string, name: string): string {
-  return hasEngineName(path) ? PROPERTY_LABELS.get(name) ?? name : name;
+  if (USER_NAMED_PATH.test(path)) return defaultItemLabel(name);
+  if (path.startsWith(EFFECT_PATH)) return EFFECT_PARAMETER_PATH.test(path) ? EFFECT_PARAMETER_LABELS.get(name) ?? name : name;
+  return PROPERTY_LABELS.get(name) ?? name;
 }
 
 export function propertyTerm(path: string, label: string): GlossaryId | null {
-  return hasEngineName(path) && TRANSLATED.has(label) ? glossaryIdFor(label) ?? null : null;
+  if (path.startsWith(EFFECT_PATH) || USER_NAMED_PATH.test(path) || !EXPLAINABLE_LABELS.has(label)) return null;
+  return glossaryIdFor(label) ?? null;
 }

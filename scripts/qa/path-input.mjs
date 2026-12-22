@@ -48,7 +48,7 @@ export async function runPathInputQa({engineCall,click,input,ready,until,nextUiC
     click(button('Rückgängig'));await ready();assert(JSON.stringify((await current()).value.v)===JSON.stringify(before),'Tangent Undo failed');
   });
   await record('native path direction uses named options and supports Undo',async()=>{
-    const control=document.querySelector('.property-panel [aria-label="Path Direction"]');
+    const control=document.querySelector('.property-panel [aria-label="Pfadrichtung"]');
     assert(control?.getAttribute('role')==='combobox','Path direction is still a number');
     const path=initial.node.path.replace(/\/[^/]+$/,'/direction');
     function find(node){if(node.path===path)return node;for(const child of node.children??[]){const result=find(child);if(result)return result;}}

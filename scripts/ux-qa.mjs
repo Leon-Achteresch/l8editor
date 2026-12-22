@@ -1719,8 +1719,8 @@ try {
     assert((await effects()).length === 2, "Effect duplication failed");
     const effectDisclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Gaussian Blur");
     click(effectDisclosure);
-    await until(() => document.querySelector('input[aria-label="Blurriness"]'));
-    const blur = document.querySelector('input[aria-label="Blurriness"]');
+    await until(() => document.querySelector('input[aria-label="Unschärfe"]'));
+    const blur = document.querySelector('input[aria-label="Unschärfe"]');
     input(blur, "10");
     await Promise.resolve();
     blur.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));

@@ -1,3 +1,4 @@
+import { projectItemName } from "./project-item-name";
 import { projectNameMatcher } from "../../lib/project-name-search";
 import type { ProjectFolderLocation, ProjectItemIndex } from "../types/project-item-index";
 import type { ProjectItem, ProjectItemRow } from "../types/project-workspace";
@@ -19,7 +20,7 @@ export function indexProjectItems(items: readonly ProjectItem[]): ProjectItemInd
     if (!folder || folders.has(folder.id)) continue;
     const parent = folder.parent ?? null;
     const prefix = parent === null ? undefined : folders.get(parent)?.path;
-    folders.set(folder.id, { parent, path: prefix ? `${prefix} / ${folder.name}` : folder.name });
+    folders.set(folder.id, { parent, path: prefix ? `${prefix} / ${projectItemName(folder)}` : projectItemName(folder) });
     for (const child of children.get(folder.id) ?? []) {
       if (child.type === "Folder") pending.push(child);
     }
@@ -34,7 +35,7 @@ export function projectFolderPath(index: ProjectItemIndex, item: ProjectItem) {
 export function projectItemRows(index: ProjectItemIndex, expanded: ReadonlySet<number>, search: string): ProjectItemRow[] {
   const matches = projectNameMatcher(search);
   if (matches) {
-    return index.items.filter(item => matches(item.name)).map(item => ({
+    return index.items.filter(item => matches(projectItemName(item)) || matches(item.name)).map(item => ({
       item,
       depth: 0,
       folderPath: projectFolderPath(index, item),

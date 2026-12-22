@@ -17,6 +17,7 @@ import { ProjectItemEntry } from "./ProjectItemEntry";
 import { useProjectItemBrowser } from "./hooks/use-project-item-browser";
 import { useProjectListWindow } from "./hooks/use-project-list-window";
 import type { VirtualItem } from "@tanstack/react-virtual";
+import { projectItemName } from "./lib/project-item-name";
 import { PROJECT_ITEM_TYPE_LABELS } from "./lib/project-item-labels";
 import type { ProjectItemRow, ProjectWorkspaceProps } from "./types/project-workspace";
 
@@ -59,7 +60,7 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
       <div className="project-preview-summary">
         <ProjectThumbnail item={selectedItem} />
         <div className="project-preview-details">
-          <strong>{selectedItem.name}</strong>
+          <strong>{projectItemName(selectedItem)}</strong>
           <span>{PROJECT_ITEM_TYPE_LABELS[selectedItem.type] ?? selectedItem.type}{selectedItem.size ? ` · ${selectedItem.size.join(" × ")}` : ""}{selectedItem.frameRate ? ` · ${Number(selectedItem.frameRate.toFixed(2))} fps` : ""}</span>
         </div>
       </div>
