@@ -16,5 +16,5 @@ export interface AudioClock extends MediaClock {
 export interface AudioChunk {
   position: number;
   media: number;
-  seconds: number;
+  frames: number;
 }

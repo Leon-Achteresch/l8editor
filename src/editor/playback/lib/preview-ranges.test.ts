@@ -30,12 +30,12 @@ it("limits playback to the contiguous cached part when the cache is full", () =>
 });
 
 it("splits sound at the exact end of the range and restarts it with the loop", () => {
-  expect([...audioChunks(settings, 30)]).toEqual([{ position: 0, media: 1, seconds: 1 }, { position: 1, media: 2, seconds: 0.5 }]);
-  const looped = audioChunks({ ...settings, loop: true }, 30);
+  expect([...audioChunks(settings, 30, 48_000)]).toEqual([{ position: 0, media: 48_000, frames: 48_000 }, { position: 48_000, media: 96_000, frames: 24_000 }]);
+  const looped = audioChunks({ ...settings, loop: true }, 30, 48_000);
   const chunks = Array.from({ length: 6 }, () => looped.next().value);
-  expect(chunks[2]).toEqual({ position: 1.5, media: 0, seconds: 1 });
-  expect(chunks[4]).toEqual({ position: 3.5, media: 2, seconds: 0.5 });
-  expect(chunks[5]).toEqual({ position: 4, media: 0, seconds: 1 });
+  expect(chunks[2]).toEqual({ position: 72_000, media: 0, frames: 48_000 });
+  expect(chunks[4]).toEqual({ position: 168_000, media: 96_000, frames: 24_000 });
+  expect(chunks[5]).toEqual({ position: 192_000, media: 0, frames: 48_000 });
 });
 
 it("names the remaining time only when it is known and worth waiting for", () => {
