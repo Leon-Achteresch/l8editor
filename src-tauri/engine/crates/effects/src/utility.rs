@@ -331,7 +331,7 @@ pub fn load_lut(src: &str) -> Option<Arc<Lut>> {
     {
         return v.clone();
     }
-    let inline = src.contains('\n') || src.contains("LUT_");
+    let inline = src.contains('\n');
     let parsed = if inline { parse_cube(src) } else { std::fs::read_to_string(src.trim()).ok().and_then(|t| parse_cube(&t)) }.map(Arc::new);
     if let Ok(mut m) = cache.lock() {
         m.insert(src.to_string(), parsed.clone());

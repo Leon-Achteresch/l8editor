@@ -632,7 +632,13 @@ pub fn to_value(out: &Out, current: &Value) -> Result<Value, String> {
                 Value::Text(d)
             }
         },
-        Value::Str(_) => Value::Str(text(out)),
+        Value::Str(_) => {
+            let result = text(out);
+            if l8engine_keyframe::names_network_file(&result) {
+                return Err("Error: expressions cannot name network files".into());
+            }
+            Value::Str(result)
+        }
         Value::Path(_) => match out {
             Out::Path { points, ins, outs, closed } => {
                 // A vertex that isn't a number (`[[0, 0], [[1, 2], 0]]`) comes through as NaN, which

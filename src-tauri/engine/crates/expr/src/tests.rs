@@ -1584,4 +1584,15 @@ fn an_expression_cant_change_the_prelude_for_the_next() {
     }
 }
 
+#[test]
+fn a_file_parameter_never_becomes_a_network_path() {
+    let result = |text: &str| crate::runtime::to_value(&crate::runtime::Out::Str(text.into()), &Value::Str(String::new()));
+    for text in [r"\\server\share\a.cube", "//server/share/a.cube", r" \/server\share\a.cube", r"\\?\UNC\server\a.cube", r"\??\UNC\server\a.cube", "//\u{A0}server/share/a.cube", "//\u{2003}server/share/a.cube"] {
+        assert!(result(text).is_err(), "{text}");
+    }
+    for text in ["", "// Kapitel 1", "// Teil 1/2", r"C:\luts\a.cube", "/luts/a.cube", "look.cube", "LUT_3D_SIZE 2\n0 0 0"] {
+        assert_eq!(result(text), Ok(Value::Str(text.into())));
+    }
+}
+
 mod property_group;

@@ -42,7 +42,7 @@
 //! resolving named transforms [`MAX_NAMED_DEPTH`] levels down or past [`MAX_OPS`] steps
 //! (a config that refers to itself in a loop), so a hostile config can't exhaust the stack.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -840,18 +840,47 @@ impl Xf {
     }
 }
 
+fn search_path(config: &Yaml) -> Vec<String> {
+    match config.get("search_path") {
+        Some(Yaml::Seq(v)) => v.iter().filter_map(|s| s.str().map(str::to_string)).collect(),
+        Some(s) => s.str().map(|s| s.split(':').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
+        None => vec![],
+    }
+}
+
+pub fn referenced_files(text: &str, dir: &Path) -> BTreeMap<String, Option<PathBuf>> {
+    let config = parse_yaml(text);
+    let search = search_path(&config);
+    let mut sources = vec![];
+    file_sources(&config, &mut sources);
+    sources.into_iter().filter(|src| !src.trim().is_empty()).map(|src| (src.to_string(), resolve(src, dir, &search))).collect()
+}
+
+fn file_sources<'a>(node: &'a Yaml, found: &mut Vec<&'a str>) {
+    if node.tag() == Some("FileTransform") {
+        found.push(node.text("src"));
+    }
+    match node {
+        Yaml::Tagged(_, inner) => file_sources(inner, found),
+        Yaml::Seq(list) => list.iter().for_each(|entry| file_sources(entry, found)),
+        Yaml::Map(entries) => entries.iter().for_each(|(_, entry)| file_sources(entry, found)),
+        _ => {}
+    }
+}
+
+fn followed(stored: &Path, dir: &Path) -> Option<PathBuf> {
+    let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    let config = std::path::absolute(dir).ok()?.join("config.ocio");
+    craft_docpath::resolve_absolute(&stored.to_string_lossy(), Some(&config)).ok()
+}
+
 /// Find a FileTransform source on the search path (relative to the config's folder).
 fn resolve(src: &str, dir: &Path, search: &[String]) -> Option<PathBuf> {
     if src.trim().is_empty() {
         return None;
     }
-    let p = Path::new(src);
-    if p.is_absolute() {
-        return p.exists().then(|| p.to_path_buf());
-    }
-    let mut dirs: Vec<PathBuf> = search.iter().map(|s| dir.join(s)).collect();
-    dirs.push(dir.to_path_buf());
-    dirs.into_iter().map(|d| d.join(src)).find(|c| c.exists())
+    let searched = search.iter().map(|s| Path::new(s).join(src));
+    searched.chain([PathBuf::from(src)]).filter_map(|stored| followed(&stored, dir)).find(|file| file.exists())
 }
 
 // ---------------------------------------------------------------- the config
@@ -926,11 +955,7 @@ impl Config {
         if !matches!(y, Yaml::Map(_)) {
             return Err("not an OCIO config (expected a YAML mapping)".into());
         }
-        let search_path: Vec<String> = match y.get("search_path") {
-            Some(Yaml::Seq(v)) => v.iter().filter_map(|s| s.str().map(str::to_string)).collect(),
-            Some(s) => s.str().map(|s| s.split(':').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
-            None => vec![],
-        };
+        let search_path = search_path(&y);
         let roles = match y.get("roles") {
             Some(Yaml::Map(m)) => m.iter().filter_map(|(k, v)| v.str().map(|s| (k.clone(), s.to_string()))).collect(),
             _ => vec![],

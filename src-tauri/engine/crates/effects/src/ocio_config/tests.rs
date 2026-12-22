@@ -392,3 +392,29 @@ fn builtin_styles() {
 fn rgb_white_xyz() -> [f64; 3] {
     [D65[0] / D65[1], 1.0, (1.0 - D65[0] - D65[1]) / D65[1]]
 }
+
+#[test]
+fn a_config_never_follows_files_on_another_network_share() {
+    let folder = std::env::temp_dir();
+    let inside = folder.join("luts").join("look.cube");
+    for stored in ["luts/look.cube", "./luts/look.cube", "other/../luts/look.cube", inside.to_str().unwrap()] {
+        assert_eq!(followed(Path::new(stored), &folder).as_deref(), Some(inside.as_path()), "{stored}");
+    }
+    for stored in [r"\\server\share\look.cube", "//server/share/look.cube", "file://server/share/look.cube", "https://server/look.cube", r"\\.\pipe\look"] {
+        assert_eq!(followed(Path::new(stored), &folder), None, "{stored}");
+    }
+    assert_eq!(followed(Path::new("look.cube"), Path::new("")), followed(Path::new("look.cube"), Path::new(".")));
+}
+
+#[test]
+fn referenced_files_are_listed_wherever_the_search_path_finds_them() {
+    let folder = std::env::temp_dir().join(format!("l8-ocio-files-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("luts")).unwrap();
+    std::fs::create_dir_all(folder.join("config")).unwrap();
+    std::fs::write(folder.join("luts/found.cube"), "").unwrap();
+    let text = "ocio_profile_version: 2\nsearch_path: ../luts\ncolorspaces:\n  - !<ColorSpace>\n    name: a\n    to_reference: !<GroupTransform>\n      children:\n        - !<FileTransform> {src: found.cube}\n        - !<FileTransform> {src: lost.cube}\n";
+    let files = referenced_files(text, &folder.join("config"));
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(files.get("found.cube"), Some(&Some(folder.join("luts").join("found.cube"))));
+    assert_eq!(files.get("lost.cube"), Some(&None));
+}

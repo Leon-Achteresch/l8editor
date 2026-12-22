@@ -299,6 +299,13 @@ pub enum Value {
     Str(String),
 }
 
+pub fn names_network_file(text: &str) -> bool {
+    let path = text.trim_start().replace('\\', "/");
+    let mut parts = path.strip_prefix("//").unwrap_or_default().split('/').filter(|part| !part.is_empty());
+    let host = parts.next().is_some_and(|host| !host.starts_with(|c: char| c.is_ascii_whitespace()));
+    path.starts_with("/??/") || (host && parts.next().is_some())
+}
+
 impl Value {
     /// Numeric components (empty for non-numeric values).
     pub fn components(&self) -> Vec<f64> {

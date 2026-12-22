@@ -3391,6 +3391,7 @@ name = "l8engine-effects"
 version = "0.19.0"
 dependencies = [
  "chrono",
+ "craft-docpath",
  "l8engine-color",
  "l8engine-geom",
  "l8engine-keyframe",
