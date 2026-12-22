@@ -2,8 +2,9 @@ use l8engine_automation::Backend;
 use l8engine_engine::{
     color::BlendMode,
     project::{Comp, ItemId, Layer, LayerId, Project, Quality},
-    raster::Image,
-    render::{RenderOpts, Renderer, frame_size},
+    geom::{Mat3, Rect, vec2},
+    raster::{Image, accumulate_warp},
+    render::{Placement, RenderOpts, Renderer, frame_size},
 };
 use rayon::prelude::*;
 use serde_json::{Value, json};
@@ -45,14 +46,24 @@ fn split(backend: &mut Backend, params: &Value) -> Result<Vec<u8>, String> {
     let Some(run) = separable_run(&renderer, comp, &visible, &moved) else {
         return Ok(unsupported());
     };
-    let mut buffers = vec![];
+    let (width, height) = frame_size(comp.width, comp.height, scale);
+    let mut layers = vec![];
+    let mut images = vec![];
     for layer in &visible[run.clone()] {
         let Some(buffer) = renderer.layer_buf(&ctx, layer) else { continue };
-        if renderer.placement(&ctx, layer, &buffer).matrices.len() != 1 {
-            return Ok(unsupported());
-        }
         let opacity = layer.transform().map_or(100.0, |transform| ctx.f(layer, transform, "opacity", 100.0));
-        buffers.push((layer.id, buffer, (opacity / 100.0).clamp(0.0, 1.0)));
+        let opacity = (opacity / 100.0).clamp(0.0, 1.0);
+        let placement = renderer.placement(&ctx, layer, &buffer);
+        if placement.matrices.len() == 1 {
+            layers.push(json!({"id": layer.id.0, "width": buffer.img.width, "height": buffer.img.height, "offset": buffer.offset, "scale": buffer.scale, "opacity": opacity}));
+            images.push(premultiplied(&buffer.img));
+            continue;
+        }
+        let Some((image, offset)) = blurred(&buffer.img, &placement, width, height) else {
+            return Ok(unsupported());
+        };
+        layers.push(json!({"id": layer.id.0, "width": image.width, "height": image.height, "offset": offset, "scale": scale, "opacity": opacity, "placed": true}));
+        images.push(premultiplied(&image));
     }
     let hidden_from = |from: usize| visible[from..].iter().map(|layer| layer.id).collect::<BTreeSet<_>>();
     let render = |hidden: BTreeSet<LayerId>| -> Option<Image> {
@@ -67,19 +78,33 @@ fn split(backend: &mut Backend, params: &Value) -> Result<Vec<u8>, String> {
     let above = (run.end < visible.len())
         .then(|| render(visible[..run.end].iter().map(|layer| layer.id).collect()))
         .flatten();
-    let (width, height) = frame_size(comp.width, comp.height, scale);
     let mut blobs = vec![below.to_rgba8_over(comp.background)];
-    let mut layers = vec![];
-    for (layer, buffer, opacity) in &buffers {
-        layers.push(json!({"id": layer.0, "width": buffer.img.width, "height": buffer.img.height,
-            "offset": buffer.offset, "scale": buffer.scale, "opacity": opacity}));
-        blobs.push(premultiplied(&buffer.img));
-    }
+    blobs.append(&mut images);
     blobs.extend(above.as_ref().map(premultiplied));
     if blobs.iter().map(Vec::len).sum::<usize>() > MAX_PACKET_BYTES {
         return Ok(unsupported());
     }
     Ok(packet(json!({"width": width, "height": height, "layers": layers, "above": above.is_some()}), &blobs))
+}
+
+fn blurred(source: &Image, placement: &Placement, width: u32, height: u32) -> Option<(Image, [f64; 2])> {
+    let (columns, rows) = (f64::from(width), f64::from(height));
+    let corners = Rect::from_size(f64::from(source.width), f64::from(source.height)).corners();
+    let mut area = Rect::EMPTY;
+    for matrix in &placement.matrices {
+        corners.iter().for_each(|corner| area.include(matrix.apply(*corner)));
+    }
+    let area = area.inflate(1.0).round_out().intersect(&Rect::new(-columns, -rows, 2.0 * columns, 2.0 * rows));
+    if area.is_empty() {
+        return None;
+    }
+    let mut image = Image::new(area.width() as u32, area.height() as u32);
+    let origin = Mat3::translate(vec2(-area.x0, -area.y0));
+    let weight = 1.0 / placement.matrices.len() as f32;
+    for matrix in &placement.matrices {
+        accumulate_warp(&mut image, source, &(origin * *matrix), placement.sampling, weight);
+    }
+    Some((image, [-area.x0, -area.y0]))
 }
 
 fn separable_run(renderer: &Renderer, comp: &Comp, visible: &[&Layer], moved: &BTreeSet<LayerId>) -> Option<std::ops::Range<usize>> {

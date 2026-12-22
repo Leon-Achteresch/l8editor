@@ -51,10 +51,10 @@ export function useDragLayers(comp: { id: number; width: number; height: number 
     state.current = "loading";
     fallback.current = onUnavailable;
     try {
-      const scene = parseDragScene(await invoke<unknown>("l8engine_drag_layers", { params: { comp: comp.id, layers, maxSide: Math.min(MAX_SIDE, Math.max(1, Math.round(side))) } }));
+      const scene = parseDragScene(await invoke<unknown>("l8engine_drag_layers", { params: { comp: comp.id, layers: layers.map((layer) => layer.id), maxSide: Math.min(MAX_SIDE, Math.max(1, Math.round(side))) } }));
       if (version !== generation.current) return;
       if (scene && canvasRef.current) compositor.current ??= createDragCompositor(canvasRef.current, replaceLostCanvas);
-      if (!scene || !compositor.current?.load(scene, comp)) { giveUp(); return; }
+      if (!scene || !compositor.current?.load(scene, comp, layers)) { giveUp(); return; }
       state.current = "ready";
       present();
     } catch (cause) {

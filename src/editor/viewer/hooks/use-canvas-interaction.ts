@@ -148,7 +148,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     const next = follow(gesture, event);
     active.current = next;
     if (next.dragged && !gesture.dragged && transforms(next)) {
-      void drag.begin({ layers: next.layers.map((layer) => layer.id), side: Math.max(layout.width, layout.height) * window.devicePixelRatio,
+      void drag.begin({ layers: next.layers, side: Math.max(layout.width, layout.height) * window.devicePixelRatio,
         onUnavailable: () => { if (active.current) paint(active.current); } });
     }
     frame.request(() => paint(next));

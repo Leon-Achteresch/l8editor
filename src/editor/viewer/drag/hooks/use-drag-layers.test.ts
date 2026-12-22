@@ -29,7 +29,7 @@ function setup() {
   const { result, unmount } = renderHook(() => useDragLayers(comp));
   result.current.surface.canvasRef.current = mountCanvas();
   const onUnavailable = vi.fn();
-  const begin = (side = 640) => act(() => result.current.begin({ layers: [1], side, onUnavailable }));
+  const begin = (side = 640) => act(() => result.current.begin({ layers: placements, side, onUnavailable }));
   return { result, unmount, onUnavailable, begin, visible: () => result.current.surface.visible.get() };
 }
 
@@ -46,7 +46,7 @@ it("draws the latest position as soon as the layers arrive", async () => {
   let arrive: (packet: ArrayBuffer) => void = () => {};
   invoke.mockImplementation(() => new Promise((resolve) => { arrive = resolve; }));
   const { result, visible, onUnavailable } = setup();
-  act(() => { void result.current.begin({ layers: [1], side: 640, onUnavailable }); });
+  act(() => { void result.current.begin({ layers: placements, side: 640, onUnavailable }); });
   expect(result.current.move([{ id: 1, matrix: [[1, 0, 5], [0, 1, 5], [0, 0, 1]] }])).toBe(true);
   expect(result.current.move(placements)).toBe(true);
   expect(visible()).toBe(false);
@@ -91,7 +91,7 @@ it("ignores layers and errors of a drag that is already over", async () => {
   const settle: { resolve: (packet: ArrayBuffer) => void; reject: (cause: Error) => void }[] = [];
   invoke.mockImplementation(() => new Promise((resolve, reject) => { settle.push({ resolve, reject }); }));
   const { result, visible, onUnavailable } = setup();
-  const begin = () => act(() => { void result.current.begin({ layers: [1], side: 640, onUnavailable }); });
+  const begin = () => act(() => { void result.current.begin({ layers: placements, side: 640, onUnavailable }); });
   begin(); begin(); begin();
   result.current.move(placements);
   await act(async () => { settle[0].resolve(dragPacket([{ id: 1 }])); settle[1].reject(new Error("Late")); });

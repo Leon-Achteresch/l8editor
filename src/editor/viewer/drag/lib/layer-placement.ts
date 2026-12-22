@@ -3,6 +3,11 @@ import type { DragLayer, DragScene, PlacedLayer } from "../types/drag-layers";
 
 const MIN_AREA = 1e-9;
 
+export function multiplyMatrix(left: Matrix, right: Matrix): Matrix {
+  const cell = (row: number, column: number) => left[row][0] * right[0][column] + left[row][1] * right[1][column] + left[row][2] * right[2][column];
+  return [[cell(0, 0), cell(0, 1), cell(0, 2)], [cell(1, 0), cell(1, 1), cell(1, 2)], [cell(2, 0), cell(2, 1), cell(2, 2)]];
+}
+
 export function clipMatrix(matrix: Matrix, { offset, scale }: Pick<DragLayer, "offset" | "scale">, comp: { width: number; height: number }): Float32Array<ArrayBuffer> {
   const out = new Float32Array(9);
   const columns = [[1 / scale, 0, 0], [0, 1 / scale, 0], [-offset[0] / scale, -offset[1] / scale, 1]];

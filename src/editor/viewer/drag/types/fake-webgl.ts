@@ -19,4 +19,5 @@ export interface DragPacketLayer extends Pick<DragPlacement, "id"> {
   offset?: [number, number];
   scale?: number;
   opacity?: number;
+  placed?: boolean;
 }

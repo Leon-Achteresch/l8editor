@@ -9,6 +9,7 @@ export interface DragLayer {
   offset: [number, number];
   scale: number;
   opacity: number;
+  placed: boolean;
   pixels: Uint8Array<ArrayBuffer>;
 }
 
@@ -43,18 +44,18 @@ export interface LoadedDragScene {
   cover: PlacedLayer | null;
   below: DragTexture;
   above: DragTexture | null;
-  layers: { layer: DragLayer; image: DragTexture }[];
+  layers: { layer: DragLayer; inverse: Matrix; image: DragTexture }[];
 }
 
 export interface DragCompositor {
-  load: (scene: DragScene, comp: { width: number; height: number }) => boolean;
+  load: (scene: DragScene, comp: { width: number; height: number }, start: readonly DragPlacement[]) => boolean;
   draw: (placements: readonly DragPlacement[]) => void;
   unload: () => void;
   dispose: () => void;
 }
 
 export interface DragRequest {
-  layers: number[];
+  layers: readonly DragPlacement[];
   side: number;
   onUnavailable: () => void;
 }

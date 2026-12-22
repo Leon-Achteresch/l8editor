@@ -6,7 +6,7 @@ const HEADER_BYTES = 8;
 const size = z.number().int().positive();
 const metaSchema = z.object({
   width: size.optional(), height: size.optional(), above: z.boolean().default(false),
-  layers: z.array(z.object({ id: z.number().int(), width: size, height: size, offset: z.tuple([z.number(), z.number()]), scale: z.number().positive(), opacity: z.number().min(0).max(1) })),
+  layers: z.array(z.object({ id: z.number().int(), width: size, height: size, offset: z.tuple([z.number(), z.number()]), scale: z.number().positive(), opacity: z.number().min(0).max(1), placed: z.boolean().default(false) })),
 });
 
 export function parseDragScene(packet: unknown): DragScene | null {

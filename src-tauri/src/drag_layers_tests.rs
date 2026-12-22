@@ -73,7 +73,11 @@ impl Scene {
         for layer in layers {
             let image = take(size(layer));
             let target = comp.layer(LayerId(layer["id"].as_u64().unwrap())).unwrap();
-            let matrix = renderer.placement(&ctx, target, &renderer.layer_buf(&ctx, target).unwrap()).matrices[0];
+            let matrix = if layer["placed"] == true {
+                Mat3::translate(vec2(-layer["offset"][0].as_f64().unwrap(), -layer["offset"][1].as_f64().unwrap()))
+            } else {
+                renderer.placement(&ctx, target, &renderer.layer_buf(&ctx, target).unwrap()).matrices[0]
+            };
             composite_warp(&mut canvas, &image, &matrix, &WarpOpts { opacity: layer["opacity"].as_f64().unwrap() as f32, ..Default::default() });
         }
         if meta["above"] == true {
@@ -128,6 +132,23 @@ fn everything_below_the_moved_layer_may_be_complex() {
 }
 
 #[test]
+fn motion_blurred_layers_arrive_blurred_and_reach_beyond_the_frame() {
+    let mut s = Scene::new();
+    let [moved, _] = [s.card("#ff0000", 50.0), s.card("#0000ff", 120.0)];
+    for (time, x) in [(0, -60), (1, 60)] {
+        s.exec("prop.addKey", json!({"layer":moved,"path":"transform/position","time":time,"value":[x,45,0]}));
+    }
+    s.exec("prop.set", json!({"layer":moved,"path":"transform/opacity","value":70}));
+    s.exec("layer.setSwitch", json!({"layers":[moved],"switch":"motionBlur","value":true}));
+    s.exec("comp.setSwitch", json!({"switch":"motionBlur","value":true}));
+    s.exec("time.set", json!({"time":0.5}));
+    let layer = s.split(&[moved]).meta["layers"][0].clone();
+    assert_eq!(layer["placed"], true);
+    assert!(layer["offset"][0].as_f64().unwrap() > 20.0 && layer["width"].as_u64().unwrap() > 40);
+    s.assert_matches("blurred", &[moved]);
+}
+
+#[test]
 fn a_large_composition_is_split_at_the_requested_size() {
     let mut s = Scene::new();
     s.exec("comp.new", json!({"width":3840,"height":2160,"duration":1,"frameRate":10}));
@@ -141,7 +162,7 @@ fn a_large_composition_is_split_at_the_requested_size() {
 #[test]
 fn unsupported_scenes_return_no_layers() {
     type Change = fn(&mut Scene, [u64; 3]);
-    let cases: [(&str, Change); 18] = [
+    let cases: [(&str, Change); 17] = [
         ("blend mode", |s, [_, moved, _]| drop(s.exec("layer.setBlendMode", json!({"layers":[moved],"mode":"Multiply"})))),
         ("blend mode above", |s, [_, _, top]| drop(s.exec("layer.setBlendMode", json!({"layers":[top],"mode":"Multiply"})))),
         ("adjustment above", |s, _| drop(s.exec("layer.newAdjustment", json!({})))),
@@ -164,12 +185,6 @@ fn unsupported_scenes_return_no_layers() {
             let comp = session.project.comp(session.active_comp_id().unwrap()).unwrap();
             let effect = comp.layer(LayerId(low)).unwrap().effects().unwrap().groups().next().unwrap().uid;
             s.exec("prop.set", json!({"layer":low,"path":format!("effects/@{effect}/takeMatteFromLayer"),"value":moved}));
-        }),
-        ("motion blur", |s, [_, moved, _]| {
-            s.exec("prop.addKey", json!({"layer":moved,"path":"transform/position","time":0,"value":[0,45,0]}));
-            s.exec("prop.addKey", json!({"layer":moved,"path":"transform/position","time":1,"value":[150,45,0]}));
-            s.exec("layer.setSwitch", json!({"layers":[moved],"switch":"motionBlur","value":true}));
-            s.exec("time.set", json!({"time":0.5}));
         }),
     ];
     for (label, change) in cases {

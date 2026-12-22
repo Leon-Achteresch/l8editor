@@ -1,6 +1,6 @@
-import { IDENTITY } from "../../lib/geometry";
-import type { DragCompositor, DragScene, LoadedDragScene, PlacedLayer } from "../types/drag-layers";
-import { placeLayer, renderedArea } from "./layer-placement";
+import { IDENTITY, inverseMatrix } from "../../lib/geometry";
+import type { DragCompositor, DragPlacement, DragScene, LoadedDragScene, PlacedLayer } from "../types/drag-layers";
+import { multiplyMatrix, placeLayer, renderedArea } from "./layer-placement";
 
 const VERTEX = `#version 300 es
 uniform mat3 placement;
@@ -77,9 +77,10 @@ export function createDragCompositor(canvas: HTMLCanvasElement, onLost: () => vo
     for (const image of [loaded.below, loaded.above, ...loaded.layers.map((entry) => entry.image)]) if (image) gl.deleteTexture(image.texture);
     loaded = null;
   };
-  const load = (scene: DragScene, comp: { width: number; height: number }) => {
+  const load = (scene: DragScene, comp: { width: number; height: number }, start: readonly DragPlacement[]) => {
     unload();
-    if (Math.max(scene.width, scene.height, ...scene.layers.flatMap((layer) => [layer.width, layer.height])) > limit) return false;
+    const inverses = scene.layers.map((layer) => layer.placed ? inverseMatrix(start.find((placement) => placement.id === layer.id)?.matrix ?? IDENTITY) : IDENTITY);
+    if (inverses.includes(null) || Math.max(scene.width, scene.height, ...scene.layers.flatMap((layer) => [layer.width, layer.height])) > limit) return false;
     if (canvas.width !== scene.width) canvas.width = scene.width;
     if (canvas.height !== scene.height) canvas.height = scene.height;
     gl.viewport(0, 0, scene.width, scene.height);
@@ -88,7 +89,7 @@ export function createDragCompositor(canvas: HTMLCanvasElement, onLost: () => vo
       cover: placeLayer(IDENTITY, { offset: [0, 0], scale: renderedArea(scene, comp).scale }, scene, comp),
       below: upload(scene.below, scene.width, scene.height),
       above: scene.above && upload(scene.above, scene.width, scene.height),
-      layers: scene.layers.map((layer) => ({ layer, image: upload(layer.pixels, layer.width, layer.height) })),
+      layers: scene.layers.map((layer, index) => ({ layer, inverse: inverses[index] ?? IDENTITY, image: upload(layer.pixels, layer.width, layer.height) })),
     };
     if (gl.getError() === gl.NO_ERROR) return true;
     unload();
@@ -101,9 +102,9 @@ export function createDragCompositor(canvas: HTMLCanvasElement, onLost: () => vo
       if (!loaded) return;
       const { below, above, layers, cover, comp } = loaded;
       paint(below, cover, 1);
-      for (const { layer, image } of layers) {
+      for (const { layer, inverse, image } of layers) {
         const placed = placements.find((candidate) => candidate.id === layer.id);
-        if (placed) paint(image, placeLayer(placed.matrix, layer, loaded, comp), layer.opacity);
+        if (placed) paint(image, placeLayer(multiplyMatrix(placed.matrix, inverse), layer, loaded, comp), layer.opacity);
       }
       if (above) paint(above, cover, 1);
     },
