@@ -1,0 +1,284 @@
+use super::*;
+use crate::l8engine::Engine;
+use std::sync::mpsc;
+
+struct Home {
+    folder: tempfile::TempDir,
+}
+
+impl Home {
+    fn new() -> Self {
+        let home = Home { folder: tempfile::tempdir().unwrap() };
+        home.write_settings(json!({}));
+        home
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
+    fn write_settings(&self, extra: Value) {
+        let mut settings = json!({"version": 4, "disk": {
+            "diskCacheFolder": self.path("cache"),
+            "mediaCacheFolder": self.path("cache/media"),
+            "conformedMediaFolder": self.path("cache/audio"),
+        }});
+        for (key, value) in extra.as_object().unwrap() {
+            settings[key] = value.clone();
+        }
+        std::fs::create_dir_all(self.path("config")).unwrap();
+        std::fs::write(self.path("config/prefs.json"), settings.to_string()).unwrap();
+    }
+
+    fn start(&self) -> Engine {
+        Engine::start_in(self.path("config"), |_| {}).unwrap()
+    }
+}
+
+fn call(engine: &Engine, command: &str, params: Value) -> Value {
+    engine.call(command.into(), params).unwrap()
+}
+
+fn crash(engine: Engine) {
+    call(&engine, "project.summary", json!({}));
+    drop(engine);
+}
+
+#[test]
+fn settings_and_shortcuts_survive_a_restart() {
+    let home = Home::new();
+    let engine = home.start();
+    assert_eq!(call(&engine, "prefs.set", json!({"key": "general.undoLevels", "value": 5000}))["general.undoLevels"], json!(99));
+    call(&engine, "shortcuts.set", json!({"command": "editor.cutTool", "keys": "Shift+C"}));
+    engine.shut_down();
+    let again = home.start();
+    assert_eq!(call(&again, "prefs.get", json!({"key": "general.undoLevels"})), json!(99));
+    let tool = call(&again, "shortcuts.list", json!({"query": "editor.cutTool"}));
+    assert_eq!(tool["commands"][0]["keys"], json!(["Shift+C"]));
+    assert_eq!(call(&again, "l8.startReport", json!({})), json!({"damaged": false, "recovery": null}));
+}
+
+#[test]
+fn damaged_settings_are_kept_aside_and_reported_once() {
+    for content in ["{\"general\":{\"undoLe", "", "[]", "\u{0}\u{0}\u{0}"] {
+        let home = Home::new();
+        std::fs::write(home.path("config/shortcuts.json"), content).unwrap();
+        let engine = home.start();
+        assert_eq!(call(&engine, "l8.startReport", json!({}))["damaged"], json!(true), "{content:?}");
+        assert_eq!(call(&engine, "l8.startReport", json!({"done": true}))["damaged"], json!(false));
+        assert_eq!(std::fs::read_to_string(home.path("config/shortcuts.damaged")).unwrap(), content);
+        assert!(call(&engine, "shortcuts.list", json!({"assigned": true}))["count"].as_u64().unwrap() > 20);
+    }
+}
+
+#[test]
+fn every_damaged_file_is_kept_aside_and_intact_ones_stay() {
+    let home = Home::new();
+    let config = home.path("config");
+    assert!(!set_damaged_files_aside(&config));
+    assert!(home.path("config/prefs.json").is_file());
+    for name in [PREFS_FILE, SHORTCUTS_FILE] {
+        std::fs::write(config.join(name), "{").unwrap();
+    }
+    assert!(set_damaged_files_aside(&config));
+    for name in ["prefs", "shortcuts"] {
+        assert_eq!(std::fs::read_to_string(home.path(&format!("config/{name}.damaged"))).unwrap(), "{");
+        assert!(!home.path(&format!("config/{name}.json")).exists());
+    }
+    assert!(!set_damaged_files_aside(&config));
+}
+
+#[test]
+fn values_outside_the_limits_and_unknown_keys_do_not_lose_the_rest() {
+    let home = Home::new();
+    home.write_settings(json!({"general": {"undoLevels": "viele"}, "autoSave": {"intervalMinutes": 100_000, "maxVersions": 0}, "futureKey": {"a": 1}}));
+    let engine = home.start();
+    let prefs = call(&engine, "prefs.get", json!({}));
+    assert_eq!(prefs["general"]["undoLevels"], json!(32));
+    assert_eq!((&prefs["autoSave"]["intervalMinutes"], &prefs["autoSave"]["maxVersions"]), (&json!(240), &json!(1)));
+    assert_eq!(prefs["futureKey"], json!({"a": 1}));
+}
+
+#[test]
+fn a_crash_offers_the_backup_until_it_is_answered_but_a_clean_exit_does_not() {
+    let home = Home::new();
+    let engine = home.start();
+    call(&engine, "comp.new", json!({"width": 64, "height": 36, "name": "Gerettet"}));
+    call(&engine, "file.autoSave", json!({}));
+    call(&engine, "l8.backups", json!({}));
+    engine.with(|backend| backend.session().unwrap().autosave_wait().unwrap()).unwrap().recv().unwrap();
+    crash(engine);
+
+    let next = home.start();
+    let offer = call(&next, "l8.startReport", json!({}))["recovery"].clone();
+    assert_eq!(offer["project"], Value::Null);
+    call(&next, "file.open", json!({"path": offer["path"]}));
+    call(&next, "l8.adoptBackup", json!({"path": offer["path"], "project": null}));
+    let summary = call(&next, "project.summary", json!({}));
+    assert_eq!((&summary["path"], &summary["dirty"]), (&Value::Null, &json!(true)));
+    assert_eq!(call(&next, "prefs.get", json!({"key": "recentProjects"})), json!([]));
+    assert_eq!(call(&next, "l8.startReport", json!({"done": true}))["recovery"], Value::Null);
+    next.shut_down();
+
+    assert_eq!(call(&home.start(), "l8.startReport", json!({}))["recovery"], Value::Null);
+}
+
+#[test]
+fn a_project_saved_after_the_backup_is_not_offered_again() {
+    let home = Home::new();
+    let engine = home.start();
+    let project = home.path("Film.ecproj");
+    call(&engine, "comp.new", json!({"width": 64, "height": 36}));
+    call(&engine, "file.saveAs", json!({"path": project}));
+    call(&engine, "comp.new", json!({"width": 32, "height": 18}));
+    call(&engine, "file.autoSave", json!({}));
+    engine.with(|backend| backend.session().unwrap().autosave_wait().unwrap()).unwrap().recv().unwrap();
+    let backups = call(&engine, "l8.backups", json!({}));
+    assert_eq!(backups["items"].as_array().unwrap().len(), 1);
+    assert!(backups["items"][0]["bytes"].as_u64().unwrap() > 0);
+    call(&engine, "file.save", json!({}));
+    crash(engine);
+    assert_eq!(call(&home.start(), "l8.startReport", json!({}))["recovery"], Value::Null);
+}
+
+#[test]
+fn adopting_requires_the_opened_backup() {
+    let home = Home::new();
+    let engine = home.start();
+    assert!(engine.call("l8.adoptBackup".into(), json!({"path": "other.ecproj", "project": null})).is_err());
+}
+
+#[test]
+fn unsaved_work_is_backed_up_on_schedule_and_failures_are_reported() {
+    let home = Home::new();
+    let (sender, receiver) = mpsc::channel();
+    let mut session = l8engine_host::session();
+    let mut keeper = Keeper::attach(&mut session, &home.path("config"), Box::new(move |value| sender.send(value).unwrap()));
+    session.execute("comp.new", json!({"width": 64, "height": 36})).unwrap();
+    let mut pass = |session: &mut Session, minutes_ago: f64| {
+        session.autosave.last = session.autosave.last.map(|last| last - minutes_ago * 60.0);
+        keeper.due = Instant::now();
+        keeper.tick(session);
+    };
+    pass(&mut session, 0.0);
+    assert!(receiver.try_recv().is_err());
+    pass(&mut session, 60.0);
+    let path = receiver.try_recv().unwrap()["path"].as_str().unwrap().to_owned();
+    session.autosave_wait().unwrap();
+    assert!(Path::new(&path).is_file());
+
+    let blocked = home.path("blocked");
+    std::fs::write(&blocked, "file").unwrap();
+    session.prefs.auto_save.location = "custom".into();
+    session.prefs.auto_save.folder = blocked.join("backups").to_string_lossy().into_owned();
+    session.execute("comp.new", json!({"width": 32, "height": 18})).unwrap();
+    pass(&mut session, 60.0);
+    while session.autosave.pending.as_ref().is_some_and(|write| !write.is_finished()) {
+        std::thread::yield_now();
+    }
+    pass(&mut session, 0.0);
+    let error = receiver.try_iter().find_map(|report| report["error"].as_str().map(str::to_owned));
+    assert!(error.is_some_and(|text| text.contains("auto-save failed")));
+}
+
+#[test]
+fn settings_that_cannot_be_written_are_reported() {
+    let home = Home::new();
+    let engine = home.start();
+    std::fs::remove_dir_all(home.path("config")).unwrap();
+    std::fs::write(home.path("config"), "file").unwrap();
+    let error = engine.call("prefs.set".into(), json!({"key": "general.undoLevels", "value": 7})).unwrap_err();
+    assert!(error.contains("Neustart"), "{error}");
+    assert_eq!(call(&engine, "l8.storage", json!({}))["disk"]["unavailable"], json!(false));
+}
+
+#[test]
+fn settings_files_are_written_whole_or_not_at_all() {
+    let home = Home::new();
+    let path = home.path("einstellungen.json");
+    export_settings(&json!({"path": path, "settings": {"version": 1}})).unwrap();
+    assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&path).unwrap()).unwrap(), json!({"version": 1}));
+    assert!(export_settings(&json!({"path": "relativ.json", "settings": {}})).is_err());
+    assert!(export_settings(&json!({"path": path, "settings": "text"})).is_err());
+    assert!(export_settings(&json!({"path": home.path("fehlt/datei.json"), "settings": {}})).is_err());
+    assert_eq!(std::fs::read_dir(home.folder.path()).unwrap().count(), 2);
+}
+
+#[test]
+fn folders_are_checked_before_they_are_used() {
+    let home = Home::new();
+    let blocked = home.path("file");
+    std::fs::write(&blocked, "").unwrap();
+    assert!(check_folder("relative").is_err());
+    assert!(check_folder("").is_err());
+    assert!(check_folder(&blocked.join("cache").to_string_lossy()).is_err());
+    let fresh = home.path("neu/cache");
+    check_folder(&fresh.to_string_lossy()).unwrap();
+    assert_eq!(std::fs::read_dir(fresh).unwrap().count(), 0);
+}
+
+#[test]
+fn an_unusable_cache_folder_is_visible_and_clearing_keeps_foreign_files() {
+    let home = Home::new();
+    let engine = home.start();
+    std::fs::create_dir_all(home.path("cache/audio")).unwrap();
+    std::fs::write(home.path("cache/audio/a_48000.ecaf"), [0; 100]).unwrap();
+    std::fs::write(home.path("cache/audio/urlaub.wav"), [0; 100]).unwrap();
+    assert_eq!(call(&engine, "l8.storage", json!({}))["disk"]["bytes"], json!(100));
+    let cleared = call(&engine, "l8.clearCaches", json!({}));
+    assert_eq!((&cleared["disk"]["bytes"], &cleared["disk"]["unavailable"]), (&json!(0), &json!(false)));
+    assert!(home.path("cache/audio/urlaub.wav").is_file());
+
+    std::fs::write(home.path("file"), "").unwrap();
+    call(&engine, "prefs.set", json!({"key": "disk.diskCacheFolder", "value": home.path("file/cache")}));
+    assert_eq!(call(&engine, "l8.storage", json!({}))["disk"]["unavailable"], json!(true));
+    call(&engine, "prefs.set", json!({"key": "disk.diskCacheEnabled", "value": false}));
+    assert_eq!(call(&engine, "l8.storage", json!({}))["disk"]["unavailable"], json!(false));
+}
+
+#[test]
+fn the_audio_cache_stays_within_its_share_and_drops_the_oldest_first() {
+    let home = Home::new();
+    let mut session = l8engine_host::session();
+    session.prefs.disk.conformed_media_folder = home.path("audio").to_string_lossy().into_owned();
+    std::fs::create_dir_all(home.path("audio")).unwrap();
+    let limit = (1u64 << 30) / AUDIO_CACHE_SHARE;
+    session.prefs.disk.disk_cache_max_gb = 1;
+    for (name, age) in [("old.ecaf", 200), ("new.ecaf", 100)] {
+        let file = std::fs::File::create(home.path("audio").join(name)).unwrap();
+        file.set_len(limit * 3 / 4).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(age)).unwrap();
+    }
+    trim_audio_cache(&session);
+    assert!(!home.path("audio/old.ecaf").exists());
+    assert!(home.path("audio/new.ecaf").exists());
+}
+
+fn shared_keys(engine: &Engine) -> Vec<(String, String, String)> {
+    let hidden = ["view.", "window.", "app.", "help."];
+    let works = |key: &str| ["view.zoomIn", "view.zoomOut", "view.grid"].contains(&key) || !hidden.iter().any(|prefix| key.starts_with(prefix));
+    call(engine, "shortcuts.conflicts", json!({}))
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| ["command", "with", "keys"].map(|name| entry[name].as_str().unwrap().to_owned()))
+        .filter(|[command, with, _]| works(command) && works(with))
+        .map(|[command, with, keys]| (command, with, keys))
+        .collect()
+}
+
+#[test]
+fn shipped_shortcut_presets_name_real_commands_and_are_free_of_conflicts() {
+    let home = Home::new();
+    let engine = home.start();
+    assert_eq!(shared_keys(&engine), vec![]);
+    let preset: Value = serde_json::from_str(include_str!("../../src/features/settings/shortcuts/premiere-preset.json")).unwrap();
+    call(&engine, "shortcuts.import", json!({"preset": preset}));
+    let table = call(&engine, "shortcuts.list", json!({}));
+    assert_eq!(table["preset"], json!("Premiere Pro"));
+    for (key, keys) in preset["overrides"].as_object().unwrap() {
+        let row = table["commands"].as_array().unwrap().iter().find(|row| row["key"] == json!(key));
+        assert_eq!(row.map(|row| &row["keys"]), Some(keys), "{key}");
+    }
+    assert_eq!(shared_keys(&engine), vec![]);
+}

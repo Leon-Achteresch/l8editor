@@ -11,11 +11,13 @@ pub mod l8engine;
 pub mod license;
 mod mcp;
 mod playback_priority;
+mod preferences;
 mod preview;
 mod preview_activity;
 mod preview_pool;
 mod preview_shared;
 mod system_limits;
+mod system_readings;
 mod variants;
 mod viewer;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -45,7 +47,16 @@ pub fn run() {
             app.manage(ai::answer_undo::AnswerSteps::default());
             app.manage(ai::capability::ModelChecks::default());
             app.manage(ai::transcript::TranscriptFiles::default());
-            app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
+            system_readings::install();
+            let handle = app.handle().clone();
+            let settings = mcp::config::config_dir(&app.config().identifier).join(preferences::FOLDER);
+            let engine = l8engine::Engine::start_in(settings, move |report| {
+                use tauri::Emitter;
+                if let Err(error) = handle.emit(preferences::AUTOSAVE_EVENT, report) {
+                    eprintln!("Auto-save report could not be delivered: {error}");
+                }
+            });
+            app.manage(engine.map_err(std::io::Error::other)?);
             app.manage(mcp::endpoint::McpEndpoint::default());
             app.manage(license::Licenses::default());
             mcp::endpoint::restore(app.handle());
@@ -128,6 +139,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 app.state::<mcp::endpoint::McpEndpoint>().stop();
+                app.state::<l8engine::Engine>().shut_down();
             }
             if let tauri::RunEvent::ExitRequested {
                 api, code: None, ..

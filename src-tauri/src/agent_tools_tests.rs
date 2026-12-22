@@ -45,6 +45,16 @@ fn tiers_follow_what_a_tool_can_undo() {
 }
 
 #[test]
+fn lasting_settings_need_a_confirmation() {
+    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import"] {
+        assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
+    }
+    for id in ["prefs.get", "shortcuts.list"] {
+        assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Edit), "{id}");
+    }
+}
+
+#[test]
 fn tools_that_drive_the_window_or_control_channel_are_blocked() {
     for name in ["control", "script_ui", "ui_click", "ui_inspect", "screenshot"] {
         assert!(tier(name, &json!({})).is_err(), "{name}");

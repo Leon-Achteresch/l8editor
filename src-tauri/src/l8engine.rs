@@ -1,12 +1,17 @@
 //! A dedicated owner thread preserves L8 Engine's session and undo history across IPC calls.
 use l8engine_automation::{Backend, McpServer, base64};
 use serde_json::{Value, json};
-use std::sync::mpsc::{self, Sender};
+use std::path::PathBuf;
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, atomic::AtomicBool};
 
 #[path = "tracking_requests.rs"]
 mod tracking_requests;
+use crate::preferences::Keeper;
 use tracking_requests::{TrackingRequest, TrackingRequests};
+
+const SHUT_DOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+type SettingsHost = (PathBuf, Box<dyn Fn(Value) + Send>);
 
 pub(crate) enum Request {
     Scrub {
@@ -41,12 +46,36 @@ pub struct Engine {
 
 impl Engine {
     pub fn start() -> Result<Self, String> {
+        Self::spawn(None)
+    }
+
+    pub fn start_in(folder: PathBuf, report: impl Fn(Value) + Send + 'static) -> Result<Self, String> {
+        Self::spawn(Some((folder, Box::new(report))))
+    }
+
+    fn spawn(settings: Option<SettingsHost>) -> Result<Self, String> {
         let (sender, receiver) = mpsc::channel::<Request>();
         std::thread::Builder::new().name("l8engine-session".into()).spawn(move || {
             let mut server = McpServer::new(Backend::headless(l8engine_host::session()));
             let mut commands = editor_commands::CommandCache::default();
             let mut frames = editor_pixels::FrameCache::default();
-            for request in receiver {
+            let mut keeper = settings.and_then(|(folder, report)| {
+                let session = server.backend().session()?;
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Keeper::attach(session, &folder, report))).ok()
+            });
+            loop {
+                let received = match &keeper {
+                    Some(keeper) => receiver.recv_timeout(keeper.wait()),
+                    None => receiver.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                };
+                if let (Some(keeper), Some(session)) = (keeper.as_mut(), server.backend().session()) {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| keeper.tick(session)));
+                }
+                let request = match received {
+                    Ok(request) => request,
+                    Err(RecvTimeoutError::Timeout) => continue,
+                    Err(RecvTimeoutError::Disconnected) => break,
+                };
                 let request = match request {
                     Request::Mcp(work) => {
                         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&mut server)));
@@ -90,7 +119,12 @@ impl Engine {
                             let known_revision = params.get("commandsRevision").and_then(Value::as_u64);
                             let result = match (command.as_str(), frame) {
                                 ("l8.editorUpdate", Some(channel)) => editor_state::update_pixels(backend, params, channel, &mut frames),
+                                ("l8.startReport", _) => Ok(keeper.as_mut().map(|keeper| keeper.start_report(&params)).unwrap_or_default()),
                                 _ => dispatch(backend, &command, params),
+                            };
+                            let result = match (&keeper, backend.session()) {
+                                (Some(keeper), Some(session)) => keeper.finish(session, &command, result),
+                                _ => result,
                             };
                             if command == "l8.workspaceRestore"
                                 || backend.session().is_none_or(|session| {
@@ -141,6 +175,17 @@ impl Engine {
         receiver
             .recv()
             .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+    }
+
+    pub(crate) fn shut_down(&self) {
+        let ended = self.with(|backend| {
+            if let Some(session) = backend.session() {
+                session.end_recovery();
+            }
+        });
+        if let Ok(ended) = ended {
+            let _ = ended.recv_timeout(SHUT_DOWN_TIMEOUT);
+        }
     }
 
     pub(crate) fn tool(&self, name: String, args: Value) -> Result<l8engine_automation::tools::Reply, String> {
@@ -214,6 +259,9 @@ mod project_thumbnail;
 mod scrub_frame;
 
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
+    if let Some(result) = crate::preferences::dispatch(backend, command, &params) {
+        return result;
+    }
     if command == "l8.workspaceCapture" {
         let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
         let project = session

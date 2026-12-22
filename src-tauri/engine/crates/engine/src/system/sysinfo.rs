@@ -139,8 +139,24 @@ pub fn parse_freebsd_sysctl(text: &str) -> Option<SysMemory> {
     Some(SysMemory { total, available: free.saturating_mul(page).min(total) })
 }
 
+/// Readings a host takes from the operating system itself, in place of the programs started here.
+pub struct Native {
+    pub memory: fn() -> Option<SysMemory>,
+    pub disk_space: fn(&std::path::Path) -> Option<(u64, u64)>,
+}
+
+static NATIVE: std::sync::OnceLock<Native> = std::sync::OnceLock::new();
+
+/// Use the host's readings from now on (the first call wins).
+pub fn use_native(native: Native) {
+    let _ = NATIVE.set(native);
+}
+
 /// Total and available physical memory, when the system reports them.
 pub fn memory() -> Option<SysMemory> {
+    if let Some(native) = NATIVE.get() {
+        return (native.memory)();
+    }
     #[cfg(target_os = "linux")]
     {
         return parse_meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?);
@@ -185,6 +201,9 @@ pub fn parse_df(text: &str) -> Option<(u64, u64)> {
 
 /// Total and available bytes of the disk holding `path`, when the system reports them.
 pub fn disk_space(path: &std::path::Path) -> Option<(u64, u64)> {
+    if let Some(native) = NATIVE.get() {
+        return (native.disk_space)(path);
+    }
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd"))]
     {
         return parse_df(&run("df", &["-Pk", &path.to_string_lossy()])?);
