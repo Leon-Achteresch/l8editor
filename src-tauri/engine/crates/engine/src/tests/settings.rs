@@ -376,7 +376,7 @@ fn new_layers_start_at_the_current_time_when_asked() {
 fn a_new_text_layer_keeps_the_given_duration_and_at_least_one_frame() {
     let mut s = session_with_comp();
     let frame = s.active_comp().unwrap().frame_rate.frame_duration();
-    for (duration, expected) in [(json!(1.5), 1.5), (json!(0.0), 5.0), (json!(-2), 5.0), (json!("viel"), 5.0)] {
+    for (duration, expected) in [(json!(1.5), 1.5), (json!(9.0), 5.0), (json!(0.0), 5.0), (json!(-2), 5.0), (json!("viel"), 5.0)] {
         s.execute("comp.settings", json!({"duration": 5})).unwrap();
         s.execute("layer.newText", json!({"text": "Titel", "duration": duration})).unwrap();
         let layer = &s.active_comp().unwrap().layers[0];
@@ -978,6 +978,23 @@ fn autosave_tick_waits_for_the_interval_and_changes() {
     s.execute("prefs.set", json!({"key": "autoSave.enabled", "value": false})).unwrap();
     s.execute("layer.newNull", json!({})).unwrap();
     assert!(s.autosave_tick(5000.0).is_none(), "disabled");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn projects_with_the_same_name_keep_separate_backups_in_a_custom_folder() {
+    let d = tmp("autosave-names");
+    let mut s = session_with_comp();
+    s.execute("prefs.set", json!({"values": {"autoSave.location": "custom", "autoSave.folder": d.join("saves").to_string_lossy()}})).unwrap();
+    let mut save = |project: &str| {
+        std::fs::create_dir_all(d.join(project).parent().unwrap()).unwrap();
+        s.execute("file.saveAs", json!({"path": d.join(project).to_string_lossy()})).unwrap();
+        std::path::PathBuf::from(s.autosave_now().unwrap())
+    };
+    let (a, b) = (save("A/Film.ecproj"), save("B/Film.ecproj"));
+    assert_ne!(a.parent(), b.parent());
+    assert!(a.starts_with(d.join("saves")) && a.ends_with("Film auto-save 1.ecproj"), "{a:?}");
+    assert_eq!(save("A/Film.ecproj").parent(), a.parent());
     let _ = std::fs::remove_dir_all(d);
 }
 

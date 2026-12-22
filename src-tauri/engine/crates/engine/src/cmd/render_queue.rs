@@ -619,6 +619,7 @@ fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(refusal) = crate::output_guard::duplicate_refusal(&s.duplicate_outputs(&groups, &refused).map_err(|e| bad(C, e))?) {
         return Err(bad(C, refusal));
     }
+    s.autosave_before_render();
     let id = s.edit("Export Composition", None, |project, _| {
         item.id = project.render_queue.iter().map(|item| item.id).max().unwrap_or(0) + 1;
         let id = item.id;
@@ -753,14 +754,7 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn render(s: &mut Session, p: &Value) -> Result<Value> {
     let wait = b_p(p, "wait").unwrap_or(true);
-    // Settings ▸ Project ▸ Auto-Save ▸ Save When Starting Render Queue.
-    if s.prefs.auto_save.enabled
-        && s.prefs.auto_save.save_on_render_start
-        && s.is_dirty()
-        && let Err(e) = s.autosave_now()
-    {
-        log::warn!("{e}");
-    }
+    s.autosave_before_render();
     let queued: std::collections::HashSet<u64> = s.project.render_queue.iter().filter(|i| i.is_queued()).map(|i| i.id).collect();
     let ids = s.start_render(wait).map_err(EngineError::Other)?;
     // Source refusals fail before the exporter starts. Report them just like encoding

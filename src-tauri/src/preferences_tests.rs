@@ -60,7 +60,7 @@ fn settings_and_shortcuts_survive_a_restart() {
 
 #[test]
 fn damaged_settings_are_kept_aside_and_reported_once() {
-    for content in ["{\"general\":{\"undoLe", "", "[]", "\u{0}\u{0}\u{0}"] {
+    for content in ["{\"general\":{\"undoLe", "", "[]", "{\"active\":\"Mine\",\"presets\":{}}", "\u{0}\u{0}\u{0}"] {
         let home = Home::new();
         std::fs::write(home.path("config/shortcuts.json"), content).unwrap();
         let engine = home.start();
@@ -109,8 +109,13 @@ fn a_crash_offers_the_backup_until_it_is_answered_but_a_clean_exit_does_not() {
     engine.with(|backend| backend.session().unwrap().autosave_wait().unwrap()).unwrap().recv().unwrap();
     crash(engine);
 
+    let unanswered = home.start();
+    let first = call(&unanswered, "l8.startReport", json!({}))["recovery"].clone();
+    unanswered.shut_down();
+    drop(unanswered);
     let next = home.start();
     let offer = call(&next, "l8.startReport", json!({}))["recovery"].clone();
+    assert_eq!(offer, first, "closing the app does not answer the offer");
     assert_eq!(offer["project"], Value::Null);
     call(&next, "file.open", json!({"path": offer["path"]}));
     call(&next, "l8.adoptBackup", json!({"path": offer["path"], "project": null}));
@@ -163,9 +168,15 @@ fn unsaved_work_is_backed_up_on_schedule_and_failures_are_reported() {
     pass(&mut session, 0.0);
     assert!(receiver.try_recv().is_err());
     pass(&mut session, 60.0);
+    assert!(receiver.try_recv().is_err(), "a backup is only reported once it is written");
+    while session.autosave.pending.as_ref().is_some_and(|write| !write.is_finished()) {
+        std::thread::yield_now();
+    }
+    pass(&mut session, 0.0);
     let path = receiver.try_recv().unwrap()["path"].as_str().unwrap().to_owned();
-    session.autosave_wait().unwrap();
     assert!(Path::new(&path).is_file());
+    pass(&mut session, 0.0);
+    assert!(receiver.try_recv().is_err());
 
     let blocked = home.path("blocked");
     std::fs::write(&blocked, "file").unwrap();
@@ -189,6 +200,8 @@ fn settings_that_cannot_be_written_are_reported() {
     std::fs::write(home.path("config"), "file").unwrap();
     let error = engine.call("prefs.set".into(), json!({"key": "general.undoLevels", "value": 7})).unwrap_err();
     assert!(error.contains("Neustart"), "{error}");
+    assert_eq!(call(&engine, "prefs.get", json!({"key": "general.undoLevels"})), json!(7));
+    assert!(call(&engine, "shortcuts.list", json!({}))["count"].as_u64().unwrap() > 0);
     assert_eq!(call(&engine, "l8.storage", json!({}))["disk"]["unavailable"], json!(false));
 }
 
@@ -241,15 +254,16 @@ fn the_audio_cache_stays_within_its_share_and_drops_the_oldest_first() {
     let home = Home::new();
     let mut session = l8engine_host::session();
     session.prefs.disk.conformed_media_folder = home.path("audio").to_string_lossy().into_owned();
+    session.prefs.disk.media_cache_folder = home.path("media").to_string_lossy().into_owned();
     std::fs::create_dir_all(home.path("audio")).unwrap();
-    let limit = (1u64 << 30) / AUDIO_CACHE_SHARE;
     session.prefs.disk.disk_cache_max_gb = 1;
+    let limit = audio_cache_limit(&session);
     for (name, age) in [("old.ecaf", 200), ("new.ecaf", 100)] {
         let file = std::fs::File::create(home.path("audio").join(name)).unwrap();
         file.set_len(limit * 3 / 4).unwrap();
         file.set_modified(SystemTime::now() - Duration::from_secs(age)).unwrap();
     }
-    trim_audio_cache(&session);
+    trim_audio_cache(&audio_cache_folders(&session), limit);
     assert!(!home.path("audio/old.ecaf").exists());
     assert!(home.path("audio/new.ecaf").exists());
 }

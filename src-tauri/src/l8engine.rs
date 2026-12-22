@@ -122,9 +122,9 @@ impl Engine {
                                 ("l8.startReport", _) => Ok(keeper.as_mut().map(|keeper| keeper.start_report(&params)).unwrap_or_default()),
                                 _ => dispatch(backend, &command, params),
                             };
-                            let result = match (&keeper, backend.session()) {
-                                (Some(keeper), Some(session)) => keeper.finish(session, &command, result),
-                                _ => result,
+                            let result = match &keeper {
+                                Some(keeper) => keeper.finish(&command, result),
+                                None => result,
                             };
                             if command == "l8.workspaceRestore"
                                 || backend.session().is_none_or(|session| {

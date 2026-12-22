@@ -35,7 +35,7 @@ const READ_TOOLS: &[&str] = &[
 ];
 const CONFIRM_TOOLS: &[&str] = &["open_project", "save_project", "run_script"];
 const COMMAND_TOOLS: &[&str] = &["execute_command", "command_run", "batch", "command_batch"];
-const SETTINGS_QUERIES: &[&str] = &["prefs.get", "prefs.pages", "shortcuts.list", "shortcuts.conflicts"];
+const LASTING_COMMANDS: &[&str] = &["playback.settings.set", "view.assign3dShortcut", "window.assignWorkspaceShortcut"];
 const BLOCKED_TOOLS: &[&str] = &["control", "script_ui"];
 
 pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {
@@ -70,8 +70,8 @@ fn confirms_command(id: &str, params: Option<&Value>) -> bool {
     if id == "engine.batch" {
         return params.is_some_and(confirms_any);
     }
-    let changes_settings = (id.starts_with("prefs.") || id.starts_with("shortcuts.")) && !SETTINGS_QUERIES.contains(&id);
-    changes_settings || id.starts_with("file.") || id == "renderQueue.render" || writes_files(id) || RUNS_SCRIPTS.contains(&id)
+    let lasting = crate::preferences::changes_settings(id) || LASTING_COMMANDS.contains(&id);
+    lasting || id.starts_with("file.") || id == "renderQueue.render" || writes_files(id) || RUNS_SCRIPTS.contains(&id)
 }
 
 pub fn confinement(session: &Session) -> Result<Confinement, String> {

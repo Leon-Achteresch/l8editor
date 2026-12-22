@@ -29,7 +29,7 @@ impl Session {
         self.prefs.normalize();
         self.apply_cache_budgets();
         self.configure_disk_cache();
-        self.footage.set_conform_folder(self.conformed_audio_folder());
+        self.footage.set_conform_folder(self.conformed_audio_folder().filter(|_| self.prefs.disk.disk_cache_enabled));
         // Switches Affect Nested Comps changes what precomp layers render: drop cached pixels.
         let nested = self.prefs.general.switches_affect_nested_comps;
         if self.applied_nested_switches.replace(nested).is_some_and(|was| was != nested) {
@@ -252,6 +252,13 @@ impl Session {
             prefs.auto_save.folder = folder.to_string_lossy().into_owned();
         }
         prefs
+    }
+
+    pub(crate) fn autosave_before_render(&mut self) {
+        let wanted = self.prefs.auto_save.enabled && self.prefs.auto_save.save_on_render_start && self.is_dirty();
+        if wanted && let Err(e) = self.autosave_now() {
+            log::warn!("{e}");
+        }
     }
 
     /// Write an auto-save now (whether or not the project is dirty). Returns its path.

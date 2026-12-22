@@ -139,7 +139,6 @@ pub fn parse_freebsd_sysctl(text: &str) -> Option<SysMemory> {
     Some(SysMemory { total, available: free.saturating_mul(page).min(total) })
 }
 
-/// Readings a host takes from the operating system itself, in place of the programs started here.
 pub struct Native {
     pub memory: fn() -> Option<SysMemory>,
     pub disk_space: fn(&std::path::Path) -> Option<(u64, u64)>,
@@ -147,7 +146,6 @@ pub struct Native {
 
 static NATIVE: std::sync::OnceLock<Native> = std::sync::OnceLock::new();
 
-/// Use the host's readings from now on (the first call wins).
 pub fn use_native(native: Native) {
     let _ = NATIVE.set(native);
 }

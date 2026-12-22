@@ -1,7 +1,7 @@
 use l8engine_automation::Backend;
 use l8engine_engine::config::{ConfigStore, DirConfig, FileOps, atomic_write};
 use l8engine_engine::prefs::{PREFS_FILE, Prefs};
-use l8engine_engine::shortcuts::{SHORTCUTS_FILE, UiCommand};
+use l8engine_engine::shortcuts::{Keymaps, SHORTCUTS_FILE, UiCommand};
 use l8engine_engine::{Session, autosave};
 use serde_json::{Value, json};
 use std::cmp::Reverse;
@@ -13,6 +13,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub const AUTOSAVE_EVENT: &str = "engine:autosave";
 pub const FOLDER: &str = "engine";
 const TICK: Duration = Duration::from_secs(10);
+const WRITING_TICK: Duration = Duration::from_secs(1);
+const RECOVERY_FILE: &str = "recovery.json";
+const SETTINGS_QUERIES: &[&str] = &["prefs.get", "prefs.pages", "shortcuts.list", "shortcuts.conflicts"];
 const DAMAGED_SUFFIX: &str = "damaged";
 const AUDIO_CACHE_EXTENSIONS: &[&str] = &["ecaf", "ecpk"];
 const AUDIO_CACHE_SHARE: u64 = 4;
@@ -24,7 +27,6 @@ const EDITOR_TOOLS: &[(&str, &str, &str)] = &[
     ("editor.moveOutToTime", "Ende an die Zeitmarke schieben", "]"),
     ("editor.trimIn", "Anfang bis zur Zeitmarke kürzen", "Alt+["),
     ("editor.trimOut", "Ende bis zur Zeitmarke kürzen", "Alt+]"),
-    ("editor.export", "Exportieren …", ""),
     ("editor.selectTool", "Auswahlwerkzeug", "V"),
     ("editor.cutTool", "Schnittwerkzeug", "C"),
     ("editor.handTool", "Handwerkzeug", "H"),
@@ -87,6 +89,7 @@ pub struct Keeper {
     store: Arc<SettingsStore>,
     due: Instant,
     start: Value,
+    landed: Option<(u64, String)>,
     report: Report,
 }
 
@@ -103,10 +106,11 @@ impl Keeper {
         );
         session.load_settings();
         session.autosave.background = true;
-        let recovery = session.begin_recovery().and_then(recovery_offer);
-        apply(session);
-        trim_audio_cache(session);
-        Keeper { store, due: Instant::now(), start: json!({"damaged": damaged, "recovery": recovery}), report }
+        let recovery = session.begin_recovery().and_then(recovery_offer).or_else(|| unanswered_offer(session, &store));
+        store_offer(&store, recovery.as_ref());
+        let (folders, limit) = (audio_cache_folders(session), audio_cache_limit(session));
+        std::thread::spawn(move || trim_audio_cache(&folders, limit));
+        Keeper { store, due: Instant::now(), start: json!({"damaged": damaged, "recovery": recovery}), landed: None, report }
     }
 
     pub fn wait(&self) -> Duration {
@@ -117,13 +121,19 @@ impl Keeper {
         if Instant::now() < self.due {
             return;
         }
-        self.due = Instant::now() + TICK;
         session.memory_tick();
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs_f64();
-        match session.autosave_tick(now) {
-            Some(Ok(path)) => (self.report)(json!({"path": path})),
-            Some(Err(error)) => (self.report)(json!({"error": error.to_string()})),
-            None => {}
+        let result = session.autosave_tick(now);
+        self.due = Instant::now() + if session.autosave.pending.is_some() { WRITING_TICK } else { TICK };
+        if let Some(Err(error)) = result {
+            (self.report)(json!({"error": error.to_string()}));
+        }
+        let landed = session.autosave.saved_revision.zip(session.autosave.last_path.clone());
+        if landed != self.landed {
+            if let Some((_, path)) = &landed {
+                (self.report)(json!({"path": path}));
+            }
+            self.landed = landed;
         }
     }
 
@@ -131,15 +141,15 @@ impl Keeper {
         if params["done"] == json!(true) {
             self.start["recovery"] = Value::Null;
             self.start["damaged"] = json!(false);
+            store_offer(&self.store, None);
         }
         self.start.clone()
     }
 
-    pub fn finish(&self, session: &mut Session, command: &str, result: Result<Value, String>) -> Result<Value, String> {
-        if !command.starts_with("prefs.") && !command.starts_with("shortcuts.") {
+    pub fn finish(&self, command: &str, result: Result<Value, String>) -> Result<Value, String> {
+        if !changes_settings(command) || command == "shortcuts.export" {
             return result;
         }
-        apply(session);
         let value = result?;
         match self.store.failure() {
             Some(error) => Err(format!("Gilt nur bis zum Neustart, weil sich die Einstellungen nicht speichern lassen: {error}")),
@@ -148,10 +158,21 @@ impl Keeper {
     }
 }
 
-fn apply(session: &mut Session) {
-    if !session.prefs.disk.disk_cache_enabled {
-        session.footage.set_conform_folder(None);
-    }
+pub fn changes_settings(command: &str) -> bool {
+    (command.starts_with("prefs.") || command.starts_with("shortcuts.")) && !SETTINGS_QUERIES.contains(&command)
+}
+
+fn unanswered_offer(session: &Session, store: &SettingsStore) -> Option<Value> {
+    let offer: Value = serde_json::from_str(&store.read(RECOVERY_FILE)?).ok()?;
+    let backup = offer["path"].as_str().filter(|path| session.prefs.startup.offer_crash_recovery && Path::new(path).is_file())?;
+    recovery_offer(autosave::Recovery { project: offer["project"].as_str().map(str::to_owned), autosave: Some(backup.to_owned()), dirty: true })
+}
+
+fn store_offer(store: &SettingsStore, offer: Option<&Value>) {
+    let _ = match offer {
+        Some(offer) => store.write(RECOVERY_FILE, &offer.to_string()),
+        None => store.remove(RECOVERY_FILE),
+    };
 }
 
 fn set_damaged_files_aside(dir: &Path) -> bool {
@@ -161,7 +182,8 @@ fn set_damaged_files_aside(dir: &Path) -> bool {
 fn set_damaged_aside(dir: &Path, name: &str) -> bool {
     let path = dir.join(name);
     let Ok(bytes) = std::fs::read(&path) else { return false };
-    if serde_json::from_slice::<Value>(&bytes).is_ok_and(|value| value.is_object()) {
+    let object = serde_json::from_slice::<Value>(&bytes).is_ok_and(|value| value.is_object());
+    if object && (name != SHORTCUTS_FILE || serde_json::from_slice::<Keymaps>(&bytes).is_ok()) {
         return false;
     }
     let _ = std::fs::rename(&path, path.with_extension(DAMAGED_SUFFIX));
@@ -183,11 +205,18 @@ fn recovery_offer(found: autosave::Recovery) -> Option<Value> {
     newer.then(|| json!({"project": found.project, "path": backup, "savedAt": millis(saved)}))
 }
 
-fn audio_cache_files(session: &Session) -> Vec<(PathBuf, SystemTime, u64)> {
+fn audio_cache_folders(session: &Session) -> Vec<PathBuf> {
     let peaks = session.media_cache_folder().map(|folder| folder.join("Peaks"));
-    [session.conformed_audio_folder(), peaks]
-        .into_iter()
-        .flatten()
+    [session.conformed_audio_folder(), peaks].into_iter().flatten().collect()
+}
+
+fn audio_cache_limit(session: &Session) -> u64 {
+    u64::from(session.prefs.disk.disk_cache_max_gb.max(1)) * (1 << 30) / AUDIO_CACHE_SHARE
+}
+
+fn audio_cache_files(folders: &[PathBuf]) -> Vec<(PathBuf, SystemTime, u64)> {
+    folders
+        .iter()
         .filter_map(|folder| std::fs::read_dir(folder).ok())
         .flat_map(|entries| entries.flatten())
         .filter(|entry| entry.path().extension().and_then(|name| name.to_str()).is_some_and(|name| AUDIO_CACHE_EXTENSIONS.contains(&name)))
@@ -198,9 +227,8 @@ fn audio_cache_files(session: &Session) -> Vec<(PathBuf, SystemTime, u64)> {
         .collect()
 }
 
-fn trim_audio_cache(session: &Session) {
-    let mut files = audio_cache_files(session);
-    let limit = u64::from(session.prefs.disk.disk_cache_max_gb.max(1)) * (1 << 30) / AUDIO_CACHE_SHARE;
+fn trim_audio_cache(folders: &[PathBuf], limit: u64) {
+    let mut files = audio_cache_files(folders);
     let mut total: u64 = files.iter().map(|file| file.2).sum();
     files.sort_by_key(|file| file.1);
     for (path, _, bytes) in files {
@@ -278,7 +306,7 @@ fn storage(backend: &mut Backend) -> Result<Value, String> {
     let session = backend.session().ok_or_else(no_session)?;
     let memory = session.sys_memory.or_else(l8engine_engine::sysinfo::memory);
     let budgets = session.prefs.cache_budgets(memory);
-    let audio: u64 = audio_cache_files(session).iter().map(|file| file.2).sum();
+    let audio: u64 = audio_cache_files(&audio_cache_folders(session)).iter().map(|file| file.2).sum();
     let unavailable = session.prefs.disk.disk_cache_enabled && disk["enabled"] != json!(true);
     Ok(json!({
         "disk": {
@@ -300,7 +328,7 @@ fn storage(backend: &mut Backend) -> Result<Value, String> {
 fn clear_caches(backend: &mut Backend) -> Result<Value, String> {
     backend.exec("edit.purge", json!({"what": "memoryAndDisk"})).map_err(|error| error.to_string())?;
     let session = backend.session().ok_or_else(no_session)?;
-    for (path, ..) in audio_cache_files(session) {
+    for (path, ..) in audio_cache_files(&audio_cache_folders(session)) {
         let _ = std::fs::remove_file(path);
     }
     storage(backend)

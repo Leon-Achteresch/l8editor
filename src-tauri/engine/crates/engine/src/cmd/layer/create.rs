@@ -210,7 +210,7 @@ pub(super) fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
         let mut l = build::layer(proj, &comp, if name.is_empty() { "Text" } else { &name }, LayerSource::Text, (comp.width, comp.height), None);
         start_at(&mut l, start);
         if let Some(length) = length {
-            l.out_point = comp.frame_rate.snap_nearest(start + length).max(start + comp.frame_rate.frame_duration());
+            l.out_point = comp.frame_rate.snap_nearest(start + length).min(comp.duration).max(start + comp.frame_rate.frame_duration());
         }
         if let Some(pr) = l.props.prop_mut("text/sourceText") {
             pr.value = KV::Text(Box::new(doc.clone()));
