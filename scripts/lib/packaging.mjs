@@ -1,3 +1,4 @@
+import { compareVersions } from "../../src/features/release-notes/lib/compare-versions.ts";
 import { requireStableVersion } from "./desktop-release-version.mjs";
 
 const HOMEPAGE = "https://github.com/Leon-Achteresch/l8editor";
@@ -184,6 +185,10 @@ modules:
         dest-filename: l8editor.deb
 `,
   };
+}
+
+export function recordsNewerRelease(scoopManifest, version) {
+  return compareVersions(JSON.parse(scoopManifest).version, version) > 0;
 }
 
 export function packagingFiles(release) {

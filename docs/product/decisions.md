@@ -37,7 +37,7 @@ Verworfen: Stripe direkt; die Umsatzsteuer je Land läge dann beim Nutzer.
 Grund: Keine neuen Kosten für macOS; unsignierte Windows-Installer mit SmartScreen-Warnung sind für ein Kaufprodukt nicht tragbar.
 Verworfen: Go-live mit unsignierten Windows-Builds.
 
-**D08 · 2026-12-11 · Der bestehende Release-Ablauf bleibt; kein release-please.**
+**D08 · 2026-12-11 · Der bestehende Release-Ablauf bleibt; kein release-please.** Ersetzt durch D55.
 Grund: Versionsvergabe, Signaturprüfung und Freigabe sind in `desktop-release.yml` bereits abgenommen; ein Umbau bringt vor dem Verkauf nur Risiko.
 Verworfen: Übernahme von `release-please-config.json` aus OpenExecutive.
 
@@ -330,3 +330,11 @@ Verworfen: Umgebungsvariable statt Datei (gilt nicht zuverlässig beim Start üb
 **D50 · 2026-12-22 · Die Vorschau rendert weiter auf der CPU mit höchstens 16 Workern. Der GPU-Pfad der Engine bleibt für die Wiedergabe ungenutzt.**
 Grund: Auf der Intel UHD 770 ist die GPU langsamer. Demo in 1080p: GPU 14,8/24,6/32,1 FPS bei 1/2/4 gleichzeitigen Frames, CPU 43,8/83,4/72,1/114,0 FPS bei 4/10/16/22 Workern. Video mit sieben bewegten Ebenen: GPU 3,1 FPS, CPU 5,1/10,9/15,2/14,4 FPS. Beim schweren Projekt bringen mehr als 16 Worker nichts mehr, belegen aber je Bild zusätzlichen Arbeitsspeicher.
 Verworfen: GPU als Standard für die Vorschau; 22 Worker, weil nur die leichte Demo davon profitiert; automatische Wahl je Rechner (erst nötig, wenn Messwerte von Rechnern mit eigener Grafikkarte vorliegen).
+
+**D55 · 2026-12-23 · Releases laufen vollautomatisch: Ein Merge nach `main` genügt. Version aus den Commit-Titeln, Notizen von einem offenen Modell auf dem Actions-Runner, Entwurf und Tag erst nach allen Prüfungen. Ersetzt D08.**
+Grund: Der Nutzer will Vollautomatik mit KI-Notizen, ohne eigenen Schlüssel. GitHub Models ist seit dem 30.07.2026 abgeschaltet, Copilot mit `GITHUB_TOKEN` gibt es nur für Organisationen. Gemma 4 (Apache-2.0) läuft auf dem kostenlosen Runner; der Job hat keine Secrets, die Ausgabe muss ein Schema ohne Links erfüllen, sonst greifen feste Regeln. Alle Systeme bauen parallel, weil `latest.json` erst am Ende aus allen Artefakten entsteht. Notizen reisen strukturiert (Deutsch und Englisch) in der App und in `latest.json`, deshalb braucht die App keinen Markdown-Renderer und keine lockerere CSP.
+Verworfen: release-please (verlangt Conventional Commits und einen zusätzlichen Pull Request); tauri-action (lädt vor den Prüfungen in einen Entwurf und erzwingt nacheinander laufende Builds); Version durch die KI (Commit-Texte dürfen sie nicht steuern); KI-Dienst mit Schlüssel (der Nutzer gibt keinen).
+
+**D56 · 2026-12-23 · Der Updater installiert nicht während eines Exports und nicht ohne genug freien Speicherplatz; ein Download darf eine Stunde dauern.**
+Grund: Unter Windows beendet die Installation die App und damit einen laufenden Export. Bei voller Platte kann der Installer die alte App halb überschreiben. Die bisherige Grenze von 120 Sekunden verhinderte Updates bei weniger als etwa 1 MB/s (AppImage mit 110 MB).
+Verworfen: Export abbrechen und neu starten (kostet Stunden Renderzeit).

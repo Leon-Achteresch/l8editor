@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { packagingFiles } from "./packaging.mjs";
+import { packagingFiles, recordsNewerRelease } from "./packaging.mjs";
 
 const digits = { "x64-setup.exe": "a", "amd64.deb": "b", "aarch64.dmg": "c", "x64.dmg": "d" };
 function release(overrides = {}) {
@@ -19,6 +19,10 @@ describe("package manifests", () => {
     expect(files["packaging/aur/PKGBUILD"]).toContain("l8editor_${pkgver}_amd64.deb");
     expect(files["packaging/aur/.SRCINFO"]).toContain(`source = ${base}amd64.deb\n\tsha256sums = ${"b".repeat(64)}`);
     expect(files["packaging/flatpak/com.leon.l8editor.yml"]).toContain(`url: ${base}amd64.deb\n        sha256: ${"b".repeat(64)}`);
+  });
+  it("are never replaced by those of an older release", () => {
+    const recorded = packagingFiles(release())["packaging/scoop/l8editor.json"];
+    expect(["2.3.3", "2.3.4", "2.10.0"].map((version) => recordsNewerRelease(recorded, version))).toEqual([true, false, false]);
   });
   it("rejects drafts, prereleases and files without a digest", () => {
     expect(() => packagingFiles(release({ isDraft: true }))).toThrow("published stable release");

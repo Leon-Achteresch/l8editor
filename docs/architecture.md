@@ -73,7 +73,9 @@ Aufgaben für den KI-Agenten.
 | `validate.yml` | Pull Request | Prüfungen; bei Pull Requests nach `main` zusätzlich alle Installer |
 | `desktop-development.yml` | Push auf `development` | Prüfungen, alle Installer, Release-Bau ohne Secrets |
 | `packaging.yml` | Änderung an Paket-Manifesten | Installiert über winget, Scoop, Homebrew, Arch und Flatpak |
-| `desktop-release.yml` | Push auf `main` | Baut, signiert, prüft und veröffentlicht den Release |
+| `desktop-release.yml` | Push auf `main`, sonst Probelauf | Wählt die Version, schreibt Notizen, baut, signiert, prüft und veröffentlicht den Release |
+| `desktop-updater.yml` | Push mit Updater-Änderungen, Release | Aktualisiert eine installierte Testversion, auch mit Fehlern |
+| `retry-unassigned-jobs.yml` | Ende eines Laufs | Startet Jobs neu, denen GitHub keine Maschine zugeteilt hat |
 | `desktop-checks.yml`, `desktop-build.yml` | von anderen Workflows | Wiederverwendbare Bausteine |
 
 Die Bun-Version steht nur in `package.json` (`packageManager`), die

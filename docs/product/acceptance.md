@@ -113,9 +113,7 @@ Get-AuthenticodeSignature "$env:LOCALAPPDATA\l8editor\l8editor.exe" | Format-Lis
 
 ## Automatisch in CI
 
-`desktop-release.yml` führt Schritt 4 nach jedem Build gegen das gebaute
-Artefakt aus: auf macOS gegen die Binärdatei im `.app`-Bundle, unter Windows
-gegen die per Installer installierte `.exe` (`scripts/test-windows-installer.ps1`),
-unter Linux gegen die Release-Binärdatei. `desktop-development.yml` prüft
-zusätzlich jedes Paket nach der Installation, siehe
+`desktop-release.yml` und `desktop-development.yml` führen Schritt 4 auf jedem
+System gegen die installierte App aus. Den eingebauten Updater prüft
+`desktop-updater.yml`, siehe
 [Desktop-Builds und Releases](../desktop-releases.md#development).

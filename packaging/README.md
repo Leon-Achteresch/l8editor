@@ -8,6 +8,9 @@ bun scripts/update-packaging.mjs          # neuester Release
 bun scripts/update-packaging.mjs v1.5.0   # bestimmter Release
 ```
 
+Nach jedem Release trägt der Workflow „Desktop release“ die neuen Manifeste
+selbst auf `development` ein. Von Hand ist das Skript nur zur Reparatur nötig.
+
 Das Skript liest Dateinamen und SHA-256-Werte über die GitHub-CLI. Es reicht
 nichts ein. `.github/workflows/packaging.yml` installiert, startet und entfernt
 die App über jeden Kanal.

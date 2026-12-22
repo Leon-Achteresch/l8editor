@@ -579,6 +579,9 @@ sicher hinterlegen (siehe [go-live-checklist.md](go-live-checklist.md)).
   als Build-Variable einbinden.
 - Akzeptanz: Workflow läuft ohne Secrets unverändert grün; mit Secrets schlägt
   der Verify-Job bei unsigniertem Artefakt fehl.
+- Status: umgesetzt am 23.12.2026 (D55). `desktop-build.yml` nutzt Apple- und
+  Windows-Zertifikate, sobald die Secrets vorhanden sind, und prüft dann
+  Notarisierung und Authenticode. Mit echten Zertifikaten ungeprüft.
 
 ### B6 · Landingpage
 
@@ -631,8 +634,9 @@ Status: erledigt (Stream A hat den nicht committeten Stand aus Stream B übernom
   automatischer Push in fremde Repositories.
 - Status: vorbereitet am 22.12.2026 (D49). `bun scripts/update-packaging.mjs`
   erzeugt winget, Scoop, Homebrew, Arch und Flatpak, `packaging.yml` installiert
-  über jeden Kanal. Nichts ist eingereicht. Offen: Einreichung durch den Nutzer
-  und das automatische Nachziehen nach einem Release.
+  über jeden Kanal. Nichts ist eingereicht. Nach einem Release erneuert
+  `desktop-release.yml` die Manifeste selbst (D55). Offen: Einreichung durch den
+  Nutzer.
 
 ### B10 · Erstabnahme vorbereiten
 

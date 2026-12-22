@@ -9,13 +9,61 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-release
+  group: desktop-release-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
-  validate:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
+  plan:
+    name: Pick the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+      published: ${{ steps.plan.outputs.published }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Check the signing configuration
+        env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: bun scripts/preflight-desktop-release.mjs
+      - name: Read the changes since the last release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/plan-desktop-release.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.plan.outputs.release == 'true'
+        with:
+          name: release-plan
+          path: release-plan.json
+          if-no-files-found: error
+          overwrite: true
+
+  notes:
+    name: Write the release notes
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -24,29 +72,115 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - name: Validate release configuration before building
-        env:
-          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: bun scripts/preflight-desktop-release.mjs
-      - run: bun run typecheck
-      - run: bun run test --maxWorkers=2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-plan
+      - name: Start the open model on this runner
+        continue-on-error: true
+        timeout-minutes: 10
+        run: bash scripts/start-notes-model.sh
+      - run: bun scripts/write-release-notes.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-notes
+          path: |
+            release-notes.json
+            release-notes.md
+          if-no-files-found: error
+          overwrite: true
 
-  draft:
-    needs: validate
-    runs-on: ubuntu-22.04
+  checks:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/desktop-checks.yml
+
+  updater:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/desktop-updater.yml
+
+  build:
+    needs: [plan, notes]
+    uses: ./.github/workflows/desktop-build.yml
+    with:
+      profile: release
+      config: src-tauri/tauri.release.conf.json
+      version: ${{ needs.plan.outputs.version }}
+      artifact-prefix: l8editor-release
+      notes-artifact: release-notes
+      signed: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+
+  verify:
+    name: Verify the complete release
+    needs: [plan, notes, checks, updater, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: l8editor-release-*
+          path: installers
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-notes
+      - name: Assemble the update manifest and check every signature
+        env:
+          RELEASE_VERSION: ${{ needs.plan.outputs.version }}
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+        run: bun scripts/assemble-desktop-release.mjs
+      - name: Rehearse publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_VERSION: ${{ needs.plan.outputs.published }}
+        run: bun scripts/publish-desktop-release.mjs --rehearsal
+      - name: Rehearse recording the release on development
+        run: bun scripts/record-desktop-release.mjs .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-files
+          path: release/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-record
+          path: |
+            release.json
+            release-notes.json
+            release-notes.md
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish
+    needs: [plan, verify]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write
     outputs:
-      release_id: ${{ steps.release.outputs.release_id }}
-      version: ${{ steps.release.outputs.version }}
+      published: ${{ steps.publish.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -54,131 +188,48 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - name: Create or resume the release for this commit
-        id: release
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-files
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-record
+      - name: Upload every file to a draft and publish it
+        id: publish
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bun scripts/create-desktop-release.mjs
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_VERSION: ${{ needs.plan.outputs.published }}
+        run: bun scripts/publish-desktop-release.mjs
 
-  build:
-    needs: draft
+  record:
+    name: Record the release on development
+    needs: publish
+    if: needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
+      actions: write
       contents: write
-    strategy:
-      fail-fast: false
-      # tauri-action merges latest.json; serialize uploads to avoid lost platforms.
-      max-parallel: 1
-      matrix:
-        include:
-          - runner: macos-latest
-            target: aarch64-apple-darwin
-          - runner: macos-latest
-            target: x86_64-apple-darwin
-          - runner: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-          - runner: windows-latest
-            target: x86_64-pc-windows-msvc
-    runs-on: ${{ matrix.runner }}
-    env:
-      TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          target: ${{ matrix.target }}
-          cache-key: release-${{ matrix.target }}
-          save-cache: 'true'
-      - name: Apply the selected release version
-        env:
-          DESKTOP_RELEASE_VERSION: ${{ needs.draft.outputs.version }}
-        run: bun scripts/set-desktop-version.mjs
-      - run: bun run desktop:prepare
-      - run: cargo check --manifest-path src-tauri/Cargo.toml --locked --target ${{ matrix.target }}
-      - name: Test native application
-        if: matrix.target != 'x86_64-apple-darwin'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked --target ${{ matrix.target }}
-      - name: Configure macOS signing
-        if: runner.os == 'macOS'
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          if [ -z "$APPLE_CERTIFICATE" ]; then
-            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            { echo "$name<<APPLE_SECRET_EOF"; printenv "$name"; echo "APPLE_SECRET_EOF"; } >> "$GITHUB_ENV"
-          done
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          releaseId: ${{ needs.draft.outputs.release_id }}
-          tagName: v${{ needs.draft.outputs.version }}
-          releaseCommitish: ${{ github.sha }}
-          releaseName: l8editor v__VERSION__
-          releaseBody: 'Änderungen siehe Commit-Verlauf.'
-          releaseDraft: true
-          prerelease: false
-          uploadUpdaterJson: true
-          updaterJsonPreferNsis: true
-          args: --target ${{ matrix.target }} --config src-tauri/tauri.release.conf.json
-
-      - name: Smoke test the built app
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          if [ "${{ matrix.target }}" = x86_64-apple-darwin ]; then
-            sudo softwareupdate --install-rosetta --agree-to-license
-          fi
-          if [ "$RUNNER_OS" = macOS ]; then
-            binary="src-tauri/target/${{ matrix.target }}/release/bundle/macos/l8editor.app/Contents/MacOS/l8editor"
-          else
-            binary="src-tauri/target/${{ matrix.target }}/release/l8editor"
-          fi
-          bun scripts/acceptance-smoke.mjs "$binary"
-
-      - name: Install and launch the Windows release
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/test-windows-installer.ps1
-
-  verify:
-    needs: [draft, build]
-    permissions:
-      contents: write
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
+          ref: development
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - name: Apply the selected release version
-        env:
-          DESKTOP_RELEASE_VERSION: ${{ needs.draft.outputs.version }}
-        run: bun scripts/set-desktop-version.mjs
-      - name: Verify the complete draft
-        env:
-          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bun scripts/verify-desktop-release.mjs
-      - name: Publish verified release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-record
+          path: release-record
+      - name: Commit the version, the notes and the package manifests
         run: |
-          VERSION=$(bun -p "require('./package.json').version")
-          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name != "SHA256SUMS") | "\(.digest | ltrimstr("sha256:"))  \(.name)"' > SHA256SUMS
-          gh release upload "v$VERSION" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
-          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
-          echo "Published v$VERSION from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          bun scripts/record-desktop-release.mjs release-record development
+      - name: Install the release through every package channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run packaging.yml --ref development

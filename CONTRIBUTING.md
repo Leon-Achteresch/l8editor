@@ -16,7 +16,10 @@ und die Vorlage ausfüllen. Sicherheitslücken bitte nur wie in
    klonen und von `development` abzweigen:
    `git switch -c mein-thema origin/development`.
 3. `bun install --frozen-lockfile` und `bun run tauri dev` starten.
-4. Ändern, testen, in kleinen Commits sichern.
+4. Ändern, testen, in kleinen Commits sichern. Der Titel sagt auf Englisch, was
+   sich für Anwender ändert: `Add …` für Neues, `Fix …` für Fehler. Daraus
+   entstehen Version und
+   [Release-Notes](docs/desktop-releases.md#version).
 5. Pull Request gegen `development` öffnen. `main` enthält nur Releases.
 
 Bei größeren Vorhaben hilft vorher ein kurzes Issue, damit niemand doppelt
