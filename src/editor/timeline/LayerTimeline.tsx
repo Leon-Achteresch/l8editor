@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Input } from "@/components/ui/input";
 import { Fragment, useMemo, useState } from "react";
 import { Blend, Diamond, Search } from "lucide-react";
@@ -53,15 +54,15 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
     <TimelineTools slot={toolsSlot} active={active}>
       <label className="layer-search"><Search size={12} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Ebenen suchen" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp"
         title="Mit den Pfeiltasten Treffer durchgehen, mit Eingabe auswählen. Escape führt zurück zur Suche." placeholder="Ebenen suchen" value={search} onKeyDown={navigate} onChange={(event) => setSearch(event.target.value)} /></label>
-      <IconButton icon={<EffectcraftIcon kind="shy" size={14} />} title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />
-      <IconButton icon={<Blend size={14} />} title="Schalter / Modi" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} />
+      <IconButton icon={<EffectcraftIcon kind="shy" size={14} />} term="shy" title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />
+      <IconButton icon={<Blend size={14} />} term="blendMode" title="Schalter / Füllmethode" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} />
     </TimelineTools>
     <div className="layer-timeline-scroll">
       <div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
         <div className="layer-timeline-top">
           <div className="layer-column-labels"><div className="layer-feature-headings" aria-hidden="true"><EffectcraftIcon kind="eye" size={11} /><EffectcraftIcon kind="speaker" size={11} /><EffectcraftIcon kind="solo" size={11} /><EffectcraftIcon kind="lock" size={11} /></div><Diamond size={9} aria-hidden="true" /><span>#</span><span /><span>Ebenenname</span>
-            {modes ? <span className="layer-mode-heading">Füllmethode</span> : <div className="layer-switch-headings" aria-hidden="true">{LAYER_SWITCHES.map((spec) => <EffectcraftIcon key={spec.command} kind={spec.icon} size={11} />)}</div>}
-            <span className="layer-parent-heading"><EffectcraftIcon kind="pickWhip" size={11} />Übergeordnet</span></div>
+            {modes ? <span className="layer-mode-heading"><GlossaryTerm>Füllmethode</GlossaryTerm></span> : <div className="layer-switch-headings" aria-hidden="true">{LAYER_SWITCHES.map((spec) => <EffectcraftIcon key={spec.command} kind={spec.icon} size={11} />)}</div>}
+            <span className="layer-parent-heading"><EffectcraftIcon kind="pickWhip" size={11} /><GlossaryTerm>Übergeordnet</GlossaryTerm></span></div>
           <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} />
         </div>
         <div ref={results} id={resultsId} className="layer-timeline-body" onKeyDown={navigate} onBlur={leaveResults} onPointerDown={leaveResults} onClick={returnAfterSelection}>

@@ -46,8 +46,8 @@ it("reverses and freezes the selected clip with one command each", async () => {
   const user = userEvent.setup();
   const execute = setup();
   await user.click(screen.getByRole("button", { name: "Rückwärts" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Standbild an der Zeitmarke" })).toHaveProperty("disabled", false));
-  await user.click(screen.getByRole("button", { name: "Standbild an der Zeitmarke" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Standbild am Abspielkopf" })).toHaveProperty("disabled", false));
+  await user.click(screen.getByRole("button", { name: "Standbild am Abspielkopf" }));
   expect(execute.mock.calls).toEqual([
     ["layer.timeReverse", { comp: 3, layers: [7] }],
     ["layer.freezeFrame", { comp: 3, layers: [7] }],
@@ -56,7 +56,7 @@ it("reverses and freezes the selected clip with one command each", async () => {
 
 it("offers no freeze frame for layers without a source", () => {
   const execute = setup({ type: "Text" });
-  expect(screen.getByRole("button", { name: "Standbild an der Zeitmarke" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "Standbild am Abspielkopf" })).toHaveProperty("disabled", true);
   expect(execute).not.toHaveBeenCalled();
 });
 
@@ -64,6 +64,6 @@ it("shows an engine rejection", async () => {
   const user = userEvent.setup();
   const execute = setup();
   execute.mockRejectedValueOnce(new Error("freezing needs a footage or composition layer"));
-  await user.click(screen.getByRole("button", { name: "Standbild an der Zeitmarke" }));
+  await user.click(screen.getByRole("button", { name: "Standbild am Abspielkopf" }));
   expect((await screen.findByRole("alert")).textContent).toContain("freezing needs");
 });

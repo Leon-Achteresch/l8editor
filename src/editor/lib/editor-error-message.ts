@@ -10,7 +10,7 @@ export function editorErrorMessage(error: string) {
   if (isSerializedData(error)) return { summary: INVALID_RESPONSE_MESSAGE, details: error.trim() };
   const lineBreak = error.indexOf("\n");
   if (lineBreak > 0) return { summary: error.slice(0, lineBreak), details: error.slice(lineBreak + 1).trim() };
-  const summary = error.includes("[projectVersion] requires a saved project name") ? "Für [projectVersion] muss der gespeicherte Projektname mit „ N“ oder „_vN“ enden (ASCII-Ziffern)."
+  const summary = error.includes("[projectVersion] requires a saved project name") ? "Für [projectVersion] muss der gespeicherte Projektname mit „ N“ oder „_vN“ enden (nur Ziffern von 0 bis 9)."
     : error.includes("a render never replaces") ? "Die Ausgabe würde eine Projektquelle überschreiben. Wähle einen anderen Dateinamen oder Ordner."
     : error.includes("a render never writes one file twice") ? "Mehrere Ausgaben verwenden dieselbe Datei. Wähle unterschiedliche Namen oder Ordner."
     : error.startsWith("cannot read ") ? "Datei konnte nicht geöffnet werden."

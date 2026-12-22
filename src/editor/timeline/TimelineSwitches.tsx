@@ -7,7 +7,7 @@ export function TimelineSwitches({ layer, selectedLayers, busy, execute, extende
   return <div className={`layer-switches${extended ? " layer-switches-extended" : ""}`}>
     {(extended ? LAYER_SWITCHES : FEATURE_SWITCHES).map((spec) => {
       const on = switchIsOn(layer, spec);
-      return <IconButton key={spec.command} icon={<EffectcraftIcon kind={spec.icon} size={11} />} title={`${spec.title}: ${layer.name}`} tooltip={spec.title}
+      return <IconButton key={spec.command} icon={<EffectcraftIcon kind={spec.icon} size={11} />} title={`${spec.title}: ${layer.name}`} tooltip={spec.title} term={"term" in spec ? spec.term : undefined}
         aria-pressed={on} disabled={busy || !switchApplies(layer, spec.command)} data-on={on} data-switch={spec.command}
         onClick={(event) => { void execute("layer.setSwitch", {
           layers: selectedLayers.includes(layer.id) ? selectedLayers : [layer.id],

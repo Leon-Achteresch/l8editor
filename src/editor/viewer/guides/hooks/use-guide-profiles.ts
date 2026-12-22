@@ -30,7 +30,7 @@ export function useGuideProfiles({ target, generation, revision, busy, execute }
     save: () => {
       if (!data || selected) return;
       const parsed = guideProfileSchema.safeParse({ version: 1, name, platform, usage, reviewedOn, document: data.document });
-      if (!parsed.success) { setError("Name, Plattform und gültiges Prüfdatum angeben. Mindestens ein Guide im Format ist erforderlich."); return; }
+      if (!parsed.success) { setError("Name, Plattform und gültiges Prüfdatum angeben. Mindestens eine Hilfslinie im Format ist erforderlich."); return; }
       const current = readGuideProfiles();
       if (current.problem) { setStored(current); return; }
       if (current.profiles.some(item => item.name.toLowerCase() === parsed.data.name.toLowerCase())) { setError("Dieser Profilname ist bereits vergeben."); return; }
@@ -50,10 +50,10 @@ export function useGuideProfiles({ target, generation, revision, busy, execute }
       setPending(true); setError(null); setMessage(null);
       try {
         const success = await execute("view.applyGuideProfile", { comp: target.id, profile, expectedRevision: data.revision, confirmAppend: true });
-        if (success) setMessage("Guides ergänzt. Rückgängig über Undo.");
-        else setError("Guides wurden nicht übernommen. Ziel erneut prüfen und bewusst bestätigen.");
+        if (success) setMessage("Hilfslinien ergänzt. Rückgängig über Undo.");
+        else setError("Hilfslinien wurden nicht übernommen. Ziel erneut prüfen und bewusst bestätigen.");
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Guides konnten nicht übernommen werden.");
+        setError(cause instanceof Error ? cause.message : "Hilfslinien konnten nicht übernommen werden.");
       } finally { setPending(false); }
     },
   };

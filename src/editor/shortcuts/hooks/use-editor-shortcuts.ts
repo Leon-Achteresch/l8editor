@@ -1,3 +1,4 @@
+import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
 import { toast } from "sonner";
 import { startProject } from "../../lib/start-project";
 import { unsupportedFrontendCommand } from "../../lib/frontend-command-support";
@@ -42,6 +43,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
       source.stopPropagation();
       if (source.repeat && requiresKeyRelease(binding.command)) return;
     }
+    if (binding.command === "help.docs") { openGlossary(); return; }
     if (unsupportedFrontendCommand(binding.command)) { toast.info("Dieser Befehl ist noch nicht verfügbar."); return; }
     if (binding.command === "playback.toggle") {
       onPlayback(key.includes("Num") ? (key.includes("Shift") ? "shiftNumpad0" : key.includes("Alt") ? "altNumpad0" : "numpad0") : key.includes("Shift") ? "shiftSpacebar" : "spacebar");
@@ -71,7 +73,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings, busy, execute
       const bindingKeys = binding.command === "edit.clear" && binding.keys.includes("Delete") && !backspaceAssigned
         ? [...binding.keys, "Backspace"] : binding.keys;
       for (const key of bindingKeys) {
-        if (/^(Shift\+)?Tab$/i.test(key) || /^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key)) continue;
+        if ((binding.command === "help.docs" && key === "F1") || /^(Shift\+)?Tab$/i.test(key) || /^(Cmd|Ctrl|Control|Mod)\+Shift\+P$/i.test(key)) continue;
         const hotkey = toReactHotkey(key);
         const identity = (key.startsWith("Physical+") ? "physical:" : "") + JSON.stringify(hotkey);
         const existing = groups.get(identity);

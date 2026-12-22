@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import "./track-timeline.css";
 import { m } from "motion/react";
 import { Plus } from "lucide-react";
@@ -29,7 +30,7 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
     </TimelineTools>
     <div className="layer-timeline-scroll"><div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
       <div className="layer-timeline-top">
-        <div className="layer-column-labels"><span>Spur</span></div>
+        <div className="layer-column-labels"><GlossaryTerm>Spur</GlossaryTerm></div>
         <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} />
       </div>
       {tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={labels[index]} clips={clips[index]} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} />)}

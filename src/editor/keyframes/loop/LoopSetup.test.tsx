@@ -54,7 +54,7 @@ it.each(["project","revision","comp","layer","property","selection"])("discards 
 it("ignores late source replies and blocks busy/unsupported/mixed selections and pending Inspector values",async()=>{
  const {rerender}=render(view({busy:true}));expect(screen.getByRole("button",{name:"Loop einrichten …"})).toHaveProperty("disabled",true);
  rerender(view({selectedKeys:[{layer:2,prop:3,time:0},{layer:9,prop:3,time:1}]}));expect(screen.getByRole("button",{name:"Loop einrichten …"})).toHaveProperty("disabled",true);
- rerender(view({}, {...property,path:"timeRemap"}));expect(screen.getByText(/Time Remap/)).toBeTruthy();rerender(view());
+ rerender(view({}, {...property,path:"timeRemap"}));expect(screen.getByText(/Geht nur bei Position/)).toBeTruthy();rerender(view());
  let resolve:(value:unknown)=>void=()=>{};vi.mocked(engineCall).mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"Loop einrichten …"}));rerender(view({projectGeneration:2}));await act(async()=>resolve(fixture));await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
  const editor=document.createElement("div");editor.className="editor";editor.innerHTML='<form data-editor-draft-dirty="true"></form>';document.body.append(editor);
  try{await user.click(screen.getByRole("button",{name:"Loop einrichten …"}));expect((await screen.findByRole("alert")).textContent).toContain("Offene Eingabe zuerst");expect(execute).not.toHaveBeenCalled();}finally{editor.remove();}

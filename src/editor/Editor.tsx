@@ -11,6 +11,7 @@ import { useEditorVisible } from "./hooks/use-editor-visible";
 
 import { CommandPalette } from "@/components/motion/command-palette";
 
+import { EDITOR_COMMAND_LABELS } from "./lib/editor-command-labels";
 import { filterProperties } from "./inspector/lib/filter-properties";
 import { ShortcutDialog } from "./shortcuts/ShortcutDialog";
 
@@ -144,10 +145,10 @@ export function Editor() {
         placeholder="Tastaturbefehle suchen ..."
         items={shortcutListOpen ? bindings.map((binding) => ({
           id: binding.key,
-          label: binding.label,
+          label: (binding.params && binding.command !== "help.docs" ? undefined : EDITOR_COMMAND_LABELS[binding.command]) ?? binding.label,
           hint: binding.keys.join(" / "),
           group: binding.scope,
-          keywords: [binding.command, ...binding.keys],
+          keywords: [binding.command, binding.label, ...binding.keys],
           onSelect: () => runShortcut(binding),
         })) : []}
       />

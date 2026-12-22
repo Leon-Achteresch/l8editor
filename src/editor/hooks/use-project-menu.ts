@@ -4,8 +4,12 @@ import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation
 import type { ProjectMenuOptions } from "../types/project-menu";
 import { editorCommandActions } from "../lib/editor-command-actions";
 import { EDITOR_PANELS, focusEditorPanel } from "../lib/editor-panels";
+import { GLOSSARY, GLOSSARY_IDS } from "@/components/glossary/lib/glossary";
+import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
 import { openLegalNotices } from "../shell/lib/legal-notices-event";
 import { isTauri } from "@tauri-apps/api/core";
+
+const GLOSSARY_KEYWORDS = ["Glossar", "Lexikon", "Was ist", ...GLOSSARY_IDS.map((id) => GLOSSARY[id].term)];
 
 export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport, onOverview }: ProjectMenuOptions) {
   const register = useContext(ProjectMenuRegistrationContext);
@@ -38,6 +42,7 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       ...(engineActions.length ? engineActions : fallbackActions),
       ...(engineActions.length ? [{ id: "app.shortcuts", label: "Tastaturbefehle", group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
+      { id: "app.glossary", label: "Begriffe erklären", group: "Hilfe", menuGroup: "Hilfe", hint: "F1", keywords: GLOSSARY_KEYWORDS, onSelect: () => openGlossary() },
       { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openLegalNotices },
     ]);
   }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview]);

@@ -21,6 +21,7 @@ export interface CommandPaletteProps {
   filterItems?: boolean;
   closeOnSelect?: boolean;
   status?: string;
+  detail?: (item: CommandItem | undefined, showItem: (id: string) => void) => ReactNode;
   items: CommandItem[];
   label?: string;
   categories?: string[];

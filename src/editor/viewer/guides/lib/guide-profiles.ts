@@ -32,6 +32,6 @@ export async function inspectGuideProfile(target: GuideTarget, profile?: GuidePr
     }
     return data;
   } catch (cause) {
-    throw cause instanceof Error ? cause : new Error(typeof cause === "string" && cause.trim() ? cause : "Guides konnten nicht geprüft werden.");
+    throw cause instanceof Error ? cause : new Error(typeof cause === "string" && cause.trim() ? cause : "Hilfslinien konnten nicht geprüft werden.");
   }
 }

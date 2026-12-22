@@ -86,6 +86,11 @@ anpassen; keine ungefragten umfassenden Refactorings.
   Aktion und dient als zugängliche Beschriftung. Tooltips bei Hover und
   Tastaturfokus anzeigen; den Titel darin klar hervorheben. Zusatztext nur
   verwenden, wenn er über den Titel hinaus hilfreiche Information liefert.
+- Fachbegriffe stehen in `src/components/glossary/lib/glossary.json`: ein kurzer
+  Satz in einfacher Sprache, dazu ein Canva-Vergleich, wo er hilft. Beschriftungen
+  mit `GlossaryTerm` umschließen, `IconButton` bekommt `term`. Gibt es ein
+  gleich genaues einfaches Wort, dieses statt des Fachworts verwenden.
+  `glossary-coverage.test.ts` meldet Begriffe ohne Eintrag.
 - Vorhandene Design-Tokens verwenden; Abstände, Icon-Größen und Ausrichtung
   konsistent und aufgeräumt halten.
 

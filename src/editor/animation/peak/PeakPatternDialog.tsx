@@ -20,7 +20,7 @@ export function PeakPatternDialog({ property, context, path, dirty }: PeakDialog
       size="icon-xs"
       icon={<Activity size={13} />}
       title={`Puls für ${property.name}`}
-      tooltip="Start–Peak–End-Keyframes prüfen und setzen"
+      term="pulse" tooltip="Puls aus drei Keyframes prüfen und setzen"
       aria-haspopup="dialog"
       aria-expanded={open}
       disabled={disabled}
@@ -36,7 +36,7 @@ export function PeakPatternDialog({ property, context, path, dirty }: PeakDialog
       }}
     >
       <DialogHeader>
-        <DialogTitle>Start–Peak–End</DialogTitle>
+        <DialogTitle>Puls</DialogTitle>
         <DialogDescription>{property.name} kehrt nach dem Ausschlag zum Wert am gerundeten Start zurück.</DialogDescription>
       </DialogHeader>
       <PeakPatternForm

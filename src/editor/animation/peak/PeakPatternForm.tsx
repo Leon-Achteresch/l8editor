@@ -16,13 +16,13 @@ export function PeakPatternForm(props: PeakFormProps) {
 
   return <>
     <div className="studio-fields">
-      <label className="studio-field">Start (Compzeit in s)
+      <label className="studio-field">Start (s in der Komposition)
         <Input type="number" step="any" min="0" disabled={flow.disabled} value={flow.start} onChange={(event) => flow.changeStart(event.target.value)} />
       </label>
       <label className="studio-field">Dauer (s)
         <Input type="number" step="any" disabled={flow.disabled} value={flow.duration} onChange={(event) => flow.changeDuration(event.target.value)} />
       </label>
-      <label className="studio-field">Peakposition (%)
+      <label className="studio-field">Höhepunkt nach (%)
         <Input type="number" step="any" disabled={flow.disabled} value={flow.fraction} onChange={(event) => flow.changeFraction(event.target.value)} />
       </label>
       <label className="studio-field">Ausschlag ({unit})
@@ -45,7 +45,7 @@ export function PeakPatternForm(props: PeakFormProps) {
     {flow.plan && <section className="studio-form" aria-label="Pulsplan">
       <p className="studio-note">{flow.plan.name}</p>
       <table className="studio-table">
-        <thead><tr><th scope="col">Punkt</th><th scope="col">Compzeit (s)</th><th scope="col">Wert ({unit})</th></tr></thead>
+        <thead><tr><th scope="col">Punkt</th><th scope="col">Zeit (s)</th><th scope="col">Wert ({unit})</th></tr></thead>
         <tbody>{flow.plan.rows.map((row, index) => <tr key={row.layerTick}>
           <th scope="row">{POINT_NAMES[index]}</th>
           <td>{seconds.format(row.compSeconds)}</td>

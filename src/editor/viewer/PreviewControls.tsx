@@ -11,9 +11,9 @@ export function PreviewControls(props: PreviewControlsProps) {
   return <div className="preview-controls" role="toolbar" aria-label={pinnedAway ? "Zeit der bearbeiteten Komposition" : "Wiedergabe und Vorschau"}>
     <div className="preview-navigation">
       <IconButton icon={<SkipBack size={13} />} title="Erster Frame" tooltip="Zum Anfang der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.start"); }} />
-      <IconButton icon={<StepBack size={13} />} title="Vorheriger Frame" tooltip="Einen Frame zurück" disabled={!comp || busy} onClick={() => { void execute("time.previousFrame"); }} />
+      <IconButton icon={<StepBack size={13} />} term="frame" title="Vorheriger Frame" tooltip="Einen Frame zurück" disabled={!comp || busy} onClick={() => { void execute("time.previousFrame"); }} />
       <IconButton icon={playing ? <Pause size={13} /> : <Play size={13} />} title={playing ? "Vorschau anhalten" : "Vorschau wiedergeben"} tooltip={pinnedAway ? "Zum Abspielen die Vorschau lösen" : "Leertaste"} disabled={!comp || pinnedAway || (busy && !playing)} onClick={onPlayback} />
-      <IconButton icon={<StepForward size={13} />} title="Nächster Frame" tooltip="Einen Frame weiter" disabled={!comp || busy} onClick={() => { void execute("time.nextFrame"); }} />
+      <IconButton icon={<StepForward size={13} />} term="frame" title="Nächster Frame" tooltip="Einen Frame weiter" disabled={!comp || busy} onClick={() => { void execute("time.nextFrame"); }} />
       <IconButton icon={<SkipForward size={13} />} title="Letzter Frame" tooltip="Zum Ende der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.end"); }} />
     </div>
     <PlaybackTime time={time} clock={clock} frameRate={comp?.frameRate ?? 30} />

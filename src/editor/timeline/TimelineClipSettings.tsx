@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { AudioFadeButton } from "./audio-fades/AudioFadeButton";
 import { useEditorDraftCommit } from "../hooks/use-editor-draft-commit";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ export function TimelineClipSettings(props: TimelineClipSettingsProps) {
       target={{ comp: audioFade.comp, layer: clip.id }} execute={audioFade.execute}
       configured={Boolean(clip.audioFades?.fadeInMs || clip.audioFades?.fadeOutMs)} disabled={disabled || dirty} />}
     <strong>{clip.name}</strong>
-    <label>Spur<StudioSelect aria-label="Clip-Spur" value={track} disabled={disabled} onValueChange={setTrack} options={trackOptions} /></label>
+    <label><GlossaryTerm>Spur</GlossaryTerm><StudioSelect aria-label="Clip-Spur" value={track} disabled={disabled} onValueChange={setTrack} options={trackOptions} /></label>
     <label>Anfang<Input data-studio-control="field" aria-label="Clip-Anfang" type="number" min={0} max={duration} step={1 / frameRate} value={Number.isNaN(start) ? "" : start} readOnly={disabled} onChange={(event) => setStart(event.target.valueAsNumber)} /></label>
     <label>Ende<Input data-studio-control="field" aria-label="Clip-Ende" type="number" min={0} max={duration} step={1 / frameRate} value={Number.isNaN(end) ? "" : end} readOnly={disabled} onChange={(event) => setEnd(event.target.valueAsNumber)} /></label>
     <span>s</span><Button variant="secondary" type="submit" size="sm" disabled={disabled || Boolean(validation) || !dirty}>Übernehmen</Button>

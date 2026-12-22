@@ -5,7 +5,7 @@ import type { EngineCommand } from "../types/editor";
 import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { ProjectMenuAction } from "@/features/shell/types/project-menu";
 
-const HIDDEN_COMMANDS = new Set(["expr.reveal", "variants.plan", "file.timelineFormats", "footage.missing", "footage.relink", "file.relinkFootage", "audio.speechMix", "comp.saveFrameAsPsd", "comp.saveFrameAsExr", "layer.align", "layer.distribute"]);
+const HIDDEN_COMMANDS = new Set(["help.docs", "expr.reveal", "variants.plan", "file.timelineFormats", "footage.missing", "footage.relink", "file.relinkFootage", "audio.speechMix", "comp.saveFrameAsPsd", "comp.saveFrameAsExr", "layer.align", "layer.distribute"]);
 
 const COMMAND_GROUPS: Record<string, string> = {
   file: "Datei", edit: "Bearbeiten", comp: "Komposition", renderQueue: "Komposition", variants: "Komposition",

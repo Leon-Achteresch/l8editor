@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -25,12 +26,12 @@ export function VectorizeDialog(props: VectorizeDialogProps) {
         <DialogDescription>Konturen aus „{props.layer.name}“ als bearbeitbare Formebene erstellen.</DialogDescription>
       </DialogHeader>
       <label className="studio-field">
-        <span>Schwellwert <strong>{state.threshold} %</strong></span>
+        <span><GlossaryTerm>Schwellwert</GlossaryTerm> <strong>{state.threshold} %</strong></span>
         <Input type="range" min="0" max="100" step="1" value={state.threshold} aria-label="Schwellwert" disabled={pending}
           onChange={event => state.setThreshold(Number(event.target.value))} />
       </label>
       <label className="studio-field">
-        <span>Toleranz <strong>{state.tolerance.toFixed(1)} px</strong></span>
+        <span><GlossaryTerm>Toleranz</GlossaryTerm> <strong>{state.tolerance.toFixed(1)} px</strong></span>
         <Input type="range" min="0.1" max="10" step="0.1" value={state.tolerance} aria-label="Toleranz" disabled={pending}
           onChange={event => state.setTolerance(Number(event.target.value))} />
       </label>

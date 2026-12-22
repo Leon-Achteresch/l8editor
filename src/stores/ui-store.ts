@@ -5,6 +5,7 @@ import { z } from "zod";
 
 export const uiPreferencesSchema = z.object({
   theme: z.enum(["system", "light", "dark"]),
+  explainTerms: z.boolean().default(true),
 });
 
 export const useUiStore = create<UiState>()(
@@ -13,12 +14,14 @@ export const useUiStore = create<UiState>()(
       (set) => ({
         theme: "system",
         setTheme: (theme) => set({ theme }),
+        explainTerms: true,
+        setExplainTerms: (explainTerms) => set({ explainTerms }),
       }),
       {
         name: "l8editor:ui",
         version: 1,
         storage: createJSONStorage(() => localStorage),
-        partialize: ({ theme }) => ({ theme }),
+        partialize: ({ theme, explainTerms }) => ({ theme, explainTerms }),
         merge: (persisted, current) => {
           const result = uiPreferencesSchema.safeParse(persisted);
           return { ...current, ...(result.success ? result.data : {}) };

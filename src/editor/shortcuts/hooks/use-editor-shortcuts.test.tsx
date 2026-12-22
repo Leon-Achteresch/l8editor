@@ -1,5 +1,6 @@
 import { fireEvent, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { OPEN_GLOSSARY_EVENT } from "@/components/glossary/lib/open-glossary-event";
 import { snapshotSchema } from "../../lib/engine";
 import { useEditorShortcuts } from "./use-editor-shortcuts";
 import type { EditorShortcutsOptions } from "../types/shortcuts";
@@ -85,6 +86,23 @@ it("toggles transform keys and follows changed shortcut presets", () => {
   expect(props.execute).toHaveBeenCalledTimes(1);
   fireEvent.keyDown(document, { key: "F6" });
   expect(props.execute).toHaveBeenLastCalledWith("edit.duplicate", {});
+});
+
+it("opens the glossary from a rebound help shortcut and leaves F1 to the glossary itself", () => {
+  const opened = vi.fn();
+  window.addEventListener(OPEN_GLOSSARY_EVENT, opened);
+  const props = options();
+  props.commands.push({ id: "help.docs", label: "Help", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "help.docs", command: "help.docs", label: "Help", scope: "Application", keys: ["F1", "Cmd+J"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const f1 = new KeyboardEvent("keydown", { key: "F1", bubbles: true, cancelable: true });
+  fireEvent(document, f1);
+  expect(f1.defaultPrevented).toBe(false);
+  expect(opened).not.toHaveBeenCalled();
+  fireEvent.keyDown(document, { key: "j", ctrlKey: true });
+  expect(opened).toHaveBeenCalledOnce();
+  expect(props.execute).not.toHaveBeenCalled();
+  window.removeEventListener(OPEN_GLOSSARY_EVENT, opened);
 });
 
 it("reserves the command center chord instead of dispatching an engine shortcut twice", () => {

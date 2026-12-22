@@ -170,6 +170,7 @@ Verworfen: Teilantworten verwerfen; Rückgängig automatisch beim Abbruch (nimmt
 
 **DA21 · 2026-12-22 · Erweiterungspunkte des Chats: Werkzeuge der Engine, Karten und Bilder.**
 - Werkzeug der Engine: Name in `ENGINE_TOOLS` (`src-tauri/src/ai/chat_tools.rs`) und deutsche Bezeichnung in `lib/tool-labels.ts`. Stufe und Confinement kommen aus `agent_tools.rs`. Neue Befehle der Engine brauchen nichts davon, sie laufen über `command_run`; ein wiederkehrender Ablauf bekommt eine Zeile in `recipes.rs`.
+- Nachschlagewerk ohne Engine: Werkzeug und Antwort in einem eigenen Modul, angeboten in `chat_tools()` und beantwortet am Anfang von `call()` in `agent.rs`. So arbeitet `explain_term` (`glossary.rs`, DG01), ohne auf die Engine zu warten oder das Projekt zu ändern.
 - Karte: ein Werkzeug, das die Antwort beendet und auf den Nutzer wartet, etwa der Issue-Entwurf. Name in `CARD_TOOLS` samt Schema in `chat_tools.rs`, Komponente mit `AiCardProps` in `lib/chat-cards.ts`. Die Karte ruft `onAnswer(text)`; der Text geht als Werkzeugergebnis ans Modell, das danach weitermacht. Je Antwort geht eine Karte; weitere bekommen ein Fehlerergebnis und kommen in der nächsten Antwort. So lassen sich ein Feedback-Entwurf oder geführte Schritte, die Elemente der Oberfläche markieren, ohne Änderung an der Schleife ergänzen.
 - Bilder: `chat.send(text, bilder)` nimmt Blöcke `{type: "image", media_type, data}`. Alle vier Wege (Anthropic, OpenAI-kompatibel, Codex, Claude Code) senden sie, der Chat zeigt sie als Miniatur, der gespeicherte Verlauf enthält sie nicht. Einzelbilder eines Videos sind mehrere solche Blöcke; die CLIs bekommen je Antwort höchstens die zwölf jüngsten.
 Jede Erweiterung bekommt mindestens eine Eval-Aufgabe.
@@ -217,6 +218,20 @@ Verworfen: Die zurückgestellten N-Ideen pauschal freigeben.
 **D26 · 2026-12-11 · C1 ergänzt `layer.sceneEditDetection` um eine reine `detect`-Vorschau und vorgegebene `cuts` zum Anwenden.**
 Grund: Die vorhandene Analyse wendet ihre Ergebnisse sofort an; ohne diese kleine Ergänzung sind Vorschau und folgenloser Abbruch nicht möglich. Das Anwenden bleibt im bestehenden Engine-Befehl und kann beim Teilen mit der Spurzuordnung in einem Undo-Schritt gebündelt werden.
 Verworfen: Änderungen anwenden und beim Abbruch rückgängig machen; Schnittzeiten im Editor mit mehreren Einzelbefehlen nachbauen.
+
+## Begriffe
+
+**DG01 · 2026-12-22 · Alle Fachbegriffe stehen in einer JSON-Datei (`src/components/glossary/lib/glossary.json`). Die Oberfläche importiert sie typisiert, das Werkzeug `explain_term` des Agenten bindet dieselbe Datei beim Bauen ein.**
+Grund: Tooltips, Glossar, KI-Chat und das spätere Onboarding sollen denselben Text zeigen. Je Begriff gibt es höchstens einen Satz und einen Canva-Vergleich; ein Test prüft Länge, Verweise und fehlende Einträge.
+Verworfen: Texte in den Komponenten; zweite Liste in Rust.
+
+**DG02 · 2026-12-22 · Erklärungen erscheinen in den vorhandenen Tooltips nach 450 ms Verweilen. F1 öffnet das Glossar in der CommandPalette beim Begriff des fokussierten Felds; in Dialogen erklärt F1 direkt am Feld. Abschaltbar unter „Darstellung“.**
+Grund: Beim schnellen Überfahren soll nichts aufspringen, und Beschriftungen bekommen keine zusätzlichen Tab-Stopps. F1 öffnete bisher die englische Hilfe der Engine im Browser.
+Verworfen: Fragezeichen neben jedem Feld; eigenes Hilfefenster; Erklärung ohne Verzögerung.
+
+**DG03 · 2026-12-22 · Eigenschaften der Engine heißen in der Oberfläche deutsch („Ankerpunkt“ statt „Anchor Point“); übersetzt wird nur beim Einlesen (`property-labels.ts`). Pfade, Expressions und Befehle bleiben englisch, das Glossar findet beide Namen.**
+Grund: Anfänger verstehen die Namen, und Anleitungen aus dem Netz passen weiter. Parameter einzelner Effekte und Füllmethoden behalten vorerst ihren englischen Namen.
+Verworfen: Übersetzen in der Engine (bricht Expressions und Skripte).
 
 ## Tages-Reviews
 

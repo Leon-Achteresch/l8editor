@@ -1,3 +1,4 @@
+import { GlossaryPalette } from "@/components/glossary/GlossaryPalette";
 import { ProjectMenu } from "./project-menu";
 import { Button } from "@/components/ui/button";
 import { SettingsPopover } from "@/features/preferences/settings-popover";
@@ -29,5 +30,6 @@ export function AppHeader({ editorSlotRef, chatOpen, onChatToggle }: AppHeaderPr
     </nav>
     {customControls && <WindowControls />}
     <WorkspaceSearch open={searchOpen} onOpenChange={setSearchOpen} />
+    <GlossaryPalette />
   </header>;
 }

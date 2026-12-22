@@ -7,7 +7,7 @@ describe("UI preferences persistence", () => {
   it("persists preferences and restores them without replacing actions", async () => {
     useUiStore.getState().setTheme("dark");
     const saved = localStorage.getItem("l8editor:ui");
-    expect(JSON.parse(saved!).state).toEqual({ theme: "dark" });
+    expect(JSON.parse(saved!).state).toEqual({ theme: "dark", explainTerms: true });
 
     useUiStore.setState({ theme: "light" });
     localStorage.setItem("l8editor:ui", saved!);

@@ -8,7 +8,7 @@ import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { usePaletteFocus } from "./use-palette-focus";
-import { matchesPaletteShortcut } from "../lib/palette-shortcut";
+import { matchesPaletteShortcut, OPEN_OVERLAY } from "../lib/palette-shortcut";
 import type { CommandItem, CommandPaletteProps } from "../types/command-palette";
 
 const UNGROUPED = "Befehle";
@@ -58,7 +58,7 @@ export function useCommandPalette({
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.isComposing) return;
       if (matchesPaletteShortcut(e, shortcut)) {
-        if (!open && document.querySelector('[role="dialog"], dialog[open], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
+        if (!open && document.querySelector(OPEN_OVERLAY)) return;
         e.preventDefault();
         setOpen(!open);
         return;
@@ -127,6 +127,16 @@ export function useCommandPalette({
 
   const { activeIndex: active, moveTo, moveActive } = useRowCursor(rows, `${category}\u0000${query}`);
 
+  const pickItem = useCallback((item: CommandItem) => {
+    moveTo(item.id);
+    selectItem(item);
+  }, [moveTo, selectItem]);
+
+  const showItem = useCallback((id: string) => {
+    moveTo(id);
+    inputRef.current?.focus();
+  }, [moveTo]);
+
   // Clearing the query would drop the cursor on its own, but only if it had
   // changed; `moveTo(null)` covers reopening on an already-empty query.
   useOnOpen(open, () => {
@@ -138,7 +148,9 @@ export function useCommandPalette({
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
-      if (!panelRef.current?.contains(document.activeElement)) inputRef.current?.focus();
+      if (panelRef.current?.contains(document.activeElement)) return;
+      inputRef.current?.focus();
+      inputRef.current?.select();
     });
     return () => cancelAnimationFrame(frame);
   }, [open]);
@@ -161,7 +173,7 @@ export function useCommandPalette({
     } else if (e.key === "Enter" && fromInput) {
       e.preventDefault();
       const it = rows[active];
-      if (it) selectItem(it);
+      if (it) pickItem(it);
     } else if (e.key === "Tab" && fromInput && categories?.length && !canSearchAll) {
       e.preventDefault();
       cycleCategory(e.shiftKey ? -1 : 1);
@@ -199,7 +211,8 @@ export function useCommandPalette({
     rows,
     active,
     moveTo,
-    selectItem,
+    pickItem,
+    showItem,
     onKeyDown,
   };
 }

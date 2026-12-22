@@ -6,7 +6,7 @@ import { LayerCreationMenu } from "./LayerCreationMenu";
 it.each([
   ["Text", "layer.newText", { text: "Text" }],
   ["Farbfläche", "layer.newSolid", { color: "#7065ee" }],
-  ["Form", "layer.newShape", {}], ["Null", "layer.newNull", {}],
+  ["Form", "layer.newShape", {}], ["Null-Objekt", "layer.newNull", {}],
   ["Kamera", "layer.newCamera", {}], ["Licht", "layer.newLight", {}],
 ])("creates a %s layer from the timeline menu", async (label, command, params) => {
   const user = userEvent.setup();

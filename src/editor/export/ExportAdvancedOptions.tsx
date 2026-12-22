@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
@@ -21,7 +22,7 @@ export function ExportAdvancedOptions({
     entries: [string, string][],
   ) => (
     <label className="studio-field">
-      {label}
+      <GlossaryTerm>{label}</GlossaryTerm>
       <StudioSelect
         aria-label={label}
         value={options[key]}
@@ -76,7 +77,7 @@ export function ExportAdvancedOptions({
         </>
       )}
       <label className="studio-field">
-        Bildrate (fps)
+        <GlossaryTerm>Bildrate (fps)</GlossaryTerm>
         <Input
           aria-label="Export Bildrate"
           type="number"
@@ -92,7 +93,7 @@ export function ExportAdvancedOptions({
         />
       </label>
       <label className="studio-field">
-        Video-Bitrate (kbit/s)
+        <GlossaryTerm>Video-Bitrate (kbit/s)</GlossaryTerm>
         <Input
           aria-label="Video-Bitrate"
           type="number"
@@ -139,7 +140,7 @@ export function ExportAdvancedOptions({
             onChange({ ...options, transparency: !options.transparency })
           }
         >
-          Transparenz {options.transparency ? "an" : "aus"}
+          <span><GlossaryTerm id="alpha">Transparenz</GlossaryTerm> {options.transparency ? "an" : "aus"}</span>
         </Button>
         <Button
           variant={options.motionBlur ? "default" : "outline"}
@@ -150,7 +151,7 @@ export function ExportAdvancedOptions({
             onChange({ ...options, motionBlur: !options.motionBlur })
           }
         >
-          Bewegungsunschärfe {options.motionBlur ? "an" : "aus"}
+          <span><GlossaryTerm>Bewegungsunschärfe</GlossaryTerm> {options.motionBlur ? "an" : "aus"}</span>
         </Button>
       </div>
       <p className="studio-note">
