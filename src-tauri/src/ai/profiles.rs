@@ -1,3 +1,4 @@
+use super::cli::{CliKind, DEFAULT_MODEL};
 use super::keys::{self, Keychain, SecretStore};
 use crate::keychain::run_keychain;
 use serde::{Deserialize, Serialize};
@@ -12,10 +13,22 @@ const MAX_URL_CHARS: usize = 2048;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProfileId {
+    Codex,
+    Claude,
     Anthropic,
     Ollama,
     Lmstudio,
     Custom,
+}
+
+impl ProfileId {
+    pub fn cli(self) -> Option<CliKind> {
+        match self {
+            Self::Codex => Some(CliKind::Codex),
+            Self::Claude => Some(CliKind::Claude),
+            Self::Anthropic | Self::Ollama | Self::Lmstudio | Self::Custom => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +65,9 @@ pub struct ProfileInfo {
 
 fn label(id: ProfileId) -> &'static str {
     match id {
-        ProfileId::Anthropic => "Anthropic",
+        ProfileId::Codex => "ChatGPT (über Codex)",
+        ProfileId::Claude => "Claude (über Claude Code)",
+        ProfileId::Anthropic => "Anthropic (API-Key)",
         ProfileId::Ollama => "Ollama",
         ProfileId::Lmstudio => "LM Studio",
         ProfileId::Custom => "Eigener Endpunkt",
@@ -83,6 +98,7 @@ pub fn resolve(store: &impl SecretStore, id: ProfileId) -> Result<Endpoint, Stri
         protocol,
     };
     match id {
+        ProfileId::Codex | ProfileId::Claude => Err(format!("{} hat keine eigene Adresse.", label(id))),
         ProfileId::Anthropic => {
             let key = keys::read(store, "anthropic")?.ok_or("Kein Anthropic-API-Key gespeichert.")?;
             Ok(endpoint(super::anthropic::BASE_URL, Some(key), Protocol::Anthropic))
@@ -100,9 +116,9 @@ fn last4(secret: Option<&str>) -> Option<String> {
     keys::status_of(secret).last4
 }
 
-pub fn list(store: &impl SecretStore) -> Result<Vec<ProfileInfo>, String> {
-    let anthropic = keys::read(store, "anthropic")?;
-    let custom = read_custom(store)?;
+pub fn list(store: &impl SecretStore) -> Vec<ProfileInfo> {
+    let anthropic = keys::read(store, "anthropic").unwrap_or_default();
+    let custom = read_custom(store).unwrap_or_default();
     let local = |id, url: &str| ProfileInfo {
         id,
         label: label(id),
@@ -112,7 +128,18 @@ pub fn list(store: &impl SecretStore) -> Result<Vec<ProfileInfo>, String> {
         key_last4: None,
         default_model: None,
     };
-    Ok(vec![
+    let cli = |id| ProfileInfo {
+        id,
+        label: label(id),
+        needs_key: false,
+        ready: true,
+        base_url: None,
+        key_last4: None,
+        default_model: Some(DEFAULT_MODEL),
+    };
+    vec![
+        cli(ProfileId::Codex),
+        cli(ProfileId::Claude),
         ProfileInfo {
             id: ProfileId::Anthropic,
             label: label(ProfileId::Anthropic),
@@ -133,7 +160,7 @@ pub fn list(store: &impl SecretStore) -> Result<Vec<ProfileInfo>, String> {
             key_last4: last4(custom.as_ref().and_then(|custom| custom.key.as_deref())),
             default_model: None,
         },
-    ])
+    ]
 }
 
 pub fn set_custom(store: &impl SecretStore, base_url: &str, key: Option<&str>) -> Result<(), String> {
@@ -160,14 +187,14 @@ pub fn model_ids(data: &Value) -> Vec<String> {
 
 #[tauri::command]
 pub async fn ai_profiles() -> Result<Vec<ProfileInfo>, String> {
-    run_keychain(|| list(&Keychain)).await
+    run_keychain(|| Ok(list(&Keychain))).await
 }
 
 #[tauri::command]
 pub async fn ai_custom_endpoint_set(base_url: String, key: Option<String>) -> Result<Vec<ProfileInfo>, String> {
     run_keychain(move || {
         set_custom(&Keychain, &base_url, key.as_deref())?;
-        list(&Keychain)
+        Ok(list(&Keychain))
     })
     .await
 }
@@ -176,7 +203,7 @@ pub async fn ai_custom_endpoint_set(base_url: String, key: Option<String>) -> Re
 pub async fn ai_custom_endpoint_delete() -> Result<Vec<ProfileInfo>, String> {
     run_keychain(|| {
         delete_custom(&Keychain)?;
-        list(&Keychain)
+        Ok(list(&Keychain))
     })
     .await
 }

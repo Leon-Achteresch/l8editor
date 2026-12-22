@@ -1,7 +1,8 @@
 use super::agent::{EngineTools, Model, run_turn};
 use super::chat::chat;
 use super::profiles::Endpoint;
-use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReason};
+use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReason, StreamEvent};
+use super::turn_log::TurnLog;
 use crate::confirm::{ConfirmRequest, Confirmations};
 use crate::l8engine::Engine;
 use l8engine_automation::tools::Reply;
@@ -86,7 +87,7 @@ impl Replay {
 }
 
 impl Model for Replay {
-    async fn respond(&mut self, _: &ChatRequest) -> Result<ChatResponse, String> {
+    async fn respond(&mut self, _: &ChatRequest, _: impl FnMut(StreamEvent) + Send) -> Result<ChatResponse, String> {
         let content = self.0.pop_front().ok_or("Aufnahme zu Ende")?;
         let uses_tools = content.iter().any(|block| matches!(block, Block::ToolUse { .. }));
         Ok(ChatResponse { content, stop_reason: if uses_tools { StopReason::ToolUse } else { StopReason::EndTurn } })
@@ -99,8 +100,8 @@ pub struct LiveModel {
 }
 
 impl Model for LiveModel {
-    async fn respond(&mut self, request: &ChatRequest) -> Result<ChatResponse, String> {
-        let response = chat(&self.endpoint, request, |_| {}).await?;
+    async fn respond(&mut self, request: &ChatRequest, on_event: impl FnMut(StreamEvent) + Send) -> Result<ChatResponse, String> {
+        let response = chat(&self.endpoint, request, on_event).await?;
         self.transcript.push(response.content.clone());
         Ok(response)
     }
@@ -135,10 +136,11 @@ pub async fn evaluate(model: &mut impl Model, model_name: &str, task: &EvalTask)
     let confirmations = Confirmations::default();
     let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
     let prompt = vec![Message { role: Role::User, content: vec![Block::Text { text: task.prompt.clone() }] }];
-    match run_turn(model, &host, model_name, prompt).await {
-        Ok(turn) => outcome.tool_errors = tool_errors(&turn.messages),
-        Err(error) => outcome.deviations.push(format!("Antwort abgebrochen: {error}")),
+    let mut log = TurnLog::new(&|_| {});
+    if let Err(error) = run_turn(model, &host, model_name, &prompt, &mut log).await {
+        outcome.deviations.push(format!("Antwort abgebrochen: {error}"));
     }
+    outcome.tool_errors = tool_errors(&log.messages);
     outcome.deviations.extend(task.checks.iter().filter_map(|check| verify(&engine, check).err()));
     outcome
 }

@@ -135,3 +135,13 @@ fn sends_only_the_image_info_with_a_hint() {
     let body = body_of(&sent);
     assert_eq!(body["messages"][3], json!({"role": "tool", "tool_call_id": "call_a", "content": "{\"width\":768}\n(Bild nicht übermittelt)"}));
 }
+
+#[test]
+fn attached_images_are_sent_as_data_urls_next_to_the_text() {
+    let image = Block::Image { media_type: "image/jpeg".into(), data: "AAAA".into() };
+    let mut request = request();
+    request.messages = vec![Message { role: Role::User, content: vec![image, Block::Text { text: "In diesem Stil".into() }] }];
+    let content = &body(&request)["messages"][1]["content"];
+    assert_eq!(content[0], json!({"type": "text", "text": "In diesem Stil"}));
+    assert_eq!(content[1], json!({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA"}}));
+}

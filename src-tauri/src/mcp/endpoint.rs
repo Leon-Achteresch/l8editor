@@ -78,7 +78,7 @@ pub fn start<U: Ui>(dir: &Path, engine: Engine, ui: U, mode: McpMode) -> std::io
     Ok(Running { dir: dir.to_path_buf(), token, read_only, open, _stop: stop })
 }
 
-fn new_token() -> std::io::Result<String> {
+pub(crate) fn new_token() -> std::io::Result<String> {
     let mut bytes = [0u8; TOKEN_BYTES];
     getrandom::fill(&mut bytes).map_err(|_| std::io::Error::other("Zufallswerte nicht verfügbar"))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
@@ -125,7 +125,7 @@ async fn connection<U: Ui>(stream: TcpStream, host: Arc<Host<U>>, token: String,
     }
 }
 
-async fn authenticated(reader: &mut BufReader<tokio::net::tcp::OwnedReadHalf>, token: &str) -> bool {
+pub(crate) async fn authenticated(reader: &mut BufReader<tokio::net::tcp::OwnedReadHalf>, token: &str) -> bool {
     let mut line = Vec::new();
     let read = tokio::time::timeout(AUTH_TIMEOUT, reader.take(MAX_TOKEN_LINE).read_until(b'\n', &mut line)).await;
     if !matches!(read, Ok(Ok(count)) if count > 0) {

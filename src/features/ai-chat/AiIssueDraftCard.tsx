@@ -1,20 +1,38 @@
 import { Bug, Lightbulb } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { AiIssueDraftCardProps } from "./types/ai-issue-draft-card";
+import { errorMessage } from "@/lib/error-message";
+import { AiMarkdown } from "./AiMarkdown";
+import { openIssueDraft } from "./lib/issue-link";
+import { ISSUE_DISCARDED, ISSUE_OPENED, parseIssueDraft } from "./lib/issue-prompt";
+import type { AiCardProps } from "./types/ai-card";
 
-export function AiIssueDraftCard({ draft, state, busy, onConfirm, onDiscard }: AiIssueDraftCardProps) {
+export function AiIssueDraftCard({ call, result, busy, onAnswer }: AiCardProps) {
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const draft = parseIssueDraft(call.input);
+  if (!draft) return <p className="ai-chat-status">Der Entwurf ist unvollständig. Beschreib kurz, was fehlt.</p>;
+  const status = !result ? "pending" : result.content === ISSUE_OPENED ? "opened" : "discarded";
   const Icon = draft.kind === "bug" ? Bug : Lightbulb;
-  return <article className="ai-issue-draft" data-status={state.status} aria-label={`Issue-Entwurf: ${draft.title}`}>
+  const open = async () => {
+    setOpening(true);
+    setError(null);
+    try { await openIssueDraft(draft); onAnswer(ISSUE_OPENED); }
+    catch (reason) { setError(errorMessage(reason, "Issue-Entwurf konnte nicht geöffnet werden.")); }
+    finally { setOpening(false); }
+  };
+  return <article className="ai-issue-draft" data-status={status} aria-label={`Issue-Entwurf: ${draft.title}`}>
     <header><Icon size={13} aria-hidden="true" /><span>{draft.kind === "bug" ? "Problem" : "Idee"}</span></header>
     <h3>{draft.title}</h3>
-    <div className="ai-issue-draft-body">{draft.body.split("\n").map((line, index) => line.startsWith("### ") ? <h4 key={index}>{line.slice(4)}</h4> : line.trim() && <p key={index}>{line}</p>)}</div>
+    <div className="ai-issue-draft-body"><AiMarkdown text={draft.body} /></div>
+    {error && <p className="ai-tool-step-error" role="alert">{error}</p>}
     <footer>
-      {state.status === "pending" && <>
-        <Button size="sm" disabled={busy} onClick={onConfirm}>Auf GitHub öffnen</Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onDiscard}>Verwerfen</Button>
+      {status === "pending" && <>
+        <Button size="sm" disabled={busy || opening} onClick={() => void open()}>Auf GitHub öffnen</Button>
+        <Button size="sm" variant="ghost" disabled={busy || opening} onClick={() => onAnswer(ISSUE_DISCARDED)}>Verwerfen</Button>
       </>}
-      {state.status === "opened" && <span>Auf GitHub geöffnet</span>}
-      {state.status === "discarded" && <span>Verworfen</span>}
+      {status === "opened" && <span>Auf GitHub geöffnet</span>}
+      {status === "discarded" && <span>Verworfen</span>}
     </footer>
   </article>;
 }

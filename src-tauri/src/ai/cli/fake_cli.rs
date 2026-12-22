@@ -1,0 +1,202 @@
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::Path;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+const SCENARIO: &str = "L8_FAKE_CLI";
+
+pub fn program(scenario: &str) -> Vec<String> {
+    let test = |name: &str| format!("ai::cli::fake_cli::{name}");
+    [std::env::current_exe().unwrap().to_string_lossy().into_owned()]
+        .into_iter()
+        .chain(["--exact", "--ignored", "--nocapture"].map(String::from))
+        .chain([test("fake_cli"), "--".into(), format!("{SCENARIO}={scenario}")])
+        .collect()
+}
+
+pub fn relay() -> Vec<String> {
+    [std::env::current_exe().unwrap().to_string_lossy().into_owned()]
+        .into_iter()
+        .chain(["--exact", "--ignored", "--nocapture", "ai::cli::fake_cli::fake_relay", "--"].map(String::from))
+        .collect()
+}
+
+struct Tools {
+    child: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+    next: u64,
+}
+
+impl Tools {
+    fn open(command: &str, args: &[String]) -> Self {
+        let mut child = Command::new(command).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        let (input, output) = (child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()));
+        let mut tools = Self { child, input, output, next: 0 };
+        tools.request("initialize", json!({"protocolVersion": "2025-06-18"}));
+        tools
+    }
+
+    fn send(&mut self, method: &str, params: Value) -> u64 {
+        self.next += 1;
+        writeln!(self.input, "{}", json!({"jsonrpc": "2.0", "id": self.next, "method": method, "params": params})).unwrap();
+        self.input.flush().unwrap();
+        self.next
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        let id = self.send(method, params);
+        loop {
+            let mut line = String::new();
+            assert!(self.output.read_line(&mut line).unwrap() > 0, "relay closed");
+            let Ok(reply) = serde_json::from_str::<Value>(line.trim()) else { continue };
+            if reply["id"] == id {
+                return reply["result"].clone();
+            }
+        }
+    }
+
+    fn call(&mut self, name: &str, args: Value) -> Value {
+        self.request("tools/call", json!({"name": name, "arguments": args}))
+    }
+}
+
+impl Drop for Tools {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+    }
+}
+
+fn tools_of(args: &[String]) -> Tools {
+    if let Some(index) = args.iter().position(|arg| arg == "--mcp-config") {
+        let servers: Value = serde_json::from_slice(&std::fs::read(&args[index + 1]).unwrap()).unwrap();
+        let server = &servers["mcpServers"]["l8editor"];
+        let list: Vec<String> = serde_json::from_value(server["args"].clone()).unwrap();
+        return Tools::open(server["command"].as_str().unwrap(), &list);
+    }
+    let setting = |key: &str| args.iter().find_map(|arg| arg.strip_prefix(&format!("mcp_servers.l8editor.{key}="))).unwrap().to_string();
+    let list = setting("args");
+    let list: Vec<String> = list.trim_matches(['[', ']']).split(',').map(|arg| arg.trim_matches('\'').to_string()).collect();
+    Tools::open(setting("command").trim_matches('\''), &list)
+}
+
+struct Voice {
+    claude: bool,
+}
+
+impl Voice {
+    fn emit(&self, event: Value) {
+        println!("{event}");
+        let _ = std::io::stdout().flush();
+    }
+
+    fn say(&self, text: &str) {
+        if !self.claude {
+            return self.emit(json!({"type": "item.completed", "item": {"type": "agent_message", "text": text}}));
+        }
+        let (first, second) = text.split_at(text.len() / 2);
+        for part in [first, second] {
+            self.emit(json!({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": part}}}));
+        }
+        self.emit(json!({"type": "assistant", "message": {"model": "fake", "content": [{"type": "text", "text": text}]}}));
+    }
+
+    fn finish(&self) {
+        self.emit(if self.claude { json!({"type": "result", "subtype": "success", "is_error": false}) } else { json!({"type": "turn.completed"}) });
+    }
+
+    fn fail(&self, message: &str) {
+        self.emit(if self.claude {
+            json!({"type": "result", "subtype": "success", "is_error": true, "result": message})
+        } else {
+            json!({"type": "turn.failed", "error": {"message": message}})
+        });
+    }
+}
+
+fn new_comp() -> Value {
+    json!({"id": "comp.new", "params": {"name": "Titel", "width": 1280, "height": 720, "frameRate": 30, "duration": 4}})
+}
+
+#[test]
+#[ignore = "wird von den Tests als CLI gestartet"]
+fn fake_cli() {
+    let args: Vec<String> = std::env::args().collect();
+    let Some(scenario) = args.iter().find_map(|arg| arg.strip_prefix(&format!("{SCENARIO}="))) else { return };
+    let mut input = String::new();
+    std::io::stdin().read_to_string(&mut input).unwrap();
+    let voice = Voice { claude: args.iter().any(|arg| arg == "--print") };
+    println!();
+    match scenario {
+        "success" => {
+            let mut tools = tools_of(&args);
+            voice.say("Ich lege los.");
+            let made = tools.call("command_run", new_comp());
+            assert_eq!(made["isError"], false, "{made}");
+            voice.say("Komposition angelegt.");
+            voice.finish();
+            std::thread::sleep(std::time::Duration::from_secs(60));
+        }
+        "echo" => {
+            voice.say(&input);
+            voice.finish();
+        }
+        "tools" => {
+            let mut tools = tools_of(&args);
+            let list = tools.request("tools/list", json!({}));
+            let names: Vec<&str> = list["tools"].as_array().unwrap().iter().filter_map(|tool| tool["name"].as_str()).collect();
+            let blocked = tools.call("run_script", json!({"code": "1"}));
+            let unknown = tools.request("resources/list", json!({}));
+            voice.say(&json!({"names": names, "blocked": blocked["isError"], "resources": unknown}).to_string());
+            voice.finish();
+        }
+        "card" => {
+            let mut tools = tools_of(&args);
+            tools.call("draft_issue", json!({"kind": "bug", "title": "Zoom", "body": "Springt."}));
+            voice.say("Das darf nicht mehr ankommen.");
+            voice.finish();
+        }
+        "crash" => {
+            let mut tools = tools_of(&args);
+            tools.call("command_run", new_comp());
+            eprintln!("panicked at irgendwo");
+            std::process::exit(101);
+        }
+        "crash-in-call" => {
+            let mut tools = tools_of(&args);
+            tools.send("tools/call", json!({"name": "command_run", "arguments": new_comp()}));
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            std::process::exit(3);
+        }
+        "endless" => {
+            let mut tools = tools_of(&args);
+            loop {
+                tools.call("get_project", json!({}));
+            }
+        }
+        "garbage" => {
+            voice.emit(json!({"type": "unbekannt", "item": 7}));
+            println!("<<<kein json>>>\n{{\"type\":\"item.completed\",");
+            std::io::stdout().write_all(&[0xff, 0xfe, b'\n']).unwrap();
+            voice.say("Trotzdem da.");
+            voice.finish();
+        }
+        "garbage-only" => println!("<html>502 Bad Gateway</html>"),
+        "silent" => std::thread::sleep(std::time::Duration::from_secs(60)),
+        "signed-out" => voice.fail("Not logged in · Please run /login"),
+        "signed-out-early" => {
+            eprintln!("Error: Not logged in. Run `codex login` or set CODEX_API_KEY.");
+            std::process::exit(1);
+        }
+        "limit" => voice.fail("You've hit your usage limit."),
+        other => panic!("{other}"),
+    }
+}
+
+#[test]
+#[ignore = "wird von den Tests als Weiterleitung gestartet"]
+fn fake_relay() {
+    let Some(folder) = std::env::args().next_back().filter(|arg| Path::new(arg).is_dir()) else { return };
+    println!();
+    std::process::exit(crate::mcp::relay::run(Path::new(&folder)));
+}

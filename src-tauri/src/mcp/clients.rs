@@ -127,7 +127,7 @@ fn updated_config(path: &Path, original: Option<&[u8]>, on: bool, exe: &Path) ->
         return Err(format!("{}: {SERVERS_KEY} ist kein JSON-Objekt", path.display()));
     };
     if on {
-        servers.insert(SERVER_KEY.into(), json!({ "command": exe.display().to_string(), "args": ["--mcp"] }));
+        servers.insert(SERVER_KEY.into(), json!({ "command": exe.display().to_string(), "args": [super::relay::FLAG] }));
     } else {
         servers.shift_remove(SERVER_KEY);
     }

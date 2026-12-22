@@ -26,8 +26,9 @@ pub fn run() {
         println!("l8editor {}", context.package_info().version);
         return;
     }
-    if first_arg.as_deref().is_some_and(|arg| arg == "--mcp") {
-        std::process::exit(mcp::relay::run(&mcp::config::config_dir(&context.config().identifier)));
+    if first_arg.as_deref().is_some_and(|arg| arg == mcp::relay::FLAG) {
+        let folder = std::env::args_os().nth(2).map_or_else(|| mcp::config::config_dir(&context.config().identifier), Into::into);
+        std::process::exit(mcp::relay::run(&folder));
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -43,6 +44,7 @@ pub fn run() {
             app.manage(confirm::Confirmations::default());
             app.manage(ai::answer_undo::AnswerSteps::default());
             app.manage(ai::capability::ModelChecks::default());
+            app.manage(ai::transcript::TranscriptFiles::default());
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
             app.manage(mcp::endpoint::McpEndpoint::default());
             app.manage(license::Licenses::default());
@@ -60,15 +62,18 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             ai::agent::ai_agent,
             ai::answer_undo::ai_undo_answer,
-            ai::chat::ai_chat,
             confirm::ai_confirm,
             ai::chat::ai_models,
             ai::capability::ai_model_tools,
             ai::requests::ai_cancel,
             ai::profiles::ai_profiles,
+            ai::cli::status::ai_cli_status,
             ai::profiles::ai_custom_endpoint_set,
             ai::profiles::ai_custom_endpoint_delete,
             ai::transcribe::ai_transcribe,
+            ai::transcript::ai_transcript_load,
+            ai::transcript::ai_transcript_save,
+            ai::transcript::ai_transcript_delete,
             license::commands::license_status,
             license::commands::license_activate,
             license::commands::license_import,

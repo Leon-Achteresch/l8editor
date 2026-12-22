@@ -50,12 +50,13 @@ fn the_profile_list_never_contains_a_key() {
     let store = MemoryStore::default();
     keys::set(&store, "anthropic", "sk-ant-secret-WXYZ").unwrap();
     set_custom(&store, "http://192.168.0.5:8080/v1", Some("custom-secret-9876")).unwrap();
-    let profiles = list(&store).unwrap();
+    let profiles = list(&store);
+    let profile = |id| profiles.iter().find(|profile| profile.id == id).unwrap();
     let text = serde_json::to_string(&profiles).unwrap();
     assert!(!text.contains("secret"));
     assert!(profiles.iter().all(|profile| profile.ready));
-    assert_eq!(profiles[0].key_last4.as_deref(), Some("WXYZ"));
-    assert_eq!(profiles[3].key_last4.as_deref(), Some("9876"));
+    assert_eq!(profile(ProfileId::Anthropic).key_last4.as_deref(), Some("WXYZ"));
+    assert_eq!(profile(ProfileId::Custom).key_last4.as_deref(), Some("9876"));
 }
 
 #[test]
@@ -67,4 +68,33 @@ fn only_plain_http_addresses_are_accepted() {
     let store = MemoryStore::default();
     assert!(set_custom(&store, "file:///tmp", Some("custom-secret-9876")).is_err());
     assert!(store.0.borrow().is_empty());
+}
+
+struct BrokenStore;
+
+impl SecretStore for BrokenStore {
+    fn get(&self, _: &str) -> Result<Option<String>, String> {
+        Err("Der System-Schlüsselbund ist nicht verfügbar.".into())
+    }
+    fn set(&self, _: &str, _: &str) -> Result<(), String> {
+        Err("Der System-Schlüsselbund ist nicht verfügbar.".into())
+    }
+    fn delete(&self, _: &str) -> Result<(), String> {
+        Err("Der System-Schlüsselbund ist nicht verfügbar.".into())
+    }
+}
+
+#[test]
+fn a_broken_keychain_does_not_hide_the_profiles_that_need_no_key() {
+    let ready: Vec<ProfileId> = list(&BrokenStore).into_iter().filter(|profile| profile.ready).map(|profile| profile.id).collect();
+    assert_eq!(ready, [ProfileId::Codex, ProfileId::Claude, ProfileId::Ollama, ProfileId::Lmstudio]);
+}
+
+#[test]
+fn cli_profiles_have_no_address_and_no_key() {
+    for id in [ProfileId::Codex, ProfileId::Claude] {
+        assert!(id.cli().is_some());
+        assert!(resolve(&MemoryStore::default(), id).is_err());
+    }
+    assert!(ProfileId::Anthropic.cli().is_none());
 }

@@ -39,6 +39,16 @@ fn text_of(blocks: &[Block]) -> String {
         .join("\n\n")
 }
 
+fn images_of(blocks: &[Block]) -> Vec<Value> {
+    blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Image { media_type, data } => Some(json!({"type": "image_url", "image_url": {"url": format!("data:{media_type};base64,{data}")}})),
+            _ => None,
+        })
+        .collect()
+}
+
 fn convert(message: &Message, out: &mut Vec<Value>) {
     let text = text_of(&message.content);
     match message.role {
@@ -49,7 +59,11 @@ fn convert(message: &Message, out: &mut Vec<Value>) {
                     out.push(json!({"role": "tool", "tool_call_id": tool_use_id, "content": content}));
                 }
             }
-            if !text.is_empty() {
+            let images = images_of(&message.content);
+            if !images.is_empty() {
+                let parts: Vec<Value> = Some(json!({"type": "text", "text": text})).filter(|_| !text.is_empty()).into_iter().chain(images).collect();
+                out.push(json!({"role": "user", "content": parts}));
+            } else if !text.is_empty() {
                 out.push(json!({"role": "user", "content": text}));
             }
         }

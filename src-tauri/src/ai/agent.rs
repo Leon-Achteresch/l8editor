@@ -1,11 +1,14 @@
-use super::agent_prompt::{AGENT_TOOLS, DRAFT_ISSUE_TOOL, SYSTEM_PROMPT, agent_tools};
+use super::agent_prompt::SYSTEM_PROMPT;
 use super::answer_undo::{AnswerSteps, AnswerUndo};
 use super::chat::{chat, endpoint};
+use super::chat_tools::{ENGINE_TOOLS, chat_tools, is_card};
+use super::cli;
 use super::context;
 use super::history::compact;
 use super::profiles::{Endpoint, ProfileId};
-use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StreamEvent, Tool};
-use super::requests::AiRequests;
+use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, Tool};
+use super::requests::{AiRequests, CANCELLED};
+use super::turn_log::{TurnEvent, TurnLog};
 use crate::agent_tools::{self, Tier};
 use crate::confirm::{CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
@@ -18,6 +21,8 @@ pub const MAX_STEPS: usize = 24;
 pub const MAX_ANSWER_TOKENS: u32 = 8_192;
 pub const STEP_LIMIT: &str = "Nicht ausgeführt: Die Antwort hat die Höchstzahl an Schritten erreicht.";
 pub const DECLINED: &str = "Vom Nutzer abgelehnt.";
+const STOPPED: &str = "Vom Nutzer abgebrochen.";
+const INTERRUPTED: &str = "Unterbrochen, bevor ein Ergebnis kam.";
 pub const MAX_PREVIEW_SIDE: u64 = 768;
 pub const IMAGES_PER_REQUEST: usize = 2;
 const PREVIEW_TOOL: &str = "render_preview";
@@ -35,7 +40,11 @@ impl From<String> for ToolOutput {
 }
 
 pub trait Model {
-    fn respond(&mut self, request: &ChatRequest) -> impl Future<Output = Result<ChatResponse, String>> + Send;
+    fn respond(
+        &mut self,
+        request: &ChatRequest,
+        on_event: impl FnMut(StreamEvent) + Send,
+    ) -> impl Future<Output = Result<ChatResponse, String>> + Send;
 }
 
 pub trait ToolHost {
@@ -52,47 +61,46 @@ pub struct AgentTurn {
     pub messages: Vec<Message>,
     pub pending_results: Vec<Block>,
     pub undoable: bool,
+    pub error: Option<String>,
 }
 
 pub async fn run_turn(
     model: &mut impl Model,
     host: &impl ToolHost,
     model_name: &str,
-    history: Vec<Message>,
-) -> Result<AgentTurn, String> {
-    let tools = agent_tools();
-    let mut messages = history;
-    let start = messages.len();
+    history: &[Message],
+    log: &mut TurnLog<'_>,
+) -> Result<(), String> {
+    let tools = chat_tools();
     for step in 1..=MAX_STEPS {
         let system = system_prompt(host.context().await);
-        let response = model.respond(&request(model_name, &system, &messages, &tools)).await?;
+        let messages: Vec<Message> = history.iter().chain(&log.messages).cloned().collect();
+        let response = model
+            .respond(&request(model_name, &system, &messages, &tools), |event| {
+                if let StreamEvent::Text { text } = event {
+                    log.delta(&text);
+                }
+            })
+            .await?;
         let calls: Vec<(String, String, Value)> = response.content.iter().filter_map(tool_use).collect();
-        if !response.content.is_empty() {
-            messages.push(Message { role: Role::Assistant, content: response.content });
-        }
-        let drafting = calls.iter().any(|(_, name, _)| name == DRAFT_ISSUE_TOOL);
-        if calls.is_empty() || drafting || step == MAX_STEPS {
-            let mut pending = Vec::new();
-            for (id, name, input) in calls.iter().filter(|(_, name, _)| name != DRAFT_ISSUE_TOOL) {
+        log.assistant(response.content);
+        let waits_for_user = calls.iter().any(|(_, name, _)| is_card(name));
+        if calls.is_empty() || waits_for_user || step == MAX_STEPS {
+            for (id, name, input) in calls.iter().filter(|(_, name, _)| !is_card(name)) {
                 let result = if step == MAX_STEPS { Err(STEP_LIMIT.to_string()) } else { call(host, name, input).await };
-                pending.push(result_block(id, result));
+                log.pending_results.push(result_block(id, result));
             }
-            return Ok(AgentTurn { messages: messages.split_off(start), pending_results: pending, undoable: false });
+            return Ok(());
         }
-        let mut results = Vec::with_capacity(calls.len());
         for (id, name, input) in &calls {
-            results.push(result_block(id, call(host, name, input).await));
+            log.result(result_block(id, call(host, name, input).await));
         }
-        messages.push(Message { role: Role::User, content: results });
     }
     unreachable!("the last step always returns")
 }
 
-fn system_prompt(context: Option<String>) -> String {
-    match context {
-        Some(context) => format!("{SYSTEM_PROMPT}\n\n{context}"),
-        None => SYSTEM_PROMPT.to_string(),
-    }
+pub(super) fn system_prompt(context: Option<String>) -> String {
+    [SYSTEM_PROMPT].into_iter().map(str::to_string).chain(context).collect::<Vec<_>>().join("\n\n")
 }
 
 fn request(model: &str, system: &str, messages: &[Message], tools: &[Tool]) -> ChatRequest {
@@ -128,14 +136,14 @@ pub fn recent_images(messages: &[Message], keep: usize) -> Vec<Message> {
     messages
 }
 
-async fn call(host: &impl ToolHost, name: &str, input: &Value) -> Result<ToolOutput, String> {
-    if !AGENT_TOOLS.contains(&name) {
+pub(super) async fn call(host: &impl ToolHost, name: &str, input: &Value) -> Result<ToolOutput, String> {
+    if !ENGINE_TOOLS.contains(&name) {
         return Err(format!("Unbekanntes Werkzeug `{name}`"));
     }
     host.run(name, input).await
 }
 
-fn result_block(id: &str, result: Result<ToolOutput, String>) -> Block {
+pub(super) fn result_block(id: &str, result: Result<ToolOutput, String>) -> Block {
     let (content, is_error, image) = match result {
         Ok(output) => (output.text, false, output.image),
         Err(error) => (error, true, None),
@@ -143,17 +151,11 @@ fn result_block(id: &str, result: Result<ToolOutput, String>) -> Block {
     Block::ToolResult { tool_use_id: id.to_string(), content, is_error, image }
 }
 
-pub struct ProviderModel {
-    endpoint: Endpoint,
-    on_event: tauri::ipc::Channel<StreamEvent>,
-}
+pub struct ProviderModel(pub Endpoint);
 
 impl Model for ProviderModel {
-    async fn respond(&mut self, request: &ChatRequest) -> Result<ChatResponse, String> {
-        chat(&self.endpoint, request, |event| {
-            let _ = self.on_event.send(event);
-        })
-        .await
+    async fn respond(&mut self, request: &ChatRequest, on_event: impl FnMut(StreamEvent) + Send) -> Result<ChatResponse, String> {
+        chat(&self.0, request, on_event).await
     }
 }
 
@@ -214,6 +216,13 @@ fn reply_output(reply: Reply) -> ToolOutput {
     }
 }
 
+async fn answer(profile: ProfileId, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+    match profile.cli() {
+        Some(kind) => cli::run_turn(&cli::Cli::installed(kind).await?, host, model, history, log).await,
+        None => run_turn(&mut ProviderModel(endpoint(profile).await?), host, model, history, log).await,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn ai_agent(
@@ -227,33 +236,46 @@ pub async fn ai_agent(
     profile: ProfileId,
     model: String,
     messages: Vec<Message>,
-    on_event: tauri::ipc::Channel<StreamEvent>,
+    on_event: tauri::ipc::Channel<TurnEvent>,
 ) -> Result<AgentTurn, String> {
     use tauri::Emitter;
-    licenses.require_pro(crate::license::AGENT_LOCKED).await?;
-    requests
-        .run(&id, async {
-            let mut provider = ProviderModel { endpoint: endpoint(profile).await?, on_event };
-            let folded = app.clone();
-            let undo = AnswerUndo::begin(&engine, move || {
-                let _ = agent_tools::notify_changed(&folded);
-            })
-            .await?;
-            let announce = |request: &crate::confirm::ConfirmRequest| app.emit(CONFIRM_EVENT, request).map_err(|error| error.to_string());
-            let changed = || {
-                let _ = agent_tools::notify_changed(&app);
-            };
-            let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed };
-            let turn = run_turn(&mut provider, &host, &model, messages).await;
-            let step = undo.finish().await?;
-            let mut turn = turn?;
-            if let Some(step) = step {
-                steps.remember(&id, step);
-                turn.undoable = true;
-            }
-            Ok(turn)
-        })
-        .await
+    let changed = || {
+        let _ = agent_tools::notify_changed(&app);
+    };
+    let folded = app.clone();
+    let announce = |request: &crate::confirm::ConfirmRequest| app.emit(CONFIRM_EVENT, request).map_err(|error| error.to_string());
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed };
+    let emit = |event| {
+        let _ = on_event.send(event);
+    };
+    let mut log = TurnLog::new(&emit);
+    let mut undo = None;
+    let answered = async {
+        licenses.require_pro(crate::license::AGENT_LOCKED).await?;
+        let on_fold = move || {
+            let _ = agent_tools::notify_changed(&folded);
+        };
+        undo = Some(AnswerUndo::begin(&engine, on_fold).await?);
+        answer(profile, &host, &model, &messages, &mut log).await
+    };
+    let outcome = requests.run(&id, answered).await;
+    let step = match undo {
+        Some(undo) => undo.finish().await?,
+        None => None,
+    };
+    let undoable = step.is_some();
+    if let Some(step) = step {
+        steps.remember(&id, step);
+    }
+    Ok(finished_turn(log, outcome, undoable))
+}
+
+pub(super) fn finished_turn(mut log: TurnLog<'_>, outcome: Result<(), String>, undoable: bool) -> AgentTurn {
+    let error = outcome.err();
+    if let Some(error) = &error {
+        log.interrupt(if error == CANCELLED { STOPPED } else { INTERRUPTED });
+    }
+    AgentTurn { messages: log.messages, pending_results: log.pending_results, undoable, error }
 }
 
 #[cfg(test)]

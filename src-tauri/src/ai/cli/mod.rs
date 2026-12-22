@@ -1,0 +1,123 @@
+mod bridge;
+mod conversation;
+mod events;
+#[cfg(test)]
+mod fake_cli;
+mod launch;
+mod process;
+mod program;
+pub mod status;
+
+use super::agent::{ToolHost, call, result_block, system_prompt};
+use super::chat_tools::{chat_tools, is_card};
+use super::provider::{Block, Message};
+use super::turn_log::TurnLog;
+use bridge::{Bridge, ToolRequest};
+use events::{CliEvent, failure_message};
+use process::Process;
+use std::path::PathBuf;
+use std::time::Duration;
+
+pub const MAX_CALLS: usize = 60;
+pub const TOO_MANY_CALLS: &str = "Die Antwort hat die Höchstzahl an Schritten erreicht.";
+pub const DEFAULT_MODEL: &str = "default";
+const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CliKind {
+    Codex,
+    Claude,
+}
+
+impl CliKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Codex => "Codex",
+            Self::Claude => "Claude Code",
+        }
+    }
+}
+
+pub struct Cli {
+    pub kind: CliKind,
+    pub program: Vec<String>,
+    pub relay: Vec<String>,
+    pub idle: Duration,
+}
+
+impl Cli {
+    pub async fn installed(kind: CliKind) -> Result<Self, String> {
+        let program = program::locate(kind).await.ok_or_else(|| status::missing(kind))?;
+        let app = std::env::current_exe().map_err(|error| format!("l8editor findet sein eigenes Programm nicht: {error}"))?;
+        Ok(Self {
+            kind,
+            program: vec![path_text(program)],
+            relay: vec![path_text(app), crate::mcp::relay::FLAG.to_string()],
+            idle: IDLE_TIMEOUT,
+        })
+    }
+}
+
+fn path_text(path: PathBuf) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+    let folder = tempfile::Builder::new().prefix("l8editor-chat-").tempdir().map_err(|error| format!("Temporärer Ordner fehlt: {error}"))?;
+    let mut bridge = Bridge::open(folder.path(), chat_tools()).map_err(|error| format!("Werkzeugzugang nicht gestartet: {error}"))?;
+    let system = system_prompt(host.context().await);
+    let launch = launch::prepare(cli, folder.path(), model, &system, history).map_err(|error| format!("{} nicht vorbereitet: {error}", cli.kind.name()))?;
+    let mut process = Process::spawn(launch, folder).map_err(|error| format!("{} startet nicht: {error}", cli.kind.name()))?;
+    let mut calls = 0;
+    loop {
+        tokio::select! {
+            biased;
+            line = process.lines.recv() => {
+                let Some(line) = line else {
+                    return Err(failure_message(cli.kind, &process.last_error().await));
+                };
+                for event in events::parse(cli.kind, &line) {
+                    match event {
+                        CliEvent::Delta(text) => log.delta(&text),
+                        CliEvent::Text(text) => log.text(&text),
+                        CliEvent::Done => {
+                            log.flush();
+                            return Ok(());
+                        }
+                        CliEvent::Failed(message) => return Err(failure_message(cli.kind, &message)),
+                    }
+                }
+            }
+            Some(request) = bridge.requests.recv() => {
+                calls += 1;
+                if calls > MAX_CALLS {
+                    return Err(TOO_MANY_CALLS.into());
+                }
+                let ToolRequest { name, input, reply } = request;
+                let id = format!("cli_{}_{calls}", history.len());
+                log.tool_use(Block::ToolUse { id: id.clone(), name: name.clone(), input: input.clone() });
+                if is_card(&name) {
+                    return Ok(());
+                }
+                let result = call(host, &name, &input).await;
+                log.result(result_block(&id, result.clone()));
+                let _ = reply.send(result);
+            }
+            _ = tokio::time::sleep(cli.idle) => {
+                return Err(format!("{} antwortet nicht. Versuche es erneut.", cli.kind.name()));
+            }
+        }
+    }
+}
+
+pub async fn models(kind: CliKind) -> Result<Vec<String>, String> {
+    let known: Vec<String> = match kind {
+        CliKind::Claude => ["sonnet", "opus", "haiku"].map(String::from).to_vec(),
+        CliKind::Codex => status::codex_models().await,
+    };
+    Ok(std::iter::once(DEFAULT_MODEL.to_string()).chain(known).collect())
+}
+
+#[cfg(test)]
+#[path = "cli_tests.rs"]
+mod tests;

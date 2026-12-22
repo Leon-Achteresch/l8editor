@@ -1,5 +1,6 @@
 use super::*;
-use crate::ai::provider::StopReason;
+use crate::ai::chat_tools::DRAFT_ISSUE_TOOL;
+use crate::ai::provider::{Role, StopReason};
 use serde_json::json;
 use std::collections::VecDeque;
 use std::path::Path;
@@ -18,9 +19,14 @@ impl Recorded {
 }
 
 impl Model for Recorded {
-    async fn respond(&mut self, request: &ChatRequest) -> Result<ChatResponse, String> {
+    async fn respond(&mut self, request: &ChatRequest, mut on_event: impl FnMut(StreamEvent) + Send) -> Result<ChatResponse, String> {
         self.requests.push(request.clone());
         let content = self.replies.pop_front().ok_or("Keine Aufnahme mehr")?;
+        for block in &content {
+            if let Block::Text { text } = block {
+                on_event(StreamEvent::Text { text: text.clone() });
+            }
+        }
         let stop_reason = if content.iter().any(|block| matches!(block, Block::ToolUse { .. })) {
             StopReason::ToolUse
         } else {
@@ -33,7 +39,7 @@ impl Model for Recorded {
 struct Repeating;
 
 impl Model for Repeating {
-    async fn respond(&mut self, _: &ChatRequest) -> Result<ChatResponse, String> {
+    async fn respond(&mut self, _: &ChatRequest, _: impl FnMut(StreamEvent) + Send) -> Result<ChatResponse, String> {
         Ok(ChatResponse { content: vec![use_tool("again", "get_project", json!({}))], stop_reason: StopReason::ToolUse })
     }
 }
@@ -46,6 +52,13 @@ impl ToolHost for Calls {
         self.0.lock().unwrap().push(name.to_string());
         Ok(format!("{{\"ran\":\"{name}\"}}").into())
     }
+}
+
+async fn turn_of(model: &mut impl Model, host: &impl ToolHost, name: &str, history: Vec<Message>) -> Result<AgentTurn, String> {
+    let mut log = TurnLog::new(&|_| {});
+    let outcome = run_turn(model, host, name, &history, &mut log).await;
+    let turn = finished_turn(log, outcome, false);
+    turn.error.clone().map_or(Ok(turn), Err)
 }
 
 fn text(text: &str) -> Block {
@@ -82,7 +95,7 @@ fn tool_results_go_back_to_the_model_until_it_answers() {
         vec![text("Fertig.")],
     ]);
     let host = Calls::default();
-    let turn = block_on(run_turn(&mut model, &host, "m", user("Was ist offen?"))).unwrap();
+    let turn = block_on(turn_of(&mut model, &host, "m", user("Was ist offen?"))).unwrap();
 
     assert_eq!(*host.0.lock().unwrap(), ["get_project"]);
     assert_eq!(turn.messages.len(), 3);
@@ -109,7 +122,7 @@ fn a_draft_stops_the_answer_and_returns_its_siblings_results() {
         use_tool("d", DRAFT_ISSUE_TOOL, draft),
     ]]);
     let host = Calls::default();
-    let turn = block_on(run_turn(&mut model, &host, "m", user("Zoom spinnt"))).unwrap();
+    let turn = block_on(turn_of(&mut model, &host, "m", user("Zoom spinnt"))).unwrap();
 
     assert_eq!(turn.messages.len(), 1);
     assert_eq!(turn.messages[0].role, Role::Assistant);
@@ -121,7 +134,7 @@ fn a_draft_stops_the_answer_and_returns_its_siblings_results() {
 #[test]
 fn an_answer_stops_after_the_step_limit_without_running_more_tools() {
     let host = Calls::default();
-    let turn = block_on(run_turn(&mut Repeating, &host, "m", user("Los"))).unwrap();
+    let turn = block_on(turn_of(&mut Repeating, &host, "m", user("Los"))).unwrap();
 
     assert_eq!(host.0.lock().unwrap().len(), MAX_STEPS - 1);
     assert_eq!(turn.messages.len(), 2 * MAX_STEPS - 1);
@@ -188,7 +201,7 @@ fn the_agent_builds_an_animated_title_that_one_undo_removes() {
         })
         .await
         .unwrap();
-        let turn = run_turn(&mut model, &host, "m", user("Mach einen eingeblendeten Titel")).await;
+        let turn = turn_of(&mut model, &host, "m", user("Mach einen eingeblendeten Titel")).await;
         (turn.unwrap(), undo.finish().await.unwrap())
     });
 
@@ -218,11 +231,11 @@ struct Stalling {
 }
 
 impl Model for Stalling {
-    async fn respond(&mut self, request: &ChatRequest) -> Result<ChatResponse, String> {
+    async fn respond(&mut self, request: &ChatRequest, mut on_event: impl FnMut(StreamEvent) + Send) -> Result<ChatResponse, String> {
         if self.inner.replies.len() == 2 {
             std::future::pending::<()>().await;
         }
-        self.inner.respond(request).await
+        self.inner.respond(request, &mut on_event).await
     }
 }
 
@@ -240,7 +253,7 @@ fn a_cancelled_answer_leaves_one_undoable_step() {
     let cancelled = block_on(async {
         let answer = requests.run("turn", async {
             let _undo = AnswerUndo::begin(&engine, || {}).await?;
-            run_turn(&mut model, &host, "m", user("Titel")).await
+            turn_of(&mut model, &host, "m", user("Titel")).await
         });
         let cancel = async {
             while changes.load(Ordering::Relaxed) < 2 {
@@ -288,7 +301,7 @@ impl ToolHost for Observed {
 #[test]
 fn every_model_call_sees_the_editor_state_read_just_before_it() {
     let mut model = Recorded::new(vec![vec![use_tool("a", "get_comp", json!({}))], vec![text("Fertig.")]]);
-    block_on(run_turn(&mut model, &Observed::default(), "m", user("Färbe diese Ebene rot."))).unwrap();
+    block_on(turn_of(&mut model, &Observed::default(), "m", user("Färbe diese Ebene rot."))).unwrap();
 
     let systems: Vec<&str> = model.requests.iter().filter_map(|request| request.system.as_deref()).collect();
     assert_eq!(systems.len(), 2);
@@ -322,7 +335,7 @@ fn images(request: &ChatRequest) -> Vec<String> {
 fn only_the_two_newest_previews_reach_the_model() {
     let replies = (1..=3).map(|step| vec![use_tool(&format!("p{step}"), "render_preview", json!({}))]).chain([vec![text("Fertig.")]]).collect();
     let mut model = Recorded::new(replies);
-    let turn = block_on(run_turn(&mut model, &Previews(AtomicUsize::new(0)), "m", user("Prüfe die Vorschau."))).unwrap();
+    let turn = block_on(turn_of(&mut model, &Previews(AtomicUsize::new(0)), "m", user("Prüfe die Vorschau."))).unwrap();
 
     let sent: Vec<Vec<String>> = model.requests.iter().map(images).collect();
     assert_eq!(sent, vec![vec![], vec!["png-1".to_string()], vec!["png-1".into(), "png-2".into()], vec!["png-2".into(), "png-3".into()]]);
@@ -357,4 +370,15 @@ fn the_preview_side_limit_keeps_smaller_values_and_other_tools_untouched() {
     assert_eq!(agent_input("render_preview", &json!({"max_side": "groß"})), json!({"max_side": 768}));
     assert_eq!(agent_input("render_preview", &Value::Null), json!({"max_side": 768}));
     assert_eq!(agent_input("get_comp", &json!({"max_side": 2000})), json!({"max_side": 2000}));
+}
+
+#[test]
+fn a_failure_after_a_change_keeps_the_steps_so_far() {
+    let mut log = TurnLog::new(&|_| {});
+    let mut model = Recorded::new(vec![vec![text("Ich lese."), use_tool("a", "get_project", json!({}))]]);
+    let outcome = block_on(run_turn(&mut model, &Calls::default(), "m", &user("Los"), &mut log));
+    let turn = finished_turn(log, outcome, true);
+    assert_eq!(turn.error.as_deref(), Some("Keine Aufnahme mehr"));
+    assert_eq!(turn.messages.len(), 2);
+    assert!(turn.undoable);
 }

@@ -1,27 +1,3 @@
-use super::provider::Tool;
-use l8engine_automation::tools;
-use serde_json::json;
-
-pub const DRAFT_ISSUE_TOOL: &str = "draft_issue";
-
-pub const AGENT_TOOLS: &[&str] = &[
-    "command_list",
-    "describe_command",
-    "command_run",
-    "command_batch",
-    "get_project",
-    "get_comp",
-    "get_layer",
-    "get_property",
-    "set_property",
-    "add_keyframe",
-    "add_effect",
-    "list_effects",
-    "list_fonts",
-    "render_preview",
-    "undo",
-];
-
 pub const SYSTEM_PROMPT: &str = "Du bist der Assistent im l8editor, einem Motion-Design- und Videoeditor im Stil von After Effects (Projekt, Vorschau, Timeline, Inspector, Effekte, Export). Du hast zwei Aufgaben: Du bearbeitest das offene Projekt mit deinen Werkzeugen, und du machst aus Problemen und Ideen der Nutzer GitHub-Issues für das Entwicklerteam.
 
 Projekt bearbeiten:
@@ -45,32 +21,3 @@ Issues:
 - Keine Passwörter, Schlüssel oder persönlichen Daten übernehmen.
 
 Antworte knapp und in der Sprache des Nutzers.";
-
-pub fn agent_tools() -> Vec<Tool> {
-    AGENT_TOOLS
-        .iter()
-        .filter_map(|name| tools::find(name))
-        .map(|tool| Tool {
-            name: tool.name.to_string(),
-            description: tool.description.to_string(),
-            input_schema: tool.input_schema(),
-        })
-        .chain(std::iter::once(draft_issue()))
-        .collect()
-}
-
-fn draft_issue() -> Tool {
-    Tool {
-        name: DRAFT_ISSUE_TOOL.to_string(),
-        description: "Zeigt dem Nutzer einen Issue-Entwurf für genau ein Problem oder eine Idee. Der Nutzer öffnet ihn vorausgefüllt auf GitHub oder verwirft ihn; das Ergebnis kommt als Tool-Resultat zurück.".to_string(),
-        input_schema: json!({
-            "type": "object",
-            "properties": {
-                "kind": {"type": "string", "enum": ["bug", "idea"]},
-                "title": {"type": "string", "maxLength": 120},
-                "body": {"type": "string"}
-            },
-            "required": ["kind", "title", "body"]
-        }),
-    }
-}

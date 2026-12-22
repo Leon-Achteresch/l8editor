@@ -42,6 +42,7 @@ fn block(block: &Block) -> Value {
             }
             result
         }
+        Block::Image { media_type, data } => json!({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}}),
         other => json!(other),
     }
 }

@@ -27,8 +27,8 @@ it("asks before a confirm tool runs and sends each answer to Rust", async () => 
   await user.click(screen.getByRole("button", { name: "Ausführen" }));
   expect(mocks.invoke).toHaveBeenCalledWith("ai_confirm", { id: "confirm-1", approve: true });
 
-  act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-2", tool: "run_script", args: {} } }));
-  await screen.findByRole("alertdialog");
+  act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-2", tool: "command_batch", args: { steps: [{ id: "layer.newText" }, { id: "file.save" }] } } }));
+  expect((await screen.findByRole("alertdialog")).textContent).toContain("Der Agent möchte layer.newText, file.save ausführen");
   await user.click(screen.getByRole("button", { name: "Ablehnen" }));
   expect(mocks.invoke).toHaveBeenCalledWith("ai_confirm", { id: "confirm-2", approve: false });
   expect(mocks.invoke).not.toHaveBeenCalledWith("ai_confirm", { id: "confirm-1", approve: false });

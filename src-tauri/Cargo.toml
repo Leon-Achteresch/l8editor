@@ -32,7 +32,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 rayon = "1"
 tempfile = "3"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "form"] }
-tokio = { version = "1", features = ["io-util", "macros", "net", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
 sha2 = "0.10"
 base64 = "0.23"
 getrandom = "0.3"

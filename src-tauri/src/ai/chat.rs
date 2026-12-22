@@ -1,8 +1,7 @@
 use super::keys::Keychain;
 use super::profiles::{self, Endpoint, ProfileId, Protocol};
 use super::provider::{ChatRequest, ChatResponse, StreamEvent};
-use super::requests::AiRequests;
-use super::{anthropic, openai_compatible};
+use super::{anthropic, cli, openai_compatible};
 use crate::keychain::run_keychain;
 
 pub async fn chat(
@@ -29,25 +28,9 @@ pub async fn endpoint(profile: ProfileId) -> Result<Endpoint, String> {
 }
 
 #[tauri::command]
-pub async fn ai_chat(
-    requests: tauri::State<'_, AiRequests>,
-    id: String,
-    profile: ProfileId,
-    request: ChatRequest,
-    on_event: tauri::ipc::Channel<StreamEvent>,
-) -> Result<ChatResponse, String> {
-    requests
-        .run(&id, async {
-            let endpoint = endpoint(profile).await?;
-            chat(&endpoint, &request, |event| {
-                let _ = on_event.send(event);
-            })
-            .await
-        })
-        .await
-}
-
-#[tauri::command]
 pub async fn ai_models(profile: ProfileId) -> Result<Vec<String>, String> {
-    models(&endpoint(profile).await?).await
+    match profile.cli() {
+        Some(kind) => cli::models(kind).await,
+        None => models(&endpoint(profile).await?).await,
+    }
 }

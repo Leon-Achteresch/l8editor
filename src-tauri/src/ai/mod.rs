@@ -5,6 +5,8 @@ pub mod anthropic;
 pub mod answer_undo;
 pub mod capability;
 pub mod chat;
+mod chat_tools;
+pub mod cli;
 #[cfg(test)]
 mod evals;
 mod history;
@@ -15,5 +17,7 @@ pub mod profiles;
 pub mod provider;
 pub mod requests;
 pub mod transcribe;
+pub mod transcript;
 #[cfg(test)]
 pub(crate) mod test_server;
+mod turn_log;

@@ -3,6 +3,12 @@ export interface TextBlock {
   text: string;
 }
 
+export interface ImageBlock {
+  type: "image";
+  media_type: string;
+  data: string;
+}
+
 export interface ToolUseBlock {
   type: "tool_use";
   id: string;
@@ -18,7 +24,7 @@ export interface ToolResultBlock {
   image?: string;
 }
 
-export type ContentBlock = TextBlock | ToolUseBlock | ToolResultBlock;
+export type ContentBlock = TextBlock | ImageBlock | ToolUseBlock | ToolResultBlock;
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -29,11 +35,34 @@ export interface AgentTurn {
   messages: ChatMessage[];
   pendingResults: ToolResultBlock[];
   undoable: boolean;
+  error: string | null;
+}
+
+export type TurnEvent =
+  | { type: "text"; text: string }
+  | { type: "message"; message: ChatMessage }
+  | { type: "result"; result: ToolResultBlock };
+
+export interface LiveAnswer {
+  messages: ChatMessage[];
+  text: string;
 }
 
 export interface AgentAnswer {
   id: string;
   end: number;
+  undone: boolean;
+}
+
+export interface Transcript {
+  messages: ChatMessage[];
+  pendingResults: ToolResultBlock[];
+}
+
+export interface Conversation extends Transcript {
+  answers: AgentAnswer[];
+  project: string | null;
+  generation: number | null;
 }
 
 export interface IssueDraft {
@@ -41,5 +70,3 @@ export interface IssueDraft {
   body: string;
   kind: "bug" | "idea";
 }
-
-export type DraftState = { status: "pending" } | { status: "discarded" } | { status: "opened"; url: string };

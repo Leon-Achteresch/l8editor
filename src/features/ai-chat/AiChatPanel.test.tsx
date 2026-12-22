@@ -4,7 +4,9 @@ import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useEditorStageStore } from "@/stores/editor-stage-store";
+import { useProjectStore } from "@/stores/project-store";
 import { AiChatPanel } from "./AiChatPanel";
+import { STOPPED_NOTE, UNDONE_NOTE } from "./lib/chat-notes";
 import { SUGGESTIONS } from "./lib/suggestions";
 
 const mocks = vi.hoisted(() => ({ openIssueDraft: vi.fn(), invoke: vi.fn(), toastError: vi.fn(), keychain: { key: null as string | null, broken: false, endpoint: null as string | null }, events: new Map<string, (event: { payload: unknown }) => void>() }));
@@ -16,7 +18,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 vi.mock("./lib/issue-link", () => ({ openIssueDraft: mocks.openIssueDraft }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class {} }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class { onmessage: ((event: unknown) => void) | null = null; } }));
 
 const KEY = "sk-ant-test-key";
 const license = { status: { state: "trial", daysLeft: 14 } as Record<string, unknown> };
@@ -26,6 +28,9 @@ function render(ui: ReactElement) {
   return renderBare(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
 }
 const LEGACY = "l8editor:anthropic-key";
+const PROFILE = "l8editor:ai-profile";
+const transcripts = new Map<string, unknown>();
+const cliStatus = vi.fn();
 const draft = { kind: "bug", title: "Timeline: Zoom springt zurück", body: "### Beschreibung\nZoom springt." };
 const anthropic = vi.fn();
 const models = vi.fn();
@@ -41,6 +46,8 @@ function reply(...content: unknown[]) {
 
 function profiles() {
   return [
+    { id: "codex", label: "ChatGPT (über Codex)", needsKey: false, ready: true, baseUrl: null, defaultModel: "default" },
+    { id: "claude", label: "Claude (über Claude Code)", needsKey: false, ready: true, baseUrl: null, defaultModel: "default" },
     { id: "anthropic", label: "Anthropic", needsKey: true, ready: mocks.keychain.key !== null, baseUrl: null, defaultModel: "claude-sonnet-5-5" },
     { id: "ollama", label: "Ollama", needsKey: false, ready: true, baseUrl: "http://localhost:11434/v1", defaultModel: null },
     { id: "custom", label: "Eigener Endpunkt", needsKey: false, ready: mocks.keychain.endpoint !== null, baseUrl: mocks.keychain.endpoint, defaultModel: null },
@@ -48,21 +55,29 @@ function profiles() {
 }
 
 function agentTurn(content: unknown) {
-  if (content && typeof content === "object" && "pendingResults" in content) return { undoable: false, ...content };
-  return { messages: [{ role: "assistant", content }], pendingResults: [], undoable: false };
+  if (content && typeof content === "object" && "pendingResults" in content) return { undoable: false, error: null, ...content };
+  return { messages: [{ role: "assistant", content }], pendingResults: [], undoable: false, error: null };
 }
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem(PROFILE, "anthropic");
+  useProjectStore.setState({ path: null, generation: 0 });
+  transcripts.clear();
+  cliStatus.mockImplementation(async () => ({ ready: true, hint: null }));
   mocks.keychain.key = null;
   mocks.keychain.broken = false;
   mocks.keychain.endpoint = null;
   license.status = { state: "trial", daysLeft: 14 };
   toolSupport.mockImplementation(async () => "tools");
-  models.mockImplementation(async ({ profile }: { profile: string }) => (profile === "anthropic" ? ["claude-sonnet-5-5", "claude-opus-5-5"] : ["qwen3:8b", "llama3.1:8b"]));
-  mocks.invoke.mockImplementation(async (command: string, args: { key?: string | null; messages?: unknown; baseUrl?: string }) => {
+  models.mockImplementation(async ({ profile }: { profile: string }) => (profile === "codex" || profile === "claude" ? ["default", "sonnet"] : profile === "anthropic" ? ["claude-sonnet-5-5", "claude-opus-5-5"] : ["qwen3:8b", "llama3.1:8b"]));
+  mocks.invoke.mockImplementation(async (command: string, args: { key?: string | null; messages?: unknown; baseUrl?: string; project: string; transcript?: unknown }) => {
     if (command === "ai_agent") return agentTurn(await anthropic(args));
     if (command === "license_status") return license.status;
+    if (command === "ai_cli_status") return cliStatus(args);
+    if (command === "ai_transcript_load") return transcripts.get(args.project) ?? null;
+    if (command === "ai_transcript_save") { transcripts.set(args.project, structuredClone(args.transcript)); return null; }
+    if (command === "ai_transcript_delete") { transcripts.delete(args.project); return null; }
     if (command === "ai_profiles") return profiles();
     if (command === "ai_custom_endpoint_set") { mocks.keychain.endpoint = args.baseUrl ?? null; return profiles(); }
     if (command === "ai_custom_endpoint_delete") { mocks.keychain.endpoint = null; return profiles(); }
@@ -75,7 +90,7 @@ beforeEach(() => {
     return status();
   });
 });
-afterEach(() => { toolSupport.mockReset(); useEditorStageStore.getState().setStage("empty"); vi.restoreAllMocks(); anthropic.mockReset(); models.mockReset(); mocks.events.clear(); localStorage.clear(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); mocks.toastError.mockReset(); });
+afterEach(() => { toolSupport.mockReset(); cliStatus.mockReset(); useEditorStageStore.getState().setStage("empty"); vi.restoreAllMocks(); anthropic.mockReset(); models.mockReset(); mocks.events.clear(); localStorage.clear(); mocks.invoke.mockReset(); mocks.openIssueDraft.mockReset(); mocks.toastError.mockReset(); });
 
 it("stores the key in the system keychain and validates its format", async () => {
   const user = userEvent.setup();
@@ -110,9 +125,10 @@ it("removes the key from the keychain", async () => {
 
 it("drops a legacy key the keychain refuses and says why", async () => {
   localStorage.setItem(LEGACY, "sk-ant-abc def");
-  mocks.invoke.mockImplementation(async (command: string) => {
+  const original = mocks.invoke.getMockImplementation();
+  mocks.invoke.mockImplementation(async (command: string, args: unknown) => {
     if (command === "ai_key_set") throw "Der API-Key ist ungültig.";
-    return status();
+    return original?.(command, args);
   });
   render(<AiChatPanel open onClose={vi.fn()} />);
   expect((await screen.findByRole("alert")).textContent).toContain("ungültig");
@@ -235,12 +251,21 @@ it("shows tool steps with their outcome and takes a whole answer back", async ()
   expect(await screen.findByText("Komposition angelegt.")).toBeTruthy();
   const steps = screen.getAllByRole("listitem");
   expect(steps.map((step) => step.dataset.status)).toEqual(["done", "error"]);
-  expect(steps[0].textContent).toContain("comp.new");
+  expect(steps[0].textContent).toBe("Befehl ausführencomp.new");
   expect(steps[1].textContent).toContain("Unbekannter Effekt");
   const sent = mocks.invoke.mock.calls.find(([command]) => command === "ai_agent");
   await user.click(screen.getByRole("button", { name: "Rückgängig" }));
   expect(mocks.invoke).toHaveBeenCalledWith("ai_undo_answer", { id: sent?.[1].id });
   await waitFor(() => expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull());
+  expect(screen.getByText("Zurückgenommen")).toBeTruthy();
+
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Neu gelesen." }));
+  await user.type(screen.getByLabelText("Nachricht"), "Nur eine Komposition{Enter}");
+  expect(await screen.findByText("Neu gelesen.")).toBeTruthy();
+  expect(anthropic.mock.calls[1][0].messages.slice(-2)).toEqual([
+    { role: "user", content: [{ type: "text", text: UNDONE_NOTE }] }, { role: "user", content: [{ type: "text", text: "Nur eine Komposition" }] },
+  ]);
+  expect(screen.queryByText(/Hinweis von l8editor/)).toBeNull();
 });
 
 it("switches to a local profile without a key and reports a missing server", async () => {
@@ -405,4 +430,209 @@ it("locks sending for a local model that cannot call tools but keeps the model c
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(screen.getByRole("button", { name: "Senden" })).toHaveProperty("disabled", false);
   expect(toolSupport).toHaveBeenCalledWith({ profile: "ollama", model: "llama3.1:8b", recheck: false });
+});
+
+interface SentTurn {
+  id: string;
+  onEvent: { onmessage: (event: unknown) => void };
+}
+
+function hangingTurn() {
+  let finish: (turn: unknown) => void = () => {};
+  anthropic.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  const sent = () => anthropic.mock.calls.at(-1)?.[0] as SentTurn;
+  const emit = (event: unknown) => act(() => sent().onEvent.onmessage(event));
+  return { finish: (turn: unknown) => act(async () => finish(turn)), sent, emit };
+}
+
+const use = (id: string, name: string, input: unknown = {}) => ({ type: "tool_use", id, name, input });
+const result = (id: string, content = "{}") => ({ type: "tool_result", tool_use_id: id, content });
+
+async function openChat(profile = "codex") {
+  localStorage.setItem(PROFILE, profile);
+  const user = userEvent.setup();
+  const view = render(<AiChatPanel open onClose={vi.fn()} />);
+  const field = await screen.findByLabelText("Nachricht");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("Standard"));
+  return { user, field, view };
+}
+
+it("needs no key: the signed-in CLI is ready at once and gets the default model", async () => {
+  const { user, field } = await openChat();
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Fertig." }));
+  await user.type(field, "Hallo{Enter}");
+  expect(await screen.findByText("Fertig.")).toBeTruthy();
+  expect(anthropic).toHaveBeenCalledWith(expect.objectContaining({ profile: "codex", model: "default" }));
+  expect(toolSupport).not.toHaveBeenCalled();
+});
+
+it("picks the CLI that is signed in when nothing was chosen before", async () => {
+  localStorage.clear();
+  cliStatus.mockImplementation(async ({ profile }: { profile: string }) => profile === "claude" ? { ready: true, hint: null } : { ready: false, hint: "Installiere Codex." });
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "Anbieter" }).textContent).toBe("Claude (über Claude Code)");
+  expect(localStorage.getItem(PROFILE)).toBeNull();
+});
+
+it("keeps Anthropic for people who already saved a key", async () => {
+  localStorage.clear();
+  mocks.keychain.key = KEY;
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Anbieter" }).textContent).toBe("Anthropic"));
+  expect(cliStatus).not.toHaveBeenCalled();
+});
+
+it("says in one sentence what to do when the CLI is missing and checks again", async () => {
+  localStorage.setItem(PROFILE, "codex");
+  cliStatus.mockResolvedValueOnce({ ready: false, hint: "Installiere Codex von OpenAI." });
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect(await screen.findByText("Installiere Codex von OpenAI.")).toBeTruthy();
+  expect(screen.queryByLabelText("Nachricht")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Erneut prüfen" }));
+  expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
+  expect(screen.queryByText("Installiere Codex von OpenAI.")).toBeNull();
+});
+
+it("streams text and tool steps while the answer is running", async () => {
+  const { user, field } = await openChat();
+  const turn = hangingTurn();
+  await user.type(field, "Leg los{Enter}");
+  expect(await screen.findByText("Denkt nach …")).toBeTruthy();
+  turn.emit({ type: "text", text: "Ich " });
+  turn.emit({ type: "text", text: "**lese**." });
+  expect(screen.getByText("lese").tagName).toBe("STRONG");
+  turn.emit({ type: "message", message: { role: "assistant", content: [{ type: "text", text: "Ich **lese**." }] } });
+  turn.emit({ type: "message", message: { role: "assistant", content: [use("a", "get_comp")] } });
+  expect(screen.getAllByText("lese")).toHaveLength(1);
+  expect(screen.getByRole("listitem").dataset.status).toBe("running");
+  turn.emit({ type: "result", result: result("a") });
+  expect(screen.getByRole("listitem").dataset.status).toBe("done");
+  turn.emit({ type: "kaputt" });
+  await turn.finish({ messages: [{ role: "assistant", content: [{ type: "text", text: "Fertig." }] }], pendingResults: [] });
+  expect(screen.getByText("Fertig.")).toBeTruthy();
+  expect(screen.queryByText("lese")).toBeNull();
+});
+
+it("stops an answer, keeps what was done and offers to undo it", async () => {
+  const { user, field } = await openChat();
+  const turn = hangingTurn();
+  await user.type(field, "Leg los{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Stoppen" }));
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_cancel", { id: turn.sent().id });
+  expect(screen.getByText("Wird gestoppt …")).toBeTruthy();
+  await turn.finish({
+    messages: [{ role: "assistant", content: [use("a", "command_run", { id: "comp.new" })] }, { role: "user", content: [result("a")] }],
+    pendingResults: [], undoable: true, error: "Anfrage abgebrochen.",
+  });
+  expect(screen.getByText("Gestoppt")).toBeTruthy();
+  expect(screen.queryByText(/Hinweis von l8editor/)).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("button", { name: "Rückgängig" })).toBeTruthy();
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Nur ein Titel." }));
+  await user.type(field, "Nur ein Titel bitte{Enter}");
+  expect(await screen.findByText("Nur ein Titel.")).toBeTruthy();
+  expect(anthropic.mock.calls[1][0].messages.slice(-2)).toEqual([
+    { role: "user", content: [{ type: "text", text: STOPPED_NOTE }] }, { role: "user", content: [{ type: "text", text: "Nur ein Titel bitte" }] },
+  ]);
+});
+
+it("keeps finished steps after a failure and continues from there", async () => {
+  const { user, field } = await openChat();
+  anthropic
+    .mockResolvedValueOnce({ messages: [{ role: "assistant", content: [{ type: "text", text: "Ich fange an" }] }], pendingResults: [], undoable: true, error: "Codex hat keine Verbindung." })
+    .mockResolvedValueOnce(reply({ type: "text", text: "Weiter geht es." }));
+  await user.type(field, "Leg los{Enter}");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("keine Verbindung");
+  expect(screen.getByText("Ich fange an")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Rückgängig" })).toBeTruthy();
+  await user.click(within(alert).getByRole("button", { name: "Erneut versuchen" }));
+  expect(await screen.findByText("Weiter geht es.")).toBeTruthy();
+  expect(anthropic.mock.calls[1][0].messages.at(-1)).toEqual({ role: "user", content: [{ type: "text", text: "Mach bitte weiter." }] });
+});
+
+const stored = { messages: [{ role: "user", content: [{ type: "text", text: "Titel rot" }] }, { role: "assistant", content: [{ type: "text", text: "Ist rot." }] }], pendingResults: [] };
+
+it("brings the conversation of the project back without an undo and deletes it on a new conversation", async () => {
+  transcripts.set("/a.ecproj", stored);
+  useProjectStore.setState({ path: "/a.ecproj", generation: 1 });
+  const { user } = await openChat();
+  expect(await screen.findByText("Ist rot.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Rückgängig" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Neues Gespräch" }));
+  expect(screen.queryByText("Ist rot.")).toBeNull();
+  await waitFor(() => expect(transcripts.has("/a.ecproj")).toBe(false));
+});
+
+it("still says after a restart that an answer was taken back", async () => {
+  useProjectStore.setState({ path: "/a.ecproj", generation: 1 });
+  const { user, field, view } = await openChat();
+  anthropic.mockResolvedValueOnce({ messages: [{ role: "assistant", content: [{ type: "text", text: "Titel ist rot." }] }], pendingResults: [], undoable: true });
+  await user.type(field, "Titel rot{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Rückgängig" }));
+  expect(await screen.findByText("Zurückgenommen")).toBeTruthy();
+  await waitFor(() => expect(JSON.stringify(transcripts.get("/a.ecproj"))).toContain("rückgängig gemacht"));
+  view.unmount();
+  await openChat();
+  expect(await screen.findByText("Zurückgenommen")).toBeTruthy();
+});
+
+it("switches the conversation with the project and saves each one under its own path", async () => {
+  transcripts.set("/b.ecproj", stored);
+  useProjectStore.setState({ path: "/a.ecproj", generation: 1 });
+  const { user, field } = await openChat();
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Antwort A." }));
+  await user.type(field, "Frage A{Enter}");
+  expect(await screen.findByText("Antwort A.")).toBeTruthy();
+  await waitFor(() => expect(JSON.stringify(transcripts.get("/a.ecproj"))).toContain("Antwort A."));
+
+  act(() => useProjectStore.getState().replace("/b.ecproj"));
+  expect(await screen.findByText("Ist rot.")).toBeTruthy();
+  expect(screen.queryByText("Antwort A.")).toBeNull();
+  expect(JSON.stringify(transcripts.get("/b.ecproj"))).not.toContain("Antwort A.");
+
+  act(() => useProjectStore.getState().replace(null));
+  await waitFor(() => expect(screen.queryByText("Ist rot.")).toBeNull());
+  expect(transcripts.size).toBe(2);
+});
+
+it("keeps the conversation when an unsaved project gets its first file", async () => {
+  const { user, field } = await openChat();
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Angelegt." }));
+  await user.type(field, "Neue Komposition{Enter}");
+  expect(await screen.findByText("Angelegt.")).toBeTruthy();
+  expect(transcripts.size).toBe(0);
+  act(() => useProjectStore.getState().setPath("/neu.ecproj"));
+  await waitFor(() => expect(JSON.stringify(transcripts.get("/neu.ecproj"))).toContain("Angelegt."));
+  expect(screen.getByText("Angelegt.")).toBeTruthy();
+});
+
+it("drops a running answer when another project is opened", async () => {
+  useProjectStore.setState({ path: "/a.ecproj", generation: 1 });
+  const { user, field } = await openChat();
+  const turn = hangingTurn();
+  await user.type(field, "Leg los{Enter}");
+  await screen.findByText("Denkt nach …");
+  act(() => useProjectStore.getState().replace("/b.ecproj"));
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_cancel", { id: turn.sent().id });
+  await turn.finish(reply({ type: "text", text: "Zu spät." }));
+  expect(screen.queryByText("Zu spät.")).toBeNull();
+  expect(screen.queryByText("Leg los")).toBeNull();
+  expect(transcripts.has("/b.ecproj")).toBe(false);
+});
+
+it("folds long step lists of a finished answer", async () => {
+  const { user, field } = await openChat();
+  const calls = ["a", "b", "c", "d"];
+  anthropic.mockResolvedValueOnce({
+    messages: calls.flatMap((id) => [{ role: "assistant", content: [use(id, "get_comp")] }, { role: "user", content: [result(id)] }]),
+    pendingResults: [],
+  });
+  await user.type(field, "Lies{Enter}");
+  const toggle = await screen.findByRole("button", { name: /4 Schritte/ });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  await user.click(toggle);
+  expect(screen.getAllByRole("listitem")).toHaveLength(4);
 });

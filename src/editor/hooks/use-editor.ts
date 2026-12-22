@@ -2,6 +2,7 @@ import { errorMessage } from "@/lib/error-message";
 import { useLottieExportReport } from "../export/hooks/use-lottie-export-report";
 import { editorStage } from "@/lib/editor-stage";
 import { useEditorStageStore } from "@/stores/editor-stage-store";
+import { useProjectStore } from "@/stores/project-store";
 import { useEditorVisible } from "./use-editor-visible";
 import { useEngineChanged } from "./use-engine-changed";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -57,6 +58,7 @@ export function useEditor() {
     if (sourceChanged && !state.raster?.reused) { setFrame(null); frameCurrent.current = false; frameRevision.current = undefined; }
     setSnapshot(next);
     useEditorStageStore.getState().setStage(editorStage(next));
+    useProjectStore.getState().setPath(next.project.path ?? null);
     currentSnapshot.current = next;
     if (state.commands) {
       const nextCommands = state.commands;
@@ -115,6 +117,7 @@ export function useEditor() {
       if (projectReplaced && !update.pixels && !update.state.frame && !update.state.raster?.reused) {
         setFrame(null); frameCurrent.current = false; frameRevision.current = undefined;
       }
+      if (projectReplaced) useProjectStore.getState().replace(update.state.snapshot.project.path ?? null);
       applyState(update.state, update.pixels);
       if (projectReplaced && update.state.projectOpenReport) setProjectOpenReport(update.state.projectOpenReport);
       if (command === "file.exportLottie" && (update.state.commandSucceeded ?? !update.state.error) && update.state.lottieExportResult) {
