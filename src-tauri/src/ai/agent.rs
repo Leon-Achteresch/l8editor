@@ -7,6 +7,7 @@ use super::context;
 use super::history::compact;
 use super::profiles::{Endpoint, ProfileId};
 use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, Tool};
+use super::recipes::{BASICS, RECIPES};
 use super::requests::{AiRequests, CANCELLED};
 use super::turn_log::{TurnEvent, TurnLog};
 use crate::agent_tools::{self, Tier};
@@ -100,7 +101,7 @@ pub async fn run_turn(
 }
 
 pub(super) fn system_prompt(context: Option<String>) -> String {
-    [SYSTEM_PROMPT].into_iter().map(str::to_string).chain(context).collect::<Vec<_>>().join("\n\n")
+    [SYSTEM_PROMPT, BASICS, RECIPES].into_iter().map(str::to_string).chain(context).collect::<Vec<_>>().join("\n\n")
 }
 
 fn request(model: &str, system: &str, messages: &[Message], tools: &[Tool]) -> ChatRequest {

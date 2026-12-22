@@ -10,13 +10,13 @@ export const SUGGESTIONS: Record<EditorStage, readonly string[]> = {
   comp: [
     "Füge unten mittig den Untertitel „Jetzt neu“ in 48 px hinzu.",
     "Blende den Titel in der ersten Sekunde von 0 auf 100 % Deckkraft ein.",
-    "Mach den Titel doppelt so groß und prüf, ob er noch ins Bild passt.",
+    "Lass den Titel von links reinfliegen.",
     "Stell die Komposition auf Hochformat 1080 × 1920 mit 25 fps um.",
   ],
   selection: [
     "Blende die Auswahl in der ersten Sekunde weich ein.",
     "Lass die Auswahl eine Sekunde später starten.",
     "Färbe die ausgewählte Ebene rot.",
-    "Setz hier einen Keyframe für die Deckkraft dieser Ebene.",
+    "Blende die Auswahl am Ende weich aus.",
   ],
 };

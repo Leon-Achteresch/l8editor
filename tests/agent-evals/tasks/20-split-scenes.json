@@ -1,0 +1,155 @@
+{
+  "id": "split-scenes",
+  "prompt": "Erkenne die Szenen in der Aufnahme und schneide sie an den Schnitten.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Aufnahme",
+          "width": 320,
+          "height": 180,
+          "frameRate": 30,
+          "duration": 3
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Rot",
+          "color": "#ff0000"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Blau",
+          "color": "#0000ff"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Blau"
+          ],
+          "delta": 1
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Weiß",
+          "color": "#ffffff"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Weiß"
+          ],
+          "delta": 2
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 320,
+          "height": 180,
+          "frameRate": 30,
+          "duration": 3
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.addItem",
+        "params": {
+          "item": "Aufnahme"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.select",
+        "params": {
+          "layers": [
+            "Aufnahme"
+          ]
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "layer.sceneEditDetection",
+          "params": {
+            "layer": "Aufnahme",
+            "mode": "detect",
+            "wait": true
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.sceneEditDetection",
+          "params": {
+            "layer": "Aufnahme",
+            "mode": "split",
+            "cuts": [
+              1,
+              2
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Zwei Schnitte gefunden. Die Aufnahme besteht jetzt aus drei Teilen."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 3
+    }
+  ]
+}

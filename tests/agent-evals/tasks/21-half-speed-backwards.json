@@ -1,0 +1,112 @@
+{
+  "id": "half-speed-backwards",
+  "prompt": "Spiel den Clip halb so schnell und rückwärts ab.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Aufnahme",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 2
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.addItem",
+        "params": {
+          "item": "Aufnahme"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.select",
+        "params": {
+          "layers": [
+            "Aufnahme"
+          ]
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "layer.timeStretch",
+          "params": {
+            "layers": [
+              "Aufnahme"
+            ],
+            "percent": 200
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.timeReverse",
+          "params": {
+            "layers": [
+              "Aufnahme"
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Clip läuft jetzt rückwärts und halb so schnell."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Aufnahme"
+      },
+      "pointer": "/stretch",
+      "equals": -200
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "list-missing-media",
+  "prompt": "Welche Medien fehlen? Leg für jede fehlende Datei eine Textebene mit dem Dateinamen an.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "file.importPlaceholder",
+        "params": {
+          "name": "Logo.png",
+          "width": 640,
+          "height": 360
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "footage.missing",
+          "params": {}
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.newText",
+          "params": {
+            "text": "Logo.png",
+            "name": "Fehlt: Logo.png",
+            "size": 48
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Es fehlt Logo.png. Neu verknüpfen kannst du es im Medienbereich."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 1
+    }
+  ]
+}

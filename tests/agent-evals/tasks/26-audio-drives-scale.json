@@ -1,0 +1,80 @@
+{
+  "id": "audio-drives-scale",
+  "prompt": "Der Titel soll im Takt der Musik pulsieren.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Musik",
+          "color": "#000000"
+        }
+      }
+    },
+    {
+      "tool": "add_effect",
+      "input": {
+        "layer": "Musik",
+        "effect": "Tone"
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "keys.audioToKeyframes",
+          "params": {
+            "bind": {
+              "layer": "Titel",
+              "path": "transform/scale",
+              "strength": 1
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Titel folgt jetzt der Lautstärke."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 3
+    }
+  ]
+}

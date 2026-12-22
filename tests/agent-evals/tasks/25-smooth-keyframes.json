@@ -1,0 +1,184 @@
+{
+  "id": "smooth-keyframes",
+  "prompt": "Die Deckkraft zittert. Glätte die Keyframes.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "add_keyframe",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/opacity",
+        "keys": [
+          {
+            "time": 0.0,
+            "value": 100
+          },
+          {
+            "time": 0.1,
+            "value": 96
+          },
+          {
+            "time": 0.2,
+            "value": 100
+          },
+          {
+            "time": 0.3,
+            "value": 96
+          },
+          {
+            "time": 0.4,
+            "value": 100
+          },
+          {
+            "time": 0.5,
+            "value": 96
+          },
+          {
+            "time": 0.6,
+            "value": 100
+          },
+          {
+            "time": 0.7,
+            "value": 96
+          },
+          {
+            "time": 0.8,
+            "value": 100
+          },
+          {
+            "time": 0.9,
+            "value": 96
+          },
+          {
+            "time": 1.0,
+            "value": 100
+          }
+        ]
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "keys.select",
+          "params": {
+            "keys": [
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.0
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.1
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.2
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.3
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.4
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.5
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.6
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.7
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.8
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 0.9
+              },
+              {
+                "layer": "Titel",
+                "path": "transform/opacity",
+                "time": 1.0
+              }
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "keys.smooth",
+          "params": {
+            "tolerance": 5
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Die Deckkraft läuft jetzt ruhig."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/opacity"
+      },
+      "pointer": "/keys",
+      "length": 2
+    }
+  ]
+}

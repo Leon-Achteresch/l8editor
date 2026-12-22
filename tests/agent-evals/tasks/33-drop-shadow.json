@@ -1,0 +1,64 @@
+{
+  "id": "drop-shadow",
+  "prompt": "Gib dem Titel einen weichen Schatten.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "add_effect",
+        "input": {
+          "layer": "Titel",
+          "effect": "Drop Shadow",
+          "values": {
+            "distance": 12,
+            "softness": 30
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Titel hat jetzt einen weichen Schatten."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "effects/#1/softness"
+      },
+      "pointer": "/value",
+      "equals": 30
+    }
+  ]
+}

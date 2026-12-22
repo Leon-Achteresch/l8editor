@@ -1,0 +1,65 @@
+{
+  "id": "background-color",
+  "prompt": "Mach den Hintergrund dunkelblau (#102040).",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "comp.settings",
+          "params": {
+            "background": "#102040"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Hintergrund ist jetzt dunkelblau."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/background/2",
+      "equals": 0.25098
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 1
+    }
+  ]
+}

@@ -15,6 +15,7 @@ pub mod keys;
 pub mod openai_compatible;
 pub mod profiles;
 pub mod provider;
+mod recipes;
 pub mod requests;
 pub mod transcribe;
 pub mod transcript;

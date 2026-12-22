@@ -1,0 +1,106 @@
+{
+  "id": "freeze-frame",
+  "prompt": "Mach an dieser Stelle ein Standbild aus dem Clip.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Aufnahme",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 2
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.addItem",
+        "params": {
+          "item": "Aufnahme"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.select",
+        "params": {
+          "layers": [
+            "Aufnahme"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "time.set",
+        "params": {
+          "time": 1
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "layer.freezeFrame",
+          "params": {
+            "layers": [
+              "Aufnahme"
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Clip steht jetzt auf dem Bild bei 1 s."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Aufnahme",
+        "path": "timeRemap"
+      },
+      "pointer": "/value",
+      "equals": 1
+    }
+  ]
+}
