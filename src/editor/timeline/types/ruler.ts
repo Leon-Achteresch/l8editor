@@ -1,6 +1,6 @@
-import type { TimelineScrubberProps } from "./scrubber";
+import type { LiveTimelineScrubberProps } from "./position";
 
-export interface TimelineRulerProps extends Omit<TimelineScrubberProps, "max" | "disabled"> {
+export interface TimelineRulerProps extends Omit<LiveTimelineScrubberProps, "disabled"> {
   duration: number;
   busy: boolean;
   active: boolean;
@@ -8,9 +8,4 @@ export interface TimelineRulerProps extends Omit<TimelineScrubberProps, "max" | 
 
 export interface TimelineNavigationProps extends TimelineRulerProps {
   workArea?: readonly [number, number];
-}
-
-export interface TimelinePlayheadProps {
-  position: number;
-  duration: number;
 }

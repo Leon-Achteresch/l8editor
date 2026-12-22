@@ -3,11 +3,9 @@ import { Fragment, useMemo, useState } from "react";
 import { Blend, Diamond, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
-import { usePreviewTime } from "../playback/hooks/use-preview-time";
 import { projectNameMatcher } from "../lib/project-name-search";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 import { useLayerSearchNavigation } from "./hooks/use-layer-search-navigation";
-import { snapTimelineTime } from "./lib/timeline-scale";
 import { TimelineLayerRow } from "./TimelineLayerRow";
 import { TimelineLayerProperties } from "./TimelineLayerProperties";
 import { SceneDetectionLauncher } from "./SceneDetectionLauncher";
@@ -21,7 +19,6 @@ import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import type { LayerTimelineProps } from "./types/row";
 
 export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "", toolsSlot, active = true }: LayerTimelineProps) {
-  const time = usePreviewTime(clock, editorTime);
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "layerZoom", 1);
   const [draft, setDraft] = useState<number | null>(null);
   const [search, setSearch] = useTimelineViewState(comp?.id, "search", "");
@@ -31,7 +28,6 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
   const [expanded, setExpanded] = useTimelineViewState(comp?.id, "expanded", {});
   const duration = Math.max(comp?.duration ?? 1, .001);
   const frameRate = comp?.frameRate ?? 30;
-  const position = snapTimelineTime(draft ?? time, duration, frameRate);
   const layers = comp?.layers ?? [];
   const sceneLayer = selectedLayers.length === 1 ? layers.find((layer) => layer.id === selectedLayers[0]) : undefined;
   const canDetectScenes = Boolean(comp && sceneLayer && !sceneLayer.audioOnly && ["Footage", "Composition"].includes(sceneLayer.type));
@@ -66,13 +62,13 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
           <div className="layer-column-labels"><div className="layer-feature-headings" aria-hidden="true"><EffectcraftIcon kind="eye" size={11} /><EffectcraftIcon kind="speaker" size={11} /><EffectcraftIcon kind="solo" size={11} /><EffectcraftIcon kind="lock" size={11} /></div><Diamond size={9} aria-hidden="true" /><span>#</span><span /><span>Ebenenname</span>
             {modes ? <span className="layer-mode-heading">Füllmethode</span> : <div className="layer-switch-headings" aria-hidden="true">{LAYER_SWITCHES.map((spec) => <EffectcraftIcon key={spec.command} kind={spec.icon} size={11} />)}</div>}
             <span className="layer-parent-heading"><EffectcraftIcon kind="pickWhip" size={11} />Übergeordnet</span></div>
-          <TimelineNavigation duration={duration} frameRate={frameRate} position={position} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} />
+          <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} />
         </div>
         <div ref={results} id={resultsId} className="layer-timeline-body" onKeyDown={navigate} onBlur={leaveResults} onPointerDown={leaveResults} onClick={returnAfterSelection}>
           {rows}
           {visible.length === 0 && <div className="layer-timeline-empty">{search.trim() ? "Keine passenden Ebenen." : hideShy && layers.length ? "Schüchterne Ebenen sind ausgeblendet." : comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</div>}
         </div>
-        <TimelinePlayhead position={position} duration={duration} />
+        <TimelinePlayhead clock={clock} time={editorTime} draft={draft} duration={duration} frameRate={frameRate} />
       </div>
     </div>
     <footer className="studio-panel-bar layer-timeline-footer">
