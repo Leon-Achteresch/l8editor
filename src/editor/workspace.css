@@ -118,8 +118,6 @@
 .preview-panel-settings { display: grid; grid-template-columns: 94px minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; padding: var(--l8-space-3); font-size: var(--l8-type-sm); }
 .preview-panel-settings dt { color: var(--l8-ink-3); }
 .preview-panel-settings dd { min-width: 0; margin: 0; color: var(--l8-ink-2); }
-.preview-panel-settings label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.preview-panel-settings input[type=checkbox] { width: 13px; height: 13px; margin: 0; }
 .preview-settings-error { padding: 0 12px 8px; }
 
 .property-panel > h2 { padding: 12px 0 2px; }

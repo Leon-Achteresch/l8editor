@@ -49,7 +49,7 @@ export async function runPlaybackQa({ engineCall, button, click, input, ready, u
   await record("preview loop persists and actually wraps to the beginning", async () => {
     await openOptions(); await select("Vorschauauflösung","Voll");
     const loop = document.querySelector('[aria-label="Vorschau wiederholen"]');
-    if (!loop.checked) { click(loop); await ready(); }
+    if (loop.ariaChecked !== "true") { click(loop); await ready(); }
     await escape(); await start();
     await until(() => time() >= 0.4);
     await until(() => time() < 0.3);
@@ -86,7 +86,7 @@ export async function runPlaybackQa({ engineCall, button, click, input, ready, u
     await engineCall("comp.workArea",{start:0.1,end:0.4});
     await engineCall("playback.settings.set",{shortcut:"spacebar",preRoll:0.1,postRoll:0.1});
     await openOptions();
-    if (document.querySelector('[aria-label="Vorschau wiederholen"]').checked) { click(document.querySelector('[aria-label="Vorschau wiederholen"]')); await ready(); }
+    if ((document.querySelector('[aria-label="Vorschau wiederholen"]').ariaChecked === "true")) { click(document.querySelector('[aria-label="Vorschau wiederholen"]')); await ready(); }
     await select("Vorschaustart","Bereichsanfang"); await escape();
     for (const [label,first,last] of [["Arbeitsbereich",1,3],["Erweiterter Arbeitsbereich",1,4],["Gesamte Dauer",0,5],["Um aktuelle Zeit",3,5]]) {
       click(button("Erster Frame")); await ready();
@@ -99,7 +99,7 @@ export async function runPlaybackQa({ engineCall, button, click, input, ready, u
       if (Math.abs((await engineCall("l8.snapshot")).project.time-last/10)>1e-8) throw new Error(`Playback ignored ${label} end`);
     }
     await openOptions(); await select("Vorschaubereich","Gesamte Dauer");
-    if (!document.querySelector('[aria-label="Vorschau wiederholen"]').checked) { click(document.querySelector('[aria-label="Vorschau wiederholen"]')); await ready(); }
+    if (!(document.querySelector('[aria-label="Vorschau wiederholen"]').ariaChecked === "true")) { click(document.querySelector('[aria-label="Vorschau wiederholen"]')); await ready(); }
     await escape();
   });
   await record("every preview range and start choice persists without changing composition content", async () => {

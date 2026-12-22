@@ -175,22 +175,21 @@ it("selects the current queue by keyboard and keeps later additions out of the s
   const first = await screen.findByRole("checkbox", { name: "Renderauftrag Comp 1 auswählen" });
   const all = screen.getByRole("checkbox", { name: "Alle Renderaufträge auswählen" });
   await user.click(first);
-  expect(all).toHaveProperty("indeterminate", true);
+  expect(all).toHaveProperty("ariaChecked", "mixed");
   all.focus();
   await user.keyboard("[Space]");
-  expect(all).toHaveProperty("checked", true);
-  expect(all).toHaveProperty("indeterminate", false);
-  expect(screen.getByRole("checkbox", { name: "Renderauftrag Comp 2 auswählen" })).toHaveProperty("checked", true);
+  expect(all).toHaveProperty("ariaChecked", "true");
+  expect(screen.getByRole("checkbox", { name: "Renderauftrag Comp 2 auswählen" })).toHaveProperty("ariaChecked", "true");
   await user.click(screen.getByRole("checkbox", { name: "Auswahl aller Renderaufträge aufheben" }));
-  expect(first).toHaveProperty("checked", false);
+  expect(first).toHaveProperty("ariaChecked", "false");
   await user.click(all);
   await act(async () => { client.setQueryData(["engine", "render-queue", 0], { items, rendering: false }); });
-  expect(await screen.findByRole("checkbox", { name: "Renderauftrag Comp 3 auswählen" })).toHaveProperty("checked", false);
-  expect(all).toHaveProperty("indeterminate", true);
+  expect(await screen.findByRole("checkbox", { name: "Renderauftrag Comp 3 auswählen" })).toHaveProperty("ariaChecked", "false");
+  expect(all).toHaveProperty("ariaChecked", "mixed");
   await user.type(screen.getByRole("textbox", { name: "Zielordner für gewählte Renderaufträge" }), "/out");
   await user.click(screen.getByRole("button", { name: "Ausgabeziele übernehmen (2)" }));
-  await waitFor(() => expect(all).toHaveProperty("indeterminate", false));
-  expect(all).toHaveProperty("checked", false);
+  await waitFor(() => expect(all).toHaveProperty("ariaChecked", "false"));
+  expect(all).toHaveProperty("ariaChecked", "false");
   expect(execute.mock.calls).toEqual([
     ["renderQueue.setOutput", { item: 1, path: "/out/1.mp4" }],
     ["renderQueue.setOutput", { item: 2, path: "/out/2.mp4" }],

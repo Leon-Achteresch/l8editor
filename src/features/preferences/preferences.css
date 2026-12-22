@@ -1,4 +1,4 @@
-.settings-popover[data-slot=popover-content] { width:288px; max-width:calc(100vw - 24px); padding:0; gap:0; border:1px solid var(--l8-line-strong); border-radius:var(--l8-radius-lg); background:var(--l8-float); box-shadow:var(--l8-shadow-float); overflow:hidden; transform-origin:var(--radix-popover-content-transform-origin); }
+.settings-popover[data-slot=popover-content] { padding:0; gap:0; }
 .settings-popover-links { display:flex; flex-direction:column; padding:4px; }
 .settings-popover-links a { display:flex; align-items:center; gap:10px; height:var(--l8-row); padding:0 8px; border-radius:var(--l8-radius-sm); color:var(--l8-ink-2); font-size:var(--l8-type-md); text-decoration:none; }
 .settings-popover-links a > svg:first-child { color:var(--l8-ink-3); }

@@ -19,7 +19,7 @@ export function PreviewControls(props: PreviewControlsProps) {
     <PlaybackTime time={time} clock={clock} frameRate={comp?.frameRate ?? 30} />
     <Popover>
       <PopoverTrigger asChild><IconButton size="icon-xs" icon={<Settings2 size={14} />} title="Vorschauoptionen" tooltip="Bereich, Auflösung und Wiederholung" /></PopoverTrigger>
-      <PopoverContent align="end" side="top" sideOffset={8} className="preview-options-popover" data-density="compact" aria-label="Vorschauoptionen">
+      <PopoverContent align="end" side="top" sideOffset={8} className="preview-options-popover" aria-label="Vorschauoptionen">
         <PreviewPanel {...props} />
       </PopoverContent>
     </Popover>

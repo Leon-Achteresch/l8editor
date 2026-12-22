@@ -77,7 +77,7 @@ export async function runCreationQa({ engineCall, button, click, input, ready, u
     click([...document.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()==="Text")); await ready();
     const snap=await state(); assert(snap.comp.layers.length===1&&snap.comp.layers[0].out===.1,"Layer did not match one-frame duration");
     click(button("Vorschauoptionen")); await until(()=>document.querySelector('[aria-label="Vorschau wiederholen"]')?.matches(":enabled"));
-    const loop=document.querySelector('[aria-label="Vorschau wiederholen"]'); if(!loop.checked) { click(loop); await ready(); }
+    const loop=document.querySelector('[aria-label="Vorschau wiederholen"]'); if(loop.ariaChecked!=="true") { click(loop); await ready(); }
     const focus=document.activeElement??document;
     focus.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})); await until(()=>!document.querySelector('.preview-options-popover'));
     document.activeElement?.blur(); click(button("Vorschau wiedergeben"));
