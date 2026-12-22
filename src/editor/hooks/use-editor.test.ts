@@ -27,7 +27,7 @@ function mockEditor() {
   let renderFailure = false;
   const frame = () => ({ src: `data:image/png;base64,frame${snapshot.project.time}`, time: snapshot.project.time });
   const state = (bindings: unknown) => ({ snapshot, commands: [],
-    ...(bindings ? { bindings: { preset: "Default", commands: [] } } : {}) });
+    ...(bindings ? { bindings: { preset: "Default", commands: [{ key: "layer.rename", command: "layer.rename", label: "Rename", scope: "Application", keys: ["Enter"] }] } } : {}) });
   invoke.mockImplementation(async (_method: string, { command, params }: { command: string; params: Record<string, unknown> }) => {
     if (_method === "l8engine_editor_update") command = "l8.editorUpdate";
     if (command === "l8.editorState") return state(params.bindings);
@@ -51,6 +51,7 @@ it("updates selection in one IPC call without rendering pixels or reloading unch
   const { result } = renderHook(useEditor);
   await waitFor(() => expect(result.current.frame).toBe("data:image/png;base64,frame0"));
   const bindings = result.current.bindings;
+  expect(bindings[0]?.label).toBe("Umbenennen …");
   invoke.mockClear();
   for (const command of ["layer.select", "keys.select", "project.summary"]) {
     await act(async () => { expect(await result.current.execute(command)).toBe(true); });

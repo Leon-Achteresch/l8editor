@@ -49,3 +49,8 @@ it("shows the current native version validation inside the open parameter dialog
   await user.click(screen.getByRole("button", { name: "Ausführen" }));
   expect(screen.getByRole("alert").textContent).toBe("Für [projectVersion] muss der gespeicherte Projektname mit „ N“ oder „_vN“ enden (ASCII-Ziffern).");
 });
+
+it("titles the dialog with the command name without its trailing ellipsis", () => {
+  render(<MotionProvider><ShortcutDialog binding={{ ...binding, label: "Umbenennen …" }} execute={vi.fn()} busy={false} onClose={vi.fn()} /></MotionProvider>);
+  expect(screen.getByRole("dialog", { name: "Umbenennen" })).toBeTruthy();
+});

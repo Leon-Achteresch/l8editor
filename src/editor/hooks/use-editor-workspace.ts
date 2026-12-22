@@ -31,6 +31,7 @@ import type { KeyframeAssistState } from "../keyframes/assist/types/keyframe-ass
 import { AUDIO_KEYFRAMES_COMMAND } from "../animation/audio/lib/audio-keyframes";
 import { isFrameExportCommand } from "../export/frame/lib/frame-export";
 import { useFrameExport } from "../export/frame/hooks/use-frame-export";
+import { EDITOR_COMMAND_LABELS } from "../lib/editor-command-labels";
 import type { TimelineInterchangeState } from "../interchange/types/timeline-interchange";
 
 export function useEditorWorkspace() {
@@ -185,7 +186,7 @@ export function useEditorWorkspace() {
         action(command.id);
         return;
       }
-      if (command.id === "renderQueue.add") {
+      if (command.id === "renderQueue.add" || command.id === "renderQueue.export") {
         openExport();
         return;
       }
@@ -214,7 +215,7 @@ export function useEditorWorkspace() {
       runShortcut(binding ?? {
         key: command.id,
         command: command.id,
-        label: command.label,
+        label: EDITOR_COMMAND_LABELS[command.id] ?? command.label,
         keys: [],
         scope: "Editor",
       });

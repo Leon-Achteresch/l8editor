@@ -7,7 +7,7 @@ export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "edit.undo": "Rückgängig", "edit.redo": "Wiederholen", "edit.cut": "Ausschneiden", "edit.copy": "Kopieren",
   "edit.paste": "Einfügen", "edit.duplicate": "Duplizieren", "edit.clear": "Löschen", "edit.selectAll": "Alles auswählen",
   "comp.new": "Neue Komposition …", "comp.settings": "Einstellungen …", "comp.close": "Komposition schließen",
-  "renderQueue.add": "Zur Renderliste hinzufügen", "layer.newText": "Textebene", "layer.newSolid": "Farbfläche",
+  "renderQueue.add": "Zur Renderliste hinzufügen", "renderQueue.export": "Export …", "layer.newText": "Textebene", "layer.newSolid": "Farbfläche",
   "layer.newShape": "Formebene", "layer.newNull": "Null-Objekt", "layer.newCamera": "Kamera", "layer.newLight": "Licht",
   "comp.saveFrameAs": "Standbild exportieren …", "layer.rename": "Umbenennen …", "layer.timeStretch": "Tempo ändern …", "layer.timeReverse": "Rückwärts abspielen", "layer.freezeFrame": "Standbild an der Zeitmarke", "layer.precompose": "Vorkomposition …", "edit.splitLayer": "Ebene teilen",
   "effect.apply": "Effekt hinzufügen …", "anim.applyBuiltinPreset": "Animationsvorlage …",

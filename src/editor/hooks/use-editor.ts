@@ -18,6 +18,7 @@ import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
 import { registerDesktopCommands } from "@/features/desktop/lib/editor-commands";
 import type { EditorFrame, EditorPixels } from "../types/frame";
 import { createEditorCommandQueue } from "../lib/editor-command-queue";
+import { EDITOR_COMMAND_LABELS } from "../lib/editor-command-labels";
 import { updateEditor } from "../lib/editor-update";
 import { commitEditorDrafts, EDITOR_COMMAND_IDLE, EDITOR_SAVED_STATE, isEditorDraftCommit } from "../lib/editor-draft-commit";
 
@@ -66,7 +67,7 @@ export function useEditor() {
       commandsRevision.current = state.commandsRevision;
     }
     if (state.bindings) {
-      const nextBindings = state.bindings.commands;
+      const nextBindings = state.bindings.commands.map((binding) => ({ ...binding, label: EDITOR_COMMAND_LABELS[binding.command] ?? binding.label }));
       setBindings((previous) => replaceEqualDeep(previous, nextBindings));
       bindingsLoaded.current = true;
     }

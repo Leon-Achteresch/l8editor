@@ -14,7 +14,7 @@ export function ShortcutDialog({ binding, busy, execute, onClose, engineError }:
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="shortcut-dialog" aria-describedby={undefined} onInteractOutside={(event) => event.preventDefault()}>
-        <DialogHeader><DialogTitle>{binding.label}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{binding.label.replace(/\s*(…|\.{3})$/, "")}</DialogTitle></DialogHeader>
         <form className="studio-form" onSubmit={handleSubmit}>
           <label className="studio-field">
             {isPath
