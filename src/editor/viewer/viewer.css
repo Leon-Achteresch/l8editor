@@ -16,6 +16,8 @@
 .canvas-stage { position: absolute; background: var(--l8-ground); box-shadow: 0 0 0 1px var(--l8-line-strong); outline: none; }
 .canvas-stage:focus-visible { outline: 1px solid var(--l8-accent); outline-offset: 6px; }
 .canvas-stage > .composition-frame { display: block; width: 100%; height: 100%; padding: 0; pointer-events: none; }
+.canvas-stage > .drag-canvas { position: absolute; inset: 0; }
+.canvas-stage > .drag-canvas[hidden] { display: none; }
 .canvas-preview-error { position: absolute; z-index: 3; top: var(--l8-space-2); left: var(--l8-space-2); right: var(--l8-space-2); padding: var(--l8-space-2); border-radius: var(--l8-radius-xs); background: var(--l8-danger-surface); color: var(--l8-danger); font-size: var(--l8-type-xs); }
 .canvas-frame-status { position: absolute; inset: 0; display: grid; place-content: center; padding: 12px; color: var(--l8-ink-3); text-align: center; font-size: var(--l8-type-xs); }
 .canvas-grid { position: absolute; inset: 0; background-image: linear-gradient(to right, var(--l8-line) 1px, transparent 1px), linear-gradient(to bottom, var(--l8-line) 1px, transparent 1px); background-size: 10% 10%; opacity: .6; pointer-events: none; }

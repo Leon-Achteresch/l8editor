@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { PlaybackCanvas } from "../playback/PlaybackCanvas";
 import { CanvasToolbar } from "./CanvasToolbar";
 import { CompositionFrame } from "./CompositionFrame";
+import { DragCanvas } from "./drag/DragCanvas";
 import { CanvasToolMenu } from "./CanvasToolMenu";
 import { CanvasSelection } from "./CanvasSelection";
 import { CanvasOverlays } from "./CanvasOverlays";
@@ -51,6 +52,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
         style={{ width: layout.width, height: layout.height, left: layout.left, top: layout.top }} onKeyDown={interaction.keyDown}
         onDoubleClick={() => interaction.openText()}>
         {displayFrame && <CompositionFrame frame={displayFrame} />}
+        <DragCanvas {...interaction.dragSurface} />
         {!frame && !interaction.previewFrame && <div className="canvas-frame-status">{busy ? "Vorschau wird vorbereitet …" : "Keine Vorschau verfügbar"}</div>}
         {playback && <PlaybackCanvas {...playback} />}
         {grid && <div className="canvas-grid" aria-hidden="true" />}
