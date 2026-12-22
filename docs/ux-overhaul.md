@@ -103,15 +103,22 @@ Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüf
 | Panel | `studio-panel` mit höchstens einer Kopf- und einer Fußleiste (`studio-panel-bar`), beide `--l8-panel-bar` hoch | `src/brand/controls.css` |
 | Felder und Buttons | Höhe, Schrift und Innenabstand nur über `--l8-control-*`. Editor und Popover sind kompakt (24 px), Dialoge groß (32 px) | `src/brand/tokens.css`, `ui/input`, `ui/button`, `StudioSelect` |
 | Checkbox | Immer `ui/checkbox`, auch für „teilweise gewählt“ | `src/components/ui/checkbox.tsx` |
-| Dialog | `DialogContent` mit `size="sm"`, `"md"` oder `"lg"`, Aktionen in `DialogFooter`. Keine eigenen Breiten, Innenabstände oder `<dialog>`-Elemente | `src/components/ui/dialog.tsx` |
+| Dialog | `DialogContent` mit `size="sm"`, `"md"` oder `"lg"`, alle Aktionen in `DialogFooter`: Bestätigung oder Hinweis links, dann „Prüfen“, dann die Hauptaktion. Keine eigenen Breiten, Innenabstände oder `<dialog>`-Elemente. Der Fokus geht beim Schließen von selbst zum Auslöser zurück | `src/components/ui/dialog.tsx` |
 | Formular | `studio-form`, `studio-fields`, `studio-field`, `studio-confirm`, `studio-note`, `studio-error`, `studio-table`, `studio-scroll`, `studio-code` | `src/brand/forms.css` |
 | Popover | Rahmen, Schatten und kompakte Dichte kommen aus `PopoverContent` | `src/components/ui/popover.tsx` |
+| Aufklappen | `MotionDisclosure`, kein natives `<details>` in Panels und Dialogen | `src/components/interaction/MotionDisclosure.tsx` |
+| Umschalter | Mehrere sich ausschließende Optionen als `data-studio-control="segmented"` mit `aria-pressed` | `src/brand/controls.css` |
+| Symbole | Größe kommt vom Button: 14 px in kompakten Leisten, 12 px bei `icon-xs`, 16 px in der Kopfzeile | `src/components/ui/button.tsx` |
+| Enge Fenster | Container-Abfragen `viewer`, `timeline` und `inspector` statt Fensterbreiten. Unwichtiges ausblenden, nichts überlappen lassen | `src/editor/workspace.css` |
 | Farbe, Schriftgröße, Radius | Nur Tokens. Farben, die Projektinhalt sind (zum Beispiel Ebenenfarben), stehen in TypeScript | `src/brand/tokens.css` |
 
 ### Zeitachse und Keyframes
 
 - Jede Position auf einer Zeitachse kommt aus `timelinePercent` in `src/editor/timeline/lib/timeline-scale.ts`: Lineal, Abspielkopf, Ebenenbalken, Clips, Keyframes, Schnittvorschau.
 - „Ebenen“ und „Spuren“ benutzen dasselbe Lineal (`TimelineNavigation`) und denselben Abspielkopf (`TimelinePlayhead`). Neue Ansichten übernehmen beides.
+- Ansichtseigene Werkzeuge kommen über `TimelineTools` in die Kopfleiste. Die Fußleiste enthält links die Angaben zur Auswahl und rechts den Zoom.
+- Der Zeitbereich hat links und rechts den Rand `--layer-time-gutter`, damit Rauten am ersten und letzten Frame ganz sichtbar sind. Elemente mit Zeitposition liegen in `.layer-time-cell` oder `.timeline-track-clips`; Mauspositionen immer gegen deren Rechteck umrechnen.
+- Rauten kommen immer aus `KeyframeMarker`.
 - Kurze Linealstriche liegen immer auf ganzen Frames, jede Beschriftung auf einem solchen Strich.
 - Keyframe-Rauten sitzen senkrecht in der Zeilenmitte und waagerecht auf der Mitte der Abspielkopf-Linie.
 - Zeilenhöhen stehen nur in `--layer-row-height`, `--layer-top-height`, `--timeline-track-height` und `--timeline-clip-height`.
