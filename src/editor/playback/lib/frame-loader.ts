@@ -1,17 +1,11 @@
-import type { FrameLoader, FrameLoaderOptions } from "../types/frame-loader";
-
-interface Slot {
-  frame: number | null;
-  loading: boolean;
-  pixels: Uint8Array<ArrayBuffer> | null;
-}
+import type { FrameLoader, FrameLoaderOptions, FrameSlot } from "../types/frame-loader";
 
 export function createFrameLoader({ frameBytes, slots: count, memory, read, onLoad, onError }: FrameLoaderOptions): FrameLoader {
-  const slots: Slot[] = Array.from({ length: count }, () => ({ frame: null, loading: false, pixels: null }));
+  const slots: FrameSlot[] = Array.from({ length: count }, () => ({ frame: null, loading: false, pixels: null }));
   let disposed = false;
   let wanted: readonly number[] = [];
 
-  const load = async (slot: Slot, frame: number) => {
+  const load = async (slot: FrameSlot, frame: number) => {
     const offset = memory ? slots.indexOf(slot) * frameBytes : null;
     slot.frame = frame;
     slot.loading = true;

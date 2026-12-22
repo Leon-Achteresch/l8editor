@@ -10,13 +10,13 @@ const webview = {
   removeEventListener: (_type: string, listener: (event: Event) => void) => { listeners.delete(listener); },
   releaseBuffer,
 };
-const deliver = (bytes: number) => { for (const listener of listeners) listener(Object.assign(new Event("sharedbufferreceived"), { getBuffer: () => new ArrayBuffer(bytes) })); };
+const deliver = (bytes: number, preview: string) => { for (const listener of listeners) listener(Object.assign(new Event("sharedbufferreceived"), { getBuffer: () => new ArrayBuffer(bytes), additionalData: { preview } })); };
 
 beforeEach(() => {
   vi.resetModules();
   listeners.clear();
   releaseBuffer.mockReset();
-  invoke.mockReset().mockImplementation(async (_command: string, { bytes }: { bytes: number }) => { deliver(bytes); return true; });
+  invoke.mockReset().mockImplementation(async (_command: string, { bytes, request }: { bytes: number; request: string }) => { deliver(bytes, request); return true; });
   vi.stubGlobal("chrome", { webview });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -55,4 +55,11 @@ it("does not wait forever for memory that never arrives", async () => {
   const opened = openSharedFrames(16);
   await vi.advanceTimersByTimeAsync(2_100);
   expect(await opened).toBeNull();
+});
+
+it("ignores and releases a late buffer of an earlier attempt", async () => {
+  invoke.mockImplementationOnce(async (_command: string, { bytes, request }: { bytes: number; request: string }) => { deliver(999, "older"); deliver(bytes, request); return true; });
+  const openSharedFrames = await load();
+  expect((await openSharedFrames(16))?.byteLength).toBe(16);
+  expect(releaseBuffer.mock.calls.map(([buffer]) => buffer.byteLength)).toEqual([999]);
 });

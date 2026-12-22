@@ -1,3 +1,9 @@
+export interface FrameSlot {
+  frame: number | null;
+  loading: boolean;
+  pixels: Uint8Array<ArrayBuffer> | null;
+}
+
 export interface FrameLoaderOptions {
   frameBytes: number;
   slots: number;

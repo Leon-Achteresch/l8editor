@@ -1,7 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { WebViewMessenger } from "../types/shared-frames";
+import { z } from "zod";
+import type { SharedBufferEvent, WebViewMessenger } from "../types/shared-frames";
 
 const ARRIVAL_TIMEOUT_MS = 2_000;
+const tagSchema = z.object({ preview: z.string() });
 
 let current: { bytes: number; memory: ArrayBuffer } | null = null;
 let opening: Promise<ArrayBuffer | null> = Promise.resolve(null);
@@ -16,11 +18,16 @@ async function open(webview: WebViewMessenger, bytes: number): Promise<ArrayBuff
   current = null;
   let received = (_memory: ArrayBuffer | null) => {};
   const arrival = new Promise<ArrayBuffer | null>((resolve) => { received = resolve; });
-  const listen = (event: Event & { getBuffer?: () => ArrayBuffer }) => { received(event.getBuffer?.() ?? null); };
+  const request = crypto.randomUUID();
+  const listen = (event: SharedBufferEvent) => {
+    const buffer = event.getBuffer?.() ?? null;
+    if (tagSchema.safeParse(event.additionalData).data?.preview === request) received(buffer);
+    else if (buffer) webview.releaseBuffer?.(buffer);
+  };
   webview.addEventListener("sharedbufferreceived", listen);
   const timeout = setTimeout(() => received(null), ARRIVAL_TIMEOUT_MS);
   try {
-    if (!await invoke<boolean>("l8engine_preview_share", { bytes })) return null;
+    if (!await invoke<boolean>("l8engine_preview_share", { bytes, request })) return null;
     const memory = await arrival;
     if (!memory || memory.byteLength < bytes) return null;
     current = { bytes: memory.byteLength, memory };

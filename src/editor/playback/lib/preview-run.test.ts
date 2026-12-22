@@ -2,13 +2,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPreviewClock } from "./preview-clock";
 import { startPreview } from "./preview-run";
 import { createRenderRate } from "./render-rate";
+import { createSilentClock } from "./silent-clock";
 import type { PreviewRunOptions } from "../types/preview";
 import type { PreviewSessionOptions } from "../types/preview-session";
 
-const { openPreviewSession, openSharedFrames, setPlaybackPriority } = vi.hoisted(() => ({ openPreviewSession: vi.fn(), openSharedFrames: vi.fn(), setPlaybackPriority: vi.fn() }));
+const { openPreviewSession, openSharedFrames, setPlaybackPriority, createAudioClock } = vi.hoisted(() => ({ openPreviewSession: vi.fn(), openSharedFrames: vi.fn(), setPlaybackPriority: vi.fn(), createAudioClock: vi.fn() }));
 vi.mock("./preview-session", () => ({ openPreviewSession }));
 vi.mock("./shared-frames", () => ({ openSharedFrames }));
 vi.mock("./playback-priority", () => ({ setPlaybackPriority }));
+vi.mock("./audio-clock", () => ({ createAudioClock }));
+vi.mock("./preview-audio-context", () => ({ previewAudioContext: () => ({}) }));
 
 const callbacks = new Map<number, FrameRequestCallback>();
 let id = 0;
@@ -35,7 +38,7 @@ const tick = async (time: number) => {
   await settle();
 };
 
-async function setup({ end = 9, loop = false, cached = [] as number[] } = {}) {
+async function setup({ end = 9, loop = false, cached = [] as number[], includeAudio = false } = {}) {
   const ready = new Set(cached);
   const rate = createRenderRate(0);
   const state = { finished: false, truncated: false };
@@ -50,7 +53,7 @@ async function setup({ end = 9, loop = false, cached = [] as number[] } = {}) {
   Object.defineProperty(canvas, "getContext", { value: (type: string) => type === "2d" ? { putImageData } : null });
   const events = { onPhase: vi.fn(), onProgress: vi.fn(), onCached: vi.fn(), onTruncated: vi.fn(), onEnd: vi.fn(), onError: vi.fn() };
   const options: PreviewRunOptions = { target: { comp: 1, frameRate: 50, width: 2, height: 2 }, canvas, clock: createPreviewClock(), signal: new AbortController().signal,
-    settings: { loop, includeAudio: false, moveTimeToPreviewTime: true, resolution: "full", customResolution: 2, plan: { start: 0, first: 0, end, step: 1, fps: 50 } }, ...events };
+    settings: { loop, includeAudio, moveTimeToPreviewTime: true, resolution: "full", customResolution: 2, plan: { start: 0, first: 0, end, step: 1, fps: 50 } }, ...events };
   const run = await startPreview(options);
   await settle();
   const render = async (frames: number[], at: number) => {
@@ -139,4 +142,34 @@ it("raises the priority only while something is playing", async () => {
   expect(setPlaybackPriority.mock.calls).toEqual([[true]]);
   run.stop();
   expect(setPlaybackPriority.mock.calls).toEqual([[true], [false]]);
+});
+
+it("starts the sound with the shortened range when the cache is full", async () => {
+  createAudioClock.mockImplementation(() => ({ ...createSilentClock(), preload: async () => true }));
+  const { render, finish, onPhase } = await setup({ end: 499, loop: true, includeAudio: true });
+  await render(range(0, 4), 100);
+  expect(createAudioClock).not.toHaveBeenCalled();
+  await finish(true);
+  expect(createAudioClock.mock.lastCall?.[0].settings.plan).toMatchObject({ start: 0, first: 0, end: 4 });
+  expect(onPhase).toHaveBeenLastCalledWith("playing");
+});
+
+it("does not start playing when it was stopped while the sound was loading", async () => {
+  let ready = (_value: boolean) => {};
+  createAudioClock.mockImplementation(() => ({ ...createSilentClock(), preload: () => new Promise<boolean>((resolve) => { ready = resolve; }) }));
+  const { run, onPhase } = await setup({ cached: range(0, 9), includeAudio: true });
+  run.stop();
+  ready(true);
+  await settle();
+  expect(onPhase).not.toHaveBeenCalled();
+  expect(run.started()).toBe(false);
+});
+
+it("reports the finished cache once instead of on every loaded frame", async () => {
+  const { render, finish, onCached } = await setup({ end: 99, loop: true });
+  await render(range(0, 99), 100);
+  await finish();
+  onCached.mockClear();
+  for (let time = 200; time < 1_200; time += 20) await tick(time);
+  expect(onCached).not.toHaveBeenCalled();
 });

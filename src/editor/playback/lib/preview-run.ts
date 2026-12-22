@@ -13,6 +13,7 @@ import { openPreviewSession } from "./preview-session";
 import { openSharedFrames } from "./shared-frames";
 import { createSilentClock } from "./silent-clock";
 import type { FramePlayer } from "../types/frame-player";
+import type { MediaClock } from "../types/media-clock";
 import type { PreviewRun, PreviewRunOptions, PreviewSettings } from "../types/preview";
 import type { PreviewSession } from "../types/preview-session";
 
@@ -24,7 +25,7 @@ function ticksPerPass({ loop, plan }: Pick<PreviewSettings, "loop" | "plan">) {
   return loop ? previewFrames({ loop, plan }).length : Math.floor((plan.end - plan.first) / plan.step) + 1;
 }
 
-async function chooseClock({ settings, target }: PreviewRunOptions, session: PreviewSession, onError: (error: unknown) => void) {
+async function chooseClock({ target }: PreviewRunOptions, settings: PreviewSettings, session: PreviewSession, onError: (error: unknown) => void): Promise<MediaClock> {
   if (!settings.includeAudio || Math.abs(settings.plan.fps - target.frameRate) > SAME_SPEED) return createSilentClock();
   const context = previewAudioContext();
   if (!context) return createSilentClock();
@@ -38,14 +39,16 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
   let player: FramePlayer | null = null;
   let stopped = false;
   let playing = false;
+  let starting = false;
   let reportedAt = -Infinity;
+  let reportedEnd = false;
   let advance = () => {};
   const fail = (error: unknown) => { if (!stopped) options.onError(error); };
 
   const session = await openPreviewSession({ ...target, settings, signal, onProgress: () => advance(), onFailed: fail });
   const frameBytes = session.width * session.height * 4;
   const slots = Math.min(PREVIEW_MAX_SLOTS, Math.max(PREVIEW_MIN_SLOTS, Math.floor(PREVIEW_LOADED_BYTES / frameBytes)));
-  const [memory, media] = await Promise.all([openSharedFrames(slots * frameBytes), chooseClock(options, session, fail)]);
+  const memory = await openSharedFrames(slots * frameBytes);
   signal.throwIfAborted();
   const loader = createFrameLoader({ frameBytes, slots, memory, read: session.readFrame, onLoad: () => advance(), onError: fail });
   const presenter = framePresenter(canvas, session.width, session.height);
@@ -54,17 +57,28 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
     ?? Array.from({ length: count }, (_, tick) => previewFrameAtTick(settings, tick)).filter((frame) => frame !== null);
 
   const report = (waitMs: number, now: number) => {
-    if (now - reportedAt < REPORT_INTERVAL_MS && !session.finished) return;
+    if (reportedEnd || (now - reportedAt < REPORT_INTERVAL_MS && !session.finished)) return;
     reportedAt = now;
+    reportedEnd = session.finished;
     options.onCached(frameRanges(session.ready));
     const planned = previewFrames(settings);
     options.onProgress({ share: planned.filter((frame) => session.ready.has(frame)).length / planned.length, waitMs: Number.isFinite(waitMs) ? waitMs : null });
   };
 
-  const begin = () => {
+  const begin = async () => {
+    if (!player) {
+      starting = true;
+      const media = await chooseClock(options, settings, session, fail);
+      starting = false;
+      if (stopped) { media.stop(); return; }
+      start(media);
+    }
     playing = true;
     options.onPhase("playing");
-    if (player) { player.resume(); return; }
+    player?.resume();
+  };
+
+  const start = (media: MediaClock) => {
     setPlaybackPriority(true);
     player = playFrames({ settings, frameRate: target.frameRate, canvas, ready: session.ready, loader, presenter, media, clock,
       onStall: () => { playing = false; options.onPhase("buffering"); advance(); },
@@ -72,7 +86,7 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
   };
 
   advance = () => {
-    if (stopped) return;
+    if (stopped || starting) return;
     const now = performance.now();
     if (session.truncated && !player && !session.ready.has(settings.plan.first)) { fail(new Error("Der Vorschauspeicher ist voll. Bitte eine kleinere Auflösung wählen.")); return; }
     if (session.truncated && settings === options.settings) {
@@ -87,7 +101,7 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
     report(waitMs, now);
     const first = order.slice(0, PRELOADED_FRAMES);
     loader.want(order.slice(0, slots).filter((frame) => session.ready.has(frame)));
-    if (waitMs <= 0 && first.every((frame) => loader.get(frame))) begin();
+    if (waitMs <= 0 && first.every((frame) => loader.get(frame))) void begin().catch(fail);
   };
   advance();
 
@@ -99,7 +113,6 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
       stopped = true;
       if (player) setPlaybackPriority(false);
       player?.stop();
-      media.stop();
       loader.dispose();
       options.onCached(frameRanges(session.ready));
     },

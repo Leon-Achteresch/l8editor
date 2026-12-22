@@ -26,12 +26,13 @@ function compile(gl: WebGL2RenderingContext) {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
+  for (const shader of gl.getAttachedShaders(program) ?? []) gl.deleteShader(shader);
   return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
 }
 
-function createGlPresenter(gl: WebGL2RenderingContext, width: number, height: number): FramePresenter | null {
+function createImages(gl: WebGL2RenderingContext, width: number, height: number) {
   const program = compile(gl);
-  if (!program || Math.max(width, height) > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return null;
+  if (!program) return null;
   const textures = Array.from({ length: TEXTURES }, () => {
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -42,27 +43,39 @@ function createGlPresenter(gl: WebGL2RenderingContext, width: number, height: nu
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program, "height"), height);
   gl.viewport(0, 0, width, height);
-  let shown = 0;
+  return { program, textures, shown: 0 };
+}
+
+function createGlPresenter(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, width: number, height: number): FramePresenter {
+  const listeners = new AbortController();
+  let images = createImages(gl, width, height);
+  canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); images = null; }, { signal: listeners.signal });
+  canvas.addEventListener("webglcontextrestored", () => { images = createImages(gl, width, height); }, { signal: listeners.signal });
   const upload = (frame: number, pixels: FramePixels) => {
-    const ready = textures.findIndex((slot) => slot.frame === frame);
+    if (!images) return -1;
+    const ready = images.textures.findIndex((slot) => slot.frame === frame);
     if (ready >= 0) return ready;
-    const index = (shown + 1) % TEXTURES;
-    gl.bindTexture(gl.TEXTURE_2D, textures[index].texture);
+    const index = (images.shown + 1) % TEXTURES;
+    gl.bindTexture(gl.TEXTURE_2D, images.textures[index].texture);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    textures[index].frame = frame;
+    images.textures[index].frame = frame;
     return index;
   };
   return {
     prepare: (frame, pixels) => { upload(frame, pixels); },
     show(frame, pixels) {
-      shown = upload(frame, pixels);
-      gl.bindTexture(gl.TEXTURE_2D, textures[shown].texture);
+      const index = upload(frame, pixels);
+      if (!images || index < 0) return;
+      images.shown = index;
+      gl.bindTexture(gl.TEXTURE_2D, images.textures[index].texture);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
-    reset() { for (const slot of textures) slot.frame = -1; },
+    reset() { for (const slot of images?.textures ?? []) slot.frame = -1; },
     dispose() {
-      for (const { texture } of textures) gl.deleteTexture(texture);
-      gl.deleteProgram(program);
+      listeners.abort();
+      for (const { texture } of images?.textures ?? []) gl.deleteTexture(texture);
+      if (images) gl.deleteProgram(images.program);
+      images = null;
     },
   };
 }
@@ -78,29 +91,30 @@ function createCanvasPresenter(context: CanvasRenderingContext2D, width: number,
   };
 }
 
-const presenters = new WeakMap<HTMLCanvasElement, FramePresenter>();
+let webGlWorks: boolean | null = null;
 
-function createFramePresenter(canvas: HTMLCanvasElement, width: number, height: number): FramePresenter {
-  canvas.width = width;
-  canvas.height = height;
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
-  const presenter = gl && !gl.isContextLost() ? createGlPresenter(gl, width, height) : null;
-  if (presenter) return presenter;
-  const context = canvas.getContext("2d", { alpha: false });
-  if (!context) throw new Error("Die Videovorschau konnte nicht gestartet werden.");
-  return createCanvasPresenter(context, width, height);
+function supportsWebGl(width: number, height: number) {
+  if (webGlWorks === null) {
+    const probe = document.createElement("canvas").getContext("webgl2");
+    webGlWorks = Boolean(probe && compile(probe) && Math.max(width, height) <= probe.getParameter(probe.MAX_TEXTURE_SIZE));
+    probe?.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+  return webGlWorks;
 }
+
+const presenters = new WeakMap<HTMLCanvasElement, FramePresenter>();
 
 export function framePresenter(canvas: HTMLCanvasElement, width: number, height: number): FramePresenter {
   const known = presenters.get(canvas);
-  const lost = canvas.dataset.contextLost === "true";
-  if (known && !lost && canvas.width === width && canvas.height === height) { known.reset(); return known; }
-  if (!known) {
-    canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); canvas.dataset.contextLost = "true"; });
-    canvas.addEventListener("webglcontextrestored", () => { presenters.delete(canvas); delete canvas.dataset.contextLost; });
-  }
+  if (known && canvas.width === width && canvas.height === height) { known.reset(); return known; }
   known?.dispose();
-  const presenter = createFramePresenter(canvas, width, height);
+  canvas.width = width;
+  canvas.height = height;
+  const gl = supportsWebGl(width, height) ? canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false }) : null;
+  const context = gl ? null : canvas.getContext("2d", { alpha: false });
+  if (!gl && !context) throw new Error("Die Videovorschau konnte nicht gestartet werden.");
+  const presenter = gl ? createGlPresenter(canvas, gl, width, height) : context && createCanvasPresenter(context, width, height);
+  if (!presenter) throw new Error("Die Videovorschau konnte nicht gestartet werden.");
   presenters.set(canvas, presenter);
   return presenter;
 }
