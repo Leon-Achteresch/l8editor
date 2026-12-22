@@ -338,13 +338,15 @@ Quellbereiche: `playback,use-playback`.
 | F198 | Vorschaubereich | Test + Nativ | Alle vier Bereiche: gespeicherte Auswahl, tatsächlicher erster/letzter Frame und Stoppzeit; eigener Arbeitsbereich 0,1–0,4 s |
 | F199 | Abspielen ab | Test + Nativ | Beide Startoptionen persistieren ohne Inhaltsänderung; Pläne ab aktuellem Frame und Randfälle zusätzlich in Plan-/Player-Tests |
 | F200 | Auflösung | Test + Nativ | Alle sechs Auflösungen, Custom 1/40: tatsächliche Canvasmaße und sichtbare Pixel |
-| F201 | Cache-Wiederverwendung | Test | Wiederholter Start verwendet gepufferte Pixel; kein zweiter Stream, exakte Rasterpixel nach Seek/Loop |
-| F202 | Cache nach Edit | Test | Inhaltsrevision und Kompositionswechsel verwerfen Cache; neue Vorbereitung bei Wiederholung |
-| F203 | Cache nach Save | Test | Save/Save As ohne Inhaltsrevision erhalten Cache; kein neuer Stream |
-| F204 | Abbruch bei Vorbereitung | Test + Nativ | Sofortiger zweiter Start stoppt Vorbereitung, kein verspäteter Start; neuer Versuch erfolgreich. Späte Frames im Test verworfen |
-| F205 | Hintergrundfenster | Test | Kontrollierte Blur-/Visibility-Ereignisse und verspätete Displaycallbacks; Vorbereitung/Playback laufen weiter. Reales OS-Hintergrundverhalten gesondert eingeschränkt |
-| F206 | Fehlerhafter Cache | Test | Fehlende/zyklische Referenzen, fehlerhafte/trunkierte Pakete und Disk-Lesefehler; Fehler sichtbar und neuer Cacheversuch möglich |
-| F207 | Speichergrenze | Test | 256-MiB-Grenze, Auslagerung in unabhängige Blöcke, begrenzte Residentdaten/Reads, Freigabe nach Abbruch und Unmount |
+| F201 | Cache-Wiederverwendung | Test | Vollständig gerenderter Bereich startet sofort (`preview-run`); Rückgängig findet die alten Bilder wieder, identische Standbilder werden einmal gerendert (`preview_tests.rs`) |
+| F202 | Cache nach Edit | Test | Nur Bilder mit sichtbarer Änderung werden neu gerendert; Eltern, Einstellungsebenen, Ausdrücke und Zeiteffekte berücksichtigt (`preview_tests.rs`). Wiedergabe stoppt, erhaltene Bereiche bleiben markiert (`use-playback`) |
+| F203 | Cache nach Save | Teilprüfung: Test | Schlüssel hängt nur vom Bildinhalt ab; Änderungen ohne sichtbare Wirkung behalten alle Bilder (`preview_tests.rs`). Speichern selbst hat keinen eigenen Test |
+| F204 | Abbruch bei Vorbereitung | Test + Nativ (alte Pipeline) | Sofortiger zweiter Start stoppt Vorbereitung, kein verspäteter Start (`use-playback`); fertige Bilder bleiben erhalten, neuer Auftrag ersetzt alten (`preview_tests.rs`) |
+| F205 | Hintergrundfenster | Teilprüfung: Test | Player holt nach einer Pause im Hintergrund auf (`frame-player`). Vorbereitung im tatsächlich ausgeblendeten Fenster offen |
+| F206 | Fehlerhafter Cache | Test | Unvollständiges Bild wird einmal gemeldet und beendet das Laden (`frame-loader`); native Fehler und ungültige Fortschrittsmeldungen sichtbar (`preview-session`) |
+| F207 | Speichergrenze | Test | Älteste Segmente weichen, der gespielte Bereich nie; voller Cache spielt den fertigen Anfang und nennt dessen Länge (`frame_store.rs`, `preview_tests.rs`, `preview-run`) |
+
+Nachtrag vom 22. Dezember 2026: F201–F207 beschreiben die neue Vorschau ([Vorschau-Rendering](../preview-performance.md)). Die Frontend-Tests dazu liefen für diesen Abgleich, die Rust-Tests nicht. Die nativen Nachweise in F192–F200 und F204 stammen aus Runde 33 mit der alten Pipeline und sind noch nicht wiederholt.
 
 ### Export und Renderliste
 
