@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
+    const file = path.posix.join(directory, entry.name);
     return entry.isDirectory() ? sourceFiles(file) : /\.tsx?$/.test(file) ? [file] : [];
   });
 }
