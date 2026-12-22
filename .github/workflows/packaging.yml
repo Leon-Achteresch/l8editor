@@ -62,7 +62,11 @@ jobs:
           $version = (Get-Content packaging/scoop/l8editor.json | ConvertFrom-Json).version
           $output = & "$env:LOCALAPPDATA\l8editor\l8editor.exe" --version | Out-String
           if ($output.Trim() -ne "l8editor $version") { throw "Unexpected version: $output" }
-          Start-Process "$env:LOCALAPPDATA\l8editor\uninstall.exe" '/S' -Wait
+          $directory = "$env:LOCALAPPDATA\l8editor"
+          Start-Process "$directory\uninstall.exe" '/S' -Wait
+          $deadline = (Get-Date).AddSeconds(30)
+          while ((Test-Path "$directory\l8editor.exe") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path "$directory\l8editor.exe") { throw 'The uninstaller left the application behind.' }
       - name: Install with Scoop
         run: |
           Invoke-RestMethod https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\install-scoop.ps1"

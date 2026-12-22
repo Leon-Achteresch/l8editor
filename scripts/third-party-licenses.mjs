@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import {
   assertMplAllowlist,
   assertOflAllowlist,
+  completeLicenseTexts,
   MPL_ALLOWLIST,
   OFL_ALLOWLIST,
   selectLicense,
@@ -31,7 +32,6 @@ const STANDARD_LICENSE_TEXTS = new Map([
   ["MPL-2.0", readLicense("docs", "third-party", "licenses", "MPL-2.0.txt")],
 ])
 const licenseFile = /^(licen[cs]e|copying|copyright|notice|unlicense)([-._].*)?$/i
-const noticeOnly = /^(copyright|notice)/i
 
 function licenseTexts(dir) {
   let names
@@ -186,10 +186,7 @@ function preparePackages(packages) {
       const detail = error instanceof Error ? error.message : String(error)
       throw new Error(`${pkg.ecosystem} package ${pkg.name}@${pkg.version}: ${detail}`)
     }
-    const standardText = STANDARD_LICENSE_TEXTS.get(selectedLicense)
-    const complete = pkg.texts.some(({ name }) => !noticeOnly.test(name))
-    const texts = [...new Set([...pkg.texts.map(({ text }) => text), ...(complete || !standardText ? [] : [standardText])])]
-    if (texts.length === 0) throw new Error(`${selectedLicense} license text is missing for ${pkg.name}`)
+    const texts = completeLicenseTexts(pkg.name, pkg.texts, selectedLicense, STANDARD_LICENSE_TEXTS)
     return { ...pkg, selectedLicense, texts }
   })
 }

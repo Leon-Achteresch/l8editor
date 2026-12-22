@@ -9,7 +9,9 @@ Backend. Updates kommen direkt aus den öffentlichen GitHub Releases.
 Jeder Push auf `development` startet
 [Desktop development](https://github.com/Leon-Achteresch/l8editor/actions/workflows/desktop-development.yml).
 Der Workflow lässt sich auch manuell für jeden Branch starten. Prüfungen und
-Bau laufen parallel, ohne Secrets. Die Actions-Artefakte bleiben 14 Tage und
+Bau laufen parallel, ohne Secrets. Ein laufender Lauf wird durch neue
+Pushes nicht abgebrochen: Es wartet immer nur der neueste Commit, ältere
+wartende Läufe entfallen. Die Actions-Artefakte bleiben 14 Tage und
 enthalten je System eine Datei `SHA256SUMS-<System>`.
 
 | Artefakt | Inhalt |
@@ -30,7 +32,8 @@ und `scripts/test-linux-packages.sh` laufen nur in GitHub Actions, damit sie
 keine vorhandene Installation überschreiben.
 
 Der Job „Release build without secrets“ baut zusätzlich ein Release-Paket ohne
-Updater-Schlüssel. So bleibt der Eigenbau aus dem README lauffähig.
+Updater-Schlüssel. Er läuft in einem leeren Ubuntu-Container nur mit den Paketen
+aus dem README. So bleibt der Eigenbau nachvollziehbar lauffähig.
 
 ### Bausteine
 

@@ -240,3 +240,15 @@ export function assertOflAllowlist(packages, allowlist = OFL_ALLOWLIST) {
     selectLicense(pkg.license, pkg)
   }
 }
+
+const NOTICE_ONLY_FILE = /^(copyright|notice)/i
+
+export function completeLicenseTexts(packageName, files, selectedLicense, standardTexts) {
+  const texts = files.map(({ text }) => text)
+  if (files.every(({ name }) => NOTICE_ONLY_FILE.test(name))) {
+    const standardText = standardTexts.get(selectedLicense)
+    if (!standardText) throw new Error(`${selectedLicense} license text is missing for ${packageName}`)
+    texts.push(standardText)
+  }
+  return [...new Set(texts)]
+}

@@ -14,7 +14,7 @@ die App über jeden Kanal.
 
 | Kanal | Datei | Stand |
 | --- | --- | --- |
-| Scoop | `scoop/l8editor.json` | Direkt aus diesem Repository nutzbar |
+| Scoop | `scoop/l8editor.json` | Direkt aus diesem Repository nutzbar, ab dem Release nach 1.5.0 |
 | Homebrew | `../Casks/l8editor.rb` | Direkt aus diesem Repository als Tap nutzbar |
 | Arch Linux | `aur/PKGBUILD` | Lokal mit `makepkg -si`, nicht im AUR eingereicht |
 | Flatpak | `flatpak/com.leon.l8editor.yml` | Lokal mit `flatpak-builder`, nicht bei Flathub eingereicht |
@@ -26,7 +26,16 @@ Start nach, auch mit `--silent`. Die CI schaltet diese Abfrage mit
 
 Scoop, Arch und Flatpak legen `managed-by-package-manager` neben die
 App-Datei. Damit schaltet l8editor den eingebauten Updater ab, und Updates
-kommen nur über den Paketmanager. Release 1.5.0 kennt diese Datei noch nicht.
+kommen nur über den Paketmanager. Release 1.5.0 kennt diese Datei noch nicht
+und würde bei Scoop eine zweite Installation anlegen. Deshalb nennt das README
+Scoop und Arch erst, wenn die Manifeste auf einen neueren Release zeigen:
+
+```powershell
+scoop install https://raw.githubusercontent.com/Leon-Achteresch/l8editor/development/packaging/scoop/l8editor.json
+```
+
+Die Adresse zeigt auf `development`, weil die Manifeste erst nach einem Release
+entstehen und auf `main` deshalb eine Version zurückliegen.
 
 Für Flathub muss die App-Kennung zu einer eigenen Domain oder zu
 `io.github.leon_achteresch` passen. `com.leon.l8editor` erfüllt das nicht.

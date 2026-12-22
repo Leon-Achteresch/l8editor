@@ -30,12 +30,6 @@ Prüfe vorher die [Prüfsumme](#download-prüfen), wenn du sichergehen willst.
 2. Meldet SmartScreen „Der Computer wurde durch Windows geschützt“:
    **Weitere Informationen** → **Trotzdem ausführen**.
 
-Mit [Scoop](https://scoop.sh) geht es in einem Befehl:
-
-```powershell
-scoop install https://raw.githubusercontent.com/Leon-Achteresch/l8editor/main/packaging/scoop/l8editor.json
-```
-
 ### macOS (Apple Silicon und Intel)
 
 1. `l8editor_<Version>_aarch64.dmg` für Apple Silicon oder
@@ -59,7 +53,9 @@ brew install --cask leon-achteresch/l8editor/l8editor
 | Debian 12, Ubuntu 22.04 und neuer | `sudo apt install ./l8editor_<Version>_amd64.deb` |
 | Fedora | `sudo dnf install ./l8editor-<Version>-1.x86_64.rpm` |
 | Andere (AppImage) | `chmod +x l8editor_<Version>_amd64.AppImage`, dann starten |
-| Arch Linux | Ordner [`packaging/aur`](packaging/aur) laden, darin `makepkg -si` |
+
+Scoop für Windows und ein Paket für Arch Linux sind vorbereitet und folgen mit
+dem nächsten Release, siehe [Paketkanäle](packaging/README.md).
 
 Startet das AppImage wegen FUSE nicht, hilft der Zusatz
 `--appimage-extract-and-run`.
@@ -113,7 +109,7 @@ Visual Studio Installer **Ändern** wählen und beide Bestandteile nachinstallie
 **Debian und Ubuntu**
 
 ```sh
-sudo apt install build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev
+sudo apt install git unzip build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev
 ```
 
 Andere Linux-Systeme: [Voraussetzungen von Tauri](https://v2.tauri.app/start/prerequisites/)
