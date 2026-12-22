@@ -18,10 +18,10 @@ fertige Bilder bleiben im Cache.
   zusätzlich ein Drittel des freien Arbeitsspeichers (192 Byte je Pixel).
   `RAYON_NUM_THREADS` überschreibt die Workerzahl.
 - **Priorität:** Unter Windows laufen die Worker mit niedrigerer Priorität als die
-  Oberfläche. Während der Wiedergabe hebt `playback_priority` App und WebView an. Auf
-  macOS hält eine `NSProcessInfo`-Aktivität den Auftrag im verdeckten Fenster aktiv.
+  Oberfläche. Während der Wiedergabe hebt `playback_priority` nur die Prozesse der
+  WebView an. Auf macOS hält eine `NSProcessInfo`-Aktivität den Auftrag im verdeckten Fenster aktiv.
 - **Größe:** höchstens 1920 Pixel je Seite und 1920 × 1080 Pixel Fläche, höchstens
-  20.000 Bilder je Auftrag. „Auto“ wählt die kleinste Stufe, die den Viewer noch füllt.
+  40.000 Bilder je Auftrag. „Auto“ wählt die kleinste Stufe, die den Viewer noch füllt.
 
 ## Cache je Bild
 
@@ -36,8 +36,11 @@ folgt:
 - Ausdrücke und zeitabhängige Effekte auf Einstellungsebenen machen den ganzen Bereich
   voneinander abhängig. Dort verwirft jede sichtbare Änderung alle Bilder.
 
-`frame_store` legt die verlustfrei gepackten Bilder in temporären Dateien zu je 128 MiB
-ab. Er belegt höchstens ein Viertel des freien Speicherplatzes und nie mehr als 24 GiB.
+Reload Footage, `edit.purge` und ein Wechsel der Medienpfade machen alle älteren Bilder
+ungültig, auch solche, die gerade noch geschrieben werden.
+
+`frame_store` legt die verlustfrei gepackten Bilder in höchstens 64 temporären Dateien ab
+128 MiB ab. Er belegt höchstens ein Viertel des freien Speicherplatzes und nie mehr als 24 GiB.
 Ist er voll, weichen die ältesten Dateien, die der laufende Bereich nicht braucht. Reicht
 das nicht, spielt die App den fertigen Anfang und nennt dessen Länge. Beim regulären
 Beenden werden die Dateien freigegeben.
@@ -52,7 +55,8 @@ Beenden werden die Dateien freigegeben.
 - **Zeichnen:** WebGL2 mit zwei Texturen, das nächste Bild wird vorab hochgeladen. Ohne
   WebGL2 zeichnet `putImageData`.
 - **Takt:** Hat die Komposition Ton und läuft sie in Projekt-FPS, ist die Audioausgabe die
-  Uhr, sonst eine stille Systemuhr. `frame-tick` gleicht bis zu 3 ms Bildschirm-Jitter aus.
+  Uhr, sonst eine stille Systemuhr. `frame-tick` hält Bilder nahe der Taktgrenze
+  gleich lang; ein Bild erscheint dafür höchstens 5 ms zu früh oder 3 ms zu spät.
 - **Zu spät:** Ist ein gerendertes Bild noch nicht geladen, wird es übersprungen, damit
   Bild und Ton zusammenbleiben. Fehlt es im Cache oder dauert das Laden über 300 ms,
   pausiert die Wiedergabe samt Ton, zeigt den Fortschritt und setzt selbst fort.
@@ -62,6 +66,9 @@ Beenden werden die Dateien freigegeben.
 `drag_layers` liefert beim Beginn eines Ziehens drei Teile: alles unter den bewegten
 Ebenen, die bewegten Ebenen einzeln und alles darüber. WebGL setzt sie bei jeder
 Mausbewegung zusammen. Erst das Loslassen schreibt ins Projekt, als ein Undo-Schritt.
+
+Ebenen mit Bewegungsunschärfe kommen fertig verwischt an und folgen der Maus als Bild. Die
+Unschärfe selbst berechnet erst das Loslassen neu.
 
 Hängt das Bild anders von den bewegten Ebenen ab, rendert weiter die Engine. Das gilt für
 Mischmodi, 3D, Matten, Ebenenstile, Einstellungsebenen oder Ausdrücke, für bewegte Ebenen
@@ -91,8 +98,9 @@ und das unoptimierte Abhängigkeitsprofil.
 - Der Start im ausgeblendeten Fenster wird nicht gemessen. Die App darf ihr Fenster zwar
   minimieren, aber nicht per Skript zurückholen. Den Rücksprung nach einer Pause im
   Hintergrund prüft `frame-player.test.ts`.
-- Der Befehl `edit.purge` leert den neuen Bildcache nicht. `preview-pacing` erzwingt
-  den leeren Cache deshalb mit einer unsichtbar veränderten Hintergrundfarbe.
+- Ohne gemeinsamen Speicher gehen alle Bilder über IPC. Auf dem Messrechner kamen so unter
+  Last nur rund 15 Bilder mit 1920 × 1080 pro Sekunde an. „Voll“ kann auf macOS und Linux
+  deshalb stocken; „Auto“ überträgt meist deutlich kleinere Bilder.
 - Kein Messwert garantiert Projekt-FPS für beliebige Projekte oder Rechner. Ist das
   Rendern langsamer als die Wiedergabe, wartet die App vor dem Start entsprechend länger.
 
