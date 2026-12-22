@@ -115,5 +115,6 @@ Get-AuthenticodeSignature "$env:LOCALAPPDATA\l8editor\l8editor.exe" | Format-Lis
 `desktop-release.yml` führt Schritt 4 nach jedem Build gegen das gebaute
 Artefakt aus: auf macOS gegen die Binärdatei im `.app`-Bundle, unter Windows
 gegen die per Installer installierte `.exe` (`scripts/test-windows-installer.ps1`),
-unter Linux gegen die Release-Binärdatei. `desktop-development.yml` macht
-dasselbe für die Development-Builds.
+unter Linux gegen die Release-Binärdatei. `desktop-development.yml` prüft
+zusätzlich jedes Paket nach der Installation, siehe
+[Desktop-Builds und Releases](../desktop-releases.md#development).

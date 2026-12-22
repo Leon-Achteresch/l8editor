@@ -132,7 +132,7 @@ sind bis zum Testlauf fertig, B5 und B9 sind für Agenten gesperrt.
 | Missbrauchsschutz der Lizenzausstellung (B4) | Bei Polar ein Aktivierungslimit je Schlüssel setzen und `/api/license` beim Hosting drosseln; Erstattungen nach der Aktivierung bleiben ohne Wirkung auf die App (D04). | Limit und Drosselung festlegen oder bewusst verzichten. |
 | Abnahme auf drei Plattformen (B10) | Protokoll aus B10 auf macOS ARM, macOS Intel und Windows abarbeiten; enthält die Prüfung mit einem lokalen Modell und `--mcp` unter Windows. Setzt signierte Builds voraus. | Protokoll je Plattform ausfüllen oder einem Agenten mit Gerätezugriff freigeben. |
 | Website-Repository (B4, B6) | `~/Projekte/l8editor-website` ist ein lokales Repository ohne Remote. Privates GitHub-Repository `l8editor-website` anlegen; ohne Remote gibt es keine Sicherung und kein Deploy. | Repository anlegen und den Push freigeben. |
-| Signier-Workflow B5 und Paketkanäle B9 | Beides ist für Agenten gesperrt, weil es Secrets und fremde Konten berührt. Der Workflow-Teil von B5 (Authenticode-Schritt aus l8db, Verify-Job) und die Manifeste aus B9 lassen sich ohne Secrets vorbereiten. | Vorbereitung ohne Secrets freigeben oder selbst übernehmen. |
+| Signier-Workflow B5 und Paketkanäle B9 | Beides ist für Agenten gesperrt, weil es Secrets und fremde Konten berührt. Die Manifeste aus B9 sind ohne Secrets vorbereitet (D49), der Workflow-Teil von B5 (Authenticode-Schritt aus l8db, Verify-Job) noch nicht. | Paketkanäle einreichen; Signierung freigeben oder selbst übernehmen. |
 | Modelle für die Objektmaske (C17) | Die Engine lädt Segmentierungsmodelle nach (`roto.models`); Herkunft und Lizenz der Gewichte sind ungeprüft. C17 startet erst nach dem Go-live. | Vor C17 Modellquelle und Lizenz bestätigen. |
 | Repository öffentlich (B6) | Updates (`latest.json`) und Download-Links der Website lesen GitHub ohne Anmeldung; das geht nur mit öffentlichem Repository. | Vor dem Go-live auf öffentlich stellen. |
 | Restliche Screenshots (A14, A15, C4, C9, C13) | KI-Chat und „Aus Sprache“ lesen den Schlüsselbund; eine Entwicklungsinstanz (`com.leon.l8editor.shotcheck`) hat am 12.12. eine Abfrage für `com.leon.l8editor.ai` geöffnet, die Agenten nicht beantworten. Das Proxy-Menü öffnet sich nur mit echtem Mausklick, ebenso lassen sich Keyframes für „Keyframes glätten/streuen“ (C13) nur mit der Maus auswählen. | Abfrage ablehnen; die fünf Ansichten in der Abnahme (B10) einmal ansehen. |
@@ -621,6 +621,10 @@ Status: erledigt (Stream A hat den nicht committeten Stand aus Stream B übernom
   übernehmen. Einreichung bei den Kanälen bleibt Nutzer-Entscheidung.
 - Akzeptanz: Manifeste werden aus einem Release erzeugt und validiert; kein
   automatischer Push in fremde Repositories.
+- Status: vorbereitet am 22.12.2026 (D49). `bun scripts/update-packaging.mjs`
+  erzeugt winget, Scoop, Homebrew, Arch und Flatpak, `packaging.yml` installiert
+  über jeden Kanal. Nichts ist eingereicht. Offen: Einreichung durch den Nutzer
+  und das automatische Nachziehen nach einem Release.
 
 ### B10 · Erstabnahme vorbereiten
 
