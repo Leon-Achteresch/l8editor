@@ -27,3 +27,9 @@ fn a_ground_that_fades_or_slides_is_no_cut() {
     });
     assert_eq!((cuts(&fading).len(), cuts(&sliding).len()), (0, 0));
 }
+
+#[test]
+fn a_change_in_the_last_frame_opens_no_shot() {
+    let samples = samples(60, |time| canvas(if time < 59.0 / 30.0 - 0.01 { CORAL } else { GREEN }));
+    assert_eq!(cuts(&samples), [] as [usize; 0]);
+}

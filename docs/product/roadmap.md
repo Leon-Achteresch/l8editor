@@ -493,6 +493,10 @@ Status: erledigt 22.12.2026. Profile „ChatGPT (über Codex)“ und „Claude (
 
 Status: erledigt 23.12.2026. Werkzeug `show_steps` in `src-tauri/src/ai/guide/`, Anzeige und eingebaute Führungen in `src/features/guide/` (DA25, DA26). Zwölf aufgezeichnete Anfängerfragen als Evals, elf eingebaute Führungen als Rust-Test am Projektstand.
 
+### A20 · Stilvorlage im KI-Chat
+
+Status: erledigt 23.12.2026. Auswertung auf dem Gerät in `src-tauri/src/reference/`, Karte und Auftragstext in `src/features/ai-chat/reference/` (DA27). Mit 14 frei lizenzierten Videos und 18 Randfall-Dateien durchgespielt, drei Evals; Messwerte in `docs/reference-video.md`.
+
 ## Workstream B · Go-live
 
 ### B1 · Produktionshärtung

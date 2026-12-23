@@ -201,6 +201,11 @@ Verworfen: eigenes Panel für Führungen (D18); freie Befehle je Schritt aus dem
 Grund: Die Wortwahl im Chat reicht meist, aber die Umschaltung macht die Möglichkeit sichtbar. Fragt jemand mitten in einer Führung nach, kennt die KI den Schritt und was dort noch fehlt. Bearbeitung ist frei (D03), also auch die Hilfe dazu; der Chat zeigt die Liste deshalb auch ohne Anbieter und nach der Testphase.
 Verworfen: Führung beim ersten Start ungefragt beginnen (die Startseite lädt einmal dazu ein); eigene Modellanfrage nach jeder beendeten Führung (kostet und sagt nichts Neues).
 
+**DA27 · 2026-12-23 · A20: Eine Stilvorlage wird auf dem Gerät ausgewertet. An das Modell gehen ein Stilprofil als Text und ein Kontaktbogen mit 9 Bildern (bei „Genau“ 16) zu 256 px, nie das Video und nie der Dateiname.**
+Grund: Ein Video Bild für Bild zu senden kostet ein Vielfaches und liefert keine Zeiten. Der Bogen kostet mit Claude Sonnet 5.5 rund 0,1 bis 0,2 Cent; Tempo, Schnitt, Beschleunigung und Farben kommen genauer aus der Messung. Damit reicht das Profil auch für Modelle ohne Bilder. Vor dem Senden zeigt die Karte genau, was mitgeht.
+Grenze: Ausgewertet werden höchstens 60 s am Stück und 45 s Rechenzeit. Realfilm lässt sich nur in Aufbau, Farben und Schnitt nachempfinden.
+Verworfen: Video an ein Modell mit Videoeingang senden (nur ein Anbieter, teuer, Datenschutz); nur Bilder ohne Messwerte (Modelle schätzen Zeiten daraus falsch); eigener Dialog außerhalb des Chats.
+
 **DF01 · 2026-12-23 · Probleme melden: ein Formular für beide Wege. Die Karte `draft_issue` füllt dasselbe `FeedbackDraftForm` aus, das ohne KI leer im selben Panel erscheint. Technische Angaben ergänzt die App, nicht das Modell.**
 Grund: Neue Nutzer kennen weder GitHub noch Fachbegriffe, und ohne Lizenz, Anmeldung oder Netz muss die Meldung trotzdem gelingen. Das Formular ist ein eigenes Panel neben dem Chat (`chat-dock.tsx`), damit auch ein Absturz des Chats meldbar bleibt. Einstiege: Hilfe-Menü und Befehlssuche, dazu „Problem melden“ an Fehlermeldungen, abgestürzten Bereichen, fehlgeschlagenen Exporten und der Absturzseite.
 Verworfen: zweites Panel mit eigenem Chat; Version und System vom Modell erfragen lassen.

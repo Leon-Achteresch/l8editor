@@ -5,6 +5,7 @@ use l8engine_engine::raster::cuts::{CutOpts, detect};
 const WIDE_CHANGE: f32 = 0.25;
 const GROUND_STEP: f32 = 0.12;
 const PEAK: f32 = 3.0;
+const CLOSING_FRAMES: usize = 2;
 
 pub fn cuts(samples: &[Sample]) -> Vec<usize> {
     let scores: Vec<f32> = samples.iter().map(|sample| sample.break_score).collect();
@@ -12,6 +13,7 @@ pub fn cuts(samples: &[Sample]) -> Vec<usize> {
     cuts.extend((1..samples.len()).filter(|index| ground_jumps(samples, *index)));
     cuts.sort_unstable();
     cuts.dedup();
+    cuts.retain(|cut| cut + CLOSING_FRAMES < samples.len());
     cuts
 }
 

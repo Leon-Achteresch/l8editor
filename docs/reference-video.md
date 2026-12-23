@@ -61,3 +61,76 @@ Auswertung wie die Vorlage; die Werte der Gruppe „Messung“ werden verglichen
 | Eigenständig (Sicht) | keine Texte, Logos oder Figuren der Vorlage |
 | Bearbeitbar | nur Text-, Form- und Flächenebenen mit Keyframes, kein eingefügtes Bild |
 | Handwerk (Sicht) | Schrift lesbar, nichts ungewollt abgeschnitten oder überlagert |
+
+## Ergebnis mit 14 Vorlagen
+
+Durchgespielt am 23.12.2026. Claude bediente dabei die Werkzeuge der laufenden App über
+MCP und baute je Vorlage eine Komposition mit eigenem Inhalt, zusammen rund 800
+Werkzeugaufrufe ohne Fehler. Gerendert wurde mit dem Export der App. „Messung“ zählt die
+neun gemessenen Werte; die Kriterien nach Sicht erfüllen alle 14.
+
+| Vorlage | Art | Messung | Offene Abweichung |
+|---|---|---|---|
+| Cautiva 2 tipografia kinetica | kinetische Typografie | 9 von 9 | keine |
+| Galaxy Watch4 (Werbespot) | Produktvideo | 9 von 9 | keine |
+| MotionGraphicsAnimation | Erklärvideo, flache Formen | 9 von 9 | keine |
+| Trick or Treat | kinetische Typografie | 8 von 9 | Beschleunigung |
+| 36 Days of Animated Type | flache Formen | 8 von 9 | Beschleunigung |
+| TubeTrailer Intro | Logo-Intro | 8 von 9 | Schnitt |
+| Vinheta TV UMC | Logo mit 3D-Look | 8 von 9 | Beschleunigung |
+| rC3 NOW/HERE | Eventvideo mit 3D-Look | 8 von 9 | mehr Ruhe |
+| How Much Sleep Do We Need | gezeichnete Infografik | 8 von 9 | Schnitt |
+| Chase Manhattan Bank Logo | ruhig, minimalistisch | 7 von 9 | mehr und längere Animationen |
+| Cathodic Protection Test Station | Infografik mit Text | 7 von 9 | Dauer, Beschleunigung |
+| Bunte Kleckse | abstrakte Schleife | 7 von 9 | Dauer, Beschleunigung |
+| 2D Intro 60fps | Intro, schnelle Formen | 6 von 9 | kürzere Animationen, mehr Ruhe |
+| Sushi Monsters 37 | Hochformat 9:16, Realfilm | 6 von 9 | weniger Animationen, mehr Ruhe |
+
+Streng nach den Kriterien oben, also mit allen neun Messwerten, bestehen drei von 14. Nach
+der ersten Runde war es keine. Realfilm lässt sich mit Formen und
+Text nur im Aufbau, in den Farben und im Schnitt nachempfinden.
+
+Beim Durchspielen gefunden und behoben: gleich helle Farbwechsel fehlten als Schnitt, das
+Schnittbild verfälschte die Richtung, langsames Treiben galt als Stillstand, und die Namen der
+Beschleunigung passten nicht zu den Werten von `add_keyframe`.
+
+Quellen: Wikimedia Commons (Trick or Treat, Cautiva 2, 36 Days, 2D Intro: CC BY 3.0;
+MotionGraphicsAnimation: CC BY-SA 4.0; Chase-Logo: gemeinfrei) und Internet Archive
+(`youtube-da_Qz9pVChA`, `youtube-pf0XMfS8NLs`: CC BY 3.0; `VINHETATVUMC`: CC BY-SA 3.0;
+`tube-trailer-intro-full-hd-1080p-high-fr-60`: CC0; `sushimonsters_shorts_37`,
+`cathodic-protection-test-station-iso-15589-wiring-guide`: CC BY 4.0; `085002`: CC BY-SA 4.0;
+`HowMuchSleepDoWeReallyNeedRecommendedSleepTimeForEveryAge`: gemeinfrei). Die Dateien liegen
+nicht im Repository.
+
+## Dauer
+
+Debug-Build auf einem i9-12900 mit anderer Last, höchstens 60 s je Video.
+
+| Datei | Dauer der Auswertung |
+|---|---|
+| 1080p VP9, 60 s mit 30 Bildern/s | 42 s |
+| 1080p VP8, 8 s mit 60 Bildern/s | 21 s |
+| 1080p VP9, 60 s flache Formen | 23 s |
+| 4K H.264, 10 s | 8 s |
+| 720p H.264, 15 bis 60 s | 3 bis 8 s |
+
+Fast die ganze Zeit braucht das Dekodieren, nicht die Messung.
+
+## Randfälle
+
+| Fall | Verhalten |
+|---|---|
+| leere Datei, Text mit Endung `.mp4` | „Die Datei enthält kein lesbares Video.“ |
+| Cinepak, FFV1 | Meldung nennt Codec und Ursache |
+| beschädigtes Ende, abgebrochener Download | lesbarer Anfang wird ausgewertet |
+| MPEG-2, HEVC, ProRes, GIF | wird gelesen |
+| ein Bild, Standbild als Video, 0,1 s | ein Einzelbild, keine erfundene Bewegung |
+| 45 Minuten | die ersten 60 s, danach frei wählbares Fenster |
+| variable oder fehlende Bildrate | Messung nach Zeit, Profil nennt keine falsche Rate |
+| Abbruch | endet nach dem laufenden Bild, vorige Vorlage bleibt |
+| Modell ohne Bilder, „Bilder mitsenden“ aus | Stilprofil allein |
+
+## Evals
+
+`tests/agent-evals/tasks/51` bis `53` spielen die drei Nähen ohne Bilder durch: nah am Stil,
+frei mit zwei Varianten, genau. Ihre Profile stammen von eigenen Filmen.
