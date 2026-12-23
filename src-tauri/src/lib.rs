@@ -21,6 +21,8 @@ mod preview_activity;
 mod preview_pool;
 mod preview_shared;
 mod reference;
+#[cfg(test)]
+mod scene3d_tests;
 mod sound_outputs;
 mod system_limits;
 mod variants;
