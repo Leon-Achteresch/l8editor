@@ -92,7 +92,7 @@ fn looking_beyond_the_project_needs_a_confirmation() {
     for id in commands {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
-    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings", "scene3d.template", "scene3d.make3d", "material.preset", "clip.rippleDelete", "clip.removeSilences", "audio.normalize", "audio.peaks", "color.adjust", "color.compare", "comp.reframe", "text.captionStyle"] {
+    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings", "scene3d.template", "scene3d.make3d", "material.preset", "clip.rippleDelete", "clip.removeSilences", "audio.normalize", "audio.peaks", "color.adjust", "color.compare", "comp.reframe", "text.captionStyle", "motion.apply", "motion.presets", "motion.state"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Edit), "{id}");
     }
     let create = |op: &str| tier("command_run", &json!({"id": "layer.create", "params": json!({"op": op}).to_string()}));
