@@ -12,8 +12,10 @@
 //! pre-roll of earlier audio and only the block's tail is kept — so preview playback and export
 //! produce identical samples.
 //!
-//! Time-stretched layers are resampled nearest-sample; reversed (negative stretch) layers are
+//! Time-remapped layers follow the source time, a held time is silent. Time-stretched layers are resampled nearest-sample; reversed (negative stretch) layers are
 //! silent for now.
+
+mod remap;
 
 use l8engine_effects::Params;
 use l8engine_effects::audio_fx;
@@ -155,25 +157,15 @@ impl MixEnv<'_> {
         if a >= b {
             return out;
         }
+        if l.props.get("timeRemap").is_some() {
+            self.remapped_raw(l, i0 + a as i64, &mut out[a * 2..b * 2]);
+            return out;
+        }
         let m = b - a;
         let speed = 100.0 / l.stretch;
         let src_n = ((m as f64 * speed).ceil() as usize).max(1);
         let lt = l.layer_time(sample_tick(i0 + a as i64, rate));
-        let buf = match &l.source {
-            LayerSource::Footage { item } => match self.project.item(*item).map(|i| &i.kind) {
-                Some(ItemKind::Footage(f)) if f.has_audio => self.footage.audio(*item, f, lt, src_n, rate).unwrap_or_else(|| vec![0.0; src_n * 2]),
-                _ => return out,
-            },
-            LayerSource::Comp { item } => {
-                if self.project.comp_contains(*item, self.comp_id) {
-                    return out;
-                }
-                let mut sub = vec![0.0f32; src_n * 2];
-                mix_into(&AudioSources { project: self.project, footage: self.footage, expr: self.expr, rate }, *item, lt, &mut sub, self.depth + 1);
-                sub
-            }
-            _ => return out,
-        };
+        let Some(buf) = self.source_audio(l, lt, src_n) else { return out };
         let same = (speed - 1.0).abs() < 1e-9;
         for i in 0..m {
             // The source sample at fractional index `x`, blended linearly with the next one unless the
@@ -189,6 +181,24 @@ impl MixEnv<'_> {
             out[(a + i) * 2 + 1] = buf[j * 2 + 1] + (buf[k * 2 + 1] - buf[j * 2 + 1]) * f;
         }
         out
+    }
+
+    fn source_audio(&self, l: &Layer, from: Tick, frames: usize) -> Option<Vec<f32>> {
+        match &l.source {
+            LayerSource::Footage { item } => match self.project.item(*item).map(|i| &i.kind) {
+                Some(ItemKind::Footage(f)) if f.has_audio => {
+                    Some(self.footage.audio(*item, f, from, frames, self.rate).unwrap_or_else(|| vec![0.0; frames * 2]))
+                }
+                _ => None,
+            },
+            LayerSource::Comp { item } if !self.project.comp_contains(*item, self.comp_id) => {
+                let mut sub = vec![0.0f32; frames * 2];
+                let sources = AudioSources { project: self.project, footage: self.footage, expr: self.expr, rate: self.rate };
+                mix_into(&sources, *item, from, &mut sub, self.depth + 1);
+                Some(sub)
+            }
+            _ => None,
+        }
     }
 
     /// Effect parameters at comp time `t`.

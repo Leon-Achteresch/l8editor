@@ -8,6 +8,7 @@ use crate::render_frame;
 
 mod adjustment;
 mod audio_fx;
+mod audio_remap;
 mod auto;
 mod aux_channels;
 mod collapse;
