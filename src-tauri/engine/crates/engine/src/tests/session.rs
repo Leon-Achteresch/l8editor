@@ -18,6 +18,28 @@ fn demo_opens_and_renders() {
     assert!(lit > 100_000, "{lit}");
 }
 
+#[derive(Default)]
+struct Released(std::sync::Mutex<Vec<String>>);
+
+impl l8engine_render::FootageSource for Released {
+    fn frame(&self, _: l8engine_project::ItemId, _: &l8engine_project::Footage, _: l8engine_time::Tick) -> Option<std::sync::Arc<l8engine_render::Image>> {
+        None
+    }
+    fn forget(&self, path: &str) {
+        self.0.lock().unwrap().push(path.to_string());
+    }
+}
+
+#[test]
+fn a_new_project_lets_go_of_the_closed_projects_files() {
+    let released = std::sync::Arc::new(Released::default());
+    let mut s = Session { footage: released.clone(), ..Default::default() };
+    let clip = l8engine_project::Footage { path: "/old/clip.mov".into(), ..Default::default() };
+    std::sync::Arc::make_mut(&mut s.project).add_item("clip", crate::color::Label::None, None, l8engine_project::ItemKind::Footage(clip));
+    s.execute("file.newProject", json!({})).unwrap();
+    assert_eq!(*released.0.lock().unwrap(), ["/old/clip.mov"]);
+}
+
 /// The session's layer cache never changes pixels: scrubbing the demo (including back and
 /// forth, and across an edit made through a command) matches cache-less renders exactly.
 #[test]

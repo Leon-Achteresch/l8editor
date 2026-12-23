@@ -284,9 +284,12 @@ impl Session {
         upgrade_effects(&mut p);
         // The media layer keys decoded frames by path: files of the new project may have changed
         // since an earlier project decoded them (#1070).
-        for it in p.items.values() {
+        for it in self.project.items.values().chain(p.items.values()) {
             if let l8engine_project::ItemKind::Footage(f) = &it.kind {
                 self.forget_decoded(f);
+            }
+            if let Some(proxy) = it.proxy.as_deref() {
+                self.forget_decoded(&proxy.footage);
             }
         }
         self.footage.purge();
