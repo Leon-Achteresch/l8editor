@@ -19,7 +19,8 @@ umgebaut: Beim Verschieben, Skalieren und Drehen setzt WebGL die Ebenen zusammen
 Release-Builds ohne LTO, Windows 11, 32 GB RAM. „Vorher“ ist Stand `9f75b34a`, „Nachher“
 der Stand mit den Änderungen unten. Das große Projekt hat 200 Ebenen, 2.000 Keyframes und
 50 Medien. **Während aller Läufe war der Rechner durch fremde Arbeit zu 50 bis 99 %
-ausgelastet.** Alt und Neu liefen deshalb abwechselnd.
+ausgelastet.** Alt und Neu liefen deshalb möglichst direkt nacheinander. Ausnahme: Die
+Projektwechsel des alten Stands wurden rund zwei Stunden früher gemessen.
 
 ### Bedienung im großen Projekt
 
@@ -54,7 +55,8 @@ die beiden anderen den endgültigen.
 
 ### Start
 
-Vom Prozessstart bis zur bedienbaren Oberfläche, Mediane zweier Reihen mit je 7 Starts. Die
+Vom Prozessstart bis zur bedienbaren Oberfläche, Mediane zweier Reihen mit je 7 Starts,
+alt und neu im Wechsel. Die erste Reihe maß einen Zwischenstand, die zweite den endgültigen. Die
 Dateien lagen bereits im Dateicache von Windows; ein Start direkt nach dem Hochfahren ist
 nicht gemessen.
 
