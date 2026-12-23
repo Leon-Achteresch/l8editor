@@ -70,11 +70,46 @@ Mittel rund 30 % fremde CPU-Last, kurzzeitig bis 97 %.
 
 Die Abweichung zum normal gerenderten Einzelbild war in jedem Vergleich 0 von 255.
 
-Die Zeilen mit Video und `heavy` stammen vom Render-Motor aus `52385d9a`, alle übrigen
+Die Startzeiten gelten für den Stand vor der Verbesserung im nächsten Abschnitt. Die
+Zeilen mit Video und `heavy` stammen vom Render-Motor aus `52385d9a`, alle übrigen
 Werte von `a71fde36`. Mit `a71fde36` kam das Videoprojekt bei 24, 29,97 und 30 FPS auf 99,1,
 99,9 und 99,1 % beim ersten Abspielen und startete nach 3,2, 5,0 und 3,8 s. Der Unterschied
 liegt in der Streuung durch die Fremdlast. Vor dem schnelleren Render-Motor dauerte der
 erste Start im Dev-Build 16 bis 20 s.
+
+### Start ohne Cache
+
+Videoprojekt mit 7 bewegten Ebenen, 1920 × 1080, „Voll“, leerer Cache. Median aus drei
+Läufen, in Klammern alle Läufe:
+
+| FPS | Vorher, ohne LTO | Nachher, ohne LTO | Nachher, echtes Release-Profil |
+| ---: | ---: | ---: | ---: |
+| 24 | 4,4 s (1,8 bis 4,5) | 1,9 s (1,7 bis 2,4) | 1,0 s (0,7 bis 2,6) |
+| 29,97 | 3,7 s (3,4 bis 5,2) | 1,7 s (1,7 bis 1,9) | 1,0 s (0,6 bis 1,1) |
+| 30 | 5,5 s (5,4 bis 8,0) | 2,3 s (0,9 bis 3,0) | 0,8 s (0,7 bis 0,8) |
+| 60 | nicht gemessen | 10,8 s (10,1 bis 11,1) | 1,6 s (1,5 bis 4,5) |
+
+Fremde CPU-Last vor den Läufen: 2 bis 68 %, 1 bis 35 % und 11 bis 77 %. Der Lauf mit 2,6 s
+hatte 77 %. Bei 24 und 30 FPS lief die Wiedergabe danach 60 s zu 100 % pünktlich, ohne
+ausgelassenes Bild. Bei 60 FPS dauerte der Start in zwei weiteren Läufen mit 41 und 51 %
+Last 6,9 und 5,3 s; nachgeladen wurde auch dort nicht.
+
+Drei Ursachen bremsten den Start:
+
+1. **Zu wenige Worker.** Je Bild in Arbeit waren 400 MB Arbeitsspeicher angesetzt, nötig
+   sind 40 bis 100 MB. Mit 8 GB freiem Speicher rechneten nur 6 bis 10 statt 16 Worker.
+2. **Die geschätzte Renderrate war zu niedrig.** Die langsame erste Runde zählte voll mit.
+3. **Der Ton** wurde erst vorbereitet, als das Bild schon startklar war.
+
+Das Durchsatzwerkzeug kam auf höhere Werte, weil es die Speichergrenze der App nicht kennt
+und mit vollem Release-Profil gebaut war. LTO und eine einzige Codegen-Einheit verdoppeln
+das Rendertempo ungefähr: 31 und 47 statt 14 und 18 Bilder/s mit 16 Workern, abwechselnd
+unter voller Fremdlast gemessen. **Alle übrigen Startzeiten in diesem Dokument stammen aus
+Builds ohne LTO** und sind im ausgelieferten Programm kürzer.
+
+Auf vier Threads begrenzt startet das Videoprojekt mit 30 FPS nach 8 bis 11 s. In Ruhe lief
+es danach ohne Pause. In zwei Läufen mit schwankender Fremdlast lud es einmal für 0,6 bis
+0,9 s nach.
 
 ### 60 FPS
 
