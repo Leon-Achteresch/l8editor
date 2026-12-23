@@ -47,7 +47,7 @@ export function useLibraryApply({ context, stage = null, onApplied }: LibraryApp
     const report = (message: string | null, error: string | null, live?: LiveMotion) => {
       if (reachable()) setFeedback({ target: currentTarget.current, addedAfter, message, error, live });
     };
-    let addedAfter = stage?.highestUid?.() ?? 0;
+    let addedAfter = adding ? 0 : stage?.highestUid?.() ?? 0;
     locked.current = true;
     setFeedback(null);
     setPending(true);

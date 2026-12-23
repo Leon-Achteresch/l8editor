@@ -292,12 +292,15 @@ it("applies by dragging onto a timeline layer, spreads over the selection and ca
 
 it("adds a background without any layer, by click and by dropping it on the canvas", async () => {
   const execute = vi.fn().mockResolvedValue(true);
-  renderLibrary({ context: null, stage: { ...stage, selected: [], execute } });
+  const onShowProperties = vi.fn();
+  renderLibrary({ context: null, stage: { ...stage, selected: [], execute, highestUid: () => 41 }, onShowProperties });
   fireEvent.click(screen.getByRole("button", { name: "Looks" }));
   fireEvent.click(screen.getByRole("button", { name: "Nebel" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("motion.apply", { comp: 1, layers: [], preset: "bgSlowFog", replace: "similar" });
   expect(screen.getByText("Ziel: neue Ebene ganz hinten")).toBeTruthy();
   await screen.findByRole("status");
+  fireEvent.click(screen.getByRole("button", { name: "Parameter bearbeiten" }));
+  expect(onShowProperties).toHaveBeenCalledExactlyOnceWith(0);
   const canvas = document.body.appendChild(document.createElement("div"));
   canvas.className = "canvas-viewport";
   for (const [element, calls] of [[document.body, 1], [canvas, 2]] as const) {
