@@ -1,8 +1,11 @@
-import { AiConfirmDialog } from "./AiConfirmDialog";
+import { Suspense } from "react";
+import { useAfterStart } from "@/hooks/use-after-start";
+import { LazyAiConfirmDialog } from "./LazyAiConfirmDialog";
 import { useConfirmRequests } from "./hooks/use-confirm-requests";
 import "./ai-chat.css";
 
 export function AiConfirmHost() {
   const confirmations = useConfirmRequests();
-  return <AiConfirmDialog request={confirmations.request} onAnswer={confirmations.answer} />;
+  const needed = useAfterStart(true, confirmations.request !== null);
+  return needed && <Suspense fallback={null}><LazyAiConfirmDialog request={confirmations.request} onAnswer={confirmations.answer} /></Suspense>;
 }

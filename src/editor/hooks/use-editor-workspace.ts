@@ -7,6 +7,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import type { MouseEvent } from "react";
 import type { EngineCommand } from "../types/editor";
 
+import { useAddonDialog } from "../addons/hooks/use-addon-dialog";
 import { useEditorShortcuts } from "../shortcuts/hooks/use-editor-shortcuts";
 import { useScrubPreview } from "../playback/hooks/use-scrub-preview";
 import { usePlayback } from "../playback/hooks/use-playback";
@@ -268,9 +269,11 @@ export function useEditorWorkspace() {
     onRecord: openRecording,
     onCommand: runEngineCommand,
   });
+  const addonDialog = useAddonDialog(() => { if (playing) togglePlayback("stop"); });
   return {
     execute,
     running,
+    addonDialog,
     overviewOpen,
     setOverviewOpen,
     snapshot,

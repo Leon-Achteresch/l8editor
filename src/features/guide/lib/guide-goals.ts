@@ -1,5 +1,5 @@
 import { germanEffectName } from "@/editor/effects/lib/effect-names";
-import { keyCompTime } from "@/editor/inspector/lib/properties";
+import { keyCompTime } from "@/editor/inspector/lib/key-time";
 import type { PropertyValue } from "@/editor/inspector/types/properties";
 import type { GuideGoal, GuideLayerKind, GuidePreset, GuideProperty } from "../types/guide";
 import type { GoalContext, GuideWorld, LayerRef } from "../types/guide-run";

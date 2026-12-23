@@ -1,4 +1,4 @@
-import { keyCompTime } from "@/editor/inspector/lib/properties";
+import { keyCompTime } from "@/editor/inspector/lib/key-time";
 import type { GuideGoal, GuideLayerKind, GuideProperty } from "../types/guide";
 import type { GuideRun, GuideWorld } from "../types/guide-run";
 import { atKeyTime, guideLayer, guideProperty, numbers } from "./guide-values";

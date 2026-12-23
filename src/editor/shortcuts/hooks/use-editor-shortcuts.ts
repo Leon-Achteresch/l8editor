@@ -16,6 +16,7 @@ import { useMemo } from "react";
 import type { EngineCommand } from "../../types/editor";
 import { reachableShortcut } from "../lib/keyboard-layout";
 import { useKeyboardLayout } from "./use-keyboard-layout";
+import { useAfterStart } from "@/hooks/use-after-start";
 import { useEditorVisible } from "../../hooks/use-editor-visible";
 
 const TOOL_KEYS = { C: "cutTool", V: "selectTool", H: "handTool", "Shift+Q": "shapeTool", "Mod+T": "textTool", "Shift+/": "fit" };
@@ -147,6 +148,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
     }),
     ...fallbacks.filter((fallback) => !chordHotkeys.has(identity(fallback.hotkey))),
   ];
-  useHotkeys(hotkeys.map((hotkey) => ({ ...hotkey, options: { ...hotkey.options, enabled: visible && (hotkey.options?.enabled ?? true) } })), { preventDefault: true, ignoreInputs: true });
+  const started = useAfterStart(snapshot !== null);
+  useHotkeys(!started ? [] : hotkeys.map((hotkey) => ({ ...hotkey, options: { ...hotkey.options, enabled: visible && (hotkey.options?.enabled ?? true) } })), { preventDefault: true, ignoreInputs: true });
   return (binding: (typeof bindings)[number]) => dispatch(binding, binding.keys[0] ?? "", "palette");
 }

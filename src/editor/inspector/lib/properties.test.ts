@@ -1,6 +1,7 @@
 import { beforeAll, expect, it } from "vitest";
 import { loadEffectLabels } from "./effect-labels";
-import { isKeyAtPlayhead, keyCompTime, keyEditBatch, parsePropertyDraft, propertyDraft, propertyGroupSchema } from "./properties";
+import { keyCompTime } from "./key-time";
+import { isKeyAtPlayhead, keyEditBatch, parsePropertyDraft, propertyDraft, propertyGroupSchema } from "./properties";
 import { blendModeLabel, optionLabel, propertyLabel, propertyTerm } from "./property-labels";
 import type { PropertyContext, PropertyValue } from "../types/properties";
 

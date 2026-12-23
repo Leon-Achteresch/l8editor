@@ -10,7 +10,8 @@ import { IconButton } from "@/components/interaction/IconButton";
 import { NumericVector } from "../inspector/NumericVector";
 import { useEditorDraftCommit } from "../hooks/use-editor-draft-commit";
 import { usePropertyDraft } from "../inspector/hooks/use-property-draft";
-import { isKeyAtPlayhead, keyCompTime, keySelectionBatch, isKeySelected, propertyDraft } from "../inspector/lib/properties";
+import { keyCompTime } from "../inspector/lib/key-time";
+import { isKeyAtPlayhead, keySelectionBatch, isKeySelected, propertyDraft } from "../inspector/lib/properties";
 import type { TimelinePropertyRowProps } from "./types/row";
 
 export function TimelinePropertyRow({ property, context, depth }: TimelinePropertyRowProps) {

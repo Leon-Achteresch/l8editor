@@ -1,4 +1,4 @@
-import { keyCompTime } from "../../inspector/lib/properties";
+import { keyCompTime } from "../../inspector/lib/key-time";
 import type { PropertyContext, PropertyKey } from "../../inspector/types/properties";
 import type { KeyframeEntry } from "../types/keyframes";
 

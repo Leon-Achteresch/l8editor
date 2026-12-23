@@ -1,7 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { LazyEditorDialogs } from "../shell/LazyEditorDialogs";
+import { LazyEditorPanels } from "../shell/LazyEditorPanels";
 import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "../Editor";
@@ -10,6 +12,8 @@ import { mockResizeHitAreas } from "../layout/test/mock-resize-hit-areas";
 import type { LottieExportReport } from "../export/types/lottie-export-result";
 import type { ProjectOpenReport } from "../project/types/project-open-report";
 import type { Snapshot } from "../types/editor";
+
+beforeAll(() => Promise.all([LazyEditorPanels.preload(), LazyEditorDialogs.preload()]));
 
 const snapshot: Snapshot = {
   project: { path: "/first.ecproj", dirty: false, time: 0, selectedLayers: [], items: [{ id: 1, name: "Intro", type: "Composition" }] },

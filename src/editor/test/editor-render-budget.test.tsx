@@ -1,12 +1,16 @@
 import { Profiler } from "react";
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { LazyEditorDialogs } from "../shell/LazyEditorDialogs";
+import { LazyEditorPanels } from "../shell/LazyEditorPanels";
 import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "../Editor";
 import { mockResizeHitAreas } from "../layout/test/mock-resize-hit-areas";
 import type { Snapshot } from "../types/editor";
+
+beforeAll(() => Promise.all([LazyEditorPanels.preload(), LazyEditorDialogs.preload()]));
 
 const LAYERS = 200;
 const COMMITS_PER_SELECTION = 3;

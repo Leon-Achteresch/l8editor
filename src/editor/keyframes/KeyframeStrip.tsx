@@ -6,7 +6,8 @@ import { timelinePercent } from "../timeline/lib/timeline-scale";
 import "./keyframes.css";
 import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { KeyframeMarker } from "./KeyframeMarker";
-import { keyCompTime, keySelectionBatch, isKeySelected } from "../inspector/lib/properties";
+import { keyCompTime } from "../inspector/lib/key-time";
+import { keySelectionBatch, isKeySelected } from "../inspector/lib/properties";
 import type { KeyframeStripProps } from "../inspector/types/properties";
 
 export function KeyframeStrip({ property, context }: KeyframeStripProps) {

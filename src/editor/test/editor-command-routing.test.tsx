@@ -1,11 +1,15 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
+import { LazyEditorDialogs } from "../shell/LazyEditorDialogs";
+import { LazyEditorPanels } from "../shell/LazyEditorPanels";
 import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "../Editor";
 import type { EngineCommand, Snapshot } from "../types/editor";
+
+beforeAll(() => Promise.all([LazyEditorPanels.preload(), LazyEditorDialogs.preload()]));
 
 const state = vi.hoisted(() => ({ execute: vi.fn().mockResolvedValue(true), commands: new Array<EngineCommand>() }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn().mockResolvedValue([]) }));

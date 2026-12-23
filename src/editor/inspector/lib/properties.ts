@@ -1,3 +1,4 @@
+import { keyCompTime } from "./key-time";
 import { parsePathDraft } from "./path-input";
 import { parseGradientDraft } from "./gradient";
 import { textDocumentSchema } from "./text-document";
@@ -54,10 +55,6 @@ export function parsePropertyDraft(property: PropertyValue, draft: string): unkn
     case "color": return z.array(z.number().finite()).length(4).parse(value).map(exactPart);
     default: return value;
   }
-}
-
-export function keyCompTime(layerTime: number, context: Pick<PropertyContext, "start" | "stretch">): number {
-  return context.start + layerTime * context.stretch / 100;
 }
 
 export function keySelectionParams(property: PropertyValue, context: PropertyContext, time: number) {
