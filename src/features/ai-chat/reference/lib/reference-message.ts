@@ -20,7 +20,7 @@ const BUILD_RULES = `Umsetzung:
 - Bewegung zuerst mit motion.apply (preset, layers, time, duration, direction, ease, layerOffset), die passenden Vorlagen im Profil brauchst du nicht zu suchen. Mehrere Ebenen versetzt es um je 0,08 s, für kurze Phasen setz layerOffset 0. Eigene Keyframes mit add_keyframe und timeBase comp für genaue Wege oder easyEase.
 - Höchstens 24 Schritte: je Einstellung ein command_batch mit Ebenen, layer.timing und motion.apply.
 - Harter Schnitt: Alle Ebenen samt Fläche enden mit layer.timing, im selben Moment beginnen die nächsten mit anderem Grund oder ganz anderem, großem Motiv.
-- Mehrteilige Motive hängst du mit layer.setParent an ein layer.newNull und bewegst nur das.
+- Mehrteilige Motive hängst du mit layer.setParent an ein layer.newNull und bewegst nur das. Danach zählen ihre Positionen relativ zu ihm.
 - Nach layer.newText sofort layer.centerAnchor und layer.setTransform mit prop position, erst danach bewegen, sonst sitzt der Text falsch. Unbekannte Schriften werden still ersetzt, list_fonts nennt vorhandene.
 - Linien wachsen über layer.addShapeItem trim, Verläufe über den Effekt Gradient Ramp.
 - Nennt der Nutzer keinen Inhalt, nimm kurze eigene Texte und einfache Formen, nie Texte, Marken oder Figuren der Vorlage.

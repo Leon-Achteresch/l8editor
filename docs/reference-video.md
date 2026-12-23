@@ -94,24 +94,46 @@ gemessenen Werte.
 | Sushi Monsters 37 | Hochformat 9:16, Realfilm | 6 | 9 | |
 
 Alle neun Werte erfüllen damit 13 von 14 statt drei. Sieben davon stimmten schon im ersten
-Entwurf, vier nach einem Vergleich. Für „36 Days“ und „2D Intro“ brauchte es mehrere neue
-Entwürfe, also mehr, als der Chat in einer Antwort vorsieht. Die Infografik hat in 60 s nur
+Entwurf. Die anderen sechs brauchten Korrekturen oder neue Entwürfe in bis zu sechs Anläufen,
+teils also mehr, als der Chat in einer Antwort vorsieht. Die Infografik hat in 60 s nur
 zwei Umschaltungen, deren Beschleunigung sich kaum bestimmen lässt.
 
-@@GEGENPROBE@@
+### Gegenprobe mit einem fremden Modell
+
+Zwei Videos, die in keiner Runde vorkamen, baute Claude Sonnet ohne Kenntnis der Messung und
+des Quelltexts. Es bekam nur Grundanweisung, Auftrag, Kontaktbogen und Werkzeuge des Chats,
+für jeden Lauf in einem neuen Gespräch. Gemessen wurde wieder mit dem unveränderten Programm.
+
+| Video | Regeln | Messung | Prüfungen im Lauf | Kosten |
+|---|---|---|---|---|
+| Wikipedia Preview, Erklärvideo quer | Runde 1 | 9 von 9 | keine Messung | 54 ct |
+| Wikipedia Preview, Erklärvideo quer | Runde 2, erster Stand | 8 von 9 | 8, 8, 8 | 26 ct |
+| Wikipedia Preview, Erklärvideo quer | Runde 2, zweiter Stand | 8 von 9, nur `compare_style` | 6, 7, 7, 8, 8 | 73 ct |
+| Wikipedia Preview, Erklärvideo quer | Runde 2, Endstand | 9 von 9 | 8, 8, 9 | 19 ct |
+| WikiScholar 2027, Werbevideo hochkant | Runde 2, erster Stand | 8 von 9 | 9, 8, 7, 7 | 38 ct |
+| WikiScholar 2027, Werbevideo hochkant | Runde 2, Endstand | 9 von 9 | 8, 9, 9 | 24 ct |
+
+Nur der jeweils erste Lauf war völlig unbeeinflusst: Aus den Rückmeldungen dieser Läufe
+entstanden die Hinweise zu Schnitt, Textposition, `layerOffset`, Dauer und Null-Objekten; dass
+Positionen dort relativ zählen, kam erst nach dem letzten Lauf dazu. Die Läufe streuen stark, und auch mit den Regeln aus Runde 1 erreichte ein Lauf neun Werte. Belegt
+ist damit, dass die Regeln auf fremde Videos übertragbar sind und ein Modell mit wenigen
+Schritten ans Ziel kommt, nicht wie oft das gelingt. Der zweite Stand kostete so viel, weil ein
+Skript des Modells die Zeiten verschob und es fast alles neu schrieb.
 
 ### Ursachen
 
 In Runde 1 fehlte am häufigsten die Beschleunigung (6 Vorlagen), dann typische Dauer (4),
-Ruhe und Zahl der Animationen (je 3) und Schnitt (2). Dahinter stand dreimal dasselbe: Das
+Ruhe und Zahl der Animationen (je 3) und Schnitt (2). Dahinter stand dieselbe Ursache: Das
 Profil misst zusammenhängende Bewegung im ganzen Bild, die KI setzte einzelne Keyframes und
 sah nie, was daraus wurde.
 
-- Das Profil nennt jetzt Zielwerte und jede Phase mit Anfang und Dauer statt nur Anteile.
+- Das Profil nennt jetzt Zielwerte samt Schnittabstand, jede Phase mit Anfang und Dauer und zur
+  Bewegung passende Werte für `ease` und `duration`.
 - Die Regeln erklären, was eine Phase ist und welche Bewegung als Ruhe zählt.
 - Phasen unter 0,2 s sind meist harte Umschaltungen. Das Profil sagt das, statt sie
   „gleichförmig“ zu nennen.
-- `compare_style` ersetzt die zwei Prüfbilder.
+- `compare_style` ersetzt die zwei Prüfbilder. Fehlende Ebenen zeigt nur der Kontaktbogen, nicht
+  die Messwerte.
 
 Bekannte Grenzen: Realfilm lässt sich mit Formen und Text nur im Aufbau, in den Farben und im
 Schnitt nachempfinden. Die Messung sieht Bewegung und Farbe, nicht Schönheit; deshalb gehört
@@ -125,21 +147,24 @@ je Token. Denk-Tokens fehlen in beiden Spalten.
 
 | Mittel über 14 Vorlagen | Runde 1 | Runde 2 |
 |---|---|---|
-| Auftrag mit Stilprofil und Kontaktbogen | 1616 Tokens | 1647 Tokens |
+| Auftrag mit Stilprofil und Kontaktbogen | 1616 Tokens | rund 1750 Tokens |
 | Ausgabe | 6165 Tokens | 3989 Tokens |
 | Schritte | 7,5 | 5,8 |
 | Kosten | 13,0 ct | 10,0 ct |
 
 Runde 1 ist ohne Nachbessern gerechnet, Runde 2 mit allen Vergleichen und Korrekturen der
-gezeigten Fassung. Billiger wird es, weil ein `motion.apply` mehrere Keyframe-Aufrufe ersetzt.
+gezeigten Fassung, aber ohne verworfene Entwürfe. Billiger wird es, weil ein `motion.apply`
+mehrere Keyframe-Aufrufe ersetzt. Ein Modell, das Befehle erst nachschlägt, braucht mehr: siehe
+Gegenprobe.
 
 Quellen: Wikimedia Commons (Trick or Treat, Cautiva 2, 36 Days, 2D Intro: CC BY 3.0;
 MotionGraphicsAnimation: CC BY-SA 4.0; Chase-Logo: gemeinfrei) und Internet Archive
 (`youtube-da_Qz9pVChA`, `youtube-pf0XMfS8NLs`: CC BY 3.0; `VINHETATVUMC`: CC BY-SA 3.0;
 `tube-trailer-intro-full-hd-1080p-high-fr-60`: CC0; `sushimonsters_shorts_37`,
 `cathodic-protection-test-station-iso-15589-wiring-guide`: CC BY 4.0; `085002`: CC BY-SA 4.0;
-`HowMuchSleepDoWeReallyNeedRecommendedSleepTimeForEveryAge`: gemeinfrei). Die Dateien liegen
-nicht im Repository.
+`HowMuchSleepDoWeReallyNeedRecommendedSleepTimeForEveryAge`: gemeinfrei). Gegenprobe:
+Wikimedia Commons (Wikipedia Preview: CC BY-SA 4.0; WikiScholar 2027: CC BY 4.0). Die Dateien
+liegen nicht im Repository.
 
 ## Selbst nachmessen
 
