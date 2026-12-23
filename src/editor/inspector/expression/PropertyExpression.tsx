@@ -2,6 +2,7 @@ import { Check, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { MotionTextarea } from "@/components/interaction/MotionTextarea";
 import { useExpressionDraft } from "./hooks/use-expression-draft";
+import { expressionErrorText } from "./lib/expression-error";
 import type { PropertyExpressionProps } from "./types/expression";
 import "./property-expression.css";
 
@@ -22,6 +23,6 @@ export function PropertyExpression(props: PropertyExpressionProps) {
       <IconButton type="submit" size="icon-xs" icon={<Check size={13} />} title="Expression übernehmen" tooltip="Strg+Enter" disabled={context.busy || !dirty} />
       <IconButton size="icon-xs" icon={<Trash2 size={13} />} title="Expression entfernen" tooltip="Keyframes und Wert bleiben erhalten" disabled={context.busy} onClick={() => { void save(""); }} />
     </div>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert" title={error}>{expressionErrorText(error)}</p>}
   </form>;
 }

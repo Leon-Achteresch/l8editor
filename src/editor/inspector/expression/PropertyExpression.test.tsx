@@ -57,9 +57,9 @@ it("removes the expression only on request", async () => {
 });
 
 it("shows why an expression does not run", async () => {
-  mocks.engineCall.mockResolvedValue({ expressionError: "wigle is not defined" });
+  mocks.engineCall.mockResolvedValue({ expressionError: "Error: ReferenceError: wigle is not defined" });
   setup();
-  expect((await screen.findByRole("alert")).textContent).toBe("wigle is not defined");
+  expect((await screen.findByRole("alert")).textContent).toBe("„wigle“ ist nicht bekannt. Schreibweise prüfen.");
 });
 
 it("never sends the toggling form when adding", async () => {

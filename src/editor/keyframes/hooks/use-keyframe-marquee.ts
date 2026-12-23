@@ -5,13 +5,17 @@ import type { KeyframeMarqueeOptions, MarqueeRect } from "../types/keyframe-marq
 
 const DRAG_THRESHOLD = 3;
 
+function isFreeSpace(target: Element, body: Element) {
+  return target === body || (target.closest(".layer-time-cell") !== null && target.closest("button, [role=slider]") === null);
+}
+
 export function useKeyframeMarquee({ comp, busy, execute }: KeyframeMarqueeOptions) {
   const start = useRef<{ pointer: number; x: number; y: number } | null>(null);
   const [rect, setRect] = useState<MarqueeRect | null>(null);
 
   const begin = (event: PointerEvent<HTMLDivElement>) => {
     const target = event.target;
-    if (busy || comp === undefined || event.button !== 0 || !(target instanceof Element) || !target.closest(".layer-property-keys") || target.closest("button")) return;
+    if (busy || comp === undefined || event.button !== 0 || !(target instanceof Element) || !isFreeSpace(target, event.currentTarget)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     start.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
   };

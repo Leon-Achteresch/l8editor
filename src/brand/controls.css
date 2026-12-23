@@ -103,7 +103,7 @@
   kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-xs); background: var(--l8-key); color: var(--l8-ink-3); font: 510 var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: 0; }
 
   :where(button, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--l8-focus); outline-offset: 2px; }
-  .studio-tooltip { padding: 4px 8px; max-width: 240px; color: var(--l8-ink-2); background: var(--l8-float); border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-sm); box-shadow: var(--l8-shadow-float); font-size: var(--l8-type-xs); line-height: 1.5; }
+  .studio-tooltip { pointer-events: none; padding: 4px 8px; max-width: 240px; color: var(--l8-ink-2); background: var(--l8-float); border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-sm); box-shadow: var(--l8-shadow-float); font-size: var(--l8-type-xs); line-height: 1.5; }
   .studio-tooltip strong { color: var(--l8-ink); font-weight: 510; }
   .studio-tooltip > svg, .studio-tooltip > span:last-child:has(> svg) { display: none; }
 
