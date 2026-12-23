@@ -2,12 +2,15 @@ import { parsePathDraft } from "./path-input";
 import { parseGradientDraft } from "./gradient";
 import { textDocumentSchema } from "./text-document";
 import { optionLabel, propertyLabel } from "./property-labels";
+import { displayedNumber, exactNumber } from "./displayed-number";
 import { z } from "zod";
 import type { PropertyContext, PropertyGroup, PropertyNode, PropertyValue } from "../types/properties";
 
 function withLabel<T extends { path: string; name: string }>(node: T): T {
   return { ...node, name: propertyLabel(node.path, node.name) };
 }
+
+const ROUNDED_TYPES: ReadonlySet<string> = new Set(["scalar", "vec2", "vec3", "color"]);
 
 const keySchema = z.object({ time: z.number().finite(), value: z.unknown(), in: z.string(), out: z.string() });
 const propertyValueSchema: z.ZodType<PropertyValue> = z.object({
@@ -30,22 +33,24 @@ export function propertyToDraft(value: unknown): string {
 }
 
 export function propertyDraft(property: PropertyValue): string {
+  if (ROUNDED_TYPES.has(property.type)) return JSON.stringify(property.value, (_key, value: unknown) => typeof value === "number" ? displayedNumber(value) : value) ?? "null";
   return propertyToDraft(property.type === "text" && property.document !== undefined ? property.document : property.value);
 }
 
 export function parsePropertyDraft(property: PropertyValue, draft: string): unknown {
   if (property.type === "string" || (property.type === "text" && property.document === undefined)) return draft;
   const value: unknown = JSON.parse(draft);
+  const exactPart = (part: number, index: number) => exactNumber(Array.isArray(property.value) ? property.value[index] : undefined, part);
   switch (property.type) {
     case "path": return parsePathDraft(draft);
     case "gradient": return parseGradientDraft(draft);
     case "text": return textDocumentSchema.parse(value);
-    case "scalar": return z.number().finite().parse(value);
+    case "scalar": return exactNumber(property.value, z.number().finite().parse(value));
     case "enum": return z.number().int().nonnegative().parse(value);
     case "bool": return z.boolean().parse(value);
-    case "vec2": return z.array(z.number().finite()).length(2).parse(value);
-    case "vec3": return z.array(z.number().finite()).length(3).parse(value);
-    case "color": return z.array(z.number().finite()).length(4).parse(value);
+    case "vec2": return z.array(z.number().finite()).length(2).parse(value).map(exactPart);
+    case "vec3": return z.array(z.number().finite()).length(3).parse(value).map(exactPart);
+    case "color": return z.array(z.number().finite()).length(4).parse(value).map(exactPart);
     default: return value;
   }
 }

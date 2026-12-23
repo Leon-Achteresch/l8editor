@@ -97,3 +97,19 @@ it("names an unknown saved enum value and lets the user replace it with a known 
   await user.click(screen.getByRole("option",{name:"Multiply"}));
   await waitFor(()=>expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set",expect.objectContaining({value:4})));
 });
+
+it("shows a long position rounded and writes the other axes back unchanged", async () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const user = userEvent.setup();
+  render(<PropertyField property={{ ...property, type: "vec3", value: [183.6241610738255, 540.1234567, 0] }} context={{ ...base, execute }} />);
+  const x = screen.getByRole("spinbutton", { name: "Value X" });
+  expect(x).toHaveProperty("value", "183.624");
+  await user.click(x);
+  await user.tab();
+  expect(execute).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Value Keyframe setzen" }));
+  expect(execute).toHaveBeenLastCalledWith("prop.addKey", expect.objectContaining({ value: [183.6241610738255, 540.1234567, 0] }));
+  await user.clear(x);
+  await user.type(x, "200{Enter}");
+  await waitFor(() => expect(execute).toHaveBeenLastCalledWith("prop.set", expect.objectContaining({ value: [200, 540.1234567, 0] })));
+});

@@ -1,14 +1,15 @@
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
+import { displayedNumber } from "./lib/displayed-number";
 import type { NumericVectorProps } from "./types/properties";
 
 export function NumericVector({ name, value, resetKey = "", busy, onChange }: NumericVectorProps) {
   const source = JSON.stringify([resetKey, value]);
   const [previousSource, setPreviousSource] = useState(source);
-  const [parts, setParts] = useState(() => value.map(String));
+  const [parts, setParts] = useState(() => value.map((part) => String(displayedNumber(part))));
   if (previousSource !== source) {
     setPreviousSource(source);
-    setParts(value.map(String));
+    setParts(value.map((part) => String(displayedNumber(part))));
   }
   const axes = value.length === 4 ? ["R", "G", "B", "A"] : ["X", "Y", "Z"];
   return <div className="numeric-vector">

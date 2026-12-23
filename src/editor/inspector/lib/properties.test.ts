@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isKeyAtPlayhead, keyCompTime, keyEditBatch, parsePropertyDraft, propertyGroupSchema } from "./properties";
+import { isKeyAtPlayhead, keyCompTime, keyEditBatch, parsePropertyDraft, propertyDraft, propertyGroupSchema } from "./properties";
 import { blendModeLabel, optionLabel, propertyLabel, propertyTerm } from "./property-labels";
 import type { PropertyContext, PropertyValue } from "../types/properties";
 
@@ -24,6 +24,15 @@ it("validates scalar and vector dimensions without coercing missing or infinite 
   for (const value of ["[1]", "[1,null]", "[1,2,3]", "[1,1e999]"]) expect(() => parsePropertyDraft(property, value)).toThrow();
   expect(() => parsePropertyDraft({ ...property, type: "scalar" }, '"40"')).toThrow();
   expect(parsePropertyDraft({ ...property, type: "string" }, 'Hello "L8"')).toBe('Hello "L8"');
+});
+it("shows long numbers rounded and keeps the exact value of every part that was not edited", () => {
+  const scalar: PropertyValue = { ...property, type: "scalar", value: 183.6241610738255 };
+  const position: PropertyValue = { ...property, type: "vec3", value: [183.6241610738255, -0.00004, 1 / 3] };
+  expect(propertyDraft(scalar)).toBe("183.624");
+  expect(propertyDraft(position)).toBe("[183.624,0,0.3333]");
+  expect(parsePropertyDraft(scalar, propertyDraft(scalar))).toBe(183.6241610738255);
+  expect(parsePropertyDraft(position, "[200.123456,0,0.3333]")).toEqual([200.123456, -0.00004, 1 / 3]);
+  expect(propertyDraft({ ...property, type: "path", value: [0.123456789] })).toBe("[0.123456789]");
 });
 it("decodes nested native property groups and supplies empty key lists", () => {
   const group = propertyGroupSchema.parse({ path: "", uid: 0, name: "Root", children: [
