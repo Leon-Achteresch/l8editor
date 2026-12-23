@@ -86,15 +86,33 @@ impl SecretStore for BrokenStore {
 
 #[test]
 fn a_broken_keychain_does_not_hide_the_profiles_that_need_no_key() {
-    let ready: Vec<ProfileId> = list(&BrokenStore).into_iter().filter(|profile| profile.ready).map(|profile| profile.id).collect();
+    let ready: Vec<ProfileId> = list_when(&BrokenStore, true).into_iter().filter(|profile| profile.ready).map(|profile| profile.id).collect();
     assert_eq!(ready, [ProfileId::Codex, ProfileId::Claude, ProfileId::Ollama, ProfileId::Lmstudio]);
 }
 
 #[test]
 fn cli_profiles_have_no_address_and_no_key() {
     for id in [ProfileId::Codex, ProfileId::Claude] {
-        assert!(id.cli().is_some());
+        assert!(id.cli_when(true).unwrap().is_some());
         assert!(resolve(&MemoryStore::default(), id).is_err());
     }
-    assert!(ProfileId::Anthropic.cli().is_none());
+    assert!(ProfileId::Anthropic.cli().unwrap().is_none());
+}
+
+#[test]
+fn the_constant_hides_only_claude_code_and_brings_it_back_unchanged() {
+    let store = MemoryStore::default();
+    let ids = |claude_code| list_when(&store, claude_code).into_iter().map(|profile| profile.id).collect::<Vec<_>>();
+    let others = [ProfileId::Codex, ProfileId::Anthropic, ProfileId::Ollama, ProfileId::Lmstudio, ProfileId::Custom];
+    assert_eq!(ids(false), others);
+    assert_eq!(ids(true), [ProfileId::Codex, ProfileId::Claude, ProfileId::Anthropic, ProfileId::Ollama, ProfileId::Lmstudio, ProfileId::Custom]);
+    assert!(others.iter().all(|id| id.cli_when(false) == id.cli_when(true)));
+    let text = serde_json::to_string(&list_when(&store, false)).unwrap();
+    assert!(!text.contains("Claude"), "{text}");
+    let shown = list_when(&store, true).into_iter().find(|profile| profile.id == ProfileId::Claude).unwrap();
+    assert_eq!((shown.label, shown.ready, shown.default_model), ("Claude (über Claude Code)", true, Some(DEFAULT_MODEL)));
+    assert_eq!(ProfileId::Claude.cli_when(true), Ok(Some(CliKind::Claude)));
+    assert_eq!(ProfileId::Claude.cli_when(false), Err(NOT_OFFERED.into()));
+    assert_eq!(ProfileId::Claude.cli(), ProfileId::Claude.cli_when(CLAUDE_CODE_PROFILE));
+    assert_eq!(list(&store), list_when(&store, CLAUDE_CODE_PROFILE));
 }

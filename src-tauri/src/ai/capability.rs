@@ -86,7 +86,7 @@ pub async fn ai_model_tools(checks: tauri::State<'_, ModelChecks>, profile: Prof
     if model.trim().is_empty() {
         return Err("Ungültige Anfrage".into());
     }
-    if profile.cli().is_some() {
+    if profile.cli()?.is_some() {
         return Ok(ToolSupport::Tools);
     }
     checks.check(&endpoint(profile).await?, &model, recheck).await

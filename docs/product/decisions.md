@@ -211,6 +211,12 @@ Grund: Das Profil beschreibt zusammenhängende Bewegung im ganzen Bild, das Mode
 Grenze: Die Messwerte liegen bei der Auswertung im Zwischenspeicher (höchstens 40). Fehlt der Eintrag oder dauert die Messung länger als 45 s, verweist das Werkzeug auf `render_preview`. Der externe MCP-Zugang bietet es nicht an, dort gibt es keine Stilvorlagen.
 Verworfen: das Werkzeug immer anbieten (kostet in jedem Gespräch Tokens); die Abweichungen ohne Zutun des Modells beheben (Geschmack und Nutzerwunsch gehen vor).
 
+**DA29 · 2026-12-23 · Das Profil „Claude (über Claude Code)“ aus DA19 ist ab 1.6.0 ausgeblendet. Der Code bleibt; `CLAUDE_CODE_PROFILE` in `src-tauri/src/ai/profiles.rs` schaltet es ein.**
+Grund: DA19 verlangt vor einem Release, dass der Anbieter der App den Commercial Terms von Anthropic zustimmt. Das ist nicht geklärt. „ChatGPT (über Codex)“, eigene API-Schlüssel (auch von Anthropic) und der MCP-Zugang sind nicht betroffen.
+Umsetzung: Die App bietet das Profil nicht an und lehnt es bei Prüfung, Modellliste und Antwort ab, bevor ein Programm startet. Die Oberfläche richtet sich nach der Anbieterliste der App; wer das Profil gespeichert hat, landet bei der normalen Auswahl und behält den Verlauf.
+Zum Einschalten fehlt: 1. Der Anbieter der App stimmt den Commercial Terms zu und prüft die übrigen Bedingungen aus DA19 erneut. 2. Konstante auf `true` setzen. 3. In `privacy.md` Claude Code als Weg zu Anthropic wieder nennen (Tabelle, Anmeldeprüfung, Zugangsdaten, temporärer Ordner) und Schritt 6a in `acceptance.md` ergänzen.
+Verworfen: Schalter in den Einstellungen oder als Umgebungsvariable (macht das Profil für Nutzer startbar); Code entfernen (müsste nach der Zustimmung neu gebaut werden).
+
 **DF01 · 2026-12-23 · Probleme melden: ein Formular für beide Wege. Die Karte `draft_issue` füllt dasselbe `FeedbackDraftForm` aus, das ohne KI leer im selben Panel erscheint. Technische Angaben ergänzt die App, nicht das Modell.**
 Grund: Neue Nutzer kennen weder GitHub noch Fachbegriffe, und ohne Lizenz, Anmeldung oder Netz muss die Meldung trotzdem gelingen. Das Formular ist ein eigenes Panel neben dem Chat (`chat-dock.tsx`), damit auch ein Absturz des Chats meldbar bleibt. Einstiege: Hilfe-Menü und Befehlssuche, dazu „Problem melden“ an Fehlermeldungen, abgestürzten Bereichen, fehlgeschlagenen Exporten und der Absturzseite.
 Verworfen: zweites Panel mit eigenem Chat; Version und System vom Modell erfragen lassen.

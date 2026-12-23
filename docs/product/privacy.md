@@ -98,13 +98,12 @@ Absturzbericht bekommt.
 | Anbieter | Weg | Empfänger |
 | --- | --- | --- |
 | ChatGPT | installiertes Codex mit deinem ChatGPT-Konto | OpenAI (USA) |
-| Claude | installiertes Claude Code mit deinem Claude-Konto | Anthropic (USA) |
 | Anthropic | dein API-Schlüssel | Anthropic (USA) |
 | Eigener Endpunkt | die Adresse, die du einträgst | Betreiber dieser Adresse |
 | Ollama, LM Studio | Programm auf deinem Rechner | niemand, außer bei Ollama-Modellen mit „cloud“ im Namen: Ollama |
 
 - Beim Öffnen des Chats fragt die App, ob du angemeldet bist, und lädt die Liste
-  der Modelle. Hast du noch keinen Anbieter gewählt, fragt sie Codex und Claude Code.
+  der Modelle. Hast du noch keinen Anbieter gewählt, fragt sie Codex.
   Einem Modell hinter einem eigenen Endpunkt, bei Ollama und bei LM Studio stellt sie
   nach jedem App-Start eine kurze Testfrage, bei fremden Anbietern erst nach dem
   Hinweis unten. Angaben aus dem Projekt sind nie dabei.
@@ -128,9 +127,9 @@ Absturzbericht bekommt.
   und Exporten und die Namen der Schriften.
 - Vor der ersten Nachricht an einen Anbieter zeigt die App einmal, was gesendet
   wird. Vorher lässt sich nichts senden.
-- l8editor liest die Zugangsdaten von Codex und Claude Code nicht. Nutzungs-
-  statistik und Fehlerberichte dieser Programme schaltet die App bei jedem Start
-  ab, den sie selbst auslöst.
+- l8editor liest die Zugangsdaten von Codex nicht. Nutzungsstatistik und
+  Fehlerberichte von Codex schaltet die App bei jedem Start ab, den sie selbst
+  auslöst.
 - Ein Gespräch, das auf deinem Rechner geführt wurde, sendet die App nicht an
   einen anderen Anbieter. Ollama-Modelle mit „cloud“ im Namen laufen nicht auf
   deinem Rechner, sondern bei Ollama; die App behandelt sie wie einen fremden
@@ -223,7 +222,7 @@ entfernt die App; Angaben in den Medien selbst, zum Beispiel der Aufnahmeort ein
 Fotos, bleiben erhalten.
 
 Fehlermeldungen und Absturz bietet die App nur 24 Stunden lang für eine Meldung an.
-Für eine KI-Antwort über Codex oder Claude Code legt sie Anweisungen und
+Für eine KI-Antwort über Codex legt sie Anweisungen und
 Vorschaubilder in einen temporären Ordner und löscht ihn danach.
 
 Das Mikrofon nutzt die App nur, wenn du unter „Ton aufnehmen“ auf „Aufnehmen“ klickst,

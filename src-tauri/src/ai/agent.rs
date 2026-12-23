@@ -283,7 +283,7 @@ fn reply_output(reply: Reply) -> ToolOutput {
 }
 
 async fn answer(profile: ProfileId, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
-    match profile.cli() {
+    match profile.cli()? {
         Some(kind) => cli::run_turn(&cli::Cli::installed(kind).await?, host, model, history, log).await,
         None => run_turn(&mut ProviderModel(endpoint(profile).await?), host, model, history, log).await,
     }

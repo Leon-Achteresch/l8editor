@@ -11,7 +11,7 @@ import { startReport } from "@/features/feedback/lib/start-report";
 import { STOPPED_NOTE, SUPERSEDED, UNDONE_NOTE } from "./lib/chat-notes";
 import { SUGGESTIONS } from "./lib/suggestions";
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), toastError: vi.fn(), keychain: { key: null as string | null, broken: false, endpoint: null as string | null }, events: new Map<string, (event: { payload: unknown }) => void>() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), toastError: vi.fn(), claudeCode: { offered: false }, keychain: { key: null as string | null, broken: false, endpoint: null as string | null }, events: new Map<string, (event: { payload: unknown }) => void>() }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn(async (name: string, handler: (event: { payload: unknown }) => void) => {
     mocks.events.set(name, handler);
@@ -52,7 +52,7 @@ function reply(...content: unknown[]) {
 function profiles() {
   return [
     { id: "codex", label: "ChatGPT (über Codex)", needsKey: false, ready: true, baseUrl: null, defaultModel: "default" },
-    { id: "claude", label: "Claude (über Claude Code)", needsKey: false, ready: true, baseUrl: null, defaultModel: "default" },
+    ...(mocks.claudeCode.offered ? [{ id: "claude", label: "Claude (über Claude Code)", needsKey: false, ready: true, baseUrl: null, defaultModel: "default" }] : []),
     { id: "anthropic", label: "Anthropic", needsKey: true, ready: mocks.keychain.key !== null, baseUrl: null, defaultModel: "claude-sonnet-5-5" },
     { id: "ollama", label: "Ollama", needsKey: false, ready: true, baseUrl: "http://localhost:11434/v1", defaultModel: null },
     { id: "custom", label: "Eigener Endpunkt", needsKey: false, ready: mocks.keychain.endpoint !== null, baseUrl: mocks.keychain.endpoint, defaultModel: null },
@@ -75,6 +75,7 @@ beforeEach(() => {
   mocks.keychain.key = null;
   mocks.keychain.broken = false;
   mocks.keychain.endpoint = null;
+  mocks.claudeCode.offered = false;
   license.status = { state: "trial", daysLeft: 14 };
   toolSupport.mockImplementation(async () => "tools");
   models.mockImplementation(async ({ profile }: { profile: string }) => (profile === "codex" || profile === "claude" ? ["default", "sonnet"] : profile === "anthropic" ? ["claude-sonnet-5-5", "claude-opus-5-5"] : ["qwen3:8b", "llama3.1:8b"]));
@@ -482,6 +483,7 @@ it("needs no key: the signed-in CLI is ready at once and gets the default model"
 
 it("picks the CLI that is signed in when nothing was chosen before", async () => {
   localStorage.clear();
+  mocks.claudeCode.offered = true;
   cliStatus.mockImplementation(async ({ profile }: { profile: string }) => profile === "claude" ? { ready: true, hint: null } : { ready: false, hint: "Installiere Codex." });
   render(<AiChatPanel open onClose={vi.fn()} />);
   expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
@@ -578,6 +580,36 @@ it("brings the conversation of the project back without an undo and deletes it o
   await user.click(screen.getByRole("button", { name: "Neues Gespräch" }));
   expect(screen.queryByText("Ist rot.")).toBeNull();
   await waitFor(() => expect(transcripts.has("/a.ecproj")).toBe(false));
+});
+
+const claudeCalls = () => mocks.invoke.mock.calls.filter(([, args]) => (args as { profile?: string } | undefined)?.profile === "claude").map(([command]) => command);
+
+it("moves a saved Claude Code choice to an offered provider, keeps the conversation and never asks for Claude Code", async () => {
+  transcripts.set("/a.ecproj", stored);
+  useProjectStore.setState({ path: "/a.ecproj", epoch: 1 });
+  const { user, field } = await openChat("claude");
+  expect(await screen.findByText("Ist rot.")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.click(screen.getByRole("combobox", { name: "Anbieter" }));
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["ChatGPT (über Codex)", "Anthropic", "Ollama", "Eigener Endpunkt"]);
+  await user.keyboard("{Escape}");
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Weiter." }));
+  await user.type(field, "Und jetzt blau{Enter}");
+  expect(await screen.findByText("Weiter.")).toBeTruthy();
+  expect(anthropic).toHaveBeenCalledWith(expect.objectContaining({ profile: "codex" }));
+  expect(anthropic.mock.calls[0][0].messages).toHaveLength(3);
+  expect(claudeCalls()).toEqual([]);
+  expect(mocks.toastError).not.toHaveBeenCalled();
+});
+
+it("uses a saved Claude Code choice again once the app offers it", async () => {
+  mocks.claudeCode.offered = true;
+  const { user, field } = await openChat("claude");
+  expect(screen.getByRole("combobox", { name: "Anbieter" }).textContent).toBe("Claude (über Claude Code)");
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Fertig." }));
+  await user.type(field, "Hallo{Enter}");
+  expect(await screen.findByText("Fertig.")).toBeTruthy();
+  expect(anthropic).toHaveBeenCalledWith(expect.objectContaining({ profile: "claude" }));
 });
 
 it("still says after a restart that an answer was taken back", async () => {

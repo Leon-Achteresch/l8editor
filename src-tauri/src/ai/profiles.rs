@@ -4,6 +4,8 @@ use crate::keychain::run_keychain;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub const CLAUDE_CODE_PROFILE: bool = false;
+const NOT_OFFERED: &str = "Dieser Anbieter ist nicht verfügbar. Wähle im KI-Chat einen anderen.";
 const CUSTOM_ACCOUNT: &str = "custom-endpoint";
 const OLLAMA_URL: &str = "http://localhost:11434/v1";
 const LM_STUDIO_URL: &str = "http://localhost:1234/v1";
@@ -22,11 +24,16 @@ pub enum ProfileId {
 }
 
 impl ProfileId {
-    pub fn cli(self) -> Option<CliKind> {
+    pub fn cli(self) -> Result<Option<CliKind>, String> {
+        self.cli_when(CLAUDE_CODE_PROFILE)
+    }
+
+    fn cli_when(self, claude_code: bool) -> Result<Option<CliKind>, String> {
         match self {
-            Self::Codex => Some(CliKind::Codex),
-            Self::Claude => Some(CliKind::Claude),
-            Self::Anthropic | Self::Ollama | Self::Lmstudio | Self::Custom => None,
+            Self::Codex => Ok(Some(CliKind::Codex)),
+            Self::Claude if claude_code => Ok(Some(CliKind::Claude)),
+            Self::Claude => Err(NOT_OFFERED.into()),
+            Self::Anthropic | Self::Ollama | Self::Lmstudio | Self::Custom => Ok(None),
         }
     }
 }
@@ -118,6 +125,10 @@ fn last4(secret: Option<&str>) -> Option<String> {
 }
 
 pub fn list(store: &impl SecretStore) -> Vec<ProfileInfo> {
+    list_when(store, CLAUDE_CODE_PROFILE)
+}
+
+fn list_when(store: &impl SecretStore, claude_code: bool) -> Vec<ProfileInfo> {
     let anthropic = keys::read(store, "anthropic").unwrap_or_default();
     let custom = read_custom(store).unwrap_or_default();
     let local = |id, url: &str| ProfileInfo {
@@ -138,7 +149,7 @@ pub fn list(store: &impl SecretStore) -> Vec<ProfileInfo> {
         key_last4: None,
         default_model: Some(DEFAULT_MODEL),
     };
-    vec![
+    let known = vec![
         cli(ProfileId::Codex),
         cli(ProfileId::Claude),
         ProfileInfo {
@@ -161,7 +172,8 @@ pub fn list(store: &impl SecretStore) -> Vec<ProfileInfo> {
             key_last4: last4(custom.as_ref().and_then(|custom| custom.key.as_deref())),
             default_model: None,
         },
-    ]
+    ];
+    known.into_iter().filter(|profile| profile.id.cli_when(claude_code).is_ok()).collect()
 }
 
 pub fn set_custom(store: &impl SecretStore, base_url: &str, key: Option<&str>) -> Result<(), String> {

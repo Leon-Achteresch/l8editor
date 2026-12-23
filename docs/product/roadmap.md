@@ -487,7 +487,7 @@ Status: erledigt 22.12.2026. `src-tauri/src/ai/transcript.rs` und `hooks/use-ai-
 
 ### A18 · KI-Chat ohne API-Schlüssel
 
-Status: erledigt 22.12.2026. Profile „ChatGPT (über Codex)“ und „Claude (über Claude Code)“ in `src-tauri/src/ai/cli/` (DA19), Streaming, Stoppen und Teilantworten (DA20), Erweiterungspunkte (DA21). Tests mit einer Fake-CLI für Erfolg, Absturz, Zeitüberschreitung, kaputte Ausgabe, fehlende Anmeldung, Nutzungslimit und Abbruch im Werkzeugaufruf; in der laufenden App mit echtem Claude Code und mit der echten Codex-CLI gegen einen lokalen Modellserver geprüft. Offen: ein Lauf mit einem echten ChatGPT-Modell; Zustimmung zu den Commercial Terms von Anthropic vor einem Release.
+Status: erledigt 22.12.2026. Profile „ChatGPT (über Codex)“ und „Claude (über Claude Code)“ in `src-tauri/src/ai/cli/` (DA19), Streaming, Stoppen und Teilantworten (DA20), Erweiterungspunkte (DA21). Tests mit einer Fake-CLI für Erfolg, Absturz, Zeitüberschreitung, kaputte Ausgabe, fehlende Anmeldung, Nutzungslimit und Abbruch im Werkzeugaufruf; in der laufenden App mit echtem Claude Code und mit der echten Codex-CLI gegen einen lokalen Modellserver geprüft. Offen: ein Lauf mit einem echten ChatGPT-Modell; Zustimmung zu den Commercial Terms von Anthropic. Bis dahin ist das Claude-Profil ausgeblendet (DA29).
 
 ### A19 · Führungen durch die App
 

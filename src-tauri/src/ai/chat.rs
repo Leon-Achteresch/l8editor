@@ -29,7 +29,7 @@ pub async fn endpoint(profile: ProfileId) -> Result<Endpoint, String> {
 
 #[tauri::command]
 pub async fn ai_models(profile: ProfileId) -> Result<Vec<String>, String> {
-    match profile.cli() {
+    match profile.cli()? {
         Some(kind) => cli::models(kind).await,
         None => models(&endpoint(profile).await?).await,
     }

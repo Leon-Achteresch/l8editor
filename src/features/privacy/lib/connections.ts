@@ -14,7 +14,7 @@ export const CONNECTIONS: readonly Connection[] = [
     id: "chat",
     title: "KI-Chat",
     when: "Wenn du eine Nachricht sendest. Beim Öffnen des Chats prüft l8editor nur Anmeldung und Modelle, ohne Angaben aus deinem Projekt.",
-    to: "Der Anbieter, den du im Chat wählst: ChatGPT, Claude oder deine eigene Adresse. Modelle auf deinem Rechner senden nichts. Ollama-Modelle mit „cloud“ im Namen laufen nicht auf deinem Rechner.",
+    to: "Der Anbieter, den du im Chat wählst: ChatGPT, Anthropic oder deine eigene Adresse. Modelle auf deinem Rechner senden nichts. Ollama-Modelle mit „cloud“ im Namen laufen nicht auf deinem Rechner.",
     sends: "Deine Nachricht, das Gespräch und Angaben aus dem Projekt: Namen, Texte, Zeiten, Speicherorte und Vorschaubilder. Von einer Stilvorlage nur einzelne Bilder. Deine Videos und Töne bleiben hier.",
     hosts: ["api.anthropic.com"],
   },

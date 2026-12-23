@@ -80,7 +80,7 @@ const TRANSCRIPTS: Record<string, ChatMessage[]> = {
 const PROFILES = [
   ["codex", "ChatGPT (über Codex)", "default"], ["claude", "Claude (über Claude Code)", "default"], ["anthropic", "Anthropic (API-Key)", "claude-sonnet-5-5"],
   ["ollama", "Ollama", null], ["lmstudio", "LM Studio", null], ["custom", "Eigener Endpunkt", null],
-].map(([id, label, defaultModel]) => ({ id, label, defaultModel, needsKey: id === "anthropic", ready: id !== "custom" && id !== "anthropic", baseUrl: null }));
+].filter(([id]) => id !== "claude" || query.has("claudecode")).map(([id, label, defaultModel]) => ({ id, label, defaultModel, needsKey: id === "anthropic", ready: id !== "custom" && id !== "anthropic", baseUrl: null }));
 
 function answer(onEvent: { onmessage: (event: TurnEvent) => void }): Promise<AgentTurn> | AgentTurn {
   const done = { messages: [...STEPS, say(LONG)], pendingResults: [], undoable: true, projectEpoch: null, error: null };

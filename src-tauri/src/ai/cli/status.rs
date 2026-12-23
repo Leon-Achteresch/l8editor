@@ -72,7 +72,7 @@ pub(super) fn listed_models(output: &str) -> Vec<String> {
 
 #[tauri::command]
 pub async fn ai_cli_status(profile: ProfileId) -> Result<CliStatus, String> {
-    match profile.cli() {
+    match profile.cli()? {
         Some(kind) => Ok(check(kind).await),
         None => Err("Ungültige Anfrage".into()),
     }

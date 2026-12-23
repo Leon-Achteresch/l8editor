@@ -1,5 +1,6 @@
 use super::*;
 use crate::ai::chat_tools::DRAFT_ISSUE_TOOL;
+use crate::ai::profiles::CLAUDE_CODE_PROFILE;
 use crate::ai::provider::{Role, StopReason};
 use crate::undo_run::UndoStep;
 use serde_json::json;
@@ -68,6 +69,21 @@ fn text(text: &str) -> Block {
 
 fn use_tool(id: &str, name: &str, input: Value) -> Block {
     Block::ToolUse { id: id.into(), name: name.into(), input }
+}
+
+#[test]
+fn a_saved_claude_code_choice_starts_nothing_while_the_profile_is_hidden() {
+    if CLAUDE_CODE_PROFILE {
+        return;
+    }
+    let saved: ProfileId = serde_json::from_value(json!("claude")).unwrap();
+    let refused = saved.cli().unwrap_err();
+    let host = Calls::default();
+    let mut log = TurnLog::new(&|_| {});
+    assert_eq!(block_on(answer(saved, &host, "sonnet", &user("Hallo"), &mut log)), Err(refused.clone()));
+    assert_eq!(block_on(crate::ai::chat::ai_models(saved)), Err(refused.clone()));
+    assert_eq!(block_on(cli::status::ai_cli_status(saved)), Err(refused));
+    assert!(host.0.lock().unwrap().is_empty());
 }
 
 fn user(text_content: &str) -> Vec<Message> {
