@@ -36,6 +36,7 @@ pub struct History {
     pub merge_key: Option<String>,
     /// Alternative futures kept when a new step was made after undoing.
     pub branches: Vec<Branch>,
+    pub(crate) trail: Option<Box<crate::agents::AgentTrail>>,
 }
 
 /// A line of states that grows from another state of the history.
@@ -191,11 +192,15 @@ impl Arena {
     }
 }
 
+pub(crate) fn own_label(label: &str) -> String {
+    if crate::agents::is_agent(label) { format!("{label} ") } else { label.to_string() }
+}
+
 impl History {
     /// Record a new step made from `before`: the redo line (if any) is kept as a branch.
     pub fn record(&mut self, label: &str, before: Arc<Project>, levels: usize) {
         self.abandon_redo(&before);
-        self.undo.push((label.to_string(), before.clone()));
+        self.undo.push((own_label(label), before.clone()));
         self.merge_key = None;
         self.trim(levels, &before);
     }
@@ -213,10 +218,7 @@ impl History {
     /// line, drop branches whose parents were removed, and bound branch states separately.
     pub fn trim(&mut self, levels: usize, current: &Arc<Project>) {
         let levels = levels.max(1);
-        if self.undo.len() > levels {
-            let extra = self.undo.len() - levels;
-            self.undo.drain(..extra);
-        }
+        self.limit_undo(levels);
         if self.redo.len() > levels {
             // The next redo is last: discard the farthest future states first.
             let extra = self.redo.len() - levels;
@@ -290,6 +292,7 @@ impl Session {
         if target == a.current {
             return true;
         }
+        let analysed = self.analysed_states();
         let on_line = a.on_line();
         // Path root → target.
         let mut path = vec![target];
@@ -359,6 +362,7 @@ impl Session {
         self.sanitize_after_replacement(edited.as_ref());
         self.bump();
         crate::commands::keep_crypto_probe(self, probe, &cur);
+        self.stop_undone_analyses(&analysed);
         true
     }
 }

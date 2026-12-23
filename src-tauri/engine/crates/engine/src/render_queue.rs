@@ -568,6 +568,7 @@ impl Session {
             off.start(req, inbox.clone())?;
             let shared = Arc::new(JobShared::default());
             lock(&shared.state).items_total = ids.len();
+            self.note_origin("render");
             self.render_job = Some(RenderJob {
                 shared,
                 thread: None,
@@ -591,6 +592,7 @@ impl Session {
         let shared = Arc::new(JobShared::default());
         if wait {
             l8engine_render::passes::block_on(run_work(work, &shared, &mut |_| {}));
+            self.note_origin("render");
             self.render_job = Some(RenderJob { shared, thread: None, outcome: RenderOutcome::default(), remote: None });
         } else {
             let sh = shared.clone();
@@ -613,6 +615,7 @@ impl Session {
                     }
                 })
                 .map_err(|e| e.to_string())?;
+            self.note_origin("render");
             self.render_job = Some(RenderJob { shared, thread: Some(thread), outcome: RenderOutcome::default(), remote: None });
         }
         self.poll_render();

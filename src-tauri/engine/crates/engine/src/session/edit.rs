@@ -199,6 +199,7 @@ impl Session {
         self.bump();
         commands::keep_crypto_probe(self, probe, &cur);
         self.history.redo.push((label, cur));
+        self.stop_undone_analyses(&[]);
         true
     }
 
@@ -258,6 +259,7 @@ impl Session {
             job.wait();
         }
         self.render_job = None;
+        self.forget_origins();
         self.stored_paths = Default::default();
         self.stop_track();
         self.track_job = None;

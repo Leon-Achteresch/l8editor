@@ -70,6 +70,13 @@ fn substitute(v: &Value, results: &[Value], services: &dyn Services) -> Result<V
 /// `atomic: false` the steps before the failure stay applied. Either way the error names the
 /// failing step and command.
 fn batch(s: &mut Session, p: &Value) -> Result<Value> {
+    let batching = std::mem::replace(&mut s.agents.batching, true);
+    let result = run_steps(s, p);
+    s.agents.batching = batching;
+    result
+}
+
+fn run_steps(s: &mut Session, p: &Value) -> Result<Value> {
     let steps = p.get("steps").and_then(Value::as_array).ok_or_else(|| bad("engine.batch", "missing `steps`: [{command, params?}, …]"))?.clone();
     let label = str_p(p, "label").unwrap_or("Batch").to_string();
     let atomic = p.get("atomic").and_then(Value::as_bool).unwrap_or(true);

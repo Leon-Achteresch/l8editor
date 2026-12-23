@@ -310,6 +310,9 @@ impl Session {
             return Err("a 3D Camera Tracker analysis is already running".into());
         }
         self.poll_camera_job();
+        if self.camera_job.is_some() {
+            return Err("a 3D Camera Tracker analysis is already running".into());
+        }
         self.camera_pending.retain(|x| *x != (comp, layer, effect));
         let c = self.project.comp(comp).ok_or("no composition")?;
         let l = c.layer(layer).ok_or("no layer")?;
@@ -376,18 +379,21 @@ impl Session {
                     .map_err(|e| e.to_string())?,
             )
         };
+        self.note_origin("camera");
         self.camera_job = Some(CameraJob { shared, thread, comp, layer, effect, key, solve_key });
         self.events.push(Event::ProjectChanged { revision: self.revision });
         self.poll_camera_job();
         Ok(n)
     }
 
-    /// Write a finished analysis into its effect (one undo step) and drop the job.
     fn poll_camera_job(&mut self) -> bool {
-        let Some(job) = &self.camera_job else { return false };
-        if !job.is_finished() {
-            return false;
-        }
+        let held = self.holds_results(self.origin("camera").owner);
+        let ready = self.camera_job.as_ref().is_some_and(|job| job.is_finished() && (job.thread.is_none() || !held));
+        ready && self.deliver("camera", Self::finish_camera_job)
+    }
+
+    /// Write a finished analysis into its effect (one undo step) and drop the job.
+    fn finish_camera_job(&mut self) -> bool {
         let Some(mut job) = self.camera_job.take() else { return false };
         if let Some(t) = job.thread.take() {
             let _ = t.join();

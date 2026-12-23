@@ -374,6 +374,9 @@ impl Session {
             return Err("a track analysis is already running".into());
         }
         self.poll_track();
+        if self.track_job.is_some() {
+            return Err("a track analysis is already running".into());
+        }
         if !wait && self.offloads() {
             let Work { comp, layer, settings, points, times, .. } = work;
             return self.offload_analysis(crate::offload::WorkerJob::Track { comp, layer, tracker, direction, settings, points, times });
@@ -381,6 +384,7 @@ impl Session {
         let wait = wait || cfg!(target_arch = "wasm32");
         let levels = self.prefs.general.undo_levels as usize;
         self.history.record("Analyze Track", self.project.clone(), levels);
+        self.note_streaming_origin("track");
         let shared = Arc::new(TrackShared { external_abort: self.tracking_abort.clone(), ..TrackShared::default() });
         let (comp, layer) = (work.comp, work.layer);
         let thread = if wait {
@@ -409,12 +413,16 @@ impl Session {
     /// Write new results into the project and move the CTI to the last analysed frame; drop the
     /// job once it finished. Frontends call this every frame while tracking.
     pub fn poll_track(&mut self) -> bool {
-        let Some(job) = &self.track_job else { return false };
-        let frames = std::mem::take(&mut *lock(&job.shared.frames));
+        let held = self.holds_results(self.origin("track").owner);
+        let Some(job) = self.track_job.take_if(|job| job.thread.is_none() || !held) else { return false };
+        let seen = self.events.len();
         let finished = job.is_finished();
+        let frames = std::mem::take(&mut *lock(&job.shared.frames));
         let changed = !frames.is_empty();
         if changed {
-            write_frames(Arc::make_mut(&mut self.project), job, &frames);
+            if !self.write_result("track", &|project| write_frames(project, &job, &frames)) {
+                job.cancel();
+            }
             if self.state.active_comp == Some(job.comp)
                 && let Some(last) = frames.last()
             {
@@ -422,7 +430,10 @@ impl Session {
             }
             self.bump();
         }
-        if finished && let Some(mut job) = self.track_job.take() {
+        if !finished {
+            self.track_job = Some(job);
+        } else {
+            let mut job = job;
             if let Some(t) = job.thread.take() {
                 let _ = t.join();
             }
@@ -435,6 +446,7 @@ impl Session {
             };
             self.events.push(Event::Toast { message: msg, error: st.error.is_some() });
         }
+        self.note_outcome("track", seen);
         changed || finished
     }
 }

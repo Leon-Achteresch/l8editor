@@ -3,7 +3,6 @@ use crate::l8engine::Engine;
 use crate::undo_run::UndoRun;
 use l8engine_automation::Backend;
 use l8engine_automation::tools::Reply;
-use l8engine_engine::{Event, Session};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,6 +13,9 @@ const DISCONNECTED: &str = "Engine-Verbindung unterbrochen";
 const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
 const JOBS_WAIT: &str = "jobs.wait";
 const RENDER_QUEUE: &str = "renderQueue.render";
+const PURGES: &[&str] = &["edit.purge", "edit.purgeUndo"];
+const NOTHING_TO_UNDO: &str = "nothing to undo";
+pub const NOT_YOURS: &str = "Hier gibt es keine Änderung der KI mehr, die sich zurücknehmen lässt. Schritte des Nutzers nimmt nur der Nutzer selbst zurück, mit Strg+Z.";
 pub const STOPPED: &str = "Abgebrochen.";
 pub const REPLACED: &str = "Während des Wartens wurde ein anderes Projekt geöffnet.";
 pub const WAIT_IN_STEPS: &str =
@@ -65,8 +67,8 @@ pub fn run_blocking(engine: &Engine, call: &Call) -> Result<Reply, String> {
     };
     let mut stopping = false;
     loop {
-        let (current, undo) = (waiting.clone(), call.undo.clone());
-        if let Some(result) = ask(engine, move |backend| result(backend, undo.as_ref(), &current))? {
+        let current = waiting.clone();
+        if let Some(result) = ask(engine, move |backend| result(backend, &current))? {
             return if stopping { Err(STOPPED.into()) } else { result.map(Reply::Json) };
         }
         if !stopping && (call.stopped)() {
@@ -94,13 +96,6 @@ fn ask<T: Send + 'static>(engine: &Engine, work: impl FnOnce(&mut Backend) -> T 
     engine.with(work)?.recv().map_err(|_| DISCONNECTED.to_string())
 }
 
-fn joined<T>(undo: Option<&UndoRun>, backend: &mut Backend, work: impl FnOnce(&mut Backend) -> T) -> T {
-    match undo {
-        Some(run) => run.join(backend, work),
-        None => work(backend),
-    }
-}
-
 fn begin(backend: &mut Backend, call: &Call, epoch: Option<u64>) -> Result<Begun, String> {
     if (call.stopped)() {
         return Err(STOPPED.into());
@@ -109,10 +104,16 @@ fn begin(backend: &mut Backend, call: &Call, epoch: Option<u64>) -> Result<Begun
         if epoch.is_some_and(|epoch| epoch != session.script_ui.project_epoch) {
             return Err(REPLACED.into());
         }
-        let others: Vec<String> = session.held_jobs().into_iter().filter(|id| !session.awaited_jobs.contains(id)).collect();
-        poll(session, &others);
+        for job in session.held_jobs() {
+            session.poll_job(&job);
+        }
     }
-    joined(call.undo.as_ref(), backend, |backend| start(backend, &call.name, &call.args))
+    let run = call.undo.as_ref().filter(|_| !PURGES.contains(&command_of(&call.args).unwrap_or_default()));
+    let begun = match run {
+        Some(run) => run.join(backend, |backend| start(backend, &call.name, &call.args)),
+        None => start(backend, &call.name, &call.args),
+    };
+    begun.map_err(|error| if run.is_some() && error.contains(NOTHING_TO_UNDO) { NOT_YOURS.into() } else { error })
 }
 
 fn start(backend: &mut Backend, name: &str, args: &Value) -> Result<Begun, String> {
@@ -151,8 +152,7 @@ fn start(backend: &mut Backend, name: &str, args: &Value) -> Result<Begun, Strin
             target[key] = value.clone();
         }
     }
-    let jobs: Vec<String> = session.held_jobs().into_iter().filter(|id| !held.contains(id)).collect();
-    session.awaited_jobs.extend(jobs.iter().cloned());
+    let jobs = session.held_jobs().into_iter().filter(|id| !held.contains(id)).collect();
     Ok(Begun::Waiting(Waiting { command: command.into(), target, reply, jobs, epoch }))
 }
 
@@ -178,44 +178,23 @@ fn reply_json(reply: Reply) -> Value {
 fn stop(backend: &mut Backend, waiting: &Waiting) {
     if let Some(session) = backend.session().filter(|session| session.script_ui.project_epoch == waiting.epoch) {
         for job in &waiting.jobs {
-            session.cancel_job(job);
+            session.cancel_held_job(job);
         }
     }
 }
 
-fn release(session: &mut Session, waiting: &Waiting) {
-    if waiting.command != JOBS_WAIT {
-        session.awaited_jobs.retain(|id| !waiting.jobs.contains(id));
-    }
-}
-
-fn poll(session: &mut Session, jobs: &[String]) -> Option<String> {
-    let seen = session.events.len();
-    for job in jobs {
-        session.poll_job(job);
-    }
-    session.events.iter().skip(seen).rev().find_map(|event| match event {
-        Event::Toast { message, .. } => Some(message.clone()),
-        _ => None,
-    })
-}
-
-fn result(backend: &mut Backend, undo: Option<&UndoRun>, waiting: &Waiting) -> Option<Result<Value, String>> {
+fn result(backend: &mut Backend, waiting: &Waiting) -> Option<Result<Value, String>> {
     let Some(session) = backend.session() else { return Some(Err(NO_SESSION.into())) };
     if session.script_ui.project_epoch != waiting.epoch {
-        release(session, waiting);
         return Some(Err(REPLACED.into()));
     }
-    let (own, jobs) = match waiting.command.as_str() {
-        JOBS_WAIT => (None, waiting.jobs.iter().filter(|id| !session.awaited_jobs.contains(id)).cloned().collect()),
-        _ => (undo, waiting.jobs.clone()),
-    };
-    let message = joined(own, backend, |backend| backend.session().and_then(|session| poll(session, &jobs)));
-    let session = backend.session()?;
+    for job in &waiting.jobs {
+        session.poll_job(job);
+    }
+    let message = waiting.jobs.iter().find_map(|job| session.outcome(job)).map(str::to_string);
     if session.held_jobs().iter().any(|id| waiting.jobs.contains(id)) {
         return None;
     }
-    release(session, waiting);
     if waiting.command == JOBS_WAIT {
         return Some(Ok(json!({"finished": session.job_log})));
     }
@@ -244,11 +223,11 @@ fn analysed(backend: &mut Backend, waiting: &Waiting, message: Option<String>) -
     }
     let status = match status_of(&waiting.command) {
         Some(id) => query(id, &waiting.target)?,
-        None => json!({"running": false}),
+        None => Value::Null,
     };
-    for key in ["running", "progress", "frozen"] {
+    for (key, value) in [("running", json!(false)), ("progress", Value::Null), ("frozen", status["frozen"].clone())] {
         if reply.get(key).is_some() {
-            reply[key] = status[key].clone();
+            reply[key] = value;
         }
     }
     if status_of(&waiting.command).is_some() {

@@ -686,6 +686,9 @@ impl Session {
             }
         }
         self.poll_roto_job();
+        if self.roto_job.is_some() {
+            return Err("a Roto Brush job is already running".into());
+        }
         self.roto_pending.retain(|x| *x != (comp, layer, effect));
         let c = self.project.comp(comp).ok_or("no composition")?;
         let l = c.layer(layer).ok_or("no layer")?;
@@ -773,6 +776,7 @@ impl Session {
                     .map_err(|e| e.to_string())?,
             )
         };
+        self.note_origin("roto");
         self.roto_job = Some(RotoJob { shared, thread, comp, layer, effect, task, strokes, object_matte });
         self.events.push(Event::ProjectChanged { revision: self.revision });
         self.poll_roto_job();
@@ -790,12 +794,14 @@ impl Session {
         }
     }
 
-    /// Finish a done job: Freeze writes the frozen mattes (one undo step).
     fn poll_roto_job(&mut self) -> bool {
-        let Some(job) = &self.roto_job else { return false };
-        if !job.is_finished() {
-            return false;
-        }
+        let held = self.holds_results(self.origin("roto").owner);
+        let ready = self.roto_job.as_ref().is_some_and(|job| job.is_finished() && (job.thread.is_none() || !held));
+        ready && self.deliver("roto", Self::finish_roto_job)
+    }
+
+    /// Finish a done job: Freeze writes the frozen mattes (one undo step).
+    fn finish_roto_job(&mut self) -> bool {
         let Some(mut job) = self.roto_job.take() else { return false };
         if let Some(t) = job.thread.take() {
             let _ = t.join();

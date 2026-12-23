@@ -35,12 +35,8 @@ pub(crate) fn grouped<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sessi
     match r {
         Ok(v) => {
             if changed {
-                s.history.undo.push((label.to_string(), before));
-                let levels = s.prefs.general.undo_levels.max(1) as usize;
-                if s.history.undo.len() > levels {
-                    let extra = s.history.undo.len() - levels;
-                    s.history.undo.drain(..extra);
-                }
+                s.history.undo.push((crate::history::own_label(label), before));
+                s.history.limit_undo(s.prefs.general.undo_levels.max(1) as usize);
             }
             s.history.limit_memory(&s.project);
             Ok(v)

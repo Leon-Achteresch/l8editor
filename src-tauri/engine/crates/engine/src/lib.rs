@@ -99,6 +99,7 @@ pub use error::{EngineError, Result};
 pub use event::Event;
 pub use fonts::{FontRow, UsedFont, font_features, font_menu, font_preview, font_styles, text_families, used_fonts};
 pub use services::{FsServices, Importer, Services};
+pub use session::agents;
 pub use session::upgrade_effects;
 
 pub struct Session {
@@ -239,7 +240,7 @@ pub struct Session {
     pub tasks: Vec<jobs::Task>,
     /// Finished tasks, newest last (Progress panel, `jobs.list`).
     pub job_log: Vec<jobs::JobRecord>,
-    pub awaited_jobs: Vec<String>,
+    pub agents: agents::Agents,
     pub next_task_id: u64,
     /// The running Learn tutorial (Home ▸ Learn), see [`learn`].
     pub learn: Option<learn::Progress>,
@@ -358,7 +359,7 @@ impl Default for Session {
             storage: None,
             tasks: vec![],
             job_log: vec![],
-            awaited_jobs: vec![],
+            agents: Default::default(),
             next_task_id: 1,
             learn: None,
             check_footage_on_open: false,

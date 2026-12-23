@@ -286,25 +286,48 @@ fn changes_a_program_makes_in_a_row_are_one_undo_step_of_its_own() {
     add_comp(&mut first);
     let mut second = Client::connect(dir.path(), &token(dir.path()));
     add_comp(&mut second);
-    assert_eq!(undo_labels(&engine)[own.len()..], ["MCP".to_string(), own[0].clone(), "MCP".into(), "MCP".into()]);
-    for left in [7, 6, 5, 1, 0] {
+    assert_eq!(undo_labels(&engine)[own.len()..], ["MCP".to_string(), own[0].clone(), "MCP".into()]);
+    for left in [6, 5, 1, 0] {
         user("edit.undo");
         assert_eq!(items(&engine), left);
     }
 }
 
 #[test]
-fn a_program_can_take_back_its_own_changes_and_goes_through_the_history_like_the_user() {
+fn a_program_takes_back_its_own_changes_but_never_a_step_of_the_user() {
     let dir = tempfile::tempdir().unwrap();
     let engine = Engine::start().unwrap();
     let _running = start(dir.path(), engine.clone(), TestUi::default(), McpMode::Edit).unwrap();
     engine.call("comp.new".into(), json!({"width": 16, "height": 16})).unwrap();
     let mut client = Client::connect(dir.path(), &token(dir.path()));
     (0..2).for_each(|_| add_comp(&mut client));
-    for (tool, left) in [("undo", 2), ("undo", 1), ("redo", 2), ("undo", 1), ("undo", 0), ("redo", 1), ("redo", 2), ("redo", 3)] {
+    for (tool, left) in [("undo", 2), ("undo", 1), ("redo", 2), ("undo", 1)] {
         assert_eq!(client.call(1, tool, json!({}))["isError"], false);
         assert_eq!(items(&engine), left, "{tool}");
     }
+    let refused = client.call(1, "undo", json!({}));
+    assert_eq!((&refused["isError"], text(&refused)), (&json!(true), crate::agent_wait::NOT_YOURS));
+    assert_eq!((items(&engine), undo_labels(&engine).len()), (1, 1));
+    for left in [2, 3] {
+        assert_eq!(client.call(1, "redo", json!({}))["isError"], false);
+        assert_eq!(items(&engine), left);
+    }
+}
+
+#[test]
+fn changes_over_many_connections_are_one_step_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::start().unwrap();
+    let _running = start(dir.path(), engine.clone(), TestUi::default(), McpMode::Edit).unwrap();
+    engine.call("comp.new".into(), json!({"width": 16, "height": 16})).unwrap();
+    engine.call("layer.newSolid".into(), json!({})).unwrap();
+    let own = undo_labels(&engine);
+    for n in 0..40 {
+        let mut client = Client::connect(dir.path(), &token(dir.path()));
+        let made = client.call(1, "command_run", json!({"id": "project.setProjectComment", "params": {"comment": n.to_string()}}));
+        assert_eq!(made["isError"], false, "{made}");
+    }
+    assert_eq!(undo_labels(&engine), [own, vec!["MCP".into()]].concat());
 }
 
 #[test]

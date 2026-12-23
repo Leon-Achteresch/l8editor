@@ -317,6 +317,9 @@ impl Session {
             return Err("a Warp Stabilizer analysis is already running".into());
         }
         self.poll_warp_job();
+        if self.warp_job.is_some() {
+            return Err("a Warp Stabilizer analysis is already running".into());
+        }
         self.warp_outcome = None;
         self.warp_pending.retain(|x| *x != (comp, layer, effect));
         let c = self.project.comp(comp).ok_or("no composition")?;
@@ -370,18 +373,21 @@ impl Session {
                     .map_err(|e| e.to_string())?,
             )
         };
+        self.note_origin("warp");
         self.warp_job = Some(WarpJob { shared, thread, comp, layer, effect, key });
         self.events.push(Event::ProjectChanged { revision: self.revision });
         self.poll_warp_job();
         Ok(n)
     }
 
-    /// Write a finished analysis into its effect (one undo step) and drop the job.
     fn poll_warp_job(&mut self) -> bool {
-        let Some(job) = &self.warp_job else { return false };
-        if !job.is_finished() {
-            return false;
-        }
+        let held = self.holds_results(self.origin("warp").owner);
+        let ready = self.warp_job.as_ref().is_some_and(|job| job.is_finished() && (job.thread.is_none() || !held));
+        ready && self.deliver("warp", Self::finish_warp_job)
+    }
+
+    /// Write a finished analysis into its effect (one undo step) and drop the job.
+    fn finish_warp_job(&mut self) -> bool {
         let Some(mut job) = self.warp_job.take() else { return false };
         if let Some(t) = job.thread.take() {
             let _ = t.join();

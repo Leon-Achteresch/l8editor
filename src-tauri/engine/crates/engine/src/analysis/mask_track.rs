@@ -396,6 +396,9 @@ impl Session {
             return Err("a track analysis is already running".into());
         }
         self.poll_mask_track();
+        if self.mask_job.is_some() {
+            return Err("a track analysis is already running".into());
+        }
         if !wait && self.offloads() && !work.method.is_face() {
             let MaskWork { comp, layer, path, method, times, .. } = work;
             return self.offload_analysis(crate::offload::WorkerJob::MaskTrack { comp, layer, mask, direction, path, method, times });
@@ -403,6 +406,7 @@ impl Session {
         let wait = wait || cfg!(target_arch = "wasm32");
         let levels = self.prefs.general.undo_levels as usize;
         self.history.record("Track Mask", self.project.clone(), levels);
+        self.note_streaming_origin("maskTrack");
         let shared = Arc::new(MaskTrackShared::default());
         let (comp, layer) = (work.comp, work.layer);
         let thread = if wait {
@@ -428,12 +432,16 @@ impl Session {
     /// Key newly tracked frames and move the CTI with them; drop the job once it finished.
     /// Frontends call this every frame while tracking.
     pub fn poll_mask_track(&mut self) -> bool {
-        let Some(job) = &self.mask_job else { return false };
-        let frames = std::mem::take(&mut *lock(&job.shared.frames));
+        let held = self.holds_results(self.origin("maskTrack").owner);
+        let Some(job) = self.mask_job.take_if(|job| job.thread.is_none() || !held) else { return false };
+        let seen = self.events.len();
         let finished = job.is_finished();
+        let frames = std::mem::take(&mut *lock(&job.shared.frames));
         let changed = !frames.is_empty();
         if changed {
-            write_frames(Arc::make_mut(&mut self.project), job, &frames);
+            if !self.write_result("maskTrack", &|project| write_frames(project, &job, &frames)) {
+                job.shared.cancel.store(true, Ordering::Relaxed);
+            }
             if self.state.active_comp == Some(job.comp)
                 && let Some(last) = frames.last()
             {
@@ -441,7 +449,10 @@ impl Session {
             }
             self.bump();
         }
-        if finished && let Some(mut job) = self.mask_job.take() {
+        if !finished {
+            self.mask_job = Some(job);
+        } else {
+            let mut job = job;
             if let Some(t) = job.thread.take() {
                 let _ = t.join();
             }
@@ -453,6 +464,7 @@ impl Session {
             };
             self.events.push(Event::Toast { message: msg, error: st.error.is_some() });
         }
+        self.note_outcome("maskTrack", seen);
         changed || finished
     }
 }
