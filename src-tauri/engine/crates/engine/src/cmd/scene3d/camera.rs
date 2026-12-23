@@ -202,6 +202,9 @@ pub(super) fn camera_move(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(MOVE, format!("amount: -{limit} to {limit}")));
     }
     let span = span_p(s, p, cid, MOVE)?;
+    if span.end <= span.start {
+        return Err(bad(MOVE, "the composition is a single frame; a move needs at least two"));
+    }
     let cam = grouped(s, "Camera Move", |s| run(s, cid, kind, amount, &span))?;
     Ok(json!({"camera": cam.0, "start": span.start.seconds(), "end": span.end.seconds()}))
 }

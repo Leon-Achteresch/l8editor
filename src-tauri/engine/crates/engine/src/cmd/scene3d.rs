@@ -98,21 +98,25 @@ impl Span {
 fn span_p(s: &Session, p: &Value, cid: ItemId, cmd: &str) -> Result<Span> {
     let comp = comp_of(s, cid)?;
     let (rate, total) = (comp.frame_rate, comp.duration);
-    let last = (total - rate.frame_duration()).max(Tick::ZERO);
+    let frame = rate.frame_duration();
+    let last = rate.snap_nearest((total - frame).max(Tick::ZERO));
     let start = match f_p(p, "start") {
         Some(v) if !v.is_finite() || v < 0.0 => return Err(bad(cmd, "start: seconds from 0")),
         Some(v) => rate.snap_nearest(Tick::from_seconds_f64(v)).min(last),
         None => {
             let now = s.time_of(cid);
-            if (total - now).seconds() < MIN_REMAINING_SECONDS { Tick::ZERO } else { now }
+            if (total - now).seconds() < MIN_REMAINING_SECONDS || now >= last { Tick::ZERO } else { now }
         }
     };
     let end = match f_p(p, "duration") {
         Some(v) if !v.is_finite() || v <= 0.0 => return Err(bad(cmd, "duration: seconds above 0")),
-        Some(v) => rate.snap_nearest(start + Tick::from_seconds_f64(v)).min(last),
+        Some(v) => rate.snap_nearest(start + Tick::from_seconds_f64(v).max(frame)).min(last),
         None => last,
     };
-    Ok(Span { start, end: end.max(start) })
+    if (end - start).0 < frame.0 / 2 && last > Tick::ZERO {
+        return Err(bad(cmd, "start: at least one frame before the end of the composition"));
+    }
+    Ok(Span { start, end })
 }
 
 pub fn specs() -> Vec<CommandSpec> {

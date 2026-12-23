@@ -211,6 +211,63 @@ fn camera_moves_start_where_the_camera_is_and_repeat_cleanly() {
 }
 
 #[test]
+fn a_camera_move_below_one_frame_lasts_a_frame_and_leaves_the_time_before_it_alone() {
+    const FRAME: f64 = 1.0 / 30.0;
+    let eye = |s: &Session, cam: &Value, t: f64| {
+        let ctx = EvalCtx::new(&s.project, s.active_comp_id().unwrap(), s.active_comp().unwrap(), Tick::from_seconds_f64(t));
+        l8engine_render::three_d::camera::layer_camera(&ctx, &layer(s, cam)).eye
+    };
+    for name in ["truck", "orbit", "dollyIn", "dollyOut", "crane"] {
+        for duration in [0.001, FRAME * 0.49] {
+            let mut s = session(1920, 1080);
+            let cam = s.execute("layer.newCamera", json!({})).unwrap()["layer"].clone();
+            let framing = eye(&s, &cam, 0.0);
+            let made = s.execute("scene3d.cameraMove", json!({"move": name, "start": 1, "duration": duration})).unwrap();
+            assert_eq!(made["camera"], cam);
+            for t in [0.0, 0.5, 1.0] {
+                assert!((eye(&s, &cam, t) - framing).length() < 0.5, "{name} for {duration} s moved the camera at {t} s");
+            }
+            assert!((eye(&s, &cam, 1.0 + FRAME) - framing).length() > 100.0, "{name}");
+            assert!((made["end"].as_f64().unwrap() - 1.0 - FRAME).abs() < 1e-6, "{made}");
+        }
+    }
+}
+
+#[test]
+fn a_move_with_no_frame_left_is_refused_without_a_trace() {
+    let mut s = session(640, 360);
+    s.execute("layer.newCamera", json!({})).unwrap();
+    let (before, steps) = (s.project.clone(), s.history.undo.len());
+    for start in [119.0 / 30.0, 4.0, 100.0] {
+        for duration in [json!(null), json!(0.001), json!(2)] {
+            let error = s.execute("scene3d.cameraMove", json!({"move": "truck", "start": start, "duration": duration})).unwrap_err();
+            assert!(error.to_string().contains("start"), "{error}");
+            assert!(s.execute("scene3d.template", json!({"template": "title", "start": start, "duration": duration})).is_err());
+        }
+    }
+    assert_eq!(s.project.items, before.items);
+    assert_eq!(s.history.undo.len(), steps);
+
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name": "Slow", "width": 640, "height": 360, "duration": 10, "frameRate": 1})).unwrap();
+    s.execute("time.set", json!({"time": 9})).unwrap();
+    let made = s.execute("scene3d.cameraMove", json!({"move": "orbit"})).unwrap();
+    assert_eq!((made["start"].as_f64(), made["end"].as_f64()), (Some(0.0), Some(9.0)));
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name": "Uneven", "width": 640, "height": 360, "duration": 25.0 / 11.0, "frameRate": 11})).unwrap();
+    assert!(s.execute("scene3d.cameraMove", json!({"move": "orbit", "start": 24.0 / 11.0})).is_err());
+
+    for fps in [11.0, 30.0] {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"name": "Still", "width": 640, "height": 360, "duration": 1.0 / fps, "frameRate": fps})).unwrap();
+        s.execute("scene3d.template", json!({"template": "title"})).unwrap();
+        let before = s.project.clone();
+        assert!(s.execute("scene3d.cameraMove", json!({"move": "truck"})).is_err(), "{fps}");
+        assert_eq!(s.project.items, before.items, "{fps}");
+    }
+}
+
+#[test]
 fn scenes_leave_an_animated_camera_and_other_animations_alone() {
     let mut s = session(1920, 1080);
     let cam = s.execute("layer.newCamera", json!({"type": "oneNode"})).unwrap()["layer"].clone();
