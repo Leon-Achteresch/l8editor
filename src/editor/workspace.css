@@ -47,6 +47,7 @@
 
 .library-panel-content, .inspector-content { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .inspector-content { overflow: hidden auto; scrollbar-gutter: stable; padding: 0 2px var(--l8-space-3) var(--l8-space-3); }
+.library-panel-content { container: library / size; }
 .inspector-content:focus-visible, .library-panel-content:focus-visible { outline-offset: -2px; }
 
 .project-workspace, .project-workspace-scroll { flex: 1; display: flex; flex-direction: column; min-height: 0; }

@@ -106,7 +106,7 @@
     "Detail Level": "Detailgrad", "Detail Radius": "Detailradius", "Detail Threshold": "Detailschwelle", "Detailed Analysis": "Genaue Analyse",
     "Details": "Details", "Difference Layer": "Differenzebene", "Diffraction Fringe": "Beugungssaum", "Diffuse Reflection": "Diffuse Reflexion",
     "Diffusion": "Streuung", "Direction Axis": "Richtungsachse", "Direction Randomness": "Zufall der Richtung", "Disperse": "Zerstreuen",
-    "Displacement Map Behavior": "Verhalten der Verschiebungskarte", "Displacement Map Layer": "Ebene der Verschiebungskarte",
+    "Displacement Map Behavior": "Verhalten der Versatzkarte", "Displacement Map Layer": "Ebene der Versatzkarte",
     "Display (config name)": "Anzeige (Name in der Konfiguration)", "Display Device": "Anzeigegerät", "Display Format": "Anzeigeformat",
     "Display Options": "Anzeigeoptionen", "Displayed Samples": "Angezeigte Samples", "Distance to Image": "Abstand zum Bild",
     "Distortion Complexity": "Komplexität der Verzerrung", "Distortion Display Quality": "Anzeigequalität der Verzerrung",
