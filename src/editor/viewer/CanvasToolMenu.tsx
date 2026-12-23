@@ -38,6 +38,7 @@ export function CanvasToolMenu({ tool = "select", onTool, onToolFocus, busy = fa
         {CANVAS_TOOLS.map(({ value, title, icon: Icon, shortcut }) => <DropdownMenuRadioItem key={value} value={value} aria-label={title} aria-keyshortcuts={shortcut?.replace("Mod", "Control")}
           disabled={!onTool || (busy && value !== "hand") || (value === "track" && !canTrack) || (value === "camera" && !canMoveCamera)} onSelect={() => choose(() => onTool?.(value))}>
           <Icon size={15} aria-hidden="true" /><span>{title}</span>{shortcut && <DropdownMenuShortcut>{formatCommandShortcut(shortcut)}</DropdownMenuShortcut>}
+          {value === "track" && !canTrack && <DropdownMenuShortcut className="tracking-normal">Zuerst folgende Ebene wählen</DropdownMenuShortcut>}
         </DropdownMenuRadioItem>)}
         <DropdownMenuSeparator />
         <DropdownMenuRadioItem value={CUT_TOOL} aria-label={CUT_TITLE} aria-keyshortcuts="C" disabled={!onCut || !canCut} onSelect={() => choose(() => onCut?.())}>
