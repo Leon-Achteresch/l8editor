@@ -5,7 +5,7 @@ import type { CanvasGesture, TransformMode } from "../types/scene";
 const SNAP_DISTANCE = 6;
 
 export function transforms(gesture: CanvasGesture): gesture is CanvasGesture & { mode: TransformMode } {
-  return (gesture.mode === "move" || gesture.mode === "scale" || gesture.mode === "rotate") && gesture.layers.length > 0;
+  return (gesture.mode === "move" || gesture.mode === "scale" || gesture.mode === "rotate" || gesture.mode === "orbit") && gesture.layers.length > 0;
 }
 
 export function gestureView(gesture: CanvasGesture, { comp, layers, scale, snapping }: GestureScene): GestureView {

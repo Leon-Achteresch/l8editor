@@ -9,7 +9,7 @@ import "./canvas-toolbar.css";
 const CUT_TOOL = "cut";
 const CUT_TITLE = "Schneiden";
 
-export function CanvasToolMenu({ tool = "select", onTool, onToolFocus, busy = false, canTrack = false, cutMode = false, canCut = false, onCut }: CanvasToolMenuProps) {
+export function CanvasToolMenu({ tool = "select", onTool, onToolFocus, busy = false, canTrack = false, canMoveCamera = false, cutMode = false, canCut = false, onCut }: CanvasToolMenuProps) {
   const restoreFocus = useRef(false);
   const open = useRef(false);
   const active = CANVAS_TOOLS.find((item) => item.value === tool);
@@ -35,7 +35,7 @@ export function CanvasToolMenu({ tool = "select", onTool, onToolFocus, busy = fa
       <DropdownMenuLabel>Werkzeuge</DropdownMenuLabel>
       <DropdownMenuRadioGroup value={cutMode ? CUT_TOOL : tool}>
         {CANVAS_TOOLS.map(({ value, title, icon: Icon, shortcut }) => <DropdownMenuRadioItem key={value} value={value} aria-label={title} aria-keyshortcuts={shortcut}
-          disabled={!onTool || (busy && value !== "hand") || (value === "track" && !canTrack)} onSelect={() => choose(() => onTool?.(value))}>
+          disabled={!onTool || (busy && value !== "hand") || (value === "track" && !canTrack) || (value === "camera" && !canMoveCamera)} onSelect={() => choose(() => onTool?.(value))}>
           <Icon size={15} aria-hidden="true" /><span>{title}</span>{shortcut && <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>}
         </DropdownMenuRadioItem>)}
         <DropdownMenuSeparator />

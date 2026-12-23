@@ -11,6 +11,7 @@
 .viewer.canvas-viewport { position: relative; display: block; overflow: hidden; min-height: 160px; touch-action: none; user-select: none; }
 .canvas-viewport[data-tool=hand] { cursor: grab; }
 .canvas-viewport[data-tool=hand][data-dragging=true] { cursor: grabbing; }
+.canvas-viewport[data-tool=camera] { cursor: move; }
 .canvas-viewport[data-tool=text] { cursor: text; }
 .canvas-viewport[data-tool=rect], .canvas-viewport[data-tool=ellipse], .canvas-viewport[data-tool=track] { cursor: crosshair; }
 .canvas-stage { position: absolute; background: var(--l8-ground); box-shadow: 0 0 0 1px var(--l8-line-strong); outline: none; }
@@ -32,6 +33,8 @@
 .canvas-handle-0, .canvas-handle-2 { cursor: nwse-resize; }
 .canvas-handle-1, .canvas-handle-3 { cursor: nesw-resize; }
 .canvas-stage .canvas-rotate { cursor: grab; border-radius: var(--l8-radius-pill); background: var(--l8-plate); box-shadow: 0 0 0 1px var(--l8-accent); }
+.canvas-stage .canvas-orbit { width: 28px; height: 28px; min-height: 28px; cursor: move; border-radius: var(--l8-radius-pill); background: var(--l8-plate); box-shadow: 0 0 0 1px var(--l8-accent); }
+.canvas-orbit svg { fill: none; }
 .canvas-rotate svg { fill: none; }
 .canvas-stage .canvas-handle:disabled { visibility: hidden; }
 .canvas-snap-guide { stroke: var(--l8-accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }

@@ -8,10 +8,11 @@ export function CanvasGestureLayer({ view, layers, selectedLayers, playing, busy
   const drafts = current?.drafts ?? [];
   const shown = drafts.length === 0 ? layers : layers.map((layer) => {
     const draft = drafts.find((candidate) => candidate.layer.id === layer.id);
-    return draft ? { ...layer, quad: draft.quad, matrix: draft.matrix } : layer;
+    return draft ? { ...draft.layer, quad: draft.quad, matrix: draft.matrix } : layer;
   });
+  const turning = Boolean(current?.gesture.dragged) && (current?.gesture.mode === "orbit" || current?.gesture.mode === "camera");
   return <>
-    {!playing && <CanvasSelection layers={shown} selected={current?.gesture.selection ?? selectedLayers} width={width} height={height} scale={scale}
+    {!playing && !turning && <CanvasSelection layers={shown} selected={current?.gesture.selection ?? selectedLayers} width={width} height={height} scale={scale}
       busy={tool !== "select" || (busy && !current)} onTransform={onTransform} />}
     <CanvasOverlays gesture={current?.gesture ?? null} tool={tool} color={color} width={width} height={height} guides={current?.guides ?? {}} trackPoint={trackPoint} />
   </>;

@@ -10,6 +10,7 @@ export const viewerLayerSchema = z.object({
   anchor: vectorSchema, position: vectorSchema, scale: vectorSchema, rotation: finite,
   separated: z.boolean(), editable: z.boolean(), locked: z.boolean(),
   text: z.string().nullable(), isText: z.boolean(),
+  space: z.object({ pivot: pointSchema, mirrored: z.boolean(), right: vectorSchema, down: vectorSchema, rotationX: finite, rotationY: finite }).nullable().default(null),
 });
 
 export const viewerLayersSchema = z.array(viewerLayerSchema);

@@ -12,7 +12,7 @@ it("renders tools inline with the canvas instead of in the app header", async ()
   trigger.focus();
   await userEvent.keyboard("{Enter}");
   const items = screen.getAllByRole("menuitemradio");
-  expect(items).toHaveLength(7);
+  expect(items).toHaveLength(8);
   expect(screen.getByRole("menuitemradio", { name: /^Text/ }).getAttribute("aria-checked")).toBe("true");
   await userEvent.keyboard("{Home}{ArrowDown}{Enter}");
   expect(onTool).toHaveBeenCalledWith("hand");
@@ -21,7 +21,7 @@ it("renders tools inline with the canvas instead of in the app header", async ()
 it("keeps unavailable tools discoverable without allowing selection", async () => {
   render(<CanvasToolMenu />);
   await userEvent.click(screen.getByRole("button", { name: "Werkzeuge" }));
-  expect(screen.getAllByRole("menuitemradio")).toHaveLength(7);
+  expect(screen.getAllByRole("menuitemradio")).toHaveLength(8);
   expect(screen.getAllByRole("menuitemradio").every((item) => item.getAttribute("aria-disabled") === "true")).toBe(true);
 });
 

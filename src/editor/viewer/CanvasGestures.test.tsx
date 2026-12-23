@@ -109,6 +109,21 @@ it("moves only the stage while panning", async () => {
   expect(execute).not.toHaveBeenCalled();
 });
 
+it("hides the outline while a layer turns in space and commits the tilt", async () => {
+  const space = { pivot: [100, 60] as Point, mirrored: false, right: [1, 0, 0] as [number, number, number], down: [0, 1, 0] as [number, number, number], rotationX: 0, rotationY: 0 };
+  const { down, move, up, corner, handle, execute } = setup({ layers: [viewerLayer({ space })] });
+  expect(corner()).toEqual([60, 40]);
+  down(START, {}, handle("In 3D drehen"));
+  move([140, 60]);
+  environment.nextFrame();
+  await settle();
+  expect(corner()).toBeUndefined();
+  up([140, 60]);
+  await settle();
+  expect(corner()).toEqual([60, 40]);
+  expect(written(execute).map(({ path }) => path)).toContain("transform/rotationY");
+});
+
 it("keeps toolbar and hints still while native images replace each other", async () => {
   dragLayers = async () => { throw new Error("Render failed"); };
   const report = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -40,13 +40,14 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   const hint = cutTool?.pendingCut ? "Schnitt wird gesetzt …"
     : cutTool?.cutMode ? "Clip in der Timeline anklicken, um ihn zu schneiden. Esc: beenden."
     : tool === "hand" ? "Ziehen, um die Ansicht zu verschieben. F: einpassen."
+    : tool === "camera" ? "Ziehen: Kamera drehen · Umschalt: verschieben · Alt: vor und zurück · Pfeiltasten: 5°"
     : tool === "track" ? "Ein markantes Detail im Video anklicken. Die ausgewählte Ebene folgt ihm."
     : tool === "text" ? "Klicken, um Text zu setzen oder zu bearbeiten."
     : tool === "rect" || tool === "ellipse" ? "Form aufziehen. Umschalt: gleiche Seiten."
     : selected.some((layer) => !layer.editable) ? "Diese Ebene über die Eigenschaften bearbeiten."
     : "Ziehen: verschieben · Umschalt: einschränken · Esc: abbrechen";
   return <>
-    <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); cutTool?.select(); setTool(next); }} onToolFocus={() => stageRef.current?.focus()} busy={busy} canTrack={tracking.canTrack}
+    <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); cutTool?.select(); setTool(next); }} onToolFocus={() => stageRef.current?.focus()} busy={busy} canTrack={tracking.canTrack} canMoveCamera={layers.some((layer) => layer.space)}
       cutMode={cutTool?.cutMode} canCut={cutTool?.available} onCut={cutTool && (() => { interaction.cancel(); tracking.cancel(); setTool("select"); cutTool.activate(); })} />
     <CanvasToolbar color={color} onColor={setColor} scale={layout.scale} onZoom={changeZoom}
       grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)}

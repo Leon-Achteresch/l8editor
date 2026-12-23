@@ -1,5 +1,9 @@
 use l8engine_automation::Backend;
-use l8engine_engine::{geom::Mat3, project::LayerSource, render::EvalCtx};
+use l8engine_engine::{
+    geom::{Mat3, Mat4, Vec3},
+    project::{Layer, LayerSource},
+    render::{EvalCtx, content_bounds, content_box, three_d},
+};
 use serde_json::{Value, json};
 
 pub const LIVE_PREVIEW_MAX_SIDE: u32 = 640;
@@ -21,15 +25,27 @@ pub fn preview(backend: &mut Backend, params: Value) -> Result<(Backend, f64), S
     for step in steps {
         let command = step["command"].as_str().unwrap_or("");
         let path = step["params"]["path"].as_str().unwrap_or("");
-        if !matches!(command, "layer.select" | "layer.newText" | "layer.setText")
+        if !matches!(
+            command,
+            "layer.select"
+                | "layer.newText"
+                | "layer.setText"
+                | "layer.newCamera"
+                | "camera.orbit"
+                | "camera.pan"
+                | "camera.dolly"
+        )
             && !(command == "prop.set"
                 && matches!(
                     path,
                     "transform/position"
                         | "transform/positionX"
                         | "transform/positionY"
+                        | "transform/positionZ"
                         | "transform/scale"
                         | "transform/rotation"
+                        | "transform/rotationX"
+                        | "transform/rotationY"
                 ))
         {
             return Err("Dieser Befehl ist für eine temporäre Vorschau nicht zulässig".into());
@@ -59,6 +75,99 @@ pub fn preview(backend: &mut Backend, params: Value) -> Result<(Backend, f64), S
     Ok((preview, time))
 }
 
+#[derive(Clone, Copy)]
+struct Outline {
+    quad: [[f64; 2]; 4],
+    matrix: Mat3,
+}
+
+struct Space {
+    outline: Outline,
+    pivot: [f64; 2],
+    mirrored: bool,
+    right: [f64; 3],
+    down: [f64; 3],
+}
+
+fn flat_outline(ctx: &EvalCtx, layer: &Layer) -> Option<Outline> {
+    let bounds = content_bounds(ctx, layer)?;
+    let matrix = ctx.layer_to_comp(layer).0;
+    let corners = [
+        [bounds[0], bounds[1]],
+        [bounds[2], bounds[1]],
+        [bounds[2], bounds[3]],
+        [bounds[0], bounds[3]],
+    ];
+    let quad = corners.map(|p| {
+        let q = matrix.apply(l8engine_engine::geom::vec2(p[0], p[1]));
+        [q.x, q.y]
+    });
+    (quad.iter().flatten().all(|n| n.is_finite()) && matrix.inverse().is_some())
+        .then_some(Outline { quad, matrix })
+}
+
+fn solid_space(ctx: &EvalCtx, layer: &Layer, camera: &three_d::CameraState) -> Option<Space> {
+    let transform = layer.transform()?;
+    let [low, high] = content_box(ctx, layer)?;
+    let world = ctx.world_matrix(layer);
+    let project = |corner: [f64; 3]| {
+        let point = world.apply(Vec3::from(corner));
+        three_d::project_point(ctx, camera, three_d::camera::arr(point))
+    };
+    let side = |z: f64| {
+        let corners = [
+            [low[0], low[1], z],
+            [high[0], low[1], z],
+            [high[0], high[1], z],
+            [low[0], high[1], z],
+        ];
+        Some([
+            project(corners[0])?,
+            project(corners[1])?,
+            project(corners[2])?,
+            project(corners[3])?,
+        ])
+    };
+    let (front, back) = (side(low[2])?, side(high[2])?);
+    let quad = if low[2] == high[2] {
+        front
+    } else {
+        let all = || front.iter().chain(&back);
+        let low = [0, 1].map(|k| all().map(|p| p[k]).fold(f64::INFINITY, f64::min));
+        let high = [0, 1].map(|k| all().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max));
+        [low, [high[0], low[1]], high, [low[0], high[1]]]
+    };
+    let anchor = ctx.v3(layer, transform, "anchor", [0.0; 3]);
+    let pivot = world.apply(Vec3::from(anchor));
+    let [x, y] = three_d::project_point(ctx, camera, [pivot.x, pivot.y, pivot.z])?;
+    let per_pixel = if camera.ortho { 1.0 } else { camera.depth(pivot) } / camera.zoom;
+    let into_parent = three_d::camera::parent_world(ctx, layer).inverse()?;
+    let step = |direction: Vec3| three_d::camera::arr(into_parent.apply_vec(direction * per_pixel));
+    let (right, down) = (step(camera.right()), step(camera.down()));
+    let finite = quad.iter().flatten().chain(&right).chain(&down).all(|n| n.is_finite());
+    let flat = ctx.layer_to_comp(layer).0;
+    let usable = flat.0.iter().flatten().all(|n| n.is_finite()) && flat.inverse().is_some();
+    let orientation = Mat4::orientation(ctx.v3(layer, transform, "orientation", [0.0; 3]).into());
+    let upright = three_d::camera::parent_world(ctx, layer) * orientation;
+    let [across, along] =
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]].map(|axis| upright.apply_vec(Vec3::from(axis)));
+    let sight = if camera.ortho { camera.forward() } else { pivot - camera.eye };
+    finite.then_some(Space {
+        outline: Outline {
+            quad,
+            matrix: if usable {
+                flat
+            } else {
+                Mat3([[1.0, 0.0, x - anchor[0]], [0.0, 1.0, y - anchor[1]], [0.0, 0.0, 1.0]])
+            },
+        },
+        pivot: [x, y],
+        mirrored: across.cross(along).dot(sight) < 0.0,
+        right,
+        down,
+    })
+}
+
 pub fn layers(backend: &mut Backend) -> Result<Value, String> {
     let session = backend
         .session()
@@ -77,6 +186,7 @@ pub fn layers(backend: &mut Backend) -> Result<Value, String> {
         .layers
         .iter()
         .any(|layer| layer.switches.solo && layer.source.is_av());
+    let camera = three_d::active_camera(&ctx);
     let mut result = vec![];
     for layer in &comp.layers {
         if !layer.is_active_at(time)
@@ -87,32 +197,24 @@ pub fn layers(backend: &mut Backend) -> Result<Value, String> {
         {
             continue;
         }
-        let Some(bounds) = l8engine_engine::render::content_bounds(&ctx, layer) else {
-            continue;
-        };
         let Some(transform) = layer.transform() else {
             continue;
         };
-        let matrix = ctx.layer_to_comp(layer).0;
-        let corners = [
-            [bounds[0], bounds[1]],
-            [bounds[2], bounds[1]],
-            [bounds[2], bounds[3]],
-            [bounds[0], bounds[3]],
-        ];
-        if corners
-            .iter()
-            .any(|p| matrix.0[2][0] * p[0] + matrix.0[2][1] * p[1] + matrix.0[2][2] < 0.5)
-        {
+        let space = if layer.is_3d() {
+            match solid_space(&ctx, layer, &camera) {
+                Some(space) => Some(space),
+                None => continue,
+            }
+        } else {
+            None
+        };
+        let Some(outline) = space
+            .as_ref()
+            .map(|space| space.outline)
+            .or_else(|| flat_outline(&ctx, layer))
+        else {
             continue;
-        }
-        let quad = corners.map(|p| {
-            let q = matrix.apply(l8engine_engine::geom::vec2(p[0], p[1]));
-            [q.x, q.y]
-        });
-        if !quad.iter().flatten().all(|n| n.is_finite()) || matrix.inverse().is_none() {
-            continue;
-        }
+        };
         let parent = layer.parent.and_then(|id| comp.layer(id));
         let parent_matrix = parent
             .map(|p| {
@@ -126,10 +228,9 @@ pub fn layers(backend: &mut Backend) -> Result<Value, String> {
             .unwrap_or(Mat3::IDENTITY);
         let controlled = transform.props().any(|p| p.expr.is_some());
         let editable = !layer.switches.locked
-            && !layer.is_3d()
             && !controlled
-            && parent_matrix.inverse().is_some()
-            && parent.is_none_or(|p| !p.is_3d());
+            && (space.is_some()
+                || parent_matrix.inverse().is_some() && parent.is_none_or(|p| !p.is_3d()));
         let text = layer
             .props
             .prop("text/sourceText")
@@ -138,7 +239,7 @@ pub fn layers(backend: &mut Backend) -> Result<Value, String> {
                 _ => None,
             });
         result.push(json!({
-            "id": layer.id.0, "quad": quad, "matrix": matrix.0, "parentMatrix": parent_matrix.0,
+            "id": layer.id.0, "quad": outline.quad, "matrix": outline.matrix.0, "parentMatrix": parent_matrix.0,
             "parent": layer.parent.map(|id| id.0),
             "anchor": ctx.v3(layer, transform, "anchor", [0.0; 3]),
             "position": ctx.position(layer, transform), "scale": ctx.v3(layer, transform, "scale", [100.0; 3]),
@@ -146,6 +247,11 @@ pub fn layers(backend: &mut Backend) -> Result<Value, String> {
             "separated": transform.get("positionX").is_some(), "editable": editable,
             "locked": layer.switches.locked, "text": text,
             "isText": matches!(layer.source, LayerSource::Text),
+            "space": space.map(|space| json!({
+                "pivot": space.pivot, "mirrored": space.mirrored, "right": space.right, "down": space.down,
+                "rotationX": ctx.f(layer, transform, "rotationX", 0.0),
+                "rotationY": ctx.f(layer, transform, "rotationY", 0.0),
+            })),
         }));
     }
     Ok(Value::Array(result))

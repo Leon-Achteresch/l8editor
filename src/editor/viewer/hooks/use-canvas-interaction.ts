@@ -3,13 +3,15 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import { EditorActivityContext } from "../../lib/editor-activity-context";
 import { createLiveValue } from "../../playback/lib/live-value";
 import { useDragLayers } from "../drag/hooks/use-drag-layers";
+import { CAMERA_KEY_STEP, cameraBatch, hasActiveCamera } from "../lib/camera-gesture";
 import { createFrameTask } from "../lib/frame-task";
 import { applyMatrix, hitLayer, nearestCorner, transformBatch, transformDraft } from "../lib/geometry";
 import { gestureCommit } from "../lib/gesture-commit";
 import { gestureView, transforms } from "../lib/gesture-view";
+import { DEGREES_PER_PIXEL } from "../lib/space-draft";
 import type { CanvasInteractionOptions } from "../types/canvas";
 import type { GestureView } from "../types/gesture";
-import type { CanvasGesture, Point, TextEdit, TransformMode } from "../types/scene";
+import type { CameraMotion, CanvasGesture, Point, TextEdit, TransformMode } from "../types/scene";
 import { useAfterCommit } from "./use-after-commit";
 import { useCanvasPreview } from "./use-canvas-preview";
 import { newTextLength } from "../../lib/new-text-length";
@@ -69,6 +71,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     else finish();
   });
 
+  const moveCamera = (motion: CameraMotion) => cameraBatch(comp.id, motion, hasActiveCamera(comp, time), selectedLayers);
   const paint = (gesture: CanvasGesture) => {
     if (gesture.mode === "pan") {
       pan.set([startPan.current[0] + gesture.current[0] - gesture.start[0], startPan.current[1] + gesture.current[1] - gesture.start[1]]);
@@ -76,6 +79,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     }
     const next = gestureView(gesture, scene);
     view.set(next);
+    if (gesture.mode === "camera" && gesture.dragged && active.current) preview.request({ comp: comp.id, time, batch: moveCamera(gesture) });
     if (!next.drafts.length || drag.move(next.drafts.map(({ layer, matrix }) => ({ id: layer.id, matrix }))) || !active.current) return;
     preview.request({ comp: comp.id, time, batch: transformBatch(comp.id, time, next.drafts, gesture.mode, gesture.selection, comp.layers) });
   };
@@ -127,6 +131,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
       startPan.current = pan.get();
       capture(event, { ...base, start: [event.clientX, event.clientY], current: [event.clientX, event.clientY], mode: "pan" }); return;
     }
+    if (tool === "camera" && !mode) { capture(event, { ...base, mode: "camera" }); return; }
     if (!mode && (start[0] < 0 || start[1] < 0 || start[0] > comp.width || start[1] > comp.height)) return;
     if (tool === "track" && !mode) { options.onTrackPoint(start); return; }
     if (tool === "text" && !mode) {
@@ -150,7 +155,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     if (!gesture || gesture.pointer !== event.pointerId) return;
     const next = follow(gesture, event);
     active.current = next;
-    if (next.dragged && !gesture.dragged && transforms(next)) {
+    if (next.dragged && !gesture.dragged && transforms(next) && !next.layers.some((layer) => layer.space)) {
       void drag.begin({ layers: next.layers, side: Math.max(layout.width, layout.height) * window.devicePixelRatio,
         onUnavailable: () => { if (active.current) paint(active.current); } });
     }
@@ -163,7 +168,8 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     const final = follow(gesture, event);
     active.current = null;
     if (viewportRef.current?.hasPointerCapture?.(event.pointerId)) viewportRef.current.releasePointerCapture(event.pointerId);
-    const commit = gestureCommit(gestureView(final, scene), { ...scene, selectedLayers, tool, color });
+    const cameraMove = final.mode === "camera" && final.dragged ? { command: "engine.batch", params: moveCamera(final) } : null;
+    const commit = final.mode === "camera" ? cameraMove : gestureCommit(gestureView(final, scene), { ...scene, selectedLayers, tool, color });
     if (!commit) {
       frame.cancel();
       if (final.mode === "pan") paint(final);
@@ -188,7 +194,14 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     if (busy || running.get() || releasing.current || textEdit || event.metaKey || event.ctrlKey || event.altKey) return;
     const directions: Record<string, Point> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const direction = directions[event.key];
-    if (!direction || !selectedLayers.length) return;
+    if (!direction) return;
+    if (tool === "camera") {
+      event.preventDefault(); event.stopPropagation();
+      const reach = CAMERA_KEY_STEP / DEGREES_PER_PIXEL;
+      void execute("engine.batch", moveCamera({ start: [0, 0], current: [direction[0] * reach, direction[1] * reach], shift: event.shiftKey, alt: false }));
+      return;
+    }
+    if (!selectedLayers.length) return;
     event.preventDefault(); event.stopPropagation();
     const amount = event.shiftKey ? 10 : 1;
     const moved = layers.filter((layer) => layer.editable && selectedLayers.includes(layer.id));

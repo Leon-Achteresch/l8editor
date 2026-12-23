@@ -1,4 +1,5 @@
 import { followsAny } from "./layer-ancestry";
+import { spaceDraft } from "./space-draft";
 import type { LayerLink } from "../types/layer-link";
 import type { CanvasGesture, Matrix, Point, SnapGuides, TransformDraft, TransformMotion, ViewerLayer } from "../types/scene";
 
@@ -68,6 +69,7 @@ export function moveDelta(gesture: TransformMotion): Point {
 }
 
 export function transformDraft(layer: ViewerLayer, gesture: TransformMotion, delta = moveDelta(gesture)): TransformDraft {
+  if (layer.space) return spaceDraft(layer, layer.space, gesture, delta);
   const position: ViewerLayer["position"] = [...layer.position];
   const scale: ViewerLayer["scale"] = [...layer.scale];
   let rotation = layer.rotation;
@@ -149,9 +151,11 @@ export function transformBatch(comp: number, time: number, drafts: TransformDraf
     const set = (path: string, value: unknown) => steps.push({ command: "prop.set", params: { ...base, path, value } });
     if (mode === "move" && draft.layer.separated) {
       set("transform/positionX", draft.position[0]); set("transform/positionY", draft.position[1]);
+      if (draft.layer.space) set("transform/positionZ", draft.position[2]);
     } else if (mode === "move") set("transform/position", draft.position);
     if (mode === "scale") set("transform/scale", draft.scale);
     if (mode === "rotate") set("transform/rotation", draft.rotation);
+    if (mode === "orbit" && draft.tilt) { set("transform/rotationX", draft.tilt[0]); set("transform/rotationY", draft.tilt[1]); }
   }
   return { label: mode === "move" ? "Move Layers" : mode === "scale" ? "Scale Layer" : "Rotate Layer", steps };
 }

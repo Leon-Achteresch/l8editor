@@ -1,4 +1,5 @@
 import { CanvasHandle } from "./CanvasHandle";
+import { CanvasOrbitHandle } from "./CanvasOrbitHandle";
 import { applyMatrix } from "./lib/geometry";
 import type { CanvasSelectionProps } from "./types/canvas";
 
@@ -13,7 +14,7 @@ export function CanvasSelection({ layers, selected, width, height, scale, busy, 
   return <>
     <svg className="canvas-selection" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
       {visible.map((layer) => {
-        const anchor = applyMatrix(layer.matrix, [layer.anchor[0], layer.anchor[1]]);
+        const anchor = layer.space?.pivot ?? applyMatrix(layer.matrix, [layer.anchor[0], layer.anchor[1]]);
         return <g key={layer.id} data-editable={layer.editable}>
           <polygon points={layer.quad.map((p) => p.join(",")).join(" ")} />
           <circle cx={anchor[0]} cy={anchor[1]} r={3 / scale} />
@@ -26,6 +27,9 @@ export function CanvasSelection({ layers, selected, width, height, scale, busy, 
       {[...primary.quad, rotate].map((point, index) => <span key={index} className="canvas-handle-spot" style={{ left: `${100 * point[0] / width}%`, top: `${100 * point[1] / height}%` }}>
         <CanvasHandle corner={index < primary.quad.length ? index : null} busy={busy} onTransform={onTransform} />
       </span>)}
+      {primary.space && <span className="canvas-handle-spot" style={{ left: `${100 * center[0] / width}%`, top: `${100 * center[1] / height}%` }}>
+        <CanvasOrbitHandle busy={busy} onTransform={onTransform} />
+      </span>}
     </>}
   </>;
 }

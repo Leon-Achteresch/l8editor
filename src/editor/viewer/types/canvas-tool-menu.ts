@@ -6,6 +6,7 @@ export interface CanvasToolMenuProps {
   onTool?: (tool: ViewerTool) => void;
   busy?: boolean;
   canTrack?: boolean;
+  canMoveCamera?: boolean;
   cutMode?: boolean;
   canCut?: boolean;
   onCut?: () => void;

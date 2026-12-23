@@ -5,8 +5,8 @@ import type { TransformDraft } from "../types/scene";
 
 const MIN_SHAPE_SIDE = 3;
 
-function changed({ layer, position, scale, rotation }: TransformDraft): boolean {
-  return rotation !== layer.rotation || position.some((value, axis) => value !== layer.position[axis]) || scale.some((value, axis) => value !== layer.scale[axis]);
+function changed({ layer, position, scale, rotation, tilt }: TransformDraft): boolean {
+  return tilt !== undefined || rotation !== layer.rotation || position.some((value, axis) => value !== layer.position[axis]) || scale.some((value, axis) => value !== layer.scale[axis]);
 }
 
 function select(comp: number, layers: number[]): GestureCommit {

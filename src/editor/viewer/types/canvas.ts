@@ -46,10 +46,13 @@ export interface CanvasSelectionProps {
 
 export type BeginTransform = (event: PointerEvent<HTMLButtonElement>, mode: TransformMode) => void;
 
-export interface CanvasHandleProps {
-  corner: number | null;
+export interface CanvasOrbitHandleProps {
   busy: boolean;
   onTransform: BeginTransform;
+}
+
+export interface CanvasHandleProps extends CanvasOrbitHandleProps {
+  corner: number | null;
 }
 
 export interface CanvasStageProps {
