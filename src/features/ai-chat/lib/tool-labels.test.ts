@@ -1,21 +1,23 @@
 import { expect, it } from "vitest";
-import { commandNames, toolDetail, toolLabel } from "./tool-labels";
+import { confirmSteps, toolDetail, toolLabel } from "./tool-labels";
+
+const ids = (input: unknown) => confirmSteps("command_run", input).map((step) => step.id);
 
 it("names every command the app would run, however the call is written", () => {
   const steps = [{ command: "roto.model.download" }, { id: "comp.new" }];
-  expect(commandNames({ id: "file.save", params: {} })).toBe("file.save");
-  expect(commandNames({ command: null, id: "file.save" })).toBe("file.save");
-  expect(commandNames({ steps })).toBe("roto.model.download, comp.new");
-  expect(commandNames({ steps: JSON.stringify(steps) })).toBe("roto.model.download, comp.new");
-  expect(commandNames({ id: "engine.batch", params: JSON.stringify({ steps }) })).toBe("roto.model.download, comp.new");
-  expect(commandNames({ id: "file.save", steps: [{ id: "layer.newText" }] })).toBe("file.save, layer.newText");
+  expect(ids({ id: "file.save", params: {} })).toEqual(["file.save"]);
+  expect(ids({ command: null, id: "file.save" })).toEqual(["file.save"]);
+  expect(ids({ steps })).toEqual(["roto.model.download", "comp.new"]);
+  expect(ids({ steps: JSON.stringify(steps) })).toEqual(["roto.model.download", "comp.new"]);
+  expect(ids({ id: "engine.batch", params: JSON.stringify({ steps }) })).toEqual(["roto.model.download", "comp.new"]);
+  expect(ids({ id: "file.save", steps: [{ id: "layer.newText" }] })).toEqual(["file.save", "layer.newText"]);
 });
 
 it("ignores a command name hidden in the prototype of a call", () => {
   const hidden = { command: "layer.select" };
-  expect(commandNames(Object.setPrototypeOf({ id: "file.saveAs" }, hidden))).toBe("file.saveAs");
-  expect(commandNames({ steps: [Object.setPrototypeOf({ id: "file.saveAs" }, hidden)] })).toBe("file.saveAs");
-  expect(commandNames(Object.setPrototypeOf({}, hidden))).toBeNull();
+  expect(ids(Object.setPrototypeOf({ id: "file.saveAs" }, hidden))).toEqual(["file.saveAs"]);
+  expect(ids({ steps: [Object.setPrototypeOf({ id: "file.saveAs" }, hidden)] })).toEqual(["file.saveAs"]);
+  expect(ids(Object.setPrototypeOf({}, hidden))).toEqual(["command_run"]);
 });
 
 it("shows names it does not know as they are", () => {
@@ -27,12 +29,25 @@ it("shows names it does not know as they are", () => {
 
 it("names every command inside a batch", () => {
   const steps = [{ command: "file.save" }];
-  expect(commandNames(JSON.parse('{"id":"comp.new","__proto__":{"command":"layer.select"}}'))).toBe("comp.new");
-  expect(commandNames({ id: "engine.batch", params: { steps: JSON.stringify(steps) } })).toBe("file.save");
-  expect(commandNames({ steps: [{ id: "engine.batch", params: { steps } }] })).toBe("file.save");
+  expect(ids(JSON.parse('{"id":"comp.new","__proto__":{"command":"layer.select"}}'))).toEqual(["comp.new"]);
+  expect(ids({ id: "engine.batch", params: { steps: JSON.stringify(steps) } })).toEqual(["file.save"]);
+  expect(ids({ steps: [{ id: "engine.batch", params: { steps } }] })).toEqual(["file.save"]);
 });
 
-it("stays silent for calls without a command", () => {
-  for (const input of [null, "x", {}, { path: "a.png" }, { steps: "kein JSON" }]) expect(commandNames(input)).toBeNull();
-  expect(commandNames({ id: "engine.batch", params: "kaputt" })).toBe("engine.batch");
+it("names the tool itself for calls without a command", () => {
+  for (const input of [null, "x", {}, { path: "a.png" }, { steps: "kein JSON" }]) expect(ids(input)).toEqual(["command_run"]);
+  expect(ids({ id: "engine.batch", params: "kaputt" })).toEqual(["engine.batch"]);
+});
+
+it("counts repeated commands and never merges different ones, even with the same name", () => {
+  const files = Array.from({ length: 24 }, (_, index) => ({ id: "file.import", params: { paths: [`C:/clips/${index}.mp4`] } }));
+  expect(confirmSteps("command_batch", { steps: [...files, { id: "file.save" }, { id: "x.one" }, { id: "x.two" }] })).toEqual([
+    { id: "file.import", label: "Dateien importieren", count: 24 },
+    { id: "file.save", label: "Projekt speichern", count: 1 },
+    { id: "x.one", label: "x.one", count: 1 },
+    { id: "x.two", label: "x.two", count: 1 },
+  ]);
+  const [set, colour] = confirmSteps("batch", { steps: [{ command: "layer.setText" }, { command: "layer.setText " }] });
+  expect([set.count, colour.count]).toEqual([1, 1]);
+  expect(confirmSteps("save_project", {})).toEqual([{ id: "save_project", label: "Projekt speichern", count: 1 }]);
 });

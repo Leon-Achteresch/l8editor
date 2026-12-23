@@ -1,8 +1,11 @@
 import { EDITOR_COMMAND_LABELS } from "@/editor/lib/editor-command-labels";
 import { PROPERTY_LABELS } from "@/editor/inspector/lib/property-labels";
+import type { AiConfirmStep } from "../types/ai-confirm-step";
 
 const COMMAND_LABELS: Readonly<Record<string, string>> = {
   ...EDITOR_COMMAND_LABELS,
+  "file.import": "Dateien importieren", "file.importProject": "Projekt importieren", "file.save": "Projekt speichern", "file.saveAs": "Projekt unter neuem Namen speichern",
+  "footage.relink": "Medium neu verknüpfen", "renderQueue.export": "Komposition exportieren", "renderQueue.render": "Renderliste exportieren",
   "comp.new": "Neue Komposition", "comp.settings": "Komposition ändern", "footage.missing": "Fehlende Medien suchen",
   "keys.select": "Keyframes auswählen", "keys.set": "Keyframes ändern", "prop.set": "Wert ändern", "prop.addKey": "Keyframe setzen", "time.set": "Abspielkopf setzen",
   "layer.applyTextPreset": "Textanimation", "layer.arrange": "Reihenfolge ändern", "layer.autoTrace": "Bild vektorisieren", "layer.sceneEditDetection": "Szenen erkennen",
@@ -28,6 +31,10 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   render_preview: "Vorschau prüfen",
   compare_style: "Mit der Vorlage vergleichen",
   undo: "Rückgängig machen",
+  open_project: "Projekt öffnen",
+  save_project: "Projekt speichern",
+  run_script: "Skript ausführen",
+  render_frame: "Einzelbild speichern",
 };
 
 function labelIn(labels: Readonly<Record<string, string>>, name: string) {
@@ -54,8 +61,15 @@ function commandsIn(value: unknown): string[] {
   return [...own, ...(Array.isArray(list) ? list.flatMap(commandsIn) : [])];
 }
 
-export function commandNames(input: unknown): string | null {
-  return commandsIn(input).join(", ") || null;
+function commandLabel(id: string) {
+  return labelIn(COMMAND_LABELS, id).replace(ENDING, "");
+}
+
+export function confirmSteps(tool: string, input: unknown): AiConfirmStep[] {
+  const counts = new Map<string, number>();
+  for (const id of commandsIn(input)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  if (!counts.size) return [{ id: tool, label: toolLabel(tool), count: 1 }];
+  return [...counts].map(([id, count]) => ({ id, label: commandLabel(id), count }));
 }
 
 function propertyName(path: string) {
@@ -65,7 +79,7 @@ function propertyName(path: string) {
 }
 
 export function toolDetail(input: unknown): string | null {
-  const commands = commandsIn(input).map((id) => labelIn(COMMAND_LABELS, id).replace(ENDING, ""));
+  const commands = commandsIn(input).map(commandLabel);
   if (commands.length) return [...new Set(commands)].join(", ");
   if (!input || typeof input !== "object") return null;
   if ("effect" in input && typeof input.effect === "string") return input.effect;
