@@ -27,6 +27,7 @@ export const SETTINGS = {
   "preview.spacebar.moveTimeToPreviewTime": { section: "playback", title: "Nach dem Stoppen", keywords: "zeitmarke abspielkopf leertaste zurückspringen", engine: true },
   "preview.spacebar.skip": { section: "playback", title: "Frames auslassen", description: "Hilft auf schwachen PCs. Der Export bleibt vollständig.", keywords: "überspringen flüssig leistung", engine: true },
   "preview.spacebar.preRoll": { section: "playback", title: "Vorlauf und Nachlauf", description: "Für den Vorschaubereich „Um aktuelle Zeit“.", keywords: "sekunden bereich umgebung", engine: true, also: ["preview.spacebar.postRoll"] },
+  "playback.audioOutput": { section: "playback", title: "Ausgabegerät", keywords: "ton audio sound lautsprecher kopfhörer boxen" },
   "playback.viewer": { section: "playback", title: "Qualität, Bereich und Wiederholen", description: "Sitzt direkt unter der Vorschau.", keywords: "loop schleife auflösung vorschauoptionen halb viertel" },
 
   "storage.profile": { section: "storage", title: "Leistungsprofil", keywords: "schwacher pc schnell langsam laptop performance", also: ["preview.spacebar.resolution", "preview.spacebar.skip"] },
@@ -35,7 +36,7 @@ export const SETTINGS = {
   "memory.mediaCacheMb": { section: "storage", title: "Speicher für Medien", keywords: "ram budget cache arbeitsspeicher footage", engine: true },
   "memory.reduceCacheWhenLow": { section: "storage", title: "Bei knappem Speicher verkleinern", keywords: "ram automatisch", engine: true },
   "disk.diskCacheEnabled": { section: "storage", title: "Festplatten-Cache", description: "Merkt sich berechnete Ebenen und Ton auch nach einem Neustart.", keywords: "festplatte ssd zwischenspeicher", engine: true },
-  "disk.diskCacheMaxGb": { section: "storage", title: "Größe des Caches", keywords: "festplatte gigabyte limit", engine: true },
+  "disk.diskCacheMaxGb": { section: "storage", title: "Größe des Caches", description: "Gilt einzeln für Ebenen und für Vorschaubilder.", keywords: "festplatte gigabyte limit", engine: true },
   "disk.diskCacheFolder": { section: "storage", title: "Cache-Ordner", keywords: "ort pfad laufwerk ssd", engine: true, also: ["disk.mediaCacheFolder", "disk.conformedMediaFolder"], local: true },
   "storage.clear": { section: "storage", title: "Cache leeren", description: "Projekte und Medien bleiben erhalten.", keywords: "löschen platz freigeben" },
 
@@ -72,6 +73,7 @@ export const SETTINGS = {
   "license.status": { section: "license", title: "l8editor Pro", keywords: "schlüssel aktivieren kaufen" },
 
   "updates.mode": { section: "desktop", title: "Neue Versionen", keywords: "update automatisch installieren benachrichtigen manuell" },
-  "updates.status": { section: "desktop", title: "Version", keywords: "update suchen changelog neuerungen" },
+  "updates.status": { section: "desktop", title: "Version", keywords: "update suchen" },
+  "updates.notes": { section: "desktop", title: "Was ist neu", description: "Neuerungen dieser und früherer Versionen.", keywords: "changelog versionshinweise änderungen release notes" },
   "system.runtime": { section: "desktop", title: "Laufzeit", keywords: "systemstatus architektur plattform" },
 } as const satisfies Record<string, SettingText>;

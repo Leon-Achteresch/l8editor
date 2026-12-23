@@ -4,7 +4,7 @@ import type { EditorSettingsSection } from "@/types/editor-settings";
 import type { SettingText, SettingsSectionId } from "../types/setting";
 
 const LOCAL_SECTIONS: Partial<Record<SettingsSectionId, EditorSettingsSection>> = {
-  general: "general", project: "project", timeline: "timeline", export: "export", desktop: "updates",
+  general: "general", project: "project", timeline: "timeline", playback: "playback", export: "export", desktop: "updates",
 };
 
 export const ALL_SECTIONS = SETTINGS_SECTIONS.map((section) => section.id).filter((section) => section !== "shortcuts");

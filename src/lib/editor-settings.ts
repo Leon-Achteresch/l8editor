@@ -23,6 +23,10 @@ const timelineSchema = z.object({
   textSeconds: within(0, 3_600, 0),
 });
 
+const playbackSchema = z.object({
+  audioOutput: z.object({ id: z.string().max(200), label: z.string().max(200) }).catch({ id: "", label: "" }),
+});
+
 const exportSchema = z.object({
   formats: z.array(z.enum(EXPORT_FORMAT_IDS)).min(1).catch(["h264"]),
   resolution: z.enum(["full", "half", "quarter"]).catch("full"),
@@ -42,6 +46,7 @@ const DEFAULTS = {
   updates: updatesSchema.parse({}),
   project: projectSchema.parse({}),
   timeline: timelineSchema.parse({}),
+  playback: playbackSchema.parse({}),
   export: exportSchema.parse({}),
 };
 
@@ -50,6 +55,7 @@ export const editorSettingsSchema = z.object({
   updates: updatesSchema.catch(DEFAULTS.updates),
   project: projectSchema.catch(DEFAULTS.project),
   timeline: timelineSchema.catch(DEFAULTS.timeline),
+  playback: playbackSchema.catch(DEFAULTS.playback),
   export: exportSchema.catch(DEFAULTS.export),
 });
 

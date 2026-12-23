@@ -16,6 +16,7 @@ mod preview;
 mod preview_activity;
 mod preview_pool;
 mod preview_shared;
+mod sound_outputs;
 mod system_limits;
 mod variants;
 mod viewer;
@@ -127,6 +128,7 @@ pub fn run() {
             preview::l8engine_preview_frame,
             preview::l8engine_preview_audio,
             preview_shared::l8engine_preview_share,
+            sound_outputs::allow_sound_outputs,
             drag_layers::l8engine_drag_layers,
             playback_priority::l8engine_playback_priority,
             desktop::desktop_info

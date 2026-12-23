@@ -50,8 +50,8 @@ export function UpdateSettings() {
         {updates?.releases.length ? <ReleaseHistory releases={updates.releases} /> : updates?.notes && <pre className="studio-code">{updates.notes}</pre>}
       </>}
     </SettingsRow>
-    {BUNDLED_RELEASES.length > 0 && <SettingsRow title="Was ist neu" description="Neuerungen dieser und früherer Versionen.">
+    {BUNDLED_RELEASES.length > 0 && <SettingRow id="updates.notes">
       <MotionDisclosure title="Versionen anzeigen" lazy><ReleaseHistory releases={BUNDLED_RELEASES} /></MotionDisclosure>
-    </SettingsRow>}
+    </SettingRow>}
   </SettingsGroup>;
 }

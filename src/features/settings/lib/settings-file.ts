@@ -8,11 +8,16 @@ const FORMAT = "l8editor-settings";
 const VERSION = 1;
 const MAX_FILE_LENGTH = 1_000_000;
 
+export function portableEditorSettings(value: unknown) {
+  const { playback: _device, ...portable } = readEditorSettings(value);
+  return portable;
+}
+
 export const settingsFileSchema = z.object({
   format: z.literal(FORMAT),
   version: z.number().int().positive(),
   appearance: uiPreferencesSchema,
-  editor: z.unknown().transform(readEditorSettings),
+  editor: z.unknown().transform(portableEditorSettings),
   engine: z.record(z.string(), z.unknown()).catch({}).transform((values) => Object.fromEntries(Object.entries(values).flatMap(([key, value]) =>
     PORTABLE_ENGINE_KEYS.includes(key) && (typeof value === "string" || typeof value === "number" || typeof value === "boolean") ? [[key, value]] : []))),
   shortcuts: z.object({ name: z.string().max(200), overrides: z.record(z.string(), z.array(z.string())) }).nullable().catch(null),

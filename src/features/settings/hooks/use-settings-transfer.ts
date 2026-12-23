@@ -5,12 +5,11 @@ import { toast } from "sonner";
 import { engineCall } from "@/editor/lib/engine";
 import { refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
 import { errorMessage } from "@/lib/error-message";
-import { readEditorSettings } from "@/lib/editor-settings";
 import { useEditorSettings } from "@/stores/editor-settings-store";
 import { uiPreferencesSchema, useUiStore } from "@/stores/ui-store";
 import { pickEngineValues } from "../lib/engine-settings";
 import { PORTABLE_ENGINE_KEYS } from "../lib/reset-settings";
-import { parseSettingsFile, settingsFile } from "../lib/settings-file";
+import { parseSettingsFile, portableEditorSettings, settingsFile } from "../lib/settings-file";
 import type { SettingsFile } from "../types/settings-file";
 
 async function currentShortcuts(): Promise<SettingsFile["shortcuts"]> {
@@ -32,7 +31,7 @@ export function useSettingsTransfer() {
     if (!path) return;
     const settings = settingsFile({
       appearance: uiPreferencesSchema.parse(useUiStore.getState()),
-      editor: readEditorSettings(useEditorSettings.getState()),
+      editor: portableEditorSettings(useEditorSettings.getState()),
       engine: pickEngineValues(await engineCall("prefs.get"), PORTABLE_ENGINE_KEYS),
       shortcuts: await currentShortcuts(),
     });

@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { DEFAULT_EDITOR_SETTINGS } from "@/lib/editor-settings";
 import { DEFAULT_UI_PREFERENCES } from "@/stores/ui-store";
-import { parseSettingsFile, settingsFile } from "./settings-file";
+import { parseSettingsFile, portableEditorSettings, settingsFile } from "./settings-file";
 import { PORTABLE_ENGINE_KEYS } from "./reset-settings";
 
-const FILE = settingsFile({ appearance: DEFAULT_UI_PREFERENCES, editor: DEFAULT_EDITOR_SETTINGS, engine: { "general.undoLevels": 50 }, shortcuts: null });
+const FILE = settingsFile({ appearance: DEFAULT_UI_PREFERENCES, editor: portableEditorSettings(DEFAULT_EDITOR_SETTINGS), engine: { "general.undoLevels": 50 }, shortcuts: null });
 
 it("reads its own files back, also with a byte order mark", () => {
   expect(parseSettingsFile(JSON.stringify(FILE))).toEqual(FILE);
@@ -16,6 +16,12 @@ it("never carries folders, recent projects, keys or a license", () => {
   const parsed = parseSettingsFile(JSON.stringify({ ...FILE, license: "secret", apiKey: "secret", engine: { "general.undoLevels": 7, recentProjects: ["/private"], "disk.diskCacheFolder": "/private", "scripting.allowNetwork": true } }));
   expect(parsed.engine).toEqual({ "general.undoLevels": 7 });
   expect(JSON.stringify(parsed)).not.toContain("secret");
+});
+
+it("leaves the sound device of this computer out", () => {
+  const playback = { audioOutput: { id: "a1", label: "Kopfhörer" } };
+  expect(JSON.stringify(portableEditorSettings({ ...DEFAULT_EDITOR_SETTINGS, playback }))).not.toContain("Kopfhörer");
+  expect(parseSettingsFile(JSON.stringify({ ...FILE, editor: { ...FILE.editor, playback } })).editor).toEqual(FILE.editor);
 });
 
 it("replaces broken values with defaults and keeps the rest", () => {

@@ -115,6 +115,7 @@ Neu erzeugen: `git ls-files "*.test.*"`.
 - `src/editor/playback/PlaybackTime.test.tsx`
 - `src/editor/playback/hooks/use-playback.test.ts`
 - `src/editor/playback/hooks/use-scrub-preview.test.ts`
+- `src/editor/playback/lib/audio-output.test.ts`
 - `src/editor/playback/lib/frame-loader.test.ts`
 - `src/editor/playback/lib/frame-player.test.ts`
 - `src/editor/playback/lib/frame-tick.test.ts`
@@ -142,11 +143,14 @@ Neu erzeugen: `git ls-files "*.test.*"`.
 - `src/editor/project/usage/ProjectUsageMenu.test.tsx`
 - `src/editor/project/variants/CompositionVariant.test.tsx`
 - `src/editor/project/variants/lib/composition-variant.test.ts`
+- `src/editor/session/EditorSession.test.tsx`
 - `src/editor/shell/EditorErrorNotice.test.tsx`
 - `src/editor/shell/EditorHost.test.tsx`
 - `src/editor/shell/LegalNotices.test.tsx`
 - `src/editor/shortcuts/ShortcutDialog.test.tsx`
 - `src/editor/shortcuts/hooks/use-editor-shortcuts.test.tsx`
+- `src/editor/shortcuts/lib/keyboard-layout.test.ts`
+- `src/editor/shortcuts/lib/recorded-shortcut.test.ts`
 - `src/editor/shortcuts/lib/shortcut-params.test.ts`
 - `src/editor/shortcuts/lib/shortcuts.test.ts`
 - `src/editor/test/editor-command-routing.test.tsx`
@@ -177,6 +181,7 @@ Neu erzeugen: `git ls-files "*.test.*"`.
 - `src/editor/timeline/hooks/use-timeline-cut-tool.test.tsx`
 - `src/editor/timeline/hooks/use-timeline-tracks.test.ts`
 - `src/editor/timeline/hooks/use-timeline-view-states.test.ts`
+- `src/editor/timeline/hooks/use-timeline-wheel.test.tsx`
 - `src/editor/timeline/lib/clip-tempo.test.ts`
 - `src/editor/timeline/lib/cut-batch.test.ts`
 - `src/editor/timeline/lib/cut-time.test.ts`
@@ -188,6 +193,7 @@ Neu erzeugen: `git ls-files "*.test.*"`.
 - `src/editor/timeline/lib/render-queue.test.ts`
 - `src/editor/timeline/lib/scene-detection-batch.test.ts`
 - `src/editor/timeline/lib/scrub-time.test.ts`
+- `src/editor/timeline/lib/snap-edges.test.ts`
 - `src/editor/timeline/lib/timeline-drop-time.test.ts`
 - `src/editor/timeline/lib/timeline-scale.test.ts`
 - `src/editor/timeline/lib/timeline-timecode.test.ts`
@@ -232,6 +238,9 @@ Neu erzeugen: `git ls-files "*.test.*"`.
 - `src/features/dev/DevPage.test.tsx`
 - `src/features/errors/error-fallback.test.tsx`
 - `src/features/errors/panel-boundary.test.tsx`
+- `src/features/license/license-settings-page.test.tsx`
+- `src/features/mcp/mcp-settings-page.test.tsx`
+- `src/features/settings/audio-output-setting.test.tsx`
 - `src/features/settings/hooks/use-reset-settings.test.tsx`
 - `src/features/settings/lib/committed-number.test.ts`
 - `src/features/settings/lib/performance-profiles.test.ts`
@@ -249,6 +258,7 @@ Neu erzeugen: `git ls-files "*.test.*"`.
 - `src/features/shell/window-controls.test.tsx`
 - `src/features/shell/workspace-search.test.tsx`
 - `src/hooks/use-webview-interactions.test.ts`
+- `src/lib/editor-settings.test.ts`
 - `src/lib/editor-stage.test.ts`
 - `src/lib/error-message.test.ts`
 - `src/lib/slider.test.ts`
