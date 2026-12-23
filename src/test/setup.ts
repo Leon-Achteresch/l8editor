@@ -1,6 +1,7 @@
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterAll, afterEach, vi } from "vitest";
 import { loadPropertyTexts } from "@/editor/inspector/lib/property-texts";
+import { trackPageTimers } from "./page-timers";
 
 configure({ asyncUtilTimeout: 5_000 });
 await loadPropertyTexts();
@@ -42,3 +43,5 @@ afterEach(() => {
   if (typeof localStorage !== "undefined") localStorage.clear();
   vi.useRealTimers();
 });
+
+afterAll(trackPageTimers());
