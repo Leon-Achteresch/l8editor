@@ -280,3 +280,170 @@ fn an_unsaved_project_may_write_nowhere() {
         .check(&temp.to_string_lossy(), l8engine_automation::confine::Access::Write)
         .is_err());
 }
+
+fn free(engine: &Engine, tool: &str, args: Value) -> Result<Value, String> {
+    assert_ne!(tier(tool, &args), Ok(Tier::Confirm), "{tool} {args}");
+    call(engine, tool, &args, false, || {}).map(json_of)
+}
+
+fn run(engine: &Engine, id: &str, params: Value) -> Result<Value, String> {
+    free(engine, "command_run", json!({"id": id, "params": params}))
+}
+
+fn pixel(engine: &Engine) -> [u8; 4] {
+    match call(engine, "render_preview", &json!({}), false, || {}).unwrap() {
+        Reply::Image { png, .. } => image::load_from_memory(&png).unwrap().to_rgba8().get_pixel(8, 8).0,
+        Reply::Json(value) => panic!("{value}"),
+    }
+}
+
+fn picture(path: &Path, color: [u8; 4]) {
+    image::RgbaImage::from_pixel(16, 16, image::Rgba(color)).save(path).unwrap();
+}
+
+#[test]
+fn every_free_command_was_sorted_by_hand() {
+    use std::collections::BTreeSet;
+    let engine = Engine::start().unwrap();
+    let list = free(&engine, "list_commands", json!({"compact": true})).unwrap();
+    let ids = list.as_array().unwrap().iter().filter_map(|command| command["id"].as_str());
+    let free: BTreeSet<&str> = ids.filter(|id| tier("command_run", &json!({"id": id})) != Ok(Tier::Confirm)).collect();
+    let sorted: BTreeSet<&str> = include_str!("agent_free_commands.txt").lines().collect();
+    let (new, gone): (Vec<_>, Vec<_>) = (free.difference(&sorted).collect(), sorted.difference(&free).collect());
+    assert!(new.is_empty() && gone.is_empty(), "read the implementation, then list it or let it ask. New: {new:?}, gone: {gone:?}");
+    let without_one: BTreeSet<&str> = sorted.iter().copied().filter(|id| *id != "color.adjust").collect();
+    assert_eq!(free.difference(&without_one).collect::<Vec<_>>(), [&"color.adjust"]);
+}
+
+#[test]
+fn a_typed_color_config_reaches_no_file_outside_the_project() {
+    let (project, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(outside.path().join("eins.spimtx"), "0.5 0 0 0 0 0.5 0 0 0 0 0.5 0").unwrap();
+    std::fs::write(outside.path().join("zwei.spimtx"), "0.1 0 0 0 0 0.1 0 0 0 0 0.1 0").unwrap();
+    let engine = saved_engine(project.path());
+    run(&engine, "comp.new", json!({"width": 16, "height": 16})).unwrap();
+    let layer = run(&engine, "layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].clone();
+    let mut seen = vec![];
+    for name in ["eins.spimtx", "zwei.spimtx", "fehlt.spimtx"] {
+        let file = outside.path().join(name).to_string_lossy().replace('\\', "/");
+        let config = format!(
+            "ocio_profile_version: 1\nroles:\n  default: raw\ncolorspaces:\n  - !<ColorSpace>\n    name: raw\n  - !<ColorSpace>\n    name: ziel\n    from_reference: !<FileTransform> {{src: \"{file}\"}}\n"
+        );
+        let values = json!({"config": 1, "configFile": config, "sourceName": "raw", "destinationName": "ziel"});
+        free(&engine, "add_effect", json!({"layer": layer, "effect": "ec.color.ociocolorspace", "values": values})).unwrap();
+        let warning = run(&engine, "effect.warning", json!({"layer": layer, "effect": 1})).unwrap()["warning"].clone();
+        seen.push((pixel(&engine), warning));
+        run(&engine, "effect.removeAll", json!({"layers": [layer]})).unwrap();
+    }
+    assert_eq!(seen[0].0, seen[2].0, "content of a file outside changed the picture");
+    assert_eq!(seen[0].1.is_null(), seen[2].1.is_null(), "existence of a file outside is told");
+}
+
+#[test]
+fn an_imported_template_follows_only_paths_a_project_may_follow() {
+    let (project, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let shot = outside.path().join("ein-langer-dateiname-fuer-den-tausch.png");
+    picture(&shot, [255, 0, 0, 255]);
+    let engine = saved_engine(project.path());
+    engine.call("comp.new".into(), json!({"width": 16, "height": 16})).unwrap();
+    engine.call("file.import".into(), json!({"paths": [shot.to_string_lossy()]})).unwrap();
+    let summary = engine.call("project.summary".into(), json!({})).unwrap();
+    let item = summary["items"].as_array().unwrap().iter().find(|item| item["name"].as_str().is_some_and(|name| name.starts_with("ein-langer"))).unwrap()["id"].clone();
+    let layer = engine.call("layer.addItem".into(), json!({"item": item})).unwrap()["layer"].clone();
+    engine.call("essential.addProperty".into(), json!({"layer": layer, "path": "transform/opacity"})).unwrap();
+    std::fs::remove_file(&shot).unwrap();
+    let template = project.path().join("fremd.ectemplate");
+    engine.call("essential.exportTemplate".into(), json!({"path": template.to_string_lossy()})).unwrap();
+    let stored = json!(shot.to_string_lossy()).to_string();
+    let stored = &stored[1..stored.len() - 1];
+    let start = "//127.0.0.1/";
+    let share = format!("{start}{}/x.png", "a".repeat(stored.len() - start.len() - 6));
+    let bytes = std::fs::read(&template).unwrap();
+    let at = bytes.windows(stored.len()).position(|part| part == stored.as_bytes()).expect("path in template");
+    let mut patched = bytes.clone();
+    patched[at..at + stored.len()].copy_from_slice(share.as_bytes());
+    std::fs::write(&template, patched).unwrap();
+    let args = json!({"id": "essential.importTemplate", "params": {"path": template.to_string_lossy(), "addToComp": false}});
+    assert_eq!(tier("command_run", &args), Ok(Tier::Confirm));
+    call(&engine, "command_run", &args, true, || {}).unwrap();
+    let wanted = share.clone();
+    let followed = engine.with(move |backend| backend.session().unwrap().stored_path(&wanted).map_err(|why| why.to_string())).unwrap().recv().unwrap();
+    assert!(followed.is_err(), "a template points the app at a network share");
+}
+
+#[test]
+fn a_confirmed_project_import_widens_reading_but_every_named_file_still_asks() {
+    let (project, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (shot, secret) = (outside.path().join("bild.png"), outside.path().join("geheim.csv"));
+    picture(&shot, [0, 255, 0, 255]);
+    std::fs::write(&secret, "a,b\n1,2\n").unwrap();
+    let other = Engine::start().unwrap();
+    other.call("file.import".into(), json!({"paths": [shot.to_string_lossy()]})).unwrap();
+    let foreign = project.path().join("fremd.ecproj");
+    other.call("file.saveAs".into(), json!({"path": foreign.to_string_lossy()})).unwrap();
+    let engine = saved_engine(project.path());
+    let readable = |engine: &Engine| {
+        let path = secret.to_string_lossy().into_owned();
+        engine.with(move |backend| confinement(backend.session().unwrap()).unwrap().check(&path, l8engine_automation::confine::Access::Read).is_ok()).unwrap().recv().unwrap()
+    };
+    let before = readable(&engine);
+    call(&engine, "command_run", &json!({"id": "file.importProject", "params": {"path": foreign.to_string_lossy()}}), true, || {}).unwrap();
+    let after = readable(&engine);
+    assert!(!before && after);
+    for id in ["file.import", "essential.templateInfo", "view.importGuides", "keys.rpfCameraImport", "footage.relink", "layer.newModel", "anim.applyPreset"] {
+        assert_eq!(tier("command_run", &json!({"id": id, "params": {"path": secret.to_string_lossy()}})), Ok(Tier::Confirm), "{id}");
+        if tier("command_run", &json!({"id": id})) != Ok(Tier::Confirm) {
+            let relative = run(&engine, id, json!({"path": "geheim.csv"}));
+            assert!(relative.as_ref().is_err_and(|error| error.contains("absolute path")), "{id} {relative:?}");
+        }
+    }
+}
+
+#[test]
+fn unusual_spellings_of_a_full_path_are_recognised() {
+    for path in ["\u{a0}C:/a.cube", "\tC:/a.cube", "c:a.cube", "\\\\?\\C:\\a.cube", "//server/a/b", "FILE:///C:/a", "a/..", "..\\a", "~"] {
+        assert!(names_files(&json!({"value": path})), "{path:?}");
+    }
+}
+
+#[test]
+fn a_refused_media_path_of_an_opened_project_is_left_alone() {
+    let (project, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (shot, secret) = (outside.path().join("bild.png"), outside.path().join("geheim.txt"));
+    picture(&shot, [0, 0, 255, 255]);
+    std::fs::write(&secret, "geheim").unwrap();
+    let refused = format!(r"\\.\{}", shot.to_string_lossy());
+    let other = Engine::start().unwrap();
+    other.call("file.import".into(), json!({"paths": [shot.to_string_lossy()]})).unwrap();
+    let foreign = project.path().join("fremd.ecproj");
+    other.call("file.saveAs".into(), json!({"path": foreign.to_string_lossy()})).unwrap();
+    let text = std::fs::read_to_string(&foreign).unwrap();
+    let mut document: Value = serde_json::from_str(&text).unwrap();
+    fn patch(value: &mut Value, to: &str, count: &mut usize) {
+        match value {
+            Value::String(text) if text.ends_with("bild.png") && text.len() > 8 => {
+                *text = to.into();
+                *count += 1;
+            }
+            Value::Array(list) => list.iter_mut().for_each(|value| patch(value, to, count)),
+            Value::Object(map) => map.values_mut().for_each(|value| patch(value, to, count)),
+            _ => {}
+        }
+    }
+    let mut count = 0;
+    patch(&mut document, &refused, &mut count);
+    std::fs::write(&foreign, document.to_string()).unwrap();
+    let engine = Engine::start().unwrap();
+    engine.call("file.open".into(), json!({"path": foreign.to_string_lossy()})).unwrap();
+    let (wanted, file) = (refused.clone(), secret.to_string_lossy().into_owned());
+    let (followed, readable) = engine
+        .with(move |backend| {
+            let session = backend.session().unwrap();
+            (session.stored_path(&wanted).map_err(|why| why.to_string()), confinement(session).unwrap().check(&file, l8engine_automation::confine::Access::Read).is_ok())
+        })
+        .unwrap()
+        .recv()
+        .unwrap();
+    assert!(count > 0 && followed.is_err(), "the path must be refused for this test");
+    assert!(!readable, "the folder of a refused path was looked up and opened for reading");
+}
