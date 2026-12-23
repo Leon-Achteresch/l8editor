@@ -137,6 +137,9 @@ impl<U: Ui> Host<U> {
         if tier != Tier::Read && self.read_only.load(Ordering::Relaxed) {
             return refused(Some(tier), Outcome::ReadOnly, READ_ONLY);
         }
+        if let Err(error) = agent_tools::may_change(&self.engine, tier) {
+            return refused(Some(tier), Outcome::Locked, &error);
+        }
         if tier != Tier::Read
             && let Err(locked) = self.ui.may_edit().await
         {

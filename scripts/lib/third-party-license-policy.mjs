@@ -27,6 +27,7 @@ const LICENSE_PRIORITY = [
   "BlueOak-1.0.0",
   "BSD-3-Clause",
   "BSD-2-Clause",
+  "BSD-1-Clause",
   "ISC",
   "Zlib",
   "BSL-1.0",

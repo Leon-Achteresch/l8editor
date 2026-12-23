@@ -53,7 +53,7 @@ impl Film for Composition {
             return Err(CANCELLED.into());
         }
         let start = self.frame_rate.tick_of(self.frame_rate.frame_at(Tick::from_seconds_f64(time)));
-        let image = Image::from_rgba8(self.source.width, self.source.height, &self.source.render(start));
+        let image = Image::from_rgba8(self.source.width, self.source.height, &self.source.render_in_time(start)?);
         let (width, height) = fit(self.size, long_side);
         Ok(Arc::new(if (image.width, image.height) == (width, height) { image } else { resample(&image, width, height) }))
     }

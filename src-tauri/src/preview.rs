@@ -6,7 +6,7 @@ use l8engine_engine::{
     Session,
     project::{ItemId, Project},
     raster::{pack_rgba, unpack_rgba},
-    render::{Accelerator, ExprHost, FootageSource, LayerCache, RenderOpts, Renderer, frame_size},
+    render::{Accelerator, ExprHost, FootageSource, LayerCache, RenderOpts, Renderer, budget::limited, frame_size},
     time::Tick,
 };
 use serde::{Deserialize, Serialize};
@@ -24,6 +24,7 @@ const MAX_SIDE: u32 = 1920;
 const MAX_PIXELS: u64 = 1920 * 1080;
 const LAYER_CACHE_BYTES: usize = 128 * 1024 * 1024;
 const RECENT_CANCELLATIONS: usize = 32;
+const TOO_SLOW: &str = "Dieses Bild ist zu aufwendig für die Vorschau. Nimm die letzte Änderung zurück oder vereinfache es.";
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(50);
 const MAX_AUDIO_FRAMES: u32 = 480_000;
 const MAX_PACKED_BYTES_PER_PIXEL: u64 = 8;
@@ -77,6 +78,7 @@ pub struct PreviewSource {
     accel: Option<Arc<dyn Accelerator>>,
     cache: LayerCache,
     opts: RenderOpts,
+    limit: Option<Duration>,
     background: [f32; 3],
     epoch: u64,
     place: CachePlace,
@@ -125,6 +127,7 @@ impl PreviewSource {
                 backend: l8engine_engine::render::Backend::Auto,
                 ..Default::default()
             }),
+            limit: session.preview_limit,
             background: c.background,
             epoch: session.cache_epoch(),
             place: cache_place(session),
@@ -138,11 +141,17 @@ impl PreviewSource {
     }
 
     pub fn render(&self, time: Tick) -> Vec<u8> {
-        let mut renderer = Renderer::new(&self.project, self.footage.as_ref(), self.opts);
+        let deadline = self.limit.map(|limit| Instant::now() + limit);
+        let mut renderer = Renderer::new(&self.project, self.footage.as_ref(), RenderOpts { deadline, ..self.opts });
         renderer.expr = self.expr.as_deref();
         renderer.accel = self.accel.as_deref();
         renderer.cache = Some(&self.cache);
-        renderer.comp_frame(self.comp, time).to_rgba8_over(self.background)
+        let frame = limited(deadline, || renderer.comp_frame(self.comp, time));
+        if renderer.out_of_time() { Vec::new() } else { frame.to_rgba8_over(self.background) }
+    }
+
+    pub fn render_in_time(&self, time: Tick) -> Result<Vec<u8>, String> {
+        Some(self.render(time)).filter(|pixels| !pixels.is_empty()).ok_or_else(|| TOO_SLOW.into())
     }
 
     pub fn time_of(&self, frame: u32, frame_rate: f64) -> Tick {
@@ -255,7 +264,7 @@ impl PreviewRun {
                 let Some(index) = queue.claim()? else { break };
                 let job = jobs[index];
                 if !store.contains(job.key) {
-                    let packed = pack_rgba(&self.source.render(job.time), self.source.width);
+                    let packed = pack_rgba(&self.source.render_in_time(job.time)?, self.source.width);
                     queue.wait_for_turn(index, ended, |frames| Ok(store.room(pinned)? >= frames as u64 * frame_limit))?;
                     if ended() {
                         break;

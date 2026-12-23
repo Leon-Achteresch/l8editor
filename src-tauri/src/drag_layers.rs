@@ -4,7 +4,7 @@ use l8engine_engine::{
     project::{Comp, ItemId, Layer, LayerId, Project, Quality},
     geom::{Mat3, Rect, vec2},
     raster::{Image, accumulate_warp},
-    render::{Placement, RenderOpts, Renderer, StackItem, frame_size},
+    render::{Placement, RenderOpts, Renderer, StackItem, budget::{limited, out_of_time}, frame_size},
 };
 use rayon::prelude::*;
 use serde_json::{Value, json};
@@ -24,7 +24,15 @@ pub async fn l8engine_drag_layers(engine: tauri::State<'_, crate::l8engine::Engi
         .map(tauri::ipc::Response::new)
 }
 
-fn split(backend: &mut Backend, params: &Value) -> Result<Vec<u8>, String> {
+pub(crate) fn split(backend: &mut Backend, params: &Value) -> Result<Vec<u8>, String> {
+    let deadline = backend.session().and_then(|session| session.preview_deadline());
+    limited(deadline, || {
+        let packet = split_whole(backend, params)?;
+        Ok(if out_of_time() { unsupported() } else { packet })
+    })
+}
+
+fn split_whole(backend: &mut Backend, params: &Value) -> Result<Vec<u8>, String> {
     let session = backend.session().ok_or("Vorschau benötigt eine lokale Engine-Sitzung")?;
     let id = session.active_comp_id().ok_or("Keine aktive Komposition")?;
     if params["comp"].as_u64() != Some(id.0) {

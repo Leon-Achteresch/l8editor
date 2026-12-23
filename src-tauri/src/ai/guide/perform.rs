@@ -156,6 +156,7 @@ pub fn perform_in(backend: &mut Backend, goal: &Goal, comp: Option<u64>, layer: 
 
 #[tauri::command]
 pub async fn guide_perform(app: tauri::AppHandle, engine: tauri::State<'_, Engine>, goal: Goal, comp: Option<u64>, layer: Option<u64>) -> Result<(), String> {
+    crate::agent_tools::may_change(&engine, crate::agent_tools::Tier::Edit)?;
     let result = reply(engine.with(move |backend| perform_in(backend, &goal, comp, layer))?).await?;
     let _ = crate::agent_tools::notify_changed(&app);
     result

@@ -65,6 +65,11 @@ impl Plan {
         Ok(Self { name: source.name(), files: collector.files, missing: collector.missing.into_iter().collect(), fonts, unused, project })
     }
 
+    pub fn without_project(mut self) -> Result<Self, String> {
+        self.project = Project::default().to_file_json().map_err(|error| error.to_string())?;
+        Ok(self)
+    }
+
     pub fn bytes(&self) -> u64 {
         self.files.iter().map(|file| file.size).sum::<u64>() + self.project.len() as u64
     }

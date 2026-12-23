@@ -1,10 +1,11 @@
 use l8engine_automation::Backend;
 use l8engine_engine::{
     geom::{Mat3, Mat4, Vec3},
-    project::{Layer, LayerSource},
-    render::{EvalCtx, content_bounds, content_box, three_d},
+    project::{Comp, Layer, LayerSource},
+    render::{EvalCtx, budget, content_bounds, content_box, three_d},
 };
 use serde_json::{Value, json};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 pub const LIVE_PREVIEW_MAX_SIDE: u32 = 640;
 
@@ -34,19 +35,18 @@ pub fn preview(backend: &mut Backend, params: Value) -> Result<(Backend, f64), S
                 | "camera.orbit"
                 | "camera.pan"
                 | "camera.dolly"
-        )
-            && !(command == "prop.set"
-                && matches!(
-                    path,
-                    "transform/position"
-                        | "transform/positionX"
-                        | "transform/positionY"
-                        | "transform/positionZ"
-                        | "transform/scale"
-                        | "transform/rotation"
-                        | "transform/rotationX"
-                        | "transform/rotationY"
-                ))
+        ) && !(command == "prop.set"
+            && matches!(
+                path,
+                "transform/position"
+                    | "transform/positionX"
+                    | "transform/positionY"
+                    | "transform/positionZ"
+                    | "transform/scale"
+                    | "transform/rotation"
+                    | "transform/rotationX"
+                    | "transform/rotationY"
+            ))
         {
             return Err("Dieser Befehl ist für eine temporäre Vorschau nicht zulässig".into());
         }
@@ -66,6 +66,7 @@ pub fn preview(backend: &mut Backend, params: Value) -> Result<(Backend, f64), S
         expr: session.expr.clone(),
         accel: session.accel.clone(),
         layer_cache: session.layer_cache.clone(),
+        preview_limit: session.preview_limit,
         ..Default::default()
     };
     let mut preview = Backend::headless(transient);
@@ -140,25 +141,42 @@ fn solid_space(ctx: &EvalCtx, layer: &Layer, camera: &three_d::CameraState) -> O
     let anchor = ctx.v3(layer, transform, "anchor", [0.0; 3]);
     let pivot = world.apply(Vec3::from(anchor));
     let [x, y] = three_d::project_point(ctx, camera, [pivot.x, pivot.y, pivot.z])?;
-    let per_pixel = if camera.ortho { 1.0 } else { camera.depth(pivot) } / camera.zoom;
+    let per_pixel = if camera.ortho {
+        1.0
+    } else {
+        camera.depth(pivot)
+    } / camera.zoom;
     let into_parent = three_d::camera::parent_world(ctx, layer).inverse()?;
     let step = |direction: Vec3| three_d::camera::arr(into_parent.apply_vec(direction * per_pixel));
     let (right, down) = (step(camera.right()), step(camera.down()));
-    let finite = quad.iter().flatten().chain(&right).chain(&down).all(|n| n.is_finite());
+    let finite = quad
+        .iter()
+        .flatten()
+        .chain(&right)
+        .chain(&down)
+        .all(|n| n.is_finite());
     let flat = ctx.layer_to_comp(layer).0;
     let usable = flat.0.iter().flatten().all(|n| n.is_finite()) && flat.inverse().is_some();
     let orientation = Mat4::orientation(ctx.v3(layer, transform, "orientation", [0.0; 3]).into());
     let upright = three_d::camera::parent_world(ctx, layer) * orientation;
     let [across, along] =
         [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]].map(|axis| upright.apply_vec(Vec3::from(axis)));
-    let sight = if camera.ortho { camera.forward() } else { pivot - camera.eye };
+    let sight = if camera.ortho {
+        camera.forward()
+    } else {
+        pivot - camera.eye
+    };
     finite.then_some(Space {
         outline: Outline {
             quad,
             matrix: if usable {
                 flat
             } else {
-                Mat3([[1.0, 0.0, x - anchor[0]], [0.0, 1.0, y - anchor[1]], [0.0, 0.0, 1.0]])
+                Mat3([
+                    [1.0, 0.0, x - anchor[0]],
+                    [0.0, 1.0, y - anchor[1]],
+                    [0.0, 0.0, 1.0],
+                ])
             },
         },
         pivot: [x, y],
@@ -169,6 +187,13 @@ fn solid_space(ctx: &EvalCtx, layer: &Layer, camera: &three_d::CameraState) -> O
 }
 
 pub fn layers(backend: &mut Backend) -> Result<Value, String> {
+    let deadline = backend
+        .session()
+        .and_then(|session| session.preview_deadline());
+    budget::limited(deadline, || outlines(backend))
+}
+
+fn outlines(backend: &mut Backend) -> Result<Value, String> {
     let session = backend
         .session()
         .ok_or("Vorschau benötigt eine lokale Engine-Sitzung")?;
@@ -189,6 +214,9 @@ pub fn layers(backend: &mut Backend) -> Result<Value, String> {
     let camera = three_d::active_camera(&ctx);
     let mut result = vec![];
     for layer in &comp.layers {
+        if budget::out_of_time() {
+            break;
+        }
         if !layer.is_active_at(time)
             || !layer.switches.video
             || layer.is_camera()
@@ -197,64 +225,66 @@ pub fn layers(backend: &mut Backend) -> Result<Value, String> {
         {
             continue;
         }
-        let Some(transform) = layer.transform() else {
-            continue;
-        };
-        let space = if layer.is_3d() {
-            match solid_space(&ctx, layer, &camera) {
-                Some(space) => Some(space),
-                None => continue,
-            }
-        } else {
-            None
-        };
-        let Some(outline) = space
-            .as_ref()
-            .map(|space| space.outline)
-            .or_else(|| flat_outline(&ctx, layer))
-        else {
-            continue;
-        };
-        let parent = layer.parent.and_then(|id| comp.layer(id));
-        let parent_matrix = parent
-            .map(|p| {
-                let m = ctx.world_matrix(p).0;
-                Mat3([
-                    [m[0][0], m[0][1], m[0][3]],
-                    [m[1][0], m[1][1], m[1][3]],
-                    [0.0, 0.0, 1.0],
-                ])
-            })
-            .unwrap_or(Mat3::IDENTITY);
-        let controlled = transform.props().any(|p| p.expr.is_some());
-        let editable = !layer.switches.locked
-            && !controlled
-            && (space.is_some()
-                || parent_matrix.inverse().is_some() && parent.is_none_or(|p| !p.is_3d()));
-        let text = layer
-            .props
-            .prop("text/sourceText")
-            .and_then(|p| match ctx.value(layer, p) {
-                l8engine_engine::keyframe::Value::Text(doc) => Some(doc.text),
-                _ => None,
-            });
-        result.push(json!({
-            "id": layer.id.0, "quad": outline.quad, "matrix": outline.matrix.0, "parentMatrix": parent_matrix.0,
-            "parent": layer.parent.map(|id| id.0),
-            "anchor": ctx.v3(layer, transform, "anchor", [0.0; 3]),
-            "position": ctx.position(layer, transform), "scale": ctx.v3(layer, transform, "scale", [100.0; 3]),
-            "rotation": ctx.f(layer, transform, "rotation", 0.0),
-            "separated": transform.get("positionX").is_some(), "editable": editable,
-            "locked": layer.switches.locked, "text": text,
-            "isText": matches!(layer.source, LayerSource::Text),
-            "space": space.map(|space| json!({
-                "pivot": space.pivot, "mirrored": space.mirrored, "right": space.right, "down": space.down,
-                "rotationX": ctx.f(layer, transform, "rotationX", 0.0),
-                "rotationY": ctx.f(layer, transform, "rotationY", 0.0),
-            })),
-        }));
+        let shown = catch_unwind(AssertUnwindSafe(|| outlined(&ctx, comp, layer, &camera)));
+        result.extend(shown.ok().flatten());
     }
     Ok(Value::Array(result))
+}
+
+fn outlined(
+    ctx: &EvalCtx,
+    comp: &Comp,
+    layer: &Layer,
+    camera: &three_d::CameraState,
+) -> Option<Value> {
+    let transform = layer.transform()?;
+    let space = if layer.is_3d() {
+        Some(solid_space(ctx, layer, camera)?)
+    } else {
+        None
+    };
+    let outline = match &space {
+        Some(space) => space.outline,
+        None => flat_outline(ctx, layer)?,
+    };
+    let parent = layer.parent.and_then(|id| comp.layer(id));
+    let parent_matrix = parent
+        .map(|p| {
+            let m = ctx.world_matrix(p).0;
+            Mat3([
+                [m[0][0], m[0][1], m[0][3]],
+                [m[1][0], m[1][1], m[1][3]],
+                [0.0, 0.0, 1.0],
+            ])
+        })
+        .unwrap_or(Mat3::IDENTITY);
+    let controlled = transform.props().any(|p| p.expr.is_some());
+    let editable = !layer.switches.locked
+        && !controlled
+        && (space.is_some()
+            || parent_matrix.inverse().is_some() && parent.is_none_or(|p| !p.is_3d()));
+    let text = layer
+        .props
+        .prop("text/sourceText")
+        .and_then(|p| match ctx.value(layer, p) {
+            l8engine_engine::keyframe::Value::Text(doc) => Some(doc.text),
+            _ => None,
+        });
+    Some(json!({
+        "id": layer.id.0, "quad": outline.quad, "matrix": outline.matrix.0, "parentMatrix": parent_matrix.0,
+        "parent": layer.parent.map(|id| id.0),
+        "anchor": ctx.v3(layer, transform, "anchor", [0.0; 3]),
+        "position": ctx.position(layer, transform), "scale": ctx.v3(layer, transform, "scale", [100.0; 3]),
+        "rotation": ctx.f(layer, transform, "rotation", 0.0),
+        "separated": transform.get("positionX").is_some(), "editable": editable,
+        "locked": layer.switches.locked, "text": text,
+        "isText": matches!(layer.source, LayerSource::Text),
+        "space": space.map(|space| json!({
+            "pivot": space.pivot, "mirrored": space.mirrored, "right": space.right, "down": space.down,
+            "rotationX": ctx.f(layer, transform, "rotationX", 0.0),
+            "rotationY": ctx.f(layer, transform, "rotationY", 0.0),
+        })),
+    }))
 }
 
 #[cfg(test)]

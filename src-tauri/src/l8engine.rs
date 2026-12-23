@@ -3,10 +3,11 @@ use l8engine_automation::{Backend, McpServer, base64};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
-use std::sync::{Arc, atomic::AtomicBool};
+use std::sync::{Arc, PoisonError, RwLock, atomic::AtomicBool};
 
 #[path = "tracking_requests.rs"]
 mod tracking_requests;
+use crate::collab::guest::Guest;
 use crate::preferences::Keeper;
 use tracking_requests::{TrackingRequest, TrackingRequests};
 
@@ -36,12 +37,16 @@ pub(crate) enum Request {
     },
     With(Box<dyn FnOnce(&mut Backend) + Send>),
     Mcp(Box<dyn FnOnce(&mut McpServer) + Send>),
+    Watch(Option<Watcher>),
 }
+
+pub(crate) type Watcher = Box<dyn FnMut(&mut l8engine_engine::Session) + Send>;
 
 #[derive(Clone)]
 pub struct Engine {
     sender: Sender<Request>,
     tracking_requests: TrackingRequests,
+    guest: Arc<RwLock<Option<Arc<Guest>>>>,
 }
 
 impl Engine {
@@ -63,7 +68,13 @@ impl Engine {
                 let session = server.backend().session()?;
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Keeper::attach(session, &folder, report))).ok()
             });
+            let mut watcher: Option<Watcher> = None;
             loop {
+                if let Some(watch) = &mut watcher
+                    && let Some(session) = server.backend().session()
+                {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| watch(session)));
+                }
                 let received = match &keeper {
                     Some(keeper) => receiver.recv_timeout(keeper.wait()),
                     None => receiver.recv().map_err(|_| RecvTimeoutError::Disconnected),
@@ -79,6 +90,10 @@ impl Engine {
                 let request = match request {
                     Request::Mcp(work) => {
                         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&mut server)));
+                        continue;
+                    }
+                    Request::Watch(next) => {
+                        watcher = next;
                         continue;
                     }
                     request => request,
@@ -105,7 +120,7 @@ impl Engine {
                             .and_then(|session| crate::preview::PreviewSource::capture(session, &request));
                         let _ = reply.send(source);
                     }
-                    Request::Mcp(_) => {}
+                    Request::Mcp(_) | Request::Watch(_) => {}
                     Request::With(work) => {
                         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(backend)));
                     }
@@ -147,6 +162,7 @@ impl Engine {
         Ok(Self {
             sender,
             tracking_requests: TrackingRequests::default(),
+            guest: Arc::default(),
         })
     }
 
@@ -156,6 +172,31 @@ impl Engine {
     }
 
     fn call_prepared(
+        &self,
+        command: String,
+        params: Value,
+        frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>,
+        tracking: Option<TrackingRequest>,
+    ) -> Result<Value, String> {
+        match self.guest() {
+            Some(guest) => crate::collab::route::call(self, &guest, command, params, |command, params| self.call_directly(command, params, frame, tracking)),
+            None => self.call_directly(command, params, frame, tracking),
+        }
+    }
+
+    pub(crate) fn guest(&self) -> Option<Arc<Guest>> {
+        self.guest.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub(crate) fn join(&self, guest: Option<Arc<Guest>>) {
+        *self.guest.write().unwrap_or_else(PoisonError::into_inner) = guest;
+    }
+
+    pub(crate) fn watch(&self, watcher: Option<Watcher>) -> Result<(), String> {
+        self.sender.send(Request::Watch(watcher)).map_err(|_| "Engine ist nicht verfügbar".to_string())
+    }
+
+    fn call_directly(
         &self,
         command: String,
         params: Value,

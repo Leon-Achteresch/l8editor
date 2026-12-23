@@ -18,6 +18,7 @@ pub struct UndoRun {
 struct Made {
     steps: Vec<UndoStep>,
     mixed: bool,
+    rebases: Option<u64>,
 }
 
 impl UndoRun {
@@ -27,6 +28,9 @@ impl UndoRun {
 
     pub fn join<T>(&self, backend: &mut Backend, work: impl FnOnce(&mut Backend) -> T) -> T {
         if let Some(session) = backend.session() {
+            if let Ok(mut made) = self.made.lock() {
+                made.meet(session.history.rebases);
+            }
             let fresh = self.label == ANSWER_LABEL && self.made.lock().is_ok_and(|made| made.in_history(session).next().is_none());
             session.begin_agent_call(self.label, fresh);
         }
@@ -50,6 +54,10 @@ impl UndoRun {
 mod tests;
 
 impl Made {
+    fn meet(&mut self, rebases: u64) {
+        self.mixed |= self.rebases.replace(rebases).is_some_and(|known| known != rebases);
+    }
+
     fn in_history<'a>(&'a self, session: &'a Session) -> impl Iterator<Item = (&'a UndoStep, &'a str)> {
         self.steps.iter().filter_map(|step| {
             let kept = session.history.undo.iter().find(|(_, before)| Arc::as_ptr(before) == step.as_ptr())?;

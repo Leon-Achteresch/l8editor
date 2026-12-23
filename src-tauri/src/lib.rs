@@ -3,6 +3,7 @@ pub mod agent_tools;
 mod agent_wait;
 mod ai;
 mod canva;
+mod collab;
 mod confirm;
 mod desktop;
 mod drag_layers;
@@ -80,6 +81,7 @@ pub fn run() {
             });
             app.manage(engine.map_err(std::io::Error::other)?);
             app.manage(mcp::endpoint::McpEndpoint::default());
+            app.manage(collab::commands::Collab::default());
             app.manage(license::Licenses::default());
             app.manage(feedback::issues::IssueCache::default());
             app.manage(feedback::send::Submissions::default());
@@ -133,6 +135,17 @@ pub fn run() {
             canva::canva_cancel_connect,
             canva::canva_disconnect,
             canva::canva_request,
+            collab::commands::collab_networks,
+            collab::commands::collab_status,
+            collab::commands::collab_start,
+            collab::commands::collab_join,
+            collab::commands::collab_invite,
+            collab::commands::collab_role,
+            collab::commands::collab_remove,
+            collab::commands::collab_take_back,
+            collab::commands::collab_leave,
+            collab::commands::collab_close,
+            collab::commands::collab_show,
             desktop::update_missing_space,
             desktop::open_issue,
             feedback::facts::feedback_facts,
@@ -189,6 +202,7 @@ pub fn run() {
                 app.state::<l8engine::Engine>().shut_down();
                 app.state::<mcp::endpoint::McpEndpoint>().stop();
                 app.state::<handover::commands::Handover>().stop();
+                app.state::<collab::commands::Collab>().stop();
             }
             preview::cleanup_on_exit(app, &event);
             #[cfg(target_os = "macos")]

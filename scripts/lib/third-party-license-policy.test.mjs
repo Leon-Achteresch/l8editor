@@ -13,6 +13,7 @@ describe("third-party SPDX policy", () => {
     expect(
       selectLicense("MIT OR Apache-2.0", { ecosystem: "npm", name: "example" }),
     ).toBe("Apache-2.0")
+    expect(selectLicense("MIT OR Apache-2.0 OR BSD-1-Clause", { ecosystem: "Rust", name: "fiat-crypto" })).toBe("Apache-2.0")
     expect(selectLicense("BlueOak-1.0.0", { ecosystem: "npm", name: "isexe" })).toBe("BlueOak-1.0.0")
     expect(selectLicense("CC-BY-4.0", { ecosystem: "npm", name: "caniuse-lite" })).toBe("CC-BY-4.0")
     expect(

@@ -160,11 +160,16 @@ pub fn call(
     if tier == Tier::Confirm && !confirmed {
         return Err(format!("`{name}` braucht eine Bestätigung in l8editor"));
     }
+    may_change(engine, tier)?;
     let result = engine.tool(name.to_string(), args.clone());
     if tier != Tier::Read {
         changed();
     }
     result
+}
+
+pub fn may_change(engine: &Engine, tier: Tier) -> Result<(), String> {
+    if tier != Tier::Read && engine.guest().is_some() { Err(crate::collab::GUEST_ONLY_LOOKS.into()) } else { Ok(()) }
 }
 
 pub fn notify_changed(app: &tauri::AppHandle) -> tauri::Result<()> {

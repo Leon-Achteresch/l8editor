@@ -18,6 +18,11 @@ mod security_tests;
 #[cfg(test)]
 mod test_support;
 
+pub(crate) use accept::Package;
+pub(crate) use manifest::Note;
+pub(crate) use pack::{Plan, Source, pack};
+pub(crate) use progress::Progress;
+
 use std::io;
 use std::path::Path;
 

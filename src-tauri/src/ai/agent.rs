@@ -226,6 +226,7 @@ pub struct EngineTools<'a> {
 impl ToolHost for EngineTools<'_> {
     async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
         let tier = agent_tools::tier(name, input)?;
+        agent_tools::may_change(self.engine, tier)?;
         if tier == Tier::Confirm && !self.confirmations.ask(name, input, CONFIRM_TIMEOUT, self.announce).await {
             return Err(DECLINED.into());
         }
