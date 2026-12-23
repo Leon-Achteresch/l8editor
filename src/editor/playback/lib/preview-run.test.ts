@@ -119,6 +119,30 @@ it("plays the cached part when the cache is full", async () => {
   expect(onError).not.toHaveBeenCalled();
 });
 
+it("plays on to the end of the cached part when the cache fills up during playback", async () => {
+  const { render, finish, onTruncated, onEnd, shown } = await setup({ end: 39 });
+  await render(range(0, 19), 100);
+  await tick(100);
+  await finish(true);
+  expect(onTruncated).toHaveBeenCalledExactlyOnceWith(0.4);
+  expect(onEnd).not.toHaveBeenCalled();
+  for (let time = 120; time <= 600; time += 20) await tick(time);
+  expect(shown()).toEqual(range(0, 19));
+  expect(onEnd).toHaveBeenCalledOnce();
+});
+
+it("loops the cached part when the cache fills up during playback", async () => {
+  const { render, finish, onEnd, onError, onPhase, shown } = await setup({ end: 39, loop: true });
+  await render(range(0, 19), 100);
+  await tick(100);
+  await finish(true);
+  for (let time = 120; time <= 1_400; time += 20) await tick(time);
+  expect(shown().slice(0, 45)).toEqual([...range(0, 19), ...range(0, 19), ...range(0, 4)]);
+  expect(onPhase).toHaveBeenLastCalledWith("playing");
+  expect(onEnd).not.toHaveBeenCalled();
+  expect(onError).not.toHaveBeenCalled();
+});
+
 it("explains a cache that cannot even hold the first frame", async () => {
   const { finish, onError } = await setup();
   await finish(true);

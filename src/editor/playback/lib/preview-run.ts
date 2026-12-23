@@ -38,6 +38,7 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
   const { target, canvas, clock, signal } = options;
   let settings = options.settings;
   let player: FramePlayer | null = null;
+  let shortened: PreviewSettings | null = null;
   let stopped = false;
   let playing = false;
   let starting = false;
@@ -97,11 +98,15 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
     if (stopped || starting) return;
     const now = performance.now();
     if (session.truncated && !player && !session.ready.has(settings.plan.first)) { fail(new Error("Der Vorschauspeicher ist voll. Bitte eine kleinere Auflösung wählen.")); return; }
-    if (session.truncated && settings === options.settings) {
-      settings = playableSettings(settings, session.ready);
-      if (!player) dropSound();
-      options.onTruncated(ticksPerPass(settings) * settings.plan.step / settings.plan.fps);
-      if (player) { options.onEnd(); return; }
+    if (session.truncated && !shortened) {
+      shortened = playableSettings(settings, session.ready);
+      options.onTruncated(ticksPerPass(shortened) * shortened.plan.step / shortened.plan.fps);
+    }
+    if (shortened && settings !== shortened && !playing) {
+      if (player && !settings.loop) { options.onEnd(); return; }
+      if (player) { player.stop(); player = null; sound = null; }
+      else dropSound();
+      settings = shortened;
     }
     if (playing) { report(0, now); return; }
     const order = upcoming(ticksPerPass(settings));
