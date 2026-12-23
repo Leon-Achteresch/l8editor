@@ -47,7 +47,9 @@
 .inspector-content { overflow: hidden auto; scrollbar-gutter: stable; padding: 0 2px var(--l8-space-3) var(--l8-space-3); }
 .inspector-content:focus-visible, .library-panel-content:focus-visible { outline-offset: -2px; }
 
-.project-workspace { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden auto; }
+.project-workspace, .project-workspace-scroll { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.project-workspace-scroll { overflow: hidden auto; }
+.project-workspace { container: media / inline-size; }
 .project-workspace-content { flex: 1; display: flex; flex-direction: column; min-height: min-content; }
 .project-workspace-content > .text-replace-launcher { align-self: flex-start; }
 .project-list-viewport { flex: 1; contain: size; min-height: calc(var(--l8-row) * 2); overflow: auto; }
@@ -90,6 +92,7 @@
 .project-usage-comp small, .project-usage-count { color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
 .project-usage-count { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .project-workspace-footer { gap: 0; }
+@container media (max-width: 260px) { .project-workspace-footer svg { display: none; } }
 .project-workspace-footer > button { min-width: 0; padding-inline: 6px; }
 
 .library-panel .effects-panel { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 8px 10px 0; overflow: hidden; }

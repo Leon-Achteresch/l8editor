@@ -106,6 +106,7 @@
 .delivery-profile-save input { flex:1; min-width:120px; }
 .render-queue-folder-preview li span { display:block; font-family:var(--l8-font-mono); font-size:var(--l8-type-xs); overflow-wrap:anywhere; }
 .render-queue-panel :is(th,td):first-child { width:16px; padding-left:var(--l8-space-3); }
+.render-queue-panel td:nth-child(4) { white-space:nowrap; }
 .render-queue-panel > p { padding:var(--l8-space-2) var(--l8-space-3); }
 @media (max-width:650px) { .layer-timeline { --layer-header-width:440px; } .layer-timeline-footer > button { display:none; } .layer-timeline-zoom input { width:70px; } }
 .render-queue-panel form { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:var(--l8-space-2); padding:var(--l8-space-2) var(--l8-space-3); border-bottom:1px solid var(--l8-border); }

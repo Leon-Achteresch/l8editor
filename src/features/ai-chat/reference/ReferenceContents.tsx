@@ -10,7 +10,7 @@ export function ReferenceContents({ video, wish, onImagesChange }: ReferenceCont
   return <MotionDisclosure className="ai-reference-contents" lazy title={`Das wird gesendet · etwa ${tokens} Tokens`}>
     <label className="ai-reference-switch"><span>Bilder mitsenden</span><Switch size="sm" checked={wish.images} onCheckedChange={onImagesChange} /></label>
     {sheet && <img src={`data:${sheet.mediaType};base64,${sheet.data}`} width={sheet.width} height={sheet.height} alt={`Kontaktbogen mit ${sheet.times.length} Einzelbildern`} />}
-    <pre tabIndex={0} aria-label="Stilprofil">{video.profile}</pre>
+    <pre aria-label="Stilprofil">{video.profile}</pre>
     <p>{video.still && sheet ? "Gesendet wird eine verkleinerte Fassung, nicht die Datei." : "Die Datei selbst bleibt auf deinem Gerät."}</p>
   </MotionDisclosure>;
 }

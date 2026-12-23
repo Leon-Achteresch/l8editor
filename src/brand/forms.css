@@ -19,6 +19,7 @@
   .studio-scroll:focus-visible { outline: 2px solid var(--l8-focus); outline-offset: -2px; }
   .studio-table { width: 100%; border-collapse: collapse; font-size: var(--l8-type-xs); font-variant-numeric: tabular-nums; }
   .studio-table :is(th, td) { padding: 6px 10px; border-bottom: 1px solid var(--l8-line); text-align: left; overflow-wrap: anywhere; }
+  .studio-table th { overflow-wrap: normal; }
   .studio-table tr:last-child > td { border-bottom: 0; }
   .studio-table thead th { position: sticky; top: 0; background: var(--l8-float); color: var(--l8-ink-3); font-weight: var(--l8-weight-medium); }
   .studio-code { max-height: min(280px, 32vh); margin: 0; padding: var(--l8-space-3); overflow: auto; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); background: var(--l8-well); color: var(--l8-ink-2); font: var(--l8-type-xs)/1.6 var(--l8-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
