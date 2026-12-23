@@ -7,7 +7,7 @@ fn setup() -> (Session, tempfile::TempDir, u64) {
     let dir = tempfile::tempdir().unwrap();
     s.execute("comp.new", json!({"name":"Delivery","width":32,"height":32,"duration":1})).unwrap();
     let comp = s.state.active_comp.unwrap();
-    s.execute("renderQueue.add", json!({"comp":comp.0,"output":dir.path().canonicalize().unwrap().join("target.mp4")})).unwrap();
+    s.execute("renderQueue.add", json!({"comp":comp.0,"output":crate::tests::plain_path(dir.path()).join("target.mp4")})).unwrap();
     let id = s.project.render_queue[0].id;
     (s, dir, id)
 }
@@ -22,7 +22,7 @@ fn apply(s: &mut Session, snapshot: &Value) -> Result<Value> {
 fn captures_format_options_without_paths_guards_names_or_project_mutation() {
     let (mut s, dir, id) = setup();
     s.execute("render.addOutputModule", json!({"item":id,"format":"png","quality":83,"resize":{"enabled":true,"width":640,"height":360}})).unwrap();
-    Arc::make_mut(&mut s.project).render_queue[0].output.destination_root = Some(dir.path().canonicalize().unwrap().display().to_string());
+    Arc::make_mut(&mut s.project).render_queue[0].output.destination_root = Some(crate::tests::plain_path(dir.path()).display().to_string());
     let before = s.project.to_json();
     let history = s.history.undo.len();
     let revision = s.revision;
@@ -77,12 +77,11 @@ fn rejects_old_unknown_corrupt_or_project_bound_profile_values() {
 }
 
 #[test]
-#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn appends_portable_sets_atomically_preserving_target_modules_n10_guard_and_history() {
     let (mut s, dir, id) = setup();
     s.execute("render.addOutputModule", json!({"item":id,"format":"png"})).unwrap();
     let saved = inspect(&mut s, id)["profile"].clone();
-    let root = dir.path().canonicalize().unwrap().display().to_string();
+    let root = crate::tests::plain_path(dir.path()).display().to_string();
     Arc::make_mut(&mut s.project).render_queue[0].output.destination_root = Some(root.clone());
     let target = inspect(&mut s, id);
     let before = s.project.to_json();
@@ -138,7 +137,7 @@ fn rejects_colliding_or_existing_guarded_destinations_without_partial_append() {
             s.execute("renderQueue.setRenderSettings", json!({"item":id,"skipExisting":true})).unwrap();
         }
         if guarded {
-            Arc::make_mut(&mut s.project).render_queue[0].output.destination_root = Some(dir.path().canonicalize().unwrap().display().to_string());
+            Arc::make_mut(&mut s.project).render_queue[0].output.destination_root = Some(crate::tests::plain_path(dir.path()).display().to_string());
             std::fs::write(dir.path().join("target_2.mp4"), b"keep").unwrap();
         } else {
             s.execute("renderQueue.add", json!({"comp":s.state.active_comp.unwrap().0,"output":dir.path().join("target_2.mp4")})).unwrap();
@@ -180,7 +179,7 @@ fn portable_frontend_fixture_and_source_options_work_in_a_different_project() {
 #[test]
 fn does_not_requeue_a_guarded_target_with_already_written_primary_files() {
     let (mut s, dir, id) = setup();
-    Arc::make_mut(&mut s.project).render_queue[0].output.destination_root = Some(dir.path().canonicalize().unwrap().display().to_string());
+    Arc::make_mut(&mut s.project).render_queue[0].output.destination_root = Some(crate::tests::plain_path(dir.path()).display().to_string());
     std::fs::write(dir.path().join("target.mp4"), b"original").unwrap();
     let data = inspect(&mut s, id);
     let before = s.project.to_json();

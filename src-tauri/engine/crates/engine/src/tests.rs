@@ -41,7 +41,7 @@ mod panels;
 mod project_items;
 mod proxy;
 mod quick_offset;
-mod render_overwrite;
+pub(crate) mod render_overwrite;
 mod replace_source;
 mod rig3d;
 pub(crate) mod roto;
@@ -71,4 +71,8 @@ pub(crate) fn steady_fonts() -> std::sync::RwLockReadGuard<'static, ()> {
 
 pub(crate) fn changing_fonts() -> std::sync::RwLockWriteGuard<'static, ()> {
     FONT_INVENTORY.write().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+pub(crate) fn plain_path(folder: &std::path::Path) -> std::path::PathBuf {
+    folder.canonicalize().unwrap().to_str().unwrap().trim_start_matches(r"\\?\").into()
 }

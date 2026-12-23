@@ -1,4 +1,5 @@
 use super::*;
+use crate::tests::{plain_path, render_overwrite::link_dir};
 use l8engine_project::Project;
 use l8engine_project::render_queue::OutputFormat;
 
@@ -19,7 +20,6 @@ pub(super) fn read(s: &mut Session, dir: &Path) -> Result<Value> {
 }
 
 #[test]
-#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn nested_and_root_suggestions_leave_templates_state_history_and_disk_unchanged() {
     let (mut s, dir, comp, _) = setup();
     let project = s.project.to_json();
@@ -27,10 +27,11 @@ fn nested_and_root_suggestions_leave_templates_state_history_and_disk_unchanged(
     let history = s.history.undo.len();
     let revision = s.revision;
     let result = read(&mut s, dir.path()).unwrap();
-    let root = dir.path().canonicalize().unwrap();
+    let destination = plain_path(dir.path()).join("Package").join("Deutsch").join("Title.mp4");
+    assert_eq!(result["root"], json!(plain_path(dir.path())));
     assert_eq!(result["items"][0]["relativeFolder"], "Package/Deutsch");
-    assert_eq!(result["items"][0]["path"], json!(root.join("Package/Deutsch/Title.mp4")));
-    assert_eq!(result["items"][0]["outputs"], json!([root.join("Package/Deutsch/Title.mp4")]));
+    assert_eq!(result["items"][0]["path"], json!(destination));
+    assert_eq!(result["items"][0]["outputs"], json!([destination]));
     assert_eq!(s.project.to_json(), project);
     assert_eq!(serde_json::to_value(&s.state).unwrap(), state);
     assert_eq!(s.history.undo.len(), history);
@@ -42,18 +43,7 @@ fn nested_and_root_suggestions_leave_templates_state_history_and_disk_unchanged(
     assert_eq!(read(&mut s, dir.path()).unwrap()["items"][0]["relativeFolder"], "");
 }
 
-#[cfg(not(unix))]
 #[test]
-fn project_folder_outputs_are_refused_without_unix_and_change_nothing() {
-    let (mut s, dir, _, _) = setup();
-    let project = s.project.to_json();
-    assert!(read(&mut s, dir.path()).unwrap_err().to_string().contains("nur auf Unix"));
-    assert_eq!(s.project.to_json(), project);
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
-}
-
-#[test]
-#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn preview_does_not_intercept_undo_redo_and_recomputes_after_project_edits() {
     let (mut s, dir, _, folder) = setup();
     s.execute("project.rename", json!({"item":folder.0,"name":"English"})).unwrap();
@@ -83,6 +73,10 @@ fn unsafe_folder_segments_are_rejected_without_sanitizing_or_creating_directorie
         "bad ",
         "CON.txt",
         "lpt9",
+        "COM¹",
+        "CON .txt",
+        "nul.tar.gz",
+        "conin$",
         "[compName]",
         "frames#",
         "a\n",
@@ -132,10 +126,9 @@ fn malformed_parent_chains_are_rejected() {
 }
 
 #[test]
-#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn checks_collisions_with_unselected_items_and_additional_output_modules() {
     let (mut s, dir, comp, _) = setup();
-    let destination = dir.path().canonicalize().unwrap().join("Package/Deutsch/Title.mp4");
+    let destination = plain_path(dir.path()).join("Package/Deutsch/Title.mp4");
     let mut other = RenderQueueItem::new(800, comp);
     other.output.format = OutputFormat::H264;
     other.output.output = destination.display().to_string();
@@ -152,7 +145,6 @@ fn checks_collisions_with_unselected_items_and_additional_output_modules() {
 }
 
 #[test]
-#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn sequences_preserve_frame_pattern_and_use_renderer_frame_collisions() {
     let (mut s, dir, comp, _) = setup();
     let item = &mut std::sync::Arc::make_mut(&mut s.project).render_queue[0];
@@ -181,10 +173,9 @@ fn rejects_unknown_filename_tokens_missing_comp_and_missing_version() {
 }
 
 #[test]
-#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn renderer_segments_and_bit_depth_names_are_reflected_and_protected_files_are_refused() {
     let (mut s, dir, _, _) = setup();
-    let root = dir.path().canonicalize().unwrap();
+    let root = plain_path(dir.path());
     s.path = Some(root.join("Package/Deutsch/Title.mp4").display().to_string());
     assert!(read(&mut s, dir.path()).is_err());
     s.path = None;
@@ -196,13 +187,12 @@ fn renderer_segments_and_bit_depth_names_are_reflected_and_protected_files_are_r
     let result = read(&mut s, dir.path()).unwrap();
     let outputs = result["items"][0]["outputs"].as_array().unwrap();
     assert_eq!(outputs.len(), 3);
-    assert!(outputs.iter().all(|path| path.as_str().unwrap().starts_with(root.join("Package/Deutsch").to_str().unwrap())));
+    assert!(outputs.iter().all(|path| path.as_str().unwrap().starts_with(root.join("Package").join("Deutsch").to_str().unwrap())));
     assert_ne!(outputs[0], result["items"][0]["path"]);
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 
 #[test]
-#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn equal_filenames_in_distinct_project_folders_are_allowed() {
     let (mut s, dir, _, _) = setup();
     s.execute("comp.new", json!({"name":"Other","width":32,"height":32,"duration":1})).unwrap();
@@ -229,16 +219,29 @@ fn excessive_segment_expansion_is_refused_before_materializing_outputs() {
     assert!(read(&mut s, dir.path()).unwrap_err().to_string().contains("Segmente"));
 }
 
-#[cfg(unix)]
+#[test]
+fn folders_that_differ_only_in_case_clash_where_the_system_ignores_case() {
+    let (mut s, dir, _, folder) = setup();
+    let parent = s.project.item(folder).unwrap().parent.unwrap();
+    s.execute("comp.new", json!({"name":"Other","width":32,"height":32,"duration":1})).unwrap();
+    let comp = s.state.active_comp.unwrap();
+    let folder = s.execute("project.newFolder", json!({"name":"deutsch","parent":parent.0})).unwrap()["item"].as_u64().unwrap();
+    s.execute("project.move", json!({"item":comp.0,"folder":folder})).unwrap();
+    s.execute("renderQueue.add", json!({"comp":comp.0,"output":"Title.mp4","format":"h264"})).unwrap();
+    let ids = s.project.render_queue.iter().map(|item| item.id).collect::<Vec<_>>();
+    let result = s.execute(COMMAND, json!({"root":dir.path(),"items":ids}));
+    assert_eq!(result.is_err(), cfg!(any(windows, target_os = "macos")), "{result:?}");
+}
+
 #[test]
 fn rejects_symlinked_subfolders_but_resolves_explicit_root_alias() {
     let (mut s, dir, _, _) = setup();
     let outside = tempfile::tempdir().unwrap();
-    std::os::unix::fs::symlink(outside.path(), dir.path().join("Package")).unwrap();
+    link_dir(outside.path(), &dir.path().join("Package")).unwrap();
     assert!(read(&mut s, dir.path()).is_err());
-    std::fs::remove_file(dir.path().join("Package")).unwrap();
+    let _ = std::fs::remove_dir(dir.path().join("Package")).or_else(|_| std::fs::remove_file(dir.path().join("Package")));
     let alias = outside.path().join("explicit-root");
-    std::os::unix::fs::symlink(dir.path(), &alias).unwrap();
+    link_dir(dir.path(), &alias).unwrap();
     let result = read(&mut s, &alias).unwrap();
-    assert_eq!(result["root"], json!(dir.path().canonicalize().unwrap()));
+    assert_eq!(result["root"], json!(plain_path(dir.path())));
 }

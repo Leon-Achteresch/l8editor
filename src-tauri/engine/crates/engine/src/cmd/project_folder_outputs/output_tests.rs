@@ -22,7 +22,7 @@ impl Exporter for PngExporter {
             let parent = path.parent().unwrap();
             if change == "symlink" {
                 std::fs::create_dir_all(parent.parent().unwrap()).unwrap();
-                std::os::unix::fs::symlink(parent.parent().unwrap(), parent).unwrap();
+                crate::tests::render_overwrite::link_dir(parent.parent().unwrap(), parent).unwrap();
             } else {
                 std::fs::create_dir_all(parent).unwrap();
                 std::fs::write(sequence_path(job.path, 0), b"late original").unwrap();
@@ -208,4 +208,25 @@ fn guarded_cancellation_retains_partial_files_and_never_unlinks_by_stale_paths()
     assert_eq!(s.project.render_queue[0].status, RenderStatus::UserStopped);
     let first = sequence_path(preview["items"][0]["path"].as_str().unwrap(), 0);
     assert!(std::fs::read(&first).unwrap().starts_with(b"\x89PNG"));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_network_share_and_a_prefixed_root_become_ordinary_paths_and_render() {
+    let (mut s, dir, _, _) = setup();
+    png(&mut s);
+    let local = crate::tests::plain_path(dir.path());
+    let text = local.to_str().unwrap();
+    assert!(!text.starts_with('\\'), "{text}");
+    assert_eq!(read(&mut s, &dir.path().canonicalize().unwrap()).unwrap()["root"], json!(local));
+    let share = PathBuf::from(format!(r"\\localhost\{}$\{}", &text[..1], &text[3..]));
+    if !share.is_dir() {
+        eprintln!("skipping: the administrative share of this computer is not reachable");
+        return;
+    }
+    let preview = adopt(&mut s, &share);
+    assert_eq!(preview["root"].as_str().unwrap().to_lowercase(), share.to_str().unwrap().to_lowercase());
+    s.execute("renderQueue.render", json!({"wait":true})).unwrap();
+    assert_eq!(s.project.render_queue[0].status, RenderStatus::Done);
+    assert!(local.join("Package").join("Deutsch").join("Title_00.png").is_file());
 }

@@ -3264,6 +3264,7 @@ dependencies = [
  "log",
  "rayon",
  "rustix 1.1.5",
+ "same-file",
  "thiserror 2.0.21",
  "web-time",
 ]

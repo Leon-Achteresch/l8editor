@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
 use l8engine_project::ItemId;
-use l8engine_project::render_queue::{RenderQueueItem, log_path, sequence_parts, sequence_path};
+use l8engine_project::render_queue::{RenderQueueItem, log_path, portable_name, sequence_parts, sequence_path};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad};
@@ -23,18 +23,7 @@ fn invalid(reason: impl Into<String>) -> crate::EngineError {
 /// Portable literal segments only. Do not sanitize: two different folder names must never
 /// silently become the same output folder, or turn into name-template/frame tokens.
 fn segment(name: &str) -> Result<()> {
-    let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
-    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ["COM", "LPT"].iter().any(|prefix| stem.strip_prefix(prefix).is_some_and(|n| matches!(n, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9")));
-    if name.is_empty()
-        || name.trim() != name
-        || name == "."
-        || name == ".."
-        || name.ends_with('.')
-        || name.len() > 255
-        || reserved
-        || name.chars().any(|c| c.is_control() || "/\\:*?\"<>|[]#".contains(c))
-    {
+    if !portable_name(name) || name.len() > 255 || name.contains(['[', ']', '#']) {
         return Err(invalid(format!("Ungültiger Ausgabe-Pfadabschnitt: {name:?}. Namen werden nicht automatisch ersetzt.")));
     }
     Ok(())
@@ -54,7 +43,26 @@ fn root(value: &Value) -> Result<PathBuf> {
     if !canonical.is_dir() || canonical.to_str().is_none_or(|p| p.chars().any(invalid_root_character)) {
         return Err(invalid("Zielordner ist kein unterstützter Ordner."));
     }
-    Ok(canonical)
+    ordinary(&canonical).ok_or_else(|| invalid("Zielordner liegt nicht auf einem Laufwerk oder einer Netzwerkfreigabe."))
+}
+
+#[cfg(not(windows))]
+fn ordinary(canonical: &Path) -> Option<PathBuf> {
+    Some(canonical.to_path_buf())
+}
+
+#[cfg(windows)]
+fn ordinary(canonical: &Path) -> Option<PathBuf> {
+    use std::path::Prefix;
+    let mut parts = canonical.components();
+    let Some(Component::Prefix(prefix)) = parts.next() else { return None };
+    let mut path = PathBuf::from(match prefix.kind() {
+        Prefix::VerbatimDisk(drive) => format!(r"{}:\", char::from(drive)),
+        Prefix::VerbatimUNC(server, share) => format!(r"\\{}\{}\", server.to_str()?, share.to_str()?),
+        _ => return None,
+    });
+    path.extend(parts.filter(|part| matches!(part, Component::Normal(_))));
+    path.canonicalize().is_ok_and(|same| same == canonical).then_some(path)
 }
 
 fn invalid_root_character(c: char) -> bool {
@@ -115,8 +123,11 @@ fn contained(root: &Path, path: &Path) -> Result<()> {
     let mut current = root.to_path_buf();
     let parts = relative.components().collect::<Vec<_>>();
     for (index, part) in parts.iter().enumerate() {
-        if !matches!(part, Component::Normal(_)) {
+        let Component::Normal(name) = part else {
             return Err(invalid("Ausgabe enthält keinen relativen Pfadabschnitt."));
+        };
+        if !name.to_str().is_some_and(portable_name) {
+            return Err(invalid(format!("Ungültiger Ausgabe-Pfadabschnitt: {name:?}.")));
         }
         current.push(part);
         match std::fs::symlink_metadata(&current) {
@@ -130,12 +141,12 @@ fn contained(root: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Called again by render preflight. The exporter independently uses NOFOLLOW directory
-/// descriptors and exclusive file creation at the actual write, including render logs.
+/// Called again by render preflight. The exporter independently opens every folder without
+/// following links and creates files exclusively at the actual write, including render logs.
 pub(crate) fn check_guarded_output(s: &Session, item: &RenderQueueItem, path: &str) -> std::result::Result<(), String> {
     let Some(stored_root) = &item.output.destination_root else { return Ok(()) };
-    if !cfg!(unix) {
-        return Err("Projektordner-Ausgabe wird derzeit nur auf Unix unterstützt.".into());
+    if !cfg!(any(unix, windows)) {
+        return Err("Projektordner-Ausgabe braucht das Dateisystem des Rechners.".into());
     }
     if item.settings.storage_overflow && s.storage_quota.is_some() {
         return Err("Speicherüberlauf ist für geschützte Ordnerziele nicht zulässig.".into());
@@ -296,5 +307,5 @@ pub fn specs() -> Vec<CommandSpec> {
 #[cfg(test)]
 mod tests;
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod output_tests;

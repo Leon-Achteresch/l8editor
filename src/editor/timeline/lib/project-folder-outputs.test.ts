@@ -33,6 +33,15 @@ it("accepts explicit Windows roots and project-root compositions",()=>{
   expect(parseProjectFolderOutputs(raw,{root:"D:\\Delivery",items:[4]})).toEqual(raw);
 });
 
+it.each(["D:\\","\\\\server\\share\\","\\\\server\\share\\Delivery"])("accepts a drive or network share %s and keeps outputs below it",root=>{
+  const path=`${root.replace(/\\$/,"")}\\Titles\\Title.mp4`;
+  const raw={...result,root,requestedRoot:root,items:[{...item,relativeFolder:"Titles",path,outputs:[path]}]};
+  expect(parseProjectFolderOutputs(raw,{root,items:[4]})).toEqual(raw);
+  for(const outside of ["E:\\Title.mp4","\\\\server\\other\\Title.mp4",`${root}\\..\\Title.mp4`]){
+    expect(()=>parseProjectFolderOutputs({...raw,items:[{...raw.items[0],path:outside}]},{root,items:[4]})).toThrow();
+  }
+});
+
 it.each(["Ungültiger Projektordner.",null])("shows rejected IPC strings and unknown failures as readable errors %#",async failure=>{
   vi.mocked(engineCall).mockRejectedValueOnce(failure);
   await expect(loadProjectFolderOutputs(request)).rejects.toThrow(typeof failure === "string" ? failure : "konnte nicht geladen");
