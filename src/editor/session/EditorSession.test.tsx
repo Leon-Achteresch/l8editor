@@ -76,7 +76,7 @@ it.each([null, RECOVERY, { ...RECOVERY, project: null }])("shows the overview wh
   useEditorSettings.getState().change("general", { startScreen: "last" });
   start({ damaged: false, crashed: RECOVERY.project, recovery });
   if (recovery) await userEvent.click(await screen.findByRole("button", { name: "Nicht öffnen" }));
-  await waitFor(() => expect(onOverview).toHaveBeenCalledOnce());
+  await waitFor(() => expect(onOverview).toHaveBeenCalledExactlyOnceWith("Die App wurde mit deinem letzten Projekt nicht normal beendet. Öffne es hier."));
   expect(execute).not.toHaveBeenCalled();
 });
 

@@ -8,6 +8,7 @@ import { finishStartReport, loadStartReport } from "../lib/start-report";
 import { restoreBackup } from "../lib/restore-backup";
 import type { EditorSessionProps, StartReport } from "../types/editor-session";
 
+const UNEXPECTED_END = "Die App wurde mit deinem letzten Projekt nicht normal beendet. Öffne es hier.";
 const START_FAILED = "Die Prüfung nach dem Start ist fehlgeschlagen.";
 
 export function useEditorStart({ snapshot, execute, onOverview }: EditorSessionProps) {
@@ -22,7 +23,7 @@ export function useEditorStart({ snapshot, execute, onOverview }: EditorSessionP
     if (startScreen !== "last") return;
     const last = parseRecentProjects(localStorage.getItem(RECENT_PROJECTS_KEY))[0];
     if (!last) return;
-    if (last.path === crashed.current) { onOverview(); return; }
+    if (last.path === crashed.current) { onOverview(UNEXPECTED_END); return; }
     void execute("file.open", { path: last.path });
   });
   const start = useEffectEvent(async () => {

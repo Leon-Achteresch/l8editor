@@ -27,7 +27,7 @@ export function Editor() {
   const workspace = useEditorWorkspace();
   const {
     execute, running, snapshot, commands, error, busy, active, playing, playbackError, previewRevision, projectGeneration,
-    overviewOpen, setOverviewOpen, exportOpen, openExport, historyOpen, setHistoryOpen, action, create, demo, newProject,
+    overviewOpen, openOverview, exportOpen, openExport, historyOpen, setHistoryOpen, action, create, demo, newProject,
   } = workspace;
   const root = useRef<HTMLDivElement>(null);
   useBusyAttribute(root, running, busy);
@@ -44,12 +44,12 @@ export function Editor() {
   return (
     <EditorActivityContext value={running}><FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
     <div ref={root} className="editor studio-editor" data-density={density} {...inputGuard}>
-      <EditorSession snapshot={snapshot} busy={busy} execute={execute} onOverview={() => setOverviewOpen(true)} />
+      <EditorSession snapshot={snapshot} busy={busy} execute={execute} onOverview={openOverview} />
       <EditorToolbar
         history={<HistoryPopover open={historyOpen} onOpenChange={setHistoryOpen} revision={previewRevision} busy={busy} execute={execute}
           disabled={busy || !commands.some((command) => (command.id === "edit.undo" || command.id === "edit.redo") && command.enabled)} />}
         layoutProfiles={(active || hasProject) ? <span ref={setLayoutSlot} className="contents" /> : undefined}
-        onProjects={() => setOverviewOpen(true)}
+        onProjects={() => openOverview()}
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
         busy={busy}
         connected={Boolean(snapshot)}
@@ -69,7 +69,7 @@ export function Editor() {
         )}
       </AnimatePresence>
       {dialogsWanted && <Suspense fallback={null}><LazyEditorDialogs workspace={workspace} /></Suspense>}
-      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} onFirstSteps={openFirstSteps} onAddons={workspace.addonDialog.browse} /> : <Suspense fallback={<p role="status" className="sr-only">Arbeitsfläche wird geladen …</p>}><LazyEditorPanels workspace={workspace} layoutSlot={layoutSlot} /></Suspense>}
+      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => openOverview()} onDemo={demo} onFirstSteps={openFirstSteps} onAddons={workspace.addonDialog.browse} /> : <Suspense fallback={<p role="status" className="sr-only">Arbeitsfläche wird geladen …</p>}><LazyEditorPanels workspace={workspace} layoutSlot={layoutSlot} /></Suspense>}
       <GuideHost snapshot={snapshot} playing={playing} execute={execute} />
       <LegalNotices />
     </div>

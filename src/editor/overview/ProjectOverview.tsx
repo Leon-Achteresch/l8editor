@@ -42,6 +42,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         </div>
 
         <div className="studio-library-feedback" aria-live="polite">
+          {props.notice && state.tab === "projects" && <p role="status">{props.notice}</p>}
           {state.error && <p role="alert">{state.error}</p>}
           {state.storageError && <p role="alert">{state.storageError}</p>}
           {state.pending && <p role="status">Wird ausgeführt …</p>}

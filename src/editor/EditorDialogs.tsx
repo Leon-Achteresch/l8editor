@@ -22,13 +22,13 @@ import type { EditorDialogsProps } from "./types/editor-workspace";
 export function EditorDialogs({ workspace }: EditorDialogsProps) {
   const {
     execute, snapshot, comp, active, busy, error, previewRevision, projectGeneration, create, request, setRequest,
-    overviewOpen, setOverviewOpen, exportOpen, setExportOpen, variantsOpen, setVariantsOpen,
+    overviewOpen, setOverviewOpen, overviewNotice, exportOpen, setExportOpen, variantsOpen, setVariantsOpen,
     interchange, setInterchangeOpen, audioKeys, setAudioKeysOpen, keyAssist, setKeyAssistOpen,
     handover, setHandoverOpen, incomingHandover, closeIncomingHandover,
     expressionSearchOpen, setExpressionSearchOpen, revealExpression, lottieExportReport, projectOpenReport, tool, closeTool, addonDialog,
   } = workspace;
   return <>
-    <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
+    <ProjectOverview open={overviewOpen} notice={overviewNotice} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
     <ExpressionSearchPalette key={`expressions:${projectGeneration}:${snapshot?.project.path ?? ""}`} open={expressionSearchOpen} onOpenChange={setExpressionSearchOpen}
       projectGeneration={projectGeneration} projectPath={snapshot?.project.path ?? null} revision={previewRevision} busy={busy} execute={execute} onReveal={revealExpression} />
     <ProjectExportDialog key={projectGeneration} open={exportOpen} onOpenChange={setExportOpen}

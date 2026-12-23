@@ -69,7 +69,11 @@ export function useEditorWorkspace() {
   } = useEditor();
   const [request, setRequest] = useState<ShortcutBinding | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
-  const openOverview = useCallback(() => setOverviewOpen(true), []);
+  const [overviewNotice, setOverviewNotice] = useState<string | null>(null);
+  const openOverview = useCallback((notice: string | null = null) => {
+    setOverviewNotice(notice);
+    setOverviewOpen(true);
+  }, []);
   const [propertyFilter, setPropertyFilter] = useState("");
   const [expressionFilterTarget, setExpressionFilterTarget] = useState<ExpressionFilterTarget | null>(null);
   const [expressionSearchOpen, setExpressionSearchOpen] = useState(false);
@@ -269,7 +273,7 @@ export function useEditorWorkspace() {
     onRequest: setRequest,
     onShortcuts: openShortcuts,
     onExport: openExport,
-    onOverview: openOverview,
+    onOverview: () => openOverview(),
     onHandover: openHandover,
     onRecord: openRecording,
     onCommand: runEngineCommand,
@@ -281,6 +285,8 @@ export function useEditorWorkspace() {
     addonDialog,
     overviewOpen,
     setOverviewOpen,
+    overviewNotice,
+    openOverview,
     snapshot,
     commands,
     frame,

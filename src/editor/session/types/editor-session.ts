@@ -9,7 +9,7 @@ export interface EditorSessionProps {
   snapshot: Snapshot | null;
   busy: boolean;
   execute: ExecuteCommand;
-  onOverview: () => void;
+  onOverview: (notice?: string) => void;
 }
 
 export interface RecoveryDialogProps {
