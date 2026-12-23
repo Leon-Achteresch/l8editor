@@ -72,7 +72,7 @@ fn crop_to_layers(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Multiply a property's value, every key, its spatial tangents and its speeds by `f`.
-fn scale_prop(pr: &mut l8engine_project::Property, f: f64) {
+pub(super) fn scale_prop(pr: &mut l8engine_project::Property, f: f64) {
     use l8engine_keyframe::Value as KV;
     let mul = |v: &KV| match v {
         KV::Scalar(x) => KV::Scalar(x * f),
