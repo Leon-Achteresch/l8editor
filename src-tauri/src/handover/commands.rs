@@ -15,6 +15,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const OPENED_EVENT: &str = "desktop:opened";
+const PROJECT_EXTENSIONS: [&str; 2] = ["ecproj", "ecprojx"];
 const EXIT_WAIT: Duration = Duration::from_secs(5);
 const MAX_SIDECAR_BYTES: u64 = 1 << 20;
 
@@ -26,6 +27,7 @@ struct Shared {
     running: Mutex<Option<Arc<AtomicBool>>>,
     finished: Condvar,
     opened: Mutex<Vec<String>>,
+    received: AtomicBool,
 }
 
 struct Job {
@@ -64,20 +66,32 @@ impl Handover {
     }
 
     pub fn open_files(&self, app: &AppHandle, paths: impl IntoIterator<Item = PathBuf>) {
-        let packages: Vec<String> =
-            paths.into_iter().filter(|path| is_package(path) && path.is_file()).map(|path| path.to_string_lossy().into_owned()).collect();
-        if packages.is_empty() {
+        let files = openable(paths);
+        if files.is_empty() {
             return;
         }
-        self.0.opened.lock().unwrap_or_else(PoisonError::into_inner).extend(packages);
+        self.0.received.store(true, Ordering::Relaxed);
+        self.0.opened.lock().unwrap_or_else(PoisonError::into_inner).extend(files);
         if let Err(error) = app.emit_to("main", OPENED_EVENT, ()) {
             eprintln!("Geöffnete Datei konnte nicht gemeldet werden: {error}");
         }
     }
 }
 
+fn has_extension(path: &Path, extensions: &[&str]) -> bool {
+    path.extension().is_some_and(|extension| extensions.iter().any(|known| extension.eq_ignore_ascii_case(known)))
+}
+
 fn is_package(path: &Path) -> bool {
-    path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case(PACKAGE_EXTENSION))
+    has_extension(path, &[PACKAGE_EXTENSION])
+}
+
+fn openable(paths: impl IntoIterator<Item = PathBuf>) -> Vec<String> {
+    paths
+        .into_iter()
+        .filter(|path| (is_package(path) || has_extension(path, &PROJECT_EXTENSIONS)) && path.is_file())
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect()
 }
 
 pub fn open_arguments(app: &AppHandle, arguments: impl IntoIterator<Item = OsString>, folder: &Path) {
@@ -203,6 +217,11 @@ pub fn handover_opened(handover: State<'_, Handover>) -> Vec<String> {
 }
 
 #[tauri::command]
+pub fn handover_received(handover: State<'_, Handover>) -> bool {
+    handover.0.received.load(Ordering::Relaxed)
+}
+
+#[tauri::command]
 pub async fn handover_note(project: PathBuf) -> Result<Option<Handed>, String> {
     in_background(move || Ok(read_note(&project))).await
 }
@@ -212,4 +231,23 @@ pub fn read_note(project: &Path) -> Option<Handed> {
     let readable = std::fs::metadata(&sidecar).is_ok_and(|metadata| metadata.is_file() && metadata.len() <= MAX_SIDECAR_BYTES);
     let manifest = readable.then(|| std::fs::read(&sidecar).ok()).flatten().and_then(|data| Manifest::parse(&data).ok())?;
     Some(Handed { created_at: manifest.created_at, note: manifest.note })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::openable;
+
+    #[test]
+    fn only_existing_projects_and_packages_are_opened_from_outside() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = |name: &str| {
+            let path = folder.path().join(name);
+            std::fs::write(&path, b"x").unwrap();
+            path
+        };
+        let wanted = [file("Größe & 🎬.ecproj"), file("Kopie.ECPROJX"), file("Übergabe.l8pack")];
+        let others = [file("notiz.txt"), file("ecproj"), folder.path().join("fehlt.ecproj")];
+        let opened = openable(wanted.iter().chain(&others).cloned());
+        assert_eq!(opened, wanted.map(|path| path.to_string_lossy().into_owned()));
+    }
 }

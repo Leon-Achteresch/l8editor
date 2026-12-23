@@ -1,4 +1,4 @@
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 import { errorMessage } from "@/lib/error-message";
@@ -16,7 +16,8 @@ export function useEditorStart({ snapshot, execute, onOverview }: EditorSessionP
   const crashed = useRef<StartReport["crashed"]>(null);
   const [recovery, setRecovery] = useState<StartReport["recovery"]>(null);
   const connected = snapshot !== null;
-  const showStartScreen = useEffectEvent(() => {
+  const showStartScreen = useEffectEvent(async () => {
+    if (isTauri() && await invoke<unknown>("handover_received") === true) return;
     if (!snapshot || snapshot.project.path || snapshot.project.dirty || snapshot.project.items.length) return;
     const { startScreen } = useEditorSettings.getState().general;
     if (startScreen === "overview") onOverview();
@@ -34,7 +35,7 @@ export function useEditorStart({ snapshot, execute, onOverview }: EditorSessionP
       if (report.recovery) { setRecovery(report.recovery); return; }
       if (report.damaged) await finishStartReport();
     } catch (cause) { toast.error(errorMessage(cause, START_FAILED)); }
-    showStartScreen();
+    await showStartScreen().catch((cause: unknown) => toast.error(errorMessage(cause, START_FAILED)));
   });
   useEffect(() => {
     if (!connected || started.current) return;
@@ -47,7 +48,7 @@ export function useEditorStart({ snapshot, execute, onOverview }: EditorSessionP
       if (restore && !await restoreBackup(execute, recovery)) return;
       await finishStartReport();
       setRecovery(null);
-      if (!restore) showStartScreen();
+      if (!restore) await showStartScreen();
     } catch (cause) { toast.error(errorMessage(cause, "Die Sicherung konnte nicht geöffnet werden.")); }
   };
   return { recovery, answer };

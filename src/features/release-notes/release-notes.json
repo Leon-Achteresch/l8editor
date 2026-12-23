@@ -19,6 +19,10 @@
     ],
     "improved": [
       { "de": "Die Vorschau spielt jetzt auch Ton. Ein grüner Balken zeigt, was schon berechnet ist.", "en": "The preview now plays sound. A green bar shows what is already rendered." },
+      {
+        "de": "Projekte öffnest du jetzt per Doppelklick. Verschiebst du einen Projektordner, findet l8editor die Medien darin wieder.",
+        "en": "Open projects with a double-click. If you move a project folder, l8editor finds the media inside it again."
+      },
       { "de": "Nach einem Absturz oder Herunterfahren bietet dir l8editor die letzte Sicherung an.", "en": "After a crash or a shutdown, l8editor offers you the latest backup." },
       { "de": "Rückgängig hat jetzt einen Verlauf: Ein Klick bringt dich zu einem früheren Schritt zurück.", "en": "Undo now has a history: one click takes you back to an earlier step." },
       { "de": "Strg+Y wiederholt jetzt den letzten Schritt. Die alte Belegung wählst du unter „Einstellungen“ → „Tastenkürzel“ als Vorlage „After Effects“.", "en": "Ctrl+Y now redoes the last step. Pick the \"After Effects\" preset under Settings, Keyboard shortcuts for the old keys." },

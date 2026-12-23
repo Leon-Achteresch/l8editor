@@ -34,6 +34,13 @@
     "targets": "all",
     "fileAssociations": [
       {
+        "ext": ["ecproj"],
+        "name": "l8editor-Projekt",
+        "description": "l8editor-Projekt",
+        "mimeType": "application/x-l8editor-project",
+        "role": "Editor"
+      },
+      {
         "ext": ["l8pack"],
         "name": "l8editor-Übergabe",
         "description": "l8editor-Übergabe",

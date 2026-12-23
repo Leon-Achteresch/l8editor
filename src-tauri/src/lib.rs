@@ -178,6 +178,7 @@ pub fn run() {
             handover::commands::handover_accept,
             handover::commands::handover_cancel,
             handover::commands::handover_opened,
+            handover::commands::handover_received,
             handover::commands::handover_note,
             preview::l8engine_preview,
             preview::l8engine_preview_cancel,
