@@ -1,5 +1,6 @@
 const TITLES = ["VORSCHAU", "Bewegung mit Unschärfe", "Ebene für Ebene"];
 const SHAPES = [["rect", "#7065ee"], ["ellipse", "#ee6593"], ["rect", "#22c39a"], ["ellipse", "#f0b429"]];
+const LOOK = [["ec.color.curves", "rgb", "0,0 0.25,0.2 0.75,0.82 1,1"], ["ec.stylize.glow", "radius", 40], ["ec.blur.gaussian", "blurriness", 8]];
 
 export async function buildProject(call, { kind, fps, seconds = 10, width = 1920, height = 1080, clip }) {
   if (kind === "demo") {
@@ -32,8 +33,11 @@ export async function buildProject(call, { kind, fps, seconds = 10, width = 1920
   }
   await call("comp.setSwitch", { switch: "motionBlur", value: true });
   if (kind === "heavy") {
-    await call("layer.newAdjustment", { name: "Look" });
-    for (const effect of ["ec.color.curves", "ec.stylize.glow", "ec.blur.gaussian"]) await call("effect.apply", { effect });
+    const { layer } = await call("layer.newAdjustment", { name: "Look" });
+    for (const [index, [effect, property, value]] of LOOK.entries()) {
+      await call("effect.apply", { effect });
+      await call("prop.set", { layer, path: `effects/#${index + 1}/${property}`, value });
+    }
   }
   await call("layer.deselectAll", {}).catch(() => {});
   return call("comp.settings", { background: [0, 0, 0] });

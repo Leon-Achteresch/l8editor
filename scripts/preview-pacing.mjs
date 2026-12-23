@@ -20,6 +20,7 @@ const PLAY = '[aria-label="Vorschau wiedergeben"]:not(:disabled)';
 const PAUSE = '[aria-label="Vorschau anhalten"]';
 const IDLE_MS = 500;
 const LOOP_LEAD_SECONDS = 3;
+const ROUNDING = 0.01;
 const SHORTCUT = "spacebar";
 const FAILED = "window.__drawProbe.error !== null";
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -39,7 +40,7 @@ async function play(phase, comp) {
   let log = await page.evaluate(READ_PROBE);
   const canvas = await page.evaluate(`(() => { const c = document.querySelector(".playback-canvas"); return [c.width, c.height, c.clientWidth, c.clientHeight, devicePixelRatio]; })()`);
   if (log.error) return { error: log.error };
-  const pacing = summarizePacing({ ...log, frames: Math.round(comp.duration * comp.frameRate) }, comp.frameRate);
+  const pacing = summarizePacing({ ...log, frames: Math.floor(comp.duration * comp.frameRate + ROUNDING) }, comp.frameRate);
   if (phase === "fresh") {
     await page.until(`window.__drawProbe.preparedAt !== null || window.__drawProbe.truncated || ${FAILED}`, waitMs);
     log = await page.evaluate(READ_PROBE);
