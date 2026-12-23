@@ -30,6 +30,12 @@ it("opens a dialog on request although nothing was loaded ahead", async () => {
   expect(await screen.findByRole("dialog", undefined, { timeout: LOADING_MS })).toBeTruthy();
 }, 2 * LOADING_MS);
 
+it("opens the add-ons on the start screen although nothing was loaded ahead", async () => {
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Mit Add-on starten" }));
+  expect(await screen.findByRole("dialog", { name: "Add-ons" }, { timeout: LOADING_MS })).toBeTruthy();
+}, 2 * LOADING_MS);
+
 it("remembers a project as soon as it is open", async () => {
   state.snapshot = { ...empty, project: { ...empty.project, path: "/filme/urlaub.ecproj" } };
   show();
