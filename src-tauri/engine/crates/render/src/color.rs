@@ -99,6 +99,21 @@ impl Pipe {
         }
     }
 
+    /// Convert decoded footage `f` into the working space, rolling off HDR highlights when
+    /// unmanaged, where no later step brings them back into range.
+    pub fn enter(&self, img: &mut Image, f: &Footage) {
+        let Some(conversion) = self.media_in(f) else { return };
+        convert(img, &conversion);
+        if self.space.is_none() {
+            img.data.par_iter_mut().filter(|p| p[3] > 0.0).for_each(|p| {
+                let a = p[3];
+                for v in &mut p[..3] {
+                    *v = compand(*v / a) * a;
+                }
+            });
+        }
+    }
+
     /// Authored colours (solids, text, shapes) → working space: linearised in a linear working
     /// space.
     pub fn authored_in(&self) -> Option<Conversion> {
@@ -311,8 +326,12 @@ mod tests {
         let pipe = Pipe { levels: None, space: None, linear: false, linear_blend: false, out: ColorSpace::Srgb, hdr: HdrMode::default(), gamma24: false };
         let footage = |profile| Footage { color_profile: profile, ..Footage::default() };
         for (space, reference_white) in [(ColorSpace::Rec2100Hlg, 0.75), (ColorSpace::Rec2100Pq, 0.58)] {
-            let shown = pipe.media_in(&footage(Some(space))).unwrap().apply([reference_white; 3]);
-            assert!(shown.iter().all(|v| (v - 1.0).abs() < 0.02), "{space:?}: {shown:?}");
+            let mut img = Image::new(3, 1);
+            img.data = vec![[reference_white * 0.5, reference_white * 0.5, reference_white * 0.5, 1.0], [reference_white, reference_white, reference_white, 1.0], [0.9, 0.9, 0.9, 1.0]];
+            pipe.enter(&mut img, &footage(Some(space)));
+            let [dim, white, highlight] = [img.data[0][0], img.data[1][0], img.data[2][0]];
+            assert!(dim > 0.1 && dim < 0.6 && (white - 0.926).abs() < 0.02, "{space:?}: {dim} {white}");
+            assert!(white < highlight && highlight <= 1.0, "{space:?}: {white} {highlight}");
         }
         assert!(pipe.media_in(&footage(Some(ColorSpace::Rec709))).is_none());
         assert!(pipe.media_in(&footage(Some(ColorSpace::Rec2020))).is_none());

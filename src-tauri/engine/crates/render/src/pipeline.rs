@@ -797,9 +797,7 @@ impl<'a> Renderer<'a> {
                     let k = self.raster_scale(ctx, layer);
                     if let Some(img) = self.footage.vector_frame(item, f, k) {
                         let mut buf = Buf { img: (*img).clone(), offset: [0.0; 2], scale: k };
-                        if let Some(c) = self.pipe.media_in(f) {
-                            color::convert(&mut buf.img, &c);
-                        }
+                        self.pipe.enter(&mut buf.img, f);
                         return Some(buf);
                     }
                 }
@@ -836,9 +834,7 @@ impl<'a> Renderer<'a> {
             Some((rw, rh)) if k <= 1.0 + 1e-9 => Buf { img: l8engine_raster::resample(img, rw, rh), offset: [0.0; 2], scale: s },
             _ => Buf { img: img.clone(), offset: [0.0; 2], scale: 1.0 / k },
         };
-        if let Some(c) = self.pipe.media_in(f) {
-            color::convert(&mut buf.img, &c);
-        }
+        self.pipe.enter(&mut buf.img, f);
         buf
     }
 
