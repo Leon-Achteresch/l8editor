@@ -210,3 +210,25 @@ fn failed_import_batch_rolls_back_and_literal_steps_preserve_default_references(
     assert!(s.execute_checked("engine.batch", json!({"steps":[{"command":"layer.newText","literalParams":"yes","params":{"text":"x"}}]})).is_err());
     assert!(s.execute_checked("engine.batch", json!({"steps":[{"command":"text.importSrt","params":{}}]})).is_err());
 }
+
+fn as_written_by_javascript(value: &Value) -> Value {
+    match value {
+        Value::Number(number) => match number.as_f64() {
+            Some(float) if number.is_f64() && float.fract() == 0.0 => json!(float as i64),
+            _ => value.clone(),
+        },
+        Value::Array(items) => items.iter().map(as_written_by_javascript).collect(),
+        Value::Object(fields) => fields.iter().map(|(key, field)| (key.clone(), as_written_by_javascript(field))).collect(),
+        _ => value.clone(),
+    }
+}
+
+#[test]
+fn import_accepts_the_preview_after_a_round_trip_through_the_interface() {
+    let (mut s, comp) = setup();
+    let mut params = request(&mut s, comp, SRT);
+    params["expectedPreview"] = as_written_by_javascript(&params["expectedPreview"]);
+    assert_eq!(s.execute_checked("text.importSrt", params.clone()).unwrap()["imported"], 2);
+    params["expectedPreview"]["cues"][0]["end"] = json!(1.5);
+    assert!(s.execute_checked("text.importSrt", params).is_err());
+}

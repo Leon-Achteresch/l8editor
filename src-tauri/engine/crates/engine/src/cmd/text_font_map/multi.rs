@@ -174,7 +174,7 @@ pub(super) fn inspect(s: &mut Session, params: &Value) -> Result<Value> {
                 target.remove("changedDocuments");
             }
         }
-        if request.expected_inventory.as_ref() != Some(&inventory) {
+        if !request.expected_inventory.as_ref().is_some_and(|expected| crate::cmd::wire::equivalent(expected, &inventory)) {
             return Err(invalid("Quellübersicht oder Fontinventar veraltet. Dialog neu öffnen und Zuordnung erneut wählen."));
         }
     } else if request.expected_inventory.is_some() {
@@ -198,7 +198,7 @@ pub(super) fn apply(s: &mut Session, params: &Value) -> Result<Value> {
             expected_inventory: None,
         },
     )?;
-    if prepared.plan != request.expected_plan {
+    if !crate::cmd::wire::equivalent(&prepared.plan, &request.expected_plan) {
         return Err(invalid("Schriftplan, Fontinventar oder Zielauswahl ist veraltet. Erneut prüfen."));
     }
     let changed = prepared.replacements.len();

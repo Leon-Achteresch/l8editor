@@ -3,7 +3,7 @@ use serde_json::Value;
 // JavaScript JSON.stringify writes 42.0 as 42. Keep exact values and object/array
 // structure, allowing only this lossless numeric representation change. Never
 // round IDs or accept a tolerance between distinct floating-point style values.
-pub(super) fn equivalent(a: &Value, b: &Value) -> bool {
+pub(crate) fn equivalent(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(a), Value::Number(b)) => {
             const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;

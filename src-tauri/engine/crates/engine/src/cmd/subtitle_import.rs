@@ -152,7 +152,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     let request: ImportRequest =
         serde_json::from_value(p.clone()).map_err(|_| invalid("Vollständige SRT-Vorschau und ausdrückliche Bestätigung erforderlich."))?;
     let checked = plan(s, request.comp, &request.text, request.animation)?;
-    if !request.confirm_import || checked != request.expected_preview {
+    if !request.confirm_import || !super::wire::equivalent(&checked, &request.expected_preview) {
         return Err(invalid("Vorschau ist veraltet oder nicht bestätigt. Eingabe und Ziel erneut prüfen."));
     }
     let commands = steps(request.comp, &checked);

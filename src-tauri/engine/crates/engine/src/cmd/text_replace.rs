@@ -7,10 +7,8 @@ use l8engine_project::{ItemId, Layer, LayerId, LayerSource, Property};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad};
+use super::{CommandSpec, bad, wire};
 use crate::{Result, Session, cmd, query};
-
-mod wire;
 
 const MAX_COMPS: usize = 32;
 const MAX_LAYERS: usize = 2000;
