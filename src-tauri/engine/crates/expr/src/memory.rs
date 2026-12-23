@@ -61,7 +61,7 @@ impl Texts {
 thread_local! {
     static LEFT: Cell<usize> = const { Cell::new(MAX_MEMORY) };
     static ROUNDS: Cell<u32> = const { Cell::new(0) };
-    static USED_UP: Cell<bool> = const { Cell::new(false) };
+    static ENDED: Cell<Option<&str>> = const { Cell::new(None) };
     static TEXTS: RefCell<Texts> = const { RefCell::new(Texts::new()) };
     static REPLACED: Cell<usize> = const { Cell::new(0) };
     static JOINING: RefCell<Vec<JsObject>> = const { RefCell::new(Vec::new()) };
@@ -70,12 +70,12 @@ thread_local! {
 pub fn refill() {
     LEFT.with(|left| left.set(MAX_MEMORY));
     ROUNDS.with(|rounds| rounds.set(0));
-    USED_UP.with(|used_up| used_up.set(false));
+    ENDED.with(|ended| ended.set(None));
     TEXTS.with(|texts| *texts.borrow_mut() = Texts::new());
 }
 
-pub fn used_up() -> bool {
-    USED_UP.with(Cell::get)
+pub fn ended() -> Option<&'static str> {
+    ENDED.with(Cell::get)
 }
 
 fn error(message: &str) -> boa_engine::JsError {
@@ -83,19 +83,15 @@ fn error(message: &str) -> boa_engine::JsError {
 }
 
 fn check(fits: bool, size: usize) -> JsResult<()> {
-    if !fits || used_up() {
-        USED_UP.with(|used_up| used_up.set(true));
-        return Err(error(TOO_BIG));
-    }
-    if size >= CHECKED && out_of_time() {
-        return Err(error(TIMED_OUT));
-    }
-    Ok(())
+    let late = || (size >= CHECKED && out_of_time()).then_some(TIMED_OUT);
+    let end = ended().or((!fits).then_some(TOO_BIG)).or_else(late);
+    ENDED.with(|ended| ended.set(end));
+    end.map_or(Ok(()), |message| Err(error(message)))
 }
 
 fn take_items(count: usize, bytes_each: usize) -> JsResult<()> {
     let bytes = count.saturating_mul(bytes_each);
-    if bytes > LEFT.with(Cell::get) && ROUNDS.with(Cell::get) < LIST_ROUNDS && !used_up() {
+    if bytes > LEFT.with(Cell::get) && ROUNDS.with(Cell::get) < LIST_ROUNDS && ended().is_none() {
         ROUNDS.with(|rounds| rounds.set(rounds.get() + 1));
         boa_engine::gc::force_collect();
         LEFT.with(|left| left.set(MAX_MEMORY));

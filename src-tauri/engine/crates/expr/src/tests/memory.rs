@@ -6,34 +6,47 @@ fn ended(name: &str, text: &str) -> String {
     error
 }
 
+const OUTGROWING: &[(&str, &str)] = &[
+    ("sum", "var s = 'x'; for (var i = 0; i < 60; i++) s += s; s.length"),
+    ("template", "var s = 'x'; for (var i = 0; i < 60; i++) s = `${s}${s}`; s.length"),
+    ("raw template", "var s = 'x'; for (var i = 0; i < 60; i++) s = String.raw`${s}${s}`; s.length"),
+    ("nested template", "var s = 'x'; for (var i = 0; i < 60; i++) s = `${`${s + s}`}`; s.length"),
+    ("eval", "var s = 'x'; for (var i = 0; i < 60; i++) s = eval('s + s'); s.length"),
+    ("function", "var f = new Function('s', 'return s + s'), s = 'x'; for (var i = 0; i < 60; i++) s = f(s); s.length"),
+    ("concat", "var s = 'x'; for (var i = 0; i < 60; i++) s = s.concat(s); s.length"),
+    ("repeat", "'xxxxxxxx'.repeat(500000).repeat(900).length"),
+    ("pad", "'x'.padStart(4000000000).length"),
+    ("replace", "var s = 'xy'; for (var i = 0; i < 60; i++) s = s.replace(/x/g, '$&$&$`'); s.length"),
+    ("text arrays", "var a = ['x']; for (var i = 0; i < 60; i++) a = a + a; a[0].length"),
+    ("array concat", "var a = [1]; for (var i = 0; i < 60; i++) a = a.concat(a); a.length"),
+    ("push", "var a = [1]; for (var i = 0; i < 60; i++) a.push.apply(a, a); a.length"),
+    ("fill", "new Array(4000000000).fill(0).length"),
+    ("from", "Array.from({ length: 4000000000 }).length"),
+    ("join", "var a = ['x'.repeat(100000)]; for (var i = 0; i < 40; i++) a = [a, a]; String(a).length"),
+    ("local text", "var a = ['x'.repeat(100000)]; for (var i = 0; i < 40; i++) a = [a, a]; a.toLocaleString().length"),
+    ("buffers", "var a = []; for (var i = 0; i < 999999; i++) a.push(new Float64Array(1000000)); a.length"),
+    ("caught", "var s = 'x'; for (var i = 0; i < 90; i++) try { s += s; } catch (e) { } s.length"),
+    ("caught template", "var s = 'x'; for (var i = 0; i < 90; i++) try { s = `${s}${s}`; } catch (e) { } s.length"),
+    ("caught replace", "var s = 'xy'; for (var i = 0; i < 90; i++) try { s = s.replace(/x/g, '$&$&$`'); } catch (e) { } s.length"),
+    ("caught list", "var a = [1]; for (var i = 0; i < 90; i++) try { a = a.concat(a); } catch (e) { } a.length"),
+];
+
 #[test]
 fn values_that_outgrow_the_memory_end_with_an_error_and_the_next_expression_works() {
-    for (name, text) in [
-        ("sum", "var s = 'x'; for (var i = 0; i < 60; i++) s += s; s.length"),
-        ("template", "var s = 'x'; for (var i = 0; i < 60; i++) s = `${s}${s}`; s.length"),
-        ("raw template", "var s = 'x'; for (var i = 0; i < 60; i++) s = String.raw`${s}${s}`; s.length"),
-        ("nested template", "var s = 'x'; for (var i = 0; i < 60; i++) s = `${`${s + s}`}`; s.length"),
-        ("eval", "var s = 'x'; for (var i = 0; i < 60; i++) s = eval('s + s'); s.length"),
-        ("function", "var f = new Function('s', 'return s + s'), s = 'x'; for (var i = 0; i < 60; i++) s = f(s); s.length"),
-        ("concat", "var s = 'x'; for (var i = 0; i < 60; i++) s = s.concat(s); s.length"),
-        ("repeat", "'xxxxxxxx'.repeat(500000).repeat(900).length"),
-        ("pad", "'x'.padStart(4000000000).length"),
-        ("replace", "var s = 'xy'; for (var i = 0; i < 60; i++) s = s.replace(/x/g, '$&$&$`'); s.length"),
-        ("text arrays", "var a = ['x']; for (var i = 0; i < 60; i++) a = a + a; a[0].length"),
-        ("array concat", "var a = [1]; for (var i = 0; i < 60; i++) a = a.concat(a); a.length"),
-        ("push", "var a = [1]; for (var i = 0; i < 60; i++) a.push.apply(a, a); a.length"),
-        ("fill", "new Array(4000000000).fill(0).length"),
-        ("from", "Array.from({ length: 4000000000 }).length"),
-        ("join", "var a = ['x'.repeat(100000)]; for (var i = 0; i < 40; i++) a = [a, a]; String(a).length"),
-        ("local text", "var a = ['x'.repeat(100000)]; for (var i = 0; i < 40; i++) a = [a, a]; a.toLocaleString().length"),
-        ("buffers", "var a = []; for (var i = 0; i < 999999; i++) a.push(new Float64Array(1000000)); a.length"),
-        ("caught", "var s = 'x'; for (var i = 0; i < 90; i++) try { s += s; } catch (e) { } s.length"),
-        ("caught template", "var s = 'x'; for (var i = 0; i < 90; i++) try { s = `${s}${s}`; } catch (e) { } s.length"),
-        ("caught replace", "var s = 'xy'; for (var i = 0; i < 90; i++) try { s = s.replace(/x/g, '$&$&$`'); } catch (e) { } s.length"),
-        ("caught list", "var a = [1]; for (var i = 0; i < 90; i++) try { a = a.concat(a); } catch (e) { } a.length"),
-    ] {
+    for (name, text) in OUTGROWING {
         let error = ended(name, text);
         assert!(error.contains("uses too much memory") || error.contains("takes too long"), "{name}: {error}");
+    }
+}
+
+#[test]
+fn an_expression_ends_with_an_error_wherever_its_time_runs_out_even_if_it_catches_errors() {
+    for limit in [1, 5, 25, 100] {
+        crate::runtime::TIME_LIMIT.with(|time| time.set(std::time::Duration::from_millis(limit)));
+        for (name, text) in OUTGROWING {
+            let error = fx().err(text);
+            assert!(error.contains("uses too much memory") || error.contains("takes too long"), "{name} after {limit} ms: {error}");
+        }
     }
 }
 

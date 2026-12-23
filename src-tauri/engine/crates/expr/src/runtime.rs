@@ -352,8 +352,8 @@ impl Runtime {
             // Abandoned mid-run: the context is unusable now (see `run`).
             None => return Run::Done(Err(TIMED_OUT.into())),
         };
-        if memory::used_up() {
-            return Run::Done(Err(TOO_BIG.into()));
+        if let Some(message) = memory::ended() {
+            return Run::Done(Err(message.into()));
         }
         if result.is_err() && out_of_time() {
             return Run::Done(Err(TIMED_OUT.into()));
@@ -383,7 +383,7 @@ fn evaluate_in_time(script: &Script, ctx: &mut Context) -> Option<JsResult<JsVal
         if out_of_time() {
             return None;
         }
-        if memory::used_up() {
+        if memory::ended().is_some() {
             return Some(Ok(JsValue::undefined()));
         }
     }
