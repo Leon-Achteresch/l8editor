@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { z } from "zod";
 import type { shortcutListSchema } from "../lib/shortcut-list";
 
@@ -44,6 +45,7 @@ export interface ShortcutListSettingProps {
   entries: readonly ShortcutEntry[];
   onAssign: (assignment: ShortcutAssignment) => void;
   owners: ShortcutRowProps["owners"];
+  children: ReactNode;
 }
 
 export interface ShortcutRowProps {

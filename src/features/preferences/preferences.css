@@ -9,8 +9,8 @@
 .appearance-preview > span { display:block; border-radius:var(--l8-radius-2xs); background:currentColor; }
 .appearance-preview > span:first-child { grid-row:1 / -1; }
 
-.settings-page { display:grid; grid-template-columns:224px minmax(0,1fr); height:100%; min-height:0; background:var(--l8-ground); }
-.settings-sidebar { display:flex; flex-direction:column; gap:var(--l8-space-3); min-height:0; padding:var(--l8-space-4) var(--l8-space-3); border-right:1px solid var(--l8-line); overflow-y:auto; }
+.settings-page { display:grid; grid-template-columns:240px minmax(0,1fr); height:calc(100dvh - var(--app-header-height)); background:var(--l8-ground); }
+.settings-sidebar { display:flex; flex-direction:column; gap:var(--l8-space-3); min-height:0; padding:var(--l8-space-4) var(--l8-space-3); border-right:1px solid var(--l8-line); overflow:hidden auto; }
 .settings-sidebar-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--l8-space-2); padding-left:var(--l8-space-2); }
 .settings-sidebar-heading h1 { margin:0; font-size:var(--l8-type-lg); line-height:1.4; font-weight:var(--l8-weight-strong); }
 .settings-sidebar > [data-slot=input] { flex:none; }
@@ -54,7 +54,7 @@
 .shortcut-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:var(--l8-space-1); }
 .shortcut-actions { display:flex; opacity:0; transition:opacity var(--l8-duration-fast); }
 .settings-row:is(:hover,:focus-within) .shortcut-actions { opacity:1; }
-.shortcut-key-button { min-width:72px; }
+.shortcut-key-button { padding-inline:6px; }
 .shortcut-key-button[data-recording] { border-color:var(--l8-accent); color:var(--l8-ink); }
 .shortcut-key-button .command-palette-keys { display:inline-flex; gap:3px; }
 .shortcut-conflict { color:var(--l8-danger); }

@@ -13,7 +13,7 @@ const EMPTY: Record<ShortcutFilter, string> = {
   assigned: "Kein Befehl gefunden.", all: "Kein Befehl gefunden.", changed: "Nichts geändert.", conflicts: "Keine Konflikte.",
 };
 
-export function ShortcutListSetting({ entries, onAssign, owners }: ShortcutListSettingProps) {
+export function ShortcutListSetting({ entries, onAssign, owners, children }: ShortcutListSettingProps) {
   const [filter, setFilter] = useState<ShortcutFilter>("assigned");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -23,7 +23,8 @@ export function ShortcutListSetting({ entries, onAssign, owners }: ShortcutListS
   ];
   const found = filterShortcuts(entries, filter, query);
   return <>
-    <SettingsGroup title="Kürzel">
+    <SettingsGroup title="Belegung">
+      {children}
       <SettingRow id="shortcuts.list" control={<StudioSelect aria-label="Anzeigen" value={filter} options={filters} onValueChange={(value) => {
         const next = filters.find((option) => option.value === value);
         if (next) { setFilter(next.value); setLimit(PAGE); }

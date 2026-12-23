@@ -38,11 +38,13 @@ export function ShortcutRow({ entry, onAssign, owners }: ShortcutRowProps) {
     {slots.map((keys, index) => <ShortcutKeyButton key={index} label={label} keys={keys} recording={recording === index} onStart={() => start(index)}
       onRecorded={(next) => record(index, next)} onProblem={setProblem} onCancel={() => { setRecording(null); setProblem(null); }} />)}
   </div>}>
-    {problem && <p role="alert">{problem}</p>}
-    {pending && <div className="shortcut-takeover" role="alert">
-      <p>{formatCommandShortcut(pending.added)} gehört schon zu „{pending.owners.map((owner) => owner.entry.label).join("“ und „")}“.</p>
-      <Button variant="secondary" size="sm" autoFocus onClick={() => takeOver(pending)}>Hierher verschieben</Button>
-      <Button variant="ghost" size="sm" onClick={() => setPending(null)}>Abbrechen</Button>
-    </div>}
+    {(problem || pending) && <>
+      {problem && <p role="alert">{problem}</p>}
+      {pending && <div className="shortcut-takeover">
+        <p role="alert">{formatCommandShortcut(pending.added)} gehört schon zu „{pending.owners.map((owner) => owner.entry.label).join("“ und „")}“.</p>
+        <Button variant="secondary" size="sm" autoFocus onClick={() => takeOver(pending)}>Hierher verschieben</Button>
+        <Button variant="ghost" size="sm" onClick={() => setPending(null)}>Abbrechen</Button>
+      </div>}
+    </>}
   </SettingsRow>;
 }

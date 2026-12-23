@@ -32,7 +32,7 @@ const EDITOR_TOOLS: &[(&str, &str, &str)] = &[
     ("editor.handTool", "Handwerkzeug", "H"),
     ("editor.shapeTool", "Formwerkzeug", "Q"),
     ("editor.textTool", "Textwerkzeug", "Cmd+T"),
-    ("editor.fit", "Vorschau einpassen", "Shift+/"),
+    ("editor.fit", "Vorschau einpassen", "Shift+F"),
     ("editor.reveal.anchor", "Ankerpunkt zeigen", "A"),
     ("editor.reveal.position", "Position zeigen", "P"),
     ("editor.reveal.scale", "Skalierung zeigen", "S"),
