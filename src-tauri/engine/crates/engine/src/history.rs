@@ -11,6 +11,8 @@
 //! States are whole-project snapshots (`Arc<Project>`), identified by their address while the
 //! history holds them ([`HistoryNode::id`]), so ids stay valid across undo, redo and jumps.
 
+mod memory;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -25,6 +27,7 @@ pub const ROOT_LABEL: &str = "Original";
 /// Undo history of whole-project snapshots.
 #[derive(Clone, Default)]
 pub struct History {
+    pub(crate) sizes: Vec<memory::StepSize>,
     /// The states before each step on the working line, oldest first: (step label, state).
     pub undo: Vec<(String, Arc<Project>)>,
     /// Undone steps, the next one last: (step label, the state it leads to).
@@ -226,6 +229,7 @@ impl History {
             // Removing a parent branch also removes its descendants before counting again.
             self.prune(current);
         }
+        self.limit_memory(current);
     }
 
     /// Drop branches whose parent state is no longer in the history (`current` = the current

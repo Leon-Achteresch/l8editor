@@ -42,6 +42,7 @@ pub(crate) fn grouped<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sessi
                     s.history.undo.drain(..extra);
                 }
             }
+            s.history.limit_memory(&s.project);
             Ok(v)
         }
         Err(e) => {
