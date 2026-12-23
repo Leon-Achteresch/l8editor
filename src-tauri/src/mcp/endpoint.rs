@@ -140,7 +140,10 @@ async fn connection<U: Ui>(stream: TcpStream, host: Arc<Host<U>>, token: String,
                 reply = &mut answer => break reply,
                 next = lines.next_line(), if reading && queued.len() < MAX_QUEUED_LINES => match next {
                     Ok(Some(next)) if cancels(&next, &line) => client.cancelled.store(true, Ordering::Relaxed),
-                    Ok(Some(next)) => queued.push_back(next),
+                    Ok(Some(next)) => match queued.iter().position(|line| cancels(&next, line)) {
+                        Some(index) => drop(queued.remove(index)),
+                        None => queued.push_back(next),
+                    },
                     _ => reading = false,
                 },
             }

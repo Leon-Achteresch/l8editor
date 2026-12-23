@@ -20,7 +20,7 @@ fn offers_the_chat_tools_to_a_model_outside_the_app() {
     let folder = PathBuf::from(std::env::var("L8_REFERENCE_HOST").unwrap());
     let engine = Engine::start().unwrap();
     let confirmations = Confirmations::default();
-    let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: None };
     let host = StyleTools { tools: &tools, engine: &engine, folder: folder.clone() };
     let history = [Message { role: Role::User, content: vec![Block::Text { text: KEY_LABEL.into() }] }];
     tauri::async_runtime::block_on(async {

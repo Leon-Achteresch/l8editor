@@ -301,7 +301,7 @@ fn a_program_can_take_back_its_own_changes_and_goes_through_the_history_like_the
     engine.call("comp.new".into(), json!({"width": 16, "height": 16})).unwrap();
     let mut client = Client::connect(dir.path(), &token(dir.path()));
     (0..2).for_each(|_| add_comp(&mut client));
-    for (tool, left) in [("undo", 1), ("undo", 0), ("redo", 1), ("redo", 3)] {
+    for (tool, left) in [("undo", 2), ("undo", 1), ("redo", 2), ("undo", 1), ("undo", 0), ("redo", 1), ("redo", 2), ("redo", 3)] {
         assert_eq!(client.call(1, tool, json!({}))["isError"], false);
         assert_eq!(items(&engine), left, "{tool}");
     }
@@ -344,9 +344,13 @@ fn a_program_can_cancel_its_own_waiting_analysis_and_keeps_its_later_requests() 
     engine.call("comp.new".into(), json!({"width": 640, "height": 360, "duration": 120, "frameRate": 60})).unwrap();
     let layer = engine.call("layer.newSolid".into(), json!({})).unwrap()["layer"].clone();
     let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let before = items(&engine);
     let analyse = json!({"name": "command_run", "arguments": {"id": "layer.sceneEditDetection", "params": {"layer": layer, "mode": "detect", "wait": true}}});
     client.send_line(&json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": analyse}).to_string());
     client.send_line(&json!({"jsonrpc": "2.0", "id": 8, "method": "ping"}).to_string());
+    let edit = json!({"name": "command_run", "arguments": {"id": "comp.new", "params": {"width": 16, "height": 16}}});
+    client.send_line(&json!({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": edit}).to_string());
+    client.send_line(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 9}}).to_string());
     client.send_line(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 99}}).to_string());
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(engine.call("jobs.list".into(), json!({})).unwrap()["running"].as_array().map(Vec::len), Some(1));
@@ -354,6 +358,7 @@ fn a_program_can_cancel_its_own_waiting_analysis_and_keeps_its_later_requests() 
     let stopped = client.reply().unwrap();
     assert_eq!((&stopped["id"], text(&stopped["result"])), (&json!(7), crate::agent_wait::STOPPED));
     assert_eq!(client.reply().unwrap()["id"], 8);
+    assert_eq!((client.request(10, "ping", json!({}))["id"].clone(), items(&engine)), (json!(10), before));
     assert_eq!(engine.call("jobs.list".into(), json!({})).unwrap()["finished"][0]["status"], "cancelled");
     assert_eq!(audit(dir.path()).iter().map(|entry| entry.outcome).collect::<Vec<_>>(), [Outcome::Failed]);
 }

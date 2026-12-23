@@ -104,7 +104,7 @@ pub async fn evaluate<M: Model>(mut model: impl FnMut(&Turn) -> M, model_name: &
         }
     }
     let confirmations = Confirmations::default();
-    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: None };
     let mut pending = Vec::new();
     for turn in &task.turns {
         match turn_message(turn, std::mem::take(&mut pending), &history) {

@@ -1,5 +1,6 @@
 use super::*;
 use crate::agent_tools::{Tier, call};
+use crate::undo_run::PROGRAM_LABEL;
 use std::time::Instant;
 
 fn run(engine: &Engine, id: &str, params: Value) -> Result<Value, String> {
@@ -93,13 +94,12 @@ fn waiting_inside_several_steps_is_refused_before_anything_runs() {
 fn a_stopped_answer_ends_its_analysis_but_not_the_jobs_it_only_waited_for() {
     let engine = Engine::start().unwrap();
     let layer = clip(&engine, 120.0);
-    let give_up = |id: &'static str, params: Value| {
-        let args = json!({"id": id, "params": params});
-        let begun = engine.with(move |backend| begin(backend, "command_run", &args)).unwrap().recv().unwrap().unwrap();
+    let give_up = |id: &str, params: Value| {
+        let call = Call { name: "command_run".into(), args: json!({"id": id, "params": params}), undo: None, stopped: Arc::new(|| false) };
         tauri::async_runtime::block_on(async {
-            assert!(tokio::time::timeout(POLL / 2, settle(&engine, begun, || false)).await.is_err(), "{id}");
+            assert!(tokio::time::timeout(POLL / 2, super::run(&engine, call)).await.is_err(), "{id}");
         });
-        std::thread::sleep(POLL * 3);
+        std::thread::sleep(POLL * 4);
     };
     give_up("layer.sceneEditDetection", detection(&layer, true));
     assert_eq!(running(&engine), 0);
@@ -107,6 +107,46 @@ fn a_stopped_answer_ends_its_analysis_but_not_the_jobs_it_only_waited_for() {
     give_up("jobs.wait", json!({}));
     assert_eq!(running(&engine), 1);
     engine.call("jobs.cancel".into(), json!({"job": "all"})).unwrap();
+}
+
+#[test]
+fn an_answer_given_up_while_the_engine_is_busy_starts_nothing() {
+    let engine = Engine::start().unwrap();
+    let busy = engine.with(|_| std::thread::sleep(POLL * 3)).unwrap();
+    let args = json!({"id": "comp.new", "params": {"width": 64, "height": 36}});
+    let call = Call { name: "command_run".into(), args, undo: None, stopped: Arc::new(|| false) };
+    tauri::async_runtime::block_on(async {
+        assert!(tokio::time::timeout(POLL, super::run(&engine, call)).await.is_err());
+    });
+    busy.recv().unwrap();
+    assert!(labels(&engine).is_empty());
+}
+
+fn labels(engine: &Engine) -> Vec<String> {
+    serde_json::from_value(engine.call("project.summary".into(), json!({})).unwrap()["undo"].clone()).unwrap()
+}
+
+#[test]
+fn an_analysis_is_part_of_the_step_of_whoever_started_it() {
+    let engine = Engine::start().unwrap();
+    let layer = clip(&engine, 0.2);
+    let other = run(&engine, "layer.newSolid", json!({"color": "#404040"})).unwrap()["layer"].clone();
+    let own = labels(&engine);
+    let undo = UndoRun::labelled(PROGRAM_LABEL);
+    let program = |id: &str, params: Value| {
+        let call = Call { name: "command_run".into(), args: json!({"id": id, "params": params}), undo: Some(undo.clone()), stopped: Arc::new(|| false) };
+        run_blocking(&engine, &call).map(reply_json).unwrap()
+    };
+    program("track.warpStabilizer", json!({"layer": layer, "wait": true}));
+    program("project.setProjectComment", json!({"comment": "a"}));
+    assert_eq!(labels(&engine), [own.clone(), vec![PROGRAM_LABEL.into()]].concat());
+
+    engine.call("track.warpStabilizer".into(), json!({"layer": other})).unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    program("jobs.list", json!({}));
+    program("project.setProjectComment", json!({"comment": "b"}));
+    let steps = labels(&engine);
+    assert_eq!((steps.len(), &steps[steps.len() - 2..]), (own.len() + 4, ["Warp Stabilizer Analysis", PROGRAM_LABEL].map(String::from).as_slice()));
 }
 
 #[test]

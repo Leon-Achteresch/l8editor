@@ -1,5 +1,6 @@
 use crate::agent_tools::{command_of, run_confined, tier, unpacked};
 use crate::l8engine::Engine;
+use crate::undo_run::UndoRun;
 use l8engine_automation::Backend;
 use l8engine_automation::tools::Reply;
 use l8engine_engine::{Event, Session};
@@ -18,12 +19,23 @@ pub const REPLACED: &str = "Während des Wartens wurde ein anderes Projekt geöf
 pub const WAIT_IN_STEPS: &str =
     "Warten geht nicht innerhalb mehrerer Schritte. Den Befehl einzeln mit `command_run` und `wait: true` aufrufen, dann kommt das Ergebnis direkt zurück.";
 
-pub enum Begun {
+pub type Stopped = Arc<dyn Fn() -> bool + Send + Sync>;
+
+#[derive(Clone)]
+pub struct Call {
+    pub name: String,
+    pub args: Value,
+    pub undo: Option<UndoRun>,
+    pub stopped: Stopped,
+}
+
+enum Begun {
     Done(Reply),
+    LoadingModel,
     Waiting(Waiting),
 }
 
-pub struct Waiting {
+struct Waiting {
     command: String,
     target: Value,
     reply: Value,
@@ -31,7 +43,71 @@ pub struct Waiting {
     epoch: u64,
 }
 
-pub fn begin(backend: &mut Backend, name: &str, args: &Value) -> Result<Begun, String> {
+pub async fn run(engine: &Engine, call: Call) -> Result<Reply, String> {
+    let abandoned = Abandoned::default();
+    let (engine, gone, stopped) = (engine.clone(), abandoned.0.clone(), call.stopped);
+    let call = Call { stopped: Arc::new(move || gone.load(Ordering::Relaxed) || stopped()), ..call };
+    tokio::task::spawn_blocking(move || run_blocking(&engine, &call)).await.map_err(|_| DISCONNECTED.to_string())?
+}
+
+pub fn run_blocking(engine: &Engine, call: &Call) -> Result<Reply, String> {
+    let waiting = loop {
+        let current = call.clone();
+        match ask(engine, move |backend| begin(backend, &current))?? {
+            Begun::Done(reply) => return Ok(reply),
+            Begun::Waiting(waiting) => break Arc::new(waiting),
+            Begun::LoadingModel => std::thread::sleep(POLL),
+        }
+    };
+    let mut stopping = false;
+    loop {
+        let (current, undo) = (waiting.clone(), call.undo.clone());
+        if let Some(result) = ask(engine, move |backend| result(backend, undo.as_ref(), &current))? {
+            return if stopping { Err(STOPPED.into()) } else { result.map(Reply::Json) };
+        }
+        if !stopping && (call.stopped)() {
+            if waiting.command == JOBS_WAIT {
+                return Err(STOPPED.into());
+            }
+            let current = waiting.clone();
+            ask(engine, move |backend| stop(backend, &current))?;
+            stopping = true;
+        }
+        std::thread::sleep(POLL);
+    }
+}
+
+#[derive(Default)]
+struct Abandoned(Arc<AtomicBool>);
+
+impl Drop for Abandoned {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+fn ask<T: Send + 'static>(engine: &Engine, work: impl FnOnce(&mut Backend) -> T + Send + 'static) -> Result<T, String> {
+    engine.with(work)?.recv().map_err(|_| DISCONNECTED.to_string())
+}
+
+fn joined<T>(undo: Option<&UndoRun>, backend: &mut Backend, work: impl FnOnce(&mut Backend) -> T) -> T {
+    match undo {
+        Some(run) => run.join(backend, work),
+        None => work(backend),
+    }
+}
+
+fn begin(backend: &mut Backend, call: &Call) -> Result<Begun, String> {
+    if (call.stopped)() {
+        return Err(STOPPED.into());
+    }
+    if let Some(session) = backend.session() {
+        poll(session, &session.held_jobs());
+    }
+    joined(call.undo.as_ref(), backend, |backend| start(backend, &call.name, &call.args))
+}
+
+fn start(backend: &mut Backend, name: &str, args: &Value) -> Result<Begun, String> {
     tier(name, args)?;
     let mut params = args.get("params").filter(|params| !params.is_null()).map_or_else(|| json!({}), |params| unpacked(Some(params)));
     let command = command_of(args).filter(|_| matches!(name, "command_run" | "execute_command")).unwrap_or_default();
@@ -48,63 +124,27 @@ pub fn begin(backend: &mut Backend, name: &str, args: &Value) -> Result<Begun, S
     }
     let session = backend.session().ok_or(NO_SESSION)?;
     let epoch = session.script_ui.project_epoch;
-    let known = job_ids(session);
+    let held = session.held_jobs();
     if command == JOBS_WAIT {
-        let jobs = known.into_iter().filter(|id| id.starts_with("task:")).collect();
+        let jobs = held.into_iter().filter(|id| id.starts_with("task:")).collect();
         return Ok(Begun::Waiting(Waiting { command: command.into(), target: Value::Null, reply: Value::Null, jobs, epoch }));
     }
     let mut target = json!({"comp": session.active_comp_id().map(|id| id.0)});
     params["wait"] = json!(false);
-    let reply = reply_json(run_confined(backend, "command_run", &json!({"id": command, "params": params}))?);
+    let started = run_confined(backend, "command_run", &json!({"id": command, "params": params})).map(reply_json);
+    let session = backend.session().ok_or(NO_SESSION)?;
+    let needs_model = command.starts_with("roto.") || command.starts_with("objectMatte.");
+    if started.is_err() && needs_model && session.roto_model_loading() {
+        return Ok(Begun::LoadingModel);
+    }
+    let reply = started?;
     for key in ["comp", "layer", "effect"] {
         if let Some(value) = reply.get(key).or_else(|| params.get(key)) {
             target[key] = value.clone();
         }
     }
-    let session = backend.session().ok_or(NO_SESSION)?;
-    let jobs = job_ids(session).into_iter().filter(|id| !known.contains(id)).collect();
+    let jobs = session.held_jobs().into_iter().filter(|id| !held.contains(id)).collect();
     Ok(Begun::Waiting(Waiting { command: command.into(), target, reply, jobs, epoch }))
-}
-
-pub fn finish(engine: &Engine, begun: Begun, stopped: impl Fn() -> bool) -> Result<Reply, String> {
-    let waiting = match begun {
-        Begun::Done(reply) => return Ok(reply),
-        Begun::Waiting(waiting) => Arc::new(waiting),
-    };
-    let mut stopping = false;
-    loop {
-        let current = waiting.clone();
-        let result = engine.with(move |backend| result(backend, &current))?.recv().map_err(|_| DISCONNECTED)?;
-        if let Some(result) = result {
-            return if stopping { Err(STOPPED.into()) } else { result.map(Reply::Json) };
-        }
-        if !stopping && stopped() {
-            if waiting.command == JOBS_WAIT {
-                return Err(STOPPED.into());
-            }
-            let current = waiting.clone();
-            engine.post(move |backend| stop(backend, &current))?;
-            stopping = true;
-        }
-        std::thread::sleep(POLL);
-    }
-}
-
-pub async fn settle(engine: &Engine, begun: Begun, stopped: impl Fn() -> bool + Send + 'static) -> Result<Reply, String> {
-    let abandoned = Abandoned::default();
-    let (engine, gone) = (engine.clone(), abandoned.0.clone());
-    tokio::task::spawn_blocking(move || finish(&engine, begun, || gone.load(Ordering::Relaxed) || stopped()))
-        .await
-        .map_err(|_| DISCONNECTED.to_string())?
-}
-
-#[derive(Default)]
-struct Abandoned(Arc<AtomicBool>);
-
-impl Drop for Abandoned {
-    fn drop(&mut self) {
-        self.0.store(true, Ordering::Relaxed);
-    }
 }
 
 fn waits(command: &str, params: &Value) -> bool {
@@ -117,10 +157,6 @@ fn steps_wait(args: &Value) -> bool {
         let referenced = params.get("wait").is_some_and(Value::is_string);
         command_of(step).is_some_and(|id| referenced || waits(id, &params) || (id == "engine.batch" && steps_wait(&params)))
     })
-}
-
-fn job_ids(session: &Session) -> Vec<String> {
-    session.jobs().into_iter().map(|job| job.id).collect()
 }
 
 fn reply_json(reply: Reply) -> Value {
@@ -138,28 +174,26 @@ fn stop(backend: &mut Backend, waiting: &Waiting) {
     }
 }
 
-fn take_results(session: &mut Session) -> Option<String> {
+fn poll(session: &mut Session, jobs: &[String]) -> Option<String> {
     let seen = session.events.len();
-    session.poll_jobs();
-    session.poll_track();
-    session.poll_mask_track();
-    session.poll_warp(false);
-    session.poll_camera(false);
-    session.poll_roto(false);
-    session.poll_render();
+    for job in jobs {
+        session.poll_job(job);
+    }
     session.events.iter().skip(seen).rev().find_map(|event| match event {
         Event::Toast { message, .. } => Some(message.clone()),
         _ => None,
     })
 }
 
-fn result(backend: &mut Backend, waiting: &Waiting) -> Option<Result<Value, String>> {
+fn result(backend: &mut Backend, undo: Option<&UndoRun>, waiting: &Waiting) -> Option<Result<Value, String>> {
     let Some(session) = backend.session() else { return Some(Err(NO_SESSION.into())) };
     if session.script_ui.project_epoch != waiting.epoch {
         return Some(Err(REPLACED.into()));
     }
-    let message = take_results(session);
-    if job_ids(session).iter().any(|id| waiting.jobs.contains(id)) {
+    let own = undo.filter(|_| waiting.command != JOBS_WAIT);
+    let message = joined(own, backend, |backend| backend.session().and_then(|session| poll(session, &waiting.jobs)));
+    let session = backend.session()?;
+    if session.held_jobs().iter().any(|id| waiting.jobs.contains(id)) {
         return None;
     }
     if waiting.command == JOBS_WAIT {

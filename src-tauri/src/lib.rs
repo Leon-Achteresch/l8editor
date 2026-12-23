@@ -29,6 +29,7 @@ mod reference;
 mod scene3d_tests;
 mod sound_outputs;
 mod system_limits;
+mod undo_run;
 mod variants;
 mod viewer;
 

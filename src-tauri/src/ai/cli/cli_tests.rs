@@ -1,6 +1,6 @@
 use super::*;
 use crate::ai::agent::{AgentTurn, EngineTools, ToolOutput, finished_turn};
-use crate::ai::answer_undo::AnswerUndo;
+use crate::undo_run::{ANSWER_LABEL, UndoRun};
 use crate::ai::chat_tools::{DRAFT_ISSUE_TOOL, ENGINE_TOOLS};
 use crate::ai::glossary::EXPLAIN_TERM_TOOL;
 use crate::ai::guide::SHOW_STEPS_TOOL;
@@ -70,15 +70,16 @@ fn a_cli_answer_changes_the_open_project_and_undoes_as_one_step() {
     for kind in BOTH {
         let engine = Engine::start().unwrap();
         let confirmations = Confirmations::default();
-        let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+        let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: Some(UndoRun::labelled(ANSWER_LABEL)) };
         let events = Mutex::new(Vec::new());
         let emit = |event| events.lock().unwrap().push(event);
         let mut log = TurnLog::new(&emit);
         block_on(async {
-            let undo = AnswerUndo::begin(&engine, || {}).await.unwrap();
             run_turn(&fake(kind, "success"), &host, DEFAULT_MODEL, &user("Leg eine Komposition an"), &mut log).await.unwrap();
-            assert!(undo.finish().await.unwrap().is_some());
         });
+        let undo = host.undo.clone().unwrap();
+        let step = engine.with(move |backend| backend.session().and_then(|session| undo.only_step(session))).unwrap().recv().unwrap();
+        assert!(step.is_some());
         let turn = finished_turn(log, Ok(()), true);
         assert_eq!(texts(&turn), ["Ich lege los.", "Komposition angelegt."]);
         assert_eq!(turn.messages.len(), 4);
@@ -122,7 +123,7 @@ fn an_impossible_guide_goes_back_to_the_cli_until_it_fits() {
         let engine = Engine::start().unwrap();
         engine.call("comp.new".into(), json!({"name": "Main", "width": 1920, "height": 1080, "frameRate": 30, "duration": 5})).unwrap();
         let confirmations = Confirmations::default();
-        let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+        let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: None };
         let turn = answer(&fake(kind, "guide"), &host, "Wie schreibe ich Text?");
         assert_eq!(turn.error, None);
         assert_eq!(turn.messages.len(), 3);

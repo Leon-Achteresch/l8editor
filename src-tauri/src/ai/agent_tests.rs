@@ -1,6 +1,7 @@
 use super::*;
 use crate::ai::chat_tools::DRAFT_ISSUE_TOOL;
 use crate::ai::provider::{Role, StopReason};
+use crate::undo_run::UndoStep;
 use serde_json::json;
 use std::collections::VecDeque;
 use std::path::Path;
@@ -192,6 +193,15 @@ fn title_animation() -> Vec<Vec<Block>> {
     ]
 }
 
+fn answer_undo() -> Option<UndoRun> {
+    Some(UndoRun::labelled(ANSWER_LABEL))
+}
+
+fn step_of(engine: &Engine, undo: &Option<UndoRun>) -> Option<UndoStep> {
+    let undo = undo.clone().unwrap();
+    engine.with(move |backend| backend.session().and_then(|session| undo.only_step(session))).unwrap().recv().unwrap()
+}
+
 fn decline(_: &crate::confirm::ConfirmRequest) -> Result<(), String> {
     Err("Kein Fenster".into())
 }
@@ -208,21 +218,12 @@ fn the_agent_builds_an_animated_title_that_one_undo_removes() {
     let engine = saved_engine(folder.path());
     let confirmations = Confirmations::default();
     let changes = AtomicUsize::new(0);
-    let folds = std::sync::Arc::new(AtomicUsize::new(0));
     let changed = counter(&changes);
-    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed };
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed, undo: answer_undo() };
     let mut model = Recorded::new(title_animation());
 
-    let (turn, step) = block_on(async {
-        let counted = folds.clone();
-        let undo = AnswerUndo::begin(&engine, move || {
-            counted.fetch_add(1, Ordering::Relaxed);
-        })
-        .await
-        .unwrap();
-        let turn = turn_of(&mut model, &host, "m", user("Mach einen eingeblendeten Titel")).await;
-        (turn.unwrap(), undo.finish().await.unwrap())
-    });
+    let turn = block_on(turn_of(&mut model, &host, "m", user("Mach einen eingeblendeten Titel"))).unwrap();
+    let step = step_of(&engine, &host.undo);
 
     let errors: Vec<_> = turn.messages.iter().flat_map(results).filter(|(_, error)| *error).collect();
     assert!(errors.is_empty(), "{errors:?}");
@@ -232,7 +233,6 @@ fn the_agent_builds_an_animated_title_that_one_undo_removes() {
     assert_eq!(comp["layers"].as_array().unwrap().len(), 1);
     let opacity = read(&engine, "get_property", json!({"layer": "#1", "path": "transform/opacity"}));
     assert_eq!(opacity["keys"].as_array().map(Vec::len), Some(2), "{opacity}");
-    assert_eq!(folds.load(Ordering::Relaxed), 1);
 
     let steps = AnswerSteps::default();
     steps.remember("answer", step.unwrap());
@@ -265,15 +265,12 @@ fn a_cancelled_answer_leaves_one_undoable_step() {
     let confirmations = Confirmations::default();
     let changes = AtomicUsize::new(0);
     let changed = counter(&changes);
-    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed };
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed, undo: answer_undo() };
     let mut model = Stalling { inner: Recorded::new(title_animation()) };
     let requests = AiRequests::default();
 
     let cancelled = block_on(async {
-        let answer = requests.run("turn", async {
-            let _undo = AnswerUndo::begin(&engine, || {}).await?;
-            turn_of(&mut model, &host, "m", user("Titel")).await
-        });
+        let answer = requests.run("turn", turn_of(&mut model, &host, "m", user("Titel")));
         let cancel = async {
             while changes.load(Ordering::Relaxed) < 2 {
                 tokio::task::yield_now().await;
@@ -296,7 +293,7 @@ fn tools_that_need_a_confirmation_are_declined_without_an_answer() {
     let confirmations = Confirmations::default();
     let changes = AtomicUsize::new(0);
     let changed = counter(&changes);
-    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed };
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &changed, undo: answer_undo() };
 
     let result = block_on(host.run("command_run", &json!({"id": "file.save"})));
 
@@ -371,7 +368,7 @@ fn previews_for_the_agent_are_at_most_768_pixels_and_carry_the_png() {
     let engine = saved_engine(folder.path());
     read(&engine, "command_run", json!({"id": "comp.new", "params": {"name": "Main", "width": 1920, "height": 1080, "frameRate": 30, "duration": 2}}));
     let confirmations = Confirmations::default();
-    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: answer_undo() };
 
     let output = block_on(host.run("render_preview", &json!({"max_side": 1920}))).unwrap();
 
@@ -429,18 +426,62 @@ fn an_answer_that_opens_another_project_cannot_bring_the_first_one_back() {
     engine.call("file.saveCopy".into(), json!({"path": other.to_string_lossy()})).unwrap();
     let epoch = || block_on(project_epoch(&engine)).unwrap().unwrap();
     let before = epoch();
-    let step = block_on(async {
-        let undo = AnswerUndo::begin(&engine, || {}).await.unwrap();
-        engine.call("file.open".into(), json!({"path": other.to_string_lossy()})).unwrap();
-        read(&engine, "command_run", json!({"id": "layer.newText", "params": {"text": "Neu"}}));
-        undo.finish().await.unwrap()
-    });
-    assert!(step.is_none());
+    let confirmations = Confirmations::default();
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: answer_undo() };
+    let run = |id: &str, params: Value| block_on(host.run("command_run", &json!({"id": id, "params": params}))).unwrap();
+    run("comp.new", json!({"width": 64, "height": 36}));
+    engine.call("file.open".into(), json!({"path": other.to_string_lossy()})).unwrap();
+    assert!(step_of(&engine, &host.undo).is_none());
+    run("layer.newText", json!({"text": "Neu"}));
     assert_ne!(epoch(), before);
-    read(&engine, "undo", json!({}));
+    let steps = AnswerSteps::default();
+    steps.remember("answer", step_of(&engine, &host.undo).unwrap());
+    assert_eq!(block_on(steps.undo(&engine, "answer")), Ok(()));
     assert_eq!(comps(&engine), 1);
     assert_eq!(read(&engine, "get_comp", json!({}))["layers"].as_array().unwrap().len(), 0);
     assert_eq!(read(&engine, "get_project", json!({}))["path"], json!(other.to_string_lossy()));
+}
+
+#[test]
+fn changes_the_user_makes_during_an_answer_stay_steps_of_their_own() {
+    let engine = Engine::start().unwrap();
+    let confirmations = Confirmations::default();
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: answer_undo() };
+    let small = json!({"width": 64, "height": 36});
+    let answer = || block_on(host.run("command_run", &json!({"id": "comp.new", "params": small}))).unwrap();
+    let labels = || -> Vec<String> { serde_json::from_value(engine.call("project.summary".into(), json!({})).unwrap()["undo"].clone()).unwrap() };
+    answer();
+    answer();
+    assert_eq!(labels(), [ANSWER_LABEL]);
+    assert!(step_of(&engine, &host.undo).is_some());
+    engine.call("comp.new".into(), small.clone()).unwrap();
+    answer();
+    assert_eq!(labels().len(), 3);
+    assert_eq!((labels()[0].as_str(), labels()[2].as_str()), (ANSWER_LABEL, ANSWER_LABEL));
+    assert!(step_of(&engine, &host.undo).is_none());
+    read(&engine, "undo", json!({}));
+    assert_eq!(comps(&engine), 3);
+}
+
+#[test]
+fn an_answer_swaps_an_animation_it_tries_out_and_takes_back_single_actions() {
+    let engine = Engine::start().unwrap();
+    engine.call("comp.new".into(), json!({"width": 640, "height": 360, "duration": 4})).unwrap();
+    let confirmations = Confirmations::default();
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: answer_undo() };
+    let run = |name: &str, input: Value| -> Value { serde_json::from_str(&block_on(host.run(name, &input)).unwrap().text).unwrap() };
+    run("command_run", json!({"id": "layer.newText", "params": {"text": "Titel"}}));
+    let still = read(&engine, "get_layer", json!({"layer": "#1"}));
+    let presets = run("command_run", json!({"id": "motion.presets", "params": {"category": "Einblenden", "layers": ["#1"], "limit": 2}}));
+    let ids: Vec<&str> = presets.as_array().unwrap().iter().filter_map(|preset| preset["id"].as_str()).collect();
+    run("command_run", json!({"id": "motion.apply", "params": {"preset": ids[0]}}));
+    run("command_run", json!({"id": "motion.apply", "params": {"preset": ids[1], "replace": "similar"}}));
+    assert_eq!(run("command_run", json!({"id": "motion.state"}))["preset"], ids[1]);
+    run("undo", json!({}));
+    assert_eq!(read(&engine, "get_layer", json!({"layer": "#1"})), still);
+    assert!(step_of(&engine, &host.undo).is_some());
+    read(&engine, "undo", json!({}));
+    assert_eq!(read(&engine, "get_comp", json!({}))["layers"], json!([]));
 }
 
 #[test]
@@ -460,7 +501,7 @@ fn an_impossible_guide_goes_back_to_the_model_until_it_fits() {
     let engine = Engine::start().unwrap();
     engine.call("comp.new".into(), json!({"name": "Main", "width": 1920, "height": 1080, "frameRate": 30, "duration": 5})).unwrap();
     let confirmations = Confirmations::default();
-    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: answer_undo() };
     let guide = |anchor: &str| {
         json!({"title": "Text", "steps": [{"text": "Klick auf Text.", "anchor": anchor, "done": {"kind": "addLayer", "layer": "text"}}]})
     };
@@ -481,7 +522,7 @@ fn an_impossible_guide_goes_back_to_the_model_until_it_fits() {
 fn a_guide_that_never_fits_ends_with_the_step_limit() {
     let engine = Engine::start().unwrap();
     let confirmations = Confirmations::default();
-    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: answer_undo() };
     let input = json!({"title": "Text", "steps": [{"text": "Klick.", "anchor": "nirgends", "done": {"kind": "play"}}]});
     let turn = block_on(turn_of(&mut Repeating(SHOW_STEPS_TOOL, input), &host, "m", user("Los"))).unwrap();
     assert_eq!(turn.messages.len(), 2 * MAX_STEPS - 1);

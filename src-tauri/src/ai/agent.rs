@@ -1,5 +1,5 @@
 use super::agent_prompt::SYSTEM_PROMPT;
-use super::answer_undo::{AnswerSteps, AnswerUndo, project_epoch};
+use super::answer_undo::{AnswerSteps, project_epoch};
 use super::chat::{chat, endpoint};
 use super::chat_tools::{ENGINE_TOOLS, is_card};
 use super::cli;
@@ -14,14 +14,16 @@ use super::requests::{AiRequests, CANCELLED};
 use super::style_tool::{COMPARE_STYLE_TOOL, StyleTools, tools_for};
 use super::turn_log::{TurnEvent, TurnLog};
 use crate::agent_tools::{self, Tier};
-use crate::agent_wait;
+use crate::agent_wait::{self, Call};
 use crate::confirm::{CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
+use crate::undo_run::{ANSWER_LABEL, UndoRun};
 use l8engine_automation::tools::Reply;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::future::Future;
+use std::sync::Arc;
 
 pub const MAX_STEPS: usize = 24;
 pub const MAX_ANSWER_TOKENS: u32 = 8_192;
@@ -218,6 +220,7 @@ pub struct EngineTools<'a> {
     pub confirmations: &'a Confirmations,
     pub announce: &'a (dyn Fn(&crate::confirm::ConfirmRequest) -> Result<(), String> + Sync),
     pub changed: &'a (dyn Fn() + Sync),
+    pub undo: Option<UndoRun>,
 }
 
 impl ToolHost for EngineTools<'_> {
@@ -226,11 +229,8 @@ impl ToolHost for EngineTools<'_> {
         if tier == Tier::Confirm && !self.confirmations.ask(name, input, CONFIRM_TIMEOUT, self.announce).await {
             return Err(DECLINED.into());
         }
-        let (tool, args) = (name.to_string(), agent_input(name, input));
-        let reply = match receive(self.engine.with(move |backend| agent_wait::begin(backend, &tool, &args))?).await? {
-            Ok(begun) => agent_wait::settle(self.engine, begun, || false).await,
-            Err(error) => Err(error),
-        };
+        let call = Call { name: name.to_string(), args: agent_input(name, input), undo: self.undo.clone(), stopped: Arc::new(|| false) };
+        let reply = agent_wait::run(self.engine, call).await;
         if tier != Tier::Read {
             (self.changed)();
         }
@@ -308,9 +308,9 @@ pub async fn ai_agent(
     let changed = || {
         let _ = agent_tools::notify_changed(&app);
     };
-    let folded = app.clone();
+    let undo = UndoRun::labelled(ANSWER_LABEL);
     let announce = |request: &crate::confirm::ConfirmRequest| app.emit(CONFIRM_EVENT, request).map_err(|error| error.to_string());
-    let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed };
+    let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed, undo: Some(undo.clone()) };
     let folder = crate::mcp::config::config_dir(&app.config().identifier);
     let tools = StyleTools { tools: &tools, engine: &engine, folder };
     let host = guide::Guided { tools: &tools, guidance: &guidance };
@@ -318,20 +318,12 @@ pub async fn ai_agent(
         let _ = on_event.send(event);
     };
     let mut log = TurnLog::new(&emit);
-    let mut undo = None;
     let answered = async {
         licenses.require_pro(crate::license::AGENT_LOCKED).await?;
-        let on_fold = move || {
-            let _ = agent_tools::notify_changed(&folded);
-        };
-        undo = Some(AnswerUndo::begin(&engine, on_fold).await?);
         answer(profile, &host, &model, &messages, &mut log).await
     };
     let outcome = requests.run(&id, answered).await;
-    let step = match undo {
-        Some(undo) => undo.finish().await?,
-        None => None,
-    };
+    let step = receive(engine.with(move |backend| backend.session().and_then(|session| undo.only_step(session)))?).await?;
     let undoable = step.is_some();
     if let Some(step) = step {
         steps.remember(&id, step);

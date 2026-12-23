@@ -1,9 +1,9 @@
 use super::audit::{self, AuditEntry, Outcome};
-use super::undo_run::UndoRun;
 use crate::agent_tools::{self, Tier};
-use crate::agent_wait;
+use crate::agent_wait::{self, Call, STOPPED};
 use crate::ai::answer_undo::reply;
 use crate::l8engine::Engine;
+use crate::undo_run::{PROGRAM_LABEL, UndoRun};
 use l8engine_automation::server::{call_result, modern_result_fields};
 use l8engine_automation::tools;
 use serde_json::{Value, json};
@@ -35,10 +35,15 @@ pub struct Host<U> {
     pub ui: U,
 }
 
-#[derive(Clone, Default)]
 pub struct Client {
-    run: UndoRun,
+    undo: UndoRun,
     pub cancelled: Arc<AtomicBool>,
+}
+
+impl Default for Client {
+    fn default() -> Self {
+        Self { undo: UndoRun::labelled(PROGRAM_LABEL), cancelled: Arc::default() }
+    }
 }
 
 struct Called {
@@ -147,17 +152,13 @@ impl<U: Ui> Host<U> {
             if self.read_only.load(Ordering::Relaxed) {
                 return refused(Some(tier), Outcome::ReadOnly, READ_ONLY);
             }
+            if client.cancelled.load(Ordering::Relaxed) {
+                return refused(Some(tier), Outcome::Declined, STOPPED);
+            }
         }
-        let (tool, run) = (name.to_string(), client.run.clone());
-        let begun = match self.engine.with(move |backend| run.join(backend, |backend| agent_wait::begin(backend, &tool, &args))) {
-            Ok(receiver) => reply(receiver).await.and_then(|begun| begun),
-            Err(error) => Err(error),
-        };
         let (cancelled, open) = (client.cancelled.clone(), self.open.clone());
-        let ran = match begun {
-            Ok(begun) => agent_wait::settle(&self.engine, begun, move || cancelled.load(Ordering::Relaxed) || !open.load(Ordering::Relaxed)).await,
-            Err(error) => Err(error),
-        };
+        let stopped = Arc::new(move || cancelled.load(Ordering::Relaxed) || !open.load(Ordering::Relaxed));
+        let ran = agent_wait::run(&self.engine, Call { name: name.to_string(), args, undo: Some(client.undo.clone()), stopped }).await;
         if tier != Tier::Read {
             self.ui.changed();
         }

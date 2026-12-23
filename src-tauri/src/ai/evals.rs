@@ -144,7 +144,7 @@ pub async fn evaluate(model: &mut impl Model, model_name: &str, task: &EvalTask)
         }
     }
     let confirmations = Confirmations::default();
-    let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: None };
     let host = StyleTools { tools: &tools, engine: &engine, folder: eval_dir() };
     let prompt = vec![Message { role: Role::User, content: vec![Block::Text { text: task.prompt.clone() }] }];
     let mut log = TurnLog::new(&|_| {});
