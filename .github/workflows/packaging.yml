@@ -148,6 +148,10 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          for attempt in 1 2 3; do
+            flatpak-builder --download-only --force-clean build packaging/flatpak/com.leon.l8editor.yml && break
+            sleep 30
+          done
           flatpak-builder --user --install --install-deps-from=flathub --force-clean build packaging/flatpak/com.leon.l8editor.yml
           if flatpak run --command=ldd com.leon.l8editor /app/lib/l8editor/l8editor | grep 'not found'; then exit 1; fi
           test "$(flatpak run com.leon.l8editor --version)" = "l8editor $version"

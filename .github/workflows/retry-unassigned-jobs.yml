@@ -2,7 +2,7 @@ name: Retry unassigned jobs
 
 on:
   workflow_run:
-    workflows: [Desktop release, Desktop development]
+    workflows: [Desktop release, Desktop development, Package manifests]
     types: [completed]
 
 permissions:
