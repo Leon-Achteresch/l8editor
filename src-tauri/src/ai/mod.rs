@@ -9,6 +9,7 @@ mod chat_tools;
 pub mod cli;
 #[cfg(test)]
 mod evals;
+mod glossary;
 mod history;
 mod http;
 pub mod keys;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { propertyLabel } from "../../../inspector/lib/property-labels";
 import { engineCall } from "../../../lib/engine";
 import type { AssistPoint, KeyframeAssistMode } from "../types/keyframe-assist";
 
@@ -22,11 +23,12 @@ export const assistPropertySchema = z.object({
   prop: z.number().int().nonnegative(),
   layerName: z.string(),
   name: z.string(),
+  path: z.string(),
   keysBefore: z.number().int().nonnegative(),
   keysAfter: z.number().int().nonnegative(),
   before: z.array(pointSchema),
   after: z.array(pointSchema),
-}).strict();
+}).strict().transform((property) => ({ ...property, name: propertyLabel(property.path, property.name) }));
 export const assistPreviewSchema = z.object({ properties: z.array(assistPropertySchema) }).strict();
 
 const number = (text: string) => (text.trim() ? Number(text) : Number.NaN);

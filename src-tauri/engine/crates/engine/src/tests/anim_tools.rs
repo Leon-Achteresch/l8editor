@@ -202,6 +202,7 @@ fn preview_returns_both_curves_and_leaves_the_project_alone() {
     assert_eq!(s.state.selected_keys, selection);
     let p = &smooth["properties"][0];
     assert_eq!(p["layer"], l);
+    assert_eq!(p["path"], "transform/opacity");
     assert_eq!(p["keysBefore"], 61);
     assert!(p["keysAfter"].as_u64().unwrap() < 10, "{p}");
     assert_eq!(p["before"].as_array().unwrap().len(), 61);

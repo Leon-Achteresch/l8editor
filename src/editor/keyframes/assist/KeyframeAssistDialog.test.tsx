@@ -11,7 +11,7 @@ vi.mock("../../lib/engine", () => ({ engineCall: mocks.engineCall }));
 const execute = vi.fn();
 const onOpenChange = vi.fn();
 const curve = (values: number[]) => values.map((value, index) => ({ time: index / 10, value: [value] }));
-const preview = { properties: [{ layer: 2, prop: 9, layerName: "Logo", name: "Opacity", keysBefore: 5, keysAfter: 2, before: curve([0, 3, 1, 4, 2]), after: curve([0, 1, 2, 3, 4]) }] };
+const preview = { properties: [{ layer: 2, prop: 9, layerName: "Logo", name: "Opacity", path: "transform/opacity", keysBefore: 5, keysAfter: 2, before: curve([0, 3, 1, 4, 2]), after: curve([0, 1, 2, 3, 4]) }] };
 
 beforeEach(() => {
   execute.mockReset().mockResolvedValue(true);
@@ -34,8 +34,8 @@ it("previews the smoothed curve, then applies the same tolerance in one command"
   expect(button("Anwenden")).toHaveProperty("disabled", true);
   await user.click(button("Vorschau"));
   expect(mocks.engineCall).toHaveBeenCalledExactlyOnceWith("keys.smooth", { tolerance: 2.5, preview: true });
-  expect(await screen.findByRole("img", { name: "Kurve Opacity: vorher und nachher" })).toBeTruthy();
-  expect(screen.getByText("Logo · Opacity: 5 → 2 Keyframes")).toBeTruthy();
+  expect(await screen.findByRole("img", { name: "Kurve Deckkraft: vorher und nachher" })).toBeTruthy();
+  expect(screen.getByText("Logo · Deckkraft: 5 → 2 Keyframes")).toBeTruthy();
   expect(execute).not.toHaveBeenCalled();
   await user.click(button("Anwenden"));
   expect(execute).toHaveBeenCalledExactlyOnceWith("keys.smooth", { tolerance: 2.5 });

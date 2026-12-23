@@ -2,6 +2,7 @@ use super::*;
 use crate::ai::agent::{AgentTurn, EngineTools, ToolOutput, finished_turn};
 use crate::ai::answer_undo::AnswerUndo;
 use crate::ai::chat_tools::{DRAFT_ISSUE_TOOL, ENGINE_TOOLS};
+use crate::ai::glossary::EXPLAIN_TERM_TOOL;
 use crate::ai::provider::Role;
 use crate::ai::requests::{AiRequests, CANCELLED};
 use crate::ai::turn_log::TurnEvent;
@@ -96,7 +97,7 @@ fn the_cli_sees_exactly_the_agent_tools() {
         let turn = answer(&fake(kind, "tools"), &host, "Was kannst du?");
         assert_eq!(turn.error, None);
         let seen: Value = serde_json::from_str(texts(&turn).last().unwrap()).unwrap();
-        let expected: Vec<&str> = ENGINE_TOOLS.iter().copied().chain([DRAFT_ISSUE_TOOL]).collect();
+        let expected: Vec<&str> = ENGINE_TOOLS.iter().copied().chain([EXPLAIN_TERM_TOOL, DRAFT_ISSUE_TOOL]).collect();
         assert_eq!(seen["names"], json!(expected));
         assert_eq!(seen["blocked"], true);
         assert_eq!(seen["resources"], Value::Null);

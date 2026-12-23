@@ -132,6 +132,22 @@ fn a_draft_stops_the_answer_and_returns_its_siblings_results() {
 }
 
 #[test]
+fn term_questions_are_answered_from_the_glossary_without_the_engine() {
+    let mut model = Recorded::new(vec![
+        vec![use_tool("a", "explain_term", json!({"term": "Easing"})), use_tool("b", "explain_term", json!({"term": "Quatschbegriff"}))],
+        vec![text("Easing heißt: sanft starten und stoppen.")],
+    ]);
+    let host = Calls::default();
+    let turn = block_on(turn_of(&mut model, &host, "m", user("Was ist Easing?"))).unwrap();
+
+    assert!(host.0.lock().unwrap().is_empty());
+    let answered = results(&turn.messages[1]);
+    assert!(!answered[0].1 && answered[0].0.contains("Canva"));
+    assert!(answered[1].1 && answered[1].0.contains("quatschbegriff"));
+    assert!(model.requests[0].tools.iter().any(|tool| tool.name == "explain_term"));
+}
+
+#[test]
 fn an_answer_stops_after_the_step_limit_without_running_more_tools() {
     let host = Calls::default();
     let turn = block_on(turn_of(&mut Repeating, &host, "m", user("Los"))).unwrap();

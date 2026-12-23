@@ -4,6 +4,7 @@ use super::chat::{chat, endpoint};
 use super::chat_tools::{ENGINE_TOOLS, chat_tools, is_card};
 use super::cli;
 use super::context;
+use super::glossary::{EXPLAIN_TERM_TOOL, explain_term};
 use super::history::compact;
 use super::profiles::{Endpoint, ProfileId};
 use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, Tool, new_call_id};
@@ -165,6 +166,9 @@ pub fn recent_images(messages: &[Message], keep: usize) -> Vec<Message> {
 }
 
 pub(super) async fn call(host: &impl ToolHost, name: &str, input: &Value) -> Result<ToolOutput, String> {
+    if name == EXPLAIN_TERM_TOOL {
+        return explain_term(input).map(|entries| entries.to_string().into());
+    }
     if !ENGINE_TOOLS.contains(&name) {
         return Err(format!("Unbekanntes Werkzeug `{name}`"));
     }

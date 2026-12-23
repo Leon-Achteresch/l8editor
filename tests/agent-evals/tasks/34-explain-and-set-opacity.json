@@ -1,0 +1,90 @@
+{
+  "id": "explain-and-set-opacity",
+  "prompt": "Was heißt eigentlich Deckkraft? Und stell sie beim Titel auf 50.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "explain_term",
+        "input": {
+          "term": "Deckkraft"
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "set_property",
+        "input": {
+          "layer": "Titel",
+          "path": "transform/opacity",
+          "value": 50
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Deckkraft sagt, wie gut eine Ebene zu sehen ist: 100 ist voll sichtbar, 0 ist unsichtbar. In Canva heißt das „Transparenz“. Der Titel steht jetzt auf 50."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/opacity"
+      },
+      "pointer": "/value",
+      "equals": 50
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/opacity"
+      },
+      "pointer": "/keys",
+      "length": 0
+    }
+  ]
+}

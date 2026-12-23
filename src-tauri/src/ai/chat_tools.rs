@@ -1,3 +1,4 @@
+use super::glossary::explain_term_tool;
 use super::provider::Tool;
 use l8engine_automation::tools;
 use serde_json::json;
@@ -40,7 +41,7 @@ pub fn chat_tools() -> Vec<Tool> {
             description: offered_names(tool.description),
             input_schema: tool.input_schema(),
         })
-        .chain(std::iter::once(draft_issue()))
+        .chain([explain_term_tool(), draft_issue()])
         .collect()
 }
 
@@ -74,9 +75,10 @@ mod tests {
     #[test]
     fn every_offered_tool_exists_once() {
         let mut names: Vec<String> = chat_tools().into_iter().map(|tool| tool.name).collect();
-        assert_eq!(names.len(), ENGINE_TOOLS.len() + CARD_TOOLS.len());
+        let offered = ENGINE_TOOLS.len() + CARD_TOOLS.len() + 1;
+        assert_eq!(names.len(), offered);
         names.sort();
         names.dedup();
-        assert_eq!(names.len(), ENGINE_TOOLS.len() + CARD_TOOLS.len());
+        assert_eq!(names.len(), offered);
     }
 }

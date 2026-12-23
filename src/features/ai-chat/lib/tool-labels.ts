@@ -12,6 +12,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   add_effect: "Effekt hinzufügen",
   list_effects: "Effekte nachschlagen",
   list_fonts: "Schriften nachschlagen",
+  explain_term: "Begriff nachschlagen",
   render_preview: "Vorschau prüfen",
   undo: "Rückgängig machen",
 };

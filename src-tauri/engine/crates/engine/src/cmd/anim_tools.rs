@@ -316,11 +316,12 @@ fn preview_selection(s: &Session, plans: &[Planned]) -> Value {
     let props: Vec<Value> = plans
         .iter()
         .map(|p| {
-            let name =
-                s.active_comp().and_then(|c| c.layer(p.layer)).map(|l| (l.name.clone(), l.props.find(p.prop).map(|pr| pr.name.clone()).unwrap_or_default()));
-            let (layer_name, prop_name) = name.unwrap_or_default();
+            let layer = s.active_comp().and_then(|c| c.layer(p.layer));
+            let layer_name = layer.map(|l| l.name.clone()).unwrap_or_default();
+            let prop_name = layer.and_then(|l| l.props.find(p.prop)).map(|pr| pr.name.clone()).unwrap_or_default();
+            let path = layer.and_then(|l| super::match_path_of(&l.props, p.prop)).unwrap_or_default();
             json!({
-                "layer": p.layer.0, "prop": p.prop, "layerName": layer_name, "name": prop_name,
+                "layer": p.layer.0, "prop": p.prop, "layerName": layer_name, "name": prop_name, "path": path,
                 "keysBefore": in_range(&p.before, p.t0, p.t1).len(), "keysAfter": in_range(&p.after, p.t0, p.t1).len(),
                 "before": preview_curve(s, p, &p.before), "after": preview_curve(s, p, &p.after),
             })
