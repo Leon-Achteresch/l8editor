@@ -39,7 +39,12 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed={config}");
     }
-    tauri_build::build()
+    tauri_build::build();
+    let resource =
+        std::path::Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("resource.lib");
+    if resource.exists() {
+        println!("cargo:rustc-link-arg-examples={}", resource.display());
+    }
 }
 
 fn build_date() -> String {
