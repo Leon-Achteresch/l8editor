@@ -21,7 +21,7 @@ export function LegalNotices() {
         <DialogTitle>l8editor · Lizenzen und Quellen</DialogTitle>
         <DialogDescription>Die Bildverarbeitung basiert auf EffectCraft, Commit a926aa9182582b3f77966659faa0ef3fa90a81f8. L8 enthält Änderungen an Integration, Oberfläche und Produktnamen. Die ursprünglichen Rechte- und Asset-Hinweise folgen unverändert; die Asset-Liste dokumentiert den ursprünglichen Quellstand.</DialogDescription>
       </DialogHeader>
-      <PanelBoundary name="Lizenztexte"><Suspense fallback={<p role="status"><Spinner aria-hidden="true" />Wird geladen …</p>}><LazyLegalTexts /></Suspense></PanelBoundary>
+      <PanelBoundary name="Lizenztexte" report="none"><Suspense fallback={<p role="status"><Spinner aria-hidden="true" />Wird geladen …</p>}><LazyLegalTexts /></Suspense></PanelBoundary>
     </DialogContent>
   </Dialog>;
 }

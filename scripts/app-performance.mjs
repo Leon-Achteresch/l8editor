@@ -1,4 +1,4 @@
-import { basename, resolve } from "node:path";
+import { basename, extname, resolve } from "node:path";
 import { copyFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { inPage } from "./lib/page-probes.mjs";
@@ -12,7 +12,7 @@ const { values } = parseArgs({ options: {
   runs: { type: "string", default: "5" }, cores: { type: "string" }, throttle: { type: "string", default: "1" }, repeats: { type: "string", default: "8" },
   project: { type: "string" }, media: { type: "string" }, idle: { type: "string", default: "60" }, switches: { type: "string", default: "30" }, out: { type: "string" },
 } });
-if (!values.app || !values.project) throw new Error("--app <exe> und --project <Pfad.ecproj> angeben. Fehlt das Projekt, wird es dort angelegt.");
+if (!values.app || !values.project || !extname(values.project)) throw new Error("--app <exe> und --project <Pfad.ecproj> angeben. Fehlt das Projekt, wird es dort angelegt.");
 const app = resolve(values.app);
 const project = resolve(values.project).replaceAll("\\", "/");
 const editedCopy = project.replace(/(\.\w+)$/, "-messkopie$1");
@@ -196,7 +196,7 @@ for (const name of wanted.filter((name) => name in suites)) {
   page.close();
   await stopApp(app);
 }
-rmSync(editedCopy, { force: true });
 if (values.out) await Bun.write(values.out, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify(report.results, null, 1));
+rmSync(editedCopy, { force: true, maxRetries: 5 });
 process.exit(0);

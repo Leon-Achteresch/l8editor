@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { engineCall } from "../lib/engine";
 import { TimelineLayerProperties } from "./TimelineLayerProperties";
@@ -11,6 +11,22 @@ const tree: PropertyGroup = { uid: 1, path: "", name: "Layer", children: [
   { uid: 2, path: "transform/opacity", name: "Opacity", type: "scalar", value: 80, keys: [] },
 ] };
 const layer = { id: 7, name: "Title", type: "Text", in: 0, out: 5, start: 0, stretch: 100 };
+
+it("lets a started number be finished while the properties are loaded again", async () => {
+  vi.mocked(engineCall).mockResolvedValueOnce({ properties: tree });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const props = { layer, comp: 1, time: 0, duration: 5, frameRate: 30, busy: false, revision: 0, execute: vi.fn().mockResolvedValue(true) };
+  const { rerender } = render(<QueryClientProvider client={client}><TimelineLayerProperties {...props} /></QueryClientProvider>);
+  const input = await screen.findByRole("spinbutton", { name: "Deckkraft" });
+  fireEvent.change(input, { target: { value: "9" } });
+  vi.mocked(engineCall).mockImplementationOnce(() => new Promise(() => {}));
+  rerender(<QueryClientProvider client={client}><TimelineLayerProperties {...props} revision={1} /></QueryClientProvider>);
+  expect(input).toHaveProperty("readOnly", false);
+  fireEvent.change(input, { target: { value: "90" } });
+  fireEvent.blur(input);
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("prop.set", expect.objectContaining({ value: 90 }));
+  client.clear();
+});
 
 it("keeps properties mounted during a seek and prevents editing stale values", async () => {
   vi.mocked(engineCall).mockResolvedValueOnce({ properties: tree });

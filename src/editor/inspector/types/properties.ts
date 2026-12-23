@@ -48,6 +48,7 @@ export interface PropertyContext {
   stretch: number;
   busy: boolean;
   locked?: boolean;
+  refreshing?: boolean;
   execute: ExecuteCommand;
   selectedKeys?: SelectedKey[];
   selectedLayerCount?: number;

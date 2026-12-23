@@ -13,5 +13,5 @@ export function useTimelineProperties({ comp, layer, time, revision, tree, activ
     gcTime: 0,
     retry: false,
   });
-  return { ...query, data: tree ?? query.data };
+  return { ...query, data: tree ?? query.data, isPlaceholderData: !tree && query.isPlaceholderData };
 }

@@ -24,7 +24,7 @@ export function usePropertyDraft(property: PropertyValue, context: PropertyConte
     setDraft(propertyDraft(property));
     setError(null);
   }
-  const lockedByOthers = () => context.busy && (context.locked === true || !running.get());
+  const lockedByOthers = () => context.busy && (context.locked === true || !(running.get() || context.refreshing));
   const unsaved = draft !== propertyDraft(property) && committed.current.get(contextToken) !== draft;
   const locked = submitting || lockedByOthers() || (context.busy && !unsaved);
   const edit = (next: SetStateAction<string>) => { if (!locked) setDraft(next); };
