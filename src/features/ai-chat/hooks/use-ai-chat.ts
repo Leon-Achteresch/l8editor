@@ -3,13 +3,15 @@ import { errorMessage } from "@/lib/error-message";
 import { useProjectStore } from "@/stores/project-store";
 import { cancelAgentTurn, sendAgentTurn, undoAnswer } from "../lib/ai-chat-client";
 import { pendingCard } from "../lib/chat-cards";
-import { CANCELLED, CONTINUE_REQUEST, SUPERSEDED } from "../lib/chat-notes";
+import { CANCELLED, CONTINUE_REQUEST } from "../lib/chat-notes";
 import { withUndone } from "../lib/chat-undo";
+import { guideProgress, supersededBy } from "../lib/guide-card";
 import { historyAfter } from "../lib/finished-turn";
 import { deleteTranscript, loadTranscript, saveTranscript } from "../lib/transcript-client";
 import { applyTurnEvent, EMPTY_ANSWER } from "../lib/turn-events";
 import type { ChatError, ChatMessage, ContentBlock, Conversation, ImageBlock, LiveAnswer, RunningAnswer } from "../types/ai-chat";
 import type { AiTarget } from "../types/ai-profile";
+import type { AnswerMode } from "../types/answer-mode";
 
 const EMPTY: Conversation = { messages: [], pendingResults: [], answers: [], local: false, project: null };
 
@@ -21,7 +23,7 @@ function logFailure(what: string) {
   return (reason: unknown) => console.error(what, reason);
 }
 
-export function useAiChat(target: AiTarget | null) {
+export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
   const path = useProjectStore((state) => state.path);
   const epoch = useProjectStore((state) => state.epoch);
   const userEpoch = useProjectStore((state) => state.userEpoch);
@@ -33,7 +35,7 @@ export function useAiChat(target: AiTarget | null) {
   const answeredEpoch = useRef<number | null>(null);
   const { messages, pendingResults, answers, local, project } = conversation;
   const busy = live !== null;
-  const card = pendingCard(messages);
+  const card = pendingCard(messages, pendingResults);
   const current = project?.path === path && project.epoch === epoch;
   const staysLocal = local && target !== null && !target.local;
 
@@ -91,7 +93,7 @@ export function useAiChat(target: AiTarget | null) {
     setLive(EMPTY_ANSWER);
     setError(null);
     try {
-      const turn = await sendAgentTurn(answer.id, target, next, (event) => {
+      const turn = await sendAgentTurn(answer.id, target, next, { show: mode === "show", progress: guideProgress() }, (event) => {
         if (isRunning()) setLive((shown) => shown && applyTurnEvent(shown, event));
       });
       const history = historyAfter(next, turn);
@@ -119,7 +121,7 @@ export function useAiChat(target: AiTarget | null) {
   }
 
   function send(text: string, attachments: ImageBlock[] = []) {
-    const superseded: ContentBlock[] = card ? [{ type: "tool_result", tool_use_id: card.id, content: SUPERSEDED }] : [];
+    const superseded: ContentBlock[] = card ? [{ type: "tool_result", tool_use_id: card.id, content: supersededBy(card) }] : [];
     void advance([...messages, reply(...superseded, ...attachments, { type: "text", text })]);
   }
 

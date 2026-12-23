@@ -4,6 +4,7 @@ import { IconButton } from "@/components/interaction/IconButton";
 import { Spinner } from "@/components/ui/spinner";
 import { useLicense } from "@/features/license/hooks/use-license";
 import { hasPro } from "@/features/license/lib/license";
+import { GuideLibrary } from "@/features/guide/GuideLibrary";
 import { AiChatCliSetup } from "./AiChatCliSetup";
 import { AiChatConversation } from "./AiChatConversation";
 import { AiChatEndpointForm } from "./AiChatEndpointForm";
@@ -15,6 +16,7 @@ import { AiProfileSelect } from "./AiProfileSelect";
 import { useAiChat } from "./hooks/use-ai-chat";
 import { useAiModels } from "./hooks/use-ai-models";
 import { useAiProfile } from "./hooks/use-ai-profile";
+import { useAnswerMode } from "./hooks/use-answer-mode";
 import { useAnthropicKey } from "./hooks/use-anthropic-key";
 import { useCliStatus } from "./hooks/use-cli-status";
 import { useCustomEndpoint } from "./hooks/use-custom-endpoint";
@@ -42,7 +44,8 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const ready = !license.isPending && !locked && ai.current !== null && (viaCli ? cli.ready : anthropic ? keyReady : custom ? endpointReady : true);
   const models = useAiModels(ai.current, ready);
   const tools = useToolSupport(ready ? ai.current : null, models.model);
-  const chat = useAiChat(ready && ai.profile && ai.current && models.model && !tools.missing ? { profile: ai.profile, model: models.model, local: runsLocally(ai.current) } : null);
+  const answer = useAnswerMode();
+  const chat = useAiChat(ready && ai.profile && ai.current && models.model && !tools.missing ? { profile: ai.profile, model: models.model, local: runsLocally(ai.current) } : null, answer.mode);
   const report = (failure: string | null) => {
     if (failure) toast.error(failure);
   };
@@ -68,6 +71,6 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     {ready && models.error && <AiChatNotice message={models.error} onAction={models.retry} />}
     {ready && tools.missing && <AiChatNotice message={NO_TOOLS} onAction={tools.recheck} />}
     {ready && chat.staysLocal && <AiChatNotice message={LOCAL_CHAT} action="Neues Gespräch" onAction={chat.reset} />}
-    {ready && <AiChatConversation chat={chat} />}
+    {ready ? <AiChatConversation chat={chat} mode={answer.mode} onModeChange={answer.choose} /> : <div className="ai-chat-guides"><GuideLibrary /></div>}
   </aside>;
 }

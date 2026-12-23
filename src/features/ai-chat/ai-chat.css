@@ -67,3 +67,18 @@
 @media (prefers-reduced-motion: reduce) { .ai-tool-step { animation:none; } }
 .ai-chat-suggestions { display:flex; flex-direction:column; align-items:stretch; gap:6px; width:100%; margin:var(--l8-space-3) 0 0; padding:0; list-style:none; }
 .ai-chat-suggestions [data-slot="button"] { justify-content:flex-start; width:100%; height:auto; min-height:32px; padding-block:6px; white-space:normal; text-align:left; line-height:1.4; }
+.ai-chat-composer { flex-wrap:wrap; }
+.ai-chat-composer textarea { flex:1; min-width:0; }
+.ai-answer-mode { width:100%; }
+.ai-answer-mode > [data-slot=button] { flex:1; }
+.ai-chat-guides { flex:1; min-height:0; overflow-y:auto; padding:var(--l8-space-4) 14px; border-top:1px solid var(--l8-line); }
+.ai-guide-card { display:flex; flex-direction:column; gap:var(--l8-space-2); padding:12px; border:1px solid var(--l8-line); border-radius:var(--l8-radius-lg); background:var(--l8-raised); box-shadow:var(--l8-shadow-plate); }
+.ai-guide-card > header { display:flex; align-items:center; gap:6px; color:var(--l8-ink-3); }
+.ai-guide-card h3 { margin:0; color:var(--l8-ink); font-size:var(--l8-type-sm); font-weight:var(--l8-weight-strong); line-height:1.35; }
+.ai-guide-card ol { display:flex; flex-direction:column; gap:6px; margin:0; padding:0; list-style:none; }
+.ai-guide-card li { display:grid; grid-template-columns:18px minmax(0, 1fr); gap:6px; color:var(--l8-ink-2); font-size:var(--l8-type-xs); line-height:1.5; }
+.ai-guide-card li[aria-current=step] { color:var(--l8-ink); font-weight:var(--l8-weight-medium); }
+.ai-guide-card li:is([data-mark=done], [data-mark=helped], [data-mark=skipped]) { color:var(--l8-ink-3); }
+.ai-guide-mark { display:grid; place-items:center; width:18px; height:18px; border-radius:var(--l8-radius-pill); background:var(--l8-key); color:var(--l8-ink-3); font-size:var(--l8-type-2xs); transition:background-color var(--l8-duration-base), color var(--l8-duration-base); }
+li[aria-current=step] > .ai-guide-mark { background:var(--l8-accent); color:var(--l8-accent-ink); }
+li:is([data-mark=done], [data-mark=helped]) > .ai-guide-mark { background:var(--l8-success-surface); color:var(--l8-success); }

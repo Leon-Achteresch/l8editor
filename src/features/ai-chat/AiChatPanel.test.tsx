@@ -750,3 +750,45 @@ it("folds long step lists of a finished answer", async () => {
   await user.click(toggle);
   expect(screen.getAllByRole("listitem")).toHaveLength(4);
 });
+
+it("sends the chosen way of answering and offers guides instead of suggestions", async () => {
+  mocks.keychain.key = KEY;
+  anthropic.mockResolvedValue(reply({ type: "text", text: "So geht das." }));
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await user.click(await screen.findByRole("button", { name: "Zeig mir wie" }));
+  expect(screen.getByRole("button", { name: "Hereinfliegen und drehen" })).toBeTruthy();
+  await user.type(screen.getByLabelText("Nachricht"), "Wie blende ich ein?{Enter}");
+  expect(await screen.findByText("So geht das.")).toBeTruthy();
+  expect(anthropic.mock.calls[0][0].guidance).toEqual({ show: true, progress: null });
+  await user.click(screen.getByRole("button", { name: "Mach es für mich" }));
+  await user.type(screen.getByLabelText("Nachricht"), "Dann mach du es.{Enter}");
+  await waitFor(() => expect(anthropic).toHaveBeenCalledTimes(2));
+  expect(anthropic.mock.calls[1][0].guidance).toEqual({ show: false, progress: null });
+});
+
+it("answers the shown guide and not the one the app refused before it", async () => {
+  mocks.keychain.key = KEY;
+  const steps = [{ text: "Klick auf Wiedergeben.", anchor: "preview.play", done: { kind: "play" } }];
+  const refused = { type: "tool_use", id: "bad", name: "show_steps", input: { title: "Falsch", steps: [] } };
+  const shown = { type: "tool_use", id: "good", name: "show_steps", input: { title: "Abspielen", steps } };
+  anthropic.mockResolvedValueOnce({ messages: [{ role: "assistant", content: [refused, shown] }], pendingResults: [{ type: "tool_result", tool_use_id: "bad", content: "Schritt 1", is_error: true }] });
+  anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Gern." }));
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await user.type(await screen.findByLabelText("Nachricht"), "Wie spiele ich ab?{Enter}");
+  expect(await screen.findByRole("article", { name: "Führung: Abspielen" })).toBeTruthy();
+  expect(screen.queryByText("Falsch")).toBeNull();
+  await user.type(screen.getByLabelText("Nachricht"), "Danke{Enter}");
+  expect(await screen.findByText("Gern.")).toBeTruthy();
+  const content: { type: string; tool_use_id?: string }[] = anthropic.mock.calls[1][0].messages.at(-1).content;
+  expect(content.filter((block) => block.type === "tool_result").map((block) => block.tool_use_id)).toEqual(["bad", "good"]);
+});
+
+it("offers the built-in guides without a provider and after the trial", async () => {
+  license.status = { state: "expired" };
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect(await screen.findByText(/gehört zu l8editor Pro/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Erste Schritte" })).toBeTruthy();
+  expect(screen.queryByLabelText("Nachricht")).toBeNull();
+});

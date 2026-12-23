@@ -3,8 +3,9 @@ import { withRecentImages } from "./recent-images";
 import { turnEventSchema, turnSchema } from "./chat-schemas";
 import type { AgentTurn, ChatMessage, TurnEvent } from "../types/ai-chat";
 import type { AiTarget } from "../types/ai-profile";
+import type { Guidance } from "../types/answer-mode";
 
-export async function sendAgentTurn(id: string, target: AiTarget, messages: ChatMessage[], onEvent: (event: TurnEvent) => void): Promise<AgentTurn> {
+export async function sendAgentTurn(id: string, target: AiTarget, messages: ChatMessage[], guidance: Guidance, onEvent: (event: TurnEvent) => void): Promise<AgentTurn> {
   const channel = new Channel<unknown>();
   channel.onmessage = (payload) => {
     const event = turnEventSchema.safeParse(payload);
@@ -15,6 +16,7 @@ export async function sendAgentTurn(id: string, target: AiTarget, messages: Chat
     profile: target.profile,
     model: target.model,
     messages: withRecentImages(messages),
+    guidance,
     onEvent: channel,
   }));
 }
