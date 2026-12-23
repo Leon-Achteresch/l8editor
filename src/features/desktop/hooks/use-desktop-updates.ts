@@ -3,7 +3,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { announcedReleases } from "@/features/release-notes/lib/releases-between";
 import { protectUnsavedProject } from "../lib/project-safety";
-import { exportIsRunning, updateSpaceProblem } from "../lib/update-safety";
+import { exportIsRunning, installWithSessionEnded, updateSpaceProblem } from "../lib/update-safety";
 import type { EditorSettings } from "@/types/editor-settings";
 import type { DesktopUpdates, UpdateState } from "../types/updates";
 import { useDesktopInfo } from "./use-desktop-info";
@@ -104,7 +104,7 @@ export function useDesktopUpdates(mode: EditorSettings["updates"]["mode"] = "ins
         return;
       }
       if (revision !== generation.current) return;
-      await update.install();
+      await installWithSessionEnded(update);
       if (revision !== generation.current) return;
       pending.current = null;
       await closeUpdate(update);

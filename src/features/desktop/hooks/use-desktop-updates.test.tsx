@@ -10,7 +10,7 @@ const info = vi.hoisted(() => ({ data: { version: "0.1.0", platform: "macos", ar
 vi.mock("./use-desktop-info", () => ({ useDesktopInfo: () => info }));
 vi.mock("@tauri-apps/plugin-updater", async (original) => ({ ...await original<typeof import("@tauri-apps/plugin-updater")>(), check: vi.fn() }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn() }));
-vi.mock("../lib/update-safety", () => ({ exportIsRunning: vi.fn(), updateSpaceProblem: vi.fn() }));
+vi.mock("../lib/update-safety", () => ({ exportIsRunning: vi.fn(), updateSpaceProblem: vi.fn(), installWithSessionEnded: (update: Update) => update.install() }));
 vi.mock("../lib/project-safety", () => ({ protectUnsavedProject: vi.fn() }));
 
 function availableUpdate() {

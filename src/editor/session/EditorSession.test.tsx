@@ -8,6 +8,7 @@ import { useEditorSettings } from "@/stores/editor-settings-store";
 import { engineCall, snapshotSchema } from "../lib/engine";
 import { parseRecentProjects, RECENT_PROJECTS_KEY } from "../overview/lib/recent-projects";
 import { EditorSession } from "./EditorSession";
+import type { StartReport } from "./types/editor-session";
 
 const events = vi.hoisted(() => ({ emit: (payload: unknown) => { void payload; } }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
@@ -22,8 +23,8 @@ const RECOVERY = { project: "C:\\Videos\\Intro.ecproj", path: "C:\\Videos\\Intro
 const execute = vi.fn();
 const onOverview = vi.fn();
 
-function start(report: { damaged: boolean; crashed?: boolean; recovery: typeof RECOVERY | null }, snapshot = EMPTY) {
-  vi.mocked(engineCall).mockImplementation((command, params) => Promise.resolve(command === "l8.startReport" && !params ? { crashed: false, ...report } : null));
+function start(report: { damaged: boolean; crashed?: string; recovery: StartReport["recovery"] }, snapshot = EMPTY) {
+  vi.mocked(engineCall).mockImplementation((command, params) => Promise.resolve(command === "l8.startReport" && !params ? { crashed: null, ...report } : null));
   render(<QueryClientProvider client={new QueryClient()}><EditorSession snapshot={snapshot} busy={false} execute={execute} onOverview={onOverview} /></QueryClientProvider>);
 }
 
@@ -70,21 +71,19 @@ it("reports damaged settings once and opens the last project", async () => {
   await waitFor(() => expect(execute.mock.calls).toEqual([["file.open", { path: "C:\\Videos\\Letztes.ecproj" }]]));
 });
 
-it.each([null, RECOVERY])("shows the overview when opening the last project ended in a crash", async (recovery) => {
-  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: "C:\\Videos\\Letztes.ecproj", openedAt: 5 }]));
+it.each([null, RECOVERY, { ...RECOVERY, project: null }])("shows the overview when the app ended unexpectedly with the last project", async (recovery) => {
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: RECOVERY.project, openedAt: 5 }]));
   useEditorSettings.getState().change("general", { startScreen: "last" });
-  localStorage.setItem("l8.opening-project", "C:\\Videos\\Letztes.ecproj");
-  start({ damaged: false, crashed: true, recovery });
+  start({ damaged: false, crashed: RECOVERY.project, recovery });
   if (recovery) await userEvent.click(await screen.findByRole("button", { name: "Nicht öffnen" }));
   await waitFor(() => expect(onOverview).toHaveBeenCalledOnce());
   expect(execute).not.toHaveBeenCalled();
 });
 
-it.each([true, false])("still opens the last project when it had been opened before the app ended (crashed: %s)", async (crashed) => {
+it("opens the last project when the app ended unexpectedly with another one", async () => {
   localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: "C:\\Videos\\Letztes.ecproj", openedAt: 5 }]));
-  if (!crashed) localStorage.setItem("l8.opening-project", "C:\\Videos\\Letztes.ecproj");
   useEditorSettings.getState().change("general", { startScreen: "last" });
-  start({ damaged: false, crashed, recovery: null });
+  start({ damaged: false, crashed: RECOVERY.project, recovery: null });
   await waitFor(() => expect(execute).toHaveBeenCalledWith("file.open", { path: "C:\\Videos\\Letztes.ecproj" }));
   expect(onOverview).not.toHaveBeenCalled();
 });

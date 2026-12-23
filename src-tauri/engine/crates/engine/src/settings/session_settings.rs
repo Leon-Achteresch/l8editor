@@ -220,6 +220,15 @@ impl Session {
         self.update_sentinel();
     }
 
+    pub(crate) fn note_opening(&self, path: Option<&str>) {
+        if let Some(c) = self.config.as_ref().filter(|_| self.autosave.sentinel) {
+            let _ = match path {
+                Some(path) => c.write(autosave::OPENING_PROJECT, path),
+                None => c.remove(autosave::OPENING_PROJECT),
+            };
+        }
+    }
+
     /// Refresh the crash-recovery sentinel (when one is active).
     pub fn update_sentinel(&self) {
         if let Some(c) = &self.config
@@ -359,10 +368,21 @@ impl Session {
     pub fn begin_recovery(&mut self) -> Option<autosave::Recovery> {
         let c = self.config.clone()?;
         let r = autosave::begin(c.as_ref(), &self.prefs);
-        self.autosave.crashed = r.is_some();
+        let opening = c.read(autosave::OPENING_PROJECT);
+        let _ = c.remove(autosave::OPENING_PROJECT);
+        let crashed = r.as_ref().and_then(|run| opening.or(run.project.clone()));
+        if let Some(path) = &crashed {
+            let _ = c.write(autosave::CRASHED_PROJECT, path);
+        }
+        self.autosave.crashed = crashed.or_else(|| c.read(autosave::CRASHED_PROJECT));
         self.autosave.sentinel = true;
         self.update_sentinel();
         r.filter(|_| self.prefs.startup.offer_crash_recovery)
+    }
+
+    pub fn continue_recovery(&mut self) {
+        self.autosave.sentinel = self.config.is_some();
+        self.update_sentinel();
     }
 
     /// Clean exit: remove the crash-recovery sentinel.
@@ -371,6 +391,9 @@ impl Session {
             && self.autosave.sentinel
         {
             autosave::end(c.as_ref());
+            if self.path.is_some() && c.read(autosave::CRASHED_PROJECT) == self.path {
+                let _ = c.remove(autosave::CRASHED_PROJECT);
+            }
             self.autosave.sentinel = false;
         }
     }

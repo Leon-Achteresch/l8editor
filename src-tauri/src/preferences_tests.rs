@@ -40,15 +40,54 @@ fn call(engine: &Engine, command: &str, params: Value) -> Value {
 }
 
 #[test]
-fn a_crash_is_reported_even_without_a_backup_to_offer() {
+fn a_project_the_app_crashed_with_is_named_until_it_was_closed_well() {
     let home = Home::new();
+    let project = json!(home.path("Film.ecproj"));
+    let reported = |engine: &Engine| call(engine, "l8.startReport", json!({}))["crashed"].clone();
     let engine = home.start();
     call(&engine, "prefs.set", json!({"key": "startup.offerCrashRecovery", "value": false}));
+    call(&engine, "file.saveAs", json!({"path": project}));
+    crash(engine);
+    for _ in 0..2 {
+        let next = home.start();
+        assert_eq!(reported(&next), project);
+        next.shut_down();
+    }
+    let next = home.start();
+    call(&next, "file.open", json!({"path": project}));
+    next.shut_down();
+    assert_eq!(reported(&home.start()), Value::Null);
+}
+
+#[test]
+fn an_update_that_ends_the_app_is_no_crash_and_a_failed_one_changes_nothing() {
+    for (ended, crashed) in [(json!([true]), false), (json!([true, false]), true)] {
+        let home = Home::new();
+        let project = json!(home.path("Film.ecproj"));
+        let engine = home.start();
+        call(&engine, "file.saveAs", json!({"path": project}));
+        for step in ended.as_array().unwrap() {
+            call(&engine, "l8.endSession", json!({"ended": step}));
+        }
+        crash(engine);
+        assert_eq!(call(&home.start(), "l8.startReport", json!({}))["crashed"], if crashed { project } else { Value::Null });
+    }
+}
+
+#[test]
+fn a_project_the_app_crashed_with_while_opening_it_is_named() {
+    let home = Home::new();
+    let broken = home.path("Kaputt.ecproj");
+    std::fs::write(&broken, "{").unwrap();
+    let engine = home.start();
+    assert!(engine.call("file.open".into(), json!({"path": broken})).is_err());
     crash(engine);
     let next = home.start();
-    assert_eq!(call(&next, "l8.startReport", json!({})), json!({"damaged": false, "recovery": null, "crashed": true}));
+    assert_eq!(call(&next, "l8.startReport", json!({}))["crashed"], Value::Null, "the project was refused, not left open");
     next.shut_down();
-    assert_eq!(call(&home.start(), "l8.startReport", json!({}))["crashed"], json!(false));
+    std::fs::write(home.path("config/session.lock"), "{}").unwrap();
+    std::fs::write(home.path("config/opening-project"), broken.to_str().unwrap()).unwrap();
+    assert_eq!(call(&home.start(), "l8.startReport", json!({}))["crashed"], json!(broken));
 }
 
 fn crash(engine: Engine) {
@@ -67,7 +106,7 @@ fn settings_and_shortcuts_survive_a_restart() {
     assert_eq!(call(&again, "prefs.get", json!({"key": "general.undoLevels"})), json!(99));
     let tool = call(&again, "shortcuts.list", json!({"query": "editor.cutTool"}));
     assert_eq!(tool["commands"][0]["keys"], json!(["Shift+C"]));
-    assert_eq!(call(&again, "l8.startReport", json!({})), json!({"damaged": false, "recovery": null, "crashed": false}));
+    assert_eq!(call(&again, "l8.startReport", json!({})), json!({"damaged": false, "recovery": null, "crashed": null}));
 }
 
 #[test]

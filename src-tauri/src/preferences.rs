@@ -121,7 +121,13 @@ impl Keeper {
         store_offer(&store, recovery.as_ref());
         let (folders, limit) = (audio_cache_folders(session), audio_cache_limit(session));
         std::thread::spawn(move || trim_audio_cache(&folders, limit));
-        Keeper { store, due: Instant::now(), start: json!({"damaged": damaged, "recovery": recovery, "crashed": session.autosave.crashed}), landed: None, report }
+        Keeper {
+            store,
+            due: Instant::now(),
+            start: json!({"damaged": damaged, "recovery": recovery, "crashed": session.autosave.crashed}),
+            landed: None,
+            report,
+        }
     }
 
     pub fn wait(&self) -> Duration {
@@ -258,6 +264,14 @@ pub fn dispatch(backend: &mut Backend, command: &str, params: &Value) -> Option<
     Some(match command {
         "l8.backups" => backend.session().ok_or_else(no_session).map(|session| backups(session)),
         "l8.adoptBackup" => backend.session().ok_or_else(no_session).and_then(|session| adopt_backup(session, params)),
+        "l8.endSession" => backend.session().ok_or_else(no_session).map(|session| {
+            if params["ended"] == json!(true) {
+                session.end_recovery();
+            } else {
+                session.continue_recovery();
+            }
+            Value::Null
+        }),
         "l8.settingsDefaults" => serde_json::to_value(Prefs::default()).map_err(|error| error.to_string()),
         "l8.exportSettings" => export_settings(params),
         "l8.checkFolder" => check_folder(params["path"].as_str().unwrap_or_default()),

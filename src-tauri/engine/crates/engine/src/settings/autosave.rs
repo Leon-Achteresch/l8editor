@@ -20,6 +20,8 @@ use crate::prefs::Prefs;
 pub const AUTOSAVE_FOLDER: &str = "L8 Engine Auto-Save";
 /// Crash-recovery sentinel in the config store.
 pub const SENTINEL: &str = "session.lock";
+pub const CRASHED_PROJECT: &str = "crashed-project";
+pub const OPENING_PROJECT: &str = "opening-project";
 const EXT: &str = "ecproj";
 
 /// Auto-save bookkeeping of a session.
@@ -41,7 +43,7 @@ pub struct AutoSaveState {
     pub last_path: Option<String>,
     /// This session owns the crash-recovery sentinel ([`crate::Session::begin_recovery`]).
     pub sentinel: bool,
-    pub crashed: bool,
+    pub crashed: Option<String>,
 }
 
 /// A background auto-save write ([`AutoSaveState::background`]).

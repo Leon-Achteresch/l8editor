@@ -85,6 +85,13 @@ fn copy_project_fonts(project: &Project, from: Option<&str>, to: &str) -> std::i
 }
 
 pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
+    s.note_opening(str_p(p, "path"));
+    let opened = load(s, p);
+    s.note_opening(None);
+    opened
+}
+
+fn load(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("file.open", "missing `path`"))?;
     let bytes = s.services.read_file(path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
     let text = String::from_utf8(bytes).map_err(|_| EngineError::Other("not a text project file".into()))?;
