@@ -183,5 +183,9 @@
   "Quick Offset Keyframes": "Keyframes versetzt",
   "Remove Transition": "Übergang entfernt",
   "Remove All Layer Styles": "Ebenenstile entfernt",
-  "Track Type": "Tracking-Art geändert"
+  "Track Type": "Tracking-Art geändert",
+  "New Null Object": "Neues Null-Objekt",
+  "New Solid": "Neue Farbfläche",
+  "New Text": "Neuer Text",
+  "New Adjustment Layer": "Neue Einstellungsebene"
 }
