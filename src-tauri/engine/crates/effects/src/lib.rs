@@ -35,6 +35,7 @@ mod generate3;
 mod keying;
 mod keying2;
 pub mod keylight;
+pub mod linked_file;
 mod matte;
 pub mod migrate;
 mod misc;

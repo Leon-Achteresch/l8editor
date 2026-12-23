@@ -321,7 +321,8 @@ type LutCache = Mutex<HashMap<String, Option<Arc<Lut>>>>;
 
 /// Load (and cache) a LUT from inline `.cube` text or a file path.
 pub fn load_lut(src: &str) -> Option<Arc<Lut>> {
-    if src.trim().is_empty() {
+    let inline = src.contains('\n');
+    if src.trim().is_empty() || !(inline || crate::linked_file::is_followed(src)) {
         return None;
     }
     static CACHE: OnceLock<LutCache> = OnceLock::new();
@@ -331,8 +332,7 @@ pub fn load_lut(src: &str) -> Option<Arc<Lut>> {
     {
         return v.clone();
     }
-    let inline = src.contains('\n');
-    let parsed = if inline { parse_cube(src) } else { std::fs::read_to_string(src.trim()).ok().and_then(|t| parse_cube(&t)) }.map(Arc::new);
+    let parsed = if inline { parse_cube(src) } else { crate::linked_file::read(src).ok().and_then(|t| parse_cube(&t)) }.map(Arc::new);
     if let Ok(mut m) = cache.lock() {
         m.insert(src.to_string(), parsed.clone());
     }

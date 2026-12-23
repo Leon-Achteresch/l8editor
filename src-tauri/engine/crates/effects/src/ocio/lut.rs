@@ -254,7 +254,8 @@ type FileCache = Mutex<HashMap<String, Option<Arc<FileXform>>>>;
 /// Load (and cache) a transform from a file path or inline content.
 pub fn load_file(src: &str) -> Option<Arc<FileXform>> {
     let src_t = src.trim();
-    if src_t.is_empty() {
+    let inline = src.contains('\n');
+    if src_t.is_empty() || !(inline || crate::linked_file::is_followed(src_t)) {
         return None;
     }
     static CACHE: OnceLock<FileCache> = OnceLock::new();
@@ -264,12 +265,11 @@ pub fn load_file(src: &str) -> Option<Arc<FileXform>> {
     {
         return v.clone();
     }
-    let inline = src.contains('\n');
     let parsed = if inline {
         parse_file(src, "")
     } else {
         let ext = std::path::Path::new(src_t).extension().and_then(std::ffi::OsStr::to_str).unwrap_or("");
-        std::fs::read_to_string(src_t).ok().and_then(|t| parse_file(&t, ext))
+        crate::linked_file::read(src_t).ok().and_then(|t| parse_file(&t, ext))
     }
     .map(Arc::new);
     if let Ok(mut m) = cache.lock() {

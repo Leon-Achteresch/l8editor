@@ -100,7 +100,8 @@ type ShapeCache = Mutex<HashMap<String, Option<Arc<Vec<MochaShape>>>>>;
 
 fn load(src: &str) -> Option<Arc<Vec<MochaShape>>> {
     let s = src.trim();
-    if s.is_empty() {
+    let inline = s.starts_with('{') || s.starts_with('[');
+    if s.is_empty() || !(inline || crate::linked_file::is_followed(s)) {
         return None;
     }
     static CACHE: OnceLock<ShapeCache> = OnceLock::new();
@@ -108,8 +109,7 @@ fn load(src: &str) -> Option<Arc<Vec<MochaShape>>> {
     if let Some(v) = cache.lock().ok().and_then(|c| c.get(src).cloned()) {
         return v;
     }
-    let parsed =
-        if s.starts_with('{') || s.starts_with('[') { parse_shapes(s) } else { std::fs::read_to_string(s).ok().and_then(|t| parse_shapes(&t)) }.map(Arc::new);
+    let parsed = if inline { parse_shapes(s) } else { crate::linked_file::read(s).ok().and_then(|t| parse_shapes(&t)) }.map(Arc::new);
     if let Ok(mut c) = cache.lock() {
         if c.len() > 64 {
             c.clear();
