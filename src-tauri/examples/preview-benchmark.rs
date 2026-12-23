@@ -1,3 +1,5 @@
+#[path = "../src/addon_preview.rs"]
+mod addon_preview;
 #[path = "../src/agent_tools.rs"]
 mod agent_tools;
 #[path = "../src/desktop.rs"]
@@ -97,6 +99,7 @@ fn main() {
         .plugin(tauri_plugin_process::init())
         .setup(move |app| {
             app.manage(l8engine::Engine::start().map_err(std::io::Error::other)?);
+            app.manage(addon_preview::AddonPreviews::default());
             app.manage(preview::Previews::default());
             app.manage(std::sync::Arc::<preview_shared::SharedFrames>::default());
             if native_shell {
@@ -112,6 +115,8 @@ fn main() {
         })
         .on_menu_event(|app, event| desktop::emit_action(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
+            addon_preview::l8engine_addon_preview,
+            addon_preview::l8engine_addon_preview_stop,
             desktop::desktop_info,
             l8engine::l8engine_call,
             l8engine::l8engine_cancel_tracking,

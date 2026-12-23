@@ -26,6 +26,7 @@ import { runLayoutQa } from "./qa/layout.mjs";
 import { runPropertiesQa } from "./qa/properties.mjs";
 import { prepareTransitions, runTransitionsQa } from "./qa/transitions.mjs";
 import { runScene3dQa } from "./qa/scene3d.mjs";
+import { runAddonsQa } from "./qa/addons.mjs";
 import { runCreationQa } from "./qa/creation.mjs";
 import { runDraftQa } from "./qa/drafts.mjs";
 import { isOwnedPath, UNWRITABLE_FOLDER } from "./qa/environment.mjs";
@@ -887,7 +888,7 @@ try {
       openEffectsTab();
       await until(() => document.querySelector(".effect-library-entry"));
       assert(untouched("effects") && untouched("effectValues"), "Effects requested on the animation tab");
-      click(button("Effekte")); await until(() => button("Gaußsche Unschärfe"));
+      click([...document.querySelectorAll(".effect-library-kinds button")].find((item) => item.textContent === "Effekte")); await until(() => document.querySelector('.effect-library-entry[aria-label="Gaußsche Unschärfe"]'));
     });
     const search = document.querySelector('.effect-library-search input');
     const baseline = await engineCall("l8.snapshot");
@@ -916,6 +917,7 @@ try {
     const presets = effectsMode ? await engineCall("effect.list")
       : (await engineCall("motion.presets", { layers: [baseline.layer.id] })).filter((preset) => preset.id !== "counter");
     const applyLabel = "Anwenden";
+    const layerNamed = (name) => [...document.querySelectorAll('.layer-name')].find((item) => item.textContent.trim() === name);
     const entry = (id) => [...document.querySelectorAll(".effect-library-entry")].find((item) => item.closest("[data-entry]").dataset.entry.endsWith(`:${id}`));
     for (const preset of presets) {
       await record(`${effectsMode ? "effect" : "builtin preset"} ${preset.id}: apply, rendered frame and atomic undo`, async () => {
@@ -926,12 +928,15 @@ try {
         await ready();
         assert(!document.querySelector('.effect-library-error'), "Preset application failed: " + document.querySelector('.effect-library-error')?.textContent);
         const applied = await engineCall("l8.snapshot");
-        assert(JSON.stringify(applied.layer.properties) !== JSON.stringify(baseline.layer.properties), "Preset made no property changes");
+        assert(applied.comp.layers.length !== baseline.comp.layers.length || JSON.stringify(applied.layer.properties) !== JSON.stringify(baseline.layer.properties), "Preset made no property changes");
         const frame = await engineCall("l8.frame", { time: 2, maxSide: 160 });
         const image = new Image(); image.src = frame.src; await image.decode();
         assert(image.naturalWidth > 0 && image.naturalHeight > 0, "Preset frame did not decode");
         click(button("Rückgängig")); await ready();
-        assert(JSON.stringify((await engineCall("l8.snapshot")).layer.properties) === JSON.stringify(baseline.layer.properties), "Preset undo did not restore properties");
+        if (!(await engineCall("l8.snapshot")).layer) { click(layerNamed("Title")); await ready(); }
+        const undone = await engineCall("l8.snapshot");
+        assert(JSON.stringify(undone.comp.layers) === JSON.stringify(baseline.comp.layers), "Preset undo did not restore the layers");
+        assert(JSON.stringify(undone.layer.properties) === JSON.stringify(baseline.layer.properties), "Preset undo did not restore properties");
         if (pixelAudit) {
           const restored = await engineCall("l8.frame", { time: 0, maxSide: 160 });
           if (restored.src !== baselineFrame.src) {
@@ -950,8 +955,7 @@ try {
     }
     await record("library A/B/A layer navigation does not revive old application feedback", async () => {
       assert(document.querySelector('.effect-library [role="status"]'), "No original feedback to test");
-      const layer = (name) => [...document.querySelectorAll('.layer-name')].find((item) => item.textContent.trim() === name);
-      click(layer("Second")); await ready(); click(layer("Title")); await ready();
+      click(layerNamed("Second")); await ready(); click(layerNamed("Title")); await ready();
       assert(!document.querySelector('.effect-library [role="status"]'), "Old feedback reappeared after returning");
     });
     await record(`library blocks ${effectsMode ? "effect" : "preset"} application to a locked layer`, async () => {
@@ -1131,124 +1135,7 @@ try {
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "addons") {
-    const initial = await engineCall("l8.snapshot");
-    const choose = async (label, option) => {
-      const control = document.querySelector(`button[aria-label="${label}"]`);
-      assert(control && !control.disabled, `Missing addon option: ${label}`);
-      click(control);
-      const find = () => [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim() === option);
-      await until(find);
-      click(find());
-      await until(() => !document.querySelector('[role="listbox"]'));
-    };
-    await record("addon validates empty and oversized text without editing the project", async () => {
-      click(button("Addons"));
-      await until(() => document.querySelector('.match-cut-tool form input'));
-      const text = document.querySelector('.match-cut-tool form input');
-      input(text, "");
-      await until(() => document.querySelector('.match-cut-result [role="alert"]'));
-      assert([...document.querySelectorAll("button")].find((item) => item.textContent.trim() === "Match Cut erstellen")?.disabled, "Empty addon text can generate");
-      for (const character of ["🌿", "e\u0301", "👨‍👩‍👧‍👦"]) {
-        input(text, character.repeat(49));
-        await until(() => text.value === character.repeat(48));
-        assert(!document.querySelector('.match-cut-tool form button[type="submit"]').disabled, "48 visible characters are rejected");
-      }
-      const snapshot = await engineCall("l8.snapshot");
-      assert(snapshot.comp.id === initial.comp.id && snapshot.comp.layers.length === initial.comp.layers.length, "Addon validation edited the project");
-      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      await until(() => !document.querySelector('.addons-dialog'));
-    });
-    await record("addon preview plays, pauses and closes without editing the project", async () => {
-      click(button("Addons"));
-      await until(() => document.querySelector('.match-cut-tool form input'));
-      input(document.querySelector('.match-cut-tool form input'), "Grüße & L8");
-      await nextUiCheck();
-      const play = button("Vorschau abspielen");
-      if (play.disabled) assert(matchMedia("(prefers-reduced-motion: reduce)").matches, "Preview is disabled without reduced motion");
-      else {
-        const before = document.querySelector('.match-cut-preview svg').textContent;
-        click(play);
-        await until(() => document.querySelector('.match-cut-preview svg').textContent !== before);
-        click(button("Vorschau pausieren"));
-        await until(() => document.querySelector('button[aria-label="Vorschau abspielen"]'));
-      }
-      assert((await engineCall("l8.snapshot")).comp.id === initial.comp.id, "Preview edited the project");
-      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      await until(() => !document.querySelector('.addons-dialog'));
-      await until(() => document.activeElement === button("Addons"));
-    });
-    if (new URLSearchParams(location.search).get("pause") === "options") {
-      click(button("Addons"));
-      await until(() => document.querySelector('.match-cut-tool form input'));
-      input(document.querySelector('.match-cut-tool form input'), "Grüße & L8");
-      click([...document.querySelectorAll('.match-cut-tool form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
-      await until(() => document.querySelector('button[aria-label="Match-Cut-Stil"]'));
-      await restorePreview();
-      await invoke("benchmark_progress", { result: { addonOptionsScreenshot: true } });
-      await new Promise(() => {});
-    }
-    for (const [format, width, height] of [["9:16", 1080, 1920], ["1:1", 1080, 1080], ["16:9", 1920, 1080]]) for (const style of ["Zeitung", "Schreibmaschine", "Magazin"]) for (const duration of [1, 5]) for (const rate of [3, 12]) {
-      await record(`addon ${format}/${style}/${duration}s/${rate}cuts generates and undoes`, async () => {
-        click(button("Addons"));
-        await until(() => document.querySelector('.match-cut-tool form input'));
-        input(document.querySelector('.match-cut-tool form input'), "Grüße & L8");
-        click(button(format));
-        click([...document.querySelectorAll('.match-cut-tool form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
-        await until(() => document.querySelector('button[aria-label="Match-Cut-Stil"]'));
-        await choose("Match-Cut-Stil", style);
-        await choose("Match-Cut-Dauer", `${duration} s`);
-        await choose("Schnitte pro Sekunde", `${rate} Schnitte/s`);
-        const highlight = style === "Zeitung" ? "Gelb" : style === "Schreibmaschine" ? "Apricot" : "Salbei";
-        await choose("Markierungsfarbe", highlight);
-        await until(() => !document.querySelector('.match-cut-tool form button[type="submit"]').disabled);
-        click(button("Match Cut erstellen"));
-        await until(() => document.querySelector('.match-cut-result [role="status"]'));
-        await ready();
-        const snapshot = await engineCall("l8.snapshot");
-        const comp = snapshot.comp;
-        assert(comp.id !== initial.comp.id && comp.width === width && comp.height === height && comp.duration === duration && comp.frameRate === 30, "Wrong generated composition settings");
-        assert(comp.layers.length === 1 + 2 * duration * rate, "Wrong generated scene count");
-        const texts = comp.layers.filter((layer) => layer.type === "Text");
-        assert(texts.length === duration * rate && Math.min(...texts.map((layer) => layer.in)) === 0 && Math.max(...texts.map((layer) => layer.out)) === duration, "Text scenes do not cover the requested duration");
-        assert(texts.every((layer) => layer.out > layer.in && Math.abs(layer.in * 30 - Math.round(layer.in * 30)) < 1e-5 && Math.abs(layer.out * 30 - Math.round(layer.out * 30)) < 1e-5), "Scene timing is not on the frame grid");
-        const ordered = texts.toSorted((a, b) => a.in - b.in);
-        assert(ordered.every((layer, index) => !index || Math.abs(ordered[index - 1].out - layer.in) < 1e-6), "Generated scenes have a gap or overlap");
-        if (new URLSearchParams(location.search).get("pause") === "generated") {
-          const frame = await engineCall("l8.frame", { time: 0, maxSide: 640 });
-          await invoke("benchmark_progress", { result: { addonFrame: frame, fonts: await engineCall("text.fonts", { query: "Times" }) } });
-          click(button("Im Editor öffnen"));
-          await until(() => !document.querySelector('.addons-dialog'));
-          await restorePreview();
-          await invoke("benchmark_progress", { result: { addonGeneratedScreenshot: true } });
-          await new Promise(() => {});
-        }
-        for (const time of [0, duration - 1 / 30]) {
-          const frame = await engineCall("l8.frame", { time, maxSide: 320 });
-          const image = new Image(); image.src = frame.src; await image.decode();
-          const canvas = document.createElement("canvas"); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
-          const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-          let ink = 0;
-          for (let index = 0; index < pixels.length; index += 4) if (pixels[index + 3] && Math.max(pixels[index], pixels[index + 1], pixels[index + 2]) < 90) ink += 1;
-          assert(ink > 0, `Generated frame has no visible text ink at ${time}`);
-        }
-        click(button("Im Editor öffnen"));
-        await until(() => !document.querySelector('.addons-dialog'));
-        click(button("Rückgängig"));
-        await ready();
-        const restored = await engineCall("l8.snapshot");
-        assert(restored.comp?.id === initial.comp.id && restored.comp.layers.length === initial.comp.layers.length && restored.comp.layers[0].id === initial.comp.layers[0].id, "Addon generation did not undo atomically to the previous composition");
-        click(button("Wiederholen")); await ready();
-        const redone = await engineCall("l8.snapshot");
-        assert(JSON.stringify(redone.comp) === JSON.stringify(snapshot.comp), "Addon Redo did not restore the entire generated composition");
-        if (new URLSearchParams(location.search).get("pause") === "redone") {
-          await restorePreview();
-          await invoke("benchmark_progress", { result: { addonRedoneReady: true, comp: redone.comp.id } });
-          await new Promise(() => {});
-        }
-        click(button("Rückgängig")); await ready();
-      });
-    }
+    await runAddonsQa({ engineCall, button, click, input, ready, until, record });
     await restorePreview();
     await invoke("benchmark_result", { result: { suite: "addons", passed: true, checks: results } });
     await new Promise(() => {});
