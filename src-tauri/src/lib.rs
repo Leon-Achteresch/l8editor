@@ -11,6 +11,8 @@ mod handover;
 mod keychain;
 pub mod l8engine;
 pub mod license;
+#[cfg(windows)]
+mod main_window;
 mod mcp;
 mod playback_priority;
 mod preferences;
@@ -47,6 +49,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             use tauri::Manager;
+            #[cfg(windows)]
+            main_window::open(app)?;
             app.manage(ai::requests::AiRequests::default());
             app.manage(canva::CanvaState::default());
             app.manage(confirm::Confirmations::default());

@@ -3,6 +3,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "l8editor",
         "width": 1440,
         "height": 960,
