@@ -88,7 +88,7 @@ Grund: Prüfungen am Wortlaut sind instabil, und Läufe gegen echte Modelle kost
 Verworfen: Evals gegen echte Modelle in CI.
 
 **DA01 · 2026-12-11 · Das Confinement gilt nur für den einzelnen Werkzeugaufruf; die Wurzeln werden bei jedem Aufruf aus der Sitzung abgeleitet: Lesen im Projektordner und in den Ordnern importierter Medien, Schreiben im Projektordner und in der Voreinstellung „Standard-Ausgabeordner".**
-Grund: Der Editor selbst bleibt unbeschränkt, und die Wurzeln folgen dem gerade offenen Projekt ohne eigenen Zustand. Ein ungespeichertes Projekt darf nichts schreiben.
+Grund: Der Editor selbst bleibt unbeschränkt, und die Wurzeln folgen dem gerade offenen Projekt ohne eigenen Zustand. Ein ungespeichertes Projekt darf nichts schreiben. Seit 2026-12-23 lehnt während des Aufrufs auch die Dateischnittstelle der Sitzung jedes Schreiben außerhalb der Schreibwurzeln ab, damit ein nicht eingestufter Befehl nicht daran vorbeikommt.
 Verworfen: `Backend::confine` für die ganze Sitzung; es würde auch die Importe und Medien des Nutzers einschränken.
 
 **DA02 · 2026-12-11 · Zur Stufe `confirm` gehören neben `open_project`, `save_project`, `run_script`, `file.*` und `renderQueue.render` alle Befehle, die laut Confinement Dateien schreiben oder Skripte ausführen, sowie `render_frame` mit `path`; Befehle in `engine.batch` werden mitgeprüft.**

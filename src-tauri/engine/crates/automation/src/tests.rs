@@ -1494,6 +1494,38 @@ fn automation_roots_confine_file_access() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+#[test]
+fn a_scoped_confinement_keeps_every_write_of_a_command_inside_the_roots() {
+    use crate::confine::Confinement;
+    let base = std::env::temp_dir().join(format!("ec-mcp-scoped-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (read, write, outside) = (base.join("in"), base.join("out"), base.join("elsewhere"));
+    for d in [&read, &write, &outside] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    let p = |d: &std::path::Path, f: &str| d.join(f).to_string_lossy().into_owned();
+    std::fs::write(outside.join("known.txt"), b"known").unwrap();
+    let mut backend = Backend::headless(Session::default());
+    for panics in [false, true] {
+        let confinement = Confinement::new(std::slice::from_ref(&read), std::slice::from_ref(&write)).unwrap();
+        let scoped = backend.scoped_confinement(confinement, |b| {
+            let services = b.session().unwrap().services.clone();
+            for bad in [p(&outside, "sub/a.png"), p(&read, "sub/a.png"), p(&write, "../elsewhere/sub/a.png"), "sub/a.png".to_string()] {
+                assert!(services.write_file(&bad, b"x").is_err(), "{bad}");
+                assert!(services.store_file(&bad, b"x").is_err(), "{bad}");
+            }
+            services.store_file(&p(&write, "sub/a.png"), b"x").unwrap();
+            assert_eq!(services.read_file(&p(&outside, "known.txt")).unwrap(), b"known", "the editor's own files stay readable");
+            assert!(!panics, "a command that panics");
+        });
+        assert_eq!(scoped.is_err(), panics);
+        assert!(!outside.join("sub").exists() && !read.join("sub").exists());
+        let services = backend.session().unwrap().services.clone();
+        services.write_file(&p(&outside, "free.txt"), b"x").unwrap();
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// #2479: a queued output the agent didn't name is derived from where the project sits, so on a
 /// project that has never been saved it lands in the home folder, outside every automation root.
 /// Queueing it there is refused, rather than leaving an item that can never be rendered.

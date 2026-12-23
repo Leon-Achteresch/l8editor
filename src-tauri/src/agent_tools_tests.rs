@@ -30,7 +30,7 @@ fn tiers_follow_what_a_tool_can_undo() {
     assert_eq!(tier("render_frame", &json!({})), Ok(Tier::Edit));
     assert_eq!(tier("render_frame", &json!({"path": "/tmp/a.png"})), Ok(Tier::Confirm));
     assert_eq!(tier("command_run", &json!({"id": "file.import"})), Ok(Tier::Confirm));
-    for command in ["comp.saveFrameAs", "anim.saveEffectValues", "variants.queue", "renderQueue.export"] {
+    for command in ["comp.saveFrameAs", "anim.saveEffectValues", "variants.queue", "renderQueue.export", "contentFill.generate", "essential.importTemplate"] {
         assert_eq!(tier("execute_command", &json!({"command": command})), Ok(Tier::Confirm), "{command}");
     }
     assert_eq!(
@@ -48,7 +48,7 @@ fn tiers_follow_what_a_tool_can_undo() {
 
 #[test]
 fn lasting_settings_need_a_confirmation() {
-    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset"] {
+    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "view.customRgb"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
     for id in ["prefs.get", "shortcuts.list"] {
