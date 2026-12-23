@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, MousePointer2 } from "lucide-react";
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { EASE_IN_OUT, EASE_SMOOTH_OUT } from "@/lib/ease";
 import type { GuideMarkerProps } from "./types/guide-view";
 

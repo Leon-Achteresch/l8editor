@@ -155,6 +155,7 @@ async function waitForExport(before: object, after: object, client?: QueryClient
 
 it("counts only an export that starts after the step came up", async () => {
   await waitForExport(renderQueue(1), renderQueue(1, 2));
+  expect(await screen.findByText("Dein Video wird jetzt gespeichert.")).toBeTruthy();
 });
 
 it("ignores the remembered exports of an earlier project", async () => {

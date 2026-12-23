@@ -8,10 +8,12 @@ import type { GuideFinishedProps } from "./types/guide-view";
 export function GuideFinished({ run, target }: GuideFinishedProps) {
   const { back, close } = useGuideStore();
   const skipped = run.marks.filter((mark) => mark === "skipped").length;
+  const saving = run.guide.steps.at(-1)?.done.kind === "export" && run.marks.at(-1) !== "skipped";
+  const next = saving ? "Danach liegt es in deinem Ordner." : "Mit „Rückgängig“ nimmst du jeden Schritt einzeln zurück.";
   return <GuideCardFrame title={`Führung: ${run.guide.title}`} heading="Geschafft" target={target} closeTitle="Schließen" onClose={close}>
     <div className="guide-card-text" aria-live="polite" aria-atomic="true">
-      <p>{run.guide.title}: fertig.</p>
-      <small>{skipped === 0 ? "Mit „Rückgängig“ nimmst du jeden Schritt einzeln zurück." : `${skipped} von ${run.marks.length} Schritten übersprungen.`}</small>
+      <p>{saving ? "Dein Video wird jetzt gespeichert." : `${run.guide.title}: fertig.`}</p>
+      <small>{skipped === 0 ? next : `${skipped} von ${run.marks.length} Schritten übersprungen.`}</small>
     </div>
     <footer className="guide-card-actions">
       <IconButton icon={<ArrowLeft />} title="Zurück" tooltip="Letzten Schritt noch einmal zeigen" onClick={back} />
