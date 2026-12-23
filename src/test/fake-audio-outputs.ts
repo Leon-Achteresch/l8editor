@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 
 export function fakeAudioOutputs(ids: string[]) {
   let connected = ids;
@@ -8,7 +8,8 @@ export function fakeAudioOutputs(ids: string[]) {
     { kind: "audiooutput", deviceId: "default", label: "Standard" },
     ...connected.map((id) => ({ kind: "audiooutput", deviceId: id, label: `Gerät ${id}` })),
   ];
-  vi.stubGlobal("navigator", Object.create(navigator, { mediaDevices: { value: Object.assign(devices, { enumerateDevices }) } }));
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: Object.assign(devices, { enumerateDevices }) });
+  onTestFinished(() => { Reflect.deleteProperty(navigator, "mediaDevices"); });
   class Context {
     static opened: Context[] = [];
     state = "running";
