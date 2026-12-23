@@ -2,9 +2,16 @@ use super::http::{CONTEXT_TOO_LONG, client, exceeds_context, is_success, read_js
 use super::profiles::Endpoint;
 use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReason, StreamEvent, ToolCallDraft, new_call_id};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Mutex, PoisonError};
 
 const IMAGE_NOT_SENT: &str = "(Bild nicht übermittelt)";
+const IMAGES_REFUSED: &str = "Dieses Modell hat die Bilder abgelehnt. Ich arbeite nur mit dem Text weiter.\n\n";
+const IMAGE_WORDS: [&str; 4] = ["image", "images", "vision", "multimodal"];
+const INVALID_REQUEST: [u16; 3] = [400, 415, 422];
+const UNRELATED_TO_IMAGES: [u16; 5] = [401, 402, 403, 408, 429];
+
+static WITHOUT_VISION: Mutex<BTreeSet<(String, String)>> = Mutex::new(BTreeSet::new());
 
 pub(super) fn unreachable(endpoint: &Endpoint) -> String {
     format!("{} ist nicht erreichbar. Läuft der Server?", endpoint.label)
@@ -224,11 +231,71 @@ pub(super) async fn exchange(
     stream.finish().map(Reply::Done)
 }
 
-pub async fn chat(endpoint: &Endpoint, chat: &ChatRequest, on_event: impl FnMut(StreamEvent)) -> Result<ChatResponse, String> {
-    match exchange(endpoint, chat, on_event).await? {
+pub async fn chat(endpoint: &Endpoint, chat: &ChatRequest, mut on_event: impl FnMut(StreamEvent)) -> Result<ChatResponse, String> {
+    let Some(text_only) = without_images(chat) else {
+        return answer(endpoint, exchange(endpoint, chat, on_event).await?);
+    };
+    let model = (endpoint.base_url.clone(), chat.model.clone());
+    let known = without_vision().contains(&model);
+    if !known {
+        let first = exchange(endpoint, chat, &mut on_event).await?;
+        if !matches!(&first, Reply::Refused(status, data) if may_refuse_images(endpoint, *status, data)) {
+            return answer(endpoint, first);
+        }
+    }
+    let announces = !known || chat.messages.last().is_some_and(has_image);
+    let mut noted = !announces;
+    let second = exchange(endpoint, &text_only, |event| {
+        if !std::mem::replace(&mut noted, true) {
+            on_event(StreamEvent::Text { text: IMAGES_REFUSED.into() });
+        }
+        on_event(event);
+    });
+    let mut response = answer(endpoint, second.await?)?;
+    without_vision().insert(model);
+    if !announces {
+        return Ok(response);
+    }
+    match response.content.first_mut() {
+        Some(Block::Text { text }) => text.insert_str(0, IMAGES_REFUSED),
+        _ => response.content.insert(0, Block::Text { text: IMAGES_REFUSED.trim_end().into() }),
+    }
+    Ok(response)
+}
+
+fn answer(endpoint: &Endpoint, reply: Reply) -> Result<ChatResponse, String> {
+    match reply {
         Reply::Done(response) => Ok(response),
         Reply::Refused(status, data) => Err(error_message(endpoint, status, &data)),
     }
+}
+
+fn without_vision() -> std::sync::MutexGuard<'static, BTreeSet<(String, String)>> {
+    WITHOUT_VISION.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn has_image(message: &Message) -> bool {
+    message.content.iter().any(|block| matches!(block, Block::Image { .. }))
+}
+
+fn may_refuse_images(endpoint: &Endpoint, status: u16, data: &Value) -> bool {
+    if UNRELATED_TO_IMAGES.contains(&status) || error_message(endpoint, status, data) == CONTEXT_TOO_LONG {
+        return false;
+    }
+    let answer = data.to_string().to_ascii_lowercase();
+    INVALID_REQUEST.contains(&status) || answer.split(|letter: char| !letter.is_ascii_alphanumeric()).any(|word| IMAGE_WORDS.contains(&word))
+}
+
+fn without_images(chat: &ChatRequest) -> Option<ChatRequest> {
+    let mut chat = chat.clone();
+    let mut removed = false;
+    for block in chat.messages.iter_mut().flat_map(|message| &mut message.content) {
+        if matches!(block, Block::Image { .. }) {
+            *block = Block::Text { text: IMAGE_NOT_SENT.into() };
+            removed = true;
+        }
+    }
+    removed.then_some(chat)
 }
 
 pub async fn models(endpoint: &Endpoint) -> Result<Vec<String>, String> {

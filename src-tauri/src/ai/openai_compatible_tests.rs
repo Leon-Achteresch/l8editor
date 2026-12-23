@@ -2,7 +2,7 @@ use super::*;
 use crate::ai::profiles::Protocol;
 use crate::ai::provider::Tool;
 use crate::ai::requests::{AiRequests, CANCELLED};
-use crate::ai::test_server::{body_of, serve};
+use crate::ai::test_server::{body_of, serve, serve_each};
 
 const SSE: &str = "text/event-stream";
 
@@ -144,4 +144,68 @@ fn attached_images_are_sent_as_data_urls_next_to_the_text() {
     let content = &body(&request)["messages"][1]["content"];
     assert_eq!(content[0], json!({"type": "text", "text": "In diesem Stil"}));
     assert_eq!(content[1], json!({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA"}}));
+}
+
+const TEXT_ANSWER: &str = "data: {\"choices\":[{\"delta\":{\"content\":\"Nach Profil.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+
+fn request_with_image() -> ChatRequest {
+    let sheet = Block::Image { media_type: "image/jpeg".into(), data: "QUJD".into() };
+    let messages = vec![Message { role: Role::User, content: vec![sheet, Block::Text { text: "Stilprofil".into() }] }];
+    ChatRequest { messages, ..request() }
+}
+
+fn ask(endpoint: &Endpoint, chat_request: &ChatRequest) -> (Result<ChatResponse, String>, String) {
+    let mut streamed = String::new();
+    let result = tauri::async_runtime::block_on(chat(endpoint, chat_request, |event| {
+        if let StreamEvent::Text { text } = event {
+            streamed.push_str(&text);
+        }
+    }));
+    (result, streamed)
+}
+
+#[test]
+fn a_model_without_vision_answers_from_the_text_and_is_remembered() {
+    let refusals = [
+        ("400 Bad Request", "application/json", r#"{"error":{"message":"content must be a string"}}"#),
+        ("400 Bad Request", "text/plain", "invalid request"),
+        ("404 Not Found", "application/json", r#"{"error":{"message":"No endpoints found that support image input"}}"#),
+    ];
+    for refusal in refusals {
+        let served = serve_each(Protocol::OpenAiCompatible, vec![refusal, ("200 OK", SSE, TEXT_ANSWER), ("200 OK", SSE, TEXT_ANSWER), ("200 OK", SSE, TEXT_ANSWER)], false);
+        let mut conversation = request_with_image();
+        let (response, streamed) = ask(&served.endpoint, &conversation);
+        let noted = format!("{IMAGES_REFUSED}Nach Profil.");
+        assert_eq!(response.unwrap().content, vec![Block::Text { text: noted.clone() }]);
+        assert_eq!(streamed, noted);
+        assert!(served.request.recv().unwrap().contains("image_url"));
+        let second = served.request.recv().unwrap();
+        assert!(!second.contains("image_url") && second.contains("Bild nicht übermittelt") && second.contains("Stilprofil"), "{second}");
+        assert_eq!(ask(&served.endpoint, &conversation).1, noted);
+        assert!(!served.request.recv().unwrap().contains("image_url"));
+        conversation.messages.push(Message { role: Role::User, content: vec![Block::Text { text: "Weiter".into() }] });
+        assert_eq!(ask(&served.endpoint, &conversation).1, "Nach Profil.");
+        assert!(!served.request.recv().unwrap().contains("image_url"));
+    }
+}
+
+#[test]
+fn limits_and_long_conversations_are_not_repeated_without_images() {
+    let refusals = [
+        ("429 Too Many Requests", r#"{"error":{"message":"provisioned throughput exceeded for vision"}}"#, "Test: provisioned throughput exceeded for vision"),
+        ("503 Service Unavailable", r#"{"error":{"message":"no provisioned capacity"}}"#, "Test: no provisioned capacity"),
+        ("400 Bad Request", r#"{"error":{"message":"too long","code":"context_length_exceeded"}}"#, CONTEXT_TOO_LONG),
+    ];
+    for (status, body, message) in refusals {
+        let served = serve(Protocol::OpenAiCompatible, status, "application/json", body, false);
+        let (response, streamed) = ask(&served.endpoint, &request_with_image());
+        assert_eq!((response.err().as_deref(), streamed.as_str()), (Some(message), ""));
+    }
+}
+
+#[test]
+fn other_refusals_are_not_repeated() {
+    let served = serve(Protocol::OpenAiCompatible, "400 Bad Request", "application/json", r#"{"error":{"message":"model not found"}}"#, false);
+    let (result, _) = run(&served.endpoint);
+    assert_eq!(result.err().as_deref(), Some("Test: model not found"));
 }
