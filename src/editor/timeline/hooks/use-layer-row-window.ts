@@ -1,6 +1,7 @@
 import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import type { Range } from "@tanstack/react-virtual";
+import { useGuideStore } from "@/features/guide/lib/guide-store";
 import type { FocusLayerRow, LayerRowWindowOptions, PendingRowFocus } from "../types/layer-rows";
 
 const WINDOW_THRESHOLD = 40;
@@ -12,14 +13,16 @@ export function useLayerRowWindow({ layers, viewport, body, focusRow }: LayerRow
   const pinned = useRef<number | null>(null);
   const pending = useRef<PendingRowFocus | null>(null);
   const [reveal, setReveal] = useState(0);
+  // A guide points at its layer wherever the list is scrolled.
+  const guided = useGuideStore((state) => state.run?.layer ?? null);
   const getItemKey = useCallback((index: number) => layers[index].id, [layers]);
   // A new extractor makes the virtualizer mount the row to focus before the list has scrolled to it.
   const rangeExtractor = useMemo(() => (range: Range) => {
     void reveal;
     const indices = defaultRangeExtractor(range);
-    const index = pinned.current === null ? -1 : layers.findIndex((layer) => layer.id === pinned.current);
-    return index < 0 || indices.includes(index) ? indices : [...indices, index].sort((a, b) => a - b);
-  }, [layers, reveal]);
+    const kept = [pinned.current, guided].flatMap((id) => id === null ? [] : [layers.findIndex((layer) => layer.id === id)]);
+    return [...new Set([...indices, ...kept.filter((index) => index >= 0)])].sort((a, b) => a - b);
+  }, [layers, reveal, guided]);
   const top = body.current?.offsetTop ?? 0;
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     enabled: windowed,

@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { LayerTimeline } from "./LayerTimeline";
 import type { LayerTimelineProps } from "./types/row";
+import { useGuideStore } from "@/features/guide/lib/guide-store";
 import type { PropertyGroup } from "../inspector/types/properties";
 
 const tree: PropertyGroup = { uid: 1, path: "", name: "Layer", children: [
@@ -374,4 +375,21 @@ it("mounts only the layers near the viewport and still reaches every layer by ke
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ebene 1" }));
   await user.keyboard("{Enter}");
   expect(execute).toHaveBeenCalledExactlyOnceWith("layer.select", { layers: [1] });
+});
+
+it("keeps the layer a guide points at mounted in a long list", ({ onTestFinished }) => {
+  const viewportHeight = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(260);
+  const rowHeight = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(26);
+  const layers = Array.from({ length: 200 }, (_, index) => ({ id: index + 1, name: `Ebene ${index + 1}`, type: "Solid", in: 0, out: 5, start: 0, stretch: 100 }));
+  useGuideStore.setState({ world: { epoch: 0, comp: { ...comp, layers }, comps: [1], time: 0, selected: [], tree: null, playing: false, exporting: false, opened: null } });
+  onTestFinished(() => { viewportHeight.mockRestore(); rowHeight.mockRestore(); useGuideStore.setState({ run: null, request: null, world: null }); });
+  const { container } = setup({ comp: { ...comp, layers }, selectedLayers: [], propertyTree: undefined });
+  expect(screen.queryByRole("button", { name: "Ebene 150" })).toBeNull();
+  act(() => {
+    useGuideStore.getState().start({ title: "Test", layer: "Ebene 150", steps: [{ text: "Ebene wählen", anchor: "timeline.layer", done: { kind: "select" } }] }, "guide");
+    const { world, observe } = useGuideStore.getState();
+    if (world) observe(world);
+  });
+  expect(screen.getByRole("button", { name: "Ebene 150" })).toBeTruthy();
+  expect(container.querySelectorAll(".layer-timeline-row").length).toBeLessThan(40);
 });
