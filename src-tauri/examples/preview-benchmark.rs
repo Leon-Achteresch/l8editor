@@ -12,6 +12,8 @@ mod frame_store;
 mod l8engine;
 #[path = "../src/playback_priority.rs"]
 mod playback_priority;
+#[path = "../src/preferences.rs"]
+mod preferences;
 #[path = "../src/preview.rs"]
 mod preview;
 #[path = "../src/preview_activity.rs"]
@@ -24,6 +26,16 @@ mod preview_shared;
 mod system_limits;
 #[path = "../src/viewer.rs"]
 mod viewer;
+
+mod feedback {
+    pub const REPOSITORY: &str = "Leon-Achteresch/l8editor";
+
+    pub mod browser {
+        pub fn open(url: &str) -> Result<(), String> {
+            crate::desktop::open_in_browser(url)
+        }
+    }
+}
 
 use serde_json::Value;
 use tauri::Manager;
