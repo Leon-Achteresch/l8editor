@@ -1445,6 +1445,11 @@ fn automation_roots_confine_file_access() {
     denied(&mut s, "execute_command", json!({"command": "comp.saveFrameAs", "params": {"path": p(&outside, "f.png")}}));
     // Any other absolute path a command is given.
     denied(&mut s, "execute_command", json!({"command": "renderQueue.add", "params": {"output": p(&outside, "movie.mp4")}}));
+    for output in [p(&outside, "now.gif"), p(&read, "now.gif"), "../elsewhere/now.gif".to_string(), "now.gif".to_string()] {
+        let export = json!({"command": "renderQueue.export", "params": {"outputs": [{"format": "gif", "output": output}], "wait": true}});
+        let msg = denied(&mut s, "execute_command", export);
+        assert!(msg.contains("cannot write"), "{msg}");
+    }
     // A batch step.
     let steps = json!([{"command": "comp.new", "params": {"name": "B"}}, {"command": "file.saveAs", "params": {"path": p(&outside, "b.ecproj")}}]);
     denied(&mut s, "batch", json!({"steps": steps}));

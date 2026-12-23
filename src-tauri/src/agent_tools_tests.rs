@@ -30,7 +30,9 @@ fn tiers_follow_what_a_tool_can_undo() {
     assert_eq!(tier("render_frame", &json!({})), Ok(Tier::Edit));
     assert_eq!(tier("render_frame", &json!({"path": "/tmp/a.png"})), Ok(Tier::Confirm));
     assert_eq!(tier("command_run", &json!({"id": "file.import"})), Ok(Tier::Confirm));
-    assert_eq!(tier("execute_command", &json!({"command": "comp.saveFrameAs"})), Ok(Tier::Confirm));
+    for command in ["comp.saveFrameAs", "anim.saveEffectValues", "variants.queue", "renderQueue.export"] {
+        assert_eq!(tier("execute_command", &json!({"command": command})), Ok(Tier::Confirm), "{command}");
+    }
     assert_eq!(
         tier("command_batch", &json!({"steps": [{"id": "comp.new"}, {"id": "renderQueue.render"}]})),
         Ok(Tier::Confirm)

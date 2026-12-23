@@ -57,6 +57,8 @@ const REFUSED: &[&str] = &[
     "scriptui.close",
     "file.executeFile",
     "file.revealInFinder",
+    "file.watchFolder",
+    "file.watchFolder.poll",
     "layer.openSource",
     "help.revealLogFile",
     "file.autoSave",
@@ -74,7 +76,6 @@ const READS: &[(&str, &[&str])] = &[
     ("file.replaceFootage", &["path"]),
     ("file.relinkFootage", &["folder"]),
     ("file.setProxy", &["path"]),
-    ("file.watchFolder", &["folder"]),
     ("anim.applyPreset", &["path"]),
     ("anim.applyRecentPreset", &["path"]),
     ("keys.rpfCameraImport", &["path"]),
@@ -88,7 +89,6 @@ const READS: &[(&str, &[&str])] = &[
     // unchecked.
     ("essential.templateInfo", &["path"]),
     ("file.importProject", &["path"]),
-    ("file.watchFolder.poll", &["folder"]),
     ("footage.relink", &["path"]),
     ("layer.newModel", &["path"]),
     ("mediaBrowser.fileInfo", &["path"]),
@@ -101,6 +101,7 @@ const READS: &[(&str, &[&str])] = &[
     ("file.checkOutput", &["path"]),
     // Reads the template at `path`; what it writes is in `MIXED_WRITES`.
     ("templates.create", &["path"]),
+    ("variants.plan", &["folder"]),
 ];
 
 /// Commands that read some parameters (listed in [`READS`]) and write others.
@@ -131,6 +132,9 @@ const WRITES: &[(&str, &[&str])] = &[
     ("file.exportTimeline", &["path"]),
     // `path` / `output` may also be a file-name template, as for render.preRender.
     ("file.createProxy", &["path", "output"]),
+    ("anim.saveEffectValues", &["path"]),
+    ("variants.queue", &["folder"]),
+    ("renderQueue.export", &["outputs"]),
 ];
 
 /// Commands that write where they are not told: the project's file, the Render Queue's outputs.
@@ -232,7 +236,7 @@ impl Confinement {
             let Some(v) = params.get(*key).filter(|v| !v.is_null()) else { continue };
             given = true;
             let paths: Vec<&Value> = match v {
-                Value::Array(a) => a.iter().collect(),
+                Value::Array(a) => a.iter().map(|x| x.get("output").unwrap_or(x)).collect(),
                 v => vec![v],
             };
             for p in paths {
@@ -516,7 +520,13 @@ mod tests {
     /// Commands whose parameters are named like files but aren't: property paths
     /// (`path|prop`), project folders, layers to track or target.
     const NOT_FILES: &[&str] = &[
+        "anim.applyPeakPattern",
+        "anim.peakPlan",
+        "audio.fadeState",
+        "audio.setFades",
         "camera.createFromSolve",
+        "color.rolePlan",
+        "color.roles",
         "edit.label",
         "edit.pasteReversedKeyframes",
         "effect.editDropdown",
@@ -524,10 +534,14 @@ mod tests {
         "essential.canAdd",
         "essential.linkProperty",
         "essential.unlinkProperty",
+        "expr.reveal",
+        "keys.loopPlan",
         "keys.paste",
         "keys.set",
         "keys.setEase",
         "keys.setSpatialTangents",
+        "keys.setupLoop",
+        "layer.autoTrace",
         "paths.nullsFollowPoints",
         "paths.pointsFollowNulls",
         "paths.tracePath",
@@ -549,6 +563,8 @@ mod tests {
         "track.setTarget",
     ];
 
+    const CHECKED_WHEN_RENDERED: &[&str] = &["render.addOutputModule", "renderQueue.setOutput", "renderQueue.setOutputModule"];
+
     /// Every engine command with a parameter named like a file is classified, so a new one
     /// can't silently skip confinement (#1243): it reads or writes the files it is given, is
     /// refused, writes where it isn't told (checked by a lookup), sets Render Queue outputs
@@ -566,8 +582,7 @@ mod tests {
                 || REFUSED.contains(&id)
                 || l8engine_engine::commands::scripts::RUNS_SCRIPTS.contains(&id)
                 || IMPLICIT_WRITES.contains(&id)
-                || id.starts_with("renderQueue.")
-                || id == "render.addOutputModule"
+                || CHECKED_WHEN_RENDERED.contains(&id)
                 || NOT_FILES.contains(&id);
             if params.iter().any(|p| FILE_KEYS.contains(&p.as_str())) && !classified {
                 missing.push(format!("{id} {}", spec.params));
@@ -600,6 +615,7 @@ mod tests {
             ("mediaBrowser.list", "path"),
             ("face.model.install", "path"),
             ("templates.create", "path"),
+            ("variants.plan", "folder"),
         ] {
             for bad in ["t.ectemplate".to_string(), "../elsewhere/t.ectemplate".to_string(), up.clone(), p(&outside, "t.ectemplate")] {
                 assert!(c.check_command(id, &serde_json::json!({key: bad})).is_err(), "{id} {key}={bad}");
@@ -610,11 +626,29 @@ mod tests {
         let steps = serde_json::json!({"steps": [{"command": "essential.templateInfo", "params": {"path": "t.ectemplate"}}]});
         assert!(c.check_command("engine.batch", &steps).is_err());
         // Writes: into a write root only.
-        for id in ["file.exportTimeline", "file.checkOutput"] {
-            for bad in ["cut.xml".to_string(), p(&read, "cut.xml"), p(&outside, "cut.xml")] {
-                assert!(c.check_command(id, &serde_json::json!({"path": bad})).is_err(), "{id} {bad}");
+        let into_output = |path: String| serde_json::json!({"outputs": [{"format": "h264", "output": p(&write, "ok.mp4")}, {"format": "gif", "output": path}]});
+        let into = |key: &'static str| move |path: String| serde_json::json!({key: path});
+        let writes: [(&str, &dyn Fn(String) -> Value); 5] = [
+            ("file.exportTimeline", &into("path")),
+            ("file.checkOutput", &into("path")),
+            ("anim.saveEffectValues", &into("path")),
+            ("variants.queue", &into("folder")),
+            ("renderQueue.export", &into_output),
+        ];
+        for (id, params) in writes {
+            for bad in
+                ["cut.xml".to_string(), "../elsewhere/cut.xml".to_string(), p(&write, "../elsewhere/cut.xml"), p(&read, "cut.xml"), p(&outside, "cut.xml")]
+            {
+                assert!(c.check_command(id, &params(bad.clone())).is_err(), "{id} {bad}");
+                let steps = serde_json::json!({"steps": [{"command": id, "params": params(bad.clone())}]});
+                assert!(c.check_command("engine.batch", &steps).is_err(), "{id} {bad} in a batch");
             }
-            assert!(c.check_command(id, &serde_json::json!({"path": p(&write, "cut.xml")})).is_ok());
+            assert!(c.check_command(id, &params(p(&write, "cut.xml"))).is_ok(), "{id} in a write root");
+            assert!(writes_files(id), "{id} writes files");
+        }
+        assert!(c.check_command("renderQueue.export", &serde_json::json!({"outputs": [{"format": "gif"}]})).is_err(), "an export without a file");
+        for id in ["file.watchFolder", "file.watchFolder.poll"] {
+            assert!(c.check_command(id, &serde_json::json!({"folder": p(&write, "watch")})).is_err(), "{id} renders whatever the projects in the folder name");
         }
         let create = |project: String| serde_json::json!({"path": p(&read, "t.ectemplate"), "projectPath": project});
         assert!(c.check_command("templates.create", &create(p(&read, "new.ecproj"))).is_err(), "templates.create writes projectPath");
