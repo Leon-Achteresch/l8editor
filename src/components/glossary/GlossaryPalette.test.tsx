@@ -101,7 +101,8 @@ it("follows arrow keys and clicks but not the passing pointer", async () => {
   const user = userEvent.setup();
   render(<GlossaryPalette />);
   act(() => openGlossary());
-  await screen.findByRole("combobox");
+  const search = await screen.findByRole("combobox");
+  await waitFor(() => expect(document.activeElement).toBe(search));
   expect(within(detail()).getByRole("heading").textContent).toContain("Komposition");
   await user.keyboard("{ArrowDown}");
   expect(within(detail()).getByRole("heading").textContent).toContain("Ebene");
