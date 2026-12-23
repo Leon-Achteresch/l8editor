@@ -51,8 +51,8 @@ it("picks the nearer clip edge under the pointer and skips locked clips", () => 
   Object.assign(clip.dataset, { transitionClip: "4", transitionLength: "4" });
   const label = clip.appendChild(document.createElement("span"));
   vi.spyOn(clip, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 10, 400, 20));
-  expect(transitionTargetAt([label], 120, 1)).toEqual({ layer: 4, edge: "start", left: 100, top: 10, width: 100, height: 20 });
-  expect(transitionTargetAt([label], 480, 1)).toEqual({ layer: 4, edge: "end", left: 400, top: 10, width: 100, height: 20 });
+  expect(transitionTargetAt([label], 120, 1)).toEqual({ layer: 4, edge: "start", replaces: false, left: 100, top: 10, width: 100, height: 20 });
+  expect(transitionTargetAt([label], 480, 1)).toEqual({ layer: 4, edge: "end", replaces: false, left: 400, top: 10, width: 100, height: 20 });
   expect(transitionTargetAt([label], 480, 60)?.width).toBe(400);
   clip.dataset.transitionLocked = "true";
   expect(transitionTargetAt([label], 120, 1)).toBeNull();

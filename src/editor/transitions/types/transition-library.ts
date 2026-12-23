@@ -22,6 +22,7 @@ export interface TransitionTileProps {
 export interface TransitionTarget {
   layer: number;
   edge: EdgeSide;
+  replaces: boolean;
   left: number;
   top: number;
   width: number;

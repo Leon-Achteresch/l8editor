@@ -68,9 +68,9 @@ it("saves the default for the shortcut", async () => {
   expect(await screen.findByRole("button", { name: "Zoom, Standard" })).toBeTruthy();
 });
 
-function clipAt() {
+function clipAt(transitionEdges = "") {
   const clip = document.body.appendChild(document.createElement("div"));
-  Object.assign(clip.dataset, { transitionClip: "9", transitionLength: "4" });
+  Object.assign(clip.dataset, { transitionClip: "9", transitionLength: "4", transitionEdges });
   vi.spyOn(clip, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 10, 400, 20));
   document.elementsFromPoint = (x, y) => x >= 100 && x <= 500 && y >= 10 && y <= 30 ? [clip] : [];
 }
@@ -85,6 +85,15 @@ it("drops a dragged transition on the nearer clip edge", async () => {
   await act(async () => { fireEvent.pointerUp(window, { pointerId: 1, clientX: 470, clientY: 20 }); });
   expect(execute).toHaveBeenCalledExactlyOnceWith("transition.apply", { edges: [{ layer: 9, edge: "end" }], kind: "push", direction: "right", curve: "linear", duration: 1 });
   expect(document.querySelector(".transition-drag")).toBeNull();
+});
+
+it("keeps the length when a dragged transition replaces another one", async () => {
+  await open({ selectedCount: 0 });
+  clipAt("end");
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Schieben" }), { pointerId: 1, button: 0, clientX: 10, clientY: 200 });
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 470, clientY: 20 });
+  await act(async () => { fireEvent.pointerUp(window, { pointerId: 1, clientX: 470, clientY: 20 }); });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("transition.edit", { layer: 9, edge: "end", kind: "push", direction: "right", curve: "linear" });
 });
 
 it("does nothing when a drag ends elsewhere, is cancelled with Escape or was only a click", async () => {
