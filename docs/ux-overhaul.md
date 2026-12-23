@@ -126,7 +126,7 @@ Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüf
 | Enge Fenster | Container-Abfragen `viewer`, `timeline` und `inspector` statt Fensterbreiten. Unwichtiges ausblenden, nichts überlappen lassen | `src/editor/workspace.css` |
 | Wörter | Ein Wort je Ding, wie im Glossar: Abspielkopf, Keyframe, Vorlage, Rückgängig, API-Key, „Die KI“. `glossary-coverage.test.ts` meldet die abgelösten Wörter | `src/components/glossary/lib/glossary.json` |
 | Auswahllisten der Engine | Werte zeigt `optionLabel`, Füllmethoden `blendModeLabel`. Namen aus dem Projekt bleiben unverändert | `src/editor/inspector/lib/option-labels.json` |
-| KI-Chat | Breite nur über `--l8-chat-width`. Bis 1300 px liegt er über den Eigenschaften und schließt sich, wenn eine Führung startet | `src/features/ai-chat/ai-chat.css`, `use-guide-view.ts` |
+| KI-Chat | Breite nur über `--l8-chat-width`. Bis 1300 px liegt er im Editor über den Eigenschaften, auf Startseite und in Einstellungen steht er daneben. Er schließt sich, wenn eine Führung startet | `src/features/ai-chat/ai-chat.css`, `use-guide-view.ts` |
 | Übereinander | Chat 30, Dialoge und Hinweise 50, Führung 90, Befehlspalette 100, Tooltips 110 | `ui/tooltip`, `guide.css` |
 | Fortschritt | Natives `<progress>` ohne eigene Farben und Höhen | `src/brand/controls.css` |
 | Bewegung | `useReducedMotion` aus `@/hooks/use-reduced-motion`, nie direkt aus `motion/react` | `src/hooks/use-reduced-motion.ts` |

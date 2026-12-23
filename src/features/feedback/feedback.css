@@ -18,7 +18,7 @@
 .feedback-part > [data-slot=checkbox]:not([data-state=checked]) { border-color:var(--l8-line-strong); }
 .feedback-part > span { color:var(--l8-ink-3); }
 .feedback-part > svg { width:13px; height:13px; }
-.feedback-screenshot { height:auto; padding:2px; overflow:hidden; }
+.feedback-screenshot { height:auto; padding:2px; border-radius:var(--l8-radius-md); overflow:hidden; }
 .feedback-screenshot img { display:block; width:100%; border-radius:var(--l8-radius-sm); }
 .feedback-screenshot-large { display:block; width:100%; border:1px solid var(--l8-line); border-radius:var(--l8-radius-md); }
 .feedback-preview { max-height:240px; margin:0; overflow:auto; padding:8px 10px; border-radius:var(--l8-radius-md); background:var(--l8-field); font-family:var(--l8-font-mono); font-size:var(--l8-type-2xs); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }
