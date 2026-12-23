@@ -3,12 +3,12 @@ import type { SettingText } from "../types/setting";
 export const SETTINGS = {
   "general.startScreen": { section: "general", title: "Beim Start", description: "Was l8editor nach dem Öffnen zeigt.", keywords: "startverhalten projektübersicht letztes projekt" },
   "general.undoLevels": { section: "general", title: "Rückgängig-Schritte", description: "Weniger Schritte sparen Arbeitsspeicher.", keywords: "undo verlauf strg z", engine: true },
-  "general.collaboration": { section: "general", title: "Gemeinsam bearbeiten", description: "Experimentell: nur mit Personen nutzen, denen du vertraust. Mehrere im selben Netzwerk arbeiten an einem Projekt. Nach dem Einschalten unter „Datei“ zu finden.", keywords: "zusammenarbeit live team kollaboration mehrspieler cursor figma einladen beitreten" },
+  "general.collaboration": { section: "general", title: "Gemeinsam bearbeiten", description: "Experimentell: nur mit Personen nutzen, denen du vertraust. Mehrere im selben Netzwerk arbeiten an einem Projekt. Nach dem Einschalten unter „Datei“ zu finden.", keywords: "zusammenarbeit zusammen kollege kollegin live team kollaboration mehrspieler cursor figma einladen beitreten" },
   "general.settingsFile": { section: "general", title: "Einstellungen sichern", description: "Ohne API-Keys, Lizenz und Ordnerpfade.", keywords: "exportieren importieren übertragen datei anderer pc" },
   "general.resetAll": { section: "general", title: "Alles zurücksetzen", description: "Tastenkürzel, Projekte, API-Keys und Lizenz bleiben.", keywords: "standard werkseinstellung" },
 
   "appearance.theme": { section: "appearance", title: "Erscheinungsbild", keywords: "thema hell dunkel system dark light mode" },
-  "appearance.scale": { section: "appearance", title: "Größe der Oberfläche", keywords: "ui zoom schrift skalierung prozent" },
+  "appearance.scale": { section: "appearance", title: "Größe der Oberfläche", keywords: "ui zoom schrift größer kleiner schriftgröße skalierung prozent" },
   "appearance.density": { section: "appearance", title: "Dichte", description: "Abstände und Höhe der Bedienelemente im Editor.", keywords: "kompakt komfortabel" },
   "appearance.motion": { section: "appearance", title: "Bewegung", description: "Reduziert schaltet Übergänge der Oberfläche ab.", keywords: "animation reduzierte bewegung barrierefrei" },
   "appearance.explainTerms": { section: "appearance", title: "Begriffe beim Zeigen erklären", description: "F1 öffnet alle Begriffe.", keywords: "glossar hilfe tooltip fachwort anfänger" },
@@ -31,7 +31,7 @@ export const SETTINGS = {
   "playback.audioOutput": { section: "playback", title: "Ausgabegerät", keywords: "ton audio sound lautsprecher kopfhörer boxen" },
   "playback.viewer": { section: "playback", title: "Qualität, Bereich und Wiederholen", description: "Sitzt direkt unter der Vorschau.", keywords: "loop schleife auflösung vorschauoptionen halb viertel" },
 
-  "storage.profile": { section: "storage", title: "Leistungsprofil", keywords: "schwacher pc schnell langsam laptop performance", also: ["preview.spacebar.resolution", "preview.spacebar.skip"] },
+  "storage.profile": { section: "storage", title: "Leistungsprofil", keywords: "schwacher pc schnell langsam ruckelt ruckeln laptop performance", also: ["preview.spacebar.resolution", "preview.spacebar.skip"] },
   "memory.ramReservedGb": { section: "storage", title: "Für andere Programme freihalten", keywords: "ram budget arbeitsspeicher", engine: true },
   "memory.layerCacheMb": { section: "storage", title: "Speicher für Ebenen", keywords: "ram budget cache arbeitsspeicher", engine: true },
   "memory.mediaCacheMb": { section: "storage", title: "Speicher für Medien", keywords: "ram budget cache arbeitsspeicher footage", engine: true },

@@ -55,3 +55,18 @@ it("offers every guide in the help menu and starts the chosen one", () => {
   expect(useGuideStore.getState().request?.id).toBe("fly-and-spin");
   useGuideStore.getState().stop();
 });
+
+it("offers the video export once in the file menu under everyday words", () => {
+  let actions: ProjectMenuAction[] = [];
+  const register = (value: SetStateAction<ProjectMenuAction[]>) => { actions = typeof value === "function" ? value(actions) : value; };
+  const onExport = vi.fn();
+  renderHook(useProjectMenu, { initialProps: { commands: [{ id: "renderQueue.export", label: "Export", params: "{}", enabled: true, why: null }, { id: "file.save", label: "Save", params: "{}", enabled: true, why: null }],
+    bindings: [], busy: false, active: true, path: null, execute: vi.fn().mockResolvedValue(true), onCommand: vi.fn(), onRequest: vi.fn(), onShortcuts: vi.fn(), onExport } satisfies ProjectMenuOptions,
+    wrapper: ({ children }: PropsWithChildren) => createElement(ProjectMenuRegistrationContext, { value: register }, children),
+  });
+  const exports = actions.filter((action) => action.id === "renderQueue.export");
+  expect(exports.map(({ label, menuGroup }) => [label, menuGroup])).toEqual([["Video exportieren …", "Datei"]]);
+  expect(exports[0].keywords).toContain("MP4");
+  exports[0].onSelect();
+  expect(onExport).toHaveBeenCalledOnce();
+});

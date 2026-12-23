@@ -25,7 +25,7 @@ export function LayerCreationMenu({ busy, execute, comp, layer }: LayerCreationM
   return <>
     <DropdownMenu open={open} onOpenChange={setOpen}>
     <DropdownMenuTrigger asChild><Button size="xs" variant="ghost" {...guideAnchor("timeline.add")} disabled={busy}><Plus size={13} aria-hidden="true" />Neue Ebene</Button></DropdownMenuTrigger>
-    <DropdownMenuContent align="start" data-density={density} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
+    <DropdownMenuContent align="start" className="min-w-48" data-density={density} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
       {LAYERS.map(({ label, command, icon: Icon, ...options }) => <DropdownMenuItem key={command} {...guideAnchor("guide" in options ? options.guide : undefined)} onSelect={() => { void execute(command, { ...("params" in options && options.params), ...(command === "layer.newText" && newTextLength()) }); }}><Icon size={14} aria-hidden="true" /><GlossaryTerm side="right">{label}</GlossaryTerm></DropdownMenuItem>)}
       {comp && layer && !layer.audioOnly && ["Footage", "Composition"].includes(layer.type) && <DropdownMenuItem disabled={busy} onSelect={() => setVectorizeOpen(true)}><WandSparkles size={14} aria-hidden="true" />Bild vektorisieren …</DropdownMenuItem>}
     </DropdownMenuContent>
