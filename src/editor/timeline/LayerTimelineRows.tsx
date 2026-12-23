@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import type { MouseEvent } from "react";
+import { KeyframeMarquee } from "../keyframes/KeyframeMarquee";
+import { useKeyframeMarquee } from "../keyframes/hooks/use-keyframe-marquee";
 import { useGradualRows } from "./hooks/use-gradual-rows";
 import { useLayerRowWindow } from "./hooks/use-layer-row-window";
 import { TimelineLayerRow } from "./TimelineLayerRow";
@@ -15,6 +17,7 @@ export function LayerTimelineRows(props: LayerTimelineRowsProps) {
   const { id, comp, visible, layers, selectedLayers, selectedKeys, time, modes, duration, frameRate, busy, execute, revision, propertyTree, propertyFilter, expanded, setExpanded, cutMode, pendingCut, onCut, active, emptyMessage, viewport, body, focusRow, onKeyDown, onLeave, onClick } = props;
   const opened = useMemo(() => new Set(visible.flatMap((layer) => expanded[`${propertyFilter}:${layer.id}`] ? [layer.id] : [])), [visible, expanded, propertyFilter]);
   const { windowed, virtualizer, items, pin, top } = useLayerRowWindow({ layers: visible, opened, viewport, body, focusRow });
+  const marquee = useKeyframeMarquee({ comp: comp?.id, busy, execute });
   const stackIndices = useMemo(() => new Map(layers.map((layer, index) => [layer.id, index])), [layers]);
   const groups = comp?.clipGroups;
   const grouped = useMemo(() => new Set(groups?.flat()), [groups]);
@@ -39,7 +42,8 @@ export function LayerTimelineRows(props: LayerTimelineRowsProps) {
   const slots = items ?? visible.map((_, index) => ({ index, start: 0, end: 0 }));
   let previousEnd = windowed ? top : 0;
   return <div ref={body} id={id} className="layer-timeline-body" data-windowed={windowed || undefined} style={windowed ? { height: virtualizer.getTotalSize() } : undefined}
-    onKeyDown={onKeyDown} onBlur={onLeave} onPointerDown={onLeave} onClick={onClick}>
+    onKeyDown={onKeyDown} onBlur={onLeave} onPointerDown={(event) => { onLeave(); marquee.begin(event); }} onClick={onClick}
+    onPointerMove={marquee.move} onPointerUp={marquee.end} onPointerCancel={marquee.cancel}>
     {slots.map((slot) => {
       const layer = visible[slot.index];
       const open = expanded[`${propertyFilter}:${layer.id}`] ?? Boolean(propertyFilter && selectedLayers.includes(layer.id));
@@ -55,6 +59,7 @@ export function LayerTimelineRows(props: LayerTimelineRowsProps) {
           tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
       </div>;
     })}
+    {marquee.rect && <KeyframeMarquee rect={marquee.rect} />}
     {visible.length === 0 && <div className="layer-timeline-empty">{emptyMessage}</div>}
   </div>;
 }

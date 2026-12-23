@@ -23,7 +23,7 @@
 .layer-parent-heading { display:flex; align-items:center; gap:4px; padding-left:8px; }
 .layer-work-area { position:absolute; inset:auto 0 0; height:var(--layer-work-area-height); pointer-events:none; }
 .layer-work-area > span { position:absolute; top:0; height:100%; border-radius:var(--l8-radius-pill); background:var(--ec-work-area,var(--l8-border)); }
-.layer-timeline-body { min-height:calc(100% - var(--layer-top-height)); }
+.layer-timeline-body { position:relative; min-height:calc(100% - var(--layer-top-height)); }
 .layer-timeline-body[data-windowed] { display:flow-root; }
 .layer-timeline-row { height:var(--layer-row-height); }
 .layer-info-cell { position:sticky; left:0; z-index:3; display:grid; grid-template-columns:var(--layer-columns); padding-left:var(--layer-column-inset); align-items:center; background:var(--l8-panel); border-right:1px solid var(--l8-border); border-bottom:1px solid color-mix(in srgb,var(--l8-border),transparent 50%); }
