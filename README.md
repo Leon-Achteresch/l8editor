@@ -84,6 +84,7 @@ sha256sum l8editor_<Version>_amd64.deb            # Linux
 
 Mehr dazu: [Canva verbinden](docs/canva.md) ·
 [Untertitel importieren](docs/subtitle-import.md) ·
+[3D-Szenen](docs/3d.md) ·
 [Varianten einer Komposition](docs/composition-variants.md)
 
 ## Selbst bauen

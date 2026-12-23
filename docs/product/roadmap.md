@@ -997,6 +997,17 @@ Nicht übernommen: OpenFX-Host (Natron; braucht `unsafe`-FFI), Knoteneditor
 Nutzungsbedingungen und Schlüssel), Multicam (kein Bedarf im
 Motion-Design-Fokus).
 
+### C19 · 3D-Szenen
+
+- Ziel: Anfänger bauen mit einem Klick einen 3D-Titel, ein drehendes Produkt,
+  ein 3D-Logo oder eine Kamerafahrt. Der Agent entscheidet selbst, ob 3D passt.
+- Pfade: `src/editor/scene3d/`, `cmd/scene3d/` und `three_d/adv/` in der Engine,
+  `SCENE_3D` in `src-tauri/src/ai/recipes.rs`.
+- Anleitung, Grenzen und Messwerte: [3d.md](../3d.md).
+
+Status: umgesetzt 23.12.2026 (DT01). Vorschau und Export stimmen im Test
+Bildpunkt für Bildpunkt überein. Offen: Emojis bleiben im 3D-Text einfarbig.
+
 ## Übernahmen aus eigenen Projekten
 
 Alle Quellen sind eigener Code des Nutzers (l8db: Apache-2.0); Übernahme ohne
