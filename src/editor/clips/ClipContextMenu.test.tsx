@@ -65,3 +65,12 @@ it("removes a whole group from a multiple selection", () => {
   expect(timelineLayerSelection(visible, 2, [1, 2, 3], click, [[2, 3]])).toEqual([1]);
   expect(timelineLayerSelection(visible, 2, [1, 2, 3], click)).toEqual([1, 3]);
 });
+
+it("brings a picture to the front but offers no order for sound", async () => {
+  const user = setup([3], { layers: [layer(1), layer(3, { type: "Text", hasAudio: false }), layer(4, { audioOnly: true })] });
+  fireEvent.contextMenu(screen.getByText("Clip 3"));
+  await user.click(screen.getByRole("menuitem", { name: "Ganz nach vorn" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.arrange", { to: "front" });
+  fireEvent.contextMenu(screen.getByText("Clip 4"));
+  expect(items()).not.toContain("Ganz nach vorn");
+});

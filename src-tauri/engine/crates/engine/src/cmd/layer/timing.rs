@@ -163,6 +163,11 @@ pub(super) fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
     };
     s.edit("Arrange Layers", None, |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
+        comp.timeline_tracks.retain_mut(|track| {
+            let clips = track.layers.len();
+            track.layers.retain(|id| !ids.contains(id));
+            clips == 0 || !track.layers.is_empty()
+        });
         // Bring Forward / Send Backward move each layer one step past the next layer that isn't
         // moving (a run of selected layers moves as one; one already at the end stays).
         if above.is_none() && index.is_none() && matches!(how.as_str(), "forward" | "backward") {

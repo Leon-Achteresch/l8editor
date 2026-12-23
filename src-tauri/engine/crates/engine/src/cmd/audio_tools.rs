@@ -1,5 +1,6 @@
 mod activity;
 mod beats;
+pub(super) use beats::is_beat;
 mod duck;
 mod loudness;
 mod mix;

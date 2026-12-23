@@ -11,12 +11,20 @@ export function resolveTimelineTracks(saved: TimelineTrack[], clips: TimelineCli
       return true;
     }),
   }));
-  for (const clip of clips) {
-    if (assigned.has(clip.id)) continue;
+  const stackIndex = new Map(clips.map((clip, index) => [clip.id, index]));
+  clips.forEach((clip, index) => {
+    if (assigned.has(clip.id)) return;
     const kind = clip.audioOnly ? "audio" : "video";
-    tracks.push({ id: `layer-${clip.id}`, name: clip.name, kind, layers: [clip.id] });
-  }
+    const firstBelow = tracks.findIndex((track) => track.kind === kind && track.layers.some((id) => (stackIndex.get(id) ?? -1) > index));
+    tracks.splice(firstBelow < 0 ? tracks.length : firstBelow, 0, { id: freeTrackId(tracks, clip.id), name: clip.name, kind, layers: [clip.id] });
+  });
   return [...tracks.filter((track) => track.kind === "video"), ...tracks.filter((track) => track.kind === "audio")];
+}
+
+function freeTrackId(tracks: TimelineTrack[], layer: number) {
+  let id = `layer-${layer}`;
+  while (tracks.some((track) => track.id === id)) id += "+";
+  return id;
 }
 
 export function assignTimelineClip(tracks: TimelineTrack[], layer: number, target: string): TimelineTrack[] {

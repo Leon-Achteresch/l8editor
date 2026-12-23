@@ -129,6 +129,10 @@ fn detect(s: &Session, p: &Value, cmd: &str) -> Result<(l8engine_project::ItemId
     Ok((cid, bpm, beats.into_iter().map(|beat| start + beat).collect()))
 }
 
+pub(in crate::cmd) fn is_beat(marker: &Marker) -> bool {
+    marker.comment == BEAT_COMMENT && marker.label == Label::Aqua
+}
+
 pub(super) fn find(s: &mut Session, p: &Value) -> Result<Value> {
     let (_, bpm, beats) = detect(s, p, "audio.beats")?;
     Ok(json!({"bpm": bpm, "beats": beats}))
@@ -144,7 +148,7 @@ pub(super) fn mark(s: &mut Session, p: &Value) -> Result<Value> {
     let count = s.edit("Mark Beats", None, |project, _| {
         let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let rate = comp.frame_rate;
-        comp.markers.retain(|marker| !(marker.comment == BEAT_COMMENT && marker.label == Label::Aqua));
+        comp.markers.retain(|marker| !is_beat(marker));
         let mut count = 0;
         for beat in beats.iter().step_by(every as usize) {
             let time = rate.snap_nearest(tick(*beat));

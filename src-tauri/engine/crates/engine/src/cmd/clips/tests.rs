@@ -478,3 +478,41 @@ fn ramps_on_staggered_clips_are_refused_instead_of_leaving_gaps() {
     assert!(refused.contains("overlap each other"), "{refused}");
     assert!(s.project.same_content(&before));
 }
+
+#[test]
+fn beat_markers_stay_with_the_music_when_a_gap_closes() {
+    let mut s = comp(30.0, 20.0);
+    let a = clip(&mut s, "A", 0.0, 4.0);
+    let b = clip(&mut s, "B", 4.0, 6.0);
+    let c = clip(&mut s, "C", 6.0, 9.0);
+    let music = clip(&mut s, "Music", 0.0, 20.0);
+    put(&mut s, &[&[a, b, c], &[music]]);
+    let cid = s.state.active_comp.unwrap();
+    s.edit("Beat", None, |project, _| {
+        let marker = l8engine_project::Marker {
+            time: l8engine_time::Tick::from_seconds_f64(8.0),
+            comment: "Takt".into(),
+            label: l8engine_color::Label::Aqua,
+            ..Default::default()
+        };
+        project.comp_mut(cid).unwrap().markers.push(marker);
+        Ok(())
+    })
+    .unwrap();
+    s.execute_checked("clip.rippleDelete", json!({"layers": [b]})).unwrap();
+    near(span(&mut s, c), (4.0, 7.0));
+    assert_eq!(s.execute_checked("markers.list", json!({})).unwrap()[0]["time"], json!(8.0));
+}
+
+#[test]
+fn arranging_a_clip_takes_it_off_its_saved_track() {
+    let mut s = comp(30.0, 20.0);
+    let video = clip(&mut s, "Video", 0.0, 9.0);
+    let title = clip(&mut s, "Title", 1.0, 3.0);
+    put(&mut s, &[&[video], &[title]]);
+    s.execute_checked("layer.arrange", json!({"layers": [title], "to": "front"})).unwrap();
+    let info = s.execute_checked("comp.info", json!({})).unwrap();
+    assert_eq!(info["layers"][0]["id"], json!(title));
+    assert_eq!(info["timelineTracks"].as_array().unwrap().len(), 1);
+    assert_eq!(info["timelineTracks"][0]["layers"], json!([video]));
+}

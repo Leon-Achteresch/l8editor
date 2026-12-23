@@ -3,6 +3,8 @@ use std::collections::{HashMap, HashSet};
 use l8engine_project::{Comp, Layer, LayerId};
 use l8engine_time::Tick;
 
+use crate::cmd::audio_tools::is_beat;
+
 const UNSAVED_TRACK: &str = "layer-";
 
 pub(super) type Tracks = HashMap<LayerId, usize>;
@@ -22,7 +24,7 @@ pub(super) fn tracks(comp: &Comp) -> Tracks {
 }
 
 pub(super) fn track_index(comp: &Comp, tracks: &Tracks, id: &str) -> Option<usize> {
-    let alone = || id.strip_prefix(UNSAVED_TRACK)?.parse().ok().map(LayerId);
+    let alone = || id.strip_prefix(UNSAVED_TRACK)?.trim_end_matches('+').parse().ok().map(LayerId);
     comp.timeline_tracks.iter().position(|track| track.id == id).or_else(|| tracks.get(&alone()?).copied())
 }
 
@@ -74,6 +76,10 @@ fn room_before(comp: &Comp, tracks: &Tracks, moves: &HashSet<LayerId>, limit: Ti
         .max(Tick::ZERO)
 }
 
+fn music_stays(comp: &Comp, moving: &HashSet<LayerId>, from: Tick, to: Tick) -> bool {
+    comp.layers.iter().any(|layer| !moving.contains(&layer.id) && layer.in_point <= from && layer.out_point > to)
+}
+
 #[derive(Default)]
 pub(super) struct Closed {
     pub moved: usize,
@@ -97,7 +103,8 @@ pub(super) fn close(comp: &mut Comp, tracks: &Tracks, (from, to): (Tick, Tick), 
         shift(layer, Tick::ZERO - by);
     }
     if all_tracks {
-        for marker in &mut comp.markers {
+        let beats_stay = music_stays(comp, &moving, from, to);
+        for marker in comp.markers.iter_mut().filter(|marker| !(beats_stay && is_beat(marker))) {
             if marker.time >= to {
                 marker.time = marker.time - by;
             } else if marker.time > from {
@@ -125,7 +132,8 @@ pub(super) fn open(comp: &mut Comp, tracks: &Tracks, at: Tick, by: Tick, own: &H
         shift(layer, by);
     }
     if !locked_later {
-        for marker in comp.markers.iter_mut().filter(|marker| marker.time >= at) {
+        let beats_stay = music_stays(comp, &moving, at, at);
+        for marker in comp.markers.iter_mut().filter(|marker| marker.time >= at && !(beats_stay && is_beat(marker))) {
             marker.time = marker.time + by;
         }
     }

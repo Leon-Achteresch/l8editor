@@ -29,5 +29,20 @@ it("draws overlapping clips in composition order and keeps empty tracks", () => 
     { id: "main", name: "Main", kind: "video", layers: [1, 2] },
     { id: "empty", name: "Empty", kind: "video", layers: [] },
   ], clips);
-  expect(timelineClipsByTrack(tracks, clips)).toEqual([[clips[0], clips[2]], [], [clips[1]]]);
+  expect(timelineClipsByTrack(tracks, clips)).toEqual([[clips[1]], [clips[0], clips[2]], []]);
+});
+
+it("puts a new layer on a track above the clips it covers", () => {
+  const saved = [
+    { id: "empty", name: "Leer", kind: "video" as const, layers: [] },
+    { id: "main", name: "Video", kind: "video" as const, layers: [1, 2] },
+    { id: "music", name: "Musik", kind: "audio" as const, layers: [3] },
+  ];
+  const clips = [clip(5), clip(4), clip(1, "Footage"), clip(2, "Footage"), clip(6), clip(3, "Footage", true)];
+  expect(resolveTimelineTracks(saved, clips).map((track) => track.layers)).toEqual([[], [5], [4], [1, 2], [6], [3]]);
+});
+
+it("gives a layer its own track even when its old track now holds another clip", () => {
+  const tracks = resolveTimelineTracks([{ id: "layer-5", name: "Text", kind: "video", layers: [1] }], [clip(5), clip(1)]);
+  expect(tracks.map((track) => [track.id, track.layers])).toEqual([["layer-5+", [5]], ["layer-5", [1]]]);
 });
