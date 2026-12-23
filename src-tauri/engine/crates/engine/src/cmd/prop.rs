@@ -505,7 +505,9 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(json!(out));
     }
     let v = p.get("value").ok_or_else(|| bad("prop.set", "missing `value`"))?.clone();
-    choose_file(s, &v);
+    if let Some(file) = v.as_str() {
+        s.choose_effect_file(file);
+    }
     let at = snapped_key_time(s, cid, lid, p, "prop.set")?;
     let out = with_prop(s, "Change Property", merge_p(p), cid, lid, uid, |pr, lt| {
         let cur = pr.value_at(lt);
@@ -596,17 +598,13 @@ fn toggle_anim(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
-fn choose_file(s: &mut Session, value: &Value) {
-    if value.as_str().is_some_and(l8engine_effects::linked_file::choose) {
-        s.events.push(crate::Event::PurgeCaches);
-    }
-}
-
 fn add_key(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid, uid) = prop_ref(s, p, "prop.addKey")?;
     let at = snapped_key_time(s, cid, lid, p, "prop.addKey")?;
     let value = p.get("value").cloned();
-    value.iter().for_each(|value| choose_file(s, value));
+    if let Some(file) = value.as_ref().and_then(Value::as_str) {
+        s.choose_effect_file(file);
+    }
     let count = with_prop(s, "Add Keyframe", None, cid, lid, uid, |pr, lt| {
         let t = at.unwrap_or(lt);
         let cur = pr.value_at(t);

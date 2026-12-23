@@ -91,7 +91,8 @@ fn update_frame(
             });
             project_open_report = Some(json!({
                 "path": response["path"], "savedBy": response["savedBy"],
-                "repaired": response["repaired"], "newerVersion": newer_version
+                "repaired": response["repaired"], "newerVersion": newer_version,
+                "unreadFiles": response["unreadFiles"]
             }));
             None
         }
@@ -336,7 +337,7 @@ mod tests {
         assert_eq!(
             opened["projectOpenReport"],
             json!({
-                "path":path,"savedBy":"999.0.0","repaired":repairs,"newerVersion":true
+                "path":path,"savedBy":"999.0.0","repaired":repairs,"newerVersion":true,"unreadFiles":[]
             })
         );
         assert_eq!(opened["snapshot"]["project"]["path"], json!(path));
@@ -380,7 +381,7 @@ mod tests {
             assert_eq!(
                 current["projectOpenReport"],
                 json!({
-                    "path":path,"savedBy":null,"repaired":[],"newerVersion":false
+                    "path":path,"savedBy":null,"repaired":[],"newerVersion":false,"unreadFiles":[]
                 })
             );
         }

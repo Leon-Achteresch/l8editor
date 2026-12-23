@@ -319,9 +319,8 @@ fn a_file_an_effect_reads_from_a_share_is_named_on_opening_and_read_once_chosen_
     std::fs::write(&path, text).unwrap();
 
     let mut o = Session::default();
-    o.execute("file.open", json!({"path": path})).unwrap();
-    let named = |event: &Event| matches!(event, Event::Toast { message, .. } if message.contains("other.cube"));
-    assert!(o.drain_events().iter().any(named));
+    assert_eq!(o.execute("file.open", json!({"path": path})).unwrap()["unreadFiles"], json!([LUT.replace("look", "other")]));
+    o.drain_events();
     let chosen = json!({"layer": layer, "path": "effects/#1/lut", "value": LUT.replace("look", "other")});
     o.execute("prop.set", chosen).unwrap();
     assert!(o.drain_events().iter().any(|event| matches!(event, Event::PurgeCaches)));

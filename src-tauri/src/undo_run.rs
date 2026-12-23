@@ -93,7 +93,7 @@ impl UndoRun {
         if !untouched {
             session.history = start.history.clone();
             session.history.record(self.label, start.project.clone(), session.prefs.general.undo_levels.max(1) as usize);
-            if !recorded {
+            if !steps.recorded.iter().any(|step| step.as_ptr() == Arc::as_ptr(&start.project)) {
                 steps.recorded.push(Arc::downgrade(&start.project));
             }
         } else if !started {

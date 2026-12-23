@@ -31,7 +31,7 @@ pub struct Call {
 
 enum Begun {
     Done(Reply),
-    LoadingModel,
+    LoadingModel(u64),
     Waiting(Waiting),
 }
 
@@ -51,12 +51,16 @@ pub async fn run(engine: &Engine, call: Call) -> Result<Reply, String> {
 }
 
 pub fn run_blocking(engine: &Engine, call: &Call) -> Result<Reply, String> {
+    let mut epoch = None;
     let waiting = loop {
         let current = call.clone();
-        match ask(engine, move |backend| begin(backend, &current))?? {
+        match ask(engine, move |backend| begin(backend, &current, epoch))?? {
             Begun::Done(reply) => return Ok(reply),
             Begun::Waiting(waiting) => break Arc::new(waiting),
-            Begun::LoadingModel => std::thread::sleep(POLL),
+            Begun::LoadingModel(asked_in) => {
+                epoch = Some(asked_in);
+                std::thread::sleep(POLL);
+            }
         }
     };
     let mut stopping = false;
@@ -97,12 +101,16 @@ fn joined<T>(undo: Option<&UndoRun>, backend: &mut Backend, work: impl FnOnce(&m
     }
 }
 
-fn begin(backend: &mut Backend, call: &Call) -> Result<Begun, String> {
+fn begin(backend: &mut Backend, call: &Call, epoch: Option<u64>) -> Result<Begun, String> {
     if (call.stopped)() {
         return Err(STOPPED.into());
     }
     if let Some(session) = backend.session() {
-        poll(session, &session.held_jobs());
+        if epoch.is_some_and(|epoch| epoch != session.script_ui.project_epoch) {
+            return Err(REPLACED.into());
+        }
+        let others: Vec<String> = session.held_jobs().into_iter().filter(|id| !session.awaited_jobs.contains(id)).collect();
+        poll(session, &others);
     }
     joined(call.undo.as_ref(), backend, |backend| start(backend, &call.name, &call.args))
 }
@@ -135,7 +143,7 @@ fn start(backend: &mut Backend, name: &str, args: &Value) -> Result<Begun, Strin
     let session = backend.session().ok_or(NO_SESSION)?;
     let needs_model = command.starts_with("roto.") || command.starts_with("objectMatte.");
     if started.is_err() && needs_model && session.roto_model_loading() {
-        return Ok(Begun::LoadingModel);
+        return Ok(Begun::LoadingModel(epoch));
     }
     let reply = started?;
     for key in ["comp", "layer", "effect"] {
@@ -143,7 +151,8 @@ fn start(backend: &mut Backend, name: &str, args: &Value) -> Result<Begun, Strin
             target[key] = value.clone();
         }
     }
-    let jobs = session.held_jobs().into_iter().filter(|id| !held.contains(id)).collect();
+    let jobs: Vec<String> = session.held_jobs().into_iter().filter(|id| !held.contains(id)).collect();
+    session.awaited_jobs.extend(jobs.iter().cloned());
     Ok(Begun::Waiting(Waiting { command: command.into(), target, reply, jobs, epoch }))
 }
 
@@ -174,6 +183,12 @@ fn stop(backend: &mut Backend, waiting: &Waiting) {
     }
 }
 
+fn release(session: &mut Session, waiting: &Waiting) {
+    if waiting.command != JOBS_WAIT {
+        session.awaited_jobs.retain(|id| !waiting.jobs.contains(id));
+    }
+}
+
 fn poll(session: &mut Session, jobs: &[String]) -> Option<String> {
     let seen = session.events.len();
     for job in jobs {
@@ -188,14 +203,19 @@ fn poll(session: &mut Session, jobs: &[String]) -> Option<String> {
 fn result(backend: &mut Backend, undo: Option<&UndoRun>, waiting: &Waiting) -> Option<Result<Value, String>> {
     let Some(session) = backend.session() else { return Some(Err(NO_SESSION.into())) };
     if session.script_ui.project_epoch != waiting.epoch {
+        release(session, waiting);
         return Some(Err(REPLACED.into()));
     }
-    let own = undo.filter(|_| waiting.command != JOBS_WAIT);
-    let message = joined(own, backend, |backend| backend.session().and_then(|session| poll(session, &waiting.jobs)));
+    let (own, jobs) = match waiting.command.as_str() {
+        JOBS_WAIT => (None, waiting.jobs.iter().filter(|id| !session.awaited_jobs.contains(id)).cloned().collect()),
+        _ => (undo, waiting.jobs.clone()),
+    };
+    let message = joined(own, backend, |backend| backend.session().and_then(|session| poll(session, &jobs)));
     let session = backend.session()?;
     if session.held_jobs().iter().any(|id| waiting.jobs.contains(id)) {
         return None;
     }
+    release(session, waiting);
     if waiting.command == JOBS_WAIT {
         return Some(Ok(json!({"finished": session.job_log})));
     }

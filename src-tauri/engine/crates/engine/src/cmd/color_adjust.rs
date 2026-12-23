@@ -77,9 +77,7 @@ fn adjust(s: &mut Session, p: &Value) -> Result<Value> {
         None => None,
         Some(Value::Null) => Some(None),
         Some(Value::String(path)) => {
-            if l8engine_effects::linked_file::choose(path) {
-                s.events.push(crate::Event::PurgeCaches);
-            }
+            s.choose_effect_file(path);
             let known = path.to_ascii_lowercase().ends_with(".cube") && l8engine_effects::load_lut(path).is_some();
             Some(Some(known.then(|| path.clone()).ok_or_else(|| bad(CMD, "this file is not a readable .cube LUT"))?))
         }

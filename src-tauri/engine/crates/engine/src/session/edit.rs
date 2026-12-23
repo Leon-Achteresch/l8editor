@@ -144,7 +144,13 @@ impl Session {
         {
             return Some(salt);
         }
-        let salt = l8engine_render::disk_cache::footage_salt(&self.project);
+        let mut salt = l8engine_render::disk_cache::footage_salt(&self.project);
+        let unread = crate::doc_path::unread_effect_files(&self.project);
+        if !unread.is_empty() {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            (salt, unread).hash(&mut h);
+            salt = h.finish();
+        }
         self.disk_salt = Some((footage, salt));
         self.layer_cache.set_disk_salt(salt);
         Some(salt)

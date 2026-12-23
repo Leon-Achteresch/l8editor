@@ -119,10 +119,6 @@ fn load(s: &mut Session, p: &Value) -> Result<Value> {
         let n = refused.len();
         s.toast(format!("{n} footage item{} marked missing: {}.", if n == 1 { "" } else { "s" }, crate::doc_path::refusal(first, *why)));
     }
-    let unread = crate::doc_path::unread_effect_files(&s.project);
-    if let Some(first) = unread.first() {
-        s.toast(format!("{} file{} used by effects on a network share not read, choose again in the effect: {first}", unread.len(), if unread.len() == 1 { "" } else { "s" }));
-    }
     // Written by a newer L8 Engine: what this version doesn't know would be lost on saving.
     let saved_by = l8engine_project::saved_by(&text);
     if let Some(v) = saved_by.as_deref().filter(|v| l8engine_project::is_newer_version(v, l8engine_project::APP_VERSION)) {
@@ -136,7 +132,7 @@ fn load(s: &mut Session, p: &Value) -> Result<Value> {
     if s.check_footage_on_open {
         crate::footage_check::start(s, None, false)?;
     }
-    Ok(json!({"path": path, "savedBy": saved_by, "repaired": repaired}))
+    Ok(json!({"path": path, "savedBy": saved_by, "repaired": repaired, "unreadFiles": crate::doc_path::unread_effect_files(&s.project)}))
 }
 
 /// The project file's text for `path`: `.ecproj` JSON, or XML for `.ecprojx` / `.xml` (a

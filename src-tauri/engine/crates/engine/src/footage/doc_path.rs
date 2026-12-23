@@ -219,6 +219,14 @@ impl crate::Session {
         self.stored_paths.follow(stored)
     }
 
+    pub(crate) fn choose_effect_file(&mut self, path: &str) {
+        if l8engine_effects::linked_file::choose(path) {
+            self.layer_cache.clear();
+            self.refresh_disk_salt(true);
+            self.events.push(crate::Event::PurgeCaches);
+        }
+    }
+
     pub(crate) fn chosen_paths(&self) -> HashSet<String> {
         self.project.items.values().flat_map(footage_of).flat_map(paths_of).filter(|q| !self.stored_paths.0.contains_key(*q)).cloned().collect()
     }

@@ -239,6 +239,7 @@ pub struct Session {
     pub tasks: Vec<jobs::Task>,
     /// Finished tasks, newest last (Progress panel, `jobs.list`).
     pub job_log: Vec<jobs::JobRecord>,
+    pub awaited_jobs: Vec<String>,
     pub next_task_id: u64,
     /// The running Learn tutorial (Home ▸ Learn), see [`learn`].
     pub learn: Option<learn::Progress>,
@@ -357,6 +358,7 @@ impl Default for Session {
             storage: None,
             tasks: vec![],
             job_log: vec![],
+            awaited_jobs: vec![],
             next_task_id: 1,
             learn: None,
             check_footage_on_open: false,
