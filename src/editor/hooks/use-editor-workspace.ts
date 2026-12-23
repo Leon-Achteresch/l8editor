@@ -15,6 +15,7 @@ import { usePlayFrom } from "../playback/hooks/use-play-from";
 
 import { activateTimelineTool } from "../timeline/lib/timeline-tool-event";
 import { activateViewerShortcut } from "../viewer/lib/viewer-shortcut-actions";
+import { VIEWER_SHORTCUT_COMMANDS } from "../viewer/lib/viewer-shortcut-event";
 
 import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { InspectorTab } from "../inspector/types/inspector";
@@ -99,7 +100,7 @@ export function useEditorWorkspace() {
     if (isFrameExportCommand(binding.command)) { void exportFrame(); return; }
     if (isTimelineInterchangeCommand(binding.command)) { openInterchange(binding.command); return; }
     if (activateTimelineTool(binding.command)) return;
-    if (activateViewerShortcut(binding.command)) return;
+    if (activateViewerShortcut(binding.command) || VIEWER_SHORTCUT_COMMANDS.has(binding.command)) return;
     if (binding.command === "app.commandPalette")
       document.querySelector<HTMLButtonElement>(".app-header-search")?.click();
     else if (binding.command === "app.keyboardShortcuts") openShortcuts();

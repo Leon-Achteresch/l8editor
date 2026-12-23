@@ -24,6 +24,7 @@ import { useTimelineViewStates } from "./timeline/hooks/use-timeline-view-states
 import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
 import { CompositionViewer } from "./viewer/CompositionViewer";
 import { PreviewControls } from "./viewer/PreviewControls";
+import "./workspace-cascade.css";
 import type { EditorPanelsProps } from "./types/editor-workspace";
 
 export function EditorPanels({ workspace, layoutSlot }: EditorPanelsProps) {

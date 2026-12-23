@@ -10,7 +10,7 @@ import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 import { FontBatchProvider } from "./inspector/font-family/batch/FontBatchProvider";
 import { EditorActivityContext } from "./lib/editor-activity-context";
 import { repeatedInputGuard } from "./lib/repeated-input";
-import { hasRequestedDialog } from "./lib/requested-dialog";
+import { needsDialogs } from "./lib/needs-dialogs";
 import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
 import { EditorSession } from "./session/EditorSession";
 import { EditorErrorNotice } from "./shell/EditorErrorNotice";
@@ -34,7 +34,7 @@ export function Editor() {
   const [layoutSlot, setLayoutSlot] = useState<HTMLElement | null>(null);
   const hasProject = Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty);
   const started = useAfterStart(snapshot !== null && !busy);
-  const dialogsWanted = useAfterStart(started, hasRequestedDialog(workspace));
+  const dialogsWanted = useAfterStart(started, needsDialogs(workspace));
   useEffect(() => {
     if (!started) return;
     void LazyEditorPanels.preload();

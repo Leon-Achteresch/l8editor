@@ -30,6 +30,13 @@ it("dispatches the engine keymap and all preview variants, and stops with Escape
   expect(props.onPlayback).toHaveBeenNthCalledWith(2, "shiftNumpad0");
   expect(props.onPlayback).toHaveBeenLastCalledWith("stop");
 });
+it("runs the first shortcut even when the app has not become idle yet", () => {
+  vi.spyOn(window, "requestIdleCallback").mockReturnValue(1);
+  const props = options();
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+});
 it("keeps typing and modal dialogs isolated from editor actions", () => {
   const props = options();
   renderHook(() => useEditorShortcuts(props));
