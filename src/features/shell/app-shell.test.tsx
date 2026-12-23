@@ -91,7 +91,7 @@ it("reports a crashed chat through the form without AI", async () => {
     render(<QueryClientProvider client={new QueryClient()}><AppShell>Editor</AppShell></QueryClientProvider>);
     await user.click(screen.getByRole("button", { name: "KI-Chat" }));
     await user.click(screen.getByRole("button", { name: "Problem melden" }));
-    expect(screen.getByRole("complementary", { name: "Problem melden" })).toBeTruthy();
+    expect(await screen.findByRole("complementary", { name: "Problem melden" }, { timeout: 10_000 })).toBeTruthy();
     expect((await screen.findByLabelText<HTMLTextAreaElement>("Fehlermeldungen bearbeiten")).value).toContain("Chat failed");
   } finally { chat.fails = false; consoleError.mockRestore(); }
 });

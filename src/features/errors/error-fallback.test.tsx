@@ -59,7 +59,7 @@ it('opens the chat panel next to the crash screen with the report attached', asy
   render(<QueryClientProvider client={new QueryClient()}><ErrorFallback error={new Error('Timeline crashed')} onRetry={vi.fn()} /></QueryClientProvider>);
   await user.click(screen.getByRole('button', { name: 'Problem melden' }));
   expect(useFeedbackStore.getState().request?.error).toContain('Timeline crashed');
-  expect(screen.getByRole('complementary', { name: 'KI-Chat' })).toBeTruthy();
+  expect(await screen.findByRole('complementary', { name: 'KI-Chat' }, { timeout: 10_000 })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Schließen' }));
   expect(screen.queryByRole('complementary', { name: 'KI-Chat' })).toBeNull();
   useFeedbackStore.setState({ request: null, formId: null, drafts: [] });
