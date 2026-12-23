@@ -1,4 +1,5 @@
-import { HIDDEN_COMMANDS, needsParameters, unsupportedFrontendCommand } from "./frontend-command-support";
+import { asksForName, HIDDEN_COMMANDS, needsParameters, unsupportedFrontendCommand } from "./frontend-command-support";
+import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
 import { clipErrorText } from "./clip-error-texts";
 import { EDITOR_COMMAND_LABELS } from "./editor-command-labels";
 import { EDITOR_COMMAND_SEARCH_WORDS } from "./editor-command-search-words";
@@ -19,7 +20,7 @@ for (const menu of EDITOR_MENUS) for (const id of menu.commands) {
 
 function isOffered({ id, menu, params }: EngineCommand) {
   if (HIDDEN_COMMANDS.has(id)) return false;
-  return id in EDITOR_COMMAND_LABELS || (menu?.length !== 0 && !needsParameters(params));
+  return id in EDITOR_COMMAND_LABELS || (menu?.length !== 0 && (!needsParameters(params) || asksForName(params) || isFileDialogCommand(id)));
 }
 
 export function editorCommandActions(commands: EngineCommand[], bindings: ShortcutBinding[], busy: boolean, onCommand: (command: EngineCommand) => void): ProjectMenuAction[] {

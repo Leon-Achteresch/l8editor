@@ -41,7 +41,7 @@ export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "layer.addMask": "Neue Maske", "layer.mask.shape": "Maskenform …", "layer.mask.invert": "Maske umkehren", "layer.mask.selectNext": "Nächste Maske auswählen", "layer.mask.selectPrevious": "Vorherige Maske auswählen",
   "layer.hideOtherVideo": "Andere Ebenen ausblenden", "layer.showAllVideo": "Alle Ebenen einblenden", "layer.unlockAll": "Alle Ebenen entsperren", "layer.centerAnchor": "Ankerpunkt mittig setzen",
   "layer.enableTimeRemap": "Zeitverzerrung aktivieren", "layer.autoOrient": "Automatisch ausrichten …", "layer.castsShadows": "Schattenwurf umschalten", "layer.addMarker": "Marker auf der Ebene setzen",
-  "path.groupShapes": "Formen gruppieren", "path.ungroupShapes": "Formgruppe auflösen", "prop.setExpression": "Expression hinzufügen",
+  "path.groupShapes": "Formen gruppieren", "path.ungroupShapes": "Formgruppe auflösen", "prop.setExpression": "Expression hinzufügen", "prop.convertExpressionToKeyframes": "Expression in Keyframes umwandeln",
   "comp.addMarker": "Marker am Abspielkopf", "comp.trimToWorkArea": "Auf Arbeitsbereich kürzen", "comp.workAreaToSelection": "Arbeitsbereich auf Auswahl setzen", "comp.flowchart": "Flussdiagramm", "comp.activateRecent": "Zuletzt aktive Komposition",
   "comp.copyFrame": "Standbild kopieren",
   "keys.selectAll": "Alle Keyframes auswählen", "keys.deselectAll": "Keyframe-Auswahl aufheben", "keys.nudgeForward": "Keyframes 1 Frame später", "keys.nudgeBackward": "Keyframes 1 Frame früher",

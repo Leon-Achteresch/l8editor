@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ClipWaveform } from "../waveform/ClipWaveform";
 import { useLayerBar } from "./hooks/use-layer-bar";
 import { useState } from "react";
-import { transitionEdges } from "../transitions/lib/transition-target";
+import { transitionLengths } from "../transitions/lib/transition-target";
 import { ClipEdges } from "../transitions/ClipEdges";
 import type { TimelineLayerBarProps } from "./types/row";
 
@@ -20,7 +20,7 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
   const start = Math.max(0, drag.start);
   const end = Math.min(duration, drag.endTime);
   return <div className="layer-time-cell" data-guide-track data-selected={selected} onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
-    <Button variant="secondary" className="layer-duration-bar" aria-label={`${layer.name} ${cutMode ? "schneiden" : "verschieben"}`} data-transition-clip={layer.id} data-transition-length={end - start} data-transition-edges={transitionEdges(layer)} data-transition-locked={layer.switches?.locked} data-cut-hover={Boolean(preview)} data-snapped={drag.snapped || undefined} aria-pressed={selected}
+    <Button variant="secondary" className="layer-duration-bar" aria-label={`${layer.name} ${cutMode ? "schneiden" : "verschieben"}`} data-transition-clip={layer.id} data-transition-length={end - start} {...transitionLengths(layer)} data-transition-locked={layer.switches?.locked} data-cut-hover={Boolean(preview)} data-snapped={drag.snapped || undefined} aria-pressed={selected}
       disabled={(!cutMode && busy) || layer.switches?.locked} aria-disabled={busy || layer.switches?.locked} style={{ left: `${timelinePercent(start, duration)}%`, width: `${timelinePercent(Math.max(0, end - start), duration)}%` }}
       onPointerDown={(event) => { if (!cutMode) drag.begin(event, "move"); }} onPointerEnter={(event) => cut.locate(layer, event)} onPointerLeave={cut.leave}
       onPointerMove={(event) => { cut.locate(layer, event); if (!cutMode) drag.move(event); }} onPointerUp={drag.end} onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel}

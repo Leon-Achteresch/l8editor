@@ -14,17 +14,18 @@ beforeEach(() => {
 });
 
 function setup() {
-  const drag = { comp: 1, layer: 2, prop: 9, duration: 10, frameRate: 30, selected: true, disabled: false, execute };
+  const drag = { comp: 1, layer: 2, prop: 9, duration: 10, frameRate: 30, selected: true, selection: () => [[1, 2]], disabled: false, execute };
   const marker = (time: number) => <KeyframeMarker key={time} property="Position" time={time} duration={10} incoming="Linear" outgoing="Hold" tooltip="" selected disabled={false} drag={{ ...drag, keyTime: time, time }} onSelect={onSelect} />;
-  const { container } = render(<div className="layer-timeline-body"><div className="layer-property-keys">{marker(1)}{marker(2)}</div></div>);
-  return { root: container.querySelector<HTMLElement>(".layer-timeline-body"), last: screen.getByRole("button", { name: "Position Keyframe bei 2.000 Sekunden" }) };
+  const view = (markers: boolean) => <div className="layer-timeline-body"><div className="layer-property-keys">{markers && <>{marker(1)}{marker(2)}</>}</div></div>;
+  const { container, rerender } = render(view(true));
+  return { unmountMarkers: () => rerender(view(false)), root: container.querySelector<HTMLElement>(".layer-timeline-body"), last: screen.getByRole("button", { name: "Position Keyframe bei 2.000 Sekunden" }) };
 }
 
 async function drag(element: HTMLElement, distance: number, altKey = false) {
   fireEvent.pointerDown(element, { pointerId: 1, button: 0, clientX: 20 });
   fireEvent.pointerMove(element, { pointerId: 1, clientX: 20 + distance, altKey });
   await act(async () => { fireEvent.pointerUp(element, { pointerId: 1, clientX: 20 + distance, altKey }); });
-  fireEvent.click(element);
+  fireEvent.click(element, { detail: 1 });
 }
 
 it("moves the selected keyframes by dragging without selecting again", async () => {
@@ -46,6 +47,22 @@ it("still selects on a plain click", async () => {
   await drag(last, 1);
   expect(execute).not.toHaveBeenCalled();
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(false);
+});
+
+it("selects with the keyboard right after a drag", async () => {
+  const { last } = setup();
+  await drag(last, 30);
+  fireEvent.click(last, { detail: 0 });
+  expect(onSelect).toHaveBeenCalled();
+});
+
+it("leaves no shifted markers behind when the dragged one disappears", () => {
+  const { root, last, unmountMarkers } = setup();
+  fireEvent.pointerDown(last, { pointerId: 1, button: 0, clientX: 20 });
+  fireEvent.pointerMove(last, { pointerId: 1, clientX: 60 });
+  expect(root?.dataset.keyDrag).toBe("selection");
+  unmountMarkers();
+  expect(root?.dataset.keyDrag).toBeUndefined();
 });
 
 it("shows the interpolation of each side", () => {

@@ -1,7 +1,7 @@
 import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
 import { toast } from "@/lib/toast";
 import { startProject } from "../../lib/start-project";
-import { unsupportedFrontendCommand, worksInEditor } from "../../lib/frontend-command-support";
+import { asksForName, unsupportedFrontendCommand, worksInEditor } from "../../lib/frontend-command-support";
 import { opensInterface } from "../../tools/lib/editor-tools";
 import type { ShortcutChord } from "../types/shortcut-chord";
 import { shortcutScopeActive, shortcutScopePriority } from "../lib/shortcut-scope";
@@ -87,7 +87,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
     if (binding.command === "anim.reveal" && (binding.params?.kind ?? "keyframes") === "keyframes") { onReveal("animated"); return; }
     if ((binding.command === "effect.apply" && binding.params?.effect !== undefined) || (binding.command === "anim.applyBuiltinPreset" && binding.params?.preset !== undefined)) { void execute(binding.command, binding.params); return; }
     if (isTauri() && isFileDialogCommand(binding.command)) { void execute(binding.command, binding.params ?? {}); return; }
-    if (binding.command.startsWith("view.") || binding.command.startsWith("app.") || /\bname[,}]|\bpath[,}]|\bpaths[,}]/.test(command.params) || ["file.open", "file.import", "file.saveAs", "layer.rename", "comp.settings", "effect.apply", "anim.applyBuiltinPreset", "time.set", "renderQueue.setOutput", "comp.saveFrameAs"].includes(binding.command) || (binding.command === "file.save" && !snapshot?.project.path)) {
+    if (binding.command.startsWith("view.") || binding.command.startsWith("app.") || asksForName(command.params) || ["file.open", "file.import", "file.saveAs", "layer.rename", "comp.settings", "effect.apply", "anim.applyBuiltinPreset", "time.set", "renderQueue.setOutput", "comp.saveFrameAs"].includes(binding.command) || (binding.command === "file.save" && !snapshot?.project.path)) {
       onRequest(binding);
       return;
     }

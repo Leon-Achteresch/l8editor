@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorMessage } from "@/lib/error-message";
+import { useEditorDraftCommit } from "../../../hooks/use-editor-draft-commit";
 import { readExpressionError, setExpression } from "../lib/expression-command";
 import type { PropertyExpressionProps } from "../types/expression";
 
@@ -20,12 +21,16 @@ export function useExpressionDraft({ property, expression, context }: PropertyEx
     queryFn: () => readExpressionError(property, context), retry: false,
   });
   const save = async (next: string) => {
-    if (next === expression) return;
+    if (next === expression) return true;
     try {
-      setFailure(await setExpression(property, context, next) ? null : FAILURE);
+      const saved = await setExpression(property, context, next);
+      setFailure(saved ? null : FAILURE);
+      return saved;
     } catch (cause) {
       setFailure(errorMessage(cause, FAILURE));
+      return false;
     }
   };
-  return { draft, setDraft, error: failure ?? status.data ?? null, dirty: draft !== expression, save, reset: () => setDraft(expression) };
+  const formRef = useEditorDraftCommit(draft !== expression, () => save(draft));
+  return { formRef, draft, setDraft, error: failure ?? status.data ?? null, dirty: draft !== expression, save, reset: () => setDraft(expression) };
 }

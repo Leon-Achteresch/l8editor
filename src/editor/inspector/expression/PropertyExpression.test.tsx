@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LazyMotion, domAnimation } from "motion/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { commitEditorDrafts } from "../../lib/editor-draft-commit";
 import type { PropertyContext, PropertyValue } from "../types/properties";
 import { PropertyExpression } from "./PropertyExpression";
 import { addExpression } from "./lib/expression-command";
@@ -21,7 +22,7 @@ beforeEach(() => {
 });
 
 function setup() {
-  render(<QueryClientProvider client={new QueryClient()}><LazyMotion features={domAnimation}><PropertyExpression property={property} expression="wiggle(2, 30)" context={context} /></LazyMotion></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient()}><LazyMotion features={domAnimation}><div className="editor"><PropertyExpression property={property} expression="wiggle(2, 30)" context={context} /></div></LazyMotion></QueryClientProvider>);
   return screen.getByRole("textbox", { name: "Position Expression" });
 }
 
@@ -30,6 +31,13 @@ it("saves an edited expression with Ctrl+Enter", () => {
   fireEvent.change(field, { target: { value: "loopOut()" } });
   fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
   expect(execute).toHaveBeenCalledExactlyOnceWith("prop.setExpression", { ...target, expression: "loopOut()" });
+});
+
+it("hands an unsaved expression to a save of the whole project", async () => {
+  const field = setup();
+  fireEvent.change(field, { target: { value: "time * 10" } });
+  await commitEditorDrafts();
+  expect(execute).toHaveBeenCalledExactlyOnceWith("prop.setExpression", { ...target, expression: "time * 10" });
 });
 
 it("removes the expression only on request", async () => {

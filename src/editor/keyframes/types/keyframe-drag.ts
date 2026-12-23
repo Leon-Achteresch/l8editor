@@ -9,6 +9,7 @@ export interface KeyframeDragTarget {
   duration: number;
   frameRate: number;
   selected: boolean;
+  selection: () => number[][];
   disabled: boolean;
   execute: ExecuteCommand;
 }

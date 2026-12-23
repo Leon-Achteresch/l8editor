@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { PointerEvent } from "react";
 import { timelinePercent } from "../../timeline/lib/timeline-scale";
 import { KEPT_KEYFRAMES, keyframeDragBatch, keyframeDragRange, keyframeTransform } from "../lib/keyframe-drag";
@@ -6,11 +6,6 @@ import type { KeyframeDragGesture, KeyframeDragTarget, KeyframeTransform } from 
 
 const DRAG_THRESHOLD = 3;
 const ROWS = ".layer-property-keys";
-const SELECTED = ".keyframe-marker[aria-pressed=true]";
-
-function selectedTimes(root: HTMLElement) {
-  return [...root.querySelectorAll(ROWS)].map((row) => [...row.querySelectorAll<HTMLElement>(SELECTED)].map((marker) => Number(marker.dataset.compTime)));
-}
 
 function show(root: HTMLElement, { offset, scale, anchor }: KeyframeTransform, duration: number) {
   root.style.setProperty("--key-shift", `${timelinePercent(offset, duration)}%`);
@@ -21,6 +16,7 @@ function show(root: HTMLElement, { offset, scale, anchor }: KeyframeTransform, d
 export function useKeyframeDrag(target?: KeyframeDragTarget) {
   const gesture = useRef<KeyframeDragGesture | null>(null);
   const moved = useRef(false);
+  useEffect(() => () => { delete gesture.current?.root.dataset.keyDrag; }, []);
 
   const clear = (root: HTMLElement, marker: HTMLElement) => {
     delete root.dataset.keyDrag;
@@ -33,7 +29,7 @@ export function useKeyframeDrag(target?: KeyframeDragTarget) {
     if (!target || target.disabled || !row || !root || gesture.current || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = { pointer: event.pointerId, x: event.clientX, width: row.getBoundingClientRect().width, root, started: false, transform: KEPT_KEYFRAMES,
-      ...keyframeDragRange(target.selected ? selectedTimes(root) : [[target.time]]) };
+      ...keyframeDragRange(target.selected ? target.selection() : [[target.time]]) };
   };
   const move = (event: PointerEvent<HTMLButtonElement>) => {
     const current = gesture.current;
@@ -46,7 +42,7 @@ export function useKeyframeDrag(target?: KeyframeDragTarget) {
       current.root.dataset.keyDrag = target.selected ? "selection" : "single";
       event.currentTarget.dataset.dragging = "true";
     }
-    current.transform = keyframeTransform(target.time, distance / current.width * target.duration, event.altKey, current, target.frameRate);
+    current.transform = keyframeTransform(target, distance / current.width * target.duration, event.altKey, current);
     show(current.root, current.transform, target.duration);
   };
   const cancel = (event: PointerEvent<HTMLButtonElement>) => {

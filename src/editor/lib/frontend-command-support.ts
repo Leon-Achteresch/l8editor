@@ -24,6 +24,10 @@ export function needsParameters(params: string) {
   return parameterNames(params).some((name) => !/^[^:(]*\?/.test(name));
 }
 
+export function asksForName(params: string) {
+  return /\bname[,}]|\bpath[,}]|\bpaths[,}]/.test(params);
+}
+
 export function worksInEditor(command: string) {
   return !OTHER_WINDOWS.test(command) && command !== NATIVE_QUIT && !HIDDEN_COMMANDS.has(command) && !unsupportedFrontendCommand(command);
 }

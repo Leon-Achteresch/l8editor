@@ -26,11 +26,7 @@ export function useTransitionDrag({ settings, disabled, execute }: TransitionDra
       if (next.pointerId !== pointerId) return;
       const target = current?.target;
       stop.current?.();
-      if (!target) return;
-      const { layer, edge } = target;
-      const { duration, ...look } = chosen;
-      if (target.replaces) void execute("transition.edit", { layer, edge, ...look });
-      else void execute("transition.apply", { edges: [{ layer, edge }], ...look, duration });
+      if (target) void execute("transition.apply", { edges: [{ layer: target.layer, edge: target.edge }], ...chosen, duration: target.duration ?? chosen.duration });
     };
     const cancel = (next: PointerEvent) => { if (next.pointerId === pointerId) stop.current?.(); };
     const escape = (next: KeyboardEvent) => {

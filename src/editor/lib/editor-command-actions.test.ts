@@ -74,7 +74,10 @@ it("offers only named commands and engine menu entries that work without input",
     command("keys.timeReverse", "{}", ["Animation"]),
     command("layer.autoTrace", "{layer?, channel?: alpha|luma (default alpha), threshold? %}", ["Layer"]),
     command("layer.rename", "{layer?, name}", ["Layer"]),
+    command("window.saveWorkspaceAs", "{name}", ["Window"]),
+    command("file.exportLottie", "{comp?, path (.json or .lottie)}", ["File"]),
+    command("file.runScript", "{path (.jsx/.js JavaScript)}", ["File"]),
     command("layer.mask.shape", "{rect}", ["Layer"]),
   ], [], false, vi.fn());
-  expect(actions.map((action) => action.id)).toEqual(["keys.timeReverse", "layer.autoTrace", "layer.rename"]);
+  expect(actions.map((action) => action.id)).toEqual(["keys.timeReverse", "layer.autoTrace", "layer.rename", "window.saveWorkspaceAs", "file.exportLottie"]);
 });

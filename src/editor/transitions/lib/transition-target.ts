@@ -1,10 +1,12 @@
 import type { TimelineLayer } from "../../timeline/types/row";
 import type { TransitionTarget } from "../types/transition-library";
+import type { EdgeSide } from "../types/transitions";
 
 export const CLIP_SELECTOR = "[data-transition-clip]";
 
-export function transitionEdges({ transitions }: Pick<TimelineLayer, "transitions">) {
-  return (["start", "end"] as const).filter((edge) => transitions?.[edge]?.kind).join(" ");
+export function transitionLengths({ transitions }: Pick<TimelineLayer, "transitions">) {
+  const length = (edge: EdgeSide) => transitions?.[edge]?.kind ? transitions[edge].duration : undefined;
+  return { "data-transition-start": length("start"), "data-transition-end": length("end") };
 }
 
 export function transitionTargetAt(elements: Element[], x: number, seconds: number): TransitionTarget | null {
@@ -16,6 +18,6 @@ export function transitionTargetAt(elements: Element[], x: number, seconds: numb
   const rect = clip.getBoundingClientRect();
   const edge = x < rect.left + rect.width / 2 ? "start" : "end";
   const width = Math.min(rect.width, Math.max(2, seconds / length * rect.width));
-  const replaces = Boolean(clip.dataset.transitionEdges?.split(" ").includes(edge));
-  return { layer, edge, replaces, width, top: rect.top, height: rect.height, left: edge === "start" ? rect.left : rect.right - width };
+  const replaced = Number(edge === "start" ? clip.dataset.transitionStart : clip.dataset.transitionEnd);
+  return { layer, edge, duration: replaced > 0 ? replaced : null, width, top: rect.top, height: rect.height, left: edge === "start" ? rect.left : rect.right - width };
 }

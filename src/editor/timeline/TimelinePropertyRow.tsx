@@ -1,6 +1,7 @@
 import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { propertyTerm } from "../inspector/lib/property-labels";
 import { propertyIndent } from "./lib/property-indent";
+import { selectedKeyRows } from "../keyframes/lib/keyframe-drag";
 import { KeyframeMarker } from "../keyframes/KeyframeMarker";
 import { Input } from "@/components/ui/input";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
@@ -39,7 +40,7 @@ export function TimelinePropertyRow({ property, context, depth }: TimelineProper
         if (time < 0 || time >= context.duration) return null;
         return <KeyframeMarker key={key.time} property={property.name} time={time} duration={context.duration} incoming={key.in} outgoing={key.out} tooltip={`${key.in} / ${key.out} · Ziehen: verschieben · Alt+Ziehen: Abstand ändern`}
           selected={isKeySelected(property, context, key.time)} disabled={context.busy}
-          drag={{ comp: context.comp, layer: context.layer, prop: property.uid, keyTime: key.time, time, duration: context.duration, frameRate: context.frameRate, selected: isKeySelected(property, context, key.time), disabled: context.busy, execute: context.execute }}
+          drag={{ comp: context.comp, layer: context.layer, prop: property.uid, keyTime: key.time, time, duration: context.duration, frameRate: context.frameRate, selected: isKeySelected(property, context, key.time), selection: () => selectedKeyRows(context), disabled: context.busy, execute: context.execute }}
           onSelect={(toggle) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, toggle)); }} />;
       })}
     </div>
