@@ -15,4 +15,5 @@ export interface ProjectMenuOptions {
   onExport?: () => void;
   onOverview?: () => void;
   onHandover?: () => void;
+  onRecord?: () => void;
 }

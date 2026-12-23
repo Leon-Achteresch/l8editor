@@ -8,7 +8,7 @@ import type { PreviewControlsProps } from "./types/preview-controls";
 import "./preview-controls.css";
 
 export function PreviewControls(props: PreviewControlsProps) {
-  const { comp, busy, playing, execute, onPlayback, clock, time, pinnedAway } = props;
+  const { comp, busy, playing, execute, onPlayback, clock, time, pinnedAway, recording } = props;
   return <div className="preview-controls" role="toolbar" aria-label={pinnedAway ? "Zeit der bearbeiteten Komposition" : "Wiedergabe und Vorschau"}>
     <div className="preview-navigation">
       <IconButton {...guideAnchor("preview.start")} icon={<SkipBack size={13} />} title="Erster Frame" tooltip="Zum Anfang der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.start"); }} />
@@ -18,6 +18,7 @@ export function PreviewControls(props: PreviewControlsProps) {
       <IconButton {...guideAnchor("preview.end")} icon={<SkipForward size={13} />} title="Letzter Frame" tooltip="Zum Ende der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.end"); }} />
     </div>
     <PlaybackTime time={time} clock={clock} frameRate={comp?.frameRate ?? 30} />
+    {recording}
     <Popover>
       <PopoverTrigger asChild><IconButton icon={<Settings2 size={14} />} title="Vorschauoptionen" tooltip="Bereich, Auflösung und Wiederholung" /></PopoverTrigger>
       <PopoverContent align="end" side="top" sideOffset={8} className="preview-options-popover" aria-label="Vorschauoptionen">

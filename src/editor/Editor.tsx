@@ -32,6 +32,7 @@ import { ExpressionSearchPalette } from "./expression-search/ExpressionSearchPal
 import { LayoutProfilesPopover } from "./layout/LayoutProfilesPopover";
 import { LazyEditorToolDialog } from "./tools/LazyEditorToolDialog";
 import { ColorPanel } from "./color/ColorPanel";
+import { RecordingPopover } from "./recording/RecordingPopover";
 import { useLayoutProfiles } from "./layout/hooks/use-layout-profiles";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
@@ -111,6 +112,8 @@ export function Editor() {
     setAudioKeysOpen,
     keyAssist,
     setKeyAssistOpen,
+    recordingOpen,
+    setRecordingOpen,
     tool,
     openTool,
     closeTool,
@@ -218,6 +221,7 @@ export function Editor() {
               />
               <PreviewControls
                 pinnedAway={pinnedAway}
+                recording={<RecordingPopover key={`recording:${projectGeneration}`} open={recordingOpen} onOpenChange={setRecordingOpen} comp={comp?.id ?? null} time={snapshot?.project.time ?? 0} busy={busy} playing={playing} preparing={surface.preparing} clock={clock} execute={execute} onPlayback={togglePlayback} />}
                 comp={comp ?? null}
                 time={snapshot?.project.time ?? 0}
                 clock={previewClock ?? clock}

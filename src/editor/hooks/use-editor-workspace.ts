@@ -139,6 +139,8 @@ export function useEditorWorkspace() {
   const openInterchange = (command: string) => setInterchange((current) => ({ mode: command === "file.exportTimeline" ? "export" : "import", open: true, run: current.run + 1 }));
   const [audioKeys, setAudioKeys] = useState({ open: false, run: 0 });
   const openAudioKeys = () => setAudioKeys((current) => ({ open: true, run: current.run + 1 }));
+  const [recordingOpen, setRecordingOpen] = useState(false);
+  const openRecording = useCallback(() => setRecordingOpen(true), []);
   const [toolRun, setToolRun] = useState(0);
   const [tool, setTool] = useState<EditorToolState | null>(null);
   const openTool = (command: string) => {
@@ -255,6 +257,7 @@ export function useEditorWorkspace() {
     onExport: openExport,
     onOverview: openOverview,
     onHandover: openHandover,
+    onRecord: openRecording,
     onCommand: runEngineCommand,
   });
   return {
@@ -315,6 +318,8 @@ export function useEditorWorkspace() {
     setAudioKeysOpen,
     keyAssist,
     setKeyAssistOpen,
+    recordingOpen,
+    setRecordingOpen,
     tool,
     openTool,
     closeTool,

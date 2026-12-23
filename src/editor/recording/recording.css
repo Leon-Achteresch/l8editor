@@ -1,0 +1,8 @@
+@layer studio {
+  .recording-popover { display: grid; gap: var(--l8-space-3); width: 240px; }
+  .recording-heading { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .recorder-meter { height: 8px; overflow: hidden; border-radius: var(--l8-radius-2xs); background: var(--l8-well); }
+  .recorder-meter i { display: block; height: 100%; background: var(--l8-accent); transform: scaleX(var(--level, 0)); transform-origin: left; }
+  .recorder-meter[data-loud=true] i { background: var(--l8-danger); }
+  [data-recording=true] { color: var(--l8-danger); }
+}
