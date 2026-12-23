@@ -50,6 +50,35 @@ Getrennt gemessen für die Demo:
 
 Ziehen einer Ebene im Viewer: P95 Bildabstand 79 ms (Demo) und 83 ms (Video).
 
+## Nachher (23. Dezember 2026)
+
+Derselbe Rechner, Release-Build ohne LTO, 1920 × 1080, Auflösung „Voll“, je 60 s in
+Schleife. „Erst“ heißt leerer Cache, „Cache“ heißt fertig vorgerendert. Nebenher lief im
+Mittel rund 30 % fremde CPU-Last.
+
+| Projekt | FPS | Pünktlich erst / Cache | Ausgelassen | Größter Abstand | Start erst / Cache |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Demo | 24 | 100 / 100 % | 0 / 0 | 58 ms | 0,4 / 0,1 s |
+| Demo | 29,97 | 100 / 100 % | 0 / 0 | 41 ms | 0,4 / 0,1 s |
+| Demo | 30 | 100 / 100 % | 0 / 0 | 40 ms | 0,7 / 0,4 s |
+| Demo | 60 | 92,3 / 92,4 % | 277 / 272 | 27 ms | 0,6 / 0,2 s |
+| Video, 7 bewegte Ebenen | 24 | 99,1 / 100 % | 12 / 0 | 562 ms | 3,2 / 0,2 s |
+| Video, 7 bewegte Ebenen | 29,97 | 99,9 / 100 % | 0 / 0 | 55 ms | 5,0 / 0,4 s |
+| Video, 7 bewegte Ebenen | 30 | 99,1 / 100 % | 16 / 0 | 579 ms | 3,8 / 0,6 s |
+| Video, 7 bewegte Ebenen | 60 | 91,1 / 91,4 % | 320 / 307 | 23 ms | 10,3 / 0,2 s |
+
+Die Abweichung zum normal gerenderten Einzelbild war in jedem Vergleich 0 von 255.
+
+**Zwei Ziele sind auf diesem Rechner nicht erreicht:**
+
+1. **60 FPS liegen unter 99 %.** Die Sitzung hatte keinen aktiven Monitor, die WebView
+   zeichnete nur mit rund 55 Hz. Mehr als etwa 92 % sind damit nicht möglich. Es erschien
+   in jedem Bildschirmtakt ein neues Bild.
+2. **Zwei von 16 Läufen hatten einen Hänger von knapp 0,6 s.** Er kommt nicht aus der App:
+   Eine leere Testseite mit einer einzigen WebGL-Fläche stockte in derselben WebView 6- bis
+   7-mal in 100 s für je rund 500 ms. Ob Grafiktreiber oder Sitzung die Ursache ist, ist
+   offen.
+
 ## Wiederholen
 
 Die Skripte steuern die laufende App über die Entwicklerschnittstelle von WebView2 und
