@@ -1,4 +1,4 @@
-import { FolderOpen, Play, Plus, Sprout } from "lucide-react";
+import { FolderOpen, Play, Plus, Puzzle, Sprout } from "lucide-react";
 import { m } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { guideAnchor } from "@/features/guide/lib/guide-anchors";
@@ -11,7 +11,7 @@ import { FIRST_STEPS_COMMAND } from "@/features/guide/lib/first-steps";
 import type { CompositionWelcomeProps } from "./types/composition-welcome";
 import "./composition-welcome.css";
 
-export function CompositionWelcome({ busy, hasProject, onCreate, onNewProject, onBrowse, onDemo, onFirstSteps }: CompositionWelcomeProps) {
+export function CompositionWelcome({ busy, hasProject, onCreate, onNewProject, onBrowse, onDemo, onFirstSteps, onAddons }: CompositionWelcomeProps) {
   const { reveal, reducedMotion } = useMotionFeedback();
   const { invited, dismiss } = useFirstVisit();
   const firstSteps = () => { dismiss(); onFirstSteps(); };
@@ -31,6 +31,7 @@ export function CompositionWelcome({ busy, hasProject, onCreate, onNewProject, o
         <div className="welcome-demo">
           {!invited && <Button variant="ghost" size="sm" onClick={firstSteps} disabled={busy}><Sprout aria-hidden="true" />{EDITOR_COMMAND_LABELS[FIRST_STEPS_COMMAND]}</Button>}
           <Button variant="ghost" size="sm" onClick={onDemo} disabled={busy}><Play aria-hidden="true" />Demo entdecken</Button>
+          <Button variant="ghost" size="sm" onClick={onAddons} disabled={busy}><Puzzle aria-hidden="true" />Mit Add-on starten</Button>
         </div>
       </div>
     </div>

@@ -12,7 +12,8 @@ export async function engineCall(command: string, params: Record<string, unknown
   return invoke<unknown>("l8engine_call", { command, params });
 }
 
-const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), audioOnly: z.boolean().optional(), hasAudio: z.boolean().optional(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number(), ...timelineLayerDetails });
+const addonSchema = z.object({ id: z.string(), name: z.string().nullable() });
+const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), audioOnly: z.boolean().optional(), hasAudio: z.boolean().optional(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number(), addon: addonSchema.nullable().optional(), ...timelineLayerDetails });
 const viewerPinSchema = z.object({
   comp: z.number().int().positive(), name: z.string(), time: z.number().finite().nonnegative(),
 });
@@ -24,7 +25,7 @@ export const snapshotSchema = z.object({
   layer: layerPropertiesSchema.nullable(),
   viewer: viewerLayersSchema.default([]),
   viewerPin: viewerPinSchema.nullable().optional(),
-  comp: z.object({ id: z.number(), name: z.string(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), workArea: z.tuple([z.number(), z.number()]).optional(), guides: z.array(guideLineSchema).optional(), clipGroups: z.array(z.array(z.number())).optional(), markers: z.array(compMarkerSchema).optional(), layers: z.array(layerSchema), timelineTracks: z.array(z.object({
+  comp: z.object({ id: z.number(), name: z.string(), addon: addonSchema.nullable().optional(), width: z.number(), height: z.number(), duration: z.number(), frameRate: z.number(), workArea: z.tuple([z.number(), z.number()]).optional(), guides: z.array(guideLineSchema).optional(), clipGroups: z.array(z.array(z.number())).optional(), markers: z.array(compMarkerSchema).optional(), layers: z.array(layerSchema), timelineTracks: z.array(z.object({
       id: z.string(), name: z.string(), kind: z.enum(["video", "audio"]), layers: z.array(z.number()),
     })).optional() }).nullable(),
 });

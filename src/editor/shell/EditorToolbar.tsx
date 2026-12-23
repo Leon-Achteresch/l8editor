@@ -7,7 +7,6 @@ import { ArrowUpRight, Check, Redo2, Undo2 } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
 import type { EditorToolbarProps } from "./types/editor-toolbar";
-import { AddonLauncher } from "../addons/AddonLauncher";
 import { ENGINE_STATUS_LABELS } from "./lib/engine-status";
 
 export function EditorToolbar({ name, onProjects, busy, connected = true, active, dirty, canUndo, canRedo, onUndo, onRedo, onExport, execute, layoutProfiles, history }: EditorToolbarProps) {
@@ -30,7 +29,6 @@ export function EditorToolbar({ name, onProjects, busy, connected = true, active
         <IconButton icon={<Redo2 size={15} />} title="Wiederholen" tooltip="Letzte Änderung wiederholen" disabled={busy || !canRedo} onClick={onRedo} />
         {history}
       </div>
-      {execute && <AddonLauncher busy={busy} execute={execute} />}
       {layoutProfiles}
       <Button variant="default" {...guideAnchor("header.export")} disabled={busy || !active} onClick={onExport}>Export<ArrowUpRight size={14} aria-hidden="true" /></Button>
     </div>

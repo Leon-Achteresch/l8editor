@@ -79,7 +79,7 @@ it("shows editing tabs without a technical command console", () => {
   const tabs = screen.getByRole("tablist", { name: "Inspector-Bereiche" });
   expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Eigenschaften", "Farbe", "Komposition"]);
   const library = screen.getByRole("tablist", { name: "Bibliotheksbereiche" });
-  expect(within(library).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Medien", "Effekte", "3D"]);
+  expect(within(library).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Medien", "Effekte", "Add-ons", "3D"]);
   expect(screen.queryByRole("combobox", { name: "Engine-Befehl" })).toBeNull();
   expect(screen.queryByText("Letzte Antwort")).toBeNull();
   expect(screen.queryByText(/Engine (verbunden|offline|nicht verbunden)/)).toBeNull();

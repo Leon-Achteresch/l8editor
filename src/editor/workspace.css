@@ -42,6 +42,8 @@
 .editor-workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 6px 6px; }
 .studio-editor [data-slot=tabs-content][hidden] { display: none; }
 .studio-editor .studio-panel-bar [data-slot=tabs-list] > [data-slot=tabs-trigger] { flex: 0 1 auto; height: 24px; min-height: 24px; padding-inline: 12px; }
+.studio-editor .library-panel .studio-panel-bar > [data-slot=tabs-list] { flex: 0 1 auto; justify-content: flex-start; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
+.studio-editor .library-panel .studio-panel-bar [data-slot=tabs-list] > [data-slot=tabs-trigger] { flex-shrink: 0; padding-inline: 7px; }
 
 .library-panel-content, .inspector-content { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .inspector-content { overflow: hidden auto; scrollbar-gutter: stable; padding: 0 2px var(--l8-space-3) var(--l8-space-3); }

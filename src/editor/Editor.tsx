@@ -53,6 +53,12 @@ import { CompositionViewer } from "./viewer/CompositionViewer";
 import { LegalNotices } from "./shell/LegalNotices";
 import { LibraryPanel } from "./library/LibraryPanel";
 import { EffectsPanel } from "./effects/EffectsPanel";
+import { LazyAddonDialog } from "./addons/LazyAddonDialog";
+import { AddonPickerDialog } from "./addons/AddonPickerDialog";
+import { AddonSource } from "./addons/AddonSource";
+import { LazyAddonsPanel } from "./addons/LazyAddonsPanel";
+import { useAddonDialog } from "./addons/hooks/use-addon-dialog";
+import { currentAddon } from "./addons/lib/current-addon";
 import { LazyScene3dPanel } from "./scene3d/LazyScene3dPanel";
 
 import "./workspace.css";
@@ -138,6 +144,8 @@ export function Editor() {
   const timelineSession = useTimelineViewStates(snapshot, projectGeneration);
   const cutTool = useTimelineCutTool({ comp: comp ?? null, busy: timelineBusy ?? busy, execute, time: snapshot?.project.time ?? 0, view: timelineView });
   const hasProject = Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty);
+  const addonDialog = useAddonDialog(() => { if (playing) togglePlayback("stop"); });
+  const addon = currentAddon(comp ?? null, selectedLayer);
   const layoutProfiles = useLayoutProfiles(active || hasProject);
   return (
     <EditorActivityContext value={running}><FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
@@ -197,7 +205,7 @@ export function Editor() {
       {lottieExportReport && <LottieExportNotice key={`lottie:${projectGeneration}:${lottieExportReport.actionId}`} result={lottieExportReport.result} />}
       {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} generation={projectGeneration} execute={execute} />}
       {projectOpenReport && <HandoverNotice key={`handed:${projectGeneration}`} path={projectOpenReport.path} />}
-      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} onFirstSteps={openFirstSteps} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
+      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} onFirstSteps={openFirstSteps} onAddons={addonDialog.browse} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
         <EditorLayout groups={layoutProfiles.groups}
           library={
             <LibraryPanel
@@ -206,6 +214,7 @@ export function Editor() {
               mediaCount={snapshot?.project.items.length ?? 0}
               media={<ProjectWorkspace generation={projectGeneration} revision={previewRevision} project={media} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
               effects={<EffectsPanel active={visible && libraryTab === "effects"} context={propertyContext} stage={libraryStage} timeline={snapshot?.comp ? { execute, busy, frameRate: snapshot.comp.frameRate, selectedCount: snapshot.project.selectedLayers.length } : undefined} onPreview={playFrom} onShowProperties={() => setInspectorTab("properties")} />}
+              addons={<LazyAddonsPanel active={visible && libraryTab === "addons"} onOpen={addonDialog.open} />}
               scene3d={<LazyScene3dPanel comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} />}
             />
           }
@@ -249,6 +258,7 @@ export function Editor() {
               revealPath={propertyFilter.startsWith("path:") ? propertyFilter : undefined}
               composition={<CompositionSettingsPanel comp={comp ?? null} generation={projectGeneration} revision={previewRevision} busy={busy} execute={execute} />}
               color={<ColorPanel comp={comp ?? null} project={snapshot?.project ?? null} active={visible && inspectorTab === "color"} playing={playing} revision={previewRevision} execute={execute} onCompare={() => openTool("color.compare")} />}
+              source={addon && <AddonSource addon={addon.addon} busy={busy && !playing} onEdit={() => addonDialog.open(addon.target)} />}
               tab={inspectorTab}
               onTabChange={setInspectorTab}
             />
@@ -281,6 +291,8 @@ export function Editor() {
         />
       </m.div>}
       <GuideHost snapshot={snapshot} playing={playing} execute={execute} />
+      <AddonPickerDialog open={addonDialog.browsing} onOpenChange={addonDialog.setBrowsing} onOpen={addonDialog.open} />
+      {addonDialog.target && <LazyAddonDialog key={projectGeneration} target={addonDialog.target} start={{ comp: active ? snapshot?.comp?.id ?? null : null }} items={snapshot?.project.items ?? []} busy={busy} engineError={error} execute={execute} onClose={addonDialog.close} />}
       <LegalNotices />
     </div>
     </ProjectThumbnailProvider></FontBatchProvider></EditorActivityContext>

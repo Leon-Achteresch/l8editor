@@ -1,1 +1,1 @@
-export const LIBRARY_TABS = ["media", "effects", "scene3d"] as const;
+export const LIBRARY_TABS = ["media", "effects", "addons", "scene3d"] as const;

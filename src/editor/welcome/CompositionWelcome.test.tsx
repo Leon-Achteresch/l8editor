@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { CompositionWelcome } from "./CompositionWelcome";
 
 function renderWelcome(hasProject = false, busy = false) {
-  const actions = { onNewProject: vi.fn(), onCreate: vi.fn(), onBrowse: vi.fn(), onDemo: vi.fn(), onFirstSteps: vi.fn() };
+  const actions = { onNewProject: vi.fn(), onCreate: vi.fn(), onBrowse: vi.fn(), onDemo: vi.fn(), onFirstSteps: vi.fn(), onAddons: vi.fn() };
   render(<LazyMotion features={domAnimation}><CompositionWelcome hasProject={hasProject} busy={busy} {...actions} /></LazyMotion>);
   return actions;
 }
@@ -17,6 +17,8 @@ it("keeps all launch actions available alongside the illustration", async () => 
   await user.click(screen.getByRole("button", { name: "Neues Projekt" }));
   await user.click(screen.getByRole("button", { name: "Projekte öffnen" }));
   await user.click(screen.getByRole("button", { name: "Demo entdecken" }));
+  await user.click(screen.getByRole("button", { name: "Mit Add-on starten" }));
+  expect(actions.onAddons).toHaveBeenCalledOnce();
   expect(actions.onNewProject).toHaveBeenCalledOnce();
   expect(actions.onBrowse).toHaveBeenCalledOnce();
   expect(actions.onDemo).toHaveBeenCalledOnce();
