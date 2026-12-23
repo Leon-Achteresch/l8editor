@@ -53,21 +53,13 @@
       {
         "type": "tool_use",
         "id": "call_1",
-        "name": "add_keyframe",
+        "name": "command_run",
         "input": {
-          "layer": "Titel",
-          "path": "transform/opacity",
-          "keys": [
-            {
-              "time": 5.5,
-              "value": 100
-            },
-            {
-              "time": 6,
-              "value": 0
-            }
-          ],
-          "interpolation": "easyEase"
+          "id": "layer.fade",
+          "params": {
+            "out": 0.5,
+            "curve": "smooth"
+          }
         }
       }
     ],
@@ -80,24 +72,25 @@
   ],
   "checks": [
     {
-      "tool": "get_property",
-      "input": {
-        "layer": "Titel",
-        "path": "transform/opacity",
-        "time": 2
-      },
-      "pointer": "/value",
-      "equals": 100
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/transitions/end/duration",
+      "equals": 0.5
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/out",
+      "equals": 6
     },
     {
       "tool": "get_property",
       "input": {
         "layer": "Titel",
-        "path": "transform/opacity",
-        "time": 6
+        "path": "transform/opacity"
       },
       "pointer": "/value",
-      "equals": 0
+      "equals": 100
     }
   ]
 }

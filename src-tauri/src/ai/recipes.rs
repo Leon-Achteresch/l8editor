@@ -2,7 +2,7 @@ pub const BASICS: &str = "Häufige Wünsche:
 - „Mit dem Titel X“ heißt: eine Textebene mit dem Text X, nicht nur der Name der Komposition. layer.newText setzt den Text ohne position in die Bildmitte.
 - „Das“ ohne Auswahl meint, was du zuletzt geändert hast.
 - Hereinfliegen: add_keyframe auf transform/position, Start eine ganze Bildbreite oder Bildhöhe neben der bisherigen Position, Ziel die bisherige Position, interpolation easyEase.
-- Am Ende ausblenden: transform/opacity 100 bei 0,5 s vor dem Ende und 0 am Ende der Ebene oder Komposition, je nachdem, was früher endet.
+- Am Ende ausblenden: layer.fade mit out in Sekunden, ohne Angabe eine halbe. Das Ende ist das Ende der Ebene oder Komposition, je nachdem, was früher kommt.
 - Vorlagen (anim.applyBuiltinPreset, layer.applyTextPreset) beginnen an der Zeitmarke. Setz sie vorher mit time.set und danach zurück. Buchstabe für Buchstabe: preset typewriter.
 - Animation langsamer oder schneller: Keyframes mit keys.set und newTime verschieben. Clips: layer.timeStretch.
 - Hintergrundfarbe: comp.settings mit background. Neue Ebenen liegen vorn, nach hinten geht es mit layer.arrange und to back.

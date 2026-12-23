@@ -125,4 +125,5 @@ Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüf
 - Rauten kommen immer aus `KeyframeMarker`.
 - Kurze Linealstriche liegen immer auf ganzen Frames, jede Beschriftung auf einem solchen Strich.
 - Keyframe-Rauten sitzen senkrecht in der Zeilenmitte und waagerecht auf der Mitte der Abspielkopf-Linie.
+- Blenden und Übergänge zeichnet in beiden Ansichten `ClipEdges` (`src/editor/transitions/`). Position und Breite sind Anteile des Clips, der Abspielkopf löst dort kein Neuzeichnen aus.
 - Zeilenhöhen stehen nur in `--layer-row-height`, `--layer-top-height`, `--timeline-track-height` und `--timeline-clip-height`.
