@@ -13,10 +13,8 @@ export function useLayerRowWindow({ layers, viewport, body, focusRow }: LayerRow
   const pinned = useRef<number | null>(null);
   const pending = useRef<PendingRowFocus | null>(null);
   const [reveal, setReveal] = useState(0);
-  // A guide points at its layer wherever the list is scrolled.
   const guided = useGuideStore((state) => state.run?.layer ?? null);
   const getItemKey = useCallback((index: number) => layers[index].id, [layers]);
-  // A new extractor makes the virtualizer mount the row to focus before the list has scrolled to it.
   const rangeExtractor = useMemo(() => (range: Range) => {
     void reveal;
     const indices = defaultRangeExtractor(range);

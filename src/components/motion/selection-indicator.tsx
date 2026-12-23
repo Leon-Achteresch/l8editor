@@ -5,7 +5,6 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { memo } from "react";
 import type { SelectionIndicatorProps } from "./types/selection-indicator";
 
-// Motion measures the whole page each time this renders, even when the selection stays where it is.
 export const SelectionIndicator = memo(function SelectionIndicator({ layoutId, className }: SelectionIndicatorProps) {
   const reduce = useReducedMotion();
   return (

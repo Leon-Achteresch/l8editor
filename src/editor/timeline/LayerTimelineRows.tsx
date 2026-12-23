@@ -29,7 +29,6 @@ export function LayerTimelineRows(props: LayerTimelineRowsProps) {
 
   const items = windowed ? virtualizer.getVirtualItems() : null;
   const mounted = useMemo(() => items?.map(({ index }) => visible[index].id) ?? NOTHING_MOUNTED, [items, visible]);
-  // Scrolling mounts many rows at once: they show what identifies a layer first and get their many controls once it stops.
   const complete = useGradualRows(mounted, { enabled: windowed, paused: virtualizer.isScrolling });
   const slots = items ?? visible.map((_, index) => ({ index, start: 0, end: 0 }));
   let previousEnd = windowed ? top : 0;

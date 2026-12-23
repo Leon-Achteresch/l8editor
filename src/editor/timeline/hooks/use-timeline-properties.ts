@@ -10,7 +10,6 @@ export function useTimelineProperties({ comp, layer, time, revision, tree, activ
     enabled: active && !tree,
     placeholderData: (previous, previousQuery) => previousQuery?.queryKey[2] === comp && previousQuery.queryKey[3] === layer.id ? previous : undefined,
     staleTime: Infinity,
-    // Every edit and seek has its own key: keeping them would collect one property tree each.
     gcTime: 0,
     retry: false,
   });

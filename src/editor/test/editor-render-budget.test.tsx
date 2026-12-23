@@ -49,7 +49,6 @@ it("selects a layer in a large project with few renders and stays still afterwar
   const rows = container.querySelectorAll(".layer-timeline-row").length;
   expect(rows).toBeLessThanOrEqual(MOUNTED_ROWS);
   await waitFor(() => expect(screen.getAllByRole("button", { name: /^Sichtbarkeit: / })).toHaveLength(rows), { timeout: SLOW_MACHINE_MS });
-  // Slow machines need longer to settle, but an endless timer, animation or refresh never lets a whole second pass quietly.
   const frames = vi.spyOn(globalThis, "requestAnimationFrame");
   const timers = vi.spyOn(globalThis, "setInterval");
   const becomesQuiet = async () => {

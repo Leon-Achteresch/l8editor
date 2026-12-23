@@ -25,7 +25,6 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
   const scroller = useTimelineWheel({ zoom, onZoom: setZoom });
   const [draft, setDraft] = useState<number | null>(null);
   const [search, setSearch] = useTimelineViewState(comp?.id, "search", "");
-  // The rows need the scroll area itself: their effects run before a ref on this parent is set.
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const attachScroller = useCallback((area: HTMLDivElement | null) => { scroller.current = area; setViewport(area); }, [scroller]);
   const [modes, setModes] = useTimelineViewState(comp?.id, "modes", false);
