@@ -1,5 +1,5 @@
 @layer studio {
-  .timeline-markers { position: absolute; inset: auto 0 0; height: 11px; pointer-events: none; }
+  .timeline-markers { position: absolute; inset: auto 0 var(--layer-work-area-height); height: 11px; pointer-events: none; }
   .timeline-marker { position: absolute; bottom: 0; display: flex; height: 11px; min-width: 9px; max-width: 120px; gap: 3px; margin-left: -4px; padding: 0; justify-content: flex-start; border-radius: var(--l8-radius-2xs); color: var(--l8-ink-2); font: var(--l8-type-2xs)/11px var(--l8-font-sans); pointer-events: auto; }
   .timeline-marker:hover { z-index: 1; background: var(--l8-float); }
   .timeline-marker > i { flex: none; width: 9px; height: 11px; background: var(--marker-color); clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%); }

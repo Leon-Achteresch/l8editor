@@ -37,12 +37,12 @@ export function LoudnessDialog({ comp, project, busy, execute, onClose }: Editor
   return <ToolDialog title="Lautheit angleichen" description="Bringt den Ton auf die Lautstärke, die Plattformen erwarten." submit="Angleichen" pendingLabel="Wird angeglichen …"
     pending={action.pending} disabled={busy || !plan} error={action.error ?? reading.error ?? (clips.length ? null : "In dieser Komposition ist kein Ton.")} note={note} onSubmit={() => void submit()} onClose={onClose}>
     <fieldset className="studio-fields" disabled={action.pending}>
-      <label className="studio-field">Bereich
+      <label className="studio-field" data-wide>Bereich
         <StudioSelect aria-label="Bereich" value={scope} disabled={action.pending} onValueChange={setScope} options={[
           { value: "comp", label: "Ganzes Video" }, { value: "selection", label: selected.length === 1 ? "Ausgewählter Clip" : `Auswahl (${selected.length} Clips)`, disabled: !selected.length },
         ]} />
       </label>
-      <label className="studio-field"><GlossaryTerm id="loudness">Ziel</GlossaryTerm>
+      <label className="studio-field" data-wide><GlossaryTerm id="loudness">Ziel</GlossaryTerm>
         <StudioSelect aria-label="Ziel" value={target} disabled={action.pending} onValueChange={setTarget} options={TARGETS.map((item) => ({ ...item, label: `${item.label} · ${item.value.replace("-", "−")} LUFS` }))} />
       </label>
     </fieldset>
