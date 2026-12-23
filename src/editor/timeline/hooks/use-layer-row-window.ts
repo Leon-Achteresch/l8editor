@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useLayoutEffect, useRef } from "react";
+import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import type { Range } from "@tanstack/react-virtual";
 import type { FocusLayerRow, LayerRowWindowOptions, PendingRowFocus } from "../types/layer-rows";
@@ -11,12 +11,15 @@ export function useLayerRowWindow({ layers, viewport, body, focusRow }: LayerRow
   const windowed = layers.length > WINDOW_THRESHOLD;
   const pinned = useRef<number | null>(null);
   const pending = useRef<PendingRowFocus | null>(null);
+  const [reveal, setReveal] = useState(0);
   const getItemKey = useCallback((index: number) => layers[index].id, [layers]);
-  const rangeExtractor = useCallback((range: Range) => {
+  // A new extractor makes the virtualizer mount the row to focus before the list has scrolled to it.
+  const rangeExtractor = useMemo(() => (range: Range) => {
+    void reveal;
     const indices = defaultRangeExtractor(range);
     const index = pinned.current === null ? -1 : layers.findIndex((layer) => layer.id === pinned.current);
     return index < 0 || indices.includes(index) ? indices : [...indices, index].sort((a, b) => a - b);
-  }, [layers]);
+  }, [layers, reveal]);
   const top = body.current?.offsetTop ?? 0;
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     enabled: windowed,
@@ -38,9 +41,9 @@ export function useLayerRowWindow({ layers, viewport, body, focusRow }: LayerRow
   useImperativeHandle<FocusLayerRow | null, FocusLayerRow | null>(focusRow, () => !windowed ? null : (index, onFocus) => {
     pinned.current = layers[index].id;
     pending.current = { index, onFocus };
+    setReveal((count) => count + 1);
     virtualizer.scrollToIndex(index, { align: "auto" });
-    settleFocus();
-  }, [windowed, layers, virtualizer, settleFocus]);
+  }, [windowed, layers, virtualizer]);
   const pin = useCallback((layer: number) => { pinned.current = layer; }, []);
   return { windowed, virtualizer, pin, top };
 }
