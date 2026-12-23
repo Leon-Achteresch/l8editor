@@ -1,8 +1,14 @@
 use super::*;
+use crate::tests::{changing_fonts, steady_fonts};
 use l8engine_project::Project;
-use std::sync::{Arc, atomic::AtomicBool};
+use std::sync::{Arc, RwLockReadGuard, atomic::AtomicBool};
 
-fn setup() -> (Session, Vec<Value>) {
+fn setup() -> (RwLockReadGuard<'static, ()>, Session, Vec<Value>) {
+    let fonts = steady_fonts();
+    let (s, targets) = text_layers();
+    (fonts, s, targets)
+}
+fn text_layers() -> (Session, Vec<Value>) {
     let mut s = Session::default();
     let doc: Value =
         serde_json::from_str(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../src/editor/inspector/font-family/test/text-document.json")))
@@ -56,7 +62,7 @@ fn assert_unchanged_on_error(s: &mut Session, request: Value) {
 
 #[test]
 fn multi_plan_is_read_only_and_explicit_partial_mapping_preserves_every_other_field_and_one_undo() {
-    let (mut s, targets) = setup();
+    let (_fonts, mut s, targets) = setup();
     let before = s.project.clone();
     let (revision, history, prefs) = (s.revision, s.history.undo.len(), s.prefs.clone());
     let plan = mapped(&mut s, &targets, true);
@@ -98,7 +104,7 @@ fn multi_plan_is_read_only_and_explicit_partial_mapping_preserves_every_other_fi
 
 #[test]
 fn invalid_targets_last_target_failures_and_limits_reject_the_whole_operation() {
-    let (mut s, targets) = setup();
+    let (_fonts, mut s, targets) = setup();
     let plan = mapped(&mut s, &targets, false);
     for list in [vec![], vec![targets[0].clone(); 2], vec![targets[0].clone(); 33], vec![targets[0].clone(), json!({"comp":999,"layer":2,"prop":3})]] {
         assert!(s.execute_checked(COMMAND, json!({"targets":list})).is_err());
@@ -119,7 +125,7 @@ fn invalid_targets_last_target_failures_and_limits_reject_the_whole_operation() 
 
 #[test]
 fn incomplete_invalid_mapping_fonts_and_modified_plan_are_refused_without_partial_edits() {
-    let (mut s, targets) = setup();
+    let (_fonts, mut s, targets) = setup();
     let valid = apply(&mapped(&mut s, &targets, false));
     let mut cases = vec![];
     for (key, value) in [
@@ -161,7 +167,7 @@ fn incomplete_invalid_mapping_fonts_and_modified_plan_are_refused_without_partia
 
 #[test]
 fn no_op_is_reported_without_history_and_cancel_or_changed_project_never_mutates() {
-    let (mut s, targets) = setup();
+    let (_fonts, mut s, targets) = setup();
     let initial = inspect(&mut s, &targets);
     let choices = initial["sources"].as_array().unwrap().iter().map(|source| json!({"source":source["id"],"style":null})).collect::<Vec<_>>();
     let plan = s.execute_checked(COMMAND, json!({"targets":targets,"targetFamily":"Inter","fontFamilyMap":choices,"expectedInventory":initial})).unwrap();
@@ -180,7 +186,8 @@ fn no_op_is_reported_without_history_and_cancel_or_changed_project_never_mutates
 
 #[test]
 fn stale_ordered_selection_font_inventory_and_mapping_choices_invalidate_confirmation() {
-    let (mut s, targets) = setup();
+    let _fonts = changing_fonts();
+    let (mut s, targets) = text_layers();
     let inventory = inspect(&mut s, &targets);
     let plan = mapped(&mut s, &targets, true);
     let mut reordered = apply(&plan);
@@ -216,7 +223,7 @@ fn stale_ordered_selection_font_inventory_and_mapping_choices_invalidate_confirm
 
 #[test]
 fn explicit_keeps_preserve_missing_source_fonts_and_stale_edits_reject_all_targets() {
-    let (mut s, targets) = setup();
+    let (_fonts, mut s, targets) = setup();
     let t = &targets[0];
     let p = Arc::make_mut(&mut s.project)
         .comp_mut(ItemId(t["comp"].as_u64().unwrap()))
@@ -248,7 +255,7 @@ fn explicit_keeps_preserve_missing_source_fonts_and_stale_edits_reject_all_targe
 
 #[test]
 fn native_union_and_target_records_match_the_frontend_contract() {
-    let (mut s, targets) = setup();
+    let (_fonts, mut s, targets) = setup();
     let actual = inspect(&mut s, &targets);
     let mut expected: Value = serde_json::from_str(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -267,7 +274,7 @@ fn native_union_and_target_records_match_the_frontend_contract() {
 
 #[test]
 fn explicit_multi_targets_need_no_active_composition_or_implicit_layer_selection() {
-    let (mut s, targets) = setup();
+    let (_fonts, mut s, targets) = setup();
     let plan = mapped(&mut s, &targets, true);
     for t in targets.iter().rev() {
         s.execute_checked("comp.close", json!({"comp":t["comp"]})).unwrap();
@@ -280,7 +287,7 @@ fn explicit_multi_targets_need_no_active_composition_or_implicit_layer_selection
 
 #[test]
 fn prepared_mapping_requires_the_original_inventory_not_reinterpreted_source_indices() {
-    let (mut s, targets) = setup();
+    let (_fonts, mut s, targets) = setup();
     let inventory = inspect(&mut s, &targets);
     let choices = inventory["sources"].as_array().unwrap().iter().map(|s| json!({"source":s["id"],"style":"Regular"})).collect::<Vec<_>>();
     let params = json!({"targets":targets,"targetFamily":"JetBrains Mono","fontFamilyMap":choices,"expectedInventory":inventory});

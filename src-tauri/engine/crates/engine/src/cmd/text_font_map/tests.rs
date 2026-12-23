@@ -41,6 +41,7 @@ fn without_fonts(value: &KV) -> Value {
 
 #[test]
 fn reports_real_inventory_and_raw_style_records_without_mutating_project_history_or_preferences() {
+    let _fonts = crate::tests::steady_fonts();
     let (mut s, target) = setup();
     let before = s.project.to_json();
     let history = s.history.undo.len();

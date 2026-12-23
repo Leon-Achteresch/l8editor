@@ -60,3 +60,13 @@ mod timeline_interchange;
 pub(crate) mod track;
 mod vector_import;
 mod viewer;
+
+static FONT_INVENTORY: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
+pub(crate) fn steady_fonts() -> std::sync::RwLockReadGuard<'static, ()> {
+    FONT_INVENTORY.read().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+pub(crate) fn changing_fonts() -> std::sync::RwLockWriteGuard<'static, ()> {
+    FONT_INVENTORY.write().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
