@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
+import { bundleBudget } from "./scripts/lib/bundle-budget.mjs";
 import { pruneUnusedUiStyles } from "./scripts/lib/tailwind-sources.mjs";
 const host = process.env.TAURI_DEV_HOST;
 
@@ -14,6 +15,7 @@ export default defineConfig({
     react(),
     pruneUnusedUiStyles(fileURLToPath(new URL(".", import.meta.url))),
     tailwindcss(),
+    bundleBudget({ limits: { start: 1000, editor: 750, chat: 150 }, modules: { editor: "src/editor/Editor.tsx", chat: "src/features/ai-chat/AiChatPanel.tsx" } }),
   ],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

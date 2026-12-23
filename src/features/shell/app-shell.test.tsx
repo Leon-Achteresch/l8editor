@@ -65,7 +65,7 @@ it("keeps the workspace usable when the chat panel fails to render", async () =>
   try {
     render(<AppShell><section aria-label="Projektinhalt">Medien</section></AppShell>);
     await user.click(screen.getByRole("button", { name: "KI-Chat" }));
-    expect(screen.getByRole("alert", { name: "KI-Chat" })).toBeTruthy();
+    expect(await screen.findByRole("alert", { name: "KI-Chat" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Projektinhalt" }).textContent).toBe("Medien");
     await user.click(screen.getByRole("button", { name: "KI-Chat" }));
     expect(screen.queryByRole("alert", { name: "KI-Chat" })).toBeNull();

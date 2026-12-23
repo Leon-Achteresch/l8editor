@@ -1,3 +1,3 @@
-import { lazyRouteComponent } from "@tanstack/react-router";
+import { lazy } from "react";
 
-export const LazyAiChatPanel = lazyRouteComponent(() => import("./AiChatPanel"), "AiChatPanel");
+export const LazyAiChatPanel = lazy(() => import("./AiChatPanel").then(({ AiChatPanel }) => ({ default: AiChatPanel })));
