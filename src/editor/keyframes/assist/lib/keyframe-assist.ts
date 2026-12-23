@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loadEffectLabels } from "../../../inspector/lib/effect-labels";
 import { propertyLabel } from "../../../inspector/lib/property-labels";
 import { engineCall } from "../../../lib/engine";
 import type { AssistPoint, KeyframeAssistMode } from "../types/keyframe-assist";
@@ -42,7 +43,8 @@ export function assistParams(mode: KeyframeAssistMode, first: string, second: st
 }
 
 export async function readAssistPreview(mode: KeyframeAssistMode, params: Record<string, unknown>) {
-  const result = assistPreviewSchema.safeParse(await engineCall(KEYFRAME_ASSIST[mode].command, { ...params, preview: true }));
+  const [preview] = await Promise.all([engineCall(KEYFRAME_ASSIST[mode].command, { ...params, preview: true }), loadEffectLabels()]);
+  const result = assistPreviewSchema.safeParse(preview);
   if (!result.success) throw new Error("Die Engine hat eine ungültige Vorschau geliefert.");
   return result.data;
 }

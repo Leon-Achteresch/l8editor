@@ -1,5 +1,6 @@
 import { glossaryIdFor } from "@/components/glossary/lib/glossary";
 import type { GlossaryId } from "@/components/glossary/types/glossary";
+import { effectOptionLabel, effectParameterLabel } from "./effect-labels";
 import optionLabels from "./option-labels.json";
 import labels from "./property-labels.json";
 
@@ -11,21 +12,28 @@ const USER_NAMED_OPTIONS_PATH = /^essential\/|(?:pathOptions\/path|geometryOptio
 const NUMBERED_NAME = /^(.+) (\d+)$/;
 
 export const PROPERTY_LABELS: ReadonlyMap<string, string> = new Map(Object.entries(labels.properties));
-const EFFECT_PARAMETER_LABELS: ReadonlyMap<string, string> = new Map([...PROPERTY_LABELS, ...Object.entries(labels.effects)]);
 const DEFAULT_ITEM_LABELS: ReadonlyMap<string, string> = new Map(Object.entries(labels.items));
 const OPTION_LABELS: ReadonlyMap<string, string> = new Map(Object.entries(optionLabels.properties));
-const EFFECT_OPTION_LABELS: ReadonlyMap<string, string> = new Map([...OPTION_LABELS, ...Object.entries(optionLabels.effects)]);
 const EXPLAINABLE_LABELS: ReadonlySet<string> = new Set(PROPERTY_LABELS.values());
 
-function defaultItemLabel(name: string): string {
+function numberedLabel(name: string, labelFor: (base: string) => string | undefined): string {
   const [, base = "", number = ""] = NUMBERED_NAME.exec(name) ?? [];
-  const label = DEFAULT_ITEM_LABELS.get(base);
+  const label = labelFor(base);
   return label ? `${label} ${number}` : name;
+}
+
+function defaultItemLabel(name: string): string {
+  return numberedLabel(name, (base) => DEFAULT_ITEM_LABELS.get(base));
+}
+
+function effectLabel(name: string): string {
+  const labelFor = (base: string) => effectParameterLabel(base) ?? PROPERTY_LABELS.get(base);
+  return labelFor(name) ?? numberedLabel(name, labelFor);
 }
 
 export function propertyLabel(path: string, name: string): string {
   if (USER_NAMED_PATH.test(path)) return defaultItemLabel(name);
-  if (path.startsWith(EFFECT_PATH)) return EFFECT_PARAMETER_PATH.test(path) ? EFFECT_PARAMETER_LABELS.get(name) ?? name : name;
+  if (path.startsWith(EFFECT_PATH)) return EFFECT_PARAMETER_PATH.test(path) ? effectLabel(name) : name;
   return PROPERTY_LABELS.get(name) ?? name;
 }
 
@@ -35,7 +43,8 @@ export function blendModeLabel(mode: string): string {
 
 export function optionLabel(path: string, name: string): string {
   if (USER_NAMED_OPTIONS_PATH.test(path) && name !== NO_OPTION) return defaultItemLabel(name);
-  return (path.startsWith(EFFECT_PATH) ? EFFECT_OPTION_LABELS : OPTION_LABELS).get(name) ?? defaultItemLabel(name);
+  const effectOption = path.startsWith(EFFECT_PATH) ? effectOptionLabel(name) : undefined;
+  return effectOption ?? OPTION_LABELS.get(name) ?? defaultItemLabel(name);
 }
 
 export function propertyTerm(path: string, label: string): GlossaryId | null {

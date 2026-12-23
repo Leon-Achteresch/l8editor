@@ -1,10 +1,13 @@
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
+import { loadEffectLabels } from "./effect-labels";
 import { isKeyAtPlayhead, keyCompTime, keyEditBatch, parsePropertyDraft, propertyDraft, propertyGroupSchema } from "./properties";
 import { blendModeLabel, optionLabel, propertyLabel, propertyTerm } from "./property-labels";
 import type { PropertyContext, PropertyValue } from "../types/properties";
 
 const property: PropertyValue = { path: "transform/position", uid: 9, name: "Position", type: "vec2", value: [20, 30], keys: [{ time: 0.5, value: [20,30], in: "Linear", out: "Linear" }] };
 const context: PropertyContext = { comp: 1, layer: 3, time: 2, frameRate: 30, duration: 5, start: 1, stretch: 200, busy: false, execute: async () => true };
+
+beforeAll(loadEffectLabels);
 
 it("positions keys in composition time for shifted, stretched and reversed layers", () => {
   expect(keyCompTime(0.5, context)).toBe(2);
@@ -53,7 +56,7 @@ it("shows engine properties and effect parameters in German but keeps effect nam
   ] });
   expect(group).toMatchObject({ name: "Titel", children: [
     { path: "transform/anchor", name: "Ankerpunkt" },
-    { path: "effects", name: "Effekte", children: [{ name: "Offset", children: [{ path: "effects/#1/color", name: "Farbe" }, { name: "Zoom" }, { name: "Knee (dB)" }] }] },
+    { path: "effects", name: "Effekte", children: [{ name: "Offset", children: [{ path: "effects/#1/color", name: "Farbe" }, { name: "Zoom" }, { name: "Knick (dB)" }] }] },
   ] });
 });
 

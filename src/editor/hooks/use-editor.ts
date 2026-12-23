@@ -9,6 +9,7 @@ import { useCommandActivity } from "./use-command-activity";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
+import { loadEffectLabels } from "../inspector/lib/effect-labels";
 import { changesShortcutBindings, editorStateSchema, preservesEditorFrame } from "../lib/editor-state";
 import type { ProjectOpenReport } from "../project/types/project-open-report";
 import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
@@ -81,7 +82,8 @@ export function useEditor() {
     if (state.error) setError(state.error);
   }, [clearLottieExport]);
   const refresh = useCallback(async (refreshBindings: boolean) => {
-    const state = editorStateSchema.parse(await engineCall("l8.editorState", { bindings: !bindingsLoaded.current || refreshBindings }));
+    const [update] = await Promise.all([engineCall("l8.editorState", { bindings: !bindingsLoaded.current || refreshBindings }), loadEffectLabels()]);
+    const state = editorStateSchema.parse(update);
     applyState(state);
     const pin = state.snapshot.viewerPin;
     if (!state.snapshot.comp && !pin) return;
