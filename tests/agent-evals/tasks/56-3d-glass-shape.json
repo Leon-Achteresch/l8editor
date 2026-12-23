@@ -1,0 +1,117 @@
+{
+  "id": "3d-glass-shape",
+  "prompt": "Mach aus dem Stern ein Logo aus blauem Glas, 80 Pixel tief.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newShape",
+        "params": {
+          "kind": "star",
+          "name": "Stern",
+          "size": [
+            500,
+            500
+          ],
+          "fill": "#ffffff"
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_batch",
+        "input": {
+          "steps": [
+            {
+              "command": "scene3d.make3d",
+              "params": {
+                "layers": [
+                  "Stern"
+                ],
+                "depth": 80,
+                "material": "glass"
+              }
+            },
+            {
+              "command": "material.preset",
+              "params": {
+                "layers": [
+                  "Stern"
+                ],
+                "color": "#3b82f6"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_3",
+        "name": "render_preview",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Stern ist jetzt aus blauem Glas."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Stern",
+        "path": "geometryOptions/extrusionDepth"
+      },
+      "pointer": "/value",
+      "equals": 80
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Stern",
+        "path": "materialOptions/metallic"
+      },
+      "pointer": "/value",
+      "equals": 0
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Stern",
+        "path": "materialOptions/glass"
+      },
+      "pointer": "/value",
+      "equals": 94
+    }
+  ]
+}

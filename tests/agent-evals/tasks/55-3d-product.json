@@ -1,0 +1,96 @@
+{
+  "id": "3d-product",
+  "prompt": "Zeig ein Beispielprodukt, das sich einmal in den ganzen sechs Sekunden dreht, bei Abendlicht.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "scene3d.template",
+          "params": {
+            "template": "product",
+            "lighting": "sunset",
+            "start": 0
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_3",
+        "name": "render_preview",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Das Beispielprodukt dreht sich im Abendlicht einmal rundum."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Produkt",
+        "path": "transform/rotationY"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Produkt",
+        "path": "transform/rotationY"
+      },
+      "pointer": "/keys/0/value",
+      "equals": 0
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Produkt",
+        "path": "transform/rotationY"
+      },
+      "pointer": "/keys/1/value",
+      "equals": 360
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Licht: Umgebung",
+        "path": "lightOptions/look"
+      },
+      "pointer": "/value",
+      "equals": 3
+    }
+  ]
+}

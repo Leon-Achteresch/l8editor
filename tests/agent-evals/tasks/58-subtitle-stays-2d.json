@@ -1,0 +1,76 @@
+{
+  "id": "subtitle-stays-2d",
+  "prompt": "Schreib unten den Untertitel „Willkommen zurück“.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.newText",
+          "params": {
+            "text": "Willkommen zurück",
+            "name": "Untertitel",
+            "size": 56,
+            "position": [
+              960,
+              960
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_3",
+        "name": "render_preview",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Untertitel steht jetzt unten in der Mitte."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 1
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/switches/three_d",
+      "equals": false
+    }
+  ]
+}

@@ -9,7 +9,7 @@ use super::guide::{self, GUIDE_PROMPT, Guidance, SHOW_STEPS_TOOL};
 use super::history::compact;
 use super::profiles::{Endpoint, ProfileId};
 use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, Tool, new_call_id};
-use super::recipes::{BASICS, RECIPES};
+use super::recipes::{BASICS, RECIPES, SCENE_3D};
 use super::requests::{AiRequests, CANCELLED};
 use super::turn_log::{TurnEvent, TurnLog};
 use crate::agent_tools::{self, Tier};
@@ -132,7 +132,7 @@ pub async fn run_turn(
 }
 
 pub(super) fn system_prompt(context: Option<String>) -> String {
-    [SYSTEM_PROMPT, BASICS, RECIPES, GUIDE_PROMPT].into_iter().map(str::to_string).chain(context).collect::<Vec<_>>().join("\n\n")
+    [SYSTEM_PROMPT, BASICS, RECIPES, SCENE_3D, GUIDE_PROMPT].into_iter().map(str::to_string).chain(context).collect::<Vec<_>>().join("\n\n")
 }
 
 fn request(model: &str, system: &str, messages: &[Message], tools: &[Tool]) -> ChatRequest {

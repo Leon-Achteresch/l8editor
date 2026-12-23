@@ -1,6 +1,6 @@
 # Agenten-Evals
 
-53 feste Aufgaben für den Agenten (A4, A10, A12, A14, A16, A19, A20). Jede Datei in `tasks/` enthält:
+58 feste Aufgaben für den Agenten (A4, A10, A12, A14, A16, A19, A20, 3D). Jede Datei in `tasks/` enthält:
 
 - `prompt`: die Bitte an den Agenten,
 - `setup`: Werkzeugaufrufe, die den Ausgangsstand herstellen,

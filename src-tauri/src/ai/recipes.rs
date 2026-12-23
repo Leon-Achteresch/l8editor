@@ -17,6 +17,15 @@ pub const RECIPES: &str = "Abläufe (Parameter liest du mit describe_command nac
 - Keyframes glätten: erst keys.select, dann keys.smooth. Weich anfahren und abbremsen: erst keys.select, dann keys.easyEase.
 - Ton zu Bewegung: keys.audioToKeyframes, mit bind direkt an eine Eigenschaft einer Ebene.";
 
+pub const SCENE_3D: &str = "3D-Szenen:
+- Nimm 3D, wenn der Nutzer 3D, Tiefe, Metall, Glas oder eine Kamerafahrt will oder ein Titel, Logo oder Produkt plastisch wirken soll. Untertitel, Bauchbinden, lange Texte und schnelle Schnitte bleiben 2D.
+- Fertige Szene: scene3d.template mit template title, product, logo oder flythrough. Gib text, color, material und lighting gleich mit. Ein Modell kommt als path oder item vom Nutzer, nie aus dem Netz.
+- Vorhandenes umwandeln: scene3d.make3d gibt Text und Formen Tiefe. Eigenes Modell: scene3d.model.
+- Aussehen: material.preset mit matte, plastic, metal oder glass. Licht: scene3d.lighting mit studio, daylight, sunset, neon oder spotlight. Metall und Glas brauchen Licht.
+- Bewegung: transform/rotationY dreht um die Hochachse. scene3d.cameraMove fährt die Kamera mit orbit, dollyIn, dollyOut, truck oder crane. scene3d.focus hält eine Ebene scharf.
+- Bewege entweder das Objekt oder die Kamera, nicht beides.
+- Mit show_steps: Vorlagen, Material und Licht liegen links im Reiter „3D“, Tiefe und Drehung danach in den Eigenschaften.";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -26,14 +35,14 @@ mod tests {
 
     #[test]
     fn the_sections_stay_short() {
-        for section in [BASICS, RECIPES] {
+        for section in [BASICS, RECIPES, SCENE_3D] {
             assert!(section.chars().count() <= MAX_CHARS, "{}", section.chars().count());
         }
     }
 
     #[test]
     fn every_named_command_exists() {
-        let text = format!("{BASICS}\n{RECIPES}");
+        let text = format!("{BASICS}\n{RECIPES}\n{SCENE_3D}");
         let named = text
             .split(|letter: char| !(letter.is_ascii_alphanumeric() || letter == '.'))
             .map(|word| word.trim_matches('.'))
