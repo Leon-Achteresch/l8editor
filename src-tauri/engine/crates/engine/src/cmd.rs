@@ -53,6 +53,7 @@ mod lottie;
 pub mod markers;
 mod mask;
 pub mod mask_interp;
+pub mod motion;
 pub(crate) mod model3d;
 mod nav_more;
 pub mod paint;
@@ -244,6 +245,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(animation::specs());
         v.extend(effect_value_presets::specs());
         v.extend(anim_presets::specs());
+        v.extend(motion::specs());
         v.extend(view::specs());
         v.extend(guide_profiles::specs());
         v.extend(viewer_cmds::specs());

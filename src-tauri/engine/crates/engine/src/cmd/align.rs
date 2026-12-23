@@ -50,7 +50,7 @@ fn placed(s: &Session, cid: ItemId, ids: &[LayerId]) -> Result<Vec<Placed>> {
 }
 
 /// Comp space → the space of `l`'s Position (its parent's).
-fn to_parent(ctx: &EvalCtx, l: &Layer) -> Mat4 {
+pub(super) fn to_parent(ctx: &EvalCtx, l: &Layer) -> Mat4 {
     // Parent chain: world(layer) = local(pn) ⋯ local(p1) · local(layer).
     let mut par = Mat4::IDENTITY;
     let mut cur = l.parent;
