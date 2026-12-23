@@ -6,7 +6,7 @@ import type { TextColorFieldProps } from "./types/text-style-fields";
 export function TextColorField({ name, fill, busy, onChange }: TextColorFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   const hex = gradientColorHex([fill[0], fill[1], fill[2], 1]);
-  const choose = useEffectEvent((next: string) => onChange(gradientColorFromHex(next)));
+  const choose = useEffectEvent((next: string) => { if (next !== hex) onChange(gradientColorFromHex(next)); });
   useEffect(() => {
     const element = input.current;
     if (!element) return;

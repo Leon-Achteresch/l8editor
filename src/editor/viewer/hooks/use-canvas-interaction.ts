@@ -104,7 +104,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
   const openTextAt = (event: { clientX: number; clientY: number }) => {
     if (tool !== "select" || textEdit) return;
     const point = pointAt(event);
-    editLayerText([hitLayer(layers, point, []), hitLayer(layers, point, selectedLayers)].find((layer) => layer?.isText));
+    editLayerText([hitLayer(layers, point, selectedLayers), hitLayer(layers, point, [])].find((layer) => layer?.isText));
   };
   const saveText = async (text: string) => {
     if (!textEdit) return false;

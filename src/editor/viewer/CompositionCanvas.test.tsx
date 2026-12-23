@@ -304,3 +304,9 @@ it("opens the front text on a double-click even if a layer behind it is selected
   fireEvent.doubleClick(viewport, point(100, 60));
   expect(screen.getByRole("textbox", { name: "Text in der Vorschau" })).toHaveProperty("value", "Vorn");
 });
+
+it("opens the selected text on a double-click when another text covers it", () => {
+  const { viewport, point } = setup({ selectedLayers: [2], layers: [viewerLayer({ isText: true, text: "Vorn" }), viewerLayer({ id: 2, isText: true, text: "Hinten" })] });
+  fireEvent.doubleClick(viewport, point(100, 60));
+  expect(screen.getByRole("textbox", { name: "Text in der Vorschau" })).toHaveProperty("value", "Hinten");
+});

@@ -160,6 +160,8 @@ it("changes the text colour once the picker closes and keeps the opacity", async
   const colour = screen.getByLabelText("Source Text Farbe");
   expect(colour).toHaveProperty("value", "#ff0000");
   fireEvent.input(colour, { target: { value: "#00ff00" } });
+  fireEvent.input(colour, { target: { value: "#ff0000" } });
+  fireEvent(colour, new Event("change", { bubbles: true }));
   expect(execute).not.toHaveBeenCalled();
   fireEvent.change(colour, { target: { value: "#0000ff" } });
   await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", expect.objectContaining({
