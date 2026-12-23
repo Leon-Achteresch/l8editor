@@ -1,0 +1,96 @@
+{
+  "id": "guide-first-video",
+  "prompt": "Ich habe noch nie ein Video gemacht. Wie fange ich an?",
+  "setup": [],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_project",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ich zeige es dir."
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "show_steps",
+        "input": {
+          "title": "Dein erstes Video",
+          "steps": [
+            {
+              "text": "Klick auf „Neues Projekt“.",
+              "anchor": "welcome.new",
+              "done": {
+                "kind": "comp"
+              }
+            },
+            {
+              "text": "Klick auf „Neue Ebene“ und dann auf „Text“.",
+              "anchor": "timeline.add.text",
+              "done": {
+                "kind": "addLayer",
+                "layer": "text"
+              }
+            },
+            {
+              "text": "Schreib rechts bei Textinhalt „Mein Titel“ und klick auf den Haken.",
+              "anchor": "property.text",
+              "done": {
+                "kind": "text",
+                "text": "Mein Titel"
+              }
+            },
+            {
+              "text": "Wähl links unter „Animationen“ die Karte „Von unten“ und klick auf „Animation anwenden“.",
+              "anchor": "motion.apply",
+              "done": {
+                "kind": "preset",
+                "preset": "rise",
+                "direction": "in"
+              }
+            },
+            {
+              "text": "Klick auf Wiedergeben und schau dir das Ergebnis an.",
+              "anchor": "preview.play",
+              "done": {
+                "kind": "play"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 1
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "#1",
+        "path": "transform/position"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "#1",
+        "path": "text/sourceText"
+      },
+      "pointer": "/value",
+      "equals": "Mein Titel"
+    }
+  ]
+}

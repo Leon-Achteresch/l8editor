@@ -1,5 +1,6 @@
 use super::agent::{EngineTools, Model, run_turn};
 use super::chat::chat;
+use super::guide::{self, Goal, SHOW_STEPS_TOOL};
 use super::profiles::Endpoint;
 use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReason, StreamEvent};
 use super::turn_log::TurnLog;
@@ -140,9 +141,38 @@ pub async fn evaluate(model: &mut impl Model, model_name: &str, task: &EvalTask)
     if let Err(error) = run_turn(model, &host, model_name, &prompt, &mut log).await {
         outcome.deviations.push(format!("Antwort abgebrochen: {error}"));
     }
+    if let Some(input) = shown_guide(&log.messages)
+        && let Err(error) = follow(&engine, input)
+    {
+        outcome.deviations.push(format!("Führung nicht durchführbar: {error}"));
+    }
     outcome.tool_errors = tool_errors(&log.messages);
     outcome.deviations.extend(task.checks.iter().filter_map(|check| verify(&engine, check).err()));
     outcome
+}
+
+fn shown_guide(messages: &[Message]) -> Option<&Value> {
+    messages.last()?.content.iter().rev().find_map(|block| match block {
+        Block::ToolUse { name, input, .. } if name == SHOW_STEPS_TOOL => Some(input),
+        _ => None,
+    })
+}
+
+pub fn follow(engine: &Engine, input: &Value) -> Result<(), String> {
+    let input = input.clone();
+    engine
+        .with(move |backend| {
+            let (guide, mut layer) = guide::check(backend, &input)?;
+            for (index, step) in guide.steps.iter().enumerate() {
+                guide::perform(backend, &step.done, layer).map_err(|error| format!("Schritt {}: {error}", index + 1))?;
+                if matches!(step.done, Goal::AddLayer { .. }) {
+                    layer = backend.session().and_then(|session| session.state.selected_layers.first().map(|id| id.0));
+                }
+            }
+            Ok(())
+        })?
+        .recv()
+        .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
 }
 
 fn tool_errors(messages: &[Message]) -> usize {

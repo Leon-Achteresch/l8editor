@@ -1,0 +1,91 @@
+{
+  "id": "guide-longer",
+  "prompt": "Wie wird mein Video länger?",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "time.set",
+        "params": {
+          "time": 0
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ich zeige es dir."
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "show_steps",
+        "input": {
+          "title": "Video verlängern",
+          "steps": [
+            {
+              "text": "Schreib bei Dauer 10 und klick auf „Übernehmen“.",
+              "anchor": "comp.duration",
+              "done": {
+                "kind": "comp",
+                "duration": 10
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/duration",
+      "equals": 10
+    }
+  ]
+}

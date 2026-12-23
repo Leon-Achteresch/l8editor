@@ -1,0 +1,88 @@
+{
+  "id": "guide-add-title",
+  "prompt": "Wie schreibe ich was auf das Video?",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ich zeige es dir."
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "show_steps",
+        "input": {
+          "title": "Text hinzufügen",
+          "steps": [
+            {
+              "text": "Klick auf „Neue Ebene“ und dann auf „Text“.",
+              "anchor": "timeline.add.text",
+              "done": {
+                "kind": "addLayer",
+                "layer": "text"
+              }
+            },
+            {
+              "text": "Schreib rechts bei Textinhalt „Sommerfest“ und klick auf den Haken.",
+              "anchor": "property.text",
+              "done": {
+                "kind": "text",
+                "text": "Sommerfest"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "#1",
+        "path": "text/sourceText"
+      },
+      "pointer": "/value",
+      "equals": "Sommerfest"
+    }
+  ]
+}

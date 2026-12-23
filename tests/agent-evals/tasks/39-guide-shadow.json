@@ -1,0 +1,102 @@
+{
+  "id": "guide-shadow",
+  "prompt": "Zeig mir, wie ich einen Schatten hinter den Titel mache",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "time.set",
+        "params": {
+          "time": 0
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ich zeige es dir."
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "show_steps",
+        "input": {
+          "title": "Schatten hinzufügen",
+          "layer": "Titel",
+          "steps": [
+            {
+              "text": "Klick in der Timeline auf die Ebene „Titel“.",
+              "anchor": "timeline.layer",
+              "done": {
+                "kind": "select"
+              }
+            },
+            {
+              "text": "Such links nach „Drop Shadow“, so heißt der Schatten hier. Klick ihn an und dann auf „Effekt anwenden“.",
+              "anchor": "effects.search",
+              "done": {
+                "kind": "effect",
+                "effect": "Drop Shadow"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "effects/#1/softness"
+      },
+      "pointer": "/match",
+      "equals": "softness"
+    }
+  ]
+}

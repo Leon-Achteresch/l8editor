@@ -1,0 +1,109 @@
+{
+  "id": "guide-later",
+  "prompt": "Der Titel soll erst nach zwei Sekunden kommen, wie mache ich das?",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "time.set",
+        "params": {
+          "time": 0
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ich zeige es dir."
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "show_steps",
+        "input": {
+          "title": "Titel später zeigen",
+          "layer": "Titel",
+          "steps": [
+            {
+              "text": "Zieh in der Timeline den linken Rand des Titel-Balkens auf 2 Sekunden.",
+              "anchor": "timeline.layer.start",
+              "done": {
+                "kind": "timing",
+                "start": 2
+              }
+            },
+            {
+              "text": "Klick auf „Erster Frame“, damit du am Anfang stehst.",
+              "anchor": "preview.start",
+              "done": {
+                "kind": "time",
+                "at": 0
+              }
+            },
+            {
+              "text": "Klick auf Wiedergeben und schau dir das Ergebnis an.",
+              "anchor": "preview.play",
+              "done": {
+                "kind": "play"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Titel"
+      },
+      "pointer": "/in",
+      "equals": 2
+    }
+  ]
+}

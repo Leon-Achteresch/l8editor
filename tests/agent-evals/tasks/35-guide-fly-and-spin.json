@@ -1,0 +1,214 @@
+{
+  "id": "guide-fly-and-spin",
+  "prompt": "Titel soll von links nach rechts fliegen und sich drehen",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "time.set",
+        "params": {
+          "time": 0
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ich zeige es dir."
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "show_steps",
+        "input": {
+          "title": "Titel fliegt und dreht sich",
+          "layer": "Titel",
+          "steps": [
+            {
+              "text": "Klick in der Timeline auf die Ebene „Titel“.",
+              "anchor": "timeline.layer",
+              "done": {
+                "kind": "select"
+              }
+            },
+            {
+              "text": "Klick auf „Erster Frame“, damit du am Anfang stehst.",
+              "anchor": "preview.start",
+              "done": {
+                "kind": "time",
+                "at": 0
+              }
+            },
+            {
+              "text": "Schreib rechts bei Position ins linke Feld -400 und drück Enter. Damit startet der Titel links außerhalb.",
+              "anchor": "property.position",
+              "done": {
+                "kind": "value",
+                "property": "position",
+                "value": [
+                  -400,
+                  540
+                ]
+              }
+            },
+            {
+              "text": "Klick auf die Raute daneben. Sie merkt sich die Position für diesen Moment.",
+              "anchor": "property.position.key",
+              "done": {
+                "kind": "keyframe",
+                "property": "position",
+                "at": 0,
+                "value": [
+                  -400,
+                  540
+                ]
+              }
+            },
+            {
+              "text": "Klick auch bei Drehung auf die Raute, der Wert bleibt 0.",
+              "anchor": "property.rotation.key",
+              "done": {
+                "kind": "keyframe",
+                "property": "rotation",
+                "at": 0,
+                "value": [
+                  0
+                ]
+              }
+            },
+            {
+              "text": "Zieh den Abspielkopf in der Timeline auf 2 Sekunden.",
+              "anchor": "timeline.ruler",
+              "done": {
+                "kind": "time",
+                "at": 2
+              }
+            },
+            {
+              "text": "Schreib bei Position ins linke Feld 1500 und drück Enter.",
+              "anchor": "property.position",
+              "done": {
+                "kind": "keyframe",
+                "property": "position",
+                "at": 2,
+                "value": [
+                  1500,
+                  540
+                ]
+              }
+            },
+            {
+              "text": "Schreib bei Drehung 360 und drück Enter. Das ist eine volle Umdrehung.",
+              "anchor": "property.rotation",
+              "done": {
+                "kind": "keyframe",
+                "property": "rotation",
+                "at": 2,
+                "value": [
+                  360
+                ]
+              }
+            },
+            {
+              "text": "Klick auf „Erster Frame“, damit du am Anfang stehst.",
+              "anchor": "preview.start",
+              "done": {
+                "kind": "time",
+                "at": 0
+              }
+            },
+            {
+              "text": "Klick auf Wiedergeben und schau dir das Ergebnis an.",
+              "anchor": "preview.play",
+              "done": {
+                "kind": "play"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys/0/value/0",
+      "equals": -400
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys/1/value/0",
+      "equals": 1500
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/rotation"
+      },
+      "pointer": "/keys/1/value",
+      "equals": 360
+    }
+  ]
+}

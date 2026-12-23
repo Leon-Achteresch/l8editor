@@ -68,6 +68,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             ai::agent::ai_agent,
             ai::answer_undo::ai_undo_answer,
+            ai::guide::perform::guide_perform,
             confirm::ai_confirm,
             ai::chat::ai_models,
             ai::capability::ai_model_tools,

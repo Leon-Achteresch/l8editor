@@ -173,6 +173,15 @@ fn fake_cli() {
             voice.say("Das darf nicht mehr ankommen.");
             voice.finish();
         }
+        "guide" => {
+            let mut tools = tools_of(&args);
+            let steps = |anchor: &str| json!({"title": "Text", "steps": [{"text": "Klick auf Text.", "anchor": anchor, "done": {"kind": "addLayer", "layer": "text"}}]});
+            let refused = voice.call(&mut tools, "show_steps", steps("timeline.newText"));
+            assert_eq!(refused["isError"], true, "{refused}");
+            voice.call(&mut tools, "show_steps", steps("timeline.add.text"));
+            voice.say("Das darf nicht mehr ankommen.");
+            voice.finish();
+        }
         "crash" => {
             let mut tools = tools_of(&args);
             voice.call(&mut tools, "command_run", new_comp());

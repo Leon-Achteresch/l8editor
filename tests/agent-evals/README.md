@@ -1,6 +1,6 @@
 # Agenten-Evals
 
-34 feste Aufgaben für den Agenten (A4, A10, A12, A14, A16). Jede Datei in `tasks/` enthält:
+47 feste Aufgaben für den Agenten (A4, A10, A12, A14, A16, A19). Jede Datei in `tasks/` enthält:
 
 - `prompt`: die Bitte an den Agenten,
 - `setup`: Werkzeugaufrufe, die den Ausgangsstand herstellen,
@@ -9,7 +9,13 @@
   aufgerufen, `pointer` wählt einen Wert (JSON-Pointer), `equals` oder `length`
   legt fest, was erwartet wird. Zahlen gelten bis 0,001 als gleich.
 
-Geprüft wird der Projektstand, nicht der Wortlaut der Antwort.
+Geprüft wird der Projektstand, nicht der Wortlaut der Antwort. Endet eine Antwort
+mit einer Führung (`show_steps`), führt der Lauf ihre Schritte nacheinander aus
+und prüft danach den Projektstand.
+
+`builtin-guides.json` enthält die eingebauten Führungen für ein Projekt mit Titel.
+`guide-topics.test.ts` hält die Datei aktuell (`bunx vitest run -u <pfad>`), der
+Rust-Test `every_builtin_guide_reaches_its_result` spielt jede davon durch.
 
 ## Lauf gegen Aufnahmen (CI)
 

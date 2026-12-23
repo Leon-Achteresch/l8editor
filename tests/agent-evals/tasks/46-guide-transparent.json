@@ -1,0 +1,105 @@
+{
+  "id": "guide-transparent",
+  "prompt": "Wie mache ich den Titel halb durchsichtig?",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "time.set",
+        "params": {
+          "time": 0
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ich zeige es dir."
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "show_steps",
+        "input": {
+          "title": "Titel durchsichtiger machen",
+          "layer": "Titel",
+          "steps": [
+            {
+              "text": "Klick in der Timeline auf die Ebene „Titel“.",
+              "anchor": "timeline.layer",
+              "done": {
+                "kind": "select"
+              }
+            },
+            {
+              "text": "Schreib bei Deckkraft 50 und drück Enter. 0 ist unsichtbar, 100 ganz sichtbar.",
+              "anchor": "property.opacity",
+              "done": {
+                "kind": "value",
+                "property": "opacity",
+                "value": [
+                  50
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/opacity"
+      },
+      "pointer": "/value",
+      "equals": 50
+    }
+  ]
+}

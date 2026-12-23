@@ -5,6 +5,7 @@ use super::chat_tools::{ENGINE_TOOLS, chat_tools, is_card};
 use super::cli;
 use super::context;
 use super::glossary::{EXPLAIN_TERM_TOOL, explain_term};
+use super::guide::{self, GUIDE_PROMPT, Guidance, SHOW_STEPS_TOOL};
 use super::history::compact;
 use super::profiles::{Endpoint, ProfileId};
 use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, Tool, new_call_id};
@@ -58,6 +59,10 @@ pub trait ToolHost {
     fn context(&self) -> impl Future<Output = Option<String>> + Send {
         async { None }
     }
+
+    fn check_card(&self, _name: &str, _input: &Value) -> impl Future<Output = Result<(), String>> + Send {
+        async { Ok(()) }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -91,11 +96,19 @@ pub async fn run_turn(
         let content = with_unique_ids(response.content, &messages);
         let calls: Vec<(String, String, Value)> = content.iter().filter_map(tool_use).collect();
         log.assistant(content);
-        let card = calls.iter().position(|(_, name, _)| is_card(name));
-        if calls.is_empty() || card.is_some() || step == MAX_STEPS {
-            for (_, (id, name, input)) in calls.iter().enumerate().filter(|(index, _)| Some(*index) != card) {
+        let has_card = calls.iter().any(|(_, name, _)| is_card(name));
+        if calls.is_empty() || has_card || step == MAX_STEPS {
+            let mut shown = false;
+            for (id, name, input) in &calls {
                 let result = if is_card(name) {
-                    Err(ONE_CARD.to_string())
+                    if shown {
+                        Err(ONE_CARD.to_string())
+                    } else if let Err(error) = host.check_card(name, input).await {
+                        Err(error)
+                    } else {
+                        shown = true;
+                        continue;
+                    }
                 } else if step == MAX_STEPS {
                     Err(STEP_LIMIT.to_string())
                 } else {
@@ -103,7 +116,13 @@ pub async fn run_turn(
                 };
                 log.pending_results.push(result_block(id, result));
             }
-            return Ok(());
+            if shown || !has_card || step == MAX_STEPS {
+                return Ok(());
+            }
+            for result in std::mem::take(&mut log.pending_results) {
+                log.result(result);
+            }
+            continue;
         }
         for (id, name, input) in &calls {
             log.result(result_block(id, call(host, name, input).await));
@@ -113,7 +132,7 @@ pub async fn run_turn(
 }
 
 pub(super) fn system_prompt(context: Option<String>) -> String {
-    [SYSTEM_PROMPT, BASICS, RECIPES].into_iter().map(str::to_string).chain(context).collect::<Vec<_>>().join("\n\n")
+    [SYSTEM_PROMPT, BASICS, RECIPES, GUIDE_PROMPT].into_iter().map(str::to_string).chain(context).collect::<Vec<_>>().join("\n\n")
 }
 
 fn request(model: &str, system: &str, messages: &[Message], tools: &[Tool]) -> ChatRequest {
@@ -219,6 +238,14 @@ impl ToolHost for EngineTools<'_> {
             Err(error) => format!("{}:\n- Nicht lesbar: {error}", context::HEADING),
         })
     }
+
+    async fn check_card(&self, name: &str, input: &Value) -> Result<(), String> {
+        if name != SHOW_STEPS_TOOL {
+            return Ok(());
+        }
+        let input = input.clone();
+        receive(self.engine.with(move |backend| guide::check(backend, &input).map(|_| ()))?).await?
+    }
 }
 
 async fn read_context(engine: &Engine) -> Result<context::Snapshot, String> {
@@ -269,6 +296,7 @@ pub async fn ai_agent(
     profile: ProfileId,
     model: String,
     messages: Vec<Message>,
+    guidance: Guidance,
     on_event: tauri::ipc::Channel<TurnEvent>,
 ) -> Result<AgentTurn, String> {
     use tauri::Emitter;
@@ -277,7 +305,8 @@ pub async fn ai_agent(
     };
     let folded = app.clone();
     let announce = |request: &crate::confirm::ConfirmRequest| app.emit(CONFIRM_EVENT, request).map_err(|error| error.to_string());
-    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed };
+    let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed };
+    let host = guide::Guided { tools: &tools, guidance: &guidance };
     let emit = |event| {
         let _ = on_event.send(event);
     };

@@ -3,6 +3,7 @@ use crate::ai::agent::{AgentTurn, EngineTools, ToolOutput, finished_turn};
 use crate::ai::answer_undo::AnswerUndo;
 use crate::ai::chat_tools::{DRAFT_ISSUE_TOOL, ENGINE_TOOLS};
 use crate::ai::glossary::EXPLAIN_TERM_TOOL;
+use crate::ai::guide::SHOW_STEPS_TOOL;
 use crate::ai::provider::Role;
 use crate::ai::requests::{AiRequests, CANCELLED};
 use crate::ai::turn_log::TurnEvent;
@@ -97,7 +98,7 @@ fn the_cli_sees_exactly_the_agent_tools() {
         let turn = answer(&fake(kind, "tools"), &host, "Was kannst du?");
         assert_eq!(turn.error, None);
         let seen: Value = serde_json::from_str(texts(&turn).last().unwrap()).unwrap();
-        let expected: Vec<&str> = ENGINE_TOOLS.iter().copied().chain([EXPLAIN_TERM_TOOL, DRAFT_ISSUE_TOOL]).collect();
+        let expected: Vec<&str> = ENGINE_TOOLS.iter().copied().chain([EXPLAIN_TERM_TOOL, DRAFT_ISSUE_TOOL, SHOW_STEPS_TOOL]).collect();
         assert_eq!(seen["names"], json!(expected));
         assert_eq!(seen["blocked"], true);
         assert_eq!(seen["resources"], Value::Null);
@@ -112,6 +113,21 @@ fn a_card_ends_the_answer_and_waits_for_the_user() {
         assert_eq!(turn.error, None);
         assert_eq!(turn.messages.len(), 1);
         assert!(matches!(&turn.messages[0].content[0], Block::ToolUse { name, .. } if name == DRAFT_ISSUE_TOOL));
+    }
+}
+
+#[test]
+fn an_impossible_guide_goes_back_to_the_cli_until_it_fits() {
+    for kind in BOTH {
+        let engine = Engine::start().unwrap();
+        engine.call("comp.new".into(), json!({"name": "Main", "width": 1920, "height": 1080, "frameRate": 30, "duration": 5})).unwrap();
+        let confirmations = Confirmations::default();
+        let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+        let turn = answer(&fake(kind, "guide"), &host, "Wie schreibe ich Text?");
+        assert_eq!(turn.error, None);
+        assert_eq!(turn.messages.len(), 3);
+        assert!(matches!(&turn.messages[1].content[0], Block::ToolResult { is_error: true, content, .. } if content.contains("timeline.add.text")));
+        assert!(matches!(&turn.messages[2].content[0], Block::ToolUse { name, .. } if name == SHOW_STEPS_TOOL));
     }
 }
 

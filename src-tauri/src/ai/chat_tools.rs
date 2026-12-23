@@ -1,10 +1,11 @@
 use super::glossary::explain_term_tool;
+use super::guide::{SHOW_STEPS_TOOL, show_steps};
 use super::provider::Tool;
 use l8engine_automation::tools;
 use serde_json::json;
 
 pub const DRAFT_ISSUE_TOOL: &str = "draft_issue";
-const CARD_TOOLS: &[&str] = &[DRAFT_ISSUE_TOOL];
+const CARD_TOOLS: &[&str] = &[DRAFT_ISSUE_TOOL, SHOW_STEPS_TOOL];
 
 pub const ENGINE_TOOLS: &[&str] = &[
     "command_list",
@@ -41,7 +42,7 @@ pub fn chat_tools() -> Vec<Tool> {
             description: offered_names(tool.description),
             input_schema: tool.input_schema(),
         })
-        .chain([explain_term_tool(), draft_issue()])
+        .chain([explain_term_tool(), draft_issue(), show_steps()])
         .collect()
 }
 

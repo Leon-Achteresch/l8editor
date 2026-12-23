@@ -36,11 +36,11 @@ impl Model for Recorded {
     }
 }
 
-struct Repeating;
+struct Repeating(&'static str, Value);
 
 impl Model for Repeating {
     async fn respond(&mut self, _: &ChatRequest, _: impl FnMut(StreamEvent) + Send) -> Result<ChatResponse, String> {
-        Ok(ChatResponse { content: vec![use_tool("again", "get_project", json!({}))], stop_reason: StopReason::ToolUse })
+        Ok(ChatResponse { content: vec![use_tool("again", self.0, self.1.clone())], stop_reason: StopReason::ToolUse })
     }
 }
 
@@ -150,7 +150,7 @@ fn term_questions_are_answered_from_the_glossary_without_the_engine() {
 #[test]
 fn an_answer_stops_after_the_step_limit_without_running_more_tools() {
     let host = Calls::default();
-    let turn = block_on(turn_of(&mut Repeating, &host, "m", user("Los"))).unwrap();
+    let turn = block_on(turn_of(&mut Repeating("get_project", json!({})), &host, "m", user("Los"))).unwrap();
 
     assert_eq!(host.0.lock().unwrap().len(), MAX_STEPS - 1);
     assert_eq!(turn.messages.len(), 2 * MAX_STEPS - 1);
@@ -453,4 +453,37 @@ fn a_failed_answer_puts_every_result_right_behind_its_calls() {
     assert_eq!(turn.messages.len(), 2);
     let ids: Vec<&str> = turn.messages[1].content.iter().filter_map(|block| if let Block::ToolResult { tool_use_id, .. } = block { Some(tool_use_id.as_str()) } else { None }).collect();
     assert_eq!(ids, ["a", "b", "d"]);
+}
+
+#[test]
+fn an_impossible_guide_goes_back_to_the_model_until_it_fits() {
+    let engine = Engine::start().unwrap();
+    engine.call("comp.new".into(), json!({"name": "Main", "width": 1920, "height": 1080, "frameRate": 30, "duration": 5})).unwrap();
+    let confirmations = Confirmations::default();
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let guide = |anchor: &str| {
+        json!({"title": "Text", "steps": [{"text": "Klick auf Text.", "anchor": anchor, "done": {"kind": "addLayer", "layer": "text"}}]})
+    };
+    let mut model = Recorded::new(vec![
+        vec![use_tool("a", SHOW_STEPS_TOOL, guide("timeline.newText"))],
+        vec![use_tool("b", "get_project", json!({})), use_tool("c", SHOW_STEPS_TOOL, guide("timeline.add.text")), use_tool("d", SHOW_STEPS_TOOL, guide("timeline.add.text"))],
+    ]);
+    let turn = block_on(turn_of(&mut model, &host, "m", user("Wie schreibe ich Text?"))).unwrap();
+
+    let refused = results(&turn.messages[1]);
+    assert!(refused[0].1 && refused[0].0.contains("timeline.add.text"), "{refused:?}");
+    assert_eq!(turn.messages.len(), 3);
+    assert_eq!(turn.pending_results.len(), 2);
+    assert!(matches!(&turn.pending_results[1], Block::ToolResult { tool_use_id, is_error: true, .. } if tool_use_id == "d"));
+}
+
+#[test]
+fn a_guide_that_never_fits_ends_with_the_step_limit() {
+    let engine = Engine::start().unwrap();
+    let confirmations = Confirmations::default();
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let input = json!({"title": "Text", "steps": [{"text": "Klick.", "anchor": "nirgends", "done": {"kind": "play"}}]});
+    let turn = block_on(turn_of(&mut Repeating(SHOW_STEPS_TOOL, input), &host, "m", user("Los"))).unwrap();
+    assert_eq!(turn.messages.len(), 2 * MAX_STEPS - 1);
+    assert!(matches!(&turn.pending_results[..], [Block::ToolResult { is_error: true, .. }]));
 }

@@ -91,10 +91,14 @@ pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[M
             let ToolRequest { name, input, reply } = request;
             let id = new_call_id();
             log.tool_use(Block::ToolUse { id: id.clone(), name: name.clone(), input: input.clone() });
-            if is_card(&name) {
-                return Ok(());
-            }
-            let result = call(host, &name, &input).await;
+            let result = if is_card(&name) {
+                match host.check_card(&name, &input).await {
+                    Ok(()) => return Ok(()),
+                    Err(error) => Err(error),
+                }
+            } else {
+                call(host, &name, &input).await
+            };
             log.result(result_block(&id, result.clone()));
             let _ = reply.send(result);
         }

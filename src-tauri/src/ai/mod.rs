@@ -10,6 +10,7 @@ pub mod cli;
 #[cfg(test)]
 mod evals;
 mod glossary;
+pub mod guide;
 mod history;
 mod http;
 pub mod keys;

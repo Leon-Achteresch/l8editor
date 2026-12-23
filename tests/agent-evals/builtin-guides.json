@@ -1,0 +1,427 @@
+{
+  "first-steps": {
+    "title": "Erste Schritte",
+    "layer": 7,
+    "steps": [
+      {
+        "text": "Unten liegt die Timeline mit allen Elementen. Klick auf den Titel.",
+        "anchor": "timeline.layer",
+        "done": {
+          "kind": "select"
+        }
+      },
+      {
+        "text": "Schreib hier deinen eigenen Text und klick auf den Haken.",
+        "anchor": "property.text",
+        "done": {
+          "kind": "text",
+          "text": "Mein erster Titel"
+        }
+      },
+      {
+        "text": "Jetzt kommt Bewegung dazu: Klick auf „Animation anwenden“.",
+        "anchor": "motion.apply",
+        "done": {
+          "kind": "preset",
+          "preset": "rise",
+          "direction": "in"
+        }
+      },
+      {
+        "text": "Klick auf „Vorschau wiedergeben“ und schau dir das Ergebnis an.",
+        "anchor": "preview.play",
+        "done": {
+          "kind": "play"
+        }
+      },
+      {
+        "text": "Klick auf „Export“, um eine Videodatei zu machen.",
+        "anchor": "header.export",
+        "done": {
+          "kind": "open",
+          "anchor": "export.start"
+        }
+      },
+      {
+        "text": "Klick auf „Komposition exportieren“. Das fertige Video liegt danach in deinem Ordner.",
+        "anchor": "export.start",
+        "done": {
+          "kind": "export"
+        }
+      }
+    ]
+  },
+  "add-text": {
+    "title": "Text hinzufügen",
+    "steps": [
+      {
+        "text": "Klick auf „Neue Ebene“ und dann auf „Text“. Eine Ebene ist ein Element in deinem Video.",
+        "anchor": "timeline.add.text",
+        "done": {
+          "kind": "addLayer",
+          "layer": "text"
+        }
+      },
+      {
+        "text": "Schreib hier deinen eigenen Text und klick auf den Haken.",
+        "anchor": "property.text",
+        "done": {
+          "kind": "text",
+          "text": "Mein erster Titel"
+        }
+      }
+    ]
+  },
+  "fly-and-spin": {
+    "title": "Hereinfliegen und drehen",
+    "layer": 7,
+    "steps": [
+      {
+        "text": "Klick auf „Erster Frame“. Damit springst du an den Anfang des Videos.",
+        "anchor": "preview.start",
+        "done": {
+          "kind": "time",
+          "at": 0
+        }
+      },
+      {
+        "text": "Schreib bei „Position“ ins linke Feld -384 und drück Enter. Damit startet das Element links außerhalb.",
+        "anchor": "property.position",
+        "done": {
+          "kind": "value",
+          "property": "position",
+          "value": [
+            -384
+          ]
+        }
+      },
+      {
+        "text": "Klick auf die Raute neben der Position. Sie merkt sich den Wert für diesen Moment und heißt Keyframe.",
+        "anchor": "property.position.key",
+        "done": {
+          "kind": "keyframe",
+          "property": "position",
+          "at": 0,
+          "value": [
+            -384
+          ]
+        }
+      },
+      {
+        "text": "Klick auch bei „Drehung“ auf die Raute. Der Wert bleibt 0.",
+        "anchor": "property.rotation.key",
+        "done": {
+          "kind": "keyframe",
+          "property": "rotation",
+          "at": 0,
+          "value": [
+            0
+          ]
+        }
+      },
+      {
+        "text": "Zieh den Abspielkopf in der Timeline auf 2 Sekunden.",
+        "anchor": "timeline.ruler",
+        "done": {
+          "kind": "time",
+          "at": 2
+        }
+      },
+      {
+        "text": "Schreib bei „Position“ ins linke Feld 1498 und drück Enter. Der zweite Keyframe entsteht von selbst.",
+        "anchor": "property.position",
+        "done": {
+          "kind": "keyframe",
+          "property": "position",
+          "at": 2,
+          "value": [
+            1498
+          ]
+        }
+      },
+      {
+        "text": "Schreib bei „Drehung“ die Zahl 360 und drück Enter. Das ist eine ganze Umdrehung.",
+        "anchor": "property.rotation",
+        "done": {
+          "kind": "keyframe",
+          "property": "rotation",
+          "at": 2,
+          "value": [
+            360
+          ]
+        }
+      },
+      {
+        "text": "Klick wieder auf „Erster Frame“, damit du die ganze Bewegung siehst.",
+        "anchor": "preview.start",
+        "done": {
+          "kind": "time",
+          "at": 0
+        }
+      },
+      {
+        "text": "Klick auf „Vorschau wiedergeben“ und schau dir das Ergebnis an.",
+        "anchor": "preview.play",
+        "done": {
+          "kind": "play"
+        }
+      }
+    ]
+  },
+  "fade-in": {
+    "title": "Weich einblenden",
+    "layer": 7,
+    "steps": [
+      {
+        "text": "Klick auf „Erster Frame“. Damit springst du an den Anfang des Videos.",
+        "anchor": "preview.start",
+        "done": {
+          "kind": "time",
+          "at": 0
+        }
+      },
+      {
+        "text": "Klick auf „Animation anwenden“. Das Element erscheint nach und nach.",
+        "anchor": "motion.apply",
+        "done": {
+          "kind": "preset",
+          "preset": "fade",
+          "direction": "in"
+        }
+      },
+      {
+        "text": "Klick auf „Vorschau wiedergeben“ und schau dir das Ergebnis an.",
+        "anchor": "preview.play",
+        "done": {
+          "kind": "play"
+        }
+      }
+    ]
+  },
+  "fade-out": {
+    "title": "Am Ende ausblenden",
+    "layer": 7,
+    "steps": [
+      {
+        "text": "Zieh den Abspielkopf auf 4,2 Sekunden, kurz vor das Ende.",
+        "anchor": "timeline.ruler",
+        "done": {
+          "kind": "time",
+          "at": 4.2
+        }
+      },
+      {
+        "text": "Klick bei „Deckkraft“ auf die Raute. Bis hier bleibt das Element sichtbar.",
+        "anchor": "property.opacity.key",
+        "done": {
+          "kind": "keyframe",
+          "property": "opacity",
+          "at": 4.2,
+          "value": [
+            100
+          ]
+        }
+      },
+      {
+        "text": "Klick auf „Letzter Frame“. Damit springst du ans Ende des Videos.",
+        "anchor": "preview.end",
+        "done": {
+          "kind": "time",
+          "at": 4.966666666666667
+        }
+      },
+      {
+        "text": "Schreib bei „Deckkraft“ die Zahl 0 und drück Enter. 0 heißt unsichtbar.",
+        "anchor": "property.opacity",
+        "done": {
+          "kind": "keyframe",
+          "property": "opacity",
+          "at": 4.966666666666667,
+          "value": [
+            0
+          ]
+        }
+      },
+      {
+        "text": "Klick wieder auf „Erster Frame“, damit du die ganze Bewegung siehst.",
+        "anchor": "preview.start",
+        "done": {
+          "kind": "time",
+          "at": 0
+        }
+      },
+      {
+        "text": "Klick auf „Vorschau wiedergeben“ und schau dir das Ergebnis an.",
+        "anchor": "preview.play",
+        "done": {
+          "kind": "play"
+        }
+      }
+    ]
+  },
+  "grow": {
+    "title": "Größer werden lassen",
+    "layer": 7,
+    "steps": [
+      {
+        "text": "Klick auf „Erster Frame“. Damit springst du an den Anfang des Videos.",
+        "anchor": "preview.start",
+        "done": {
+          "kind": "time",
+          "at": 0
+        }
+      },
+      {
+        "text": "Schreib bei „Skalierung“ in die ersten beiden Felder 20 und drück Enter. Das sind 20 % der Größe.",
+        "anchor": "property.scale",
+        "done": {
+          "kind": "value",
+          "property": "scale",
+          "value": [
+            20,
+            20
+          ]
+        }
+      },
+      {
+        "text": "Klick auf die Raute neben der Skalierung. Sie merkt sich die Größe für diesen Moment.",
+        "anchor": "property.scale.key",
+        "done": {
+          "kind": "keyframe",
+          "property": "scale",
+          "at": 0,
+          "value": [
+            20,
+            20
+          ]
+        }
+      },
+      {
+        "text": "Zieh den Abspielkopf in der Timeline auf 1 Sekunde.",
+        "anchor": "timeline.ruler",
+        "done": {
+          "kind": "time",
+          "at": 1
+        }
+      },
+      {
+        "text": "Schreib bei „Skalierung“ in die ersten beiden Felder 100 und drück Enter.",
+        "anchor": "property.scale",
+        "done": {
+          "kind": "keyframe",
+          "property": "scale",
+          "at": 1,
+          "value": [
+            100,
+            100
+          ]
+        }
+      },
+      {
+        "text": "Klick wieder auf „Erster Frame“, damit du die ganze Bewegung siehst.",
+        "anchor": "preview.start",
+        "done": {
+          "kind": "time",
+          "at": 0
+        }
+      },
+      {
+        "text": "Klick auf „Vorschau wiedergeben“ und schau dir das Ergebnis an.",
+        "anchor": "preview.play",
+        "done": {
+          "kind": "play"
+        }
+      }
+    ]
+  },
+  "later": {
+    "title": "Später erscheinen lassen",
+    "layer": 7,
+    "steps": [
+      {
+        "text": "Zieh den linken Rand des Balkens auf 2 Sekunden. Vorher ist das Element unsichtbar.",
+        "anchor": "timeline.layer.start",
+        "done": {
+          "kind": "timing",
+          "start": 2
+        }
+      },
+      {
+        "text": "Klick auf „Erster Frame“. Damit springst du an den Anfang des Videos.",
+        "anchor": "preview.start",
+        "done": {
+          "kind": "time",
+          "at": 0
+        }
+      },
+      {
+        "text": "Klick auf „Vorschau wiedergeben“ und schau dir das Ergebnis an.",
+        "anchor": "preview.play",
+        "done": {
+          "kind": "play"
+        }
+      }
+    ]
+  },
+  "shadow": {
+    "title": "Schatten hinzufügen",
+    "layer": 7,
+    "steps": [
+      {
+        "text": "Such nach „Drop Shadow“. So heißt der Schatten hier.",
+        "anchor": "effects.search",
+        "done": {
+          "kind": "effect",
+          "effect": "Drop Shadow"
+        }
+      }
+    ]
+  },
+  "media": {
+    "title": "Bild oder Video einfügen",
+    "steps": [
+      {
+        "text": "Klick auf „Importieren …“ und wähl ein Bild oder Video von deinem Computer.",
+        "anchor": "media.import",
+        "done": {
+          "kind": "addLayer",
+          "layer": "media"
+        }
+      }
+    ]
+  },
+  "portrait": {
+    "title": "Hochformat einstellen",
+    "steps": [
+      {
+        "text": "Wähl bei „Format“ den Eintrag „9:16 · Hochformat“ und klick auf „Übernehmen“.",
+        "anchor": "comp.format",
+        "done": {
+          "kind": "comp",
+          "width": 1080,
+          "height": 1920
+        }
+      }
+    ]
+  },
+  "export": {
+    "title": "Als Video speichern",
+    "steps": [
+      {
+        "text": "Klick auf „Export“, um eine Videodatei zu machen.",
+        "anchor": "header.export",
+        "done": {
+          "kind": "open",
+          "anchor": "export.start"
+        }
+      },
+      {
+        "text": "Klick auf „Komposition exportieren“. Das fertige Video liegt danach in deinem Ordner.",
+        "anchor": "export.start",
+        "done": {
+          "kind": "export"
+        }
+      }
+    ]
+  }
+}
