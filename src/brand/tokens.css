@@ -1,4 +1,6 @@
 :root {
+  --l8-picture-black: #000000;
+  --l8-picture-white: #ffffff;
   --l8-font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --l8-font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
   --l8-font-features: "cv01", "ss03";

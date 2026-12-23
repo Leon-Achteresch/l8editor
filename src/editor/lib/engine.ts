@@ -11,9 +11,7 @@ export async function engineCall(command: string, params: Record<string, unknown
   return invoke<unknown>("l8engine_call", { command, params });
 }
 
-const fadeDurationMs = z.number().int().min(0).max(4_294_967_295);
-export const clipFadesSchema = z.object({ fadeInMs: fadeDurationMs, fadeOutMs: fadeDurationMs }).strict();
-const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), audioOnly: z.boolean().optional(), audioFades: clipFadesSchema.nullable().optional(), hasAudio: z.boolean().optional(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number(), ...timelineLayerDetails });
+const layerSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), audioOnly: z.boolean().optional(), hasAudio: z.boolean().optional(), in: z.number(), out: z.number(), start: z.number(), stretch: z.number(), ...timelineLayerDetails });
 const viewerPinSchema = z.object({
   comp: z.number().int().positive(), name: z.string(), time: z.number().finite().nonnegative(),
 });

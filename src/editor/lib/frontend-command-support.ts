@@ -1,6 +1,6 @@
 import { VIEWER_SHORTCUT_COMMANDS } from "../viewer/lib/viewer-shortcut-event";
 
-export const HIDDEN_COMMANDS = new Set(["help.docs", "expr.reveal", "variants.plan", "file.timelineFormats", "footage.missing", "footage.relink", "file.relinkFootage", "audio.speechMix", "comp.saveFrameAsPsd", "comp.saveFrameAsExr", "layer.align", "layer.distribute"]);
+export const HIDDEN_COMMANDS = new Set(["help.docs", "expr.reveal", "variants.plan", "file.timelineFormats", "footage.missing", "footage.relink", "file.relinkFootage", "audio.speechMix", "comp.saveFrameAsPsd", "comp.saveFrameAsExr", "layer.align", "layer.distribute", "transition.apply", "transition.edit", "layer.fade", "audio.setFades"]);
 const APP_COMMANDS = new Set(["app.commandPalette", "app.keyboardShortcuts", "app.find", "app.settings"]);
 
 const OTHER_WINDOWS = /^(window|help)\./;

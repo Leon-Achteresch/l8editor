@@ -7,8 +7,9 @@ import { createLibraryCatalog } from "../lib/library-catalog";
 import { useLibraryPreferences } from "./use-library-preferences";
 import type { LibraryCollection, LibraryEntry, LibraryKind } from "../types/effect-library";
 
-export function useEffectLibrary(active: boolean) {
-  const [kind, setKind] = useState<LibraryKind>("effect");
+export function useEffectLibrary(active: boolean, transitions: boolean) {
+  const [chosenKind, setKind] = useState<LibraryKind>("effect");
+  const kind = chosenKind === "transition" && !transitions ? "effect" : chosenKind;
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [collection, setCollection] = useState<LibraryCollection>("all");

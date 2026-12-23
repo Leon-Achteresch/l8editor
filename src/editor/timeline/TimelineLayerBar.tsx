@@ -4,6 +4,8 @@ import { useTimelineCutPreview } from "./hooks/use-timeline-cut-preview";
 import { TimelineCutPreview } from "./TimelineCutPreview";
 import { Button } from "@/components/ui/button";
 import { useLayerBar } from "./hooks/use-layer-bar";
+import { useState } from "react";
+import { ClipEdges } from "../transitions/ClipEdges";
 import type { TimelineLayerBarProps } from "./types/row";
 
 export function TimelineLayerBar(props: TimelineLayerBarProps) {
@@ -11,10 +13,11 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
   const cut = useTimelineCutPreview(props);
   const preview = cut.preview?.layer === layer.id ? cut.preview : null;
   const drag = useLayerBar(props);
+  const [hovered, setHovered] = useState(false);
   const start = Math.max(0, drag.start);
   const end = Math.min(duration, drag.endTime);
-  return <div className="layer-time-cell" data-guide-track data-selected={selected}>
-    <Button variant="secondary" className="layer-duration-bar" aria-label={`${layer.name} ${cutMode ? "schneiden" : "verschieben"}`} data-cut-hover={Boolean(preview)} data-snapped={drag.snapped || undefined} aria-pressed={selected}
+  return <div className="layer-time-cell" data-guide-track data-selected={selected} onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
+    <Button variant="secondary" className="layer-duration-bar" aria-label={`${layer.name} ${cutMode ? "schneiden" : "verschieben"}`} data-transition-clip={layer.id} data-transition-length={end - start} data-transition-locked={layer.switches?.locked} data-cut-hover={Boolean(preview)} data-snapped={drag.snapped || undefined} aria-pressed={selected}
       disabled={(!cutMode && busy) || layer.switches?.locked} aria-disabled={busy || layer.switches?.locked} style={{ left: `${timelinePercent(start, duration)}%`, width: `${timelinePercent(Math.max(0, end - start), duration)}%` }}
       onPointerDown={(event) => { if (!cutMode) drag.begin(event, "move"); }} onPointerEnter={(event) => cut.locate(layer, event)} onPointerLeave={cut.leave}
       onPointerMove={(event) => { cut.locate(layer, event); if (!cutMode) drag.move(event); }} onPointerUp={drag.end} onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel}
@@ -30,6 +33,7 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
         const delta = (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 10 : 1) / frameRate;
         void execute("layer.timing", { layers: [layer.id], delta });
       }}><span>{layer.name}</span></Button>
+    <ClipEdges clip={layer} start={drag.start} end={drag.endTime} duration={duration} frameRate={frameRate} reachable={!cutMode && (selected || hovered)} busy={busy || Boolean(cutMode)} execute={execute} />
     {preview && <TimelineCutPreview time={preview.time} duration={duration} frameRate={frameRate} valid={preview.valid} pending={pendingCut?.layer === layer.id && pendingCut.time === preview.time} />}
     {!cutMode && (["in", "out"] as const).map((edge) => <span key={edge} role="slider" tabIndex={busy || layer.switches?.locked ? -1 : 0}
       className="layer-trim-handle" {...guideAnchor(edge === "in" ? "timeline.layer.start" : "timeline.layer.end", layer.id)} aria-label={`${layer.name} ${edge === "in" ? "Anfang" : "Ende"}`} aria-valuemin={edge === "in" ? 0 : layer.in + 1 / frameRate}

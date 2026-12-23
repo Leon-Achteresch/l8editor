@@ -1,3 +1,5 @@
+import type { TransitionLibraryProps } from "../../transitions/types/transition-library";
+
 export interface SelectedKey {
   layer: number;
   prop: number;
@@ -84,5 +86,6 @@ export interface EffectsPanelProps {
   active?: boolean;
   context: PropertyContext | null;
   tree?: PropertyGroup | null;
+  timeline?: Omit<TransitionLibraryProps, "active">;
   onShowProperties?: () => void;
 }

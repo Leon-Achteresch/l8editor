@@ -1,5 +1,5 @@
 import { guideAnchor } from "@/features/guide/lib/guide-anchors";
-import { Clock3, Search, SlidersHorizontal, Sparkles, Star, WandSparkles } from "lucide-react";
+import { Blend, Clock3, Search, SlidersHorizontal, Sparkles, Star, WandSparkles } from "lucide-react";
 import { m } from "motion/react";
 import { Illustration } from "@/components/illustration/Illustration";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { SharedTooltipProvider } from "@/components/interaction/SharedTooltipProvider";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { MotionPresets } from "../animation/MotionPresets";
+import { TransitionLibrary } from "../transitions/TransitionLibrary";
 import { LibraryRow } from "./LibraryRow";
 import { LibraryDetail } from "./LibraryDetail";
 import { useEffectLibrary } from "./hooks/use-effect-library";
@@ -17,9 +18,9 @@ import { useSearchResultNavigation } from "../hooks/use-search-result-navigation
 import type { EffectsPanelProps } from "../inspector/types/properties";
 import "./effect-library.css";
 
-export function EffectsPanel({ active = true, context, tree = null, onShowProperties }: EffectsPanelProps) {
+export function EffectsPanel({ active = true, context, tree = null, timeline, onShowProperties }: EffectsPanelProps) {
   const { reveal } = useMotionFeedback();
-  const library = useEffectLibrary(active);
+  const library = useEffectLibrary(active, Boolean(timeline));
   const { searchInput, results, resultsId, navigate } = useSearchResultNavigation(
     library.visible, ".effect-library-entry", entry => library.setSelected(entry.key),
   );
@@ -30,7 +31,9 @@ export function EffectsPanel({ active = true, context, tree = null, onShowProper
     <div className="effect-library-kinds" data-studio-control="segmented" role="group" aria-label="Bibliotheksbereich">
       <Button variant="ghost" size="sm" {...guideAnchor("effects.effects")} aria-pressed={library.kind === "effect"} onClick={() => library.changeKind("effect")}><Sparkles size={13} aria-hidden="true" />Effekte</Button>
       <Button variant="ghost" size="sm" {...guideAnchor("effects.motions")} aria-pressed={library.kind === "preset"} onClick={() => library.changeKind("preset")}><WandSparkles size={13} aria-hidden="true" />Animationen</Button>
+      {timeline && <Button variant="ghost" size="sm" aria-pressed={library.kind === "transition"} onClick={() => library.changeKind("transition")}><Blend size={13} aria-hidden="true" />Übergänge</Button>}
     </div>
+    {timeline && library.kind === "transition" ? <TransitionLibrary {...timeline} active={active} /> : <>
     <label className="effect-library-search" {...guideAnchor("effects.search")}><Search size={13} aria-hidden="true" /><Input ref={searchInput} data-studio-control="field" aria-label="Effekte und Animationen suchen" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp" placeholder="Suchen …" value={library.search} onChange={(event) => library.setSearch(event.target.value)} onKeyDown={navigate} /></label>
     <div className="effect-library-collections" data-studio-control="segmented" role="group" aria-label="Bibliothek filtern">
       <Button size="xs" variant="ghost" aria-pressed={library.collection === "all"} onClick={() => library.setCollection("all")}>Alle</Button>
@@ -57,5 +60,6 @@ export function EffectsPanel({ active = true, context, tree = null, onShowProper
       {error && <p role="alert" className="effect-library-error">{error}</p>}
       {library.storageError && <p role="alert" className="effect-library-error">{library.storageError}</p>}
     </div>
+    </>}
   </m.section>;
 }

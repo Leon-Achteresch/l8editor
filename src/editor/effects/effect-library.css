@@ -1,5 +1,9 @@
-.effect-library-kinds { display: flex; flex-shrink: 0; }
-.effect-library-kinds > button { flex: 1; }
+.effect-library-kinds { container: library-kinds / inline-size; display: flex; flex-shrink: 0; }
+.effect-library-kinds > button { flex: 1; min-width: 0; }
+@container library-kinds (max-width: 300px) {
+  .editor .effect-library-kinds > button { padding-inline: 4px; }
+  .effect-library-kinds > button > svg { display: none; }
+}
 .effect-library-search { position: relative; display: flex; align-items: center; }
 .effect-library-search > svg { position: absolute; left: var(--l8-space-2); z-index: 1; color: var(--l8-ink-3); pointer-events: none; }
 .effect-library-search > input { padding-left: 28px; }

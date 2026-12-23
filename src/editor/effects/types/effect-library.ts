@@ -1,6 +1,6 @@
 import type { PropertyContext, PropertyGroup } from "../../inspector/types/properties";
 
-export type LibraryKind = "effect" | "preset";
+export type LibraryKind = "effect" | "preset" | "transition";
 export type LibraryCollection = "all" | "favorites" | "recent";
 
 export interface LibraryEntry {
