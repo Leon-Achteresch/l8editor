@@ -9,13 +9,12 @@ import { Button } from "@/components/ui/button";
 import { TimelineSwitches } from "./TimelineSwitches";
 import { TimelineLayerBar } from "./TimelineLayerBar";
 import { layerLabelColor } from "./lib/layer-label";
-import { layerParentOptions } from "./lib/layer-parent-options";
 import type { TimelineLayerRowProps, TimelineRowStyle } from "./types/row";
 
 const LAYER_ICONS: Record<string, LucideIcon> = { Text: Type, Shape: Star, Null: Square, Camera, Light: Lightbulb, Composition: Film, Audio: Volume2 };
 const BLEND_MODES = ["Normal", "Multiply", "Screen", "Overlay", "Add", "Difference", "Soft Light", "Hard Light"];
 
-export const TimelineLayerRow = memo(function TimelineLayerRow({ layer, index, alternate, parentIndex, layers, selectedLayers, expanded, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, onExpand, onSelect }: TimelineLayerRowProps) {
+export const TimelineLayerRow = memo(function TimelineLayerRow({ layer, index, alternate, parentLabel, loadParents, selectedLayers, expanded, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, onExpand, onSelect }: TimelineLayerRowProps) {
   const selected = selectedLayers.includes(layer.id);
   const Icon = LAYER_ICONS[layer.type] ?? Box;
   const style: TimelineRowStyle = { "--layer-color": layerLabelColor(layer.label, layer.type) };
@@ -32,8 +31,8 @@ export const TimelineLayerRow = memo(function TimelineLayerRow({ layer, index, a
       <label className="layer-parent"><EffectcraftIcon kind="pickWhip" size={11} /><StudioSelect aria-label={`${layer.name} übergeordnete Ebene`} value={layer.parent ?? ""} disabled={busy || layer.switches?.locked}
         onValueChange={(value) => { void execute("layer.setParent", { layers: [layer.id], parent: value ? Number(value) : null }); }}
         options={{
-          currentLabel: parentIndex === undefined ? (layer.parent == null ? "Keine" : "Unbekannte Ebene") : `${parentIndex + 1}. ${layers[parentIndex].name}`,
-          load: () => [{ value: "", label: "Keine" }, ...layerParentOptions(layers, layer.id).map(item => ({ value: item.id, label: `${item.index}. ${item.name}` }))],
+          currentLabel: parentLabel ?? (layer.parent == null ? "Keine" : "Unbekannte Ebene"),
+          load: () => loadParents(layer.id),
         }} /></label>
     </div>
     <TimelineLayerBar cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} duration={duration} frameRate={frameRate} selected={selected} busy={busy} execute={execute} />

@@ -168,10 +168,10 @@ export function useEditorWorkspace() {
   const action = (id: string, params: Record<string, unknown> = {}) => {
     void execute(id, params);
   };
-  const create = (event?: MouseEvent<HTMLButtonElement>) => {
+  const create = useCallback((event?: MouseEvent<HTMLButtonElement>) => {
     event?.currentTarget.focus();
     setRequest({ key: "comp.new", command: "comp.new", label: "Neue Komposition", keys: [], scope: "Komposition" });
-  };
+  }, []);
   const newProject = () => { void startProject(execute); };
   const demo = () => action("file.openDemoProject");
   useProjectMenu({

@@ -6,7 +6,7 @@ import { CanvaImport } from "@/features/canva/CanvaImport";
 import { useProjectSearch } from "./hooks/use-project-search";
 import { useProjectCompositions } from "./hooks/use-project-compositions";
 import { Input } from "@/components/ui/input";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { useSearchResultNavigation } from "../hooks/use-search-result-navigation";
 import { FolderTree, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { projectItemName } from "./lib/project-item-name";
 import { PROJECT_ITEM_TYPE_LABELS } from "./lib/project-item-labels";
 import type { ProjectItemRow, ProjectWorkspaceProps } from "./types/project-workspace";
 
-export function ProjectWorkspace(props: ProjectWorkspaceProps) {
+export const ProjectWorkspace = memo(function ProjectWorkspace(props: ProjectWorkspaceProps) {
   const { project, busy, unavailable, execute, onCreate } = props;
   const items = project?.items;
   const compositions = useProjectCompositions(items);
@@ -80,4 +80,4 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
       {onCreate && <Button size="sm" variant="secondary" disabled={busy} onClick={onCreate}><Plus size={13} aria-hidden="true" />Komposition</Button>}
     </footer>
   </section>;
-}
+});

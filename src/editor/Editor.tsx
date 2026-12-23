@@ -12,7 +12,7 @@ import { useEditorVisible } from "./hooks/use-editor-visible";
 import { useBusyAttribute } from "./hooks/use-busy-attribute";
 import { EditorActivityContext } from "./lib/editor-activity-context";
 import { repeatedInputGuard } from "./lib/repeated-input";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { filterProperties } from "./inspector/lib/filter-properties";
 import { ShortcutDialog } from "./shortcuts/ShortcutDialog";
@@ -118,6 +118,8 @@ export function Editor() {
   const root = useRef<HTMLDivElement>(null);
   useBusyAttribute(root, running, busy);
   const [inputGuard] = useState(() => repeatedInputGuard(running.get));
+  const items = snapshot?.project.items;
+  const media = useMemo(() => items ? { items } : null, [items]);
   const timelineSession = useTimelineViewStates(snapshot, projectGeneration);
   const cutTool = useTimelineCutTool({ comp: comp ?? null, busy: timelineBusy ?? busy, execute, time: snapshot?.project.time ?? 0, view: timelineView });
   const hasProject = Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty);
@@ -184,7 +186,7 @@ export function Editor() {
               tab={libraryTab}
               onTabChange={setLibraryTab}
               mediaCount={snapshot?.project.items.length ?? 0}
-              media={<ProjectWorkspace generation={projectGeneration} revision={previewRevision} project={snapshot?.project ?? null} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
+              media={<ProjectWorkspace generation={projectGeneration} revision={previewRevision} project={media} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
               effects={<EffectsPanel active={visible && libraryTab === "effects"} context={propertyContext} tree={snapshot?.layer?.properties ?? null} timeline={snapshot?.comp ? { execute, busy, frameRate: snapshot.comp.frameRate, selectedCount: snapshot.project.selectedLayers.length } : undefined} onShowProperties={() => setInspectorTab("properties")} />}
             />
           }
