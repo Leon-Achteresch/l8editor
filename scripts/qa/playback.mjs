@@ -96,7 +96,8 @@ export async function runPlaybackQa({ engineCall, button, click, input, ready, u
       if (plan.first !== first || plan.end !== last) throw new Error(`Wrong ${label} plan: ${JSON.stringify(plan)}`);
       await escape(); await start();
       await until(() => !active() && document.querySelector('button[aria-label="Vorschau wiedergeben"]')); await ready();
-      if (Math.abs((await engineCall("l8.snapshot")).project.time-last/10)>1e-8) throw new Error(`Playback ignored ${label} end`);
+      const { time } = (await engineCall("l8.snapshot")).project;
+      if (Math.abs(time-last/10)>1e-8) throw new Error(`Playback ignored ${label} end: ${time}`);
     }
     await openOptions(); await select("Vorschaubereich","Gesamte Dauer");
     if (!(document.querySelector('[aria-label="Vorschau wiederholen"]').ariaChecked === "true")) { click(document.querySelector('[aria-label="Vorschau wiederholen"]')); await ready(); }

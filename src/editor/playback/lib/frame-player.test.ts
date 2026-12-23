@@ -91,6 +91,15 @@ it("catches up after the window was in the background", () => {
   expect(shown).toEqual([0, 250]);
 });
 
+it("ends on the last frame of the range even when a hitch swallows it", () => {
+  const { at, shown, onEnd, player } = setup({ first: 3, end: 5, fps: 10 });
+  at(0);
+  at(400);
+  expect(shown).toEqual([3]);
+  expect(onEnd).toHaveBeenCalledOnce();
+  expect(player.frame).toBe(5);
+});
+
 it("requests only rendered frames in play order", () => {
   const { at, want, ready } = setup({ end: 4 }, true);
   ready.delete(3);

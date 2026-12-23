@@ -1,5 +1,5 @@
 import { dueTick } from "./frame-tick";
-import { playedRate, previewFrameAtTick } from "./preview-plan";
+import { playedRate, previewFrameAtTick, previewFrames } from "./preview-plan";
 import type { FramePlayer, FramePlayerOptions } from "../types/frame-player";
 
 const LOOKAHEAD = 16;
@@ -56,7 +56,7 @@ export function playFrames({ settings, frameRate, canvas, ready, loader, present
       const due = Math.max(tick, dueTick(elapsed, lateSince === null ? tick : -Infinity, period, early));
       const target = previewFrameAtTick(settings, due);
       cursor = due;
-      if (target === null) { stop(); clock.update(frame / frameRate); onEnd(); return; }
+      if (target === null) { stop(); frame = previewFrames(settings).at(-1) ?? frame; clock.update(frame / frameRate); onEnd(); return; }
       if (due !== tick) {
         const pixels = loader.get(target);
         if (pixels) { show(due, target, pixels); early = due * period > elapsed; }
