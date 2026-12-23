@@ -42,6 +42,11 @@ describe("protecting unsaved projects", () => {
     await expect(protectUnsavedProject("Update installieren")).rejects.toThrow("Disk full");
     expect(save).not.toHaveBeenCalled();
   });
+  it("says why the project could not be saved", async () => {
+    vi.mocked(engineCall).mockResolvedValueOnce({ dirty: true, path: "D:\\Film.ecproj" }).mockRejectedValueOnce("cannot write D:\\Film.ecproj: Zugriff verweigert (os error 5)");
+    vi.mocked(message).mockResolvedValueOnce("Speichern");
+    await expect(protectUnsavedProject("Beenden", true)).rejects.toMatchObject({ message: expect.stringContaining("os error 5"), summary: expect.stringContaining("Sie ist schreibgeschützt.") });
+  });
   it("offers discard only for explicit project replacement or quit", async () => {
     vi.mocked(engineCall).mockResolvedValue({ dirty: true, path: null });
     vi.mocked(message).mockResolvedValue("Verwerfen");

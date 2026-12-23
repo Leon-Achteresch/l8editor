@@ -13,6 +13,7 @@ import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { confirmRunningExport } from "../lib/confirm-running-export";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { ProjectBusyError } from "../lib/project-busy-error";
+import { ProjectSaveError } from "../lib/project-save-error";
 import { startReport } from "@/features/feedback/lib/start-report";
 
 const QUIT_READY_TIMEOUT_MS = 5_000;
@@ -37,6 +38,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
     const quitUnsaved = async (cause: unknown) => {
       const reason = cause instanceof ProjectBusyError
         ? "Ein Dialog oder Auftrag ist noch aktiv, daher wurde das Projekt noch nicht geprüft."
+        : cause instanceof ProjectSaveError ? cause.summary
         : "Das Projekt konnte vor dem Beenden nicht geprüft werden.";
       const choice = await message(`${reason} Beim Beenden gehen ungespeicherte Änderungen verloren.`, {
         title: "l8editor", kind: "warning", buttons: { ok: QUIT_UNSAVED, cancel: "Abbrechen" },

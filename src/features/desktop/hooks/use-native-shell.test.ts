@@ -8,6 +8,7 @@ import type { Window as TauriWindow } from "@tauri-apps/api/window";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { exportIsRunning } from "../lib/update-safety";
+import { ProjectSaveError } from "../lib/project-save-error";
 import { useNativeShell } from "./use-native-shell";
 import { useNativeShellSession } from "./use-native-shell-session";
 import { NativeShellProvider } from "../native-shell-provider";
@@ -148,6 +149,13 @@ it("reports a failed save prompt and prevents concurrent quit prompts", async ()
   await act(async () => { fail(new Error("Disk unavailable")); });
   expect(native.message).toHaveBeenCalledWith(expect.stringContaining("nicht geprüft"), expect.objectContaining({ kind: "warning" }));
   expect(native.exit).not.toHaveBeenCalled();
+});
+it("names a failed save instead of a failed check before quitting", async () => {
+  vi.mocked(protectUnsavedProject).mockRejectedValue(new ProjectSaveError("cannot write D:\\Film.ecproj: Zugriff verweigert (os error 5)"));
+  renderHook(() => useNativeShell(vi.fn(), false));
+  close();
+  await waitFor(() => expect(native.message).toHaveBeenCalledWith(expect.stringContaining("schreibgeschützt"), expect.objectContaining({ kind: "warning" })));
+  expect(native.message).not.toHaveBeenCalledWith(expect.stringContaining("nicht geprüft"), expect.anything());
 });
 it("quits without saving only after the user confirms an unresponsive engine", async () => {
   vi.mocked(protectUnsavedProject).mockRejectedValue(new Error("Die Engine reagiert nicht."));

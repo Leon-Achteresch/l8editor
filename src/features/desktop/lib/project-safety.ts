@@ -3,6 +3,7 @@ import { z } from "zod";
 import { engineCall } from "@/editor/lib/engine";
 import { resolveFileCommand } from "./file-dialogs";
 import { withinTime } from "./within-time";
+import { ProjectSaveError } from "./project-save-error";
 import { commitEditorDrafts, refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
 import type { ProjectSafetyOptions } from "../types/project-safety";
 
@@ -25,7 +26,7 @@ export async function protectUnsavedProject(action: string, allowDiscard = false
   if (!["Speichern", "Ok", "Yes"].includes(choice)) return false;
   const params = await resolveFileCommand("file.save", {}, project.path);
   if (!params) return false;
-  await engineCall("file.save", params);
+  await engineCall("file.save", params).catch((cause: unknown) => { throw new ProjectSaveError(cause); });
   const saved = projectSafetySchema.parse(await engineCall("project.summary"));
   if (saved.dirty) throw new Error("Das Projekt konnte nicht vollständig gespeichert werden.");
   if (!options.draftsPrepared) await refreshSavedEditorState();

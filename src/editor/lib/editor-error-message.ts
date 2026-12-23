@@ -8,6 +8,15 @@ function isSerializedData(error: string) {
   catch { return false; }
 }
 
+function writeFailureHint(error: string) {
+  const code = Number(/\(os error (\d+)\)/.exec(error)?.[1]);
+  const windows = /^cannot write ([a-z]:|\\\\)/i.test(error);
+  if ((windows ? [5, 19] : [13, 30]).includes(code)) return "Sie ist schreibgeschützt. Speichere an einem anderen Ort.";
+  if ((windows ? [2, 3, 21, 53, 67] : [2]).includes(code)) return "Der Ordner ist nicht erreichbar. Prüfe das Laufwerk oder speichere an einem anderen Ort.";
+  if ((windows ? [39, 112] : [28]).includes(code)) return "Der Datenträger ist voll.";
+  return "";
+}
+
 export function editorErrorMessage(error: string) {
   if (isSerializedData(error)) return { summary: INVALID_RESPONSE_MESSAGE, details: error.trim() };
   const lineBreak = error.indexOf("\n");
@@ -16,7 +25,7 @@ export function editorErrorMessage(error: string) {
     : error.includes("a render never replaces") ? "Die Ausgabe würde eine Projektquelle überschreiben. Wähle einen anderen Dateinamen oder Ordner."
     : error.includes("a render never writes one file twice") ? "Mehrere Ausgaben verwenden dieselbe Datei. Wähle unterschiedliche Namen oder Ordner."
     : error.startsWith("cannot read ") ? "Datei konnte nicht geöffnet werden."
-    : error.startsWith("cannot write ") ? "Datei konnte nicht gespeichert werden."
+    : error.startsWith("cannot write ") ? `Datei konnte nicht gespeichert werden. ${writeFailureHint(error)}`.trim()
     : error.includes("nothing to undo") ? "Es gibt nichts rückgängig zu machen."
     : error.includes("nothing to redo") ? "Es gibt nichts zu wiederholen."
     : error === "not a text project file" ? "Diese Datei ist kein lesbares Projekt."
