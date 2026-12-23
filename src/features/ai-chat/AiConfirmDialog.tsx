@@ -7,7 +7,7 @@ export function AiConfirmDialog({ request, onAnswer }: AiConfirmDialogProps) {
     <AlertDialogContent className="ai-confirm">
       <AlertDialogHeader>
         <AlertDialogTitle>Werkzeug ausführen?</AlertDialogTitle>
-        <AlertDialogDescription>{request?.origin === "mcp" ? "Ein MCP-Client" : "Die KI"} möchte <code>{commandNames(request?.args) ?? request?.tool}</code> ausführen. Das kann Dateien schreiben, das Projekt ersetzen oder ein Skript ausführen.</AlertDialogDescription>
+        <AlertDialogDescription>{request?.origin === "mcp" ? "Ein MCP-Client" : "Die KI"} möchte <code>{commandNames(request?.args) ?? request?.tool}</code> ausführen. Das kann Dateien schreiben oder aus dem Internet laden, das Projekt ersetzen oder ein Skript ausführen.</AlertDialogDescription>
       </AlertDialogHeader>
       <pre className="ai-confirm-args" aria-label="Parameter">{JSON.stringify(request?.args ?? {}, null, 2)}</pre>
       <AlertDialogFooter>
