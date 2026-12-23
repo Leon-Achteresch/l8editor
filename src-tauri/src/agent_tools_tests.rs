@@ -92,7 +92,7 @@ fn looking_beyond_the_project_needs_a_confirmation() {
     for id in commands {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
-    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings", "scene3d.template", "scene3d.make3d", "material.preset"] {
+    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings", "scene3d.template", "scene3d.make3d", "material.preset", "clip.rippleDelete", "clip.removeSilences", "audio.normalize", "audio.peaks", "color.adjust", "color.compare", "comp.reframe", "text.captionStyle"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Edit), "{id}");
     }
     let create = |op: &str| tier("command_run", &json!({"id": "layer.create", "params": json!({"op": op}).to_string()}));
@@ -111,6 +111,8 @@ fn naming_a_file_needs_a_confirmation_in_every_tool() {
             ("command_batch", json!({"steps": json!([import]).to_string()})),
             ("command_run", json!({"id": "footage.relink", "params": {"item": 1, "path": path}})),
             ("command_run", json!({"id": "scene3d.model", "params": {"path": path}})),
+            ("command_run", json!({"id": "color.adjust", "params": {"layers": [1], "lut": path}})),
+            ("command_run", json!({"id": "renderQueue.export", "params": {"jobs": [{"outputs": [{"format": "h264", "output": path}]}]}})),
             ("set_property", json!({"layer": 1, "path": "effects/#1/configFile", "value": path})),
             ("add_keyframe", json!({"layer": 1, "path": "effects/#1/configFile", "keys": [{"time": 0, "value": path}]})),
             ("add_effect", json!({"layer": 1, "effect": "ec.color.ociocolorspace", "values": {"configFile": path}})),
@@ -121,6 +123,7 @@ fn naming_a_file_needs_a_confirmation_in_every_tool() {
     }
     for (tool, args) in [
         ("command_run", json!({"id": "layer.newModel", "params": {"item": 3}})),
+        ("command_run", json!({"id": "color.adjust", "params": {"values": {"exposure": 1}, "lut": null}})),
         ("command_run", json!({"id": "layer.setText", "params": {"layer": 1, "text": "Teil 1/2 ... und mehr"}})),
         ("set_property", json!({"layer": 1, "path": "transform/opacity", "expression": "wiggle(2, 5) / 2"})),
     ] {

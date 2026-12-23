@@ -57,7 +57,7 @@ const LASTING_COMMANDS: &[&str] = &[
     "view.extendedViewer",
 ];
 const PROJECT_GROUPS: &[&str] = &[
-    "anim", "audio", "camera", "color", "command", "comp", "contentFill", "edit", "editor", "effect", "engine", "essential", "expr", "face",
+    "anim", "audio", "camera", "clip", "color", "command", "comp", "contentFill", "edit", "editor", "effect", "engine", "essential", "expr", "face",
     "footage", "item", "jobs", "keys", "layer", "light", "liquify", "markers", "mask", "material", "motion", "objectMatte", "paint", "path", "paths",
     "project", "prop", "puppet", "render", "renderQueue", "roto", "scene3d", "scopes", "shape", "text", "time", "track", "transition", "variants", "view", "warp",
 ];

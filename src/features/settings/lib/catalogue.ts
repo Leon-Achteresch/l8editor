@@ -69,7 +69,7 @@ export const SETTINGS = {
   "mcp.audit": { section: "mcp", title: "Aufrufe", keywords: "verlauf audit protokoll zugriffe" },
 
   "privacy.connections": { section: "privacy", title: "Verbindungen ins Internet", description: "Nur diese baut l8editor auf.", keywords: "datenschutz dsgvo netzwerk server telemetrie tracking offline cloud hochladen github chatgpt canva" },
-  "privacy.files": { section: "privacy", title: "Projekte, Einstellungen und KI-Gespräche", description: "Als Dateien auf diesem Gerät. „Neues Gespräch“ im KI-Chat löscht das alte.", keywords: "daten gespeichert ordner chatverlauf" },
+  "privacy.files": { section: "privacy", title: "Projekte, Aufnahmen, Einstellungen und KI-Gespräche", description: "Als Dateien auf diesem Gerät. „Neues Gespräch“ im KI-Chat löscht das alte. Das Mikrofon läuft nur, wenn du auf „Aufnehmen“ klickst.", keywords: "daten gespeichert ordner chatverlauf mikrofon stimme" },
   "privacy.keys": { section: "privacy", title: "Schlüssel, Canva-Anmeldung und Lizenz", description: "Im Schlüsselbund deines Systems, nicht in Dateien.", keywords: "passwort api key token sicher" },
   "privacy.recent": { section: "privacy", title: "Zuletzt geöffnete Projekte", description: "Die Liste liegt nur auf diesem Gerät.", keywords: "verlauf leeren löschen" },
 

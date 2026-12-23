@@ -110,9 +110,10 @@ Absturzbericht bekommt.
 - Mit jeder Nachricht gehen mit: deine Eingabe, das bisherige Gespräch samt
   Ergebnissen der Werkzeuge, die aktuelle Auswahl und der Stand einer laufenden
   Führung. Die KI liest dazu aus dem Projekt, was sie braucht: Namen von Medien,
-  Kompositionen und Ebenen, Texte, Zeiten, Eigenschaften, die Speicherorte von
-  Projekt, Medien und Exporten und die Namen deiner installierten Schriften. In einem
-  Speicherort kann dein Benutzername stehen.
+  Kompositionen und Ebenen, Texte, Zeiten, Eigenschaften, Messwerte zum Ton wie
+  Lautstärke, Pausen und Takt, die Speicherorte von Projekt, Medien, Farbdateien (LUT)
+  und Exporten und die Namen deiner installierten Schriften. In einem Speicherort kann
+  dein Benutzername stehen.
 - Bei Bedarf gehen verkleinerte Vorschaubilder deines Projekts mit. Mediendateien
   und Ton überträgt der Chat nicht.
 - Hängst du ein Video oder Bild als Stilvorlage an, wertet dein Rechner es aus. An
@@ -122,8 +123,8 @@ Absturzbericht bekommt.
   liest, deine Dateien ändert, neue anlegt oder löscht oder etwas herunterlädt, fragt
   die App dich. Das gilt auch für jede Datei, die noch nicht im Projekt ist, für das
   Leeren des Verlaufs und für das Abbrechen eines Exports. Ohne Rückfrage erfährt sie
-  außerhalb des Projekts nur die Speicherorte von Projekt, Medien und Exporten und die
-  Namen der Schriften.
+  außerhalb des Projekts nur die Speicherorte von Projekt, Medien, Farbdateien (LUT)
+  und Exporten und die Namen der Schriften.
 - Vor der ersten Nachricht an einen Anbieter zeigt die App einmal, was gesendet
   wird. Vorher lässt sich nichts senden.
 - l8editor liest die Zugangsdaten von Codex und Claude Code nicht. Nutzungs-
@@ -192,6 +193,7 @@ die App dort.
 | Geladene Modelle | Ordner `L8 Engine/models` neben den App-Daten |
 | Letztes KI-Gespräch je Projekt, ohne Bilder | Ordner `chats` der App-Daten; „Neues Gespräch“ löscht es |
 | Auswertung der letzten 40 Stilvorlagen mit ihren kleinen Einzelbildern | Ordner `references` der App-Daten |
+| Aufnahmen mit dem Mikrofon | Ordner `Aufnahmen` neben dem Projekt; ohne gespeichertes Projekt Ordner `Aufnahmen` der App-Daten |
 | Importierte Canva-Designs | Ordner `canva` der App-Daten |
 | MCP-Einstellung und Protokoll der MCP-Aufrufe (Werkzeug, Zeit, Ergebnis) | `mcp.json` und `mcp-audit.jsonl` der App-Daten; das Protokoll lässt sich leeren |
 | Letzte Absturzmeldung | `last-crash.txt` der App-Daten |
@@ -207,9 +209,15 @@ Fehlermeldungen und Absturz bietet die App nur 24 Stunden lang für eine Meldung
 Für eine KI-Antwort über Codex oder Claude Code legt sie Anweisungen und
 Vorschaubilder in einen temporären Ordner und löscht ihn danach.
 
-Unter Windows erlaubt die App ihrer eigenen Oberfläche den Zugriff auf das Mikrofon,
-sobald du den Bereich „Wiedergabe“ in den Einstellungen öffnest. Nur so nennt Windows
-die Namen der Ausgabegeräte. Die App nimmt nichts auf.
+Das Mikrofon nutzt die App nur, wenn du unter „Ton aufnehmen“ auf „Aufnehmen“ klickst,
+höchstens 30 Minuten am Stück. Die KI und Programme mit MCP-Zugang können keine Aufnahme
+starten. Die Datei bleibt auf deinem Rechner, bis du sie löschst. Nur „Transkribieren“
+sendet den Ton einer Komposition, siehe Abschnitt 4.
+
+Unter Windows erlaubt die App ihrer eigenen Oberfläche den Zugriff auf das Mikrofon
+auch, sobald du den Bereich „Wiedergabe“ in den Einstellungen öffnest. Nur so nennt
+Windows die Namen der Ausgabegeräte. Aufgenommen wird dabei nichts. Eine spätere Aufnahme
+startet dann ohne weitere Abfrage.
 
 ## 6. Empfänger in Drittländern
 
