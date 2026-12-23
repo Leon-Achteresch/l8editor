@@ -16,11 +16,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ExportAdvancedOptions } from "./ExportAdvancedOptions";
+import { ExportMoreCompositions } from "./ExportMoreCompositions";
 import { ExportProgress } from "./ExportProgress";
 import { SPRING_PRESS } from "@/lib/ease";
 import { useExport } from "./hooks/use-export";
 import { EXPORT_FORMATS } from "./lib/export-settings";
 import { exportScopeSummary } from "./lib/export-scope-summary";
+import { EXPORT_PRESETS, OWN_EXPORT_SETTINGS } from "./lib/export-presets";
 import type { CompositionExportDialogProps } from "./types/export";
 import "./export.css";
 
@@ -42,8 +44,8 @@ export function ExportDialog(props: CompositionExportDialogProps) {
         <DialogHeader>
           <DialogTitle>Komposition exportieren</DialogTitle>
           <DialogDescription>
-            Komposition, Ziel und Formate wählen. Ein Klick exportiert alle
-            gewählten Formate.
+            Plattform oder Formate wählen. Ein Klick exportiert alles
+            nacheinander.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -72,6 +74,17 @@ export function ExportDialog(props: CompositionExportDialogProps) {
                 onChange={(event) => state.setName(event.target.value)}
               />
             </label>
+            <label className="studio-field" data-wide>
+              Vorlage
+              <StudioSelect
+                aria-label="Export Vorlage"
+                value={state.preset}
+                disabled={state.disabled}
+                options={[{ value: OWN_EXPORT_SETTINGS, label: "Eigene Einstellungen" }, ...EXPORT_PRESETS.map((preset) => ({ value: preset.id, label: preset.label }))]}
+                onValueChange={state.choosePreset}
+              />
+            </label>
+            {state.formatHint && <p className="studio-note">{state.formatHint}</p>}
             <div className="studio-field-row">
               <label className="studio-field">
                 Zielordner
@@ -152,6 +165,9 @@ export function ExportDialog(props: CompositionExportDialogProps) {
               {allFormats ? "Weniger Formate" : `Alle ${EXPORT_FORMATS.length} Formate anzeigen`}
             </Button>
           </fieldset>
+          {state.moreCompositions.length > 0 && <MotionDisclosure title={state.extraComps.length ? `Weitere Kompositionen · ${state.extraComps.length}` : "Weitere Kompositionen"}>
+            <ExportMoreCompositions choices={state.moreCompositions} chosen={state.extraComps} disabled={state.disabled} onChange={state.setExtraComps} />
+          </MotionDisclosure>}
           <MotionDisclosure title="Erweiterte Optionen">
             <ExportAdvancedOptions
               options={state.options}
@@ -162,7 +178,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
           {state.folder.trim() && (
             <div className="export-file-preview" aria-label="Ausgabedateien">
               {state.paths.map((format) => (
-                <p key={format.id} title={format.path}>
+                <p key={format.path} title={format.path}>
                   {format.path}
                 </p>
               ))}
@@ -185,7 +201,9 @@ export function ExportDialog(props: CompositionExportDialogProps) {
             >
               {state.pending
                 ? "Export startet …"
-                : `${state.formats.length > 1 ? `${state.formats.length} Formate` : "Komposition"} exportieren`}
+                : state.exportCount > 1
+                  ? `${state.paths.length} Dateien exportieren`
+                  : `${state.formats.length > 1 ? `${state.formats.length} Formate` : "Komposition"} exportieren`}
             </Button>
           </DialogFooter>
         </form>

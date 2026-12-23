@@ -27,6 +27,31 @@ export interface ExportOptions {
   proresProfile: string;
 }
 
+export interface ExportFrameSize {
+  width: number;
+  height: number;
+  frameRate: number;
+}
+
+export interface ExportPreset {
+  id: string;
+  label: string;
+  format: string;
+  ratios: string[];
+}
+
+export interface ExportCompositionChoice {
+  id: number;
+  name: string;
+}
+
+export interface ExportMoreCompositionsProps {
+  choices: ExportCompositionChoice[];
+  chosen: number[];
+  disabled: boolean;
+  onChange: (chosen: number[]) => void;
+}
+
 export interface CompositionExportDialogProps extends ExportDialogProps {
   lastFolder?: string;
   onExportStarted?: (folder: string) => void;
