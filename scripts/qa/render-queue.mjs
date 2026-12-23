@@ -27,6 +27,11 @@ export async function runRenderQueueQa({engineCall, button, click, input, ready,
     await ready(); await until(()=>document.querySelectorAll('.render-queue-panel tbody tr').length===1);
     assert((await listing()).items.length===1,"Duplicate native queue entries");
   });
+  await record("template names of the engine appear in German", async()=>{
+    const [settings,output]=[...document.querySelectorAll('.render-queue-panel tbody tr td')].slice(4,6).map(cell=>cell.textContent);
+    assert(settings==="Beste Qualität"&&/^H\.264 · \d+ Mbit\/s$/.test(output),`Untranslated templates: ${settings}, ${output}`);
+    assert((await listing()).items[0].settings?.name!=="Beste Qualität","The stored template was renamed");
+  });
   await record("a paused item skips another export and can be scheduled again", async () => {
     await menu(); click(item("Pausieren")); await ready();
     await until(() => control("Rendern")?.disabled && document.querySelector(".render-queue-panel tbody")?.textContent.includes("Pausiert"));

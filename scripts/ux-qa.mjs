@@ -24,6 +24,8 @@ import { prepareCompositionVariant, runCompositionVariantQa } from "./qa/composi
 import { runNavigationQa } from "./qa/navigation.mjs";
 import { runLayoutQa } from "./qa/layout.mjs";
 import { runPropertiesQa } from "./qa/properties.mjs";
+import { prepareTransitions, runTransitionsQa } from "./qa/transitions.mjs";
+import { runScene3dQa } from "./qa/scene3d.mjs";
 import { runCreationQa } from "./qa/creation.mjs";
 import { runDraftQa } from "./qa/drafts.mjs";
 import { isOwnedPath, UNWRITABLE_FOLDER } from "./qa/environment.mjs";
@@ -230,6 +232,7 @@ try {
     ] });
   }
   if (new URLSearchParams(location.search).get("scope") === "composition-variant") await prepareCompositionVariant(engineCall);
+  if (new URLSearchParams(location.search).get("scope") === "transitions") await prepareTransitions(engineCall);
   if (new URLSearchParams(location.search).get("scope") === "small-text") {
     await engineCall("file.newProject");
     await engineCall("comp.new", { name: "Tiny text QA", width: 64, height: 36, duration: 2, frameRate: 30 });
@@ -543,6 +546,18 @@ try {
     await runLayoutQa({engineCall,button,click,input,ready,until,nextUiCheck,record,report:async result=>invoke("benchmark_progress",{result})});
     await restorePreview();
     await invoke("benchmark_progress",{result:{layoutReady:true,checks:results}});
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "transitions") {
+    await runTransitionsQa({engineCall,button,click,ready,until,nextUiCheck,record,openEffectsTab});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{transitionsReady:true,checks:results}});
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "scene3d") {
+    await runScene3dQa({engineCall,button,click,ready,until,nextUiCheck,record});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{scene3dReady:true,checks:results}});
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "properties") {

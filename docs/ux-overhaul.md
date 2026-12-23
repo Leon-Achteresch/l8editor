@@ -92,7 +92,7 @@ L8_PREVIEW_BENCHMARK_URL=http://localhost:1420/scripts/ux-qa.html \
 
 Voraussetzung ist der laufende Vite-Server (`bun run dev`). Diese Prüfung erzeugt ein eigenes Projekt in einer separaten Engine-Sitzung. Sie arbeitet nicht am geöffneten Nutzerprojekt. Sie prüft reale Property-Übernahmen und Seek, tatsächliche Reiterwechsel, Ebenenerstellung, Undo/Redo und das Schließen der letzten Komposition. Ergebnisse erscheinen als `PREVIEW_CASE` und `PREVIEW_WEBVIEW`. Ein vorhandener Demo-Projektstand in der eigentlichen App bleibt davon unberührt.
 
-Ohne Zusatz läuft der Grundablauf. `?scope=<name>` prüft einen Bereich, zum Beispiel `gradient`, `playback`, `project-usage`, `layout` oder `navigation`. Endet ein Bereich mit `…Ready`, ist er bestanden und bleibt für Screenshots offen. `&debug` hält das Fenster nach einem Fehler offen; `stack` nennt die Stelle im Skript.
+Ohne Zusatz läuft der Grundablauf. `?scope=<name>` prüft einen Bereich, zum Beispiel `gradient`, `transitions`, `scene3d`, `playback`, `project-usage`, `layout` oder `navigation`. Endet ein Bereich mit `…Ready`, ist er bestanden und bleibt für Screenshots offen. `&debug` hält das Fenster nach einem Fehler offen; `stack` nennt die Stelle im Skript.
 
 Bereiche mit Dateien brauchen einen eigenen Wegwerf-Ordner, dessen Name mit `l8-qa-` beginnt, unter `/tmp` oder im Windows-Temp-Ordner:
 
