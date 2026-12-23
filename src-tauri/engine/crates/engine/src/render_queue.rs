@@ -497,7 +497,7 @@ impl Session {
         self.start_render_items(wait, None)
     }
 
-    pub(crate) fn start_render_items(&mut self, wait: bool, only: Option<u64>) -> Result<Vec<u64>, String> {
+    pub(crate) fn start_render_items(&mut self, wait: bool, only: Option<&[u64]>) -> Result<Vec<u64>, String> {
         let offload = self.offload.clone().filter(|_| !wait);
         let wait = wait || (cfg!(target_arch = "wasm32") && offload.is_none());
         if self.is_rendering() {
@@ -507,9 +507,9 @@ impl Session {
         let exporter = self.exporter.clone().ok_or("export is not available in this build")?;
         let formats = exporter.formats();
         let (mut items, mut problems) = self.queued_outputs(&formats);
-        if let Some(id) = only {
-            items.retain(|modules| modules.first().is_some_and(|(item, _)| item.id == id));
-            problems.retain(|(item, _)| *item == id);
+        if let Some(ids) = only {
+            items.retain(|modules| modules.first().is_some_and(|(item, _)| ids.contains(&item.id)));
+            problems.retain(|(item, _)| ids.contains(item));
         }
         // Keep preflight failures visible even when no item can start. Otherwise an
         // invalid explicit version token would be reported as an empty queue.

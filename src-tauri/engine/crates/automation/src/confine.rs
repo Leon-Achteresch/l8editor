@@ -91,6 +91,7 @@ const READS: &[(&str, &[&str])] = &[
     ("file.importProject", &["path"]),
     ("footage.relink", &["path"]),
     ("layer.newModel", &["path"]),
+    ("color.adjust", &["lut"]),
     ("mediaBrowser.fileInfo", &["path"]),
     ("mediaBrowser.list", &["path"]),
     ("mediaBrowser.import", &["paths"]),
@@ -232,14 +233,12 @@ impl Confinement {
             return Ok(vec![]);
         }
         if id == EXPORT {
-            let outputs =
-                params.get("outputs").and_then(Value::as_array).ok_or_else(|| Error::BadArgs(format!("`{id}`: `outputs` must be a list of files")))?;
-            for output in outputs {
-                let path = output.get("output").and_then(Value::as_str).ok_or_else(|| Error::BadArgs(format!("`{id}`: every output needs a file")))?;
-                if has_placeholder(path) {
-                    return Err(Error::BadArgs(format!("cannot write `{path}`: name the file without placeholders while file access is confined")));
-                }
-                self.check(path, Access::Write)?;
+            let jobs = match params.get("jobs") {
+                Some(jobs) => jobs.as_array().ok_or_else(|| Error::BadArgs(format!("`{id}`: `jobs` must be a list of exports")))?.iter().collect(),
+                None => vec![params],
+            };
+            for job in jobs {
+                self.check_export(id, job)?;
             }
         }
         let (named, access) = match (keys_of(WRITES, id), keys_of(READS, id)) {
@@ -306,6 +305,18 @@ impl Confinement {
             lookups.push(Lookup::ProjectFile);
         }
         Ok(lookups)
+    }
+
+    fn check_export(&self, id: &str, job: &Value) -> Result<()> {
+        let outputs = job.get("outputs").and_then(Value::as_array).ok_or_else(|| Error::BadArgs(format!("`{id}`: `outputs` must be a list of files")))?;
+        for output in outputs {
+            let path = output.get("output").and_then(Value::as_str).ok_or_else(|| Error::BadArgs(format!("`{id}`: every output needs a file")))?;
+            if has_placeholder(path) {
+                return Err(Error::BadArgs(format!("cannot write `{path}`: name the file without placeholders while file access is confined")));
+            }
+            self.check(path, Access::Write)?;
+        }
+        Ok(())
     }
 
     /// Check what a [`Lookup`] found: `project.summary` or `renderQueue.list`'s result.
@@ -564,6 +575,7 @@ mod tests {
         "anim.applyPeakPattern",
         "anim.peakPlan",
         "audio.fadeState",
+        "audio.normalize",
         "audio.setFades",
         "camera.createFromSolve",
         "color.rolePlan",
@@ -745,6 +757,19 @@ mod tests {
         assert!(c.check_command("templates.create", &create(p(&write, "new.ecproj"))).is_ok());
         assert!(c.check_command("file.createProxy", &serde_json::json!({"output": "[compName]_proxy"})).is_ok(), "a template name");
         assert!(c.check_command("file.createProxy", &serde_json::json!({"output": p(&outside, "proxy.mov")})).is_err());
+        let single = |output: String| serde_json::json!({"outputs": [{"format": "h264", "output": output}]});
+        for bad in ["film.mp4".to_string(), "../elsewhere/film.mp4".to_string(), p(&read, "film.mp4"), p(&outside, "film.mp4")] {
+            assert!(c.check_command("renderQueue.export", &single(bad.clone())).is_err(), "{bad}");
+            let jobs = serde_json::json!({"jobs": [single(p(&write, "a.mp4")), single(bad.clone())]});
+            assert!(c.check_command("renderQueue.export", &jobs).is_err(), "job {bad}");
+        }
+        for vague in [serde_json::json!({"jobs": "$1"}), serde_json::json!({"outputs": "$1"}), serde_json::json!({"outputs": [{"output": 3}]})] {
+            assert!(c.check_command("renderQueue.export", &vague).is_err(), "{vague}");
+        }
+        let vague = serde_json::json!({"jobs": [single(p(&write, "a.mp4")), single(p(&write, "[compName]/x.mp4"))]});
+        assert!(c.check_command("renderQueue.export", &vague).is_err(), "a composition can be named `..`");
+        let jobs = serde_json::json!({"jobs": [single(p(&write, "a.mp4")), single(p(&write, "b.mp4"))]});
+        assert!(c.check_command("renderQueue.export", &jobs).is_ok());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

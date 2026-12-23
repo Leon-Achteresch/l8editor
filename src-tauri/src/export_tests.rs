@@ -153,6 +153,32 @@ fn export_is_async_and_does_not_render_older_queue_items() {
 }
 
 #[test]
+fn several_exports_run_one_after_the_other_and_are_all_or_nothing() {
+    let folder = OutputFolder::new("jobs");
+    let mut b = backend();
+    let comp = b.exec("project.summary", json!({})).unwrap()["activeComp"].clone();
+    let job = |name: &str| json!({"comp":comp,"outputs":[{"format":"h264","output":folder.path(name)}]});
+    for jobs in [
+        json!([]),
+        json!([job("a.mp4"), {"comp":comp,"outputs":[]}]),
+        json!([job("same.mp4"), job("same.mp4")]),
+    ] {
+        assert!(b.exec("renderQueue.export", json!({"jobs":jobs})).is_err());
+        let list = b.exec("renderQueue.list", json!({})).unwrap();
+        assert_eq!(list["items"].as_array().unwrap().len(), 0);
+    }
+    let result = b
+        .exec("renderQueue.export", json!({"jobs":[job("one.mp4"), job("two.mp4")]}))
+        .unwrap();
+    assert_eq!(result["items"].as_array().unwrap().len(), 2);
+    let list = wait(&mut b);
+    for (index, name) in ["one.mp4", "two.mp4"].into_iter().enumerate() {
+        assert_eq!(list["items"][index]["status"], "Done", "{list}");
+        assert!(Path::new(&folder.path(name)).is_file());
+    }
+}
+
+#[test]
 fn export_validation_is_atomic_and_failures_are_reported() {
     let folder = OutputFolder::new("validation");
     let mut b = backend();

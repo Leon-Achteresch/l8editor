@@ -571,9 +571,12 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(v)
 }
 
+const EXPORT: &str = "renderQueue.export";
+const MAX_EXPORT_JOBS: usize = 50;
+
 /// One validated export request, independent of older queued items.
-fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "renderQueue.export";
+fn export_item(s: &mut Session, p: &Value) -> Result<RenderQueueItem> {
+    const C: &str = EXPORT;
     let cid = s.comp_for_queue(p)?;
     let outputs = p
         .get("outputs")
@@ -609,9 +612,21 @@ fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
             item.extra_outputs.push(module);
         }
     }
+    Ok(item)
+}
+
+fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
+    const C: &str = EXPORT;
+    let jobs = match p.get("jobs") {
+        None => vec![export_item(s, p)?],
+        Some(jobs) => {
+            let jobs = jobs.as_array().filter(|jobs| !jobs.is_empty() && jobs.len() <= MAX_EXPORT_JOBS).ok_or_else(|| bad(C, "jobs: 1 to 50 exports"))?;
+            jobs.iter().map(|job| export_item(s, job)).collect::<Result<_>>()?
+        }
+    };
     let exporter = s.exporter.as_ref().ok_or_else(|| bad(C, "export is unavailable"))?;
-    let modules = s.outputs_of(&item, Some(&exporter.formats())).map_err(|status| bad(C, format!("{status:?}")))?;
-    let groups = vec![modules];
+    let formats = exporter.formats();
+    let groups = jobs.iter().map(|item| s.outputs_of(item, Some(&formats)).map_err(|status| bad(C, format!("{status:?}")))).collect::<Result<Vec<_>>>()?;
     let refused = s.check_outputs(&groups);
     if let Some(refusal) = refused.first() {
         return Err(bad(C, &refusal.reason));
@@ -620,14 +635,17 @@ fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(C, refusal));
     }
     s.autosave_before_render();
-    let id = s.edit("Export Composition", None, |project, _| {
-        item.id = project.render_queue.iter().map(|item| item.id).max().unwrap_or(0) + 1;
-        let id = item.id;
-        project.render_queue.push(item);
-        Ok(id)
+    let ids = s.edit("Export Composition", None, |project, _| {
+        let mut ids = vec![];
+        for mut item in jobs {
+            item.id = project.render_queue.iter().map(|item| item.id).max().unwrap_or(0) + 1;
+            ids.push(item.id);
+            project.render_queue.push(item);
+        }
+        Ok(ids)
     })?;
-    s.start_render_items(b_p(p, "wait").unwrap_or(false), Some(id)).map_err(EngineError::Other)?;
-    Ok(json!({"item": id, "rendering": s.is_rendering()}))
+    s.start_render_items(b_p(p, "wait").unwrap_or(false), Some(&ids)).map_err(EngineError::Other)?;
+    Ok(json!({"item": ids.first(), "items": ids, "rendering": s.is_rendering()}))
 }
 
 fn remove(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1111,7 +1129,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Composition",
             [],
             None,
-            "{comp?, settings?: {timeSpan?, start?, end?, resolution?, frameRate?, quality?, motionBlur?}, outputs: [{format, output, channels?, bitrate?, quality?, audio?, sampleRate?, proresProfile?}], wait?: bool (default false)}",
+            "{comp?, settings?: {timeSpan?, start?, end?, resolution?, frameRate?, quality?, motionBlur?}, outputs?: [{format, output, channels?, bitrate?, quality?, audio?, sampleRate?, proresProfile?}], jobs?: [{comp?, settings?, outputs}] (instead of outputs: several compositions one after the other), wait?: bool (default false)}",
             can_add,
             export_composition
         ),
