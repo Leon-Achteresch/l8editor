@@ -88,25 +88,33 @@ function __bin(a, b, f) {
   return f(a, b);
 }
 
-function __fadd(x, y) { return x + y; }
+function __fadd(x, y) { return typeof x === 'number' ? x + y : __join(x, y); }
 function __fsub(x, y) { return x - y; }
 function __fmul(x, y) { return x * y; }
 function __fdiv(x, y) { return x / y; }
 
 function __add(a, b) {
   if (typeof a === 'number' && typeof b === 'number') return a + b;
-  if (typeof a === 'string' || typeof b === 'string') return __v(a) + __v(b);
+  if (typeof a === 'string') {
+    if (typeof b === 'object') b = __v(b);
+    return a.length > 64 || (typeof b === 'string' && b.length > 64) ? __join(a, b) : a + b;
+  }
+  if (typeof b === 'string') {
+    if (typeof a === 'object') a = __v(a);
+    return b.length > 64 || (typeof a === 'string' && a.length > 64) ? __join(a, b) : a + b;
+  }
   var x = __v(a), y = __v(b);
-  if (typeof x === 'string' || typeof y === 'string') return x + y;
-  if ((Array.isArray(x) && typeof y === 'string') || (Array.isArray(y) && typeof x === 'string')) return x + y;
+  if (typeof x === 'string' || typeof y === 'string') return __join(x, y);
   return __bin(x, y, __fadd);
 }
 function __sub(a, b) {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   return __bin(a, b, __fsub);
 }
+var __LARGEST_BIGINT = 2n ** 65536n;
 function __mul(a, b) {
   if (typeof a === 'number' && typeof b === 'number') return a * b;
+  if (typeof a === 'bigint' && (a > __LARGEST_BIGINT || a < -__LARGEST_BIGINT)) throw new RangeError('number is too large');
   return __bin(a, b, __fmul);
 }
 function __div(a, b) {
@@ -1187,7 +1195,7 @@ function nearestKey(t) { return thisProperty.nearestKey(t); }
 // which throws once the run has used its share of the stack. `Proxy` (chains of proxies nest
 // without any script frame) and `Reflect` are not available to expressions.
 (function () {
-  var nest = __nest, stack = __stack, apply = Reflect.apply, construct = Reflect.construct;
+  var nest = __nest, stack = __stack, room = __room, join = __join, apply = Reflect.apply, construct = Reflect.construct;
   var define = Object.defineProperty, describe = Object.getOwnPropertyDescriptor, proto = Object.getPrototypeOf;
   // Replace `obj[name]` keeping its attributes.
   function replace(obj, name, f) {
@@ -1206,9 +1214,10 @@ function nearestKey(t) { return thisProperty.nearestKey(t); }
   eval = function (x) {
     if (typeof x === 'string') {
       stack();
-      nest(x);
+      x = nest(x);
     }
-    return evalJs(x);
+    x = evalJs(x);
+    return typeof x === 'string' ? join(x, '') : x;
   };
   // `Function` and the generator / async variants (reachable as `(function* () {}).constructor`).
   function dynamic(F) {
@@ -1217,7 +1226,7 @@ function nearestKey(t) { return thisProperty.nearestKey(t); }
       for (var i = 0; i < arguments.length; i++) args.push(String(arguments[i]));
       stack();
       nest(args.slice(0, -1).join(','));
-      nest(args.length ? args[args.length - 1] : '');
+      if (args.length) args[args.length - 1] = nest(args[args.length - 1]);
       return construct(F, args);
     };
     define(w, 'name', { value: F.name, configurable: true });
@@ -1232,6 +1241,24 @@ function nearestKey(t) { return thisProperty.nearestKey(t); }
 
   guard(Array.prototype, 'join');
   guard(Array.prototype, 'toLocaleString');
+
+  ['ArrayBuffer', 'SharedArrayBuffer', 'Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array',
+    'BigInt64Array', 'BigUint64Array', 'Float16Array', 'Float32Array', 'Float64Array'].forEach(function (name) {
+    var F = globalThis[name];
+    if (F === undefined) return;
+    function w(source, options) {
+      if (new.target === undefined) return F(source);
+      var items = source !== null && typeof source === 'object' ? source.length : source;
+      if (options !== null && typeof options === 'object' && options.maxByteLength > items) items = options.maxByteLength;
+      if (items > 8) room(items * 8);
+      return construct(F, arguments, new.target === w ? F : new.target);
+    }
+    define(w, 'name', { value: name, configurable: true });
+    w.prototype = F.prototype;
+    Object.setPrototypeOf(w, F);
+    replace(F.prototype, 'constructor', w);
+    replace(globalThis, name, w);
+  });
   var flat = Array.prototype.flat;
   replace(Array.prototype, 'flat', function (depth) {
     stack();
@@ -1258,6 +1285,7 @@ function nearestKey(t) { return thisProperty.nearestKey(t); }
     return apply(stringify, JSON, [value, function (key, v) {
       stack();
       if (fn !== null) v = apply(fn, this, [key, v]);
+      room(typeof v === 'string' ? v.length + 64 : 64);
       if (keys !== null && v !== null && typeof v === 'object' && !Array.isArray(v) &&
           !(v instanceof Number || v instanceof String || v instanceof Boolean)) {
         var o = copies.get(v);

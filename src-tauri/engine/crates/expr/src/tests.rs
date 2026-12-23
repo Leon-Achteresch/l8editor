@@ -2,6 +2,7 @@ use std::time::Instant;
 
 mod deep_nesting;
 mod fuzz;
+mod memory;
 
 use l8engine_color::Label;
 use l8engine_keyframe::{Keyframe, ShapePath, TextDoc, Value};
