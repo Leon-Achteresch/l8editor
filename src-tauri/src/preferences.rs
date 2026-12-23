@@ -169,7 +169,7 @@ impl Keeper {
     }
 }
 
-pub fn changes_settings(command: &str) -> bool {
+fn changes_settings(command: &str) -> bool {
     (command.starts_with("prefs.") || command.starts_with("shortcuts.")) && !SETTINGS_QUERIES.contains(&command)
 }
 

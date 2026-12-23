@@ -110,16 +110,18 @@ Absturzbericht bekommt.
 - Mit jeder Nachricht gehen mit: deine Eingabe, das bisherige Gespräch samt
   Ergebnissen der Werkzeuge, die aktuelle Auswahl und der Stand einer laufenden
   Führung. Die KI liest dazu aus dem Projekt, was sie braucht: Namen von Medien,
-  Kompositionen und Ebenen, Texte, Zeiten, Eigenschaften, den Speicherort der
-  Projektdatei und die Namen deiner installierten Schriften. Im Speicherort kann
-  dein Benutzername stehen.
+  Kompositionen und Ebenen, Texte, Zeiten, Eigenschaften, die Speicherorte von
+  Projekt, Medien und Exporten und die Namen deiner installierten Schriften. In einem
+  Speicherort kann dein Benutzername stehen.
 - Bei Bedarf gehen verkleinerte Vorschaubilder deines Projekts mit. Mediendateien
   und Ton überträgt der Chat nicht.
 - Hängst du ein Video oder Bild als Stilvorlage an, wertet dein Rechner es aus. An
   die KI gehen eine Beschreibung des Stils und höchstens 16 kleine Einzelbilder, nie
   die Datei und nie ihr Name. Die Bilder kannst du vorher ansehen und abwählen.
-- Will die KI etwas außerhalb des Projekts lesen, zum Beispiel Ordner oder
-  Einstellungen, Dateien schreiben oder etwas laden, fragt die App dich vorher.
+- Bevor die KI Ordner, Einstellungen, Vorlagen oder Angaben über deinen Rechner
+  liest, deine Dateien ändert, neue anlegt oder löscht oder etwas herunterlädt, fragt
+  die App dich. Ohne Rückfrage erfährt sie außerhalb des Projekts nur die Speicherorte
+  von Projekt, Medien und Exporten und die Namen der Schriften.
 - Vor der ersten Nachricht an einen Anbieter zeigt die App einmal, was gesendet
   wird. Vorher lässt sich nichts senden.
 - l8editor liest die Zugangsdaten von Codex und Claude Code nicht. Nutzungs-
@@ -193,6 +195,11 @@ die App dort.
 | Letzte Absturzmeldung | `last-crash.txt` der App-Daten |
 | Oberfläche, zuletzt geöffnete Projekte, bestätigte KI-Hinweise (mit der Adresse eines eigenen Endpunkts), nicht gesendete Meldungen (ohne Bild), die letzten fünf Fehlermeldungen | Browser-Speicher der App |
 | Zwischenspeicher für Vorschau, Ton und Vorschaubilder | Cache-Ordner, ab Werk `L8 Engine` im lokalen Datenordner, einstellbar unter „Speicher & Leistung“ |
+
+„Projekt übergeben“ speichert ein Paket dort, wo du es willst, und verschickt nichts.
+Es enthält Projekt, Medien, Schriften mit Weitergabe-Recht und deine Notiz. Ordnerpfade
+entfernt die App; Angaben in den Medien selbst, zum Beispiel der Aufnahmeort eines
+Fotos, bleiben erhalten.
 
 Fehlermeldungen und Absturz bietet die App nur 24 Stunden lang für eine Meldung an.
 Für eine KI-Antwort über Codex oder Claude Code legt sie Anweisungen und

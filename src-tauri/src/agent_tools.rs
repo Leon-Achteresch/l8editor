@@ -36,26 +36,28 @@ const READ_TOOLS: &[&str] = &[
 const CONFIRM_TOOLS: &[&str] = &["open_project", "save_project", "run_script"];
 const COMMAND_TOOLS: &[&str] = &["execute_command", "command_run", "batch", "command_batch"];
 const LASTING_COMMANDS: &[&str] = &[
+    "anim.clearRecentPresets",
     "comp.deletePreset",
     "comp.savePreset",
     "face.model.download",
     "face.model.install",
     "face.model.remove",
     "face.model.select",
-    "playback.settings.set",
     "roto.model.download",
     "roto.model.install",
     "roto.model.remove",
     "roto.model.select",
-    "templates.delete",
-    "templates.saveAs",
     "view.assign3dShortcut",
     "view.customRgb",
     "view.extendedViewer",
-    "window.assignWorkspaceShortcut",
 ];
-const BEYOND_PROJECT: &[&str] = &["prefs.get", "script.settings.get"];
-const BEYOND_PROJECT_GROUPS: &[&str] = &["help.", "mediaBrowser."];
+const PROJECT_GROUPS: &[&str] = &[
+    "anim", "audio", "camera", "color", "command", "comp", "contentFill", "edit", "editor", "effect", "engine", "essential", "expr", "face",
+    "footage", "item", "jobs", "keys", "layer", "light", "liquify", "markers", "mask", "material", "motion", "objectMatte", "paint", "path", "paths",
+    "project", "prop", "puppet", "render", "renderQueue", "roto", "scopes", "shape", "text", "time", "track", "transition", "variants", "view", "warp",
+];
+const BEYOND_PROJECT: &[&str] = &["anim.effectPresets", "comp.presets", "face.models", "roto.models"];
+const FILES_BESIDE_SOURCE: &str = "shapesFromVector";
 const BLOCKED_TOOLS: &[&str] = &["control", "script_ui"];
 
 pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {
@@ -98,9 +100,10 @@ fn confirms_command(id: &str, params: &Value) -> bool {
     if id == "engine.batch" {
         return confirms_any(params);
     }
-    let lasting = crate::preferences::changes_settings(id) || LASTING_COMMANDS.contains(&id);
-    let beyond_project = BEYOND_PROJECT.contains(&id) || BEYOND_PROJECT_GROUPS.iter().any(|group| id.starts_with(group));
-    lasting || beyond_project || id.starts_with("file.") || id == "renderQueue.render" || writes_files(id) || RUNS_SCRIPTS.contains(&id)
+    let in_project = id.split('.').next().is_some_and(|group| PROJECT_GROUPS.contains(&group));
+    let beside_source = id == "layer.create" && params["op"].as_str().is_some_and(|op| op == FILES_BESIDE_SOURCE || op.starts_with('$'));
+    let beyond_project = !in_project || beside_source || BEYOND_PROJECT.contains(&id);
+    beyond_project || LASTING_COMMANDS.contains(&id) || id == "renderQueue.render" || writes_files(id) || RUNS_SCRIPTS.contains(&id)
 }
 
 pub fn confinement(session: &Session) -> Result<Confinement, String> {

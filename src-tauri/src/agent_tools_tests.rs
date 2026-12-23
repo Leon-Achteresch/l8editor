@@ -80,15 +80,33 @@ fn lasting_settings_need_a_confirmation() {
     for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "view.customRgb", "roto.model.download"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
-    assert_eq!(tier("command_run", &json!({"id": "shortcuts.list"})), Ok(Tier::Edit));
 }
 
 #[test]
 fn looking_beyond_the_project_needs_a_confirmation() {
-    for id in ["prefs.get", "mediaBrowser.list", "help.systemInfo", "help.systemReport", "script.settings.get"] {
+    let commands = [
+        "prefs.get", "shortcuts.list", "playback.settings.get", "mediaBrowser.list", "help.systemInfo", "help.systemReport", "script.settings.get", "cache.diskStats",
+        "storage.info", "templates.list", "templates.saveAs", "templates.delete", "anim.effectPresets", "comp.presets", "roto.models", "face.models",
+        "contentFill.generate", "layer.newContentAwareFill", "essential.importTemplate", "app.gpuInfo", "newGroup.read",
+    ];
+    for id in commands {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
-    assert_eq!(tier("command_run", &json!({"id": "project.summary"})), Ok(Tier::Edit));
+    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings"] {
+        assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Edit), "{id}");
+    }
+    let create = |op: &str| tier("command_run", &json!({"id": "layer.create", "params": json!({"op": op}).to_string()}));
+    assert_eq!(create("shapesFromVector"), Ok(Tier::Confirm));
+    assert_eq!(create("shapesFromText"), Ok(Tier::Edit));
+}
+
+#[test]
+fn every_project_group_exists_in_the_engine() {
+    let engine = Engine::start().unwrap();
+    let list = json_of(call(&engine, "list_commands", &json!({"compact": true}), false, || {}).unwrap());
+    let ids: std::collections::BTreeSet<String> = list.as_array().unwrap().iter().filter_map(|command| Some(command["id"].as_str()?.split('.').next()?.to_string())).collect();
+    let unknown: Vec<&&str> = PROJECT_GROUPS.iter().filter(|group| !ids.contains(**group)).collect();
+    assert!(unknown.is_empty(), "{unknown:?}");
 }
 
 #[test]

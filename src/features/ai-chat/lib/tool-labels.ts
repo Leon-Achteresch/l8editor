@@ -33,19 +33,24 @@ export function toolLabel(name: string) {
   return TOOL_LABELS[name] ?? name;
 }
 
-function commandOf(value: unknown): string | null {
-  if (!value || typeof value !== "object") return null;
-  const id = "command" in value ? value.command : "id" in value ? value.id : null;
-  return typeof id === "string" ? id : null;
+function unpacked(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try { return JSON.parse(value); }
+  catch { return null; }
 }
 
-function commandsOf(input: unknown): string[] {
-  if (!input || typeof input !== "object") return [];
-  return ("steps" in input && Array.isArray(input.steps) ? input.steps : [input]).flatMap((step: unknown) => commandOf(step) ?? []);
+function commandsIn(value: unknown): string[] {
+  if (!value || typeof value !== "object") return [];
+  const { command, id, params, steps }: { command?: unknown; id?: unknown; params?: unknown; steps?: unknown } = value;
+  const name = command ?? id;
+  const list = unpacked(steps);
+  const inner = name === "engine.batch" ? commandsIn(unpacked(params)) : [];
+  const own = typeof name === "string" && !inner.length ? [name] : inner;
+  return [...own, ...(Array.isArray(list) ? list.flatMap(commandsIn) : [])];
 }
 
 export function commandNames(input: unknown): string | null {
-  return commandsOf(input).join(", ") || null;
+  return commandsIn(input).join(", ") || null;
 }
 
 function propertyName(path: string) {
@@ -55,7 +60,7 @@ function propertyName(path: string) {
 }
 
 export function toolDetail(input: unknown): string | null {
-  const commands = commandsOf(input).map((id) => COMMAND_LABELS[id]?.replace(ENDING, "") ?? id);
+  const commands = commandsIn(input).map((id) => COMMAND_LABELS[id]?.replace(ENDING, "") ?? id);
   if (commands.length) return [...new Set(commands)].join(", ");
   if (!input || typeof input !== "object") return null;
   if ("effect" in input && typeof input.effect === "string") return input.effect;

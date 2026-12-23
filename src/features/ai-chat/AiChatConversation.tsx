@@ -39,7 +39,7 @@ export function AiChatConversation({ chat, mode, onModeChange }: AiChatConversat
     setPreparing(true);
     try {
       const report = await readReport(request, text);
-      if (!latest.current.ready) { setDraft((typed) => typed || text); return; }
+      if (!latest.current.ready) { setDraft((typed) => typed ? `${text}\n${typed}` : text); return; }
       latest.current.send(report.words, [{ type: "text", text: report.context }]);
       endRequest();
     }
