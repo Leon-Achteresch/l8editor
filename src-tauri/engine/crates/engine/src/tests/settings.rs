@@ -355,6 +355,24 @@ fn cache_budgets_are_applied() {
 }
 
 #[test]
+fn a_new_project_drops_the_decoded_frames_of_the_old_one() {
+    #[derive(Default)]
+    struct Src(std::sync::atomic::AtomicUsize);
+    impl l8engine_render::FootageSource for Src {
+        fn frame(&self, _: l8engine_project::ItemId, _: &l8engine_project::Footage, _: l8engine_time::Tick) -> Option<Arc<l8engine_raster::Image>> {
+            None
+        }
+        fn purge(&self) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    let src = Arc::new(Src::default());
+    let mut s = Session { footage: src.clone(), ..Default::default() };
+    s.replace_project(l8engine_project::Project::default(), None);
+    assert_eq!(src.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[test]
 fn new_layers_start_at_the_current_time_when_asked() {
     let mut s = session_with_comp();
     let nested = s.execute("comp.new", json!({"name": "Nested", "open": false})).unwrap()["comp"].as_u64().unwrap();

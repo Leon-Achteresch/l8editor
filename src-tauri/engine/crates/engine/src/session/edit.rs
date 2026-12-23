@@ -258,6 +258,7 @@ impl Session {
                 self.forget_decoded(f);
             }
         }
+        self.footage.purge();
         self.layer_cache.clear();
         self.project = Arc::new(p);
         // Its files may have changed since they were last stamped.
