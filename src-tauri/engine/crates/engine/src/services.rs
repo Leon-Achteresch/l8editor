@@ -44,6 +44,9 @@ pub trait Services: Send + Sync {
     fn full_path(&self, path: &str) -> Option<String> {
         std::path::absolute(path).ok().map(|p| p.to_string_lossy().into_owned())
     }
+    fn allows_reference(&self, _value: &serde_json::Value) -> bool {
+        true
+    }
 }
 
 /// Native filesystem.

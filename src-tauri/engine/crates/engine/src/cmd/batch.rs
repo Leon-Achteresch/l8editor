@@ -7,7 +7,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, bad, str_p};
-use crate::{EngineError, Result, Session};
+use crate::{EngineError, Result, Services, Session};
 
 /// Commands that can't run inside a batch (they nest batches), besides the commands that run
 /// scripts ([`super::scripts::RUNS_SCRIPTS`]).
@@ -40,14 +40,20 @@ fn reference(s: &str, results: &[Value]) -> Option<Result<Value>> {
 }
 
 /// Replace every `$N…` string in `v` (recursively) with the referenced result.
-fn substitute(v: &Value, results: &[Value]) -> Result<Value> {
+fn substitute(v: &Value, results: &[Value], services: &dyn Services) -> Result<Value> {
     Ok(match v {
         Value::String(s) => match reference(s, results) {
-            Some(r) => r?,
+            Some(r) => {
+                let r = r?;
+                if !services.allows_reference(&r) {
+                    return Err(bad("engine.batch", format!("`{s}` names a file: give its path instead")));
+                }
+                r
+            }
             None => v.clone(),
         },
-        Value::Array(a) => Value::Array(a.iter().map(|x| substitute(x, results)).collect::<Result<_>>()?),
-        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| Ok((k.clone(), substitute(x, results)?))).collect::<Result<_>>()?),
+        Value::Array(a) => Value::Array(a.iter().map(|x| substitute(x, results, services)).collect::<Result<_>>()?),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| Ok((k.clone(), substitute(x, results, services)?))).collect::<Result<_>>()?),
         _ => v.clone(),
     })
 }
@@ -89,7 +95,7 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
             let raw = step.get("params").cloned().unwrap_or_else(|| json!({}));
             let params = match step.get("literalParams") {
                 Some(Value::Bool(true)) => raw,
-                None | Some(Value::Bool(false)) => substitute(&raw, results)?,
+                None | Some(Value::Bool(false)) => substitute(&raw, results, s.services.as_ref())?,
                 _ => return Err(bad("engine.batch", "literalParams must be a boolean")),
             };
             let result = s.execute_checked(id, params)?;

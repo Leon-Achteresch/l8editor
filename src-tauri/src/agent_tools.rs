@@ -1,6 +1,6 @@
 use crate::l8engine::Engine;
 use l8engine_automation::Backend;
-use l8engine_automation::confine::{Confinement, writes_files};
+use l8engine_automation::confine::{Confinement, names_files, writes_files};
 use l8engine_automation::tools::{self, Reply};
 use l8engine_engine::Session;
 use l8engine_engine::commands::scripts::RUNS_SCRIPTS;
@@ -39,10 +39,15 @@ const LASTING_COMMANDS: &[&str] = &[
     "anim.clearRecentPresets",
     "comp.deletePreset",
     "comp.savePreset",
+    "edit.purge",
+    "edit.purgeUndo",
+    "effect.plugins.load",
     "face.model.download",
     "face.model.install",
     "face.model.remove",
     "face.model.select",
+    "jobs.cancel",
+    "renderQueue.stop",
     "roto.model.download",
     "roto.model.install",
     "roto.model.remove",
@@ -54,9 +59,9 @@ const LASTING_COMMANDS: &[&str] = &[
 const PROJECT_GROUPS: &[&str] = &[
     "anim", "audio", "camera", "color", "command", "comp", "contentFill", "edit", "editor", "effect", "engine", "essential", "expr", "face",
     "footage", "item", "jobs", "keys", "layer", "light", "liquify", "markers", "mask", "material", "motion", "objectMatte", "paint", "path", "paths",
-    "project", "prop", "puppet", "render", "renderQueue", "roto", "scopes", "shape", "text", "time", "track", "transition", "variants", "view", "warp",
+    "project", "prop", "puppet", "render", "renderQueue", "roto", "scene3d", "scopes", "shape", "text", "time", "track", "transition", "variants", "view", "warp",
 ];
-const BEYOND_PROJECT: &[&str] = &["anim.effectPresets", "comp.presets", "face.models", "roto.models"];
+const BEYOND_PROJECT: &[&str] = &["anim.effectPresets", "comp.presets", "effect.plugins.list", "face.models", "render.backend", "roto.models", "view.displayColor"];
 const FILES_BESIDE_SOURCE: &str = "shapesFromVector";
 const BLOCKED_TOOLS: &[&str] = &["control", "script_ui"];
 
@@ -73,6 +78,7 @@ pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {
     }
     let confirms = CONFIRM_TOOLS.contains(&name)
         || writes_frame
+        || names_files(args)
         || (COMMAND_TOOLS.contains(&name) && confirms_any(args));
     Ok(if confirms { Tier::Confirm } else { Tier::Edit })
 }
@@ -103,7 +109,7 @@ fn confirms_command(id: &str, params: &Value) -> bool {
     let in_project = id.split('.').next().is_some_and(|group| PROJECT_GROUPS.contains(&group));
     let beside_source = id == "layer.create" && params["op"].as_str().is_some_and(|op| op == FILES_BESIDE_SOURCE || op.starts_with('$'));
     let beyond_project = !in_project || beside_source || BEYOND_PROJECT.contains(&id);
-    beyond_project || LASTING_COMMANDS.contains(&id) || id == "renderQueue.render" || writes_files(id) || RUNS_SCRIPTS.contains(&id)
+    beyond_project || LASTING_COMMANDS.contains(&id) || id == "renderQueue.render" || writes_files(id) || names_files(params) || RUNS_SCRIPTS.contains(&id)
 }
 
 pub fn confinement(session: &Session) -> Result<Confinement, String> {

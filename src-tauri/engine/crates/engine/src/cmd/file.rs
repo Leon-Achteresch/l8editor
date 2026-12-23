@@ -795,13 +795,18 @@ fn render_backend(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The renderer setting and what renders with it.
-pub fn backend_status(s: &Session) -> Value {
-    let adapter = s.accel.as_ref().map(|a| a.name());
+fn backend_status(s: &Session) -> Value {
+    let mut status = renderer_status(s);
+    status["adapter"] = json!(s.accel.as_ref().map(|a| a.name()));
+    status
+}
+
+pub fn renderer_status(s: &Session) -> Value {
     let gpu = s.project.settings.gpu_acceleration;
     // Why it renders on the CPU (#262).
     let why = if !gpu {
         Some("the project's renderer is Mercury Software Only".to_string())
-    } else if adapter.is_none() {
+    } else if s.accel.is_none() {
         Some(s.accel_note.clone().unwrap_or_else(|| "no GPU compositor is attached".into()))
     } else {
         None
@@ -809,8 +814,7 @@ pub fn backend_status(s: &Session) -> Value {
     json!({
         "renderer": if gpu { "Mercury GPU Acceleration" } else { "Mercury Software Only" },
         "gpuAcceleration": gpu,
-        "adapter": adapter,
-        "active": if gpu && adapter.is_some() { "gpu" } else { "cpu" },
+        "active": if gpu && s.accel.is_some() { "gpu" } else { "cpu" },
         "why": why,
     })
 }

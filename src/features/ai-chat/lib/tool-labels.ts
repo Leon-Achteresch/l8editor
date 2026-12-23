@@ -41,7 +41,7 @@ function unpacked(value: unknown): unknown {
 
 function commandsIn(value: unknown): string[] {
   if (!value || typeof value !== "object") return [];
-  const { command, id, params, steps }: { command?: unknown; id?: unknown; params?: unknown; steps?: unknown } = value;
+  const { command, id, params, steps }: { command?: unknown; id?: unknown; params?: unknown; steps?: unknown } = { ...value };
   const name = command ?? id;
   const list = unpacked(steps);
   const inner = name === "engine.batch" ? commandsIn(unpacked(params)) : [];

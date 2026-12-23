@@ -120,8 +120,10 @@ Absturzbericht bekommt.
   die Datei und nie ihr Name. Die Bilder kannst du vorher ansehen und abwählen.
 - Bevor die KI Ordner, Einstellungen, Vorlagen oder Angaben über deinen Rechner
   liest, deine Dateien ändert, neue anlegt oder löscht oder etwas herunterlädt, fragt
-  die App dich. Ohne Rückfrage erfährt sie außerhalb des Projekts nur die Speicherorte
-  von Projekt, Medien und Exporten und die Namen der Schriften.
+  die App dich. Das gilt auch für jede Datei, die noch nicht im Projekt ist, für das
+  Leeren des Verlaufs und für das Abbrechen eines Exports. Ohne Rückfrage erfährt sie
+  außerhalb des Projekts nur die Speicherorte von Projekt, Medien und Exporten und die
+  Namen der Schriften.
 - Vor der ersten Nachricht an einen Anbieter zeigt die App einmal, was gesendet
   wird. Vorher lässt sich nichts senden.
 - l8editor liest die Zugangsdaten von Codex und Claude Code nicht. Nutzungs-

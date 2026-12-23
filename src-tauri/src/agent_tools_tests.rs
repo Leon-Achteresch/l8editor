@@ -77,7 +77,7 @@ fn reading_tools_take_only_parameters_known_to_change_nothing() {
 
 #[test]
 fn lasting_settings_need_a_confirmation() {
-    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "view.customRgb", "roto.model.download"] {
+    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "view.customRgb", "roto.model.download", "edit.purge", "edit.purgeUndo", "jobs.cancel", "renderQueue.stop", "effect.plugins.load"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
 }
@@ -87,17 +87,76 @@ fn looking_beyond_the_project_needs_a_confirmation() {
     let commands = [
         "prefs.get", "shortcuts.list", "playback.settings.get", "mediaBrowser.list", "help.systemInfo", "help.systemReport", "script.settings.get", "cache.diskStats",
         "storage.info", "templates.list", "templates.saveAs", "templates.delete", "anim.effectPresets", "comp.presets", "roto.models", "face.models",
-        "contentFill.generate", "layer.newContentAwareFill", "essential.importTemplate", "app.gpuInfo", "newGroup.read",
+        "contentFill.generate", "layer.newContentAwareFill", "essential.importTemplate", "app.gpuInfo", "render.backend", "view.displayColor", "effect.plugins.list", "newGroup.read",
     ];
     for id in commands {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
-    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings"] {
+    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings", "scene3d.template", "scene3d.make3d", "material.preset"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Edit), "{id}");
     }
     let create = |op: &str| tier("command_run", &json!({"id": "layer.create", "params": json!({"op": op}).to_string()}));
     assert_eq!(create("shapesFromVector"), Ok(Tier::Confirm));
     assert_eq!(create("shapesFromText"), Ok(Tier::Edit));
+}
+
+#[test]
+fn naming_a_file_needs_a_confirmation_in_every_tool() {
+    for path in ["C:/Medien/liste.csv", "c:\\Medien\\liste.csv", "/medien/liste.csv", "~/liste.csv", "file:///liste.csv", "luts/../../liste.csv"] {
+        let import = json!({"id": "layer.newModel", "params": {"path": path}});
+        let calls = [
+            ("command_run", import.clone()),
+            ("command_run", json!({"id": "layer.newModel", "params": json!({"path": path}).to_string()})),
+            ("command_run", json!({"id": "engine.batch", "params": json!({"steps": [import]}).to_string()})),
+            ("command_batch", json!({"steps": json!([import]).to_string()})),
+            ("command_run", json!({"id": "footage.relink", "params": {"item": 1, "path": path}})),
+            ("command_run", json!({"id": "scene3d.model", "params": {"path": path}})),
+            ("set_property", json!({"layer": 1, "path": "effects/#1/configFile", "value": path})),
+            ("add_keyframe", json!({"layer": 1, "path": "effects/#1/configFile", "keys": [{"time": 0, "value": path}]})),
+            ("add_effect", json!({"layer": 1, "effect": "ec.color.ociocolorspace", "values": {"configFile": path}})),
+        ];
+        for (tool, args) in calls {
+            assert_eq!(tier(tool, &args), Ok(Tier::Confirm), "{tool} {args}");
+        }
+    }
+    for (tool, args) in [
+        ("command_run", json!({"id": "layer.newModel", "params": {"item": 3}})),
+        ("command_run", json!({"id": "layer.setText", "params": {"layer": 1, "text": "Teil 1/2 ... und mehr"}})),
+        ("set_property", json!({"layer": 1, "path": "transform/opacity", "expression": "wiggle(2, 5) / 2"})),
+    ] {
+        assert_eq!(tier(tool, &args), Ok(Tier::Edit), "{tool} {args}");
+    }
+}
+
+#[test]
+fn neither_expressions_nor_step_references_reach_a_file_outside_the_project() {
+    let (project, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let present = outside.path().join("geheim.txt");
+    std::fs::write(&present, "geheim").unwrap();
+    let engine = saved_engine(project.path());
+    engine.call("comp.new".into(), json!({"width": 64, "height": 36})).unwrap();
+    let free = |tool: &str, args: Value| {
+        assert_ne!(tier(tool, &args), Ok(Tier::Confirm), "{tool} {args}");
+        call(&engine, tool, &args, false, || {})
+    };
+    let layer = json_of(free("command_run", json!({"id": "layer.newSolid", "params": {}})).unwrap())["layer"].clone();
+    free("add_effect", json!({"layer": layer, "effect": "ec.color.ociocolorspace", "values": {"config": 1}})).unwrap();
+    let mut warnings = [present, outside.path().join("fehlt.txt")].map(|path| {
+        let expression = format!("'{}' + '{}'", &path.to_string_lossy()[..1], path.to_string_lossy()[1..].replace('\\', "/"));
+        let _ = free("set_property", json!({"layer": layer, "path": "effects/#1/configFile", "expression": expression}));
+        json_of(free("command_run", json!({"id": "effect.warning", "params": {"layer": layer, "effect": 1}})).unwrap()).to_string()
+    });
+    assert_eq!(warnings[0], warnings[1]);
+    warnings.iter_mut().for_each(|warning| warning.make_ascii_lowercase());
+    assert!(!warnings[0].contains("geheim") && !warnings[1].contains("fehlt"), "{warnings:?}");
+
+    for params in [json!({"layer": layer, "path": "effects/#1/configFile", "value": "$1.path"}), json!("$1")] {
+        let steps = json!([{"command": "project.summary"}, {"command": "prop.set", "params": params}]);
+        let reply = free("batch", json!({"steps": steps})).map(json_of);
+        assert!(reply.as_ref().is_err_and(|error| error.contains("`$N` references") || error.contains("names a file")), "{params} {reply:?}");
+    }
+    let summary = json_of(free("get_project", json!({})).unwrap());
+    assert!(summary["renderer"].get("adapter").is_none(), "{summary}");
 }
 
 #[test]

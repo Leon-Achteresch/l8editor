@@ -306,6 +306,13 @@ pub fn names_network_file(text: &str) -> bool {
     path.starts_with("/??/") || (host && parts.next().is_some())
 }
 
+pub fn names_placed_file(text: &str) -> bool {
+    let path = text.trim().replace('\\', "/");
+    let drive = path.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) && path.as_bytes().get(1) == Some(&b':');
+    let rooted = path.starts_with(['/', '~']) && !path.starts_with("// ");
+    drive || rooted || path.to_ascii_lowercase().starts_with("file:") || path.split('/').any(|part| part == "..")
+}
+
 impl Value {
     /// Numeric components (empty for non-numeric values).
     pub fn components(&self) -> Vec<f64> {

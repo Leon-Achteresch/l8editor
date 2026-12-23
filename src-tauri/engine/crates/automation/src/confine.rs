@@ -223,7 +223,7 @@ impl Confinement {
                 let named = keys_of(READS, inner).or_else(|| keys_of(WRITES, inner)).unwrap_or(&[]);
                 let mixed = keys_of(MIXED_WRITES, inner).unwrap_or(&[]);
                 // A step's `$N` reference is resolved only as the batch runs: never for a file.
-                if named.iter().chain(mixed).filter_map(|k| inner_params.get(*k)).any(has_reference) {
+                if has_reference(&inner_params) || named.iter().chain(mixed).filter_map(|k| inner_params.get(*k)).any(has_reference) {
                     return Err(Error::BadArgs(format!("`{inner}` in a batch: file paths can't be `$N` references while file access is confined")));
                 }
                 if !self.check_command(inner, &inner_params)?.is_empty() {
@@ -481,6 +481,9 @@ impl Services for ConfinedServices {
     fn full_path(&self, path: &str) -> Option<String> {
         self.inner.full_path(path)
     }
+    fn allows_reference(&self, value: &Value) -> bool {
+        !names_files(value)
+    }
 }
 
 /// Whether a `prefs.set` key reaches the Scripting page. `Prefs::set` turns the key into a JSON
@@ -501,6 +504,12 @@ fn prefs_keys(params: &Value) -> Vec<&str> {
 
 pub fn writes_files(id: &str) -> bool {
     keys_of(WRITES, id).is_some() || keys_of(MIXED_WRITES, id).is_some() || IMPLICIT_WRITES.contains(&id) || id == EXPORT
+}
+
+pub fn names_files(params: &Value) -> bool {
+    let mut found = vec![];
+    absolute_strings(params, &[], &mut found);
+    !found.is_empty()
 }
 
 fn keys_of(table: &[(&str, &'static [&'static str])], id: &str) -> Option<&'static [&'static str]> {
@@ -526,7 +535,7 @@ fn looks_like_path(s: &str) -> bool {
 }
 
 /// Strings in `v` (recursively, except under the top-level `skip` keys) that are absolute paths,
-/// `~` paths or `file:` URLs.
+/// `~` paths, `file:` URLs or lead out of their folder with `..`.
 fn absolute_strings(v: &Value, skip: &[&str], out: &mut Vec<String>) {
     fn walk(v: &Value, out: &mut Vec<String>, depth: usize) {
         if depth > 64 {
@@ -536,7 +545,8 @@ fn absolute_strings(v: &Value, skip: &[&str], out: &mut Vec<String>) {
             Value::String(s) => {
                 let t = s.trim();
                 let drive = t.len() > 2 && t.as_bytes().get(1) == Some(&b':') && t.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
-                if t.starts_with('/') || t.starts_with('\\') || t.starts_with('~') || drive || t.to_ascii_lowercase().starts_with("file:") {
+                let leaves = t.contains(['/', '\\']) && t.split(['/', '\\']).any(|part| part == "..");
+                if t.starts_with('/') || t.starts_with('\\') || t.starts_with('~') || drive || leaves || t.to_ascii_lowercase().starts_with("file:") {
                     out.push(t.to_string());
                 }
             }

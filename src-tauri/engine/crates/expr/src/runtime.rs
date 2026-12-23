@@ -632,10 +632,13 @@ pub fn to_value(out: &Out, current: &Value) -> Result<Value, String> {
                 Value::Text(d)
             }
         },
-        Value::Str(_) => {
+        Value::Str(own) => {
             let result = text(out);
             if l8engine_keyframe::names_network_file(&result) {
                 return Err("Error: expressions cannot name network files".into());
+            }
+            if result != *own && l8engine_keyframe::names_placed_file(&result) {
+                return Err("Error: expressions cannot point to a file by its full path".into());
             }
             Value::Str(result)
         }
