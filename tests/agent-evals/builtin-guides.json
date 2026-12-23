@@ -19,8 +19,8 @@
         }
       },
       {
-        "text": "Jetzt kommt Bewegung dazu: Klick auf „Animation anwenden“.",
-        "anchor": "motion.apply",
+        "text": "Jetzt kommt Bewegung dazu: Klick auf die Karte „Aufsteigen“.",
+        "anchor": "motion.card",
         "done": {
           "kind": "preset",
           "preset": "rise",
@@ -181,8 +181,8 @@
         }
       },
       {
-        "text": "Klick auf „Animation anwenden“. Das Element erscheint nach und nach.",
-        "anchor": "motion.apply",
+        "text": "Klick auf die Karte „Sanft“. Das Element erscheint nach und nach.",
+        "anchor": "motion.card",
         "done": {
           "kind": "preset",
           "preset": "fade",
@@ -368,7 +368,7 @@
     "layer": 7,
     "steps": [
       {
-        "text": "Such nach „Drop Shadow“. So heißt der Schatten hier.",
+        "text": "Such nach „Schlagschatten“. So heißt der Schatten hier.",
         "anchor": "effects.search",
         "done": {
           "kind": "effect",

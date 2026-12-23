@@ -10,6 +10,7 @@ import type { EngineCommand } from "../types/editor";
 import { useEditorShortcuts } from "../shortcuts/hooks/use-editor-shortcuts";
 import { useScrubPreview } from "../playback/hooks/use-scrub-preview";
 import { usePlayback } from "../playback/hooks/use-playback";
+import { usePlayFrom } from "../playback/hooks/use-play-from";
 
 import { activateTimelineTool } from "../timeline/lib/timeline-tool-event";
 import { activateViewerShortcut } from "../viewer/lib/viewer-shortcut-actions";
@@ -87,6 +88,7 @@ export function useEditorWorkspace() {
   const exportFrame = useFrameExport({ comp: snapshot?.comp ?? null, time: snapshot?.project.time ?? 0, execute });
   const timelineBusy = engineBusy || playing;
   const busy = timelineBusy || Boolean(scrub?.active);
+  const playFrom = usePlayFrom({ busy, playing, execute, onToggle: togglePlayback });
   const requestShortcut = (binding: ShortcutBinding) => {
     if (binding.command === "expr.search") { setExpressionSearchOpen(true); return; }
     if (binding.command === "variants.queue") { setVariantsOpen(true); return; }
@@ -186,6 +188,9 @@ export function useEditorWorkspace() {
           execute,
         }
       : null;
+  const libraryStage = comp && snapshot
+    ? { projectGeneration, comp: comp.id, width: comp.width, height: comp.height, busy: engineBusy || Boolean(scrub?.active), layers: comp.layers, selected: snapshot.project.selectedLayers, viewer: snapshot.viewer ?? [], execute }
+    : null;
   const action = (id: string, params: Record<string, unknown> = {}) => {
     void execute(id, params);
   };
@@ -330,6 +335,8 @@ export function useEditorWorkspace() {
     closeTool,
     selectedLayer,
     propertyContext,
+    libraryStage,
+    playFrom,
     action,
     create,
     demo,

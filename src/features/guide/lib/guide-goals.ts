@@ -1,14 +1,16 @@
+import { germanEffectName } from "@/editor/effects/lib/effect-names";
 import { keyCompTime } from "@/editor/inspector/lib/properties";
 import type { PropertyValue } from "@/editor/inspector/types/properties";
 import type { GuideGoal, GuideLayerKind, GuidePreset, GuideProperty } from "../types/guide";
 import type { GoalContext, GuideWorld, LayerRef } from "../types/guide-run";
+import { propertyPath } from "./guide-anchors";
 import { atKeyTime, atTime, guideLayer, guideProperty, KEY_TOLERANCE, layerTree, matchesValue, numbers, textOf } from "./guide-values";
 
 const LAYER_TYPES: Record<GuideLayerKind, readonly string[]> = {
   text: ["Text"], solid: ["Solid"], shape: ["Shape"], media: ["Footage", "Composition", "Audio"],
 };
 const PRESET_PROPERTIES: Record<GuidePreset, readonly GuideProperty[]> = {
-  fade: ["opacity"], rise: ["opacity", "position"], slide: ["opacity", "position"], pop: ["opacity", "scale"],
+  fade: ["opacity"], rise: ["opacity", "position"], slide: ["position"], pop: ["opacity", "scale"],
 };
 const LASTING = new Set<GuideGoal["kind"]>(["comp", "addLayer", "keyframe", "preset", "effect", "timing"]);
 
@@ -67,12 +69,12 @@ export function goalMet(goal: GuideGoal, world: GuideWorld, run: GoalContext): b
     case "effect": {
       const effects = layerTree(world, run)?.children.find((node) => node.path === "effects");
       if (!layerTree(world, run)) return null;
-      return Boolean(effects && "children" in effects && effects.children.some((node) => node.name.toLowerCase().startsWith(goal.effect.toLowerCase())));
+      return Boolean(effects && "children" in effects && effects.children.some((node) => node.name.toLowerCase().startsWith(germanEffectName(goal.effect).toLowerCase())));
     }
     case "preset": {
       const properties = PRESET_PROPERTIES[goal.preset].map((name) => guideProperty(world, run, name));
-      const [opacity] = properties;
-      return opacity ? properties.every((property) => (property?.keys.length ?? 0) >= 2) && fades(opacity, goal.direction) : null;
+      if (!properties.every((property) => property !== null)) return null;
+      return properties.every((property) => property.keys.length >= 2 && (property.path !== propertyPath("opacity") || fades(property, goal.direction)));
     }
     case "timing": {
       const layer = guideLayer(world, run);

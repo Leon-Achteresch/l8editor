@@ -123,6 +123,8 @@ export function Editor() {
     closeTool,
     selectedLayer,
     propertyContext,
+    libraryStage,
+    playFrom,
     action,
     create,
     demo,
@@ -203,7 +205,7 @@ export function Editor() {
               onTabChange={setLibraryTab}
               mediaCount={snapshot?.project.items.length ?? 0}
               media={<ProjectWorkspace generation={projectGeneration} revision={previewRevision} project={media} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
-              effects={<EffectsPanel active={visible && libraryTab === "effects"} context={propertyContext} tree={snapshot?.layer?.properties ?? null} timeline={snapshot?.comp ? { execute, busy, frameRate: snapshot.comp.frameRate, selectedCount: snapshot.project.selectedLayers.length } : undefined} onShowProperties={() => setInspectorTab("properties")} />}
+              effects={<EffectsPanel active={visible && libraryTab === "effects"} context={propertyContext} stage={libraryStage} timeline={snapshot?.comp ? { execute, busy, frameRate: snapshot.comp.frameRate, selectedCount: snapshot.project.selectedLayers.length } : undefined} onPreview={playFrom} onShowProperties={() => setInspectorTab("properties")} />}
               scene3d={<LazyScene3dPanel comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} />}
             />
           }

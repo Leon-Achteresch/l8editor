@@ -1,6 +1,7 @@
 import type { GuideAnchor, GuideStep } from "../types/guide";
 import type { GuideHop, GuideRect, HopReason, RouteContext } from "../types/guide-route";
 import { anchorInfo } from "./guide-anchors";
+import presetCards from "./guide-presets.json";
 import { coveringDialog, findAnchor, hasDraft, isDisabled, isPressed, offscreen, pinnedOver, rectOf } from "./guide-dom";
 
 const SPOT_WIDTH = 28;
@@ -64,9 +65,10 @@ function timeHop(step: GuideStep, context: RouteContext): GuideHop {
   return hop.reason === "target" && visible ? { ...hop, drag: { from, to: spot } } : hop;
 }
 
-function stages({ done, anchor }: GuideStep): GuideAnchor[] {
-  if (done.kind === "preset" && anchor === "motion.apply") return [`motion.${done.direction}`, `motion.${done.preset}`];
-  return [];
+function presetHop({ anchor, done }: GuideStep, context: RouteContext): GuideHop | null {
+  if (anchor !== "motion.card" || done.kind !== "preset") return null;
+  const card = presetCards[done.preset][done.direction];
+  return arrive(anchor, findAnchor(anchor, null, card), "target", context, card);
 }
 
 function effectHop(step: GuideStep, context: RouteContext): GuideHop | null {
@@ -91,11 +93,11 @@ export function routeTo(step: GuideStep, context: RouteContext): GuideHop {
     const pause = findAnchor("preview.play", null);
     return arrive("preview.play", pause, "pause", context);
   }
-  for (const opener of [...requirements(step.anchor), ...stages(step)]) {
+  for (const opener of requirements(step.anchor)) {
     const element = findAnchor(opener, context.layer);
     if (!isOpen(opener, element, context)) return arrive(opener, element, opener === step.anchor ? "target" : "open", context);
   }
-  const shortcut = effectHop(step, context) ?? confirmHop(step, context);
+  const shortcut = presetHop(step, context) ?? effectHop(step, context) ?? confirmHop(step, context);
   if (shortcut) return shortcut;
   return anchorInfo(step.anchor).gesture === "time" ? timeHop(step, context) : arrive(step.anchor, findAnchor(step.anchor, context.layer), "target", context);
 }

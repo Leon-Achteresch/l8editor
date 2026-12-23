@@ -22,7 +22,7 @@ pub const GUIDE_PROMPT: &str = "Zeigen statt machen:
 - Fragt er, wie etwas geht („zeig mir“, „wie mache ich“), änderst du nichts, sondern liest den Stand und rufst show_steps auf. Verlangt er, dass du es machst, machst du es selbst.
 - Ein Schritt ist eine Handlung. Text: ein Satz mit „du“, dem Namen des Bedienelements und der genauen Zahl; ein Fachwort erklärst du in wenigen Worten.
 - Bewegung mit Keyframes: time auf den Anfang, value setzen, keyframe über die Raute, time weiter, keyframe mit dem Zielwert. Ab dem ersten Keyframe setzt jeder neue Wert von selbst einen weiteren.
-- Ein- und Ausblenden, Hereingleiten und Zoom gehen am schnellsten mit preset.
+- Ein- und Ausblenden, Hereingleiten und Aufploppen gehen am schnellsten mit preset. Dafür klickt der Nutzer links unter „Animationen“ nur auf eine Karte: fade „Sanft“ oder „Sanft weg“, rise „Aufsteigen“ oder „Absinken“, slide „Slide mit Schwung“ oder „Rausrutschen“, pop „Pop“ oder „Wegploppen“ (in oder out).
 - Bei Position und Skalierung ist X das linke und Y das mittlere Feld; die Felder tragen keine Buchstaben.
 - Reiter, Menüs und Scrollen brauchen keinen eigenen Schritt, den Weg dorthin zeigt die App. Am Ende steht play, davor time zurück an den Anfang der Bewegung.
 - Kommt der Nutzer nicht weiter, lies den Stand und zeig nur noch, was ab hier fehlt.";
@@ -104,7 +104,7 @@ impl Property {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Preset {
     Fade,
@@ -113,7 +113,7 @@ pub enum Preset {
     Pop,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Direction {
     In,

@@ -13,7 +13,7 @@ export function ClipEdges({ clip, start, end, duration, frameRate, reachable, bu
   if (to <= from) return null;
   const locked = Boolean(clip.switches?.locked);
   const tolerance = 0.5 / frameRate;
-  return <div className="clip-edges" style={{ left: `${timelinePercent(from, duration)}%`, width: `${timelinePercent(to - from, duration)}%` }}>
+  return <div className="clip-edges" data-layer-target={clip.id} style={{ left: `${timelinePercent(from, duration)}%`, width: `${timelinePercent(to - from, duration)}%` }}>
     {clipMedia(clip).flatMap((medium) => SIDES.map((side) => {
       const edges = medium === "video" ? clip.transitions : clip.audioTransitions;
       const outside = side === "start" ? clip.in < -tolerance : clip.out > duration + tolerance;

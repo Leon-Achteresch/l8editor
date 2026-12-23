@@ -3,6 +3,7 @@ import { parseGradientDraft } from "./gradient";
 import { textDocumentSchema } from "./text-document";
 import { optionLabel, propertyLabel } from "./property-labels";
 import { displayedNumber, exactNumber } from "@/lib/displayed-number";
+import { effectGroupLabel } from "../../effects/lib/effect-names";
 import { z } from "zod";
 import type { PropertyContext, PropertyGroup, PropertyNode, PropertyValue } from "../types/properties";
 
@@ -24,8 +25,8 @@ const propertyValueSchema: z.ZodType<PropertyValue> = z.object({
 }));
 const propertyNodeSchema: z.ZodType<PropertyNode> = z.lazy(() => z.union([propertyValueSchema, propertyGroupSchema]));
 export const propertyGroupSchema: z.ZodType<PropertyGroup> = z.object({
-  path: z.string(), uid: z.number(), name: z.string(), children: z.array(propertyNodeSchema),
-}).transform(withLabel);
+  path: z.string(), uid: z.number(), name: z.string(), effect: z.string().optional(), children: z.array(propertyNodeSchema),
+}).transform(({ effect, ...group }) => effect ? { ...group, name: effectGroupLabel(effect, group.name) } : withLabel(group));
 export const layerPropertiesSchema = z.object({ properties: propertyGroupSchema });
 
 export function propertyToDraft(value: unknown): string {

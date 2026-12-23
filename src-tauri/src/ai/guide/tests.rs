@@ -115,8 +115,7 @@ fn a_step_done_by_the_app_is_one_undo_step() {
     perform(&mut backend, &Goal::Preset { preset: Preset::Pop, direction: Direction::Out }, Some(layer)).unwrap();
     assert_eq!(undo_steps(&mut backend), before + 1);
     let scale = backend.exec("prop.get", json!({"layer": layer, "path": "transform/scale"})).unwrap();
-    assert_eq!(scale["keys"].as_array().unwrap().len(), 2);
-    assert_eq!(scale["keys"][1]["value"][0], 80.0);
+    assert_eq!(scale["keys"].as_array().unwrap().last().unwrap()["value"][0], 0.0);
 }
 
 #[test]
@@ -149,7 +148,7 @@ fn an_anchor_that_does_not_lead_to_the_goal_is_refused() {
         ("preview.play", json!({"kind": "export"}), "export.start"),
         ("export.start", json!({"kind": "play"}), "preview.play"),
         ("export.start", json!({"kind": "open", "anchor": "export.start"}), "header.export"),
-        ("effects.search", json!({"kind": "preset", "preset": "fade", "direction": "in"}), "motion.apply"),
+        ("effects.search", json!({"kind": "preset", "preset": "fade", "direction": "in"}), "motion.card"),
         ("preview.start", json!({"kind": "time", "at": 2}), "timeline.ruler"),
         ("preview.end", json!({"kind": "time", "at": 2}), "timeline.ruler"),
     ] {
@@ -165,7 +164,7 @@ fn an_existing_animation_is_never_overwritten_by_a_preset() {
     let fade = Goal::Preset { preset: Preset::Fade, direction: Direction::Out };
     perform(&mut backend, &Goal::Preset { preset: Preset::Fade, direction: Direction::In }, Some(layer)).unwrap();
     assert!(perform(&mut backend, &fade, Some(layer)).unwrap_err().contains("erhalten"));
-    let input = guide(Some("Titel"), vec![step("motion.apply", json!({"kind": "preset", "preset": "fade", "direction": "out"}))]);
+    let input = guide(Some("Titel"), vec![step("motion.card", json!({"kind": "preset", "preset": "fade", "direction": "out"}))]);
     assert!(refusal(&mut backend, &input).contains("Nimm `keyframe`"));
     assert_eq!(title(&mut backend, "transform/opacity")["keys"].as_array().unwrap().len(), 2);
 }

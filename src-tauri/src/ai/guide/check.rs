@@ -80,7 +80,8 @@ fn animated(comp: &Comp, id: u64) -> Vec<Property> {
 pub fn preset_properties(preset: Preset) -> &'static [Property] {
     match preset {
         Preset::Fade => &[Property::Opacity],
-        Preset::Rise | Preset::Slide => &[Property::Opacity, Property::Position],
+        Preset::Rise => &[Property::Opacity, Property::Position],
+        Preset::Slide => &[Property::Position],
         Preset::Pop => &[Property::Opacity, Property::Scale],
     }
 }
@@ -98,7 +99,7 @@ fn fitting_anchors(goal: &Goal) -> &'static [&'static str] {
         Goal::AddLayer { layer: LayerKind::Media } => &["media.import"],
         Goal::Select => &["timeline.layer", "preview.canvas"],
         Goal::Time { .. } => &["timeline.ruler", "preview.start", "preview.end"],
-        Goal::Preset { .. } => &["motion.apply"],
+        Goal::Preset { .. } => &["motion.card"],
         Goal::Effect { .. } => &["effects.search"],
         Goal::Timing { .. } => &["timeline.layer.start", "timeline.layer.end"],
         Goal::Play => &["preview.play"],

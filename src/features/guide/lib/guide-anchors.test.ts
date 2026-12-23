@@ -4,9 +4,6 @@ import { anchorInfo, GUIDE_ANCHOR_IDS, propertyAnchor } from "./guide-anchors";
 
 const sources = import.meta.glob<string>(["/src/**/*.{ts,tsx}", "!/src/features/guide/**", "!**/*.test.*"], { query: "?raw", import: "default", eager: true });
 
-const SHARED = new Map<string, string[]>([
-  ["motion.", ["fade", "rise", "slide", "pop"]],
-]);
 const FROM_PATH = GUIDE_ANCHOR_IDS.filter((id) => id.startsWith("property.") || id === "inspector.transform" || id === "inspector.text");
 
 function uses(id: string) {
@@ -15,10 +12,8 @@ function uses(id: string) {
 }
 
 it("attaches every anchor to exactly one control", () => {
-  const generated = [...SHARED].flatMap(([prefix, names]) => names.map((name) => prefix + name));
-  const literal = GUIDE_ANCHOR_IDS.filter((id) => !generated.includes(id) && !FROM_PATH.includes(id));
+  const literal = GUIDE_ANCHOR_IDS.filter((id) => !FROM_PATH.includes(id));
   expect(literal.map((id) => [id, uses(id).length]).filter(([, count]) => count !== 1), "Every anchor needs one control and every control one anchor").toEqual([]);
-  expect(Object.values(sources).filter((source) => source.includes("guideAnchor(`motion.${preset}`)"))).toHaveLength(1);
 });
 
 it("derives property anchors only from known property paths", () => {

@@ -84,8 +84,8 @@
               }
             },
             {
-              "text": "Stell links auf „Ausblenden“, wähl „Sanft“ und klick auf „Animation anwenden“.",
-              "anchor": "motion.apply",
+              "text": "Klick links unter „Animationen“ auf die Karte „Sanft weg“.",
+              "anchor": "motion.card",
               "done": {
                 "kind": "preset",
                 "preset": "fade",

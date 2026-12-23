@@ -128,5 +128,5 @@
   .studio-meta { color: var(--l8-ink-3); font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 }
 @layer studio {
-  :is(.export-formats > button, .motion-preset-card, .studio-composition-card, .studio-recent-project, .effect-library-entry, .appearance-options[data-layout=previews] > button) { border-radius: var(--l8-radius-md); }
+  :is(.export-formats > button, .studio-composition-card, .studio-recent-project, .effect-library-entry, .appearance-options[data-layout=previews] > button) { border-radius: var(--l8-radius-md); }
 }

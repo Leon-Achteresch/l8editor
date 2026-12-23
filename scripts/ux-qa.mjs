@@ -878,28 +878,29 @@ try {
     await new Promise(() => {});
   }
   if (["library", "effects"].includes(new URLSearchParams(location.search).get("scope"))) {
-    await record("opening the effects tab loads the native effect catalog on demand", async () => {
+    await record("opening the effects tab loads only the native animation catalog on demand", async () => {
       const untouched = key => {
         const state = queryClient.getQueryState(["engine", key]);
         return !state || (state.status === "pending" && state.fetchStatus === "idle");
       };
-      assert(untouched("effects") && untouched("effectValues"), "Effect catalogs requested on the media tab");
+      assert(["effects", "effectValues", "motionPresets"].every(untouched), "Library catalogs requested on the media tab");
       openEffectsTab();
       await until(() => document.querySelector(".effect-library-entry"));
-      assert(untouched("builtinPresets"), "Animation presets requested on the effects tab");
+      assert(untouched("effects") && untouched("effectValues"), "Effects requested on the animation tab");
+      click(button("Effekte")); await until(() => button("Gaußsche Unschärfe"));
     });
     const search = document.querySelector('.effect-library-search input');
     const baseline = await engineCall("l8.snapshot");
     const pixelAudit = new URLSearchParams(location.search).has("pixels");
     const baselineFrame = pixelAudit ? await engineCall("l8.frame", { time: 0, maxSide: 160 }) : null;
     await record("library favorites, empty search and category filtering do not mutate the project", async () => {
-      input(search, "Gaussian Blur"); await nextUiCheck(); click(button("Gaussian Blur merken"));
-      click(button("Favoriten")); await nextUiCheck(); assert(button("Gaussian Blur"), "Favorite missing");
-      click(button("Gaussian Blur aus Favoriten entfernen"));
+      input(search, "Gaussian Blur"); await nextUiCheck(); click(button("Gaußsche Unschärfe merken"));
+      click(button("Favoriten")); await nextUiCheck(); assert(button("Gaußsche Unschärfe"), "Favorite missing");
+      click(button("Gaußsche Unschärfe aus Favoriten entfernen"));
       await until(() => document.querySelector('.effect-library').textContent.includes("Noch keine passenden Favoriten."));
       click(button("Alle anzeigen")); await nextUiCheck();
       input(search, "not-a-real-effect-qa"); await nextUiCheck();
-      assert(document.querySelector('.effect-library').textContent.includes("Keine passenden Effekte"), "No empty search state");
+      assert(document.querySelector('.effect-library').textContent.includes("Nichts Passendes gefunden."), "No empty search state");
       click(button("Alle anzeigen")); await nextUiCheck();
       click(document.querySelector('.effect-library [aria-label="Kategorie"]'));
       await until(() => document.querySelector('[role="option"]'));
@@ -912,13 +913,17 @@ try {
     });
     const effectsMode = new URLSearchParams(location.search).get("scope") === "effects";
     if (effectsMode) { click([...document.querySelectorAll(".effect-library-kinds button")].find((item) => item.textContent === "Effekte")); await nextUiCheck(); }
-    const presets = await engineCall(effectsMode ? "effect.list" : "anim.builtinPresets");
-    const applyLabel = effectsMode ? "Effekt anwenden" : "Vorlage anwenden";
+    const presets = effectsMode ? await engineCall("effect.list")
+      : (await engineCall("motion.presets", { layers: [baseline.layer.id] })).filter((preset) => preset.id !== "counter");
+    const applyLabel = "Anwenden";
+    const entry = (id) => [...document.querySelectorAll(".effect-library-entry")].find((item) => item.closest("[data-entry]").dataset.entry.endsWith(`:${id}`));
     for (const preset of presets) {
       await record(`${effectsMode ? "effect" : "builtin preset"} ${preset.id}: apply, rendered frame and atomic undo`, async () => {
+        if (!effectsMode) click(button(preset.mode === "look" ? "Looks" : "Animationen"));
         input(search, preset.id); await nextUiCheck();
-        click(button(preset.name)); await nextUiCheck();
-        click(button(applyLabel)); await ready();
+        click(entry(preset.id)); await nextUiCheck();
+        if (effectsMode) click(button(applyLabel));
+        await ready();
         assert(!document.querySelector('.effect-library-error'), "Preset application failed: " + document.querySelector('.effect-library-error')?.textContent);
         const applied = await engineCall("l8.snapshot");
         assert(JSON.stringify(applied.layer.properties) !== JSON.stringify(baseline.layer.properties), "Preset made no property changes");
@@ -1710,11 +1715,13 @@ try {
     await ready();
     openEffectsTab();
     await until(() => document.querySelector('input[aria-label="Effekte und Animationen suchen"]'));
+    click([...document.querySelectorAll('.effect-library-kinds button')].find((item) => item.textContent === "Effekte"));
+    await nextUiCheck();
     input(document.querySelector('input[aria-label="Effekte und Animationen suchen"]'), "Gaussian Blur");
-    await until(() => document.querySelector('.effect-library-entry[aria-label="Gaussian Blur"]'));
-    click(document.querySelector('.effect-library-entry[aria-label="Gaussian Blur"]'));
-    await until(() => [...document.querySelectorAll('.effect-library-detail button')].some((item) => item.textContent === "Effekt anwenden" && !item.disabled));
-    click(button("Effekt anwenden"));
+    await until(() => document.querySelector('.effect-library-entry[aria-label="Gaußsche Unschärfe"]'));
+    click(document.querySelector('.effect-library-entry[aria-label="Gaußsche Unschärfe"]'));
+    await until(() => [...document.querySelectorAll('.effect-library-detail button')].some((item) => item.textContent === "Anwenden" && !item.disabled));
+    click(button("Anwenden"));
     await ready();
     const findEffects = (node) => node?.path === "effects" ? node : node?.children?.map(findEffects).find(Boolean);
     const effects = async () => findEffects((await engineCall("l8.snapshot")).layer?.properties).children;
@@ -1724,18 +1731,18 @@ try {
     const disclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Effekte");
     assert(disclosure, "Applied effects group missing");
     click(disclosure);
-    await until(() => document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
+    await until(() => document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]'));
     const openAction = async (name) => {
-      await until(() => !document.querySelector('[role="menu"]') && document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]')?.disabled === false);
+      await until(() => !document.querySelector('[role="menu"]') && document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]')?.disabled === false);
       await nextUiCheck();
-      click(document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
+      click(document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]'));
       await until(() => [...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent === name));
       click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === name));
       await ready();
     };
     await openAction("Duplizieren");
     assert((await effects()).length === 2, "Effect duplication failed");
-    const effectDisclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Gaussian Blur");
+    const effectDisclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Gaußsche Unschärfe");
     click(effectDisclosure);
     await until(() => document.querySelector('input[aria-label="Unschärfe"]'));
     const blur = document.querySelector('input[aria-label="Unschärfe"]');
@@ -1752,7 +1759,7 @@ try {
     await ready();
     assert((await effects()).length === 2, "Effect removal undo failed");
     if (new URLSearchParams(location.search).get("pause") === "effect-menu") {
-      click(document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
+      click(document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]'));
       await until(() => document.querySelector('[role="menuitem"]'));
       await restorePreview();
       await invoke("benchmark_progress", { result: { effectMenuScreenshot: true } });
@@ -1799,56 +1806,26 @@ try {
     click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === solid.name));
     await ready();
     await paletteCommand("anim.applyBuiltinPreset", "Animationsvorlage …");
-    await until(() => document.querySelector('.motion-preset-apply'));
+    await until(() => button("Aufsteigen"));
     click(button("Erster Frame"));
     await ready();
     const find = (node, path) => node?.path === path ? node : node?.children?.map((child) => find(child, path)).find(Boolean);
     const property = async (path) => find((await engineCall("l8.snapshot")).layer?.properties, path);
     const opacity = () => property("transform/opacity");
-    const position = (await property("transform/position")).value;
-    const scale = (await property("transform/scale")).value;
     assert(await purplePixelsAt(0) > 0, "Animation fixture must have visible rendered pixels");
-    for (const name of ["Sanft", "Von unten", "Von links", "Zoom"]) for (const direction of ["Einblenden", "Ausblenden"]) for (const duration of [0.3, 0.6, 1]) {
-      const card = [...document.querySelectorAll('.motion-preset-card')].find((item) => item.lastElementChild?.textContent === name);
-      await until(() => card && !card.disabled && !document.querySelector('.motion-preset-apply').disabled);
-      click(card);
-      click(button(direction));
-      click(button(`${duration.toLocaleString("de-DE")} s`));
-      await until(() => card.getAttribute("aria-pressed") === "true" && button(direction).getAttribute("aria-pressed") === "true" && button(`${duration.toLocaleString("de-DE")} s`).getAttribute("aria-pressed") === "true");
-      click(button("Animation anwenden"));
+    for (const [name, entering] of [["Sanft", true], ["Slide mit Schwung", true], ["Pop", true], ["Sanft weg", false], ["Rausrutschen", false], ["Wegploppen", false]]) {
+      click(button(name));
       await ready();
-      const keys = (await opacity()).keys ?? [];
-      assert(keys.length === 2 && keys[0].time === 0 && Math.abs(keys[1].time - duration) < 1e-6, `Wrong key times: ${name}/${direction}/${duration}`);
-      assert(keys[0].value === (direction === "Einblenden" ? 0 : 100) && keys[1].value === (direction === "Einblenden" ? 100 : 0), `Wrong opacity direction: ${name}/${direction}`);
-      if (name !== "Sanft") {
-        const scalePreset = name === "Zoom";
-        const base = scalePreset ? scale : position;
-        const hidden = scalePreset ? base.map((value) => value * 0.8) : base.map((value, index) => index === (name === "Von unten" ? 1 : 0) ? value + (name === "Von unten" ? 48 : -48) : value);
-        const motionKeys = (await property(scalePreset ? "transform/scale" : "transform/position")).keys;
-        assert(motionKeys?.length === 2 && JSON.stringify(motionKeys[0].value) === JSON.stringify(direction === "Einblenden" ? hidden : base) && JSON.stringify(motionKeys[1].value) === JSON.stringify(direction === "Einblenden" ? base : hidden), `Wrong motion values: ${name}/${direction}`);
-      }
-      const firstPixels = await purplePixelsAt(0);
-      const lastPixels = await purplePixelsAt(duration);
-      assert(direction === "Einblenden" ? firstPixels === 0 && lastPixels > 0 : firstPixels > 0 && lastPixels === 0, `Rendered pixels do not match the animation: ${name}/${direction}/${duration}`);
+      const { start } = await engineCall("motion.state");
+      const end = entering ? start + 1.5 : (await engineCall("l8.snapshot")).comp.duration - 0.05;
+      const [first, last] = [await purplePixelsAt(entering ? start : start - 0.05), await purplePixelsAt(end)];
+      assert(entering ? first === 0 && last > 0 : first > 0 && last === 0, `Rendered pixels do not match the animation: ${name}`);
       assert((await engineCall("l8.snapshot")).project.time === 0, "Frame verification changed the editor time");
       click(button("Rückgängig"));
       await ready();
       assert(((await opacity()).keys ?? []).length === 0, `Animation did not undo in one step: ${name}`);
-      await invoke("benchmark_progress", { result: { preset: name, direction, duration, passed: true } });
+      await invoke("benchmark_progress", { result: { preset: name, passed: true } });
     }
-    click(button("Letzter Frame"));
-    await ready();
-    await until(() => !document.querySelector('.motion-preset-apply').disabled);
-    click(button("Animation anwenden"));
-    await until(() => document.querySelector('.motion-presets [role="alert"]'));
-    assert(((await opacity()).keys ?? []).length === 0, "Invalid end-frame animation edited the layer");
-    click(button("Erster Frame"));
-    await ready();
-    click(button("Animation anwenden"));
-    await ready();
-    assert(!document.querySelector('.motion-presets [role="alert"]') && (await opacity()).keys.length === 2, "Animation did not recover after moving the playhead");
-    click(button("Rückgängig"));
-    await ready();
     if (new URLSearchParams(location.search).get("pause") === "animations") {
       await restorePreview();
       await invoke("benchmark_progress", { result: { animationsScreenshot: true } });

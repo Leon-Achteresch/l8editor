@@ -4,15 +4,18 @@ use crate::ai::answer_undo::reply;
 use crate::l8engine::Engine;
 use l8engine_automation::Backend;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 const STEP_LABEL: &str = "Geführter Schritt";
-const PRESET_SECONDS: f64 = 0.6;
-const PRESET_DISTANCE: f64 = 48.0;
-const PRESET_SCALE: f64 = 0.8;
 const NO_LAYER: &str = "Dafür fehlt die Ebene.";
 const OTHER_COMP: &str = "Inzwischen ist eine andere Komposition offen.";
 const ANIMATED: &str = "Diese Ebene hat hier schon eine Animation, die erhalten bleibt.";
 const ONLY_USER: &str = "Diesen Schritt kannst nur du ausführen.";
+
+static CARDS: LazyLock<BTreeMap<Preset, BTreeMap<Direction, String>>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../../src/features/guide/lib/guide-presets.json")).unwrap_or_default()
+});
 
 pub fn perform(backend: &mut Backend, goal: &Goal, layer: Option<u64>) -> Result<(), String> {
     if layer.is_some() && (edits_layer(goal) || *goal == Goal::Select) && !has_layer(backend, layer) {
@@ -139,37 +142,8 @@ fn preset_steps(backend: &mut Backend, layer: u64, preset: Preset, direction: Di
             return Err(ANIMATED.into());
         }
     }
-    let start = now(backend)?;
-    let last = {
-        let comp = backend.session().and_then(|session| session.active_comp()).ok_or(NO_LAYER)?;
-        (comp.duration - comp.frame_duration()).seconds()
-    };
-    let end = (start + PRESET_SECONDS).min(last);
-    if end <= start {
-        return Err("Setze den Abspielkopf mindestens einen Frame vor das Ende.".into());
-    }
-    let opacity = current(backend, layer, Property::Opacity)?;
-    let mut moves = vec![(Property::Opacity, vec![0.0], opacity)];
-    if matches!(preset, Preset::Rise | Preset::Slide) {
-        let shown = current(backend, layer, Property::Position)?;
-        let mut hidden = shown.clone();
-        let (axis, offset) = if preset == Preset::Rise { (1, PRESET_DISTANCE) } else { (0, -PRESET_DISTANCE) };
-        if let Some(part) = hidden.get_mut(axis) {
-            *part += offset;
-        }
-        moves.push((Property::Position, hidden, shown));
-    }
-    if preset == Preset::Pop {
-        let shown = current(backend, layer, Property::Scale)?;
-        moves.push((Property::Scale, shown.iter().map(|part| part * PRESET_SCALE).collect(), shown));
-    }
-    Ok(moves
-        .into_iter()
-        .flat_map(|(property, hidden, shown)| {
-            let (first, second) = if direction == Direction::In { (hidden, shown) } else { (shown, hidden) };
-            [key(layer, property, start, &first), key(layer, property, end, &second)]
-        })
-        .collect())
+    let card = CARDS.get(&preset).and_then(|cards| cards.get(&direction)).ok_or("Diese Animation gibt es nicht.")?;
+    Ok(vec![json!({"command": "motion.apply", "params": {"layers": [layer], "preset": card}})])
 }
 
 pub fn perform_in(backend: &mut Backend, goal: &Goal, comp: Option<u64>, layer: Option<u64>) -> Result<(), String> {

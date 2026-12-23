@@ -131,7 +131,7 @@ function fadingIn(world: GuideWorld): GuideStep[] {
   const { start, length } = visible(world);
   if (!needsKeyframes(world)) return [
     toStart(start),
-    { text: "Klick auf „Animation anwenden“. Das Element erscheint nach und nach.", anchor: "motion.apply", done: FADE_IN },
+    { text: "Klick auf die Karte „Sanft“. Das Element erscheint nach und nach.", anchor: "motion.card", done: FADE_IN },
     ...(start === 0 ? [PLAY] : REPLAY),
   ];
   const end = tenth(start + Math.min(1, length * FLIGHT_SHARE));
@@ -152,7 +152,7 @@ export function firstSteps(world: GuideWorld): Guide {
   return { title: EDITOR_COMMAND_LABELS[FIRST_STEPS_COMMAND], layer: title?.id, steps: [
     { text: "Unten liegt die Timeline mit allen Elementen. Klick auf den Titel.", anchor: "timeline.layer", done: { kind: "select" } },
     WRITE_TEXT,
-    { text: "Jetzt kommt Bewegung dazu: Klick auf „Animation anwenden“.", anchor: "motion.apply", done: { kind: "preset", preset: "rise", direction: "in" } },
+    { text: "Jetzt kommt Bewegung dazu: Klick auf die Karte „Aufsteigen“.", anchor: "motion.card", done: { kind: "preset", preset: "rise", direction: "in" } },
     PLAY,
     ...EXPORT,
   ] };
@@ -172,7 +172,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
     ]);
   } },
   { id: "shadow", title: "Schatten hinzufügen", build: (world) => onLayer(world, "Schatten hinzufügen", [
-    { text: "Such nach „Drop Shadow“. So heißt der Schatten hier.", anchor: "effects.search", done: { kind: "effect", effect: "Drop Shadow" } },
+    { text: "Such nach „Schlagschatten“. So heißt der Schatten hier.", anchor: "effects.search", done: { kind: "effect", effect: "Drop Shadow" } },
   ]) },
   { id: "media", title: "Bild oder Video einfügen", build: (world) => onComp(world, "Bild oder Video einfügen", [
     { text: "Klick auf „Importieren …“ und wähl ein Bild oder Video von deinem Computer.", anchor: "media.import", done: { kind: "addLayer", layer: "media" } },

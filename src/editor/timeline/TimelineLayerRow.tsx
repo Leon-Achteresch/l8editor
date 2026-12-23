@@ -19,7 +19,7 @@ export const TimelineLayerRow = memo(function TimelineLayerRow({ layer, index, a
   const selected = selectedLayers.includes(layer.id);
   const Icon = LAYER_ICONS[layer.type] ?? Box;
   const style: TimelineRowStyle = { "--layer-color": layerLabelColor(layer.label, layer.type) };
-  return <div className="layer-timeline-row" data-clip={layer.id} data-grouped={grouped} data-alternate={alternate} data-selected={selected} style={style}>
+  return <div className="layer-timeline-row" data-clip={layer.id} data-layer-target={layer.id} data-grouped={grouped} data-alternate={alternate} data-selected={selected} style={style}>
     <div className="layer-info-cell">
       {complete ? <TimelineSwitches layer={layer} selectedLayers={selectedLayers} busy={busy} execute={execute} /> : <span />}
       <span className="layer-label-swatch" title={layer.label ?? layer.type} /><span className="layer-index">{layer.index ?? index + 1}</span>

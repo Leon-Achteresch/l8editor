@@ -5,7 +5,7 @@ import type { LibraryApplyContext, LibraryEntry } from "../types/effect-library"
 
 const entry: LibraryEntry = { id: "ec.color.tint", key: "effect:ec.color.tint", name: "Tint", category: "Color", kind: "effect" };
 function options(): LibraryApplyContext {
-  return { context: { comp: 1, layer: 2, time: 0, frameRate: 30, duration: 5, start: 0, stretch: 100, busy: false, execute: vi.fn().mockResolvedValue(true) }, tree: null, onApplied: vi.fn() };
+  return { context: { comp: 1, layer: 2, time: 0, frameRate: 30, duration: 5, start: 0, stretch: 100, busy: false, execute: vi.fn().mockResolvedValue(true) }, onApplied: vi.fn() };
 }
 
 it("does not revive completed feedback after an A/B/A layer switch", async () => {

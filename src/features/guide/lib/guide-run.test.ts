@@ -125,8 +125,11 @@ it("recognizes presets, effects, values, timing and settings", () => {
   expect(met({ kind: "preset", preset: "fade", direction: "in" }, { tree: fade })).toBe(true);
   expect(met({ kind: "preset", preset: "fade", direction: "out" }, { tree: fade })).toBe(false);
   expect(met({ kind: "preset", preset: "slide", direction: "in" }, { tree: fade })).toBe(false);
-  expect(met({ kind: "effect", effect: "drop shadow" }, { tree: tree({ effects: ["Drop Shadow"] }) })).toBe(true);
-  expect(met({ kind: "effect", effect: "Glow" }, { tree: tree({ effects: ["Drop Shadow"] }) })).toBe(false);
+  const slide = tree({ keys: { position: [key(0, [-400, 540, 0]), key(0.8, [960, 540, 0])] } });
+  expect(met({ kind: "preset", preset: "slide", direction: "in" }, { tree: slide })).toBe(true);
+  expect(met({ kind: "effect", effect: "Drop Shadow" }, { tree: tree({ effects: ["Schlagschatten 2"] }) })).toBe(true);
+  expect(met({ kind: "effect", effect: "drop shadow" }, { tree: tree({ effects: ["Schlagschatten"] }) })).toBe(true);
+  expect(met({ kind: "effect", effect: "Glow" }, { tree: tree({ effects: ["Schlagschatten"] }) })).toBe(false);
   expect(met({ kind: "value", property: "opacity", value: [50] }, { tree: tree({ values: { opacity: 50 } }) })).toBe(true);
   expect(met({ kind: "value", property: "position", value: [2300] }, { tree: tree({ values: { position: [2500, 540, 0] } }) })).toBe(true);
   expect(met({ kind: "timing", start: 2 }, {})).toBe(false);

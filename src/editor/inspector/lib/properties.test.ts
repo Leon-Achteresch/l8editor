@@ -45,7 +45,7 @@ it("decodes nested native property groups and supplies empty key lists", () => {
 it("shows engine properties and effect parameters in German but keeps effect names and paths as delivered", () => {
   const group = propertyGroupSchema.parse({ path: "", uid: 0, name: "Titel", children: [
     { path: "transform/anchor", uid: 1, name: "Anchor Point", type: "vec2", value: [0, 0] },
-    { path: "effects", uid: 2, name: "Effects", children: [{ path: "effects/#1", uid: 3, name: "Offset", children: [
+    { path: "effects", uid: 2, name: "Effects", children: [{ path: "effects/#1", uid: 3, name: "Offset", effect: "plugin.offset", children: [
       { path: "effects/#1/color", uid: 4, name: "Color", type: "color", value: [0, 0, 0, 1] },
       { path: "effects/#1/zoom", uid: 5, name: "Zoom", type: "scalar", value: 1 },
       { path: "effects/#1/knee", uid: 6, name: "Knee (dB)", type: "scalar", value: 1 },

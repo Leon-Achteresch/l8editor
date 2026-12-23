@@ -76,10 +76,13 @@ it("walks through a preset and an effect", () => {
   const library = LAYERS + LAYER + button("library.effects", `aria-selected="true"`);
   const preset: GuideGoal = { kind: "preset", preset: "pop", direction: "out" };
   const motions = library + button("effects.motions", `aria-pressed="true"`);
-  page(motions + button("motion.out", `aria-pressed="false"`) + button("motion.pop", `aria-pressed="false"`) + button("motion.apply"));
-  expect(route("motion.apply", preset)).toBe("open motion.out");
-  page(motions + button("motion.out", `aria-pressed="true"`) + button("motion.pop", `aria-pressed="true"`) + button("motion.apply"));
-  expect(route("motion.apply", preset)).toBe("target motion.apply");
+  page(motions + button("motion.card", `data-guide-value="popIn"`));
+  expect(route("motion.card", preset)).toBe("missing motion.card");
+  page(motions + button("motion.card", `data-guide-value="popIn"`) + button("motion.card", `data-guide-value="popOut"`));
+  expect(route("motion.card", preset)).toBe("target motion.card");
+  expect(routeTo({ text: "", anchor: "motion.card", done: preset }, context).element?.dataset.guideValue).toBe("popOut");
+  page(motions + button("motion.card", `data-guide-value="popOut" aria-disabled="true"`) + button("timeline.layer.lock", `data-guide-value="7"`));
+  expect(route("motion.card", preset, { locked: true })).toBe("unlock timeline.layer.lock");
   const effects = library + button("effects.effects", `aria-pressed="true"`) + `<label data-guide="effects.search"><input></label>`;
   const shadow: GuideGoal = { kind: "effect", effect: "Drop Shadow" };
   page(effects);

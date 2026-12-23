@@ -47,8 +47,8 @@
               }
             },
             {
-              "text": "Wähl links unter „Animationen“ die Karte „Von unten“ und klick auf „Animation anwenden“.",
-              "anchor": "motion.apply",
+              "text": "Klick links unter „Animationen“ auf die Karte „Aufsteigen“.",
+              "anchor": "motion.card",
               "done": {
                 "kind": "preset",
                 "preset": "rise",

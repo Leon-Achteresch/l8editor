@@ -8,7 +8,7 @@ export function useLibraryFocus({ input, onFocus }: LibraryFocusOptions) {
     let frame: number | undefined;
     const focus = (event: Event) => {
       const kind: unknown = event instanceof CustomEvent ? event.detail : undefined;
-      if (kind !== "effect" && kind !== "preset") return;
+      if (kind !== "effect" && kind !== "preset" && kind !== "look") return;
       changeKind(kind);
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => { input.current?.focus(); input.current?.select(); });

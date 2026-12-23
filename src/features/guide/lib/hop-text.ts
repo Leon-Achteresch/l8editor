@@ -1,3 +1,4 @@
+import { germanEffectName } from "@/editor/effects/lib/effect-names";
 import type { GuideHop } from "../types/guide-route";
 import type { GuideRun, GuideWorld } from "../types/guide-run";
 import { anchorInfo } from "./guide-anchors";
@@ -10,8 +11,7 @@ const DIRECTIONS = { up: "nach oben", down: "nach unten", left: "nach links", ri
 
 function openText(hop: GuideHop, run: GuideRun, world: GuideWorld) {
   if (hop.anchor === "timeline.layer") return `Klick zuerst in der Timeline auf die Ebene „${guideLayer(world, run)?.name ?? ""}“.`;
-  if (hop.anchor === "effects.entry") return `Klick in der Liste auf „${hop.value}“.`;
-  if (hop.anchor.startsWith("motion.")) return `Klick auf „${anchorInfo(hop.anchor).label}“.`;
+  if (hop.anchor === "effects.entry") return `Klick in der Liste auf „${germanEffectName(hop.value ?? "")}“.`;
   return `Klick zuerst auf „${anchorInfo(hop.anchor).label}“.`;
 }
 

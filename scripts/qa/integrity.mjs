@@ -36,20 +36,17 @@ export async function runIntegrityQa({engineCall,button,click,ready,until,nextUi
     track.click();await nextUiCheck();assert(!document.querySelector('.canvas-viewport[data-tool="track"]'),"Disabled tracking action ran");
     press('Escape');await until(()=>!document.querySelector('[role="menuitemradio"]'));
   });
-  await record("motion presets preserve an existing key and recover after Undo",async()=>{
+  await record("motion presets build on an existing key and undo atomically",async()=>{
     await engineCall('prop.addKey',{path:'transform/opacity',time:0,value:60,timeBase:'comp'});
     click(button('Nächster Frame'));await ready();
     click([...document.querySelectorAll('[role="tab"]')].find(item=>item.textContent==='Effekte'&&item.closest('.library-panel')));
     await until(()=>document.querySelector('.effect-library-kinds'));
-    click(button('Animationen'));await until(()=>document.querySelector('.motion-preset-apply:not(:disabled)'));
-    click(button('Animation anwenden'));await until(()=>document.querySelector('.motion-presets [role="alert"]'));
+    click(button('Animationen'));await until(()=>button('Aufsteigen'));
+    click(button('Aufsteigen'));await ready();
     const property=await engineCall('prop.get',{path:'transform/opacity'});
-    assert(property.keys.length===1&&property.keys[0].value===60,"Preset overwrote existing key");
+    assert(property.keys.length>1&&property.keys.at(-1).value===60,"Preset lost the existing value");
     click(button('Rückgängig'));await ready();
-    click(button('Animation anwenden'));await ready();
-    assert(!document.querySelector('.motion-presets [role="alert"]'),"Preset did not recover after removing animation");
-    assert((await engineCall('prop.get',{path:'transform/opacity'})).keys.length===2,"Recovered preset missing keys");
-    click(button('Rückgängig'));await ready();
-    assert((await engineCall('prop.get',{path:'transform/opacity'})).keys.length===0,"Preset not undone atomically");
+    const restored=await engineCall('prop.get',{path:'transform/opacity'});
+    assert(restored.keys.length===1&&restored.keys[0].value===60,"Preset not undone atomically");
   });
 }

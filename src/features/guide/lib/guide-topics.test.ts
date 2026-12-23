@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { key, layer, TITLE, tree, world } from "../test/world";
 import type { Guide } from "../types/guide";
+import catalog from "../../../../src-tauri/engine/crates/engine/presets/motion.json";
+import presetCards from "./guide-presets.json";
 import { parseGuide } from "./guide-schema";
 import { firstSteps, GUIDE_TOPICS } from "./guide-topics";
 
@@ -32,6 +34,14 @@ it("uses the selected layer and fits very short compositions", () => {
     for (const topic of GUIDE_TOPICS) for (const { done } of topic.build(short).steps) {
       if ("at" in done) expect(done.at, topic.id).toBeLessThan(duration);
     }
+  }
+});
+
+it("names the card people have to click", () => {
+  const cards = new Map(catalog.presets.map(({ id, name }) => [id, name]));
+  for (const directions of Object.values(presetCards)) for (const id of Object.values(directions)) expect(cards.has(id), id).toBe(true);
+  for (const { steps } of [firstSteps(world()), ...GUIDE_TOPICS.map((topic) => topic.build(world()))]) for (const { text, done } of steps) {
+    if (done.kind === "preset") expect(text).toContain(`„${cards.get(presetCards[done.preset][done.direction])}“`);
   }
 });
 
