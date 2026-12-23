@@ -1,6 +1,5 @@
-import type { ExternalToast, toast as sonnerToast } from "sonner";
-
-type ShowToast = typeof sonnerToast;
+import type { ExternalToast } from "sonner";
+import type { ShowToast } from "@/types/toast";
 
 const waiting: ((show: ShowToast) => void)[] = [];
 let connected: ShowToast | null = null;
