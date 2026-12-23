@@ -19,6 +19,7 @@ import { usePropertyDraft } from "./hooks/use-property-draft";
 import { useEditorDraftCommit } from "../hooks/use-editor-draft-commit";
 import { NumericVector } from "./NumericVector";
 import { PeakPattern } from "../animation/peak/PeakPattern";
+import { PropertyExpression } from "./expression/PropertyExpression";
 import { KeyframeStrip } from "../keyframes/KeyframeStrip";
 import { isKeyAtPlayhead, propertyDraft } from "./lib/properties";
 import { useFieldHistory } from "./hooks/use-field-history";
@@ -57,7 +58,7 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
     </form>
     {brandBound && <BoundBrandColor property={property} context={context} />}
     {error && <p role="alert">{error}</p>}
-    {property.expression && !brandBound && <p className="muted">Expression: <code>{property.expression}</code></p>}
+    {property.expression && !brandBound && <PropertyExpression property={property} expression={property.expression} context={context} />}
     {property.type === "text" && property.path === "text/sourceText" && property.document !== undefined && <TextFontFamilyChange property={property} context={context} dirty={draft !== propertyDraft(property)} />}
     <KeyframeStrip property={property} context={context} />
   </div>;

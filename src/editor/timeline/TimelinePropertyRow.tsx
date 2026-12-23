@@ -9,6 +9,7 @@ import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import { IconButton } from "@/components/interaction/IconButton";
 import { NumericVector } from "../inspector/NumericVector";
 import { useEditorDraftCommit } from "../hooks/use-editor-draft-commit";
+import { addExpression } from "../inspector/expression/lib/expression-command";
 import { usePropertyDraft } from "../inspector/hooks/use-property-draft";
 import { propertyChoices } from "../inspector/lib/property-options";
 import { keyCompTime } from "../inspector/lib/key-time";
@@ -24,8 +25,8 @@ export function TimelinePropertyRow({ property, context, depth }: TimelineProper
     <form ref={formRef} data-editor-draft className="layer-property-cell" style={{ paddingLeft: propertyIndent(depth) }} onSubmit={(event) => { event.preventDefault(); void save(); }}
       onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); reset(); return; } if (event.key === "Enter" && event.target instanceof HTMLInputElement) { event.preventDefault(); void save(); } }}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }}>
-      <IconButton term="keyframe" icon={<EffectcraftIcon kind="stopwatch" size={12} />} title={`${property.name} Keyframe setzen`} tooltip="Am Abspielkopf einen Keyframe setzen" aria-pressed={property.keys.length > 0} disabled={context.busy} onClick={() => { void save(true); }} />
-      <span className="layer-property-name"><GlossaryTerm id={propertyTerm(property.path, property.name)}>{property.name}</GlossaryTerm></span>
+      <IconButton term="keyframe" icon={<EffectcraftIcon kind="stopwatch" size={12} />} title={`${property.name} Keyframe setzen`} tooltip="Klick: Keyframe setzen · Alt+Klick: Expression hinzufügen" aria-pressed={property.keys.length > 0} disabled={context.busy} onClick={(event) => { void (event.altKey ? addExpression(property, context) : save(true)); }} />
+      <span className="layer-property-name"><GlossaryTerm id={propertyTerm(property.path, property.name)}>{property.name}</GlossaryTerm>{property.expression && <small>Expression</small>}</span>
       <div className="layer-property-value">{vector ? <NumericVector name={property.name} value={vector} resetKey={`${context.comp}:${context.layer}:${context.time}:${resetRevision}`} busy={locked} onChange={setDraft} />
         : choices ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={choices} />
         : <Input data-studio-control="field" aria-label={property.name} type={property.type === "scalar" ? "number" : "text"} step="any" readOnly={locked} value={draft} onChange={(event) => setDraft(event.target.value)} />}</div>

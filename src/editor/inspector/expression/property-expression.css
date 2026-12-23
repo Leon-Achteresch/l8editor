@@ -1,0 +1,3 @@
+.property-expression { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--l8-space-1); align-items: start; padding-bottom: var(--l8-space-1); }
+.property-expression textarea { width: 100%; min-height: 44px; resize: vertical; }
+.property-expression p { grid-column: 1 / -1; }
