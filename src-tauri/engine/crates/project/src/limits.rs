@@ -311,6 +311,25 @@ mod tests {
     }
 
     #[test]
+    fn a_layer_that_gains_effects_counts_as_growth_and_a_changed_value_does_not() {
+        let mut before = Project::default();
+        let mut comp = Comp::new(16, 16, FrameRate::FPS_25, FrameRate::FPS_25.tick_of(25));
+        let item =
+            before.add_item("Solid", l8engine_color::Label::Red, None, ItemKind::Solid(Solid { color: [1.0; 3], width: 16, height: 16, pixel_aspect: 1.0 }));
+        comp.layers.push(crate::build::layer(&mut before, &comp, "Solid", crate::LayerSource::Solid { item }, (16, 16), None));
+        let id = before.add_item("Comp", l8engine_color::Label::Red, None, ItemKind::Comp(comp.into()));
+        let changed = |change: &dyn Fn(&mut PropGroup)| {
+            let mut after = before.clone();
+            change(&mut after.comp_mut(id).unwrap().layers.iter_mut().next().unwrap().props);
+            crowded(&before, &after, 1, 0)
+        };
+        assert!(changed(&|props| props.children.push(props.children[0].clone())));
+        assert!(!changed(&|props| props.name.push('x')));
+        assert!(!changed(&|props| drop(props.children.pop())));
+        assert!(!changed(&|_| ()));
+    }
+
+    #[test]
     fn add_item_and_reading_a_file_hold_footage_to_the_limits() {
         let mut p = crate::Project::default();
         let wild = Footage { width: u32::MAX, height: 0, pixel_aspect: 0.0, frame_rate: FrameRate { num: 1, den: 0 }, ..Default::default() };
