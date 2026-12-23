@@ -8,6 +8,7 @@ const RESERVED: Record<string, string> = {
   "Cmd+Shift+P": "Dieses Kürzel öffnet immer die Befehlszentrale.",
   "Cmd+,": "Dieses Kürzel öffnet immer die Einstellungen.",
   "F1": "F1 öffnet immer die Begriffserklärungen.",
+  "F6": "F6 springt in einer Anleitung immer zum Hinweis.",
   "Cmd+Q": "Dieses Kürzel beendet immer l8editor.",
   "Alt+F4": "Dieses Kürzel schließt immer das Fenster.",
 };
