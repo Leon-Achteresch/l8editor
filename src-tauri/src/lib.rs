@@ -20,6 +20,7 @@ mod preview;
 mod preview_activity;
 mod preview_pool;
 mod preview_shared;
+mod recordings;
 mod reference;
 #[cfg(test)]
 mod scene3d_tests;
@@ -132,6 +133,7 @@ pub fn run() {
             l8engine::l8engine_call,
             variants::variants_queue,
             reference::command::reference_analyze,
+            recordings::save_recording,
             l8engine::l8engine_cancel_tracking,
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,
