@@ -1,0 +1,134 @@
+{
+  "id": "ripple-delete",
+  "prompt": "Lösch den zweiten Clip und lass keine Lücke.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 12
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Eins",
+          "name": "Eins",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Eins"
+          ],
+          "in": 0,
+          "out": 3
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Zwei",
+          "name": "Zwei",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Zwei"
+          ],
+          "in": 3,
+          "out": 5
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Drei",
+          "name": "Drei",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Drei"
+          ],
+          "in": 5,
+          "out": 9
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "clip.rippleDelete",
+          "params": {
+            "layers": [
+              "Zwei"
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "„Zwei“ ist weg, „Drei“ beginnt jetzt direkt nach „Eins“ bei 3 s."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 2
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/in",
+      "equals": 3.0
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/out",
+      "equals": 7.0
+    }
+  ]
+}

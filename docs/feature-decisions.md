@@ -28,6 +28,58 @@ N03 ist über die bestehende Befehlszentrale unter `Expressions durchsuchen …`
 
 Vor der Navigation validiert `expr.reveal` die Suchrevision sowie Komposition, Layer, Property-ID und Pfad vollständig. Die Adressbildung entspricht exakt `layer.tree`, einschließlich positionsbasierter Effektsegmente wie `effects/#2/slider`. Veraltete oder verschwundene Ziele werden vor jeder Navigationsänderung abgewiesen. Danach werden die bestehenden Befehle `comp.open`, `layer.select` und `prop.select` genutzt. Der vorhandene Inspectorfilter zeigt die exakte Eigenschaft einschließlich ihrer aufgeklappten Gruppen; `Alle anzeigen` entfernt den Filter wieder. Der Filter ist an Projektgeneration, Komposition und Layer gebunden. Bei mehr als 16 Eigenschaftsstufen trägt der aktuelle Inspector keine exakte Anzeige: Solche Fundstellen bleiben suchbar, werden aber vor der Navigation mit einem Fehler abgewiesen. Es wird kein Codezeilen-Caret oder neuer Expressioneditor angeboten. Suche und native Navigation verändern weder Projektinhalt noch Undo-History; der bestehende Schutz bereits bearbeiteter Editorentwürfe bleibt im normalen Befehlsweg erhalten. Es gibt keine vollständige Referenzanalyse oder Auswertung als Teil der Suche.
 
+## Vergleich mit Videoeditoren (23.12.2026)
+
+Verglichen wurde entlang der Arbeitsschritte in Premiere Pro, After Effects, DaVinci Resolve, CapCut und Canva: Importieren, Sichten, Schneiden, Anordnen, Animieren, Ton, Farbe, Text, Exportieren. Vorrang hatten Befehle, die die Engine schon kannte, aber ohne Oberfläche waren. Jede gebaute Funktion hat einen Platz in der Oberfläche, steht in der Befehlssuche und im L8-Menü, ist ein Undo-Schritt und läuft als Engine-Befehl auch über den KI-Agenten.
+
+### Gebaut
+
+| Schritt | Funktion | Wo | Befehl | Grenze |
+| --- | --- | --- | --- | --- |
+| Schneiden | Löschen und Lücke schließen | L8-Menü „Clip“, Rechtsklick, Alt+Entf | `clip.rippleDelete` | Alle Spuren rücken nach. Steht ein Clip im Weg, rückt nur die eigene Spur nach. Gesperrte Clips bleiben stehen. |
+| Schneiden | Lücken schließen | L8-Menü „Clip“, Rechtsklick auf eine Spur | `clip.closeGaps` | Ohne Spur zählt nur Zeit, in der gar kein Clip läuft. |
+| Schneiden | Anfang oder Ende bis zum Abspielkopf wegschneiden | Q und W | `clip.trimStart`, `clip.trimEnd` | Gilt für alle ausgewählten Clips, sonst für den Clip unter dem Abspielkopf auf derselben Spur. Ohne Auswahl gilt der oberste. Nicht während der Wiedergabe. |
+| Schneiden | Alle Spuren teilen, alles ab Abspielkopf auswählen | L8-Menü „Clip“ | `clip.splitAll`, `clip.selectFrom` | Kameras, Lichter und Null-Objekte werden nicht geteilt. |
+| Schneiden | Clips rasten auch an Markern und Taktschlägen ein | Timeline, Alt schaltet es beim Ziehen aus | nur Oberfläche | Ergänzt das Einrasten an Clips und Abspielkopf. Auf einer anderen Spur rastet der Clip erst beim Loslassen ein. |
+| Anordnen | Clips gruppieren | Alt+G und Alt+Umschalt+G, Alt+Klick wählt einen einzelnen Clip | `clip.group`, `clip.ungroup` | Gruppen gelten für Auswahl, Verschieben und Teilen, nicht für Trimmen. |
+| Anordnen | Spuren umbenennen, verschieben, löschen, stummschalten, ausblenden, sperren | Kopf jeder Spur | `comp.setTimelineTracks`, `layer.setSwitch` | |
+| Anordnen | Rechtsklick-Menü für Clips und Spuren | Timeline | vorhandene Befehle | |
+| Anordnen | In andere Formate übertragen (9:16, 4:5, 1:1, 16:9) | L8-Menü „Komposition“ | `comp.reframe` | Kein Verfolgen des Motivs; der wichtige Bildteil wird gewählt. 3D-Szenen werden als Ganzes eingesetzt. |
+| Anordnen | Marker mit Namen, Farbe und Kapiteln | Lineal, M, „Marker und Kapitel“ | `comp.addMarker`, `markers.set`, `markers.list` | Kapitel werden als Text für YouTube kopiert, nicht in die Videodatei geschrieben. |
+| Animieren | Attribute einfügen | Alt+V, Rechtsklick | `clip.pasteAttributes` | Tempo wird nicht übertragen, weil sich sonst die Länge des Ziels ändert. |
+| Animieren | Tempokurven | Rechtsklick, L8-Menü „Clip“ | `clip.speedRamp` | Der Ton folgt der Kurve und ändert dabei die Tonhöhe. Rückwärts laufende Clips sind ausgenommen. |
+| Ton | Lautheit messen und angleichen | L8-Menü „Ton“ | `audio.loudness`, `audio.normalize` | Messung nach ITU-R BS.1770, geprüft mit den Signalen aus EBU Tech 3341. Spitzen werden als Abtastwerte gemessen, nicht als True Peak. |
+| Ton | Musik unter Sprache absenken | L8-Menü „Ton“ | `audio.duck` | Erkennt Lautstärke, nicht Sprache selbst. |
+| Ton | Pausen entfernen | L8-Menü „Ton“ | `audio.silences`, `clip.removeSilences` | |
+| Ton | Takt markieren | L8-Menü „Ton“ | `audio.beats`, `audio.markBeats` | Nur gleichmäßiger Takt von 60 bis 180 Schlägen pro Minute. |
+| Ton | Tonaufnahme ab dem Abspielkopf | Mikrofon in der Wiedergabeleiste | Importweg `file.import` | Aufnehmen kann nur der Mensch. Läuft das Video mit, startet die Aufnahme mit dem ersten Bild. Unter Linux fehlt der Zugriff je nach Webansicht. |
+| Ton | Wellenformen auf Clips | Timeline | `audio.peaks` | Nicht bei Clips mit Tempokurve. Wird beim Abspielen nicht nachgeladen. |
+| Farbe | Farbkorrektur mit Reglern und LUT | Inspector, Reiter „Farbe“ | `color.adjust`, `color.reset`, `color.state` | LUT nur als `.cube`; die Datei bleibt an ihrem Ort. |
+| Farbe | Vorher und nachher vergleichen | Reiter „Farbe“ | `color.compare` | Standbild am Abspielkopf. |
+| Text | Untertitel gestalten | L8-Menü „Ebene“ | `text.captionStyle` | Wirkt auf importierte Untertitel oder ausgewählte Texte. |
+| Bearbeiten | Verlauf mit Sprung zu einem früheren Stand | Uhr neben Rückgängig | `edit.history.list`, `edit.history.goto` | Gilt für die Sitzung, auch für verworfene Zweige. |
+| Exportieren | Vorlagen für YouTube, TikTok, Instagram, Messenger, Podcast | Exportdialog | `renderQueue.export` | Setzt Format und Datenrate, prüft aber keine Längenlimits der Plattformen. |
+| Exportieren | Mehrere Kompositionen nacheinander | Exportdialog, „Weitere Kompositionen“ | `renderQueue.export` mit `jobs` | Der KI-Agent fragt vorher und schreibt nur in freigegebene Ordner. |
+
+Schon vorhanden und deshalb nicht neu gebaut: Suche in Medien, Ebenen und Expressions, Szenenerkennung, Stabilisieren, Tempo, Standbild, Rückwärts, Ausrichten, Proxys, Neuverknüpfen, Untertitel aus Sprache, Varianten aus CSV, Schnittlisten, Audio zu Keyframes.
+
+### Bewusst nicht gebaut
+
+| Funktion | Grund |
+| --- | --- |
+| Quellmonitor mit In und Out vor dem Einfügen | Braucht einen zweiten Player. Die Wiedergabe wird gerade umgebaut. Der Clip lässt sich nach dem Einfügen mit Q und W genauso schnell kürzen. |
+| Rollen- und Slide-Trim | Für Anfänger schwer zu verstehen; Verschieben und Kürzen mit Einrasten erreicht dasselbe. |
+| Mehrkameraschnitt | Selten im Motion Design, braucht einen eigenen Ansichtsmodus. |
+| Rauschen entfernen, Stimme trennen | Braucht ein eigenes Modell oder neue Signalverarbeitung mit eigener Qualitätsprüfung. |
+| Automatische Motivverfolgung beim Umrahmen | Braucht ein nachzuladendes Modell. Links, Mitte und rechts decken die häufigen Fälle ab. |
+| Kurven, Farbräder und Scopes als eigene Oberfläche | Alle Werte stehen als Eigenschaften des Farbeffekts bereit. Für Anfänger genügen die Regler. |
+| Vorschaubilder auf Video-Clips | Jedes Bild müsste gerendert werden und würde die Wiedergabe bremsen. |
+| Kapitel in der Videodatei | YouTube liest Kapitel aus der Beschreibung. |
+
+Blenden und Übergänge, Effektvorlagen und Looks, Einstellungen und Tastenkürzel, 3D, Einführung und Social-Media-Effekte gehören zu eigenen Arbeitspaketen und fehlen hier absichtlich.
+
+Quellen: [Ripple-Trim mit Q und W](https://larryjordan.com/articles/five-hidden-keyboard-shortcuts-to-faster-trimming-in-adobe-premiere-pro/), [Q und W im Adobe-Forum](https://community.adobe.com/questions-729/premiere-pro-2023-23-1-0-q-and-w-shortcut-keys-ripple-trim-to-the-playhead-are-not-working-1398403?postid=5421172), [Keyframes in CapCut](https://www.capcut.com/tools/keyframe-animation), [Pausen entfernen in CapCut](https://capcutguide.com/how-to-remove-silence-in-capcut/) sowie `docs/product/roadmap.md` und `src-tauri/engine/docs/gaps.md`.
+
 ## Entscheidung je vorhandener Portfolio-ID
 
 Die übrigen Zurückstellungen in dieser Tabelle dokumentieren die historische Portfolioentscheidung. Die aktuelle Freigabe hebt sie als pauschale Umsetzungssperre auf; aktuelle Prioritäten und konkrete Abhängigkeiten je Idee stehen im Delivery-State. N10 ergänzt die gelieferte Vorschau um eine ausdrücklich bestätigte atomare Übernahme und geschützte Ausgabe über den vorhandenen Renderer. N08 liefert benannte lokale Guideprofile mit expliziter Zielwahl. N02 liefert Einzel-Ebenen-Zuordnung und expliziten atomaren Sammelwechsel über gewählte Comp-/Textebenenziele. N06 ergänzt den begrenzten SRT-Import um bewusst gewählte cuegebundene Animationen; N01 liefert unabhängige Varianten mit gewählten Unterkompositionen. Größere UI-/native Abnahme- und übrige Backlogreste stehen kumulativ im Delivery-State; keine automatische Folgeumsetzung.

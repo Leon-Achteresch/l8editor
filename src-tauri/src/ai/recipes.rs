@@ -26,6 +26,16 @@ pub const SCENE_3D: &str = "3D-Szenen:
 - Bewege entweder das Objekt oder die Kamera, nicht beides.
 - Mit show_steps: Vorlagen, Material und Licht liegen links im Reiter „3D“, Tiefe und Drehung danach in den Eigenschaften.";
 
+pub const EDITING: &str = "Schnitt, Ton, Farbe:
+- Löschen ohne Lücke: clip.rippleDelete. Lücken: clip.closeGaps. Alles vor oder nach einer Zeit weg: clip.trimStart, clip.trimEnd mit time. Überall teilen: clip.splitAll.
+- Zusammen bewegen: clip.group. Look übertragen: edit.copy, dann clip.pasteAttributes. Tempokurve: clip.speedRamp mit preset.
+- Zu leise oder laut: audio.normalize (Social -14 LUFS, TV -23). Musik leiser bei Sprache: audio.duck, music sind die Musik-Ebenen. Sprechpausen: clip.removeSilences. Takt: audio.markBeats.
+- Heller, wärmer, kräftiger: color.adjust mit values. Zurück: color.reset.
+- Für TikTok, Reels oder Instagram: comp.reframe mit formats 9:16, 4:5, 1:1. fill blur zeigt das ganze Bild.
+- Kapitel: je Kapitel comp.addMarker mit time und comment. Untertitel gestalten: text.captionStyle.
+- Mehrere Kompositionen exportieren: renderQueue.export mit jobs, output als voller Pfad.
+- Zu einem früheren Stand: edit.history.list, dann edit.history.goto.";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -35,14 +45,14 @@ mod tests {
 
     #[test]
     fn the_sections_stay_short() {
-        for section in [BASICS, RECIPES, SCENE_3D] {
+        for section in [BASICS, RECIPES, EDITING, SCENE_3D] {
             assert!(section.chars().count() <= MAX_CHARS, "{}", section.chars().count());
         }
     }
 
     #[test]
     fn every_named_command_exists() {
-        let text = format!("{BASICS}\n{RECIPES}\n{SCENE_3D}");
+        let text = format!("{BASICS}\n{RECIPES}\n{EDITING}\n{SCENE_3D}");
         let named = text
             .split(|letter: char| !(letter.is_ascii_alphanumeric() || letter == '.'))
             .map(|word| word.trim_matches('.'))

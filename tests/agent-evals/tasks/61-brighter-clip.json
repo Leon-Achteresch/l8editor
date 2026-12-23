@@ -1,0 +1,84 @@
+{
+  "id": "brighter-clip",
+  "prompt": "Das Bild ist zu dunkel, mach es etwas heller und wärmer.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 12
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Bild",
+          "color": "#404040"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.select",
+        "params": {
+          "layers": [
+            "Bild"
+          ]
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "color.adjust",
+          "params": {
+            "values": {
+              "exposure": 0.7,
+              "temperature": 20
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Das Bild ist jetzt heller und etwas wärmer."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Bild",
+        "path": "effects/#1/basicCorrection/tone/exposure"
+      },
+      "pointer": "/value",
+      "equals": 0.7
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Bild",
+        "path": "effects/#1/basicCorrection/whiteBalance/temperature"
+      },
+      "pointer": "/value",
+      "equals": 20.0
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "id": "caption-look",
+  "prompt": "Mach alle Untertitel groß und gelb.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 12
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Untertitel 1",
+          "name": "Untertitel 1",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Untertitel 1"
+          ],
+          "in": 0,
+          "out": 3
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Untertitel 2",
+          "name": "Untertitel 2",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Untertitel 2"
+          ],
+          "in": 3,
+          "out": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Titel",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Titel"
+          ],
+          "in": 0,
+          "out": 6
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "text.captionStyle",
+          "params": {
+            "style": "yellow",
+            "size": "large"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Beide Untertitel sind jetzt groß und gelb."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Untertitel 1"
+      },
+      "pointer": "/properties/children/0/children/0/document/size",
+      "equals": 75.6
+    },
+    {
+      "tool": "get_layer",
+      "input": {
+        "layer": "Titel"
+      },
+      "pointer": "/properties/children/0/children/0/document/size",
+      "equals": 96.0
+    }
+  ]
+}

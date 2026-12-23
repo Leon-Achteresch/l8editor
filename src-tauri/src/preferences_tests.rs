@@ -305,6 +305,20 @@ fn shared_keys(engine: &Engine) -> Vec<(String, String, String)> {
 }
 
 #[test]
+fn clip_commands_keep_their_name_and_get_the_keys_of_this_editor() {
+    let home = Home::new();
+    let engine = home.start();
+    let table = call(&engine, "shortcuts.list", json!({}));
+    let commands = table["commands"].as_array().unwrap();
+    for (id, key) in CLIP_KEYS {
+        let rows: Vec<&Value> = commands.iter().filter(|row| row["key"] == json!(id)).collect();
+        assert_eq!(rows.len(), 1, "{id}");
+        assert!(rows[0]["keys"].as_array().unwrap().contains(&json!(key)), "{id}");
+        assert_ne!(rows[0]["label"], json!(""), "{id}");
+    }
+}
+
+#[test]
 fn shipped_shortcut_presets_name_real_commands_and_are_free_of_conflicts() {
     let home = Home::new();
     let engine = home.start();

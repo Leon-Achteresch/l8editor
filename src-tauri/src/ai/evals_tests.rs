@@ -1,7 +1,7 @@
 use super::*;
 use crate::ai::profiles::ProfileId;
 
-const TASK_COUNT: usize = 58;
+const TASK_COUNT: usize = 62;
 const RECORDED_MODEL: &str = "recorded";
 
 fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
