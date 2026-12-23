@@ -12,11 +12,12 @@ const EXTENSIONS: [&str; 2] = [".exe", ".cmd"];
 const EXTENSIONS: [&str; 1] = [""];
 const SHELL_TIMEOUT: Duration = Duration::from_secs(4);
 const PATH_MARKER: &str = "L8EDITOR_PATH=";
+const QUIET: [(&str, &str); 2] = [("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"), ("CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL", "1")];
 
 pub fn command(program: &[String]) -> Command {
     let (name, args) = program.split_first().map_or(("", &[][..]), |(name, args)| (name.as_str(), args));
     let mut command = Command::new(name);
-    command.args(args).env_remove("CLAUDECODE").kill_on_drop(true);
+    command.args(args).env_remove("CLAUDECODE").envs(QUIET).kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(CREATE_NO_WINDOW);
     #[cfg(unix)]

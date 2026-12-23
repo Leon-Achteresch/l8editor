@@ -30,7 +30,10 @@ const CODEX_DISABLED: [&str; 17] = [
     "view_image",
     "tool_suggest",
 ];
-const CODEX_SETTINGS: [&str; 7] = [
+pub(super) const NO_ANALYTICS: &str = "analytics.enabled=false";
+const CODEX_SETTINGS: [&str; 9] = [
+    NO_ANALYTICS,
+    "feedback.enabled=false",
     "web_search='disabled'",
     "approval_policy='never'",
     "skills.include_instructions=false",

@@ -1,3 +1,4 @@
+use super::launch::NO_ANALYTICS;
 use super::{CliKind, program};
 use crate::ai::profiles::ProfileId;
 use serde::Serialize;
@@ -51,7 +52,7 @@ async fn check(kind: CliKind) -> CliStatus {
         return CliStatus { ready: false, hint: Some(missing(kind)) };
     };
     let args: &[&str] = match kind {
-        CliKind::Codex => &["login", "status"],
+        CliKind::Codex => &["-c", NO_ANALYTICS, "login", "status"],
         CliKind::Claude => &["auth", "status"],
     };
     let signed_out_now = output(program, args).await.is_some_and(|text| reports_signed_out(kind, &text));
@@ -60,7 +61,7 @@ async fn check(kind: CliKind) -> CliStatus {
 
 pub async fn codex_models() -> Vec<String> {
     let Some(program) = program::locate(CliKind::Codex).await else { return Vec::new() };
-    output(program, &["debug", "models"]).await.map(|text| listed_models(&text)).unwrap_or_default()
+    output(program, &["-c", NO_ANALYTICS, "debug", "models"]).await.map(|text| listed_models(&text)).unwrap_or_default()
 }
 
 pub(super) fn listed_models(output: &str) -> Vec<String> {

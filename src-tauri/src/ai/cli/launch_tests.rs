@@ -39,6 +39,8 @@ fn claude_gets_only_the_app_tools_and_no_settings_of_the_user() {
     assert_eq!(sent["message"]["content"][0]["source"]["data"], PNG);
     assert_eq!(sent["message"]["content"][1]["text"], "[Bild]\nMach es \"rot\"");
     assert_eq!(launch.input.matches('\n').count(), 1);
+    let quiet = launch.command.as_std().get_envs().any(|(name, value)| name == "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" && value.is_some_and(|value| value == "1"));
+    assert!(quiet, "Claude Code would send usage statistics although the user's own opt-out is not read");
 }
 
 #[test]
@@ -54,6 +56,9 @@ fn codex_runs_read_only_without_shell_and_reads_the_prompt_from_stdin() {
     }
     for flag in ["--ephemeral", "--ignore-user-config", "--ignore-rules", "--no-subagents"] {
         assert!(args.contains(&flag.into()), "{flag}");
+    }
+    for setting in ["analytics.enabled=false", "feedback.enabled=false"] {
+        assert!(follows(&args, "-c", setting), "{setting}");
     }
     assert!(!args.contains(&"--model".into()));
     assert!(follows(&args, "-c", "mcp_servers.l8editor.command='C:\\Apps\\l8editor.exe'"));
