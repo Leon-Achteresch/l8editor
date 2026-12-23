@@ -91,6 +91,8 @@ pub fn project_stem(path: Option<&str>) -> String {
     path.and_then(|p| Path::new(p).file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Untitled Project".into())
 }
 
+pub(crate) const ISOLATED: &str = "isolated";
+
 fn project_folder(path: &str) -> String {
     let place = if cfg!(windows) { path.replace('/', "\\").to_lowercase() } else { path.to_owned() };
     format!("{} {:08x}", project_stem(Some(path)), crate::analysis::roto::fnv(&place) as u32)
@@ -111,12 +113,13 @@ pub fn slot_of(stem: &str, name: &str) -> Option<u32> {
 /// use the custom folder or `fallback` (the app's own Auto-Save folder).
 pub fn folder(prefs: &Prefs, project: Option<&str>, fallback: Option<&Path>) -> Option<PathBuf> {
     let a = &prefs.auto_save;
-    if a.location == "custom" && !a.folder.trim().is_empty() {
-        let shared = PathBuf::from(a.folder.trim());
-        return Some(match project {
-            Some(path) => shared.join(project_folder(path)),
-            None => shared,
-        });
+    let chosen = PathBuf::from(a.folder.trim());
+    if !a.folder.trim().is_empty() {
+        match (a.location.as_str(), project) {
+            ("custom", Some(path)) => return Some(chosen.join(project_folder(path))),
+            ("custom" | ISOLATED, _) => return Some(chosen),
+            _ => {}
+        }
     }
     match project.and_then(|p| Path::new(p).parent()) {
         Some(dir) => Some(dir.join(AUTOSAVE_FOLDER)),

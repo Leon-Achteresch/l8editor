@@ -248,7 +248,7 @@ impl Session {
     pub fn autosave_prefs(&self) -> crate::prefs::Prefs {
         let mut prefs = self.prefs.clone();
         if let Some(folder) = &self.autosave_folder_override {
-            prefs.auto_save.location = "custom".into();
+            prefs.auto_save.location = crate::autosave::ISOLATED.into();
             prefs.auto_save.folder = folder.to_string_lossy().into_owned();
         }
         prefs
