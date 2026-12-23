@@ -196,7 +196,12 @@ fn saved_files_reopen_in_pretty_and_compact_form() {
 #[test]
 fn project_files_remember_the_open_comps() {
     let (p, cid) = project_with_layer();
-    let view = crate::SavedView { active_comp: Some(cid), open_comps: vec![cid], comp_times: [(cid, l8engine_time::Tick(4_237_833_600))].into() };
+    let view = crate::SavedView {
+        active_comp: Some(cid),
+        open_comps: vec![cid],
+        comp_times: [(cid, l8engine_time::Tick(4_237_833_600))].into(),
+        folder: Some(r"D:\Film".into()),
+    };
     let text = p.to_file_json_with_view(&view, false).unwrap();
     assert_eq!(crate::saved_view(&text), view);
     assert_eq!(Project::from_json(&text).unwrap(), p, "the view is not part of the project");

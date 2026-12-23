@@ -40,6 +40,8 @@ pub struct SavedView {
     /// at 0, where its layers may not have started yet (#1714).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub comp_times: BTreeMap<ItemId, Tick>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 /// The view a project file was saved with ([`SavedView`]); empty for older files. Values that
@@ -53,6 +55,8 @@ pub fn saved_view(text: &str) -> SavedView {
         open_comps: Option<serde_json::Value>,
         #[serde(rename = "compTimes", default)]
         comp_times: Option<serde_json::Value>,
+        #[serde(default)]
+        folder: Option<serde_json::Value>,
     }
     let Ok(m) = serde_json::from_str::<Meta>(text) else { return SavedView::default() };
     SavedView {
@@ -67,6 +71,7 @@ pub fn saved_view(text: &str) -> SavedView {
             .as_ref()
             .and_then(serde_json::Value::as_object)
             .map_or_else(BTreeMap::new, |o| o.iter().filter_map(|(k, v)| Some((ItemId(k.parse().ok()?), Tick(v.as_i64()?)))).collect()),
+        folder: m.folder.as_ref().and_then(serde_json::Value::as_str).map(str::to_string),
     }
 }
 

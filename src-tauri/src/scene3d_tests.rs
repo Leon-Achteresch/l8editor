@@ -117,8 +117,7 @@ fn scenes_survive_saving_and_moving_the_project() {
     std::fs::rename(folder.file("a"), folder.file("b")).unwrap();
     let mut other = Backend::headless(l8engine_host::session());
     other.exec("file.open", json!({"path": folder.file("b/szene.ecproj")})).unwrap();
-    assert_eq!(other.exec("footage.missing", json!({})).unwrap()["missing"].as_array().unwrap().len(), 1);
-    other.exec("file.relinkFootage", json!({"folder": folder.file("b"), "wait": true})).unwrap();
+    assert_eq!(other.exec("footage.missing", json!({})).unwrap()["missing"], json!([]));
     assert!(preview(&mut other, &[0, 3], 320) == before);
 }
 

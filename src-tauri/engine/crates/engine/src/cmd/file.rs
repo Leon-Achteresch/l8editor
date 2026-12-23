@@ -102,11 +102,16 @@ fn load(s: &mut Session, p: &Value) -> Result<Value> {
     // Footage saved with a relative path (imported by the CLI or an agent as `clip.mp4`, or
     // written by hand) is found next to the project file, as After Effects looks for footage
     // relative to the project (#652).
+    let view = l8engine_project::saved_view(&text);
+    super::relink_moved::follow_project_folder(&mut proj, s.services.as_ref(), view.folder.as_deref(), path);
+    if let Some(importer) = s.importer.as_deref().filter(|_| view.folder.is_none()) {
+        super::relink_moved::find_in_project_folder(&mut proj, s.services.as_ref(), importer, path);
+    }
     let refused = crate::doc_path::resolve_footage(&mut proj, Some(path));
     load_project_fonts(path);
     s.replace_project(proj, Some(path.to_string()));
     s.stored_paths.add(&s.project, Some(path));
-    s.restore_view(&l8engine_project::saved_view(&text));
+    s.restore_view(&view);
     s.note_project_path(path);
     // Values past the limits (a corrupt or hostile file) were brought within them (#788).
     if !repaired.is_empty() {
@@ -140,7 +145,8 @@ fn load(s: &mut Session, p: &Value) -> Result<Value> {
 /// wouldn't read back.
 pub(crate) fn file_text(s: &Session, path: &str) -> Result<String> {
     let compact = s.prefs.project.compact_project_files && !crate::xml_project::is_xml_path(path);
-    let json = s.project.to_file_json_with_view(&s.saved_view(), compact)?;
+    let view = l8engine_project::SavedView { folder: super::relink_moved::folder_with_media(&s.project, path), ..s.saved_view() };
+    let json = s.project.to_file_json_with_view(&view, compact)?;
     if crate::xml_project::is_xml_path(path) { crate::xml_project::to_xml(&json).map_err(EngineError::Other) } else { Ok(json) }
 }
 

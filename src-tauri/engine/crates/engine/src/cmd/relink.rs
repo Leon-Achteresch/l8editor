@@ -49,7 +49,7 @@ fn files(folder: &Path, ctl: &crate::jobs::TaskCtl) -> std::result::Result<BTree
     Ok(found)
 }
 
-fn compatible(old: &Footage, new: &Footage) -> bool {
+pub(super) fn compatible(old: &Footage, new: &Footage) -> bool {
     let kind = if old.kind == FootageKind::Sequence { FootageKind::Still } else { old.kind };
     kind == new.kind
         && old.width == new.width
@@ -75,7 +75,7 @@ fn sequence_at(old: &Footage, path: &str) -> Option<Vec<String>> {
 
 fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let folder = str_p(p, "folder").filter(|f| !f.trim().is_empty()).ok_or_else(|| bad(COMMAND, "missing `folder`"))?;
-    let folder = std::fs::canonicalize(folder).map_err(|e| bad(COMMAND, format!("{folder}: {e}")))?;
+    let folder = std::path::absolute(folder).map_err(|e| bad(COMMAND, format!("{folder}: {e}")))?;
     if !folder.is_dir() {
         return Err(bad(COMMAND, "folder must be a directory"));
     }
@@ -212,10 +212,10 @@ mod tests {
             static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let dir = std::env::temp_dir().join(format!("ec-relink-{}-{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
             std::fs::create_dir(&dir).unwrap();
-            Self(std::fs::canonicalize(dir).unwrap())
+            Self(std::path::absolute(dir).unwrap())
         }
         fn file(&self, name: &str, bytes: &[u8]) -> String {
-            let path = self.0.join(name);
+            let path: std::path::PathBuf = self.0.join(name).components().collect();
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, bytes).unwrap();
             path.to_str().unwrap().into()
@@ -248,6 +248,67 @@ mod tests {
     fn get(s: &Session, id: ItemId) -> Footage {
         let ItemKind::Footage(f) = &s.project.item(id).unwrap().kind else { panic!("footage") };
         f.clone()
+    }
+
+    #[test]
+    fn an_older_project_file_finds_only_matching_media_in_its_moved_folder() {
+        let dir = Fixture::new();
+        let mut s = Session { importer: Some(Arc::new(Probe)), ..Default::default() };
+        let stored = [
+            dir.file("Alt/Medien/clip.png", b"valid"),
+            dir.file("Alt/daneben.png", b"valid"),
+            dir.file("Archiv/logo.png", b"valid"),
+            dir.file("Alt/Medien/anders.png", b"valid"),
+        ];
+        s.execute("file.import", json!({"paths": stored, "sequence": false})).unwrap();
+        let project = dir.0.join("Alt").join("p.ecproj");
+        s.execute("file.saveAs", json!({"path": project.to_string_lossy()})).unwrap();
+        let mut file: Value = serde_json::from_str(&std::fs::read_to_string(&project).unwrap()).unwrap();
+        assert!(file.as_object_mut().unwrap().remove("folder").is_some());
+        for old in &stored {
+            std::fs::remove_file(old).unwrap();
+        }
+        let found = [dir.file("Neu/Alt/Medien/clip.png", b"valid"), dir.file("Neu/Alt/daneben.png", b"valid")];
+        dir.file("Neu/Alt/logo.png", b"valid");
+        dir.file("Neu/Alt/Medien/anders.png", b"other");
+        let moved = dir.0.join("Neu").join("Alt").join("p.ecproj");
+        std::fs::write(&moved, file.to_string()).unwrap();
+        let mut o = Session { importer: Some(Arc::new(Probe)), ..Default::default() };
+        o.execute("file.open", json!({"path": moved.to_string_lossy()})).unwrap();
+        let mut paths: Vec<_> = o.project.items.keys().map(|id| get(&o, *id).path).collect();
+        let mut expected = [&found[..], &stored[2..]].concat();
+        paths.sort();
+        expected.sort();
+        assert_eq!(paths, expected);
+        assert!(!o.is_dirty());
+    }
+
+    #[test]
+    fn a_project_without_media_beside_it_never_swaps_a_missing_file_for_a_namesake() {
+        let dir = Fixture::new();
+        let mut s = Session { importer: Some(Arc::new(Probe)), ..Default::default() };
+        let logo = dir.file("Archiv/Logos/logo.png", b"valid");
+        s.execute("file.import", json!({"paths": [logo], "sequence": false})).unwrap();
+        dir.file("Film/Logos/logo.png", b"valid");
+        let project = dir.0.join("Film").join("p.ecproj").to_string_lossy().into_owned();
+        s.execute("file.saveAs", json!({"path": project})).unwrap();
+        assert!(std::fs::read_to_string(&project).unwrap().contains(r#""folder": """#), "the file does not tell where it was saved");
+        std::fs::remove_file(&logo).unwrap();
+        s.execute("file.open", json!({"path": project})).unwrap();
+        let id = *s.project.items.keys().next().unwrap();
+        assert_eq!(get(&s, id).path, logo);
+    }
+
+    #[test]
+    fn found_files_keep_the_folder_as_it_was_chosen() {
+        let dir = Fixture::new();
+        let (mut s, id, _) = setup(&dir, "plate.png");
+        let new = dir.file("new/deep/plate.png", b"valid");
+        let report = search(&mut s, &dir, true);
+        assert_eq!(report["items"][0]["candidates"][0]["path"], json!(new), "{report}");
+        search(&mut s, &dir, false);
+        assert_eq!(get(&s, id).path, new);
+        assert!(!new.starts_with(r"\\?\"), "{new}");
     }
 
     #[test]

@@ -141,6 +141,76 @@ pub(crate) fn project_dir(project_path: &str) -> Option<String> {
     Some(format!("{root}{}", dir.join(&sep_of(project_path).to_string())))
 }
 
+fn plain(path: &str) -> &str {
+    path.strip_prefix(r"\\?\").unwrap_or(path)
+}
+
+fn footages(project: &mut Project) -> impl Iterator<Item = &mut Footage> {
+    project.items.values_mut().flat_map(|item| {
+        let own = if let ItemKind::Footage(footage) = &mut item.kind { Some(footage) } else { None };
+        own.into_iter().chain(item.proxy.as_deref_mut().map(|proxy| &mut proxy.footage))
+    })
+}
+
+pub(crate) fn folder_with_media(project: &Project, project_path: &str) -> Option<String> {
+    let folder = project_dir(project_path)?;
+    let root = parts(&folder);
+    let inside = |footage: &Footage| parts(plain(&footage.path)).starts_with(&root);
+    let holds = project
+        .items
+        .values()
+        .any(|item| matches!(&item.kind, ItemKind::Footage(f) if inside(f)) || item.proxy.as_deref().is_some_and(|proxy| inside(&proxy.footage)));
+    Some(if holds { folder } else { String::new() })
+}
+
+pub(crate) fn follow_project_folder(project: &mut Project, services: &dyn Services, saved_in: Option<&str>, project_path: &str) {
+    let (Some(old), Some(new)) = (saved_in, project_dir(project_path)) else { return };
+    let old_root = parts(old);
+    if old_root.is_empty() || old_root == parts(&new) {
+        return;
+    }
+    let beside = |stored: &str| {
+        let moved = remap(plain(stored), &old_root, &new).filter(|_| !parts(stored).contains(&".."))?;
+        (crate::doc_path::resolve(&moved, Some(project_path)).is_ok() && services.exists(&moved)).then_some(moved)
+    };
+    for footage in footages(project) {
+        let Some(path) = beside(&footage.path) else { continue };
+        footage.path = path;
+        footage.missing = false;
+        for frame in &mut footage.sequence {
+            if let Some(path) = beside(frame) {
+                *frame = path;
+            }
+        }
+    }
+}
+
+pub(crate) fn find_in_project_folder(project: &mut Project, services: &dyn Services, importer: &dyn crate::Importer, project_path: &str) {
+    let Some(folder) = project_dir(project_path) else { return };
+    let folder_name = file_name(&folder).to_string();
+    let exists = |path: &str| crate::doc_path::resolve(path, Some(project_path)).is_ok_and(|file| file.to_str().is_some_and(|file| services.exists(file)));
+    for footage in footages(project).filter(|footage| footage.sequence.is_empty() && !footage.path.is_empty()) {
+        if exists(&footage.path) {
+            continue;
+        }
+        let stored = parts(plain(&footage.path));
+        if stored.contains(&"..") {
+            continue;
+        }
+        let from_named_folder = stored.iter().rposition(|part| *part == folder_name).and_then(|at| stored.get(at + 1..)).filter(|rest| !rest.is_empty());
+        let same_subfolder = (2..=MOVED_PARTS.min(stored.len())).rev().filter_map(|count| stored.get(stored.len() - count..));
+        let found = from_named_folder
+            .into_iter()
+            .chain(same_subfolder)
+            .map(|rest| join(&folder, rest))
+            .find(|path| exists(path) && importer.probe(path).is_ok_and(|probed| super::relink::compatible(footage, &probed)));
+        if let Some(path) = found {
+            footage.path = path;
+            footage.missing = false;
+        }
+    }
+}
+
 /// Relink `found` in one undo step and say how many.
 fn apply(s: &mut Session, label: &str, found: Vec<(ItemId, Footage)>) -> Result<Value> {
     if found.is_empty() {

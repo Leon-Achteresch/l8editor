@@ -280,6 +280,54 @@ mod tests {
     }
 
     #[test]
+    fn a_copied_project_folder_uses_its_own_media_and_leaves_other_folders_alone() {
+        let d = std::env::temp_dir().join(format!("ec-footage-copied-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let file = |folder: &str, name: &str| {
+            let path: std::path::PathBuf = d.join(folder).join(name).components().collect();
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"x").unwrap();
+            path.to_string_lossy().into_owned()
+        };
+        let (inside, gone, outside) = (file("Alt", "Medien/1/a.png"), file("Alt", "Medien/nur alt.png"), file("Archiv", "b.png"));
+        let mut s = session_with(&[&inside, &gone, &outside]);
+        let saved = d.join("Alt").join("p.ecproj");
+        s.execute("file.saveAs", json!({"path": saved.to_string_lossy()})).unwrap();
+        let (copied, _) = (file("Neu", "Medien/1/a.png"), file("Neu", "b.png"));
+        let moved = d.join("Neu").join("p.ecproj");
+        std::fs::copy(&saved, &moved).unwrap();
+        let mut o = Session::default();
+        o.execute("file.open", json!({"path": moved.to_string_lossy()})).unwrap();
+        let mut paths: Vec<String> =
+            o.project.items.values().filter_map(|i| if let ItemKind::Footage(f) = &i.kind { Some(f.path.clone()) } else { None }).collect();
+        let mut expected = vec![copied, gone, outside];
+        paths.sort();
+        expected.sort();
+        assert_eq!(paths, expected);
+        assert!(!o.is_dirty());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_stored_folder_never_leads_out_of_the_projects_own() {
+        let d = std::env::temp_dir().join(format!("ec-footage-escape-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("Projekt")).unwrap();
+        std::fs::write(d.join("geheim.png"), b"x").unwrap();
+        let mut s = session_with(&["/fremd/Projekt/../geheim.png"]);
+        let path = d.join("Projekt").join("p.ecproj").to_string_lossy().into_owned();
+        s.execute("file.saveAs", json!({"path": path})).unwrap();
+        let mut file: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        file["folder"] = json!("/fremd/Projekt");
+        std::fs::write(&path, file.to_string()).unwrap();
+        let mut o = Session::default();
+        o.execute("file.open", json!({"path": path})).unwrap();
+        let ItemKind::Footage(f) = &o.project.items.values().next().unwrap().kind else { panic!("footage") };
+        assert!(!std::path::Path::new(&f.path).starts_with(&d), "{}", f.path);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
     fn open_starts_the_check_when_asked() {
         let mut s = session_with(&["/nonexistent/ec/a.mov"]);
         let path = std::env::temp_dir().join(format!("ec-footage-open-{}.ecproj", std::process::id()));
