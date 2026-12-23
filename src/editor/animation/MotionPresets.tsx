@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { useState } from "react";
 import { ArrowRight, WandSparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,8 @@ export function MotionPresets(props: MotionPresetsProps) {
   return <section className="motion-presets" aria-label="Animationsvorlagen">
     <header><span><WandSparkles size={13} aria-hidden="true" />Schnell animieren</span><small>Ab Abspielkopf</small></header>
     <div className="motion-preset-direction" data-studio-control="segmented" role="group" aria-label="Animationsrichtung">
-      <Button variant="ghost" size="xs" aria-pressed={options.direction === "in"} onClick={() => setOptions((current) => ({ ...current, direction: "in" }))}>Einblenden</Button>
-      <Button variant="ghost" size="xs" aria-pressed={options.direction === "out"} onClick={() => setOptions((current) => ({ ...current, direction: "out" }))}>Ausblenden</Button>
+      <Button variant="ghost" size="xs" {...guideAnchor("motion.in")} aria-pressed={options.direction === "in"} onClick={() => setOptions((current) => ({ ...current, direction: "in" }))}>Einblenden</Button>
+      <Button variant="ghost" size="xs" {...guideAnchor("motion.out")} aria-pressed={options.direction === "out"} onClick={() => setOptions((current) => ({ ...current, direction: "out" }))}>Ausblenden</Button>
     </div>
     <div className="motion-preset-grid">
       {QUICK_MOTION_PRESETS.map((preset) => <MotionPresetCard key={preset.id} preset={preset.id} name={preset.name} options={options}
@@ -26,7 +27,7 @@ export function MotionPresets(props: MotionPresetsProps) {
       {MOTION_DURATIONS.map((duration) => <Button key={duration} size="xs" variant="ghost" aria-pressed={options.duration === duration}
         onClick={() => setOptions((current) => ({ ...current, duration }))}>{duration.toLocaleString("de-DE")} s</Button>)}
     </div></div>
-    <Button variant="outline" size="sm" className="motion-preset-apply" disabled={disabled} onClick={() => void apply(selected, options)}>
+    <Button variant="outline" size="sm" className="motion-preset-apply" {...guideAnchor("motion.apply")} disabled={disabled} onClick={() => void apply(selected, options)}>
       {pending ? "Wird angewendet …" : "Animation anwenden"}<ArrowRight size={13} aria-hidden="true" />
     </Button>
     {message && <p role="status">{message}</p>}

@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LIBRARY_TABS } from "./lib/library-tabs";
 import type { LibraryPanelProps } from "./types/library-panel";
@@ -7,8 +8,8 @@ export function LibraryPanel({ tab, onTabChange, media, mediaCount, effects }: L
     <aside className="library-panel studio-panel" aria-label="Bibliothek">
       <header className="studio-panel-bar">
         <TabsList aria-label="Bibliotheksbereiche">
-          <TabsTrigger value="media">Medien{mediaCount > 0 && <span data-studio-count><span aria-hidden="true">{mediaCount}</span><span className="sr-only">, {mediaCount} Elemente</span></span>}</TabsTrigger>
-          <TabsTrigger value="effects">Effekte</TabsTrigger>
+          <TabsTrigger value="media" {...guideAnchor("library.media")}>Medien{mediaCount > 0 && <span data-studio-count><span aria-hidden="true">{mediaCount}</span><span className="sr-only">, {mediaCount} Elemente</span></span>}</TabsTrigger>
+          <TabsTrigger value="effects" {...guideAnchor("library.effects")}>Effekte</TabsTrigger>
         </TabsList>
       </header>
       <TabsContent className="library-panel-content" value="media" forceMount>{media}</TabsContent>

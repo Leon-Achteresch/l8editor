@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { timelinePercent } from "./lib/timeline-scale";
 import { useTimelineCutPreview } from "./hooks/use-timeline-cut-preview";
 import { TimelineCutPreview } from "./TimelineCutPreview";
@@ -12,7 +13,7 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
   const drag = useLayerBar(props);
   const start = Math.max(0, drag.start);
   const end = Math.min(duration, drag.endTime);
-  return <div className="layer-time-cell" data-selected={selected}>
+  return <div className="layer-time-cell" data-guide-track data-selected={selected}>
     <Button variant="secondary" className="layer-duration-bar" aria-label={`${layer.name} ${cutMode ? "schneiden" : "verschieben"}`} data-cut-hover={Boolean(preview)} aria-pressed={selected}
       disabled={(!cutMode && busy) || layer.switches?.locked} aria-disabled={busy || layer.switches?.locked} style={{ left: `${timelinePercent(start, duration)}%`, width: `${timelinePercent(Math.max(0, end - start), duration)}%` }}
       onPointerDown={(event) => { if (!cutMode) drag.begin(event, "move"); }} onPointerEnter={(event) => cut.locate(layer, event)} onPointerLeave={cut.leave}
@@ -31,7 +32,7 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
       }}><span>{layer.name}</span></Button>
     {preview && <TimelineCutPreview time={preview.time} duration={duration} frameRate={frameRate} valid={preview.valid} pending={pendingCut?.layer === layer.id && pendingCut.time === preview.time} />}
     {!cutMode && (["in", "out"] as const).map((edge) => <span key={edge} role="slider" tabIndex={busy || layer.switches?.locked ? -1 : 0}
-      className="layer-trim-handle" aria-label={`${layer.name} ${edge === "in" ? "Anfang" : "Ende"}`} aria-valuemin={edge === "in" ? 0 : layer.in + 1 / frameRate}
+      className="layer-trim-handle" {...guideAnchor(edge === "in" ? "timeline.layer.start" : "timeline.layer.end", layer.id)} aria-label={`${layer.name} ${edge === "in" ? "Anfang" : "Ende"}`} aria-valuemin={edge === "in" ? 0 : layer.in + 1 / frameRate}
       aria-valuemax={edge === "in" ? layer.out - 1 / frameRate : duration} aria-valuenow={layer[edge]} aria-disabled={busy || layer.switches?.locked}
       style={{ left: edge === "in"
         ? `clamp(var(--trim-handle-half), calc(${timelinePercent(start, duration)}% - var(--trim-handle-half)), calc(100% - var(--trim-handle-size) - var(--trim-handle-half)))`

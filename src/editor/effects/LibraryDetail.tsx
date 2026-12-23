@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { ArrowRight, Layers, Sparkles } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ export function LibraryDetail({ entry, context, pending, onApply }: LibraryDetai
       </m.div>
     </AnimatePresence>
     <div className="effect-library-destination"><Layers size={12} aria-hidden="true" /><span>{context ? `Ziel: ${context.layerName ?? `Ebene #${context.layer}`}${entry.kind === "preset" ? ` · ab ${context.time.toLocaleString("de-DE", { maximumFractionDigits: 2 })} s` : ""}` : "Wähle eine Ebene zum Anwenden."}</span></div>
-    <Button disabled={!context || context.busy || pending || Boolean(entry.error)} onClick={onApply} size="sm">
+    <Button {...guideAnchor("effects.apply", entry.name)} disabled={!context || context.busy || pending || Boolean(entry.error)} onClick={onApply} size="sm">
       <Sparkles size={13} aria-hidden="true" />{pending ? "Wird angewendet …" : entry.kind === "effectValues" ? "Startwerte hinzufügen" : entry.kind === "effect" ? "Effekt anwenden" : "Vorlage anwenden"}<ArrowRight size={13} aria-hidden="true" />
     </Button>
   </div>;

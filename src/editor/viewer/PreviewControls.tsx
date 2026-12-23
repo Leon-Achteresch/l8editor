@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { Pause, Play, Settings2, SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -10,11 +11,11 @@ export function PreviewControls(props: PreviewControlsProps) {
   const { comp, busy, playing, execute, onPlayback, clock, time, pinnedAway } = props;
   return <div className="preview-controls" role="toolbar" aria-label={pinnedAway ? "Zeit der bearbeiteten Komposition" : "Wiedergabe und Vorschau"}>
     <div className="preview-navigation">
-      <IconButton icon={<SkipBack size={13} />} title="Erster Frame" tooltip="Zum Anfang der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.start"); }} />
+      <IconButton {...guideAnchor("preview.start")} icon={<SkipBack size={13} />} title="Erster Frame" tooltip="Zum Anfang der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.start"); }} />
       <IconButton icon={<StepBack size={13} />} term="frame" title="Vorheriger Frame" tooltip="Einen Frame zurück" disabled={!comp || busy} onClick={() => { void execute("time.previousFrame"); }} />
-      <IconButton icon={playing ? <Pause size={13} /> : <Play size={13} />} title={playing ? "Vorschau anhalten" : "Vorschau wiedergeben"} tooltip={pinnedAway ? "Zum Abspielen die Vorschau lösen" : "Leertaste"} disabled={!comp || pinnedAway || (busy && !playing)} onClick={onPlayback} />
+      <IconButton {...guideAnchor("preview.play")} icon={playing ? <Pause size={13} /> : <Play size={13} />} title={playing ? "Vorschau anhalten" : "Vorschau wiedergeben"} tooltip={pinnedAway ? "Zum Abspielen die Vorschau lösen" : "Leertaste"} disabled={!comp || pinnedAway || (busy && !playing)} onClick={onPlayback} />
       <IconButton icon={<StepForward size={13} />} term="frame" title="Nächster Frame" tooltip="Einen Frame weiter" disabled={!comp || busy} onClick={() => { void execute("time.nextFrame"); }} />
-      <IconButton icon={<SkipForward size={13} />} title="Letzter Frame" tooltip="Zum Ende der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.end"); }} />
+      <IconButton {...guideAnchor("preview.end")} icon={<SkipForward size={13} />} title="Letzter Frame" tooltip="Zum Ende der Komposition" disabled={!comp || busy} onClick={() => { void execute("time.end"); }} />
     </div>
     <PlaybackTime time={time} clock={clock} frameRate={comp?.frameRate ?? 30} />
     <Popover>

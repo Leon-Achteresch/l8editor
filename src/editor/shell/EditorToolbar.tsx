@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { useContext } from "react";
 import { createPortal } from "react-dom";
 import { AppHeaderSlotContext } from "@/features/shell/lib/app-header-slot";
@@ -29,7 +30,7 @@ export function EditorToolbar({ name, onProjects, busy, connected = true, active
       </div>
       {execute && <AddonLauncher busy={busy} execute={execute} />}
       {layoutProfiles}
-      <Button variant="default" disabled={busy || !active} onClick={onExport}>Export<ArrowUpRight size={14} aria-hidden="true" /></Button>
+      <Button variant="default" {...guideAnchor("header.export")} disabled={busy || !active} onClick={onExport}>Export<ArrowUpRight size={14} aria-hidden="true" /></Button>
     </div>
   </div>;
   return headerSlot ? createPortal(toolbar, headerSlot) : toolbar;

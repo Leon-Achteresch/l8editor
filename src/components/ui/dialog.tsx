@@ -130,6 +130,7 @@ function DialogContent({
                     variant="ghost"
                     className="absolute top-4 right-4"
                     size="icon-sm"
+                    data-guide="dialog.close"
                    title="Schließen" tooltip="Schließen" icon={<XIcon />} />
                 </DialogPrimitive.Close>
               )}

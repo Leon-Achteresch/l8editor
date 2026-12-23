@@ -4,12 +4,12 @@ import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Button } from "@/components/ui/button";
 import type { MotionDisclosureProps } from "./types/motion-disclosure";
 
-export function MotionDisclosure({ title, actions, children, defaultOpen = false, lazy = false, disabled = false, className = "", onOpenChange }: MotionDisclosureProps) {
+export function MotionDisclosure({ title, actions, children, defaultOpen = false, lazy = false, disabled = false, className = "", guide, onOpenChange }: MotionDisclosureProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [hasOpened, setHasOpened] = useState(defaultOpen);
   const id = useId();
   const { duration } = useMotionFeedback();
-  const trigger = <Button variant="ghost" className="motion-disclosure-trigger" id={`${id}-trigger`} type="button"
+  const trigger = <Button variant="ghost" className="motion-disclosure-trigger" data-guide={guide} id={`${id}-trigger`} type="button"
       disabled={disabled} aria-expanded={open} aria-controls={id} onClick={() => { setHasOpened(true); setOpen(!open); onOpenChange?.(!open); }}>
       <m.span aria-hidden="true" animate={{ rotate: open ? 90 : 0 }} transition={{ duration }}>›</m.span>{title}
     </Button>;

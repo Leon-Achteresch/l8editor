@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CompositionSettingsFields } from "./CompositionSettingsFields";
@@ -21,7 +22,7 @@ export function CompositionCreateDialog(props: CompositionCreateDialogProps) {
         {state.error && <p role="alert" className="studio-error">{state.error}</p>}
         <DialogFooter>
           <Button variant="outline" disabled={state.pending} onClick={props.onClose}>Abbrechen</Button>
-          <Button type="submit" disabled={disabled}>{state.pending ? "Wird erstellt …" : "Komposition erstellen"}</Button>
+          <Button {...guideAnchor("comp.create")} type="submit" disabled={disabled}>{state.pending ? "Wird erstellt …" : "Komposition erstellen"}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

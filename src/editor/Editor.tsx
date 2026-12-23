@@ -37,6 +37,8 @@ import { PreviewControls } from "./viewer/PreviewControls";
 import { CompositionSettingsPanel } from "./composition/CompositionSettingsPanel";
 import { CompositionWelcome } from "./welcome/CompositionWelcome";
 
+import { GuideHost } from "@/features/guide/GuideHost";
+import { openFirstSteps } from "@/features/guide/lib/first-steps";
 import { CompositionViewer } from "./viewer/CompositionViewer";
 import { LegalNotices } from "./shell/LegalNotices";
 import { LibraryPanel } from "./library/LibraryPanel";
@@ -174,7 +176,7 @@ export function Editor() {
       </AnimatePresence>
       {lottieExportReport && <LottieExportNotice key={`lottie:${projectGeneration}:${lottieExportReport.actionId}`} result={lottieExportReport.result} />}
       {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} generation={projectGeneration} execute={execute} />}
-      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
+      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} onFirstSteps={openFirstSteps} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
         <EditorLayout groups={layoutProfiles.groups}
           library={
             <LibraryPanel
@@ -252,6 +254,7 @@ export function Editor() {
           }
         />
       </m.div>}
+      <GuideHost snapshot={snapshot} playing={playing} execute={execute} />
       <LegalNotices />
     </div>
     </ProjectThumbnailProvider></FontBatchProvider>

@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { useId, useRef, useState } from "react";
 import { Check, FolderOpen } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -82,6 +83,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
                 />
               </label>
               <Button
+                {...guideAnchor("export.folder")}
                 variant="outline"
                 type="button"
                 onClick={() => void state.chooseFolder()}
@@ -98,7 +100,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
             <legend>
               Formate <span>Mehrere gleichzeitig möglich</span>
             </legend>
-            <div id={formatsId} className="export-formats">
+            <div id={formatsId} className="export-formats" {...guideAnchor("export.format")}>
               {visibleFormats.map((format) => (
                 <Button
                   key={format.id}
@@ -177,6 +179,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
             {queue && (queue.rendering || (!state.error && !state.validation)) && <ExportProgress queue={queue} execute={props.execute} />}
             <span className="studio-note">{exportScopeSummary(state.options)}</span>
             <Button
+              {...guideAnchor("export.start")}
               type="submit"
               disabled={!state.canStart}
             >

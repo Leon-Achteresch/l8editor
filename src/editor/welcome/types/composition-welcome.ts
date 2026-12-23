@@ -5,4 +5,5 @@ export interface CompositionWelcomeProps {
   onCreate: () => void;
   onBrowse: () => void;
   onDemo: () => void;
+  onFirstSteps: () => void;
 }

@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PropertyPanel } from "./PropertyPanel";
@@ -9,8 +10,8 @@ export function Inspector({ tree, context, name, expanded, revealPath, compositi
     <aside className="inspector studio-panel" aria-label="Inspector">
       <header className="studio-panel-bar">
         <TabsList aria-label="Inspector-Bereiche">
-          <TabsTrigger value="properties">Eigenschaften</TabsTrigger>
-          <TabsTrigger value="composition"><GlossaryTerm>Komposition</GlossaryTerm></TabsTrigger>
+          <TabsTrigger value="properties" {...guideAnchor("inspector.properties")}>Eigenschaften</TabsTrigger>
+          <TabsTrigger value="composition" {...guideAnchor("inspector.composition")}><GlossaryTerm>Komposition</GlossaryTerm></TabsTrigger>
         </TabsList>
       </header>
       <TabsContent className="inspector-content" value="properties" forceMount><PropertyPanel tree={tree} context={context} name={name} expanded={expanded} revealPath={revealPath} /></TabsContent>

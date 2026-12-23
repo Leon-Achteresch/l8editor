@@ -15,8 +15,14 @@
 .welcome-content h1 > span { color: var(--l8-accent); }
 .welcome-launch { display: flex; flex-direction: column; align-items: center; gap: var(--l8-space-3); }
 .welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--l8-space-2); }
-.welcome-demo { margin-top: var(--l8-space-1); color: var(--l8-ink-3); }
+.welcome-demo { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--l8-space-1); margin-top: var(--l8-space-1); color: var(--l8-ink-3); }
+.welcome-invite { display: flex; align-items: center; gap: var(--l8-space-4); width: 100%; max-width: 460px; margin-top: var(--l8-space-3); padding: var(--l8-space-3) var(--l8-space-3) var(--l8-space-3) var(--l8-space-4); border: 1px solid var(--l8-accent-line); border-radius: var(--l8-radius-lg); background: var(--l8-accent-soft); }
+.welcome-invite > div:first-child { flex: 1; min-width: 0; }
+.welcome-invite h2 { margin: 0; color: var(--l8-ink); font-size: var(--l8-type-md); font-weight: var(--l8-weight-strong); }
+.welcome-invite p { margin: 2px 0 0; color: var(--l8-ink-2); font-size: var(--l8-type-sm); line-height: 1.4; }
+.welcome-invite-actions { display: flex; flex-shrink: 0; gap: var(--l8-space-1); }
 @media (max-width: 600px) {
+  .welcome-invite { flex-direction: column; align-items: stretch; }
   .composition-welcome { padding: var(--l8-space-8) var(--l8-space-4); }
   .welcome-layout { gap: var(--l8-space-5); }
   .welcome-content h1 { font-size: var(--l8-type-display); }

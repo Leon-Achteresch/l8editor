@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { PlaybackCanvas } from "../playback/PlaybackCanvas";
@@ -47,7 +48,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     <CanvasToolbar color={color} onColor={setColor} scale={layout.scale} onZoom={changeZoom}
       grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)}
       selectedLayers={selectedLayers} busy={busy} execute={props.execute} />
-    <div ref={viewportRef} className="viewer canvas-viewport" data-tool={tool} data-dragging={panning} aria-busy={busy}
+    <div ref={viewportRef} {...guideAnchor("preview.canvas")} className="viewer canvas-viewport" data-tool={tool} data-dragging={panning} aria-busy={busy}
       onPointerDown={(event) => interaction.begin(event)} onPointerMove={interaction.move} onPointerUp={(event) => { void interaction.end(event); }} onPointerCancel={interaction.drop}
       onLostPointerCapture={(event) => { if (event.target === event.currentTarget) interaction.drop(event); }}>
       <CanvasStage stageRef={stageRef} layout={layout} pan={pan} hintId={hintId} onKeyDown={interaction.keyDown} onDoubleClick={interaction.openText}>

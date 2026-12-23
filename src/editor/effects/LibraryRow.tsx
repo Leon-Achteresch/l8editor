@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { memo } from "react";
 import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ export const LibraryRow = memo(function LibraryRow({ entry, selected, favorite, 
   const Icon = libraryIcon(entry);
   const favoriteAction = favorite ? `${entry.name} aus Favoriten entfernen` : `${entry.name} merken`;
   return <li className="effect-library-row" data-selected={selected}>
-    <Button variant={selected ? "secondary" : "ghost"} className="effect-library-entry" aria-label={entry.name} aria-pressed={selected} onClick={() => onSelect(entry.key)} onDoubleClick={() => { if (!disabled) onApply(entry); }}>
+    <Button variant={selected ? "secondary" : "ghost"} className="effect-library-entry" {...guideAnchor("effects.entry", entry.name)} aria-label={entry.name} aria-pressed={selected} onClick={() => onSelect(entry.key)} onDoubleClick={() => { if (!disabled) onApply(entry); }}>
       <span className="effect-library-icon"><Icon size={15} aria-hidden="true" /></span>
       <span className="effect-library-entry-copy"><strong>{entry.name}</strong><small>{entry.category}</small></span>
     </Button>

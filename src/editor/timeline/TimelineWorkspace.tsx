@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { propertyFilterLabel } from "../inspector/lib/property-filter-label";
 import { LayerCreationMenu } from "./LayerCreationMenu";
@@ -19,7 +20,7 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
   return <Tabs className="timeline-workspace studio-panel" value={tab} onValueChange={(value) => { if (value === "layers" || value === "tracks" || value === "render") setTab(value); }}>
     <header className="studio-panel-bar timeline-workspace-bar">
       <TabsList className="timeline-panel-tabs" aria-label="Timeline-Ansichten">
-        <TabsTrigger value="layers"><GlossaryTerm>Ebenen</GlossaryTerm></TabsTrigger>
+        <TabsTrigger value="layers" {...guideAnchor("timeline.layers")}><GlossaryTerm>Ebenen</GlossaryTerm></TabsTrigger>
         <TabsTrigger value="tracks"><GlossaryTerm>Spuren</GlossaryTerm></TabsTrigger>
         <TabsTrigger value="render"><GlossaryTerm>Renderliste</GlossaryTerm></TabsTrigger>
       </TabsList>

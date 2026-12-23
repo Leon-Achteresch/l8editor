@@ -1,3 +1,4 @@
+import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import type { LucideIcon } from "lucide-react";
 import { Box, Camera, ChevronDown, ChevronRight, Film, Lightbulb, Square, Star, Type, Volume2 } from "lucide-react";
@@ -22,7 +23,7 @@ export function TimelineLayerRow({ layer, index, parentIndex, layers, selectedLa
       <TimelineSwitches layer={layer} selectedLayers={selectedLayers} busy={busy} execute={execute} />
       <span className="layer-label-swatch" title={layer.label ?? layer.type} /><span className="layer-index">{layer.index ?? index + 1}</span>
       <IconButton className="layer-expand" icon={expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />} title={`${layer.name} Eigenschaften`} tooltip="Ebeneneigenschaften in der Timeline einblenden" aria-expanded={expanded} onClick={onExpand} />
-      <Button className="layer-name" variant="ghost" aria-pressed={selected} disabled={busy} onClick={onSelect}>
+      <Button className="layer-name" {...guideAnchor("timeline.layer", layer.id)} variant="ghost" aria-pressed={selected} disabled={busy} onClick={onSelect}>
         <Icon size={12} aria-hidden="true" /><span title={layer.name}>{layer.name}</span>
       </Button>
       {modes ? <div className="layer-modes"><StudioSelect aria-label={`${layer.name} Füllmethode`} value={layer.blendMode ?? "Normal"} disabled={busy || layer.switches?.locked}
