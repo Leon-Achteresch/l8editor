@@ -61,7 +61,7 @@ async function prepare(project, fps) {
   await call("time.set", { time: 0 });
   await page.reload(canPlay);
   await page.evaluate(inPage(installDrawProbe, ".playback-canvas"));
-  await page.evaluate(inPage(watchPlayback));
+  await page.evaluate(inPage(watchPlayback, comp.duration * comp.frameRate));
   return comp;
 }
 

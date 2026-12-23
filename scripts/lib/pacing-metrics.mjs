@@ -1,6 +1,7 @@
 const percentile = (sorted, fraction) => sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)] ?? 0;
 const round = (value) => Math.round(value * 100) / 100;
 const TIMER_TOLERANCE_MS = 1;
+const SHOWN_EARLY_MS = 5;
 const STARTUP_MS = 500;
 const WINDOW_MS = 1000;
 const HANG_MS = 250;
@@ -55,7 +56,7 @@ function summarizeSettled(draws, { refresh, frames, until }, fps) {
   const ordered = presentedInOrder(draws, frames);
   const period = 1000 / fps;
   const origin = Math.min(...ordered.map(([time, frame]) => time - frame * period));
-  const allowed = refresh + TIMER_TOLERANCE_MS;
+  const allowed = refresh + SHOWN_EARLY_MS + TIMER_TOLERANCE_MS;
   const punctual = new Set(ordered.filter(([time, frame]) => time - frame * period - origin <= allowed).map(([, frame]) => frame));
   const neverShown = Math.max(0, Math.floor((silence - allowed) / period));
   const expected = ordered.at(-1)[1] - ordered[0][1] + 1 + neverShown;

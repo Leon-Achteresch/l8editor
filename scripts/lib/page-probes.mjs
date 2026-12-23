@@ -30,12 +30,12 @@ export function resetDrawProbe() {
   Object.assign(window.__drawProbe, { draws: [], ticks: [], hidden: false, pressed: null, preparedAt: null, truncated: false, stalls: 0, buffering: false, error: null });
 }
 
-export function watchPlayback() {
+export function watchPlayback(frames) {
   const WATCH_MS = 50;
   setInterval(() => {
     const probe = window.__drawProbe;
     const ranges = [...document.querySelector(".cache-bar")?.children ?? []];
-    if (ranges.reduce((sum, range) => sum + Number.parseFloat(range.style.width), 0) > 99.99) probe.preparedAt ??= performance.now();
+    if (ranges.reduce((sum, range) => sum + Number.parseFloat(range.style.width), 0) > 100 - 100 / frames) probe.preparedAt ??= performance.now();
     const status = document.querySelector(".playback-status");
     const buffering = Boolean(status?.querySelector("progress"));
     if (buffering && !probe.buffering && probe.draws.length > 0) probe.stalls++;

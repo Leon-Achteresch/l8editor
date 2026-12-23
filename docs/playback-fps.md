@@ -104,8 +104,9 @@ bun scripts/preview-pacing.mjs --port 9231 --project demo,real,heavy --clip C:/P
 | Ziehen: P95 der Bildabstände | 17 ms oder ein Bildschirmtakt, plus Timerauflösung | `--p95` |
 | Ziehen: Endlage wie zuletzt gezeigt, ein Undo-Schritt | immer | – |
 
-Pünktlich heißt: spätestens einen Bildschirmtakt plus 1 ms nach dem Sollzeitpunkt
-gezeichnet. Ausgelassene Bilder zählen als unpünktlich. Jeder Fall läuft zweimal: mit
+Pünktlich heißt: höchstens 5 ms vor und spätestens einen Bildschirmtakt plus 1 ms nach
+dem Sollzeitpunkt gezeichnet. Die 5 ms nutzt der Player absichtlich, damit Bilder gleich
+lang stehen. Ausgelassene Bilder zählen als unpünktlich. Jeder Fall läuft zweimal: mit
 leerem Cache ab dem ersten Bild und mit fertigem Cache drei Sekunden vor dem Ende, damit
 der Schleifensprung enthalten ist. Gemessen werden die Zeichenbefehle in der WebView,
 nicht das Licht am Bildschirm.
