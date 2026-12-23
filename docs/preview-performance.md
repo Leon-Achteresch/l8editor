@@ -91,6 +91,61 @@ mit fremden Ebenen dazwischen und für mehr als 128 MiB Pixeldaten.
 Entfallen sind Vergleiche mit Wegen, die es nicht mehr gibt: PNG je Bild, Bitmap-Ansatz
 und das unoptimierte Abhängigkeitsprofil.
 
+## Render-Motor (23. Dezember 2026)
+
+Vorher-Nachher-Messung der Engine ohne Cache und Oberfläche: Full HD, i9-12900 unter
+Windows 11, nur CPU. Andere Builds liefen auf dem Rechner weiter, einzelne Läufe schwanken
+deshalb. Alte und neue Fassung liefen abwechselnd mit demselben Build-Profil; die Tabelle
+zeigt je Fall den mittleren von drei Läufen. „Vier Kerne“ heißt: Prozess fest auf vier
+Performance-Kerne gelegt, sechs Worker.
+
+| Projekt | 20 Worker vorher | 20 Worker jetzt | Vier Kerne vorher | Vier Kerne jetzt |
+| --- | ---: | ---: | ---: | ---: |
+| Demo | 170 FPS | 201 FPS | 137 FPS | 139 FPS |
+| Videoprojekt | 17,2 FPS | 52,2 FPS | 10,1 FPS | 28,0 FPS |
+| Schweres Projekt | 8,7 FPS | 27,1 FPS | 5,6 FPS | 16,1 FPS |
+
+Prozessorzeit je Bild mit 20 Workern: Videoprojekt 1,10 → 0,35 s, schweres Projekt
+2,06 → 0,68 s. Der Spitzenspeicher des schweren Projekts sank dabei von rund 5,5 auf
+2,8 GB, bei vier Kernen von 2,3 auf 1,9 GB. Im Videoprojekt stieg er von 2,4 auf 2,9 GB.
+
+**Videoprojekt:** Full-HD-Video (H.264), halbdeckende Farbfläche, vier Formen und drei Texte
+in Bewegung, alle mit Bewegungsunschärfe, ein Text mit Glow. **Schweres Projekt:** dasselbe
+mit einer Einstellungsebene aus Kurven, Glow (Radius 40) und Gaußscher Unschärfe (8).
+
+Was die Zeit spart:
+
+- **Bewegungsunschärfe:** Die Abtastungen einer Ebene werden Zeile für Zeile in einem kleinen
+  Puffer summiert statt in einem Vollbild je Ebene. Leere und einfarbige Kacheln von
+  16 × 16 Pixeln werden nicht abgetastet.
+- **Unschärfe und Glow:** Spalten laufen in Streifen von 64 Pixeln durch alle drei
+  Durchgänge, nur die benötigten Zeilen bleiben im Prozessor-Cache.
+- **Einstellungsebenen**, die das ganze Bild decken, brauchen weder Kopie noch Matte.
+- **Pixelpuffer** werden wiederverwendet statt neu angefordert: höchstens 256 MiB, nach zwei
+  Sekunden Ruhe wieder frei.
+- **Video:** Die Farbumwandlung rechnet mehrere Pixel gleichzeitig. Das Vorauslesen dekodiert
+  nur noch; vorher konnten parallele Worker dasselbe Bild ein zweites Mal umwandeln.
+
+**Bildgleichheit:** Verglichen wurden je Projekt fünf Bilder. Das Videoprojekt stimmt mit
+der alten Fassung exakt überein, auch mit 4K-Video in H.264 und HEVC. H.264- und ProRes-Exporte sind
+byteweise gleich (`movie_bytes.rs`). Beim schweren Projekt weichen 1.225 von 41 Millionen
+Werten um eine von 255 Stufen ab.
+
+**Hardware-Dekodierung (Media Foundation), geprüft und verworfen:** Sie spart Prozessorzeit,
+macht das Rendern auf der Intel UHD 770 aber nicht schneller. Vier Kerne, Full HD: 20,9 FPS
+gegen 30,8 FPS mit Software. 4K: 14,2 gegen 14,7 FPS (H.264) und 17,2 gegen 15,7 FPS (HEVC).
+Mit einer eigenen Grafikkarte kann das anders sein, das wurde nicht gemessen.
+
+Messen, aus `src-tauri/engine`:
+
+```bash
+cargo run --release -p l8engine-host --example render-throughput -- --clip=<video.mp4> --kinds=demo,real,look --workers=4,20
+cargo run --release -p l8engine-host --example render-throughput -- --clip=<video.mp4> --kinds=look --profile --frames=12
+```
+
+`--dump=<Ordner>` speichert Vergleichsbilder, `--compare=<Ordner>` vergleicht damit.
+Ohne optimierten Build (`--release`) sind die Zahlen nicht brauchbar.
+
 ## Grenzen
 
 - `preview-pacing` und `drag-pacing` brauchen WebView2 und laufen nur unter Windows. Für
