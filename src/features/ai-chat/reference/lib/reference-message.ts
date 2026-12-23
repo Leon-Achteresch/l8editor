@@ -20,6 +20,7 @@ const BUILD_RULES = `Umsetzung:
 - Eine Antwort hat höchstens 24 Schritte. Ruf deshalb in einem Schritt viele Werkzeuge auf: je Einstellung ein command_batch für die Ebenen und alle add_keyframe dazu.
 - Harte Schnitte entstehen durch Ebenen, die mit layer.timing auf dieselbe Zeit enden und beginnen. Keyframes setzt du mit timeBase comp, damit die Zeiten auch bei verschobenen Ebenen stimmen.
 - Text sitzt mit der Grundlinie auf seiner Position. Führ nach layer.newText layer.centerAnchor aus und setz dann die Position, sonst sitzt er nicht mittig und dreht sich um den falschen Punkt. Eine passende Schrift suchst du mit list_fonts, unbekannte Namen werden still ersetzt.
+- Die Namen in Klammern bei Beschleunigung sind die Werte für interpolation in add_keyframe: easyEaseIn bremst am Ziel ab, easyEaseOut fährt weich los.
 - Linien wachsen über layer.addShapeItem trim, Verläufe über den Effekt Gradient Ramp, Nachfedern über einen Zwischenwert von 105 bis 115 %.
 - Nennt der Nutzer keinen Inhalt, nimm kurze eigene Texte und einfache Formen, nie die Texte, Marken oder Figuren der Vorlage.
 - Prüfe mit render_preview eine Bewegung und ein ruhiges Bild gegen Kontaktbogen und Profil und bessere nach.`;

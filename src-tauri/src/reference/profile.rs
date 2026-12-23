@@ -162,10 +162,10 @@ fn shares<K: Ord + Copy>(events: &[Event], key: impl Fn(&Event) -> K, name: impl
 
 fn easing_name(easing: Easing) -> &'static str {
     match easing {
-        Easing::Out => "schnell los und weich aus (Ease Out)",
-        Easing::In => "langsam los und schnell aus (Ease In)",
-        Easing::InOut => "weich an und aus (Ease In-Out)",
-        Easing::Linear => "gleichförmig (Linear)",
+        Easing::Out => "schnell los und weich abgebremst (easyEaseIn)",
+        Easing::In => "weich los und abrupt zu Ende (easyEaseOut)",
+        Easing::InOut => "weich los und weich abgebremst (easyEase)",
+        Easing::Linear => "gleichförmig (linear)",
     }
 }
 

@@ -43,7 +43,7 @@ fn the_profile_names_format_tempo_easing_color_and_images() {
     for part in [
         "1920×1080 quer, 29,97 Bilder/s, ausgewertet 0,0–2,00 s von 2,00 s",
         "keine harten Schnitte",
-        "schnell los und weich aus (Ease Out) 100 %",
+        "schnell los und weich abgebremst (easyEaseIn) 100 %",
         "nach rechts 100 %",
         "#FFFFFF 90 %",
         "Takt etwa 120 BPM",
