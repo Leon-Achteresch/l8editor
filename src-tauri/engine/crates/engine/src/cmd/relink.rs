@@ -56,7 +56,7 @@ fn compatible(old: &Footage, new: &Footage) -> bool {
         && old.height == new.height
         && old.has_video == new.has_video
         && old.has_audio == new.has_audio
-        && (old.kind == FootageKind::Audio || (old.width > 0 && old.height > 0))
+        && (matches!(old.kind, FootageKind::Audio | FootageKind::Model) || (old.width > 0 && old.height > 0))
         && (old.codec.is_empty() || old.codec == new.codec)
         && (!matches!(old.kind, FootageKind::Video | FootageKind::Audio)
             || (old.native_rate.unwrap_or(old.frame_rate) == new.frame_rate && old.frame_rate.frame_at(old.duration) == new.frame_rate.frame_at(new.duration)))
@@ -101,7 +101,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             if !ctl.progress(n as u64, missing.len() as u64) {
                 return Err(crate::render_queue::CANCELLED.into());
             }
-            let supported = matches!(old.kind, FootageKind::Still | FootageKind::Sequence | FootageKind::Video | FootageKind::Audio)
+            let supported = matches!(old.kind, FootageKind::Still | FootageKind::Sequence | FootageKind::Video | FootageKind::Audio | FootageKind::Model)
                 && old.layer.is_none() && old.page == 0;
             let name = Path::new(&old.path).file_name().and_then(std::ffi::OsStr::to_str).unwrap_or("");
             let paths = index.get(name).cloned().unwrap_or_default();
