@@ -431,8 +431,8 @@ fn fxm_ripples(x: f32, y: f32) -> f32 {
         let r = data[i * 4u + 2u];
         let u = (d - r) / P.f[0].y;
         if (abs(u) < 1.0) {
-            let env = 0.5 + 0.5 * cos(u * 3.1415927);
-            v += data[i * 4u + 3u] * env * cos((d - r) / P.f[0].x * 6.2831855);
+            let env = 0.5 + 0.5 * sin_cos_p(u * 3.1415927).y;
+            v += data[i * 4u + 3u] * env * sin_cos_p((d - r) / P.f[0].x * 6.2831855).y;
         }
     }
     return v;
