@@ -27,7 +27,7 @@
   "timeline.add.text": { "label": "Text", "via": ["timeline.add"] },
   "timeline.add.solid": { "label": "Farbfläche", "via": ["timeline.add"] },
   "timeline.add.shape": { "label": "Form", "via": ["timeline.add"] },
-  "timeline.ruler": { "label": "Zeitleiste", "via": [], "gesture": "time" },
+  "timeline.ruler": { "label": "Zeitlineal", "via": [], "gesture": "time" },
   "timeline.layer": { "label": "Ebene", "via": ["timeline.layers"], "scope": "layer", "missing": "Die Ebene ist in der Timeline nicht zu sehen. Leer dort das Feld „Ebenen suchen“." },
   "timeline.layer.lock": { "label": "Sperren", "via": ["timeline.layers"], "scope": "layer" },
   "timeline.layer.start": { "label": "Anfang der Ebene", "via": ["timeline.layers"], "scope": "layer", "gesture": "time" },

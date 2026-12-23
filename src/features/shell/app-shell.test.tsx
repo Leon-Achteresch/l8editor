@@ -1,8 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
+import { useGuideStore } from "@/features/guide/lib/guide-store";
+import type { GuideRun } from "@/features/guide/types/guide-run";
 import { useChatPanelStore } from "@/stores/chat-panel-store";
 import { AppShell } from "./app-shell";
 
@@ -32,6 +34,21 @@ it("navigates to editor panels through the command palette and opens the setting
   expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
   await user.click(within(screen.getByRole("navigation", { name: "Hauptnavigation" })).getByRole("button", { name: "Einstellungen" }));
   expect(window.location.hash).toBe("#/settings/general");
+});
+
+it("makes room for a guide when the chat covers the editor in a small window", async () => {
+  const narrow = vi.spyOn(window, "matchMedia").mockImplementation((query) => Object.assign(new EventTarget(), { matches: query.includes("max-width"), media: query }) as unknown as MediaQueryList);
+  render(<QueryClientProvider client={new QueryClient()}><AppShell>Editor</AppShell></QueryClientProvider>);
+  act(() => useChatPanelStore.setState({ open: true }));
+  const run = { id: "guide", status: "running" } as unknown as GuideRun;
+  act(() => useGuideStore.setState({ run }));
+  expect(useChatPanelStore.getState().open).toBe(false);
+  act(() => useGuideStore.setState({ run: null }));
+  narrow.mockImplementation((query) => Object.assign(new EventTarget(), { matches: false, media: query }) as unknown as MediaQueryList);
+  act(() => { useChatPanelStore.setState({ open: true }); useGuideStore.setState({ run }); });
+  expect(useChatPanelStore.getState().open).toBe(true);
+  act(() => useGuideStore.setState({ run: null }));
+  narrow.mockRestore();
 });
 
 it("filters workspace search results and handles empty results", async () => {

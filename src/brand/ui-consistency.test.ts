@@ -50,6 +50,11 @@ it("renders native controls and dialogs only inside the shared base components",
   }), "Use Button, IconButton, Input, StudioSelect, MotionTextarea or Dialog").toEqual([]);
 });
 
+it("takes reduced motion from the app setting as well as from the system", () => {
+  const direct = Object.entries(components).filter(([, source]) => /\buseReducedMotion\b[^;]*from "motion\/react"/.test(source)).map(([path]) => path);
+  expect(direct, "Import useReducedMotion from @/hooks/use-reduced-motion").toEqual([]);
+});
+
 it("keeps interface colors in the design tokens", () => {
   expect(styleViolations((property, value) => !property.startsWith("mask") && COLOR.test(value)), "Use a --l8-* color token").toEqual([]);
   expect(componentViolations(PROJECT_COLOR_SOURCES, (node) =>

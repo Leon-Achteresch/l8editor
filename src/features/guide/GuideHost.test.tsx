@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { LazyMotion, domAnimation } from "motion/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -29,7 +30,7 @@ function snapshot(changes: Parameters<typeof world>[0] = {}): Snapshot {
 
 function host(current: Snapshot | null, playing = false, visible = true, client = new QueryClient()) {
   return <QueryClientProvider client={client}><LazyMotion features={domAnimation}><EditorVisibilityContext value={visible}>
-    <button data-guide="timeline.ruler">Zeitleiste</button><button data-guide="preview.play">Play</button>
+    <button data-guide="timeline.ruler">Zeitlineal</button><button data-guide="preview.play">Play</button>
     <GuideHost snapshot={current} playing={playing} execute={execute} />
   </EditorVisibilityContext></LazyMotion></QueryClientProvider>;
 }
@@ -72,6 +73,22 @@ it("lets the app do a single step and reports when that fails", async () => {
   expect(useGuideStore.getState().run).toMatchObject({ index: 0, helping: false });
 });
 
+it("pauses the preview before it opens the export for the user", async () => {
+  const opened = vi.fn();
+  function Editor() {
+    const [playing, setPlaying] = useState(true);
+    return <QueryClientProvider client={new QueryClient()}><LazyMotion features={domAnimation}><EditorVisibilityContext value>
+      <button data-guide="preview.play" onClick={() => setPlaying(false)}>Play</button><button data-guide="header.export" disabled={playing} onClick={opened}>Export</button>
+      <GuideHost snapshot={snapshot()} playing={playing} execute={execute} />
+    </EditorVisibilityContext></LazyMotion></QueryClientProvider>;
+  }
+  render(<Editor />);
+  begin({ title: "Exportieren", steps: [{ text: "Klick auf „Export“.", anchor: "header.export", done: { kind: "open", anchor: "export.start" } }] });
+  await userEvent.setup().click(await screen.findByRole("button", { name: PERFORM }));
+  await waitFor(() => expect(opened).toHaveBeenCalledOnce());
+  expect(mocks.toast).not.toHaveBeenCalled();
+});
+
 it("moves the keyboard focus between the card and the element", async () => {
   render(host(snapshot()));
   begin();
@@ -80,7 +97,7 @@ it("moves the keyboard focus between the card and the element", async () => {
   await user.keyboard("{F6}");
   expect(document.activeElement).toBe(screen.getByRole("region"));
   await user.keyboard("{F6}");
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Zeitleiste" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Zeitlineal" }));
 });
 
 it("ends with a note when another project opens and hides outside the editor", async () => {

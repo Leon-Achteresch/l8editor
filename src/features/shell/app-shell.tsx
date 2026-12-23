@@ -7,6 +7,7 @@ import { AppHeader } from "./app-header";
 import { ChatDock } from "./chat-dock";
 import { AiConfirmHost } from "@/features/ai-chat/AiConfirmHost";
 import { useLegacyKeyMigration } from "@/features/ai-chat/hooks/use-legacy-key-migration";
+import { useGuideView } from "./hooks/use-guide-view";
 import { useOpenChat } from "./hooks/use-open-chat";
 import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { REPORT_ACTION } from "@/features/feedback/lib/report-action";
@@ -22,5 +23,6 @@ export function AppShell({ children }: AppShellProps) {
   const menuActions = useMemo(() => [...projectActions, REPORT_ACTION], [projectActions]);
   useLegacyKeyMigration();
   useOpenChat(() => { closeForm(); setChatOpen(true); });
+  useGuideView(() => setChatOpen(false));
   return <ProjectMenuRegistrationContext value={setProjectActions}><ProjectMenuContext value={menuActions}><AppHeaderSlotContext value={headerSlot}><div className="app-shell"><AppHeader editorSlotRef={setHeaderSlot} chatOpen={Boolean(chatOpen)} onChatToggle={() => setChatOpen(!chatOpen)} /><div className="app-frame"><main data-slot="app-workspace-shell" className="app-workspace-shell">{children}</main>{chatOpen !== null && <ChatDock open={chatOpen} onClose={() => setChatOpen(false)} />}</div><AiConfirmHost /></div></AppHeaderSlotContext></ProjectMenuContext></ProjectMenuRegistrationContext>;
 }
