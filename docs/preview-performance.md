@@ -15,7 +15,9 @@ fertige Bilder bleiben im Cache.
 
 - **Worker:** ein eigener Rayon-Pool mit zwei Threads weniger als der Prozessor, höchstens
   16. Jeder Worker rendert ein ganzes Bild. Wie viele gleichzeitig arbeiten, begrenzt
-  zusätzlich ein Drittel des freien Arbeitsspeichers (192 Byte je Pixel).
+  zusätzlich ein Drittel des freien Arbeitsspeichers (64 Byte je Pixel, rund 133 MB je
+  Full-HD-Bild; gemessen sind 40 bis 100 MB). Wird der Speicher unterwegs knapp, warten
+  alle Worker bis auf einen vor dem nächsten Bild.
   `RAYON_NUM_THREADS` überschreibt die Workerzahl.
 - **Priorität:** Unter Windows laufen die Worker mit niedrigerer Priorität als die
   Oberfläche. Während der Wiedergabe hebt `playback_priority` nur die Prozesse der
@@ -47,8 +49,10 @@ Beenden werden die Dateien freigegeben.
 
 ## Wiedergabe
 
-- **Start:** `playthrough` rechnet mit der langsameren von zwei Raten (gesamt und letzte
-  1,5 s), 15 % Reserve und 250 ms Vorlauf. Die ersten drei Bilder müssen geladen sein.
+- **Start:** `playthrough` rechnet mit der kleinsten von drei Raten: seit Beginn samt halb
+  fertiger Bilder, seit der ersten Runde aller Worker und über die letzten 1,5 s. Dazu
+  kommen 15 % Reserve und 250 ms Vorlauf. Die ersten drei Bilder müssen geladen sein. Der
+  Ton wird schon beim Klick vorbereitet.
 - **Laden:** 4 bis 16 Plätze, zusammen höchstens 72 MiB. Unter Windows schreibt die App
   das entpackte Bild direkt in den gemeinsamen Speicher der WebView. Auf macOS und Linux,
   oder wenn dieser Speicher fehlt, kommt es als binäre IPC-Antwort.

@@ -40,7 +40,8 @@ const tick = async (time: number) => {
 
 async function setup({ end = 9, loop = false, cached = [] as number[], includeAudio = false } = {}) {
   const ready = new Set(cached);
-  const rate = createRenderRate(0);
+  const rate = createRenderRate();
+  rate.begin(1, 0);
   const state = { finished: false, truncated: false };
   let session!: PreviewSessionOptions;
   openPreviewSession.mockImplementation(async (options: PreviewSessionOptions) => {
@@ -144,12 +145,15 @@ it("raises the priority only while something is playing", async () => {
   expect(setPlaybackPriority.mock.calls).toEqual([[true], [false]]);
 });
 
-it("starts the sound with the shortened range when the cache is full", async () => {
-  createAudioClock.mockImplementation(() => ({ ...createSilentClock(), preload: async () => true }));
+it("prepares the sound early and again with the shortened range when the cache is full", async () => {
+  const stop = vi.fn();
+  createAudioClock.mockImplementation(() => ({ ...createSilentClock(), preload: async () => true, stop }));
   const { render, finish, onPhase } = await setup({ end: 499, loop: true, includeAudio: true });
   await render(range(0, 4), 100);
-  expect(createAudioClock).not.toHaveBeenCalled();
+  expect(createAudioClock).toHaveBeenCalledOnce();
+  expect(stop).not.toHaveBeenCalled();
   await finish(true);
+  expect(stop).toHaveBeenCalledOnce();
   expect(createAudioClock.mock.lastCall?.[0].settings.plan).toMatchObject({ start: 0, first: 0, end: 4 });
   expect(onPhase).toHaveBeenLastCalledWith("playing");
 });

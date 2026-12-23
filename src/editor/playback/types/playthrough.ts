@@ -6,6 +6,7 @@ export interface PlaythroughState {
 }
 
 export interface RenderRate {
+  begin: (workers: number, now: number) => void;
   add: (frames: number, now: number) => void;
   perSecond: (now: number) => number;
 }

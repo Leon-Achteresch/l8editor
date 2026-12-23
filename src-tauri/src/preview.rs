@@ -127,6 +127,10 @@ impl PreviewSource {
         })
     }
 
+    fn pixels(&self) -> u64 {
+        u64::from(self.width) * u64::from(self.height)
+    }
+
     pub fn render(&self, time: Tick) -> Vec<u8> {
         let mut renderer = Renderer::new(&self.project, self.footage.as_ref(), self.opts);
         renderer.expr = self.expr.as_deref();
@@ -168,6 +172,7 @@ pub struct PreviewRun {
     source: PreviewSource,
     keys: HashMap<u32, u64>,
     jobs: Vec<Job>,
+    workers: usize,
     cancelled: AtomicBool,
 }
 
@@ -187,7 +192,8 @@ impl PreviewRun {
             });
             jobs[position].frames.push(frame);
         }
-        Ok(Self { id: request.id.clone(), source, keys, jobs, cancelled: AtomicBool::new(false) })
+        let workers = crate::preview_pool::frame_workers(source.pixels())?;
+        Ok(Self { id: request.id.clone(), source, keys, jobs, workers, cancelled: AtomicBool::new(false) })
     }
 
     fn stopped(&self) -> bool {
@@ -222,6 +228,7 @@ impl PreviewRun {
             while !self.stopped() && !full.load(Ordering::Relaxed) {
                 let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
                 if !store.contains(job.key) {
+                    crate::preview_pool::wait_for_memory(self.source.pixels(), || self.stopped());
                     let packed = pack_rgba(&self.source.render(job.time), self.source.width);
                     if self.stopped() {
                         break;
@@ -235,7 +242,7 @@ impl PreviewRun {
             }
             Ok(())
         };
-        crate::preview_pool::each_frame_worker(self.source.width as u64 * self.source.height as u64, || {
+        crate::preview_pool::each_frame_worker(self.workers, || {
             let outcome = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err("L8 Engine hat die Vorschau abgebrochen.".into()));
             if let Err(error) = outcome {
                 self.cancelled.store(true, Ordering::Relaxed);
@@ -301,6 +308,7 @@ pub enum PreviewProgress {
 pub struct PreviewStart {
     width: u32,
     height: u32,
+    workers: usize,
     cached: Vec<[u32; 2]>,
 }
 
@@ -431,7 +439,7 @@ pub async fn l8engine_preview(
             .name("l8-preview-run".into())
             .spawn(move || {
                 let (cached, missing) = run.plan(previews.store());
-                let _ = sent.send(PreviewStart { width: run.source.width, height: run.source.height, cached });
+                let _ = sent.send(PreviewStart { width: run.source.width, height: run.source.height, workers: run.workers, cached });
                 let send = |progress| on_progress.send(progress).map_err(|error| error.to_string());
                 if let Err(error) = run.produce(missing, previews.store(), &send)
                     && error != ENDED

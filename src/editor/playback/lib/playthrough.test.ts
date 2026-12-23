@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { SimulatedWorkers } from "../types/simulated-workers";
 import { msUntilPlaythrough } from "./playthrough";
 import { createRenderRate } from "./render-rate";
 
@@ -30,7 +31,8 @@ it("accounts for a late gap after a long cached stretch", () => {
 });
 
 it("trusts the slower of the overall and the recent render rate", () => {
-  const rate = createRenderRate(0);
+  const rate = createRenderRate();
+  rate.begin(1, 0);
   expect(rate.perSecond(100)).toBe(0);
   for (let time = 100; time <= 2000; time += 100) rate.add(10, time);
   expect(rate.perSecond(2000)).toBeCloseTo(100, 0);
@@ -41,7 +43,8 @@ const STEP_MS = 50;
 
 function rebuffers(count: number, playedPerSecond: number, renderedPerSecond: (time: number, frame: number) => number) {
   const ready = new Set<number>();
-  const rate = createRenderRate(0);
+  const rate = createRenderRate();
+  rate.begin(1, 0);
   let rendered = 0;
   let playing = false;
   let position = 0;
@@ -83,4 +86,40 @@ it.each(RANGES)("buffers again at most once when rendering suddenly slows down (
 it.each(RANGES)("buffers again at most twice when rendering changes between fast and slow every ten seconds (%d frames at %d fps)", (count, fps) => {
   expect(rebuffers(count, fps, (time) => time % 20_000 < 10_000 ? 80 : 10)).toBeLessThanOrEqual(2);
   expect(rebuffers(count, fps, (time) => time % 20_000 < 10_000 ? 10 : 80)).toBeLessThanOrEqual(2);
+});
+
+function finishTimes({ workers, frameMs, warmUpMs, seed = 0 }: SimulatedWorkers, count: number) {
+  let state = seed;
+  const vary = () => seed === 0 ? 1 : 0.5 + (state = state * 16_807 % 2_147_483_647) / 2_147_483_647;
+  const free = Array.from({ length: workers }, () => warmUpMs * vary());
+  return Array.from({ length: count }, () => {
+    const worker = free.indexOf(Math.min(...free));
+    return free[worker] += frameMs * vary();
+  });
+}
+
+function playWithWorkers(setup: SimulatedWorkers, count = 300) {
+  const done = finishTimes(setup, count);
+  const order = done.map((_, frame) => frame);
+  const ready = new Set<number>();
+  const rate = createRenderRate();
+  rate.begin(setup.workers, 0);
+  for (let time = STEP_MS; time < 120_000; time += STEP_MS) {
+    const arrived = order.filter((frame) => done[frame] <= time && !ready.has(frame));
+    for (const frame of arrived) ready.add(frame);
+    if (arrived.length > 0) rate.add(arrived.length, time);
+    if (msUntilPlaythrough({ order, ready, framesPerSecond: rate.perSecond(time), playedPerSecond: setup.fps }) > 0) continue;
+    return { startMs: time, late: done.filter((at, frame) => at > time + frame * 1000 / setup.fps).length };
+  }
+  throw new Error("Never started");
+}
+
+it.each([[24, 1_600], [30_000 / 1001, 2_300], [30, 2_300]])("does not let a slow first round of the workers delay the start at %d fps", (fps, limitMs) => {
+  const { startMs, late } = playWithWorkers({ workers: 16, frameMs: 400, warmUpMs: 600, fps });
+  expect(late).toBe(0);
+  expect(startMs).toBeLessThan(limitMs);
+});
+
+it.each([[16, 320, 60], [16, 700, 30], [16, 480, 30], [6, 300, 24], [6, 300, 30], [2, 90, 24], [1, 50, 24], [1, 30, 30]])("is not fooled by a short burst with %d workers at %d ms per frame and %d fps", (workers, frameMs, fps) => {
+  for (let seed = 1; seed <= 40; seed++) expect(playWithWorkers({ workers, frameMs, warmUpMs: 450, fps, seed }).late).toBe(0);
 });

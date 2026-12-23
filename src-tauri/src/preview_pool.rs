@@ -1,9 +1,11 @@
 use std::sync::OnceLock;
+use std::time::Duration;
 
 const RESERVED_THREADS: usize = 2;
 const MAX_WORKERS: usize = 16;
-const BYTES_PER_PIXEL: u64 = 192;
+const BYTES_PER_PIXEL: u64 = 64;
 const MEMORY_SHARE: u64 = 3;
+const MEMORY_RETRY: Duration = Duration::from_millis(25);
 static POOL: OnceLock<Result<rayon::ThreadPool, String>> = OnceLock::new();
 
 fn pool() -> Result<&'static rayon::ThreadPool, String> {
@@ -33,15 +35,23 @@ pub fn run<T: Send>(work: impl FnOnce() -> T + Send) -> Result<T, String> {
     Ok(pool()?.install(work))
 }
 
-pub fn each_frame_worker(pixels: u64, work: impl Fn() + Sync) -> Result<(), String> {
-    let pool = pool()?;
-    let active = frames_in_flight(pixels, crate::system_limits::free_memory()).min(pool.current_num_threads());
-    pool.broadcast(|context| {
+pub fn frame_workers(pixels: u64) -> Result<usize, String> {
+    Ok(frames_in_flight(pixels, crate::system_limits::free_memory()).min(pool()?.current_num_threads()))
+}
+
+pub fn each_frame_worker(active: usize, work: impl Fn() + Sync) -> Result<(), String> {
+    pool()?.broadcast(|context| {
         if context.index() < active {
             work();
         }
     });
     Ok(())
+}
+
+pub fn wait_for_memory(pixels: u64, stopped: impl Fn() -> bool) {
+    while rayon::current_thread_index().is_some_and(|index| index > 0) && !stopped() && frames_in_flight(pixels, crate::system_limits::free_memory()) < 2 {
+        std::thread::sleep(MEMORY_RETRY);
+    }
 }
 
 fn frames_in_flight(pixels: u64, free_memory: Option<u64>) -> usize {
@@ -58,8 +68,8 @@ mod tests {
         let full_hd = 1920 * 1080;
         assert_eq!(frames_in_flight(full_hd, Some(0)), 1);
         assert_eq!(frames_in_flight(full_hd, None), 1);
-        assert_eq!(frames_in_flight(full_hd, Some(2 << 30)), 1);
-        assert_eq!(frames_in_flight(full_hd, Some(8 << 30)), 7);
-        assert!(frames_in_flight(full_hd / 4, Some(8 << 30)) > 20);
+        assert_eq!(frames_in_flight(full_hd, Some(512 << 20)), 1);
+        assert_eq!(frames_in_flight(full_hd, Some(2 << 30)), 5);
+        assert!(frames_in_flight(full_hd, Some(8 << 30)) > MAX_WORKERS);
     }
 }

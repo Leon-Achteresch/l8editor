@@ -44,6 +44,7 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
   let reportedAt = -Infinity;
   let reportedEnd = false;
   let advance = () => {};
+  let sound: Promise<MediaClock> | null = null;
   const fail = (error: unknown) => { if (!stopped) options.onError(error); };
 
   const session = await openPreviewSession({ ...target, settings, signal, onProgress: () => advance(), onFailed: fail });
@@ -66,10 +67,16 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
     options.onProgress({ share: planned.filter((frame) => session.ready.has(frame)).length / planned.length, waitMs: Number.isFinite(waitMs) ? waitMs : null });
   };
 
+  const dropSound = () => {
+    void sound?.then((unused) => { unused.stop(); }, () => {});
+    sound = null;
+  };
+  const prepareSound = () => sound ??= chooseClock(options, settings, session, fail);
+
   const begin = async () => {
     if (!player) {
       starting = true;
-      const media = await chooseClock(options, settings, session, fail);
+      const media = await prepareSound();
       starting = false;
       if (stopped) { media.stop(); return; }
       start(media);
@@ -92,6 +99,7 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
     if (session.truncated && !player && !session.ready.has(settings.plan.first)) { fail(new Error("Der Vorschauspeicher ist voll. Bitte eine kleinere Auflösung wählen.")); return; }
     if (session.truncated && settings === options.settings) {
       settings = playableSettings(settings, session.ready);
+      if (!player) dropSound();
       options.onTruncated(ticksPerPass(settings) * settings.plan.step / settings.plan.fps);
       if (player) { options.onEnd(); return; }
     }
@@ -104,6 +112,7 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
     loader.want(order.slice(0, slots).filter((frame) => session.ready.has(frame)));
     if (waitMs <= 0 && first.every((frame) => loader.get(frame))) void begin().catch(fail);
   };
+  if (!session.truncated) prepareSound().catch(fail);
   advance();
 
   return {
@@ -112,8 +121,8 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
     stop() {
       if (stopped) return;
       stopped = true;
-      if (player) setPlaybackPriority(false);
-      player?.stop();
+      if (player) { setPlaybackPriority(false); player.stop(); }
+      else dropSound();
       loader.dispose();
       options.onCached(frameRanges(session.ready));
     },

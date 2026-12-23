@@ -11,7 +11,7 @@ const target = { comp: 4, frameRate: 30, width: 1920, height: 1080 };
 
 beforeEach(() => {
   channels.length = 0;
-  invoke.mockReset().mockImplementation(async (command: string) => command === "l8engine_preview" ? { width: 960, height: 540, cached: [[3, 4]] } : new ArrayBuffer(8));
+  invoke.mockReset().mockImplementation(async (command: string) => command === "l8engine_preview" ? { width: 960, height: 540, workers: 4, cached: [[3, 4]] } : new ArrayBuffer(8));
 });
 
 async function open(signal = new AbortController().signal) {

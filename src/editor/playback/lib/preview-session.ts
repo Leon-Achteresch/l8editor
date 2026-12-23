@@ -7,7 +7,7 @@ import type { PreviewSession, PreviewSessionOptions, PreviewTarget } from "../ty
 
 const frameIndex = z.number().int().nonnegative();
 const rangesSchema = z.array(z.tuple([frameIndex, frameIndex]));
-const startSchema = z.object({ width: z.number().int().positive(), height: z.number().int().positive(), cached: rangesSchema });
+const startSchema = z.object({ width: z.number().int().positive(), height: z.number().int().positive(), workers: z.number().int().positive(), cached: rangesSchema });
 const progressSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("frames"), frames: z.array(frameIndex) }),
   z.object({ kind: z.literal("finished"), complete: z.boolean() }),
@@ -30,7 +30,7 @@ export async function openPreviewSession({ settings, signal, onProgress, onFaile
   if (!isTauri()) throw new Error("Die L8 Engine läuft in der Desktop-App. Starte sie mit bun run tauri dev.");
   const id = crypto.randomUUID();
   const ready = new Set<number>();
-  const rate = createRenderRate(performance.now());
+  const rate = createRenderRate();
   let state: "running" | "finished" | "truncated" = "running";
   signal.addEventListener("abort", () => {
     void invoke("l8engine_preview_cancel", { id }).catch((cause: unknown) => {
@@ -51,6 +51,7 @@ export async function openPreviewSession({ settings, signal, onProgress, onFaile
   });
   const start = startSchema.parse(await invoke<unknown>("l8engine_preview", { request: requestFor(target, settings, id), onProgress: channel }));
   signal.throwIfAborted();
+  rate.begin(start.workers, performance.now());
   for (const [from, to] of start.cached) for (let frame = from; frame <= to; frame++) ready.add(frame);
   return {
     width: start.width, height: start.height, ready, rate,
