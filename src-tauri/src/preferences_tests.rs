@@ -129,6 +129,29 @@ fn a_crash_offers_the_backup_until_it_is_answered_but_a_clean_exit_does_not() {
 }
 
 #[test]
+fn a_crash_offers_the_newest_backup_even_if_it_was_not_noted_yet() {
+    let home = Home::new();
+    let engine = home.start();
+    call(&engine, "comp.new", json!({"width": 64, "height": 36}));
+    call(&engine, "file.autoSave", json!({}));
+    engine.with(|backend| backend.session().unwrap().autosave_wait().unwrap()).unwrap().recv().unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    let newest = engine
+        .with(|backend| {
+            let session = backend.session().unwrap();
+            session.execute("comp.new", json!({"width": 32, "height": 18})).unwrap();
+            let path = session.autosave_now().unwrap();
+            session.autosave.pending.as_ref().unwrap().join().unwrap();
+            path
+        })
+        .unwrap()
+        .recv()
+        .unwrap();
+    drop(engine);
+    assert_eq!(call(&home.start(), "l8.startReport", json!({}))["recovery"]["path"], json!(newest));
+}
+
+#[test]
 fn a_project_saved_after_the_backup_is_not_offered_again() {
     let home = Home::new();
     let engine = home.start();

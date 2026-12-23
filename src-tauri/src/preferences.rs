@@ -106,7 +106,7 @@ impl Keeper {
         );
         session.load_settings();
         session.autosave.background = true;
-        let recovery = session.begin_recovery().and_then(recovery_offer).or_else(|| unanswered_offer(session, &store));
+        let recovery = session.begin_recovery().and_then(|found| recovery_offer(session, found)).or_else(|| unanswered_offer(session, &store));
         store_offer(&store, recovery.as_ref());
         let (folders, limit) = (audio_cache_folders(session), audio_cache_limit(session));
         std::thread::spawn(move || trim_audio_cache(&folders, limit));
@@ -165,7 +165,7 @@ pub fn changes_settings(command: &str) -> bool {
 fn unanswered_offer(session: &Session, store: &SettingsStore) -> Option<Value> {
     let offer: Value = serde_json::from_str(&store.read(RECOVERY_FILE)?).ok()?;
     let backup = offer["path"].as_str().filter(|path| session.prefs.startup.offer_crash_recovery && Path::new(path).is_file())?;
-    recovery_offer(autosave::Recovery { project: offer["project"].as_str().map(str::to_owned), autosave: Some(backup.to_owned()), dirty: true })
+    recovery_offer(session, autosave::Recovery { project: offer["project"].as_str().map(str::to_owned), autosave: Some(backup.to_owned()), dirty: true })
 }
 
 fn store_offer(store: &SettingsStore, offer: Option<&Value>) {
@@ -198,9 +198,11 @@ fn millis(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH).map(|age| age.as_millis() as u64).unwrap_or_default()
 }
 
-fn recovery_offer(found: autosave::Recovery) -> Option<Value> {
-    let backup = found.autosave.filter(|_| found.dirty)?;
-    let saved = modified(&backup)?;
+fn recovery_offer(session: &Session, found: autosave::Recovery) -> Option<Value> {
+    let root = session.default_autosave_root();
+    let newest = autosave::latest(&session.autosave_prefs(), found.project.as_deref(), root.as_deref()).map(|path| path.to_string_lossy().into_owned());
+    let candidates = [found.autosave, newest].into_iter().flatten().filter(|_| found.dirty);
+    let (saved, backup) = candidates.filter_map(|path| Some((modified(&path)?, path))).max()?;
     let newer = found.project.as_deref().and_then(modified).is_none_or(|project| saved > project);
     newer.then(|| json!({"project": found.project, "path": backup, "savedAt": millis(saved)}))
 }
