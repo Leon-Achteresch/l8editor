@@ -40,6 +40,8 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
 });
 afterEach(() => {
+  document.querySelector(".ai-chat")?.remove();
+  Reflect.deleteProperty(document, "elementFromPoint");
   act(() => useGuideStore.setState({ run: null, request: null, world: null, outcomes: {}, askForHelp: null }));
   vi.restoreAllMocks(); mocks.invoke.mockReset(); mocks.toast.mockReset(); execute.mockClear();
 });
@@ -106,14 +108,29 @@ it("does not click for a step the user has already left", async () => {
   expect(mocks.toast).not.toHaveBeenCalled();
 });
 
-it("reports a target hidden behind the chat as not visible", async () => {
+function coverWithChat() {
   const chat = document.body.appendChild(Object.assign(document.createElement("aside"), { className: "ai-chat" }));
-  const covered = Object.assign(document, { elementFromPoint: () => chat });
+  Object.assign(document, { elementFromPoint: () => chat });
+}
+
+it("reports a target hidden behind the chat as not visible", async () => {
+  coverWithChat();
   render(host(snapshot()));
   begin();
   expect(await screen.findByText(/nicht zu sehen.*schließ den KI-Chat/)).toBeTruthy();
-  chat.remove();
-  Reflect.deleteProperty(covered, "elementFromPoint");
+});
+
+it("asks to scroll to a target that only ends up where the chat is docked", async () => {
+  coverWithChat();
+  render(<div data-testid="scroller" style={{ overflowX: "auto" }}>{host(snapshot())}</div>);
+  const scroller = screen.getByTestId("scroller");
+  Object.defineProperties(scroller, { scrollWidth: { value: 900 }, clientWidth: { value: 300 } });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return this === scroller ? new DOMRect(0, 0, 300, 100) : new DOMRect(0, 0, 900, 20);
+  });
+  begin();
+  expect(await screen.findByText(/Scroll hier nach rechts/)).toBeTruthy();
+  expect(screen.queryByText(/schließ den KI-Chat/)).toBeNull();
 });
 
 it("moves the keyboard focus between the card and the element", async () => {

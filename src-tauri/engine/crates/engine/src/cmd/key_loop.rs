@@ -117,7 +117,7 @@ fn source(s: &Session, target: Target) -> Result<Source> {
             || c.start_comp_tick != start.0.to_string()
             || c.end_comp_tick != end.0.to_string()
     }) {
-        return Err(invalid("Bestehender Helper gehört zu anderen Key-/Zeitgrenzen. Expression zuerst separat entfernen."));
+        return Err(invalid("Bestehender Helper gehört zu anderen Keyframe-/Zeitgrenzen. Expression zuerst separat entfernen."));
     }
     let previous_settings = owned
         .as_ref()

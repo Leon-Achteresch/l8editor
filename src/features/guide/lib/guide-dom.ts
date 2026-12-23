@@ -20,8 +20,9 @@ function hasNoBox(element: HTMLElement) {
 
 function isUnderChat(element: HTMLElement) {
   if (!document.querySelector(CHAT) || element.closest(CHAT)) return false;
-  const { x, y, width, height } = rectOf(element);
-  return Boolean(document.elementFromPoint(x + width / 2, y + height / 2)?.closest(CHAT));
+  const rect = rectOf(element);
+  if (offscreen(element, rect)) return false;
+  return Boolean(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest(CHAT));
 }
 
 function isShown(element: HTMLElement) {
