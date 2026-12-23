@@ -37,6 +37,15 @@ it("collects rendered frames and distinguishes a finished range from a full cach
   expect(onProgress).toHaveBeenCalledTimes(3);
 });
 
+it("forgets cached frames that made room for the beginning", async () => {
+  const { session, onProgress } = await open();
+  channels[0]({ kind: "frames", frames: [5] });
+  channels[0]({ kind: "dropped", frames: [4, 5] });
+  expect([...session.ready]).toEqual([3]);
+  expect(session.finished).toBe(false);
+  expect(onProgress).toHaveBeenCalledTimes(2);
+});
+
 it("reports native failures and malformed progress", async () => {
   const { onFailed } = await open();
   channels[0]({ kind: "failed", error: "Datenträger voll" });

@@ -1,6 +1,7 @@
 use crate::frame_keys::FrameKeys;
 use crate::frame_store::{CachePlace, FrameStore, Stored};
 use crate::preview_shared::SharedFrames;
+use crate::preview_queue::PreviewQueue;
 use l8engine_engine::{
     Session,
     project::{ItemId, Project},
@@ -13,7 +14,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{
     Arc, Mutex, MutexGuard, OnceLock,
-    atomic::{AtomicBool, AtomicUsize, Ordering},
+    atomic::{AtomicBool, Ordering},
 };
 use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, Response};
@@ -25,6 +26,7 @@ const LAYER_CACHE_BYTES: usize = 128 * 1024 * 1024;
 const RECENT_CANCELLATIONS: usize = 32;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(50);
 const MAX_AUDIO_FRAMES: u32 = 480_000;
+const MAX_PACKED_BYTES_PER_PIXEL: u64 = 8;
 const AUDIO_RATES: std::ops::RangeInclusive<u32> = 8_000..=192_000;
 const UNAVAILABLE: &str = "Vorschau ist nicht verfügbar";
 const ENDED: &str = "Vorschau beendet";
@@ -213,28 +215,49 @@ impl PreviewRun {
         let _activity = crate::preview_activity::PreviewActivity::begin();
         let pinned: HashSet<u64> = self.jobs.iter().map(|job| job.key).collect();
         let report = Report { pending: Mutex::new((vec![], None)), send };
-        let full = AtomicBool::new(false);
-        while !missing.is_empty() && !self.stopped() && !full.load(Ordering::Relaxed) {
-            self.render_jobs(&missing, store, &pinned, &report, &full)?;
+        let mut complete = true;
+        while complete && !missing.is_empty() && !self.stopped() {
+            complete = self.render_jobs(&missing, store, &pinned, &report)? == Stored::Kept || self.make_way(store, &report)?;
             missing = self.plan(store).1;
         }
         if self.stopped() {
             return Err(ENDED.into());
         }
         report.flush()?;
-        send(PreviewProgress::Finished { complete: !full.load(Ordering::Relaxed) })
+        send(PreviewProgress::Finished { complete })
     }
 
-    fn render_jobs(&self, jobs: &[&Job], store: &FrameStore, pinned: &HashSet<u64>, report: &Report, full: &AtomicBool) -> Result<(), String> {
-        let next = AtomicUsize::new(0);
+    fn make_way(&self, store: &FrameStore, report: &Report) -> Result<bool, String> {
+        let Some(gap) = self.jobs.iter().position(|job| !store.contains(job.key)) else { return Ok(true) };
+        let order: HashMap<u64, usize> = self.jobs.iter().enumerate().map(|(position, job)| (job.key, position)).collect();
+        let dropped = store.drop_latest(&order, gap)?;
+        let frames: Vec<u32> = dropped.iter().filter_map(|key| order.get(key)).flat_map(|&position| self.jobs[position].frames.iter().copied()).collect();
+        if frames.is_empty() {
+            return Ok(false);
+        }
+        report.flush()?;
+        (report.send)(PreviewProgress::Dropped { frames })?;
+        Ok(true)
+    }
+
+    fn render_jobs(&self, jobs: &[&Job], store: &FrameStore, pinned: &HashSet<u64>, report: &Report) -> Result<Stored, String> {
+        let queue = PreviewQueue::new(jobs.len());
+        let full = AtomicBool::new(false);
         let failure = Mutex::new(None);
+        let ended = || self.stopped() || full.load(Ordering::Relaxed);
+        let frame_limit = self.source.pixels() * MAX_PACKED_BYTES_PER_PIXEL;
         let work = || -> Result<(), String> {
-            while !self.stopped() && !full.load(Ordering::Relaxed) {
-                let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
+            loop {
+                crate::preview_pool::wait_for_memory(self.source.pixels(), || ended() || queue.is_empty());
+                if ended() {
+                    break;
+                }
+                let Some(index) = queue.claim()? else { break };
+                let job = jobs[index];
                 if !store.contains(job.key) {
-                    crate::preview_pool::wait_for_memory(self.source.pixels(), || self.stopped());
                     let packed = pack_rgba(&self.source.render(job.time), self.source.width);
-                    if self.stopped() {
+                    queue.wait_for_turn(index, ended, |frames| Ok(store.room(pinned)? >= frames as u64 * frame_limit))?;
+                    if ended() {
                         break;
                     }
                     if store.insert(job.key, &packed, pinned)? == Stored::Full {
@@ -242,6 +265,7 @@ impl PreviewRun {
                         break;
                     }
                 }
+                queue.finish(index)?;
                 report.add(&job.frames)?;
             }
             Ok(())
@@ -255,7 +279,8 @@ impl PreviewRun {
                 }
             }
         })?;
-        failure.into_inner().map_err(|_| UNAVAILABLE)?.map_or(Ok(()), Err)
+        failure.into_inner().map_err(|_| UNAVAILABLE)?.map_or(Ok(()), Err)?;
+        Ok(if full.into_inner() { Stored::Full } else { Stored::Kept })
     }
 }
 
@@ -303,6 +328,7 @@ fn ranges(mut frames: Vec<u32>) -> Vec<[u32; 2]> {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PreviewProgress {
     Frames { frames: Vec<u32> },
+    Dropped { frames: Vec<u32> },
     Finished { complete: bool },
     Failed { error: String },
 }

@@ -43,9 +43,13 @@ ungültig, auch solche, die gerade noch geschrieben werden.
 
 `frame_store` legt die verlustfrei gepackten Bilder in höchstens 64 temporären Dateien ab
 128 MiB ab. Er belegt höchstens ein Viertel des freien Speicherplatzes und nie mehr als 24 GiB.
-Ist er voll, weichen die ältesten Dateien, die der laufende Bereich nicht braucht. Reicht
-das nicht, spielt die App den fertigen Anfang und nennt dessen Länge. Beim regulären
-Beenden werden die Dateien freigegeben.
+Ist er voll, weichen die ältesten Dateien, die der laufende Bereich nicht braucht, danach
+die Dateien mit den spätesten Bildern dieses Bereichs. Reicht das nicht, spielt die App den
+fertigen Anfang und nennt dessen Länge. Beim regulären Beenden werden die Dateien
+freigegeben.
+
+Der Anfang bleibt dabei lückenlos: Wird der Platz knapp, wartet ein fertiges Bild, bis alle
+früheren gespeichert sind oder sicher noch hineinpassen (`preview_queue`).
 
 ## Wiedergabe
 

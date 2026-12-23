@@ -95,6 +95,22 @@ impl FrameStore {
         self.lock().is_ok_and(|contents| contents.index.contains_key(&key))
     }
 
+    pub fn room(&self, pinned: &HashSet<u64>) -> Result<u64, String> {
+        let contents = self.lock()?;
+        let kept: u64 = contents.segments.iter().filter(|segment| segment.keys.iter().any(|key| pinned.contains(key))).map(|segment| segment.bytes).sum();
+        Ok(contents.budget.saturating_sub(kept))
+    }
+
+    pub fn drop_latest(&self, order: &HashMap<u64, usize>, after: usize) -> Result<Vec<u64>, String> {
+        let mut contents = self.lock()?;
+        let first_use = |segment: &Segment| segment.keys.iter().filter_map(|key| order.get(key)).min().copied();
+        let latest = contents.segments.iter().filter_map(|segment| Some((first_use(segment)?, segment.id))).max();
+        let Some((_, id)) = latest.filter(|(first, _)| *first > after) else { return Ok(vec![]) };
+        let keys = contents.segments.iter().find(|segment| segment.id == id).map_or(vec![], |segment| segment.keys.clone());
+        contents.forget(id);
+        Ok(keys)
+    }
+
     pub fn insert(&self, key: u64, packed: &[u8], pinned: &HashSet<u64>) -> Result<Stored, String> {
         self.insert_with(key, packed, pinned, write_at)
     }

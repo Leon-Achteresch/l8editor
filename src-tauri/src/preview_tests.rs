@@ -1,5 +1,7 @@
 use super::*;
 use l8engine_automation::Backend;
+use l8engine_engine::project::{Layer, Property, Value as PropertyValue};
+use l8engine_engine::render::EvalCtx;
 use serde_json::{Value, json};
 
 fn exec(backend: &mut Backend, command: &str, params: Value) -> Value {
@@ -42,6 +44,7 @@ fn produce(run: &PreviewRun, store: &FrameStore) -> (Vec<u32>, Option<bool>) {
         let mut seen = seen.lock().unwrap();
         match progress {
             PreviewProgress::Frames { frames } => seen.0.extend(frames),
+            PreviewProgress::Dropped { frames } => seen.0.retain(|frame| !frames.contains(frame)),
             PreviewProgress::Finished { complete } => seen.1 = Some(complete),
             PreviewProgress::Failed { error } => panic!("{error}"),
         }
@@ -183,8 +186,81 @@ fn a_full_store_ends_the_run_with_a_playable_beginning() {
     let store = FrameStore::with_budget(probe * 12, probe * 4);
     let (frames, complete) = produce(&run, &store);
     assert_eq!(complete, Some(false));
-    assert!(frames.len() < 60 && frames.contains(&0), "{frames:?}");
+    assert!((8..60).contains(&frames.len()), "{frames:?}");
+    assert_eq!(frames, (0..frames.len() as u32).collect::<Vec<_>>());
+    assert!(store.bytes() <= probe * 12);
     assert!(frames.iter().all(|frame| store.contains(run.keys[frame])));
+}
+
+struct SlowFrame {
+    host: Arc<dyn ExprHost>,
+    time: Tick,
+}
+
+impl ExprHost for SlowFrame {
+    fn eval(&self, ctx: &EvalCtx, layer: &Layer, prop: &Property, value: &PropertyValue) -> Result<PropertyValue, String> {
+        if ctx.time == self.time {
+            std::thread::sleep(Duration::from_millis(150));
+        }
+        self.host.eval(ctx, layer, prop, value)
+    }
+}
+
+fn animated_scene() -> Backend {
+    let (mut backend, base, clip) = scene();
+    exec(&mut backend, "edit.clear", json!({"layers":[clip]}));
+    exec(&mut backend, "prop.setExpression", json!({"layer":base,"path":"transform/opacity","expression":"40+time*10"}));
+    backend
+}
+
+fn store_for(run: &PreviewRun, frames: u64) -> FrameStore {
+    let largest = run.jobs.iter().map(|job| pack_rgba(&run.source.render(job.time), run.source.width).len() as u64).max().unwrap();
+    FrameStore::with_budget(largest * frames, largest * 4)
+}
+
+#[test]
+fn a_frame_that_finishes_late_keeps_its_place_in_a_full_store() {
+    let mut backend = animated_scene();
+    let request = request(&mut backend, 0..40, 64);
+    for slow in [0, 3, 9] {
+        let mut run = run(&mut backend, &request);
+        let store = store_for(&run, 12);
+        let (host, time) = (run.source.expr.take().unwrap(), run.source.time_of(slow, request.frame_rate));
+        run.source.expr = Some(Arc::new(SlowFrame { host, time }));
+        let (frames, complete) = produce(&run, &store);
+        assert_eq!(complete, Some(false));
+        assert!(frames.len() >= 12, "frame {slow} was slow, kept {frames:?}");
+        assert_eq!(frames, (0..frames.len() as u32).collect::<Vec<_>>(), "frame {slow} was slow");
+    }
+}
+
+#[test]
+fn later_frames_from_an_earlier_run_make_room_for_the_beginning() {
+    let mut backend = animated_scene();
+    let mut request = request(&mut backend, 0..40, 64);
+    request.first_frame = Some(20);
+    let later = run(&mut backend, &request);
+    let store = store_for(&later, 12);
+    produce(&later, &store);
+    request.first_frame = None;
+    let beginning = run(&mut backend, &request);
+    let (cached, missing) = beginning.plan(&store);
+    assert_eq!(cached.first().map(|range| range[0]), Some(20));
+    let ready = Mutex::new(cached.into_iter().flat_map(|[from, to]| from..=to).collect::<Vec<_>>());
+    beginning
+        .produce(missing, &store, &|progress| {
+            match progress {
+                PreviewProgress::Frames { frames } => ready.lock().unwrap().extend(frames),
+                PreviewProgress::Dropped { frames } => ready.lock().unwrap().retain(|frame| !frames.contains(frame)),
+                PreviewProgress::Finished { complete } => assert!(!complete),
+                PreviewProgress::Failed { error } => panic!("{error}"),
+            }
+            Ok(())
+        })
+        .unwrap();
+    let ready = ranges(ready.into_inner().unwrap());
+    assert_eq!(ready, beginning.plan(&store).0);
+    assert!(ready[0][0] == 0 && ready[0][1] >= 8, "{ready:?}");
 }
 
 #[test]

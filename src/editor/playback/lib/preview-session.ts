@@ -10,6 +10,7 @@ const rangesSchema = z.array(z.tuple([frameIndex, frameIndex]));
 const startSchema = z.object({ width: z.number().int().positive(), height: z.number().int().positive(), workers: z.number().int().positive(), cached: rangesSchema });
 const progressSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("frames"), frames: z.array(frameIndex) }),
+  z.object({ kind: z.literal("dropped"), frames: z.array(frameIndex) }),
   z.object({ kind: z.literal("finished"), complete: z.boolean() }),
   z.object({ kind: z.literal("failed"), error: z.string() }),
 ]);
@@ -43,6 +44,7 @@ export async function openPreviewSession({ settings, signal, onProgress, onFaile
     if (!progress.success) { onFailed(new Error("Ungültiger Vorschaufortschritt.")); return; }
     if (progress.data.kind === "failed") { onFailed(new Error(progress.data.error)); return; }
     if (progress.data.kind === "finished") state = progress.data.complete ? "finished" : "truncated";
+    else if (progress.data.kind === "dropped") for (const frame of progress.data.frames) ready.delete(frame);
     else {
       for (const frame of progress.data.frames) ready.add(frame);
       rate.add(progress.data.frames.length, performance.now());

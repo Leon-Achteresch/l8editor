@@ -20,6 +20,7 @@ mod preferences;
 mod preview;
 mod preview_activity;
 mod preview_pool;
+mod preview_queue;
 mod preview_shared;
 mod recordings;
 mod reference;
