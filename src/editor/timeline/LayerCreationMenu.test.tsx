@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { GLOSSARY } from "@/components/glossary/lib/glossary";
 import { LayerCreationMenu } from "./LayerCreationMenu";
 
 it.each([
@@ -15,6 +16,16 @@ it.each([
   await user.click(screen.getByRole("button", { name: "Neue Ebene" }));
   await user.click(screen.getByRole("menuitem", { name: String(label) }));
   expect(execute).toHaveBeenCalledExactlyOnceWith(command, params);
+});
+
+it("closes with one Escape while an explanation is showing", async () => {
+  const user = userEvent.setup();
+  render(<LayerCreationMenu busy={false} execute={vi.fn()} />);
+  await user.click(screen.getByRole("button", { name: "Neue Ebene" }));
+  await user.hover(screen.getByText("Null-Objekt"));
+  expect((await screen.findByRole("tooltip")).textContent).toContain(GLOSSARY.nullObject.text);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 });
 
 it("disables creation while an engine operation is pending", () => {

@@ -16,11 +16,12 @@ const LAYERS = [
 ] as const;
 
 export function LayerCreationMenu({ busy, execute, comp, layer }: LayerCreationMenuProps) {
+  const [open, setOpen] = useState(false);
   const [vectorizeOpen, setVectorizeOpen] = useState(false);
   return <>
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
     <DropdownMenuTrigger asChild><Button size="xs" variant="ghost" disabled={busy}><Plus size={13} aria-hidden="true" />Neue Ebene</Button></DropdownMenuTrigger>
-    <DropdownMenuContent align="start" data-density="compact">
+    <DropdownMenuContent align="start" data-density="compact" onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
       {LAYERS.map(({ label, command, icon: Icon, ...options }) => <DropdownMenuItem key={command} onSelect={() => { void execute(command, "params" in options ? options.params : {}); }}><Icon size={14} aria-hidden="true" /><GlossaryTerm side="right">{label}</GlossaryTerm></DropdownMenuItem>)}
       {comp && layer && !layer.audioOnly && ["Footage", "Composition"].includes(layer.type) && <DropdownMenuItem disabled={busy} onSelect={() => setVectorizeOpen(true)}><WandSparkles size={14} aria-hidden="true" />Bild vektorisieren …</DropdownMenuItem>}
     </DropdownMenuContent>

@@ -72,4 +72,5 @@ it("shows the default folder for solids in German and finds it by both names", (
   expect(rowsFor(solids, [], "solids").map(({ item }) => item.id)).toEqual([1, 3]);
   expect(rowsFor(solids, [], "white")).toEqual([{ item: solids[1], depth: 0, folderPath: "Farbflächen" }]);
   expect(solids.map(projectItemName)).toEqual(["Farbflächen", "White Solid 1", "Solids"]);
+  expect(projectItemName({ name: "Precomps", type: "Folder" })).toBe("Unterkompositionen");
 });

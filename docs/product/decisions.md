@@ -230,7 +230,7 @@ Grund: Beim schnellen Überfahren soll nichts aufspringen, und Beschriftungen be
 Verworfen: Fragezeichen neben jedem Feld; eigenes Hilfefenster; Erklärung ohne Verzögerung.
 
 **DG03 · 2026-12-22 · Eigenschaften der Engine heißen in der Oberfläche deutsch („Ankerpunkt“ statt „Anchor Point“); übersetzt wird nur beim Einlesen, zentral in `src/editor/inspector/lib/property-labels.json`. Pfade, Expressions und Befehle bleiben englisch, das Glossar findet beide Namen.**
-Grund: Anfänger verstehen die Namen, und Anleitungen aus dem Netz passen weiter. Namen, die der Nutzer vergeben kann (Formen, Masken, Textanimatoren, Effekte, Ordner), bleiben unverändert; nur nummerierte Vorgaben wie „Mask 1“ und der Ordner „Solids“ erscheinen deutsch. Sehr spezielle Effektparameter und Füllmethoden behalten vorerst ihren englischen Namen. Beschriftungen im Inspector haben zwei Zeilen, damit bei 1000x700 und 150 % kein Eigenschaftsname abgeschnitten wird.
+Grund: Anfänger verstehen die Namen, und Anleitungen aus dem Netz passen weiter. Namen, die der Nutzer vergeben kann (Formen, Masken, Textanimatoren, Effekte, Ordner), bleiben unverändert; nur nummerierte Vorgaben wie „Mask 1“ und die Ordner „Solids“ und „Precomps“ erscheinen deutsch. Sehr spezielle Effektparameter und Füllmethoden behalten vorerst ihren englischen Namen. Beschriftungen im Inspector haben zwei Zeilen, damit bei 1000x700 und 150 % kein Eigenschaftsname abgeschnitten wird.
 Verworfen: Übersetzen in der Engine (bricht Expressions und Skripte).
 
 ## Tages-Reviews

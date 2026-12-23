@@ -16,7 +16,7 @@ it("opens folders, previews item details and opens compositions with Enter", asy
   const execute = vi.fn().mockResolvedValue(true);
   render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);
   expect(screen.queryByRole("button", { name: /Lower Third/ })).toBeNull();
-  await user.click(screen.getByRole("button", { name: /Precomps/ }));
+  await user.click(screen.getByRole("button", { name: /Unterkompositionen/ }));
   const item = screen.getByRole("button", { name: /Lower Third/ });
   await user.click(item);
   expect(screen.getByText("Komposition · 640 × 360 · 30 fps")).toBeTruthy();
@@ -114,7 +114,7 @@ it("compares direct usage counts in media rows and refreshes them with the proje
 it("previews a visible match, clears hidden detail actions and restores the prior selection", () => {
   const execute = vi.fn();
   render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button", { name: /Precomps/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Unterkompositionen/ }));
   fireEvent.click(screen.getByRole("button", { name: /Intro/ }));
   const search = screen.getByRole("searchbox", { name: "Projekt durchsuchen" });
   fireEvent.change(search, { target: { value: "third lower" } });
@@ -165,11 +165,11 @@ it("reveals a matching folder and its contents while the engine is busy", async 
   const execute = vi.fn();
   render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy execute={execute} /></QueryClientProvider>);
   await user.type(screen.getByRole("searchbox"), "Precomps");
-  const folder = screen.getByRole("button", { name: /Precomps.*Projektwurzel/ });
+  const folder = screen.getByRole("button", { name: /Unterkompositionen.*Projektwurzel/ });
   await user.click(folder);
   expect(folder.hasAttribute("aria-expanded")).toBe(false);
   await user.click(screen.getByRole("button", { name: "Im Projekt zeigen" }));
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Precomps", expanded: true }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Unterkompositionen", expanded: true }));
   expect(screen.getByRole("button", { name: /Lower Third/ })).toBeTruthy();
   expect(execute).not.toHaveBeenCalled();
 });
@@ -193,7 +193,7 @@ it("browses media with arrows without toggling folders or opening compositions a
   const search = screen.getByRole("searchbox");
   await user.click(search);
   await user.keyboard("{ArrowDown}");
-  const folder = screen.getByRole("button", { name: "Precomps", expanded: false, pressed: true });
+  const folder = screen.getByRole("button", { name: "Unterkompositionen", expanded: false, pressed: true });
   expect(document.activeElement).toBe(folder);
   await user.keyboard("{End}{ArrowDown}");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: /Intro/, pressed: true }));
