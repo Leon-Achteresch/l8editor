@@ -17,10 +17,10 @@ export function fakeWebGl(canvas: HTMLCanvasElement, maxTexture = 4096): FakeWeb
   const setUniform = (name: string, ...values: number[]) => { uniforms[name] = values; };
   const lose = () => { lost = true; canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true })); };
   const known: Record<string, unknown> = {
-    NO_ERROR: 0, MAX_TEXTURE_SIZE: "max-texture", LINK_STATUS: "link",
+    MAX_TEXTURE_SIZE: "max-texture", LINK_STATUS: "link",
     createTexture: create("texture"), createProgram: create("program"), createShader: create("shader"),
     deleteTexture: remove, deleteProgram: remove, deleteShader: remove,
-    getProgramParameter: () => !lost, getParameter: () => maxTexture, isContextLost: () => lost, getError: () => lost ? 1 : 0,
+    getProgramParameter: () => !lost, getParameter: () => maxTexture, isContextLost: () => lost,
     getUniformLocation: (_program: object, name: string) => name,
     uniformMatrix3fv: (name: string, _transpose: boolean, matrix: Float32Array) => setUniform(name, ...matrix),
     uniform2f: setUniform, uniform1f: setUniform,

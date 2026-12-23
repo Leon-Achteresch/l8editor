@@ -91,7 +91,7 @@ export function createDragCompositor(canvas: HTMLCanvasElement, onLost: () => vo
       above: scene.above && upload(scene.above, scene.width, scene.height),
       layers: scene.layers.map((layer, index) => ({ layer, inverse: inverses[index] ?? IDENTITY, image: upload(layer.pixels, layer.width, layer.height) })),
     };
-    if (gl.getError() === gl.NO_ERROR) return true;
+    if (!gl.isContextLost()) return true;
     unload();
     return false;
   };
