@@ -7,12 +7,14 @@ import { RouterProvider } from "@tanstack/react-router";
 import { createQueryClient } from "@/lib/query-client";
 import { AppProviders } from "@/providers/app-providers";
 import { createAppRouter } from "@/router";
+import { LazyEditor } from "@/editor/shell/LazyEditor";
 import "./App.css";
 import { DesktopProvider } from "@/features/desktop/desktop-provider";
 import { installErrorLog } from "@/features/errors/lib/error-log";
 import { cleanLoggedErrors } from "@/features/feedback/lib/clean-logged-errors";
 import { NativeShellProvider } from "@/features/desktop/native-shell-provider";
 installErrorLog(cleanLoggedErrors);
+void LazyEditor.preload?.();
 const queryClient = createQueryClient();
 const router = createAppRouter(queryClient);
 
