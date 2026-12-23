@@ -113,6 +113,12 @@ Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüf
 | Umschalter | Mehrere sich ausschließende Optionen als `data-studio-control="segmented"` mit `aria-pressed` | `src/brand/controls.css` |
 | Symbole | Größe kommt vom Button: 14 px in kompakten Leisten, 12 px bei `icon-xs`, 16 px in der Kopfzeile | `src/components/ui/button.tsx` |
 | Enge Fenster | Container-Abfragen `viewer`, `timeline` und `inspector` statt Fensterbreiten. Unwichtiges ausblenden, nichts überlappen lassen | `src/editor/workspace.css` |
+| Wörter | Ein Wort je Ding, wie im Glossar: Abspielkopf, Keyframe, Vorlage, Rückgängig, API-Key, „Die KI“. `glossary-coverage.test.ts` meldet die abgelösten Wörter | `src/components/glossary/lib/glossary.json` |
+| Auswahllisten der Engine | Werte zeigt `optionLabel`, Füllmethoden `blendModeLabel`. Namen aus dem Projekt bleiben unverändert | `src/editor/inspector/lib/option-labels.json` |
+| KI-Chat | Breite nur über `--l8-chat-width`. Bis 1300 px liegt er über den Eigenschaften und schließt sich, wenn eine Führung startet | `src/features/ai-chat/ai-chat.css`, `use-guide-view.ts` |
+| Übereinander | Chat 30, Dialoge und Hinweise 50, Führung 90, Befehlspalette 100, Tooltips 110 | `ui/tooltip`, `guide.css` |
+| Fortschritt | Natives `<progress>` ohne eigene Farben und Höhen | `src/brand/controls.css` |
+| Bewegung | `useReducedMotion` aus `@/hooks/use-reduced-motion`, nie direkt aus `motion/react` | `src/hooks/use-reduced-motion.ts` |
 | Farbe, Schriftgröße, Radius | Nur Tokens. Farben, die Projektinhalt sind (zum Beispiel Ebenenfarben), stehen in TypeScript | `src/brand/tokens.css` |
 
 ### Zeitachse und Keyframes

@@ -4,6 +4,7 @@ import { anchorInfo } from "./guide-anchors";
 
 const OPEN_DIALOG = "[data-slot=dialog-content],[data-slot=alert-dialog-content]";
 const OPEN_LIST = "[role=menu][data-state=open],[role=listbox][data-state=open]";
+const CHAT = ".ai-chat:not([hidden])";
 const PROBE_STEP = 6;
 const CLIPPING = /auto|scroll|hidden|clip/;
 
@@ -17,6 +18,12 @@ function hasNoBox(element: HTMLElement) {
   return getComputedStyle(element).display === "contents";
 }
 
+function isUnderChat(element: HTMLElement) {
+  if (!document.querySelector(CHAT) || element.closest(CHAT)) return false;
+  const { x, y, width, height } = rectOf(element);
+  return Boolean(document.elementFromPoint(x + width / 2, y + height / 2)?.closest(CHAT));
+}
+
 function isShown(element: HTMLElement) {
   if (element.closest("[inert],[hidden]")) return false;
   return element.getClientRects().length > 0 || (hasNoBox(element) && contents(element).getClientRects().length > 0);
@@ -25,7 +32,7 @@ function isShown(element: HTMLElement) {
 export function findAnchor(anchor: GuideAnchor, layer: number | null, value?: string): HTMLElement | null {
   const wanted = anchorInfo(anchor).scope === "layer" ? String(layer) : value;
   const candidates = document.querySelectorAll<HTMLElement>(`[data-guide="${anchor}"]`);
-  return [...candidates].find((element) => (wanted === undefined || element.dataset.guideValue === wanted) && isShown(element)) ?? null;
+  return [...candidates].find((element) => (wanted === undefined || element.dataset.guideValue === wanted) && isShown(element) && !isUnderChat(element)) ?? null;
 }
 
 export function isPressed(element: HTMLElement) {

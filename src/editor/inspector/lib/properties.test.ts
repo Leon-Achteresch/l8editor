@@ -96,6 +96,7 @@ it("shows the choices of engine properties in German and keeps names the user ga
   expect(optionLabel("effects/#1/space", "Rec. 2020")).toBe("Rec. 2020");
   expect(optionLabel("text/pathOptions/path", "None")).toBe("Ohne");
   expect(optionLabel("text/pathOptions/path", "Center")).toBe("Center");
+  expect(optionLabel("essential/eg1", "Star")).toBe("Star");
   expect(blendModeLabel("Multiply")).toBe("Multiplizieren");
   const blend = { path: "contents/fill/blend", uid: 1, name: "Blend Mode", type: "enum", value: 0, options: [{ value: 0, label: "Normal" }, { value: 4, label: "Multiply" }] };
   expect(propertyGroupSchema.parse({ path: "", uid: 0, name: "Form", children: [blend] })).toMatchObject({ children: [{ options: [{ value: 0, label: "Normal" }, { value: 4, label: "Multiplizieren" }] }] });

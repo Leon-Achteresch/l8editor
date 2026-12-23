@@ -55,8 +55,8 @@ export async function runPathInputQa({engineCall,click,input,ready,until,nextUiC
     const state=async()=>find((await engineCall('l8.snapshot')).layer.properties);
     const before=(await state()).value;
     click(control);await until(()=>document.querySelector('[role="option"]'));
-    click([...document.querySelectorAll('[role="option"]')].find(item=>item.textContent.trim()==='Reversed'));await ready();
-    assert((await state()).value===1&&control.textContent.includes('Reversed'),'Direction was not selected');
+    click([...document.querySelectorAll('[role="option"]')].find(item=>item.textContent.trim()==='Umgekehrt'));await ready();
+    assert((await state()).value===1&&control.textContent.includes('Umgekehrt'),'Direction was not selected');
     click(button('Rückgängig'));await ready();assert((await state()).value===before,'Direction Undo failed');
   });
 

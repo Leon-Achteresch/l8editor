@@ -89,6 +89,33 @@ it("pauses the preview before it opens the export for the user", async () => {
   expect(mocks.toast).not.toHaveBeenCalled();
 });
 
+it("does not click for a step the user has already left", async () => {
+  const opened = vi.fn();
+  const editor = (locked: boolean) => <QueryClientProvider client={new QueryClient()}><LazyMotion features={domAnimation}><EditorVisibilityContext value>
+    <button data-guide="header.export" disabled={locked} onClick={opened}>Export</button>
+    <GuideHost snapshot={snapshot()} playing={false} execute={execute} />
+  </EditorVisibilityContext></LazyMotion></QueryClientProvider>;
+  const { rerender } = render(editor(true));
+  begin({ title: "Exportieren", steps: [{ text: "Klick auf „Export“.", anchor: "header.export", done: { kind: "open", anchor: "export.start" } }] });
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: PERFORM }));
+  await user.click(screen.getByRole("button", { name: "Führung beenden" }));
+  rerender(editor(false));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(opened).not.toHaveBeenCalled();
+  expect(mocks.toast).not.toHaveBeenCalled();
+});
+
+it("reports a target hidden behind the chat as not visible", async () => {
+  const chat = document.body.appendChild(Object.assign(document.createElement("aside"), { className: "ai-chat" }));
+  const covered = Object.assign(document, { elementFromPoint: () => chat });
+  render(host(snapshot()));
+  begin();
+  expect(await screen.findByText(/nicht zu sehen.*schließ den KI-Chat/)).toBeTruthy();
+  chat.remove();
+  Reflect.deleteProperty(covered, "elementFromPoint");
+});
+
 it("moves the keyboard focus between the card and the element", async () => {
   render(host(snapshot()));
   begin();

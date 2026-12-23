@@ -51,7 +51,7 @@ fn stored_source(s: &Session, comp: u64, layer: u64, prop: u64) -> Result<&Prope
         return Err(invalid("Source Text mit Expression wird in diesem Familienwechsel nicht verändert."));
     }
     if property.keys.len() > MAX_KEYS {
-        return Err(invalid("Dieser Familienwechsel unterstützt maximal 200 Textkeys."));
+        return Err(invalid("Dieser Familienwechsel unterstützt maximal 200 Text-Keyframes."));
     }
     Ok(property)
 }

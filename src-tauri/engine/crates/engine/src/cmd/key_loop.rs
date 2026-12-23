@@ -31,7 +31,7 @@ fn source(s: &Session, target: Target) -> Result<Source> {
         || s.state.selected_props.as_slice() != [(LayerId(target.layer), target.prop)]
         || s.state.text_edit.is_some()
     {
-        return Err(invalid("Eine aktive Ebene/Property und deren Keybereich ausdrücklich auswählen; Textbearbeitung beenden."));
+        return Err(invalid("Eine aktive Ebene/Property und deren Keyframe-Bereich ausdrücklich auswählen; Textbearbeitung beenden."));
     }
     let comp = s.project.comp(ItemId(target.comp)).ok_or_else(|| invalid("Komposition fehlt."))?;
     let layer = comp.layer(LayerId(target.layer)).ok_or_else(|| invalid("Ebene fehlt."))?;
@@ -67,7 +67,7 @@ fn source(s: &Session, target: Target) -> Result<Source> {
         return Err(invalid("Nur numerische Position/Skalierung/Drehung/Deckkraft ohne getrennte Positionsachsen. Time Remap und andere Typen bleiben offen."));
     }
     if property.keys.len() < 2 || property.keys.len() > MAX_KEYS {
-        return Err(invalid("2–128 bestehende Keys auf der Property erforderlich."));
+        return Err(invalid("2–128 bestehende Keyframes auf der Property erforderlich."));
     }
     let mut previous = None;
     for key in &property.keys {
@@ -76,12 +76,12 @@ fn source(s: &Session, target: Target) -> Result<Source> {
             || std::mem::discriminant(&key.value) != std::mem::discriminant(&property.value)
             || previous.is_some_and(|time| key.time <= time)
         {
-            return Err(invalid("Nur strikt geordnete ungemutete numerische Keys gleichen Typs. Keine Reparatur oder Resampling."));
+            return Err(invalid("Nur strikt geordnete ungemutete numerische Keyframes gleichen Typs. Keine Reparatur oder Resampling."));
         }
         expression::tick(&key.time.0.to_string())?;
         expression::tick(&layer.comp_time(key.time).0.to_string())?;
         if layer.layer_time(Tick::from_seconds_f64(layer.comp_time(key.time).seconds())) != key.time {
-            return Err(invalid("Keyzeit kann in dieser Stretch-/Sekundenbasis nicht exakt zurückgelesen werden."));
+            return Err(invalid("Keyframe-Zeit kann in dieser Stretch-/Sekundenbasis nicht exakt zurückgelesen werden."));
         }
         previous = Some(key.time);
     }
@@ -93,22 +93,22 @@ fn source(s: &Session, target: Target) -> Result<Source> {
         || s.state.selected_keys.len() > MAX_KEYS
         || s.state.selected_keys.iter().any(|key| key.layer.0 != target.layer || key.prop != target.prop)
     {
-        return Err(invalid("Mindestens2 Keys genau dieser Property auswählen; keine gemischte Auswahl."));
+        return Err(invalid("Mindestens 2 Keyframes genau dieser Property auswählen; keine gemischte Auswahl."));
     }
     let mut chosen: Vec<_> = s.state.selected_keys.iter().map(|key| key.time).collect();
     chosen.sort();
     if chosen.windows(2).any(|pair| pair[0] == pair[1]) || chosen.iter().any(|time| !property.keys.iter().any(|key| key.time == *time)) {
         return Err(invalid("Doppelte oder stale Keyidentität."));
     }
-    let first = *chosen.first().ok_or_else(|| invalid("Keybereich fehlt."))?;
-    let last = *chosen.last().ok_or_else(|| invalid("Keybereich fehlt."))?;
+    let first = *chosen.first().ok_or_else(|| invalid("Keyframe-Bereich fehlt."))?;
+    let last = *chosen.last().ok_or_else(|| invalid("Keyframe-Bereich fehlt."))?;
     if property.keys.iter().filter(|key| key.time >= first && key.time <= last).count() != chosen.len() {
-        return Err(invalid("Zusammenhängenden Keybereich vollständig auswählen."));
+        return Err(invalid("Zusammenhängenden Keyframe-Bereich vollständig auswählen."));
     }
     let start = layer.comp_time(first);
     let end = layer.comp_time(last);
     if (end - start).seconds() < expression::MIN_PERIOD || (end - start).seconds() > expression::MAX_SECONDS {
-        return Err(invalid("Keybereich von 0,001 bis86400 Kompositionssekunden wählen."));
+        return Err(invalid("Keyframe-Bereich von 0,001 bis 86400 Kompositionssekunden wählen."));
     }
     let owned = expression::owned(&property.expr)?;
     if owned.as_ref().is_some_and(|c| {
@@ -171,8 +171,8 @@ fn prepare(s: &Session, target: Target, period: f64, offset: f64) -> Result<Plan
     let offset = expression::seconds(offset, false)?;
     let first = source.selection.first().ok_or_else(|| invalid("Keyauswahl fehlt."))?.clone();
     let last = source.selection.last().ok_or_else(|| invalid("Keyauswahl fehlt."))?.clone();
-    let start_comp_tick = source.keys.iter().find(|k| k.layer_tick == first).ok_or_else(|| invalid("Erster Key fehlt."))?.comp_tick.clone();
-    let end_comp_tick = source.keys.iter().find(|k| k.layer_tick == last).ok_or_else(|| invalid("Letzter Key fehlt."))?.comp_tick.clone();
+    let start_comp_tick = source.keys.iter().find(|k| k.layer_tick == first).ok_or_else(|| invalid("Erster Keyframe fehlt."))?.comp_tick.clone();
+    let end_comp_tick = source.keys.iter().find(|k| k.layer_tick == last).ok_or_else(|| invalid("Letzter Keyframe fehlt."))?.comp_tick.clone();
     let config = Config {
         first_layer_tick: first,
         last_layer_tick: last,
@@ -227,7 +227,7 @@ fn preview(s: &mut Session, p: &Value) -> Result<Value> {
     let request: Preview = serde_json::from_value(p.clone()).map_err(|_| invalid("Quellübersicht, Periode und Versatz erforderlich."))?;
     let plan = prepare(s, request.target, request.period_seconds, request.offset_seconds)?;
     if plan.source != request.expected_source {
-        return Err(invalid("Keybereich/Originaldaten/Auswahl sind veraltet. Neu öffnen und prüfen."));
+        return Err(invalid("Keyframe-Bereich/Originaldaten/Auswahl sind veraltet. Neu öffnen und prüfen."));
     }
     serde_json::to_value(plan).map_err(|_| invalid("Loopplan nicht serialisierbar."))
 }

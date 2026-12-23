@@ -7,7 +7,7 @@ const EFFECT_PATH = "effects/";
 const NO_OPTION = "None";
 const EFFECT_PARAMETER_PATH = /^effects\/[^/]+\/./;
 const USER_NAMED_PATH = /(?:^|\/)(?:contents|masks|animators|selectors|motionTrackers|tracker)(?:#\d+)?\/[^/]+$/;
-const USER_NAMED_OPTIONS_PATH = /(?:pathOptions\/path|geometryOptions\/animation|\/menu)$/;
+const USER_NAMED_OPTIONS_PATH = /^essential\/|(?:pathOptions\/path|geometryOptions\/animation|\/menu)$/;
 const NUMBERED_NAME = /^(.+) (\d+)$/;
 
 export const PROPERTY_LABELS: ReadonlyMap<string, string> = new Map(Object.entries(labels.properties));

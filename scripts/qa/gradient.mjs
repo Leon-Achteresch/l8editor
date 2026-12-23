@@ -62,9 +62,9 @@ export async function runGradientQa({engineCall,click,input,ready,until,nextUiCh
     const before=await state(),multiply=before.options.find(option=>option.label==='Multiply');
     assert(multiply,'Multiply option is missing');
     click(control);await until(()=>document.querySelector('[role="option"]'));
-    click([...document.querySelectorAll('[role="option"]')].find(item=>item.textContent.trim()==='Multiply'));await ready();
+    click([...document.querySelectorAll('[role="option"]')].find(item=>item.textContent.trim()==='Multiplizieren'));await ready();
     assert((await state()).value===multiply.value,'Blend mode index is incorrect');
-    assert(control.textContent.includes('Multiply'),'Chosen blend mode is not visible');
+    assert(control.textContent.includes('Multiplizieren'),'Chosen blend mode is not visible');
     click(button('Rückgängig'));await ready();assert((await state()).value===before.value,'Blend mode Undo failed');
   });
 

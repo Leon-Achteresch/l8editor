@@ -77,7 +77,7 @@ fn unsupported(layer: &Layer, property: &Property) -> Option<&'static str> {
         return Some("Source-Text-Expression; nicht ausgewertet");
     }
     if !property.keys.is_empty() {
-        return Some("Animierter Source Text; alle Textkeys ausgelassen");
+        return Some("Animierter Source Text; alle Text-Keyframes ausgelassen");
     }
     if layer.props.group("text/animators").is_some_and(|a| !a.children.is_empty()) {
         return Some("Textanimatoren; Zeichenindizes nicht verändert");

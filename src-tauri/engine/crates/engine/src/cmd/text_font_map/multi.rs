@@ -105,7 +105,7 @@ fn prepare(s: &mut Session, request: &PlanRequest) -> Result<Prepared> {
             *sources.entry(key.clone()).or_default() += count;
         }
         if keys > MAX_TOTAL_KEYS || records > MAX_TOTAL_RECORDS || sources.len() > MAX_UNION_STYLES {
-            return Err(invalid("Sammelwechsel: maximal1024 Textkeys,32768 Stil-Einträge und64 Ausgangsschnitte insgesamt."));
+            return Err(invalid("Sammelwechsel: maximal 1024 Text-Keyframes, 32768 Stil-Einträge und 64 Ausgangsschnitte insgesamt."));
         }
         properties.push((target, property.clone(), local));
     }

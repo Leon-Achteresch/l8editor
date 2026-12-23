@@ -61,7 +61,7 @@ fn prepare(s: &Session, target: Target, settings: Settings) -> Result<Plan> {
         || layer.start_time.seconds().abs() > MAX_SECONDS
         || property.keys.len() > MAX_KEYS
     {
-        return Err(invalid("Positiver Stretch 0,01–10000%, Tageszeitbereich und höchstens 128 bestehende Keys erforderlich."));
+        return Err(invalid("Positiver Stretch 0,01–10000%, Tageszeitbereich und höchstens 128 bestehende Keyframes erforderlich."));
     }
     let original = serde_json::to_string(property).map_err(|_| invalid("Originaldaten ungültig."))?;
     if original.len() > MAX_ORIGINAL_BYTES || serde_json::from_str::<Property>(&original).ok().as_ref() != Some(property) {
@@ -74,7 +74,7 @@ fn prepare(s: &Session, target: Target, settings: Settings) -> Result<Plan> {
             || k.time.seconds().abs() > MAX_SECONDS
             || (i > 0 && property.keys[i - 1].time >= k.time)
         {
-            return Err(invalid("Bestehende Keys müssen endliche, geordnete, ungemutete Werte gleichen Typs sein."));
+            return Err(invalid("Bestehende Keyframes müssen endliche, geordnete, ungemutete Werte gleichen Typs sein."));
         }
     }
     let p = &settings;
@@ -97,12 +97,12 @@ fn prepare(s: &Session, target: Target, settings: Settings) -> Result<Plan> {
         let snapped = comp.frame_rate.snap_nearest(Tick::from_seconds_f64(time));
         let in_range = |ct: Tick| ct >= Tick::ZERO && ct < comp.duration && ct >= layer.in_point && ct < layer.out_point && ct.seconds() <= MAX_SECONDS;
         if !in_range(snapped) || !in_range(layer.comp_time(t)) || t.seconds().abs() > MAX_SECONDS {
-            return Err(invalid("Alle gerundeten Keys müssen innerhalb von Komposition und Ebenen-In/Out liegen (Ende exklusiv)."));
+            return Err(invalid("Alle gerundeten Keyframes müssen innerhalb von Komposition und Ebenen-In/Out liegen (Ende exklusiv)."));
         }
         ticks.push(t);
     }
     if ticks.windows(2).any(|w| w[0] >= w[1]) {
-        return Err(invalid("Nach Frame-Rundung sind drei verschiedene Keyzeiten erforderlich."));
+        return Err(invalid("Nach Frame-Rundung sind drei verschiedene Keyframe-Zeiten erforderlich."));
     }
     let base = property.value_at(ticks[0]);
     if !numeric(&base) || p.delta.len() != base.components().len() || p.delta.iter().any(|n| !n.is_finite() || n.abs() > MAX_VALUE) {
@@ -161,7 +161,7 @@ fn prepare(s: &Session, target: Target, settings: Settings) -> Result<Plan> {
         unit: unit.into(),
         base: base.components(),
         rows,
-        keys_json: serde_json::to_string(&keys).map_err(|_| invalid("Keys ungültig."))?,
+        keys_json: serde_json::to_string(&keys).map_err(|_| invalid("Keyframes ungültig."))?,
         changed: !flat && !same,
     })
 }

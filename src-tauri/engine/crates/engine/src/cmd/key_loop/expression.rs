@@ -27,7 +27,7 @@ pub(super) fn generate(c: &Config) -> Result<String> {
     seconds(period, true)?;
     seconds(offset, false)?;
     if end - start < MIN_PERIOD {
-        return Err(invalid("Keybereich muss mindestens0,001 Kompositionssekunden umfassen."));
+        return Err(invalid("Keyframe-Bereich muss mindestens 0,001 Kompositionssekunden umfassen."));
     }
     let header = serde_json::to_string(c).map_err(|_| invalid("Loopkonfiguration nicht serialisierbar."))?;
     // Same positive-modulo cycle sampling as the existing loopIn/Out prelude,

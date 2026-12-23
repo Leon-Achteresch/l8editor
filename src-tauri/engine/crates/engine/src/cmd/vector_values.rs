@@ -63,7 +63,7 @@ pub(super) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         _ => return Err(bad("prop.set", "expected XY or XYZ")),
     };
     if before["animated"] == true && before["keyTime"].is_null() {
-        return Err(bad("prop.set", "Zum Einsetzen einen vorhandenen Key am Abspielkopf wählen."));
+        return Err(bad("prop.set", "Zum Einsetzen einen vorhandenen Keyframe am Abspielkopf wählen."));
     }
     let ct = Tick::from_seconds_f64(p["time"].as_f64().ok_or_else(|| bad("prop.set", "invalid time"))?);
     s.edit("Paste Vector Values", None, |project, _| {
