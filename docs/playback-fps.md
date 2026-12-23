@@ -54,7 +54,7 @@ Ziehen einer Ebene im Viewer: P95 Bildabstand 79 ms (Demo) und 83 ms (Video).
 
 Derselbe Rechner, Release-Build ohne LTO, 1920 × 1080, Auflösung „Voll“, je 60 s in
 Schleife. „Erst“ heißt leerer Cache, „Cache“ heißt fertig vorgerendert. Nebenher lief im
-Mittel rund 30 % fremde CPU-Last.
+Mittel rund 30 % fremde CPU-Last, kurzzeitig bis 97 %.
 
 | Projekt | FPS | Pünktlich erst / Cache | Ausgelassen | Größter Abstand | Start erst / Cache |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -62,22 +62,72 @@ Mittel rund 30 % fremde CPU-Last.
 | Demo | 29,97 | 100 / 100 % | 0 / 0 | 41 ms | 0,4 / 0,1 s |
 | Demo | 30 | 100 / 100 % | 0 / 0 | 40 ms | 0,7 / 0,4 s |
 | Demo | 60 | 92,3 / 92,4 % | 277 / 272 | 27 ms | 0,6 / 0,2 s |
-| Video, 7 bewegte Ebenen | 24 | 99,1 / 100 % | 12 / 0 | 562 ms | 3,2 / 0,2 s |
-| Video, 7 bewegte Ebenen | 29,97 | 99,9 / 100 % | 0 / 0 | 55 ms | 5,0 / 0,4 s |
-| Video, 7 bewegte Ebenen | 30 | 99,1 / 100 % | 16 / 0 | 579 ms | 3,8 / 0,6 s |
-| Video, 7 bewegte Ebenen | 60 | 91,1 / 91,4 % | 320 / 307 | 23 ms | 10,3 / 0,2 s |
+| Video, 7 bewegte Ebenen | 24 | 100 / 100 % | 0 / 0 | 57 ms | 7,8 / 1,0 s |
+| Video, 7 bewegte Ebenen | 29,97 | 100 / 100 % | 0 / 0 | 39 ms | 5,0 / 0,4 s |
+| Video, 7 bewegte Ebenen | 30 | 98,55 / 100 % | 16 / 0 | 565 ms | 4,4 / 0,4 s |
+| Video, 7 bewegte Ebenen | 60 | 91,0 / 91,4 % | 320 / 308 | 29 ms | 12,7 / 0,4 s |
+| `heavy`, 20 s | 30 | 100 / 100 % | 0 / 0 | 40 ms | 10,8 / 0,2 s |
 
 Die Abweichung zum normal gerenderten Einzelbild war in jedem Vergleich 0 von 255.
 
-**Zwei Ziele sind auf diesem Rechner nicht erreicht:**
+Die Zeilen mit Video und `heavy` stammen vom Render-Motor aus `52385d9a`, alle übrigen
+Werte von `a71fde36`. Mit `a71fde36` kam das Videoprojekt bei 24, 29,97 und 30 FPS auf 99,1,
+99,9 und 99,1 % beim ersten Abspielen und startete nach 3,2, 5,0 und 3,8 s. Der Unterschied
+liegt in der Streuung durch die Fremdlast. Vor dem schnelleren Render-Motor dauerte der
+erste Start im Dev-Build 16 bis 20 s.
 
-1. **60 FPS liegen unter 99 %.** Die Sitzung hatte keinen aktiven Monitor, die WebView
-   zeichnete nur mit rund 55 Hz. Mehr als etwa 92 % sind damit nicht möglich. Es erschien
-   in jedem Bildschirmtakt ein neues Bild.
-2. **Zwei von 16 Läufen hatten einen Hänger von knapp 0,6 s.** Er kommt nicht aus der App:
-   Eine leere Testseite mit einer einzigen WebGL-Fläche stockte in derselben WebView 6- bis
-   7-mal in 100 s für je rund 500 ms. Ob Grafiktreiber oder Sitzung die Ursache ist, ist
-   offen.
+### 60 FPS
+
+Die Sitzung hatte keinen aktiven Monitor. Die WebView zeichnete deshalb nur mit rund 55 Hz,
+und mehr als etwa 92 % sind damit nicht möglich. In jedem Bildschirmtakt erschien ein neues
+Bild. Was die App selbst schafft, zeigen zwei weitere Läufe über je 60 s:
+
+| Modus | Projekt | Pünktlich erst / Cache | Ausgelassen |
+| --- | --- | ---: | ---: |
+| Normale Darstellung ohne Taktbremse (`--disable-frame-rate-limit --disable-gpu-vsync`) | Demo | 99,8 / 100 % | 0 / 0 |
+| wie oben | Video, 7 bewegte Ebenen | 98,97 / 100 % | 0 / 0 |
+| 60 Hz, Oberfläche per Software (`--disable-direct-composition`) | Demo | 89,4 / 96,4 % | 159 / 5 |
+| wie oben | Video, 7 bewegte Ebenen | 13,2 / 99,3 % | 80 / 0 |
+
+Der Software-Modus liest jedes Bild von der Grafikkarte zurück und ist kein normaler
+Betrieb. Bei 13,2 % gab es eine Pause von 0,9 s mit Nachladen; danach zählen alle Bilder
+als verspätet. Auf einem echten 60-Hz-Monitor ist die Wiedergabe nicht gemessen.
+
+### 4K und schwacher Rechner
+
+30 FPS, je 30 s. „Schwach“ heißt: App und WebView nur auf vier Threads, sonst derselbe
+Rechner. Kompositionen über 1920 × 1080 spielt die Vorschau verkleinert ab.
+
+| Fall | Pünktlich erst / Cache | Ausgelassen | Hänger |
+| --- | ---: | ---: | ---: |
+| Demo in 3840 × 2160 | 98,0 / 98,4 % | 16 / 14 | 1 / 1 |
+| Video, 7 bewegte Ebenen in 3840 × 2160 | 96,5 / 100 % | 30 / 0 | 2 / 0 |
+| Schwach, Demo | 99,8 / 100 % | 1 / 0 | 0 / 0 |
+| Schwach, Video, 7 bewegte Ebenen | 31,8 / 100 % | 0 / 0 | 0 / 0 |
+
+Bei 31,8 % reichte der Vorlauf einmal nicht: Die Wiedergabe pausierte 214 ms und lief von
+selbst weiter. Alle Bilder danach zählen als verspätet, ausgelassen wurde keins.
+
+### Ziehen
+
+| Fall | P95 Bildabstand | Bildschirm in Ruhe |
+| --- | ---: | ---: |
+| Demo und Video, normale Darstellung bei 55 Hz | 18,8 bis 19,5 ms | 18,7 bis 19,9 ms |
+| Demo und Video, 60 Hz per Software | 17,7 bis 18,1 ms | 16,7 bis 16,8 ms |
+| Schwach | 19,4 bis 20,7 ms | 20,1 bis 20,5 ms |
+
+Die Endlage stimmte immer auf den Pixel, jede Geste war ein Undo-Schritt.
+
+### Nicht erreicht
+
+1. **Ziehen mit P95 von höchstens 17 ms.** Gemessen sind 17,7 ms bei 60 Hz und 18,8 ms bei
+   55 Hz. Im normalen Betrieb war das Ziehen so gleichmäßig wie der Bildschirm in Ruhe.
+2. **Keine sichtbaren Hänger.** Einzelne Läufe standen für 0,5 bis 0,6 s. Dadurch fielen
+   auch das Videoprojekt mit 30 FPS und drei der vier 4K-Läufe unter 99 %. Das kommt
+   nicht aus der App: Eine leere Testseite mit einer einzigen WebGL-Fläche stockte in
+   derselben WebView 6- bis 7-mal in 100 s genauso. Ob Grafiktreiber oder Sitzung die
+   Ursache ist, ist offen.
+3. **60 FPS mit 99 % auf dem Bildschirm dieser Sitzung**, siehe oben.
 
 ## Wiederholen
 
