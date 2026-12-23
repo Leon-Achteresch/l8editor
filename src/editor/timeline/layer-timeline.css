@@ -56,7 +56,7 @@
 .editor .layer-duration-bar:hover { background:var(--l8-key-hover); color:var(--l8-ink); }
 .editor .layer-duration-bar[aria-pressed=true] { background:var(--l8-accent-soft); color:var(--l8-ink); border-color:var(--l8-accent); border-left-color:var(--layer-color); box-shadow:0 0 0 1px var(--l8-accent); }
 .editor .layer-duration-bar[data-snapped] { border-color:var(--l8-accent); box-shadow:0 0 0 2px var(--l8-accent); }
-.timeline-clip-name { position:relative; z-index:2; display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:none; }
+.timeline-clip-name { position:relative; z-index:2; display:block; width:fit-content; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:none; }
 .editor .layer-duration-bar:disabled { opacity:1; border-left-color:color-mix(in srgb,var(--layer-color),transparent 45%); color:var(--l8-ink-3); }
 .editor .layer-duration-bar:disabled:not([aria-pressed=true]) { background:color-mix(in srgb,var(--l8-key),transparent 45%); }
 /* Keep both hit areas inside the scroller and separate even on a one-frame clip. */

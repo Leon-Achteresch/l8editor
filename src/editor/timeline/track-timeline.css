@@ -18,8 +18,8 @@
 .editor .track-timeline .timeline-track-clip:disabled { opacity: 1; border-left-color: color-mix(in srgb, var(--clip-edge), transparent 45%); color: var(--l8-ink-3); }
 .editor .track-timeline .timeline-track-clip:disabled:not([aria-pressed=true]) { background: color-mix(in srgb, var(--l8-key), transparent 45%); }
 .editor .track-timeline .timeline-track-clip:focus-visible { outline: 2px solid var(--l8-ink); outline-offset: -2px; }
-.timeline-track-clip > .timeline-clip-name { container-type: inline-size; }
-@container (max-width: 48px) { .timeline-text-symbol { display: none; } }
+.timeline-track-clip { container: clip / inline-size; }
+@container clip (max-width: 60px) { .timeline-text-symbol { display: none; } }
 .timeline-text-symbol { font-family: serif; margin-right: 6px; font-weight: bold; }
 .track-timeline .layer-timeline-footer { gap: var(--l8-space-2); overflow-x: auto; scrollbar-width: none; }
 .track-timeline .layer-timeline-zoom { position: sticky; right: 0; background: var(--ec-timeline-bg); }

@@ -1,38 +1,7 @@
-const TEMPLATE_LABELS: ReadonlyMap<string, string> = new Map([
-  ["Best Settings", "Beste Qualität"],
-  ["Draft Settings", "Entwurf"],
-  ["DV Settings", "DV"],
-  ["Multi-Machine Settings", "Mehrere Rechner"],
-  ["Current Settings", "Aktuelle Einstellungen"],
-  ["High Quality", "Hohe Qualität"],
-  ["High Quality with Alpha", "Hohe Qualität mit Alpha"],
-  ["Lossless", "Verlustfrei"],
-  ["Lossless with Alpha", "Verlustfrei mit Alpha"],
-  ["Alpha Only", "Nur Alpha"],
-  ["AIFF 48kHz", "AIFF · 48 kHz"],
-  ["WAV 48kHz", "WAV · 48 kHz"],
-  ["PNG Sequence", "PNG-Sequenz"],
-  ["PNG Sequence with Alpha", "PNG-Sequenz mit Alpha"],
-  ["TIFF Sequence", "TIFF-Sequenz"],
-  ["TIFF Sequence with Alpha", "TIFF-Sequenz mit Alpha"],
-  ["JPEG Sequence", "JPEG-Sequenz"],
-  ["OpenEXR Sequence", "EXR-Sequenz"],
-  ["OpenEXR Sequence with Alpha", "EXR-Sequenz mit Alpha"],
-  ["Targa Sequence", "Targa-Sequenz"],
-  ["Animated GIF", "Animiertes GIF"],
-  ["WebM with Alpha", "WebM mit Alpha"],
-  ["QuickTime (Uncompressed)", "QuickTime (unkomprimiert)"],
-]);
-const PART_LABELS: ReadonlyMap<string, string> = new Map([
-  ...TEMPLATE_LABELS,
-  ["Full", "Voll"],
-  ["Half", "Halb"],
-  ["Third", "Drittel"],
-  ["Quarter", "Viertel"],
-  ["Custom", "Benutzerdefiniert"],
-  ["Level Auto", "Level automatisch"],
-  ["Key every auto", "Keyframes automatisch"],
-]);
+import labels from "./render-template-labels.json";
+
+const TEMPLATE_LABELS: ReadonlyMap<string, string> = new Map(Object.entries(labels.templates));
+const PART_LABELS: ReadonlyMap<string, string> = new Map([...TEMPLATE_LABELS, ...Object.entries(labels.parts)]);
 const PART_SEPARATOR = " · ";
 const ENGINE_SUMMARY = /^(?:(?:Best|Draft) Settings|H\.264|Apple ProRes [^·]+|HEVC \(H\.265\)|AV1|WebM \([^·]+\)|(?:PNG|JPEG|TIFF|OpenEXR|Targa) Sequence|Animated GIF|WAV|AIFF|QuickTime \([^·]+\)) · /;
 const H264_TEMPLATE = /^H\.264 - Match Render Settings - (\d+) Mbps$/;
