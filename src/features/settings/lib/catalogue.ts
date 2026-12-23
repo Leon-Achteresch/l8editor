@@ -3,7 +3,7 @@ import type { SettingText } from "../types/setting";
 export const SETTINGS = {
   "general.startScreen": { section: "general", title: "Beim Start", description: "Was l8editor nach dem Öffnen zeigt.", keywords: "startverhalten projektübersicht letztes projekt" },
   "general.undoLevels": { section: "general", title: "Rückgängig-Schritte", description: "Weniger Schritte sparen Arbeitsspeicher.", keywords: "undo verlauf strg z", engine: true },
-  "general.collaboration": { section: "general", title: "Gemeinsam bearbeiten", description: "Mehrere Personen im selben Netzwerk an einem Projekt. Danach unter „Datei“ zu finden.", keywords: "zusammenarbeit live team kollaboration mehrspieler cursor figma einladen beitreten" },
+  "general.collaboration": { section: "general", title: "Gemeinsam bearbeiten", description: "Experimentell: nur mit Personen nutzen, denen du vertraust. Mehrere im selben Netzwerk arbeiten an einem Projekt. Nach dem Einschalten unter „Datei“ zu finden.", keywords: "zusammenarbeit live team kollaboration mehrspieler cursor figma einladen beitreten" },
   "general.settingsFile": { section: "general", title: "Einstellungen sichern", description: "Ohne API-Keys, Lizenz und Ordnerpfade.", keywords: "exportieren importieren übertragen datei anderer pc" },
   "general.resetAll": { section: "general", title: "Alles zurücksetzen", description: "Tastenkürzel, Projekte, API-Keys und Lizenz bleiben.", keywords: "standard werkseinstellung" },
 

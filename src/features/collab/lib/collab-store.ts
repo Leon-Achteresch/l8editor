@@ -8,6 +8,10 @@ export function isRunning({ status }: CollabState) {
   return status.role !== null && status.phase !== "ended";
 }
 
+export function isGuest(state: CollabState) {
+  return isRunning(state) && state.status.role === "guest";
+}
+
 export function openCollab() {
   useCollabStore.setState((state) => isRunning(state) ? { panelOpen: true } : { dialogOpen: true });
 }

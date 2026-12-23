@@ -2,7 +2,8 @@
 
 Bis zu acht Personen bearbeiten ein Projekt gleichzeitig, direkt zwischen ihren
 Rechnern, ohne Server und ohne Konto. Die Funktion ist ab Werk aus:
-„Einstellungen“ → „Allgemein“ → „Gemeinsam bearbeiten“.
+„Einstellungen“ → „Allgemein“ → „Gemeinsam bearbeiten“. Sie ist experimentell: nur mit
+Personen nutzen, denen man vertraut.
 
 ## Benutzen
 
