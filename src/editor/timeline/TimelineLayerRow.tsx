@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button";
 import { blendModeLabel } from "../inspector/lib/property-labels";
 import { TimelineSwitches } from "./TimelineSwitches";
 import { TimelineLayerBar } from "./TimelineLayerBar";
+import { BLEND_MODES } from "./lib/blend-modes";
 import { layerLabelColor } from "./lib/layer-label";
 import { usePeerMark } from "@/features/collab/hooks/use-peer-mark";
 import type { TimelineLayerRowProps, TimelineRowStyle } from "./types/row";
 
 const LAYER_ICONS: Record<string, LucideIcon> = { Text: Type, Shape: Star, Null: Square, Camera, Light: Lightbulb, Composition: Film, Audio: Volume2 };
-const BLEND_MODES = ["Normal", "Multiply", "Screen", "Overlay", "Add", "Difference", "Soft Light", "Hard Light"];
 
 export const TimelineLayerRow = memo(function TimelineLayerRow({ layer, index, alternate, complete, parentLabel, loadParents, selectedLayers, expanded, modes, grouped, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, onExpand, onSelect }: TimelineLayerRowProps) {
   const selected = selectedLayers.includes(layer.id);

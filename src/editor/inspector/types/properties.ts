@@ -50,7 +50,7 @@ export interface PropertyContext {
   execute: ExecuteCommand;
   selectedKeys?: SelectedKey[];
   selectedLayerCount?: number;
-  layers?: readonly { id: number; name: string }[];
+  layers?: readonly { id: number; name: string; trackMatte?: { layer: number; kind: string } | null }[];
 }
 
 export interface PropertyReveal {
