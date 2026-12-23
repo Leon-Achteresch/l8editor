@@ -1,7 +1,7 @@
 import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Rewind, Snowflake } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
-import { Input } from "@/components/ui/input";
+import { RoundedNumberInput } from "@/components/interaction/RoundedNumberInput";
 import { useClipTime } from "./hooks/use-clip-time";
 import type { TimelineClipTimeProps } from "./types/clip-time";
 
@@ -12,7 +12,7 @@ export function TimelineClipTime(props: TimelineClipTimeProps) {
     event.preventDefault();
     void time.applyTempo();
   }}>
-    <label><GlossaryTerm>Tempo</GlossaryTerm><Input data-studio-control="field" aria-label="Tempo in Prozent" type="number" min={1} step={1}
+    <label><GlossaryTerm>Tempo</GlossaryTerm><RoundedNumberInput data-studio-control="field" aria-label="Tempo in Prozent" min={1} step={1}
       value={Number.isNaN(time.tempo) ? "" : time.tempo} readOnly={time.locked}
       onChange={(event) => time.setTempo(event.target.valueAsNumber)} onBlur={() => void time.applyTempo()}
       onKeyDown={(event) => {

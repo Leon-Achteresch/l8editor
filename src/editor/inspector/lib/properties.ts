@@ -2,7 +2,7 @@ import { parsePathDraft } from "./path-input";
 import { parseGradientDraft } from "./gradient";
 import { textDocumentSchema } from "./text-document";
 import { optionLabel, propertyLabel } from "./property-labels";
-import { displayedNumber, exactNumber } from "./displayed-number";
+import { displayedNumber, exactNumber } from "@/lib/displayed-number";
 import { z } from "zod";
 import type { PropertyContext, PropertyGroup, PropertyNode, PropertyValue } from "../types/properties";
 

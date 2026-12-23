@@ -13,35 +13,40 @@ export async function runTransitionsQa({ engineCall, button, click, ready, until
   const clip = () => [...document.querySelectorAll(".timeline-track-clip")].find(item => item.textContent.trim().endsWith("Short"));
   click(button("Spuren"));
   openEffectsTab();
-  click(button("Übergänge"));
+  await nextUiCheck();
+  click([...document.querySelectorAll(".effect-library-kinds button")].find(item => item.textContent.trim() === "Übergänge"));
   await until(() => clip() && document.querySelector(".transition-tile"));
-  await record("dragging a transition from the library selects no text, lands on the cut and undoes in one step", async () => {
+  await record("a transition dragged from the library lands on the cut and undoes in one step", async () => {
     const before = JSON.stringify(await layers());
     const target = clip().getBoundingClientRect();
     const pointer = (type, x, y) => window.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y }));
     const tile = button("Wischen");
     tile.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: 5, clientY: 5 }));
-    assert(!document.body.dispatchEvent(new Event("selectstart", { bubbles: true, cancelable: true })), "The drag can select text");
     pointer("pointermove", target.left + 2, target.top + target.height / 2);
     await until(() => document.querySelector(".transition-drag-target"));
     pointer("pointerup", target.left + 2, target.top + target.height / 2);
     await ready();
     await until(() => document.querySelector(".clip-join"));
-    assert(document.body.dispatchEvent(new Event("selectstart", { bubbles: true, cancelable: true })), "Text stays unselectable after the drag");
     assert((await layers()).some(layer => layer.transitions?.start?.kind === "wipe"), "The transition is missing in the engine");
     click(button("Rückgängig")); await ready();
     assert(JSON.stringify(await layers()) === before, "Undo left a transition behind");
     click(button("Wiederholen")); await ready();
   });
   await record("the name of a short clip stays above its transition and leaves the transition clickable", async () => {
-    await until(() => document.querySelector(".clip-join"));
+    const visibleJoin = () => document.querySelector(".timeline-track-clips .clip-join");
+    await until(visibleJoin);
     const name = clip().querySelector(".timeline-clip-name");
-    const [text, edges] = [name, document.querySelector(".clip-edges")].map(item => getComputedStyle(item));
+    const [text, edges] = [name, visibleJoin().closest(".clip-edges")].map(item => getComputedStyle(item));
     assert(Number(text.zIndex) > Number(edges.zIndex) && getComputedStyle(clip()).opacity === "1", "The transition covers the clip name");
-    const join = document.querySelector(".clip-join").getBoundingClientRect();
+    const join = visibleJoin().getBoundingClientRect();
     const box = name.getBoundingClientRect();
     const x = (Math.max(join.left, box.left) + Math.min(join.right, box.right)) / 2;
     assert(document.elementFromPoint(x, join.top + join.height / 2)?.closest(".clip-join"), "The clip name blocks the transition");
+  });
+  await record("dragging across panel text selects nothing while fields and messages stay selectable", async () => {
+    const select = item => getComputedStyle(item).userSelect;
+    assert(select(document.querySelector(".layer-column-labels")) === "none", "Panel text can be selected");
+    assert(select(document.querySelector(".transition-library input")) === "text", "Fields cannot be selected");
   });
   await record("the actions of the transition library stay inside the panel", async () => {
     await nextUiCheck();

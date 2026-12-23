@@ -1,6 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
-import { displayedNumber } from "./lib/displayed-number";
+import { displayedNumber } from "@/lib/displayed-number";
 import type { NumericVectorProps } from "./types/properties";
 
 export function NumericVector({ name, value, resetKey = "", busy, onChange }: NumericVectorProps) {
