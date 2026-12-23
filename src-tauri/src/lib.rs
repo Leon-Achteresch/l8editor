@@ -28,6 +28,8 @@ mod reference;
 #[cfg(test)]
 mod scene3d_tests;
 mod sound_outputs;
+#[cfg(test)]
+mod stored_media_tests;
 mod system_limits;
 mod undo_run;
 mod variants;

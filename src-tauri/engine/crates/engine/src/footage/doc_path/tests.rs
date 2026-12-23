@@ -320,6 +320,13 @@ fn a_file_an_effect_reads_from_a_share_is_named_on_opening_and_read_once_chosen_
 
     let mut o = Session::default();
     assert_eq!(o.execute("file.open", json!({"path": path})).unwrap()["unreadFiles"], json!([LUT.replace("look", "other")]));
+    let text = std::fs::read_to_string(&path).unwrap();
+    for name in [r"..\\look.cube", "look\u{7f}.cube", "look.cube::$DATA"] {
+        std::fs::write(&path, text.replace("other.cube", name)).unwrap();
+        let report = Session::default().execute("file.open", json!({"path": path})).unwrap();
+        assert_eq!(report["unreadFiles"].as_array().map(Vec::len), Some(1), "{name}");
+    }
+    std::fs::write(&path, text).unwrap();
     o.drain_events();
     let chosen = json!({"layer": layer, "path": "effects/#1/lut", "value": LUT.replace("look", "other")});
     o.execute("prop.set", chosen).unwrap();

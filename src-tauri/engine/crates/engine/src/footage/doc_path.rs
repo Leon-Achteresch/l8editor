@@ -1,7 +1,7 @@
 //! Footage paths stored in a document (the project file, an imported project, the New Project
 //! template) reach the file system only through [`resolve`]: a relative path is taken from the
 //! document's folder, and only local files, or files on the network share the document itself is
-//! on, are followed (see `craft_docpath`).
+//! on, are followed (see [`stored_path`]).
 //!
 //! Loading a document resolves its footage paths once (`resolve_footage`): followed paths are
 //! replaced by the resolved path, and an item with a refused path is marked missing, so the media
@@ -15,8 +15,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-pub use craft_docpath::Refused;
-use l8engine_keyframe::{Value, names_network_file};
+pub use l8engine_keyframe::stored_path::Refused;
+use l8engine_keyframe::{Value, names_network_file, stored_path};
 use l8engine_project::{Footage, Item, ItemId, ItemKind, Project};
 
 /// Why a stored path is not followed.
@@ -47,11 +47,11 @@ pub fn resolve(stored: &str, project: Option<&str>) -> Result<PathBuf, NotFollow
         let p = Path::new(p);
         std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf())
     });
-    craft_docpath::resolve_absolute(stored, project.as_deref()).map_err(|why| match why {
+    stored_path::resolve_absolute(stored, project.as_deref()).map_err(|why| match why {
         // Resolved, but still relative: it would be taken from the working directory, which the
         // project does not choose. A Windows drive or share path (`C:\x`) stays invalid outside
         // Windows even with a project.
-        Refused::Invalid if project.is_none() && craft_docpath::resolve(stored, None).is_ok_and(|p| cfg!(windows) || !is_windows_rooted(&p)) => {
+        Refused::Invalid if project.is_none() && stored_path::resolve(stored, None).is_ok_and(|p| cfg!(windows) || !is_windows_rooted(&p)) => {
             NotFollowed::NoProjectFolder
         }
         why => NotFollowed::Refused(why),

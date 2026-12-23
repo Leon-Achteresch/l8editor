@@ -871,7 +871,7 @@ fn file_sources<'a>(node: &'a Yaml, found: &mut Vec<&'a str>) {
 fn followed(stored: &Path, dir: &Path) -> Option<PathBuf> {
     let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
     let config = std::path::absolute(dir).ok()?.join("config.ocio");
-    craft_docpath::resolve_absolute(&stored.to_string_lossy(), Some(&config)).ok()
+    l8engine_keyframe::stored_path::resolve_absolute(&stored.to_string_lossy(), Some(&config)).ok()
 }
 
 fn load_linked(file: &Path) -> Option<Arc<FileXform>> {

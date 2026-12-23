@@ -1,4 +1,4 @@
-use l8engine_keyframe::names_network_file;
+use l8engine_keyframe::stored_path::leaves_this_computer;
 use std::collections::BTreeSet;
 use std::io::{Error, Result};
 use std::sync::RwLock;
@@ -6,11 +6,11 @@ use std::sync::RwLock;
 static CHOSEN: RwLock<BTreeSet<String>> = RwLock::new(BTreeSet::new());
 
 pub fn choose(path: &str) -> bool {
-    names_network_file(path) && CHOSEN.write().is_ok_and(|mut chosen| chosen.insert(path.trim().to_string()))
+    leaves_this_computer(path) && CHOSEN.write().is_ok_and(|mut chosen| chosen.insert(path.trim().to_string()))
 }
 
 pub fn is_followed(path: &str) -> bool {
-    !names_network_file(path) || CHOSEN.read().is_ok_and(|chosen| chosen.contains(path.trim()))
+    !leaves_this_computer(path) || CHOSEN.read().is_ok_and(|chosen| chosen.contains(path.trim()))
 }
 
 pub(crate) fn read(path: &str) -> Result<String> {
