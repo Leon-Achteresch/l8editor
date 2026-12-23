@@ -21,6 +21,7 @@
       { "de": "Die Vorschau spielt jetzt auch Ton. Ein grüner Balken zeigt, was schon berechnet ist.", "en": "The preview now plays sound. A green bar shows what is already rendered." },
       { "de": "Nach einem Absturz oder Herunterfahren bietet dir l8editor die letzte Sicherung an.", "en": "After a crash or a shutdown, l8editor offers you the latest backup." },
       { "de": "Rückgängig hat jetzt einen Verlauf: Ein Klick bringt dich zu einem früheren Schritt zurück.", "en": "Undo now has a history: one click takes you back to an earlier step." },
+      { "de": "Strg+Y wiederholt jetzt den letzten Schritt. Die alte Belegung wählst du unter „Einstellungen“ → „Tastenkürzel“ als Vorlage „After Effects“.", "en": "Ctrl+Y now redoes the last step. Pick the \"After Effects\" preset under Settings, Keyboard shortcuts for the old keys." },
       { "de": "Alle Einstellungen stehen auf einer Seite mit Suche. Eigene Tastenkürzel bleiben jetzt auch nach einem Neustart erhalten.", "en": "All settings are on one page with a search. Your own shortcuts now survive a restart." },
       { "de": "Effektwerte heißen jetzt deutsch, und F1 erklärt Fachbegriffe in einfachen Worten.", "en": "Effect values now have German names, and F1 explains technical terms in plain words." },
       { "de": "Sicherheit verbessert: deine Dateien und Projekte sind besser geschützt.", "en": "Security improved: your files and projects are better protected." }

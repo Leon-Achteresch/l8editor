@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { engineCall } from "@/editor/lib/engine";
 import { ShortcutSettings } from "./shortcut-settings";
-import { DEFAULT_PRESET, OWN_PRESET, PREMIERE_PRESET } from "./lib/shortcut-presets";
+import { DEFAULT_PRESET, OWN_PRESET, presetTemplate } from "./lib/shortcut-presets";
 import { testCommand, testList } from "./test/shortcut-list";
 import type { ShortcutList } from "./types/shortcut-table";
 
@@ -77,11 +77,11 @@ it("cancels with Escape, lets Tab move on and explains keys that cannot be used"
   expect(changes()).toEqual([]);
 });
 
-it("loads the Premiere preset once and selects it afterwards", async () => {
+it.each(["Premiere Pro", "After Effects"])("offers the %s preset next to the own default and loads it once", async (name) => {
   show();
   await userEvent.click(await screen.findByRole("combobox", { name: "Vorlage" }));
-  await userEvent.click(await screen.findByRole("option", { name: "Premiere Pro" }));
-  await waitFor(() => expect(changes()).toEqual([["shortcuts.import", { preset: PREMIERE_PRESET }]]));
+  await userEvent.click(await screen.findByRole("option", { name }));
+  await waitFor(() => expect(changes()).toEqual([["shortcuts.import", { preset: presetTemplate(name) }]]));
 });
 
 it("imports a shortcut file and rejects foreign files", async () => {

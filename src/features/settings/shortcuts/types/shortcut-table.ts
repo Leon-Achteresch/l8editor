@@ -6,6 +6,11 @@ export type ShortcutList = z.infer<typeof shortcutListSchema>;
 export type ShortcutCommand = ShortcutList["commands"][number];
 export type ShortcutFilter = "assigned" | "changed" | "conflicts" | "all";
 
+export interface ShortcutTemplate {
+  name: string;
+  overrides: Record<string, string[]>;
+}
+
 export interface ShortcutEntry {
   command: ShortcutCommand;
   label: string;

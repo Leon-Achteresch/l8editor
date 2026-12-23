@@ -633,6 +633,25 @@ fn shortcut_presets_duplicate_rename_delete_export_import() {
 }
 
 #[test]
+fn cmd_y_redoes_by_default_and_stays_with_a_command_the_user_gave_it_to() {
+    let mut s = Session::default();
+    assert_eq!(s.shortcuts().keys["edit.redo"], ["Cmd+Shift+Z", "Cmd+Y"]);
+    assert_eq!(s.shortcuts().shortcut_of("layer.newSolid", &json!(null)), None);
+    let saved = |overrides: serde_json::Value| Keymaps::from_json(&json!({"active": "Mine", "presets": [{"name": "Mine", "overrides": overrides}]}).to_string());
+    let keys = |maps: &Keymaps, command: &str| crate::shortcuts::ShortcutTable::build(maps, &[]).keys[command].clone();
+    let own = saved(json!({"layer.newNull": ["Cmd+Y"]}));
+    assert_eq!(keys(&own, "layer.newNull"), ["Cmd+Y"]);
+    assert_eq!(keys(&own, "edit.redo"), ["Cmd+Shift+Z"]);
+    let chosen = saved(json!({"edit.redo": ["F3"], "layer.newNull": ["Cmd+Y"]}));
+    assert_eq!(keys(&chosen, "edit.redo"), ["F3"]);
+    let other = saved(json!({"layer.newNull": ["F4"]}));
+    assert_eq!(keys(&other, "edit.redo"), ["Cmd+Shift+Z", "Cmd+Y"]);
+    s.execute("shortcuts.import", json!({"preset": {"name": "Old", "overrides": {"layer.newSolid": ["cmd+y", "F9"]}}})).unwrap();
+    assert_eq!(s.shortcuts().keys["layer.newSolid"], ["Cmd+Y", "F9"]);
+    assert_eq!(s.shortcuts().keys["edit.redo"], ["Cmd+Shift+Z"]);
+}
+
+#[test]
 fn frontend_commands_are_bindable_with_panel_scope() {
     let mut s = Session::default();
     s.set_ui_commands(vec![

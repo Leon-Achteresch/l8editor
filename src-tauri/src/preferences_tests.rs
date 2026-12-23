@@ -571,13 +571,18 @@ fn shipped_shortcut_presets_name_real_commands_and_are_free_of_conflicts() {
     let home = Home::new();
     let engine = home.start();
     assert_eq!(shared_keys(&engine), vec![]);
-    let preset: Value = serde_json::from_str(include_str!("../../src/features/settings/shortcuts/premiere-preset.json")).unwrap();
-    call(&engine, "shortcuts.import", json!({"preset": preset}));
-    let table = call(&engine, "shortcuts.list", json!({}));
-    assert_eq!(table["preset"], json!("Premiere Pro"));
-    for (key, keys) in preset["overrides"].as_object().unwrap() {
-        let row = table["commands"].as_array().unwrap().iter().find(|row| row["key"] == json!(key));
-        assert_eq!(row.map(|row| &row["keys"]), Some(keys), "{key}");
+    for (name, text) in [
+        ("Premiere Pro", include_str!("../../src/features/settings/shortcuts/premiere-preset.json")),
+        ("After Effects", include_str!("../../src/features/settings/shortcuts/after-effects-preset.json")),
+    ] {
+        let preset: Value = serde_json::from_str(text).unwrap();
+        call(&engine, "shortcuts.import", json!({"preset": preset}));
+        let table = call(&engine, "shortcuts.list", json!({}));
+        assert_eq!(table["preset"], json!(name));
+        for (key, keys) in preset["overrides"].as_object().unwrap() {
+            let row = table["commands"].as_array().unwrap().iter().find(|row| row["key"] == json!(key));
+            assert_eq!(row.map(|row| &row["keys"]), Some(keys), "{key}");
+        }
+        assert_eq!(shared_keys(&engine), vec![]);
     }
-    assert_eq!(shared_keys(&engine), vec![]);
 }

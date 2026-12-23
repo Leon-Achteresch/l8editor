@@ -1,10 +1,11 @@
 import { engineCall } from "@/editor/lib/engine";
-import { DEFAULT_PRESET, OWN_PRESET, PREMIERE_PRESET } from "./shortcut-presets";
+import { DEFAULT_PRESET, OWN_PRESET, presetTemplate } from "./shortcut-presets";
 import { parseShortcutFile } from "./shortcut-file";
 import type { ShortcutAssignment, ShortcutList } from "../types/shortcut-table";
 
 export async function selectPreset(name: string, presets: readonly string[]) {
-  if (name === PREMIERE_PRESET.name && !presets.includes(name)) await engineCall("shortcuts.import", { preset: PREMIERE_PRESET });
+  const template = presets.includes(name) ? undefined : presetTemplate(name);
+  if (template) await engineCall("shortcuts.import", { preset: template });
   else await engineCall("shortcuts.preset", { op: "select", name });
 }
 

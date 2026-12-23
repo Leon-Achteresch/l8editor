@@ -4,7 +4,8 @@
 //! lists, is *bindable*: it has a binding key
 //! (the command id, plus its bound parameters for entries such as `app.settings
 //! {"page":"general"}`), a scope (application-wide or a panel) and default keys. The built-in
-//! preset "L8 Engine Default" is After Effects' default keyboard layout and is read-only; custom
+//! preset "L8 Engine Default" follows After Effects' default keyboard layout, except that Cmd+Y
+//! redoes as in other Windows apps, and is read-only; custom
 //! presets store only their differences from it. Editing the default preset first duplicates it
 //! (as After Effects asks you to "Save As" a custom set). The shortcut dispatcher and the menus
 //! read the active preset through [`ShortcutTable`].
@@ -22,6 +23,9 @@ pub const SHORTCUTS_FILE: &str = "shortcuts.json";
 pub const DEFAULT_PRESET: &str = "L8 Engine Default";
 /// Scope of application-wide shortcuts.
 pub const APP_SCOPE: &str = "Application";
+const REDO: &str = "edit.redo";
+const REDO_KEYS: &str = "Cmd+Shift+Z";
+const REDO_ALT_KEYS: &str = "Cmd+Y";
 
 /// A frontend-only command offered for binding (tools, timeline navigation…).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -296,9 +300,18 @@ fn scopes_overlap(a: &str, b: &str) -> bool {
     a == b || a == APP_SCOPE || b == APP_SCOPE
 }
 
+fn keep_own_redo_alt_keys(overrides: &mut BTreeMap<String, Vec<String>>) {
+    if !overrides.contains_key(REDO) && overrides.values().flatten().any(|keys| keys == REDO_ALT_KEYS) {
+        overrides.insert(REDO.into(), vec![REDO_KEYS.into()]);
+    }
+}
+
 impl Keymaps {
     pub fn from_json(text: &str) -> Keymaps {
         let mut k: Keymaps = serde_json::from_str(text).unwrap_or_default();
+        for preset in &mut k.presets {
+            keep_own_redo_alt_keys(&mut preset.overrides);
+        }
         if !k.presets.iter().any(|p| p.name == k.active) {
             k.active = DEFAULT_PRESET.into();
         }
@@ -438,7 +451,8 @@ impl Keymaps {
     pub fn import(&mut self, doc: &Value, name: Option<&str>) -> Result<String, String> {
         let overrides: BTreeMap<String, Vec<String>> =
             serde_json::from_value(doc.get("overrides").cloned().unwrap_or_else(|| json!({}))).map_err(|e| format!("bad shortcut preset: {e}"))?;
-        let overrides = overrides.into_iter().map(|(k, v)| (k, v.iter().filter_map(|s| normalize(s)).collect())).collect();
+        let mut overrides = overrides.into_iter().map(|(k, v)| (k, v.iter().filter_map(|s| normalize(s)).collect())).collect();
+        keep_own_redo_alt_keys(&mut overrides);
         let base = name.or_else(|| doc.get("name").and_then(Value::as_str)).unwrap_or("Imported");
         let base = if base == DEFAULT_PRESET { "Imported" } else { base };
         let name = self.unique_name(base);
