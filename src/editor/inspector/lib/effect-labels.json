@@ -458,6 +458,13 @@
     "Clone Time Shift": "Zeitversatz beim Klonen", "Triangles": "Dreiecke", "Deform": "Verformen", "Extent": "Ausdehnung", "In Front": "Davor",
     "Mesh": "Gitter", "Brush": "Pinsel", "Clone": "Klon", "Eraser": "Radierer", "Transform: Brush": "Transformieren: Pinsel",
     "Transform: Clone": "Transformieren: Klon", "Transform: Eraser": "Transformieren: Radierer", "Puppet Pin": "Marionettenstift", "Starch": "Versteifung", "Overlap": "Überlappung",
+    "Map": "Karte", "Arbitrary Map": "Freie Zuordnung",
+    "Clone Offset": "Klonversatz",
+    "Distortion Mesh": "Verzerrungsgitter", "Correspondence Points": "Zuordnungspunkte", "Analysis": "Analyse", "Analysis Key": "Kennung der Analyse",
+    "Shape data": "Formdaten", "Input Key": "Kennung der Eingabe", "Frozen": "Eingefroren", "Strokes": "Striche", "Tracked": "Verfolgt",
+    "Method Used": "Verwendetes Verfahren", "Average Error": "Mittlerer Fehler", "Tracks": "Spurpunkte", "Tracks Key": "Kennung der Spurpunkte",
+    "Solve": "Kameralösung", "Solve Key": "Kennung der Kameralösung", "Deleted Points": "Gelöschte Punkte", "Camera Layer": "Kameraebene",
+    "Back Layer Is Self": "Hintere Ebene ist diese Ebene",
     "Animation": "Animation", "Phase": "Phase", "Position": "Position", "Radius": "Radius", "Text": "Text"
   },
   "options": {

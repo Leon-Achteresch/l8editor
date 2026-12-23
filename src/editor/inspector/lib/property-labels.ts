@@ -10,6 +10,7 @@ const EFFECT_PARAMETER_PATH = /^effects\/[^/]+\/./;
 const USER_NAMED_PATH = /(?:^|\/)(?:contents|masks|animators|selectors|motionTrackers|tracker)(?:#\d+)?\/[^/]+$/;
 const USER_NAMED_OPTIONS_PATH = /^essential\/|(?:pathOptions\/path|geometryOptions\/animation|\/menu)$/;
 const NUMBERED_NAME = /^(.+) (\d+)$/;
+const LAYER_SOURCE_SUFFIX = / Source$/;
 
 export const PROPERTY_LABELS: ReadonlyMap<string, string> = new Map(Object.entries(labels.properties));
 const DEFAULT_ITEM_LABELS: ReadonlyMap<string, string> = new Map(Object.entries(labels.items));
@@ -28,7 +29,10 @@ function defaultItemLabel(name: string): string {
 
 function effectLabel(name: string): string {
   const labelFor = (base: string) => effectParameterLabel(base) ?? PROPERTY_LABELS.get(base);
-  return labelFor(name) ?? numberedLabel(name, labelFor);
+  const label = labelFor(name);
+  if (label) return label;
+  const layerLabel = LAYER_SOURCE_SUFFIX.test(name) && labelFor(name.replace(LAYER_SOURCE_SUFFIX, ""));
+  return layerLabel ? `Quelle: ${layerLabel}` : numberedLabel(name, labelFor);
 }
 
 export function propertyLabel(path: string, name: string): string {
