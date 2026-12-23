@@ -371,23 +371,23 @@ Quellbereiche: `export,RenderQueue`.
 | F222 | Renderliste leer | Test + Nativ + Visuell | Runde 41: Leerzustand, Rendern deaktiviert, Whitespace-Ziel blockiert; Entfernen stellt Leerzustand wieder her |
 | F223 | Projektwechsel während Export | Test + Nativ | Runde 46: real laufender Export über UI-Befehl Neues Projekt beendet; Worker/Queue/alte Ergebnisse gelangen nicht in den neuen Kontext |
 
-### Addons / Text Match Cut
+### Add-ons für Kurzvideos
 
-Quellbereiche: `addons`.
+Quellbereiche: `addons`, `cmd/addons` in der Engine. Stand 23. Dezember 2026, 15 Add-ons. Die Prüfung des früheren Text Match Cut steht in Prüfrunde 13.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F224 | Launcher | Test + Nativ | Direkt öffnen, Escape schließen und Fokus zurückgeben |
-| F225 | Text eingeben | Test + Nativ | Runde 13: Unicode-Phrase, Vorschau und Erzeugung |
-| F226 | Text leer | Test + Nativ | Leere Eingabe ohne Projektmutation abgelehnt |
-| F227 | Mehrzeilig/Unicode | Teilprüfung: Test + Nativ | Unicode-Graphemgrenze nativ; mehrzeilige Phrase im Schema abgelehnt, Glyphenvarianten offen |
-| F228 | Presetoptionen | Test + Nativ | 36 Format-/Stil-/Dauer-/Tempovarianten und drei Markierungsfarben |
-| F229 | Vorschau | Test + Nativ | Tatsächlicher Vorschautextwechsel, Pause ohne Projektmutation |
-| F230 | Vorschaufehler | Teilprüfung: Test | Fehler bei ungültigen Einstellungen/Messwerten; native Renderer-Ausfälle offen |
-| F231 | Anwenden | Test + Nativ | 36 Kompositionen mit 7 bis 121 editierbaren Ebenen, Maße/Zeit/PNG-Ink geprüft |
-| F232 | Undo/Redo | Test + Nativ + Visuell | Runde 57: 36 Varianten, vollständiger Kompositionssnapshot nach Redo gleich; wiederhergestellte Komposition sichtbar geöffnet |
-| F233 | Busy | Teilprüfung: Test | Doppelsubmit, gesperrtes Formular und Wiederholung nach Fehler |
-| F234 | Dialog schließen | Test + Nativ | Escape und Im Editor öffnen; Auslöser bekommt Fokus zurück |
+| F224 | Übersicht | Test + Nativ + Visuell | Tab „Add-ons“ und Startbildschirm, Suche, Kategorien, bewegte Vorschaubilder; hell, dunkel, 1000×700 und 1920×1080 |
+| F225 | Text eingeben | Test + Nativ | Umlaute, Emojis, Arabisch, Hebräisch, sehr lange Wörter, 200 Wörter auf mehreren Seiten |
+| F226 | Pflichtfeld leer | Test + Nativ | Knopf gesperrt, fehlendes Feld wird genannt, Projekt unverändert |
+| F227 | Formate | Test + Visuell | Alle Add-ons in 9:16, 4:5, 1:1 und 16:9 gerendert und angesehen; sichere Ränder |
+| F228 | Bildraten | Test | 23,976, 25, 29,97, 30 und 59,94: jeder Keyframe liegt auf einem Frame |
+| F229 | Vorschau | Test + Nativ | Erstes Bild in unter einer Sekunde, 15 Bilder je Sekunde ohne erneutes Rendern der Oberfläche; reduzierte Bewegung startet angehalten |
+| F230 | Vorschaufehler | Test | Unlesbare Antwort und fehlende Angaben als verständlicher Satz |
+| F231 | Einfügen | Test + Nativ | Als eine Ebene im Video oder als neues Video, der Abspielkopf zeigt sie sofort; zu kurzes Video wächst samt Hintergrund und Fortschrittsbalken |
+| F232 | Undo/Redo | Test + Nativ | Einfügen und Ändern je ein Schritt, für jedes Add-on |
+| F233 | Später ändern | Test + Nativ | „Anpassen“ nach Speichern und Laden; Duplikate werden eigenständig, Änderungen von Hand werden vorher gemeldet |
+| F234 | Tastatur | Test + Nativ | Suche, Karte, Dialog und Escape; Fokus kehrt zur Karte zurück |
 
 ### Account und Backend
 

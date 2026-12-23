@@ -219,6 +219,12 @@ Verworfen: natives Fensterbild je Plattform; Paket für Bildschirmfotos.
 Grund: Windows öffnet über die Shell nur Adressen bis rund 2 000 Zeichen (Electron dokumentiert 2 081). Längere Meldungen gehen deshalb über eine einmalige Weiterleitung auf `127.0.0.1` mit Zufallspfad. GitHub selbst nimmt etwa 8 000 Zeichen; darüber kürzt die App zuerst die Fehlermeldungen und bietet den ganzen Text zum Kopieren an. Antwortet GitHub beim direkten Senden nicht, sucht die App vor dem nächsten Versuch nach derselben Meldung, damit sie nicht doppelt entsteht. Die GitHub-Suche bekäme den Text des Nutzers zu sehen, die Liste nicht.
 Verworfen: eigener Meldeserver; Anmeldung bei GitHub in der App; `?template=` (greift erst, wenn die Vorlagen auf `main` liegen).
 
+**DS01 · 2026-12-23 · Add-ons für Kurzvideos entstehen in der Engine (`cmd/addons`), aus einem Katalog in `presets/addons.json`. Oberfläche, MCP-Zugang und KI-Agent rufen dieselben Befehle auf (`addon.list`, `addon.create`, `addon.update`, `addon.read`).**
+Grund: Der Agent hat keinen Zugriff auf Code der Oberfläche, und nur die Engine kennt die genauen Plätze der Wörter, auch bei rechts-nach-links-Schrift, Umbrüchen und Ersatzschriften. Der Dialog entsteht aus dem Katalog, ein neues Add-on braucht deshalb keine eigene Oberfläche.
+Ein Add-on ist eine Komposition mit normalen Ebenen, im Video liegt sie als eine Ebene. So lässt es sich als Ganzes verschieben und kürzen, und beim Ändern bleibt diese Ebene stehen. Die Einstellungen stehen in der Komposition, damit sie Speichern und Weitergeben überstehen.
+Die Live-Vorschau rendert dieselbe Engine in einer Kopie des Projekts; sie kann vom Export nicht abweichen.
+Verworfen: Add-ons in TypeScript wie bisher beim Text Match Cut (für den Agenten unerreichbar, Text wird im Browser anders vermessen); Ebenen direkt in das Video streuen (nicht mehr als Ganzes änderbar); eine Vorschau in HTML (zweite Darstellung, die abweichen kann); Marker mit Expressions statt Keyframes (für Anfänger nicht bearbeitbar).
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

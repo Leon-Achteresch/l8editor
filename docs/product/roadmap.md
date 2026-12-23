@@ -1012,6 +1012,10 @@ Motion-Design-Fokus).
 Status: umgesetzt 23.12.2026 (DT01). Vorschau und Export stimmen im Test
 Bildpunkt für Bildpunkt überein. Offen: Emojis bleiben im 3D-Text einfarbig.
 
+### C20 · Add-ons für Kurzvideos
+
+Status: erledigt 23.12.2026 (DS01). 15 fertige Elemente für Instagram, TikTok und YouTube Shorts: Text-Highlight mit schneller werdendem Marker, Karaoke-Untertitel, Wortwechsel im Takt, Laufband, Text Match Cut, Zähler, Statistik, Fortschrittsbalken, Abstimmung, Chat, Kommentar, Abspann, Vorher-Nachher, Bild-Karussell und Zoom. Live-Vorschau, vier Formate mit sicheren Rändern, später änderbar. Beschreibung in `docs/addons.md`, 16 Agenten-Evals (67 bis 82).
+
 ## Übernahmen aus eigenen Projekten
 
 Alle Quellen sind eigener Code des Nutzers (l8db: Apache-2.0); Übernahme ohne

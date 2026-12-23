@@ -51,10 +51,12 @@ Neu erzeugen: `git ls-files "*.test.*"`.
 - `src/components/ui/dialog.test.tsx`
 - `src/components/ui/input.test.tsx`
 - `src/components/ui/tabs.test.tsx`
-- `src/editor/addons/AddonLauncher.test.tsx`
-- `src/editor/addons/hooks/use-match-cut-preview.test.ts`
-- `src/editor/addons/lib/text-match-cut.test.ts`
-- `src/editor/addons/quiet-addons.test.tsx`
+- `src/editor/addons/AddonDialog.test.tsx`
+- `src/editor/addons/LazyAddonsPanel.test.tsx`
+- `src/editor/addons/lib/addon-fields.test.ts`
+- `src/editor/addons/lib/addon-player.test.ts`
+- `src/editor/addons/lib/addon-strips.test.ts`
+- `src/editor/addons/lib/shown-time.test.ts`
 - `src/editor/animation/audio/AudioKeyframesDialog.test.tsx`
 - `src/editor/animation/peak/PeakPattern.test.tsx`
 - `src/editor/clips/ClipContextMenu.test.tsx`
