@@ -267,7 +267,9 @@ fn native_stack(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue
 fn native_nesting(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let src = string(args, 0, ctx)?;
     crate::rewrite::check_plain_nesting(&src).map_err(|e| JsNativeError::range().with_message(e.trim_start_matches("Error: ").to_string()))?;
-    Ok(JsValue::from(JsString::from(crate::rewrite::rewrite_short(&src).as_deref().unwrap_or(&src))))
+    let rewritten =
+        crate::rewrite::rewrite_short(&src).filter(|code| Script::parse(Source::from_bytes(&format!("(async function*(){{{code}\n}})")), None, ctx).is_ok());
+    Ok(JsValue::from(JsString::from(rewritten.as_deref().unwrap_or(&src))))
 }
 
 impl Runtime {
@@ -313,8 +315,12 @@ impl Runtime {
         // frame: boa leaves the stack of the inner frames behind when an exception leaves the
         // script from a nested call (every host request does), and the thread's runtime would
         // fail every expression with "reached the maximum stack size" after a few hundred.
-        let src = format!("try{{{}\n}}catch(__e){{throw __e}}", crate::rewrite::rewrite(text));
-        let s = Script::parse(Source::from_bytes(src.as_bytes()), None, &mut self.ctx).map_err(|e| format_error(&e.to_string(), line_count(text)));
+        let mut parse = |code: String| {
+            let src = format!("try{{{code}\n}}catch(__e){{throw __e}}");
+            Script::parse(Source::from_bytes(src.as_bytes()), None, &mut self.ctx).map_err(|e| format_error(&e.to_string(), line_count(text)))
+        };
+        let s =
+            parse(crate::rewrite::rewrite(text)).or_else(|error| crate::rewrite::rewrite_around_templates(text).and_then(|code| parse(code).ok()).ok_or(error));
         self.scripts.insert(text.to_string(), s.clone());
         s
     }

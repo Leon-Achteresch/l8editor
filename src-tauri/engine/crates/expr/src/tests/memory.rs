@@ -123,3 +123,37 @@ fn ordinary_texts_and_lists_keep_their_results() {
     let long = "var s = ''; for (var i = 0; i < 3000; i++) s += 'word ' + i + ' '; s.replace(/(\\d+)/g, '<$1>').length";
     assert_eq!(f.num(long, 0.0), 34_890.0);
 }
+
+#[test]
+fn objects_in_a_calculation_keep_their_value() {
+    let f = fx();
+    for (code, wanted) in [
+        ("true ? {de:'Ja', en:'Yes'}['de'] + '!' : ''", "Ja!"),
+        ("false ? 1 : {de:'Ja'}['de'] + '!'", "Ja!"),
+        ("2 * {a:3}.a + 1", "7"),
+        ("9 - {a:3}.a + 1", "7"),
+        ("-{a:3}.a + 1", "-2"),
+        ("typeof {a:3}.a + '!'", "number!"),
+        ("('a' in {a:1}) + '!'", "true!"),
+        ("{a:{b:2}.b + 1}.a + '!'", "3!"),
+        ("[{a:1}.a + 1, {a:2}.a + 1].join('-')", "2-3"),
+        ("Math.max({a:1}.a + 1, {a:2}.a + 1)", "3"),
+        ("[1,2].map(n => { return {a:n}.a + 1 }).join()", "2,3"),
+        ("[1,2].map(n => ({a:n}.a + 1)).join()", "2,3"),
+        ("(function () { switch (1) { case 1: { var x = {a:4}.a + 1 } } return x + 1 })()", "6"),
+        ("(function () { var o = {f() { return 1 + 1 }, get g() { return 2 + 1 }}; return o.f() + o.g })()", "5"),
+        ("(() => { out: { var y = 1 + 1; break out } return y + 1 })()", "3"),
+        ("{a:'x'}\n['a'] + 'y'", "xy"),
+    ] {
+        let template = format!("`${{{code}}}`");
+        assert_eq!(f.text(&template, 0.0), wanted, "{template}");
+        if !code.contains('\n') {
+            let plain = format!("var out = {code}; out + ''");
+            assert_eq!(f.text(&plain, 0.0), wanted, "{plain}");
+            let inner = format!("eval({:?})", format!("var out = {code}; out + ''"));
+            assert_eq!(f.text(&inner, 0.0), wanted, "{inner}");
+        }
+    }
+    assert_eq!(f.pos("var o = {x: 5}\n[o.x * 2, 10] + value", 0.0), f.pos("[10, 10] + value", 0.0));
+    assert_eq!(f.num("var o = {x: 5}\n-o.x + 1", 0.0), -4.0);
+}

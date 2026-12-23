@@ -41,7 +41,7 @@ impl Tok {
 
 enum Item {
     Tok(Tok),
-    Group { open: Tok, inner: Vec<Item>, close: Option<Tok> },
+    Group { open: Tok, inner: Vec<Item>, close: Option<Tok>, object: bool },
 }
 
 impl Item {
@@ -301,27 +301,47 @@ fn closer(open: &str) -> &'static str {
     }
 }
 
+fn opens_object(before: &[Item], brace: &Tok, in_value: bool) -> bool {
+    let Some(last) = before.last() else { return in_value };
+    let Item::Tok(tok) = last else { return false };
+    if tok.is_kw(&["return", "throw"]) {
+        return !brace.nl;
+    }
+    if tok.is(":") {
+        let statement = before.iter().rev().take_while(|item| !item.is(";"));
+        let (asked, answered) = statement.fold((0, 0), |(asked, answered), item| (asked + usize::from(item.is("?")), answered + usize::from(item.is(":"))));
+        return in_value || asked >= answered;
+    }
+    match tok.kind {
+        Kind::Ident => tok.is_kw(PREFIX_KW) || tok.is_kw(&["case", "in", "instanceof", "of", "yield"]),
+        Kind::Punct => !matches!(tok.text.as_str(), ";" | ")" | "]" | "}" | "=>" | "." | "?." | "++" | "--"),
+        _ => false,
+    }
+}
+
 /// Bracket tree. Stray closers stay as plain tokens (the engine reports the syntax error).
 fn build(toks: Vec<Tok>) -> Vec<Item> {
-    let mut stack: Vec<(Tok, Vec<Item>)> = Vec::new();
+    let mut stack: Vec<(Tok, Vec<Item>, bool)> = Vec::new();
     let mut cur: Vec<Item> = Vec::new();
     for t in toks {
         if t.kind == Kind::Punct && matches!(t.text.as_str(), "(" | "[" | "{") {
-            stack.push((t, std::mem::take(&mut cur)));
+            let in_value = stack.last().is_some_and(|(open, _, object)| *object || !open.is("{"));
+            let object = t.is("{") && opens_object(&cur, &t, in_value);
+            stack.push((t, std::mem::take(&mut cur), object));
         } else if t.kind == Kind::Punct
             && matches!(t.text.as_str(), ")" | "]" | "}")
-            && stack.last().is_some_and(|(o, _)| closer(&o.text) == t.text)
-            && let Some((open, parent)) = stack.pop()
+            && stack.last().is_some_and(|(o, ..)| closer(&o.text) == t.text)
+            && let Some((open, parent, object)) = stack.pop()
         {
             let inner = std::mem::replace(&mut cur, parent);
-            cur.push(Item::Group { open, inner, close: Some(t) });
+            cur.push(Item::Group { open, inner, close: Some(t), object });
         } else {
             cur.push(Item::Tok(t));
         }
     }
-    while let Some((open, parent)) = stack.pop() {
+    while let Some((open, parent, object)) = stack.pop() {
         let inner = std::mem::replace(&mut cur, parent);
-        cur.push(Item::Group { open, inner, close: None });
+        cur.push(Item::Group { open, inner, close: None, object });
     }
     cur
 }
@@ -336,7 +356,7 @@ struct Piece {
 fn raw(item: &Item) -> Piece {
     match item {
         Item::Tok(t) => Piece { ws: t.ws.clone(), body: t.text.clone() },
-        Item::Group { open, inner, close } => {
+        Item::Group { open, inner, close, .. } => {
             let mut body = open.text.clone();
             body.push_str(&rewrite_seq(inner));
             if let Some(c) = close {
@@ -348,9 +368,13 @@ fn raw(item: &Item) -> Piece {
     }
 }
 
+fn starts_after_break(item: &Item) -> bool {
+    item.nl() && (item.group().is_some() || item.is("+") || item.is("-") || item.tok().is_some_and(|tok| tok.kind == Kind::Template))
+}
+
 fn starts_operand(items: &[Item], i: usize) -> bool {
     match &items[i] {
-        Item::Group { open, .. } => open.text != "{",
+        Item::Group { open, object, .. } => open.text != "{" || (*object && !items.get(i + 1).is_some_and(starts_after_break)),
         Item::Tok(t) => match t.kind {
             Kind::Num | Kind::Str | Kind::Template | Kind::Regex => true,
             Kind::Ident => !t.is_kw(DELIM_KW),
@@ -556,7 +580,7 @@ fn rewrite_seq(items: &[Item]) -> String {
 fn raw_ref(item: &Item) -> String {
     match item {
         Item::Tok(t) => format!("{}{}", t.ws, t.text),
-        Item::Group { open, inner, close } => {
+        Item::Group { open, inner, close, .. } => {
             let mut out = format!("{}{}", open.ws, open.text);
             if has_assign(inner) {
                 // shortcut: nested assignments stay verbatim (rewriting them would double per level), so arithmetic beside them is not array-aware
@@ -697,19 +721,19 @@ fn substitutions(template: &str) -> Vec<String> {
     found
 }
 
-fn rewrite_template(template: &str) -> String {
+fn rewrite_template(template: &str, rewrites: bool) -> String {
     map_substitutions(template, ["${", "}"], |code| {
-        if !code.contains(['+', '`']) || code.trim_start().starts_with('{') {
+        if !rewrites || !code.contains(['+', '`']) {
             return format!("({code})");
         }
         let (toks, tail) = tokenize(&format!("({code})"));
-        rewrite_toks(toks) + &tail
+        rewrite_toks(toks, rewrites) + &tail
     })
 }
 
-fn rewrite_toks(mut toks: Vec<Tok>) -> String {
+fn rewrite_toks(mut toks: Vec<Tok>, templates: bool) -> String {
     for tok in toks.iter_mut().filter(|tok| tok.kind == Kind::Template && tok.text.contains("${")) {
-        tok.text = rewrite_template(&tok.text);
+        tok.text = rewrite_template(&tok.text, templates);
     }
     rewrite_seq(&build(toks))
 }
@@ -832,7 +856,7 @@ pub fn check_nesting(src: &str) -> Result<(), String> {
     if too_nested(&toks) {
         return Err(too_deep());
     }
-    let mut out = rewrite_toks(toks);
+    let mut out = rewrite_toks(toks, true);
     out.push_str(&tail);
     if over_rewrite_limit(&out) {
         return Err(too_large());
@@ -856,6 +880,14 @@ fn too_deep() -> String {
 /// Rewrite an expression's source for array-aware arithmetic. Line breaks are preserved.
 /// An expression nested deeper than [`MAX_NESTING`] becomes a `throw` of that error.
 pub fn rewrite(src: &str) -> String {
+    rewrite_with(src, true)
+}
+
+pub fn rewrite_around_templates(src: &str) -> Option<String> {
+    src.contains("${").then(|| rewrite_with(src, false))
+}
+
+fn rewrite_with(src: &str, templates: bool) -> String {
     if over_rewrite_limit(src) {
         return throw_too_large();
     }
@@ -863,7 +895,7 @@ pub fn rewrite(src: &str) -> String {
     if too_nested(&toks) {
         return throw_too_deep();
     }
-    let mut out = rewrite_toks(toks);
+    let mut out = rewrite_toks(toks, templates);
     out.push_str(&tail);
     if over_rewrite_limit(&out) {
         return throw_too_large();
