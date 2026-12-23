@@ -54,10 +54,14 @@ pub(crate) fn raster<T: Sync>(
             }
         }
     }
+    let deadline = crate::patience::deadline();
     img.data.par_chunks_mut(w * BAND).enumerate().for_each(|(band, chunk)| {
         let by0 = band * BAND;
         let rows = chunk.len() / w;
         for &i in &buckets[band] {
+            if crate::patience::passed(deadline) {
+                return;
+            }
             let Some(b) = boxes[i as usize] else { continue };
             let it = &items[i as usize];
             let ya = (b[1] as usize).max(by0);

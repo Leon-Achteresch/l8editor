@@ -471,10 +471,12 @@ fn camera_lens_blur(ctx: &EffectCtx, mut b: Buf) -> Buf {
             .collect::<Vec<f32>>()
     });
     let mut out = Image::new(src.width, src.height);
+    let deadline = crate::patience::deadline();
+    let rows = out.rows_mut().take_any_while(|_| !crate::patience::passed(deadline));
     match &map {
         None => {
             let sp = iris(r);
-            out.rows_mut().for_each(|(y, row)| {
+            rows.for_each(|(y, row)| {
                 for (x, o) in row.iter_mut().enumerate() {
                     *o = blur_px(&sp, x, y);
                 }
@@ -485,7 +487,7 @@ fn camera_lens_blur(ctx: &EffectCtx, mut b: Buf) -> Buf {
             let levels = (r.ceil() as usize).clamp(1, 8);
             let irises: Vec<_> = (0..=levels).map(|k| iris(r * k as f64 / levels as f64)).collect();
             let srcd = &b.img.data;
-            out.rows_mut().for_each(|(y, row)| {
+            rows.for_each(|(y, row)| {
                 for (x, o) in row.iter_mut().enumerate() {
                     let f = m[y * w + x] * levels as f32;
                     let k0 = (f.floor() as usize).min(levels);

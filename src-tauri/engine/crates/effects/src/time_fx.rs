@@ -157,6 +157,9 @@ pub fn specs() -> Vec<EffectSpec> {
 // ---------------------------------------------------------------- frame access
 
 /// Frames of the layer at several layer times, resampled onto one common pixel grid.
+/// What the frames of one time effect may hold in a preview with a deadline.
+const MAX_FRAME_BYTES: u64 = 2 << 30;
+
 struct Frames {
     /// Template buffer (geometry of the output: offset/scale/size).
     grid: Buf,
@@ -171,7 +174,19 @@ fn fetch(ctx: &EffectCtx, times: &[f64]) -> Option<Frames> {
     uniq.sort_unstable();
     uniq.dedup();
     // Every effect before this one (the host bounds the count to them).
-    let bufs: Vec<(i64, Option<Buf>)> = uniq.iter().map(|&k| (k, host.self_at(k as f64 / 1e6, usize::MAX))).collect();
+    let mut bufs: Vec<(i64, Option<Buf>)> = Vec::with_capacity(uniq.len());
+    let mut held = 0;
+    for &k in &uniq {
+        let buf = host.self_at(k as f64 / 1e6, usize::MAX);
+        held += buf.as_ref().map_or(0, |b| size_of_val(b.img.data.as_slice()) as u64);
+        if held > MAX_FRAME_BYTES {
+            crate::patience::give_up();
+        }
+        if crate::patience::out_of_time() {
+            return None;
+        }
+        bufs.push((k, buf));
+    }
     let first = bufs.iter().find_map(|(_, b)| b.as_ref())?;
     let scale = first.scale;
     // Union of every frame's extent in layer pixels (offset = where layer (0,0) sits).
@@ -186,6 +201,9 @@ fn fetch(ctx: &EffectCtx, times: &[f64]) -> Option<Frames> {
     let (x0, y0) = (x0.floor(), y0.floor());
     let w = ((x1.ceil() - x0) as u32).clamp(1, 16384);
     let h = ((y1.ceil() - y0) as u32).clamp(1, 16384);
+    if (times.len() + uniq.len()) as u64 * u64::from(w) * u64::from(h) * size_of::<Px>() as u64 > MAX_FRAME_BYTES {
+        crate::patience::give_up();
+    }
     let grid = Buf { img: Image::new(w, h), offset: [-x0, -y0], scale };
     let place = |b: &Buf| -> Image {
         if (b.scale - scale).abs() < 1e-9 && b.img.width == w && b.img.height == h && (b.offset[0] + x0).abs() < 1e-6 && (b.offset[1] + y0).abs() < 1e-6 {
@@ -210,14 +228,16 @@ fn fetch(ctx: &EffectCtx, times: &[f64]) -> Option<Frames> {
         });
         out
     };
-    let placed: Vec<(i64, Image)> = bufs.iter().map(|(k, b)| (*k, b.as_ref().map(place).unwrap_or_else(|| Image::new(w, h)))).collect();
+    let in_time = || (!crate::patience::out_of_time()).then_some(());
+    let placed = bufs.iter().map(|(k, b)| in_time().map(|()| (*k, b.as_ref().map(place).unwrap_or_else(|| Image::new(w, h))))).collect::<Option<Vec<_>>>()?;
     let imgs = times
         .iter()
         .map(|t| {
+            in_time()?;
             let k = (t * 1e6).round() as i64;
-            placed.iter().find(|(q, _)| *q == k).map(|(_, i)| i.clone()).unwrap_or_else(|| Image::new(w, h))
+            Some(placed.iter().find(|(q, _)| *q == k).map(|(_, i)| i.clone()).unwrap_or_else(|| Image::new(w, h)))
         })
-        .collect();
+        .collect::<Option<Vec<_>>>()?;
     Some(Frames { grid, imgs })
 }
 
@@ -719,6 +739,7 @@ impl TimewarpPlan {
         let imgs: Vec<Image> = self
             .steps
             .iter()
+            .take_while(|_| !crate::patience::out_of_time())
             .map(|(s, _)| match *s {
                 TwStep::Whole(i) => f[i].clone(),
                 TwStep::Mix(i, j, w) => l8engine_raster::flow::mix(&f[i], &f[j], w),
@@ -731,7 +752,7 @@ impl TimewarpPlan {
             })
             .collect();
         let weights: Vec<f32> = self.steps.iter().map(|(_, w)| *w).collect();
-        let img = if imgs.len() == 1 { imgs.into_iter().next().unwrap_or_default() } else { average(&imgs, &weights) };
+        let img = if imgs.len() <= 1 { imgs.into_iter().next().unwrap_or_default() } else { average(&imgs, &weights) };
         with_img(self.grid.clone(), img)
     }
 }
@@ -802,6 +823,9 @@ pub fn timewarp_plan(ctx: &EffectCtx) -> Option<TimewarpPlan> {
     let mut flows: Vec<(Option<i64>, Flow)> = vec![];
     let mut steps = vec![];
     for &(s, wgt) in &instants {
+        if crate::patience::out_of_time() {
+            return None;
+        }
         let (f0, frac) = tw_split(s, fps);
         let (i0, i1) = (idx(f0 / fps), idx((f0 + 1.0) / fps));
         let ma = mattes.as_ref().map(|m| matte_of(&m[i0], matte_ch));
@@ -973,6 +997,9 @@ pub fn pmb_plan(ctx: &EffectCtx) -> Option<TimewarpPlan> {
     let mut steps = vec![];
     let w = 1.0 / n as f32;
     for &s in &samples {
+        if crate::patience::out_of_time() {
+            return None;
+        }
         let (f0, frac) = tw_split(s, fps);
         let (i0, i1) = (idx(f0 / fps), idx((f0 + 1.0) / fps));
         let step = if frac < 1e-4 {

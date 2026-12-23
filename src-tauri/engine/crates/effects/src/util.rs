@@ -115,6 +115,7 @@ fn box_row(src: &[f32], dst: &mut [f32], r: usize) {
         dst.copy_from_slice(src);
         return;
     }
+    let r = r.min(l8engine_raster::WIDEST_BOX);
     let get = |i: isize| src[i.clamp(0, n as isize - 1) as usize];
     let norm = 1.0 / (2 * r + 1) as f32;
     let mut acc = 0.0f64;
@@ -136,21 +137,7 @@ pub fn box_plane(p: &Plane, rx: usize, ry: usize) -> Plane {
     cur
 }
 
-/// Box radii for `n` passes approximating a Gaussian of `sigma`.
-pub fn box_radii(sigma: f64, n: usize) -> Vec<usize> {
-    if sigma <= 0.0 {
-        return vec![0; n];
-    }
-    let w_ideal = (12.0 * sigma * sigma / n as f64 + 1.0).sqrt();
-    let mut wl = w_ideal.floor() as i64;
-    if wl % 2 == 0 {
-        wl -= 1;
-    }
-    let wu = wl + 2;
-    let m_ideal = (12.0 * sigma * sigma - (n as i64 * wl * wl) as f64 - 4.0 * n as f64 * wl as f64 - 3.0 * n as f64) / (-4.0 * wl as f64 - 4.0);
-    let m = m_ideal.round() as i64;
-    (0..n as i64).map(|i| (((if i < m { wl } else { wu }) - 1) / 2).max(0) as usize).collect()
-}
+pub use l8engine_raster::box_radii;
 
 /// Approximate Gaussian blur of a plane (3 box passes per axis, edges repeated).
 pub fn gauss_plane(p: &Plane, sigma_x: f64, sigma_y: f64) -> Plane {
@@ -587,7 +574,7 @@ impl<S: Clone> SimCache<S> {
         if !had_start {
             fresh.push((0, Arc::new(st.clone())));
         }
-        while i < target {
+        while i < target && !crate::patience::out_of_time() {
             step(&mut st, i);
             i += 1;
             if i % SIM_CHECKPOINT == 0 && i != target {
@@ -595,7 +582,7 @@ impl<S: Clone> SimCache<S> {
             }
         }
         let out = Arc::new(st);
-        fresh.push((target, out.clone()));
+        fresh.push((i, out.clone()));
         let mut g = self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let tick = g.iter().map(|e| e.used).max().unwrap_or(0) + 1;
         let idx = match g.iter().position(|e| e.key == key) {

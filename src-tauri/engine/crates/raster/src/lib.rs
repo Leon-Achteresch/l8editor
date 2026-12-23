@@ -20,7 +20,8 @@ use l8engine_color::{BlendMode, blend_pixel};
 use rayon::prelude::*;
 
 pub use blur::{
-    box_blur, directional_blur, gaussian_blur, gaussian_blur_exact, gaussian_blur_exact_in_place, gaussian_blur_in_place, gaussian_is_exact, radial_blur,
+    WIDEST_BOX, box_blur, box_radii, directional_blur, gaussian_blur, gaussian_blur_exact, gaussian_blur_exact_in_place, gaussian_blur_in_place,
+    gaussian_is_exact, radial_blur,
 };
 pub use channels3d::AuxChannels;
 pub use warp::{Sampling, WarpOpts, accumulate_warp, composite_warp, composite_warp_changed, composite_warp_reference, composite_warps, resample};

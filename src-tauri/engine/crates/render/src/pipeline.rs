@@ -1,4 +1,5 @@
 use super::accel::{Accelerator, Backend, CpuFx, FxStep, FxTarget};
+use super::budget::{self, Limits};
 use super::footage::{FootageSource, is_vector_footage};
 use super::frames::{blend_frames, cineon_frame, content_bounds, field_frame, frame_blend_mode, frame_position, frame_size, interpret_pixels, roi_inside};
 use super::fx_host::{FxHost, essential_overrides};
@@ -107,7 +108,7 @@ impl<'a> Renderer<'a> {
             project,
             footage,
             expr: None,
-            opts,
+            opts: RenderOpts { deadline: opts.deadline.or(budget::deadline()), ..opts },
             cache: None,
             profile: None,
             accel: None,
@@ -127,7 +128,16 @@ impl<'a> Renderer<'a> {
     /// The layer cache to keep this render's buffers in: none once its footage reads were
     /// called off, as they may have come back empty ([`FootageSource::called_off`], #329).
     pub(crate) fn cache_to_keep(&self) -> Option<&'a LayerCache> {
-        self.cache.filter(|_| !self.footage.called_off())
+        self.cache.filter(|_| !self.footage.called_off() && !self.out_of_time())
+    }
+
+    pub(crate) fn limits(&self, ctx: &EvalCtx) -> Limits {
+        Limits::new(ctx.comp.width, ctx.comp.height, self.opts.scale, self.opts.deadline)
+    }
+
+    /// Whether [`RenderOpts::deadline`] has passed: what is drawn since then is incomplete.
+    pub fn out_of_time(&self) -> bool {
+        self.opts.deadline.is_some_and(|deadline| web_time::Instant::now() >= deadline) || budget::out_of_time()
     }
 
     /// A layer's Quality switch, limited by the precomp layers above it when
@@ -497,6 +507,9 @@ impl<'a> Renderer<'a> {
     fn draw_comp(&self, ctx: &EvalCtx<'a>, canvas: &mut Image, mut blank: bool) {
         // Bottom-to-top, with runs of consecutive 3D layers depth-sorted (farthest first).
         for item in self.stack(ctx) {
+            if self.out_of_time() {
+                return;
+            }
             match item {
                 StackItem::Layers(visible) => {
                     self.draw_layers(ctx, &visible, canvas, blank);
@@ -513,7 +526,7 @@ impl<'a> Renderer<'a> {
 
     pub(crate) fn draw_layers(&self, ctx: &EvalCtx<'a>, visible: &[&'a Layer], canvas: &mut Image, mut blank: bool) {
         let mut i = 0;
-        while i < visible.len() {
+        while i < visible.len() && !self.out_of_time() {
             if visible[i].is_3d() {
                 let mut j = i;
                 while j < visible.len() && visible[j].is_3d() {
@@ -649,7 +662,7 @@ impl<'a> Renderer<'a> {
             .collect();
         let accel = self.active_accel();
         let mut k = 0;
-        while k < stack.len() {
+        while k < stack.len() && !self.out_of_time() {
             let (i, g, spec) = stack[k];
             // A run of GPU effects goes to the accelerator in one go.
             if let Some(a) = accel
@@ -705,10 +718,14 @@ impl<'a> Renderer<'a> {
 
     /// Source pixels of a layer in layer space (before masks/effects).
     pub(crate) fn source(&self, ctx: &EvalCtx, layer: &Layer) -> Option<Buf> {
+        if self.out_of_time() {
+            return None;
+        }
         let s = self.opts.scale;
         match &layer.source {
             LayerSource::Solid { item } => {
                 let ItemKind::Solid(sol) = &self.project.item(*item)?.kind else { return None };
+                let s = self.limits(ctx).frame(sol.width, sol.height, s);
                 let w = ((sol.width as f64 * s).ceil() as u32).max(1);
                 let h = ((sol.height as f64 * s).ceil() as u32).max(1);
                 if layer.switches.adjustment {
@@ -747,6 +764,7 @@ impl<'a> Renderer<'a> {
                 // smaller (the buffer's scale places it).
                 let full = s < 1.0 && self.project.comp(*item).is_some_and(|nc| nc.preserve_resolution);
                 let bs = if full { 1.0 } else { s };
+                let bs = self.project.comp(*item).map_or(bs, |nc| self.limits(ctx).frame(nc.width, nc.height, bs));
                 let base = self.nested_through(layer);
                 let base = Renderer { opts: RenderOpts { scale: bs, ..base.opts }, ..base };
                 let sub = match &tmp {
@@ -793,8 +811,10 @@ impl<'a> Renderer<'a> {
                 let img = self.footage_frame(ctx, layer, item, pf, lt, size)?;
                 Some(self.footage_buf(&img, pf, f.width, f.height))
             }
-            LayerSource::Text => Some(self.authored(text::render(ctx, layer, self.raster_scale(ctx, layer)))),
-            LayerSource::Shape => layer.props.sub("contents").map(|c| self.authored(shapes::render(ctx, layer, c, self.raster_scale(ctx, layer)))),
+            LayerSource::Text => Some(self.authored(text::render(ctx, layer, self.raster_scale(ctx, layer), self.limits(ctx)))),
+            LayerSource::Shape => {
+                layer.props.sub("contents").map(|c| self.authored(shapes::render_within(ctx, layer, c, self.raster_scale(ctx, layer), self.limits(ctx))))
+            }
             _ => None,
         }
     }

@@ -226,10 +226,12 @@ pub struct Polystar {
     pub outer_round: f64,
 }
 
+const MAX_STAR_POINTS: usize = 10_000;
+
 /// Build the path described by the polystar's geometry.
 pub fn polystar(spec: Polystar) -> BezPath {
     let Polystar { star, points, pos, rotation, inner, outer, inner_round, outer_round } = spec;
-    let n = points.max(3.0).round() as usize;
+    let n = (points.max(3.0).round() as usize).min(MAX_STAR_POINTS);
     let verts = if star { n * 2 } else { n };
     let mut path = BezPath::new();
     let step = std::f64::consts::TAU / verts as f64;
@@ -264,13 +266,15 @@ pub fn polystar(spec: Polystar) -> BezPath {
 }
 
 fn to_skia(path: &BezPath) -> Option<tiny_skia::Path> {
+    // The rasterizer gives up on coordinates it cannot count with.
+    let far = |v: f64| v.clamp(-1e7, 1e7) as f32;
     let mut pb = tiny_skia::PathBuilder::new();
     for el in path.elements() {
         match *el {
-            PathEl::MoveTo(p) => pb.move_to(p.x as f32, p.y as f32),
-            PathEl::LineTo(p) => pb.line_to(p.x as f32, p.y as f32),
-            PathEl::QuadTo(a, p) => pb.quad_to(a.x as f32, a.y as f32, p.x as f32, p.y as f32),
-            PathEl::CurveTo(a, b, p) => pb.cubic_to(a.x as f32, a.y as f32, b.x as f32, b.y as f32, p.x as f32, p.y as f32),
+            PathEl::MoveTo(p) => pb.move_to(far(p.x), far(p.y)),
+            PathEl::LineTo(p) => pb.line_to(far(p.x), far(p.y)),
+            PathEl::QuadTo(a, p) => pb.quad_to(far(a.x), far(a.y), far(p.x), far(p.y)),
+            PathEl::CurveTo(a, b, p) => pb.cubic_to(far(a.x), far(a.y), far(b.x), far(b.y), far(p.x), far(p.y)),
             PathEl::ClosePath => pb.close(),
         }
     }
@@ -367,6 +371,26 @@ impl Default for StrokeStyle {
     }
 }
 
+/// How exactly to flatten `path`: to `tol`, or coarser when it reaches far beyond any frame, whose
+/// exact outline would take billions of points.
+pub fn flatness(path: &BezPath, tol: f64) -> f64 {
+    bounds(std::slice::from_ref(path)).map_or(tol, |b| tol.max(b.width().max(b.height()) * 1e-5))
+}
+
+const MAX_DASHES: f64 = 100_000.0;
+
+/// Whether a dash pattern leaves a countable number of dashes on `paths`. A line with more is
+/// drawn solid: its dashes would be far smaller than a pixel.
+pub(crate) fn dashable(paths: &[BezPath], pattern: &[f64]) -> bool {
+    let period: f64 = pattern.iter().map(|v| v.max(0.0)).sum();
+    let reach = |s: kurbo::PathSeg| {
+        let c = s.to_cubic();
+        c.p0.distance(c.p1) + c.p1.distance(c.p2) + c.p2.distance(c.p3)
+    };
+    let len: f64 = paths.iter().flat_map(|p| p.segments()).map(reach).sum();
+    period > 0.0 && len / period * pattern.len() as f64 <= MAX_DASHES
+}
+
 /// Outline of a stroke as a fillable path (local space). `res_scale` = device/local scale.
 pub fn stroke_outline(paths: &[BezPath], style: &StrokeStyle, res_scale: f64) -> Option<BezPath> {
     if style.width <= 0.0 {
@@ -380,7 +404,7 @@ pub fn stroke_outline(paths: &[BezPath], style: &StrokeStyle, res_scale: f64) ->
         all.extend(p.elements().iter().copied());
     }
     let mut sp = to_skia(&all)?;
-    if let Some((d, off)) = &style.dash {
+    if let Some((d, off)) = style.dash.as_ref().filter(|(d, _)| dashable(paths, d)) {
         let arr: Vec<f32> = d.iter().map(|v| v.max(0.0) as f32).collect();
         if arr.len() >= 2 && arr.iter().any(|v| *v > 0.0) {
             let arr = if arr.len() % 2 == 1 { [arr.clone(), arr].concat() } else { arr };
@@ -547,5 +571,13 @@ mod tests {
         let p = polystar(Polystar { star: true, points: 5.0, pos: [0.0, 0.0], rotation: 0.0, inner: 20.0, outer: 50.0, inner_round: 0.0, outer_round: 0.0 });
         let v = from_kurbo(&p);
         assert_eq!(v[0].vertices.len(), 10);
+    }
+
+    #[test]
+    fn stars_with_absurd_points_stay_small() {
+        for points in [1e12, f64::INFINITY, f64::NAN] {
+            let p = polystar(Polystar { star: true, points, pos: [0.0, 0.0], rotation: 0.0, inner: 20.0, outer: 50.0, inner_round: 0.0, outer_round: 0.0 });
+            assert!(p.elements().len() <= 2 * MAX_STAR_POINTS + 2);
+        }
     }
 }

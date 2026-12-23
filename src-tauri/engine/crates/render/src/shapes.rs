@@ -21,7 +21,11 @@ use l8engine_text::selectors::{self, Wiggly};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 
+use crate::budget::{Limits, out_of_time, within_reach};
 use crate::eval::EvalCtx;
+
+const MAX_REPEATED_PATHS: usize = 50_000;
+const MAX_STROKE_WIDTH: f64 = 100_000.0;
 
 #[derive(Clone, Debug)]
 enum Paint {
@@ -149,7 +153,7 @@ fn stroke_style(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> StrokeStyle {
         phase: ctx.f(layer, w, "phase", 0.0),
     });
     StrokeStyle {
-        width: ctx.f(layer, g, "width", 2.0),
+        width: ctx.f(layer, g, "width", 2.0).min(MAX_STROKE_WIDTH),
         cap: [Cap::Butt, Cap::Round, Cap::Square][ctx.e(layer, g, "cap").min(2) as usize],
         join: [Join::Miter, Join::Round, Join::Bevel][ctx.e(layer, g, "join").min(2) as usize],
         miter: ctx.f(layer, g, "miter", 4.0),
@@ -167,8 +171,28 @@ fn blend_mode(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> BlendMode {
 /// Apply a path operator to the live slots in place.
 fn apply(arena: &mut [BezPath], live: &[usize], f: impl FnOnce(&[BezPath]) -> Vec<BezPath>) {
     let input: Vec<BezPath> = live.iter().map(|&i| arena[i].clone()).collect();
-    for (&i, p) in live.iter().zip(f(&input)) {
+    let changed = f(&input);
+    if ops::elements(&changed) > ops::MAX_ELEMENTS.max(ops::elements(&input)) {
+        return;
+    }
+    for (&i, p) in live.iter().zip(changed) {
         arena[i] = p;
+    }
+}
+
+/// [`apply`] an operator that changes every path on its own, until the time is up.
+fn apply_each(arena: &mut [BezPath], live: &[usize], f: impl Fn(&[BezPath]) -> Vec<BezPath>) {
+    let mut room = ops::MAX_ELEMENTS;
+    for &i in live {
+        if out_of_time() {
+            return;
+        }
+        let changed = f(std::slice::from_ref(&arena[i]));
+        let Some(left) = room.checked_sub(ops::elements(&changed)) else { return };
+        room = left;
+        if let Some(p) = changed.into_iter().next() {
+            arena[i] = p;
+        }
     }
 }
 
@@ -264,6 +288,9 @@ fn collect_in(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Ve
         let Node::Group(g) = node else { continue };
         if !g.enabled {
             continue;
+        }
+        if out_of_time() {
+            break;
         }
         match g.match_id.as_str() {
             "rect" => {
@@ -376,7 +403,7 @@ fn collect_in(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Ve
             }
             "round" => {
                 let r = ctx.f(layer, g, "radius", 10.0);
-                apply(arena, &live, |p| ops::round_corners(p, r));
+                apply_each(arena, &live, |p| ops::round_corners(p, r));
             }
             "offset" => {
                 let amount = ctx.f(layer, g, "amount", 10.0);
@@ -384,7 +411,7 @@ fn collect_in(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Ve
                 let miter = ctx.f(layer, g, "miter", 4.0);
                 let copies = ctx.f(layer, g, "copies", 1.0);
                 let copy_offset = ctx.f(layer, g, "copyOffset", 0.0);
-                apply(arena, &live, |p| ops::offset(p, amount, join, miter, copies, copy_offset));
+                apply_each(arena, &live, |p| ops::offset(p, amount, join, miter, copies, copy_offset));
             }
             "twist" => {
                 let angle = ctx.f(layer, g, "angle", 0.0);
@@ -440,7 +467,6 @@ fn collect_in(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Ve
             "repeater" => {
                 let copies = ctx.f(layer, g, "copies", 3.0).max(0.0);
                 let offset = ctx.f(layer, g, "offset", 0.0);
-                let n = copies.ceil() as usize;
                 let Some(tr) = g.sub("transform") else { continue };
                 let anchor = ctx.v2(layer, tr, "anchor", [0.0; 2]);
                 let pos = ctx.v2(layer, tr, "position", [100.0, 0.0]);
@@ -458,6 +484,9 @@ fn collect_in(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Ve
                 let base_draws = std::mem::take(&mut draws);
                 let base_live = std::mem::take(&mut live);
                 let base_slots = used_slots(&base_live, &base_draws);
+                let points: usize = base_slots.iter().map(|&s| arena[s].elements().len()).sum();
+                let most = (MAX_REPEATED_PATHS / (base_slots.len() + base_draws.len()).max(1)).min(ops::MAX_ELEMENTS / points.max(1));
+                let n = (copies.ceil() as usize).min(most.max(1));
                 // Each copy gets its own transformed slots, so operators below the repeater act on
                 // the repeated geometry (copy order: original first).
                 let mut copy_maps: Vec<std::collections::HashMap<usize, usize>> = Vec::with_capacity(n);
@@ -686,6 +715,10 @@ const BATCH_PIXELS: usize = 8 << 20;
 /// Each draw rasterises and composites only its own pixel rectangle; coverage masks of
 /// consecutive draws are rasterised in parallel, then composited in stacking order.
 pub fn render(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, s: f64) -> Buf {
+    render_within(ctx, layer, contents, s, Limits::new(ctx.comp.width, ctx.comp.height, s, None))
+}
+
+pub(crate) fn render_within(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, s: f64, limits: Limits) -> Buf {
     let mut arena = Vec::new();
     let (draws, _) = collect(ctx, layer, contents, &mut arena);
     // Bottom-most draw first.
@@ -701,7 +734,8 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, s: f64) -> Buf
         .collect();
     let Some(b) = resolved.iter().map(|r| r.2).reduce(|a, b| a.union(b)) else { return Buf { img: Image::new(1, 1), offset: [0.0, 0.0], scale: s } };
     // Keep buffers sane for runaway geometry.
-    let b = b.intersect(kurbo::Rect::new(-20000.0, -20000.0, 20000.0, 20000.0));
+    let s = limits.around(resolved.iter().map(|r| r.2), s);
+    let b = within_reach(b);
     let w = ((b.width() * s).ceil() as u32 + 4).clamp(1, 16384);
     let h = ((b.height() * s).ceil() as u32 + 4).clamp(1, 16384);
     let offset = [-b.x0 * s + 2.0, -b.y0 * s + 2.0];
@@ -716,7 +750,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, s: f64) -> Buf
     let jobs: Vec<(&Draw, &[BezPath], PxRect)> = resolved.iter().filter_map(|(d, p, b)| Some((*d, p.as_slice(), px_rect(*b)?))).collect();
     let mut img = Image::new(w, h);
     let mut i = 0;
-    while i < jobs.len() {
+    while i < jobs.len() && !limits.out_of_time() {
         // Next batch: as many draws as fit the pixel budget (at least one).
         let mut j = i;
         let mut px = 0usize;

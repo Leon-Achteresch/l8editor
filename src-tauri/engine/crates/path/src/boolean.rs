@@ -152,6 +152,11 @@ impl Tidy {
     }
 }
 
+/// linesweeper asserts its own invariants, which outlines at the edge of what `f64` can hold break.
+fn unless_it_panics<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).ok().flatten()
+}
+
 /// An arrangement (planar subdivision) of N filled paths.
 pub(crate) struct Arrangement {
     top: Topology<Multi>,
@@ -166,7 +171,7 @@ impl Arrangement {
             return None;
         }
         let eps = eps_for(&closed);
-        let top = Topology::<Multi>::from_paths(closed.iter().enumerate().map(|(i, p)| (p, i)), eps).ok()?;
+        let top = unless_it_panics(|| Topology::<Multi>::from_paths(closed.iter().enumerate().map(|(i, p)| (p, i)), eps).ok())?;
         let tidy = Tidy::keeping(DEFAULT_PRECISION, &closed);
         Some(Self { top, rules: paths.iter().map(|p| p.1).collect(), tidy })
     }
@@ -186,7 +191,7 @@ pub(crate) fn normalize_contours(p: &BezPath, rule: FillRule) -> Option<Contours
     if !finite(&bp) {
         return None;
     }
-    let top = Topology::<i32>::from_path(&bp, eps_for([&bp])).ok()?;
+    let top = unless_it_panics(|| Topology::<i32>::from_path(&bp, eps_for([&bp])).ok())?;
     Some(top.contours(|w| inside(rule, *w)))
 }
 

@@ -1,5 +1,6 @@
 use super::{EngineError, Image, ItemId, RenderOpts, Renderer, Result, Session, ThumbnailJob, Tick, Value, commands};
 
+const THUMBNAIL_LIMIT: std::time::Duration = std::time::Duration::from_secs(1);
 const ALWAYS_FITS: u64 = 7680 * 4320;
 const BYTES_PER_PIXEL: u64 = 24;
 const BYTES_PER_IMAGE_PIXEL: u64 = 16;
@@ -103,8 +104,20 @@ impl Session {
         let long = c.width.max(c.height).max(1) as f64;
         let scale = if max_side == 0 { 1.0 } else { (max_side as f64 / long).min(1.0) };
         frame_fits(c, scale)?;
-        let img = self.render(comp, t, RenderOpts { scale, backend: l8engine_render::Backend::Auto, ..Default::default() });
+        let img = self.render_in_time(comp, t, RenderOpts { scale, backend: l8engine_render::Backend::Auto, ..Default::default() })?;
         Ok((img.width, img.height, img.to_rgba8_over(c.background)))
+    }
+
+    fn render_in_time(&self, comp: ItemId, t: Tick, opts: RenderOpts) -> Result<Image> {
+        let deadline = self.preview_deadline();
+        let renderer = self.renderer(RenderOpts { deadline, ..opts });
+        let img = l8engine_render::budget::limited(deadline, || renderer.comp_frame(comp, t));
+        if renderer.out_of_time() { Err(EngineError::Other("this frame takes too long to draw".into())) } else { Ok(img) }
+    }
+
+    /// When a preview frame begun now has to be done, if [`Session::preview_limit`] is set.
+    pub fn preview_deadline(&self) -> Option<web_time::Instant> {
+        self.preview_limit.map(|limit| web_time::Instant::now() + limit)
     }
 
     /// A Project panel thumbnail of an item (a comp at `t`, footage at its first frame), longest
@@ -125,12 +138,15 @@ impl Session {
                     ..Default::default()
                 };
                 let bg = c.background;
+                let limit = self.preview_limit.map(|limit| limit.min(THUMBNAIL_LIMIT));
                 Some(Box::new(move || {
-                    let mut r = Renderer::new(&project, footage.as_ref(), opts);
-                    r.expr = expr.as_deref();
-                    r.cache = Some(&cache);
-                    let img = r.comp_frame(item, t);
-                    Some((img.width, img.height, img.to_rgba8_over(bg)))
+                    l8engine_render::budget::limited(limit.map(|limit| web_time::Instant::now() + limit), || {
+                        let mut r = Renderer::new(&project, footage.as_ref(), opts);
+                        r.expr = expr.as_deref();
+                        r.cache = Some(&cache);
+                        let img = r.comp_frame(item, t);
+                        (!r.out_of_time()).then(|| (img.width, img.height, img.to_rgba8_over(bg)))
+                    })
                 }))
             }
             l8engine_project::ItemKind::Footage(f) if f.has_video => {
@@ -154,7 +170,7 @@ impl Session {
         let long = c.width.max(c.height).max(1) as f64;
         let scale = if max_side == 0 { 1.0 } else { (max_side as f64 / long).min(1.0) };
         frame_fits(c, scale)?;
-        let img = self.render(comp, t, RenderOpts { scale, backend: l8engine_render::Backend::Auto, ..Default::default() });
+        let img = self.render_in_time(comp, t, RenderOpts { scale, backend: l8engine_render::Backend::Auto, ..Default::default() })?;
         Ok((img.width, img.height, img.to_rgba8()))
     }
 

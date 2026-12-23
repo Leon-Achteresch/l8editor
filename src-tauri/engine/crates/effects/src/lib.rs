@@ -48,6 +48,7 @@ mod obsolete;
 mod ocio;
 pub mod ocio_config;
 pub mod paint;
+pub mod patience;
 mod perspective;
 mod perspective2;
 pub mod plugin;

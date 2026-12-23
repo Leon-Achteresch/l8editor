@@ -1,7 +1,7 @@
 //! Text on a path: arc-length parameterisation of a (mask) path and character placement along it
 //! (Path Options: Reverse Path, Perpendicular To Path, Force Alignment, First / Last Margin).
 
-use kurbo::{BezPath, PathEl, Point, Vec2};
+use kurbo::{BezPath, PathEl, Point, Shape, Vec2};
 
 /// A flattened path measured by arc length.
 #[derive(Clone, Debug, Default)]
@@ -19,7 +19,10 @@ impl PathMeasure {
         let mut closed = false;
         let mut started = false;
         let mut done = false;
-        kurbo::flatten(path.iter(), 0.05, |el| {
+        // A path that reaches far beyond any frame needs no pixel-exact measure.
+        let reach = path.bounding_box();
+        let tolerance = (reach.width().max(reach.height()) * 1e-5).max(0.05);
+        kurbo::flatten(path.iter(), tolerance, |el| {
             if done {
                 return;
             }

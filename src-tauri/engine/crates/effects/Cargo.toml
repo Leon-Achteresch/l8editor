@@ -22,4 +22,5 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
 chrono = { workspace = true }
+web-time = { workspace = true }
 

@@ -184,14 +184,18 @@ fn separable_in_place(img: &mut Image, rows: &Kernel, columns: &Kernel, repeat: 
 }
 
 fn boxes(radii: Vec<usize>) -> Kernel {
-    Kernel::Boxes(radii.into_iter().filter(|r| *r > 0).collect())
+    Kernel::Boxes(radii.into_iter().filter(|r| *r > 0).map(|r| r.min(WIDEST_BOX)).collect())
 }
 
+/// Many times wider than any picture: a wider box looks the same and only takes longer to fill.
+pub const WIDEST_BOX: usize = 50_000;
+
 /// Box radii for `n` passes approximating a Gaussian of `sigma` (Kovesi / "boxes for Gauss").
-fn box_radii(sigma: f64, n: usize) -> Vec<usize> {
+pub fn box_radii(sigma: f64, n: usize) -> Vec<usize> {
     if sigma <= 0.0 {
         return vec![0; n];
     }
+    let sigma = sigma.min(WIDEST_BOX as f64);
     let w_ideal = (12.0 * sigma * sigma / n as f64 + 1.0).sqrt();
     let mut wl = w_ideal.floor() as i64;
     if wl % 2 == 0 {
@@ -325,6 +329,15 @@ mod tests {
         let sum: f32 = b.data.iter().map(|p| p[3]).sum();
         assert!((sum - 1.0).abs() < 1e-3, "{sum}");
         assert!(b.get(32, 32)[3] < 0.05);
+    }
+
+    #[test]
+    fn an_endless_sigma_is_as_wide_as_the_widest() {
+        let widest = box_radii(WIDEST_BOX as f64, 3);
+        assert_eq!(box_radii(1e18, 3), widest);
+        assert_eq!(box_radii(f64::INFINITY, 3), widest);
+        let img = Image::new(4, 4);
+        assert_eq!(box_blur(&img, usize::MAX, usize::MAX, 3, true), img);
     }
 
     #[test]

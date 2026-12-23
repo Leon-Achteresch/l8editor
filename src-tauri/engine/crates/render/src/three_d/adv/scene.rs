@@ -566,7 +566,7 @@ fn model_layer(r: &Renderer, ctx: &EvalCtx, layer: &Layer, b: &mut Builder) {
 pub fn contours(path: &kurbo::BezPath, tol: f64) -> Vec<Vec<[f64; 2]>> {
     let mut out: Vec<Vec<[f64; 2]>> = vec![];
     let mut cur: Vec<[f64; 2]> = vec![];
-    kurbo::flatten(path, tol, |el| match el {
+    kurbo::flatten(path, l8engine_path::flatness(path, tol), |el| match el {
         kurbo::PathEl::MoveTo(p) => {
             if cur.len() >= 3 {
                 out.push(std::mem::take(&mut cur));
@@ -725,7 +725,7 @@ fn card_layer(r: &Renderer, ctx: &EvalCtx, layer: &Layer, b: &mut Builder) {
     mat.opacity = (ctx.opacity(layer) as f32 * r.opacity_mul()).clamp(0.0, 1.0);
     let world = b.outer * ctx.world_matrix(layer);
     if crate::text::per_char_3d(ctx, layer) {
-        for (buf, m) in crate::text::per_char_planes(ctx, layer, r.opts.scale) {
+        for (buf, m) in crate::text::per_char_planes(ctx, layer, r.opts.scale, r.limits(ctx)) {
             let buf = r.to_blend(Arc::new(buf), None);
             card(b, &buf, world * m, mat);
         }

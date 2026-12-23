@@ -280,7 +280,7 @@ pub fn shapes(ctx: &EvalCtx, layer: &Layer) -> Vec<l8engine_effects::MaskShape> 
         let path = l8engine_path::to_kurbo(&sp);
         let mut pts: Vec<[f64; 2]> = Vec::new();
         let mut closed = false;
-        kurbo::flatten(path.iter(), 0.25, |el| match el {
+        kurbo::flatten(path.iter(), l8engine_path::flatness(&path, 0.25), |el| match el {
             l8engine_path::PathEl::MoveTo(p) | l8engine_path::PathEl::LineTo(p) if pts.last() != Some(&[p.x, p.y]) => {
                 pts.push([p.x, p.y]);
             }

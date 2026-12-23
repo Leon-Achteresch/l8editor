@@ -10,6 +10,7 @@
 
 pub mod audio;
 pub mod auto;
+pub mod budget;
 pub mod cache;
 pub mod color;
 pub mod disk_cache;
