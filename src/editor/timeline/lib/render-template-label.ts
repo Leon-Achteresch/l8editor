@@ -34,6 +34,7 @@ const PART_LABELS: ReadonlyMap<string, string> = new Map([
   ["Key every auto", "Keyframes automatisch"],
 ]);
 const PART_SEPARATOR = " · ";
+const ENGINE_SUMMARY = /^(?:(?:Best|Draft) Settings|H\.264|Apple ProRes [^·]+|HEVC \(H\.265\)|AV1|WebM \([^·]+\)|(?:PNG|JPEG|TIFF|OpenEXR|Targa) Sequence|Animated GIF|WAV|AIFF|QuickTime \([^·]+\)) · /;
 const H264_TEMPLATE = /^H\.264 - Match Render Settings - (\d+) Mbps$/;
 const KILOBITS = /(\d+) kbps/g;
 const QUALITY = /^Quality (\d+)$/;
@@ -48,6 +49,6 @@ function partLabel(part: string) {
 
 export function renderTemplateLabel(name: string) {
   const label = TEMPLATE_LABELS.get(name) ?? name.replace(H264_TEMPLATE, "H.264 · $1 Mbit/s");
-  if (label !== name || !name.includes(PART_SEPARATOR)) return label;
+  if (label !== name || !ENGINE_SUMMARY.test(name)) return label;
   return name.split(PART_SEPARATOR).map(partLabel).join(PART_SEPARATOR);
 }

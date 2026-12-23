@@ -11,13 +11,15 @@ function Field() {
   return <RoundedNumberInput aria-label="Größe" value={value} onChange={(event) => { changed(event.target.valueAsNumber); setValue(Number.isNaN(event.target.valueAsNumber) ? "" : event.target.valueAsNumber); }} />;
 }
 
-it("rounds a stored value, shows typed digits as typed and changes nothing on its own", async () => {
+it("rounds a stored value, steps and types from the exact one and changes nothing on its own", async () => {
   const user = userEvent.setup();
   render(<Field />);
   const field = screen.getByRole("spinbutton", { name: "Größe" });
   expect(field).toHaveProperty("value", "86.4");
   await user.click(field);
+  expect(field).toHaveProperty("value", "86.39999999999999");
   await user.tab();
+  expect(field).toHaveProperty("value", "86.4");
   expect(changed).not.toHaveBeenCalled();
   await user.clear(field);
   await user.type(field, "12.34567");

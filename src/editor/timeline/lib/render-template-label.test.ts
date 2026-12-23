@@ -21,4 +21,4 @@ it.each([
   ["WebM (AV1 + Opus 128 kbps) · Main · 5000 kbps · Level 4.1 · Key every 60", "WebM (AV1 + Opus 128 kbit/s) · Main · 5.000 kbit/s · Level 4.1 · Keyframe alle 60 Bilder"],
 ])("translates the settings listed in %s", (summary, label) => expect(renderTemplateLabel(summary)).toBe(label));
 
-it.each(["Kunde A", "Half", "Full", "My Sequence with Alpha", "Lieferung 5000 kbps", "Hohe Qualität"])("keeps the own template name %s", (name) => expect(renderTemplateLabel(name)).toBe(name));
+it.each(["Kunde A", "Half", "Full", "My Sequence with Alpha", "Lieferung 5000 kbps", "Hohe Qualität", "Kunde · Full", "Kunde A · 5000 kbps"])("keeps the own template name %s", (name) => expect(renderTemplateLabel(name)).toBe(name));

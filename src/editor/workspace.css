@@ -25,8 +25,8 @@
   --ec-selected-name-ink: var(--l8-ink);
 }
 
-.editor { user-select: none; }
-.editor :is(input, textarea, pre, code, td, [role=alert]) { user-select: text; }
+.editor { -webkit-user-select: none; user-select: none; }
+.editor :is(input, textarea, pre, code, td, dd, [role=alert], .project-open-notice, .lottie-export-notice, .handover-notice) { -webkit-user-select: text; user-select: text; }
 .editor { display: flex; flex-direction: column; min-height: 100%; background: var(--l8-ground); color: var(--l8-ink); font: 400 var(--l8-type-md)/1.5 var(--l8-font-sans); }
 .editor h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--l8-ink); font-size: var(--l8-type-md); font-weight: var(--l8-weight-medium); line-height: 1.4; letter-spacing: -.01em; }
 .editor h2 > span { color: var(--l8-ink-3); font-weight: 400; }

@@ -99,9 +99,11 @@ Bereiche mit Dateien brauchen einen eigenen Wegwerf-Ordner, dessen Name mit `l8-
 | Zusatz | Bereiche | Erwartete Dateien |
 | --- | --- | --- |
 | `&folder=` | `workspace`, `drafts`, `safety`, `view-state`, `jobs`, `project`, `start`, `file-dialogs` | `exports/QA_Audio_wav.wav` für `workspace` |
-| `&folder=` | `export`, `queue`, `audio` | `QA_Protected_h264.mp4`; ein Ordner namens `blocked.mp4`; `native-dialogs/Überprüfung α.png`, `native-dialogs/QA audio.wav` und `Tracking fixture.mp4` |
+| `&folder=` | `export`, `queue`, `audio` | `QA_Protected_h264.mp4`; ein Ordner namens `blocked.mp4`; `native-dialogs/Überprüfung α.png`, `native-dialogs/QA audio.wav` und `Tracking fixture.mp4` (ohne Ton) |
 | `&fixture=` | `tracking`, `tracking-cancel`, `keyframe-density` | ein Video, für die letzten beiden mindestens 300 Sekunden |
 | `&project=` und `&fixture=` | `overview`, `files` | `Corrupt.ecproj`, `Binary.ecproj`, `Unreadable.ecproj`, `Unsupported.xyz` und `Corrupt.png` daneben, dazu ein gültiges Bild |
+
+`layout` meldet `layoutResizeRequested` und wartet, bis das Fenster schmaler oder breiter ist (`compact` 1050, `stacked` 880, `narrow` 620, `desktop` 1440 px). `effects` und `addons` prüfen jede Vorlage einzeln und brauchen mehrere Minuten.
 
 ## Grenzen der Bewertung
 
@@ -115,6 +117,8 @@ Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüf
 | --- | --- | --- |
 | Panel | `studio-panel` mit höchstens einer Kopf- und einer Fußleiste (`studio-panel-bar`), beide `--l8-panel-bar` hoch | `src/brand/controls.css` |
 | Felder und Buttons | Höhe, Schrift und Innenabstand nur über `--l8-control-*`. Editor und Popover sind kompakt (24 px), Dialoge groß (32 px) | `src/brand/tokens.css`, `ui/input`, `ui/button`, `StudioSelect` |
+| Zahlenfelder | Anzeige mit höchstens drei Nachkommastellen (unter 1 vier), der gespeicherte Wert bleibt genau. Eigenschaften runden über `displayedNumber`, andere Felder über `RoundedNumberInput` | `src/lib/displayed-number.ts`, `src/components/interaction/RoundedNumberInput.tsx` |
+| Text markieren | Beschriftungen im Editor sind nicht markierbar, damit Ziehen nichts markiert. Felder, Tabellenzellen, Code, Notizen und Meldungen bleiben es | `src/editor/workspace.css` |
 | Checkbox | Immer `ui/checkbox`, auch für „teilweise gewählt“ | `src/components/ui/checkbox.tsx` |
 | Dialog | `DialogContent` mit `size="sm"`, `"md"` oder `"lg"`, alle Aktionen in `DialogFooter`: Bestätigung oder Hinweis links, dann „Prüfen“, dann die Hauptaktion. Keine eigenen Breiten, Innenabstände oder `<dialog>`-Elemente. Der Fokus geht beim Schließen von selbst zum Auslöser zurück, auch aus Menüs und der Befehlspalette | `src/components/ui/dialog.tsx` |
 | Befehlsname | Palette, Menü, Kürzelliste und Dialogtitel lesen denselben Namen aus `EDITOR_COMMAND_LABELS` | `src/editor/lib/editor-command-labels.ts` |

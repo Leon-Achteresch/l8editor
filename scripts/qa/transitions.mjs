@@ -44,7 +44,7 @@ export async function runTransitionsQa({ engineCall, button, click, ready, until
     assert(document.elementFromPoint(x, join.top + join.height / 2)?.closest(".clip-join"), "The clip name blocks the transition");
   });
   await record("dragging across panel text selects nothing while fields and messages stay selectable", async () => {
-    const select = item => getComputedStyle(item).userSelect;
+    const select = item => getComputedStyle(item).userSelect ?? getComputedStyle(item).webkitUserSelect;
     assert(select(document.querySelector(".layer-column-labels")) === "none", "Panel text can be selected");
     assert(select(document.querySelector(".transition-library input")) === "text", "Fields cannot be selected");
   });
