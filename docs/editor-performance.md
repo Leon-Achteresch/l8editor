@@ -233,10 +233,9 @@ Gemessen wurden fünf frische Seitenaufrufe je Version in WebKit bei
 ### Effektbibliothek beim Projektstart
 
 Solange der Medienbereich sichtbar ist, startet die Effektbibliothek keine
-Katalogabfrage. Beim Öffnen von „Effekte“ lädt sie das Effektverzeichnis und
-die eigenen Startwerte. Der direkte Aufruf der Animationsvorlagen lädt nur
-deren Katalog. Die nativen Tests in `scripts/ux-qa.mjs` prüfen den ersten
-Tabwechsel und wenden jeweils alle 308 Effekte und 68 Vorlagen an. Für jeden
+Katalogabfrage. Beim Öffnen lädt sie nur den Katalog der Animationen und Looks,
+unter „Effekte“ das Effektverzeichnis und die eigenen Startwerte. Die nativen Tests in `scripts/ux-qa.mjs` prüfen den ersten
+Tabwechsel und wenden alle 308 Effekte und alle passenden Animationen und Looks an. Für jeden
 Eintrag dekodieren sie ein Vorschaubild und vergleichen die Ebeneneigenschaften
 nach dem Rückgängigmachen mit dem Ausgangszustand.
 

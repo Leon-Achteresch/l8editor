@@ -975,6 +975,10 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 - Akzeptanz: Tests für Fortschritt, Abbruch, Fehlschlag mit Grund und das
   Erstellen der Kamera in einem Undo-Schritt. Screenshot geprüft.
 
+### C19 · Bibliothek für Animationen und Looks
+
+Status: erledigt 23.12.2026 (D59). 168 Vorlagen: Einblenden, Betonen, Ausblenden, Schleife, Text, Kamera, Looks und bewegte Hintergründe. Suche auf Deutsch und Englisch, Favoriten, zuletzt benutzt, Vorschau beim Überfahren, Klicken oder Ziehen auf eine oder mehrere Ebenen. Beschreibung in `docs/motion-library.md`, vier Agenten-Evals (63 bis 66).
+
 ### C3b · Warp-Analyse auf die Quelldauer begrenzen
 
 - Bekannter Engine-Fehler (12.12.2026): Die Warp-Analyse auf der Precomp-Ebene
