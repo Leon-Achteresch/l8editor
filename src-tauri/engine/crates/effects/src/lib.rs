@@ -759,6 +759,11 @@ pub fn layer_source_id(id: &str) -> String {
     format!("{id}Source")
 }
 
+/// Whether `p` is the hidden source choice of a layer parameter in the same group.
+pub fn is_layer_source(g: &PropGroup, p: &Property) -> bool {
+    p.ui == ParamUi::Hidden && g.props().any(|l| l.ui == ParamUi::Layer && layer_source_id(&l.match_id) == p.match_id)
+}
+
 /// Build the property group for a new instance of an effect.
 pub fn instantiate(spec: &EffectSpec, ids: &mut Ids, instance_name: &str, layer_size: [f64; 2]) -> PropGroup {
     let mut g = ids.group(spec.id, instance_name);

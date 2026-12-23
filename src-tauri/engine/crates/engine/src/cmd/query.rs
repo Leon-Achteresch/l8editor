@@ -192,6 +192,9 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                             o["expression"] = json!(e.text);
                         }
                         let options = l.popup_options(p).or_else(|| {
+                            if l8engine_effects::is_layer_source(g, p) {
+                                return Some(l8engine_effects::LAYER_SOURCE_OPTIONS.map(str::to_string).to_vec().into());
+                            }
                             if !cpath.starts_with("contents/") || !matches!(&p.value, l8engine_keyframe::Value::Enum(_)) { return None; }
                             let labels = match p.match_id.as_str() {
                                 "blend" => l8engine_color::BlendMode::ALL.iter().map(|mode| mode.label().to_string()).collect(),

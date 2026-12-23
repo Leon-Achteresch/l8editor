@@ -875,6 +875,27 @@ fn reopening_a_project_restores_layer_times_and_current_time() {
 }
 
 #[test]
+fn layer_tree_offers_the_source_choices_of_a_layer_value() {
+    let mut s = demo();
+    s.execute("effect.apply", json!({"layer": 1, "effect": "ec.distort.displacementmap"})).unwrap();
+    let tree = s.execute("layer.tree", json!({"layer": 1})).unwrap();
+    let mut stack = vec![tree["properties"].clone()];
+    let mut found = vec![];
+    while let Some(n) = stack.pop() {
+        stack.extend(n["children"].as_array().into_iter().flatten().cloned());
+        if n["name"].as_str().is_some_and(|name| name.starts_with("Displacement Map Layer")) {
+            found.push(n);
+        }
+    }
+    let node = |kind: &str| found.iter().find(|n| n["type"] == kind).unwrap();
+    assert!(node("layer")["options"].is_null());
+    assert_eq!(
+        node("enum")["options"],
+        json!([{"value": 0, "label": "Source"}, {"value": 1, "label": "Masks"}, {"value": 2, "label": "Effects & Masks"}])
+    );
+}
+
+#[test]
 fn layer_tree_exposes_full_text_document_at_requested_time() {
     fn source(node: &serde_json::Value) -> Option<&serde_json::Value> {
         if node["type"] == "text" {
