@@ -353,7 +353,11 @@ a kernel cannot match still render on the CPU (`effects::catalog::gpu_supported`
 Pattern's HQ variants, Turbulent Displace's locked pinning and the controls in
 `CPU_ONLY_CONTROLS`). Tests render
 scenes on both paths and compare them (≤ 1/255 at 8 bpc, ≤ 1e-3 at 32 bpc); they skip without an
-adapter. Working textures (premultiplied RGBA f32) come from a pool: a released texture is reused
+adapter. Kernels that pick a cell or table entry (CC Grid Wipe, CC Line Sweep, PS Arbitrary Map)
+decide from the exact remainder, because a GPU division may round a pixel on the edge into the
+neighbouring cell. Known limit: where the CPU's own f64 rounding picks the cell of a pixel exactly on
+an edge (turned by 90° or 180°, otherwise for a few sizes), those pixels may differ.
+Working textures (premultiplied RGBA f32) come from a pool: a released texture is reused
 once every encoder that could still read it has been submitted, transparent inputs share one
 zero texture per size, readback staging buffers are reused, and the 8/16 bpc quantisation after
 each layer is fused into the layer's composite kernel; under test, pooled scratch images start

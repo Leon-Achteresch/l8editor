@@ -106,6 +106,10 @@ fn cc_colour_and_arbitrary_map() {
     let map: String = (0..256).map(|i| format!("{}", ((i as f64 / 255.0).powf(0.6) * 255.0).round())).collect::<Vec<_>>().join(",");
     effect_case("ec.color.psarbitrarymap", &[("map", Value::Str(map.clone()))]);
     effect_case("ec.color.psarbitrarymap", &[("map", Value::Str(map)), ("phase", n(40.0)), ("applyPhaseMapToAlpha", on())]);
+    let short: String = (0..100).map(|i| format!("{}", (i * i) as f64 / 9801.0)).collect::<Vec<_>>().join(",");
+    for phase in [-200.0, -30.0, 17.5, 300.0] {
+        effect_case("ec.color.psarbitrarymap", &[("map", Value::Str(short.clone())), ("phase", n(phase)), ("applyPhaseMapToAlpha", on())]);
+    }
 }
 
 #[test]

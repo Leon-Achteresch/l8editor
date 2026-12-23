@@ -308,8 +308,11 @@ fn point(e: &mut Enc, id: &str, ctx: &EffectCtx, b: GBuf) -> Option<GBuf> {
         }
         "ec.color.psarbitrarymap" => {
             let map = parse_map(pr.s("map"));
-            p.u[0] = [12, pr.b("applyPhaseMapToAlpha") as u32, map.len() as u32, 0];
-            p.f[0][0] = (pr.f("phase") * (map.len() - 1) as f64 / 255.0) as f32;
+            let phase = (pr.f("phase") * (map.len() - 1) as f64 / 255.0).rem_euclid(map.len() as f64);
+            p.u[0] = [12, pr.b("applyPhaseMapToAlpha") as u32, map.len() as u32, phase as u32];
+            const PHASE_STEPS: f64 = 4096.0;
+            let coarse = (phase.fract() * PHASE_STEPS).floor() / PHASE_STEPS;
+            p.f[0] = [coarse as f32, (phase.fract() - coarse) as f32, 0.0, 0.0];
             data = Some(map);
         }
         "ec.color.videolimiter" => {
