@@ -41,10 +41,11 @@ export function useLibraryApply({ context, stage = null, onApplied }: LibraryApp
     const adding = addsLayer(entry);
     const ids = adding ? [] : layers ?? (selected ? selected.split(",").map(Number) : []);
     if ((!ids.length && !adding) || comp === undefined || !execute || busy || locked.current || entry.error) return;
+    const addedAfter = stage?.highestUid?.() ?? 0;
     const dropped = layers ? `${generation}:${comp}:${layers.join()}` : null;
     const reachable = () => mounted.current && (adding || currentTarget.current === target || (dropped !== null && currentTarget.current.key === dropped));
     const report = (message: string | null, error: string | null, live?: LiveMotion) => {
-      if (reachable()) setFeedback({ target: currentTarget.current, message, error, live });
+      if (reachable()) setFeedback({ target: currentTarget.current, addedAfter, message, error, live });
     };
     locked.current = true;
     setFeedback(null);
@@ -63,7 +64,7 @@ export function useLibraryApply({ context, stage = null, onApplied }: LibraryApp
       locked.current = false;
       if (mounted.current) setPending(false);
     }
-  }, [busy, comp, execute, generation, key, onApplied, run, selected, target]);
+  }, [busy, comp, execute, generation, key, onApplied, run, selected, stage, target]);
 
   const next = useRef<{ entry: LibraryEntry; options: MotionOptions } | null>(null);
   const tuning = useRef<LibraryTarget | null>(null);
@@ -90,5 +91,5 @@ export function useLibraryApply({ context, stage = null, onApplied }: LibraryApp
   }, [comp, execute, selected, target]);
 
   const shown = feedback?.target === target ? feedback : null;
-  return { apply, tune, pending, message: shown?.message ?? null, error: shown?.error ?? null, live: shown?.live ?? null };
+  return { apply, tune, pending, message: shown?.message ?? null, error: shown?.error ?? null, live: shown?.live ?? null, addedAfter: shown?.addedAfter ?? 0 };
 }

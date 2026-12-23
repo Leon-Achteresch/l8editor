@@ -1615,10 +1615,11 @@ try {
     assert((await effects()).length === 1, "Effect was not applied");
     click(button("Parameter bearbeiten"));
     await until(() => document.querySelector('.property-panel .motion-disclosure-trigger')?.closest('[role="tabpanel"]')?.getAttribute("data-state") === "active");
-    const disclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Effekte");
-    assert(disclosure, "Applied effects group missing");
-    click(disclosure);
     await until(() => document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]'));
+    const revealed = document.activeElement;
+    assert(revealed.textContent.trim() === "›Gaußsche Unschärfe" && revealed.getAttribute("aria-expanded") === "true", "The applied effect is not opened");
+    const [shown, panel] = [revealed, document.querySelector(".inspector-content[data-state=active]")].map((item) => item.getBoundingClientRect());
+    assert(shown.top >= panel.top - 1 && shown.bottom <= panel.bottom, "The applied effect is outside the visible panel");
     const openAction = async (name) => {
       await until(() => !document.querySelector('[role="menu"]') && document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]')?.disabled === false);
       await nextUiCheck();

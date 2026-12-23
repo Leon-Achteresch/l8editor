@@ -50,10 +50,17 @@ export interface PropertyContext {
   execute: ExecuteCommand;
   selectedKeys?: SelectedKey[];
   selectedLayerCount?: number;
+  layers?: readonly { id: number; name: string }[];
+}
+
+export interface PropertyReveal {
+  uid: number;
+  run: number;
 }
 
 export interface PropertyGroupProps {
   expanded?: boolean;
+  reveal?: PropertyReveal | null;
   group: PropertyGroup;
   context: PropertyContext;
 }
@@ -67,6 +74,7 @@ export type KeyframeStripProps = PropertyFieldProps;
 
 export interface PropertyPanelProps {
   revealPath?: string;
+  reveal?: PropertyReveal | null;
   expanded?: boolean;
   tree: PropertyGroup | null;
   context: PropertyContext | null;

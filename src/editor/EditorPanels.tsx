@@ -32,7 +32,7 @@ export function EditorPanels({ workspace, layoutSlot }: EditorPanelsProps) {
     execute, snapshot, frame, error, busy, timelineBusy, comp, active, previewRevision, projectGeneration, create, demo,
     scrub, pinnedAway, playing, togglePlayback, surface, clock, cache, previewClock,
     libraryTab, setLibraryTab, timelineView, setTimelineView, inspectorTab, setInspectorTab,
-    propertyFilter, clearPropertyFilter, selectedLayer, propertyContext,
+    propertyFilter, clearPropertyFilter, propertyReveal, showAddedProperties, selectedLayer, propertyContext,
     commands, runCommand, recordingOpen, setRecordingOpen, openTool, libraryStage, playFrom, addonDialog,
   } = workspace;
   const { reveal } = useMotionFeedback();
@@ -53,7 +53,7 @@ export function EditorPanels({ workspace, layoutSlot }: EditorPanelsProps) {
           onTabChange={setLibraryTab}
           mediaCount={snapshot?.project.items.length ?? 0}
           media={<ProjectWorkspace generation={projectGeneration} revision={previewRevision} project={media} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
-          effects={<EffectsPanel active={visible && libraryTab === "effects"} context={propertyContext} stage={libraryStage} timeline={snapshot?.comp ? { execute, busy, frameRate: snapshot.comp.frameRate, selectedCount: snapshot.project.selectedLayers.length } : undefined} onPreview={playFrom} onShowProperties={() => setInspectorTab("properties")} />}
+          effects={<EffectsPanel active={visible && libraryTab === "effects"} context={propertyContext} stage={libraryStage} timeline={snapshot?.comp ? { execute, busy, frameRate: snapshot.comp.frameRate, selectedCount: snapshot.project.selectedLayers.length } : undefined} onPreview={playFrom} onShowProperties={showAddedProperties} />}
           addons={<LazyAddonsPanel active={visible && libraryTab === "addons"} onOpen={addonDialog.open} />}
           scene3d={<LazyScene3dPanel comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} />}
         />
@@ -96,6 +96,7 @@ export function EditorPanels({ workspace, layoutSlot }: EditorPanelsProps) {
           name={selectedLayer?.name}
           expanded={Boolean(propertyFilter)}
           revealPath={propertyFilter.startsWith("path:") ? propertyFilter : undefined}
+          reveal={propertyReveal}
           composition={<CompositionSettingsPanel comp={comp ?? null} generation={projectGeneration} revision={previewRevision} busy={busy} execute={execute} />}
           color={<ColorPanel comp={comp ?? null} project={snapshot?.project ?? null} active={visible && inspectorTab === "color"} playing={playing} revision={previewRevision} execute={execute} onCompare={() => openTool("color.compare")} />}
           source={addon && <AddonSource addon={addon.addon} busy={busy && !playing} onEdit={() => addonDialog.open(addon.target)} />}

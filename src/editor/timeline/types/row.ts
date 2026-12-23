@@ -53,6 +53,7 @@ export interface TimelineLayerBarProps extends TimelineCutTool {
 export interface TimelinePropertiesProps {
   active?: boolean;
   layer: TimelineLayer;
+  layers?: TimelineLayer[];
   comp: number;
   time: number;
   duration: number;

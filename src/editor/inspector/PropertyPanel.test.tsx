@@ -23,6 +23,32 @@ it("edits vector components and writes a key at the composition playhead", async
   await user.click(screen.getByRole("button", { name: "Position Keyframe setzen" }));
   expect(execute).toHaveBeenCalledWith("prop.addKey", { comp: 8, layer: 9, path: "transform/position", value: [320,200], time: 2, timeBase: "comp" });
 });
+it("chooses the layer of an effect value by name", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const map: PropertyGroup = { path: "", uid: 0, name: "Root", children: [{ path: "transform", uid: 1, name: "Transform", children: [
+    { path: "effects/#1/map", uid: 4, name: "Karte", type: "layer", value: 12, keys: [] },
+  ] }] };
+  render(<PropertyPanel tree={map} context={{ ...base, execute, layers: [{ id: 9, name: "Titel" }, { id: 12, name: "Bild" }] }} />);
+  const field = screen.getByRole("combobox", { name: "Karte" });
+  expect(field.textContent).toBe("2. Bild");
+  await user.click(field);
+  await user.click(await screen.findByRole("option", { name: "Keine" }));
+  expect(execute).toHaveBeenCalledWith("prop.set", { comp: 8, layer: 9, path: "effects/#1/map", value: null, time: 2, timeBase: "comp" });
+});
+it("opens and focuses a revealed effect and leaves its neighbours closed", () => {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  const effect = (uid: number, name: string): PropertyGroup => ({ path: `effects/#${uid}`, uid, name, children: [] });
+  const layer: PropertyGroup = { path: "", uid: 0, name: "Root", children: [{ path: "effects", uid: 1, name: "Effekte", children: [effect(2, "Leuchten"), effect(3, "Unschärfe")] }] };
+  const { rerender } = render(<PropertyPanel tree={layer} context={base} />);
+  expect(screen.queryByRole("button", { name: "Unschärfe" })).toBeNull();
+  rerender(<PropertyPanel tree={layer} context={base} reveal={{ uid: 3, run: 1 }} />);
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Unschärfe" }));
+  expect(screen.getByRole("button", { name: "Unschärfe" }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("button", { name: "Leuchten" }).getAttribute("aria-expanded")).toBe("false");
+  expect(scrollIntoView).toHaveBeenCalledOnce();
+});
 it("refuses incomplete numbers instead of writing a zero", async () => {
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);

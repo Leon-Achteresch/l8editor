@@ -51,7 +51,7 @@ export function LayerTimelineRows(props: LayerTimelineRowsProps) {
         <TimelineLayerRow cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} index={stackIndices.get(layer.id) ?? 0} alternate={slot.index % 2 === 1} complete={complete?.has(layer.id) ?? true}
           parentLabel={parentIndex === undefined ? undefined : `${parentIndex + 1}. ${layers[parentIndex].name}`} loadParents={loadParents} selectedLayers={selectedLayers.includes(layer.id) ? selectedLayers : NOT_SELECTED} expanded={open} modes={modes} grouped={grouped.has(layer.id)}
           duration={duration} frameRate={frameRate} busy={busy} execute={execute} onSelect={select} onExpand={expand} />
-        {comp && open && <TimelineLayerProperties active={active} selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={time} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision}
+        {comp && open && <TimelineLayerProperties active={active} selectedKeys={selectedKeys} layer={layer} layers={layers} comp={comp.id} time={time} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision}
           tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
       </div>;
     })}

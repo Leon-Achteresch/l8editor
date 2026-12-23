@@ -18,12 +18,14 @@ export function useLibraryPanel({ active = true, context, stage = null, timeline
   const library = useEffectLibrary(active, Boolean(timeline));
   const navigation = useSearchResultNavigation(library.visible, ".effect-library-entry", (entry) => library.setSelected(entry.key));
   useLibraryFocus({ input: navigation.searchInput, onFocus: (kind) => { library.changeKind(kind); library.resetFilters(); } });
-  const { apply, tune, pending, message, error, live } = useLibraryApply({ context, stage, onApplied: library.remember });
+  const { apply, tune, pending, message, error, live, addedAfter } = useLibraryApply({ context, stage, onApplied: library.remember });
   const { optionsOf, change } = useMotionOptions();
   const { selection, setSelected } = library;
   const { results: list } = navigation;
   const { kind, category, collection, search } = library;
-  useEffect(() => { if (list.current?.parentElement) list.current.parentElement.scrollTop = 0; }, [list, kind, category, collection, search]);
+  useEffect(() => { for (let box = list.current?.parentElement; box?.closest(".effect-library"); box = box.parentElement) box.scrollTop = 0; }, [list, kind, category, collection, search]);
+  const selectedKey = selection?.key;
+  useEffect(() => { if (selectedKey) list.current?.querySelector('[data-selected=true] .effect-library-entry')?.scrollIntoView?.({ block: "nearest", behavior: "instant" }); }, [list, selectedKey]);
   const layers = selectedLayers(stage);
   const disabled = !context || (stage ? stage.busy : context.busy) || pending;
   const tryOut = useRef((_entry: LibraryEntry) => {});
@@ -66,5 +68,5 @@ export function useLibraryPanel({ active = true, context, stage = null, timeline
     onFavorite: library.toggleFavorite,
     onDragStart: begin,
   };
-  return { library, navigation, drag, detail, results, feedback: { message, error, start: live?.start ?? null } };
+  return { library, navigation, drag, detail, results, feedback: { message, error, addedAfter, start: live?.start ?? null } };
 }

@@ -72,8 +72,9 @@ export interface LibraryFeedbackProps {
   message: string | null;
   error: string | null;
   start: number | null;
+  addedAfter: number;
   onPreview?: (time: number) => void;
-  onShowProperties?: () => void;
+  onShowProperties?: (addedAfter: number) => void;
 }
 
 export interface LibraryFilter {
@@ -96,6 +97,7 @@ export interface LibraryApplyRequest {
 
 export interface LibraryFeedback {
   target: LibraryTarget;
+  addedAfter?: number;
   message: string | null;
   error: string | null;
   live?: LiveMotion;

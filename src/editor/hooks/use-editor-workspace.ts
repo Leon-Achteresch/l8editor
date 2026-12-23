@@ -22,6 +22,8 @@ import type { InspectorTab } from "../inspector/types/inspector";
 import type { LibraryTab } from "../library/types/library-panel";
 
 import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation";
+import { groupAddedAfter, highestUid } from "../inspector/lib/reveal-group";
+import type { PropertyReveal } from "../inspector/types/properties";
 
 import type { TimelineView } from "../timeline/types/workspace";
 
@@ -72,6 +74,7 @@ export function useEditorWorkspace() {
   const [expressionFilterTarget, setExpressionFilterTarget] = useState<ExpressionFilterTarget | null>(null);
   const [expressionSearchOpen, setExpressionSearchOpen] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
+  const [propertyReveal, setPropertyReveal] = useState<PropertyReveal | null>(null);
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("media");
   const [timelineView, setTimelineView] = useState<TimelineView>("layers");
   const pinnedAway = Boolean(snapshot?.viewerPin && snapshot.viewerPin.comp !== snapshot.comp?.id);
@@ -180,6 +183,7 @@ export function useEditorWorkspace() {
           layerName: selectedLayer.name,
           selectedKeys: snapshot.project.selectedKeys,
           selectedLayerCount: snapshot.project.selectedLayers.length,
+          layers: comp.layers,
           time: snapshot.project.time,
           frameRate: comp.frameRate,
           duration: comp.duration,
@@ -191,7 +195,7 @@ export function useEditorWorkspace() {
         }
       : null;
   const libraryStage = comp && snapshot
-    ? { projectGeneration, comp: comp.id, width: comp.width, height: comp.height, busy: engineBusy || Boolean(scrub?.active), layers: comp.layers, selected: snapshot.project.selectedLayers, viewer: snapshot.viewer ?? [], execute }
+    ? { projectGeneration, comp: comp.id, width: comp.width, height: comp.height, busy: engineBusy || Boolean(scrub?.active), layers: comp.layers, selected: snapshot.project.selectedLayers, viewer: snapshot.viewer ?? [], highestUid: () => snapshot.layer ? highestUid(snapshot.layer.properties) : 0, execute }
     : null;
   const action = (id: string, params: Record<string, unknown> = {}) => {
     void execute(id, params);
@@ -301,6 +305,13 @@ export function useEditorWorkspace() {
       focusWorkspaceSection(".inspector");
     },
     propertyFilter: resolveExpressionFilter(propertyFilter, expressionFilterTarget, projectGeneration, comp?.id, selectedLayer?.id),
+    propertyReveal,
+    showAddedProperties: (addedAfter: number) => {
+      const uid = snapshot?.layer ? groupAddedAfter(snapshot.layer.properties, addedAfter) : null;
+      setPropertyFilter("");
+      setInspectorTab("properties");
+      if (uid !== null) setPropertyReveal((current) => ({ uid, run: (current?.run ?? 0) + 1 }));
+    },
     clearPropertyFilter: () => { setPropertyFilter(""); setExpressionFilterTarget(null); },
     inspectorTab,
     setInspectorTab,

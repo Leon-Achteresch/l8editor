@@ -78,7 +78,7 @@ it("finds effects by their German and English names and applies them to the expl
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
   const onShowProperties = vi.fn();
-  renderLibrary({ context: { ...context, execute }, onShowProperties });
+  renderLibrary({ context: { ...context, execute }, stage: { ...stage, execute, highestUid: () => 41 }, onShowProperties });
   showEffects();
   await user.type(search(), "gaussian blur");
   expect(screen.queryByRole("button", { name: "Einfärben" })).toBeNull();
@@ -90,7 +90,7 @@ it("finds effects by their German and English names and applies them to the expl
   expect(execute).toHaveBeenCalledExactlyOnceWith("effect.apply", { comp: 1, layers: [2], effect: "ec.blur.gaussian" });
   expect(await screen.findByRole("status")).toHaveProperty("textContent", expect.stringContaining("Gaußsche Unschärfe hinzugefügt"));
   await user.click(screen.getByRole("button", { name: "Parameter bearbeiten" }));
-  expect(onShowProperties).toHaveBeenCalledOnce();
+  expect(onShowProperties).toHaveBeenCalledExactlyOnceWith(41);
   await user.type(search(), "not-found");
   expect(screen.getByText("Nichts Passendes gefunden.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Anwenden" })).toBeNull();

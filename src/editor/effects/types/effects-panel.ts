@@ -12,6 +12,7 @@ export interface LibraryStage {
   layers: LibraryLayer[];
   selected: number[];
   viewer: ViewerLayer[];
+  highestUid?: () => number;
   execute: ExecuteCommand;
 }
 
@@ -20,6 +21,6 @@ export interface EffectsPanelProps {
   context: PropertyContext | null;
   stage?: LibraryStage | null;
   timeline?: Omit<TransitionLibraryProps, "active">;
-  onShowProperties?: () => void;
+  onShowProperties?: (addedAfter: number) => void;
   onPreview?: (time: number) => void;
 }
