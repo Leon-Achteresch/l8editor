@@ -114,7 +114,7 @@ nicht das Licht am Bildschirm.
 Der reine Renderdurchsatz der CPU, ohne App und Anzeige:
 
 ```sh
-cargo run --manifest-path src-tauri/Cargo.toml --example render-throughput -- --kinds=demo,real --workers=4,10,16,22
+cargo run --release --manifest-path src-tauri/engine/Cargo.toml -p l8engine-host --example render-throughput -- --kinds=demo,real --workers=4,10,16,22
 ```
 
 ## Entscheidung: Rendern auf der CPU
