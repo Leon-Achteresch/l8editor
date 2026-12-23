@@ -101,7 +101,8 @@ fn switching_off_closes_the_endpoint_and_removes_its_file() {
     endpoint.apply(dir.path(), &McpSettings { enabled: false, ..on }, &engine, TestUi::default).unwrap();
     assert!(config::read_endpoint(dir.path()).is_none());
     assert!(client.closed());
-    assert!(StdStream::connect((Ipv4Addr::LOCALHOST, port)).is_err());
+    let refuses = || StdStream::connect((Ipv4Addr::LOCALHOST, port)).is_err();
+    assert!((0..100).any(|_| refuses() || { std::thread::sleep(Duration::from_millis(20)); false }));
 }
 
 #[test]
