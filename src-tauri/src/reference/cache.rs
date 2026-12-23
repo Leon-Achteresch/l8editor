@@ -1,13 +1,23 @@
 use super::analysis::Range;
 use super::command::Reference;
+use super::measures::Measures;
 use crate::mcp::config::write_private;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const FOLDER: &str = "references";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const MAX_ENTRIES: usize = 40;
+const ID_CHARS: usize = 12;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Entry {
+    pub reference: Reference,
+    pub measures: Measures,
+    pub complete: bool,
+}
 
 pub fn file_of(dir: &Path, video: &Path, range: Option<Range>) -> Option<PathBuf> {
     let meta = std::fs::metadata(video).ok()?;
@@ -19,12 +29,21 @@ pub fn file_of(dir: &Path, video: &Path, range: Option<Range>) -> Option<PathBuf
     Some(dir.join(FOLDER).join(format!("{name}.json")))
 }
 
-pub fn load(file: &Path) -> Option<Reference> {
+pub fn id_of(file: &Path) -> Option<&str> {
+    file.file_stem()?.to_str()?.get(..ID_CHARS)
+}
+
+pub fn find(dir: &Path, id: &str) -> Option<Entry> {
+    let mut entries = std::fs::read_dir(dir.join(FOLDER)).ok()?.filter_map(|entry| Some(entry.ok()?.path()));
+    load(&entries.find(|path| id_of(path) == Some(id))?)
+}
+
+pub fn load(file: &Path) -> Option<Entry> {
     serde_json::from_slice(&std::fs::read(file).ok()?).ok()
 }
 
-pub fn save(file: &Path, reference: &Reference) -> Result<(), String> {
-    let bytes = serde_json::to_vec(reference).map_err(|error| error.to_string())?;
+pub fn save(file: &Path, entry: &Entry) -> Result<(), String> {
+    let bytes = serde_json::to_vec(entry).map_err(|error| error.to_string())?;
     write_private(file, &bytes).map_err(|error| error.to_string())?;
     if let Some(folder) = file.parent() {
         trim(folder);

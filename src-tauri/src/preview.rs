@@ -96,9 +96,13 @@ impl PreviewSource {
             .active_comp_id()
             .filter(|id| id.0 == request.comp)
             .ok_or("Die Vorschau gehört zu einer anderen Komposition")?;
+        Self::of(session, comp, request.max_side)
+    }
+
+    pub fn of(session: &Session, comp: ItemId, max_side: u32) -> Result<Self, String> {
         let c = session.project.comp(comp).ok_or("Keine aktive Komposition")?;
         let longest = c.width.max(c.height).max(1);
-        let mut side = request.max_side.min(longest);
+        let mut side = max_side.min(longest);
         let (scale, width, height) = loop {
             let scale = side as f64 / longest as f64;
             let (width, height) = frame_size(c.width, c.height, scale);

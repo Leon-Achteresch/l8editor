@@ -26,6 +26,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   list_fonts: "Schriften nachschlagen",
   explain_term: "Begriff nachschlagen",
   render_preview: "Vorschau prüfen",
+  compare_style: "Mit der Vorlage vergleichen",
   undo: "Rückgängig machen",
 };
 

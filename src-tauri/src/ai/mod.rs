@@ -21,6 +21,7 @@ pub mod profiles;
 pub mod provider;
 mod recipes;
 pub mod requests;
+mod style_tool;
 pub mod transcribe;
 pub mod transcript;
 #[cfg(test)]

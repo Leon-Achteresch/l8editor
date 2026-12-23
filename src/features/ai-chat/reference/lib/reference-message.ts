@@ -14,16 +14,16 @@ const CLOSENESS_RULES: Record<Closeness, string> = {
 };
 
 const BUILD_RULES = `Umsetzung:
-- Lege eine neue Komposition im Seitenverhältnis der Vorlage an, höchstens so lang wie der ausgewertete Ausschnitt, außer der Nutzer nennt ein Format oder meint die offene Komposition.
-- Baue alles aus bearbeitbaren Ebenen (Text, Formen, Flächen) mit Keyframes, Vorlagen und Effekten. Füge kein Bild des Kontaktbogens ein.
-- Leg zuerst die Abfolge fest: Einstellungen mit Anfang und Ende, darin Starts und Dauer jeder Animation. Zahl je Sekunde, Dauer, Pausen und Schnittabstand folgen dem Profil. Liegt die Vorlage auf einem Takt, setz die Starts auf diese Schläge.
-- Eine Antwort hat höchstens 24 Schritte. Ruf deshalb in einem Schritt viele Werkzeuge auf: je Einstellung ein command_batch für die Ebenen und alle add_keyframe dazu.
-- Harte Schnitte entstehen durch Ebenen, die mit layer.timing auf dieselbe Zeit enden und beginnen. Keyframes setzt du mit timeBase comp, damit die Zeiten auch bei verschobenen Ebenen stimmen.
-- Text sitzt mit der Grundlinie auf seiner Position. Führ nach layer.newText layer.centerAnchor aus und setz dann die Position, sonst sitzt er nicht mittig und dreht sich um den falschen Punkt. Eine passende Schrift suchst du mit list_fonts, unbekannte Namen werden still ersetzt.
-- Die Namen in Klammern bei Beschleunigung sind die Werte für interpolation in add_keyframe: easyEaseIn bremst am Ziel ab, easyEaseOut fährt weich los.
-- Linien wachsen über layer.addShapeItem trim, Verläufe über den Effekt Gradient Ramp, Nachfedern über einen Zwischenwert von 105 bis 115 %.
-- Nennt der Nutzer keinen Inhalt, nimm kurze eigene Texte und einfache Formen, nie die Texte, Marken oder Figuren der Vorlage.
-- Prüfe mit render_preview eine Bewegung und ein ruhiges Bild gegen Kontaktbogen und Profil und bessere nach.`;
+- Neue Komposition mit Seitenverhältnis und Bildrate der Vorlage, höchstens so lang wie der Ausschnitt, außer der Nutzer nennt ein Format oder meint die offene Komposition.
+- Nur bearbeitbare Ebenen: Text, Formen, Flächen. Füge kein Bild des Kontaktbogens ein.
+- Das Profil misst Phasen: zusammenhängende Bewegung irgendwo im Bild. Was sich überlappt, ist eine Phase, erst 0,15 s Stillstand trennt. Bewegung unter einem Achtel der stärksten zählt als Ruhe. Plan zuerst die Phasen nach den Zielwerten, hochgerechnet auf deine Länge, dann verteil Ebenen darauf. Bei einem Takt beginnen sie auf dem Schlag.
+- Bewegung zuerst mit motion.apply (preset, layers, time, duration, direction, ease, layerOffset), die passenden Vorlagen im Profil brauchst du nicht zu suchen. Eigene Keyframes mit add_keyframe und timeBase comp für genaue Wege oder easyEase.
+- Höchstens 24 Schritte: je Einstellung ein command_batch mit Ebenen, layer.timing und motion.apply.
+- Harter Schnitt: Alle Ebenen samt Fläche enden mit layer.timing, im selben Moment beginnen die nächsten.
+- Nach layer.newText erst layer.centerAnchor, dann die Position setzen, sonst sitzt der Text nicht mittig. Unbekannte Schriften werden still ersetzt, list_fonts nennt vorhandene.
+- Linien wachsen über layer.addShapeItem trim, Verläufe über den Effekt Gradient Ramp.
+- Nennt der Nutzer keinen Inhalt, nimm kurze eigene Texte und einfache Formen, nie Texte, Marken oder Figuren der Vorlage.
+- Prüfe mit compare_style statt render_preview. Bessere die Abweichungen gesammelt in einem Schritt nach, prüf höchstens noch zweimal. Wünsche des Nutzers gehen vor.`;
 
 function variantRule(count: number) {
   if (count === 1) return "";

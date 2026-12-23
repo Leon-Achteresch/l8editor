@@ -1,15 +1,20 @@
 mod analysis;
 mod cache;
 pub mod command;
+pub mod compare;
+mod composition;
 mod events;
+mod film;
 mod footage;
 mod key_images;
+mod measures;
 mod music;
 mod palette;
 mod profile;
 mod sample;
 mod sheet;
 mod shots;
+mod suggestions;
 mod text_area;
 
 #[cfg(test)]

@@ -2,8 +2,9 @@ use super::analysis::Analysis;
 use super::events::{Direction, Easing, Effect, Event, quantile};
 use super::key_images::KeyImages;
 use super::music;
+use super::measures::Measures;
 use super::sample::{GRID, Sample};
-use super::shots;
+use super::{shots, suggestions};
 use std::collections::BTreeMap;
 
 const CURVE_CHARS: usize = 60;
@@ -13,6 +14,7 @@ const MAX_FRAME_RATE: f64 = 240.0;
 const DRIFT_ACTIVITY: f32 = 0.002;
 const DRIFT_SHARE: f32 = 0.4;
 const RESTLESS_GROUND: usize = 12;
+const MOSTLY_MOVING: f64 = 0.6;
 
 pub fn text(analysis: &Analysis) -> String {
     let mut lines = vec![format_line(analysis)];
@@ -31,11 +33,11 @@ pub fn text(analysis: &Analysis) -> String {
     lines.join("\n")
 }
 
-fn number(value: f64, digits: usize) -> String {
+pub fn number(value: f64, digits: usize) -> String {
     format!("{value:.digits$}").replace('.', ",")
 }
 
-fn seconds(value: f64) -> String {
+pub fn seconds(value: f64) -> String {
     format!("{} s", number(value, if value < 10.0 { 2 } else { 1 }))
 }
 
@@ -43,7 +45,7 @@ fn counted(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-fn percent(share: f32) -> String {
+pub fn percent(share: f32) -> String {
     format!("{} %", (share * 100.0).round())
 }
 
@@ -107,46 +109,63 @@ fn cut_line(analysis: &Analysis) -> String {
 }
 
 fn motion_lines(analysis: &Analysis) -> Vec<String> {
-    let moving = analysis.activity.iter().filter(|activity| **activity >= analysis.limit).count() as f32 / analysis.activity.len().max(1) as f32;
+    let measures = Measures::of(analysis);
     let force = match quantile(&analysis.activity, 0.9) {
         level if level < 0.03 => "sehr ruhig",
         level if level < 0.15 => "sanft",
         level if level < 0.6 => "lebhaft",
         _ => "sehr kräftig",
     };
-    let (long, short): (Vec<&Event>, Vec<&Event>) = analysis.events.iter().partition(|event| event.is_long());
+    let short: Vec<&Event> = analysis.events.iter().filter(|event| !event.is_long()).collect();
     let drifting = analysis.activity.iter().filter(|activity| (DRIFT_ACTIVITY..analysis.limit).contains(*activity)).count() as f32 / analysis.activity.len().max(1) as f32;
     let drift = if drifting < DRIFT_SHARE { String::new() } else { format!("; dazu verändert sich das Bild {} der Zeit langsam und fließend", percent(drifting)) };
     if analysis.events.is_empty() {
-        return vec![format!("Bewegung: {force}, keine abgegrenzten Animationen{drift}")];
+        return vec![format!("Bewegung: {force}, keine abgegrenzten Phasen{drift}")];
     }
-    let mut lines = vec![format!("Bewegung: {force}, {} der Zeit deutliche Animationen{drift}", percent(moving))];
+    let mut lines = vec![
+        format!(
+            "Zielwerte: {} Phasen je Sekunde, typisch {} lang, {} der Zeit in Bewegung",
+            number(measures.per_second, 2),
+            seconds(measures.typical),
+            percent(measures.moving as f32)
+        ),
+        format!("Phasen (Anfang+Dauer in s): {}", phases(analysis, |_| None)),
+        format!("Passende Bewegungen (motion.apply): {}", preset_text(analysis, &measures)),
+        format!("Bewegung: {force}{drift}"),
+    ];
     if !short.is_empty() {
-        let pauses = analysis.events.windows(2).map(|pair| (pair[1].start - pair[0].end).max(0.0));
-        let rest = if analysis.events.len() < 2 { String::new() } else { format!(", dazwischen etwa {} Ruhe", seconds(median(pauses))) };
-        lines.push(format!(
-            "Einzelanimationen: {}, typisch {} lang{rest}; Start bei {}",
-            short.len(),
-            seconds(median(short.iter().map(|event| event.seconds()))),
-            times(short.iter().map(|event| event.start))
-        ));
         let staggered: Vec<f64> = short.iter().filter(|event| event.pulses > 1).map(|event| event.seconds() / event.pulses as f64).collect();
         if staggered.len() * 3 >= short.len() {
-            lines.push(format!("Staffelung: {} von {} Animationen laufen in mehreren Teilen nacheinander, Versatz etwa {}", staggered.len(), short.len(), seconds(median(staggered.into_iter()))));
+            lines.push(format!("Staffelung: {} von {} Phasen haben mehrere Teile nacheinander, Versatz etwa {}", staggered.len(), short.len(), seconds(median(staggered.into_iter()))));
         }
-    }
-    if !long.is_empty() {
-        lines.push(format!("Durchlaufende Bewegung: {}, zusammen {}", counted(long.len(), "Phase", "Phasen"), seconds(long.iter().map(|event| event.seconds()).sum())));
     }
     lines.push(format!("Beschleunigung (geschätzt): {}", shares(&analysis.events, |event| event.easing, easing_name)));
     lines.push(format!("Richtung: {}", shares(&analysis.events, |event| event.direction, direction_name)));
     lines.push(format!("Wirkung: {}", shares(&analysis.events, |event| event.effect, effect_name)));
     let rebounds = short.iter().filter(|event| event.rebounds).count();
     if rebounds * 4 >= short.len().max(1) {
-        lines.push(format!("Nachfedern: bei {rebounds} von {} Animationen", short.len()));
+        lines.push(format!("Nachfedern: bei {rebounds} von {} Phasen", short.len()));
     }
     lines.push(curve_line(analysis));
     lines
+}
+
+pub fn phases(analysis: &Analysis, label: impl Fn(&Event) -> Option<&'static str>) -> String {
+    let written = |event: &Event| {
+        let span = format!("{}+{}", number(event.start, 1), number(event.seconds(), 1));
+        label(event).map_or(span.clone(), |label| format!("{span} {label}"))
+    };
+    let listed: Vec<String> = analysis.events.iter().take(MAX_LISTED_TIMES).map(written).collect();
+    let rest = analysis.events.len().saturating_sub(MAX_LISTED_TIMES);
+    if rest == 0 { listed.join(" · ") } else { format!("{} · und {rest} weitere", listed.join(" · ")) }
+}
+
+fn preset_text(analysis: &Analysis, measures: &Measures) -> String {
+    let presets = suggestions::presets(&analysis.events, measures.moving > MOSTLY_MOVING).join(", ");
+    match measures.easings.first() {
+        Some(easing) => format!("{presets}; {}", suggestions::manner(*easing, measures.typical)),
+        None => presets,
+    }
 }
 
 fn shares<K: Ord + Copy>(events: &[Event], key: impl Fn(&Event) -> K, name: impl Fn(K) -> &'static str) -> String {
@@ -160,7 +179,16 @@ fn shares<K: Ord + Copy>(events: &[Event], key: impl Fn(&Event) -> K, name: impl
     ranked.iter().take(TOP_SHARES).map(|(kind, count)| format!("{} {}", name(*kind), share(*count))).collect::<Vec<_>>().join(", ")
 }
 
-fn easing_name(easing: Easing) -> &'static str {
+pub fn easing_value(easing: Easing) -> &'static str {
+    match easing {
+        Easing::Out => "easyEaseIn",
+        Easing::In => "easyEaseOut",
+        Easing::InOut => "easyEase",
+        Easing::Linear => "linear",
+    }
+}
+
+pub fn easing_name(easing: Easing) -> &'static str {
     match easing {
         Easing::Out => "schnell los und weich abgebremst (easyEaseIn)",
         Easing::In => "weich los und abrupt zu Ende (easyEaseOut)",

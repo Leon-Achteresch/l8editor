@@ -1,3 +1,4 @@
+use super::film::Film;
 use l8engine_media::MediaPool;
 use l8engine_engine::project::{Footage, FootageKind, ItemId};
 use l8engine_engine::raster::{Image, resample};
@@ -10,7 +11,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub const CANCELLED: &str = "Analyse abgebrochen.";
 pub const NO_VIDEO: &str = "Die Datei enthält kein lesbares Video.";
 const FRAME_CACHE_BYTES: usize = 64 * 1024 * 1024;
-const MAX_SAMPLE_RATE: f64 = 30.0;
 const MIN_SIDE: u32 = 16;
 const ITEM: ItemId = ItemId(0);
 
@@ -29,31 +29,32 @@ impl Clip {
         Ok(Self { footage, pool: MediaPool::with_budget(FRAME_CACHE_BYTES) })
     }
 
-    pub fn size(&self) -> (u32, u32) {
+    fn problem(&self) -> String {
+        match self.pool.problem(&self.footage) {
+            Some(_) => format!("l8editor kann dieses Video nicht lesen ({}). Die Datei ist beschädigt oder ihr Format wird nicht unterstützt.", self.footage.codec),
+            None => NO_VIDEO.into(),
+        }
+    }
+}
+
+impl Film for Clip {
+    fn size(&self) -> (u32, u32) {
         (self.footage.width, self.footage.height)
     }
 
-    pub fn duration(&self) -> f64 {
+    fn duration(&self) -> f64 {
         if self.is_still() { 0.0 } else { self.footage.duration.seconds().max(0.0) }
     }
 
-    pub fn is_still(&self) -> bool {
+    fn is_still(&self) -> bool {
         self.footage.kind == FootageKind::Still
     }
 
-    pub fn frame_rate(&self) -> f64 {
+    fn frame_rate(&self) -> f64 {
         rate_of(self.footage.frame_rate)
     }
 
-    pub fn has_audio(&self) -> bool {
-        self.footage.has_audio
-    }
-
-    pub fn sample_rate(&self) -> f64 {
-        self.frame_rate().clamp(1.0, MAX_SAMPLE_RATE)
-    }
-
-    pub fn frame(&self, time: f64, long_side: u32, cancel: &Arc<AtomicBool>) -> Result<Arc<Image>, String> {
+    fn frame(&self, time: f64, long_side: u32, cancel: &Arc<AtomicBool>) -> Result<Arc<Image>, String> {
         let (width, height) = fit(self.size(), long_side);
         let mut frame = None;
         self.pool.cancellable(cancel, &mut || {
@@ -69,8 +70,8 @@ impl Clip {
         Ok(Arc::new(resample(&frame, width, height)))
     }
 
-    pub fn audio(&self, start: f64, seconds: f64, rate: u32) -> Vec<f32> {
-        if !self.has_audio() {
+    fn audio(&self, start: f64, seconds: f64, rate: u32) -> Vec<f32> {
+        if !self.footage.has_audio {
             return Vec::new();
         }
         let frames = (seconds * f64::from(rate)) as usize;
@@ -78,15 +79,8 @@ impl Clip {
         stereo.as_chunks::<2>().0.iter().map(|[left, right]| (left + right) * 0.5).map(|value| if value.is_finite() { value } else { 0.0 }).collect()
     }
 
-    pub fn reopen(&self) {
+    fn reopen(&self) {
         self.pool.forget(&self.footage.path);
-    }
-
-    fn problem(&self) -> String {
-        match self.pool.problem(&self.footage) {
-            Some(_) => format!("l8editor kann dieses Video nicht lesen ({}). Die Datei ist beschädigt oder ihr Format wird nicht unterstützt.", self.footage.codec),
-            None => NO_VIDEO.into(),
-        }
     }
 }
 

@@ -1,6 +1,8 @@
 use super::analysis::{self, Analysis, Job, Range};
+use super::cache::{self, Entry};
 use super::footage::Clip;
-use super::{cache, profile, sheet};
+use super::measures::Measures;
+use super::{profile, sheet};
 use crate::ai::requests::AiRequests;
 use l8engine_automation::base64;
 use serde::{Deserialize, Serialize};
@@ -8,9 +10,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const STYLE_IMAGES: usize = 9;
+pub const KEY_LABEL: &str = "Kennung für compare_style: ";
+pub const STYLE_IMAGES: usize = 9;
 const EXACT_IMAGES: usize = 16;
-const CELL_SIDE: u32 = 256;
+pub const CELL_SIDE: u32 = 256;
 const READING_SHARE: f64 = 0.9;
 const FAILED: &str = "Die Datei ließ sich nicht auswerten.";
 
@@ -40,7 +43,7 @@ pub struct ReferenceSheet {
     pub caption: String,
 }
 
-struct CancelOnDrop(Arc<AtomicBool>);
+pub struct CancelOnDrop(pub Arc<AtomicBool>);
 
 impl Drop for CancelOnDrop {
     fn drop(&mut self) {
@@ -48,7 +51,7 @@ impl Drop for CancelOnDrop {
     }
 }
 
-fn analyze(path: &Path, range: Option<Range>, job: &Job) -> Result<(Reference, bool), String> {
+fn analyze(path: &Path, range: Option<Range>, job: &Job) -> Result<Entry, String> {
     let clip = Clip::open(path)?;
     let range = range.unwrap_or(Range { start: 0.0, end: analysis::MAX_SECONDS });
     let reading = |share: f64| (job.progress)(share * READING_SHARE);
@@ -69,7 +72,7 @@ fn analyze(path: &Path, range: Option<Range>, job: &Job) -> Result<(Reference, b
         sheet,
         detailed_sheet,
     };
-    Ok((reference, analysis.complete))
+    Ok(Entry { reference, measures: Measures::of(&analysis), complete: analysis.complete })
 }
 
 fn contact_sheet(clip: &Clip, analysis: &Analysis, images: usize, job: &Job) -> Result<ReferenceSheet, String> {
@@ -86,16 +89,17 @@ fn contact_sheet(clip: &Clip, analysis: &Analysis, images: usize, job: &Job) -> 
     })
 }
 
-fn cached(dir: &Path, path: &Path, range: Option<Range>, job: &Job) -> Result<Reference, String> {
+pub fn cached(dir: &Path, path: &Path, range: Option<Range>, job: &Job) -> Result<Reference, String> {
     let file = cache::file_of(dir, path, range);
-    if let Some(reference) = file.as_deref().and_then(cache::load) {
-        return Ok(reference);
+    if let Some(entry) = file.as_deref().and_then(cache::load).filter(|entry| entry.complete) {
+        return Ok(entry.reference);
     }
-    let (reference, complete) = analyze(path, range, job)?;
-    if let Some(file) = file.filter(|_| complete) {
-        let _ = cache::save(&file, &reference);
+    let mut entry = analyze(path, range, job)?;
+    if let Some((file, id)) = file.as_deref().and_then(|file| Some((file, cache::id_of(file)?))) {
+        entry.reference.profile.push_str(&format!("\n{KEY_LABEL}{id}"));
+        let _ = cache::save(file, &entry);
     }
-    Ok(reference)
+    Ok(entry.reference)
 }
 
 fn valid_range(start: Option<f64>, end: Option<f64>) -> Result<Option<Range>, String> {

@@ -1,5 +1,6 @@
 use super::super::clip_tests::sliding_square;
 use super::super::events::Direction;
+use super::super::footage::Clip;
 use super::*;
 
 fn analyse(clip: &Clip, budget: Duration) -> Result<Analysis, String> {

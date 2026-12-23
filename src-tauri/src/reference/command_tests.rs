@@ -4,7 +4,7 @@ use super::*;
 
 fn read(path: &Path) -> Result<Reference, String> {
     let cancel = Arc::new(AtomicBool::new(false));
-    analyze(path, None, &Job::new(&cancel, &|_| {})).map(|(reference, _)| reference)
+    analyze(path, None, &Job::new(&cancel, &|_| {})).map(|entry| entry.reference)
 }
 
 fn written(name: &str, bytes: &[u8]) -> TestClip {
@@ -21,7 +21,7 @@ fn a_portrait_video_becomes_a_profile_and_a_sheet() {
     assert_eq!((reference.width, reference.height, reference.still), (90, 160, false));
     assert_eq!(reference.name, "Vorlage ü.mp4");
     assert!(reference.profile.contains("hochkant") && reference.profile.contains("nach rechts"), "{}", reference.profile);
-    assert!(!reference.profile.contains("Vorlage"), "{}", reference.profile);
+    assert!(!reference.profile.contains("Vorlage ü"), "{}", reference.profile);
     let sheet = image::load_from_memory(&base64::decode(&reference.sheet.data).unwrap()).unwrap();
     assert_eq!((sheet.width(), sheet.height()), (reference.sheet.width, reference.sheet.height));
     assert!((2..=STYLE_IMAGES).contains(&reference.sheet.times.len()));
@@ -58,6 +58,8 @@ fn a_cached_video_is_not_read_again() {
     let first = cached(dir.path(), &video.path, None, &Job::new(&cancel, &progress)).unwrap();
     assert!(progressed.swap(false, Ordering::Relaxed));
     assert_eq!(cached(dir.path(), &video.path, None, &Job::new(&cancel, &progress)).unwrap(), first);
+    let id = first.profile.rsplit_once(KEY_LABEL).unwrap().1;
+    assert_eq!(cache::find(dir.path(), id).unwrap().reference, first);
     assert!(!progressed.load(Ordering::Relaxed));
 }
 
@@ -74,12 +76,13 @@ fn a_video_with_a_damaged_end_keeps_its_readable_start() {
 }
 
 #[test]
-fn a_shortened_analysis_is_not_cached() {
+fn a_shortened_analysis_is_read_again_but_can_be_compared() {
     let video = sliding_square(64, 36, 2.0, "gif");
     let dir = tempfile::tempdir().unwrap();
     let cancel = Arc::new(AtomicBool::new(false));
     let hurried = Job { cancel: &cancel, progress: &|_| {}, budget: std::time::Duration::ZERO };
     let short = cached(dir.path(), &video.path, None, &hurried).unwrap();
+    assert!(!cache::find(dir.path(), short.profile.rsplit_once(KEY_LABEL).unwrap().1).unwrap().complete);
     let full = cached(dir.path(), &video.path, None, &Job::new(&cancel, &|_| {})).unwrap();
     assert!(short.end < full.end, "{} {}", short.end, full.end);
 }

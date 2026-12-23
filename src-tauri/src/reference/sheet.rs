@@ -17,6 +17,10 @@ pub struct Sheet {
 }
 
 impl Sheet {
+    pub fn rgba(&self) -> Vec<u8> {
+        self.rgb.as_chunks::<3>().0.iter().flat_map(|[red, green, blue]| [*red, *green, *blue, u8::MAX]).collect()
+    }
+
     pub fn jpeg(&self) -> Result<Vec<u8>, String> {
         let mut bytes = Vec::new();
         JpegEncoder::new_with_quality(&mut bytes, JPEG_QUALITY)

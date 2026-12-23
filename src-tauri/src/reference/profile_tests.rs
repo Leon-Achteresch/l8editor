@@ -47,6 +47,9 @@ fn the_profile_names_format_tempo_easing_color_and_images() {
         "nach rechts 100 %",
         "#FFFFFF 90 %",
         "Takt etwa 120 BPM",
+        "Zielwerte: 0,50 Phasen je Sekunde",
+        "Phasen (Anfang+Dauer in s): 0,4+0,6",
+        "Passende Bewegungen (motion.apply): add_keyframe auf transform/position; ease snappy, Beginn",
         "Bilder 1–2 bei 0,1 · 1,9 s; eine typische Bewegung im Ablauf, Bilder 3–5 bei 0,60 · 0,80 · 1,00 s",
     ] {
         assert!(text.contains(part), "{part} fehlt in\n{text}");
@@ -72,5 +75,5 @@ fn a_slow_drift_is_not_called_still() {
     drifting.limit = 0.012;
     drifting.events.clear();
     let text = written(&drifting);
-    assert!(text.contains("keine abgegrenzten Animationen; dazu verändert sich das Bild 100 % der Zeit langsam"), "{text}");
+    assert!(text.contains("keine abgegrenzten Phasen; dazu verändert sich das Bild 100 % der Zeit langsam"), "{text}");
 }

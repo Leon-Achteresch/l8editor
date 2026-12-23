@@ -1,4 +1,5 @@
 use super::sample::Sample;
+use serde::{Deserialize, Serialize};
 
 const SMOOTHING_SECONDS: f64 = 0.1;
 const ACTIVE_SHARE: f32 = 0.12;
@@ -14,7 +15,7 @@ const RADIAL: f32 = 0.55;
 const CONTENT_STEP: f32 = 0.03;
 const REBOUND: f32 = 0.08;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Easing {
     Out,
     In,

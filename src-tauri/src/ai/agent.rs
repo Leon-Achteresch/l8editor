@@ -1,7 +1,7 @@
 use super::agent_prompt::SYSTEM_PROMPT;
 use super::answer_undo::{AnswerSteps, AnswerUndo, project_epoch};
 use super::chat::{chat, endpoint};
-use super::chat_tools::{ENGINE_TOOLS, chat_tools, is_card};
+use super::chat_tools::{ENGINE_TOOLS, is_card};
 use super::cli;
 use super::context;
 use super::glossary::{EXPLAIN_TERM_TOOL, explain_term};
@@ -11,6 +11,7 @@ use super::profiles::{Endpoint, ProfileId};
 use super::provider::{Block, ChatRequest, ChatResponse, Message, StreamEvent, Tool, new_call_id};
 use super::recipes::{BASICS, EDITING, RECIPES, SCENE_3D};
 use super::requests::{AiRequests, CANCELLED};
+use super::style_tool::{COMPARE_STYLE_TOOL, StyleTools, tools_for};
 use super::turn_log::{TurnEvent, TurnLog};
 use crate::agent_tools::{self, Tier};
 use crate::confirm::{CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
@@ -82,7 +83,7 @@ pub async fn run_turn(
     history: &[Message],
     log: &mut TurnLog<'_>,
 ) -> Result<(), String> {
-    let tools = chat_tools();
+    let tools = tools_for(history);
     for step in 1..=MAX_STEPS {
         let system = system_prompt(host.context().await);
         let messages: Vec<Message> = history.iter().chain(&log.messages).cloned().collect();
@@ -189,7 +190,7 @@ pub(super) async fn call(host: &impl ToolHost, name: &str, input: &Value) -> Res
     if name == EXPLAIN_TERM_TOOL {
         return explain_term(input).map(|entries| entries.to_string().into());
     }
-    if !ENGINE_TOOLS.contains(&name) {
+    if !ENGINE_TOOLS.contains(&name) && name != COMPARE_STYLE_TOOL {
         return Err(format!("Unbekanntes Werkzeug `{name}`"));
     }
     host.run(name, input).await
@@ -306,6 +307,8 @@ pub async fn ai_agent(
     let folded = app.clone();
     let announce = |request: &crate::confirm::ConfirmRequest| app.emit(CONFIRM_EVENT, request).map_err(|error| error.to_string());
     let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed };
+    let folder = crate::mcp::config::config_dir(&app.config().identifier);
+    let tools = StyleTools { tools: &tools, engine: &engine, folder };
     let host = guide::Guided { tools: &tools, guidance: &guidance };
     let emit = |event| {
         let _ = on_event.send(event);

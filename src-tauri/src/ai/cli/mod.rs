@@ -9,8 +9,9 @@ pub(crate) mod program;
 pub mod status;
 
 use super::agent::{ToolHost, call, result_block, system_prompt};
-use super::chat_tools::{chat_tools, is_card};
+use super::chat_tools::is_card;
 use super::provider::{Block, Message, new_call_id};
+use super::style_tool::tools_for;
 use super::turn_log::TurnLog;
 use bridge::{Bridge, ToolRequest};
 use events::{CliEvent, failure_message};
@@ -73,7 +74,7 @@ fn take_announced(announced: &mut Vec<String>, name: &str) -> bool {
 
 pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
     let folder = tempfile::Builder::new().prefix("l8editor-chat-").tempdir().map_err(|error| format!("Temporärer Ordner fehlt: {error}"))?;
-    let mut bridge = Bridge::open(folder.path(), chat_tools()).map_err(|error| format!("Werkzeugzugang nicht gestartet: {error}"))?;
+    let mut bridge = Bridge::open(folder.path(), tools_for(history)).map_err(|error| format!("Werkzeugzugang nicht gestartet: {error}"))?;
     let system = system_prompt(host.context().await);
     let launch = launch::prepare(cli, folder.path(), model, &system, history).map_err(|error| format!("{} nicht vorbereitet: {error}", cli.kind.name()))?;
     let mut process = Process::spawn(launch, folder).map_err(|error| format!("{} startet nicht: {error}", cli.kind.name()))?;
@@ -144,3 +145,6 @@ pub async fn models(kind: CliKind) -> Result<Vec<String>, String> {
 #[cfg(test)]
 #[path = "cli_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "lab_tests.rs"]
+mod lab;
