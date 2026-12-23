@@ -11,7 +11,7 @@ use serde_json::json;
 
 use crate::{Importer, Session};
 
-fn fixture(name: &str) -> String {
+pub(super) fn fixture(name: &str) -> String {
     format!("{}/../model/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))
 }
 
@@ -57,7 +57,7 @@ impl Importer for ModelImporter {
     }
 }
 
-fn session() -> Session {
+pub(super) fn session() -> Session {
     let mut s = Session { footage: Arc::new(DiskModels), importer: Some(Arc::new(ModelImporter)), ..Default::default() };
     s.execute("comp.new", json!({"name": "C", "width": 640, "height": 360, "duration": 2})).unwrap();
     s

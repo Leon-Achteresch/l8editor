@@ -242,7 +242,7 @@ fn delete_selection(s: &mut Session, p: &Value) -> Result<Option<Value>> {
 }
 
 /// Removes layers `ids` from comp `cid` in one undoable step, and clears what referred to them.
-fn clear_layers(s: &mut Session, cid: ItemId, ids: &[LayerId]) -> Result<()> {
+pub(super) fn clear_layers(s: &mut Session, cid: ItemId, ids: &[LayerId]) -> Result<()> {
     // Children of deleted layers are unparented where they are (like After Effects).
     let comp = s.project.comp(cid).ok_or(crate::EngineError::NoComp)?;
     let orphans: Vec<LayerId> = comp.layers.iter().filter(|l| !ids.contains(&l.id) && l.parent.is_some_and(|p| ids.contains(&p))).map(|l| l.id).collect();

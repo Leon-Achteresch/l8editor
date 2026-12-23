@@ -102,6 +102,8 @@ const READS: &[(&str, &[&str])] = &[
     // Reads the template at `path`; what it writes is in `MIXED_WRITES`.
     ("templates.create", &["path"]),
     ("variants.plan", &["folder"]),
+    ("scene3d.model", &["path"]),
+    ("scene3d.template", &["path"]),
     ("view.customRgb", &["icc"]),
 ];
 
@@ -673,6 +675,8 @@ mod tests {
             ("mediaBrowser.fileInfo", "path"),
             ("mediaBrowser.list", "path"),
             ("face.model.install", "path"),
+            ("scene3d.model", "path"),
+            ("scene3d.template", "path"),
             ("templates.create", "path"),
             ("variants.plan", "folder"),
             ("view.customRgb", "icc"),

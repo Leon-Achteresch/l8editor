@@ -56,12 +56,12 @@ pub(crate) fn place(l: &mut Layer, pos: Option<[f64; 2]>) {
     }
 }
 
-fn new_layer_start(s: &Session, cid: ItemId, comp: &Comp) -> Tick {
+pub(crate) fn new_layer_start(s: &Session, cid: ItemId, comp: &Comp) -> Tick {
     let at = if s.prefs.general.create_layers_at_comp_start || s.active_comp_id() != Some(cid) { Tick::ZERO } else { s.time() };
     comp.frame_rate.snap_nearest(at).min(comp.duration - comp.frame_rate.frame_duration()).max(Tick::ZERO)
 }
 
-fn start_at(l: &mut Layer, start: Tick) {
+pub(crate) fn start_at(l: &mut Layer, start: Tick) {
     l.start_time = start;
     l.in_point = start;
 }

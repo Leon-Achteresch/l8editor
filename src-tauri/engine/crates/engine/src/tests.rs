@@ -31,6 +31,7 @@ mod markers;
 mod mask_warp;
 mod menu_cmds;
 mod model3d;
+mod scene3d;
 mod models;
 mod motion_blur_depth;
 mod paint;

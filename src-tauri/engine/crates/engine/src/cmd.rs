@@ -71,6 +71,7 @@ mod render_queue;
 mod delivery_profiles;
 pub(crate) mod project_folder_outputs;
 pub(crate) mod rig3d;
+mod scene3d;
 pub mod roto_cmds;
 mod scene_detect;
 pub mod scripts;
@@ -200,6 +201,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(three_d::specs());
         v.extend(model3d::specs());
         v.extend(rig3d::specs());
+        v.extend(scene3d::specs());
         v.extend(text_anim::specs());
         v.extend(text_edit::specs());
         v.extend(text_font_map::specs());

@@ -8,7 +8,7 @@ use l8engine_project::{FootageKind, ItemId, ItemKind, Layer, LayerSource, Node, 
 use l8engine_time::Tick;
 use serde_json::{Value, json};
 
-use super::layer::{color_p, index_p, insert_layer, insert_layer_at, place, position_p};
+use super::layer::{color_p, index_p, insert_layer, insert_layer_at, new_layer_start, place, position_p, start_at};
 use super::{CommandSpec, b_p, bad, comp_id, f_p, has_comp, has_layers, layer_mut, layer_p, layers_p, str_p};
 use crate::{EngineError, Result, Session, cmd};
 
@@ -146,7 +146,7 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let name = str_p(p, "name").unwrap_or(&it.name).to_string();
     let fr = comp.frame_rate;
-    let start = fr.snap_nearest(f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or(Tick::ZERO));
+    let start = fr.snap_nearest(f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or_else(|| new_layer_start(s, cid, &comp)));
     let index = index_p(p, "layer.newModel")?;
     let position = position_p(p, "layer.newModel")?;
     let (id, switched) = s.edit("New 3D Model Layer", None, |proj, st| {
@@ -155,8 +155,7 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(slot) = l.props.children.iter_mut().find(|c| c.match_id() == "geometryOptions") {
             *slot = g.into();
         }
-        l.start_time = start;
-        l.in_point = start;
+        start_at(&mut l, start);
         l.out_point = comp.duration.max(start + fr.frame_duration());
         place(&mut l, position);
         let id = insert_layer_at(proj, st, cid, l, index)?;
@@ -217,8 +216,10 @@ fn new_primitive(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| kind.label().to_string());
     let t = super::time_p(s, p, Some(&comp));
+    let start = new_layer_start(s, cid, &comp);
     let (id, switched) = s.edit(&format!("New {}", kind.label()), None, |proj, st| {
         let mut l = build::layer(proj, &comp, &name, LayerSource::Primitive { kind }, (comp.width, comp.height), None);
+        start_at(&mut l, start);
         for k in ["width", "height", "depth", "radius", "tubeRadius", "segments", "rings"] {
             if let Some(v) = f_p(p, k) {
                 set_at(&mut l, &format!("geometryOptions/{k}"), t, KV::Scalar(v.max(0.0)));
