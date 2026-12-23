@@ -12,6 +12,11 @@ export interface EditorSessionProps {
   onOverview: (notice?: string) => void;
 }
 
+export interface OlderBackupNoticeProps {
+  project: Snapshot["project"] | undefined;
+  execute: ExecuteCommand;
+}
+
 export interface RecoveryDialogProps {
   recovery: NonNullable<StartReport["recovery"]>;
   busy: boolean;

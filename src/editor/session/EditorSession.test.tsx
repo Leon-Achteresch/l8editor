@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,6 +9,9 @@ import { useEditorSettings } from "@/stores/editor-settings-store";
 import { engineCall, snapshotSchema } from "../lib/engine";
 import { parseRecentProjects, RECENT_PROJECTS_KEY } from "../overview/lib/recent-projects";
 import { EditorSession } from "./EditorSession";
+import { OlderBackupNotice } from "./OlderBackupNotice";
+import { restoreBackup } from "./lib/restore-backup";
+import { MotionProvider } from "@/providers/motion-provider";
 import type { StartReport } from "./types/editor-session";
 
 const events = vi.hoisted(() => ({ emit: (payload: unknown) => { void payload; } }));
@@ -31,7 +35,8 @@ function start(report: { damaged: boolean; crashed?: string; recovery: StartRepo
 beforeEach(() => {
   localStorage.clear();
   useEditorSettings.setState(DEFAULT_EDITOR_SETTINGS);
-  useBackupRequest.setState({ requested: null });
+  useBackupRequest.setState({ requested: null, opened: null });
+  vi.mocked(invoke).mockReset();
   execute.mockResolvedValue(true);
 });
 
@@ -111,4 +116,33 @@ it("opens a backup requested in the settings", async () => {
   act(() => useBackupRequest.getState().request({ path: RECOVERY.path, project: null }));
   await waitFor(() => expect(engineCall).toHaveBeenCalledWith("l8.adoptBackup", { path: RECOVERY.path, project: null }));
   expect(useBackupRequest.getState().requested).toBeNull();
+});
+
+it("says that an older backup is open until it is saved or replaced", async () => {
+  vi.mocked(engineCall).mockResolvedValue({ savedAt: RECOVERY.savedAt, projectNewer: true });
+  await restoreBackup(execute, RECOVERY);
+  const { rerender } = render(<MotionProvider><OlderBackupNotice project={EMPTY.project} execute={execute} /></MotionProvider>);
+  await userEvent.click(screen.getByRole("button", { name: "Projektdatei öffnen" }));
+  expect(execute).toHaveBeenLastCalledWith("file.open", { path: RECOVERY.project });
+  expect(screen.getByRole("status").textContent).toMatch(/Sicherung vom 22\.12\.2025.*Projektdatei ist neuer und bleibt unverändert/);
+  rerender(<MotionProvider><OlderBackupNotice project={{ ...EMPTY.project, path: "C:\\Videos\\Neu.ecproj" }} execute={execute} /></MotionProvider>);
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  rerender(<MotionProvider><OlderBackupNotice project={{ ...EMPTY.project, epoch: 7 }} execute={execute} /></MotionProvider>);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("shows no notice when the backup is newer than the project file", async () => {
+  vi.mocked(engineCall).mockResolvedValue({ savedAt: RECOVERY.savedAt, projectNewer: false });
+  await restoreBackup(execute, RECOVERY);
+  expect(useBackupRequest.getState().opened).toBeNull();
+});
+
+it("leaves the start screen out when the app was started with a file", async () => {
+  vi.mocked(invoke).mockResolvedValue(true);
+  useEditorSettings.getState().change("general", { startScreen: "last" });
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: "C:\\Videos\\Letztes.ecproj", openedAt: 5 }]));
+  start({ damaged: false, recovery: null });
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("handover_received"));
+  await act(async () => {});
+  expect(execute).not.toHaveBeenCalled();
 });

@@ -15,6 +15,7 @@ import { repeatedInputGuard } from "./lib/repeated-input";
 import { needsDialogs } from "./lib/needs-dialogs";
 import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
 import { EditorSession } from "./session/EditorSession";
+import { OlderBackupNotice } from "./session/OlderBackupNotice";
 import { EditorErrorNotice } from "./shell/EditorErrorNotice";
 import { EditorToolbar } from "./shell/EditorToolbar";
 import { LazyEditorDialogs } from "./shell/LazyEditorDialogs";
@@ -70,6 +71,7 @@ export function Editor() {
         )}
       </AnimatePresence>
       {dialogsWanted && <Suspense fallback={null}><LazyEditorDialogs workspace={workspace} /></Suspense>}
+      <OlderBackupNotice project={snapshot?.project} execute={execute} />
       <CollabHost snapshot={snapshot} clock={workspace.clock} execute={execute} />
       {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => openOverview()} onDemo={demo} onFirstSteps={openFirstSteps} onAddons={workspace.addonDialog.browse} /> : <Suspense fallback={<p role="status" className="sr-only">Arbeitsfläche wird geladen …</p>}><LazyEditorPanels workspace={workspace} layoutSlot={layoutSlot} /></Suspense>}
       <GuideHost snapshot={snapshot} playing={playing} execute={execute} />

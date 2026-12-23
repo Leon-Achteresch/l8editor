@@ -333,6 +333,28 @@ fn changes_that_were_discarded_or_saved_are_not_offered() {
 }
 
 #[test]
+fn an_older_backup_never_takes_the_place_of_a_newer_project_file() {
+    let Unsaved { home, engine, .. } = unsaved_changes();
+    let project = home.path("Film.ecproj");
+    back_up(&engine);
+    let backup = call(&engine, "l8.backups", json!({}))["items"][0]["path"].clone();
+    let adopt = || {
+        call(&engine, "file.open", json!({"path": backup}));
+        call(&engine, "l8.adoptBackup", json!({"path": backup, "project": project}))
+    };
+    assert_eq!(adopt()["projectNewer"], json!(false));
+    assert_eq!(call(&engine, "project.summary", json!({}))["path"], json!(project));
+    std::thread::sleep(Duration::from_millis(20));
+    call(&engine, "file.save", json!({}));
+    let newer = std::fs::read(&project).unwrap();
+    assert_eq!(adopt()["projectNewer"], json!(true));
+    let summary = call(&engine, "project.summary", json!({}));
+    assert_eq!((&summary["path"], &summary["dirty"]), (&Value::Null, &json!(true)));
+    assert!(engine.call("file.save".into(), json!({})).is_err(), "saving asks for a place");
+    assert_eq!(std::fs::read(&project).unwrap(), newer);
+}
+
+#[test]
 fn a_new_project_leaves_the_newest_backup_of_an_older_one_alone() {
     let Unsaved { home, engine, .. } = unsaved_changes();
     back_up(&engine);
