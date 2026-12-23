@@ -158,7 +158,8 @@ fn restack_tracks(comp: &mut Comp, moved: &[LayerId]) {
         } else if rest.is_empty() {
             groups.push(track);
         } else {
-            let name = comp.layer(taken[0]).map_or_else(|| track.name.clone(), |layer| layer.name.chars().filter(|c| !c.is_control()).take(80).collect());
+            let own_name: String = comp.layer(taken[0]).into_iter().flat_map(|layer| layer.name.chars()).filter(|c| !c.is_control()).take(80).collect();
+            let name = if own_name.trim().is_empty() { track.name.clone() } else { own_name };
             groups.push(TimelineTrack { name, layers: taken, ..track.clone() });
             comp.timeline_tracks.push(TimelineTrack { layers: rest, ..track });
         }

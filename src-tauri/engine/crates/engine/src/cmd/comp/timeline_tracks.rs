@@ -28,8 +28,9 @@ fn move_group(s: &Session, comp: &mut Comp, cid: ItemId, id: LayerId) -> Vec<Lay
 fn group_reach(comp: &Comp, id: LayerId) -> Option<(Tick, Tick)> {
     let mates: Vec<LayerId> = crate::cmd::clips::expand_groups(comp, &[id]).into_iter().filter(|mate| *mate != id).collect();
     let moving = || comp.layers.iter().filter(|layer| mates.contains(&layer.id) && !layer.switches.locked);
-    let (first, last) = (moving().map(|layer| layer.in_point).min()?, moving().map(|layer| layer.out_point).max()?);
-    Some(((Tick::ZERO - first).min(Tick::ZERO), if last > comp.duration { comp.duration } else { comp.duration - last }))
+    let first = moving().map(|layer| layer.in_point).min()?;
+    let last_that_fits = moving().map(|layer| layer.out_point).filter(|end| *end <= comp.duration).max().unwrap_or(Tick::ZERO);
+    Some(((Tick::ZERO - first).min(Tick::ZERO), comp.duration - last_that_fits))
 }
 
 pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
@@ -258,6 +259,25 @@ mod tests {
             let trimmed = s.project.comp(cid).unwrap().layer(LayerId(id)).unwrap();
             assert_eq!(trimmed.in_point, comp.frame_rate.tick_of(65));
         }
+    }
+
+    #[test]
+    fn a_group_with_long_music_moves_only_as_far_as_its_other_clips_fit() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"duration": 60, "frameRate": 30})).unwrap();
+        let mut clip = |start: f64, end: f64| {
+            let id = s.execute("layer.newText", json!({"text": "Clip"})).unwrap()["layer"].as_u64().unwrap();
+            s.execute("layer.timing", json!({"layers": [id], "in": start, "out": end})).unwrap();
+            id
+        };
+        let (title, music, late) = (clip(0.0, 2.0), clip(0.0, 60.0), clip(20.0, 25.0));
+        s.execute("comp.settings", json!({"duration": 30})).unwrap();
+        s.execute("clip.group", json!({"layers": [title, music, late]})).unwrap();
+        let tracks: Vec<_> = [title, music, late].iter().map(|id| json!({"id": format!("t{id}"), "name": "T", "kind": "video", "layers": [id]})).collect();
+        s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": title, "time": 20}})).unwrap();
+        let info = s.execute("comp.info", json!({})).unwrap();
+        let start = |id: u64| info["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == id).unwrap()["in"].clone();
+        assert_eq!((start(title), start(music), start(late)), (json!(5.0), json!(5.0), json!(25.0)));
     }
 
     #[test]

@@ -7,7 +7,7 @@
 //!   survive in 32 bpc. 16 bpc uses After Effects' 0..32768 range.
 //! * **Working space** (colour management). Footage is converted from its colour profile (its
 //!   metadata, else sRGB) into the working space; the top-level comp output is converted from
-//!   the working space to the sRGB display. Without a working space nothing is converted.
+//!   the working space to the sRGB display. Without a working space only HDR footage is converted.
 //! * **Linearize Working Space**: the working space is linear light, so sources (footage and
 //!   the colours of solids, text and shapes, which are authored in the working space's encoding)
 //!   are linearised before masks and effects, and everything runs in linear.
