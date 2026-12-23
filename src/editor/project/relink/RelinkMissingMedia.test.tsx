@@ -86,6 +86,17 @@ it("lets the user allow exactly one network folder and tells what was found", as
   expect(screen.getByRole("button", { name: `Ordner zulassen: ${other}` })).toBeTruthy();
 });
 
+it("shows hidden characters of a network folder and allows the folder as it is", async () => {
+  const folder = "//nas/clips\u202Egpj";
+  missing = [media(1, "a.mov", folder)];
+  const { user } = setup();
+  const section = await screen.findByRole("region", { name: "Medien im Netzwerk" });
+  expect(section.textContent).toContain("KI und verbundene Programme");
+  mocks.engineCall.mockResolvedValueOnce({ checked: 1, missing: 0 });
+  await user.click(within(section).getByRole("button", { name: "Ordner zulassen: //nas/clips[U+202E]gpj" }));
+  expect(mocks.engineCall).toHaveBeenCalledWith("l8.allowMediaFolder", { folder });
+});
+
 it("keeps the network folder listed when it cannot be allowed", async () => {
   missing = [media(1, "a.mov", "//nas/clips")];
   const { user } = setup();
