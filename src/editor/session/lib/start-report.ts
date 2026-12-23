@@ -3,6 +3,7 @@ import { engineCall } from "../../lib/engine";
 
 export const startReportSchema = z.object({
   damaged: z.boolean(),
+  crashed: z.boolean(),
   recovery: z.object({ project: z.string().nullable(), path: z.string(), savedAt: z.number() }).nullable(),
 });
 

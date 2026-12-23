@@ -41,6 +41,7 @@ pub struct AutoSaveState {
     pub last_path: Option<String>,
     /// This session owns the crash-recovery sentinel ([`crate::Session::begin_recovery`]).
     pub sentinel: bool,
+    pub crashed: bool,
 }
 
 /// A background auto-save write ([`AutoSaveState::background`]).

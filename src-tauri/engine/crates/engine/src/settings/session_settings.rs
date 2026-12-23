@@ -359,6 +359,7 @@ impl Session {
     pub fn begin_recovery(&mut self) -> Option<autosave::Recovery> {
         let c = self.config.clone()?;
         let r = autosave::begin(c.as_ref(), &self.prefs);
+        self.autosave.crashed = r.is_some();
         self.autosave.sentinel = true;
         self.update_sentinel();
         r.filter(|_| self.prefs.startup.offer_crash_recovery)

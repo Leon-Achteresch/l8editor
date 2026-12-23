@@ -121,7 +121,7 @@ impl Keeper {
         store_offer(&store, recovery.as_ref());
         let (folders, limit) = (audio_cache_folders(session), audio_cache_limit(session));
         std::thread::spawn(move || trim_audio_cache(&folders, limit));
-        Keeper { store, due: Instant::now(), start: json!({"damaged": damaged, "recovery": recovery}), landed: None, report }
+        Keeper { store, due: Instant::now(), start: json!({"damaged": damaged, "recovery": recovery, "crashed": session.autosave.crashed}), landed: None, report }
     }
 
     pub fn wait(&self) -> Duration {

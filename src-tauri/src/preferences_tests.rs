@@ -39,6 +39,18 @@ fn call(engine: &Engine, command: &str, params: Value) -> Value {
     engine.call(command.into(), params).unwrap()
 }
 
+#[test]
+fn a_crash_is_reported_even_without_a_backup_to_offer() {
+    let home = Home::new();
+    let engine = home.start();
+    call(&engine, "prefs.set", json!({"key": "startup.offerCrashRecovery", "value": false}));
+    crash(engine);
+    let next = home.start();
+    assert_eq!(call(&next, "l8.startReport", json!({})), json!({"damaged": false, "recovery": null, "crashed": true}));
+    next.shut_down();
+    assert_eq!(call(&home.start(), "l8.startReport", json!({}))["crashed"], json!(false));
+}
+
 fn crash(engine: Engine) {
     call(&engine, "project.summary", json!({}));
     drop(engine);
@@ -55,7 +67,7 @@ fn settings_and_shortcuts_survive_a_restart() {
     assert_eq!(call(&again, "prefs.get", json!({"key": "general.undoLevels"})), json!(99));
     let tool = call(&again, "shortcuts.list", json!({"query": "editor.cutTool"}));
     assert_eq!(tool["commands"][0]["keys"], json!(["Shift+C"]));
-    assert_eq!(call(&again, "l8.startReport", json!({})), json!({"damaged": false, "recovery": null}));
+    assert_eq!(call(&again, "l8.startReport", json!({})), json!({"damaged": false, "recovery": null, "crashed": false}));
 }
 
 #[test]

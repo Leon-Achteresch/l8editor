@@ -22,8 +22,8 @@ const RECOVERY = { project: "C:\\Videos\\Intro.ecproj", path: "C:\\Videos\\Intro
 const execute = vi.fn();
 const onOverview = vi.fn();
 
-function start(report: { damaged: boolean; recovery: typeof RECOVERY | null }, snapshot = EMPTY) {
-  vi.mocked(engineCall).mockImplementation((command, params) => Promise.resolve(command === "l8.startReport" && !params ? report : null));
+function start(report: { damaged: boolean; crashed?: boolean; recovery: typeof RECOVERY | null }, snapshot = EMPTY) {
+  vi.mocked(engineCall).mockImplementation((command, params) => Promise.resolve(command === "l8.startReport" && !params ? { crashed: false, ...report } : null));
   render(<QueryClientProvider client={new QueryClient()}><EditorSession snapshot={snapshot} busy={false} execute={execute} onOverview={onOverview} /></QueryClientProvider>);
 }
 
@@ -68,6 +68,25 @@ it("reports damaged settings once and opens the last project", async () => {
   start({ damaged: true, recovery: null });
   await waitFor(() => expect(toasts.warning).toHaveBeenCalledOnce());
   await waitFor(() => expect(execute.mock.calls).toEqual([["file.open", { path: "C:\\Videos\\Letztes.ecproj" }]]));
+});
+
+it.each([null, RECOVERY])("shows the overview when opening the last project ended in a crash", async (recovery) => {
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: "C:\\Videos\\Letztes.ecproj", openedAt: 5 }]));
+  useEditorSettings.getState().change("general", { startScreen: "last" });
+  localStorage.setItem("l8.opening-project", "C:\\Videos\\Letztes.ecproj");
+  start({ damaged: false, crashed: true, recovery });
+  if (recovery) await userEvent.click(await screen.findByRole("button", { name: "Nicht öffnen" }));
+  await waitFor(() => expect(onOverview).toHaveBeenCalledOnce());
+  expect(execute).not.toHaveBeenCalled();
+});
+
+it.each([true, false])("still opens the last project when it had been opened before the app ended (crashed: %s)", async (crashed) => {
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: "C:\\Videos\\Letztes.ecproj", openedAt: 5 }]));
+  if (!crashed) localStorage.setItem("l8.opening-project", "C:\\Videos\\Letztes.ecproj");
+  useEditorSettings.getState().change("general", { startScreen: "last" });
+  start({ damaged: false, crashed, recovery: null });
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("file.open", { path: "C:\\Videos\\Letztes.ecproj" }));
+  expect(onOverview).not.toHaveBeenCalled();
 });
 
 it("leaves an already opened project alone", async () => {
