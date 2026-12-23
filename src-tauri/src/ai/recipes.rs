@@ -1,9 +1,9 @@
 pub const BASICS: &str = "Häufige Wünsche:
 - „Mit dem Titel X“ heißt: eine Textebene mit dem Text X, nicht nur der Name der Komposition. layer.newText setzt den Text ohne position in die Bildmitte.
 - „Das“ ohne Auswahl meint, was du zuletzt geändert hast.
-- Hereinfliegen: add_keyframe auf transform/position, Start eine ganze Bildbreite oder Bildhöhe neben der bisherigen Position, Ziel die bisherige Position, interpolation easyEase.
+- Bewegung und Stil: zuerst fertige Animationen und Looks. motion.presets sucht deutsch oder englisch (search, category, layers), motion.apply wendet an. Vorhandene Keyframes bleiben erhalten. Eigene Keyframes nur bei genauen Zielwerten oder wenn nichts passt.
+- Presets: hereinfliegen slideIn, aufploppen popIn, einblenden softIn, Buchstabe für Buchstabe typewriter, schweben float. Einblendungen beginnen am Ebenenanfang, Betonungen am Abspielkopf; at und time ändern das.
 - Am Ende ausblenden: layer.fade mit out in Sekunden, ohne Angabe eine halbe. Das Ende ist das Ende der Ebene oder Komposition, je nachdem, was früher kommt.
-- Vorlagen (anim.applyBuiltinPreset, layer.applyTextPreset) beginnen am Abspielkopf. Setz ihn vorher mit time.set und danach zurück. Buchstabe für Buchstabe: preset typewriter.
 - Animation langsamer oder schneller: Keyframes mit keys.set und newTime verschieben. Clips: layer.timeStretch.
 - Hintergrundfarbe: comp.settings mit background. Neue Ebenen liegen vorn, nach hinten geht es mit layer.arrange und to back.
 - Drehen um die eigene Mitte: vorher layer.centerAnchor.
