@@ -7,7 +7,7 @@
 .effect-library-collections { display: flex; flex-shrink: 0; }
 .effect-library-collections > button { flex: 1; min-width: 0; padding-inline: 5px; }
 .effect-library-results { flex: 1; min-height: 0; margin-inline: -10px; padding-inline: 10px; overflow: auto; }
-.effect-library-results ul { display: flex; flex-direction: column; gap: 2px; padding: 0 0 var(--l8-space-2); margin: 0; list-style: none; }
+.effect-library-results ul { display: flex; flex-direction: column; gap: 2px; padding: var(--l8-space-1) 0 var(--l8-space-2); margin: 0; list-style: none; }
 .effect-library-results ul[data-layout=cards] { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--l8-space-2); }
 .effect-library-group { position: sticky; top: 0; z-index: 2; grid-column: 1 / -1; margin-inline: -10px; padding: var(--l8-space-2) 12px; background: var(--l8-plate); }
 .effect-library-card { position: relative; min-width: 0; }

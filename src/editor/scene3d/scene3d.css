@@ -13,9 +13,6 @@
 .scene3d-choices > button { gap: 6px; color: var(--l8-ink-2); background: var(--l8-key); }
 .scene3d-swatch { flex-shrink: 0; width: 16px; height: 16px; }
 .scene3d-color { display: flex; align-items: center; gap: var(--l8-space-1); margin-top: var(--l8-space-2); }
-.scene3d-color input { width: 24px; height: 24px; padding: 2px; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-pill); background: transparent; cursor: pointer; }
-.scene3d-color input::-webkit-color-swatch-wrapper { padding: 0; }
-.scene3d-color input::-webkit-color-swatch { border: 0; border-radius: var(--l8-radius-pill); }
 .scene3d-error { color: var(--l8-danger); font-size: var(--l8-type-xs); line-height: 1.5; }
 
 .scene3d-stage { display: block; overflow: hidden; border-radius: var(--l8-radius-xs); }

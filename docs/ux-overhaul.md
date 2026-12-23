@@ -118,6 +118,8 @@ Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüf
 | Panel | `studio-panel` mit höchstens einer Kopf- und einer Fußleiste (`studio-panel-bar`), beide `--l8-panel-bar` hoch | `src/brand/controls.css` |
 | Felder und Buttons | Höhe, Schrift und Innenabstand nur über `--l8-control-*`. Editor und Popover sind kompakt (24 px), Dialoge groß (32 px) | `src/brand/tokens.css`, `ui/input`, `ui/button`, `StudioSelect` |
 | Zahlenfelder | Anzeige mit höchstens drei Nachkommastellen (unter 1 vier), der gespeicherte Wert bleibt genau. Eigenschaften runden über `displayedNumber`, andere Felder über `RoundedNumberInput` | `src/lib/displayed-number.ts`, `src/components/interaction/RoundedNumberInput.tsx` |
+| Farbfelder | `Input type="color"` hat überall dieselbe runde Form und denselben Fokusrahmen. Lokal nur die Breite setzen | `src/brand/controls.css` |
+| Karten in der Bibliothek | Ohne Rahmen, gewählt mit `--l8-key-active`, lange Namen brechen um | `effect-library.css`, `transitions.css`, `addons.css` |
 | Text markieren | Beschriftungen im Editor sind nicht markierbar, damit Ziehen nichts markiert. Felder, Tabellenzellen, Code, Notizen und Meldungen bleiben es | `src/editor/workspace.css` |
 | Checkbox | Immer `ui/checkbox`, auch für „teilweise gewählt“ | `src/components/ui/checkbox.tsx` |
 | Dialog | `DialogContent` mit `size="sm"`, `"md"` oder `"lg"`, alle Aktionen in `DialogFooter`: Bestätigung oder Hinweis links, dann „Prüfen“, dann die Hauptaktion. Keine eigenen Breiten, Innenabstände oder `<dialog>`-Elemente. Der Fokus geht beim Schließen von selbst zum Auslöser zurück, auch aus Menüs und der Befehlspalette | `src/components/ui/dialog.tsx` |
@@ -129,7 +131,7 @@ Gemeinsame Bausteine statt Einzelwerte. `src/brand/ui-consistency.test.ts` prüf
 | Symbole | Größe kommt vom Button: 14 px in kompakten Leisten, 12 px bei `icon-xs`, 16 px in der Kopfzeile | `src/components/ui/button.tsx` |
 | Enge Fenster | Container-Abfragen `viewer`, `timeline` und `inspector` statt Fensterbreiten. Unwichtiges ausblenden, nichts überlappen lassen | `src/editor/workspace.css` |
 | Wörter | Ein Wort je Ding, wie im Glossar: Abspielkopf, Keyframe, Vorlage, Rückgängig, API-Key, „Die KI“. `glossary-coverage.test.ts` meldet die abgelösten Wörter | `src/components/glossary/lib/glossary.json` |
-| Auswahllisten der Engine | Werte zeigt `optionLabel`, Füllmethoden `blendModeLabel`. Namen aus dem Projekt bleiben unverändert | `src/editor/inspector/lib/option-labels.json` |
+| Auswahllisten der Engine | Werte zeigt `optionLabel`, Füllmethoden `blendModeLabel`. Namen aus dem Projekt bleiben unverändert. Namen und Auswahlwerte der Effekte lädt `loadEffectLabels` nach dem Start nach, damit sie den Startteil nicht vergrößern. `effect-labels.test.ts` meldet fehlende | `option-labels.json`, `effect-labels.json` in `src/editor/inspector/lib` |
 | KI-Chat | Breite nur über `--l8-chat-width`. Bis 1300 px liegt er im Editor über den Eigenschaften, auf Startseite und in Einstellungen steht er daneben. Er schließt sich, wenn eine Führung startet | `src/features/ai-chat/ai-chat.css`, `use-guide-view.ts` |
 | Übereinander | Chat 30, Dialoge und Hinweise 50, Führung 90, Befehlspalette 100, Tooltips 110 | `ui/tooltip`, `guide.css` |
 | Fortschritt | Natives `<progress>` ohne eigene Farben und Höhen | `src/brand/controls.css` |

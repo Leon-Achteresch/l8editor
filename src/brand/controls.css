@@ -13,6 +13,10 @@
     font: 400 var(--l8-control-text)/1.4 var(--l8-font-sans);
     transition: border-color var(--l8-duration-fast), box-shadow var(--l8-duration-fast);
   }
+  [data-slot=input][type=color] { width: 24px; height: 24px; padding: 2px; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-pill); background: transparent; cursor: pointer; }
+  [data-slot=input][type=color]:focus-visible { outline: 2px solid var(--l8-focus); outline-offset: 2px; }
+  [data-slot=input][type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  [data-slot=input][type=color]::-webkit-color-swatch { border: 0; border-radius: var(--l8-radius-pill); }
   [data-studio-control=field].font-mono { font-family: var(--l8-font-mono); }
   [data-studio-control=field]:hover:not(:disabled, :focus) { border-color: var(--l8-field-line-hover); }
   [data-studio-control=field]:focus { outline: none; border-color: var(--l8-focus); box-shadow: 0 0 0 3px var(--l8-focus-ring); }
@@ -128,5 +132,5 @@
   .studio-meta { color: var(--l8-ink-3); font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 }
 @layer studio {
-  :is(.export-formats > button, .studio-composition-card, .studio-recent-project, .effect-library-entry, .appearance-options[data-layout=previews] > button) { border-radius: var(--l8-radius-md); }
+  :is(.export-formats > button, .studio-composition-card, .studio-recent-project, .effect-library-entry, .transition-tile, .addon-card, .appearance-options[data-layout=previews] > button) { border-radius: var(--l8-radius-md); }
 }

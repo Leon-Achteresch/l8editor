@@ -49,7 +49,7 @@
 .setting-number[data-optional=true] > [data-slot=input] { width:132px; }
 .setting-fields { display:flex; flex-wrap:wrap; align-items:center; gap:var(--l8-space-3); }
 .setting-choices { display:flex; flex-wrap:wrap; gap:6px; }
-.setting-color { width:48px; height:var(--l8-control-md); padding:0; border:1px solid var(--l8-field-line); border-radius:var(--l8-radius-xs); background:none; cursor:pointer; }
+.setting-color { width:44px; }
 
 .shortcut-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:var(--l8-space-1); }
 .shortcut-actions { display:flex; opacity:0; transition:opacity var(--l8-duration-fast); }
