@@ -74,7 +74,7 @@ nichts. Es gelten die Datenschutzbestimmungen dieser Anbieter.
   Claude-Konto (installiertes Claude Code) oder mit deinem eigenen Schlüssel
   bei Anthropic oder einem OpenAI-kompatiblen Anbieter deiner Wahl. Dabei gehen
   deine Eingaben, der bisherige Chatverlauf, Projektangaben (Ebenen, Zeiten,
-  Eigenschaften) und bei Bedarf Vorschaubilder des Projekts an diesen Anbieter.
+  Eigenschaften), der Stand einer laufenden Führung und bei Bedarf Vorschaubilder des Projekts an diesen Anbieter.
   l8editor liest die Zugangsdaten von Codex und Claude Code nicht. Mit Ollama
   oder LM Studio bleibt alles auf deinem Gerät.
 - Canva-Verbindung zum Importieren deiner Designs. Die Anmeldung läuft über

@@ -489,6 +489,10 @@ Status: erledigt 22.12.2026. `src-tauri/src/ai/transcript.rs` und `hooks/use-ai-
 
 Status: erledigt 22.12.2026. Profile „ChatGPT (über Codex)“ und „Claude (über Claude Code)“ in `src-tauri/src/ai/cli/` (DA19), Streaming, Stoppen und Teilantworten (DA20), Erweiterungspunkte (DA21). Tests mit einer Fake-CLI für Erfolg, Absturz, Zeitüberschreitung, kaputte Ausgabe, fehlende Anmeldung, Nutzungslimit und Abbruch im Werkzeugaufruf; in der laufenden App mit echtem Claude Code und mit der echten Codex-CLI gegen einen lokalen Modellserver geprüft. Offen: ein Lauf mit einem echten ChatGPT-Modell; Zustimmung zu den Commercial Terms von Anthropic vor einem Release.
 
+### A19 · Führungen durch die App
+
+Status: erledigt 23.12.2026. Werkzeug `show_steps` in `src-tauri/src/ai/guide/`, Anzeige und eingebaute Führungen in `src/features/guide/` (DA25, DA26). Zwölf aufgezeichnete Anfängerfragen als Evals, elf eingebaute Führungen als Rust-Test am Projektstand.
+
 ## Workstream B · Go-live
 
 ### B1 · Produktionshärtung

@@ -11,6 +11,8 @@ Er läuft lokal auf deinem Rechner, ohne Konto und ohne Server.
   PNG-Sequenz und Lottie
 - **Automatisieren** · KI-Chat mit eigenem Schlüssel oder lokalem Modell und
   MCP-Zugang für andere Programme
+- **Lernen** · Führungen zeigen jeden Schritt direkt am Bedienelement, auf
+  Wunsch passend zur eigenen Frage und auch ohne KI
 - **Alles offen** · Der gesamte Code steht unter Apache-2.0. Ein Eigenbau hat
   alle Funktionen, ohne Lizenzschlüssel.
 
@@ -73,8 +75,9 @@ sha256sum l8editor_<Version>_amd64.deb            # Linux
 
 ## Erste Schritte
 
-1. l8editor starten und **Demo entdecken** wählen, um ein fertiges Projekt
-   anzusehen, oder **Neues Projekt** für ein leeres.
+1. l8editor starten und **Erste Schritte** wählen: Eine Führung bewegt mit dir
+   einen Titel und speichert ihn als Video. **Demo entdecken** öffnet ein
+   fertiges Projekt, **Neues Projekt** ein leeres.
 2. Bilder, Videos und Ton im Bereich **Medien** über **Importieren …** laden.
 3. Ebene in der Timeline wählen und rechts ihre Eigenschaften ändern.
 4. Mit **Strg/Cmd + S** speichern und oben rechts über **Export** ausgeben.

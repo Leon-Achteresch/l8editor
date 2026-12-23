@@ -189,6 +189,18 @@ Verworfen: eigene Werkzeuge je Wunsch; längere Anleitungen im Prompt (kosten be
 Grund: Der Verlauf geht mit jeder Anfrage mit. Wer Ollama oder LM Studio wählt, darf sich darauf verlassen, dass Inhalte auf dem Gerät bleiben (privacy.md).
 Verworfen: Chat bei jedem Wechsel leeren (verliert Gespräche ohne Grund); Verlauf stillschweigend weglassen (das Modell antwortet dann ohne Zusammenhang).
 
+**DA25 · 2026-12-23 · Führungen: Das Werkzeug `show_steps` beschreibt Schritte aus Anker, Text und Ziel (`done`). Anker stehen in einer JSON-Datei (`src/features/guide/lib/guide-anchors.json`), die Oberfläche und Rust gemeinsam nutzen; Bedienelemente bekommen sie über `guideAnchor()`. Ob ein Schritt erledigt ist, entscheidet nur der Projektstand.**
+- Ablauf: `check.rs` prüft Anker, Ebenen, Zeiten, Werte und Reihenfolge, bevor die Karte erscheint. Passt etwas nicht, geht der Fehler zurück ans Modell, und die Antwort läuft weiter. „Mach du das“ führt dasselbe Ziel über `perform.rs` als einen Undo-Schritt aus; so können Text, Prüfung und Ausführung nicht auseinanderlaufen.
+- Weg: Jeder Anker nennt in `via`, was vorher offen sein muss. Die App zeigt zuerst diesen Weg, dazu Hindernisse wie Wiedergabe, gesperrte Ebene, offenes Fenster oder Scrollen. Das Modell beschreibt solche Wege nicht.
+- Rückgängig: Ein bleibendes Ziel (Keyframe, Ebene, Effekt), das wieder verschwindet, holt die Führung zu diesem Schritt zurück. Bei einem Projektwechsel endet sie, in einer anderen Komposition pausiert sie.
+- Neuer Anker: Eintrag in der JSON-Datei und `guideAnchor("…")` am Element. `guide-anchors.test.ts` meldet fehlende und doppelte Anker.
+Grund: Wer bisher nur Canva kannte, findet die Bedienelemente nicht über eine Beschreibung. CSS-Selektoren vom Modell brechen bei jeder Änderung der Oberfläche, und ein „Weiter“ ohne Prüfung lässt Anfänger mit einem falschen Ergebnis zurück.
+Verworfen: eigenes Panel für Führungen (D18); freie Befehle je Schritt aus dem Modell (Text und Ausführung könnten sich widersprechen); Bibliothek für Produkttouren (prüft keinen Projektstand).
+
+**DA26 · 2026-12-23 · Im KI-Chat wählt man zwischen „Mach es für mich“ und „Zeig mir wie“; die Wahl geht als Abschnitt im Systemprompt mit, ebenso der Stand einer laufenden Führung. Zehn fertige Führungen und „Erste Schritte“ laufen ohne KI, ohne Netz und ohne Pro.**
+Grund: Die Wortwahl im Chat reicht meist, aber die Umschaltung macht die Möglichkeit sichtbar. Fragt jemand mitten in einer Führung nach, kennt die KI den Schritt und was dort noch fehlt. Bearbeitung ist frei (D03), also auch die Hilfe dazu; der Chat zeigt die Liste deshalb auch ohne Anbieter und nach der Testphase.
+Verworfen: Führung beim ersten Start ungefragt beginnen (die Startseite lädt einmal dazu ein); eigene Modellanfrage nach jeder beendeten Führung (kostet und sagt nichts Neues).
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

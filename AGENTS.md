@@ -91,6 +91,9 @@ anpassen; keine ungefragten umfassenden Refactorings.
   mit `GlossaryTerm` umschließen, `IconButton` bekommt `term`. Gibt es ein
   gleich genaues einfaches Wort, dieses statt des Fachworts verwenden.
   `glossary-coverage.test.ts` meldet Begriffe ohne Eintrag.
+- Führungen (`src/features/guide/`) finden Bedienelemente über feste Anker. Wer ein
+  Element mit `guideAnchor()` verschiebt oder ersetzt, nimmt den Anker mit;
+  `guide-anchors.test.ts` meldet fehlende und doppelte.
 - Vorhandene Design-Tokens verwenden; Abstände, Icon-Größen und Ausrichtung
   konsistent und aufgeräumt halten.
 
