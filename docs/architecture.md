@@ -71,7 +71,7 @@ Aufgaben für den KI-Agenten.
 | Workflow | Auslöser | Aufgabe |
 | --- | --- | --- |
 | `validate.yml` | Pull Request | Prüfungen; bei Pull Requests nach `main` zusätzlich alle Installer |
-| `desktop-development.yml` | Push auf `development` | Prüfungen, alle Installer, Release-Bau ohne Secrets |
+| `desktop-development.yml` | Push auf `development`, von Hand für einen Arbeitsbranch | Prüfungen, alle Installer, Release-Bau ohne Secrets; für Arbeitsbranches nur die Prüfungen |
 | `packaging.yml` | Änderung an Paket-Manifesten | Installiert über winget, Scoop, Homebrew, Arch und Flatpak |
 | `desktop-release.yml` | Push auf `main`, sonst Probelauf | Wählt die Version, schreibt Notizen, baut, signiert, prüft und veröffentlicht den Release |
 | `desktop-updater.yml` | Push mit Updater-Änderungen, Release | Aktualisiert eine installierte Testversion, auch mit Fehlern |

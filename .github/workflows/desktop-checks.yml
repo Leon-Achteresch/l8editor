@@ -6,6 +6,9 @@ on:
       macos:
         type: boolean
         default: true
+      commit:
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -17,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run build
@@ -31,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: bun run test --maxWorkers=2 --shard=${{ matrix.shard }}/3
@@ -46,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:

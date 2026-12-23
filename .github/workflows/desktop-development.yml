@@ -1,25 +1,38 @@
 name: Desktop development
+run-name: ${{ inputs.branch || github.event.head_commit.message || 'Desktop development' }}
 
 on:
   push:
     branches: [development]
   workflow_dispatch:
+    inputs:
+      branch:
+        description: Work branch to check. Leave empty to check and build development.
+        type: string
+      commit:
+        description: Commit of that branch.
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-development-${{ github.ref }}
-  cancel-in-progress: false
+  group: desktop-development-${{ inputs.branch || github.ref }}
+  cancel-in-progress: ${{ !!inputs.branch }}
 
 jobs:
   checks:
     uses: ./.github/workflows/desktop-checks.yml
+    with:
+      macos: ${{ !inputs.branch }}
+      commit: ${{ inputs.commit }}
 
   installers:
+    if: ${{ !inputs.branch }}
     uses: ./.github/workflows/desktop-build.yml
 
   self-build:
+    if: ${{ !inputs.branch }}
     name: Release build without secrets
     runs-on: ubuntu-22.04
     container: ubuntu:24.04
