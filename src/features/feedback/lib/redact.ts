@@ -31,7 +31,7 @@ function isGeneric(name: string) {
 }
 
 function nameFilter(names: string[], mark: string) {
-  const key = (word: string) => word.toLowerCase();
+  const key = (word: string) => word.replaceAll("İ", "i").toLowerCase().replaceAll("ς", "σ");
   const byFirstWord = new Map<string, string[]>();
   for (const name of [...names].sort((a, b) => b.length - a.length)) {
     const start = name.replace(LEADING_SIGNS, "");
@@ -39,8 +39,7 @@ function nameFilter(names: string[], mark: string) {
     if (first) byFirstWord.set(first, [...byFirstWord.get(first) ?? [], key(start)]);
   }
   return (text: string) => {
-    const comparable = key(text);
-    const searched = comparable.length === text.length ? comparable : text;
+    const searched = key(text);
     let clean = "";
     let end = 0;
     for (const { 0: word, index } of searched.matchAll(WORD)) {

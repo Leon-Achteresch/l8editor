@@ -21,6 +21,21 @@ it("prefers the longest name and survives special characters and many names", ()
   expect(redact("Sommerfest 2026 im Sommer a.*b(c Szene Kunde 4999")).toBe("[Projektinhalt] im [Projektinhalt] [Projektinhalt] [Projektinhalt]");
 });
 
+it("removes capitalized names from texts with a dotted capital I and keeps the rest", () => {
+  const redact = createRedactor({ userName: "Erika", privateWords: ["Hochzeit Meier"] });
+  expect(redact("İİ Größe: Hochzeit Meier von Erika, İzmir BLEIBT")).toBe("İİ Größe: [Projektinhalt] von [Name], İzmir BLEIBT");
+});
+
+it("removes names that contain a dotted capital I themselves", () => {
+  const redact = createRedactor({ userName: "İbrahim", privateWords: ["Düğün İSTANBUL"] });
+  expect(redact("Düğün İstanbul.mp4 von İBRAHİM, Ton FEHLT")).toBe("[Projektinhalt].mp4 von [Name], Ton FEHLT");
+});
+
+it("removes names with a final sigma before a file extension", () => {
+  const redact = createRedactor({ userName: null, privateWords: ["ΛΕΩΣ"] });
+  expect(redact("ΛΕΩΣ.mp4, λεως und ΛΕΩΣ")).toBe("[Projektinhalt].mp4, [Projektinhalt] und [Projektinhalt]");
+});
+
 it("does not treat shared account names as personal", () => {
   expect(createRedactor({ userName: "Admin", privateWords: [] })("Der Admin sagt nein")).toBe("Der Admin sagt nein");
 });
