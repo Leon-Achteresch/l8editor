@@ -98,3 +98,14 @@ it("uses integer frames at NTSC boundaries and announces timecode", () => {
   fireEvent.change(slider, { target: { value: "8990" } });
   expect(onDraft).toHaveBeenLastCalledWith(8990 / frameRate);
 });
+
+it("hands the keyboard back to the timeline after a click so shortcuts keep working", () => {
+  const scrub = { seek: vi.fn(), commit: vi.fn().mockResolvedValue(true), cancel: vi.fn() };
+  render(<div className="timeline-workspace" tabIndex={-1}><TimelineScrubber duration={5} frameRate={30} position={1} disabled={false} execute={vi.fn()} onDraft={vi.fn()} scrub={scrub} /></div>);
+  const slider = screen.getByRole("slider", { name: "Zeitposition" });
+  slider.focus();
+  fireEvent.change(slider, { target: { value: "60" } });
+  fireEvent.pointerUp(slider);
+  expect(document.activeElement).toBe(slider.closest(".timeline-workspace"));
+  expect(scrub.commit).toHaveBeenCalledExactlyOnceWith(2);
+});

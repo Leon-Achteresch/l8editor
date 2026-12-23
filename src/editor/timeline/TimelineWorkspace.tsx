@@ -22,7 +22,7 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
   if (!visited.includes(tab)) setVisited([...visited, tab]);
   const snapTargets = useSnapTargets(props.comp, props.time);
   const menu = { comp: props.comp, selectedLayers: props.selectedLayers, commands, busy: props.busy, execute: props.execute, onCommand };
-  return <SnapTargetsContext value={snapTargets}><Tabs className="timeline-workspace studio-panel" value={tab} onValueChange={(value) => { if (value === "layers" || value === "tracks" || value === "render") setTab(value); }}>
+  return <SnapTargetsContext value={snapTargets}><Tabs tabIndex={-1} className="timeline-workspace studio-panel" value={tab} onValueChange={(value) => { if (value === "layers" || value === "tracks" || value === "render") setTab(value); }}>
     <header className="studio-panel-bar timeline-workspace-bar">
       <TabsList className="timeline-panel-tabs" aria-label="Timeline-Ansichten">
         <TabsTrigger value="layers" {...guideAnchor("timeline.layers")}><GlossaryTerm>Ebenen</GlossaryTerm></TabsTrigger>
