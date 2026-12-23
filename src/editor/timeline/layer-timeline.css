@@ -113,3 +113,4 @@
 .render-queue-panel form .render-queue-folder-mode { grid-column:1 / -1; margin-left:72px; }
 .render-queue-disclosure { padding:var(--l8-space-1) var(--l8-space-3); border-bottom:1px solid var(--l8-border); }
 .render-queue-disclosure ul { margin:var(--l8-space-2) 0; padding-left:20px; font-family:var(--l8-font-mono); font-size:var(--l8-type-xs); overflow-wrap:anywhere; }
+.layer-timeline-row[data-grouped=true] .layer-duration-bar::after,.timeline-track-clip[data-grouped=true]::after { content:""; position:absolute; top:3px; right:4px; width:5px; height:5px; border:1.5px solid currentColor; border-radius:var(--l8-radius-pill); opacity:.7; }

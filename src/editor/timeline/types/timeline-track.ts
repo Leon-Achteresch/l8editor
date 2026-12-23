@@ -1,5 +1,6 @@
 import type { ClipTimeContext } from "./clip-time";
 import type { TimelineCutTool } from "./cut-tool";
+import type { TrackActions } from "./track-header";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand } from "../../inspector/types/properties";
 
@@ -20,6 +21,8 @@ export interface TimelineTrackProps extends TimelineCutTool {
   selectedLayers: number[];
   execute: ExecuteCommand;
   onDropClip: (layer: number, track: string, time: number, tolerance?: number) => void;
+  actions: TrackActions;
+  groups?: number[][];
 }
 export interface TimelineClipSettingsProps {
   clip: TimelineClip;

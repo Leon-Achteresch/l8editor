@@ -23,7 +23,7 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
   const [draft, setDraft] = useState<number | null>(null);
   const duration = Math.max(comp?.duration ?? 1, 0.001);
   const frameRate = comp?.frameRate || 30;
-  const { tracks, labels, clips, addTrack, dropClip, updateClip } = useTimelineTracks({ comp, execute });
+  const { tracks, labels, clips, addTrack, dropClip, updateClip, trackActions } = useTimelineTracks({ comp, execute });
   const selected = comp?.layers.find((clip) => selectedLayers.includes(clip.id));
   return <m.section {...reveal} className="layer-timeline track-timeline" data-cut-mode={cutMode} aria-label="Timeline">
     <TimelineTools slot={toolsSlot} active={active}>
@@ -33,9 +33,9 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
     <div ref={scroller} className="layer-timeline-scroll"><div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
       <div className="layer-timeline-top">
         <div className="layer-column-labels"><GlossaryTerm>Spur</GlossaryTerm></div>
-        <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />
+        <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} markers={comp?.markers} comp={comp?.id} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />
       </div>
-      {tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={labels[index]} clips={clips[index]} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} />)}
+      {tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={labels[index]} clips={clips[index]} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} actions={trackActions} groups={comp?.clipGroups} />)}
       {!comp?.layers.length && <p className="layer-timeline-empty">{comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</p>}
       <TimelinePlayhead clock={clock} time={editorTime} draft={draft} duration={duration} frameRate={frameRate} />
     </div></div>

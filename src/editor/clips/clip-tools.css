@@ -1,0 +1,8 @@
+@layer studio {
+  .clip-menu-area { display: contents; }
+  .speed-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--l8-space-2); }
+  .speed-preset { display: grid; height: auto; min-width: 0; gap: var(--l8-space-2); padding: var(--l8-space-3); justify-items: center; white-space: normal; text-align: center; }
+  .speed-curve { width: 72px; height: 32px; }
+  .speed-curve path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .clip-attributes { display: grid; gap: var(--l8-space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+}

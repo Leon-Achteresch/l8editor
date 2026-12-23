@@ -10,16 +10,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TrackTimeline } from "./TrackTimeline";
 import { LayerTimeline } from "./LayerTimeline";
 import { RenderQueuePanel } from "./RenderQueuePanel";
+import { ClipContextMenu } from "../clips/ClipContextMenu";
 import type { TimelineView, TimelineWorkspaceProps } from "./types/workspace";
 import "./layer-timeline.css";
 import "./cut-tool.css";
 
-export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilter, cutTool, ...props }: TimelineWorkspaceProps) {
+export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilter, cutTool, commands = [], onCommand = () => {}, ...props }: TimelineWorkspaceProps) {
   const cut = { cutMode: cutTool.cutMode, pendingCut: cutTool.pendingCut, onCut: cutTool.onCut };
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
   const [visited, setVisited] = useState<readonly TimelineView[]>([tab]);
   if (!visited.includes(tab)) setVisited([...visited, tab]);
   const snapTargets = useSnapTargets(props.comp, props.time);
+  const menu = { comp: props.comp, selectedLayers: props.selectedLayers, commands, busy: props.busy, execute: props.execute, onCommand };
   return <SnapTargetsContext value={snapTargets}><Tabs className="timeline-workspace studio-panel" value={tab} onValueChange={(value) => { if (value === "layers" || value === "tracks" || value === "render") setTab(value); }}>
     <header className="studio-panel-bar timeline-workspace-bar">
       <TabsList className="timeline-panel-tabs" aria-label="Timeline-Ansichten">
@@ -34,10 +36,10 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
       </div>
     </header>
     <TabsContent className="timeline-tab-panel" value="layers" forceMount>
-      {visited.includes("layers") && <LayerTimeline {...props} clock={tab === "layers" ? props.clock : undefined} toolsSlot={toolsSlot} active={tab === "layers"} {...cut} />}
+      {visited.includes("layers") && <ClipContextMenu {...menu}><LayerTimeline {...props} clock={tab === "layers" ? props.clock : undefined} toolsSlot={toolsSlot} active={tab === "layers"} {...cut} /></ClipContextMenu>}
     </TabsContent>
     <TabsContent className="timeline-tab-panel" value="tracks" forceMount>
-      {visited.includes("tracks") && <TrackTimeline {...props} clock={tab === "tracks" ? props.clock : undefined} toolsSlot={toolsSlot} active={tab === "tracks"} {...cut} />}
+      {visited.includes("tracks") && <ClipContextMenu {...menu}><TrackTimeline {...props} clock={tab === "tracks" ? props.clock : undefined} toolsSlot={toolsSlot} active={tab === "tracks"} {...cut} /></ClipContextMenu>}
     </TabsContent>
     <TabsContent className="timeline-tab-panel" value="render" forceMount>
       {visited.includes("render") && <RenderQueuePanel active={tab === "render"} comp={props.comp} busy={props.busy} execute={props.execute} revision={props.revision} />}

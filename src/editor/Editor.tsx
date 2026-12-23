@@ -100,6 +100,7 @@ export function Editor() {
     cache,
     previewClock,
     busy,
+    runCommand,
     comp,
     active,
     openExport,
@@ -255,6 +256,8 @@ export function Editor() {
               <TimelineWorkspace
                 view={timelineView}
                 onViewChange={setTimelineView}
+                commands={commands}
+                onCommand={runCommand}
                 cutTool={cutTool}
                 propertyTree={snapshot?.layer?.properties}
                 propertyFilter={propertyFilter}

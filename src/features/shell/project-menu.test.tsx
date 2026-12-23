@@ -60,7 +60,7 @@ it("offers every category, disables unavailable engine actions and opens the com
   const redo = { ...undo, id: "edit.redo", label: "Wiederholen", enabled: false, why: "Nichts zu wiederholen" };
   render(<ProjectMenuContext value={editorCommandActions([undo, redo], [], false, onCommand)}><ProjectMenu onSearch={onSearch} /></ProjectMenuContext>);
   await user.click(screen.getByRole("button", { name: "L8-Menü" }));
-  expect(screen.getAllByRole("tab")).toHaveLength(10);
+  expect(screen.getAllByRole("tab")).toHaveLength(11);
   await user.click(screen.getByRole("tab", { name: "Bearbeiten" }));
   expect(screen.getByRole("button", { name: "Wiederholen" }).hasAttribute("disabled")).toBe(true);
   await user.click(screen.getByRole("button", { name: "Rückgängig" }));

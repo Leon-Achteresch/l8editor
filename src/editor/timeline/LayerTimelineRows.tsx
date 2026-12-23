@@ -16,14 +16,16 @@ export function LayerTimelineRows(props: LayerTimelineRowsProps) {
   const opened = useMemo(() => new Set(visible.flatMap((layer) => expanded[`${propertyFilter}:${layer.id}`] ? [layer.id] : [])), [visible, expanded, propertyFilter]);
   const { windowed, virtualizer, items, pin, top } = useLayerRowWindow({ layers: visible, opened, viewport, body, focusRow });
   const stackIndices = useMemo(() => new Map(layers.map((layer, index) => [layer.id, index])), [layers]);
-  const latest = useRef({ visible, layers, selectedLayers, propertyFilter });
-  latest.current = { visible, layers, selectedLayers, propertyFilter };
+  const groups = comp?.clipGroups;
+  const grouped = useMemo(() => new Set(groups?.flat()), [groups]);
+  const latest = useRef({ visible, layers, selectedLayers, propertyFilter, groups });
+  latest.current = { visible, layers, selectedLayers, propertyFilter, groups };
   const requested = useRef<number[] | null>(null);
   const select = useCallback(async (layer: number, event: MouseEvent<HTMLButtonElement>) => {
-    const { visible, selectedLayers } = latest.current;
-    const layers = timelineLayerSelection(visible, layer, requested.current ?? selectedLayers, event);
+    const { visible, selectedLayers, groups } = latest.current;
+    const layers = timelineLayerSelection(visible, layer, requested.current ?? selectedLayers, event, groups);
     requested.current = layers;
-    try { await execute("layer.select", { layers }); }
+    try { await execute("layer.select", { layers, ...(event.altKey && { single: true }) }); }
     finally { if (requested.current === layers) requested.current = null; }
   }, [execute]);
   const expand = useCallback((layer: number, open: boolean) => {
@@ -47,7 +49,7 @@ export function LayerTimelineRows(props: LayerTimelineRowsProps) {
       return <div key={layer.id} ref={windowed ? virtualizer.measureElement : undefined} data-index={slot.index} style={gap > 0 ? { marginTop: gap } : undefined}
         onFocus={() => pin(layer.id)} onPointerDownCapture={() => pin(layer.id)}>
         <TimelineLayerRow cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} index={stackIndices.get(layer.id) ?? 0} alternate={slot.index % 2 === 1} complete={complete?.has(layer.id) ?? true}
-          parentLabel={parentIndex === undefined ? undefined : `${parentIndex + 1}. ${layers[parentIndex].name}`} loadParents={loadParents} selectedLayers={selectedLayers.includes(layer.id) ? selectedLayers : NOT_SELECTED} expanded={open} modes={modes}
+          parentLabel={parentIndex === undefined ? undefined : `${parentIndex + 1}. ${layers[parentIndex].name}`} loadParents={loadParents} selectedLayers={selectedLayers.includes(layer.id) ? selectedLayers : NOT_SELECTED} expanded={open} modes={modes} grouped={grouped.has(layer.id)}
           duration={duration} frameRate={frameRate} busy={busy} execute={execute} onSelect={select} onExpand={expand} />
         {comp && open && <TimelineLayerProperties active={active} selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={time} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision}
           tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}

@@ -1,3 +1,3 @@
 import { createContext } from "react";
 
-export const SnapTargetsContext = createContext<((layer: number) => number[]) | null>(null);
+export const SnapTargetsContext = createContext<((moving: number[], withGroups?: boolean) => number[]) | null>(null);

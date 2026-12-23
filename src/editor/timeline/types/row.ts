@@ -23,6 +23,7 @@ export interface TimelineLayerRowProps extends TimelineCutTool {
   selectedLayers: number[];
   expanded: boolean;
   modes: boolean;
+  grouped?: boolean;
   duration: number;
   frameRate: number;
   busy: boolean;
@@ -41,6 +42,7 @@ export interface TimelineSwitchProps {
 
 export interface TimelineLayerBarProps extends TimelineCutTool {
   layer: TimelineLayer;
+  moving?: number[];
   duration: number;
   frameRate: number;
   selected: boolean;

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { clipTransitionDetails } from "../../transitions/lib/transition-schema";
 
 export const timelineLayerDetails = {
-  index: z.number().optional(), label: z.string().optional(),
+  item: z.number().nullable().optional(), soundSource: z.number().nullable().optional(), timeRemapped: z.boolean().optional(), index: z.number().optional(), label: z.string().optional(),
   parent: z.number().nullable().optional(), blendMode: z.string().optional(),
   trackMatte: z.object({ layer: z.number(), kind: z.string() }).nullable().optional(),
   switches: z.object({

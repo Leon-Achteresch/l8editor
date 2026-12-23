@@ -1,7 +1,10 @@
 import type { ComponentType } from "react";
+import { AttributesDialog } from "../clips/AttributesDialog";
+import { SpeedRampDialog } from "../clips/SpeedRampDialog";
 import { CompareDialog } from "../color/CompareDialog";
 import { ReframeDialog } from "../composition/reframe/ReframeDialog";
 import { CaptionStyleDialog } from "../composition/subtitles/CaptionStyleDialog";
+import { MarkersDialog } from "../markers/MarkersDialog";
 import { BeatsDialog } from "../sound/BeatsDialog";
 import { DuckingDialog } from "../sound/DuckingDialog";
 import { LoudnessDialog } from "../sound/LoudnessDialog";
@@ -13,8 +16,11 @@ const TOOLS: Record<string, ComponentType<EditorToolProps>> = {
   "audio.duck": DuckingDialog,
   "clip.removeSilences": PausesDialog,
   "audio.markBeats": BeatsDialog,
+  "clip.speedRamp": SpeedRampDialog,
+  "clip.pasteAttributes": AttributesDialog,
   "comp.reframe": ReframeDialog,
   "color.compare": CompareDialog,
+  "markers.list": MarkersDialog,
   "text.captionStyle": CaptionStyleDialog,
 };
 

@@ -3,6 +3,7 @@ import { timelinePercent } from "./lib/timeline-scale";
 import { useTimelineCutPreview } from "./hooks/use-timeline-cut-preview";
 import { TimelineCutPreview } from "./TimelineCutPreview";
 import { Button } from "@/components/ui/button";
+import { ClipWaveform } from "../waveform/ClipWaveform";
 import { useLayerBar } from "./hooks/use-layer-bar";
 import { useState } from "react";
 import { ClipEdges } from "../transitions/ClipEdges";
@@ -31,8 +32,8 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
         if (cutMode || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
         event.preventDefault();
         const delta = (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 10 : 1) / frameRate;
-        void execute("layer.timing", { layers: [layer.id], delta });
-      }}><span>{layer.name}</span></Button>
+        void execute("layer.timing", { layers: props.moving ?? [layer.id], delta });
+      }}><ClipWaveform clip={layer} duration={duration} paused={busy} /><span>{layer.name}</span></Button>
     <ClipEdges clip={layer} start={drag.start} end={drag.endTime} duration={duration} frameRate={frameRate} reachable={!cutMode && (selected || hovered)} busy={busy || Boolean(cutMode)} execute={execute} />
     {preview && <TimelineCutPreview time={preview.time} duration={duration} frameRate={frameRate} valid={preview.valid} pending={pendingCut?.layer === layer.id && pendingCut.time === preview.time} />}
     {!cutMode && (["in", "out"] as const).map((edge) => <span key={edge} role="slider" tabIndex={busy || layer.switches?.locked ? -1 : 0}

@@ -1,4 +1,4 @@
-.layer-timeline.track-timeline { --layer-header-width:180px; --timeline-track-height:38px; --timeline-clip-height:30px; }
+.layer-timeline.track-timeline { --layer-header-width:220px; --timeline-track-height:38px; --timeline-clip-height:30px; }
 .track-timeline .layer-timeline-content { min-width:580px; }
 .track-timeline .layer-column-labels { display:flex; padding-inline:var(--l8-space-3); }
 @media (max-width: 650px) { .layer-timeline.track-timeline { --layer-header-width:140px; } }
@@ -6,6 +6,10 @@
 .timeline-track-header { position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: var(--l8-space-2); min-width: 0; padding-inline: var(--l8-space-3); border-right: 1px solid var(--l8-line); border-bottom: 1px solid color-mix(in srgb, var(--l8-line), transparent 50%); background: var(--l8-plate); }
 .timeline-track-header span { font: 500 var(--l8-type-2xs)/1 var(--l8-font-mono); letter-spacing: .06em; color: var(--l8-ink-3); }
 .timeline-track-header strong { font-size: var(--l8-type-xs); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeline-track-header strong { flex: 1; }
+.track-switches { display: flex; flex: none; margin-left: auto; }
+.track-switches [data-on=false] { opacity: .45; }
+.editor .track-name-field { flex: 1; min-width: 0; }
 .timeline-track-clips { position: relative; min-width: 0; border-bottom: 1px solid color-mix(in srgb, var(--l8-line), transparent 60%); background: var(--l8-well); }
 .editor .track-timeline .timeline-track-clip { --clip-edge: var(--l8-label-violet); position: absolute; top: 3px; height: var(--timeline-clip-height); min-height: var(--timeline-clip-height); min-width: 0; justify-content: flex-start; display: block; padding: 3px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--l8-radius-xs); background: var(--l8-key); border: 1px solid var(--l8-line); border-left: 3px solid var(--clip-edge); color: var(--l8-ink-2); font-size: var(--l8-type-2xs); text-align: left; box-shadow: none; cursor: grab; }
 .editor .track-timeline .timeline-track-clip:hover { background: var(--l8-key-hover); color: var(--l8-ink); }

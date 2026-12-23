@@ -1,0 +1,14 @@
+@layer studio {
+  .timeline-markers { position: absolute; inset: auto 0 0; height: 11px; pointer-events: none; }
+  .timeline-marker { position: absolute; bottom: 0; display: flex; height: 11px; min-width: 9px; max-width: 120px; gap: 3px; margin-left: -4px; padding: 0; justify-content: flex-start; border-radius: var(--l8-radius-2xs); color: var(--l8-ink-2); font: var(--l8-type-2xs)/11px var(--l8-font-sans); pointer-events: auto; }
+  .timeline-marker:hover { z-index: 1; background: var(--l8-float); }
+  .timeline-marker > i { flex: none; width: 9px; height: 11px; background: var(--marker-color); clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%); }
+  .timeline-marker > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .timeline-marker[style*="width"] { box-shadow: inset 0 -2px var(--marker-color); }
+  .marker-form { width: 220px; }
+  .marker-list { margin: 0; padding: var(--l8-space-1); list-style: none; }
+  .marker-row { display: flex; width: 100%; gap: var(--l8-space-2); justify-content: flex-start; font-weight: var(--l8-weight-regular); }
+  .marker-row > i { flex: none; width: 8px; height: 8px; border-radius: var(--l8-radius-2xs); background: var(--marker-color); }
+  .marker-row > span { flex: 1; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  .marker-row > time { color: var(--l8-ink-3); font: var(--l8-type-xs) var(--l8-font-mono); }
+}

@@ -61,7 +61,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
           <div className="layer-column-labels"><div className="layer-feature-headings" aria-hidden="true"><EffectcraftIcon kind="eye" size={11} /><EffectcraftIcon kind="speaker" size={11} /><EffectcraftIcon kind="solo" size={11} /><EffectcraftIcon kind="lock" size={11} /></div><Diamond size={9} aria-hidden="true" /><span>#</span><span /><span>Ebenenname</span>
             {modes ? <span className="layer-mode-heading"><GlossaryTerm>Füllmethode</GlossaryTerm></span> : <div className="layer-switch-headings" aria-hidden="true">{LAYER_SWITCHES.map((spec) => <EffectcraftIcon key={spec.command} kind={spec.icon} size={11} />)}</div>}
             <span className="layer-parent-heading"><EffectcraftIcon kind="pickWhip" size={11} /><GlossaryTerm>Übergeordnet</GlossaryTerm></span></div>
-          <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />
+          <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} markers={comp?.markers} comp={comp?.id} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />
         </div>
         {rows}
         <TimelinePlayhead clock={clock} time={editorTime} draft={draft} duration={duration} frameRate={frameRate} />

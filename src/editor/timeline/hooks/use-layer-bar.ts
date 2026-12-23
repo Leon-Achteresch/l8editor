@@ -8,7 +8,7 @@ import type { LayerBarGesture, LayerBarPendingRange, LayerBarOperation, LayerBar
 const DRAG_THRESHOLD = 3;
 const EXACT_SECONDS = 1e-6;
 
-export function useLayerBar({ layer, duration, frameRate, busy, execute }: TimelineLayerBarProps) {
+export function useLayerBar({ layer, duration, frameRate, busy, execute, moving }: TimelineLayerBarProps) {
   const gesture = useRef<LayerBarGesture | null>(null);
   const moved = useRef(false);
   const [pending, setPending] = useState<LayerBarPendingRange | null>(null);
@@ -19,7 +19,7 @@ export function useLayerBar({ layer, duration, frameRate, busy, execute }: Timel
   const magnet = (event: LayerBarPointerEvent, active: LayerBarOperation, moveBy: number, tolerance: number) => {
     if (event.altKey || !moveBy) return null;
     const edges = [...(active !== "out" ? [layer.in + moveBy] : []), ...(active !== "in" ? [layer.out + moveBy] : [])];
-    return snapOffset(edges, snapTargets?.(layer.id) ?? [], tolerance);
+    return snapOffset(edges, (active === "move" ? snapTargets?.(moving ?? [layer.id]) : snapTargets?.([layer.id], false)) ?? [], tolerance);
   };
   const begin = (event: LayerBarPointerEvent, next: LayerBarOperation) => {
     if (gesture.current || busy || pending || layer.switches?.locked || event.button !== 0) return;
@@ -59,7 +59,7 @@ export function useLayerBar({ layer, duration, frameRate, busy, execute }: Timel
     cancel();
     if (!moved.current || !amount) return;
     setPending({ start: layer.in + (current.operation !== "out" ? amount : 0), end: layer.out + (current.operation !== "in" ? amount : 0) });
-    try { await execute("layer.timing", { layers: [layer.id], ...(current.operation === "move" ? { delta: amount } : { [current.operation]: layer[current.operation] + amount }) }); }
+    try { await execute("layer.timing", current.operation === "move" ? { layers: moving ?? [layer.id], delta: amount } : { layers: [layer.id], [current.operation]: layer[current.operation] + amount }); }
     finally { setPending(null); }
   };
   return { begin, move, end, cancel, moved, snapped, start: pending?.start ?? layer.in + (operation !== "out" ? delta : 0), endTime: pending?.end ?? layer.out + (operation !== "in" ? delta : 0) };
