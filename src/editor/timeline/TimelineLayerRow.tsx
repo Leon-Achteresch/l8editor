@@ -1,4 +1,5 @@
 import { guideAnchor } from "@/features/guide/lib/guide-anchors";
+import { memo } from "react";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import type { LucideIcon } from "lucide-react";
 import { Box, Camera, ChevronDown, ChevronRight, Film, Lightbulb, Square, Star, Type, Volume2 } from "lucide-react";
@@ -14,16 +15,16 @@ import type { TimelineLayerRowProps, TimelineRowStyle } from "./types/row";
 const LAYER_ICONS: Record<string, LucideIcon> = { Text: Type, Shape: Star, Null: Square, Camera, Light: Lightbulb, Composition: Film, Audio: Volume2 };
 const BLEND_MODES = ["Normal", "Multiply", "Screen", "Overlay", "Add", "Difference", "Soft Light", "Hard Light"];
 
-export function TimelineLayerRow({ layer, index, parentIndex, layers, selectedLayers, expanded, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, onExpand, onSelect }: TimelineLayerRowProps) {
+export const TimelineLayerRow = memo(function TimelineLayerRow({ layer, index, alternate, parentIndex, layers, selectedLayers, expanded, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, onExpand, onSelect }: TimelineLayerRowProps) {
   const selected = selectedLayers.includes(layer.id);
   const Icon = LAYER_ICONS[layer.type] ?? Box;
   const style: TimelineRowStyle = { "--layer-color": layerLabelColor(layer.label, layer.type) };
-  return <div className="layer-timeline-row" data-selected={selected} style={style}>
+  return <div className="layer-timeline-row" data-alternate={alternate} data-selected={selected} style={style}>
     <div className="layer-info-cell">
       <TimelineSwitches layer={layer} selectedLayers={selectedLayers} busy={busy} execute={execute} />
       <span className="layer-label-swatch" title={layer.label ?? layer.type} /><span className="layer-index">{layer.index ?? index + 1}</span>
-      <IconButton className="layer-expand" icon={expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />} title={`${layer.name} Eigenschaften`} tooltip="Ebeneneigenschaften in der Timeline einblenden" aria-expanded={expanded} onClick={onExpand} />
-      <Button className="layer-name" {...guideAnchor("timeline.layer", layer.id)} variant="ghost" aria-pressed={selected} disabled={busy} onClick={onSelect}>
+      <IconButton className="layer-expand" icon={expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />} title={`${layer.name} Eigenschaften`} tooltip="Ebeneneigenschaften in der Timeline einblenden" aria-expanded={expanded} onClick={() => onExpand(layer.id, !expanded)} />
+      <Button className="layer-name" {...guideAnchor("timeline.layer", layer.id)} variant="ghost" aria-pressed={selected} disabled={busy} onClick={(event) => onSelect(layer.id, event)}>
         <Icon size={12} aria-hidden="true" /><span title={layer.name}>{layer.name}</span>
       </Button>
       {modes ? <div className="layer-modes"><StudioSelect aria-label={`${layer.name} Füllmethode`} value={layer.blendMode ?? "Normal"} disabled={busy || layer.switches?.locked}
@@ -37,4 +38,4 @@ export function TimelineLayerRow({ layer, index, parentIndex, layers, selectedLa
     </div>
     <TimelineLayerBar cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} duration={duration} frameRate={frameRate} selected={selected} busy={busy} execute={execute} />
   </div>;
-}
+});

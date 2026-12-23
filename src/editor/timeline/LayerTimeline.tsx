@@ -1,6 +1,6 @@
 import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Input } from "@/components/ui/input";
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Blend, Diamond, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
@@ -8,50 +8,44 @@ import { projectNameMatcher } from "../lib/project-name-search";
 import { useTimelineWheel } from "./hooks/use-timeline-wheel";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 import { useLayerSearchNavigation } from "./hooks/use-layer-search-navigation";
-import { TimelineLayerRow } from "./TimelineLayerRow";
-import { TimelineLayerProperties } from "./TimelineLayerProperties";
+import { LayerTimelineRows } from "./LayerTimelineRows";
 import { SceneDetectionLauncher } from "./SceneDetectionLauncher";
 import { TimelineNavigation } from "./TimelineNavigation";
 import { TimelinePlayhead } from "./TimelinePlayhead";
 import { TimelineTools } from "./TimelineTools";
 import { TimelineZoom } from "./TimelineZoom";
 import { LAYER_SWITCHES } from "./lib/layer-switches";
-import { timelineLayerSelection } from "./lib/timeline-layer-selection";
 import { EffectcraftIcon } from "../icons/EffectcraftIcon";
-import type { LayerTimelineProps } from "./types/row";
+import type { LayerTimelineProps, TimelineLayer } from "./types/row";
+
+const NO_LAYERS: TimelineLayer[] = [];
 
 export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, cache, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "", toolsSlot, active = true }: LayerTimelineProps) {
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "layerZoom", 1);
   const scroller = useTimelineWheel({ zoom, onZoom: setZoom });
   const [draft, setDraft] = useState<number | null>(null);
   const [search, setSearch] = useTimelineViewState(comp?.id, "search", "");
-  const { searchInput, results, resultsId, navigate, leaveResults, returnAfterSelection } = useLayerSearchNavigation();
   const [modes, setModes] = useTimelineViewState(comp?.id, "modes", false);
   const [hideShy, setHideShy] = useTimelineViewState(comp?.id, "hideShy", false);
   const [expanded, setExpanded] = useTimelineViewState(comp?.id, "expanded", {});
   const duration = Math.max(comp?.duration ?? 1, .001);
   const frameRate = comp?.frameRate ?? 30;
-  const layers = comp?.layers ?? [];
+  const layers = comp?.layers ?? NO_LAYERS;
   const sceneLayer = selectedLayers.length === 1 ? layers.find((layer) => layer.id === selectedLayers[0]) : undefined;
   const canDetectScenes = Boolean(comp && sceneLayer && !sceneLayer.audioOnly && ["Footage", "Composition"].includes(sceneLayer.type));
-  const stackIndices = useMemo(() => new Map(layers.map((layer, index) => [layer.id, index])), [layers]);
   const visible = useMemo(() => {
     const matches = projectNameMatcher(search);
     if (!matches && !hideShy) return layers;
     return layers.filter(layer => !(hideShy && layer.switches?.shy) && (!matches || matches(layer.name)));
   }, [layers, search, hideShy]);
+  const { searchInput, results, focusRow, resultsId, navigate, leaveResults, returnAfterSelection } = useLayerSearchNavigation(visible.length);
+  const emptyMessage = search.trim() ? "Keine passenden Ebenen." : hideShy && layers.length ? "Schüchterne Ebenen sind ausgeblendet." : comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet.";
   // Scrubbing changes the ruler at pointer frequency; the unchanged layer stack
   // (including its many switches and menus) does not need to render each time.
-  const rows = useMemo(() => visible.map((layer) => {
-    const key = `${propertyFilter}:${layer.id}`;
-    const open = expanded[key] ?? Boolean(propertyFilter && selectedLayers.includes(layer.id));
-    return <Fragment key={layer.id}>
-      <TimelineLayerRow cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} index={stackIndices.get(layer.id) ?? 0} parentIndex={layer.parent == null ? undefined : stackIndices.get(layer.parent)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes} duration={duration} frameRate={frameRate} busy={busy} execute={execute}
-        onSelect={event => { void execute("layer.select", { layers: timelineLayerSelection(visible, layer.id, selectedLayers, event) }); }}
-        onExpand={() => setExpanded((current) => ({ ...current, [key]: !open }))} />
-      {comp && open && <TimelineLayerProperties active={active} selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={editorTime} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
-    </Fragment>;
-  }), [visible, stackIndices, propertyFilter, expanded, selectedLayers, selectedKeys, layers, modes, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, comp, editorTime, revision, propertyTree, active]);
+  const rows = useMemo(() => <LayerTimelineRows id={resultsId} comp={comp} time={editorTime} visible={visible} layers={layers} selectedLayers={selectedLayers} selectedKeys={selectedKeys} modes={modes}
+    duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} propertyTree={propertyTree} propertyFilter={propertyFilter} expanded={expanded} setExpanded={setExpanded}
+    cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} active={active} emptyMessage={emptyMessage} viewport={scroller} body={results} focusRow={focusRow} onKeyDown={navigate} onLeave={leaveResults} onClick={returnAfterSelection} />,
+  [resultsId, comp, editorTime, visible, layers, selectedLayers, selectedKeys, modes, duration, frameRate, busy, execute, revision, propertyTree, propertyFilter, expanded, setExpanded, cutMode, pendingCut, onCut, active, emptyMessage, scroller, results, focusRow, navigate, leaveResults, returnAfterSelection]);
   return <section className="layer-timeline" data-cut-mode={cutMode} aria-label="Timeline">
     <TimelineTools slot={toolsSlot} active={active}>
       <label className="layer-search"><Search size={12} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Ebenen suchen" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp"
@@ -67,10 +61,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
             <span className="layer-parent-heading"><EffectcraftIcon kind="pickWhip" size={11} /><GlossaryTerm>Übergeordnet</GlossaryTerm></span></div>
           <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />
         </div>
-        <div ref={results} id={resultsId} className="layer-timeline-body" onKeyDown={navigate} onBlur={leaveResults} onPointerDown={leaveResults} onClick={returnAfterSelection}>
-          {rows}
-          {visible.length === 0 && <div className="layer-timeline-empty">{search.trim() ? "Keine passenden Ebenen." : hideShy && layers.length ? "Schüchterne Ebenen sind ausgeblendet." : comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</div>}
-        </div>
+        {rows}
         <TimelinePlayhead clock={clock} time={editorTime} draft={draft} duration={duration} frameRate={frameRate} />
       </div>
     </div>

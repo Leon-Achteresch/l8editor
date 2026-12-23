@@ -1,0 +1,43 @@
+import { useCallback, useMemo, useRef } from "react";
+import type { MouseEvent } from "react";
+import { useLayerRowWindow } from "./hooks/use-layer-row-window";
+import { TimelineLayerRow } from "./TimelineLayerRow";
+import { TimelineLayerProperties } from "./TimelineLayerProperties";
+import { timelineLayerSelection } from "./lib/timeline-layer-selection";
+import type { LayerTimelineRowsProps } from "./types/layer-rows";
+
+export function LayerTimelineRows(props: LayerTimelineRowsProps) {
+  const { id, comp, visible, layers, selectedLayers, selectedKeys, time, modes, duration, frameRate, busy, execute, revision, propertyTree, propertyFilter, expanded, setExpanded, cutMode, pendingCut, onCut, active, emptyMessage, viewport, body, focusRow, onKeyDown, onLeave, onClick } = props;
+  const { windowed, virtualizer, pin, top } = useLayerRowWindow({ layers: visible, viewport, body, focusRow });
+  const stackIndices = useMemo(() => new Map(layers.map((layer, index) => [layer.id, index])), [layers]);
+  const latest = useRef({ visible, selectedLayers, propertyFilter });
+  latest.current = { visible, selectedLayers, propertyFilter };
+  const select = useCallback((layer: number, event: MouseEvent<HTMLButtonElement>) => {
+    const { visible, selectedLayers } = latest.current;
+    void execute("layer.select", { layers: timelineLayerSelection(visible, layer, selectedLayers, event) });
+  }, [execute]);
+  const expand = useCallback((layer: number, open: boolean) => {
+    setExpanded((current) => ({ ...current, [`${latest.current.propertyFilter}:${layer}`]: open }));
+  }, [setExpanded]);
+
+  const slots = windowed ? virtualizer.getVirtualItems() : visible.map((_, index) => ({ index, start: 0, end: 0 }));
+  let previousEnd = windowed ? top : 0;
+  return <div ref={body} id={id} className="layer-timeline-body" data-windowed={windowed || undefined} style={windowed ? { height: virtualizer.getTotalSize() } : undefined}
+    onKeyDown={onKeyDown} onBlur={onLeave} onPointerDown={onLeave} onClick={onClick}>
+    {slots.map((slot) => {
+      const layer = visible[slot.index];
+      const open = expanded[`${propertyFilter}:${layer.id}`] ?? Boolean(propertyFilter && selectedLayers.includes(layer.id));
+      const gap = slot.start - previousEnd;
+      previousEnd = slot.end;
+      return <div key={layer.id} ref={windowed ? virtualizer.measureElement : undefined} data-index={slot.index} style={gap > 0 ? { marginTop: gap } : undefined}
+        onFocus={() => pin(layer.id)} onPointerDownCapture={() => pin(layer.id)}>
+        <TimelineLayerRow cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} layer={layer} index={stackIndices.get(layer.id) ?? 0} alternate={slot.index % 2 === 1}
+          parentIndex={layer.parent == null ? undefined : stackIndices.get(layer.parent)} layers={layers} selectedLayers={selectedLayers} expanded={open} modes={modes}
+          duration={duration} frameRate={frameRate} busy={busy} execute={execute} onSelect={select} onExpand={expand} />
+        {comp && open && <TimelineLayerProperties active={active} selectedKeys={selectedKeys} layer={layer} comp={comp.id} time={time} duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision}
+          tree={layer.id === selectedLayers[0] ? propertyTree : undefined} filter={selectedLayers.includes(layer.id) ? propertyFilter : ""} />}
+      </div>;
+    })}
+    {visible.length === 0 && <div className="layer-timeline-empty">{emptyMessage}</div>}
+  </div>;
+}
