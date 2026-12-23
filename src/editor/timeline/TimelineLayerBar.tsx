@@ -1,5 +1,6 @@
 import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { timelinePercent } from "./lib/timeline-scale";
+import { trimHandleStyle } from "./lib/trim-handle";
 import { useTimelineCutPreview } from "./hooks/use-timeline-cut-preview";
 import { TimelineCutPreview } from "./TimelineCutPreview";
 import { Button } from "@/components/ui/button";
@@ -39,9 +40,7 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
     {!cutMode && (["in", "out"] as const).map((edge) => <span key={edge} role="slider" tabIndex={busy || layer.switches?.locked ? -1 : 0}
       className="layer-trim-handle" {...guideAnchor(edge === "in" ? "timeline.layer.start" : "timeline.layer.end", layer.id)} aria-label={`${layer.name} ${edge === "in" ? "Anfang" : "Ende"}`} aria-valuemin={edge === "in" ? 0 : layer.in + 1 / frameRate}
       aria-valuemax={edge === "in" ? layer.out - 1 / frameRate : duration} aria-valuenow={layer[edge]} aria-disabled={busy || layer.switches?.locked}
-      style={{ left: edge === "in"
-        ? `clamp(var(--trim-handle-half), calc(${timelinePercent(start, duration)}% - var(--trim-handle-half)), calc(100% - var(--trim-handle-size) - var(--trim-handle-half)))`
-        : `clamp(calc(var(--trim-handle-size) + var(--trim-handle-half)), calc(${timelinePercent(end, duration)}% + var(--trim-handle-half)), calc(100% - var(--trim-handle-half)))` }}
+      style={trimHandleStyle(edge, start, end, duration)}
       onPointerDown={(event) => drag.begin(event, edge)} onPointerMove={drag.move} onPointerUp={drag.end} onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel}
       onKeyDown={(event) => {
         if (busy || layer.switches?.locked || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;

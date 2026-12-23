@@ -60,7 +60,7 @@
 .editor .layer-duration-bar:disabled { opacity:1; border-left-color:color-mix(in srgb,var(--layer-color),transparent 45%); color:var(--l8-ink-3); }
 .editor .layer-duration-bar:disabled:not([aria-pressed=true]) { background:color-mix(in srgb,var(--l8-key),transparent 45%); }
 /* Keep both hit areas inside the scroller and separate even on a one-frame clip. */
-.layer-trim-handle { --trim-handle-size:8px; --trim-handle-half:calc(var(--trim-handle-size) / 2); position:absolute; top:1px; bottom:1px; width:var(--trim-handle-size); transform:translateX(-50%); cursor:ew-resize; touch-action:none; }
+.layer-trim-handle { --trim-handle-size:8px; --trim-handle-inside:4px; position:absolute; top:1px; bottom:1px; cursor:ew-resize; touch-action:none; }
 .layer-trim-handle:hover,.layer-trim-handle:focus-visible { background:color-mix(in srgb,var(--layer-color),var(--l8-ink) 40%); }
 .layer-trim-handle[aria-disabled=true] { pointer-events:none; }
 .layer-playhead-area { position:absolute; z-index:9; top:0; left:calc(var(--layer-header-width) + var(--layer-time-gutter)); right:var(--layer-time-gutter); bottom:0; pointer-events:none; }
