@@ -49,8 +49,9 @@ DSGVO (Vertragserfüllung).
 
 ## 3. Desktop-App: Kurzfassung
 
-- Projekte, Videos und Einstellungen bleiben auf deinem Rechner. Es gibt kein
-  Konto und keine Nutzungsstatistik.
+- Projekte, Videos und Einstellungen bleiben auf deinem Rechner, außer du lädst
+  jemanden zum gemeinsamen Bearbeiten ein. Es gibt kein Konto und keine
+  Nutzungsstatistik.
 - Schreibst du dem KI-Chat, gehen deine Nachricht und Angaben aus dem Projekt
   an den Anbieter, den du gewählt hast, zum Beispiel ChatGPT.
 - Läuft das KI-Modell auf deinem Rechner, zum Beispiel mit Ollama, bleibt auch
@@ -179,6 +180,21 @@ Einstellungen → KI & MCP einschaltest. Die Verbindung bleibt auf deinem Rechne
 ist mit einem Schlüssel geschützt. Das Programm kann Projektangaben und
 Vorschaubilder lesen und an seinen Anbieter weitergeben.
 
+**Gemeinsam bearbeiten** · direkt die Rechner der anderen, kein Server
+Die Funktion ist ausgeschaltet, bis du sie unter Einstellungen → Allgemein
+einschaltest. Startest du dann eine Sitzung, nimmt dein Rechner Verbindungen aus dem
+gewählten Netz an, bis du sie beendest. Trittst du einer bei, verbindet sich die App mit
+der Adresse aus dem Einladungscode. Die Verbindung ist verschlüsselt und braucht den Code.
+
+- Als Gastgeber sendest du den Gästen das Projekt, seine Medien und die Schriften mit
+  Weitergabe-Recht. Dateinamen sehen sie, deine Ordner nicht. Was angekommen ist,
+  behalten sie auch nach der Sitzung.
+- Als Gast sendest du dem Gastgeber deine Änderungen.
+- Alle in der Sitzung sehen den Namen, den du eingibst, deine Auswahl, deinen
+  Abspielkopf und deinen Mauszeiger.
+- Nutzt jemand in der Sitzung den KI-Chat, gehen Angaben aus dem gemeinsamen Projekt an
+  dessen Anbieter.
+
 Kaufseite, Canva-Anmeldung, Canva-Entwicklerseite und Meldungen öffnen sich in
 deinem Browser. Liegen Projekt oder Medien auf einem Netzlaufwerk, liest und schreibt
 die App dort.
@@ -194,6 +210,7 @@ die App dort.
 | Letztes KI-Gespräch je Projekt, ohne Bilder | Ordner `chats` der App-Daten; „Neues Gespräch“ löscht es |
 | Auswertung der letzten 40 Stilvorlagen mit ihren kleinen Einzelbildern | Ordner `references` der App-Daten |
 | Aufnahmen mit dem Mikrofon | Ordner `Aufnahmen` neben dem Projekt; ohne gespeichertes Projekt Ordner `Aufnahmen` der App-Daten |
+| Medien aus einer gemeinsamen Sitzung, bei der du Gast warst | Ordner `l8editor/Gemeinsam bearbeitet` in deinen Dokumenten |
 | Importierte Canva-Designs | Ordner `canva` der App-Daten |
 | MCP-Einstellung und Protokoll der MCP-Aufrufe (Werkzeug, Zeit, Ergebnis) | `mcp.json` und `mcp-audit.jsonl` der App-Daten; das Protokoll lässt sich leeren |
 | Letzte Absturzmeldung | `last-crash.txt` der App-Daten |
