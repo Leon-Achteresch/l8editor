@@ -10,7 +10,7 @@ export interface PendingRowFocus {
 
 export interface LayerRowWindowOptions {
   layers: readonly TimelineLayer[];
-  viewport: RefObject<HTMLDivElement | null>;
+  viewport: HTMLDivElement | null;
   body: RefObject<HTMLDivElement | null>;
   focusRow: Ref<FocusLayerRow | null>;
 }
@@ -27,7 +27,7 @@ export interface LayerTimelineRowsProps extends Pick<LayerTimelineProps, "comp" 
   expanded: Record<string, boolean>;
   setExpanded: Dispatch<SetStateAction<Record<string, boolean>>>;
   emptyMessage: string;
-  viewport: RefObject<HTMLDivElement | null>;
+  viewport: HTMLDivElement | null;
   body: RefObject<HTMLDivElement | null>;
   focusRow: Ref<FocusLayerRow | null>;
   onKeyDown: KeyboardEventHandler<HTMLDivElement>;

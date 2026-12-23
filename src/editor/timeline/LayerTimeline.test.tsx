@@ -363,6 +363,7 @@ it("mounts only the layers near the viewport and still reaches every layer by ke
   onTestFinished(() => { viewportHeight.mockRestore(); rowHeight.mockRestore(); });
   const layers = Array.from({ length: 200 }, (_, index) => ({ id: index + 1, name: `Ebene ${index + 1}`, type: "Solid", in: 0, out: 5, start: 0, stretch: 100 }));
   const { container, user, execute } = setup({ comp: { ...comp, layers }, selectedLayers: [], propertyTree: undefined });
+  expect(screen.getByRole("button", { name: "Ebene 1" })).toBeTruthy();
   expect(container.querySelectorAll(".layer-timeline-row").length).toBeLessThan(40);
   expect(screen.queryByRole("button", { name: "Ebene 200" })).toBeNull();
   expect(screen.getByText("200 Ebenen")).toBeTruthy();

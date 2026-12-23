@@ -1,6 +1,6 @@
 import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Input } from "@/components/ui/input";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Blend, Diamond, Search } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,9 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
   const scroller = useTimelineWheel({ zoom, onZoom: setZoom });
   const [draft, setDraft] = useState<number | null>(null);
   const [search, setSearch] = useTimelineViewState(comp?.id, "search", "");
+  // The rows need the scroll area itself: their effects run before a ref on this parent is set.
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+  const attachScroller = useCallback((area: HTMLDivElement | null) => { scroller.current = area; setViewport(area); }, [scroller]);
   const [modes, setModes] = useTimelineViewState(comp?.id, "modes", false);
   const [hideShy, setHideShy] = useTimelineViewState(comp?.id, "hideShy", false);
   const [expanded, setExpanded] = useTimelineViewState(comp?.id, "expanded", {});
@@ -44,8 +47,8 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
   // (including its many switches and menus) does not need to render each time.
   const rows = useMemo(() => <LayerTimelineRows id={resultsId} comp={comp} time={editorTime} visible={visible} layers={layers} selectedLayers={selectedLayers} selectedKeys={selectedKeys} modes={modes}
     duration={duration} frameRate={frameRate} busy={busy} execute={execute} revision={revision} propertyTree={propertyTree} propertyFilter={propertyFilter} expanded={expanded} setExpanded={setExpanded}
-    cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} active={active} emptyMessage={emptyMessage} viewport={scroller} body={results} focusRow={focusRow} onKeyDown={navigate} onLeave={leaveResults} onClick={returnAfterSelection} />,
-  [resultsId, comp, editorTime, visible, layers, selectedLayers, selectedKeys, modes, duration, frameRate, busy, execute, revision, propertyTree, propertyFilter, expanded, setExpanded, cutMode, pendingCut, onCut, active, emptyMessage, scroller, results, focusRow, navigate, leaveResults, returnAfterSelection]);
+    cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} active={active} emptyMessage={emptyMessage} viewport={viewport} body={results} focusRow={focusRow} onKeyDown={navigate} onLeave={leaveResults} onClick={returnAfterSelection} />,
+  [resultsId, comp, editorTime, visible, layers, selectedLayers, selectedKeys, modes, duration, frameRate, busy, execute, revision, propertyTree, propertyFilter, expanded, setExpanded, cutMode, pendingCut, onCut, active, emptyMessage, viewport, results, focusRow, navigate, leaveResults, returnAfterSelection]);
   return <section className="layer-timeline" data-cut-mode={cutMode} aria-label="Timeline">
     <TimelineTools slot={toolsSlot} active={active}>
       <label className="layer-search"><Search size={12} aria-hidden="true" /><Input ref={searchInput} type="search" aria-label="Ebenen suchen" aria-controls={resultsId} aria-keyshortcuts="ArrowDown ArrowUp"
@@ -53,7 +56,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
       <IconButton icon={<EffectcraftIcon kind="shy" size={14} />} term="shy" title="Schüchterne Ebenen ausblenden" tooltip="Ebenen mit aktiviertem Schüchtern-Schalter ausblenden" aria-pressed={hideShy} onClick={() => setHideShy(!hideShy)} />
       <IconButton icon={<Blend size={14} />} term="blendMode" title="Schalter / Füllmethode" tooltip="Zwischen Ebenenschaltern und Füllmethoden wechseln" aria-pressed={modes} onClick={() => setModes(!modes)} />
     </TimelineTools>
-    <div ref={scroller} className="layer-timeline-scroll">
+    <div ref={attachScroller} className="layer-timeline-scroll">
       <div className="layer-timeline-content" style={{ width: `calc(var(--layer-header-width) + (100% - var(--layer-header-width)) * ${zoom})` }}>
         <div className="layer-timeline-top">
           <div className="layer-column-labels"><div className="layer-feature-headings" aria-hidden="true"><EffectcraftIcon kind="eye" size={11} /><EffectcraftIcon kind="speaker" size={11} /><EffectcraftIcon kind="solo" size={11} /><EffectcraftIcon kind="lock" size={11} /></div><Diamond size={9} aria-hidden="true" /><span>#</span><span /><span>Ebenenname</span>

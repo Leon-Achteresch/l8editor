@@ -24,7 +24,7 @@ export function useLayerRowWindow({ layers, viewport, body, focusRow }: LayerRow
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     enabled: windowed,
     count: layers.length,
-    getScrollElement: () => viewport.current,
+    getScrollElement: () => viewport,
     estimateSize: () => ESTIMATED_ROW_HEIGHT,
     getItemKey, rangeExtractor, overscan: OVERSCAN,
     scrollMargin: top, scrollPaddingStart: top, useFlushSync: false,
