@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { isKeyAtPlayhead, keyCompTime, keyEditBatch, parsePropertyDraft, propertyGroupSchema } from "./properties";
-import { propertyLabel, propertyTerm } from "./property-labels";
+import { blendModeLabel, optionLabel, propertyLabel, propertyTerm } from "./property-labels";
 import type { PropertyContext, PropertyValue } from "../types/properties";
 
 const property: PropertyValue = { path: "transform/position", uid: 9, name: "Position", type: "vec2", value: [20, 30], keys: [{ time: 0.5, value: [20,30], in: "Linear", out: "Linear" }] };
@@ -86,4 +86,17 @@ it("saves native plain Source Text literally, including quotes, line breaks and 
   for (const value of ['Grüße 🌿\n"L8"', '{"text":"literal"}', "", "null", "100"]) {
     expect(parsePropertyDraft(text, value)).toBe(value);
   }
+});
+
+it("shows the choices of engine properties in German and keeps names the user gave", () => {
+  expect(optionLabel("contents/group/contents/fill/blend", "Screen")).toBe("Negativ multiplizieren");
+  expect(optionLabel("text/moreOptions/anchorGrouping", "Line")).toBe("Zeile");
+  expect(optionLabel("effects/#1/type", "Line")).toBe("Linie");
+  expect(optionLabel("effects/#1/mask", "Mask 2")).toBe("Maske 2");
+  expect(optionLabel("effects/#1/space", "Rec. 2020")).toBe("Rec. 2020");
+  expect(optionLabel("text/pathOptions/path", "None")).toBe("Ohne");
+  expect(optionLabel("text/pathOptions/path", "Center")).toBe("Center");
+  expect(blendModeLabel("Multiply")).toBe("Multiplizieren");
+  const blend = { path: "contents/fill/blend", uid: 1, name: "Blend Mode", type: "enum", value: 0, options: [{ value: 0, label: "Normal" }, { value: 4, label: "Multiply" }] };
+  expect(propertyGroupSchema.parse({ path: "", uid: 0, name: "Form", children: [blend] })).toMatchObject({ children: [{ options: [{ value: 0, label: "Normal" }, { value: 4, label: "Multiplizieren" }] }] });
 });

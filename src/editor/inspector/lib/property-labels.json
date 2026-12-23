@@ -50,7 +50,7 @@
     "Repeater": "Vervielfältigen", "Twist": "Verdrehen", "Zig Zag": "Zickzack", "Pucker & Bloat": "Zusammenziehen & Aufblasen",
     "Wiggle Paths": "Pfade wackeln", "Wiggle Transform": "Bewegung wackeln",
     "Mask": "Maske", "Animator": "Textanimator", "Range Selector": "Bereichsauswahl", "Wiggly Selector": "Zufallsauswahl", "Expression Selector": "Expression-Auswahl",
-    "Tracker": "Tracker", "Track Point": "Trackpunkt"
+    "Tracker": "Tracker", "Track Point": "Trackpunkt", "Item": "Eintrag"
   },
   "effects": {
     "Shape": "Form", "Zoom": "Zoom", "Intensity": "Intensität", "Roundness": "Rundung", "Cone Angle": "Kegelwinkel", "Falloff": "Abfall", "Composite": "Stapelung", "Detail": "Detail",

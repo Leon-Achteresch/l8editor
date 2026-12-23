@@ -104,10 +104,10 @@ export async function runWorkspaceQa({ engineCall,button,click,input,ready,until
   });
   assert(document.querySelectorAll('.timeline-workspace button[aria-label="Schalter / Füllmethode"]').length === 1, "Expected one timeline mode action");
   click(button("Schalter / Füllmethode")); await nextUiCheck();
-  for (const mode of ["Multiply","Screen","Overlay","Add","Difference","Soft Light","Hard Light","Normal"]) {
+  for (const [mode,label] of [["Multiply","Multiplizieren"],["Screen","Negativ multiplizieren"],["Overlay","Ineinanderkopieren"],["Add","Addieren"],["Difference","Differenz"],["Soft Light","Weiches Licht"],["Hard Light","Hartes Licht"],["Normal","Normal"]]) {
     await record(`timeline blending mode ${mode} applies and undoes`,async () => {
       const before=(await state()).comp.layers.find((layer) => layer.name==="Title").blendMode;
-      await choose("Title Füllmethode",mode); assert((await state()).comp.layers.find((layer) => layer.name==="Title").blendMode===mode,"Blend mode mismatch");
+      await choose("Title Füllmethode",label); assert((await state()).comp.layers.find((layer) => layer.name==="Title").blendMode===mode,"Blend mode mismatch");
       if (mode!==before) await undo();
     });
   }

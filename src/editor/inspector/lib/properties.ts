@@ -1,7 +1,7 @@
 import { parsePathDraft } from "./path-input";
 import { parseGradientDraft } from "./gradient";
 import { textDocumentSchema } from "./text-document";
-import { propertyLabel } from "./property-labels";
+import { optionLabel, propertyLabel } from "./property-labels";
 import { z } from "zod";
 import type { PropertyContext, PropertyGroup, PropertyNode, PropertyValue } from "../types/properties";
 
@@ -15,7 +15,10 @@ const propertyValueSchema: z.ZodType<PropertyValue> = z.object({
   document: z.unknown().optional(),
   keys: z.array(keySchema).default([]), expression: z.string().optional(),
   options: z.array(z.object({ value: z.number(), label: z.string() })).optional(),
-}).transform(withLabel);
+}).transform((property) => ({
+  ...withLabel(property),
+  options: property.options?.map(({ value, label }) => ({ value, label: optionLabel(property.path, label) })),
+}));
 const propertyNodeSchema: z.ZodType<PropertyNode> = z.lazy(() => z.union([propertyValueSchema, propertyGroupSchema]));
 export const propertyGroupSchema: z.ZodType<PropertyGroup> = z.object({
   path: z.string(), uid: z.number(), name: z.string(), children: z.array(propertyNodeSchema),

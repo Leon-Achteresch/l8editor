@@ -84,7 +84,7 @@ it("changes parents and blending modes through engine commands", async () => {
   expect(execute).toHaveBeenLastCalledWith("layer.setParent", { layers: [7], parent: 8 });
   await user.click(screen.getByRole("button", { name: "Schalter / Füllmethode", pressed: false }));
   await user.click(screen.getByRole("combobox", { name: "Title Füllmethode" }));
-  await user.click(screen.getByRole("option", { name: "Multiply" }));
+  await user.click(screen.getByRole("option", { name: "Multiplizieren" }));
   expect(execute).toHaveBeenLastCalledWith("layer.setBlendMode", { layers: [7], mode: "Multiply" });
 });
 

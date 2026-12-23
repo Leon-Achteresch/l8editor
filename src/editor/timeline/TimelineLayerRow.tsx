@@ -6,6 +6,7 @@ import { Box, Camera, ChevronDown, ChevronRight, Film, Lightbulb, Square, Star, 
 import { EffectcraftIcon } from "../icons/EffectcraftIcon";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
+import { blendModeLabel } from "../inspector/lib/property-labels";
 import { TimelineSwitches } from "./TimelineSwitches";
 import { TimelineLayerBar } from "./TimelineLayerBar";
 import { layerLabelColor } from "./lib/layer-label";
@@ -27,7 +28,7 @@ export const TimelineLayerRow = memo(function TimelineLayerRow({ layer, index, a
         <Icon size={12} aria-hidden="true" /><span title={layer.name}>{layer.name}</span>
       </Button>
       {!complete ? <span /> : modes ? <div className="layer-modes"><StudioSelect aria-label={`${layer.name} Füllmethode`} value={layer.blendMode ?? "Normal"} disabled={busy || layer.switches?.locked}
-        onValueChange={(value) => { void execute("layer.setBlendMode", { layers: [layer.id], mode: value }); }} options={[...new Set([layer.blendMode ?? "Normal", ...BLEND_MODES])].map((mode) => ({ value: mode, label: mode }))} /></div> : <TimelineSwitches layer={layer} selectedLayers={selectedLayers} busy={busy} execute={execute} extended />}
+        onValueChange={(value) => { void execute("layer.setBlendMode", { layers: [layer.id], mode: value }); }} options={[...new Set([layer.blendMode ?? "Normal", ...BLEND_MODES])].map((mode) => ({ value: mode, label: blendModeLabel(mode) }))} /></div> : <TimelineSwitches layer={layer} selectedLayers={selectedLayers} busy={busy} execute={execute} extended />}
       {complete && <label className="layer-parent"><EffectcraftIcon kind="pickWhip" size={11} /><StudioSelect aria-label={`${layer.name} übergeordnete Ebene`} value={layer.parent ?? ""} disabled={busy || layer.switches?.locked}
         onValueChange={(value) => { void execute("layer.setParent", { layers: [layer.id], parent: value ? Number(value) : null }); }}
         options={{
