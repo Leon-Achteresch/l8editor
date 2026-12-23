@@ -82,7 +82,8 @@ schneller ist der Start dadurch nicht.** Zwei Gründe:
   fertigen Seite. In den aufgezeichneten Starts dauerte `D3D11CreateDevice` im Grafikprozess
   von WebView2 entweder rund 30 ms oder 160 bis 540 ms, alt und neu gleich oft. Der Aufruf
   beginnt, bevor die Seite lädt, und l8editor selbst lädt auf der Startseite keinen
-  Grafiktreiber. Gemessen auf einer Intel UHD 770. Solche Starts verschieben den Median,
+  Grafiktreiber. Einige späte Bilder traten auch ohne den langsamen Aufruf auf; deren Grund
+  ist offen. Gemessen auf einer Intel UHD 770. Solche Starts verschieben den Median,
   zuletzt bei 2 Kernen.
 
 Frühere Messungen zeigten den neuen Stand mit 2 und 4 Kernen 95 bis 281 ms langsamer. Die
