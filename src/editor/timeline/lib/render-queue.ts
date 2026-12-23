@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { engineCall } from "../../lib/engine";
+import { renderTemplateLabel } from "./render-template-label";
 
 const labels: Record<string, string> = {
   Done: "Export abgeschlossen",
@@ -17,11 +18,11 @@ const itemSchema = z
     status: z.union([z.string(), z.object({ Failed: z.string() })]).optional(),
     statusLabel: z.string(),
     outputPath: z.string().nullable(),
-    renderSettingsSummary: z.string(),
-    outputModuleSummary: z.string(),
+    renderSettingsSummary: z.string().transform(renderTemplateLabel),
+    outputModuleSummary: z.string().transform(renderTemplateLabel),
     extraOutputs: z
       .array(
-        z.object({ summary: z.string(), outputPath: z.string().nullable() }),
+        z.object({ summary: z.string().transform(renderTemplateLabel), outputPath: z.string().nullable() }),
       )
       .default([]),
   })
