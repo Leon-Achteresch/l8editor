@@ -56,7 +56,7 @@ it("does not take a double click for an answer to the next question", async () =
   act(() => { ask("confirm-1", "prefs.get"); ask("confirm-2", "file.save"); });
   const button = await screen.findByRole("button", { name: "Ausführen" });
   act(() => button.click());
-  act(() => screen.queryByRole("button", { name: "Ausführen" })?.click());
+  for (let click = 0; click < 5; click += 1) act(() => screen.queryByRole("button", { name: "Ausführen" })?.click());
   expect(mocks.invoke.mock.calls).toEqual([["ai_confirm", { id: "confirm-1", approve: true }]]);
   expect(screen.getByRole("alertdialog").textContent).toContain("file.save");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ablehnen" }));
@@ -83,7 +83,7 @@ it("also pauses for a question that arrives right after an answer, but declining
 it("sums up a long batch and still shows every file", async () => {
   render(<AiConfirmHost />);
   await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
-  const files = Array.from({ length: 24 }, (_, index) => `C:/clips/${index}.mp4`);
+  const files = [...Array.from({ length: 23 }, (_, index) => `C:/clips/${index}.mp4`), "D:/other/stray.mp4"];
   const steps = [...files.map((path) => ({ id: "file.import", params: { paths: [path] } })), { id: "file.save" }];
   act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-1", tool: "command_batch", args: { steps } } }));
   const dialog = await screen.findByRole("alertdialog", { name: "25 Schritte ausführen?" });
