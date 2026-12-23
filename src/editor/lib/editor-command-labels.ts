@@ -33,7 +33,7 @@ export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "file.applyInterpretation": "Interpretation anwenden", "file.replaceFootage": "Medium ersetzen …", "file.reloadFootage": "Medium neu laden", "file.setProxy": "Proxy festlegen …",
   "file.openRecent": "Letztes Projekt öffnen", "file.projectSettings": "Projekteinstellungen …", "project.newFolder": "Neuer Ordner", "project.deleteWithoutConfirmation": "Ohne Rückfrage löschen",
   "app.commandPalette": "Befehl suchen …", "app.keyboardShortcuts": "Tastenkürzel ändern", "app.find": "Im Projekt suchen", "app.settings": "Einstellungen",
-  "playback.toggle": "Vorschau starten und anhalten", "layer.newAdjustment": "Einstellungsebene", "layer.settings": "Ebeneneinstellungen …", "layer.addItem": "Medium in die Komposition legen",
+  "playback.toggle": "Vorschau starten und anhalten", "layer.newAdjustment": "Einstellungsebene", "layer.settings": "Ebeneneinstellungen …", "layer.addItem": "Medium in die Komposition legen", "layer.sequence": "Clips aneinanderreihen …",
   "layer.replaceSource": "Quelle der Ebene ersetzen", "layer.selectNext": "Nächste Ebene auswählen", "layer.selectPrevious": "Vorherige Ebene auswählen",
   "layer.extendSelectionNext": "Nächste Ebene dazunehmen", "layer.extendSelectionPrevious": "Vorherige Ebene dazunehmen",
   "layer.moveInToStart": "Ebene an den Anfang schieben", "layer.moveOutToEnd": "Ebene ans Ende schieben", "layer.moveEarlier": "Ebene 1 Frame früher", "layer.moveLater": "Ebene 1 Frame später",

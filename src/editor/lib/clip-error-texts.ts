@@ -32,6 +32,11 @@ const CLIP_ERROR_TEXTS: [string, string][] = [
   ["there is no color correction", "Dieser Clip hat keine Farbkorrektur."],
   ["select a visible clip", "Wähle einen Clip im Bild aus."],
   ["there are no captions", "Hier sind noch keine Untertitel."],
+  ["select two or more layers", "Wähle mindestens zwei Clips aus."],
+  ["select keyframes first", "Wähle zuerst Keyframes aus."],
+  ["the composition has no markers", "Hier gibt es keine Marker."],
+  ["edit text or select a text layer", "Wähle zuerst einen Text aus."],
+  ["clip must fit inside the composition", "Der Clip passt nicht mehr in die Komposition. Kürze ihn oder verlängere die Komposition."],
   ["is locked (Layer", "Der Clip ist gesperrt."],
 ];
 

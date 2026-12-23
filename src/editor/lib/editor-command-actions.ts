@@ -1,5 +1,7 @@
 import { HIDDEN_COMMANDS, unsupportedFrontendCommand } from "./frontend-command-support";
+import { clipErrorText } from "./clip-error-texts";
 import { EDITOR_COMMAND_LABELS } from "./editor-command-labels";
+import { EDITOR_COMMAND_SEARCH_WORDS } from "./editor-command-search-words";
 import { EDITOR_MENUS } from "./editor-menus";
 import type { EngineCommand } from "../types/editor";
 import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
@@ -26,8 +28,8 @@ export function editorCommandActions(commands: EngineCommand[], bindings: Shortc
     const unsupported = unsupportedFrontendCommand(command.id);
     return {
       id: command.id, label: EDITOR_COMMAND_LABELS[command.id] ?? command.label, group: menuGroup ?? COMMAND_GROUPS[command.id.split(".")[0]] ?? "Weitere",
-      menuGroup, hint: binding?.keys.join(" / "), keywords: [command.id, command.label, ...(binding?.keys ?? [])],
-      disabled: busy || !command.enabled || unsupported, reason: unsupported ? "Noch nicht verfügbar" : busy ? "Während der Wiedergabe oder Verarbeitung nicht verfügbar" : command.why ?? undefined,
+      menuGroup, hint: binding?.keys.join(" / "), keywords: [command.id, command.label, ...(EDITOR_COMMAND_SEARCH_WORDS[command.id] ?? []), ...(binding?.keys ?? [])],
+      disabled: busy || !command.enabled || unsupported, reason: unsupported ? "Noch nicht verfügbar" : busy ? "Während der Wiedergabe oder Verarbeitung nicht verfügbar" : clipErrorText(command.why ?? "") ?? command.why ?? undefined,
       onSelect: () => { if (!busy && command.enabled && !unsupported) onCommand(command); },
     };
   });

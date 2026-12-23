@@ -1,0 +1,9 @@
+export const EDITOR_COMMAND_SEARCH_WORDS: Record<string, string[]> = {
+  "layer.sequence": ["hintereinander", "nacheinander", "Reihe", "Sequenz"],
+  "comp.reframe": ["Format umwandeln", "Hochformat", "Querformat", "Quadrat", "9:16", "1:1", "16:9"],
+  "audio.normalize": ["Lautstärke angleichen", "Loudness"],
+  "audio.duck": ["Ducking", "Hintergrundmusik leiser"],
+  "clip.removeSilences": ["Stille entfernen", "Sprechpausen"],
+  "audio.markBeats": ["Beat", "Rhythmus"],
+  "text.captionStyle": ["Karaoke", "Captions"],
+};

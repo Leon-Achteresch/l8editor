@@ -58,3 +58,9 @@ it("leaves relinking to the open notice", () => {
   const command = (id: string) => ({ id, label: id, enabled: true, params: "{}", why: null });
   expect(editorCommandActions([command("footage.missing"), command("footage.relink"), command("file.relinkFootage")], [], false, vi.fn())).toEqual([]);
 });
+
+it("finds commands by everyday words and explains in German why one is unavailable", () => {
+  const actions = editorCommandActions([{ id: "layer.sequence", label: "Sequence Layers...", enabled: false, params: "{}", why: "select two or more layers" }], [], false, vi.fn());
+  expect(actions[0]).toMatchObject({ label: "Clips aneinanderreihen …", reason: "Wähle mindestens zwei Clips aus." });
+  expect(actions[0].keywords).toContain("hintereinander");
+});
