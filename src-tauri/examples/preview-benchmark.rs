@@ -76,6 +76,9 @@ fn main() {
     if let Ok(url) = std::env::var("L8_PREVIEW_BENCHMARK_URL") {
         context.config_mut().build.dev_url = Some(url.parse().expect("benchmark URL"));
     }
+    for window in &mut context.config_mut().app.windows {
+        window.create = true;
+    }
     if std::env::args().any(|arg| arg == "--responsive") {
         // Exercise responsive layouts below the production desktop minimum.
         for window in &mut context.config_mut().app.windows {
