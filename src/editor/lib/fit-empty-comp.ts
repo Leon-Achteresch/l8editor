@@ -1,13 +1,20 @@
 import { DEFAULT_EDITOR_SETTINGS } from "@/lib/editor-settings";
 import { toast } from "@/lib/toast";
 import { useEditorSettings } from "@/stores/editor-settings-store";
+import { START_COMPOSITION_NAME } from "./start-project";
 import type { Snapshot } from "../types/editor";
 
 const FORMAT_KEYS = ["width", "height", "frameRate"] as const;
+const SAME_VALUE = 0.02;
 const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
 
-export function fitEmptyCompMode() {
+const same = (a: number, b: number) => Math.abs(a - b) < SAME_VALUE;
+
+export function fitEmptyCompMode(comp: Snapshot["comp"] | undefined) {
   const chosen = useEditorSettings.getState().project;
+  const asCreated = comp?.name === START_COMPOSITION_NAME && !comp.layers.length && !comp.timelineTracks?.length
+    && [...FORMAT_KEYS, "duration" as const].every((key) => same(comp[key], chosen[key]));
+  if (!asCreated) return undefined;
   return FORMAT_KEYS.every((key) => chosen[key] === DEFAULT_EDITOR_SETTINGS.project[key]) ? "all" : "timing";
 }
 

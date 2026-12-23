@@ -247,7 +247,7 @@ fn finish_import(s: &mut Session, r: &mut Value, target: Option<ItemId>, p: &Val
     }
 }
 
-fn add_fitting(s: &mut Session, r: &Value, target: Option<ItemId>, p: &Value, fit: Option<import_fit::Fit>) -> Vec<String> {
+pub(super) fn add_fitting(s: &mut Session, r: &Value, target: Option<ItemId>, p: &Value, fit: Option<import_fit::Fit>) -> Vec<String> {
     let items = imported(s, r);
     let fit = fit.filter(|_| b_p(p, "addToComp").unwrap_or(false));
     let mut errors = vec![];
@@ -257,7 +257,15 @@ fn add_fitting(s: &mut Session, r: &Value, target: Option<ItemId>, p: &Value, fi
             false
         })
     });
-    errors.extend(add_to_comp(s, r, target, p));
+    if fit.is_some() {
+        let mut from_start = p.clone();
+        from_start["time"] = json!(0.0);
+        from_start["index"] = Value::Null;
+        from_start["position"] = Value::Null;
+        errors.extend(add_to_comp(s, r, target, &from_start));
+    } else {
+        errors.extend(add_to_comp(s, r, target, p));
+    }
     if let Some(fit) = fit
         && let Err(e) = import_fit::after(s, fit, &items)
     {

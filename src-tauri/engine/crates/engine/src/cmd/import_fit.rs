@@ -6,12 +6,15 @@ use super::str_p;
 use crate::{EngineError, Result, Session};
 
 const SAME_RATE: f64 = 0.01;
-const RATES: [FrameRate; 8] = [
+const WHOLE_MULTIPLE: f64 = 0.0005;
+const STICKER_CODECS: [&str; 2] = ["GIF", "WebP"];
+const RATES: [FrameRate; 9] = [
     FrameRate::FPS_23_976,
     FrameRate::FPS_24,
     FrameRate::FPS_25,
     FrameRate::FPS_29_97,
     FrameRate::FPS_30,
+    FrameRate::FPS_48,
     FrameRate::FPS_50,
     FrameRate::FPS_59_94,
     FrameRate::FPS_60,
@@ -39,12 +42,18 @@ fn playback_rate(rate: FrameRate) -> FrameRate {
     let fps = rate.as_f64();
     let off = |known: &FrameRate| (known.as_f64() - fps).abs() / known.as_f64();
     let nearest = RATES.into_iter().min_by(|a, b| off(a).total_cmp(&off(b))).filter(|known| off(known) <= SAME_RATE);
-    nearest.or_else(|| RATES.into_iter().find(|known| known.as_f64() >= fps)).unwrap_or(FrameRate::FPS_60)
+    let even = |known: &FrameRate| {
+        let ratio = known.as_f64().max(fps) / known.as_f64().min(fps);
+        (ratio - ratio.round()).abs() / ratio <= WHOLE_MULTIPLE
+    };
+    let slower = fps <= FrameRate::FPS_60.as_f64();
+    let multiple = if slower { RATES.into_iter().find(even) } else { RATES.into_iter().rev().find(even) };
+    nearest.or(multiple).unwrap_or(if fps < FrameRate::FPS_30.as_f64() { FrameRate::FPS_30 } else { FrameRate::FPS_60 })
 }
 
 pub(super) fn before(s: &mut Session, fit: Fit, items: &[u64]) -> Result<bool> {
     let first = items.iter().find_map(|id| match &s.project.item(ItemId(*id))?.kind {
-        ItemKind::Footage(f) if f.kind == FootageKind::Video && f.has_video => Some(f.clone()),
+        ItemKind::Footage(f) if f.kind == FootageKind::Video && f.has_video && f.width > 0 && f.height > 0 && !STICKER_CODECS.contains(&f.codec.as_str()) => Some(f.clone()),
         _ => None,
     });
     let Some(video) = first else { return Ok(false) };

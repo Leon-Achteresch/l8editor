@@ -4,7 +4,7 @@ use l8engine_project::{Footage, FootageKind, ItemId, ItemKind};
 use l8engine_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
-use super::{after, before, playback_rate, wanted};
+use super::{playback_rate, wanted};
 use crate::Session;
 
 fn fresh() -> (Session, ItemId) {
@@ -27,17 +27,10 @@ fn import(s: &mut Session, comp: ItemId, mode: &str, files: &[(FootageKind, f64)
         let items = s.edit("Import", None, |project, _| {
             Ok(files.iter().map(|(kind, seconds)| project.add_item("Clip", l8engine_color::Label::Aqua, None, ItemKind::Footage(footage(*kind, *seconds))).0).collect::<Vec<_>>())
         })?;
-        let fit = match fit {
-            Some(fit) if before(s, fit, &items)? => Some(fit),
-            _ => None,
-        };
-        for item in &items {
-            s.execute("layer.addItem", json!({"comp": comp.0, "item": item}))?;
-        }
-        if let Some(fit) = fit {
-            after(s, fit, &items)?;
-        }
-        Ok(fit.is_some())
+        let old = s.project.comp(comp).unwrap().duration;
+        let errors = crate::cmd::file::add_fitting(s, &json!({"items": items}), Some(comp), &json!({"addToComp": true}), fit);
+        assert!(errors.is_empty(), "{errors:?}");
+        Ok(s.project.comp(comp).unwrap().duration != old)
     })
     .unwrap()
 }
@@ -65,6 +58,27 @@ fn the_first_import_takes_the_format_and_puts_clips_one_after_another() {
     assert!(s.undo());
     assert!(s.undo());
     assert!(s.project.same_content(&untouched), "one undo takes the whole import back");
+}
+
+#[test]
+fn a_moved_playhead_does_not_shift_the_music() {
+    let (mut s, comp) = fresh();
+    s.execute("time.set", json!({"time": 3})).unwrap();
+    assert!(import(&mut s, comp, "all", &[(FootageKind::Still, 0.0), (FootageKind::Video, 12.0), (FootageKind::Audio, 60.0)]));
+    let now = s.project.comp(comp).unwrap();
+    let mut spans: Vec<_> = now.layers.iter().map(|layer| (layer.in_point.seconds(), layer.out_point.seconds())).collect();
+    spans.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    assert_eq!(spans, [(0.0, 5.0), (0.0, 60.0), (5.0, 17.0)]);
+}
+
+#[test]
+fn an_animated_sticker_alone_changes_nothing() {
+    let (mut s, comp) = fresh();
+    let fit = wanted(&s, Some(comp), &json!({"fitEmptyComp": "all"})).unwrap();
+    let sticker = Footage { codec: "GIF".into(), ..footage(FootageKind::Video, 1.0) };
+    let item = Arc::make_mut(&mut s.project).add_item("Sticker", l8engine_color::Label::Aqua, None, ItemKind::Footage(sticker));
+    assert!(!super::before(&mut s, fit, &[item.0]).unwrap());
+    assert_eq!(s.project.comp(comp).unwrap().width, 1920);
 }
 
 #[test]
@@ -102,7 +116,7 @@ fn a_logo_or_music_alone_changes_nothing() {
 
 #[test]
 fn phone_rates_become_rates_every_player_knows() {
-    for (measured, expected) in [(22.86, 23.976), (29.97, 29.97), (29.99, 30.0), (28.4, 29.97), (59.8, 59.94), (240.0, 60.0), (12.0, 23.976)] {
+    for (measured, expected) in [(22.86, 30.0), (29.97, 29.97), (29.99, 30.0), (28.4, 30.0), (59.8, 59.94), (48.0, 48.0), (240.0, 60.0), (100.0, 50.0), (15.0, 30.0), (12.0, 24.0), (52.0, 60.0)] {
         let rate = playback_rate(FrameRate::from_f64(measured)).as_f64();
         assert!((rate - expected).abs() < 0.01, "{measured}: {rate}");
     }

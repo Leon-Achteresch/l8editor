@@ -10,11 +10,16 @@ const comp: NonNullable<Snapshot["comp"]> = { id: 1, name: "Hauptkomposition", w
 beforeEach(() => { info.mockReset(); useEditorSettings.getState().restore(["project"]); });
 
 it("keeps a format chosen in the settings", () => {
-  expect(fitEmptyCompMode()).toBe("all");
+  expect(fitEmptyCompMode(comp)).toBe("all");
   useEditorSettings.getState().change("project", { duration: 20 });
-  expect(fitEmptyCompMode()).toBe("all");
+  expect(fitEmptyCompMode({ ...comp, duration: 20 })).toBe("all");
   useEditorSettings.getState().change("project", { width: 1080, height: 1920 });
-  expect(fitEmptyCompMode()).toBe("timing");
+  expect(fitEmptyCompMode({ ...comp, duration: 20, width: 1080, height: 1920 })).toBe("timing");
+});
+
+it("leaves a composition alone that was set up by hand or by a guest", () => {
+  expect(fitEmptyCompMode(null)).toBeUndefined();
+  for (const change of [{ width: 1080, height: 1920 }, { duration: 8 }, { frameRate: 25 }, { name: "Mein Reel" }]) expect(fitEmptyCompMode({ ...comp, ...change })).toBeUndefined();
 });
 
 it("says once what the first import set", () => {

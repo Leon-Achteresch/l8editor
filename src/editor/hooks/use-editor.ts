@@ -114,7 +114,7 @@ export function useEditor() {
       // An attempted replacement can change the engine even if its response is lost.
       // Clear only after dialogs/unsaved protection, so cancelling those keeps this project’s report.
       if (PROJECT_REPLACEMENT_COMMANDS.has(command)) { setProjectOpenReport(null); clearLottieExport(); }
-      const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), fitEmptyComp: fitEmptyCompMode(), ...resolved } : resolved;
+      const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), fitEmptyComp: fitEmptyCompMode(currentSnapshot.current?.comp), ...resolved } : resolved;
       const previous = currentSnapshot.current;
       const generation = currentProjectGeneration.current;
       const update = await updateEditor({
