@@ -3194,7 +3194,6 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
- "web-time",
 ]
 
 [[package]]
@@ -3515,6 +3514,7 @@ dependencies = [
  "l8engine-color",
  "l8engine-geom",
  "rayon",
+ "web-time",
 ]
 
 [[package]]

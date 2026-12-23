@@ -1,5 +1,5 @@
 use super::accel::{Accelerator, Backend, CpuFx, FxStep, FxTarget};
-use super::budget::{self, Limits};
+use super::budget;
 use super::footage::{FootageSource, is_vector_footage};
 use super::frames::{blend_frames, cineon_frame, content_bounds, field_frame, frame_blend_mode, frame_position, frame_size, interpret_pixels, roi_inside};
 use super::fx_host::{FxHost, essential_overrides};
@@ -108,7 +108,7 @@ impl<'a> Renderer<'a> {
             project,
             footage,
             expr: None,
-            opts: RenderOpts { deadline: opts.deadline.or(budget::deadline()), ..opts },
+            opts,
             cache: None,
             profile: None,
             accel: None,
@@ -129,10 +129,6 @@ impl<'a> Renderer<'a> {
     /// called off, as they may have come back empty ([`FootageSource::called_off`], #329).
     pub(crate) fn cache_to_keep(&self) -> Option<&'a LayerCache> {
         self.cache.filter(|_| !self.footage.called_off() && !self.out_of_time())
-    }
-
-    pub(crate) fn limits(&self, ctx: &EvalCtx) -> Limits {
-        Limits::new(ctx.comp.width, ctx.comp.height, self.opts.scale, self.opts.deadline)
     }
 
     /// Whether [`RenderOpts::deadline`] has passed: what is drawn since then is incomplete.
@@ -403,6 +399,10 @@ impl<'a> Renderer<'a> {
     /// Render a composition at comp time `t` (transparent background, comp size × scale).
     /// Top-level frames go to the GPU when [`Self::active_accel`] is set and handles them.
     pub fn comp_frame(&self, comp_id: ItemId, t: Tick) -> Image {
+        budget::under(self.opts.deadline, || self.draw_frame(comp_id, t))
+    }
+
+    fn draw_frame(&self, comp_id: ItemId, t: Tick) -> Image {
         // Classic 3D runs composite on the GPU too (M12.7), so Auto sends 3D comps there as well;
         // Auto renders each comp on whichever compositor measured faster ([`AutoPick`]).
         if self.depth == 0
@@ -725,7 +725,7 @@ impl<'a> Renderer<'a> {
         match &layer.source {
             LayerSource::Solid { item } => {
                 let ItemKind::Solid(sol) = &self.project.item(*item)?.kind else { return None };
-                let s = self.limits(ctx).frame(sol.width, sol.height, s);
+                let s = budget::affordable(f64::from(sol.width) * f64::from(sol.height), s);
                 let w = ((sol.width as f64 * s).ceil() as u32).max(1);
                 let h = ((sol.height as f64 * s).ceil() as u32).max(1);
                 if layer.switches.adjustment {
@@ -764,7 +764,7 @@ impl<'a> Renderer<'a> {
                 // smaller (the buffer's scale places it).
                 let full = s < 1.0 && self.project.comp(*item).is_some_and(|nc| nc.preserve_resolution);
                 let bs = if full { 1.0 } else { s };
-                let bs = self.project.comp(*item).map_or(bs, |nc| self.limits(ctx).frame(nc.width, nc.height, bs));
+                let bs = self.project.comp(*item).map_or(bs, |nc| budget::affordable(f64::from(nc.width) * f64::from(nc.height), bs));
                 let base = self.nested_through(layer);
                 let base = Renderer { opts: RenderOpts { scale: bs, ..base.opts }, ..base };
                 let sub = match &tmp {
@@ -811,10 +811,8 @@ impl<'a> Renderer<'a> {
                 let img = self.footage_frame(ctx, layer, item, pf, lt, size)?;
                 Some(self.footage_buf(&img, pf, f.width, f.height))
             }
-            LayerSource::Text => Some(self.authored(text::render(ctx, layer, self.raster_scale(ctx, layer), self.limits(ctx)))),
-            LayerSource::Shape => {
-                layer.props.sub("contents").map(|c| self.authored(shapes::render_within(ctx, layer, c, self.raster_scale(ctx, layer), self.limits(ctx))))
-            }
+            LayerSource::Text => Some(self.authored(text::render(ctx, layer, self.raster_scale(ctx, layer)))),
+            LayerSource::Shape => layer.props.sub("contents").map(|c| self.authored(shapes::render(ctx, layer, c, self.raster_scale(ctx, layer)))),
             _ => None,
         }
     }

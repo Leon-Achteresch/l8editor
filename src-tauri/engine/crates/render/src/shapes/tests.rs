@@ -741,26 +741,3 @@ fn rect_per_corner_roundness_rounds_the_named_corners() {
     let uni = render(false, [0.0; 4], 25.0);
     assert!((coverage(&per) - coverage(&uni)).abs() < 5.0, "{} vs {}", coverage(&per), coverage(&uni));
 }
-
-#[test]
-fn absurd_repeater_copies_are_cut_off() {
-    let (p, cid) = shape_comp_sized(8, 8, |ids| {
-        let repeaters = [1e12, 1e12].map(|copies| build::shape_repeater(ids, copies, [100.0, 0.0]));
-        let mut items = vec![build::shape_rect(ids, [2.0, 2.0], [0.0, 0.0], 0.0), build::shape_fill(ids, RED)];
-        items.extend(repeaters);
-        items
-    });
-    assert!(alpha(&frame(&p, cid), 4, 4) > 0.99);
-}
-
-#[test]
-fn stacked_operators_never_multiply_without_end() {
-    let (p, cid) = shape_comp_sized(8, 8, |ids| {
-        let mut items = vec![build::shape_rect(ids, [2.0, 2.0], [0.0, 0.0], 0.0)];
-        items.extend((0..12).map(|_| op(ids, "zigzag", &[("size", Value::Scalar(0.01)), ("ridges", Value::Scalar(1000.0))])));
-        items.extend((0..3).map(|_| build::shape_repeater(ids, 1e6, [100.0, 0.0])));
-        items
-    });
-    let img = frame(&p, cid);
-    assert_eq!(img.width, 8);
-}

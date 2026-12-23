@@ -472,7 +472,7 @@ fn camera_lens_blur(ctx: &EffectCtx, mut b: Buf) -> Buf {
     });
     let mut out = Image::new(src.width, src.height);
     let deadline = crate::patience::deadline();
-    let rows = out.rows_mut().take_any_while(|_| !crate::patience::passed(deadline));
+    let rows = out.rows_mut().take_any_while(|_| !crate::patience::passed(&deadline));
     match &map {
         None => {
             let sp = iris(r);

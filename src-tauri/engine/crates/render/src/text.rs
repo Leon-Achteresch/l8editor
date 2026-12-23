@@ -17,7 +17,7 @@ use l8engine_text::path_text::{self, PathMeasure};
 use l8engine_text::selectors::{self, BasedOn, Mode, Range, Shape, Wiggly};
 use l8engine_text::{CharGlyph, TextLayout, char_glyph_style, layout_doc};
 
-use crate::budget::{Limits, out_of_time, within_reach};
+use crate::budget::{MAX_PIXELS, affordable, exceeds, out_of_time};
 use crate::eval::EvalCtx;
 
 /// Evaluated per-character animation state (sums of every animator, weighted by selection).
@@ -595,6 +595,9 @@ fn text_path(ctx: &EvalCtx, layer: &Layer, text: &PropGroup) -> Option<(PathMeas
     let mask = layer.masks()?.groups().nth(k - 1)?;
     let Some(Value::Path(sp)) = ctx.group_value(layer, mask, "path") else { return None };
     let bp = l8engine_path::to_kurbo(&sp);
+    if l8engine_path::flatness(&bp, path_text::EXACTNESS) > path_text::EXACTNESS {
+        return None;
+    }
     let pm = PathMeasure::new(&bp, ctx.b(layer, po, "reversePath"));
     if pm.is_empty() {
         return None;
@@ -1013,14 +1016,14 @@ fn runs(geom: &TextGeom) -> Vec<(Vec<usize>, bool)> {
 }
 
 /// Draw glyphs (paths mapped by `to_px` from layer space into `img`).
-fn draw_glyphs(geom: &TextGeom, img: &mut Image, to_px: &Mat3, s: f64, only: Option<usize>, limits: Limits) {
+fn draw_glyphs(geom: &TextGeom, img: &mut Image, to_px: &Mat3, s: f64, only: Option<usize>) {
     let (w, h) = (img.width as i64, img.height as i64);
     let runs = match only {
         Some(o) => passes(geom).into_iter().filter(|(gi, _)| *gi == o && geom.glyphs[*gi].xf.opacity > 0.0).map(|(gi, st)| (vec![gi], st)).collect(),
         None => runs(geom),
     };
     for (run, stroke) in runs {
-        if limits.out_of_time() {
+        if out_of_time() {
             return;
         }
         let Some(g) = run.first().map(|&gi| &geom.glyphs[gi]) else { continue };
@@ -1057,47 +1060,53 @@ fn draw_glyphs(geom: &TextGeom, img: &mut Image, to_px: &Mat3, s: f64, only: Opt
 }
 
 /// Render a text layer into a layer-space buffer at scale `s`.
-pub(crate) fn render(ctx: &EvalCtx, layer: &Layer, s: f64, limits: Limits) -> Buf {
+pub fn render(ctx: &EvalCtx, layer: &Layer, s: f64) -> Buf {
     let empty = || Buf { img: Image::new(1, 1), offset: [0.0; 2], scale: s };
     let Some(geom) = text_geom(ctx, layer) else { return empty() };
-    let mut parts: Vec<kurbo::Rect> = vec![];
+    let mut bounds: Option<kurbo::Rect> = None;
     for g in &geom.glyphs {
         if let Some(b) = l8engine_path::bounds(&[g.path()]) {
             let [bx, by] = axis_reach(&g.m2(), 2.0 * g.bold);
             let pad = g.stroke_width + 2.0 + g.xf.blur[0].max(g.xf.blur[1]) * 1.5;
-            parts.push(b.inflate(pad + bx, pad + by));
+            let b = b.inflate(pad + bx, pad + by);
+            bounds = Some(bounds.map_or(b, |a| a.union(b)));
         }
     }
-    let Some(b) = parts.iter().copied().reduce(|a, b| a.union(b)) else { return empty() };
-    let s = limits.around(parts.into_iter(), s);
-    let b = within_reach(b);
+    let Some(b) = bounds else { return empty() };
+    let b = b.intersect(kurbo::Rect::new(-20000.0, -20000.0, 20000.0, 20000.0));
+    let s = affordable(b.area(), s);
     let w = ((b.width() * s).ceil() as u32 + 4).clamp(1, 16384);
     let h = ((b.height() * s).ceil() as u32 + 4).clamp(1, 16384);
     let offset = [-b.x0 * s + 2.0, -b.y0 * s + 2.0];
     let mut img = Image::new(w, h);
     let base = Mat3::translate(vec2(offset[0], offset[1])) * Mat3::scale(vec2(s, s));
-    draw_glyphs(&geom, &mut img, &base, s, None, limits);
+    draw_glyphs(&geom, &mut img, &base, s, None);
     Buf { img, offset, scale: s }
 }
 
 /// Per-character 3D: each character as its own plane — (buffer in character space, character
 /// space → layer space matrix).
-pub(crate) fn per_char_planes(ctx: &EvalCtx, layer: &Layer, s: f64, limits: Limits) -> Vec<(Buf, Mat4)> {
+pub fn per_char_planes(ctx: &EvalCtx, layer: &Layer, s: f64) -> Vec<(Buf, Mat4)> {
     let Some(geom) = text_geom(ctx, layer) else { return vec![] };
-    let reach = |g: &PlacedGlyph| {
+    let mut out = Vec::with_capacity(geom.glyphs.len());
+    let mut held = 0.0;
+    for (gi, g) in geom.glyphs.iter().enumerate() {
+        if g.xf.opacity <= 0.0 {
+            continue;
+        }
+        let Some(b) = l8engine_path::bounds(std::slice::from_ref(&g.local)) else { continue };
         let pad = g.stroke_width + 2.0 * g.bold + 2.0 + g.xf.blur[0].max(g.xf.blur[1]) * 1.5;
-        l8engine_path::bounds(std::slice::from_ref(&g.local)).map(|b| within_reach(b.inflate(pad, pad)))
-    };
-    let shown: Vec<_> = geom.glyphs.iter().enumerate().filter(|(_, g)| g.xf.opacity > 0.0).filter_map(|(gi, g)| Some((gi, g, reach(g)?))).collect();
-    let s = limits.each(shown.iter().map(|(_, _, b)| *b), s);
-    let mut out = Vec::with_capacity(shown.len());
-    for (gi, g, b) in shown {
+        let b = b.inflate(pad, pad);
         let w = ((b.width() * s).ceil() as u32 + 4).clamp(1, 4096);
         let h = ((b.height() * s).ceil() as u32 + 4).clamp(1, 4096);
+        held += f64::from(w) * f64::from(h);
+        if exceeds(held, MAX_PIXELS) || out_of_time() {
+            break;
+        }
         let offset = [-b.x0 * s + 2.0, -b.y0 * s + 2.0];
         let mut img = Image::new(w, h);
         let base = Mat3::translate(vec2(offset[0], offset[1])) * Mat3::scale(vec2(s, s));
-        draw_glyphs(&geom, &mut img, &base, s, Some(gi), limits);
+        draw_glyphs(&geom, &mut img, &base, s, Some(gi));
         out.push((Buf { img, offset, scale: s }, g.m));
     }
     out

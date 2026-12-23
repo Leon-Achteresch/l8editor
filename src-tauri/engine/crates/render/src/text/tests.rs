@@ -478,7 +478,7 @@ fn per_character_3d_projects_characters() {
     t.get_mut("perChar3d").unwrap().value = Value::Bool(true);
     let near = alpha_bbox(&crate::render_frame(&p, cid, Tick::ZERO, 1.0)).unwrap();
     assert!(near[2] - near[0] > (flat[2] - flat[0]) + 20, "{flat:?} {near:?}");
-    assert_eq!(per_char_planes(&ctx(&p, cid, 0.0), &p.comp(cid).unwrap().layers[0], 1.0, Limits::new(100, 100, 1.0, None)).len(), 2);
+    assert_eq!(per_char_planes(&ctx(&p, cid, 0.0), &p.comp(cid).unwrap().layers[0], 1.0).len(), 2);
     // Y rotation 90° turns every character edge-on: nothing visible.
     let l = &mut p.comp_mut(cid).unwrap().layers[0];
     set(l, "text/animators/#1/properties/position", Value::Vec3([0.0; 3]));
@@ -608,7 +608,7 @@ fn touching_glyphs_join_without_a_seam() {
     let draw = |glyphs: Vec<PlacedGlyph>, blend: BlendMode| {
         let geom = TextGeom { doc: TextDoc::default(), glyphs, fill_stroke: 0, blend };
         let mut img = crate::Image::new(24, 20);
-        draw_glyphs(&geom, &mut img, &Mat3::IDENTITY, 1.0, None, Limits::new(24, 20, 1.0, None));
+        draw_glyphs(&geom, &mut img, &Mat3::IDENTITY, 1.0, None);
         img
     };
     let (white, red) = ([1.0; 4], [1.0, 0.0, 0.0, 1.0]);
@@ -679,7 +679,7 @@ fn faux_bold_under_a_non_uniform_scale() {
     assert_eq!(runs(&geom(vec![glyph(2.0), glyph(6.0)])).len(), 2, "bold glyphs stretched unevenly are drawn one by one");
     // x 6..10 → 54..90, grown by 2 × 9 = 18 → 36..108; y 4..16 grown by 2 → 2..18.
     let mut img = crate::Image::new(120, 24);
-    draw_glyphs(&geom(vec![glyph(6.0)]), &mut img, &Mat3::IDENTITY, 1.0, None, Limits::new(24, 20, 1.0, None));
+    draw_glyphs(&geom(vec![glyph(6.0)]), &mut img, &Mat3::IDENTITY, 1.0, None);
     for (x, y) in [(37, 10), (106, 10), (70, 3)] {
         assert!(img.get(x, y)[3] > 0.99, "bold ink at ({x}, {y}): {:?}", img.get(x, y));
     }

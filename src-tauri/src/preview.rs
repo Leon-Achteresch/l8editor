@@ -146,8 +146,10 @@ impl PreviewSource {
         renderer.expr = self.expr.as_deref();
         renderer.accel = self.accel.as_deref();
         renderer.cache = Some(&self.cache);
-        let frame = limited(deadline, || renderer.comp_frame(self.comp, time));
-        if renderer.out_of_time() { Vec::new() } else { frame.to_rgba8_over(self.background) }
+        limited(deadline, || {
+            let frame = renderer.comp_frame(self.comp, time);
+            if renderer.out_of_time() { Vec::new() } else { frame.to_rgba8_over(self.background) }
+        })
     }
 
     pub fn render_in_time(&self, time: Tick) -> Result<Vec<u8>, String> {

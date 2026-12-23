@@ -48,7 +48,7 @@ mod obsolete;
 mod ocio;
 pub mod ocio_config;
 pub mod paint;
-pub mod patience;
+pub use l8engine_raster::patience;
 mod perspective;
 mod perspective2;
 pub mod plugin;
@@ -268,6 +268,9 @@ pub struct Buf {
     pub scale: f64,
 }
 
+/// What a preview with a deadline may grow a picture to.
+const MAX_PADDED_PIXELS: f64 = 100e6;
+
 impl Buf {
     pub fn to_px(&self, p: [f64; 2]) -> (f64, f64) {
         (p[0] * self.scale + self.offset[0], p[1] * self.scale + self.offset[1])
@@ -331,7 +334,8 @@ impl Buf {
     /// clamped by [`Image::effective_pad`].
     pub fn pad(&mut self, pad: u32) {
         let eff = self.img.effective_pad(pad_within_budget(self.img.width, self.img.height, pad));
-        if eff == 0 {
+        let side = |length: u32| f64::from(length) + 2.0 * f64::from(eff);
+        if eff == 0 || patience::exceeds(side(self.img.width) * side(self.img.height), MAX_PADDED_PIXELS) {
             return;
         }
         self.img = self.img.padded(eff);

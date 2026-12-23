@@ -158,7 +158,7 @@ pub fn specs() -> Vec<EffectSpec> {
 
 /// Frames of the layer at several layer times, resampled onto one common pixel grid.
 /// What the frames of one time effect may hold in a preview with a deadline.
-const MAX_FRAME_BYTES: u64 = 2 << 30;
+const MAX_FRAME_BYTES: f64 = (2_u64 << 30) as f64;
 
 struct Frames {
     /// Template buffer (geometry of the output: offset/scale/size).
@@ -179,10 +179,7 @@ fn fetch(ctx: &EffectCtx, times: &[f64]) -> Option<Frames> {
     for &k in &uniq {
         let buf = host.self_at(k as f64 / 1e6, usize::MAX);
         held += buf.as_ref().map_or(0, |b| size_of_val(b.img.data.as_slice()) as u64);
-        if held > MAX_FRAME_BYTES {
-            crate::patience::give_up();
-        }
-        if crate::patience::out_of_time() {
+        if crate::patience::exceeds(held as f64, MAX_FRAME_BYTES) || crate::patience::out_of_time() {
             return None;
         }
         bufs.push((k, buf));
@@ -201,8 +198,8 @@ fn fetch(ctx: &EffectCtx, times: &[f64]) -> Option<Frames> {
     let (x0, y0) = (x0.floor(), y0.floor());
     let w = ((x1.ceil() - x0) as u32).clamp(1, 16384);
     let h = ((y1.ceil() - y0) as u32).clamp(1, 16384);
-    if (times.len() + uniq.len()) as u64 * u64::from(w) * u64::from(h) * size_of::<Px>() as u64 > MAX_FRAME_BYTES {
-        crate::patience::give_up();
+    if crate::patience::exceeds((times.len() + uniq.len()) as f64 * f64::from(w) * f64::from(h) * size_of::<Px>() as f64, MAX_FRAME_BYTES) {
+        return None;
     }
     let grid = Buf { img: Image::new(w, h), offset: [-x0, -y0], scale };
     let place = |b: &Buf| -> Image {

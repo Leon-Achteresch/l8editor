@@ -8,10 +8,15 @@ use std::f64::consts::PI;
 
 use kurbo::{BezPath, ParamCurve, ParamCurveArclen, ParamCurveDeriv, PathEl, PathSeg, Point, Vec2};
 
+use l8engine_raster::patience;
+
 use crate::fit::{end_tangent, start_tangent, unit};
 use crate::{FillRule, Join};
 
 const ACC: f64 = 1e-3;
+
+/// A boolean operation cannot be stopped once it runs.
+const MAX_MERGED_ELEMENTS: f64 = 10_000.0;
 
 // ------------------------------------------------------------------------------------------------
 // Subpath helpers
@@ -347,29 +352,23 @@ fn round_sub(sub: &Sub, r: f64, out: &mut BezPath) {
 // ------------------------------------------------------------------------------------------------
 // Offset Paths
 
-pub const MAX_ELEMENTS: usize = 250_000;
-const MAX_MERGED_ELEMENTS: usize = 10_000;
-const MAX_TWIST_DEGREES: f64 = 36_000.0;
-
-pub fn elements(paths: &[BezPath]) -> usize {
-    paths.iter().map(|path| path.elements().len()).sum()
-}
-
-fn room(paths: &[BezPath]) -> usize {
-    (MAX_ELEMENTS / elements(paths).max(1)).max(1)
-}
-
 /// Offset Paths: grows (positive `amount`) or shrinks (negative) every path with the given line
 /// join. `copies` copies are made, copy *i* (0-based) offset by `amount · (i + 1 + copy_offset)`,
 /// all returned in the same compound path.
 pub fn offset(paths: &[BezPath], amount: f64, join: Join, miter_limit: f64, copies: f64, copy_offset: f64) -> Vec<BezPath> {
-    let n = (copies.round().clamp(1.0, 1000.0) as usize).min(room(paths));
+    let n = copies.round().clamp(1.0, 1000.0) as usize;
     paths
         .iter()
         .map(|p| {
             let mut out = BezPath::new();
             for i in 0..n {
+                if patience::out_of_time() {
+                    break;
+                }
                 let d = amount * (i as f64 + 1.0 + copy_offset);
+                if patience::exceeds(d.abs(), crate::MAX_DISTANCE) {
+                    break;
+                }
                 out.extend(crate::offset::offset_path(p, d, join, miter_limit).elements().iter().copied());
             }
             out
@@ -394,7 +393,7 @@ pub fn twist(paths: &[BezPath], angle_deg: f64, center: [f64; 2]) -> Vec<BezPath
             }
         }
     }
-    let a = angle_deg.clamp(-MAX_TWIST_DEGREES, MAX_TWIST_DEGREES).to_radians();
+    let a = angle_deg.to_radians();
     if a == 0.0 || rmax <= 1e-9 || !a.is_finite() {
         return paths.to_vec();
     }
@@ -515,7 +514,10 @@ fn emit(samples: &[Sample], disp: &[Vec2], closed: bool, smooth: bool, handle: f
 /// `smooth` makes rounded waves instead of sharp zig zags. A closed path with `n` segments ends up
 /// with `n · (ridges + 1)` vertices (open: one more).
 pub fn zigzag(paths: &[BezPath], size: f64, ridges: f64, smooth: bool) -> Vec<BezPath> {
-    let m = (ridges.round().clamp(0.0, 1000.0) as usize + 1).min(room(paths));
+    let m = ridges.round().clamp(0.0, 1000.0) as usize + 1;
+    if crate::too_many(paths, m) {
+        return paths.to_vec();
+    }
     paths
         .iter()
         .map(|p| {
@@ -597,7 +599,10 @@ pub fn wiggle(paths: &[BezPath], w: &WiggleParams, time_s: f64) -> Vec<BezPath> 
     if w.size == 0.0 {
         return paths.to_vec();
     }
-    let m = (w.detail.round().clamp(0.0, 1000.0) as usize + 1).min(room(paths));
+    let m = w.detail.round().clamp(0.0, 1000.0) as usize + 1;
+    if crate::too_many(paths, m) {
+        return paths.to_vec();
+    }
     let seed = w.seed.round() as i64 as u64;
     let t = time_s * w.speed + w.phase_deg / 360.0;
     let corr = (w.correlation / 100.0).clamp(0.0, 1.0);
@@ -670,10 +675,10 @@ impl MergeMode {
     }
 }
 
-/// Merge Paths: combine the paths (in stacking order, each filled non-zero) into one path. Paths
-/// with too many elements to calculate with are combined without a boolean operation.
+/// Merge Paths: combine the paths (in stacking order, each filled non-zero) into one path.
 pub fn merge(paths: &[BezPath], mode: MergeMode) -> BezPath {
-    if mode == MergeMode::Merge || elements(paths) > MAX_MERGED_ELEMENTS {
+    let elements = || paths.iter().map(|path| path.elements().len()).sum::<usize>() as f64;
+    if mode == MergeMode::Merge || patience::exceeds(elements(), MAX_MERGED_ELEMENTS) || crate::too_far(paths) {
         let mut out = BezPath::new();
         for p in paths {
             out.extend(p.elements().iter().copied());

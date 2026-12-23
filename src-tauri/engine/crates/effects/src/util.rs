@@ -115,7 +115,6 @@ fn box_row(src: &[f32], dst: &mut [f32], r: usize) {
         dst.copy_from_slice(src);
         return;
     }
-    let r = r.min(l8engine_raster::WIDEST_BOX);
     let get = |i: isize| src[i.clamp(0, n as isize - 1) as usize];
     let norm = 1.0 / (2 * r + 1) as f32;
     let mut acc = 0.0f64;
@@ -130,6 +129,7 @@ fn box_row(src: &[f32], dst: &mut [f32], r: usize) {
 
 /// Separable box mean with radii `rx`, `ry` (edges repeated).
 pub fn box_plane(p: &Plane, rx: usize, ry: usize) -> Plane {
+    let [rx, ry] = [rx, ry].map(l8engine_raster::affordable_radius);
     let mut cur = if rx > 0 { p.map_rows(|s, d| box_row(s, d, rx)) } else { p.clone() };
     if ry > 0 {
         cur = cur.transpose().map_rows(|s, d| box_row(s, d, ry)).transpose();
@@ -812,6 +812,25 @@ mod tests {
                 assert_eq!(d[x], m, "r={r} x={x}");
             }
         }
+    }
+
+    #[test]
+    fn a_simulation_stops_in_time_and_goes_on_from_there() {
+        use std::time::Duration;
+        static CACHE: SimCache<u64> = SimCache::new(1);
+        let slow = |state: &mut u64, _: u64| {
+            std::thread::sleep(Duration::from_millis(5));
+            *state += 1;
+        };
+        let first = *crate::patience::limited(Some(std::time::Instant::now() + Duration::from_millis(60)), || CACHE.run(1, 100, || 0, slow));
+        assert!(first > 0 && first < 100, "{first}");
+        let mut steps = 0;
+        let count = |state: &mut u64, _: u64| {
+            steps += 1;
+            *state += 1;
+        };
+        let whole = *CACHE.run(1, 100, || 0, count);
+        assert_eq!((whole, steps), (100, 100 - first));
     }
 
     #[test]

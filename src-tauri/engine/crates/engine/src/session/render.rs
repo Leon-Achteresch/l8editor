@@ -58,7 +58,8 @@ impl Session {
 
     /// `opts` with the render prefs (nested switches, draft shadows), as [`Session::renderer`].
     pub fn render_opts(&self, opts: RenderOpts) -> RenderOpts {
-        RenderOpts { nested_switches: self.prefs.general.switches_affect_nested_comps, draft_shadows: self.prefs.three_d.realtime_shadows, ..opts }
+        let deadline = opts.deadline.or(l8engine_render::budget::due());
+        RenderOpts { deadline, nested_switches: self.prefs.general.switches_affect_nested_comps, draft_shadows: self.prefs.three_d.realtime_shadows, ..opts }
     }
 
     /// Whether `effect.cryptomatteAt` with params `p` answers from the kept probe (a few array
@@ -111,8 +112,10 @@ impl Session {
     fn render_in_time(&self, comp: ItemId, t: Tick, opts: RenderOpts) -> Result<Image> {
         let deadline = self.preview_deadline();
         let renderer = self.renderer(RenderOpts { deadline, ..opts });
-        let img = l8engine_render::budget::limited(deadline, || renderer.comp_frame(comp, t));
-        if renderer.out_of_time() { Err(EngineError::Other("this frame takes too long to draw".into())) } else { Ok(img) }
+        l8engine_render::budget::limited(deadline, || {
+            let img = renderer.comp_frame(comp, t);
+            if renderer.out_of_time() { Err(EngineError::Other("this frame takes too long to draw".into())) } else { Ok(img) }
+        })
     }
 
     /// When a preview frame begun now has to be done, if [`Session::preview_limit`] is set.
@@ -140,8 +143,9 @@ impl Session {
                 let bg = c.background;
                 let limit = self.preview_limit.map(|limit| limit.min(THUMBNAIL_LIMIT));
                 Some(Box::new(move || {
-                    l8engine_render::budget::limited(limit.map(|limit| web_time::Instant::now() + limit), || {
-                        let mut r = Renderer::new(&project, footage.as_ref(), opts);
+                    let deadline = limit.map(|limit| web_time::Instant::now() + limit);
+                    l8engine_render::budget::limited(deadline, || {
+                        let mut r = Renderer::new(&project, footage.as_ref(), RenderOpts { deadline, ..opts });
                         r.expr = expr.as_deref();
                         r.cache = Some(&cache);
                         let img = r.comp_frame(item, t);

@@ -11,6 +11,7 @@
 //! opposite to their outer contour), so they fill the same under either fill rule.
 
 use kurbo::{BezPath, CubicBez, PathEl, PathSeg, Point, Shape as _};
+use l8engine_raster::patience;
 use linesweeper::topology::{Contours, Topology, WindingNumber};
 
 use crate::FillRule;
@@ -152,9 +153,16 @@ impl Tidy {
     }
 }
 
-/// linesweeper asserts its own invariants, which outlines at the edge of what `f64` can hold break.
-fn unless_it_panics<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).ok().flatten()
+/// linesweeper and tiny-skia assert their own invariants, which outlines at the edge of what a
+/// number can hold break. A preview with a deadline is given up then instead of taking the caller down.
+pub(crate) fn unless_it_panics<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
+    if patience::due().is_none() {
+        return f();
+    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| {
+        patience::exceeds(f64::INFINITY, 0.0);
+        None
+    })
 }
 
 /// An arrangement (planar subdivision) of N filled paths.

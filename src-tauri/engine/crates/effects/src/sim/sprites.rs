@@ -59,7 +59,7 @@ pub(crate) fn raster<T: Sync>(
         let by0 = band * BAND;
         let rows = chunk.len() / w;
         for &i in &buckets[band] {
-            if crate::patience::passed(deadline) {
+            if crate::patience::passed(&deadline) {
                 return;
             }
             let Some(b) = boxes[i as usize] else { continue };

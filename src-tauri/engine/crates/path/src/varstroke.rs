@@ -216,7 +216,7 @@ fn quad(out: &mut BezPath, pts: [Point; 4]) {
 
 fn disc(out: &mut BezPath, c: Point, r: f64) {
     if r > 1e-6 {
-        push_pos(out, kurbo::Circle::new(c, r).to_path((r * 1e-5).max(0.05)));
+        push_pos(out, kurbo::Circle::new(c, r).to_path(0.05));
     }
 }
 
@@ -228,11 +228,12 @@ pub fn outline(paths: &[BezPath], style: &StrokeStyle, res_scale: f64) -> Option
     let rs = res_scale.max(0.01);
     let mut out = BezPath::new();
     let half = style.width / 2.0;
-    let dash = style.dash.as_ref().filter(|(d, _)| crate::dashable(paths, d));
     for path in paths {
-        let tol = crate::flatness(path, 0.1 / rs);
+        if l8engine_raster::patience::out_of_time() {
+            return None;
+        }
         // Fine enough for the width profile: ½ device pixel, at most ~20 000 samples per path.
-        let rough = flatten(path, tol, f64::INFINITY);
+        let rough = flatten(path, crate::flatness(path, 0.1 / rs), f64::INFINITY);
         for poly0 in rough {
             let len0 = poly0.len();
             if len0 <= 0.0 {
@@ -244,11 +245,11 @@ pub fn outline(paths: &[BezPath], style: &StrokeStyle, res_scale: f64) -> Option
             for p in &poly0.pts[1..] {
                 bp.line_to(*p);
             }
-            let poly = flatten(&bp, tol, step).pop()?;
+            let poly = flatten(&bp, 0.1 / rs, step).pop()?;
             let poly = Poly { closed: poly0.closed, ..poly };
             let len = poly.len();
             let wf = |s: f64| half * width_factor(style.taper.as_ref(), style.wave.as_ref(), s, len);
-            let intervals = match dash {
+            let intervals = match &style.dash {
                 Some((d, off)) if d.iter().any(|v| *v > 0.0) => dash_intervals(d, *off, len),
                 _ => vec![(0.0, len)],
             };

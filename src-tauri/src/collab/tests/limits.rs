@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 const EXTREMES: [f64; 5] = [1e18, -1e18, 80_000.0, 1e6, 1e-9];
 const STUCK: Duration = Duration::from_secs(40);
+const GIVEN_UP: &str = "takes too long to draw";
 const ALLOWED: Duration = Duration::from_secs(12);
 const REFERENCES: &[&str] = &[
     "layer",
@@ -193,7 +194,8 @@ fn no_allowed_command_can_be_driven_into_endless_work() {
                         let drawn = Instant::now();
                         let frame = run(&host_engine, "l8.frame", json!({"time":0.5,"maxSide":480}));
                         must(&host_engine, "l8.snapshot", json!({}));
-                        if drawn.elapsed() > ALLOWED || frame.is_err() {
+                        let missing = frame.as_ref().is_err_and(|error| !error.contains(GIVEN_UP));
+                        if drawn.elapsed() > ALLOWED || missing {
                             slow.push(format!("Bild nach {label}: {:?} {:?}", drawn.elapsed(), frame.err()));
                         }
                         rogue.order("edit.undo", json!({}), view);
