@@ -21,12 +21,13 @@ import { NumericVector } from "./NumericVector";
 import { PeakPattern } from "../animation/peak/PeakPattern";
 import { KeyframeStrip } from "../keyframes/KeyframeStrip";
 import { isKeyAtPlayhead, propertyDraft } from "./lib/properties";
-import { isUndo } from "./lib/undo-key";
+import { useFieldHistory } from "./hooks/use-field-history";
 import type { PropertyFieldProps } from "./types/properties";
 
 export function PropertyField({ property, context }: PropertyFieldProps) {
   const { draft, setDraft, locked, error, save, reset, resetRevision } = usePropertyDraft(property, context);
   const formRef = useEditorDraftCommit(draft !== propertyDraft(property), save);
+  const { typed, stepHistory } = useFieldHistory(context.execute);
   const hasKey = isKeyAtPlayhead(property, context);
   const choices = propertyChoices(property, context.layers, draft);
   const vector = Array.isArray(property.value) && property.value.every((part): part is number => typeof part === "number") ? property.value : null;
@@ -45,8 +46,8 @@ export function PropertyField({ property, context }: PropertyFieldProps) {
   return <div data-vector-values={vectorValues || undefined} className={`property-field${["text", "gradient", "path"].includes(property.type) ? ` property-field-${property.type}` : ""}`}>
     <form ref={formRef} data-editor-draft data-editor-draft-dirty={draft !== propertyDraft(property) || undefined} data-text-draft-dirty={property.type === "text" && draft !== propertyDraft(property) || undefined} onKeyDown={(event) => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); reset(); }
-      if (isUndo(event) && draft === propertyDraft(property)) { event.preventDefault(); event.stopPropagation(); void context.execute("edit.undo"); }
-    }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }} onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      stepHistory(event, draft === propertyDraft(property));
+    }} onInput={typed} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="property-label" {...propertyAnchor(property.path, "value")}><span><GlossaryTerm side="left" id={propertyTerm(property.path, property.name)}>{brandBound ? "Grundwert" : property.name}</GlossaryTerm><small>{property.type}{property.expression ? " · Expression" : ""}</small></span>
         {vector ? <NumericVector name={property.name} value={vector} resetKey={`${context.comp}:${context.layer}:${context.time}:${resetRevision}`} busy={locked} onChange={setDraft} /> : choices ? <StudioSelect aria-label={property.name} disabled={context.busy} value={draft} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={choices} /> : property.type === "text" && property.document !== undefined ? <TextDocumentInput name={property.name} draft={draft} busy={locked} onChange={setDraft} onCommit={(value) => { setDraft(value); void save(false, value); }} /> : property.type === "path" ? <PathInput name={property.name} draft={draft} busy={locked} onChange={setDraft} /> : property.type === "gradient" ? <GradientInput name={property.name} draft={draft} busy={locked} onChange={setDraft} /> : complex ? <MotionTextarea aria-label={property.name} readOnly={locked} rows={3} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />
           : <Input data-studio-control="field" type={property.type === "scalar" || property.type === "enum" ? "number" : "text"} step="any" aria-label={property.name} readOnly={locked} value={draft} onChange={(event) => setDraft(event.target.value)} spellCheck={false} />}

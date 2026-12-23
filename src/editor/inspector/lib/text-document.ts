@@ -1,14 +1,16 @@
 import { z } from "zod";
-import type { TextStylePatch } from "../types/text-style-fields";
+import type { TextStyle } from "../types/text-style-fields";
 
 export const textDirectionSchema = z.enum(["Ltr", "Rtl"]);
+
+const textStyleSchema = z.object({ style: z.string().optional(), fill: z.array(z.number()).min(3).optional() });
 
 export const textDocumentSchema = z.object({
   text: z.string(),
   font: z.string().optional(),
   style: z.string().optional(),
   fill: z.array(z.number()).min(3).optional(),
-  runs: z.array(z.object({ style: z.object({}).passthrough().optional() }).passthrough()).optional(),
+  runs: z.array(z.object({ style: textStyleSchema.passthrough().optional() }).passthrough()).optional(),
   size: z.number().finite().positive().optional(),
   justify: z.enum(["Left", "Center", "Right", "JustifyLastLeft", "JustifyLastCenter", "JustifyLastRight", "JustifyAll"]).optional(),
   direction: textDirectionSchema.optional(),
@@ -24,10 +26,25 @@ export function readTextDocumentDraft(draft: string) {
   } catch { return null; }
 }
 
-export function changeTextStyle(draft: string, patch: TextStylePatch) {
+function changeEachStyle(draft: string, change: (style: TextStyle) => TextStyle) {
   const document = readTextDocumentDraft(draft);
   if (!document) return draft;
-  return JSON.stringify({ ...document, ...patch, ...(document.runs && { runs: document.runs.map((run) => ({ ...run, style: { ...run.style, ...patch } })) }) });
+  const runs = document.runs?.map((run) => ({ ...run, style: { ...run.style, ...change(run.style ?? {}) } }));
+  return JSON.stringify({ ...document, ...change(document), ...(runs && { runs }) });
+}
+
+export function changeTextFont(draft: string, font: string, styles: string[]) {
+  return changeEachStyle(draft, ({ style = "Regular" }) => ({ font, style: matchingStyle(styles, style) }));
+}
+
+export function changeTextCut(draft: string, style: string) {
+  return changeEachStyle(draft, () => ({ style }));
+}
+
+export function changeTextColor(draft: string, color: number[]) {
+  const next = changeEachStyle(draft, ({ fill }) => ({ fill: [...color, fill?.[3] ?? 1] }));
+  const document = readTextDocumentDraft(next);
+  return document ? JSON.stringify({ ...document, apply_fill: true }) : draft;
 }
 
 export function withCurrent(values: string[], current: string) {

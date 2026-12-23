@@ -4,10 +4,9 @@ import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { TextColorField } from "./TextColorField";
 import { TextFontFields } from "./TextFontFields";
-import { changeTextStyle, readTextDocumentDraft } from "./lib/text-document";
+import { changeTextColor, changeTextCut, changeTextFont, readTextDocumentDraft } from "./lib/text-document";
 import { changeTextDocumentDirection, textDocumentDirection } from "./lib/text-direction";
 import type { TextDocumentInputProps } from "./types/text-document-input";
-import type { TextStylePatch } from "./types/text-style-fields";
 import "./text-document-input.css";
 
 export function TextDocumentInput({ name, draft, busy, onChange, onCommit }: TextDocumentInputProps) {
@@ -18,14 +17,14 @@ export function TextDocumentInput({ name, draft, busy, onChange, onCommit }: Tex
       return latest ? JSON.stringify({ ...latest, [field]: value }) : current;
     });
   };
-  const commitStyle = (patch: TextStylePatch) => onCommit(changeTextStyle(draft, patch));
   return <div className="text-document-input">
     {document && <MotionTextarea key="text" aria-label={name} rows={3} readOnly={busy} value={document.text} onChange={(event) => change("text", event.target.value)} />}
     {document && <MotionDisclosure key="format" title="Textformat" lazy>
       <div className="text-document-format">
-        <TextFontFields name={name} font={document.font ?? "Inter"} style={document.style ?? "Regular"} busy={busy} onChange={commitStyle} />
+        <TextFontFields name={name} font={document.font ?? "Inter"} style={document.style ?? "Regular"} busy={busy}
+          onFont={(font, styles) => onCommit(changeTextFont(draft, font, styles))} onStyle={(style) => onCommit(changeTextCut(draft, style))} />
         <label>Größe<RoundedNumberInput aria-label={`${name} Schriftgröße`} min="0.01" step="any" readOnly={busy} value={document.size ?? 72} onChange={(event) => change("size", Number.isFinite(event.target.valueAsNumber) ? event.target.valueAsNumber : "")} /></label>
-        <TextColorField name={name} fill={document.fill ?? [1, 1, 1, 1]} busy={busy} onChange={commitStyle} />
+        <TextColorField name={name} fill={document.fill ?? [1, 1, 1, 1]} busy={busy} onChange={(color) => onCommit(changeTextColor(draft, color))} />
         <label className="text-document-format-wide">Ausrichtung<StudioSelect aria-label={`${name} Ausrichtung`} disabled={busy} value={document.justify ?? "Left"} onValueChange={(value) => onCommit(JSON.stringify({ ...document, justify: value }))} options={[
           { value: "Left", label: "Links" }, { value: "Center", label: "Zentriert" }, { value: "Right", label: "Rechts" },
           { value: "JustifyLastLeft", label: "Blocksatz · letzte links" }, { value: "JustifyLastCenter", label: "Blocksatz · letzte mittig" },

@@ -173,7 +173,11 @@ it("undoes the project step from a field without a pending edit and leaves typin
   const text = screen.getByRole("textbox", { name: "Source Text" });
   expect(fireEvent.keyDown(text, { key: "z", ctrlKey: true })).toBe(false);
   expect(execute).toHaveBeenCalledExactlyOnceWith("edit.undo");
+  expect(fireEvent.keyDown(text, { key: "y", ctrlKey: true })).toBe(false);
+  expect(fireEvent.keyDown(text, { key: "Z", ctrlKey: true, shiftKey: true })).toBe(false);
+  expect(execute.mock.calls).toEqual([["edit.undo"], ["edit.redo"], ["edit.redo"]]);
   fireEvent.change(text, { target: { value: "Neu" } });
   expect(fireEvent.keyDown(text, { key: "z", ctrlKey: true })).toBe(true);
-  expect(execute).toHaveBeenCalledOnce();
+  expect(fireEvent.keyDown(text, { key: "y", ctrlKey: true })).toBe(true);
+  expect(execute).toHaveBeenCalledTimes(3);
 });

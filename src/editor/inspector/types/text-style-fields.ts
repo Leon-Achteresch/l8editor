@@ -1,8 +1,7 @@
-export interface TextStylePatch {
+export interface TextStyle {
   font?: string;
   style?: string;
   fill?: number[];
-  apply_fill?: boolean;
 }
 
 export interface TextFontFieldsProps {
@@ -10,12 +9,13 @@ export interface TextFontFieldsProps {
   font: string;
   style: string;
   busy: boolean;
-  onChange: (patch: TextStylePatch) => void;
+  onFont: (font: string, styles: string[]) => void;
+  onStyle: (style: string) => void;
 }
 
 export interface TextColorFieldProps {
   name: string;
   fill: number[];
   busy: boolean;
-  onChange: (patch: TextStylePatch) => void;
+  onChange: (color: number[]) => void;
 }
