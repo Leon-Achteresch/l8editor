@@ -36,6 +36,13 @@ it("transcribes the composition with the chosen endpoint into the SRT text for t
   expect(engineCall).not.toHaveBeenCalled();
 });
 
+it("says where the sound goes before anything is sent", async () => {
+  mockAi([{ ...profile("custom", true), baseUrl: "https://speech.example.com/v1" }], async () => SRT);
+  open();
+  expect(await screen.findByText("Der Ton der Komposition geht an speech.example.com.")).toBeTruthy();
+  expect(invoke).not.toHaveBeenCalledWith("ai_transcribe", expect.anything());
+});
+
 it("explains what is missing without a usable profile", async () => {
   mockAi([profile("anthropic", true), profile("ollama", true), profile("custom", false)], async () => SRT);
   open();

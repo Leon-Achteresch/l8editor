@@ -69,6 +69,14 @@ it("marks no section while searching and opens one from the results", async () =
   expect(screen.getByRole("heading", { name: "Allgemein" })).toBeTruthy();
 });
 
+it("explains in the privacy section what leaves the device and links to the switches", async () => {
+  await show("/settings/privacy");
+  expect(within(screen.getByRole("region", { name: "Kurz gesagt" })).getAllByRole("listitem").length).toBeLessThanOrEqual(5);
+  const connections = screen.getByRole("region", { name: "Was deinen Rechner verlässt" });
+  for (const title of ["Neue Versionen", "KI-Chat", "Canva", "Problem melden"]) expect(within(connections).getByText(title)).toBeTruthy();
+  expect(within(connections).getByRole("link", { name: "Neue Versionen: Einstellung öffnen" }).getAttribute("href")).toBe("#/settings/desktop?setting=updates.mode");
+});
+
 it("resets only the open section and can undo it", async () => {
   await show("/settings/project");
   act(() => {

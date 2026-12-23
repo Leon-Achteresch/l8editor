@@ -1,8 +1,8 @@
 # Datenschutzerklärung
 
-> **Entwurf, nicht geprüft.** Vorlage aus
-> `l8db-website/app/(legal)/datenschutz`, angepasst an l8editor. Erst nach
-> Prüfung durch den Nutzer veröffentlichen.
+> **Entwurf, nicht geprüft.** Die Abschnitte zur Desktop-App beschreiben sachlich,
+> was der Code tut. Das ist keine Rechtsberatung. Vor der Veröffentlichung muss eine
+> fachkundige Person den ganzen Text prüfen; offene Angaben stehen am Ende.
 
 Diese Erklärung gilt für die Website l8editor.app und die Desktop-App
 l8editor. l8editor arbeitet lokal, ohne Konto und ohne Telemetrie. Daten
@@ -47,72 +47,163 @@ deine E-Mail-Adresse, das Ausstellungsdatum und das Ende des Update-Zeitraums.
 Die Website speichert davon nichts. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b
 DSGVO (Vertragserfüllung).
 
-## 3. Desktop-App: automatische Verbindungen
+## 3. Desktop-App: Kurzfassung
 
-Die App prüft ohne Konto und ohne Kennung bei GitHub, ob eine neue Version
-vorliegt: beim Start und danach alle 4 Stunden, solange das Fenster sichtbar
-ist. Dabei werden nur deine IP-Adresse und technische Verbindungsdaten
-übertragen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; das berechtigte
-Interesse liegt in sicherer, aktueller Software.
+- Projekte, Videos und Einstellungen bleiben auf deinem Rechner. Es gibt kein
+  Konto und keine Nutzungsstatistik.
+- Schreibst du dem KI-Chat, gehen deine Nachricht und Angaben aus dem Projekt
+  an den Anbieter, den du gewählt hast, zum Beispiel ChatGPT.
+- Mit Ollama oder LM Studio läuft die KI auf deinem Rechner. Dann bleibt auch
+  der Chat hier.
+- Aus Canva holt l8editor nur Designs, wenn du es verbindest. Hochgeladen wird
+  nichts.
+- Beim Start fragt l8editor bei GitHub nach einer neuen Version. Das kannst du
+  abschalten.
 
-Die App sendet keine Absturzberichte, Nutzungsdaten oder Statistiken.
+Dieselbe Kurzfassung und die Übersicht aus Abschnitt 4 stehen in der App unter
+Einstellungen → Datenschutz.
 
-## 4. Lizenzaktivierung
+## 4. Desktop-App: Was den Rechner verlässt
 
-Gibst du in der App einen Lizenzschlüssel ein, ruft sie einmal die
-Lizenzfunktion dieser Website auf (siehe Abschnitt 2). Danach prüft die App die
-Lizenz offline. Alternativ lädst du die Lizenzdatei auf der Website herunter und
-öffnest sie in der App; dann entsteht keine Verbindung.
+Die App überträgt die Daten direkt an den genannten Empfänger. Wir erhalten
+davon nichts, außer bei der Lizenzaktivierung und bei Meldungen, die du selbst
+absendest. Jeder Empfänger sieht wie bei jeder Internetverbindung deine
+IP-Adresse. Es gelten seine Datenschutzbestimmungen.
 
-## 5. Funktionen, die du selbst einrichtest
+### Von selbst
 
-Folgende Verbindungen entstehen nur, wenn du sie einrichtest oder auslöst. Die
-App überträgt die Daten direkt an den jeweiligen Anbieter; wir erhalten davon
-nichts. Es gelten die Datenschutzbestimmungen dieser Anbieter.
+**Neue Versionen** · `github.com`
+Beim Start, danach alle vier Stunden und sobald die Internetverbindung
+zurückkehrt, jeweils nur bei sichtbarem Fenster. Die App lädt dabei eine kleine
+Datei mit der neuesten Versionsnummer und den Neuerungen, ohne Kennung und ohne
+Angaben über dich. In der Einstellung „Automatisch installieren“ lädt sie auch
+das Update. Unter Einstellungen → Updates & System → „Neue Versionen“ stellst du
+auf „Nur von Hand suchen“ um; dann entsteht keine automatische Verbindung.
+Selbst gebaute Versionen und Pakete aus einer Paketverwaltung suchen nie.
+Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; das berechtigte Interesse liegt
+in sicherer, aktueller Software.
 
-- KI-Assistent über dein ChatGPT-Konto (installiertes Codex), dein
-  Claude-Konto (installiertes Claude Code) oder mit deinem eigenen Schlüssel
-  bei Anthropic oder einem OpenAI-kompatiblen Anbieter deiner Wahl. Dabei gehen
-  deine Eingaben, der bisherige Chatverlauf, Projektangaben (Ebenen, Zeiten,
-  Eigenschaften), der Stand einer laufenden Führung und bei Bedarf Vorschaubilder des Projekts an diesen Anbieter.
-  l8editor liest die Zugangsdaten von Codex und Claude Code nicht. Mit Ollama
-  oder LM Studio bleibt alles auf deinem Gerät.
-- Canva-Verbindung zum Importieren deiner Designs. Die Anmeldung läuft über
-  Canva; die App lädt die gewählten Designs von Canva herunter.
-- Problem melden: Die App baut aus deiner Beschreibung einen Text. Du siehst,
-  änderst und kürzt ihn, bevor etwas dein Gerät verlässt. App-Version,
-  Betriebssystem, Projektgröße, letzte Fehlermeldungen und auf Wunsch ein Bild
-  der App ohne Medien kommen dazu; jeden Teil kannst du abwählen. Pfade,
-  Schlüssel, dein Benutzername und Namen und Texte aus dem Projekt werden
-  vorher entfernt. Senden kannst du über ein GitHub-Formular im Browser oder,
-  nur auf Klick, über die GitHub-CLI mit deinem Konto. Ist die CLI installiert,
-  lässt die App sie beim Öffnen des Formulars prüfen, ob du angemeldet bist;
-  dabei fragt die CLI bei GitHub nach. Der Inhalt ist
-  öffentlich, sobald du ihn absendest. Während das Formular offen ist, lädt die
-  App ohne Anmeldung die offenen Meldungen von GitHub, um ähnliche zu zeigen;
-  deine Beschreibung wird dabei nicht übertragen. Hilft dir die KI beim
-  Schreiben, gehen deine Worte und die bereinigten Angaben an deinen KI-Anbieter.
-- MCP-Zugriff durch KI-Programme auf deinem Gerät (etwa Claude Desktop). Die
-  Verbindung bleibt lokal; was das Programm weitergibt, regelt dessen Anbieter.
+**Browser-Technik unter Windows** · keine Verbindung
+Die Oberfläche läuft in WebView2 von Microsoft. Dieses Programm meldet sich von sich
+aus bei Microsoft und lädt eigene Bausteine nach. l8editor schaltet beides ab. Stürzt
+WebView2 selbst ab, entscheiden deine Windows-Einstellungen, ob Microsoft einen
+Absturzbericht bekommt.
 
-## 6. Lokale Daten
+### Nur wenn du es auslöst
 
-API-Schlüssel, Lizenz und Testphase liegen im Schlüsselbund deines
-Betriebssystems. Projekte, Einstellungen und das MCP-Protokoll
-(`mcp-audit.jsonl`) bleiben auf deinem Gerät. Der letzte Chat mit dem
-KI-Assistenten liegt je Projekt ohne Bilder im Ordner `chats` der App-Daten;
-„Neues Gespräch“ löscht ihn. Nicht gesendete Meldungen (ohne Bild), die letzten
-fünf Fehlermeldungen und die letzte Absturzmeldung (`last-crash.txt`) bleiben
-ebenfalls lokal. Fehlermeldungen und Absturz zeigt die App nur 24 Stunden lang an.
+**KI-Chat** · je nach Anbieter, bei eigenem Anthropic-Schlüssel `api.anthropic.com`
 
-## 7. Empfänger in Drittländern
+| Anbieter | Weg | Empfänger |
+| --- | --- | --- |
+| ChatGPT | installiertes Codex mit deinem ChatGPT-Konto | OpenAI (USA) |
+| Claude | installiertes Claude Code mit deinem Claude-Konto | Anthropic (USA) |
+| Anthropic | dein API-Schlüssel | Anthropic (USA) |
+| Eigener Endpunkt | die Adresse, die du einträgst | Betreiber dieser Adresse |
+| Ollama, LM Studio | Programm auf deinem Rechner | niemand |
+
+- Beim Öffnen des Chats fragt die App, ob du angemeldet bist, und lädt die Liste
+  der Modelle. Einem Modell hinter einem eigenen Endpunkt, bei Ollama und bei
+  LM Studio stellt sie einmal eine Testfrage. Projektdaten sind nicht dabei.
+- Mit jeder Nachricht gehen mit: deine Eingabe, das bisherige Gespräch samt
+  Ergebnissen der Werkzeuge, die aktuelle Auswahl und der Stand einer laufenden
+  Führung. Die KI liest dazu aus dem Projekt, was sie braucht: Namen von Medien,
+  Kompositionen und Ebenen, Texte, Zeiten, Eigenschaften, den Speicherort der
+  Projektdatei und die Namen deiner installierten Schriften. Im Speicherort kann
+  dein Benutzername stehen.
+- Bei Bedarf gehen verkleinerte Vorschaubilder deines Projekts mit. Mediendateien
+  und Ton überträgt der Chat nicht.
+- Hängst du ein Video oder Bild als Stilvorlage an, wertet dein Rechner es aus. An
+  die KI gehen eine Beschreibung des Stils und höchstens 16 kleine Einzelbilder, nie
+  die Datei und nie ihr Name. Die Bilder kannst du vorher ansehen und abwählen.
+- Vor der ersten Nachricht an einen Anbieter zeigt die App einmal, was gesendet
+  wird. Vorher lässt sich nichts senden.
+- l8editor liest die Zugangsdaten von Codex und Claude Code nicht. Nutzungs-
+  statistik und Fehlerberichte dieser Programme schaltet die App bei jedem Start
+  ab, den sie selbst auslöst.
+- Ein Gespräch, das auf deinem Rechner geführt wurde, sendet die App nicht an
+  einen anderen Anbieter. Ollama-Modelle mit „cloud“ im Namen laufen nicht auf
+  deinem Rechner, sondern bei Ollama; die App behandelt sie wie einen fremden
+  Anbieter.
+
+**Untertitel aus Sprache** · dein eigener Endpunkt
+Beim Klick auf „Transkribieren“ geht der gemischte Ton der Komposition als
+Tondatei an die Adresse, die du im KI-Chat als eigenen Endpunkt eingetragen hast.
+Der Dialog nennt sie. Die Datei liegt nur währenddessen im temporären Ordner.
+
+**Canva** · `api.canva.com`, `www.canva.com`, `*.canva.com`
+Du meldest dich im Browser bei Canva an und erlaubst der App nur das Lesen deiner
+Designs. Danach gehen dein Suchwort und die Auswahl an Canva; die App lädt
+Vorschaubilder und die gewählten Designs herunter. Aus deinem Projekt wird nichts
+übertragen.
+
+**Problem melden** · `api.github.com`, `github.com`
+Die App baut aus deiner Beschreibung einen Text. Du siehst, änderst und kürzt ihn,
+bevor etwas dein Gerät verlässt. App-Version, Betriebssystem, Projektgröße, letzte
+Fehlermeldungen und auf Wunsch ein Bild der App ohne Medien kommen dazu; jeden Teil
+kannst du abwählen. Pfade, Schlüssel, dein Benutzername und Namen und Texte aus dem
+Projekt werden vorher entfernt. Senden kannst du über ein GitHub-Formular im Browser
+oder, nur auf Klick, über die GitHub-CLI mit deinem Konto. Ist die CLI installiert,
+lässt die App sie beim Öffnen des Formulars prüfen, ob du angemeldet bist; dabei
+fragt die CLI bei GitHub nach. Der Inhalt ist öffentlich, sobald du ihn absendest.
+Während das Formular offen ist, lädt die App ohne Anmeldung die offenen Meldungen
+von GitHub, um ähnliche zu zeigen; deine Beschreibung wird dabei nicht übertragen.
+Hilft dir die KI beim Schreiben, gehen deine Worte und die bereinigten Angaben an
+deinen KI-Anbieter.
+
+**l8editor Pro** · `l8editor.app`
+Gibst du einen Lizenzschlüssel ein, sendet die App ihn einmal an die Lizenzfunktion
+dieser Website (siehe Abschnitt 2). Danach prüft sie die Lizenz offline. Alternativ
+lädst du die Lizenzdatei auf der Website herunter und öffnest sie in der App; dann
+entsteht keine Verbindung.
+
+**Modelle für Masken und Gesichter** · `raw.githubusercontent.com`, `storage.googleapis.com`
+Freistellen und Gesichtserkennung laufen auf deinem Rechner und kommen ohne
+Download aus. Ein genaueres Modell lädt die App nur, wenn du dem ausdrücklich
+zustimmst, auch wenn die KI danach fragt. Übertragen wird dabei nichts aus deinem
+Projekt.
+
+**Andere KI-Programme (MCP)** · nur auf deinem Rechner
+Der Zugang für Programme wie Claude Desktop ist ausgeschaltet, bis du ihn unter
+Einstellungen → KI & MCP einschaltest. Die Verbindung bleibt auf deinem Rechner und
+ist mit einem Schlüssel geschützt. Das Programm kann Projektangaben und
+Vorschaubilder lesen und an seinen Anbieter weitergeben.
+
+Kaufseite, Canva-Anmeldung, Canva-Entwicklerseite und Meldungen öffnen sich in
+deinem Browser. Liegen Projekt oder Medien auf einem Netzlaufwerk, liest und schreibt
+die App dort.
+
+## 5. Desktop-App: Was auf dem Rechner liegt
+
+| Was | Wo |
+| --- | --- |
+| Projekte, Exporte | die Ordner, die du wählst |
+| API-Schlüssel, eigener Endpunkt, Canva-Anmeldung, Lizenz, Beginn der Testphase | Schlüsselbund des Betriebssystems |
+| Einstellungen, Tastenkürzel, Sicherungen | Ordner `engine` der App-Daten |
+| Geladene Modelle | Ordner `L8 Engine/models` neben den App-Daten |
+| Letztes KI-Gespräch je Projekt, ohne Bilder | Ordner `chats` der App-Daten; „Neues Gespräch“ löscht es |
+| Auswertung der letzten 40 Stilvorlagen mit ihren kleinen Einzelbildern | Ordner `references` der App-Daten |
+| Importierte Canva-Designs | Ordner `canva` der App-Daten |
+| MCP-Einstellung und Protokoll der MCP-Aufrufe (Werkzeug, Zeit, Ergebnis) | `mcp.json` und `mcp-audit.jsonl` der App-Daten; das Protokoll lässt sich leeren |
+| Letzte Absturzmeldung | `last-crash.txt` der App-Daten |
+| Oberfläche, zuletzt geöffnete Projekte, nicht gesendete Meldungen (ohne Bild), die letzten fünf Fehlermeldungen | Browser-Speicher der App |
+| Zwischenspeicher für Vorschau, Ton und Vorschaubilder | Cache-Ordner, ab Werk `L8 Engine` im lokalen Datenordner, einstellbar unter „Speicher & Leistung“ |
+
+Fehlermeldungen und Absturz bietet die App nur 24 Stunden lang für eine Meldung an.
+Für eine KI-Antwort über Codex oder Claude Code legt sie Anweisungen und
+Vorschaubilder in einen temporären Ordner und löscht ihn danach.
+
+Unter Windows erlaubt die App ihrer eigenen Oberfläche den Zugriff auf das Mikrofon,
+sobald du den Bereich „Wiedergabe“ in den Einstellungen öffnest. Nur so nennt Windows
+die Namen der Ausgabegeräte. Die App nimmt nichts auf.
+
+## 6. Empfänger in Drittländern
 
 GitHub, Inc. hat ihren Sitz in den USA und ist nach dem EU-US Data Privacy
 Framework zertifiziert; eine Übermittlung stützt sich auf den
 Angemessenheitsbeschluss der EU-Kommission (Art. 45 DSGVO). Für Anbieter, die
-du selbst wählst (Abschnitt 5), gelten deren Angaben.
+du selbst wählst (Abschnitt 4), gelten deren Angaben.
 
-## 8. Deine Rechte
+## 7. Deine Rechte
 
 Du hast nach der DSGVO das Recht auf
 
@@ -122,7 +213,7 @@ Du hast nach der DSGVO das Recht auf
 - Widerruf einer Einwilligung mit Wirkung für die Zukunft (Art. 7 Abs. 3),
 - Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77).
 
-Stand: Entwurf vom 12. Dezember 2026
+Stand: Entwurf vom 23. Dezember 2026
 
 ## Offene Angaben für den Nutzer
 
@@ -130,8 +221,7 @@ Stand: Entwurf vom 12. Dezember 2026
 - Zahlungsanbieter bestätigen (D06: Polar) und dessen Sitz, Drittlandbezug und
   Datenschutzerklärung verlinken.
 - Speicherdauer der Server-Logs festlegen.
-- Prüfen, ob die automatische Update-Prüfung abschaltbar sein muss; die App
-  bietet dafür heute keinen Schalter.
-- Liste der KI-Anbieter mit den in der App angebotenen Profilen abgleichen,
-  bevor die Seite online geht.
-- Abschnitt 4 gilt erst mit B4; bis dahin prüft die App Schlüssel nur offline.
+- Den ganzen Text durch eine fachkundige Person prüfen lassen, besonders die
+  Rechtsgrundlagen und Abschnitt 6 (Drittländer: OpenAI, Anthropic, Google und
+  Canva fehlen dort noch).
+- Klären, ob die Update-Suche ab Werk an sein darf; abschalten lässt sie sich.

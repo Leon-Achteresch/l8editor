@@ -16,6 +16,7 @@ export function SpeechTranscription(props: SpeechTranscriptionProps) {
     <Button size="sm" variant="secondary" disabled={speech.locked || !speech.model.trim()} onClick={() => { void speech.transcribe(); }}>
       {speech.pending ? "Transkribiere …" : "Transkribieren"}
     </Button>
+    <p className="muted">{speech.recipient ? `Der Ton der Komposition geht an ${speech.recipient.name}.` : "Der Ton bleibt auf deinem Rechner."}</p>
     {speech.error && <p role="alert">{speech.error}</p>}
   </fieldset>;
 }

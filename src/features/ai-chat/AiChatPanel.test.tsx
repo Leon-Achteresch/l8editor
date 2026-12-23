@@ -31,6 +31,7 @@ function render(ui: ReactElement) {
 }
 const LEGACY = "l8editor:anthropic-key";
 const PROFILE = "l8editor:ai-profile";
+const NOTICES = "l8editor:ai-notices";
 const transcripts = new Map<string, unknown>();
 const cliStatus = vi.fn();
 const draft = { kind: "bug", title: "Timeline: Zoom springt zurück", area: "Timeline", description: "Zoom springt.", steps: ["Zoomen"], expected: "Bleibt.", actual: "Springt." };
@@ -66,6 +67,7 @@ function agentTurn(content: unknown) {
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PROFILE, "anthropic");
+  localStorage.setItem(NOTICES, JSON.stringify(["codex", "claude", "anthropic", "custom:https://llm.example.com/v1"]));
   useProjectStore.setState({ path: null, epoch: 0, userEpoch: null });
   useFeedbackStore.setState({ drafts: [], formId: null, request: null, screenshots: {}, sendingId: null });
   transcripts.clear();
@@ -889,4 +891,45 @@ it("waits for the providers before it falls back to the plain form", async () =>
   await act(async () => load());
   expect(await screen.findByText("Problem melden")).toBeTruthy();
   expect(useFeedbackStore.getState().formId).toBeNull();
+});
+
+it("says once per provider what is sent and sends nothing before that", async () => {
+  mocks.keychain.key = KEY;
+  localStorage.removeItem(NOTICES);
+  anthropic.mockResolvedValue(reply({ type: "text", text: "Erledigt." }));
+  const user = userEvent.setup();
+  const view = render(<AiChatPanel open onClose={vi.fn()} />);
+  const notice = await screen.findByRole("region", { name: "Was an Anthropic (Claude) geht" });
+  await user.type(screen.getByLabelText("Nachricht"), "Mach das rot{Enter}");
+  expect(anthropic).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Senden" })).toHaveProperty("disabled", true);
+
+  await user.click(within(notice).getByRole("button", { name: "Verstanden" }));
+  expect(screen.queryByRole("region", { name: /^Was an/ })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByLabelText("Nachricht"));
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText("Erledigt.")).toBeTruthy();
+
+  view.unmount();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("claude-sonnet-5-5"));
+  expect(screen.queryByRole("region", { name: /^Was an/ })).toBeNull();
+  await choose(user, "Anbieter", "ChatGPT (über Codex)");
+  expect(await screen.findByRole("region", { name: "Was an OpenAI (ChatGPT) geht" })).toBeTruthy();
+});
+
+it("asks a remote endpoint nothing before the notice and shows none for a model on this device", async () => {
+  mocks.keychain.endpoint = "https://llm.example.com/v1";
+  localStorage.removeItem(NOTICES);
+  localStorage.setItem(PROFILE, "custom");
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  const notice = await screen.findByRole("region", { name: "Was an llm.example.com geht" });
+  expect(toolSupport).not.toHaveBeenCalled();
+  await user.click(within(notice).getByRole("button", { name: "Verstanden" }));
+  await waitFor(() => expect(toolSupport).toHaveBeenCalled());
+
+  await choose(user, "Anbieter", "Ollama");
+  await waitFor(() => expect(toolSupport).toHaveBeenCalledWith(expect.objectContaining({ profile: "ollama" })));
+  expect(screen.queryByRole("region", { name: /^Was an/ })).toBeNull();
 });

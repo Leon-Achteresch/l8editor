@@ -2,13 +2,16 @@ import { KeyRound, SquarePen, Unplug, X } from "lucide-react";
 import { toast } from "sonner";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Spinner } from "@/components/ui/spinner";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { UnsentReport } from "@/features/feedback/UnsentReport";
 import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { useLicense } from "@/features/license/hooks/use-license";
 import { hasPro } from "@/features/license/lib/license";
 import { GuideLibrary } from "@/features/guide/GuideLibrary";
+import { AiDataNotice } from "@/features/privacy/AiDataNotice";
+import { useDataNotice } from "@/features/privacy/hooks/use-data-notice";
+import { dataRecipient } from "@/features/privacy/lib/data-recipient";
 import { AiChatCliSetup } from "./AiChatCliSetup";
 import { AiChatConversation } from "./AiChatConversation";
 import { AiChatEndpointForm } from "./AiChatEndpointForm";
@@ -35,6 +38,7 @@ const LOCAL_CHAT = "Dieses Gespräch blieb bisher auf deinem Gerät. Für diesen
 const NO_TOOLS = "Dieses Modell kann keine Werkzeuge aufrufen. Wähle ein anderes Modell.";
 
 export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
+  const panel = useRef<HTMLElement>(null);
   const license = useLicense();
   const locked = license.status ? !hasPro(license.status) : false;
   const key = useAnthropicKey();
@@ -48,9 +52,10 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const endpointReady = ai.current?.ready === true;
   const ready = !license.isPending && !locked && ai.current !== null && (viaCli ? cli.ready : anthropic ? keyReady : custom ? endpointReady : true);
   const models = useAiModels(ai.current, ready);
-  const tools = useToolSupport(ready ? ai.current : null, models.model);
+  const notice = useDataNotice(ready && ai.current && models.model ? dataRecipient(ai.current, models.model) : null);
+  const tools = useToolSupport(ready && !notice.pending ? ai.current : null, models.model);
   const answer = useAnswerMode();
-  const chat = useAiChat(ready && ai.profile && ai.current && models.model && !tools.missing ? { profile: ai.profile, model: models.model, local: runsLocally(ai.current) } : null, answer.mode);
+  const chat = useAiChat(ready && ai.profile && ai.current && models.model && !tools.missing && !notice.pending ? { profile: ai.profile, model: models.model, local: runsLocally(ai.current, models.model) } : null, answer.mode);
   const request = useFeedbackStore((state) => state.request);
   const openForm = useFeedbackStore((state) => state.openForm);
   const checking = license.isPending || ai.loading || !ai.profile || (viaCli && cli.checking) || (anthropic && !key.status && !key.error);
@@ -59,7 +64,11 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const report = (failure: string | null) => {
     if (failure) toast.error(failure);
   };
-  return <aside className="ai-chat" aria-label="KI-Chat" hidden={!open} inert={!open} data-reference-drop={answer.mode === "do" && !request && chat.ready && !chat.busy ? "on" : "off"}>
+  const acceptNotice = () => {
+    notice.accept();
+    panel.current?.querySelector("textarea")?.focus();
+  };
+  return <aside ref={panel} className="ai-chat" aria-label="KI-Chat" hidden={!open} inert={!open} data-reference-drop={answer.mode === "do" && !request && chat.ready && !chat.busy ? "on" : "off"}>
     <header className="ai-chat-header">
       <h2 className="sr-only">KI-Chat</h2>
       <div className="ai-chat-pickers">
@@ -78,6 +87,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     {!locked && anthropic && !key.status && <p className="ai-chat-status" role="status"><Spinner aria-hidden="true" />Schlüsselbund wird gelesen …</p>}
     {!locked && anthropic && key.status && !keyReady && <AiChatKeyForm error={key.error} onSave={key.save} />}
     {!locked && custom && ai.current && !endpointReady && <AiChatEndpointForm error={endpoint.error} onSave={endpoint.save} />}
+    {notice.pending && <AiDataNotice recipient={notice.pending} onAccept={acceptNotice} />}
     {ready && models.error && <AiChatNotice message={models.error} onAction={models.retry} />}
     {ready && tools.missing && <AiChatNotice message={NO_TOOLS} onAction={tools.recheck} />}
     {ready && chat.staysLocal && <AiChatNotice message={LOCAL_CHAT} action="Neues Gespräch" onAction={chat.reset} />}

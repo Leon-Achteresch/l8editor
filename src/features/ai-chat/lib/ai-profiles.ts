@@ -5,6 +5,7 @@ import type { AiCliStatus } from "../types/ai-cli-status";
 import type { ToolSupport } from "../types/tool-support";
 
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const CLOUD_MODEL = /[:-]cloud$/i;
 const CLI_PROFILES: ReadonlySet<AiProfileId> = new Set(["codex", "claude"]);
 
 const profileSchema = z.object({
@@ -22,7 +23,8 @@ export async function loadProfiles(): Promise<AiProfile[]> {
   return profilesSchema.parse(await invoke<unknown>("ai_profiles"));
 }
 
-export function runsLocally(profile: AiProfile) {
+export function runsLocally(profile: AiProfile, model = "") {
+  if (CLOUD_MODEL.test(model)) return false;
   try { return LOCAL_HOSTS.has(new URL(profile.baseUrl ?? "").hostname); }
   catch { return false; }
 }

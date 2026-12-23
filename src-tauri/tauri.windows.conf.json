@@ -9,7 +9,8 @@
         "height": 960,
         "minWidth": 1000,
         "minHeight": 700,
-        "decorations": false
+        "decorations": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-component-update"
       }
     ]
   }
