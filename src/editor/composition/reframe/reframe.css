@@ -1,0 +1,8 @@
+@layer studio {
+  .reframe-formats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--l8-space-2); }
+  .reframe-format { display: grid; height: auto; min-width: 0; gap: 2px; padding: var(--l8-space-3); justify-items: center; white-space: normal; text-align: center; }
+  .reframe-format small { color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-weight: var(--l8-weight-regular); }
+  .reframe-shape { display: grid; width: 40px; height: 40px; margin-bottom: var(--l8-space-1); place-items: center; }
+  .reframe-shape i { display: block; height: 100%; border: 1.5px solid currentColor; border-radius: var(--l8-radius-2xs); }
+  .reframe-shape i[data-wide=true] { width: 100%; height: auto; }
+}

@@ -1,6 +1,6 @@
 const EDITOR_TOOL_COMMANDS = new Set([
   "audio.normalize", "audio.duck", "clip.removeSilences", "audio.markBeats",
-  "color.compare",
+  "comp.reframe", "color.compare", "text.captionStyle",
 ]);
 
 const PANEL_COMMANDS = new Set(["edit.history", "color.adjust"]);

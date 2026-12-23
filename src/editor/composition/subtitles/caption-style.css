@@ -1,0 +1,6 @@
+@layer studio {
+  .caption-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--l8-space-2); }
+  .caption-look { display: grid; height: auto; min-width: 0; gap: var(--l8-space-1); padding: var(--l8-space-2); justify-items: center; }
+  .caption-look > svg { width: 100%; height: 44px; border-radius: var(--l8-radius-2xs); background: var(--l8-ink-3); font: var(--l8-weight-strong) var(--l8-type-xl) var(--l8-font-sans); }
+  .caption-look > svg[data-shadow=true] text { filter: drop-shadow(0 1px 2px var(--l8-ink)); }
+}

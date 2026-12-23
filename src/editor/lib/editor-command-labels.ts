@@ -9,6 +9,8 @@ export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "edit.paste": "Einfügen", "edit.duplicate": "Duplizieren", "edit.clear": "Löschen", "edit.selectAll": "Alles auswählen",
   "audio.normalize": "Lautheit angleichen …", "audio.duck": "Musik unter Sprache absenken …", "clip.removeSilences": "Pausen entfernen …", "audio.markBeats": "Takt markieren …",
   "color.adjust": "Farben korrigieren …", "color.compare": "Vorher und nachher vergleichen …", "color.reset": "Farbkorrektur entfernen",
+  "text.captionStyle": "Untertitel gestalten …",
+  "comp.reframe": "In andere Formate übertragen …",
   "comp.new": "Neue Komposition …", "comp.settings": "Einstellungen …", "comp.close": "Komposition schließen",
   "renderQueue.add": "Zur Renderliste hinzufügen", "renderQueue.export": "Export …", "layer.newText": "Textebene", "layer.newSolid": "Farbfläche",
   "layer.newShape": "Formebene", "layer.newNull": "Null-Objekt", "layer.newCamera": "Kamera", "layer.newLight": "Licht",

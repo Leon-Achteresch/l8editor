@@ -10,7 +10,7 @@ const styles = sourceStyles();
 const TOKENS = "/src/brand/tokens.css";
 const NATIVE_CONTROLS = new Set(["button", "input", "select", "textarea", "dialog"]);
 const CONTROL_BASES = ["/src/components/ui/", "/src/components/interaction/MotionTextarea.tsx"];
-const PROJECT_COLOR_SOURCES = ["/src/components/ui/", "/src/editor/addons/MatchCutOptions.tsx", "/src/editor/timeline/LayerCreationMenu.tsx", "/src/editor/viewer/CompositionCanvas.tsx"];
+const PROJECT_COLOR_SOURCES = ["/src/components/ui/", "/src/editor/addons/MatchCutOptions.tsx", "/src/editor/composition/subtitles/lib/caption-looks.ts", "/src/editor/timeline/LayerCreationMenu.tsx", "/src/editor/viewer/CompositionCanvas.tsx"];
 
 const COLOR = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(|(?<![\w-])(?:white|black)(?![\w-])/i;
 const FONT_SIZE = /^font(?:-size)?$/;
