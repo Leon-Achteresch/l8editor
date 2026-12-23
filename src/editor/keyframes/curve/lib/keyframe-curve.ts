@@ -20,7 +20,7 @@ export function curveCommand({ kind, leave, arrive }: KeyframeCurve) {
 
 export function curvePath({ kind, leave, arrive }: KeyframeCurve) {
   const { width, height } = CURVE_SIZE;
-  if (kind === "hold") return `M0 ${height}H${width}V0`;
+  if (kind === "hold") return `M0 ${height}L${width} ${height}L${width} 0`;
   if (kind === "linear") return `M0 ${height}L${width} 0`;
   const start = (influence(leave) ?? 0) / PERCENT * width;
   const end = width - (influence(arrive) ?? 0) / PERCENT * width;

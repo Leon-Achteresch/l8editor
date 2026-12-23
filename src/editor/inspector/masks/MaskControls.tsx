@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { Button } from "@/components/ui/button";
 import { currentMatte, MATTE_KINDS } from "./lib/matte";
@@ -11,7 +12,7 @@ export function MaskControls({ context }: { context: PropertyContext }) {
   const setMatte = (layer: string, kind: string) => { void context.execute("layer.setTrackMatte", { layers: [context.layer], matte: layer ? Number(layer) : null, kind }); };
   return <div className="mask-controls">
     <Button size="sm" variant="secondary" disabled={context.busy} onClick={() => { void context.execute("layer.addMask", { layer: context.layer }); }}><Plus size={12} aria-hidden="true" />Maske hinzufügen</Button>
-    <div className="mask-matte"><span>Maskieren mit</span>
+    <div className="mask-matte"><GlossaryTerm id="matte" side="left">Maskieren mit</GlossaryTerm>
       <StudioSelect aria-label="Maskieren mit" value={matte?.layer ?? ""} disabled={context.busy} options={layers} onValueChange={(layer) => setMatte(layer, matte?.kind ?? MATTE_KINDS[0].value)} />
     </div>
     {matte && <div className="mask-matte"><span>Sichtbar nach</span>
