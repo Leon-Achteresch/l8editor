@@ -310,13 +310,18 @@ fn consolidate(s: &mut Session, _: &Value) -> Result<Value> {
         let ids: Vec<ItemId> = proj.comps().map(|(id, _)| *id).collect();
         for cid in ids {
             if let Some(c) = proj.comp_mut(cid) {
-                for l in &mut c.layers {
-                    if let LayerSource::Footage { item } = &mut l.source
-                        && let Some(k) = remap.get(item)
-                    {
-                        *item = *k;
+                c.keep_addon(|c| {
+                    for l in &mut c.layers {
+                        if let LayerSource::Footage { item } = &mut l.source
+                            && let Some(k) = remap.get(item)
+                        {
+                            *item = *k;
+                        }
                     }
-                }
+                    if let Some(addon) = &mut c.addon {
+                        addon.map_media(|id| remap.get(&ItemId(id)).map_or(id, |kept| kept.0));
+                    }
+                });
             }
         }
         proj.items.retain(|id, _| !remap.contains_key(id));

@@ -1,6 +1,7 @@
 //! The command registry. Ids follow After Effects' menu structure; every menu item, panel button,
 //! shortcut and viewer/timeline gesture maps to one of these.
 
+pub mod addons;
 mod align;
 mod align_data;
 mod anim;
@@ -246,6 +247,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(effect_value_presets::specs());
         v.extend(anim_presets::specs());
         v.extend(motion::specs());
+        v.extend(addons::specs());
         v.extend(view::specs());
         v.extend(guide_profiles::specs());
         v.extend(viewer_cmds::specs());

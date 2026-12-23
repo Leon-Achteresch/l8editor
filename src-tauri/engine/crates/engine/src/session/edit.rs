@@ -190,7 +190,9 @@ impl Session {
         let restored_comp = {
             let mut added = p.comps().filter(|(id, _)| self.project.comp(**id).is_none()).map(|(id, _)| *id);
             let first = added.next();
-            if added.next().is_none() { first } else { None }
+            let shown = self.state.active_comp.and_then(|active| p.comp(active));
+            let nested = |id: &ItemId| shown.is_some_and(|comp| comp.layers.iter().any(|layer| layer.source.item() == Some(*id)));
+            if added.next().is_none() { first.filter(|id| !nested(id)) } else { None }
         };
         let edited = commands::text_edit::active_editor_snapshot(self);
         let probe = commands::kept_crypto_probe(self);

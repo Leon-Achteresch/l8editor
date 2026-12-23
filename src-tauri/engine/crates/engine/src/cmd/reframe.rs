@@ -5,9 +5,10 @@ use l8engine_render::EvalCtx;
 use l8engine_time::Tick;
 use serde_json::{Value, json};
 
+use super::app_more::grouped;
 use super::comp_more::scale_prop;
 use super::layer::offset_position;
-use super::{CommandSpec, bad, comp_id, has_comp, str_p};
+use super::{CommandSpec, addons, bad, comp_id, has_comp, str_p};
 use crate::{EngineError, Result, Session, cmd};
 
 const CMD: &str = "comp.reframe";
@@ -121,6 +122,9 @@ fn plan(s: &Session, cid: ItemId, comp: &Comp, to: Frame, fill: Fill, focus: f64
     let mut blurred = vec![];
     let mut blocks = vec![];
     for layer in comp.layers.iter().filter(|layer| layer.parent.is_none() && layer.transform().is_some()) {
+        if addons::adapts(&s.project, layer) {
+            continue;
+        }
         let Some(bounds) = layer_bounds(s, cid, comp, layer, middle(layer, comp)) else { continue };
         let covers = bounds[2] - bounds[0] >= from.width * FULL_FRAME && bounds[3] - bounds[1] >= from.height * FULL_FRAME;
         let picture = matches!(layer.source, LayerSource::Footage { .. } | LayerSource::Comp { .. }) && !layer.switches.adjustment;
@@ -201,6 +205,14 @@ fn is_spatial(comp: &Comp) -> bool {
 }
 
 fn reframe(s: &mut Session, p: &Value) -> Result<Value> {
+    grouped(s, "Reframe Composition", |s| {
+        let made = copies(s, p)?;
+        made["comps"].as_array().into_iter().flatten().filter_map(Value::as_u64).try_for_each(|comp| addons::fit_into(s, ItemId(comp)))?;
+        Ok(made)
+    })
+}
+
+fn copies(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let fill = match str_p(p, "fill").unwrap_or("crop") {
         "crop" => Fill::Crop,
@@ -256,7 +268,8 @@ fn reframe(s: &mut Session, p: &Value) -> Result<Value> {
                 add_background_tracks(&mut copy, &backgrounds);
                 copy
             };
-            let copy = Comp { width: *width, height: *height, guides: vec![], ..copy };
+            let mut copy = Comp { width: *width, height: *height, guides: vec![], ..copy };
+            addons::take_format(&mut copy);
             let taken = |name: &String| project.items.values().any(|item| item.name == *name);
             let name = std::iter::once(name.clone()).chain((2..).map(|number| format!("{name} ({number})"))).find(|name| !taken(name)).unwrap_or_default();
             created.push(project.add_item(&name, item.label, item.parent, ItemKind::Comp(copy.into())));

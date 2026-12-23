@@ -227,21 +227,23 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
 /// a numbered name; the copies are selected.
 pub(super) fn copy_comp(proj: &mut l8engine_project::Project, comp: &l8engine_project::Comp) -> l8engine_project::Comp {
     let mut comp = comp.clone();
-    let mut map = std::collections::HashMap::new();
-    for l in &mut comp.layers {
-        let new = l8engine_project::LayerId(proj.alloc());
-        map.insert(l.id, new);
-        l.id = new;
-        let mut next = proj.next_id;
-        l.props.reassign_uids(&mut next);
-        proj.next_id = next + 1;
-    }
-    for l in &mut comp.layers {
-        super::clips::relink(l, |id| map.get(&id).copied());
-    }
-    for ids in comp.timeline_tracks.iter_mut().map(|track| &mut track.layers).chain(&mut comp.clip_groups) {
-        *ids = ids.iter().filter_map(|id| map.get(id).copied()).collect();
-    }
+    comp.keep_addon(|comp| {
+        let mut map = std::collections::HashMap::new();
+        for l in &mut comp.layers {
+            let new = l8engine_project::LayerId(proj.alloc());
+            map.insert(l.id, new);
+            l.id = new;
+            let mut next = proj.next_id;
+            l.props.reassign_uids(&mut next);
+            proj.next_id = next + 1;
+        }
+        for l in &mut comp.layers {
+            super::clips::relink(l, |id| map.get(&id).copied());
+        }
+        for ids in comp.timeline_tracks.iter_mut().map(|track| &mut track.layers).chain(&mut comp.clip_groups) {
+            *ids = ids.iter().filter_map(|id| map.get(id).copied()).collect();
+        }
+    });
     comp
 }
 

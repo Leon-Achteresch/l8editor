@@ -1,0 +1,266 @@
+{
+  "format": "l8editor.addons/1",
+  "shared": {
+    "format": {"kind": "choice", "label": "Format", "default": "fit", "choices": [["fit", "Im Video"], ["9:16", "9:16"], ["4:5", "4:5"], ["1:1", "1:1"], ["16:9", "16:9"]]},
+    "place": {"kind": "choice", "label": "Position", "default": "middle", "more": true, "choices": [["top", "Oben"], ["middle", "Mitte"], ["bottom", "Unten"]]},
+    "size": {"kind": "choice", "label": "Textgröße", "default": "medium", "more": true, "choices": [["small", "Klein"], ["medium", "Mittel"], ["large", "Groß"]]},
+    "font": {"kind": "font", "label": "Schrift", "default": "Inter", "more": true},
+    "textColor": {"kind": "color", "label": "Textfarbe", "default": "#ffffff", "more": true},
+    "backing": {"kind": "choice", "label": "Lesbarkeit", "default": "shadow", "more": true, "when": {"format": ["fit"]}, "choices": [["none", "Nur Text"], ["shadow", "Schatten"], ["panel", "Fläche"]]},
+    "background": {"kind": "color", "label": "Hintergrund", "default": "#16161d", "more": true, "newOnly": true},
+    "sync": {"kind": "choice", "label": "Ausrichten an", "default": "off", "more": true, "choices": [["off", "Eigenem Tempo"], ["beat", "Musik"], ["speech", "Sprache"]]},
+    "ending": {"kind": "choice", "label": "Am Ende", "default": "hold", "more": true, "choices": [["hold", "Stehen bleiben"], ["fade", "Ausblenden"]]}
+  },
+  "addons": [
+    {
+      "id": "highlight", "name": "Text-Highlight", "category": "Text",
+      "description": "Ein farbiger Marker läuft Wort für Wort durch den Text und wird immer schneller.",
+      "keywords": ["marker", "textmarker", "highlight", "hervorheben", "markieren", "wort für wort", "schneller", "lesen", "speed reading"],
+      "fields": [
+        {"id": "text", "kind": "longText", "label": "Text", "required": true, "max": 4000, "default": "Lies das hier mit und schau, wie der Marker immer schneller wird, bis du kaum noch mitkommst!"},
+        {"id": "color", "kind": "color", "label": "Farbe", "default": "#ffd84a"},
+        {"id": "shape", "kind": "choice", "label": "Marker", "default": "block", "choices": [["block", "Kasten"], ["pen", "Textmarker"], ["line", "Unterstrich"], ["frame", "Rahmen"]]},
+        {"id": "startSpeed", "kind": "number", "label": "Starttempo", "unit": "Wörter/s", "default": 2, "min": 0.5, "max": 12, "step": 0.5},
+        {"id": "endSpeed", "kind": "number", "label": "Endtempo", "unit": "Wörter/s", "default": 9, "min": 0.5, "max": 20, "step": 0.5},
+        {"id": "curve", "kind": "choice", "label": "Beschleunigung", "default": "late", "more": true, "choices": [["late", "Erst langsam"], ["steady", "Gleichmäßig"], ["early", "Sofort schnell"]]},
+        {"id": "motion", "kind": "choice", "label": "Bewegung", "default": "glide", "more": true, "choices": [["glide", "Gleiten"], ["jump", "Springen"]]},
+        {"id": "trail", "kind": "toggle", "label": "Markierung stehen lassen", "default": false, "more": true},
+        {"use": "sync"},
+        {"use": "ending"},
+        {"id": "hold", "kind": "number", "label": "Pause am Ende", "unit": "s", "default": 1, "min": 0, "max": 10, "step": 0.5, "more": true},
+        {"use": "size"}, {"use": "place"}, {"use": "font"}, {"use": "textColor"}, {"use": "backing"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "karaoke", "name": "Karaoke-Untertitel", "category": "Text", "span": "cues",
+      "description": "Untertitel, bei denen das gesprochene Wort hervorgehoben ist. Nutzt vorhandene Untertitel.",
+      "keywords": ["untertitel", "captions", "subtitles", "mitlesen", "karaoke", "srt", "sprache", "wort hervorheben"],
+      "fields": [
+        {"id": "cues", "kind": "list", "label": "Untertitel", "required": true, "minItems": 1, "maxItems": 200, "itemLabel": "Untertitel", "source": "subtitles",
+          "columns": [
+            {"id": "text", "kind": "text", "label": "Text", "required": true, "max": 400, "default": ""},
+            {"id": "start", "kind": "number", "label": "Von", "unit": "s", "default": 0, "min": 0, "max": 86400, "step": 0.1},
+            {"id": "end", "kind": "number", "label": "Bis", "unit": "s", "default": 2, "min": 0, "max": 86400, "step": 0.1}
+          ],
+          "default": [
+            {"text": "So sehen deine Untertitel aus.", "start": 0, "end": 1.8},
+            {"text": "Jedes Wort leuchtet auf, wenn es dran ist.", "start": 1.8, "end": 4.4}
+          ]},
+        {"id": "color", "kind": "color", "label": "Farbe", "default": "#ffd84a"},
+        {"id": "style", "kind": "choice", "label": "Stil", "default": "box", "choices": [["color", "Farbe"], ["box", "Kasten"], ["grow", "Größer"]]},
+        {"id": "words", "kind": "number", "label": "Wörter gleichzeitig", "default": 4, "min": 1, "max": 12, "step": 1, "more": true},
+        {"id": "caps", "kind": "toggle", "label": "Großbuchstaben", "default": false, "more": true},
+        {"use": "size"}, {"use": "place", "default": "bottom"}, {"use": "font"}, {"use": "textColor"}, {"use": "backing"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "words", "name": "Wortwechsel", "category": "Text",
+      "description": "Jedes Wort füllt kurz das Bild, schnell hintereinander und auf Wunsch im Takt der Musik.",
+      "keywords": ["wörter", "schnell", "beat", "takt", "kinetic", "typografie", "slam", "pop", "wechsel", "hook"],
+      "fields": [
+        {"id": "text", "kind": "longText", "label": "Text", "required": true, "max": 4000, "default": "Drei Fehler die fast jeder macht"},
+        {"id": "color", "kind": "color", "label": "Akzentfarbe", "default": "#ff5c5c"},
+        {"id": "speed", "kind": "number", "label": "Tempo", "unit": "Wörter/s", "default": 3, "min": 0.5, "max": 12, "step": 0.5},
+        {"id": "style", "kind": "choice", "label": "Auftritt", "default": "pop", "choices": [["pop", "Aufploppen"], ["slam", "Einschlagen"], ["cut", "Harter Schnitt"]]},
+        {"use": "sync"},
+        {"id": "accent", "kind": "choice", "label": "Farbwechsel", "default": "last", "more": true, "choices": [["last", "Letztes Wort"], ["alternate", "Jedes zweite"], ["none", "Keiner"]]},
+        {"id": "caps", "kind": "toggle", "label": "Großbuchstaben", "default": true, "more": true},
+        {"id": "hold", "kind": "number", "label": "Pause am Ende", "unit": "s", "default": 1, "min": 0, "max": 10, "step": 0.5, "more": true},
+        {"use": "place"}, {"use": "font"}, {"use": "textColor"}, {"use": "backing"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "ticker", "name": "Laufband", "category": "Text",
+      "description": "Ein Textband läuft endlos und ohne sichtbaren Neustart durchs Bild.",
+      "keywords": ["laufschrift", "ticker", "marquee", "band", "endlos", "loop", "banner", "news"],
+      "fields": [
+        {"id": "text", "kind": "text", "label": "Text", "required": true, "max": 300, "default": "Neu ab heute"},
+        {"id": "color", "kind": "color", "label": "Bandfarbe", "default": "#ffd84a"},
+        {"id": "duration", "kind": "number", "label": "Dauer", "unit": "s", "default": 6, "min": 1, "max": 600, "step": 1},
+        {"id": "speed", "kind": "choice", "label": "Tempo", "default": "medium", "more": true, "choices": [["slow", "Langsam"], ["medium", "Mittel"], ["fast", "Schnell"]]},
+        {"id": "direction", "kind": "choice", "label": "Richtung", "default": "left", "more": true, "choices": [["left", "Nach links"], ["right", "Nach rechts"]]},
+        {"id": "bands", "kind": "choice", "label": "Bänder", "default": "one", "more": true, "choices": [["one", "Eins"], ["cross", "Zwei gekreuzt"]]},
+        {"id": "separator", "kind": "text", "label": "Trennzeichen", "default": "•", "max": 4, "more": true},
+        {"use": "size"}, {"use": "place", "default": "bottom"}, {"use": "font"}, {"use": "textColor", "default": "#16161d"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "matchCut", "name": "Text Match Cut", "category": "Text",
+      "description": "Ein Wort bleibt stehen, während der Text darum mit jedem Schnitt wechselt.",
+      "keywords": ["zeitung", "schnitt", "match cut", "artikel", "wort", "markierung", "schreibmaschine"],
+      "fields": [
+        {"id": "text", "kind": "text", "label": "Wort oder Phrase", "required": true, "max": 48, "default": "Perspektive"},
+        {"id": "style", "kind": "choice", "label": "Stil", "default": "newspaper", "choices": [["newspaper", "Zeitung"], ["typewriter", "Schreibmaschine"], ["editorial", "Magazin"]]},
+        {"id": "color", "kind": "color", "label": "Markierung", "default": "#f4d84a"},
+        {"id": "duration", "kind": "number", "label": "Dauer", "unit": "s", "default": 3, "min": 1, "max": 10, "step": 1, "more": true},
+        {"id": "speed", "kind": "number", "label": "Tempo", "unit": "Schnitte/s", "default": 8, "min": 3, "max": 12, "step": 1, "more": true},
+        {"use": "format", "default": "fit"}
+      ]
+    },
+    {
+      "id": "counter", "name": "Zähler", "category": "Zahlen",
+      "description": "Eine große Zahl zählt hoch, auf Wunsch mit Ring oder Balken.",
+      "keywords": ["zahl", "hochzählen", "counter", "statistik", "prozent", "umsatz", "follower", "ring"],
+      "fields": [
+        {"id": "number", "kind": "text", "label": "Zahl", "required": true, "max": 40, "default": "10.000", "hint": "Mit Einheit, zum Beispiel 98 % oder 4,5 Mio."},
+        {"id": "label", "kind": "text", "label": "Beschriftung", "max": 80, "default": "Menschen dabei"},
+        {"id": "color", "kind": "color", "label": "Farbe", "default": "#4ade9c"},
+        {"id": "graphic", "kind": "choice", "label": "Grafik", "default": "ring", "choices": [["none", "Keine"], ["ring", "Ring"], ["bar", "Balken"]]},
+        {"id": "fill", "kind": "number", "label": "Füllung", "unit": "%", "default": 100, "min": 0, "max": 100, "step": 1, "more": true, "hint": "Bei einer Prozentzahl gilt automatisch deren Wert."},
+        {"id": "duration", "kind": "number", "label": "Zähldauer", "unit": "s", "default": 2, "min": 0.5, "max": 20, "step": 0.5, "more": true},
+        {"id": "hold", "kind": "number", "label": "Pause am Ende", "unit": "s", "default": 1.5, "min": 0, "max": 10, "step": 0.5, "more": true},
+        {"use": "place"}, {"use": "font"}, {"use": "textColor"}, {"use": "backing", "default": "panel"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "bars", "name": "Statistik", "category": "Zahlen",
+      "description": "Balken wachsen nacheinander und zeigen, was vorne liegt.",
+      "keywords": ["diagramm", "balken", "vergleich", "statistik", "chart", "ranking", "zahlen", "umfrageergebnis"],
+      "fields": [
+        {"id": "title", "kind": "text", "label": "Überschrift", "max": 120, "default": "Bildschirmzeit pro Tag"},
+        {"id": "rows", "kind": "list", "label": "Werte", "required": true, "minItems": 2, "maxItems": 6, "itemLabel": "Wert",
+          "columns": [
+            {"id": "label", "kind": "text", "label": "Name", "required": true, "max": 40, "default": ""},
+            {"id": "value", "kind": "number", "label": "Zahl", "default": 0, "min": 0, "max": 1000000000, "step": 0.1}
+          ],
+          "default": [{"label": "2016", "value": 2.1}, {"label": "2021", "value": 3.4}, {"label": "2026", "value": 4.8}]},
+        {"id": "unit", "kind": "text", "label": "Einheit", "max": 12, "default": "Std."},
+        {"id": "color", "kind": "color", "label": "Farbe", "default": "#4ade9c"},
+        {"id": "hold", "kind": "number", "label": "Pause am Ende", "unit": "s", "default": 2, "min": 0, "max": 20, "step": 0.5, "more": true},
+        {"use": "place"}, {"use": "font"}, {"use": "textColor"}, {"use": "backing", "default": "panel"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "progress", "name": "Fortschrittsbalken", "category": "Zahlen", "span": "whole",
+      "description": "Zeigt über das ganze Video, wie weit es schon ist. Hält Zuschauer bis zum Schluss.",
+      "keywords": ["progress", "bar", "timer", "countdown", "restzeit", "leiste", "retention"],
+      "fields": [
+        {"id": "color", "kind": "color", "label": "Farbe", "default": "#ff5c5c"},
+        {"id": "style", "kind": "choice", "label": "Stil", "default": "bar", "choices": [["bar", "Balken"], ["parts", "Abschnitte"], ["ring", "Ring"]]},
+        {"id": "parts", "kind": "number", "label": "Abschnitte", "default": 4, "min": 2, "max": 12, "step": 1, "when": {"style": ["parts"]}},
+        {"id": "label", "kind": "choice", "label": "Anzeige", "default": "none", "more": true, "choices": [["none", "Nur Grafik"], ["percent", "Prozent"], ["seconds", "Restzeit"]]},
+        {"id": "duration", "kind": "number", "label": "Dauer", "unit": "s", "default": 15, "min": 1, "max": 3600, "step": 1, "more": true, "newOnly": true},
+        {"use": "place", "default": "top"}, {"use": "font"}, {"use": "textColor"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "poll", "name": "Abstimmung", "category": "Mitmachen",
+      "description": "Eine Frage mit zwei bis vier Antworten, danach füllen sich die Balken mit dem Ergebnis.",
+      "keywords": ["umfrage", "frage", "vote", "poll", "abstimmen", "ergebnis", "quiz"],
+      "fields": [
+        {"id": "question", "kind": "text", "label": "Frage", "required": true, "max": 160, "default": "Kaffee oder Tee?"},
+        {"id": "options", "kind": "list", "label": "Antworten", "required": true, "minItems": 2, "maxItems": 4, "itemLabel": "Antwort",
+          "columns": [
+            {"id": "text", "kind": "text", "label": "Antwort", "required": true, "max": 60, "default": ""},
+            {"id": "share", "kind": "number", "label": "Stimmen", "default": 0, "min": 0, "max": 1000000000, "step": 1}
+          ],
+          "default": [{"text": "Kaffee", "share": 64}, {"text": "Tee", "share": 36}]},
+        {"id": "color", "kind": "color", "label": "Farbe", "default": "#7c8cff"},
+        {"id": "wait", "kind": "number", "label": "Zeit zum Überlegen", "unit": "s", "default": 1.5, "min": 0, "max": 20, "step": 0.5, "more": true},
+        {"id": "hold", "kind": "number", "label": "Pause am Ende", "unit": "s", "default": 2, "min": 0, "max": 20, "step": 0.5, "more": true},
+        {"use": "place"}, {"use": "font"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "chat", "name": "Chat-Verlauf", "category": "Mitmachen",
+      "description": "Nachrichten erscheinen nacheinander wie in einem echten Gespräch, mit Tipp-Punkten.",
+      "keywords": ["nachricht", "sms", "messenger", "dialog", "gespräch", "sprechblase", "story", "chat"],
+      "fields": [
+        {"id": "messages", "kind": "list", "label": "Nachrichten", "required": true, "minItems": 1, "maxItems": 40, "itemLabel": "Nachricht",
+          "columns": [
+            {"id": "text", "kind": "text", "label": "Text", "required": true, "max": 400, "default": ""},
+            {"id": "side", "kind": "choice", "label": "Von", "default": "them", "choices": [["them", "Andere"], ["me", "Ich"]]}
+          ],
+          "default": [
+            {"text": "Hast du das Video gesehen?", "side": "them"},
+            {"text": "Welches?", "side": "me"},
+            {"text": "Das mit dem Marker, der immer schneller wird!", "side": "them"},
+            {"text": "Schick mal 👀", "side": "me"}
+          ]},
+        {"id": "name", "kind": "text", "label": "Name oben", "max": 40, "default": "Alex"},
+        {"id": "color", "kind": "color", "label": "Meine Farbe", "default": "#5b6cff"},
+        {"id": "pace", "kind": "choice", "label": "Tempo", "default": "medium", "more": true, "choices": [["slow", "Langsam"], ["medium", "Mittel"], ["fast", "Schnell"]]},
+        {"id": "typing", "kind": "toggle", "label": "Tipp-Punkte", "default": true, "more": true},
+        {"id": "hold", "kind": "number", "label": "Pause am Ende", "unit": "s", "default": 1.5, "min": 0, "max": 20, "step": 0.5, "more": true},
+        {"id": "look", "kind": "choice", "label": "Aussehen", "default": "light", "more": true, "choices": [["light", "Hell"], ["dark", "Dunkel"]]},
+        {"use": "font"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "comment", "name": "Kommentar", "category": "Mitmachen",
+      "description": "Blendet einen Kommentar als Karte ein, auf den du im Video antwortest.",
+      "keywords": ["comment", "antwort", "zitat", "reaktion", "frage", "karte", "reply", "bewertung"],
+      "fields": [
+        {"id": "text", "kind": "longText", "label": "Kommentar", "required": true, "max": 500, "default": "Wie hast du das so schnell geschnitten? Bitte ein Tutorial!"},
+        {"id": "name", "kind": "text", "label": "Name", "max": 40, "default": "Mia"},
+        {"id": "picture", "kind": "media", "label": "Profilbild"},
+        {"id": "color", "kind": "color", "label": "Farbe", "default": "#ff8a5c"},
+        {"id": "entrance", "kind": "choice", "label": "Auftritt", "default": "pop", "more": true, "choices": [["pop", "Aufploppen"], ["slide", "Hereinrutschen"], ["fade", "Einblenden"]]},
+        {"id": "duration", "kind": "number", "label": "Dauer", "unit": "s", "default": 4, "min": 1, "max": 60, "step": 0.5, "more": true},
+        {"id": "look", "kind": "choice", "label": "Aussehen", "default": "light", "more": true, "choices": [["light", "Hell"], ["dark", "Dunkel"]]},
+        {"use": "ending", "default": "fade"},
+        {"use": "place", "default": "top"}, {"use": "font"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "outro", "name": "Abspann", "category": "Mitmachen", "span": "end",
+      "description": "Schlussbild mit Handlungsaufforderung: Folgen, Teilen oder Link anklicken.",
+      "keywords": ["outro", "ende", "folgen", "follow", "abonnieren", "cta", "call to action", "button", "endcard", "link"],
+      "fields": [
+        {"id": "title", "kind": "text", "label": "Überschrift", "required": true, "max": 120, "default": "Danke fürs Zuschauen!"},
+        {"id": "button", "kind": "text", "label": "Knopf", "max": 40, "default": "Jetzt folgen"},
+        {"id": "handle", "kind": "text", "label": "Dein Name", "max": 60, "default": "@deinname"},
+        {"id": "picture", "kind": "media", "label": "Bild oder Logo"},
+        {"id": "color", "kind": "color", "label": "Farbe", "default": "#ff5c5c"},
+        {"id": "duration", "kind": "number", "label": "Dauer", "unit": "s", "default": 4, "min": 2, "max": 30, "step": 0.5, "more": true},
+        {"id": "tap", "kind": "toggle", "label": "Finger tippt auf den Knopf", "default": true, "more": true},
+        {"id": "cover", "kind": "toggle", "label": "Video abdunkeln", "default": true, "more": true},
+        {"use": "font"}, {"use": "textColor"}, {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "compare", "name": "Vorher-Nachher", "category": "Bilder",
+      "description": "Ein Schieber fährt über zwei Bilder oder Videos und zeigt den Unterschied.",
+      "keywords": ["vergleich", "before after", "schieber", "slider", "vorher", "nachher", "wischen", "transformation"],
+      "fields": [
+        {"id": "before", "kind": "media", "label": "Vorher", "required": true},
+        {"id": "after", "kind": "media", "label": "Nachher", "required": true},
+        {"id": "labels", "kind": "toggle", "label": "Beschriftung zeigen", "default": true},
+        {"id": "beforeLabel", "kind": "text", "label": "Text links", "max": 24, "default": "Vorher", "more": true, "when": {"labels": [true]}},
+        {"id": "afterLabel", "kind": "text", "label": "Text rechts", "max": 24, "default": "Nachher", "more": true, "when": {"labels": [true]}},
+        {"id": "color", "kind": "color", "label": "Schieberfarbe", "default": "#ffffff", "more": true},
+        {"id": "duration", "kind": "number", "label": "Dauer", "unit": "s", "default": 5, "min": 2, "max": 60, "step": 0.5, "more": true},
+        {"id": "rest", "kind": "choice", "label": "Schluss", "default": "half", "more": true, "choices": [["half", "In der Mitte"], ["after", "Nur Nachher"]]},
+        {"use": "font"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "carousel", "name": "Bild-Karussell", "category": "Bilder",
+      "description": "Bilder schwingen nacheinander in die Mitte, mit Bewegungsunschärfe.",
+      "keywords": ["slideshow", "diashow", "bilder", "fotos", "karussell", "swipe", "galerie", "schwung"],
+      "fields": [
+        {"id": "pictures", "kind": "mediaList", "label": "Bilder", "required": true, "minItems": 2, "maxItems": 12},
+        {"id": "hold", "kind": "number", "label": "Zeit pro Bild", "unit": "s", "default": 1.2, "min": 0.3, "max": 10, "step": 0.1},
+        {"id": "style", "kind": "choice", "label": "Schwung", "default": "swing", "choices": [["swing", "Mit Nachfedern"], ["whip", "Schnell"], ["calm", "Ruhig"]]},
+        {"id": "round", "kind": "toggle", "label": "Runde Ecken", "default": true, "more": true},
+        {"use": "background"}, {"use": "format"}
+      ]
+    },
+    {
+      "id": "zoom", "name": "Zoom auf Details", "category": "Bilder",
+      "description": "Fährt in einem Bild oder Video an die wichtige Stelle heran und kreist sie ein.",
+      "keywords": ["lupe", "heranzoomen", "ausschnitt", "detail", "fokus", "punch in", "screenshot", "einkreisen"],
+      "fields": [
+        {"id": "picture", "kind": "media", "label": "Bild oder Video", "required": true},
+        {"id": "point", "kind": "point", "label": "Stelle", "default": [0.5, 0.4], "of": "picture"},
+        {"id": "zoom", "kind": "number", "label": "Vergrößerung", "unit": "×", "default": 2.2, "min": 1.2, "max": 6, "step": 0.1},
+        {"id": "mark", "kind": "choice", "label": "Markierung", "default": "circle", "choices": [["circle", "Kreis"], ["none", "Keine"]]},
+        {"id": "caption", "kind": "text", "label": "Text dazu", "max": 80, "default": "", "more": true},
+        {"id": "color", "kind": "color", "label": "Farbe", "default": "#ff5c5c", "more": true},
+        {"id": "duration", "kind": "number", "label": "Dauer", "unit": "s", "default": 4, "min": 1.5, "max": 60, "step": 0.5, "more": true},
+        {"id": "back", "kind": "toggle", "label": "Am Ende zurückfahren", "default": true, "more": true},
+        {"use": "font"}, {"use": "format"}
+      ]
+    }
+  ]
+}

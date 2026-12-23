@@ -110,6 +110,7 @@ fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project, comp: 
         "blendMode": l.blend_mode.label(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.label()})),
         "switches": serde_json::to_value(&l.switches).unwrap_or_default(),
+        "addon": super::addons::of_layer(project, l),
     })
 }
 
@@ -128,6 +129,7 @@ fn comp_info(s: &mut Session, p: &Value) -> Result<Value> {
         "workArea": [c.work_area.0.seconds(), c.work_area.1.seconds()], "background": c.background,
         "preserveFrameRate": c.preserve_frame_rate, "preserveResolution": c.preserve_resolution,
         "resolution": c.resolution.label(), "resolutionFactor": c.resolution.factor(),
+        "addon": super::addons::summary(c),
         "layers": c.layers.iter().enumerate().map(|(i, l)| layer_json(l, i + 1, &s.project, c)).collect::<Vec<_>>(),
     }))
 }

@@ -138,6 +138,8 @@ pub struct Comp {
     /// the undo history.
     #[serde(default, skip_serializing_if = "Resolution::is_auto")]
     pub resolution: Resolution,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub addon: Option<Box<super::AddonSource>>,
 }
 
 /// A viewer guide line: vertical guides sit at an x position, horizontal ones at a y position.
@@ -212,6 +214,7 @@ impl Comp {
             global_light: styles::GlobalLight::default(),
             essential: None,
             resolution: Resolution::Auto,
+            addon: None,
         }
     }
 
@@ -340,6 +343,7 @@ impl Comp {
             guides,
             essential,
             resolution: _,
+            addon: _,
         } = self;
         *width == o.width
             && *height == o.height

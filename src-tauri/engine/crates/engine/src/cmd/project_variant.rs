@@ -210,6 +210,11 @@ pub(super) fn duplicate(s: &mut Session, params: &Value) -> Result<Value> {
                     restore_shared_controls(new, old, copied_source);
                 }
             }
+            if let Some(addon) = &original.addon {
+                let mut addon = (**addon).clone();
+                addon.map_media(|id| if chosen.contains(&ItemId(id)) { id + offset } else { id });
+                if original.addon_edited() { comp.addon = Some(Box::new(addon)) } else { comp.set_addon(addon) }
+            }
             project.items.insert(copy_id, item);
         }
         project.next_id = next;

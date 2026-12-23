@@ -718,9 +718,14 @@ pub fn offset_ids(p: &mut Project, offset: u64) {
         it.parent = it.parent.map(|f| ItemId(f.0.saturating_add(offset)));
         if let ItemKind::Comp(c) = &mut it.kind {
             let c = std::sync::Arc::make_mut(c);
-            for l in &mut c.layers {
-                offset_layer(l, offset);
-            }
+            c.keep_addon(|c| {
+                for l in &mut c.layers {
+                    offset_layer(l, offset);
+                }
+                if let Some(addon) = &mut c.addon {
+                    addon.map_media(|id| id.saturating_add(offset));
+                }
+            });
             for id in c.timeline_tracks.iter_mut().flat_map(|track| &mut track.layers).chain(c.clip_groups.iter_mut().flatten()) {
                 *id = LayerId(id.0.saturating_add(offset));
             }
