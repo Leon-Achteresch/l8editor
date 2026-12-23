@@ -143,6 +143,34 @@ it("loops the cached part when the cache fills up during playback", async () => 
   expect(onError).not.toHaveBeenCalled();
 });
 
+it("shows frames that were finished while it was buffering before the cache filled up", async () => {
+  const { render, finish, onEnd, onPhase, shown } = await setup({ end: 99 });
+  await render(range(0, 49), 100);
+  for (let time = 100; time <= 1_140; time += 20) await tick(time);
+  expect(onPhase).toHaveBeenLastCalledWith("buffering");
+  await render(range(50, 51), 1_200);
+  await finish(true);
+  expect(onEnd).not.toHaveBeenCalled();
+  for (let time = 1_220; time <= 1_400; time += 20) await tick(time);
+  expect(shown()).toEqual(range(0, 51));
+  expect(onEnd).toHaveBeenCalledOnce();
+});
+
+it("resets the priority when it is stopped while the shortened loop loads its sound", async () => {
+  let ready = (_value: boolean) => {};
+  createAudioClock.mockImplementationOnce(() => ({ ...createSilentClock(), preload: async () => true, stop: vi.fn() }))
+    .mockImplementation(() => ({ ...createSilentClock(), preload: () => new Promise<boolean>((resolve) => { ready = resolve; }), stop: vi.fn() }));
+  const { run, render, finish } = await setup({ end: 39, loop: true, includeAudio: true });
+  await render(range(0, 19), 100);
+  await tick(100);
+  await finish(true);
+  for (let time = 120; time <= 520; time += 20) await tick(time);
+  expect(run.started()).toBe(true);
+  run.stop();
+  expect(setPlaybackPriority).toHaveBeenLastCalledWith(false);
+  ready(true);
+});
+
 it("explains a cache that cannot even hold the first frame", async () => {
   const { finish, onError } = await setup();
   await finish(true);

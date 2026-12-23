@@ -40,6 +40,7 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
   let player: FramePlayer | null = null;
   let shortened: PreviewSettings | null = null;
   let stopped = false;
+  let started = false;
   let playing = false;
   let starting = false;
   let reportedAt = -Infinity;
@@ -88,6 +89,7 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
   };
 
   const start = (media: MediaClock) => {
+    started = true;
     setPlaybackPriority(true);
     player = playFrames({ settings, frameRate: target.frameRate, canvas, ready: session.ready, loader, presenter, media, clock,
       onStall: () => { playing = false; options.onPhase("buffering"); advance(); },
@@ -102,7 +104,9 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
       shortened = playableSettings(settings, session.ready);
       options.onTruncated(ticksPerPass(shortened) * shortened.plan.step / shortened.plan.fps);
     }
-    if (shortened && settings !== shortened && !playing) {
+    const next = player?.upcoming(1).at(0);
+    const resuming = shortened !== null && next !== undefined && session.ready.has(next);
+    if (shortened && settings !== shortened && !playing && !resuming) {
       if (player && !settings.loop) { options.onEnd(); return; }
       if (player) { player.stop(); player = null; sound = null; }
       else dropSound();
@@ -110,10 +114,10 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
     }
     if (playing) { report(0, now); return; }
     const order = upcoming(ticksPerPass(settings));
-    const waitMs = msUntilPlaythrough({ order, ready: session.ready, framesPerSecond: session.rate.perSecond(now),
+    const waitMs = resuming ? 0 : msUntilPlaythrough({ order, ready: session.ready, framesPerSecond: session.rate.perSecond(now),
       playedPerSecond: settings.plan.fps / settings.plan.step, workers: session.workers });
     report(waitMs, now);
-    const first = order.slice(0, PRELOADED_FRAMES);
+    const first = order.slice(0, PRELOADED_FRAMES).filter((frame) => !resuming || session.ready.has(frame));
     loader.want(order.slice(0, slots).filter((frame) => session.ready.has(frame)));
     if (waitMs <= 0 && first.every((frame) => loader.get(frame))) void begin().catch(fail);
   };
@@ -122,11 +126,12 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
 
   return {
     frame: () => player?.frame ?? settings.plan.first,
-    started: () => player !== null,
+    started: () => started,
     stop() {
       if (stopped) return;
       stopped = true;
-      if (player) { setPlaybackPriority(false); player.stop(); }
+      if (started) setPlaybackPriority(false);
+      if (player) player.stop();
       else dropSound();
       loader.dispose();
       options.onCached(frameRanges(session.ready));
