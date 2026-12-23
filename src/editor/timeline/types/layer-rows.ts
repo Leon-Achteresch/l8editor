@@ -10,6 +10,7 @@ export interface PendingRowFocus {
 
 export interface LayerRowWindowOptions {
   layers: readonly TimelineLayer[];
+  opened: ReadonlySet<number>;
   viewport: HTMLDivElement | null;
   body: RefObject<HTMLDivElement | null>;
   focusRow: Ref<FocusLayerRow | null>;

@@ -1,5 +1,6 @@
 import { BrandLogo } from "@/brand/BrandLogo";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PanelBoundary } from "@/features/errors/panel-boundary";
 import { Spinner } from "@/components/ui/spinner";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { LEGAL_NOTICES_EVENT } from "./lib/legal-notices-event";
@@ -20,7 +21,7 @@ export function LegalNotices() {
         <DialogTitle>l8editor · Lizenzen und Quellen</DialogTitle>
         <DialogDescription>Die Bildverarbeitung basiert auf EffectCraft, Commit a926aa9182582b3f77966659faa0ef3fa90a81f8. L8 enthält Änderungen an Integration, Oberfläche und Produktnamen. Die ursprünglichen Rechte- und Asset-Hinweise folgen unverändert; die Asset-Liste dokumentiert den ursprünglichen Quellstand.</DialogDescription>
       </DialogHeader>
-      <Suspense fallback={<p role="status"><Spinner aria-hidden="true" />Wird geladen …</p>}><LazyLegalTexts /></Suspense>
+      <PanelBoundary name="Lizenztexte"><Suspense fallback={<p role="status"><Spinner aria-hidden="true" />Wird geladen …</p>}><LazyLegalTexts /></Suspense></PanelBoundary>
     </DialogContent>
   </Dialog>;
 }

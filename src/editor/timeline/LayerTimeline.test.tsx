@@ -28,14 +28,21 @@ function setup(overrides: Partial<LayerTimelineProps> = {}) {
   return { ...view, execute, user: userEvent.setup(), props };
 }
 
-it("selects, extends and toggles the original layer stack selection", () => {
+it("selects, extends and toggles the original layer stack selection", async () => {
   const { execute } = setup();
-  fireEvent.click(screen.getByRole("button", { name: "Shape" }), { metaKey: true });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Shape" }), { metaKey: true }); });
   expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [7, 8] });
-  fireEvent.click(screen.getByRole("button", { name: "Background" }), { shiftKey: true });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Background" }), { shiftKey: true }); });
   expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [7, 8, 9] });
   fireEvent.click(screen.getByRole("button", { name: "Title" }), { ctrlKey: true });
   expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [] });
+});
+
+it("adds quick toggles to the selection that is still being applied", () => {
+  const { execute } = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Shape" }), { ctrlKey: true });
+  fireEvent.click(screen.getByRole("button", { name: "Background" }), { ctrlKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [7, 8, 9] });
 });
 
 it("offers scene detection only for one selected video source", () => {
@@ -379,6 +386,24 @@ it("mounts only the layers near the viewport and still reaches every layer by ke
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ebene 1" }));
   await user.keyboard("{Enter}");
   expect(execute).toHaveBeenCalledExactlyOnceWith("layer.select", { layers: [1] });
+});
+
+it("keeps the groups of an opened layer as they were while the list scrolls away", async ({ onTestFinished }) => {
+  const viewportHeight = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(260);
+  const rowHeight = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(26);
+  onTestFinished(() => { viewportHeight.mockRestore(); rowHeight.mockRestore(); });
+  const layers = Array.from({ length: 200 }, (_, index) => ({ id: index + 1, name: `Ebene ${index + 1}`, type: "Solid", in: 0, out: 5, start: 0, stretch: 100 }));
+  const { container, user } = setup({ comp: { ...comp, layers }, selectedLayers: [1] });
+  await user.click(screen.getByRole("button", { name: "Ebene 1 Eigenschaften" }));
+  await user.click(screen.getByRole("button", { name: "Transform" }));
+  await user.click(screen.getByRole("searchbox", { name: "Ebenen suchen" }));
+  await user.keyboard("{ArrowUp}");
+  const area = container.querySelector(".layer-timeline-scroll");
+  if (!area) throw new Error("Missing scroll area");
+  area.scrollTop = 3_000;
+  fireEvent.scroll(area);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Ebene 3" })).toBeNull());
+  expect(screen.getByRole("button", { name: "Transform" }).getAttribute("aria-expanded")).toBe("false");
 });
 
 it("keeps the layer a guide points at mounted in a long list", ({ onTestFinished }) => {

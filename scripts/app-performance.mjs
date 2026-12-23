@@ -1,5 +1,5 @@
 import { basename, resolve } from "node:path";
-import { existsSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { inPage } from "./lib/page-probes.mjs";
 import { centerOf, finishAction, finishScroll, installActionProbe, startAction } from "./lib/action-probes.mjs";
@@ -15,6 +15,7 @@ const { values } = parseArgs({ options: {
 if (!values.app || !values.project) throw new Error("--app <exe> und --project <Pfad.ecproj> angeben. Fehlt das Projekt, wird es dort angelegt.");
 const app = resolve(values.app);
 const project = resolve(values.project).replaceAll("\\", "/");
+const editedCopy = project.replace(/(\.\w+)$/, "-messkopie$1");
 const image = basename(app);
 const SETTLE_MS = 4_000;
 const ACTION_TIMEOUT_MS = 60_000;
@@ -23,7 +24,7 @@ const SCROLL_STEP_MS = 16;
 const IDLE = `document.querySelector('.editor[aria-busy="false"]')`;
 const DEMO_READY = `${IDLE} && document.querySelectorAll(".layer-name").length > 0`;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
-const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+const median = (list) => { const known = list.filter((value) => value !== null).sort((a, b) => a - b); return known[Math.floor(known.length / 2)] ?? null; };
 const share = (list, part) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * part))];
 const report = { app: image, at: new Date().toISOString(), cores: values.cores ?? "alle", throttle: Number(values.throttle), results: {} };
 const launch = () => launchApp({ app, port: Number(values.port), cores: Number(values.cores) || 0 });
@@ -187,13 +188,15 @@ for (const name of wanted.filter((name) => name in suites)) {
   const ui = tools(page);
   try {
     if (Number(values.throttle) > 1) await page.send("Emulation.setCPUThrottlingRate", { rate: Number(values.throttle) });
-    if (name === "actions" || name === "idle") await ui.openProject(project);
+    if (name === "actions") copyFileSync(project, editedCopy);
+    if (name === "actions" || name === "idle") await ui.openProject(name === "actions" ? editedCopy : project);
     if (name === "idle" || name === "welcome") await pause(SETTLE_MS);
     report.results[name] = await suites[name](page, ui);
   } catch (error) { report.results[name] = { error: error.message }; }
   page.close();
   await stopApp(app);
 }
+rmSync(editedCopy, { force: true });
 if (values.out) await Bun.write(values.out, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify(report.results, null, 1));
 process.exit(0);

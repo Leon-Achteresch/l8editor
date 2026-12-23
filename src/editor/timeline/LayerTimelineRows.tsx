@@ -13,13 +13,18 @@ const NOTHING_MOUNTED: readonly number[] = [];
 
 export function LayerTimelineRows(props: LayerTimelineRowsProps) {
   const { id, comp, visible, layers, selectedLayers, selectedKeys, time, modes, duration, frameRate, busy, execute, revision, propertyTree, propertyFilter, expanded, setExpanded, cutMode, pendingCut, onCut, active, emptyMessage, viewport, body, focusRow, onKeyDown, onLeave, onClick } = props;
-  const { windowed, virtualizer, pin, top } = useLayerRowWindow({ layers: visible, viewport, body, focusRow });
+  const opened = useMemo(() => new Set(visible.flatMap((layer) => expanded[`${propertyFilter}:${layer.id}`] ? [layer.id] : [])), [visible, expanded, propertyFilter]);
+  const { windowed, virtualizer, items, pin, top } = useLayerRowWindow({ layers: visible, opened, viewport, body, focusRow });
   const stackIndices = useMemo(() => new Map(layers.map((layer, index) => [layer.id, index])), [layers]);
   const latest = useRef({ visible, layers, selectedLayers, propertyFilter });
   latest.current = { visible, layers, selectedLayers, propertyFilter };
-  const select = useCallback((layer: number, event: MouseEvent<HTMLButtonElement>) => {
+  const requested = useRef<number[] | null>(null);
+  const select = useCallback(async (layer: number, event: MouseEvent<HTMLButtonElement>) => {
     const { visible, selectedLayers } = latest.current;
-    void execute("layer.select", { layers: timelineLayerSelection(visible, layer, selectedLayers, event) });
+    const layers = timelineLayerSelection(visible, layer, requested.current ?? selectedLayers, event);
+    requested.current = layers;
+    try { await execute("layer.select", { layers }); }
+    finally { if (requested.current === layers) requested.current = null; }
   }, [execute]);
   const expand = useCallback((layer: number, open: boolean) => {
     setExpanded((current) => ({ ...current, [`${latest.current.propertyFilter}:${layer}`]: open }));
@@ -27,7 +32,6 @@ export function LayerTimelineRows(props: LayerTimelineRowsProps) {
   const loadParents = useCallback((layer: number) => [{ value: "", label: "Keine" },
     ...layerParentOptions(latest.current.layers, layer).map((item) => ({ value: item.id, label: `${item.index}. ${item.name}` }))], []);
 
-  const items = windowed ? virtualizer.getVirtualItems() : null;
   const mounted = useMemo(() => items?.map(({ index }) => visible[index].id) ?? NOTHING_MOUNTED, [items, visible]);
   const complete = useGradualRows(mounted, { enabled: windowed, paused: virtualizer.isScrolling });
   const slots = items ?? visible.map((_, index) => ({ index, start: 0, end: 0 }));

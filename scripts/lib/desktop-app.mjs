@@ -16,7 +16,13 @@ const EDITOR_READY = `(async () => {
 })()`;
 
 const CONNECT_RETRY_MS = 15;
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+const SHUTDOWN_POLL_MS = 50;
 const NAVIGATED = /context was destroyed|Cannot find context|Inspected target navigated/;
+
+function isRunning(pid) {
+  try { return process.kill(pid, 0); } catch { return false; }
+}
 
 async function editorStart(page) {
   for (;;) {
@@ -41,4 +47,6 @@ export async function stopApp(app) {
   const tree = processTree(await processSnapshot(), basename(app));
   const root = tree.find((entry) => entry.name === basename(app));
   if (root) await new Promise((resolve) => spawn("taskkill.exe", ["/F", "/T", "/PID", String(root.pid)], { stdio: "ignore" }).on("exit", resolve));
+  const deadline = Date.now() + SHUTDOWN_TIMEOUT_MS;
+  while (tree.some((entry) => isRunning(entry.pid)) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, SHUTDOWN_POLL_MS));
 }

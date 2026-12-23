@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { EditorActivityContext } from "../lib/editor-activity-context";
+import { createLiveValue } from "../playback/lib/live-value";
 import { PropertyPanel } from "./PropertyPanel";
 import { filterProperties } from "./lib/filter-properties";
 import type { PropertyContext, PropertyGroup } from "./types/properties";
@@ -154,6 +156,24 @@ it("commits on field exit and keeps read-only inputs focused while saving", asyn
   rerender(<PropertyPanel tree={tree} context={{ ...base, busy: true, execute }} />);
   expect(document.activeElement).toBe(opacity);
   expect(opacity).toHaveProperty("readOnly", true);
+});
+
+it("accepts a number to its last digit while another command is running", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const running = createLiveValue(false);
+  const panel = (busy: boolean) => <EditorActivityContext value={running}><PropertyPanel tree={tree} context={{ ...base, busy, execute }} /></EditorActivityContext>;
+  const { rerender } = render(panel(false));
+  const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
+  await user.clear(opacity);
+  await user.type(opacity, "9");
+  running.set(true);
+  rerender(panel(true));
+  await user.type(opacity, "0");
+  await user.tab();
+  await user.click(screen.getByRole("spinbutton", { name: "Position X" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", { comp: 8, layer: 9, path: "transform/opacity", value: 90, time: 2, timeBase: "comp" });
+  expect(screen.getByRole("spinbutton", { name: "Position X" })).toHaveProperty("readOnly", true);
 });
 
 it("discards scalar and incomplete vector drafts with Escape without writing", async () => {

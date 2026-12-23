@@ -14,7 +14,7 @@ import { isKeyAtPlayhead, keyCompTime, keySelectionBatch, isKeySelected, propert
 import type { TimelinePropertyRowProps } from "./types/row";
 
 export function TimelinePropertyRow({ property, context, depth }: TimelinePropertyRowProps) {
-  const { draft, setDraft, error, save, reset, resetRevision } = usePropertyDraft(property, context);
+  const { draft, setDraft, locked, error, save, reset, resetRevision } = usePropertyDraft(property, context);
   const formRef = useEditorDraftCommit(draft !== propertyDraft(property), save);
   const vector = Array.isArray(property.value) && property.value.every((value): value is number => typeof value === "number") ? property.value : null;
   return <div className="layer-property-row">
@@ -23,10 +23,10 @@ export function TimelinePropertyRow({ property, context, depth }: TimelineProper
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== propertyDraft(property)) void save(); }}>
       <IconButton term="keyframe" icon={<EffectcraftIcon kind="stopwatch" size={12} />} title={`${property.name} Keyframe setzen`} tooltip="Am Abspielkopf einen Keyframe setzen" aria-pressed={property.keys.length > 0} disabled={context.busy} onClick={() => { void save(true); }} />
       <span className="layer-property-name"><GlossaryTerm id={propertyTerm(property.path, property.name)}>{property.name}</GlossaryTerm></span>
-      <div className="layer-property-value">{vector ? <NumericVector name={property.name} value={vector} resetKey={`${context.comp}:${context.layer}:${context.time}:${resetRevision}`} busy={context.busy} onChange={setDraft} />
+      <div className="layer-property-value">{vector ? <NumericVector name={property.name} value={vector} resetKey={`${context.comp}:${context.layer}:${context.time}:${resetRevision}`} busy={locked} onChange={setDraft} />
         : property.options?.length ? <StudioSelect aria-label={property.name} value={draft} disabled={context.busy} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={property.options} />
         : property.type === "bool" ? <StudioSelect aria-label={property.name} value={draft} disabled={context.busy} onValueChange={(value) => { setDraft(value); void save(false, value); }} options={[{ value: "true", label: "An" }, { value: "false", label: "Aus" }]} />
-        : <Input data-studio-control="field" aria-label={property.name} type={property.type === "scalar" ? "number" : "text"} step="any" readOnly={context.busy} value={draft} onChange={(event) => setDraft(event.target.value)} />}</div>
+        : <Input data-studio-control="field" aria-label={property.name} type={property.type === "scalar" ? "number" : "text"} step="any" readOnly={locked} value={draft} onChange={(event) => setDraft(event.target.value)} />}</div>
       <IconButton className="property-current-key" term="keyframe" icon={<Diamond size={10} fill={isKeyAtPlayhead(property, context) ? "currentColor" : "none"} />} title={`${property.name} Keyframe hinzufügen`} tooltip="Keyframe am aktuellen Frame hinzufügen" disabled={context.busy} onClick={() => { void save(true); }} />
       {error && <span role="alert" className="layer-property-error">{error}</span>}
     </form>

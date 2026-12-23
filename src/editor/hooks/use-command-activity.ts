@@ -24,7 +24,10 @@ export function useCommandActivity() {
     running.set(false);
     setBusy(false);
   }, [finished, running]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+  }, []);
 
   return { busy, running, begin, finish };
 }
