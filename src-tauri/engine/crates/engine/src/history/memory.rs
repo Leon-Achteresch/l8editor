@@ -4,8 +4,21 @@ use l8engine_project::Project;
 use l8engine_project::limits::{MAX_OBJECTS, copied_objects};
 
 use super::History;
+use crate::agents::is_agent;
 
 const KEPT_STEPS: usize = 3;
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static MOST: std::cell::Cell<usize> = const { std::cell::Cell::new(MAX_OBJECTS) };
+}
+
+fn most_objects() -> usize {
+    #[cfg(test)]
+    return MOST.get();
+    #[cfg(not(test))]
+    MAX_OBJECTS
+}
 
 #[derive(Clone)]
 pub(crate) struct StepSize {
@@ -26,34 +39,38 @@ fn known_size(sizes: &mut Vec<StepSize>, state: &Arc<Project>, next: &Arc<Projec
 
 impl History {
     pub(crate) fn limit_memory(&mut self, current: &Arc<Project>) {
-        self.hold(current, MAX_OBJECTS);
+        self.hold(current, most_objects());
+    }
+
+    pub(crate) fn objects(&mut self, current: &Arc<Project>) -> usize {
+        self.sizes.retain(|size| size.state.strong_count() > 0 && size.next.strong_count() > 0);
+        let sizes = &mut self.sizes;
+        let newest = self.undo.last().map_or(0, |(_, state)| copied_objects(state, current));
+        let line = self.undo.iter().zip(self.undo.iter().skip(1)).map(|((_, state), (_, next))| known_size(sizes, state, next)).sum::<usize>();
+        let branches = self.branches.iter().map(|branch| {
+            let states = branch.steps.iter().map(|(_, state)| state);
+            let steps = states.clone().zip(std::iter::once(&branch.parent).chain(states));
+            steps.map(|(state, before)| known_size(sizes, state, before)).sum::<usize>()
+        });
+        let branches = branches.sum::<usize>();
+        let single = self.trail.as_deref_mut().map_or(0, |trail| trail.objects(current));
+        newest + line + branches + single
     }
 
     fn hold(&mut self, current: &Arc<Project>, most: usize) {
-        self.sizes.retain(|size| size.state.strong_count() > 0 && size.next.strong_count() > 0);
-        let sizes = &mut self.sizes;
-        let mut room = most;
-        let mut next = current;
-        let kept = self.undo.iter().rev().enumerate().take_while(|(index, (_, state))| {
-            let size = if *index == 0 { copied_objects(state, next) } else { known_size(sizes, state, next) };
-            let fits = size <= room;
-            room = room.saturating_sub(size);
-            next = state;
-            fits || *index < KEPT_STEPS
-        });
-        let kept = kept.count();
-        self.undo.drain(..self.undo.len() - kept);
-        let kept = self.branches.iter().rev().take_while(|branch| {
-            let states = branch.steps.iter().map(|(_, state)| state);
-            let steps = states.clone().zip(std::iter::once(&branch.parent).chain(states));
-            let size = steps.map(|(state, before)| known_size(sizes, state, before)).sum::<usize>();
-            let fits = size <= room;
-            room = room.saturating_sub(size);
-            fits
-        });
-        let kept = kept.count();
-        self.branches.drain(..self.branches.len() - kept);
-        self.prune(current);
+        while self.objects(current) > most {
+            if self.trail.take().is_some() || self.join_agent_steps() {
+                continue;
+            }
+            if !self.branches.is_empty() {
+                self.branches.remove(0);
+                self.prune(current);
+            } else if self.undo.iter().skip(1).filter(|(label, _)| !is_agent(label)).count() >= KEPT_STEPS {
+                self.undo.remove(0);
+            } else {
+                break;
+            }
+        }
     }
 }
 

@@ -11,10 +11,10 @@
 //! States are whole-project snapshots (`Arc<Project>`), identified by their address while the
 //! history holds them ([`HistoryNode::id`]), so ids stay valid across undo, redo and jumps.
 
-mod memory;
+pub(crate) mod memory;
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use l8engine_project::Project;
 use serde::Serialize;
@@ -28,6 +28,7 @@ pub const ROOT_LABEL: &str = "Original";
 #[derive(Clone, Default)]
 pub struct History {
     pub(crate) sizes: Vec<memory::StepSize>,
+    pub(crate) joined: Vec<(Weak<Project>, Weak<Project>)>,
     /// The states before each step on the working line, oldest first: (step label, state).
     pub undo: Vec<(String, Arc<Project>)>,
     /// Undone steps, the next one last: (step label, the state it leads to).
@@ -354,10 +355,10 @@ impl Session {
         let edited = crate::commands::text_edit::active_editor_snapshot(self);
         let probe = crate::commands::kept_crypto_probe(self);
         let cur = std::mem::replace(&mut self.project, a.state[target].clone());
-        self.keep_view_settings(&cur);
         self.history.undo = undo;
         self.history.redo = redo;
         self.history.branches = branches;
+        self.keep_view_settings(&cur);
         self.history.merge_key = None;
         self.sanitize_after_replacement(edited.as_ref());
         self.bump();

@@ -163,7 +163,7 @@ impl Session {
         if self.project.comp(comp).ok_or(EngineError::NoComp)?.resolution == r {
             return Ok(());
         }
-        Arc::make_mut(&mut self.project).comp_mut(comp).ok_or(EngineError::NoComp)?.resolution = r;
+        self.amend(|project| project.comp_mut(comp).into_iter().for_each(|comp| comp.resolution = r));
         self.bump();
         Ok(())
     }
@@ -176,12 +176,13 @@ impl Session {
         if keep.is_empty() {
             return;
         }
-        let p = Arc::make_mut(&mut self.project);
-        for (id, r) in keep {
-            if let Some(c) = p.comp_mut(id) {
-                c.resolution = r;
+        self.amend(|project| {
+            for (id, r) in keep {
+                if let Some(c) = project.comp_mut(id) {
+                    c.resolution = r;
+                }
             }
-        }
+        });
     }
 
     /// Undoes one step: the current project goes onto the redo stack, per-comp Resolution is kept

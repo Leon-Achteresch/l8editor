@@ -8,6 +8,7 @@ use crate::{Event, History, Session};
 pub const ANSWER_LABEL: &str = "AI Agent";
 pub const PROGRAM_LABEL: &str = "MCP";
 pub const SHARED_LABEL: &str = "AI Agent + MCP";
+pub const ANSWERS_LABEL: &str = "AI Agent, several answers";
 
 const ROOM: usize = 3;
 const KEPT_OUTCOMES: usize = 50;
@@ -64,22 +65,22 @@ impl Origin {
 }
 
 struct Shape {
-    ends: [Option<Weak<Project>>; 2],
-    counts: [usize; 3],
+    states: Vec<Weak<Project>>,
+    counts: [usize; 2],
 }
 
 impl PartialEq for Shape {
     fn eq(&self, other: &Self) -> bool {
-        let same = |(one, other): (&Option<Weak<Project>>, &Option<Weak<Project>>)| match (one, other) {
-            (Some(one), Some(other)) => one.ptr_eq(other),
-            (one, other) => one.is_none() && other.is_none(),
-        };
-        self.counts == other.counts && self.ends.iter().zip(&other.ends).all(same)
+        self.counts == other.counts && self.states.len() == other.states.len() && self.states.iter().zip(&other.states).all(|(one, other)| one.ptr_eq(other))
     }
 }
 
 pub(crate) fn is_agent(label: &str) -> bool {
-    [ANSWER_LABEL, PROGRAM_LABEL, SHARED_LABEL].contains(&label)
+    [ANSWER_LABEL, PROGRAM_LABEL, SHARED_LABEL, ANSWERS_LABEL].contains(&label)
+}
+
+fn shared_label(one: &str, other: &str) -> &'static str {
+    if [one, other].iter().all(|label| [ANSWER_LABEL, ANSWERS_LABEL].contains(label)) { ANSWERS_LABEL } else { SHARED_LABEL }
 }
 
 fn is_state(state: &Weak<Project>, project: &Arc<Project>) -> bool {
@@ -87,8 +88,8 @@ fn is_state(state: &Weak<Project>, project: &Arc<Project>) -> bool {
 }
 
 fn shape(history: &History) -> Shape {
-    let ends = [history.undo.first(), history.undo.last()].map(|step| step.map(|(_, state)| Arc::downgrade(state)));
-    Shape { ends, counts: [history.undo.len(), history.redo.len(), history.branches.len()] }
+    let states = history.undo.iter().chain(&history.redo).map(|(_, state)| Arc::downgrade(state)).collect();
+    Shape { states, counts: [history.undo.len(), history.branches.len()] }
 }
 
 fn position(steps: &[Step], base: &Weak<Project>) -> Option<usize> {
@@ -103,9 +104,23 @@ impl AgentTrail {
             _ => None,
         }
     }
+
+    pub(crate) fn objects(&mut self, current: &Arc<Project>) -> usize {
+        let end = self.end.upgrade();
+        self.own.objects(end.as_ref().unwrap_or(current))
+    }
 }
 
 impl History {
+    pub(crate) fn follow_state(&mut self, old: &Arc<Project>, new: &Arc<Project>) {
+        for branch in self.branches.iter_mut().filter(|branch| Arc::ptr_eq(&branch.parent, old)) {
+            branch.parent = new.clone();
+        }
+        if let Some(trail) = self.trail.as_deref_mut().filter(|trail| is_state(&trail.end, old)) {
+            trail.end = Arc::downgrade(new);
+        }
+    }
+
     fn grows_a_branch(&self, state: &Arc<Project>) -> bool {
         self.branches.iter().any(|branch| Arc::ptr_eq(&branch.parent, state))
     }
@@ -161,13 +176,15 @@ impl History {
         while self.undo.len() > levels.saturating_mul(ROOM) && self.join_agent_steps() {}
     }
 
-    fn join_agent_steps(&mut self) -> bool {
+    pub(crate) fn join_agent_steps(&mut self) -> bool {
         let agents = |index: usize| is_agent(&self.undo[index - 1].0) && is_agent(&self.undo[index].0);
         let Some(index) = (1..self.undo.len()).find(|index| agents(*index) && !self.grows_a_branch(&self.undo[*index].1)) else { return false };
-        let (label, _) = self.undo.remove(index);
-        if self.undo[index - 1].0 != label {
-            self.undo[index - 1].0 = SHARED_LABEL.into();
+        let (label, state) = self.undo.remove(index);
+        let (kept, base) = &mut self.undo[index - 1];
+        if label != PROGRAM_LABEL || *kept != label {
+            *kept = shared_label(kept, &label).into();
         }
+        self.joined.push((Arc::downgrade(&state), Arc::downgrade(base)));
         true
     }
 
@@ -252,9 +269,7 @@ impl Session {
         let stepped = shape(&own) != call.before;
         let merged = !stepped && changed && call.tail > 0 && own.merge_key.is_some();
         if !merged && !(stepped && changed) {
-            if let Some(trail) = self.history.trail.as_deref_mut().filter(|trail| is_state(&trail.end, &call.project)) {
-                trail.end = Arc::downgrade(&self.project);
-            }
+            self.history.follow_state(&call.project, &self.project);
             return AgentChange::default();
         }
         let change = self.keep_agent_steps(own, &call);
@@ -265,11 +280,12 @@ impl Session {
     fn keep_agent_steps(&mut self, mut own: History, call: &AgentCall) -> AgentChange {
         let (tail, found, label) = (call.tail, &call.project, call.label);
         let history = &mut self.history;
+        history.joined.append(&mut own.joined);
         let older = history.undo.len() - tail;
         let has = |state: &Arc<Project>| own.undo.iter().any(|(_, known)| Arc::ptr_eq(known, state));
         let bottom = history.undo.get(older).map_or(found, |(_, state)| state);
         let trimmed = match own.undo.first() {
-            Some((_, state)) => call.before.ends[0].as_ref().is_some_and(|first| !is_state(first, state)),
+            Some((_, state)) => call.before.counts[0] > 0 && !is_state(&call.before.states[0], state),
             None => !Arc::ptr_eq(bottom, &self.project),
         };
         let kept = if trimmed { tail } else { history.undo[older..].iter().take_while(|(_, base)| has(base)).count() };
@@ -284,7 +300,7 @@ impl Session {
         history.merge_key = None;
         let base = history.undo.last_mut().filter(|_| begins || kept > 0).map(|(shown, base)| {
             if grew && shown != label {
-                *shown = SHARED_LABEL.into();
+                *shown = shared_label(shown, label).into();
             }
             Arc::downgrade(base)
         });
@@ -306,6 +322,7 @@ impl Session {
         }
         history.trail = Some(Box::new(AgentTrail { own, base, end: Arc::downgrade(&self.project) }));
         history.limit_undo(self.prefs.general.undo_levels.max(1) as usize);
+        history.limit_memory(&self.project);
         change
     }
 
@@ -337,7 +354,15 @@ impl Session {
         if self.agents.call.is_some() { origin.start.as_ref().filter(|_| origin.owner.is_some()) } else { origin.since.as_ref() }
     }
 
-    pub(crate) fn analysed_states(&self) -> Vec<(&'static str, Arc<Project>)> {
+    fn follow_joined_steps(&mut self) {
+        for (joined, kept) in std::mem::take(&mut self.history.joined) {
+            let states = self.agents.origins.values_mut().flat_map(|origin| origin.since.iter_mut().chain(&mut origin.start));
+            states.filter(|state| state.ptr_eq(&joined)).for_each(|state| *state = kept.clone());
+        }
+    }
+
+    pub(crate) fn analysed_states(&mut self) -> Vec<(&'static str, Arc<Project>)> {
+        self.follow_joined_steps();
         let origins = self.agents.origins.iter();
         origins.filter_map(|(job, origin)| Some((*job, self.history.state_after(self.started_at(origin)?, &self.project)?))).collect()
     }
@@ -396,13 +421,20 @@ impl Session {
         }
     }
 
+    pub(crate) fn amend(&mut self, change: impl FnOnce(&mut Project)) {
+        let before = self.project.clone();
+        change(Arc::make_mut(&mut self.project));
+        self.history.follow_state(&before, &self.project);
+    }
+
     pub(crate) fn write_result(&mut self, job: &str, change: &dyn Fn(&mut Project)) -> bool {
+        self.follow_joined_steps();
         let origin = self.origin(job);
         if origin.undone {
             return false;
         }
         let Some(base) = origin.since.filter(|_| self.agents.call.is_none()) else {
-            change(Arc::make_mut(&mut self.project));
+            self.amend(change);
             return true;
         };
         let done = self.history.rewrite_after(&base, origin.start.as_ref(), &mut self.project, change);

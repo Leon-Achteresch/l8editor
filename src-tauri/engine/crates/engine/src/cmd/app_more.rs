@@ -22,22 +22,23 @@ pub(crate) fn grouped<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sessi
     // taken before them), then become one step on the real one. Keep the complete pre-`f`
     // history and editor state for a failure: rollback must not leave a partially retargeted
     // editor or a `f`-recorded redo/branch behind.
-    let saved_history = s.history.clone();
-    let saved = std::mem::take(&mut s.history.undo);
+    let mut saved_history = s.history.clone();
+    s.history.undo.clear();
     let before = s.project.clone();
     let before_state = s.state.clone();
     let event_mark = s.events.len();
     let r = f(s);
     let changed = !s.history.undo.is_empty();
     let interim_revision = s.ime_revision;
-    s.history.undo = saved;
-    s.history.merge_key = None;
     match r {
         Ok(v) => {
             if changed {
-                s.history.undo.push((crate::history::own_label(label), before));
-                s.history.limit_undo(s.prefs.general.undo_levels.max(1) as usize);
+                saved_history.record(label, before, s.prefs.general.undo_levels.max(1) as usize);
+                s.history = saved_history;
+            } else {
+                s.history.undo = saved_history.undo;
             }
+            s.history.merge_key = None;
             s.history.limit_memory(&s.project);
             Ok(v)
         }

@@ -240,9 +240,11 @@ impl crate::Session {
         }
         let items: Vec<ItemId> = found.into_iter().map(|(id, _)| id).collect();
         let stored = self.stored_paths.clone();
-        for proxy in Arc::make_mut(&mut self.project).items.values_mut().filter(|item| items.contains(&item.id)).filter_map(|item| item.proxy.as_deref_mut()) {
-            proxy.footage.missing &= stored.check(&proxy.footage).is_err();
-        }
+        self.amend(|project| {
+            for proxy in project.items.values_mut().filter(|item| items.contains(&item.id)).filter_map(|item| item.proxy.as_deref_mut()) {
+                proxy.footage.missing &= stored.check(&proxy.footage).is_err();
+            }
+        });
         crate::footage_check::start(self, Some(items), true)
     }
 

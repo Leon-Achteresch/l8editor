@@ -456,6 +456,7 @@ impl Session {
             if let Some(t) = job.thread.take() {
                 let _ = t.join();
             }
+            self.history.limit_memory(&self.project);
             let st = job.progress();
             let msg = match (&st.error, st.cancelled) {
                 (Some(e), _) => format!("Mask tracking stopped: {e}"),

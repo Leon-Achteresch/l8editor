@@ -118,6 +118,7 @@ pub fn start(s: &mut Session, items: Option<Vec<ItemId>>, wait: bool) -> crate::
 fn apply(s: &mut Session, found: Vec<(ItemId, Found)>) -> Value {
     let checked = found.len();
     let (mut missing, mut probed, mut moved, mut changed) = (0, 0, 0, false);
+    let before = s.project.clone();
     let p = std::sync::Arc::make_mut(&mut s.project);
     for (id, f) in found {
         let Some(ItemKind::Footage(cur)) = p.item_mut(id).map(|i| &mut i.kind) else { continue };
@@ -141,6 +142,7 @@ fn apply(s: &mut Session, found: Vec<(ItemId, Found)>) -> Value {
             }
         }
     }
+    s.history.follow_state(&before, &s.project);
     if changed {
         let dirty = s.is_dirty();
         s.bump();

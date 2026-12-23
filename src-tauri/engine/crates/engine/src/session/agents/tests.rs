@@ -151,6 +151,10 @@ fn no_step_of_the_user_is_lost_whatever_agents_do_in_between() {
                 in_a_row &= s.history.undo.last().is_some_and(|(label, _)| is_agent(label));
                 answers += agent_steps(&s).saturating_sub(steps);
             }
+            if dice.roll(6) == 0 {
+                s.history.trail = None;
+                s.history.join_agent_steps();
+            }
             if dice.roll(5) < 2 {
                 user_turn(&mut s, &mut dice, format!("U{round}"), own);
                 (in_a_row, user_turns) = (false, user_turns + 1);
@@ -279,6 +283,115 @@ fn an_agent_keeps_its_analysis_when_it_undoes_a_later_step() {
     assert_eq!((labels(&s).len(), comps(&s, 'A').len(), tracked(&s, layer)), (1, 1, 60));
     agent(&mut s, PROGRAM_LABEL, false, |s| assert!(s.undo()));
     assert_eq!((labels(&s).len(), comps(&s, 'A').len(), tracked(&s, layer)), (1, 1, 0));
+}
+
+fn renamed(s: &mut Session, layer: &str, name: &str) {
+    let id = s.active_comp().unwrap().layers.iter().find(|entry| entry.name.starts_with(layer)).unwrap().id.0;
+    run(s, "layer.rename", json!({"layer": id, "name": format!("{layer} {name}")})).unwrap();
+}
+
+fn with_a_large_layer() -> Session {
+    let mut s = Session::default();
+    run(&mut s, "comp.new", json!({"width": 16, "height": 16, "duration": 1})).unwrap();
+    run(&mut s, "layer.newText", json!({"text": "x".repeat(256_000), "name": "large"})).unwrap();
+    s.history.clear();
+    for n in 0..5 {
+        renamed(&mut s, "large", &format!("U{n}"));
+    }
+    s
+}
+
+#[test]
+fn large_answers_never_push_out_steps_of_the_user() {
+    for (most, users) in [(6_900, 5), (0, 3)] {
+        let mut s = with_a_large_layer();
+        crate::history::memory::MOST.set(most);
+        for n in 0..10 {
+            agent(&mut s, ANSWER_LABEL, true, |s| renamed(s, "large", &format!("A{n}")));
+        }
+        let found = labels(&s);
+        assert_eq!((found.len(), found[users], agent_steps(&s)), (users + 1, ANSWERS_LABEL, 1), "{most}: {found:?}");
+        assert!(s.history.objects(&s.project.clone()) <= most.max(4_600));
+        let shown = |s: &Session| s.active_comp().unwrap().layers[0].name.clone();
+        for step in (4 - users as i32 + 1..5).rev() {
+            assert!(s.undo());
+            assert_eq!(shown(&s), format!("large U{step}"));
+        }
+        assert!(s.undo() && !s.undo());
+    }
+    crate::history::memory::MOST.set(l8engine_project::limits::MAX_OBJECTS);
+}
+
+#[test]
+fn an_analysis_stays_with_its_step_when_steps_are_joined() {
+    for early in [true, false] {
+        let (mut s, [layer, _]) = stage(32);
+        add(&mut s, "U1");
+        agent(&mut s, ANSWER_LABEL, true, |s| add(s, "A1"));
+        agent(&mut s, ANSWER_LABEL, true, |s| drop(analyse(s, layer).unwrap()));
+        assert!(s.history.join_agent_steps() && !s.history.join_agent_steps());
+        assert_eq!(labels(&s), ["U1", ANSWERS_LABEL]);
+        if early {
+            s.undo();
+        }
+        finish_jobs(&mut s);
+        if !early {
+            assert_eq!(tracked(&s, layer), 60);
+            s.undo();
+        }
+        assert_eq!((tracked(&s, layer), comps(&s, 'A').len(), comps(&s, 'U').len()), (0, 0, 1), "early {early}");
+        s.undo();
+        assert_eq!(tracked(&s, layer), 0);
+    }
+}
+
+#[test]
+fn a_change_after_undoing_more_than_the_limit_keeps_has_its_own_step() {
+    for levels in [1, 4, 32] {
+        let (mut s, _) = stage(levels);
+        add(&mut s, "U1");
+        agent(&mut s, PROGRAM_LABEL, false, |s| (0..levels).for_each(|n| add(s, &format!("A{n}"))));
+        agent(&mut s, PROGRAM_LABEL, false, |s| while s.undo() {});
+        let before = labels(&s).len();
+        agent(&mut s, PROGRAM_LABEL, false, |s| {
+            while s.redo() {}
+            add(s, "A last");
+            while s.undo() {}
+        });
+        assert_eq!(labels(&s).len() > before, !comps(&s, 'A').is_empty(), "{levels}");
+    }
+}
+
+#[test]
+fn changes_without_a_step_keep_the_steps_the_user_took_back() {
+    let grouped = |s: &mut Session| drop(run(s, "clip.rippleDelete", json!({})).unwrap());
+    let half = |s: &mut Session| drop(run(s, "view.res.half", json!({})).unwrap());
+    let changes: [(&str, &dyn Fn(&mut Session)); 4] = [
+        ("grouped", &grouped),
+        ("resolution", &half),
+        ("resolution by an agent", &|s| drop(agent(s, PROGRAM_LABEL, false, half))),
+        ("resolution before going back", &|s| {
+            half(s);
+            assert!(s.redo() && s.undo());
+        }),
+    ];
+    for (name, change) in changes {
+        let (mut s, _) = stage(32);
+        add(&mut s, "U1");
+        add(&mut s, "U2");
+        s.undo();
+        add(&mut s, "U3");
+        s.undo();
+        let stage = s.project.comps().find(|(_, comp)| !comp.layers.is_empty()).map(|(id, _)| id.0);
+        run(&mut s, "comp.open", json!({"comp": stage})).unwrap();
+        change(&mut s);
+        add(&mut s, "U4");
+        for step in ["U2", "U3"] {
+            let found = s.history_tree().into_iter().find(|node| node.label == step).unwrap_or_else(|| panic!("{name}: {step} is gone"));
+            assert!(s.goto_history(&found.id));
+            assert!(comps(&s, 'U').contains(step), "{name}");
+        }
+    }
 }
 
 #[test]
