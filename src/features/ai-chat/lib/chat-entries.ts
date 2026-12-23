@@ -1,6 +1,7 @@
 import { isCardTool } from "./chat-cards";
 import { REPORT_CONTEXT } from "@/features/feedback/lib/report-context";
 import { NOTE_LABELS } from "./chat-notes";
+import { isReferenceText, referenceLabel } from "../reference/lib/reference-message";
 import type { AgentAnswer, ChatMessage, ImageBlock, ToolUseBlock } from "../types/ai-chat";
 import type { ChatEntry } from "../types/chat-entry";
 
@@ -11,7 +12,8 @@ function userEntry(message: ChatMessage, key: string): ChatEntry | null {
   if (note) return { kind: "note", key, text: note };
   const images = message.content.filter((block): block is ImageBlock => block.type === "image");
   if (!texts.length && !images.length) return null;
-  return { kind: "user", key, text: texts.join("\n\n"), images, report: texts.length < all.length };
+  const reference = texts.find(isReferenceText);
+  return { kind: "user", key, text: texts.filter((text) => text !== reference).join("\n\n"), images, report: texts.length < all.length, reference: reference ? referenceLabel(reference) : null };
 }
 
 function addCall(entries: ChatEntry[], call: ToolUseBlock) {

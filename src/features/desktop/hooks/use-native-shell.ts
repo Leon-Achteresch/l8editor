@@ -7,6 +7,7 @@ import { exit } from "@tauri-apps/plugin-process";
 import { useEffect, useRef } from "react";
 import { z } from "zod";
 import { isProjectFile } from "../lib/project-files";
+import { droppedReference } from "@/features/ai-chat/reference/lib/reference-drop";
 import { editorOwnsKeyboard } from "@/editor/shortcuts/lib/shortcuts";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { protectUnsavedProject } from "../lib/project-safety";
@@ -85,7 +86,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
     void subscribe(getCurrentWebview().onDragDropEvent(({ payload }) => {
       if (disposed || !sessionActive.current || payload.type !== "drop" || blocked.current) return;
       const paths = z.array(z.string().min(1)).min(1).safeParse(payload.paths);
-      if (!paths.success) return;
+      if (!paths.success || droppedReference(paths.data, payload.position)) return;
       if (paths.data.some(isProjectFile)) {
         if (paths.data.length === 1) dispatchDesktopCommand("file.open", { path: paths.data[0] });
         else void message("Projektdateien bitte einzeln öffnen.", { title: "l8editor", kind: "info" }).catch(report);

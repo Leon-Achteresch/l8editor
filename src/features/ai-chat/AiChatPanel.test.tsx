@@ -18,6 +18,7 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => mocks.events.delete(name);
   }),
 }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: async () => () => undefined }) }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class { onmessage: ((event: unknown) => void) | null = null; } }));
 

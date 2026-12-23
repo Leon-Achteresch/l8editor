@@ -28,6 +28,37 @@ if (pen) {
 }
 const image = PREVIEW.toDataURL("image/png").split(",")[1];
 
+function contactSheet(columns: number, rows: number) {
+  const sheet = document.createElement("canvas");
+  sheet.width = columns * 262 - 6;
+  sheet.height = rows * 150 - 6;
+  const brush = sheet.getContext("2d");
+  if (brush) {
+    brush.fillStyle = "#808080";
+    brush.fillRect(0, 0, sheet.width, sheet.height);
+    for (let cell = 0; cell < columns * rows; cell += 1) {
+      const [left, top] = [cell % columns * 262, Math.floor(cell / columns) * 150];
+      brush.fillStyle = ["#f4b740", "#23395b", "#e4572e"][cell % 3];
+      brush.fillRect(left, top, 256, 144);
+      brush.fillStyle = "#fffaf0";
+      brush.beginPath();
+      brush.arc(left + 40 + cell * 176 / (columns * rows), top + 72, 26, 0, Math.PI * 2);
+      brush.fill();
+    }
+  }
+  return { mediaType: "image/jpeg", data: sheet.toDataURL("image/jpeg").split(",")[1], width: sheet.width, height: sheet.height, times: Array.from({ length: columns * rows }, (_, cell) => cell), caption: "Kontaktbogen (zeilenweise von links oben)" };
+}
+const REFERENCE = {
+  name: "Vorlage mit einem ziemlich langen Dateinamen für die Karte.mp4", width: 1920, height: 1080, duration: 300, start: 0, end: 60, still: false,
+  profile: "Format: 1920×1080 quer, 30 Bilder/s, ausgewertet 0,0–42,5 s von 42,5 s\nSchnitt: keine harten Schnitte, alles läuft in einer Einstellung ineinander\nBewegung: lebhaft, 48 % der Zeit bewegt sich etwas\nEinzelanimationen: 31, typisch 0,60 s lang, dazwischen etwa 0,45 s Ruhe\nBeschleunigung (geschätzt): schnell los und weich aus (Ease Out) 64 %\nFarben (Anteil an der Fläche): #F4B740 41 %, #23395B 33 %, #E4572E 20 %; hell, hoher Kontrast, kräftige Farben",
+  sheet: contactSheet(3, 3), detailedSheet: contactSheet(4, 4),
+};
+function analyze({ onProgress, start, end }: { onProgress: { onmessage: (share: number) => void }; start: number | null; end: number | null }) {
+  if (state === "reference-error") return Promise.reject("Dieses Videoformat kann l8editor nicht lesen (cinepak).");
+  onProgress.onmessage(0.42);
+  return state === "reference-reading" ? new Promise(() => {}) : { ...REFERENCE, start: start ?? REFERENCE.start, end: end ?? REFERENCE.end };
+}
+
 const say = (text: string): ChatMessage => ({ role: "assistant", content: [{ type: "text", text }] });
 const ask = (text: string): ChatMessage => ({ role: "user", content: [{ type: "text", text }] });
 const step = (id: string, name: string, input: unknown, content = "{}", failed = false, picture?: string): ChatMessage[] => [
@@ -65,7 +96,10 @@ function answer(onEvent: { onmessage: (event: TurnEvent) => void }): Promise<Age
 }
 
 Object.defineProperty(globalThis, "isTauri", { value: true, configurable: true });
-Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { transformCallback: () => 0, invoke: async (command: string, args: Record<string, never>) => {
+Object.defineProperty(window, "__TAURI_EVENT_PLUGIN_INTERNALS__", { value: { unregisterListener: () => {} }, configurable: true });
+Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } }, transformCallback: () => 0, invoke: async (command: string, args: Record<string, never>) => {
+  if (command === "plugin:dialog|open") return "/synthetisch.mp4";
+  if (command === "reference_analyze") return analyze(args);
   if (command === "ai_agent") return answer(args.onEvent);
   if (command === "ai_profiles") return PROFILES;
   if (command === "ai_models") return ["default", "sonnet", "opus", "haiku"];

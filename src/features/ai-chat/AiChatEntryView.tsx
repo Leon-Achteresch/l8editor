@@ -8,7 +8,8 @@ import type { AiChatEntryViewProps } from "./types/ai-chat-entry-view";
 
 export function AiChatEntryView({ entry, chat, results, running }: AiChatEntryViewProps) {
   if (entry.kind === "user") return <Bubble align="end" variant="secondary"><BubbleContent className="ai-chat-text">
-    {entry.images.length > 0 && <div className="ai-chat-images">{entry.images.map((image, index) => <img key={index} src={`data:${image.media_type};base64,${image.data}`} alt={`Anhang ${index + 1}`} />)}</div>}
+    {entry.images.length > 0 && <div className="ai-chat-images" data-reference={entry.reference !== null || undefined}>{entry.images.map((image, index) => <img key={index} src={`data:${image.media_type};base64,${image.data}`} alt={`Anhang ${index + 1}`} />)}</div>}
+    {entry.reference !== null && <span className="ai-reference-label">{entry.reference}</span>}
     {entry.text}
     {entry.report && <small className="ai-chat-attached"><Paperclip size={11} aria-hidden="true" />Technische Angaben</small>}
   </BubbleContent></Bubble>;

@@ -59,7 +59,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const report = (failure: string | null) => {
     if (failure) toast.error(failure);
   };
-  return <aside className="ai-chat" aria-label="KI-Chat" hidden={!open} inert={!open}>
+  return <aside className="ai-chat" aria-label="KI-Chat" hidden={!open} inert={!open} data-reference-drop={answer.mode === "do" && !request && chat.ready && !chat.busy ? "on" : "off"}>
     <header className="ai-chat-header">
       <h2 className="sr-only">KI-Chat</h2>
       <div className="ai-chat-pickers">

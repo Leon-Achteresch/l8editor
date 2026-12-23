@@ -16,6 +16,10 @@ import { chatEntries } from "./lib/chat-entries";
 import { CONTEXT_TOO_LONG } from "./lib/context-limit";
 import { SUGGESTIONS } from "./lib/suggestions";
 import { toolResults } from "./lib/tool-results";
+import { useReferenceDrop } from "./reference/hooks/use-reference-drop";
+import { useReferenceVideo } from "./reference/hooks/use-reference-video";
+import { REFERENCE_REQUEST, referenceBlocks } from "./reference/lib/reference-message";
+import { ReferenceCard } from "./reference/ReferenceCard";
 import type { AiChatConversationProps } from "./types/ai-chat-conversation";
 
 export function AiChatConversation({ chat, mode, onModeChange }: AiChatConversationProps) {
@@ -42,6 +46,15 @@ export function AiChatConversation({ chat, mode, onModeChange }: AiChatConversat
   };
   useEffect(() => { if (request) input.current?.focus(); }, [request]);
   useGuideHelp(chat.ready && !chat.busy && !preparing, (text) => void send(text));
+  const attaches = mode === "do" && !request;
+  const reference = useReferenceVideo();
+  const dropping = useReferenceDrop(attaches && chat.ready && !chat.busy, (path) => void reference.read(path));
+  const submit = (text: string) => {
+    if (!attaches || !reference.video) { void send(text); return; }
+    jump();
+    chat.send(text || REFERENCE_REQUEST, referenceBlocks(reference.video, reference.wish));
+    reference.clear();
+  };
   const results = toolResults(chat.messages, chat.pendingResults);
   const entries = chatEntries(chat.messages, chat.answers, chat.liveText);
   const last = entries.at(-1);
@@ -61,6 +74,8 @@ export function AiChatConversation({ chat, mode, onModeChange }: AiChatConversat
       </div>}
     </div>
     {request && <ReportRequestNotice request={request} />}
-    <AiChatComposer ready={chat.ready && !preparing} busy={chat.busy} stopping={chat.stopping} text={draft} mode={mode} onModeChange={onModeChange} onTextChange={setDraft} onSend={(text) => void send(text)} onStop={chat.stop} inputRef={input} />
+    {attaches && <ReferenceCard reference={reference} />}
+    <AiChatComposer ready={chat.ready && !preparing} busy={chat.busy} stopping={chat.stopping} text={draft} mode={mode} reference={attaches ? reference : null} onModeChange={onModeChange} onTextChange={setDraft} onSend={submit} onStop={chat.stop} inputRef={input} />
+    <p className="ai-chat-drop" data-over={dropping || undefined} aria-hidden={!dropping}>Als Stilvorlage anhängen</p>
   </>;
 }
