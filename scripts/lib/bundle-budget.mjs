@@ -30,12 +30,15 @@ export function budgetProblems(sizes, limits) {
 }
 
 export function bundleBudget({ limits, modules }) {
+  let minified = true;
   return {
     name: "l8editor-bundle-budget",
     apply: "build",
+    configResolved(config) { minified = config.build.minify !== false; },
     generateBundle: {
       order: "post",
       handler(_options, bundle) {
+        if (!minified) return;
         const sizes = bundleSizes(bundle, modules);
         this.info(`Bundle: ${Object.entries(sizes).map(([label, size]) => `${label} ${size} KB`).join(", ")}`);
         const problems = budgetProblems(sizes, limits);
