@@ -1,8 +1,19 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as renderPlain, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
 import { PropertyField } from "./PropertyField";
 import type { PropertyContext, PropertyValue } from "./types/properties";
+
+const engine = vi.hoisted(() => ({ engineCall: vi.fn() }));
+vi.mock("../lib/engine", async (original) => ({ ...await original<typeof import("../lib/engine")>(), ...engine }));
+beforeEach(() => { engine.engineCall.mockReset().mockResolvedValue({ families: [{ family: "Inter", styles: ["Regular", "Bold"] }, { family: "Lobster", styles: ["Script"] }] }); });
+
+function render(element: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderPlain(element, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+}
 
 function submit(control: HTMLElement) {
   const form = control.closest("form");
@@ -125,4 +136,44 @@ it("defaults to Ltr, disables direction while busy and rejects malformed expert 
   fireEvent.keyDown(details, { key: "Escape" });
   await user.click(screen.getByRole("button", { name: "Textformat" }));
   expect(screen.getByRole("combobox", { name: "Source Text Schreibrichtung" }).textContent).toContain("Links nach rechts");
+});
+
+it("offers installed fonts and applies the choice at once to every text section", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  render(<PropertyField property={property} context={{ ...base, execute }} />);
+  await user.click(screen.getByRole("button", { name: "Textformat" }));
+  await waitFor(() => expect(engine.engineCall).toHaveBeenCalledWith("text.fonts"));
+  await user.click(screen.getByRole("combobox", { name: "Source Text Schrift" }));
+  await user.click(await screen.findByRole("option", { name: "Lobster" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", expect.objectContaining({
+    value: { ...document, font: "Lobster", style: "Script", runs: [{ len: 5, style: { faux_bold: true, font: "Lobster", style: "Script" } }] },
+  })));
+});
+
+it("changes the text colour once the picker closes and keeps the opacity", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const faded = { ...document, fill: [1, 0, 0, 0.5], runs: undefined };
+  render(<PropertyField property={{ ...property, document: faded }} context={{ ...base, execute }} />);
+  await user.click(screen.getByRole("button", { name: "Textformat" }));
+  const colour = screen.getByLabelText("Source Text Farbe");
+  expect(colour).toHaveProperty("value", "#ff0000");
+  fireEvent.input(colour, { target: { value: "#00ff00" } });
+  expect(execute).not.toHaveBeenCalled();
+  fireEvent.change(colour, { target: { value: "#0000ff" } });
+  await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", expect.objectContaining({
+    value: expect.objectContaining({ fill: [0, 0, 1, 0.5], apply_fill: true }),
+  })));
+});
+
+it("undoes the project step from a field without a pending edit and leaves typing to the field", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  render(<PropertyField property={property} context={{ ...base, execute }} />);
+  const text = screen.getByRole("textbox", { name: "Source Text" });
+  expect(fireEvent.keyDown(text, { key: "z", ctrlKey: true })).toBe(false);
+  expect(execute).toHaveBeenCalledExactlyOnceWith("edit.undo");
+  fireEvent.change(text, { target: { value: "Neu" } });
+  expect(fireEvent.keyDown(text, { key: "z", ctrlKey: true })).toBe(true);
+  expect(execute).toHaveBeenCalledOnce();
 });
