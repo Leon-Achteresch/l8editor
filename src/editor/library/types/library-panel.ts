@@ -9,4 +9,5 @@ export interface LibraryPanelProps {
   media: ReactNode;
   mediaCount: number;
   effects: ReactNode;
+  scene3d: ReactNode;
 }

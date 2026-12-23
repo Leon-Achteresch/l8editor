@@ -36,7 +36,7 @@
     "Casts Shadows": "Wirft Schatten", "Shadow Darkness": "Schatten-Stärke", "Shadow Diffusion": "Weicher Schatten", "Environment Rotation": "Umgebung drehen",
     "Material Options": "Materialoptionen", "Accepts Shadows": "Nimmt Schatten an", "Accepts Lights": "Nimmt Licht an", "Appears in Reflections": "In Spiegelungen",
     "Light Transmission": "Licht-Durchlass", "Ambient": "Grundlicht", "Diffuse": "Streulicht", "Specular Intensity": "Glanz", "Specular Shininess": "Glanzschärfe",
-    "Metal": "Metall", "Metallic": "Metallisch", "Roughness": "Rauheit", "Base Color": "Grundfarbe", "Emissive": "Eigenlicht",
+    "Metal": "Metall", "Metallic": "Metallisch", "Roughness": "Rauheit", "Base Color": "Grundfarbe", "Emissive": "Eigenlicht", "Glass": "Glas", "Environment Look": "Umgebung",
     "Geometry Options": "Geometrieoptionen", "Extrusion Depth": "Körpertiefe", "Bevel Style": "Kantenstil", "Bevel Depth": "Kantentiefe", "Hole Bevel Depth": "Kantentiefe innen",
     "Bevel Color": "Kantenfarbe", "Front Color": "Farbe vorn", "Side Color": "Farbe seitlich", "Back Color": "Farbe hinten",
     "Animation": "Animation", "Animation Speed": "Animations-Tempo", "Loop Animation": "Animation wiederholen", "Model Scale": "Modellgröße", "Source": "Quelle", "Depth": "Tiefe", "Distance": "Abstand",

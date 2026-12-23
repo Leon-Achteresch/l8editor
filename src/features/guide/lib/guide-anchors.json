@@ -3,6 +3,7 @@
   "header.export": { "label": "Export", "via": [], "opens": "export.start" },
   "library.media": { "label": "Medien", "via": [] },
   "library.effects": { "label": "Effekte", "via": [] },
+  "library.scene3d": { "label": "3D", "via": [] },
   "media.import": { "label": "Importieren …", "via": ["library.media"] },
   "preview.comp": { "label": "Neue Komposition", "via": [] },
   "comp.create": { "label": "Komposition erstellen", "via": [] },

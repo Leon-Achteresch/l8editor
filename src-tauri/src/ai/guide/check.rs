@@ -103,7 +103,7 @@ fn fitting_anchors(goal: &Goal) -> &'static [&'static str] {
         Goal::Timing { .. } => &["timeline.layer.start", "timeline.layer.end"],
         Goal::Play => &["preview.play"],
         Goal::Export => &["export.start"],
-        Goal::Open { .. } => &["header.export", "library.media", "library.effects", "effects.effects", "effects.motions", "inspector.properties", "inspector.composition", "inspector.transform", "inspector.text", "timeline.add", "timeline.layers"],
+        Goal::Open { .. } => &["header.export", "library.media", "library.effects", "library.scene3d", "effects.effects", "effects.motions", "inspector.properties", "inspector.composition", "inspector.transform", "inspector.text", "timeline.add", "timeline.layers"],
         Goal::Value { .. } | Goal::Keyframe { .. } | Goal::Text { .. } => &[],
     }
 }

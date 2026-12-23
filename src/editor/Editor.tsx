@@ -49,6 +49,7 @@ import { CompositionViewer } from "./viewer/CompositionViewer";
 import { LegalNotices } from "./shell/LegalNotices";
 import { LibraryPanel } from "./library/LibraryPanel";
 import { EffectsPanel } from "./effects/EffectsPanel";
+import { LazyScene3dPanel } from "./scene3d/LazyScene3dPanel";
 
 import "./workspace.css";
 
@@ -188,6 +189,7 @@ export function Editor() {
               mediaCount={snapshot?.project.items.length ?? 0}
               media={<ProjectWorkspace generation={projectGeneration} revision={previewRevision} project={media} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
               effects={<EffectsPanel active={visible && libraryTab === "effects"} context={propertyContext} tree={snapshot?.layer?.properties ?? null} timeline={snapshot?.comp ? { execute, busy, frameRate: snapshot.comp.frameRate, selectedCount: snapshot.project.selectedLayers.length } : undefined} onShowProperties={() => setInspectorTab("properties")} />}
+              scene3d={<LazyScene3dPanel comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} busy={busy} execute={execute} />}
             />
           }
           viewer={
