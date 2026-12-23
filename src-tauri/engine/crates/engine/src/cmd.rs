@@ -12,6 +12,7 @@ pub(crate) mod app_more;
 mod autotrace;
 mod audio_fades;
 mod transitions;
+mod audio_tools;
 mod speech_mix;
 mod batch;
 mod brand_color;
@@ -263,6 +264,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(vr_editor::specs());
         v.extend(frontend::specs());
         v.extend(clips::specs());
+        v.extend(audio_tools::specs());
         v.extend(track::specs());
         v.extend(mask_interp::specs());
         v.extend(warp_cmds::specs());
