@@ -84,7 +84,7 @@ describe("desktop update lifecycle", () => {
     const release = (version: string) => ({ version, date: "2026-12-23", new: [note], improved: [], fixed: [] });
     const announce = async (releaseNotes: unknown) => {
       vi.mocked(check).mockResolvedValue(new Update({ rid: 1, currentVersion: "0.1.0", version: "0.3.0", body: "Text", rawJson: { releaseNotes } }));
-      const { result } = renderHook(() => useDesktopUpdates(false));
+      const { result } = renderHook(() => useDesktopUpdates("notify"));
       await waitFor(() => expect(result.current.phase).toBe("available"));
       return result.current;
     };
