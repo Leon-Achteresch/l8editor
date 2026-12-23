@@ -2,14 +2,13 @@ import { keyCompTime } from "./key-time";
 import { parsePathDraft } from "./path-input";
 import { parseGradientDraft } from "./gradient";
 import { textDocumentSchema } from "./text-document";
-import { optionLabel, propertyLabel } from "./property-labels";
+import { propertyTexts } from "./property-texts";
 import { displayedNumber, exactNumber } from "@/lib/displayed-number";
-import { effectGroupLabel } from "../../effects/lib/effect-names";
 import { z } from "zod";
 import type { PropertyContext, PropertyGroup, PropertyNode, PropertyValue } from "../types/properties";
 
 function withLabel<T extends { path: string; name: string }>(node: T): T {
-  return { ...node, name: propertyLabel(node.path, node.name) };
+  return { ...node, name: propertyTexts()?.propertyLabel(node.path, node.name) ?? node.name };
 }
 
 const ROUNDED_TYPES: ReadonlySet<string> = new Set(["scalar", "vec2", "vec3", "color"]);
@@ -22,12 +21,12 @@ const propertyValueSchema: z.ZodType<PropertyValue> = z.object({
   options: z.array(z.object({ value: z.number(), label: z.string() })).optional(),
 }).transform((property) => ({
   ...withLabel(property),
-  options: property.options?.map(({ value, label }) => ({ value, label: optionLabel(property.path, label) })),
+  options: property.options?.map(({ value, label }) => ({ value, label: propertyTexts()?.optionLabel(property.path, label) ?? label })),
 }));
 const propertyNodeSchema: z.ZodType<PropertyNode> = z.lazy(() => z.union([propertyValueSchema, propertyGroupSchema]));
 export const propertyGroupSchema: z.ZodType<PropertyGroup> = z.object({
   path: z.string(), uid: z.number(), name: z.string(), effect: z.string().optional(), children: z.array(propertyNodeSchema),
-}).transform(({ effect, ...group }) => effect ? { ...group, name: effectGroupLabel(effect, group.name) } : withLabel(group));
+}).transform(({ effect, ...group }) => effect ? { ...group, name: propertyTexts()?.effectGroupLabel(effect, group.name) ?? group.name } : withLabel(group));
 export const layerPropertiesSchema = z.object({ properties: propertyGroupSchema });
 
 export function propertyToDraft(value: unknown): string {

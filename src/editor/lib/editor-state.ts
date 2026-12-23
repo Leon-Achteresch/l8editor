@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loadPropertyTexts } from "../inspector/lib/property-texts";
 import { commandsSchema, frameSchema, snapshotSchema } from "./engine";
 import { projectOpenReportSchema } from "../project/lib/project-open-report";
 import { lottieExportResultSchema } from "../export/lib/lottie-export-result";
@@ -19,6 +20,13 @@ export const editorStateSchema = z.object({
   projectOpenReport: projectOpenReportSchema.optional(),
   lottieExportResult: lottieExportResultSchema.optional(),
 }).refine((state) => !state.projectOpenReport || state.projectOpenReport.path === state.snapshot.project.path, "Öffnungshinweise gehören zu einem anderen Projekt.");
+
+const selectedLayerSchema = z.object({ snapshot: z.object({ layer: z.object({}) }) });
+
+export async function readEditorState(raw: unknown) {
+  if (selectedLayerSchema.safeParse(raw).success) await loadPropertyTexts();
+  return editorStateSchema.parse(raw);
+}
 
 export function isViewerPinCommand(command: string) {
   return command === "view.splitLockedViewer" || command === "view.closeLockedViewer";

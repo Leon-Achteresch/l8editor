@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { editorStateSchema } from "./editor-state";
 
 const state = { snapshot: { project: { path: "/first.ecproj", dirty: false, time: 0, selectedLayers: [], items: [] }, comp: null, layer: null }, commands: [] };
@@ -32,4 +32,23 @@ it("validates successful Lottie output metadata and preserves complete warning t
     { ...result, bytes: 0.5 }, { ...result, bytes: Number.MAX_SAFE_INTEGER + 1 },
     { ...result, warnings: [42] }, { ...result, warnings: undefined },
   ]) expect(editorStateSchema.safeParse({ ...state, lottieExportResult: invalid }).success).toBe(false);
+});
+
+it("names the properties of a selected layer in German from the very first state", async () => {
+  vi.resetModules();
+  const { propertyTexts } = await import("../inspector/lib/property-texts");
+  const { readEditorState } = await import("./editor-state");
+  expect(propertyTexts()).toBeNull();
+  const opacity = { uid: 3, path: "transform/opacity", name: "Opacity", type: "scalar", value: 100, keys: [] };
+  const layer = { properties: { uid: 1, path: "", name: "Titel", children: [{ uid: 2, path: "transform", name: "Transform", children: [opacity] }] } };
+  const read = await readEditorState({ ...state, snapshot: { ...state.snapshot, layer } });
+  expect(JSON.stringify(read.snapshot.layer)).toContain("Deckkraft");
+});
+
+it("does not load the labels as long as no layer is selected", async () => {
+  vi.resetModules();
+  const { propertyTexts } = await import("../inspector/lib/property-texts");
+  const { readEditorState } = await import("./editor-state");
+  await readEditorState(state);
+  expect(propertyTexts()).toBeNull();
 });

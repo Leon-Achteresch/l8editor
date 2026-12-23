@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { GuideHost } from "@/features/guide/GuideHost";
 import { openFirstSteps } from "@/features/guide/lib/first-steps";
+import { LazyGlossaryNote } from "@/components/glossary/LazyGlossaryNote";
 import { useAfterStart } from "@/hooks/use-after-start";
 import { useDensity } from "@/hooks/use-density";
 import { HistoryPopover } from "./history/HistoryPopover";
@@ -38,6 +39,7 @@ export function Editor() {
   useEffect(() => {
     if (!started) return;
     void LazyEditorPanels.preload();
+    void LazyGlossaryNote.preload();
   }, [started]);
   return (
     <EditorActivityContext value={running}><FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>

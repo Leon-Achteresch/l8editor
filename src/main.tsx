@@ -14,7 +14,7 @@ import { installErrorLog } from "@/features/errors/lib/error-log";
 import { cleanLoggedErrors } from "@/features/feedback/lib/clean-logged-errors";
 import { NativeShellProvider } from "@/features/desktop/native-shell-provider";
 installErrorLog(cleanLoggedErrors);
-void LazyEditor.preload?.();
+void LazyEditor.preload();
 const queryClient = createQueryClient();
 const router = createAppRouter(queryClient);
 

@@ -110,8 +110,8 @@ Privater Speicher aller Prozesse der App, CPU als Anteil eines Kerns:
 
 ### Budgets im Build und in den Tests
 
-- `bun run build` bricht ab, wenn das Startpaket (1.080 KB), die Arbeitsfläche (650 KB)
-  oder der Chat (200 KB) zu groß wird. Das Startpaket enthält alles, was vor der
+- `bun run build` bricht ab, wenn das Startpaket (1.040 KB), die Arbeitsfläche (800 KB)
+  oder der Chat (270 KB) zu groß wird. Das Startpaket enthält alles, was vor der
   bedienbaren Startseite lädt. Die Grenzen stehen in `vite.config.ts`.
 - `src/editor/test/editor-render-budget.test.tsx` begrenzt eingehängte Zeilen und
   Neuzeichnungen je Auswahl und verlangt danach eine ruhige Sekunde.

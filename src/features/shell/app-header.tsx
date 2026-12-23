@@ -1,9 +1,10 @@
-import { GlossaryPalette } from "@/components/glossary/GlossaryPalette";
+import { LazyGlossaryPalette } from "@/components/glossary/LazyGlossaryPalette";
 import { ProjectMenu } from "./project-menu";
 import { Button } from "@/components/ui/button";
 import { MessageSquareText, Search, Settings } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useAfterStart } from "@/hooks/use-after-start";
 import { formatCommandShortcut } from "./lib/command-shortcut";
 import { WindowControls } from "./window-controls";
 import { usesMacWindowHeader, usesCustomWindowControls } from "./lib/window-platform";
@@ -17,6 +18,7 @@ export function AppHeader({ editorSlotRef, chatOpen, onChatToggle }: AppHeaderPr
   const customControls = usesCustomWindowControls();
   const [searchOpen, setSearchOpen] = useState(false);
   const editorVisible = useEditorVisible();
+  const started = useAfterStart(true);
 
   return <header className={`app-header${customControls ? " app-header-custom-controls" : ""}${macHeader ? " app-header-mac" : ""}`} data-tauri-drag-region>
     <ProjectMenu onSearch={() => setSearchOpen(true)} />
@@ -30,6 +32,6 @@ export function AppHeader({ editorSlotRef, chatOpen, onChatToggle }: AppHeaderPr
     </nav>
     {customControls && <WindowControls />}
     <WorkspaceSearch open={searchOpen} onOpenChange={setSearchOpen} />
-    <GlossaryPalette />
+    {started && <Suspense fallback={null}><LazyGlossaryPalette /></Suspense>}
   </header>;
 }

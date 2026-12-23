@@ -1,5 +1,5 @@
-import { germanEffectName } from "@/editor/effects/lib/effect-names";
 import { keyCompTime } from "@/editor/inspector/lib/key-time";
+import { propertyTexts } from "@/editor/inspector/lib/property-texts";
 import type { PropertyValue } from "@/editor/inspector/types/properties";
 import type { GuideGoal, GuideLayerKind, GuidePreset, GuideProperty } from "../types/guide";
 import type { GoalContext, GuideWorld, LayerRef } from "../types/guide-run";
@@ -69,7 +69,7 @@ export function goalMet(goal: GuideGoal, world: GuideWorld, run: GoalContext): b
     case "effect": {
       const effects = layerTree(world, run)?.children.find((node) => node.path === "effects");
       if (!layerTree(world, run)) return null;
-      return Boolean(effects && "children" in effects && effects.children.some((node) => node.name.toLowerCase().startsWith(germanEffectName(goal.effect).toLowerCase())));
+      return Boolean(effects && "children" in effects && effects.children.some((node) => node.name.toLowerCase().startsWith((propertyTexts()?.germanEffectName(goal.effect) ?? goal.effect).toLowerCase())));
     }
     case "preset": {
       const properties = PRESET_PROPERTIES[goal.preset].map((name) => guideProperty(world, run, name));

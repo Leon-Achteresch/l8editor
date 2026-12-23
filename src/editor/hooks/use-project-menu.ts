@@ -5,18 +5,19 @@ import type { ProjectMenuOptions } from "../types/project-menu";
 import { editorCommandActions } from "../lib/editor-command-actions";
 import { EDITOR_COMMAND_LABELS } from "../lib/editor-command-labels";
 import { EDITOR_PANELS, focusEditorPanel } from "../lib/editor-panels";
-import { GLOSSARY, GLOSSARY_IDS } from "@/components/glossary/lib/glossary";
+import { useGlossaryTerms } from "@/components/glossary/hooks/use-glossary-terms";
 import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
 import { openLegalNotices } from "../shell/lib/legal-notices-event";
 import { FIRST_STEPS_COMMAND, openFirstSteps } from "@/features/guide/lib/first-steps";
 import { isTauri } from "@tauri-apps/api/core";
 
-const GLOSSARY_KEYWORDS = ["Glossar", "Lexikon", "Was ist", ...GLOSSARY_IDS.map((id) => GLOSSARY[id].term)];
+const GLOSSARY_KEYWORDS = ["Glossar", "Lexikon", "Was ist"];
 const SHORTCUTS_COMMAND = "app.keyboardShortcuts";
 const SHORTCUTS_LABEL = EDITOR_COMMAND_LABELS[SHORTCUTS_COMMAND];
 
 export function useProjectMenu({ commands, bindings, onCommand, busy, active, path, execute, onRequest, onShortcuts, onExport, onOverview, onHandover, onRecord }: ProjectMenuOptions) {
   const register = useContext(ProjectMenuRegistrationContext);
+  const glossaryTerms = useGlossaryTerms();
   const callbacks = useRef({ onCommand, onRequest, onShortcuts, onExport, onOverview, onHandover, onRecord });
   useLayoutEffect(() => { callbacks.current = { onCommand, onRequest, onShortcuts, onExport, onOverview, onHandover, onRecord }; });
   const hasEngineActions = Boolean(commands && onCommand);
@@ -50,10 +51,10 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       ...(engineActions.length ? [{ id: "app.shortcuts", label: SHORTCUTS_LABEL, group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
       ...(hasRecord ? [{ id: "app.record", label: "Ton aufnehmen …", group: "Ton", menuGroup: "Ton", disabled: busy || !active, keywords: ["Mikrofon", "Voiceover", "Stimme", "Sprechen", "Aufnahme"], onSelect: () => callbacks.current.onRecord?.() }] : []),
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
-      { id: "app.glossary", label: "Begriffe erklären", group: "Hilfe", menuGroup: "Hilfe", hint: "F1", keywords: GLOSSARY_KEYWORDS, onSelect: () => openGlossary() },
+      { id: "app.glossary", label: "Begriffe erklären", group: "Hilfe", menuGroup: "Hilfe", hint: "F1", keywords: [...GLOSSARY_KEYWORDS, ...glossaryTerms], onSelect: () => openGlossary() },
       { id: FIRST_STEPS_COMMAND, label: EDITOR_COMMAND_LABELS[FIRST_STEPS_COMMAND], group: "Hilfe", menuGroup: "Hilfe", disabled: busy, keywords: ["Führung", "Anleitung", "Tutorial", "Einstieg"], onSelect: openFirstSteps },
       { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openLegalNotices },
     ]);
-  }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview, hasHandover, hasRecord]);
+  }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview, hasHandover, hasRecord, glossaryTerms]);
   useEffect(() => () => register?.([]), [register]);
 }

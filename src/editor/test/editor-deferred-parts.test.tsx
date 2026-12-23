@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LazyMotion, domAnimation } from "motion/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { AppShell } from "@/features/shell/app-shell";
@@ -28,6 +28,12 @@ it("opens a dialog on request although nothing was loaded ahead", async () => {
   show();
   fireEvent.click(screen.getByRole("button", { name: "Projekte öffnen" }));
   expect(await screen.findByRole("dialog", undefined, { timeout: LOADING_MS })).toBeTruthy();
+}, 2 * LOADING_MS);
+
+it("remembers a project as soon as it is open", async () => {
+  state.snapshot = { ...empty, project: { ...empty.project, path: "/filme/urlaub.ecproj" } };
+  show();
+  await waitFor(() => expect(localStorage.getItem("l8.recent-projects")).toContain("urlaub.ecproj"), { timeout: LOADING_MS });
 }, 2 * LOADING_MS);
 
 it("opens the workspace of a project although nothing was loaded ahead", async () => {

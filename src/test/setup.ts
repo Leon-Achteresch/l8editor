@@ -1,7 +1,9 @@
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import { loadPropertyTexts } from "@/editor/inspector/lib/property-texts";
 
 configure({ asyncUtilTimeout: 5_000 });
+await loadPropertyTexts();
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 

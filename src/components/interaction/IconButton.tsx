@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
-import { useContext } from "react";
+import { Suspense, useContext } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { GlossaryNote } from "@/components/glossary/GlossaryNote";
+import { LazyGlossaryNote } from "@/components/glossary/LazyGlossaryNote";
 import { SharedTooltipProvider } from "./SharedTooltipProvider";
 import { SharedTooltipContext } from "./lib/shared-tooltip-context";
 import { IconGraphic } from "./IconGraphic";
@@ -19,7 +19,7 @@ export function IconButton({
       </TooltipTrigger>
       <TooltipContent side={tooltipSide} sideOffset={8} collisionPadding={term ? 8 : undefined} className="studio-tooltip">
         <strong className="font-semibold">{title}</strong>
-        {term && <GlossaryNote id={term} />}
+        {term && <Suspense fallback={null}><LazyGlossaryNote id={term} /></Suspense>}
       </TooltipContent>
     </Tooltip>;
   return shared ? control : <SharedTooltipProvider>{control}</SharedTooltipProvider>;
