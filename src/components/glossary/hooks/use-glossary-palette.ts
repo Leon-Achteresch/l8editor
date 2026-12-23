@@ -4,8 +4,8 @@ import { currentTermElement, explainInPlace, termAtFocus } from "../lib/current-
 import { GLOSSARY, isGlossaryId } from "../lib/glossary";
 import { OPEN_GLOSSARY_EVENT } from "../lib/open-glossary-event";
 
-export function useGlossaryPalette() {
-  const [open, setOpen] = useState(false);
+export function useGlossaryPalette(startOpen: boolean) {
+  const [open, setOpen] = useState(startOpen);
   const [query, setQuery] = useState("");
   const show = useCallback((id: unknown) => {
     setQuery(isGlossaryId(id) ? GLOSSARY[id].term : "");

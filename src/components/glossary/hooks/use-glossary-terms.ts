@@ -1,16 +1,12 @@
 import { useEffect, useState } from "react";
-import { useAfterStart } from "@/hooks/use-after-start";
+import { whenIdle } from "@/lib/when-idle";
 
 const NO_TERMS: readonly string[] = [];
 
 export function useGlossaryTerms() {
-  const started = useAfterStart(true);
   const [terms, setTerms] = useState(NO_TERMS);
-  useEffect(() => {
-    if (!started) return;
-    let current = true;
-    void import("../lib/glossary").then(({ GLOSSARY, GLOSSARY_IDS }) => { if (current) setTerms(GLOSSARY_IDS.map((id) => GLOSSARY[id].term)); });
-    return () => { current = false; };
-  }, [started]);
+  useEffect(() => whenIdle(() => {
+    void import("../lib/glossary").then(({ GLOSSARY, GLOSSARY_IDS }) => setTerms(GLOSSARY_IDS.map((id) => GLOSSARY[id].term)));
+  }), []);
   return terms;
 }

@@ -23,6 +23,10 @@ export interface GlossaryNoteProps {
   heading?: boolean;
 }
 
+export interface GlossaryPaletteProps {
+  startOpen?: boolean;
+}
+
 export interface GlossaryDemoProps {
   id: GlossaryId;
 }
