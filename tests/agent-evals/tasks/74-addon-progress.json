@@ -1,0 +1,85 @@
+{
+  "id": "addon-progress",
+  "prompt": "Zuschauer sollen oben sehen, wie weit das Video schon ist.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "fortschritt"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "progress",
+            "values": {
+              "place": "top"
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Oben läuft jetzt ein Balken über die ganze Videolänge mit."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "progress"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/in",
+      "equals": 0
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/out",
+      "equals": 20
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/duration",
+      "equals": 20
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "addon-ticker",
+  "prompt": "Unten soll 8 Sekunden lang ein Laufband mit „Nur heute 20 % Rabatt“ laufen.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "laufband"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "ticker",
+            "values": {
+              "text": "Nur heute 20 % Rabatt",
+              "duration": 8,
+              "place": "bottom"
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Das Laufband läuft unten 8 Sekunden lang durch."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "ticker"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/text",
+      "equals": "Nur heute 20 % Rabatt"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/duration",
+      "equals": 8
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "id": "addon-zoom",
+  "prompt": "Fahr im Bild „Karte“ oben rechts nah heran und kreis die Stelle ein.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Karte",
+          "width": 800,
+          "height": 600,
+          "frameRate": 30,
+          "duration": 20,
+          "background": "#884422",
+          "open": false
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "lupe"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "zoom",
+            "values": {
+              "picture": "Karte",
+              "point": [
+                0.8,
+                0.2
+              ],
+              "zoom": 3,
+              "mark": "circle"
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Das Bild fährt jetzt oben rechts heran, dort erscheint ein Kreis."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "zoom"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/point",
+      "equals": [
+        0.8,
+        0.2
+      ]
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/mark",
+      "equals": "circle"
+    }
+  ]
+}

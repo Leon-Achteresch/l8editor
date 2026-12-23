@@ -1,0 +1,100 @@
+{
+  "id": "addon-bars",
+  "prompt": "Vergleich als Balken: Bahn 18 kg, Auto 95 kg, Flug 210 kg CO2.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "balken vergleich"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "bars",
+            "values": {
+              "title": "CO₂ pro Strecke",
+              "unit": " kg",
+              "rows": [
+                {
+                  "label": "Bahn",
+                  "value": 18
+                },
+                {
+                  "label": "Auto",
+                  "value": 95
+                },
+                {
+                  "label": "Flug",
+                  "value": 210
+                }
+              ]
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Die drei Balken wachsen nacheinander, der Flug liegt vorne."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "bars"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/rows/2/value",
+      "equals": 210
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/unit",
+      "equals": " kg"
+    }
+  ]
+}

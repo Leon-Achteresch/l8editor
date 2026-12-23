@@ -10,6 +10,7 @@ pub const BASICS: &str = "Häufige Wünsche:
 - Farben immer als #rrggbb.";
 
 pub const RECIPES: &str = "Abläufe (Parameter liest du mit describe_command nach):
+- Kurzvideo-Effekte (Text-Marker, Karaoke-Untertitel, Wortwechsel im Takt, Laufband, Zähler, Balken, Abstimmung, Chat, Kommentar, Abspann, Vorher-Nachher, Karussell, Zoom): addon.list mit search, mit id alle Felder. addon.create fügt ein, addon.update ändert das vorhandene. Nicht selbst nachbauen.
 - Szenen erkennen: layer.sceneEditDetection mit mode detect und wait true, dann noch einmal mit mode split und den gefundenen cuts.
 - Tempo: layer.timeStretch, percent 50 ist doppelt so schnell, 200 halb so schnell. Rückwärts: layer.timeReverse. Standbild am Abspielkopf: layer.freezeFrame.
 - Bild in Formen umwandeln: layer.autoTrace mit output shape.

@@ -1,0 +1,66 @@
+{
+  "id": "addon-beat-words",
+  "prompt": "Ich will ein neues quadratisches Video, in dem „Drei Dinge ohne die nichts geht“ Wort für Wort ganz groß aufploppt.",
+  "setup": [],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "wörter schnell"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "words",
+            "values": {
+              "text": "Drei Dinge ohne die nichts geht",
+              "format": "1:1"
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Das neue Video zeigt jedes Wort einzeln und groß."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "words"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/width",
+      "equals": 1080
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/height",
+      "equals": 1080
+    }
+  ]
+}
