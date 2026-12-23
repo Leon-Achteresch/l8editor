@@ -249,3 +249,111 @@ fn without_pro_edits_are_refused_with_the_purchase_hint_and_reading_stays_free()
     let outcomes: Vec<Outcome> = audit(dir.path()).iter().map(|entry| entry.outcome).collect();
     assert_eq!(outcomes, [Outcome::Locked, Outcome::Locked, Outcome::Ok]);
 }
+
+fn undo_labels(engine: &Engine) -> Vec<String> {
+    serde_json::from_value(engine.call("project.summary".into(), json!({})).unwrap()["undo"].clone()).unwrap()
+}
+
+fn items(engine: &Engine) -> usize {
+    engine.call("project.summary".into(), json!({})).unwrap()["items"].as_array().unwrap().len()
+}
+
+fn add_comp(client: &mut Client) {
+    let made = client.call(1, "command_run", json!({"id": "comp.new", "params": {"width": 16, "height": 16}}));
+    assert_eq!(made["isError"], false, "{made}");
+}
+
+#[test]
+fn changes_a_program_makes_in_a_row_are_one_undo_step_of_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::start().unwrap();
+    let _running = start(dir.path(), engine.clone(), TestUi::default(), McpMode::Edit).unwrap();
+    let user = |command: &str| engine.call(command.into(), json!({})).unwrap();
+    let new_comp = || engine.call("comp.new".into(), json!({"width": 16, "height": 16})).unwrap();
+    new_comp();
+    let own = undo_labels(&engine);
+
+    let mut first = Client::connect(dir.path(), &token(dir.path()));
+    (0..3).for_each(|_| add_comp(&mut first));
+    assert_eq!(undo_labels(&engine), [own.clone(), vec!["MCP".into()]].concat());
+    user("edit.undo");
+    assert_eq!(items(&engine), 1);
+    user("edit.redo");
+    add_comp(&mut first);
+    assert_eq!((items(&engine), undo_labels(&engine).len()), (5, own.len() + 1));
+
+    new_comp();
+    add_comp(&mut first);
+    let mut second = Client::connect(dir.path(), &token(dir.path()));
+    add_comp(&mut second);
+    assert_eq!(undo_labels(&engine)[own.len()..], ["MCP".to_string(), own[0].clone(), "MCP".into(), "MCP".into()]);
+    for left in [7, 6, 5, 1, 0] {
+        user("edit.undo");
+        assert_eq!(items(&engine), left);
+    }
+}
+
+#[test]
+fn a_program_can_take_back_its_own_changes_and_goes_through_the_history_like_the_user() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::start().unwrap();
+    let _running = start(dir.path(), engine.clone(), TestUi::default(), McpMode::Edit).unwrap();
+    engine.call("comp.new".into(), json!({"width": 16, "height": 16})).unwrap();
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    (0..2).for_each(|_| add_comp(&mut client));
+    for (tool, left) in [("undo", 1), ("undo", 0), ("redo", 1), ("redo", 3)] {
+        assert_eq!(client.call(1, tool, json!({}))["isError"], false);
+        assert_eq!(items(&engine), left, "{tool}");
+    }
+}
+
+#[test]
+fn many_small_changes_of_a_program_never_push_out_the_steps_of_the_user() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::start().unwrap();
+    let _running = start(dir.path(), engine.clone(), TestUi::default(), McpMode::Edit).unwrap();
+    let layer = {
+        engine.call("comp.new".into(), json!({"width": 16, "height": 16})).unwrap();
+        engine.call("layer.newSolid".into(), json!({})).unwrap()["layer"].clone()
+    };
+    let opacity = |value: u32| json!({"layer": layer, "path": "transform/opacity", "value": value, "merge": "drag"});
+    engine.call("prop.set".into(), opacity(70)).unwrap();
+    let own = undo_labels(&engine);
+
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let steps: Vec<Value> = std::iter::once(json!({"id": "prop.set", "params": opacity(20)}))
+        .chain((0..80).map(|n| json!({"id": "project.setProjectComment", "params": {"comment": n.to_string()}})))
+        .collect();
+    for part in steps.chunks(41) {
+        assert_eq!(client.call(1, "command_batch", json!({"steps": part}))["isError"], false);
+    }
+    assert_eq!(undo_labels(&engine), [own, vec!["MCP".into()]].concat());
+    let shown = || engine.call("prop.get".into(), json!({"layer": layer, "path": "transform/opacity"})).unwrap()["value"].as_f64();
+    assert_eq!(shown(), Some(20.0));
+    engine.call("edit.undo".into(), json!({})).unwrap();
+    assert_eq!(shown(), Some(70.0));
+    (0..3).for_each(|_| drop(engine.call("edit.undo".into(), json!({})).unwrap()));
+    assert_eq!(items(&engine), 0);
+}
+
+#[test]
+fn a_program_can_cancel_its_own_waiting_analysis_and_keeps_its_later_requests() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Engine::start().unwrap();
+    let _running = start(dir.path(), engine.clone(), TestUi::default(), McpMode::Edit).unwrap();
+    engine.call("comp.new".into(), json!({"width": 640, "height": 360, "duration": 120, "frameRate": 60})).unwrap();
+    let layer = engine.call("layer.newSolid".into(), json!({})).unwrap()["layer"].clone();
+    let mut client = Client::connect(dir.path(), &token(dir.path()));
+    let analyse = json!({"name": "command_run", "arguments": {"id": "layer.sceneEditDetection", "params": {"layer": layer, "mode": "detect", "wait": true}}});
+    client.send_line(&json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": analyse}).to_string());
+    client.send_line(&json!({"jsonrpc": "2.0", "id": 8, "method": "ping"}).to_string());
+    client.send_line(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 99}}).to_string());
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(engine.call("jobs.list".into(), json!({})).unwrap()["running"].as_array().map(Vec::len), Some(1));
+    client.send_line(&json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 7}}).to_string());
+    let stopped = client.reply().unwrap();
+    assert_eq!((&stopped["id"], text(&stopped["result"])), (&json!(7), crate::agent_wait::STOPPED));
+    assert_eq!(client.reply().unwrap()["id"], 8);
+    assert_eq!(engine.call("jobs.list".into(), json!({})).unwrap()["finished"][0]["status"], "cancelled");
+    assert_eq!(audit(dir.path()).iter().map(|entry| entry.outcome).collect::<Vec<_>>(), [Outcome::Failed]);
+}

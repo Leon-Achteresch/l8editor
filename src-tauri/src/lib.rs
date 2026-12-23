@@ -1,5 +1,6 @@
 mod addon_preview;
 pub mod agent_tools;
+mod agent_wait;
 mod ai;
 mod canva;
 mod confirm;

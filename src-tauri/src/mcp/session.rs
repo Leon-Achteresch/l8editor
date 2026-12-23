@@ -1,5 +1,7 @@
 use super::audit::{self, AuditEntry, Outcome};
+use super::undo_run::UndoRun;
 use crate::agent_tools::{self, Tier};
+use crate::agent_wait;
 use crate::ai::answer_undo::reply;
 use crate::l8engine::Engine;
 use l8engine_automation::server::{call_result, modern_result_fields};
@@ -33,6 +35,12 @@ pub struct Host<U> {
     pub ui: U,
 }
 
+#[derive(Clone, Default)]
+pub struct Client {
+    run: UndoRun,
+    pub cancelled: Arc<AtomicBool>,
+}
+
 struct Called {
     tier: Option<Tier>,
     outcome: Outcome,
@@ -40,40 +48,40 @@ struct Called {
 }
 
 impl<U: Ui> Host<U> {
-    pub async fn respond_line(&self, line: &str) -> Option<String> {
+    pub async fn respond_line(&self, line: &str, client: &Client) -> Option<String> {
         let line = line.trim();
         if line.is_empty() {
             return None;
         }
         let reply = match serde_json::from_str::<Value>(line) {
-            Ok(message) => self.respond(message).await?,
+            Ok(message) => self.respond(message, client).await?,
             Err(error) => rpc_error(Value::Null, PARSE_ERROR, &format!("parse error: {error}")),
         };
         Some(reply.to_string())
     }
 
-    async fn respond(&self, message: Value) -> Option<Value> {
+    async fn respond(&self, message: Value, client: &Client) -> Option<Value> {
         let Value::Array(batch) = message else {
-            return self.respond_one(message).await;
+            return self.respond_one(message, client).await;
         };
         if batch.is_empty() {
             return Some(rpc_error(Value::Null, INVALID_REQUEST, "empty batch"));
         }
         let mut replies = Vec::new();
         for item in batch {
-            replies.extend(self.respond_one(item).await);
+            replies.extend(self.respond_one(item, client).await);
         }
         (!replies.is_empty()).then_some(Value::Array(replies))
     }
 
-    async fn respond_one(&self, message: Value) -> Option<Value> {
+    async fn respond_one(&self, message: Value, client: &Client) -> Option<Value> {
         if message.is_array() {
             return Some(rpc_error(Value::Null, INVALID_REQUEST, "nested batch"));
         }
         let method = message.get("method").and_then(Value::as_str).unwrap_or_default().to_string();
         let id = message.get("id").cloned();
         if method == "tools/call" {
-            return Some(self.tool_call(id?, message.get("params").unwrap_or(&json!({}))).await);
+            return Some(self.tool_call(id?, message.get("params").unwrap_or(&json!({})), client).await);
         }
         let handled = match self.engine.serve(move |server| server.handle(&message)) {
             Ok(receiver) => reply(receiver).await,
@@ -99,12 +107,12 @@ impl<U: Ui> Host<U> {
         }
     }
 
-    async fn tool_call(&self, id: Value, params: &Value) -> Value {
+    async fn tool_call(&self, id: Value, params: &Value, client: &Client) -> Value {
         let Some(name) = params.get("name").and_then(Value::as_str) else {
             return rpc_error(id, INVALID_PARAMS, "missing tool `name`");
         };
         let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-        let Called { tier, outcome, mut result } = self.call(name, args).await;
+        let Called { tier, outcome, mut result } = self.call(name, args, client).await;
         let logged: String = name.chars().take(MAX_LOGGED_NAME).collect();
         if let Err(error) = audit::record(&self.dir, &AuditEntry::now(&logged, tier, outcome)) {
             eprintln!("MCP-Protokoll nicht geschrieben: {error}");
@@ -113,7 +121,7 @@ impl<U: Ui> Host<U> {
         json!({"jsonrpc": "2.0", "id": id, "result": result})
     }
 
-    async fn call(&self, name: &str, args: Value) -> Called {
+    async fn call(&self, name: &str, args: Value, client: &Client) -> Called {
         let tier = match agent_tools::tier(name, &args) {
             Ok(tier) => tier,
             Err(error) => return refused(None, Outcome::Unavailable, &error),
@@ -140,9 +148,14 @@ impl<U: Ui> Host<U> {
                 return refused(Some(tier), Outcome::ReadOnly, READ_ONLY);
             }
         }
-        let tool = name.to_string();
-        let ran = match self.engine.with(move |backend| agent_tools::run_confined(backend, &tool, &args)) {
-            Ok(receiver) => reply(receiver).await.and_then(|ran| ran),
+        let (tool, run) = (name.to_string(), client.run.clone());
+        let begun = match self.engine.with(move |backend| run.join(backend, |backend| agent_wait::begin(backend, &tool, &args))) {
+            Ok(receiver) => reply(receiver).await.and_then(|begun| begun),
+            Err(error) => Err(error),
+        };
+        let (cancelled, open) = (client.cancelled.clone(), self.open.clone());
+        let ran = match begun {
+            Ok(begun) => agent_wait::settle(&self.engine, begun, move || cancelled.load(Ordering::Relaxed) || !open.load(Ordering::Relaxed)).await,
             Err(error) => Err(error),
         };
         if tier != Tier::Read {

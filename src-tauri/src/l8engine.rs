@@ -198,9 +198,11 @@ impl Engine {
     }
 
     pub(crate) fn tool(&self, name: String, args: Value) -> Result<l8engine_automation::tools::Reply, String> {
-        self.with(move |backend| crate::agent_tools::run_confined(backend, &name, &args))?
+        let begun = self
+            .with(move |backend| crate::agent_wait::begin(backend, &name, &args))?
             .recv()
-            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())??;
+        crate::agent_wait::finish(self, begun, || false)
     }
 
     pub(crate) fn post(&self, work: impl FnOnce(&mut Backend) + Send + 'static) -> Result<(), String> {

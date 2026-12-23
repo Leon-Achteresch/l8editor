@@ -1,10 +1,12 @@
 use super::audit;
 use super::config::{self, EndpointFile, McpMode, McpSettings};
-use super::session::{Host, Ui};
+use super::relay::request_ids;
+use super::session::{Client, Host, Ui};
 use crate::agent_tools;
 use crate::confirm::{CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
 use serde_json::Value;
+use std::collections::VecDeque;
 use std::net::{Ipv4Addr, TcpListener as StdListener};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +20,7 @@ const TOKEN_BYTES: usize = 32;
 const MAX_TOKEN_LINE: u64 = 256;
 const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
 const ACCEPT_RETRY: Duration = Duration::from_millis(250);
+const MAX_QUEUED_LINES: usize = 64;
 const CONFIRM_ORIGIN: &str = "mcp";
 
 #[derive(Default)]
@@ -112,17 +115,46 @@ async fn connection<U: Ui>(stream: TcpStream, host: Arc<Host<U>>, token: String,
         return;
     }
     let mut lines = reader.lines();
+    let client = Client::default();
+    let mut queued = VecDeque::new();
     loop {
-        let line = tokio::select! {
-            _ = stopped.changed() => return,
-            line = lines.next_line() => line,
+        if stopped.has_changed().unwrap_or(true) {
+            return;
+        }
+        let line = match queued.pop_front() {
+            Some(line) => line,
+            None => tokio::select! {
+                _ = stopped.changed() => return,
+                line = lines.next_line() => match line {
+                    Ok(Some(line)) => line,
+                    _ => return,
+                },
+            },
         };
-        let Ok(Some(line)) = line else { return };
-        let Some(reply) = host.respond_line(&line).await else { continue };
+        client.cancelled.store(false, Ordering::Relaxed);
+        let answer = host.respond_line(&line, &client);
+        tokio::pin!(answer);
+        let mut reading = true;
+        let reply = loop {
+            tokio::select! {
+                reply = &mut answer => break reply,
+                next = lines.next_line(), if reading && queued.len() < MAX_QUEUED_LINES => match next {
+                    Ok(Some(next)) if cancels(&next, &line) => client.cancelled.store(true, Ordering::Relaxed),
+                    Ok(Some(next)) => queued.push_back(next),
+                    _ => reading = false,
+                },
+            }
+        };
+        let Some(reply) = reply else { continue };
         if write.write_all(format!("{reply}\n").as_bytes()).await.is_err() {
             return;
         }
     }
+}
+
+fn cancels(notice: &str, line: &str) -> bool {
+    let notice: Value = serde_json::from_str(notice).unwrap_or_default();
+    notice["method"] == "notifications/cancelled" && request_ids(line).contains(&notice["params"]["requestId"].to_string())
 }
 
 pub(crate) async fn authenticated(reader: &mut BufReader<tokio::net::tcp::OwnedReadHalf>, token: &str) -> bool {

@@ -109,7 +109,7 @@ fn messages(line: &str) -> Vec<Value> {
     }
 }
 
-fn request_ids(line: &str) -> HashSet<String> {
+pub(super) fn request_ids(line: &str) -> HashSet<String> {
     messages(line)
         .iter()
         .filter(|message| message.get("method").is_some())

@@ -14,6 +14,7 @@ use super::requests::{AiRequests, CANCELLED};
 use super::style_tool::{COMPARE_STYLE_TOOL, StyleTools, tools_for};
 use super::turn_log::{TurnEvent, TurnLog};
 use crate::agent_tools::{self, Tier};
+use crate::agent_wait;
 use crate::confirm::{CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
 use l8engine_automation::tools::Reply;
@@ -226,7 +227,10 @@ impl ToolHost for EngineTools<'_> {
             return Err(DECLINED.into());
         }
         let (tool, args) = (name.to_string(), agent_input(name, input));
-        let reply = receive(self.engine.with(move |backend| agent_tools::run_confined(backend, &tool, &args))?).await?;
+        let reply = match receive(self.engine.with(move |backend| agent_wait::begin(backend, &tool, &args))?).await? {
+            Ok(begun) => agent_wait::settle(self.engine, begun, || false).await,
+            Err(error) => Err(error),
+        };
         if tier != Tier::Read {
             (self.changed)();
         }

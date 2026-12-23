@@ -10,10 +10,11 @@ pub const ANSWER_LABEL: &str = "AI Agent";
 pub const NOT_ON_TOP: &str = "Diese Antwort lässt sich nicht mehr einzeln zurücknehmen, weil danach weitere Änderungen folgten.";
 const DISCONNECTED: &str = "Engine-Verbindung unterbrochen";
 
-struct Mark {
-    project: Arc<Project>,
-    history: History,
-    epoch: u64,
+#[derive(Clone)]
+pub(crate) struct Mark {
+    pub(crate) project: Arc<Project>,
+    pub(crate) history: History,
+    pub(crate) epoch: u64,
 }
 
 type OnFold = Box<dyn FnOnce() + Send>;
@@ -26,8 +27,13 @@ pub struct AnswerUndo {
 }
 
 impl Mark {
-    fn of(session: &Session) -> Self {
+    pub(crate) fn of(session: &Session) -> Self {
         Self { project: session.project.clone(), history: session.history.clone(), epoch: session.script_ui.project_epoch }
+    }
+
+    pub(crate) fn knows(&self, state: &Arc<Project>) -> bool {
+        let branches = self.history.branches.iter().flat_map(|branch| &branch.steps);
+        self.history.undo.iter().chain(&self.history.redo).chain(branches).any(|(_, known)| Arc::ptr_eq(known, state))
     }
 }
 
@@ -46,7 +52,7 @@ impl AnswerUndo {
     fn fold_work(&mut self) -> Option<impl FnOnce(&mut l8engine_automation::Backend) -> Option<AnswerStep> + Send + 'static> {
         let (mark, on_fold) = (self.mark.take()?, self.on_fold.take()?);
         Some(move |backend: &mut l8engine_automation::Backend| {
-            let step = backend.session().and_then(|session| fold(session, mark))?;
+            let step = backend.session().and_then(|session| fold(session, mark, ANSWER_LABEL))?;
             on_fold();
             Some(step)
         })
@@ -74,7 +80,7 @@ pub async fn project_epoch(engine: &Engine) -> Result<Option<u64>, String> {
     reply(engine.with(|backend| backend.session().map(|session| session.script_ui.project_epoch))?).await
 }
 
-fn fold(session: &mut Session, mark: Mark) -> Option<AnswerStep> {
+pub(crate) fn fold(session: &mut Session, mark: Mark, label: &str) -> Option<AnswerStep> {
     let Mark { project: before, history, epoch } = mark;
     let replaced = session.script_ui.project_epoch != epoch;
     if replaced || Arc::ptr_eq(&session.project, &before) || session.history.undo.is_empty() {
@@ -82,7 +88,7 @@ fn fold(session: &mut Session, mark: Mark) -> Option<AnswerStep> {
     }
     let step = Arc::downgrade(&before);
     let mut folded = history;
-    folded.record(ANSWER_LABEL, before, session.prefs.general.undo_levels.max(1) as usize);
+    folded.record(label, before, session.prefs.general.undo_levels.max(1) as usize);
     session.history = folded;
     Some(step)
 }
