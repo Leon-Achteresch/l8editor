@@ -66,6 +66,15 @@ Vitest prüft die Oberfläche in jsdom, native Aufrufe sind dabei ersetzt.
 enthält Testseiten für einzelne Bereiche, `tests/agent-evals/` aufgezeichnete
 Aufgaben für den KI-Agenten.
 
+Die Engine unter `src-tauri/engine/` hat eigene Tests. Nach einer Änderung dort
+reicht lokal die betroffene Crate:
+`cargo test --manifest-path src-tauri/engine/Cargo.toml -p l8engine-automation`.
+Die CI prüft alle Crates unter Linux, nach einem Push auf `development` auch
+unter Windows. Ohne Grafikkarte überspringen sich die GPU-Vergleiche dort, sie
+laufen nur lokal. Neue Befehle mit Datei-Parametern müssen in
+`crates/automation/src/confine.rs` eingestuft sein, sonst schlägt dort ein Test
+fehl.
+
 ## CI
 
 | Workflow | Auslöser | Aufgabe |

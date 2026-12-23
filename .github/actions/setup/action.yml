@@ -7,6 +7,9 @@ inputs:
   cache-key:
     description: Shared Rust cache key. Leave empty to skip the cache.
     default: ''
+  cache-workspace:
+    description: Folder of the Cargo workspace the cache belongs to.
+    default: src-tauri
   save-cache:
     description: Whether this job may write the Rust cache.
     default: 'false'
@@ -33,7 +36,7 @@ runs:
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       if: inputs.cache-key != ''
       with:
-        workspaces: src-tauri -> target
+        workspaces: ${{ inputs.cache-workspace }} -> target
         shared-key: ${{ inputs.cache-key }}
         save-if: ${{ inputs.save-cache == 'true' && (github.ref == 'refs/heads/development' || github.ref == 'refs/heads/main') }}
     - name: Install packages

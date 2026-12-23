@@ -61,3 +61,35 @@ jobs:
       - name: Report the agent evals against recorded answers
         if: runner.os == 'Linux'
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked --target ${{ matrix.target }} ai::evals -- --nocapture
+
+  engine:
+    name: Engine tests ${{ matrix.part.name }} (${{ matrix.system.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.macos && github.ref == 'refs/heads/development' && '[{"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu"},{"runner":"windows-2025","target":"x86_64-pc-windows-msvc"}]' || '[{"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu"}]') }}
+        part:
+          - name: core
+            packages: --workspace --exclude l8engine-ui-egui --exclude l8engine --exclude l8engine-web --exclude xtask
+          - name: egui
+            packages: -p l8engine-ui-egui -p l8engine -p l8engine-web -p xtask
+    runs-on: ${{ matrix.system.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          target: ${{ matrix.system.target }}
+          cache-key: engine-${{ matrix.part.name }}-${{ matrix.system.target }}
+          cache-workspace: src-tauri/engine
+          save-cache: ${{ !inputs.commit }}
+      - name: Install what the tests compare against and turn off the slow software graphics driver of Windows
+        shell: bash
+        run: |
+          rustup target add wasm32-unknown-unknown
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -yq ffmpeg fonts-noto-cjk; fi
+          if [ "$RUNNER_OS" = Windows ]; then echo 'WGPU_BACKEND=vulkan' >> "$GITHUB_ENV"; fi
+      - run: cargo test --manifest-path src-tauri/engine/Cargo.toml ${{ matrix.part.packages }} --no-fail-fast --locked --target ${{ matrix.system.target }}
