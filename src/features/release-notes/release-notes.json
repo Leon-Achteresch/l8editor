@@ -1,5 +1,35 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-23",
+    "new": [
+      { "de": "168 fertige Animationen und Looks: Vorschau ansehen, anklicken oder auf eine Ebene ziehen, danach frei anpassen.", "en": "168 ready-made animations and looks: preview them, click or drag them onto a layer, then adjust them freely." },
+      { "de": "15 Add-ons für Reels, TikTok und Shorts, zum Beispiel Karaoke-Untertitel, Zähler, Umfrage und Abspann.", "en": "15 add-ons for Reels, TikTok and Shorts, such as karaoke captions, counters, polls and end cards." },
+      { "de": "3D-Titel, Produkte, Logos und Kamerafahrten mit Vorlagen, Materialien und Licht. Drehen und bewegen geht direkt in der Vorschau.", "en": "3D titles, products, logos and camera moves with templates, materials and light. Rotate and move them right in the preview." },
+      { "de": "Blenden und Übergänge ziehst du direkt in der Timeline oder aus der Bibliothek auf deine Clips.", "en": "Drag fades and transitions right in the timeline or from the library onto your clips." },
+      { "de": "Clips schneidest du ohne Lücken, gruppierst sie und änderst ihr Tempo mittendrin.", "en": "Edit clips without gaps, group them and change their speed midway." },
+      { "de": "Ton: Lautstärke angleichen, Musik unter Sprache absenken, Pausen entfernen, den Takt markieren und deine Stimme aufnehmen.", "en": "Sound: match loudness, lower music under speech, remove pauses, mark the beat and record your voice." },
+      { "de": "Farben korrigierst du mit Reglern und LUTs und vergleichst vorher und nachher.", "en": "Correct colors with sliders and LUTs and compare before and after." },
+      { "de": "Eine Komposition in andere Formate umwandeln und mehrere nacheinander exportieren, mit Vorgaben für YouTube, TikTok und Instagram.", "en": "Turn a composition into other formats and export several in a row, with presets for YouTube, TikTok and Instagram." },
+      { "de": "Führungen zeigen dir Schritt für Schritt, wie etwas geht, auch ohne KI.", "en": "Guides show you step by step how things work, even without AI." },
+      { "de": "Der KI-Chat richtet sich nach dem Stil eines Beispielvideos. Er läuft auch mit deinem ChatGPT-Konto über Codex, wenn du dort angemeldet bist.", "en": "The AI chat can follow the style of an example video. It also runs with your ChatGPT account through Codex if you are signed in there." },
+      { "de": "Ein Projekt samt Medien in eine Datei packen und an andere übergeben.", "en": "Pack a project with its media into one file and hand it over to others." },
+      { "de": "Probleme meldest du direkt aus der App und siehst vorher, was mitgeschickt wird.", "en": "Report problems right from the app and see beforehand what is sent along." },
+      { "de": "Experimentell: Zu mehreren gleichzeitig an einem Projekt arbeiten, im gleichen Netzwerk. Ab Werk aus, einschalten unter „Einstellungen“ → „Allgemein“.", "en": "Experimental: work on one project together at the same time, on the same network. Off by default, turn it on under Settings, General." }
+    ],
+    "improved": [
+      { "de": "Die Vorschau spielt jetzt auch Ton. Ein grüner Balken zeigt, was schon berechnet ist.", "en": "The preview now plays sound. A green bar shows what is already rendered." },
+      { "de": "Nach einem Absturz oder Herunterfahren bietet dir l8editor die letzte Sicherung an.", "en": "After a crash or a shutdown, l8editor offers you the latest backup." },
+      { "de": "Rückgängig hat jetzt einen Verlauf: Ein Klick bringt dich zu einem früheren Schritt zurück.", "en": "Undo now has a history: one click takes you back to an earlier step." },
+      { "de": "Alle Einstellungen stehen auf einer Seite mit Suche. Eigene Tastenkürzel bleiben jetzt auch nach einem Neustart erhalten.", "en": "All settings are on one page with a search. Your own shortcuts now survive a restart." },
+      { "de": "Effektwerte heißen jetzt deutsch, und F1 erklärt Fachbegriffe in einfachen Worten.", "en": "Effect values now have German names, and F1 explains technical terms in plain words." },
+      { "de": "Sicherheit verbessert: deine Dateien und Projekte sind besser geschützt.", "en": "Security improved: your files and projects are better protected." }
+    ],
+    "fixed": [
+      { "de": "Updates warten auf laufende Exporte und brechen bei langsamem Internet nicht mehr nach zwei Minuten ab.", "en": "Updates wait for running exports and no longer stop after two minutes on a slow connection." }
+    ]
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-12",
     "new": [
