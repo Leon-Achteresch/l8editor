@@ -16,11 +16,13 @@ function storedProfile(): AiProfileId | null {
 
 export function useAiProfile() {
   const [profiles, setProfiles] = useState<AiProfile[]>([]);
+  const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<AiProfileId | null>(storedProfile);
 
   useEffect(() => {
     let active = true;
     const settle = (found: AiProfileId) => { if (active) setProfile((chosen) => chosen ?? found); };
+    const finish = () => { if (active) setLoading(false); };
     loadProfiles().then(
       async (loaded) => {
         if (!active) return;
@@ -31,7 +33,7 @@ export function useAiProfile() {
         console.error("Die KI-Anbieter konnten nicht geladen werden.", reason);
         settle(FALLBACK_PROFILE);
       },
-    );
+    ).finally(finish);
     return () => { active = false; };
   }, []);
 
@@ -41,5 +43,5 @@ export function useAiProfile() {
   }
 
   const current = profiles.find((entry) => entry.id === profile) ?? null;
-  return { profiles, profile, current, choose, replaceProfiles: setProfiles };
+  return { profiles, profile, loading, current, choose, replaceProfiles: setProfiles };
 }

@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AiChatPanel } from "../../src/features/ai-chat/AiChatPanel";
+import { recordError } from "../../src/features/errors/lib/error-log";
+import { startReport } from "../../src/features/feedback/lib/start-report";
+import { ChatDock } from "../../src/features/shell/chat-dock";
 import type { AgentTurn, ChatMessage, TurnEvent } from "../../src/features/ai-chat/types/ai-chat";
 import { MotionProvider } from "../../src/providers/motion-provider";
 import { useProjectStore } from "../../src/stores/project-store";
@@ -39,7 +41,7 @@ const STEPS = [
   ...step("d", "render_preview", {}, "{\"width\":768}", false, image),
 ];
 const LONG = "Der Titel **fliegt von links rein** und bremst weich ab.\n\n### Was ich geändert habe\n\n1. Textebene `Titel` angelegt\n2. Position mit zwei Keyframes von 0 bis 0,8 s\n3. Deckkraft am Ende auf 0 %\n\n- Dauer: 0,8 s\n- Kurve: *weich*\n\n```json\n{ \"layer\": \"Titel\", \"path\": \"transform/position\" }\n```\n\n> Zum Ändern reicht „mach das langsamer“.";
-const DRAFT: ChatMessage = { role: "assistant", content: [{ type: "tool_use", id: "draft", name: "draft_issue", input: { kind: "bug", title: "Timeline: Zoom springt beim Scrollen zurück", body: "### Beschreibung\nDer Zoom springt zurück.\n\n### Schritte\n1. Timeline öffnen\n2. Mit dem Mausrad zoomen\n\n### Erwartet\nDer Zoom bleibt." } }] };
+const DRAFT: ChatMessage = { role: "assistant", content: [{ type: "tool_use", id: "draft", name: "draft_issue", input: { kind: "bug", title: "Timeline: Zoom springt beim Scrollen zurück", area: "Timeline", description: "Der Zoom springt beim Scrollen zurück.", steps: ["Timeline öffnen", "Mit dem Mausrad zoomen"], expected: "Der Zoom bleibt.", actual: "Die Ansicht springt an den Anfang." } }] };
 const TRANSCRIPTS: Record<string, ChatMessage[]> = {
   chat: [ask("Lass den Titel von links reinfliegen und am Ende ausblenden."), ...STEPS, say(LONG), ask("Danke!"), say("Gern.")],
   draft: [ask("Der Zoom in der Timeline springt zurück."), DRAFT],
@@ -70,7 +72,11 @@ Object.defineProperty(window, "__TAURI_INTERNALS__", { value: { transformCallbac
   if (command === "ai_cli_status") return state === "setup" ? { ready: false, hint: "Installiere Codex von OpenAI und melde dich darin mit deinem ChatGPT-Konto an." } : { ready: true, hint: null };
   if (command === "ai_transcript_load") return TRANSCRIPTS[state] ? { messages: TRANSCRIPTS[state], pendingResults: [], local: false } : null;
   if (command === "ai_key_status") return { set: false, last4: null };
-  if (command === "license_status") return { state: "trial", daysLeft: 14 };
+  if (command === "license_status") return state === "locked" ? { state: "expired" } : { state: "trial", daysLeft: 14 };
+  if (command === "feedback_facts") return { version: "1.5.0", system: "Windows 11, Build 26300 (x86_64)", webview: "143.0.3650.80", userName: "erika", crash: null, projectChecked: state !== "hanging", project: { width: 1920, height: 1080, frameRate: 29.97, seconds: 12.5, layers: 14, comps: 2 }, privateWords: ["Hochzeit Meier"] };
+  if (command === "feedback_open_issues") return [{ number: 7, title: "Timeline: Zoom springt beim Scrollen an den Anfang", url: "https://github.com/Leon-Achteresch/l8editor/issues/7", body: "" }];
+  if (command === "feedback_cli_ready") return true;
+  if (command === "feedback_send") throw "Testseite: Es wird nichts gesendet.";
   return null;
 } }, configurable: true });
 useProjectStore.setState({ path: "/synthetisch.ecproj", epoch: 1 });
@@ -79,5 +85,9 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Fehlendes Testwurzelelement");
 createRoot(root).render(<MotionProvider><QueryClientProvider client={new QueryClient()}><div className="app-shell"><div className="app-frame" style={{ paddingTop: 44 }}>
   <main className="app-workspace-shell" style={{ padding: 24 }}><h1>l8editor · KI-Chat</h1><p>Synthetische UI-Testdaten · keine KI-Anfrage</p></main>
-  <AiChatPanel open onClose={() => {}} />
+  <ChatDock open onClose={() => {}} />
 </div></div></QueryClientProvider></MotionProvider>);
+
+const reported = "cannot read C:\\Users\\erika\\Videos\\Hochzeit Meier.mp4: Zugriff verweigert";
+if (state === "draft") recordError(reported);
+if (["report", "form", "locked", "hanging"].includes(state)) startReport({ error: reported, withoutAi: state === "form" || state === "hanging" });

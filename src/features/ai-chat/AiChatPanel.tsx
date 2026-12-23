@@ -2,6 +2,10 @@ import { KeyRound, SquarePen, Unplug, X } from "lucide-react";
 import { toast } from "sonner";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Spinner } from "@/components/ui/spinner";
+import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { UnsentReport } from "@/features/feedback/UnsentReport";
+import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { useLicense } from "@/features/license/hooks/use-license";
 import { hasPro } from "@/features/license/lib/license";
 import { GuideLibrary } from "@/features/guide/GuideLibrary";
@@ -22,6 +26,7 @@ import { useCliStatus } from "./hooks/use-cli-status";
 import { useCustomEndpoint } from "./hooks/use-custom-endpoint";
 import { useToolSupport } from "./hooks/use-tool-support";
 import { isCliProfile, runsLocally } from "./lib/ai-profiles";
+import { cardIds } from "./lib/chat-cards";
 import type { AiProfileId } from "./types/ai-profile";
 import type { AiChatPanelProps } from "./types/ai-chat-panel";
 import "./ai-chat.css";
@@ -46,6 +51,11 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const tools = useToolSupport(ready ? ai.current : null, models.model);
   const answer = useAnswerMode();
   const chat = useAiChat(ready && ai.profile && ai.current && models.model && !tools.missing ? { profile: ai.profile, model: models.model, local: runsLocally(ai.current) } : null, answer.mode);
+  const request = useFeedbackStore((state) => state.request);
+  const openForm = useFeedbackStore((state) => state.openForm);
+  const checking = license.isPending || ai.loading || !ai.profile || (viaCli && cli.checking) || (anthropic && !key.status && !key.error);
+  const unavailable = !checking && (!ready || models.error !== null || tools.missing);
+  useEffect(() => { if (request && unavailable) openForm(); }, [request, unavailable, openForm]);
   const report = (failure: string | null) => {
     if (failure) toast.error(failure);
   };
@@ -71,6 +81,10 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     {ready && models.error && <AiChatNotice message={models.error} onAction={models.retry} />}
     {ready && tools.missing && <AiChatNotice message={NO_TOOLS} onAction={tools.recheck} />}
     {ready && chat.staysLocal && <AiChatNotice message={LOCAL_CHAT} action="Neues Gespräch" onAction={chat.reset} />}
-    {ready ? <AiChatConversation chat={chat} mode={answer.mode} onModeChange={answer.choose} /> : <div className="ai-chat-guides"><GuideLibrary /></div>}
+    <UnsentReport shownIds={ready ? cardIds(chat.messages) : []} />
+    {ready ? <AiChatConversation chat={chat} mode={answer.mode} onModeChange={answer.choose} /> : <>
+      <div className="ai-chat-guides"><GuideLibrary /></div>
+      <Button className="ai-chat-without" size="sm" variant="ghost" onClick={() => openForm()}>Problem ohne KI melden</Button>
+    </>}
   </aside>;
 }

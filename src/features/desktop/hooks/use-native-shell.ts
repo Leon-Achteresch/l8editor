@@ -11,10 +11,11 @@ import { editorOwnsKeyboard } from "@/editor/shortcuts/lib/shortcuts";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { ProjectBusyError } from "../lib/project-busy-error";
+import { startReport } from "@/features/feedback/lib/start-report";
 
 const QUIT_READY_TIMEOUT_MS = 5_000;
 const QUIT_UNSAVED = "Ohne Speichern beenden";
-const actionSchema = z.enum(["file.open", "file.save", "file.saveAs", "file.import", "edit.undo", "edit.redo", "desktop.quit", "desktop.settings", "desktop.updates"]);
+const actionSchema = z.enum(["file.open", "file.save", "file.saveAs", "file.import", "edit.undo", "edit.redo", "desktop.quit", "desktop.settings", "desktop.updates", "help.report"]);
 
 export function useNativeShell(checkUpdates: () => Promise<void>, installing: boolean, active = true) {
   const check = useRef(checkUpdates);
@@ -67,6 +68,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
         if (action.data === "desktop.updates") void check.current();
         return;
       }
+      if (action.data === "help.report") { startReport({ error: null }); return; }
       if (action.data === "edit.undo" || action.data === "edit.redo") {
         if (document.activeElement?.closest('input, textarea, [contenteditable="true"]')) {
           document.execCommand(action.data === "edit.undo" ? "undo" : "redo");

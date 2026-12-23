@@ -20,14 +20,9 @@
 .ai-chat-key small { color:var(--l8-ink-3); font-size:var(--l8-type-xs); }
 .ai-chat-key small[role=alert] { color:var(--l8-danger); }
 .ai-chat-key button { align-self:flex-start; margin-top:var(--l8-space-2); }
-.ai-issue-draft { display:flex; flex-direction:column; gap:6px; padding:12px; border:1px solid var(--l8-line); border-radius:var(--l8-radius-lg); background:var(--l8-raised); box-shadow:var(--l8-shadow-plate); }
+.ai-issue-draft { display:flex; flex-direction:column; flex-shrink:0; gap:var(--l8-space-2); padding:12px; border:1px solid var(--l8-line); border-radius:var(--l8-radius-lg); background:var(--l8-raised); box-shadow:var(--l8-shadow-plate); }
 .ai-issue-draft > header { display:flex; align-items:center; gap:5px; color:var(--l8-ink-3); font-size:var(--l8-type-2xs); font-weight:var(--l8-weight-medium); text-transform:uppercase; letter-spacing:.04em; }
 .ai-issue-draft h3 { margin:0; font-size:var(--l8-type-sm); font-weight:var(--l8-weight-strong); line-height:1.35; }
-.ai-issue-draft-body { max-height:240px; overflow-y:auto; color:var(--l8-ink-2); font-size:var(--l8-type-xs); line-height:1.5; }
-.ai-issue-draft > footer { display:flex; align-items:center; gap:6px; padding-top:4px; font-size:var(--l8-type-xs); }
-.ai-issue-draft > footer a { color:var(--l8-accent-ink); font-weight:var(--l8-weight-medium); }
-.ai-issue-draft > footer span { color:var(--l8-ink-3); }
-.ai-issue-draft[data-status=discarded] { opacity:.65; }
 .ai-chat-pickers { display:flex; flex:1; min-width:0; gap:4px; margin-right:4px; }
 .ai-chat-header [data-slot=select-trigger] { flex:0 1 auto; width:auto; min-width:0; max-width:160px; }
 .ai-chat-header [data-slot=select-trigger] { padding-inline:10px 6px; }
@@ -58,8 +53,8 @@
 .ai-markdown pre { overflow-x:auto; padding:8px 10px; border-radius:var(--l8-radius-md); background:var(--l8-field); font-size:var(--l8-type-xs); line-height:1.45; }
 .ai-markdown pre code { padding:0; background:none; font-size:inherit; white-space:pre; overflow-wrap:normal; }
 .ai-markdown blockquote { padding-left:10px; border-left:2px solid var(--l8-line-strong); color:var(--l8-ink-2); }
-.ai-issue-draft-body .ai-markdown { font-size:inherit; }
-.ai-issue-draft-body .ai-markdown h3 { color:var(--l8-ink); font-size:inherit; }
+.ai-chat-attached { display:flex; align-items:center; gap:4px; margin-top:4px; color:var(--l8-ink-3); font-size:var(--l8-type-2xs); }
+.ai-chat-without { align-self:flex-start; flex-shrink:0; margin:10px 14px; }
 .ai-chat-images { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px; }
 .ai-chat-images img { display:block; width:72px; height:72px; border-radius:var(--l8-radius-sm); object-fit:cover; }
 .ai-confirm-args { max-height:200px; overflow:auto; margin:0; padding:8px 10px; border-radius:var(--l8-radius-md); background:var(--l8-field); font-size:var(--l8-type-2xs); line-height:1.45; white-space:pre-wrap; word-break:break-word; }

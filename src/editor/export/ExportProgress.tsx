@@ -6,7 +6,7 @@ import { exportProgressDetails } from "./lib/export-progress";
 import { ExportQueueSummary } from "./ExportQueueSummary";
 import type { ExportProgressProps } from "./types/progress";
 
-export function ExportProgress({ queue, execute }: ExportProgressProps) {
+export function ExportProgress({ queue, execute, onReport }: ExportProgressProps) {
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const client = useQueryClient();
@@ -44,7 +44,7 @@ export function ExportProgress({ queue, execute }: ExportProgressProps) {
           <progress aria-label="Exportfortschritt" max={1} value={fraction} />
           <p>{details && <>{details} · </>}Du kannst diesen Dialog schließen.</p>
         </>
-      ) : <ExportQueueSummary items={queue.items} />}
+      ) : <ExportQueueSummary items={queue.items} onReport={onReport} />}
       {error && <p role="alert">{error}</p>}
     </section>
   );

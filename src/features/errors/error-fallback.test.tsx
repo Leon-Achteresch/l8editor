@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
+import { useFeedbackStore } from '@/features/feedback/lib/feedback-store';
 import { ErrorFallback } from './error-fallback';
 import { AppErrorBoundary } from './app-error-boundary';
 
@@ -50,4 +52,15 @@ it('catches render failures and recovers when content is repaired', async () => 
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
     expect(screen.getByText('Recovered')).toBeTruthy();
   } finally { log.mockRestore(); }
+});
+
+it('opens the chat panel next to the crash screen with the report attached', async () => {
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient()}><ErrorFallback error={new Error('Timeline crashed')} onRetry={vi.fn()} /></QueryClientProvider>);
+  await user.click(screen.getByRole('button', { name: 'Problem melden' }));
+  expect(useFeedbackStore.getState().request?.error).toContain('Timeline crashed');
+  expect(screen.getByRole('complementary', { name: 'KI-Chat' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Schließen' }));
+  expect(screen.queryByRole('complementary', { name: 'KI-Chat' })).toBeNull();
+  useFeedbackStore.setState({ request: null, formId: null, drafts: [] });
 });

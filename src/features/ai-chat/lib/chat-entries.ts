@@ -1,15 +1,17 @@
 import { isCardTool } from "./chat-cards";
+import { REPORT_CONTEXT } from "@/features/feedback/lib/report-context";
 import { NOTE_LABELS } from "./chat-notes";
 import type { AgentAnswer, ChatMessage, ImageBlock, ToolUseBlock } from "../types/ai-chat";
 import type { ChatEntry } from "../types/chat-entry";
 
 function userEntry(message: ChatMessage, key: string): ChatEntry | null {
-  const texts = message.content.flatMap((block) => block.type === "text" ? [block.text] : []);
+  const all = message.content.flatMap((block) => block.type === "text" ? [block.text] : []);
+  const texts = all.filter((text) => !text.startsWith(REPORT_CONTEXT));
   const note = NOTE_LABELS.get(texts.join("\n"));
   if (note) return { kind: "note", key, text: note };
   const images = message.content.filter((block): block is ImageBlock => block.type === "image");
   if (!texts.length && !images.length) return null;
-  return { kind: "user", key, text: texts.join("\n\n"), images };
+  return { kind: "user", key, text: texts.join("\n\n"), images, report: texts.length < all.length };
 }
 
 function addCall(entries: ChatEntry[], call: ToolUseBlock) {

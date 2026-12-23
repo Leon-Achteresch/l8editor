@@ -174,9 +174,9 @@ export function ExportDialog(props: CompositionExportDialogProps) {
           )}
           <DialogFooter>
             {showDraftErrors && state.validation && <p role="alert" className="studio-error">{state.validation}</p>}
-            {showDraftErrors && state.error && <div className="studio-error"><EditorErrorNotice error={props.engineError ?? state.error} /></div>}
+            {showDraftErrors && state.error && <div className="studio-error"><EditorErrorNotice error={props.engineError ?? state.error} onReport={() => props.onOpenChange(false)} /></div>}
             {state.queue.isError && <p role="alert" className="studio-error">Renderstatus nicht verfügbar. <Button variant="outline" type="button" onClick={() => void state.queue.refetch()}>Erneut laden</Button></p>}
-            {queue && (queue.rendering || (!state.error && !state.validation)) && <ExportProgress queue={queue} execute={props.execute} />}
+            {queue && (queue.rendering || (!state.error && !state.validation)) && <ExportProgress queue={queue} execute={props.execute} onReport={() => props.onOpenChange(false)} />}
             <span className="studio-note">{exportScopeSummary(state.options)}</span>
             <Button
               {...guideAnchor("export.start")}

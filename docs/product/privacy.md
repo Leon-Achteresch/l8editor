@@ -79,8 +79,19 @@ nichts. Es gelten die Datenschutzbestimmungen dieser Anbieter.
   oder LM Studio bleibt alles auf deinem Gerät.
 - Canva-Verbindung zum Importieren deiner Designs. Die Anmeldung läuft über
   Canva; die App lädt die gewählten Designs von Canva herunter.
-- Fehler melden: Der Link öffnet ein neues GitHub-Issue im Browser. Der Inhalt
-  ist öffentlich, sobald du ihn absendest.
+- Problem melden: Die App baut aus deiner Beschreibung einen Text. Du siehst,
+  änderst und kürzt ihn, bevor etwas dein Gerät verlässt. App-Version,
+  Betriebssystem, Projektgröße, letzte Fehlermeldungen und auf Wunsch ein Bild
+  der App ohne Medien kommen dazu; jeden Teil kannst du abwählen. Pfade,
+  Schlüssel, dein Benutzername und Namen und Texte aus dem Projekt werden
+  vorher entfernt. Senden kannst du über ein GitHub-Formular im Browser oder,
+  nur auf Klick, über die GitHub-CLI mit deinem Konto. Ist die CLI installiert,
+  lässt die App sie beim Öffnen des Formulars prüfen, ob du angemeldet bist;
+  dabei fragt die CLI bei GitHub nach. Der Inhalt ist
+  öffentlich, sobald du ihn absendest. Während das Formular offen ist, lädt die
+  App ohne Anmeldung die offenen Meldungen von GitHub, um ähnliche zu zeigen;
+  deine Beschreibung wird dabei nicht übertragen. Hilft dir die KI beim
+  Schreiben, gehen deine Worte und die bereinigten Angaben an deinen KI-Anbieter.
 - MCP-Zugriff durch KI-Programme auf deinem Gerät (etwa Claude Desktop). Die
   Verbindung bleibt lokal; was das Programm weitergibt, regelt dessen Anbieter.
 
@@ -90,7 +101,9 @@ API-Schlüssel, Lizenz und Testphase liegen im Schlüsselbund deines
 Betriebssystems. Projekte, Einstellungen und das MCP-Protokoll
 (`mcp-audit.jsonl`) bleiben auf deinem Gerät. Der letzte Chat mit dem
 KI-Assistenten liegt je Projekt ohne Bilder im Ordner `chats` der App-Daten;
-„Neues Gespräch“ löscht ihn.
+„Neues Gespräch“ löscht ihn. Nicht gesendete Meldungen (ohne Bild), die letzten
+fünf Fehlermeldungen und die letzte Absturzmeldung (`last-crash.txt`) bleiben
+ebenfalls lokal. Fehlermeldungen und Absturz zeigt die App nur 24 Stunden lang an.
 
 ## 7. Empfänger in Drittländern
 

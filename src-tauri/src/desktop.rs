@@ -69,21 +69,30 @@ pub async fn update_missing_space(download: u64) -> Option<u64> {
     .flatten()
 }
 
-const ISSUE_DRAFT_PATH: &str = "/Leon-Achteresch/l8editor/issues/new";
+const INVALID_ISSUE_LINK: &str = "Ungültiger Issue-Link.";
 
-#[tauri::command]
-pub fn open_issue_draft(url: String) -> Result<(), String> {
-    let parsed = tauri::Url::parse(&url).map_err(|_| "Ungültiger Issue-Link.")?;
+fn is_issue_path(path: &str) -> bool {
+    let page = path.strip_prefix('/').and_then(|path| path.strip_prefix(crate::feedback::REPOSITORY)).and_then(|path| path.strip_prefix("/issues/"));
+    page.is_some_and(|page| page == "new" || (!page.is_empty() && page.bytes().all(|byte| byte.is_ascii_digit())))
+}
+
+fn issue_link(url: &str) -> Result<tauri::Url, String> {
+    let parsed = tauri::Url::parse(url).map_err(|_| INVALID_ISSUE_LINK)?;
     if parsed.scheme() != "https"
         || parsed.host_str() != Some("github.com")
-        || parsed.path() != ISSUE_DRAFT_PATH
+        || !is_issue_path(parsed.path())
         || !parsed.username().is_empty()
         || parsed.password().is_some()
         || parsed.port().is_some()
     {
-        return Err("Ungültiger Issue-Link.".into());
+        return Err(INVALID_ISSUE_LINK.into());
     }
-    open_in_browser(parsed.as_str())
+    Ok(parsed)
+}
+
+#[tauri::command]
+pub fn open_issue(url: String) -> Result<(), String> {
+    crate::feedback::browser::open(issue_link(&url)?.as_str())
 }
 
 pub fn open_in_browser(url: &str) -> Result<(), String> {
@@ -148,8 +157,9 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .minimize()
         .maximize()
         .build()?;
+    let help = SubmenuBuilder::new(app, "Hilfe").text("help.report", "Problem melden …").build()?;
     MenuBuilder::new(app)
-        .items(&[&application, &file, &edit, &window])
+        .items(&[&application, &file, &edit, &window, &help])
         .build()
 }
 
@@ -169,7 +179,7 @@ pub fn emit_action(app: &AppHandle, action: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{PACKAGE_MANAGER_MARKER, SPACE_RESERVE, managed_by_package_manager, missing_space};
+    use super::{PACKAGE_MANAGER_MARKER, SPACE_RESERVE, issue_link, managed_by_package_manager, missing_space};
 
     #[test]
     fn an_update_needs_room_for_the_download_the_new_app_and_a_reserve() {
@@ -177,6 +187,24 @@ mod tests {
         assert_eq!(missing_space(SPACE_RESERVE + 249, 100, 50), Some(1));
         assert_eq!(missing_space(0, 0, 0), Some(SPACE_RESERVE));
         assert_eq!(missing_space(u64::MAX, u64::MAX, u64::MAX), None);
+    }
+
+    #[test]
+    fn only_issue_pages_of_the_own_repository_open() {
+        for url in ["https://github.com/Leon-Achteresch/l8editor/issues/new?title=%C3%84&body=%F0%9F%8E%AC", "https://github.com/Leon-Achteresch/l8editor/issues/12"] {
+            assert_eq!(issue_link(url).unwrap().as_str(), url);
+        }
+        for url in [
+            "http://github.com/Leon-Achteresch/l8editor/issues/new",
+            "https://github.com.evil.example/Leon-Achteresch/l8editor/issues/new",
+            "https://user@github.com/Leon-Achteresch/l8editor/issues/new",
+            "https://github.com/other/repo/issues/new",
+            "https://github.com/Leon-Achteresch/l8editor/issues/12/../../../settings",
+            "https://github.com/Leon-Achteresch/l8editor/issues/",
+            "file:///C:/Windows",
+        ] {
+            assert!(issue_link(url).is_err(), "{url}");
+        }
     }
 
     #[test]

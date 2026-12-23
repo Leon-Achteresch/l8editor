@@ -10,6 +10,7 @@ import { protectUnsavedProject } from "../lib/project-safety";
 import { useNativeShell } from "./use-native-shell";
 import { useNativeShellSession } from "./use-native-shell-session";
 import { NativeShellProvider } from "../native-shell-provider";
+import { useChatPanelStore } from "@/stores/chat-panel-store";
 import type { NativeShellSession } from "../types/native-shell";
 
 const native = vi.hoisted(() => ({
@@ -234,4 +235,12 @@ it("dispatches once under StrictMode even when a disposed native callback arrive
   });
   expect(dispatchDesktopCommand).toHaveBeenCalledExactlyOnceWith("file.save");
   expect(native.unlisten).toHaveBeenCalledTimes(3);
+});
+
+it("opens the report from the help menu of the system", () => {
+  useChatPanelStore.setState({ open: null });
+  renderHook(() => useNativeShell(vi.fn(), false));
+  act(() => { action("help.report"); });
+  expect(useChatPanelStore.getState().open).toBe(true);
+  expect(dispatchDesktopCommand).not.toHaveBeenCalledWith("help.report");
 });

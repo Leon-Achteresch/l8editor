@@ -12,7 +12,7 @@ mod evals;
 mod glossary;
 pub mod guide;
 mod history;
-mod http;
+pub(crate) mod http;
 pub mod keys;
 pub mod openai_compatible;
 pub mod profiles;

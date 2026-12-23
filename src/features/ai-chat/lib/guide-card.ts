@@ -1,13 +1,13 @@
 import { describeProgress } from "@/features/guide/lib/guide-hints";
 import { useGuideStore } from "@/features/guide/lib/guide-store";
 import type { ToolUseBlock } from "../types/ai-chat";
-import { SUPERSEDED } from "./chat-notes";
+import { leaveIssueCard } from "./issue-prompt";
 
 export const SHOW_STEPS_TOOL = "show_steps";
 const UNFINISHED = "Der Nutzer hat die Führung nicht abgeschlossen und schreibt stattdessen die folgende Nachricht.";
 
 export function supersededBy(card: ToolUseBlock) {
-  if (card.name !== SHOW_STEPS_TOOL) return SUPERSEDED;
+  if (card.name !== SHOW_STEPS_TOOL) return leaveIssueCard(card);
   return useGuideStore.getState().outcomes[card.id] ?? UNFINISHED;
 }
 

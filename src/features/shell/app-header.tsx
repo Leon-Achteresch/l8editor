@@ -24,7 +24,7 @@ export function AppHeader({ editorSlotRef, chatOpen, onChatToggle }: AppHeaderPr
       <Search size={14} strokeWidth={1.75} /><span>Befehle suchen …</span>
     </Button>
     <nav aria-label="Hauptnavigation" className="app-header-actions">
-      <IconButton className="app-icon-button" title="KI-Chat" tooltip="Projekt bearbeiten lassen oder Issue melden" icon={<MessageSquareText size={16} strokeWidth={1.75} />} aria-pressed={chatOpen} onClick={onChatToggle} />
+      <IconButton className="app-icon-button" title="KI-Chat" tooltip="Projekt bearbeiten lassen oder Problem melden" icon={<MessageSquareText size={16} strokeWidth={1.75} />} aria-pressed={chatOpen} onClick={onChatToggle} />
       <IconButton className="app-icon-button" title="Einstellungen" tooltip="Einstellungen" icon={<Settings size={16} strokeWidth={1.75} />} onClick={() => { window.location.hash = "/settings/general"; }} />
     </nav>
     {customControls && <WindowControls />}

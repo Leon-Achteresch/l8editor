@@ -4,6 +4,7 @@ mod canva;
 mod confirm;
 mod desktop;
 mod drag_layers;
+mod feedback;
 mod frame_keys;
 mod frame_store;
 mod keychain;
@@ -32,6 +33,7 @@ pub fn run() {
         let folder = std::env::args_os().nth(2).map_or_else(|| mcp::config::config_dir(&context.config().identifier), Into::into);
         std::process::exit(mcp::relay::run(&folder));
     }
+    feedback::crash::install(mcp::config::config_dir(&context.config().identifier));
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             desktop::show_main_window(app)
@@ -59,6 +61,8 @@ pub fn run() {
             app.manage(engine.map_err(std::io::Error::other)?);
             app.manage(mcp::endpoint::McpEndpoint::default());
             app.manage(license::Licenses::default());
+            app.manage(feedback::issues::IssueCache::default());
+            app.manage(feedback::send::Submissions::default());
             mcp::endpoint::restore(app.handle());
             app.resources_table().add(ai::cli::process::StopAtExit);
             app.manage(preview::Previews::default());
@@ -107,8 +111,13 @@ pub fn run() {
             canva::canva_cancel_connect,
             canva::canva_disconnect,
             canva::canva_request,
-            desktop::open_issue_draft,
             desktop::update_missing_space,
+            desktop::open_issue,
+            feedback::facts::feedback_facts,
+            feedback::issues::feedback_open_issues,
+            feedback::send::feedback_cli_ready,
+            feedback::send::feedback_send,
+            feedback::save::feedback_save,
             l8engine::l8engine_call,
             variants::variants_queue,
             l8engine::l8engine_cancel_tracking,

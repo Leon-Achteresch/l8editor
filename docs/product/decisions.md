@@ -201,6 +201,19 @@ Verworfen: eigenes Panel für Führungen (D18); freie Befehle je Schritt aus dem
 Grund: Die Wortwahl im Chat reicht meist, aber die Umschaltung macht die Möglichkeit sichtbar. Fragt jemand mitten in einer Führung nach, kennt die KI den Schritt und was dort noch fehlt. Bearbeitung ist frei (D03), also auch die Hilfe dazu; der Chat zeigt die Liste deshalb auch ohne Anbieter und nach der Testphase.
 Verworfen: Führung beim ersten Start ungefragt beginnen (die Startseite lädt einmal dazu ein); eigene Modellanfrage nach jeder beendeten Führung (kostet und sagt nichts Neues).
 
+**DF01 · 2026-12-23 · Probleme melden: ein Formular für beide Wege. Die Karte `draft_issue` füllt dasselbe `FeedbackDraftForm` aus, das ohne KI leer im selben Panel erscheint. Technische Angaben ergänzt die App, nicht das Modell.**
+Grund: Neue Nutzer kennen weder GitHub noch Fachbegriffe, und ohne Lizenz, Anmeldung oder Netz muss die Meldung trotzdem gelingen. Das Formular ist ein eigenes Panel neben dem Chat (`chat-dock.tsx`), damit auch ein Absturz des Chats meldbar bleibt. Einstiege: Hilfe-Menü und Befehlssuche, dazu „Problem melden“ an Fehlermeldungen, abgestürzten Bereichen, fehlgeschlagenen Exporten und der Absturzseite.
+Verworfen: zweites Panel mit eigenem Chat; Version und System vom Modell erfragen lassen.
+
+**DF02 · 2026-12-23 · Alles läuft vor Anzeige und Versand durch einen Filter (`redact-secrets.ts`, `redact.ts`): Schlüssel, Pfade, Adressen, Benutzername und alle Namen und Texte aus dem offenen Projekt. Alltagswörter wie „Titel“ oder „Hintergrund“ bleiben. Das Bild der App entsteht aus einer bereinigten Kopie der Oberfläche; Medien sind darin nie enthalten.**
+Grund: Die Meldungen sind öffentlich. Ein echter Bildschirmabgriff müsste Medien nachträglich schwärzen und bräuchte auf macOS eine Freigabe. Antwortet die Engine nicht, sind die Projektnamen unbekannt: Dann warnt das Formular und bietet kein Bild an.
+Grenze: Namen von Personen, die der Nutzer selbst schreibt, erkennt der Filter nicht. Die KI ist angewiesen, sie wegzulassen, und die Vorschau zeigt genau den gesendeten Text.
+Verworfen: natives Fensterbild je Plattform; Paket für Bildschirmfotos.
+
+**DF03 · 2026-12-23 · Senden: vorausgefülltes GitHub-Formular im Browser; mit angemeldeter GitHub-CLI zusätzlich „Direkt senden“. Ohne Konto: Text kopieren oder Datei speichern. Ähnliche Meldungen vergleicht die App lokal mit der öffentlichen Liste offener Issues.**
+Grund: Windows öffnet über die Shell nur Adressen bis rund 2 000 Zeichen (Electron dokumentiert 2 081). Längere Meldungen gehen deshalb über eine einmalige Weiterleitung auf `127.0.0.1` mit Zufallspfad. GitHub selbst nimmt etwa 8 000 Zeichen; darüber kürzt die App zuerst die Fehlermeldungen und bietet den ganzen Text zum Kopieren an. Antwortet GitHub beim direkten Senden nicht, sucht die App vor dem nächsten Versuch nach derselben Meldung, damit sie nicht doppelt entsteht. Die GitHub-Suche bekäme den Text des Nutzers zu sehen, die Liste nicht.
+Verworfen: eigener Meldeserver; Anmeldung bei GitHub in der App; `?template=` (greift erst, wenn die Vorlagen auf `main` liegen).
+
 ## Features aus Open Source
 
 **D20 · 2026-12-11 · Aus GPL-Projekten und aus Remotion werden nur Ideen übernommen, kein Code und keine Assets; MIT/BSD/Apache-Code nur mit Eintrag in `NOTICE`.**

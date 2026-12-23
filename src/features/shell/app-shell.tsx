@@ -1,21 +1,26 @@
 import { ProjectMenuContext, ProjectMenuRegistrationContext } from "./lib/project-menu-context";
 import type { ProjectMenuAction } from "./types/project-menu";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AppHeaderSlotContext } from "./lib/app-header-slot";
 import type { AppShellProps } from "./types/app-shell";
 import { AppHeader } from "./app-header";
-import { PanelBoundary } from "@/features/errors/panel-boundary";
-import { AiChatPanel } from "@/features/ai-chat/AiChatPanel";
+import { ChatDock } from "./chat-dock";
 import { AiConfirmHost } from "@/features/ai-chat/AiConfirmHost";
 import { useLegacyKeyMigration } from "@/features/ai-chat/hooks/use-legacy-key-migration";
 import { useOpenChat } from "./hooks/use-open-chat";
+import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
+import { REPORT_ACTION } from "@/features/feedback/lib/report-action";
+import { useChatPanelStore } from "@/stores/chat-panel-store";
 import "./app-shell.css";
 
 export function AppShell({ children }: AppShellProps) {
   const [projectActions, setProjectActions] = useState<ProjectMenuAction[]>([]);
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
-  const [chatOpen, setChatOpen] = useState<boolean | null>(null);
+  const chatOpen = useChatPanelStore((state) => state.open);
+  const setChatOpen = useChatPanelStore((state) => state.setOpen);
+  const closeForm = useFeedbackStore((state) => state.closeForm);
+  const menuActions = useMemo(() => [...projectActions, REPORT_ACTION], [projectActions]);
   useLegacyKeyMigration();
-  useOpenChat(() => setChatOpen(true));
-  return <ProjectMenuRegistrationContext value={setProjectActions}><ProjectMenuContext value={projectActions}><AppHeaderSlotContext value={headerSlot}><div className="app-shell"><AppHeader editorSlotRef={setHeaderSlot} chatOpen={Boolean(chatOpen)} onChatToggle={() => setChatOpen((open) => !open)} /><div className="app-frame"><main data-slot="app-workspace-shell" className="app-workspace-shell">{children}</main>{chatOpen !== null && <PanelBoundary name="KI-Chat" className="ai-chat" hidden={!chatOpen}><AiChatPanel open={chatOpen} onClose={() => setChatOpen(false)} /></PanelBoundary>}</div><AiConfirmHost /></div></AppHeaderSlotContext></ProjectMenuContext></ProjectMenuRegistrationContext>;
+  useOpenChat(() => { closeForm(); setChatOpen(true); });
+  return <ProjectMenuRegistrationContext value={setProjectActions}><ProjectMenuContext value={menuActions}><AppHeaderSlotContext value={headerSlot}><div className="app-shell"><AppHeader editorSlotRef={setHeaderSlot} chatOpen={Boolean(chatOpen)} onChatToggle={() => setChatOpen(!chatOpen)} /><div className="app-frame"><main data-slot="app-workspace-shell" className="app-workspace-shell">{children}</main>{chatOpen !== null && <ChatDock open={chatOpen} onClose={() => setChatOpen(false)} />}</div><AiConfirmHost /></div></AppHeaderSlotContext></ProjectMenuContext></ProjectMenuRegistrationContext>;
 }

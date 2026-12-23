@@ -9,7 +9,7 @@ import { guideProgress, supersededBy } from "../lib/guide-card";
 import { historyAfter } from "../lib/finished-turn";
 import { deleteTranscript, loadTranscript, saveTranscript } from "../lib/transcript-client";
 import { applyTurnEvent, EMPTY_ANSWER } from "../lib/turn-events";
-import type { ChatError, ChatMessage, ContentBlock, Conversation, ImageBlock, LiveAnswer, RunningAnswer } from "../types/ai-chat";
+import type { ChatError, ChatMessage, ContentBlock, Conversation, ImageBlock, LiveAnswer, RunningAnswer, TextBlock } from "../types/ai-chat";
 import type { AiTarget } from "../types/ai-profile";
 import type { AnswerMode } from "../types/answer-mode";
 
@@ -120,7 +120,7 @@ export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
     return { role: "user", content: [...pendingResults, ...content] };
   }
 
-  function send(text: string, attachments: ImageBlock[] = []) {
+  function send(text: string, attachments: (ImageBlock | TextBlock)[] = []) {
     const superseded: ContentBlock[] = card ? [{ type: "tool_result", tool_use_id: card.id, content: supersededBy(card) }] : [];
     void advance([...messages, reply(...superseded, ...attachments, { type: "text", text })]);
   }

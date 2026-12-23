@@ -9,7 +9,10 @@ import { AppProviders } from "@/providers/app-providers";
 import { createAppRouter } from "@/router";
 import "./App.css";
 import { DesktopProvider } from "@/features/desktop/desktop-provider";
+import { installErrorLog } from "@/features/errors/lib/error-log";
+import { cleanLoggedErrors } from "@/features/feedback/lib/clean-logged-errors";
 import { NativeShellProvider } from "@/features/desktop/native-shell-provider";
+installErrorLog(cleanLoggedErrors);
 const queryClient = createQueryClient();
 const router = createAppRouter(queryClient);
 
@@ -19,7 +22,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
       <NativeShellProvider>
         <AppErrorBoundary>
           <AppProviders queryClient={queryClient}>
-            <DesktopProvider><RouterProvider router={router} /></DesktopProvider>
+            <AppErrorBoundary>
+              <DesktopProvider><RouterProvider router={router} /></DesktopProvider>
+            </AppErrorBoundary>
           </AppProviders>
         </AppErrorBoundary>
       </NativeShellProvider>

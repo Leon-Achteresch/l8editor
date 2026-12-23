@@ -1,9 +1,16 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, expect, it, vi } from "vitest";
+import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
+import { useChatPanelStore } from "@/stores/chat-panel-store";
 import { AppShell } from "./app-shell";
 
 const chat = vi.hoisted(() => ({ fails: false }));
+beforeEach(() => {
+  useChatPanelStore.setState({ open: null });
+  useFeedbackStore.setState({ drafts: [], formId: null, request: null, screenshots: {} });
+});
 vi.mock("@/features/ai-chat/AiChatPanel", async (original) => {
   const { AiChatPanel } = await original<typeof import("@/features/ai-chat/AiChatPanel")>();
   return { AiChatPanel: (props: Parameters<typeof AiChatPanel>[0]) => {
@@ -62,5 +69,29 @@ it("keeps the workspace usable when the chat panel fails to render", async () =>
     expect(screen.getByRole("region", { name: "Projektinhalt" }).textContent).toBe("Medien");
     await user.click(screen.getByRole("button", { name: "KI-Chat" }));
     expect(screen.queryByRole("alert", { name: "KI-Chat" })).toBeNull();
+  } finally { chat.fails = false; consoleError.mockRestore(); }
+});
+
+it("offers the report in the command palette even before the editor is ready", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient()}><AppShell>Editor</AppShell></QueryClientProvider>);
+  await user.click(screen.getByRole("button", { name: "Befehle suchen …" }));
+  await user.type(screen.getByRole("combobox"), "Bug");
+  await user.click(await screen.findByRole("option", { name: /Problem melden/ }));
+  expect(useFeedbackStore.getState().request).toEqual({ error: null });
+  expect(useChatPanelStore.getState().open).toBe(true);
+});
+
+it("reports a crashed chat through the form without AI", async () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const user = userEvent.setup();
+  chat.fails = true;
+  try {
+    render(<QueryClientProvider client={new QueryClient()}><AppShell>Editor</AppShell></QueryClientProvider>);
+    await user.click(screen.getByRole("button", { name: "KI-Chat" }));
+    await user.click(screen.getByRole("button", { name: "Problem melden" }));
+    expect(screen.getByRole("complementary", { name: "Problem melden" })).toBeTruthy();
+    expect((await screen.findByLabelText<HTMLTextAreaElement>("Fehlermeldungen bearbeiten")).value).toContain("Chat failed");
   } finally { chat.fails = false; consoleError.mockRestore(); }
 });

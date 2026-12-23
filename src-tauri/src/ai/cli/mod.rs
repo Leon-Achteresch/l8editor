@@ -5,7 +5,7 @@ mod events;
 mod fake_cli;
 mod launch;
 pub mod process;
-mod program;
+pub(crate) mod program;
 pub mod status;
 
 use super::agent::{ToolHost, call, result_block, system_prompt};

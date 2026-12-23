@@ -5,6 +5,7 @@ import type { ExecuteCommand } from "../../inspector/types/properties";
 export interface ExportProgressProps {
   queue: z.infer<typeof renderQueueSchema>;
   execute: ExecuteCommand;
+  onReport?: () => void;
 }
 
-export type ExportQueueSummaryProps = Pick<ExportProgressProps["queue"], "items">;
+export type ExportQueueSummaryProps = Pick<ExportProgressProps["queue"], "items"> & Pick<ExportProgressProps, "onReport">;

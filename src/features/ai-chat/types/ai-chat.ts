@@ -77,9 +77,3 @@ export interface RunningAnswer {
   id: string;
   savePath: string | null;
 }
-
-export interface IssueDraft {
-  title: string;
-  body: string;
-  kind: "bug" | "idea";
-}

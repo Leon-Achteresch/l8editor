@@ -25,10 +25,14 @@ pub fn command(program: &[String]) -> Command {
 }
 
 pub async fn locate(kind: CliKind) -> Option<PathBuf> {
-    let name = match kind {
+    locate_named(match kind {
         CliKind::Codex => "codex",
         CliKind::Claude => "claude",
-    };
+    })
+    .await
+}
+
+pub async fn locate_named(name: &str) -> Option<PathBuf> {
     if let Some(found) = find(name, &known_folders()) {
         return Some(found);
     }
@@ -48,7 +52,7 @@ fn known_folders() -> Vec<PathBuf> {
     let in_home = [".local/bin", ".bun/bin", ".claude/local", ".npm-global/bin", ".volta/bin"].map(|folder| home.join(folder));
     let shared = ["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from);
     let variable = |name: &str, folder: &str| std::env::var_os(name).map(|base| Path::new(&base).join(folder));
-    let windows = [variable("LOCALAPPDATA", "Programs/OpenAI/Codex/bin"), variable("APPDATA", "npm"), variable("LOCALAPPDATA", "pnpm")];
+    let windows = [variable("LOCALAPPDATA", "Programs/OpenAI/Codex/bin"), variable("APPDATA", "npm"), variable("LOCALAPPDATA", "pnpm"), variable("ProgramFiles", "GitHub CLI")];
     path.into_iter().chain(in_home).chain(shared).chain(windows.into_iter().flatten()).collect()
 }
 
