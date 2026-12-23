@@ -207,7 +207,7 @@ Grenze: Ausgewertet werden höchstens 60 s am Stück und 45 s Rechenzeit. Realfi
 Verworfen: Video an ein Modell mit Videoeingang senden (nur ein Anbieter, teuer, Datenschutz); nur Bilder ohne Messwerte (Modelle schätzen Zeiten daraus falsch); eigener Dialog außerhalb des Chats.
 
 **DA28 · 2026-12-23 · A20: Liegt eine Stilvorlage im Gespräch, bekommt das Modell das Werkzeug `compare_style`. Es misst die Komposition mit derselben Auswertung wie die Vorlage, nennt Abweichungen mit Abhilfe und zeigt einen Kontaktbogen. Es ersetzt dort `render_preview`.**
-Grund: Das Profil beschreibt zusammenhängende Bewegung im ganzen Bild, das Modell setzt einzelne Keyframes. Ohne Rückmeldung traf es Tempo, Ruhe und Beschleunigung nur zufällig, und zwei Einzelbilder zeigen davon nichts. Ein Vergleich kostet so viel wie ein Prüfbild und dauert unter 2 s.
+Grund: Das Profil beschreibt zusammenhängende Bewegung im ganzen Bild, das Modell setzt einzelne Keyframes. Ohne Rückmeldung traf es Tempo, Ruhe und Beschleunigung nur zufällig, und zwei Einzelbilder zeigen davon nichts. Ein Vergleich kostet so viel wie ein Prüfbild und dauerte auf dem Testrechner bei 4 bis 30 s langen Kompositionen unter 2 s.
 Grenze: Die Messwerte liegen bei der Auswertung im Zwischenspeicher (höchstens 40). Fehlt der Eintrag, verweist das Werkzeug auf `render_preview`. Der externe MCP-Zugang bietet es nicht an, dort gibt es keine Stilvorlagen.
 Verworfen: das Werkzeug immer anbieten (kostet in jedem Gespräch Tokens); die Abweichungen ohne Zutun des Modells beheben (Geschmack und Nutzerwunsch gehen vor).
 
