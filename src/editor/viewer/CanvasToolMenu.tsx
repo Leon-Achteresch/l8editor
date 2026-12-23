@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { MousePointer2, Scissors } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { formatCommandShortcut } from "@/features/shell/lib/command-shortcut";
 import { CANVAS_TOOLS } from "./lib/canvas-tools";
 import type { CanvasToolMenuProps } from "./types/canvas-tool-menu";
 import "./canvas-toolbar.css";
@@ -34,9 +35,9 @@ export function CanvasToolMenu({ tool = "select", onTool, onToolFocus, busy = fa
     }}>
       <DropdownMenuLabel>Werkzeuge</DropdownMenuLabel>
       <DropdownMenuRadioGroup value={cutMode ? CUT_TOOL : tool}>
-        {CANVAS_TOOLS.map(({ value, title, icon: Icon, shortcut }) => <DropdownMenuRadioItem key={value} value={value} aria-label={title} aria-keyshortcuts={shortcut}
+        {CANVAS_TOOLS.map(({ value, title, icon: Icon, shortcut }) => <DropdownMenuRadioItem key={value} value={value} aria-label={title} aria-keyshortcuts={shortcut?.replace("Mod", "Control")}
           disabled={!onTool || (busy && value !== "hand") || (value === "track" && !canTrack) || (value === "camera" && !canMoveCamera)} onSelect={() => choose(() => onTool?.(value))}>
-          <Icon size={15} aria-hidden="true" /><span>{title}</span>{shortcut && <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>}
+          <Icon size={15} aria-hidden="true" /><span>{title}</span>{shortcut && <DropdownMenuShortcut>{formatCommandShortcut(shortcut)}</DropdownMenuShortcut>}
         </DropdownMenuRadioItem>)}
         <DropdownMenuSeparator />
         <DropdownMenuRadioItem value={CUT_TOOL} aria-label={CUT_TITLE} aria-keyshortcuts="C" disabled={!onCut || !canCut} onSelect={() => choose(() => onCut?.())}>
