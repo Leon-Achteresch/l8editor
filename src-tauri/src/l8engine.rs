@@ -423,10 +423,13 @@ fn purge_after(purge: bool, result: Result<Value, String>, previews: &crate::pre
     result
 }
 
-fn count_frames(counts: bool, result: Result<Value, String>, bytes: u64) -> Result<Value, String> {
+fn include_frames(storage: bool, result: Result<Value, String>, previews: &crate::preview::Previews) -> Result<Value, String> {
     let mut value = result?;
-    if counts && let Some(disk) = value["disk"]["bytes"].as_u64() {
-        value["disk"]["bytes"] = json!(disk + bytes);
+    if storage {
+        if let Ok(place) = serde_json::from_value(value["frames"].take()) {
+            previews.settle(&place)?;
+        }
+        value["disk"]["bytes"] = json!(value["disk"]["bytes"].as_u64().unwrap_or_default() + previews.bytes());
     }
     Ok(value)
 }
@@ -445,9 +448,9 @@ pub async fn l8engine_call(
     let (engine, previews) = (engine.inner().clone(), previews.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
         let purge = purges_frames(&command, &params);
-        let counts = matches!(command.as_str(), "l8.storage" | "l8.clearCaches");
+        let storage = matches!(command.as_str(), "l8.storage" | "l8.clearCaches");
         let result = purge_after(purge, engine.call_prepared(command, params, None, tracking), &previews);
-        count_frames(counts, result, previews.bytes())
+        include_frames(storage, result, &previews)
     })
     .await
     .map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
@@ -550,11 +553,11 @@ mod tests {
             assert!(!purges_frames(command, &params), "{command} {params}");
         }
         assert!(purges_frames("l8.clearCaches", &json!({})));
-        let stored = Ok(json!({"disk": {"bytes": 5}}));
-        assert_eq!(count_frames(true, stored.clone(), 7).unwrap()["disk"]["bytes"], 12);
-        assert_eq!(count_frames(false, stored.clone(), 7), stored);
         let engine = Engine::start().unwrap();
         let previews = crate::preview::Previews::default();
+        let stored = Ok(json!({"frames": {"folder": null, "limit": 7}, "disk": {"bytes": 5}}));
+        assert_eq!(include_frames(false, stored.clone(), &previews), stored);
+        assert_eq!(include_frames(true, stored, &previews).unwrap(), json!({"frames": null, "disk": {"bytes": 5}}));
         let result = engine.call("edit.purge".into(), json!({"what":"memory"}));
         assert_eq!(purge_after(true, result, &previews).unwrap()["purged"], "memory");
         assert!(purge_after(true, Err("x".into()), &previews).is_err());

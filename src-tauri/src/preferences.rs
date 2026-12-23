@@ -311,6 +311,7 @@ fn storage(backend: &mut Backend) -> Result<Value, String> {
     let audio: u64 = audio_cache_files(&audio_cache_folders(session)).iter().map(|file| file.2).sum();
     let unavailable = session.prefs.disk.disk_cache_enabled && disk["enabled"] != json!(true);
     Ok(json!({
+        "frames": serde_json::to_value(crate::preview::cache_place(session)).unwrap_or_default(),
         "disk": {
             "folder": disk["folder"],
             "bytes": disk["bytes"].as_u64().unwrap_or_default() + audio,

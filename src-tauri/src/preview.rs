@@ -82,11 +82,11 @@ pub struct PreviewSource {
     pub height: u32,
 }
 
-fn cache_place(session: &Session) -> CachePlace {
-    session.disk_cache.as_ref().map_or_else(CachePlace::default, |cache| CachePlace {
-        folder: Some(cache.folder().to_owned()),
+pub fn cache_place(session: &Session) -> CachePlace {
+    CachePlace {
+        folder: session.disk_cache.as_ref().map(|cache| cache.folder().to_owned()),
         limit: Some(u64::from(session.prefs.disk.disk_cache_max_gb.max(1)) << 30),
-    })
+    }
 }
 
 impl PreviewSource {
@@ -357,6 +357,10 @@ impl Previews {
         self.store.get().map_or(Ok(()), FrameStore::clear)
     }
 
+    pub fn settle(&self, place: &CachePlace) -> Result<(), String> {
+        self.store().settle(place)
+    }
+
     pub fn bytes(&self) -> u64 {
         self.store.get().map_or(0, FrameStore::bytes)
     }
@@ -421,7 +425,7 @@ pub async fn l8engine_preview(
         let source = crate::l8engine::Engine::preview_source(sender, &request)?;
         let run = Arc::new(PreviewRun::new(source, &request)?);
         previews.activate(run.clone(), stops, &shared)?;
-        previews.store().settle(&run.source.place)?;
+        previews.settle(&run.source.place)?;
         let (sent, started) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("l8-preview-run".into())

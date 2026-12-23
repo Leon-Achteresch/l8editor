@@ -9,6 +9,7 @@ const MAX_OPEN_FILES: u64 = 64;
 const DISK_SHARE: u64 = 4;
 const MAX_BUDGET: u64 = 24 * 1024 * 1024 * 1024;
 const WINDOWS_DISK_FULL: [i32; 2] = [39, 112];
+const SEGMENT_FOLDER: &str = "preview";
 const FALLBACK_BUDGET: u64 = 4 * 1024 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -27,7 +28,7 @@ struct Segment {
     keys: Vec<u64>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CachePlace {
     pub folder: Option<PathBuf>,
     pub limit: Option<u64>,
@@ -71,6 +72,9 @@ impl FrameStore {
         }
         if contents.place.folder != place.folder {
             contents.clear();
+            if let Some(folder) = &place.folder {
+                remove_leftovers(folder);
+            }
         }
         contents.budget = disk_budget(place, contents.bytes);
         contents.segment_bytes = segment_size(contents.budget);
@@ -96,6 +100,7 @@ impl FrameStore {
     }
 
     fn insert_with(&self, key: u64, packed: &[u8], pinned: &HashSet<u64>, write: impl Fn(&File, &[u8], u64) -> std::io::Result<()>) -> Result<Stored, String> {
+        let mut retried = false;
         loop {
             let place = match self.lock()?.reserve(key, packed.len() as u64, pinned) {
                 Ok(Reserved::Place(place)) => place,
@@ -120,11 +125,15 @@ impl FrameStore {
                 }
                 Err(error) => {
                     contents.release(key, &place);
-                    if !disk_is_full(&error) {
-                        return Err(format!("Vorschauspeicher konnte nicht geschrieben werden: {error}"));
+                    if disk_is_full(&error) {
+                        if !contents.evict_oldest(pinned) {
+                            return Ok(Stored::Full);
+                        }
+                        continue;
                     }
-                    if !contents.evict_oldest(pinned) {
-                        return Ok(Stored::Full);
+                    contents.forget(place.segment);
+                    if std::mem::replace(&mut retried, true) {
+                        return Err(format!("Vorschauspeicher konnte nicht geschrieben werden: {error}"));
                     }
                 }
             }
@@ -136,7 +145,10 @@ impl FrameStore {
             return Ok(None);
         };
         let mut packed = vec![0; entry.bytes];
-        read_at(&entry.file, &mut packed, entry.offset).map_err(|error| format!("Vorschauspeicher konnte nicht gelesen werden: {error}"))?;
+        if let Err(error) = read_at(&entry.file, &mut packed, entry.offset) {
+            self.lock()?.forget(entry.segment);
+            return Err(format!("Vorschauspeicher konnte nicht gelesen werden: {error}"));
+        }
         Ok(Some(packed))
     }
 
@@ -197,15 +209,29 @@ impl Contents {
 
     fn evict_oldest(&mut self, pinned: &HashSet<u64>) -> bool {
         let oldest = self.segments.iter().position(|segment| !segment.keys.is_empty() && !segment.keys.iter().any(|key| pinned.contains(key)));
-        let Some(segment) = oldest.and_then(|position| self.segments.remove(position)) else { return false };
-        self.bytes -= segment.bytes;
-        self.index.retain(|_, entry| entry.segment != segment.id);
+        let Some(id) = oldest.map(|position| self.segments[position].id) else { return false };
+        self.forget(id);
         true
+    }
+
+    fn forget(&mut self, id: u64) {
+        let position = self.segments.iter().position(|segment| segment.id == id);
+        let Some(segment) = position.and_then(|position| self.segments.remove(position)) else { return };
+        self.bytes -= segment.bytes;
+        self.index.retain(|_, entry| entry.segment != id);
     }
 }
 
 fn segment_file(folder: Option<&Path>) -> std::io::Result<File> {
-    folder.map_or_else(tempfile::tempfile, |folder| tempfile::tempfile_in(folder).or_else(|_| tempfile::tempfile()))
+    let Some(folder) = folder.map(|folder| folder.join(SEGMENT_FOLDER)) else { return tempfile::tempfile() };
+    std::fs::create_dir_all(&folder).and_then(|()| tempfile::tempfile_in(&folder)).or_else(|_| tempfile::tempfile())
+}
+
+fn remove_leftovers(folder: &Path) {
+    let Ok(files) = std::fs::read_dir(folder.join(SEGMENT_FOLDER)) else { return };
+    for file in files.flatten().filter(|file| file.file_name().to_string_lossy().starts_with(".tmp")) {
+        let _ = std::fs::remove_file(file.path());
+    }
 }
 
 fn disk_budget(place: &CachePlace, used: u64) -> u64 {
@@ -310,6 +336,45 @@ mod tests {
         assert!(!store.contains(1) && store.contains(3));
     }
 
+    fn files(folder: &Path) -> usize {
+        std::fs::read_dir(folder.join(SEGMENT_FOLDER)).unwrap().count()
+    }
+
+    #[test]
+    fn files_left_by_a_power_cut_are_removed_but_never_those_in_use() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = CachePlace { folder: Some(folder.path().to_owned()), limit: None };
+        std::fs::create_dir(folder.path().join(SEGMENT_FOLDER)).unwrap();
+        for name in [".tmpabc123", "notiz.txt"] {
+            std::fs::write(folder.path().join(SEGMENT_FOLDER).join(name), "alt").unwrap();
+        }
+        let (first, second) = (FrameStore::open(), FrameStore::open());
+        first.settle(&place).unwrap();
+        assert_eq!(files(folder.path()), 1);
+        first.insert(1, &[1; 10], &HashSet::new()).unwrap();
+        second.settle(&place).unwrap();
+        assert_eq!(first.read(1).unwrap().unwrap(), vec![1; 10]);
+        assert_eq!(files(folder.path()), if cfg!(windows) { 2 } else { 1 });
+    }
+
+    #[test]
+    fn a_lost_drive_costs_only_its_own_frames() {
+        let store = FrameStore::with_budget(1_000, 20);
+        for key in 0..3u64 {
+            store.insert(key, &[1; 10], &HashSet::new()).unwrap();
+        }
+        let failures = std::cell::Cell::new(1);
+        let write = |file: &File, bytes: &[u8], offset: u64| {
+            if failures.replace(0) > 0 { Err(ErrorKind::NotConnected.into()) } else { write_at(file, bytes, offset) }
+        };
+        assert_eq!(store.insert_with(3, &[3; 10], &HashSet::new(), write).unwrap(), Stored::Kept);
+        assert_eq!(store.read(3).unwrap().unwrap(), vec![3; 10]);
+        assert!(store.contains(0) && store.contains(1) && !store.contains(2));
+        store.lock().unwrap().index.get_mut(&3).unwrap().offset = 1 << 20;
+        assert!(store.read(3).is_err());
+        assert_eq!((store.read(3).unwrap(), store.bytes()), (None, 20));
+    }
+
     #[test]
     fn follows_the_chosen_folder_and_limit() {
         let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -322,7 +387,7 @@ mod tests {
         }
         assert_eq!(store.bytes(), 60);
         #[cfg(windows)]
-        assert_eq!(std::fs::read_dir(first.path()).unwrap().count(), 3);
+        assert_eq!(files(first.path()), 3);
         store.settle(&place(first.path(), 60)).unwrap();
         assert!(store.contains(0));
         store.settle(&place(first.path(), 20)).unwrap();
@@ -330,7 +395,7 @@ mod tests {
         assert_eq!(store.read(5).unwrap().unwrap(), vec![5; 10]);
         store.settle(&place(second.path(), 20)).unwrap();
         assert_eq!(store.bytes(), 0);
-        assert_eq!(std::fs::read_dir(first.path()).unwrap().count(), 0);
+        assert_eq!(files(first.path()), 0);
     }
 
     #[test]
@@ -382,13 +447,14 @@ mod tests {
                 let outcome = store.insert_with(2, &[2; 10], &pinned, |_, _, _| Err(kind.into()));
                 assert!(if kind == ErrorKind::StorageFull { outcome == Ok(Stored::Full) } else { outcome.is_err() });
             }
+            let full = kind == ErrorKind::StorageFull;
             {
                 let contents = store.lock().unwrap();
-                assert_eq!((contents.bytes, contents.segments.len()), (10, 1));
-                assert_eq!((contents.segments[0].end, contents.segments[0].bytes, &contents.segments[0].keys), (10, 10, &vec![1]));
+                assert_eq!((contents.bytes, contents.segments.len()), if full { (10, 1) } else { (0, 0) });
+                assert!(contents.segments.iter().all(|segment| (segment.end, segment.bytes, &segment.keys) == (10, 10, &vec![1])));
             }
             assert_eq!(store.insert(2, &[2; 30], &pinned).unwrap(), Stored::Kept);
-            assert_eq!((store.read(1).unwrap().unwrap(), store.read(2).unwrap().unwrap()), (vec![1; 10], vec![2; 30]));
+            assert_eq!((store.read(1).unwrap(), store.read(2).unwrap().unwrap()), (full.then(|| vec![1; 10]), vec![2; 30]));
         }
     }
 
