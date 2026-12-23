@@ -23,7 +23,7 @@ function currentHop(run: GuideRun, world: GuideWorld): GuideHop | null {
     layer: run.layer, selected: world.selected, playing: world.playing, open: world.comp !== null,
     locked: Boolean(guideLayer(world, run)?.switches?.locked), duration: world.comp?.duration ?? 0, time: world.time,
   });
-  return { ...hop, lists: openLists() };
+  return { ...hop, lists: [...hop.lists ?? [], ...openLists()] };
 }
 
 export function useGuideHop(run: GuideRun, world: GuideWorld) {

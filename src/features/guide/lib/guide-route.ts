@@ -85,7 +85,9 @@ function confirmHop(step: GuideStep, context: RouteContext): GuideHop | null {
   const element = confirm ? findAnchor(confirm, context.layer) : null;
   if (!confirm || !element || isDisabled(element)) return null;
   const pending = confirm === "comp.apply" || hasDraft(element);
-  return pending ? arrive(confirm, element, "confirm", context) : null;
+  if (!pending) return null;
+  const field = findAnchor(step.anchor, context.layer);
+  return { ...arrive(confirm, element, "confirm", context), lists: field ? [rectOf(field)] : [] };
 }
 
 export function routeTo(step: GuideStep, context: RouteContext): GuideHop {

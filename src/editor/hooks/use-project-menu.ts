@@ -9,11 +9,14 @@ import { useGlossaryTerms } from "@/components/glossary/hooks/use-glossary-terms
 import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
 import { openLegalNotices } from "../shell/lib/legal-notices-event";
 import { FIRST_STEPS_COMMAND, openFirstSteps } from "@/features/guide/lib/first-steps";
+import { GUIDE_TOPICS } from "@/features/guide/lib/guide-topics";
+import { openGuide } from "@/features/guide/lib/open-guide";
 import { isTauri } from "@tauri-apps/api/core";
 import { openCollab } from "@/features/collab/lib/collab-store";
 import { useEditorSettings } from "@/stores/editor-settings-store";
 
 const GLOSSARY_KEYWORDS = ["Glossar", "Lexikon", "Was ist"];
+const GUIDE_KEYWORDS = ["Anleitung", "Tutorial", "Zeig mir", "Schritt für Schritt"];
 const SHORTCUTS_COMMAND = "app.keyboardShortcuts";
 const SHORTCUTS_LABEL = EDITOR_COMMAND_LABELS[SHORTCUTS_COMMAND];
 
@@ -57,6 +60,7 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
       { id: "app.glossary", label: "Begriffe erklären", group: "Hilfe", menuGroup: "Hilfe", hint: "F1", keywords: [...GLOSSARY_KEYWORDS, ...glossaryTerms], onSelect: () => openGlossary() },
       { id: FIRST_STEPS_COMMAND, label: EDITOR_COMMAND_LABELS[FIRST_STEPS_COMMAND], group: "Hilfe", menuGroup: "Hilfe", disabled: busy, keywords: ["Führung", "Anleitung", "Tutorial", "Einstieg"], onSelect: openFirstSteps },
+      ...GUIDE_TOPICS.map((topic) => ({ id: `app.guide.${topic.id}`, label: `Führung: ${topic.title}`, group: "Hilfe", menuGroup: "Hilfe", disabled: busy, keywords: GUIDE_KEYWORDS, onSelect: () => openGuide(topic) })),
       { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openLegalNotices },
     ]);
   }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview, hasHandover, hasRecord, glossaryTerms, collaboration]);

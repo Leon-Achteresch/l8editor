@@ -156,3 +156,14 @@ it("keeps the card off an open list", () => {
   expect(place.x + 300 <= list.x || place.y >= list.y + list.height || place.y + 136 <= field.y).toBe(true);
   expect(around([])).toBeNull();
 });
+
+it("keeps the card off the field that is being typed into", () => {
+  const field = { ...BOX, y: 160, top: 160, height: 160, bottom: 320 };
+  page(LAYERS + LAYER + button("inspector.properties", `aria-selected="true"`) + button("inspector.text", `aria-expanded="true"`)
+    + `<form data-editor-draft-dirty><div data-guide="property.text"><textarea></textarea></div>${button("property.text.apply")}</form>`);
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) { return this.dataset.guide === "property.text" ? field : BOX; });
+  const hop = routeTo({ text: "", anchor: "property.text", done: { kind: "text", text: "Neu" } }, context);
+  expect(hop).toMatchObject({ reason: "confirm", anchor: "property.text.apply", lists: [{ y: 160, height: 160 }] });
+  const place = placeCard(around([BOX, ...hop.lists ?? []]), { width: 300, height: 136 }, { width: 1440, height: 938 });
+  expect(place.y >= field.bottom || place.y + 136 <= field.top || place.x >= field.right || place.x + 300 <= field.left).toBe(true);
+});

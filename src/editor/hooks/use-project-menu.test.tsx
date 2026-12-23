@@ -5,6 +5,8 @@ import { expect, it, vi } from "vitest";
 import { ProjectMenuRegistrationContext } from "@/features/shell/lib/project-menu-context";
 import type { ProjectMenuAction } from "@/features/shell/types/project-menu";
 import type { ProjectMenuOptions } from "../types/project-menu";
+import { GUIDE_TOPICS } from "@/features/guide/lib/guide-topics";
+import { useGuideStore } from "@/features/guide/lib/guide-store";
 import { useProjectMenu } from "./use-project-menu";
 
 it("keeps registered menu actions stable across callback changes and dispatches the latest callback", () => {
@@ -37,4 +39,19 @@ it("keeps registered menu actions stable across callback changes and dispatches 
   expect(props.onCommand).not.toHaveBeenCalled();
   unmount();
   expect(register).toHaveBeenLastCalledWith([]);
+});
+
+it("offers every guide in the help menu and starts the chosen one", () => {
+  let actions: ProjectMenuAction[] = [];
+  const register = (value: SetStateAction<ProjectMenuAction[]>) => { actions = typeof value === "function" ? value(actions) : value; };
+  renderHook(useProjectMenu, { initialProps: { commands: [], bindings: [], busy: false, active: true, path: null,
+    execute: vi.fn().mockResolvedValue(true), onRequest: vi.fn(), onShortcuts: vi.fn() } satisfies ProjectMenuOptions,
+    wrapper: ({ children }: PropsWithChildren) => createElement(ProjectMenuRegistrationContext, { value: register }, children),
+  });
+  const guides = actions.filter((action) => action.label.startsWith("Führung: "));
+  expect(guides).toHaveLength(GUIDE_TOPICS.length);
+  expect(guides.every((action) => action.menuGroup === "Hilfe")).toBe(true);
+  guides.find((action) => action.label === "Führung: Hereinfliegen und drehen")?.onSelect();
+  expect(useGuideStore.getState().request?.id).toBe("fly-and-spin");
+  useGuideStore.getState().stop();
 });
