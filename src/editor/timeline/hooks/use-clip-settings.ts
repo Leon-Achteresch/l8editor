@@ -36,11 +36,11 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
     };
   }, [tracks, labels, target, kind]);
   const validTiming = Number.isFinite(start) && Number.isFinite(end)
-    && frameRate > 0 && start >= 0 && end <= duration && end - start >= 1 / frameRate - FRAME_DURATION_TOLERANCE;
-  const validation = target < 0 ? (clip.audioOnly ? "Audiospur wählen." : "Videospur wählen.")
-    : validTiming ? null : "Gültigen Zeitraum von mindestens einem Frame wählen.";
-  const disabled = busy || pending || Boolean(clip.switches?.locked);
+    && frameRate > 0 && start >= 0 && end <= Math.max(duration, clip.out) && end - start >= 1 / frameRate - FRAME_DURATION_TOLERANCE;
   const dirty = track !== assigned || start !== clip.in || end !== clip.out;
+  const validation = target < 0 ? (clip.audioOnly ? "Audiospur wählen." : "Videospur wählen.")
+    : validTiming || !dirty ? null : "Gültigen Zeitraum von mindestens einem Frame wählen.";
+  const disabled = busy || pending || Boolean(clip.switches?.locked);
   async function save() {
     if (!dirty || committed.current.get(contextToken) === draftKey) return true;
     if (validation) { setRejectedDraft(draftKey); return false; }

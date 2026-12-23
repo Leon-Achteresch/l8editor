@@ -28,7 +28,7 @@ export function useExport({
   onExportStarted,
 }: Omit<CompositionExportDialogProps, "onOpenChange" | "engineError">) {
   const [selectedComp, setSelectedComp] = useState(comp?.id ?? 0);
-  const [name, setName] = useState(exportFileName(comp?.name ?? "Komposition"));
+  const [typedName, setName] = useState<string>();
   const [folderDraft, setFolder] = useState<string>();
   const { settings } = useEngineSettings();
   const folder = folderDraft ?? (lastFolder || settings?.export.defaultOutputFolder || "");
@@ -55,6 +55,7 @@ export function useExport({
   const compositions = useProjectCompositions(project?.items);
   const compositionOptions = useMemo(() => compositions.map(item => ({ value: item.id, label: item.name })), [compositions]);
   const chosen = useMemo(() => compositions.find(item => item.id === selectedComp), [compositions, selectedComp]);
+  const name = typedName ?? exportFileName((selectedComp === comp?.id ? comp.name : chosen?.name) ?? "Komposition");
   const duration = selectedComp === comp?.id ? comp.duration : chosen?.duration;
   const sizeOf = (id: number): ExportFrameSize | null => {
     if (id === comp?.id) return { width: comp.width, height: comp.height, frameRate: comp.frameRate };
@@ -73,8 +74,7 @@ export function useExport({
   const canStart = open && !disabled && queue.isSuccess && Boolean(chosen && !validation && folder.trim());
   const selectComposition = (id: number) => {
     setSelectedComp(id);
-    const next = compositions.find((item) => item.id === id);
-    setName(exportFileName(next?.name ?? "Komposition"));
+    setName(undefined);
     setExtraComps((current) => current.filter((extra) => extra !== id));
     setOptionChoice((current) => optionsFor(id, { ...current, start: "0", end: "" }));
   };

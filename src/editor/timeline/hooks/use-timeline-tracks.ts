@@ -50,7 +50,7 @@ export function useTimelineTracks({ comp, execute }: Pick<TimelineProps, "comp" 
     if (!comp || !clip || !track || clip.switches?.locked || !Number.isFinite(dropped) || comp.frameRate <= 0) return;
     if ((track.kind === "audio") !== Boolean(clip.audioOnly)) return;
     const length = clip.out - clip.in;
-    const latestStart = Math.max(0, comp.duration - length);
+    const latestStart = clip.out > comp.duration ? comp.duration - 1 / comp.frameRate : Math.max(0, comp.duration - length);
     const time = dropped + (tolerance > 0 ? snapOffset([dropped, dropped + length], snapTargets?.([layer]) ?? [], tolerance) ?? 0 : 0);
     const snappedTime = Math.max(0, Math.min(latestStart, Math.round(time * comp.frameRate) / comp.frameRate));
     void saveTracks(assignTimelineClip(tracks, layer, target), { layer, time: snappedTime });

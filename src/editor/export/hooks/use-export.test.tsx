@@ -32,3 +32,16 @@ it("opens one folder picker and cannot start an export using the old path while 
   await act(async () => { await result.current.start(); });
   expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({ outputs: expect.arrayContaining([expect.objectContaining({ output: "/new /Intro_h264.mp4" })]) }));
 });
+
+it("names the file after the renamed composition until a name is typed", () => {
+  vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+  const comp = { id: 1, name: "Hauptkomposition", width: 640, height: 360, duration: 5, frameRate: 30, layers: [] };
+  const project = { path: null, dirty: false, time: 0, selectedLayers: [], items: [{ id: 1, name: "Hauptkomposition", type: "Composition", duration: 5 }] };
+  const base = { project, open: true, busy: false, execute: vi.fn() };
+  const { result, rerender } = renderHook((props) => useExport({ ...base, comp: props }), { wrapper: Wrapper, initialProps: comp });
+  rerender({ ...comp, name: "Mein Reel" });
+  expect(result.current.name).toBe("Mein Reel");
+  act(() => result.current.setName("Sushi"));
+  rerender({ ...comp, name: "Anders" });
+  expect(result.current.name).toBe("Sushi");
+});

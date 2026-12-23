@@ -49,6 +49,7 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
         if layer.switches.locked {
             return Err(bad("comp.setTimelineTracks", "clip is locked"));
         }
+        let already_overruns = layer.out_point > duration;
         if let Some(time) = clip.get("time") {
             let time = time
                 .as_f64()
@@ -77,7 +78,7 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
                 *point = frame_rate.snap_nearest(l8engine_time::Tick::from_seconds_f64(time));
             }
         }
-        if layer.out_point - layer.in_point < frame_rate.tick_of(1) || layer.out_point > comp.duration {
+        if layer.out_point - layer.in_point < frame_rate.tick_of(1) || (layer.out_point > duration && !already_overruns) {
             return Err(bad("comp.setTimelineTracks", "clip must fit inside the composition"));
         }
     }
@@ -254,6 +255,21 @@ mod tests {
             let trimmed = s.project.comp(cid).unwrap().layer(LayerId(id)).unwrap();
             assert_eq!(trimmed.in_point, comp.frame_rate.tick_of(65));
         }
+    }
+
+    #[test]
+    fn music_longer_than_the_composition_can_be_moved_and_trimmed() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"duration": 60, "frameRate": 30})).unwrap();
+        let id = s.execute("layer.newText", json!({"text": "Music"})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("comp.settings", json!({"duration": 30})).unwrap();
+        s.execute("layer.timing", json!({"layers": [id], "out": 60})).unwrap();
+        let tracks = json!([{"id": "a", "name": "Music", "kind": "video", "layers": [id]}]);
+        s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": id, "time": 4}})).unwrap();
+        let layer = s.execute("comp.info", json!({})).unwrap()["layers"][0].clone();
+        assert_eq!((layer["in"].clone(), layer["out"].clone()), (json!(4.0), json!(64.0)));
+        s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": id, "out": 30}})).unwrap();
+        assert!(s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": id, "time": 10}})).is_err());
     }
 
     #[test]

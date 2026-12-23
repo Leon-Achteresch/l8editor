@@ -45,3 +45,10 @@ it("snaps a dropped clip to a cut, the playhead or the end only within the toler
   result.current.dropClip(7, "v2", 1.4, 0);
   expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, time: 1.4 } }));
 });
+
+it("moves music that is longer than the composition", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const { result } = renderHook(() => useTimelineTracks({ comp: { ...comp, layers: [{ ...clip, out: 60 }] }, execute }));
+  result.current.dropClip(7, "v1", 2);
+  expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, time: 2 } }));
+});
