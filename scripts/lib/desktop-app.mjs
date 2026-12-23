@@ -35,7 +35,7 @@ export async function launchApp({ app, port, cores }) {
   const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` };
   const mask = cores ? (2 ** cores - 1).toString(16) : null;
   const spawnedAt = Date.now();
-  if (mask) spawn("cmd.exe", ["/c", "start", "l8editor", "/affinity", mask, app.replaceAll("/", "\\")], { stdio: "ignore", env });
+  if (mask) spawn("cmd.exe", ["/c", `start "" /affinity ${mask} "${app.replaceAll("/", "\\")}"`], { stdio: "ignore", env, windowsVerbatimArguments: true });
   else spawn(app, [], { stdio: "ignore", env, detached: true }).unref();
   const page = await connectPage(port, CONNECT_RETRY_MS);
   const start = await editorStart(page);
