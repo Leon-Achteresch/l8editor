@@ -14,6 +14,8 @@ use crate::mask_track::{MaskMethod, MaskWork};
 use crate::tracking::Direction;
 use crate::{EngineError, Result, Session, cmd};
 
+const MAX_BAKED_POINTS: i64 = 5_000_000;
+
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(
@@ -177,6 +179,9 @@ fn track_mask(s: &mut Session, p: &Value) -> Result<Value> {
     if path.len() < 2 {
         return Err(bad(CMD, "the mask needs at least two vertices"));
     }
+    let landmarks = if method.is_face() { l8engine_track::face::LANDMARKS.len() } else { 0 };
+    let per_frame = l8engine_project::limits::value_objects(&KV::Path(path.clone())) + landmarks;
+    l8engine_project::limits::result_fits(&s.project, times.len(), per_frame).map_err(|error| bad(CMD, error))?;
     let work = MaskWork {
         project: s.project.clone(),
         footage: s.footage.clone(),
@@ -476,7 +481,8 @@ fn interpolate(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, "select two or more Mask Path keyframes (or pass `times` of existing keys)"));
     }
     let rate = o.keyframe_rate.unwrap_or_else(|| comp.frame_rate.as_f64()) * if o.keyframe_fields { 2.0 } else { 1.0 };
-    let step = Tick::from_seconds_f64(1.0 / rate.max(0.01));
+    let step = Tick::from_seconds_f64(1.0 / rate.max(0.01)).max(Tick(1));
+    super::bakeable(CMD, times[times.len() - 1].0.saturating_sub(times[0].0) / step.0)?;
     let opts = o.interp();
     let shapes: Vec<ShapePath> = times.iter().filter_map(|t| path_prop.keys.iter().find(|k| k.time == *t).and_then(|k| k.value.as_path().cloned())).collect();
     if shapes.len() != times.len() {
@@ -485,10 +491,15 @@ fn interpolate(s: &mut Session, p: &Value) -> Result<Value> {
     // (time, shape) for every new or replaced key.
     let mut out: Vec<(Tick, ShapePath)> = vec![];
     let mut vertices = 0;
+    let mut points = 0;
     for i in 0..times.len() - 1 {
         let (t0, t1) = (times[i], times[i + 1]);
         let (a, b) = interp::correspond(&shapes[i], &shapes[i + 1], &opts);
         vertices = vertices.max(a.len());
+        points += (t1.0 - t0.0) / step.0 * a.len() as i64;
+        if points > MAX_BAKED_POINTS {
+            return Err(bad(CMD, "too many keyframes for a path with this many points; choose a shorter range or a lower keyframe rate"));
+        }
         out.push((t0, a.clone()));
         let mut t = t0 + step;
         while t1.0 - t.0 > step.0 / 4 {

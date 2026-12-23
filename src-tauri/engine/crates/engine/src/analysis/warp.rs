@@ -27,6 +27,9 @@ use serde::Serialize;
 use crate::tracking::lock;
 use crate::{Event, Session};
 
+const OBJECTS_PER_FRAME: usize = 13;
+const OBJECTS_PER_DETAILED_FRAME: usize = 20;
+
 /// Live analysis progress (serde for agents / the control channel).
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -331,6 +334,7 @@ impl Session {
         let size = l8engine_render::effect_bounds(&self.project, c, l).0;
         let detailed = g.prop("advanced/detailedAnalysis").is_some_and(|p| p.value.as_bool());
         let n = times.len();
+        l8engine_project::limits::result_fits(&self.project, n, if detailed { OBJECTS_PER_DETAILED_FRAME } else { OBJECTS_PER_FRAME })?;
         let work = WarpWork {
             project: self.project.clone(),
             footage: self.footage.clone(),
@@ -389,7 +393,7 @@ impl Session {
             (Some(a), None) if !st.cancelled => {
                 let json = a.to_json();
                 let (cid, lid, uid, key) = (job.comp, job.layer, job.effect, job.key.clone());
-                let r = self.edit("Warp Stabilizer Analysis", None, |p, _| {
+                let r = self.store_analysis("Warp Stabilizer Analysis", |p, _| {
                     let g = p
                         .comp_mut(cid)
                         .and_then(|c| c.layer_mut(lid))

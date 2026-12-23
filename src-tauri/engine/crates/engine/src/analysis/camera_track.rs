@@ -31,6 +31,9 @@ use crate::tracking::lock;
 use crate::warp::{analysis_times, signature};
 use crate::{Event, Session};
 
+const OBJECTS_PER_FRAME: usize = 31;
+const OBJECTS_PER_DETAILED_FRAME: usize = 56;
+
 /// Live analysis progress (serde for agents / the control channel).
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -327,6 +330,10 @@ impl Session {
         let solve_key = ct::solve_key(&settings);
         let tracks = ct::tracks(&params).filter(|_| str_of(g, TRACKS_KEY) == key);
         let n = times.len();
+        let detailed = params.values.iter().any(|(k, v)| k.ends_with("detailedAnalysis") && v.as_bool());
+        if tracks.is_none() {
+            l8engine_project::limits::result_fits(&self.project, n, if detailed { OBJECTS_PER_DETAILED_FRAME } else { OBJECTS_PER_FRAME })?;
+        }
         let work = CamWork {
             project: self.project.clone(),
             footage: self.footage.clone(),
@@ -336,7 +343,7 @@ impl Session {
             layer,
             effect_index: index,
             size,
-            detailed: params.values.iter().any(|(k, v)| k.ends_with("detailedAnalysis") && v.as_bool()),
+            detailed,
             times,
             tracks: tracks.clone(),
             settings,
@@ -408,7 +415,7 @@ impl Session {
                     ),
                     Err(e) => (String::new(), String::new(), 0.0, format!("3D Camera Tracker: {e}"), true),
                 };
-                let r = self.edit(if st.solve_only { "3D Camera Tracker Solve" } else { "3D Camera Tracker Analysis" }, None, |p, _| {
+                let r = self.store_analysis(if st.solve_only { "3D Camera Tracker Solve" } else { "3D Camera Tracker Analysis" }, |p, _| {
                     let g = p
                         .comp_mut(cid)
                         .and_then(|c| c.layer_mut(lid))

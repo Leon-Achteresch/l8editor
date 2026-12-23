@@ -70,6 +70,15 @@ pub(crate) fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
 }
 
+const MAX_BAKED_KEYS: i64 = 500_000;
+
+pub(crate) fn bakeable(cmd: &str, keys: i64) -> Result<()> {
+    if keys > MAX_BAKED_KEYS {
+        return Err(bad(cmd, format!("too many keyframes: up to {keys} would be created, one command makes at most {MAX_BAKED_KEYS}; choose a shorter range")));
+    }
+    Ok(())
+}
+
 pub(crate) fn str_p<'a>(p: &'a Value, k: &str) -> Option<&'a str> {
     p.get(k).and_then(Value::as_str)
 }

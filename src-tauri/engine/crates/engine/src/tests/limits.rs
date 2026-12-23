@@ -108,29 +108,49 @@ fn an_opened_project_of_any_length_keeps_it_and_refuses_to_analyze_all_of_it() {
 }
 
 #[test]
-fn copies_stop_at_the_size_of_a_project_and_leave_it_editable() {
+fn an_analysis_too_large_for_the_project_is_refused_before_it_starts() {
     let mut s = Session::default();
-    s.execute("comp.new", json!({"width": 16, "height": 16, "duration": 1})).unwrap();
-    let layer = s.execute("layer.newSolid", json!({})).unwrap()["layer"].clone();
-    s.execute("effect.apply", json!({"layers": [layer], "effect": "ec.color.ociocolorspace"})).unwrap();
-    s.edit("Values", None, |project, _| {
-        let id = *project.comps().next().unwrap().0;
-        let effects = project.comp_mut(id).unwrap().layers.iter_mut().next().unwrap().props.sub_mut("effects").unwrap();
-        effects.children[0].as_group_mut().unwrap().get_mut("configFile").unwrap().value = l8engine_keyframe::Value::Str("x".repeat(120_000_000));
+    s.execute("comp.new", json!({"width": 64, "height": 64, "duration": 9 * 3600, "frameRate": 60})).unwrap();
+    let layer = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap()["layer"].clone();
+    for effect in [l8engine_effects::warp_stab::ID, l8engine_effects::camera_tracker::ID] {
+        s.execute("effect.apply", json!({"layers": [layer], "effect": effect})).unwrap();
+    }
+    s.execute("track.new", json!({"layer": layer})).unwrap();
+    s.execute("mask.new", json!({"layer": layer, "vertices": vec![[8, 8]; 60]})).unwrap();
+    let before = (s.project.clone(), s.history.undo.len());
+    for command in ["warp.analyze", "camera.analyze", "track.mask"] {
+        let error = s.execute(command, json!({"layer": layer})).unwrap_err().to_string();
+        assert!(error.contains("too large for this project") && error.contains("choose a shorter range"), "{command}: {error}");
+    }
+    assert!(std::sync::Arc::ptr_eq(&s.project, &before.0));
+    assert_eq!(s.history.undo.len(), before.1);
+    assert!(!s.is_warp_analyzing() && !s.is_camera_analyzing() && !s.is_mask_tracking());
+}
+
+#[test]
+fn an_expression_becomes_keyframes_up_to_the_end_of_the_composition() {
+    let mut s = Session::default();
+    s.expr = Some(std::sync::Arc::new(l8engine_expr::Expressions));
+    s.execute("comp.new", json!({"width": 16, "height": 16, "duration": 2, "frameRate": 10})).unwrap();
+    let layer = s.execute("layer.newText", json!({"text": "Hallo"})).unwrap()["layer"].clone();
+    let convert = |s: &mut Session, path: &str, expression: &str| {
+        s.execute("prop.setExpression", json!({"layer": layer, "path": path, "expression": expression})).unwrap();
+        s.execute("prop.convertExpressionToKeyframes", json!({"layer": layer, "path": path}))
+    };
+    s.edit("Longer Layer", None, |project, _| {
+        let comp = *project.comps().next().unwrap().0;
+        project.comp_mut(comp).unwrap().layers.iter_mut().next().unwrap().out_point = Tick::from_seconds_f64(500.0);
         Ok(())
     })
     .unwrap();
-    let all = |s: &Session| json!({"layers": s.active_comp().unwrap().layers.iter().map(|layer| layer.id.0).collect::<Vec<_>>()});
-    for _ in 0..2 {
-        let layers = all(&s);
-        s.execute("edit.duplicate", layers).unwrap();
-    }
-    let (before, layers) = (s.project.clone(), all(&s));
-    let error = s.execute("edit.duplicate", layers).unwrap_err().to_string();
-    assert!(error.contains("more than 2 million layers, properties and keyframes"), "{error}");
-    assert!(std::sync::Arc::ptr_eq(&s.project, &before));
-    s.execute("layer.rename", json!({"layer": layer, "name": "Still editable"})).unwrap();
-    s.execute("layer.newNull", json!({})).unwrap();
+    assert_eq!(convert(&mut s, "transform/rotation", "time * 10").unwrap(), json!(20));
+    s.execute("comp.settings", json!({"duration": 200})).unwrap();
+    let before = s.project.clone();
+    let error = convert(&mut s, "text/sourceText", "'x'.repeat(200000)").unwrap_err().to_string();
+    assert!(error.contains("too much text"), "{error}");
+    let keys = |project: &l8engine_project::Project| project.comps().next().unwrap().1.layers[0].props.prop("text/sourceText").unwrap().keys.len();
+    assert_eq!((keys(&before), keys(&s.project)), (0, 0));
+    assert_eq!(convert(&mut s, "text/sourceText", "'Zeile ' + Math.floor(time)").unwrap(), json!(2_000));
 }
 
 /// The saved project with `edit` applied to the JSON of every item of kind `kind`.

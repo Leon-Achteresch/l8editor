@@ -1,7 +1,7 @@
 //! Properties, keyframes and expressions (Animation menu + timeline/Effect Controls gestures).
 
 use l8engine_keyframe::{Ease, Interp, Keyframe, easy_ease, key_at, set_key};
-use l8engine_project::{GroupKind, ItemId, Layer, LayerId, Property, Uid};
+use l8engine_project::{Comp, GroupKind, ItemId, Layer, LayerId, Property, Uid};
 use l8engine_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
@@ -1365,8 +1365,9 @@ fn velocity(s: &mut Session, p: &Value) -> Result<Value> {
     })
 }
 
+const CONVERT: &str = "prop.convertExpressionToKeyframes";
+
 fn convert_expr_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
-    const CMD: &str = "prop.convertExpressionToKeyframes";
     // Without a property (the menu item, a script's `app.executeCommand`) it converts the selected ones.
     if p.get("path").is_none() && p.get("prop").is_none() && p.get("layer").is_none() {
         let cid = comp_id(s, p)?;
@@ -1374,26 +1375,37 @@ fn convert_expr_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
         let sel: Vec<(LayerId, Uid)> =
             selected_leaf_props(s).into_iter().filter(|(l, u)| comp.layer(*l).and_then(|l| l.props.find(*u)).is_some_and(Property::has_expression)).collect();
         if sel.is_empty() {
-            return Err(bad(CMD, "no `path` given and no selected property has an expression"));
+            return Err(bad(CONVERT, "no `path` given and no selected property has an expression"));
         }
+        super::bakeable(CONVERT, sel.iter().filter_map(|(l, _)| comp.layer(*l)).map(|l| visible_frames(comp, l)).fold(0, i64::saturating_add))?;
         let mut n = 0;
         for (lid, uid) in sel {
             n += convert_one_expr(s, cid, lid, uid)?.as_u64().unwrap_or(0);
         }
         return Ok(json!(n));
     }
-    let (cid, lid, uid) = prop_ref(s, p, CMD)?;
+    let (cid, lid, uid) = prop_ref(s, p, CONVERT)?;
     convert_one_expr(s, cid, lid, uid)
+}
+
+fn visible_end(comp: &Comp, layer: &Layer) -> Tick {
+    layer.out_point.min(comp.duration.max(layer.in_point + comp.frame_duration()))
+}
+
+fn visible_frames(comp: &Comp, layer: &Layer) -> i64 {
+    visible_end(comp, layer).0.saturating_sub(layer.in_point.0) / comp.frame_duration().0.max(1)
 }
 
 fn convert_one_expr(s: &mut Session, cid: ItemId, lid: LayerId, uid: Uid) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let layer = comp.layer(lid).ok_or(EngineError::NoComp)?.clone();
-    let pr = layer.props.find(uid).ok_or_else(|| bad("prop.convertExpressionToKeyframes", "no property"))?.clone();
+    let pr = layer.props.find(uid).ok_or_else(|| bad(CONVERT, "no property"))?.clone();
     let mut keys = vec![];
     let fd = comp.frame_duration();
+    super::bakeable(CONVERT, visible_frames(&comp, &layer))?;
+    let mut held = 0;
     let mut t = layer.in_point;
-    while t < layer.out_point {
+    while t < visible_end(&comp, &layer) {
         let ctx = l8engine_render::EvalCtx {
             project: &s.project,
             comp_id: cid,
@@ -1404,7 +1416,12 @@ fn convert_one_expr(s: &mut Session, cid: ItemId, lid: LayerId, uid: Uid) -> Res
             property_overrides: &[],
             media_overrides: &[],
         };
-        keys.push(Keyframe::new(layer.layer_time(t), ctx.value(&layer, &pr)));
+        let value = ctx.value(&layer, &pr);
+        held += l8engine_project::limits::value_objects(&value);
+        if super::bakeable(CONVERT, held as i64).is_err() {
+            return Err(bad(CONVERT, "the keyframes would hold too much text or too many path points; choose a shorter range"));
+        }
+        keys.push(Keyframe::new(layer.layer_time(t), value));
         t += fd;
     }
     // A time-reversed layer maps ascending comp times to descending layer times; keys must stay ordered by layer time.

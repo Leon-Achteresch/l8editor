@@ -11,6 +11,7 @@ use l8engine_raster::Image;
 use l8engine_render::{RenderOpts, Renderer};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{CommandSpec, b_p, bad, f_p, has_layers, layer_p, str_p};
 use crate::{EngineError, Result, Session, cmd};
@@ -109,14 +110,19 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         r.expr = s.expr.as_deref();
         let r = &r;
         let (project, expr) = (&s.project, s.expr.as_deref());
+        let (room, held) = (l8engine_project::limits::result_room(project), AtomicUsize::new(0));
         use rayon::prelude::*;
         times
             .par_iter()
-            .map(|t| match crate::tracking::source_frame(r, project, cid, &comp, &layer, *t, expr) {
-                Some((img, off)) => trace_frame(&img, off, ch, invert, blur, &o),
-                None => vec![],
+            .map(|t| {
+                let Some((img, off)) = crate::tracking::source_frame(r, project, cid, &comp, &layer, *t, expr) else { return Some(vec![]) };
+                let traced = trace_frame(&img, off, ch, invert, blur, &o);
+                let points = traced.iter().map(|outline| outline.path.vertices.len()).sum::<usize>();
+                let objects = 2 * traced.len() + points / l8engine_project::limits::POINTS_PER_OBJECT;
+                (held.fetch_add(objects, Ordering::Relaxed) + objects <= room).then_some(traced)
             })
-            .collect()
+            .collect::<Option<_>>()
+            .ok_or_else(|| bad(c, "the outlines are too many for this project; choose a shorter work area, a higher tolerance or a larger minimum area"))?
     };
     let n_masks = frames.iter().map(Vec::len).max().unwrap_or(0);
     let preview = b_p(p, "preview").unwrap_or(false);

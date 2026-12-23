@@ -34,6 +34,8 @@ use serde::{Deserialize, Serialize};
 use crate::tracking::lock;
 use crate::{Event, Session};
 
+const OBJECTS_PER_FROZEN_FRAME: usize = 8;
+
 /// Roto Brush / Refine Edge tool options (serde: `roto.options`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -720,6 +722,9 @@ impl Session {
             (params, job_frames(&d, if task == RotoTask::Freeze { Direction::Both } else { dir }))
         };
         let n = frames.len();
+        if task == RotoTask::Freeze {
+            l8engine_project::limits::result_fits(&self.project, n, OBJECTS_PER_FROZEN_FRAME)?;
+        }
         let work = Work {
             project: self.project.clone(),
             footage: self.footage.clone(),
@@ -822,7 +827,7 @@ impl Session {
                 let Some(fc) = lock(&job.shared.frozen).take() else { return true };
                 let (cid, lid, uid, strokes) = (job.comp, job.layer, job.effect, job.strokes.clone());
                 let what = if job.object_matte { "prompt" } else { "strokes" };
-                let r = self.edit("Freeze", None, |p, _| {
+                let r = self.store_analysis("Freeze", |p, _| {
                     let g = p
                         .comp_mut(cid)
                         .and_then(|c| c.layer_mut(lid))

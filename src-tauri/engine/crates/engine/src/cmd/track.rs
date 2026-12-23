@@ -423,6 +423,8 @@ fn set_point(s: &mut Session, p: &V) -> Result<V> {
 
 // ---------- analyze / apply / reset ----------
 
+const KEYS_PER_POINT: usize = 3;
+
 fn analyze(s: &mut Session, p: &V) -> Result<V> {
     let (cid, lid, uid) = current(s, p, "track.analyze")?;
     let dir = match str_p(p, "direction") {
@@ -444,6 +446,7 @@ fn analyze(s: &mut Session, p: &V) -> Result<V> {
     if points.is_empty() {
         return Err(bad("track.analyze", "the tracker has no track points"));
     }
+    limits::result_fits(&s.project, times.len(), points.len() * KEYS_PER_POINT).map_err(|error| bad("track.analyze", error))?;
     let work = Work {
         project: s.project.clone(),
         footage: s.footage.clone(),

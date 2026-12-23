@@ -211,3 +211,56 @@ fn preview_returns_both_curves_and_leaves_the_project_alone() {
     let applied = s.execute("keys.smooth", json!({"tolerance": 1.0})).unwrap();
     assert_eq!(applied["after"], p["keysAfter"]);
 }
+
+#[test]
+fn a_command_refuses_to_create_endless_keyframes() {
+    let mut s = crate::Session::default();
+    s.execute("comp.new", json!({"name": "Long", "width": 400, "height": 300, "frameRate": 100, "duration": 20_000})).unwrap();
+    let l = s.execute("layer.newSolid", json!({"color": "#ffffff", "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    for (path, values) in
+        [("transform/scale", [json!([100, 100]), json!([400, 400]), json!([50, 50])]), ("transform/opacity", [json!(10), json!(90), json!(20)])]
+    {
+        animate(&mut s, l, path, &[(0.0, values[0].clone()), (9_000.0, values[1].clone()), (19_000.0, values[2].clone())]);
+    }
+    s.execute("prop.setExpression", json!({"layer": l, "path": "transform/rotation", "expression": "time"})).unwrap();
+    let mask = s.execute("mask.new", json!({"layer": l, "vertices": [[0, 0], [20, 10], [40, 0]], "closed": true})).unwrap()["mask"].as_u64().unwrap();
+    let path = s.active_comp().unwrap().layer(l8engine_project::LayerId(l)).unwrap().props.find_group(mask).unwrap().get("path").unwrap().uid;
+    for time in [0, 19_000] {
+        s.execute("prop.addKey", json!({"layer": l, "prop": path, "time": time})).unwrap();
+    }
+    let pin = s.execute("puppet.addPin", json!({"layer": l, "position": [50, 50]})).unwrap()["pin"].clone();
+    let calls = [
+        ("motion.sketch", "", json!({"layer": l, "points": [[0, 0, 0], [1e12, 10, 10]], "start": 0})),
+        ("motion.sketch", "", json!({"layer": l, "points": [[0, 0, 0], [1, 10, 10]], "start": 0, "captureSpeed": 1e300})),
+        ("motion.sketch", "", json!({"layer": l, "points": [[0, 0, 0], [1e12, 10, 10]], "start": -1e300})),
+        ("keys.exponentialScale", "transform/scale", json!({})),
+        ("keys.wiggle", "transform/opacity", json!({"apply": "temporal", "frequency": 1e9})),
+        ("keys.smooth", "transform/opacity", json!({"tolerance": 0})),
+        ("mask.interpolate", "", json!({"layer": l, "mask": mask, "times": [0, 19_000]})),
+        ("mask.interpolate", "", json!({"layer": l, "mask": mask, "times": [0, 19_000], "keyframeRate": 1e300})),
+        ("prop.convertExpressionToKeyframes", "", json!({"layer": l, "path": "transform/rotation"})),
+        ("keys.audioToKeyframes", "", json!({})),
+        ("puppet.recordPin", "", json!({"layer": l, "pin": pin, "samples": [[0, 0, 0], [1e12, 10, 10]], "start": 0})),
+    ];
+    for (command, path, params) in calls {
+        if !path.is_empty() {
+            select(&mut s, l, path);
+        }
+        let (before, undo) = (serde_json::to_value(&*s.project).unwrap(), s.history.undo.len());
+        let error = s.execute(command, params).expect_err(command).to_string();
+        assert!(error.contains("too many keyframes"), "{command}: {error}");
+        assert_eq!(serde_json::to_value(&*s.project).unwrap(), before, "{command} changed the project");
+        assert_eq!(s.history.undo.len(), undo, "{command} left an undo step");
+    }
+}
+
+#[test]
+fn the_smoother_stops_once_a_command_has_worked_enough() {
+    let (mut s, l) = setup();
+    animate(&mut s, l, "transform/opacity", &[(0.0, json!(10)), (1.0, json!(90)), (2.0, json!(10))]);
+    let keys = prop(&s, l, "transform/opacity").keys;
+    let samples: Vec<_> = keys.iter().map(|k| (k.time, k.value.components())).collect();
+    let smooth = |work: usize| crate::cmd::anim_tools::smooth_keys("keys.smooth", &std::cell::Cell::new(work), &keys, 0, 2, &samples, 1.0, false);
+    assert_eq!(smooth(0).unwrap().len(), 3);
+    assert!(smooth(usize::MAX / 2).unwrap_err().to_string().contains("too many keyframes to smooth"));
+}

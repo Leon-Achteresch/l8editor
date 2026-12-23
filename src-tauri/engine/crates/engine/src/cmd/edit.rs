@@ -99,6 +99,11 @@ fn relink_copies(comp: &mut Comp, map: &[(LayerId, LayerId)]) {
     super::transitions::drop_lone_joins(comp, &copies);
 }
 
+fn copies_fit(s: &Session, comp: ItemId, copied: impl Fn(&Layer) -> bool) -> Result<()> {
+    let layers = s.project.comp(comp).into_iter().flat_map(|comp| comp.layers.iter());
+    l8engine_project::limits::copies_fit(&s.project, layers.filter(|layer| copied(layer))).map_err(EngineError::Other)
+}
+
 /// Fresh ids for a copied layer (and its property uids).
 pub(crate) fn reid(layer: &mut Layer, next: &mut u64) {
     layer.id = LayerId(*next);
@@ -147,6 +152,7 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
         Some(layer) => layers_or(s, p, &[layer])?,
         None => layers_p(s, p)?,
     };
+    copies_fit(s, cid, |layer| ids.contains(&layer.id))?;
     let new = s.edit("Duplicate", None, |proj, st| {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
@@ -615,6 +621,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         return super::prop_groups::paste_masks(s, p);
     }
     let cid = super::comp_id(s, p)?;
+    l8engine_project::limits::copies_fit(&s.project, s.state.clipboard.iter()).map_err(EngineError::Other)?;
     let clip = s.state.clipboard.clone();
     let new = s.edit("Paste", None, |proj, st| {
         let mut next = proj.next_id;
@@ -679,6 +686,7 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
     let t = s.time();
     // Settings ▸ General ▸ Create Split Layers Above Original Layer.
     let above = s.prefs.general.create_split_layers_above;
+    copies_fit(s, cid, |layer| ids.contains(&layer.id) && t > layer.in_point && t < layer.out_point)?;
     let new = s.edit("Split Layer", None, |proj, st| {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;

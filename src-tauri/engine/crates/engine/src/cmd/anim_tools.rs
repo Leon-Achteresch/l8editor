@@ -11,6 +11,8 @@
 //! * `motion.sketch` turns a recorded pointer path (comp pixels, with capture timestamps) into
 //!   Position keys, one per frame, then smooths them like the Smoother.
 
+use std::cell::Cell;
+
 use l8engine_keyframe::{Interp, Keyframe, Value as KValue, evaluate};
 use l8engine_project::{LayerId, Uid};
 use l8engine_time::{FrameRate, Tick};
@@ -156,10 +158,22 @@ fn max_error(keys: &[Keyframe], samples: &[(Tick, Vec<f64>)], spatial: bool) -> 
     worst
 }
 
+const MAX_SMOOTHING_WORK: usize = 15_000_000;
+
 /// Smoother: replace the keys strictly between `a` and `b` (indices) by the fewest auto-Bezier
 /// keys at sample times that keep the curve within `tolerance` of `samples` (the original
 /// curve, usually one sample per frame). Keys outside `a..=b` are kept.
-pub fn smooth_keys(keys: &[Keyframe], a: usize, b: usize, samples: &[(Tick, Vec<f64>)], tolerance: f64, spatial: bool) -> Vec<Keyframe> {
+#[allow(clippy::too_many_arguments)]
+pub fn smooth_keys(
+    cmd: &str,
+    work: &Cell<usize>,
+    keys: &[Keyframe],
+    a: usize,
+    b: usize,
+    samples: &[(Tick, Vec<f64>)],
+    tolerance: f64,
+    spatial: bool,
+) -> Result<Vec<Keyframe>> {
     let template = keys[a].value.clone();
     let make = |t: Tick, c: &[f64]| {
         let mut k = Keyframe::new(t, template.with_components(c));
@@ -180,10 +194,14 @@ pub fn smooth_keys(keys: &[Keyframe], a: usize, b: usize, samples: &[(Tick, Vec<
     };
     loop {
         let cur = build(&chosen);
+        work.set(work.get() + samples.len() + cur.len());
+        if work.get() > MAX_SMOOTHING_WORK {
+            return Err(bad(cmd, "too many keyframes to smooth at once; choose a shorter range or allow a larger deviation"));
+        }
         let (err, at) = max_error(&cur, samples, spatial);
         let t = samples[at].0;
         if err <= tolerance || chosen.contains(&at) || t <= keys[a].time || t >= keys[b].time || chosen.len() >= samples.len() {
-            return cur;
+            return Ok(cur);
         }
         chosen.push(at);
         chosen.sort_unstable();
@@ -255,7 +273,7 @@ fn parse_wiggle(p: &Value) -> Result<WiggleOpts> {
     })
 }
 
-type KeysFn<'a> = dyn Fn(&[Keyframe], usize, usize, bool, FrameRate, &dyn Fn(Tick) -> Tick, &dyn Fn(Tick) -> Tick, Uid) -> Vec<Keyframe> + 'a;
+type KeysFn<'a> = dyn Fn(&[Keyframe], usize, usize, bool, FrameRate, &dyn Fn(Tick) -> Tick, &dyn Fn(Tick) -> Tick, Uid) -> Result<Vec<Keyframe>> + 'a;
 
 struct Planned {
     layer: LayerId,
@@ -276,6 +294,7 @@ fn plan_selection(s: &Session, cmd: &str, min: usize, f: &KeysFn) -> Result<Vec<
     }
     let fr = comp.frame_rate;
     let mut out = vec![];
+    let mut frames = 0i64;
     for ((lid, uid), times) in groups {
         let Some(l) = comp.layer(lid) else { continue };
         let to_comp = |t: Tick| l.comp_time(t);
@@ -288,7 +307,9 @@ fn plan_selection(s: &Session, cmd: &str, min: usize, f: &KeysFn) -> Result<Vec<
         else {
             continue;
         };
-        let after = f(&pr.keys, a, b, pr.spatial, fr, &to_comp, &to_layer, uid);
+        frames = frames.saturating_add((fr.frame_at(to_comp(pr.keys[b].time)) - fr.frame_at(to_comp(pr.keys[a].time))).abs());
+        super::bakeable(cmd, frames)?;
+        let after = f(&pr.keys, a, b, pr.spatial, fr, &to_comp, &to_layer, uid)?;
         out.push(Planned { layer: lid, prop: uid, t0: pr.keys[a].time, t1: pr.keys[b].time, before: pr.keys.clone(), after });
     }
     Ok(out)
@@ -354,14 +375,15 @@ fn run_on_selection(s: &mut Session, p: &Value, label: &str, cmd: &str, min: usi
 
 fn wiggle(s: &mut Session, p: &Value) -> Result<Value> {
     let o = parse_wiggle(p)?;
-    run_on_selection(s, p, "Wiggler", "keys.wiggle", 2, &|keys, a, b, spatial, fr, tc, tl, uid| wiggle_keys(keys, a, b, spatial, fr, tc, tl, &o, uid))
+    run_on_selection(s, p, "Wiggler", "keys.wiggle", 2, &|keys, a, b, spatial, fr, tc, tl, uid| Ok(wiggle_keys(keys, a, b, spatial, fr, tc, tl, &o, uid)))
 }
 
 fn smooth(s: &mut Session, p: &Value) -> Result<Value> {
     let tol = f_p(p, "tolerance").unwrap_or(1.0).max(0.0);
+    let work = Cell::new(0);
     run_on_selection(s, p, "Smoother", "keys.smooth", 3, &|keys, a, b, spatial, fr, tc, tl, _| {
         let samples = sample_curve(keys, keys[a].time, keys[b].time, spatial, fr, tc, tl);
-        smooth_keys(keys, a, b, &samples, tol, spatial)
+        smooth_keys("keys.smooth", &work, keys, a, b, &samples, tol, spatial)
     })
 }
 
@@ -396,6 +418,7 @@ fn sketch(s: &mut Session, p: &Value) -> Result<Value> {
     let span = (rec.last().map(|r| r.0).unwrap_or(0.0) - t_rec0) * speed;
     let nframes = (span / fd).round() as i64;
     let end_frame = fr.frame_at(comp.duration - comp.frame_duration());
+    super::bakeable(c, nframes.min(end_frame.saturating_sub(f0)))?;
     let at = |secs: f64| {
         // Linear interpolation of the recorded path at recording time `secs`.
         let i = rec.partition_point(|r| r.0 <= secs).clamp(1, rec.len() - 1);
@@ -426,7 +449,7 @@ fn sketch(s: &mut Session, p: &Value) -> Result<Value> {
         let (a, b) = (keys.iter().position(|k| k.time == t0).unwrap_or(0), keys.iter().position(|k| k.time == t1).unwrap_or(0));
         if smoothing > 0.0 && b > a + 1 {
             let samples: Vec<(Tick, Vec<f64>)> = keys[a..=b].iter().map(|k| (k.time, k.value.components())).collect();
-            keys = smooth_keys(&keys, a, b, &samples, smoothing, true);
+            keys = smooth_keys(c, &Cell::new(0), &keys, a, b, &samples, smoothing, true)?;
         }
         pos.keys = keys;
         let uid = pos.uid;

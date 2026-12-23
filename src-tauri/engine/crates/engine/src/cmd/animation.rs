@@ -305,6 +305,8 @@ fn exponential_scale(s: &mut Session, _: &Value) -> Result<Value> {
     if work.is_empty() {
         return Err(bad("keys.exponentialScale", "select two Scale keyframes"));
     }
+    let frames = |(_, _, a, b): &(LayerId, Uid, Tick, Tick)| b.0.saturating_sub(a.0) / fd.0.max(1);
+    super::bakeable("keys.exponentialScale", work.iter().map(frames).fold(0, i64::saturating_add))?;
     s.edit("Exponential Scale", None, |proj, st| {
         for (lid, uid, a, b) in &work {
             let l = layer_mut(proj, cid, *lid)?;

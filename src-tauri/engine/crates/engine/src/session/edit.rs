@@ -8,8 +8,22 @@ impl Session {
     /// epoch. The editor's own typing goes through `edit_text_doc`, which owns that
     /// document and must not treat its own keystrokes as a replacement.
     pub fn edit<T>(&mut self, label: &str, merge: Option<&str>, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
+        self.edit_outside_text(label, merge, false, f)
+    }
+
+    pub(crate) fn store_analysis<T>(&mut self, label: &str, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
+        self.edit_outside_text(label, None, true, f)
+    }
+
+    fn edit_outside_text<T>(
+        &mut self,
+        label: &str,
+        merge: Option<&str>,
+        analysed: bool,
+        f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>,
+    ) -> Result<T> {
         let edited = commands::text_edit::active_editor_snapshot(self);
-        let out = self.edit_inner(label, merge, f)?;
+        let out = self.edit_inner(label, merge, analysed, f)?;
         commands::text_edit::after_external_change(self, edited.as_ref());
         Ok(out)
     }
@@ -17,7 +31,7 @@ impl Session {
     /// [`Session::edit`] for the on-canvas editor's own text changes. Its document is the one
     /// the editor owns, so a change here is typing, not a replacement behind the IME's back.
     pub(crate) fn edit_text_doc<T>(&mut self, label: &str, merge: Option<&str>, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
-        self.edit_inner(label, merge, f)
+        self.edit_inner(label, merge, false, f)
     }
 
     /// The shared body of [`Session::edit`] and [`Session::edit_text_doc`].
@@ -29,12 +43,12 @@ impl Session {
     /// are kept) and no revision is bumped; otherwise the previous project is recorded as an
     /// undo step under `label`, unless it merges with the current merge key (then the redo branch
     /// is dropped). An `Err` from `f` propagates with the session unchanged.
-    fn edit_inner<T>(&mut self, label: &str, merge: Option<&str>, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
+    fn edit_inner<T>(&mut self, label: &str, merge: Option<&str>, analysed: bool, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
         let before = self.project.clone();
         let mut p = (*self.project).clone();
         let mut st = self.state.clone();
         let r = f(&mut p, &mut st)?;
-        if let Some(error) = l8engine_project::limits::edit_error(&before, &p) {
+        if !analysed && let Some(error) = l8engine_project::limits::edit_error(&before, &p) {
             return Err(EngineError::Other(error));
         }
         // Layer styles: one Global Light per comp, whichever layer edited it.
