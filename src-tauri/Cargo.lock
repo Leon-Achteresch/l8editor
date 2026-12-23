@@ -3341,6 +3341,7 @@ dependencies = [
  "l8engine-automation",
  "l8engine-engine",
  "l8engine-host",
+ "l8engine-media",
  "l8engine-raster",
  "objc2",
  "objc2-foundation",

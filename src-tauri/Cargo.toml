@@ -37,6 +37,7 @@ sha2 = "0.10"
 base64 = "0.23"
 getrandom = "0.3"
 ring = "0.17"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 webview2-com = "0.39"
@@ -101,6 +102,9 @@ path = "engine/crates/engine"
 
 [dependencies.l8engine-raster]
 path = "engine/crates/raster"
+
+[dependencies.l8engine-media]
+path = "engine/crates/media"
 
 
 [patch.crates-io]

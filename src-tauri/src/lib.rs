@@ -17,6 +17,7 @@ mod preview;
 mod preview_activity;
 mod preview_pool;
 mod preview_shared;
+mod reference;
 mod sound_outputs;
 mod system_limits;
 mod variants;
@@ -120,6 +121,7 @@ pub fn run() {
             feedback::save::feedback_save,
             l8engine::l8engine_call,
             variants::variants_queue,
+            reference::command::reference_analyze,
             l8engine::l8engine_cancel_tracking,
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,
