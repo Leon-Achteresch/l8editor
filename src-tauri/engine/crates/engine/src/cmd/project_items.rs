@@ -225,6 +225,26 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Duplicate project items (Edit ▸ Duplicate in the Project panel): comps get fresh layer ids and
 /// a numbered name; the copies are selected.
+pub(super) fn copy_comp(proj: &mut l8engine_project::Project, comp: &l8engine_project::Comp) -> l8engine_project::Comp {
+    let mut comp = comp.clone();
+    let mut map = std::collections::HashMap::new();
+    for l in &mut comp.layers {
+        let new = l8engine_project::LayerId(proj.alloc());
+        map.insert(l.id, new);
+        l.id = new;
+        let mut next = proj.next_id;
+        l.props.reassign_uids(&mut next);
+        proj.next_id = next + 1;
+    }
+    for l in &mut comp.layers {
+        super::clips::relink(l, |id| map.get(&id).copied());
+    }
+    for ids in comp.timeline_tracks.iter_mut().map(|track| &mut track.layers).chain(&mut comp.clip_groups) {
+        *ids = ids.iter().filter_map(|id| map.get(id).copied()).collect();
+    }
+    comp
+}
+
 fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("variant").is_some() {
         return super::project_variant::duplicate(s, p);
@@ -241,22 +261,8 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
             let name = proj.numbered_item_name(&it.name, |_| false);
             let mut kind = it.kind.clone();
             if let l8engine_project::ItemKind::Comp(comp) = &mut kind {
-                let comp = std::sync::Arc::make_mut(comp);
-                let mut map = std::collections::HashMap::new();
-                for l in &mut comp.layers {
-                    let new = l8engine_project::LayerId(proj.alloc());
-                    map.insert(l.id, new);
-                    l.id = new;
-                    let mut next = proj.next_id;
-                    l.props.reassign_uids(&mut next);
-                    proj.next_id = next + 1;
-                }
-                for l in &mut comp.layers {
-                    l.parent = l.parent.and_then(|p| map.get(&p).copied());
-                    if let Some(m) = &mut l.track_matte {
-                        m.layer = map.get(&m.layer).copied().unwrap_or(m.layer);
-                    }
-                }
+                let copy = copy_comp(proj, comp);
+                *comp = std::sync::Arc::new(copy);
             }
             let nid = proj.add_item(&name, it.label, it.parent, kind);
             created.push(nid);

@@ -19,6 +19,16 @@ const SETTINGS_QUERIES: &[&str] = &["prefs.get", "prefs.pages", "shortcuts.list"
 const DAMAGED_SUFFIX: &str = "damaged";
 const AUDIO_CACHE_EXTENSIONS: &[&str] = &["ecaf", "ecpk"];
 const AUDIO_CACHE_SHARE: u64 = 4;
+const CLIP_KEYS: &[(&str, &str)] = &[
+    ("clip.rippleDelete", "Alt+Delete"),
+    ("clip.trimStart", "Q"),
+    ("clip.trimEnd", "W"),
+    ("clip.splitAll", "Cmd+Shift+B"),
+    ("clip.group", "Alt+G"),
+    ("clip.ungroup", "Alt+Shift+G"),
+    ("clip.pasteAttributes", "Alt+V"),
+    ("comp.addMarker", "M"),
+];
 const EDITOR_TOOLS: &[(&str, &str, &str)] = &[
     ("editor.workAreaIn", "Arbeitsbereich: Anfang setzen", "B"),
     ("editor.workAreaOut", "Arbeitsbereich: Ende setzen", "N"),
@@ -30,7 +40,7 @@ const EDITOR_TOOLS: &[(&str, &str, &str)] = &[
     ("editor.selectTool", "Auswahlwerkzeug", "V"),
     ("editor.cutTool", "Schnittwerkzeug", "C"),
     ("editor.handTool", "Handwerkzeug", "H"),
-    ("editor.shapeTool", "Formwerkzeug", "Q"),
+    ("editor.shapeTool", "Formwerkzeug", "Shift+Q"),
     ("editor.textTool", "Textwerkzeug", "Cmd+T"),
     ("editor.fit", "Vorschau einpassen", "Shift+F"),
     ("editor.reveal.anchor", "Ankerpunkt zeigen", "A"),
@@ -102,6 +112,7 @@ impl Keeper {
             EDITOR_TOOLS
                 .iter()
                 .map(|(id, label, keys)| UiCommand { id: (*id).into(), label: (*label).into(), shortcut: (!keys.is_empty()).then(|| (*keys).into()) })
+                .chain(CLIP_KEYS.iter().map(|(id, keys)| UiCommand { id: (*id).into(), label: String::new(), shortcut: Some((*keys).into()) }))
                 .collect(),
         );
         session.load_settings();

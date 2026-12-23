@@ -87,6 +87,16 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
     }))
 }
 
+fn sound_source(l: &Layer, project: &l8engine_project::Project) -> Option<u32> {
+    let ItemKind::Footage(f) = &project.item(l.source.item()?)?.kind else { return None };
+    if !f.has_audio || f.missing {
+        return None;
+    }
+    let mut hasher = std::hash::DefaultHasher::new();
+    std::hash::Hash::hash(&(&f.path, f.duration), &mut hasher);
+    Some((std::hash::Hasher::finish(&hasher) as u32).max(1))
+}
+
 fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project, comp: &l8engine_project::Comp) -> Value {
     json!({
         "id": l.id.0, "index": idx, "name": l.name, "type": l.source.type_name(), "label": l.label.name(),
@@ -96,6 +106,7 @@ fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project, comp: 
         "audioFades": (!l.audio_fades.is_empty()).then_some(l.audio_fades),
         "transitions": super::transitions::layer_json(project, comp, l, false),
         "audioTransitions": super::transitions::layer_json(project, comp, l, true),
+        "item": l.source.item().map(|item| item.0), "soundSource": sound_source(l, project), "timeRemapped": l.props.get("timeRemap").is_some(),
         "blendMode": l.blend_mode.label(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.label()})),
         "switches": serde_json::to_value(&l.switches).unwrap_or_default(),
@@ -109,6 +120,10 @@ fn comp_info(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({
         "id": cid.0, "name": name, "width": c.width, "height": c.height, "frameRate": c.frame_rate.as_f64(), "duration": c.duration.seconds(),
         "timelineTracks": c.timeline_tracks,
+        "clipGroups": super::clips::live_groups(c),
+        "markers": c.markers.iter().enumerate().map(|(index, m)| json!({
+            "index": index, "time": m.time.seconds(), "duration": m.duration.seconds(), "comment": m.comment, "label": m.label.name(),
+        })).collect::<Vec<_>>(),
         "guides": c.guides,
         "workArea": [c.work_area.0.seconds(), c.work_area.1.seconds()], "background": c.background,
         "preserveFrameRate": c.preserve_frame_rate, "preserveResolution": c.preserve_resolution,

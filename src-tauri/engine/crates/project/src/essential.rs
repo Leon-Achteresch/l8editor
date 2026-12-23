@@ -721,6 +721,9 @@ pub fn offset_ids(p: &mut Project, offset: u64) {
             for l in &mut c.layers {
                 offset_layer(l, offset);
             }
+            for id in c.timeline_tracks.iter_mut().flat_map(|track| &mut track.layers).chain(c.clip_groups.iter_mut().flatten()) {
+                *id = LayerId(id.0.saturating_add(offset));
+            }
             if let Some(eg) = &mut c.essential {
                 fn go(v: &mut [EgControl], o: u64) {
                     for c in v {

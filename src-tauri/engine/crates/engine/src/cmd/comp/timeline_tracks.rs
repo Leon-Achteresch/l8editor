@@ -2,10 +2,35 @@ mod overwrite;
 
 use std::collections::HashSet;
 
-use l8engine_project::{LayerId, TimelineTrack, TimelineTrackKind};
+use l8engine_project::{Comp, ItemId, LayerId, TimelineTrack, TimelineTrackKind};
+use l8engine_time::Tick;
 use serde_json::{Value, json};
 
 use super::{EngineError, Result, Session, bad, comp_id};
+
+fn move_group(s: &Session, comp: &mut Comp, cid: ItemId, id: LayerId) -> Vec<LayerId> {
+    let start = |comp: &Comp| comp.layer(id).map_or(Tick::ZERO, |layer| layer.start_time);
+    let by = start(comp) - s.project.comp(cid).map_or(Tick::ZERO, start);
+    if by == Tick::ZERO {
+        return vec![];
+    }
+    let mates: Vec<LayerId> = crate::cmd::clips::expand_groups(comp, &[id]).into_iter().filter(|mate| *mate != id).collect();
+    let mut moved = vec![];
+    for layer in comp.layers.iter_mut_where(|layer| mates.contains(&layer.id) && !layer.switches.locked) {
+        layer.in_point += by;
+        layer.out_point += by;
+        layer.start_time += by;
+        moved.push(layer.id);
+    }
+    moved
+}
+
+fn group_reach(comp: &Comp, id: LayerId) -> Option<(Tick, Tick)> {
+    let mates: Vec<LayerId> = crate::cmd::clips::expand_groups(comp, &[id]).into_iter().filter(|mate| *mate != id).collect();
+    let moving = || comp.layers.iter().filter(|layer| mates.contains(&layer.id) && !layer.switches.locked);
+    let (first, last) = (moving().map(|layer| layer.in_point).min()?, moving().map(|layer| layer.out_point).max()?);
+    Some(((Tick::ZERO - first).min(Tick::ZERO), (comp.duration - last).max(Tick::ZERO)))
+}
 
 pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
@@ -19,6 +44,7 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
         let id = clip.get("layer").and_then(Value::as_u64).map(LayerId).ok_or_else(|| bad("comp.setTimelineTracks", "clip layer required"))?;
         let frame_rate = comp.frame_rate;
         let duration = comp.duration;
+        let reach = group_reach(&comp, id);
         let layer = comp.layers.find_mut(|layer| layer.id == id).ok_or_else(|| bad("comp.setTimelineTracks", "unknown clip"))?;
         if layer.switches.locked {
             return Err(bad("comp.setTimelineTracks", "clip is locked"));
@@ -36,7 +62,8 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
             if requested <= latest_start && target > latest_start && clip.get("in").is_none() && clip.get("out").is_none() {
                 target = frame_rate.snap(latest_start);
             }
-            let delta = target - layer.in_point;
+            let wanted = target - layer.in_point;
+            let delta = reach.map_or(wanted, |(earliest, latest)| wanted.clamp(earliest, latest));
             layer.in_point += delta;
             layer.out_point += delta;
             layer.start_time += delta;
@@ -55,11 +82,15 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let mut next_id = s.project.next_id;
-    let removed = if let Some(id) = p.get("clip").and_then(|clip| clip.get("layer")).and_then(Value::as_u64) {
-        overwrite::clear_destination(&mut comp, &mut tracks, LayerId(id), &mut next_id)?
-    } else {
-        vec![]
-    };
+    let mut removed = vec![];
+    if let Some(id) = p.get("clip").and_then(|clip| clip.get("layer")).and_then(Value::as_u64).map(LayerId) {
+        let followers = move_group(s, &mut comp, cid, id);
+        for moved in std::iter::once(id).chain(followers) {
+            if tracks.iter().any(|track| track.layers.contains(&moved)) || moved == id {
+                removed.extend(overwrite::clear_destination(&mut comp, &mut tracks, moved, &mut next_id)?);
+            }
+        }
+    }
     let mut track_ids = HashSet::new();
     let mut layer_ids = HashSet::new();
     let mut audio_started = false;

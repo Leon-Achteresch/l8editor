@@ -25,6 +25,7 @@ pub(super) fn clear_destination(comp: &mut Comp, tracks: &mut [TimelineTrack], m
                 layer.out_point = start;
                 layer.clear_edge(ClipEdge::End);
                 let mut fragment = original;
+                fragment.audio_fades.fade_in_ms = 0;
                 crate::cmd::edit::reid(&mut fragment, next_id);
                 fragment.in_point = end;
                 fragment.clear_edge(ClipEdge::Start);

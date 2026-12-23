@@ -17,6 +17,7 @@ mod batch;
 mod brand_color;
 mod blender;
 mod camera_cmds;
+mod clips;
 mod comp;
 pub(crate) mod comp_more;
 pub mod content_fill;
@@ -261,6 +262,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(path_nulls::specs());
         v.extend(vr_editor::specs());
         v.extend(frontend::specs());
+        v.extend(clips::specs());
         v.extend(track::specs());
         v.extend(mask_interp::specs());
         v.extend(warp_cmds::specs());

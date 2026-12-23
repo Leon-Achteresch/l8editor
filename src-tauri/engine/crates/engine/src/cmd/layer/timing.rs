@@ -14,6 +14,13 @@ pub(super) fn timing(s: &mut Session, p: &Value) -> Result<Value> {
     // Relative trims: each layer moves its own in/out point by the same amount, so dragging an
     // edge of several selected layers trims them all together (as in AE).
     let (in_delta, out_delta) = (snap("inDelta"), snap("outDelta"));
+    let moves_group = delta.is_some() && !b_p(p, "single").unwrap_or(false);
+    let ids = if moves_group {
+        let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
+        unlocked(s, cid, crate::cmd::clips::expand_groups(comp, &ids), "layer.timing")?
+    } else {
+        ids
+    };
     s.edit("Layer Timing", merge_p(p), |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let fd = comp.frame_duration();

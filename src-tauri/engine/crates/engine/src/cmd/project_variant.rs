@@ -210,11 +210,6 @@ pub(super) fn duplicate(s: &mut Session, params: &Value) -> Result<Value> {
                     restore_shared_controls(new, old, copied_source);
                 }
             }
-            for track in &mut comp.timeline_tracks {
-                for layer in &mut track.layers {
-                    layer.0 += offset;
-                }
-            }
             project.items.insert(copy_id, item);
         }
         project.next_id = next;

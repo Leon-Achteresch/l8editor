@@ -683,6 +683,7 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         let mut created = vec![];
+        let mut copies = vec![];
         for id in &ids {
             let Some(i) = comp.layers.iter().position(|l| l.id == *id) else { continue };
             if !(t > comp.layers[i].in_point && t < comp.layers[i].out_point) {
@@ -695,8 +696,10 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
             comp.layers[i].out_point = t;
             comp.layers[i].clear_edge(ClipEdge::End);
             created.push(b.id);
+            copies.push((*id, b.id));
             comp.layers.insert(if above { i } else { i + 1 }, b);
         }
+        super::clips::keep_together(comp, &copies);
         proj.next_id = next;
         st.selected_layers = created.clone();
         Ok(created)

@@ -17,7 +17,7 @@ import { reachableShortcut } from "../lib/keyboard-layout";
 import { useKeyboardLayout } from "./use-keyboard-layout";
 import { useEditorVisible } from "../../hooks/use-editor-visible";
 
-const TOOL_KEYS = { C: "cutTool", V: "selectTool", H: "handTool", Q: "shapeTool", "Mod+T": "textTool", "Shift+/": "fit" };
+const TOOL_KEYS = { C: "cutTool", V: "selectTool", H: "handTool", "Shift+Q": "shapeTool", "Mod+T": "textTool", "Shift+/": "fit" };
 const EDITOR_ACTIONS: Record<string, { command: string; params: Record<string, unknown>; selection?: true }> = {
   "editor.workAreaIn": { command: "comp.workArea", params: { set: "begin" } },
   "editor.workAreaOut": { command: "comp.workArea", params: { set: "end" } },

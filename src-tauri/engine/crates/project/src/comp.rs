@@ -91,6 +91,8 @@ pub struct Comp {
     pub layers: super::Layers,
     #[serde(default)]
     pub timeline_tracks: Vec<super::TimelineTrack>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clip_groups: Vec<Vec<super::LayerId>>,
     #[serde(default)]
     pub markers: Vec<Marker>,
     pub shutter_angle: f64,
@@ -192,6 +194,7 @@ impl Comp {
             work_area: (Tick::ZERO, duration),
             layers: super::Layers::new(),
             timeline_tracks: vec![],
+            clip_groups: vec![],
             markers: vec![],
             shutter_angle: 180.0,
             shutter_phase: -90.0,
@@ -319,6 +322,7 @@ impl Comp {
             work_area,
             layers: _,
             timeline_tracks,
+            clip_groups: _,
             markers,
             shutter_angle,
             shutter_phase,
