@@ -84,11 +84,19 @@ impl Pipe {
         if self.space.is_none() && self.gamma24 { crate::FloatCurve::Gamma24 } else { crate::FloatCurve::Srgb }
     }
 
-    /// Footage `f` from its colour profile (`None` = sRGB) → working space; nothing for
+    /// Footage `f` from its colour profile (`None` = sRGB) → working space. Unmanaged, only HDR
+    /// footage is converted: its curve would look washed out read as sRGB. Nothing for
     /// Preserve RGB, whose values enter the working space as the file stores them.
     pub fn media_in(&self, f: &Footage) -> Option<Conversion> {
-        let ws = self.space.filter(|_| !f.preserve_rgb)?;
-        Conversion::new(f.color_profile.unwrap_or(ColorSpace::Srgb), false, ws, self.linear)
+        if f.preserve_rgb {
+            return None;
+        }
+        let profile = f.color_profile.unwrap_or(ColorSpace::Srgb);
+        match self.space {
+            Some(space) => Conversion::new(profile, false, space, self.linear),
+            None if profile.is_hdr() => Conversion::new(profile, false, self.curve(), false),
+            None => None,
+        }
     }
 
     /// Authored colours (solids, text, shapes) → working space: linearised in a linear working
@@ -297,6 +305,20 @@ pub fn output_hdr(img: &mut Image, to_linear: Option<Conversion>, mode: HdrMode,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hdr_footage_is_converted_even_without_a_working_space() {
+        let pipe = Pipe { levels: None, space: None, linear: false, linear_blend: false, out: ColorSpace::Srgb, hdr: HdrMode::default(), gamma24: false };
+        let footage = |profile| Footage { color_profile: profile, ..Footage::default() };
+        for (space, reference_white) in [(ColorSpace::Rec2100Hlg, 0.75), (ColorSpace::Rec2100Pq, 0.58)] {
+            let shown = pipe.media_in(&footage(Some(space))).unwrap().apply([reference_white; 3]);
+            assert!(shown.iter().all(|v| (v - 1.0).abs() < 0.02), "{space:?}: {shown:?}");
+        }
+        assert!(pipe.media_in(&footage(Some(ColorSpace::Rec709))).is_none());
+        assert!(pipe.media_in(&footage(Some(ColorSpace::Rec2020))).is_none());
+        assert!(pipe.media_in(&footage(None)).is_none());
+        assert!(pipe.media_in(&Footage { preserve_rgb: true, ..footage(Some(ColorSpace::Rec2100Hlg)) }).is_none());
+    }
 
     /// Skipping all-zero runs leaves every pixel as quantising it one by one does, bit for bit
     /// (negative zeros and lone pixels in empty runs included).

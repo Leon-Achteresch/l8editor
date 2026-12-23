@@ -211,6 +211,8 @@ fn profile_of(c: &filmcraft_color::ColorInfo) -> Option<l8engine_project::ColorS
     use filmcraft_color::{Primaries, Transfer};
     use l8engine_project::ColorSpace;
     match (c.primaries, c.transfer) {
+        (Primaries::Bt2020, Transfer::Hlg) => Some(ColorSpace::Rec2100Hlg),
+        (Primaries::Bt2020, Transfer::Pq) => Some(ColorSpace::Rec2100Pq),
         (Primaries::Bt2020, _) => Some(ColorSpace::Rec2020),
         (Primaries::P3D65, _) => Some(ColorSpace::DisplayP3),
         (_, Transfer::Bt709) => Some(ColorSpace::Rec709),
@@ -361,6 +363,16 @@ fn averaged_rate(timescale: u32, durations: impl Iterator<Item = u32>) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hdr_footage_keeps_its_transfer_curve() {
+        use filmcraft_color::{ColorInfo, Primaries, Transfer};
+        use l8engine_project::ColorSpace;
+        let profile = |transfer| profile_of(&ColorInfo { primaries: Primaries::Bt2020, transfer, ..Default::default() });
+        assert_eq!(profile(Transfer::Hlg), Some(ColorSpace::Rec2100Hlg));
+        assert_eq!(profile(Transfer::Pq), Some(ColorSpace::Rec2100Pq));
+        assert_eq!(profile(Transfer::Bt709), Some(ColorSpace::Rec2020));
+    }
 
     /// #2592: an encoder-delayed H.264 track's edit list shows 75 frames at 25 fps (3 s at a
     /// 1000 timescale), though its media runs a frame longer; empty edits and no edits leave it.

@@ -33,7 +33,9 @@ fn context(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let settings = &s.project.settings;
     let pipe = Pipe::of(settings);
-    let input = footage.filter(|footage| !footage.preserve_rgb && pipe.space.is_some()).map(|footage| footage.color_profile.unwrap_or(ColorSpace::Srgb));
+    let input = footage
+        .filter(|footage| !footage.preserve_rgb && (pipe.space.is_some() || pipe.media_in(footage).is_some()))
+        .map(|footage| footage.color_profile.unwrap_or(ColorSpace::Srgb));
     let display = &s.prefs.previews.display_profile;
     let display_space = ColorSpace::parse(display);
     let viewer = &s.state.viewer;
