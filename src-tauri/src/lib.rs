@@ -1,3 +1,4 @@
+mod addon_preview;
 pub mod agent_tools;
 mod ai;
 mod canva;
@@ -77,6 +78,7 @@ pub fn run() {
             mcp::endpoint::restore(app.handle());
             app.resources_table().add(ai::cli::process::StopAtExit);
             app.manage(preview::Previews::default());
+            app.manage(addon_preview::AddonPreviews::default());
             app.manage(std::sync::Arc::<preview_shared::SharedFrames>::default());
             handover::commands::open_arguments(app.handle(), std::env::args_os(), &std::env::current_dir().unwrap_or_default());
             if app.config().plugins.0.contains_key("updater") {
@@ -138,6 +140,8 @@ pub fn run() {
             l8engine::l8engine_editor_update,
             l8engine::l8engine_scrub_frame,
             l8engine::l8engine_live_preview,
+            addon_preview::l8engine_addon_preview,
+            addon_preview::l8engine_addon_preview_stop,
             mcp::endpoint::mcp_settings,
             mcp::endpoint::mcp_set_settings,
             mcp::endpoint::mcp_audit,
