@@ -95,8 +95,8 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         x => return Err(bad(c, format!("mode: detect|markers|split|splitPrecompose, not `{x}`"))),
     };
     let fr = comp.frame_rate;
-    let (a, b) = (fr.frame_at(fr.snap_nearest(layer.in_point.max(Tick::ZERO))), fr.frame_at(layer.out_point.min(comp.duration) - Tick(1)));
-    let times: Vec<Tick> = (a..=b).map(|f| fr.tick_of(f)).collect();
+    let (a, b) = (fr.snap_nearest(layer.in_point.max(Tick::ZERO)), layer.out_point.min(comp.duration) - Tick(1));
+    let times = l8engine_project::limits::analysis_times(fr, a, b).map_err(|error| bad(c, error))?;
     if times.len() < 2 {
         return Err(bad(c, "the layer is too short"));
     }

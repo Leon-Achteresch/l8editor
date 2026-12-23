@@ -9,12 +9,20 @@
 use std::fmt::Display;
 use std::sync::Arc;
 
-use l8engine_time::FrameRate;
+use l8engine_keyframe::Value;
+use l8engine_time::{FrameRate, TICKS_PER_SECOND, Tick};
 
-use crate::{Comp, Footage, Item, ItemKind, Solid};
+use crate::{Comp, Footage, Item, ItemKind, Node, Project, PropGroup, Solid};
 
 /// The largest width or height of a composition, solid or footage frame, in pixels.
 pub const MAX_SIZE: u32 = 30_000;
+pub const MAX_PIXELS: u64 = 16_384 * 8_192;
+pub const MAX_OBJECTS: usize = 2_000_000;
+const SMALL_STEP: usize = 20_000;
+pub const MAX_HOURS: i64 = 24;
+pub const MAX_ANALYSIS_FRAMES: i64 = 2_000_000;
+const TEXT_BYTES_PER_OBJECT: usize = 256;
+const POINTS_PER_OBJECT: usize = 10;
 /// The slowest frame rate, in frames per second.
 pub const MIN_FPS: f64 = 0.001;
 /// The fastest frame rate, in frames per second.
@@ -52,6 +60,104 @@ pub fn frame_rate(r: FrameRate, fallback: FrameRate) -> FrameRate {
     }
     let fps = r.as_f64();
     if (MIN_FPS..=MAX_FPS).contains(&fps) { r } else { FrameRate::from_f64(fps.clamp(MIN_FPS, MAX_FPS)) }
+}
+
+fn pixels((width, height): (u32, u32)) -> u64 {
+    u64::from(width) * u64::from(height)
+}
+
+pub fn frame_error(width: u32, height: u32) -> Option<String> {
+    (pixels((width, height)) > MAX_PIXELS)
+        .then(|| format!("{width} × {height} px is too large: a frame has at most {} million pixels, for example 16384 × 8192 px", MAX_PIXELS / 1_000_000))
+}
+
+pub fn analysis_error(rate: FrameRate, from: Tick, to: Tick) -> Option<String> {
+    let frames = rate.frame_at(to).saturating_sub(rate.frame_at(from));
+    (frames > MAX_ANALYSIS_FRAMES)
+        .then(|| format!("{frames} frames are too many for one analysis: at most {} million; choose a shorter range", MAX_ANALYSIS_FRAMES / 1_000_000))
+}
+
+pub fn analysis_times(rate: FrameRate, from: Tick, to: Tick) -> Result<Vec<Tick>, String> {
+    match analysis_error(rate, from, to) {
+        Some(error) => Err(error),
+        None => Ok((rate.frame_at(from)..=rate.frame_at(to)).map(|frame| rate.tick_of(frame)).collect()),
+    }
+}
+
+fn canvas(item: &Item) -> Option<(u32, u32)> {
+    match &item.kind {
+        ItemKind::Comp(comp) => Some((comp.width, comp.height)),
+        ItemKind::Solid(solid) => Some((solid.width, solid.height)),
+        _ => None,
+    }
+}
+
+fn value_objects(value: &Value) -> usize {
+    1 + match value {
+        Value::Path(path) => path.vertices.len() / POINTS_PER_OBJECT,
+        Value::Text(doc) => doc.text.len() / TEXT_BYTES_PER_OBJECT,
+        Value::Str(text) => text.len() / TEXT_BYTES_PER_OBJECT,
+        _ => 0,
+    }
+}
+
+fn group_objects(group: &PropGroup) -> usize {
+    let child = |node: &Node| match node {
+        Node::Prop(prop) => value_objects(&prop.value) + prop.keys.iter().map(|key| value_objects(&key.value)).sum::<usize>(),
+        Node::Group(inner) => group_objects(inner),
+    };
+    1 + group.children.iter().map(child).sum::<usize>()
+}
+
+fn comp_objects(comp: &Comp) -> usize {
+    comp.layers.iter().map(|layer| group_objects(&layer.props)).sum()
+}
+
+fn comp_grew(old: &Comp, new: &Comp) -> bool {
+    if new.layers.len() != old.layers.len() {
+        return new.layers.len() > old.layers.len();
+    }
+    let changed = || old.layers.as_arcs().iter().zip(new.layers.as_arcs()).filter(|(old, new)| !Arc::ptr_eq(old, new));
+    let objects = |layer: &Arc<crate::Layer>| group_objects(&layer.props);
+    changed().map(|(_, new)| objects(new)).sum::<usize>() > changed().map(|(old, _)| objects(old)).sum::<usize>()
+}
+
+fn grew(before: &Project, after: &Project) -> bool {
+    let entries = |project: &Project| project.items.len() + project.render_queue.len();
+    entries(after) > entries(before)
+        || after.comps().any(|(id, comp)| match before.comp(*id) {
+            Some(old) => !std::ptr::eq(old, comp) && comp_grew(old, comp),
+            None => true,
+        })
+}
+
+fn largest(project: &Project) -> (u32, u32) {
+    project.items.values().filter_map(canvas).max_by_key(|size| pixels(*size)).unwrap_or_default()
+}
+
+fn longest(project: &Project) -> Tick {
+    project.comps().map(|(_, comp)| comp.duration).max().unwrap_or(Tick::ZERO)
+}
+
+fn crowded(before: &Project, after: &Project, most: usize, small_step: usize) -> bool {
+    let objects = |project: &Project| project.items.len() + project.render_queue.len() + project.comps().map(|(_, comp)| comp_objects(comp)).sum::<usize>();
+    if !grew(before, after) {
+        return false;
+    }
+    let total = objects(after);
+    total > 2 * most || (total > most && total.saturating_sub(objects(before)) > small_step)
+}
+
+pub fn edit_error(before: &Project, after: &Project) -> Option<String> {
+    let size = largest(after);
+    if pixels(size) > MAX_PIXELS && pixels(size) > pixels(largest(before)) {
+        return frame_error(size.0, size.1);
+    }
+    if longest(after) > Tick(MAX_HOURS * 3600 * TICKS_PER_SECOND) && longest(after) > longest(before) {
+        return Some(format!("a composition lasts at most {MAX_HOURS} hours"));
+    }
+    crowded(before, after, MAX_OBJECTS, SMALL_STEP)
+        .then(|| format!("the project would hold more than {} million layers, properties and keyframes; remove some first", MAX_OBJECTS / 1_000_000))
 }
 
 /// Records one corrected value.
@@ -185,6 +291,23 @@ mod tests {
         assert_eq!(frame_rate(FrameRate { num: 24, den: -1 }, FrameRate::FPS_25), FrameRate::FPS_25);
         assert_eq!(frame_rate(FrameRate::new(1_000_000_000_000_000_000, 1), FrameRate::FPS_25).as_f64(), MAX_FPS);
         assert_eq!(frame_rate(FrameRate::FPS_29_97, FrameRate::FPS_25), FrameRate::FPS_29_97);
+    }
+
+    #[test]
+    fn a_full_project_takes_small_steps_up_to_twice_the_limit() {
+        let folders = |count: usize| {
+            let mut project = Project::default();
+            for _ in 0..count {
+                project.add_item("Folder", l8engine_color::Label::None, None, ItemKind::Folder);
+            }
+            project
+        };
+        let refused = |before: usize, after: usize| crowded(&folders(before), &folders(after), 100, 10);
+        assert!(!refused(50, 100));
+        assert!(refused(95, 110));
+        assert!(!refused(105, 110));
+        assert!(refused(199, 201));
+        assert!(!refused(300, 290));
     }
 
     #[test]

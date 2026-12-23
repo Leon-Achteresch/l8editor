@@ -11,3 +11,4 @@ mod edit;
 mod render;
 
 pub use edit::upgrade_effects;
+pub(crate) use render::{export_error, frame_fits, frame_images_fit};

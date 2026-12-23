@@ -7,7 +7,7 @@
 
 use l8engine_project::build::Ids;
 use l8engine_project::tracking::{self, LowConfidence, TrackChannel, TrackKind, TrackerSettings};
-use l8engine_project::{ItemId, Layer, LayerId, Node, PropGroup, Uid, Value};
+use l8engine_project::{ItemId, Layer, LayerId, Node, PropGroup, Uid, Value, limits};
 use l8engine_time::Tick;
 use serde_json::json;
 
@@ -435,7 +435,7 @@ fn analyze(s: &mut Session, p: &V) -> Result<V> {
     let now = comp.frame_rate.snap_nearest(if s.state.active_comp == Some(cid) { s.time() } else { Tick::ZERO });
     let start = f_p(p, "start").map(|v| comp.frame_rate.snap_nearest(Tick::from_seconds_f64(v)));
     let end = f_p(p, "end").map(|v| comp.frame_rate.snap_nearest(Tick::from_seconds_f64(v)));
-    let times = analysis_times(comp, layer, dir, now, start, end);
+    let times = analysis_times(comp, layer, dir, now, start, end).map_err(|error| bad("track.analyze", error))?;
     if times.len() < 2 {
         return Err(bad("track.analyze", "nothing to analyze in that direction (at the layer's end)"));
     }
@@ -473,7 +473,14 @@ fn analyze(s: &mut Session, p: &V) -> Result<V> {
 
 /// Comp times to analyse from the CTI (`now`) in `dir`, bounded by `start` / `end` and the
 /// layer's In/Out points; the first is the start frame.
-pub(crate) fn analysis_times(comp: &l8engine_project::Comp, layer: &Layer, dir: Direction, now: Tick, start: Option<Tick>, end: Option<Tick>) -> Vec<Tick> {
+pub(crate) fn analysis_times(
+    comp: &l8engine_project::Comp,
+    layer: &Layer,
+    dir: Direction,
+    now: Tick,
+    start: Option<Tick>,
+    end: Option<Tick>,
+) -> std::result::Result<Vec<Tick>, String> {
     let fd = comp.frame_duration();
     let lo = layer.in_point.max(Tick::ZERO);
     let hi = layer.out_point.min(comp.duration) - fd;
@@ -482,6 +489,7 @@ pub(crate) fn analysis_times(comp: &l8engine_project::Comp, layer: &Layer, dir: 
         Direction::Forward | Direction::FrameForward => {
             let mut t = start.unwrap_or(now).clamp(lo, hi);
             let stop = if dir == Direction::FrameForward { t + fd } else { end.unwrap_or(hi).min(hi) };
+            limits::analysis_error(comp.frame_rate, t, stop).map_or(Ok(()), Err)?;
             while t <= stop && t <= hi {
                 times.push(t);
                 t += fd;
@@ -490,13 +498,14 @@ pub(crate) fn analysis_times(comp: &l8engine_project::Comp, layer: &Layer, dir: 
         Direction::Backward | Direction::FrameBackward => {
             let mut t = end.unwrap_or(now).clamp(lo, hi);
             let stop = if dir == Direction::FrameBackward { t - fd } else { start.unwrap_or(lo).max(lo) };
+            limits::analysis_error(comp.frame_rate, stop, t).map_or(Ok(()), Err)?;
             while t >= stop && t >= lo {
                 times.push(t);
                 t -= fd;
             }
         }
     }
-    times
+    Ok(times)
 }
 
 fn apply(s: &mut Session, p: &V) -> Result<V> {

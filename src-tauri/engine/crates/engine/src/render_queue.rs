@@ -517,6 +517,12 @@ impl Session {
             RenderStatus::Failed(reason) => Some(reason.clone()),
             _ => None,
         });
+        for (item, _) in items.iter().filter_map(|modules| modules.first()) {
+            let size = self.project.comp(item.comp).map(|comp| item.settings.output_size(comp));
+            if let Some(error) = size.and_then(|(width, height)| crate::session::export_error(width, height)) {
+                return Err(error);
+            }
+        }
         let refused = self.check_outputs(&items);
         // Two outputs of this job on one file: the render would replace its own output, so it is
         // refused before anything is written (the items refused above take no part).

@@ -280,6 +280,7 @@ fn save_frame(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let t = f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or(s.time());
     let scale = f_p(p, "scale").unwrap_or(1.0).clamp(0.01, 4.0);
+    crate::session::frame_fits(comp, scale)?;
     let bg = comp.background;
     let img = s.render(cid, t, l8engine_render::RenderOpts { scale, backend: l8engine_render::Backend::Auto, ..Default::default() });
     let rgba = if b_p(p, "transparent") == Some(false) { img.to_rgba8_over(bg) } else { img.to_rgba8() };
@@ -296,6 +297,7 @@ fn copy_frame(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let t = f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or(s.time());
     let scale = f_p(p, "scale").unwrap_or(1.0).clamp(0.01, 4.0);
+    crate::session::frame_fits(comp, scale)?;
     let bg = comp.background;
     let img = s.render(cid, t, l8engine_render::RenderOpts { scale, backend: l8engine_render::Backend::Auto, ..Default::default() });
     let (width, height) = (img.width, img.height);

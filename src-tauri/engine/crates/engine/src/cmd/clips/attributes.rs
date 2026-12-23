@@ -1,4 +1,4 @@
-use l8engine_project::{ItemId, Layer, LayerId, PropGroup, Property};
+use l8engine_project::{ItemId, Layer, LayerId, PropGroup, Property, limits};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
 
@@ -103,11 +103,15 @@ pub(super) fn paste(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = unlocked(s, cid, ids, CMD)?;
     let source = s.state.clipboard.first().cloned().ok_or_else(|| bad(CMD, "copy a clip first"))?;
     let copied = s.edit("Paste Attributes", None, |project, _| {
-        let mut next = project.next_id;
+        let first = project.next_id;
+        let mut next = first;
         let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let mut copied = 0;
         for layer in comp.layers.iter_mut_where(|layer| ids.contains(&layer.id)) {
             copied += apply(&source, layer, &names, &mut next);
+            if next - first > limits::MAX_OBJECTS as u64 {
+                return Err(bad(CMD, "too many effects and masks for one paste; choose fewer clips"));
+            }
         }
         project.next_id = next + 1;
         if copied == 0 { Err(bad(CMD, "the copied clip has none of these attributes")) } else { Ok(copied) }

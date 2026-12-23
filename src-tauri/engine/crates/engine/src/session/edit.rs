@@ -34,6 +34,9 @@ impl Session {
         let mut p = (*self.project).clone();
         let mut st = self.state.clone();
         let r = f(&mut p, &mut st)?;
+        if let Some(error) = l8engine_project::limits::edit_error(&before, &p) {
+            return Err(EngineError::Other(error));
+        }
         // Layer styles: one Global Light per comp, whichever layer edited it.
         l8engine_project::styles::sync_global_light(&before, &mut p);
         // Essential Properties of precomp layers follow their comps' Essential Graphics.

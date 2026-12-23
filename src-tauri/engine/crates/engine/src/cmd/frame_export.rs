@@ -44,7 +44,6 @@ fn render_with(s: &Session, project: &Project, comp: ItemId, t: Tick, scale: f64
 /// The comp frame and each visible layer rendered alone (top layer first).
 fn isolate(s: &Session, cid: ItemId, t: Tick, scale: f64) -> Result<(Image, Vec<Isolated>)> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let full = render_with(s, &s.project, cid, t, scale);
     let any_solo = comp.layers.iter().any(|l| l.switches.solo && l.has_video());
     let ids: Vec<LayerId> = comp
         .layers
@@ -52,6 +51,8 @@ fn isolate(s: &Session, cid: ItemId, t: Tick, scale: f64) -> Result<(Image, Vec<
         .filter(|l| l.has_video() && comp.shows(l, t) && !l.switches.adjustment && !l.switches.guide && !l.environment && (!any_solo || l.switches.solo))
         .map(|l| l.id)
         .collect();
+    crate::session::frame_images_fit(comp, scale, ids.len() + 1)?;
+    let full = render_with(s, &s.project, cid, t, scale);
     let mut out = vec![];
     for id in ids {
         let mut p: Project = (*s.project).clone();

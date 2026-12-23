@@ -1,5 +1,44 @@
 use super::{EngineError, Image, ItemId, RenderOpts, Renderer, Result, Session, ThumbnailJob, Tick, Value, commands};
 
+const ALWAYS_FITS: u64 = 7680 * 4320;
+const BYTES_PER_PIXEL: u64 = 24;
+const BYTES_PER_IMAGE_PIXEL: u64 = 16;
+
+pub(crate) fn frame_fits(comp: &l8engine_project::Comp, scale: f64) -> Result<()> {
+    frame_images_fit(comp, scale, 1)
+}
+
+pub(crate) fn frame_images_fit(comp: &l8engine_project::Comp, scale: f64, images: usize) -> Result<()> {
+    let (width, height) = l8engine_render::frame_size(comp.width, comp.height, scale);
+    size_error(width, height, images as u64, |memory| memory.available).map_or(Ok(()), |error| Err(EngineError::Other(error)))
+}
+
+pub(crate) fn export_error(width: u32, height: u32) -> Option<String> {
+    size_error(width, height, 1, |memory| memory.total)
+}
+
+fn size_error(width: u32, height: u32, images: u64, usable: impl Fn(crate::sysinfo::SysMemory) -> u64) -> Option<String> {
+    if (u64::from(width) * u64::from(height)).saturating_mul(images) <= ALWAYS_FITS {
+        return None;
+    }
+    match crate::sysinfo::memory() {
+        Some(memory) => memory_shortfall(width, height, images, usable(memory)),
+        None => l8engine_project::limits::frame_error(width, height),
+    }
+}
+
+fn memory_shortfall(width: u32, height: u32, images: u64, usable: u64) -> Option<String> {
+    let need = (u64::from(width) * u64::from(height)).saturating_mul(BYTES_PER_PIXEL + BYTES_PER_IMAGE_PIXEL * images);
+    let gb = |bytes: u64| bytes as f64 / 1e9;
+    (need > usable).then(|| {
+        format!(
+            "a frame of {width} × {height} px needs about {:.1} GB of memory, and {:.1} GB can be used; render it smaller or close other applications",
+            gb(need),
+            gb(usable)
+        )
+    })
+}
+
 impl Session {
     /// Render a comp frame with the session's footage + expression hosts.
     pub fn render(&self, comp: ItemId, t: Tick, opts: RenderOpts) -> Image {
@@ -63,6 +102,7 @@ impl Session {
         let c = self.project.comp(comp).ok_or(EngineError::NoComp)?;
         let long = c.width.max(c.height).max(1) as f64;
         let scale = if max_side == 0 { 1.0 } else { (max_side as f64 / long).min(1.0) };
+        frame_fits(c, scale)?;
         let img = self.render(comp, t, RenderOpts { scale, backend: l8engine_render::Backend::Auto, ..Default::default() });
         Ok((img.width, img.height, img.to_rgba8_over(c.background)))
     }
@@ -113,6 +153,7 @@ impl Session {
         let c = self.project.comp(comp).ok_or(EngineError::NoComp)?;
         let long = c.width.max(c.height).max(1) as f64;
         let scale = if max_side == 0 { 1.0 } else { (max_side as f64 / long).min(1.0) };
+        frame_fits(c, scale)?;
         let img = self.render(comp, t, RenderOpts { scale, backend: l8engine_render::Backend::Auto, ..Default::default() });
         Ok((img.width, img.height, img.to_rgba8()))
     }
@@ -125,5 +166,19 @@ impl Session {
         }
         self.layer_cache.clear();
         self.drop_crypto_probe();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::memory_shortfall;
+
+    #[test]
+    fn a_large_frame_is_refused_while_too_little_memory_is_free() {
+        let error = memory_shortfall(16_384, 8_192, 1, 4_000_000_000).unwrap();
+        assert!(error.contains("needs about 5.4 GB") && error.contains("4.0 GB can be used"), "{error}");
+        assert_eq!(memory_shortfall(16_384, 8_192, 1, 6_000_000_000), None);
+        assert!(memory_shortfall(16_384, 8_192, 11, 6_000_000_000).unwrap().contains("needs about 26.8 GB"));
+        assert_eq!(memory_shortfall(7_680, 4_320, 1, 4_000_000_000), None);
     }
 }

@@ -96,8 +96,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let times: Vec<Tick> = if work_area {
         let a = comp.work_area.0.max(layer.in_point);
         let b = comp.work_area.1.min(layer.out_point);
-        let (fa, fb) = (fr.frame_at(fr.snap_nearest(a)), fr.frame_at(b - Tick(1)));
-        (fa..=fb).map(|f| fr.tick_of(f)).collect()
+        l8engine_project::limits::analysis_times(fr, fr.snap_nearest(a), b - Tick(1)).map_err(|error| bad(c, error))?
     } else {
         vec![s.time()]
     };
