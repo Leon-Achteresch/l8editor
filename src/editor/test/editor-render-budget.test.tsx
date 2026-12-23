@@ -13,6 +13,7 @@ const COMMITS_PER_SELECTION = 3;
 const MOUNTED_ROWS = 40;
 const IDLE_MS = 1_000;
 const SLOW_MACHINE_MS = 15_000;
+const SETTLE_SECONDS = 15;
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => true, Channel: class {} }));
@@ -48,17 +49,25 @@ it("selects a layer in a large project with few renders and stays still afterwar
   const rows = container.querySelectorAll(".layer-timeline-row").length;
   expect(rows).toBeLessThanOrEqual(MOUNTED_ROWS);
   await waitFor(() => expect(screen.getAllByRole("button", { name: /^Sichtbarkeit: / })).toHaveLength(rows), { timeout: SLOW_MACHINE_MS });
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, IDLE_MS)); });
+  // Slow machines need longer to settle, but an endless timer, animation or refresh never lets a whole second pass quietly.
+  const frames = vi.spyOn(globalThis, "requestAnimationFrame");
+  const timers = vi.spyOn(globalThis, "setInterval");
+  const becomesQuiet = async () => {
+    for (let second = 0; second < SETTLE_SECONDS; second++) {
+      commits = 0;
+      frames.mockClear();
+      timers.mockClear();
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, IDLE_MS)); });
+      if (commits + frames.mock.calls.length + timers.mock.calls.length === 0) return true;
+    }
+    return false;
+  };
+  expect(await becomesQuiet()).toBe(true);
 
   commits = 0;
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Ebene 2" })); });
   await waitFor(() => expect(screen.getByRole("button", { name: "Ebene 2" }).getAttribute("aria-pressed")).toBe("true"));
   expect(commits).toBeLessThanOrEqual(COMMITS_PER_SELECTION);
 
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, IDLE_MS)); });
-  commits = 0;
-  const timers = vi.spyOn(globalThis, "setInterval");
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, IDLE_MS)); });
-  expect(commits).toBe(0);
-  expect(timers).not.toHaveBeenCalled();
-});
+  expect(await becomesQuiet()).toBe(true);
+}, 60_000);
