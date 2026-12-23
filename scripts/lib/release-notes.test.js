@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import bundled from "../../src/features/release-notes/release-notes.json";
 import { releaseHistorySchema } from "../../src/features/release-notes/lib/release-notes-schema.ts";
-import { mergeHistory, notesFromModel, notesFromRules, releaseEntry, releaseMarkdown, releasePlainText } from "./release-notes.mjs";
+import { mergeHistory, notesFromModel, notesFromRules, releaseEntry, releaseMarkdown, releasePlainText, requireMatchingNotes, withSecurityNote } from "./release-notes.mjs";
 import { askModel, promptInput } from "./release-notes-model.mjs";
 
 const change = (title, kind = "new", body = "") => ({ title, kind, body, breaking: false });
@@ -37,6 +37,14 @@ describe("notes from fixed rules", () => {
     expect(notes.new).toEqual([{ de: "Add masks", en: "Add masks" }, { de: "Dazu eine weitere Änderung.", en: "Plus 1 more change." }]);
     expect(notes.fixed).toHaveLength(1);
   });
+  it("mention security once and never how it was broken", () => {
+    const secret = { ...change("Refuse files outside the project", "fixed"), security: true };
+    const notes = notesFromRules([secret, secret, change("Add masks")]);
+    expect(notes.fixed).toEqual([]);
+    expect(notes.improved.map(({ de }) => de)).toEqual(["Sicherheit verbessert: deine Dateien und Projekte sind besser geschützt."]);
+    expect(withSecurityNote(notesFromModel({ notes: [note()] }, 1), [secret]).improved).toEqual(notes.improved);
+    expect(JSON.parse(promptInput([secret, change("Add masks")], [])).commits).toEqual([{ n: 2, guess: "new", title: "Add masks" }]);
+  });
   it("stay readable with thousands of commits or none that can be shown", () => {
     const many = notesFromRules(Array.from({ length: 5000 }, (_, index) => change(`Add effect ${index}`)));
     expect(many.new).toHaveLength(16);
@@ -55,7 +63,7 @@ describe("the question for the model", () => {
   it("fits the model with very many commits and keeps the important ones", () => {
     const changes = [...Array.from({ length: 3000 }, (_, index) => change(`Move panel ${index}`, "improved", "Long text ".repeat(50))), change("Add masks"), { ...change("Drop old files", "improved"), breaking: true }];
     const input = promptInput(changes, Array.from({ length: 500 }, () => "x".repeat(300)));
-    expect(input.length).toBeLessThan(32_000);
+    expect(input.length).toBeLessThan(40_000);
     expect(JSON.parse(input).commits.slice(-2).map(({ n }) => n)).toEqual([3001, 3002]);
   });
   it("asks for the fixed schema and reports a broken server", async () => {
@@ -80,6 +88,13 @@ describe("the history shipped with the app", () => {
     expect(merged.map(({ version }) => version).slice(0, 3)).toEqual(["1.10.0", "1.9.0", "1.8.0"]);
     expect(merged[0].new[0].en).toBe("Second attempt");
     expect(mergeHistory(release("1.30.0"), history)).toHaveLength(20);
+  });
+  it("refuses reviewed notes for another version instead of dropping them", () => {
+    const plan = { published: "1.5.0", version: "1.6.0", reserved: ["1.5.0", "1.5.1"] };
+    const history = (...versions) => versions.map((version) => ({ version }));
+    expect(() => requireMatchingNotes(history("1.6.0", "1.5.1", "1.5.0"), plan)).not.toThrow();
+    expect(() => requireMatchingNotes(history("1.5.0"), { ...plan, published: undefined })).not.toThrow();
+    expect(() => requireMatchingNotes(history("1.7.0", "1.5.0"), plan)).toThrow("1.7.0");
   });
   it("prints both languages for GitHub without active markup and German for older apps", () => {
     const release = releaseEntry("1.6.0", "2026-12-23", { new: [{ de: "Import/Export für *Masken* #ff", en: "Import/export for *masks* #ff" }], improved: [], fixed: [] });

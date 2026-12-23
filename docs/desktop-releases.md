@@ -126,6 +126,16 @@ Sätze ohne Links, Auszeichnung oder versteckte Zeichen, jeder mit einem
 vorhandenen Commit. Antwortet das Modell nicht oder falsch, entstehen die
 Notizen aus den Commit-Titeln.
 
+Sicherheitskorrekturen erreichen das Modell nicht. Für sie steht immer derselbe
+allgemeine Satz „Sicherheit verbessert: …“ in den Notizen. Erkannt werden sie an
+Wörtern im Titel (`SECURITY` in `release-changes.mjs`), an `security:` oder an
+der Fußzeile `Release-Notes: security`.
+
+Eigener Text statt Modell: Vor dem Merge in
+`src/features/release-notes/release-notes.json` einen Eintrag mit der kommenden
+Version anlegen. Der Release übernimmt ihn wörtlich und setzt nur das Datum.
+Passt die Version nicht, bricht der erste Schritt ab.
+
 Die Notizen der letzten 20 Versionen liegen in der App, in `latest.json` und als
 `release-notes.json` am Release. Die App zeigt nach einem Update einmal „Was ist
 neu“ mit allen übersprungenen Versionen, vor dem Update die kommenden. Alles

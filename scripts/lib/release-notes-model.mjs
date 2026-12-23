@@ -1,6 +1,6 @@
 import { MAX_NOTE_LENGTH, NOTE_KINDS } from "../../src/features/release-notes/lib/release-notes-schema.ts";
 
-const PROMPT_LIMIT = 24_000;
+const PROMPT_LIMIT = 32_000;
 const DETAIL_LIMIT = 280;
 const TITLE_LIMIT = 200;
 const PULL_REQUEST_LIMIT = 30;
@@ -18,11 +18,14 @@ Rules:
 - Write at most ${MAX_NOTES} notes. Merge commits about the same feature into one note.
 - Every note says what the user can do now, what got better or which problem is gone. One short sentence, at most ${MAX_NOTE_LENGTH - 40} characters.
 - Skip everything a user cannot notice: tests, evals, builds, refactoring, code structure, documentation, design tokens, packaging scripts.
+- Skip everything about security, permissions, confirmations and protection; it is reported separately. Never say what was unprotected or how something could be misused.
 - Never invent anything the commits do not say. If a commit is unclear, skip it.
 - No file names, function names, commit numbers, links, addresses, names of people, markup, emoji or exclamation marks.
 - "kind" is "new" for something that did not exist before, "improved" for something that got better, "fixed" for a removed problem.
 - "commits" lists the "n" values the note is based on.
 - "en" is English. "de" says the same in natural German, as a German speaker would write it, addressing the reader as "du" where needed. Never translate word by word.
+- Start with the thing itself, never with "You can now", "Now available" or "Du kannst nun". Use simple words. In German avoid jargon such as Ripple, Ducking, Toolset, Workflow, Performance, Panel or Trimmen; say what happens instead, for example "Musik unter Sprache absenken".
+- Put the features most users will try first at the top. Cover every large area once before you go into details: animations, effects, sound, color, 3D, timeline, export, AI chat, settings, speed.
 - German terms used in the app: timeline = Timeline, keyframe = Keyframe, playhead = Abspielkopf, layer = Ebene, clip = Clip, viewer = Vorschau, inspector = Eigenschaften, composition = Komposition, export = Export, undo = Rückgängig, snapping = Einrasten.`;
 
 export const answerSchema = {
@@ -60,6 +63,7 @@ function detail(body) {
 export function promptInput(changes, pullRequests) {
   const byImportance = changes
     .map((change, index) => ({ n: index + 1, change, rank: change.breaking ? -1 : IMPORTANCE.indexOf(change.kind) }))
+    .filter(({ change }) => !change.security)
     .sort((left, right) => left.rank - right.rank || left.n - right.n);
   const describe = (withDetails) => {
     const commits = [];

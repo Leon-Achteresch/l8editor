@@ -12,6 +12,8 @@ const VERB_KINDS = {
 };
 const BREAKING_FOOTER = /^BREAKING[ -]CHANGE:\s/m;
 const NO_NOTES_TRAILER = /^Release-Notes:\s*none\s*$/im;
+const SECURITY_TRAILER = /^Release-Notes:\s*security\s*$/im;
+const SECURITY = /\b(?:security|vulnerab\w*|exploit\w*|malicious|untrusted|sandbox\w*|spoof\w*|inject(?:ion|ed)|confine|detours?|never an instruction|allowed? folders?|(?:inside|outside|beyond) the project|network (?:shares?|folders?)|on a share|only where the user|agents? may|chat may|agents? names? a file|ask(?:s|ing)? before|without (?:asking|a question)|confirmations?|path traversal|symlinks?|harden\w*)\b/i;
 const REVERTED_COMMIT = /^This reverts commit ([a-f0-9]{7,40})/m;
 const PULL_REQUEST = /^Merge pull request #(\d+) from (\S+)/;
 const INTEGRATION_BRANCH = /\/(development|dev|main)$/;
@@ -27,13 +29,14 @@ export function classifyChange({ subject, body = "", files }) {
   const conventional = subject.match(CONVENTIONAL);
   const breaking = Boolean(conventional?.[2]) || BREAKING_FOOTER.test(body);
   const type = conventional?.[1].toLowerCase();
+  const security = type === "security" || SECURITY_TRAILER.test(body) || SECURITY.test(subject);
   if (Object.hasOwn(CONVENTIONAL_KINDS, type) || OTHER_TYPES.includes(type) || INTERNAL_TYPES.includes(type)) {
     if (INTERNAL_TYPES.includes(type) && !breaking) return null;
-    return { kind: CONVENTIONAL_KINDS[type] ?? "improved", title: conventional[3], breaking };
+    return { kind: CONVENTIONAL_KINDS[type] ?? "improved", title: conventional[3], breaking, security };
   }
   const verb = subject.split(/\s/, 1)[0].toLowerCase();
   const kind = Object.keys(VERB_KINDS).find((candidate) => VERB_KINDS[candidate].includes(verb)) ?? "improved";
-  return { kind, title: subject, breaking };
+  return { kind, title: subject, breaking, security };
 }
 
 export function withoutReverted(commits) {
@@ -66,7 +69,7 @@ export function readPullRequests(cwd, range) {
   for (let index = 0; index + 1 < fields.length; index += 3) {
     const merge = fields[index].match(PULL_REQUEST);
     const title = fields[index + 1].split("\n").find((line) => line.trim())?.trim();
-    if (merge && title && !INTEGRATION_BRANCH.test(merge[2])) titles.push(title);
+    if (merge && title && !INTEGRATION_BRANCH.test(merge[2]) && !SECURITY.test(title)) titles.push(title);
   }
   return titles;
 }

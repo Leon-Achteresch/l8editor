@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { latestPublishedVersion, selectReleaseVersion } from "./lib/desktop-release-version.mjs";
 import { releaseHistorySchema } from "../src/features/release-notes/lib/release-notes-schema.ts";
 import { changeLevel, collectChanges } from "./lib/release-changes.mjs";
+import { requireMatchingNotes } from "./lib/release-notes.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const repository = process.env.GITHUB_REPOSITORY;
@@ -30,7 +31,9 @@ if (changes.length) {
   const level = changeLevel(changes);
   const reserved = [...tags, ...releases.map((release) => release.tag_name)].map((tag) => tag.replace(/^v/, ""));
   const version = selectReleaseVersion({ source, published, reserved, level });
-  const plan = { version, published, level, date: new Date().toISOString().slice(0, 10), changes, pullRequests, history: await publishedHistory() };
+  const history = await publishedHistory();
+  requireMatchingNotes(history, { published, version, reserved });
+  const plan = { version, published, level, date: new Date().toISOString().slice(0, 10), changes, pullRequests, history };
   await writeFile("release-plan.json", `${JSON.stringify(plan, null, 2)}\n`);
   summary.push(`## l8editor ${version}`, "", `${changes.length} changes since ${published ?? "the beginning"}, level ${level}.`);
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `release=true\nversion=${version}\npublished=${published ?? ""}\n`);

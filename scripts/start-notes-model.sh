@@ -19,7 +19,7 @@ fetch "$model_url" model.gguf "$model_sha256"
 tar -xzf "$work/runtime.tar.gz" -C "$work/runtime"
 server=$(find "$work/runtime" -name llama-server -type f)
 
-nohup "$server" --model "$work/model.gguf" --host "$address" --port "$port" --ctx-size 16384 --parallel 1 --threads "$(nproc)" --jinja --no-webui > "$work/server.log" 2>&1 &
+nohup "$server" --model "$work/model.gguf" --host "$address" --port "$port" --ctx-size 20480 --parallel 1 --threads "$(nproc)" --jinja --no-webui > "$work/server.log" 2>&1 &
 pid=$!
 for _ in $(seq 180); do
   if curl --fail --silent "http://$address:$port/health" > /dev/null; then

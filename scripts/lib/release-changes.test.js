@@ -33,6 +33,9 @@ describe("classifying a commit", () => {
   });
   it("raises the major version only for marked breaking changes", () => {
     const change = (subject, body) => classifyChange({ subject, body, files: shipped });
+    expect(["security: Check names", "Refuse files outside the project", "Ask before agents look around", "Harden project import", "Pause between two confirmations"].map((subject) => change(subject).security)).toEqual([true, true, true, true, true]);
+    expect(change("Close a gap", "Release-Notes: security").security).toBe(true);
+    expect(change("Pack a project with its media into one file and unpack it safely").security).toBe(false);
     expect(changeLevel([change("feat!: new project format")])).toBe("major");
     expect(changeLevel([change("chore!: drop old projects")])).toBe("major");
     expect(changeLevel([change("Fix export", "BREAKING CHANGE: old files no longer open")])).toBe("major");

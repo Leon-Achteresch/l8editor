@@ -3,6 +3,7 @@ import { NOTE_HEADINGS } from "../../src/features/release-notes/lib/note-heading
 import { MAX_NOTE_LENGTH, MAX_RELEASES, NOTE_KINDS, isSafeNoteText, releaseHistorySchema, releaseSchema } from "../../src/features/release-notes/lib/release-notes-schema.ts";
 
 const INTERNAL_ONLY = { de: "Kleinere Verbesserungen unter der Haube.", en: "Small improvements under the hood." };
+const SECURITY_NOTE = { de: "Sicherheit verbessert: deine Dateien und Projekte sind besser geschützt.", en: "Security improved: your files and projects are better protected." };
 const RULE_NOTES_PER_KIND = 15;
 
 function plainSubject(title) {
@@ -11,15 +12,20 @@ function plainSubject(title) {
   return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
+export function withSecurityNote(notes, changes) {
+  return changes.some(({ security }) => security) ? { ...notes, improved: [...notes.improved, SECURITY_NOTE] } : notes;
+}
+
 export function notesFromRules(changes) {
-  const notes = Object.fromEntries(NOTE_KINDS.map((kind) => {
-    const titles = [...new Set(changes.filter((change) => change.kind === kind).map(({ title }) => plainSubject(title)))];
+  const written = Object.fromEntries(NOTE_KINDS.map((kind) => {
+    const titles = [...new Set(changes.filter((change) => change.kind === kind && !change.security).map(({ title }) => plainSubject(title)))];
     const shown = titles.filter((title) => title.length >= 3 && isSafeNoteText(title)).slice(0, RULE_NOTES_PER_KIND);
     const hidden = titles.length - shown.length;
     const entries = shown.map((title) => ({ de: title, en: title }));
     if (hidden > 0) entries.push({ de: `Dazu ${hidden === 1 ? "eine weitere Änderung" : `${hidden} weitere Änderungen`}.`, en: `Plus ${hidden} more ${hidden === 1 ? "change" : "changes"}.` });
     return [kind, entries];
   }));
+  const notes = withSecurityNote(written, changes);
   return NOTE_KINDS.some((kind) => notes[kind].length > 0) ? notes : { ...notes, improved: [INTERNAL_ONLY] };
 }
 
@@ -42,6 +48,11 @@ export function notesFromModel(answer, changeCount) {
 
 export function releaseEntry(version, date, notes) {
   return releaseSchema.parse({ version, date, ...notes });
+}
+
+export function requireMatchingNotes(history, { published, version, reserved }) {
+  const other = history.find((release) => published && release.version !== version && !reserved.includes(release.version) && compareVersions(release.version, published) > 0);
+  if (other) throw new Error(`release-notes.json holds notes for ${other.version}, but this release is ${version}. Correct the version of that entry.`);
 }
 
 export function mergeHistory(entry, ...histories) {
