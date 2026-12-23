@@ -295,6 +295,25 @@ it("reuses confirmed pixels without replacing the frame object", async () => {
     params: expect.objectContaining({ frameRevision: 4 }) });
 });
 
+it("accepts confirmed pixels and renders again when someone else changes the project during a command", async () => {
+  const { snapshot } = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  const raster = { format: "rgba", width: 2, height: 1, time: 0, revision: 4 };
+  invoke.mockImplementationOnce(async () => { deliver.current(editorPixelsPacket()); return { snapshot, commands: [], raster }; });
+  await act(async () => { await result.current.execute("time.set"); });
+  let finish: (value: unknown) => void = () => {};
+  invoke.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  invoke.mockClear();
+  let pending: Promise<boolean> = Promise.resolve(true);
+  await act(async () => { pending = result.current.execute("time.set"); });
+  await act(async () => { engineChanged.current(); finish({ snapshot, commands: [], raster: { ...raster, reused: true } }); expect(await pending).toBe(true); });
+  expect(result.current.error).toBeNull();
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+  expect(invoke).toHaveBeenLastCalledWith("l8engine_editor_update", { onFrame: expect.anything(),
+    params: expect.objectContaining({ command: "project.summary", render: true }) });
+});
+
 it("invalidates the raw-pixel revision after resynchronizing through the PNG fallback", async () => {
   const { snapshot } = mockEditor();
   const { result } = renderHook(useEditor);

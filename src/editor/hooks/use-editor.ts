@@ -46,6 +46,7 @@ export function useEditor() {
   const currentProjectGeneration = useRef(0);
   const currentSnapshot = useRef<Snapshot | null>(null);
   const frameCurrent = useRef(false);
+  const frameOutdated = useRef(false);
   const bindingsLoaded = useRef(false);
   const refreshFailed = useRef(false);
   const commandsRevision = useRef<number | undefined>(undefined);
@@ -56,7 +57,7 @@ export function useEditor() {
     if (!state.commands && (state.commandsRevision === undefined || state.commandsRevision !== commandsRevision.current)) {
       throw new Error("Die Befehlsliste ist nicht synchron. Bitte erneut versuchen.");
     }
-    if (state.raster?.reused && (!frameCurrent.current || state.raster.revision === undefined || state.raster.revision !== frameRevision.current)) {
+    if (state.raster?.reused && (state.raster.revision === undefined || state.raster.revision !== frameRevision.current)) {
       throw new Error("Die Editorvorschau ist nicht synchron. Bitte erneut versuchen.");
     }
     const next = replaceEqualDeep(currentSnapshot.current, state.snapshot);
@@ -117,8 +118,10 @@ export function useEditor() {
       const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), fitEmptyComp: fitEmptyCompMode(currentSnapshot.current?.comp), ...resolved } : resolved;
       const previous = currentSnapshot.current;
       const generation = currentProjectGeneration.current;
+      const render = !preservePreview || !frameCurrent.current || frameOutdated.current;
+      frameOutdated.current = false;
       const update = await updateEditor({
-        command, params: importParams, render: !preservePreview || !frameCurrent.current,
+        command, params: importParams, render,
         bindings: !bindingsLoaded.current || changesShortcutBindings(command),
         commandsRevision: commandsRevision.current ?? null,
         frameRevision: frameCurrent.current ? frameRevision.current ?? null : null,
@@ -191,7 +194,7 @@ export function useEditor() {
     return () => { window.removeEventListener(EDITOR_COMMAND_IDLE, wait); window.removeEventListener(EDITOR_SAVED_STATE, refresh); };
   }, [queue, connected]);
   const reloadAfterTool = useCallback(() => {
-    frameCurrent.current = false;
+    frameOutdated.current = true;
     bindingsLoaded.current = false;
     setPreviewRevision((revision) => revision + 1);
     void queue(REFRESH_COMMAND);
