@@ -187,5 +187,17 @@
   "New Null Object": "Neues Null-Objekt",
   "New Solid": "Neue Farbfläche",
   "New Text": "Neuer Text",
-  "New Adjustment Layer": "Neue Einstellungsebene"
+  "New Adjustment Layer": "Neue Einstellungsebene",
+  "Move Keyframes": "Keyframes verschoben",
+  "Nudge Keyframes": "Keyframes verschoben",
+  "Select Keyframe": "Keyframe ausgewählt",
+  "Move Camera": "Kamera bewegt",
+  "Follow Motion": "Ebene folgt Bewegung",
+  "Track Mask": "Maske verfolgt",
+  "Motion Sketch": "Bewegung aufgezeichnet",
+  "Layer Quality": "Ebenenqualität geändert",
+  "Unlock All Masks": "Masken entsperrt",
+  "Lock Other Masks": "Andere Masken gesperrt",
+  "Set First Vertex": "Ersten Punkt gesetzt",
+  "Change Renderer": "3D-Renderer geändert"
 }
