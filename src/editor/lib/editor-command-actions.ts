@@ -1,4 +1,4 @@
-import { HIDDEN_COMMANDS, unsupportedFrontendCommand } from "./frontend-command-support";
+import { HIDDEN_COMMANDS, needsParameters, unsupportedFrontendCommand } from "./frontend-command-support";
 import { clipErrorText } from "./clip-error-texts";
 import { EDITOR_COMMAND_LABELS } from "./editor-command-labels";
 import { EDITOR_COMMAND_SEARCH_WORDS } from "./editor-command-search-words";
@@ -17,12 +17,17 @@ for (const menu of EDITOR_MENUS) for (const id of menu.commands) {
   if (!MENU_LABELS.has(id)) MENU_LABELS.set(id, menu.label);
 }
 
+function isOffered({ id, menu, params }: EngineCommand) {
+  if (HIDDEN_COMMANDS.has(id)) return false;
+  return id in EDITOR_COMMAND_LABELS || (menu?.length !== 0 && !needsParameters(params));
+}
+
 export function editorCommandActions(commands: EngineCommand[], bindings: ShortcutBinding[], busy: boolean, onCommand: (command: EngineCommand) => void): ProjectMenuAction[] {
   const bindingsByCommand = new Map<string, ShortcutBinding>();
   for (const binding of bindings) {
     if (!bindingsByCommand.has(binding.command)) bindingsByCommand.set(binding.command, binding);
   }
-  return commands.filter((command) => !HIDDEN_COMMANDS.has(command.id)).map((command) => {
+  return commands.filter(isOffered).map((command) => {
     const menuGroup = MENU_LABELS.get(command.id);
     const binding = bindingsByCommand.get(command.id);
     const unsupported = unsupportedFrontendCommand(command.id);

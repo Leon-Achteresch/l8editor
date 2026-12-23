@@ -21,6 +21,7 @@ export function editorErrorMessage(error: string) {
     : error.includes("nothing to redo") ? "Es gibt nichts zu wiederholen."
     : error === "not a text project file" ? "Diese Datei ist kein lesbares Projekt."
     : error.includes("is not a project L8 Engine can open") ? "Projektdatei ist beschädigt oder nicht unterstützt."
+    : error.includes("select a property in the timeline") ? "Wähle zuerst einen Keyframe der Eigenschaft aus oder klicke mit Alt auf ihre Stoppuhr."
     : clipErrorText(error) ?? error;
   return { summary, details: summary === error ? "" : error };
 }

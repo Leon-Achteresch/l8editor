@@ -64,3 +64,17 @@ it("finds commands by everyday words and explains in German why one is unavailab
   expect(actions[0]).toMatchObject({ label: "Clips aneinanderreihen …", reason: "Wähle mindestens zwei Clips aus." });
   expect(actions[0].keywords).toContain("hintereinander");
 });
+
+it("offers only named commands and engine menu entries that work without input", () => {
+  const command = (id: string, params: string, menu?: string[]) => ({ id, label: id, enabled: true, params, menu, why: null });
+  const actions = editorCommandActions([
+    command("keys.select", "{keys: [{layer, prop: uid | path (or `path`), time}], add?, toggle?: bool (in or out)}", []),
+    command("keys.transform", "{timeScale?, dim? | dims?: [d…]}", []),
+    command("layer.trackMatte", "{layers?, op: none|alpha}", ["Layer"]),
+    command("keys.timeReverse", "{}", ["Animation"]),
+    command("layer.autoTrace", "{layer?, channel?: alpha|luma (default alpha), threshold? %}", ["Layer"]),
+    command("layer.rename", "{layer?, name}", ["Layer"]),
+    command("layer.mask.shape", "{rect}", ["Layer"]),
+  ], [], false, vi.fn());
+  expect(actions.map((action) => action.id)).toEqual(["keys.timeReverse", "layer.autoTrace", "layer.rename"]);
+});

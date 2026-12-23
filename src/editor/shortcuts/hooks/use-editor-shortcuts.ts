@@ -27,6 +27,7 @@ const EDITOR_ACTIONS: Record<string, { command: string; params: Record<string, u
   "editor.moveOutToTime": { command: "layer.timing", params: { op: "moveOutToTime" }, selection: true },
   "editor.trimIn": { command: "layer.timing", params: { op: "trimInToTime" }, selection: true },
   "editor.trimOut": { command: "layer.timing", params: { op: "trimOutToTime" }, selection: true },
+  "prop.setExpression": { command: "prop.setExpression", params: { enabled: true }, selection: true },
 };
 const PROPERTY_KEYS = { A: "anchor", P: "position", S: "scale", R: "rotation", T: "opacity", U: "animated", E: "effects" };
 

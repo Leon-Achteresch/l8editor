@@ -29,7 +29,7 @@ export const snapshotSchema = z.object({
       id: z.string(), name: z.string(), kind: z.enum(["video", "audio"]), layers: z.array(z.number()),
     })).optional() }).nullable(),
 });
-export const commandsSchema = z.array(z.object({ id: z.string(), label: z.string(), params: z.string(), enabled: z.boolean(), why: z.string().nullable() }));
+export const commandsSchema = z.array(z.object({ id: z.string(), label: z.string(), params: z.string(), menu: z.array(z.string()).optional(), enabled: z.boolean(), why: z.string().nullable() }));
 export const frameSchema = z.object({ src: z.string().startsWith("data:image/png;base64,"), time: z.number() });
 export function parseParams(text: string): Record<string, unknown> {
   return z.record(z.string(), z.unknown()).parse(JSON.parse(text));
