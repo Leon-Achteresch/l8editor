@@ -4,6 +4,7 @@ import { SpeedRampDialog } from "../clips/SpeedRampDialog";
 import { CompareDialog } from "../color/CompareDialog";
 import { ReframeDialog } from "../composition/reframe/ReframeDialog";
 import { CaptionStyleDialog } from "../composition/subtitles/CaptionStyleDialog";
+import { KeyframeCurveDialog } from "../keyframes/curve/KeyframeCurveDialog";
 import { MarkersDialog } from "../markers/MarkersDialog";
 import { BeatsDialog } from "../sound/BeatsDialog";
 import { DuckingDialog } from "../sound/DuckingDialog";
@@ -22,6 +23,8 @@ const TOOLS: Record<string, ComponentType<EditorToolProps>> = {
   "color.compare": CompareDialog,
   "markers.list": MarkersDialog,
   "text.captionStyle": CaptionStyleDialog,
+  "keys.interpolation": KeyframeCurveDialog,
+  "keys.velocity": KeyframeCurveDialog,
 };
 
 export function EditorToolDialog({ tool, comp, project, ...props }: EditorToolDialogProps) {
