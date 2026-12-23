@@ -713,7 +713,8 @@ pub fn light_options(ids: &mut Ids, kind: LightKind) -> PropGroup {
             .with(ids.prop("rotation", "Environment Rotation", Value::Scalar(0.0)).with_ui(ParamUi::Angle))
             .with(ids.prop("castsShadows", "Casts Shadows", Value::Bool(false)).with_ui(ParamUi::Checkbox))
             .with(ids.prop("shadowDarkness", "Shadow Darkness", Value::Scalar(100.0)).with_ui(ParamUi::Percent))
-            .with(ids.prop("shadowDiffusion", "Shadow Diffusion", Value::Scalar(0.0)).with_ui(ParamUi::Pixels));
+            .with(ids.prop("shadowDiffusion", "Shadow Diffusion", Value::Scalar(0.0)).with_ui(ParamUi::Pixels))
+            .with(ids.prop("look", "Environment Look", Value::Enum(0)).with_ui(popup(&["Default", "Studio", "Daylight", "Sunset", "Neon", "Spotlight"])));
     }
     if kind != LightKind::Ambient {
         g = g
@@ -751,12 +752,28 @@ pub fn model_material_options(ids: &mut Ids, primitive: bool) -> PropGroup {
         .with(ids.prop("appearsInReflections", "Appears in Reflections", Value::Bool(true)).with_ui(ParamUi::Checkbox));
     if primitive {
         g = g
-            .with(ids.prop("baseColor", "Base Color", Value::Color([0.8, 0.8, 0.8, 1.0])).with_ui(ParamUi::Color))
+            .with(base_color_option(ids))
             .with(ids.prop("metallic", "Metallic", Value::Scalar(0.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
             .with(ids.prop("roughness", "Roughness", Value::Scalar(50.0)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1)))
-            .with(ids.prop("emissive", "Emissive", Value::Color([0.0, 0.0, 0.0, 1.0])).with_ui(ParamUi::Color));
+            .with(ids.prop("emissive", "Emissive", Value::Color([0.0, 0.0, 0.0, 1.0])).with_ui(ParamUi::Color))
+            .with(finish_option(ids, "glass"));
     }
     g
+}
+
+pub fn base_color_option(ids: &mut Ids) -> Property {
+    ids.prop("baseColor", "Base Color", Value::Color([0.8, 0.8, 0.8, 1.0])).with_ui(ParamUi::Color)
+}
+
+pub const FINISH_OPTIONS: [&str; 3] = ["metallic", "roughness", "glass"];
+
+pub fn finish_option(ids: &mut Ids, id: &str) -> Property {
+    let (name, value) = match id {
+        "metallic" => ("Metallic", 0.0),
+        "roughness" => ("Roughness", 50.0),
+        _ => ("Glass", 0.0),
+    };
+    ids.prop(id, name, Value::Scalar(value)).with_ui(slider(0.0, 100.0, 0.0, 100.0, 1))
 }
 
 /// Geometry Options of an imported model layer: model units → pixels, and the animation clip

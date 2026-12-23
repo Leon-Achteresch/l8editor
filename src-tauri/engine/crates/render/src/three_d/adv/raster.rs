@@ -14,7 +14,8 @@ use std::collections::BinaryHeap;
 use rayon::prelude::*;
 
 use super::scene::{EnvInfo, Scene, ShadowMap, Vertex};
-use super::shade::{Frag, sample, shade};
+use super::glass::Backdrop;
+use super::shade::{Frag, SHADOW_TILE, sample, shade, shade_glass};
 
 /// A rendered target at raster size.
 pub struct Target {
@@ -210,7 +211,7 @@ fn frag(s: &Scene, t: &STri, l: [f32; 3]) -> Frag {
     f
 }
 
-const BAND: i32 = 16;
+const BAND: i32 = 4;
 
 /// Rasterise and shade the scene.
 pub fn render(s: &Scene) -> Target {
@@ -232,9 +233,11 @@ pub fn render(s: &Scene) -> Target {
     let tb = bin(&trans);
     let view = s.view;
     let cam_z = |p: [f32; 3]| view[2][0] * p[0] + view[2][1] * p[1] + view[2][2] * p[2] + view[2][3];
-    let mut color = vec![[0.0f32; 4]; w * h];
-    let mut depth = vec![f32::INFINITY; w * h];
-    color.par_chunks_mut(w * BAND as usize).zip(depth.par_chunks_mut(w * BAND as usize)).enumerate().for_each(|(band, (crow, drow))| {
+    let mut target = Target { width: s.width, height: s.height, color: vec![[0.0f32; 4]; w * h], depth: vec![f32::INFINITY; w * h] };
+    if w == 0 || h == 0 {
+        return target;
+    }
+    let opaque_band = |band: usize, crow: &mut [[f32; 4]], drow: &mut [f32], zrow: &mut [f32]| {
         let y0 = band as i32 * BAND;
         let rows = crow.len() / w;
         // Visibility: (screen tri, ndc z, weights).
@@ -298,18 +301,27 @@ pub fn render(s: &Scene) -> Target {
                 }
             }
         }
-        // Transparent fragments in order, over the opaque result.
+        zrow.iter_mut().zip(&vis).for_each(|(z, v)| *z = v.1);
+    };
+    // Transparent fragments in order, over the opaque result.
+    let blended_band = |band: usize, crow: &mut [[f32; 4]], drow: &mut [f32], zrow: &[f32], back: Option<&Backdrop>| {
+        let y0 = band as i32 * BAND;
+        let rows = crow.len() / w;
         for &ti in &tb[band] {
             let t = &trans[ti as usize];
+            let backdrop = back.filter(|_| s.materials[s.vertices[s.indices[t.tri as usize * 3] as usize].material as usize].transmission > 0.0);
             for y in t.bbox[1].max(y0)..t.bbox[3].min(y0 + rows as i32) {
                 let r = (y - y0) as usize * w;
                 for x in t.bbox[0]..t.bbox[2] {
                     let i = r + x as usize;
-                    if let Some((z, l)) = cover(t, x as f64 + 0.5, y as f64 + 0.5)
-                        && z > vis[i].1
-                        && z <= 1.0
-                        && let Some(c) = shade(s, &frag(s, t, l))
-                    {
+                    let Some((_, l)) = cover(t, x as f64 + 0.5, y as f64 + 0.5).filter(|(z, _)| *z > zrow[i] && *z <= 1.0) else { continue };
+                    let f = frag(s, t, l);
+                    if let Some(back) = backdrop {
+                        if let Some(c) = shade_glass(s, &f, back, [x as usize, y as usize], crow[i]) {
+                            crow[i] = c;
+                            drow[i] = drow[i].min(cam_z(f.pos));
+                        }
+                    } else if let Some(c) = shade(s, &f) {
                         let d = crow[i];
                         let k = 1.0 - c[3];
                         crow[i] = [c[0] + d[0] * k, c[1] + d[1] * k, c[2] + d[2] * k, c[3] + d[3] * k];
@@ -317,8 +329,27 @@ pub fn render(s: &Scene) -> Target {
                 }
             }
         }
-    });
-    Target { width: s.width, height: s.height, color, depth }
+    };
+    let band_size = w * BAND as usize;
+    if s.refracts() {
+        let mut z = vec![0.0f32; w * h];
+        (target.color.par_chunks_mut(band_size), target.depth.par_chunks_mut(band_size), z.par_chunks_mut(band_size))
+            .into_par_iter()
+            .enumerate()
+            .for_each(|(band, (crow, drow, zrow))| opaque_band(band, crow, drow, zrow));
+        let back = Backdrop::of(&target);
+        (target.color.par_chunks_mut(band_size), target.depth.par_chunks_mut(band_size), z.par_chunks(band_size))
+            .into_par_iter()
+            .enumerate()
+            .for_each(|(band, (crow, drow, zrow))| blended_band(band, crow, drow, zrow, Some(&back)));
+    } else {
+        target.color.par_chunks_mut(band_size).zip(target.depth.par_chunks_mut(band_size)).enumerate().for_each(|(band, (crow, drow))| {
+            let mut z = vec![0.0f32; crow.len()];
+            opaque_band(band, crow, drow, &mut z);
+            blended_band(band, crow, drow, &z, None);
+        });
+    }
+    target
 }
 
 // ---------------------------------------------------------------- shadow maps
@@ -330,99 +361,158 @@ fn basis(eye: [f64; 3], fwd: [f64; 3], down: [f64; 3]) -> [[f32; 4]; 3] {
 }
 
 /// Rasterise the shadow-casting triangles' light-space depth into `m`'s texels.
-fn shadow_raster(s: &Scene, m: &ShadowMap, casters: &[usize]) -> Vec<f32> {
+fn shadow_raster(s: &Scene, m: &ShadowMap, casters: &[usize]) -> (Vec<f32>, Vec<bool>) {
     let n = m.size as usize;
-    let mut d = vec![f32::INFINITY; n * n];
-    let c = n as f32 * 0.5;
-    const NEAR: f32 = 1.0;
-    for &t in casters {
-        let ids = [s.indices[3 * t] as usize, s.indices[3 * t + 1] as usize, s.indices[3 * t + 2] as usize];
-        let mat = &s.materials[s.vertices[ids[0]].material as usize];
-        let alpha_tex = (mat.alpha_mode != 0 && mat.tex_base >= 0).then(|| &s.textures[mat.tex_base as usize]);
-        // Light space, clipped against the near plane (perspective).
-        let q: Vec<([f32; 3], [f32; 2])> = ids
-            .iter()
-            .map(|&i| {
-                let p = s.vertices[i].pos;
-                let v = &m.view;
-                ([0, 1, 2].map(|r| v[r][0] * p[0] + v[r][1] * p[1] + v[r][2] * p[2] + v[r][3]), s.vertices[i].uv)
-            })
-            .collect();
-        let mut poly = q;
-        if !m.ortho {
-            let mut out = vec![];
-            for i in 0..poly.len() {
-                let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
-                let (da, db) = (a.0[2] - NEAR, b.0[2] - NEAR);
-                if da >= 0.0 {
-                    out.push(a);
-                }
-                if (da >= 0.0) != (db >= 0.0) {
-                    let k = da / (da - db);
-                    let lerp = |x: f32, y: f32| x + (y - x) * k;
-                    out.push(([lerp(a.0[0], b.0[0]), lerp(a.0[1], b.0[1]), lerp(a.0[2], b.0[2])], [lerp(a.1[0], b.1[0]), lerp(a.1[1], b.1[1])]));
-                }
-            }
-            poly = out;
-        }
-        if poly.len() < 3 {
+    let across = n.div_ceil(SHADOW_TILE);
+    let tile_rows = across.div_ceil(SHADOW_BANDS).max(1);
+    let mut depths = vec![f32::INFINITY; n * n];
+    let mut touched = vec![false; across * across];
+    for part in casters.chunks(CASTERS_AT_ONCE) {
+        let tris: Vec<ShadowTri> = part.par_iter().flat_map_iter(|t| shadow_tris(s, m, *t)).collect();
+        depths
+            .par_chunks_mut((n * SHADOW_TILE * tile_rows).max(1))
+            .zip(touched.par_chunks_mut((across * tile_rows).max(1)))
+            .enumerate()
+            .for_each(|(band, (d, touched))| shadow_band(s, m, &tris, band * tile_rows * SHADOW_TILE, d, touched));
+    }
+    (depths, touched)
+}
+
+const SHADOW_BANDS: usize = 32;
+const CASTERS_AT_ONCE: usize = 1 << 16;
+const ROW_SLACK: f64 = 1e-6;
+
+pub(super) fn row_span(corners: [[f64; 2]; 3], y: f64) -> (f64, f64) {
+    let mut span = (f64::INFINITY, f64::NEG_INFINITY);
+    for i in 0..3 {
+        let (p, q) = (corners[i], corners[(i + 1) % 3]);
+        let (p, q) = if p[1] <= q[1] { (p, q) } else { (q, p) };
+        if y < p[1] - ROW_SLACK || y > q[1] + ROW_SLACK {
             continue;
         }
-        // Screen: (x, y, 1/z or 1, depth) per corner.
-        let scr: Vec<([f64; 2], f32, f32, [f32; 2])> = poly
-            .iter()
-            .map(|(p, uv)| {
-                if m.ortho {
-                    ([(p[0] * m.focal + c) as f64, (p[1] * m.focal + c) as f64], 1.0, p[2], *uv)
-                } else {
-                    let iz = 1.0 / p[2];
-                    ([(p[0] * m.focal * iz + c) as f64, (p[1] * m.focal * iz + c) as f64], iz, p[2], *uv)
-                }
-            })
-            .collect();
-        for k in 1..scr.len() - 1 {
-            let tri = [scr[0], scr[k], scr[k + 1]];
-            let (a, b, cc) = (tri[0].0, tri[1].0, tri[2].0);
-            let area = (b[0] - a[0]) * (cc[1] - a[1]) - (b[1] - a[1]) * (cc[0] - a[0]);
-            if area.abs() < 1e-12 {
-                continue;
+        let rise = q[1] - p[1];
+        let ends = if rise < ROW_SLACK { [p[0], q[0]] } else { [p[0] + (q[0] - p[0]) * ((y - p[1]) / rise).clamp(0.0, 1.0); 2] };
+        for x in ends {
+            span = (span.0.min(x), span.1.max(x));
+        }
+    }
+    span
+}
+
+struct ShadowTri {
+    corners: [([f64; 2], f32, f32, [f32; 2]); 3],
+    material: u32,
+    rows: [f64; 2],
+}
+
+fn shadow_tris(s: &Scene, m: &ShadowMap, t: usize) -> Vec<ShadowTri> {
+    const NEAR: f32 = 1.0;
+    let c = m.size as f32 * 0.5;
+    let ids = [s.indices[3 * t] as usize, s.indices[3 * t + 1] as usize, s.indices[3 * t + 2] as usize];
+    let material = s.vertices[ids[0]].material;
+    // Light space, clipped against the near plane (perspective).
+    let mut poly: Vec<([f32; 3], [f32; 2])> = ids
+        .iter()
+        .map(|&i| {
+            let p = s.vertices[i].pos;
+            let v = &m.view;
+            ([0, 1, 2].map(|r| v[r][0] * p[0] + v[r][1] * p[1] + v[r][2] * p[2] + v[r][3]), s.vertices[i].uv)
+        })
+        .collect();
+    if !m.ortho {
+        let mut out = vec![];
+        for i in 0..poly.len() {
+            let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+            let (da, db) = (a.0[2] - NEAR, b.0[2] - NEAR);
+            if da >= 0.0 {
+                out.push(a);
             }
-            let x0 = a[0].min(b[0]).min(cc[0]).floor().max(0.0) as usize;
-            let x1 = (a[0].max(b[0]).max(cc[0]).ceil().max(0.0) as usize).min(n);
-            let y0 = a[1].min(b[1]).min(cc[1]).floor().max(0.0) as usize;
-            let y1 = (a[1].max(b[1]).max(cc[1]).ceil().max(0.0) as usize).min(n);
-            for y in y0..y1 {
-                for x in x0..x1 {
-                    let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
-                    let e0 = ((cc[0] - b[0]) * (py - b[1]) - (cc[1] - b[1]) * (px - b[0])) / area;
-                    let e1 = ((a[0] - cc[0]) * (py - cc[1]) - (a[1] - cc[1]) * (px - cc[0])) / area;
-                    let e2 = 1.0 - e0 - e1;
-                    if e0 < 0.0 || e1 < 0.0 || e2 < 0.0 {
-                        continue;
-                    }
-                    let l = [e0 as f32, e1 as f32, e2 as f32];
-                    let (z, uv) = if m.ortho {
-                        (l[0] * tri[0].2 + l[1] * tri[1].2 + l[2] * tri[2].2, [0, 1].map(|i| l[0] * tri[0].3[i] + l[1] * tri[1].3[i] + l[2] * tri[2].3[i]))
-                    } else {
-                        let iz = l[0] * tri[0].1 + l[1] * tri[1].1 + l[2] * tri[2].1;
-                        let z = 1.0 / iz;
-                        (z, [0, 1].map(|i| (l[0] * tri[0].3[i] * tri[0].1 + l[1] * tri[1].3[i] * tri[1].1 + l[2] * tri[2].3[i] * tri[2].1) * z))
-                    };
-                    let px = &mut d[y * n + x];
-                    if z >= *px {
-                        continue;
-                    }
-                    if let Some(t) = alpha_tex
-                        && sample(t, &s.texels, uv[0], uv[1])[3] * mat.base[3] * mat.opacity < 0.5
-                    {
-                        continue;
-                    }
-                    *px = z;
+            if (da >= 0.0) != (db >= 0.0) {
+                let k = da / (da - db);
+                let lerp = |x: f32, y: f32| x + (y - x) * k;
+                out.push(([lerp(a.0[0], b.0[0]), lerp(a.0[1], b.0[1]), lerp(a.0[2], b.0[2])], [lerp(a.1[0], b.1[0]), lerp(a.1[1], b.1[1])]));
+            }
+        }
+        poly = out;
+    }
+    if poly.len() < 3 {
+        return vec![];
+    }
+    // Screen: (x, y, 1/z or 1, depth) per corner.
+    let scr: Vec<([f64; 2], f32, f32, [f32; 2])> = poly
+        .iter()
+        .map(|(p, uv)| {
+            if m.ortho {
+                ([(p[0] * m.focal + c) as f64, (p[1] * m.focal + c) as f64], 1.0, p[2], *uv)
+            } else {
+                let iz = 1.0 / p[2];
+                ([(p[0] * m.focal * iz + c) as f64, (p[1] * m.focal * iz + c) as f64], iz, p[2], *uv)
+            }
+        })
+        .collect();
+    (1..scr.len() - 1)
+        .map(|k| {
+            let corners = [scr[0], scr[k], scr[k + 1]];
+            let y = corners.map(|c| c.0[1]);
+            ShadowTri { corners, material, rows: [y[0].min(y[1]).min(y[2]).floor(), y[0].max(y[1]).max(y[2]).ceil()] }
+        })
+        .collect()
+}
+
+fn shadow_band(s: &Scene, m: &ShadowMap, tris: &[ShadowTri], first_row: usize, d: &mut [f32], touched: &mut [bool]) {
+    let n = m.size as usize;
+    let across = n.div_ceil(SHADOW_TILE);
+    let end_row = first_row + d.len() / n.max(1);
+    for ShadowTri { corners: tri, material, rows } in tris {
+        if rows[1] <= first_row as f64 || rows[0] >= end_row as f64 {
+            continue;
+        }
+        let mat = &s.materials[*material as usize];
+        let alpha_tex = (mat.alpha_mode != 0 && mat.tex_base >= 0).then(|| &s.textures[mat.tex_base as usize]);
+        let (a, b, cc) = (tri[0].0, tri[1].0, tri[2].0);
+        let area = (b[0] - a[0]) * (cc[1] - a[1]) - (b[1] - a[1]) * (cc[0] - a[0]);
+        if area.abs() < 1e-12 {
+            continue;
+        }
+        let x0 = a[0].min(b[0]).min(cc[0]).floor().max(0.0) as usize;
+        let x1 = (a[0].max(b[0]).max(cc[0]).ceil().max(0.0) as usize).min(n);
+        let y0 = (a[1].min(b[1]).min(cc[1]).floor().max(0.0) as usize).max(first_row);
+        let y1 = (a[1].max(b[1]).max(cc[1]).ceil().max(0.0) as usize).min(end_row);
+        for y in y0..y1 {
+            let (from, to) = row_span([a, b, cc], y as f64 + 0.5);
+            let from = ((from - 2.0).max(0.0) as usize).max(x0);
+            for x in from..((to + 2.0).max(0.0) as usize).min(x1) {
+                let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
+                let e0 = ((cc[0] - b[0]) * (py - b[1]) - (cc[1] - b[1]) * (px - b[0])) / area;
+                let e1 = ((a[0] - cc[0]) * (py - cc[1]) - (a[1] - cc[1]) * (px - cc[0])) / area;
+                let e2 = 1.0 - e0 - e1;
+                if e0 < 0.0 || e1 < 0.0 || e2 < 0.0 {
+                    continue;
+                }
+                let l = [e0 as f32, e1 as f32, e2 as f32];
+                let (z, uv) = if m.ortho {
+                    (l[0] * tri[0].2 + l[1] * tri[1].2 + l[2] * tri[2].2, [0, 1].map(|i| l[0] * tri[0].3[i] + l[1] * tri[1].3[i] + l[2] * tri[2].3[i]))
+                } else {
+                    let iz = l[0] * tri[0].1 + l[1] * tri[1].1 + l[2] * tri[2].1;
+                    let z = 1.0 / iz;
+                    (z, [0, 1].map(|i| (l[0] * tri[0].3[i] * tri[0].1 + l[1] * tri[1].3[i] * tri[1].1 + l[2] * tri[2].3[i] * tri[2].1) * z))
+                };
+                let px = &mut d[(y - first_row) * n + x];
+                if z >= *px {
+                    continue;
+                }
+                if let Some(t) = alpha_tex
+                    && sample(t, &s.texels, uv[0], uv[1])[3] * mat.base[3] * mat.opacity < 0.5
+                {
+                    continue;
+                }
+                *px = z;
+                if let Some(t) = touched.get_mut((y - first_row) / SHADOW_TILE * across + x / SHADOW_TILE) {
+                    *t = true;
                 }
             }
         }
     }
-    d
 }
 
 /// Hard cap on the shadow depth texels one render allocates (f32 depth texels).
@@ -632,10 +722,18 @@ pub(crate) fn shadow_maps(s: &mut Scene, draft: bool) {
             }
         }
     }
-    let texels: Vec<Vec<f32>> = maps.par_iter().map(|m| shadow_raster(s, m, &casters)).collect();
-    for (m, t) in maps.iter_mut().zip(texels) {
+    let texels: Vec<(Vec<f32>, Vec<bool>)> = maps.par_iter().map(|m| shadow_raster(s, m, &casters)).collect();
+    let tiled = maps.iter().all(|m| (m.size as usize).is_multiple_of(SHADOW_TILE));
+    for (m, (depths, touched)) in maps.iter_mut().zip(texels) {
         m.offset = s.shadow_texels.len() as u32;
-        s.shadow_texels.extend(t);
+        if s.shadow_texels.is_empty() {
+            s.shadow_texels = depths;
+        } else {
+            s.shadow_texels.extend(depths);
+        }
+        if tiled {
+            s.shadow_tiles.extend(touched);
+        }
     }
     s.shadows = maps;
 }

@@ -26,10 +26,12 @@ pub fn probe(path: impl AsRef<Path>) -> Result<Footage> {
         trim_to_edits(&mut f, header.as_deref().and_then(video_shown));
         return Ok(f);
     }
-    let bytes = crate::read_regular_file(path).map_err(|e| MediaError::Io(format!("{}: {e}", path.display())))?;
+    let failed = |e: std::io::Error| MediaError::Io(format!("{}: {e}", path.display()));
     if crate::MODEL_EXTENSIONS.contains(&ext_of(path).as_str()) {
+        let bytes = crate::read_model_file(path).map_err(failed)?;
         return probe_model(&path.to_string_lossy(), &bytes, &side_file_reader(path));
     }
+    let bytes = crate::read_regular_file(path).map_err(failed)?;
     probe_bytes(&path.to_string_lossy(), bytes.into())
 }
 
@@ -39,7 +41,7 @@ fn side_file_reader(model: &Path) -> impl Fn(&str) -> Option<Vec<u8>> + use<> {
     let model = std::path::absolute(model).unwrap_or_else(|_| model.to_path_buf());
     move |uri| {
         let p = craft_docpath::resolve_absolute(uri, Some(&model)).ok()?;
-        crate::read_regular_file(&p).ok()
+        crate::read_model_file(&p).ok()
     }
 }
 
@@ -47,6 +49,7 @@ fn side_file_reader(model: &Path) -> impl Fn(&str) -> Option<Vec<u8>> + use<> {
 /// longest animation. `resolve` reads sibling resources.
 pub fn probe_model(path: &str, bytes: &[u8], resolve: &dyn Fn(&str) -> Option<Vec<u8>>) -> Result<Footage> {
     let m = l8engine_model::load(path, bytes, resolve).map_err(|e| MediaError::Decode(format!("{path}: {e}")))?;
+    l8engine_model::check_import(&m).map_err(|e| MediaError::Decode(format!("{path}: {e}")))?;
     let s = m.summary();
     let dur = s.animations.iter().map(|a| a.1).fold(0.0f64, f64::max);
     let codec = match l8engine_model::format_of(path) {

@@ -369,10 +369,11 @@ pub fn boolean_n(paths: &[(BezPath, FillRule)], pred: impl Fn(&[bool]) -> bool) 
 /// Resolve self-intersections / overlaps of one filled path into simple, consistently oriented
 /// contours.
 pub fn normalize(path: &BezPath, rule: FillRule) -> BezPath {
-    match normalize_contours(path, rule) {
-        Some(c) => all_contours(&c, &Tidy::keeping(DEFAULT_PRECISION, [path])),
-        None => BezPath::new(),
-    }
+    resolved(path, rule).unwrap_or_default()
+}
+
+pub fn resolved(path: &BezPath, rule: FillRule) -> Option<BezPath> {
+    normalize_contours(path, rule).map(|c| all_contours(&c, &Tidy::keeping(DEFAULT_PRECISION, [path])))
 }
 
 /// Unsigned filled area of a path under a fill rule (normalised first, so it is exact for

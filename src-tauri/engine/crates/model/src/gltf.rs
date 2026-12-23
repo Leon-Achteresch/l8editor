@@ -11,7 +11,7 @@
 //! `KHR_lights_punctual` lights (directional, point, spot). Sparse accessors and morph targets
 //! are ignored.
 
-use std::{cell::Cell, sync::Arc};
+use std::{borrow::Cow, cell::Cell, collections::BTreeMap, sync::Arc};
 
 use serde_json::Value;
 
@@ -22,6 +22,54 @@ use crate::{
 const GLB_MAGIC: u32 = 0x4654_6C67;
 const CHUNK_JSON: u32 = 0x4E4F_534A;
 const CHUNK_BIN: u32 = 0x004E_4942;
+
+const SUPPORTED_EXTENSIONS: [&str; 11] = [
+    "KHR_materials_unlit",
+    "KHR_materials_emissive_strength",
+    "KHR_materials_transmission",
+    "KHR_materials_volume",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_materials_clearcoat",
+    "KHR_materials_sheen",
+    "KHR_texture_transform",
+    "KHR_mesh_quantization",
+    "KHR_lights_punctual",
+];
+
+const MAX_TEXTURE_TEXELS: u64 = 1 << 26;
+const MAX_SOURCE_TEXELS: u64 = 1 << 31;
+const MAX_IMAGES: usize = 4096;
+
+#[derive(Clone, Copy, PartialEq)]
+struct UvTransform {
+    offset: [f32; 2],
+    rotation: f32,
+    scale: [f32; 2],
+}
+
+impl UvTransform {
+    fn of(texture: Option<&Value>) -> Option<UvTransform> {
+        let t = texture?.get("extensions")?.get("KHR_texture_transform")?;
+        let (offset, scale) = (nums(t, "offset", [0.0; 2]), nums(t, "scale", [1.0; 2]));
+        Some(UvTransform { offset: offset.map(|v| v as f32), rotation: num(t, "rotation", 0.0) as f32, scale: scale.map(|v| v as f32) })
+    }
+
+    fn shared(material: &Value) -> std::result::Result<Option<UvTransform>, ()> {
+        let pbr = material.get("pbrMetallicRoughness");
+        let own = ["normalTexture", "occlusionTexture", "emissiveTexture"].map(|k| material.get(k));
+        let base = ["baseColorTexture", "metallicRoughnessTexture"].map(|k| pbr.and_then(|p| p.get(k)));
+        let mut all = base.into_iter().chain(own).flatten().map(|t| UvTransform::of(Some(t)));
+        let first = all.next().flatten();
+        if all.all(|t| t == first) { Ok(first) } else { Err(()) }
+    }
+
+    fn apply(&self, uv: [f32; 2]) -> [f32; 2] {
+        let (sin, cos) = self.rotation.sin_cos();
+        let (u, v) = (uv[0] * self.scale[0], uv[1] * self.scale[1]);
+        [cos * u + sin * v + self.offset[0], cos * v - sin * u + self.offset[1]]
+    }
+}
 
 /// Split a GLB container into its JSON text and BIN chunk.
 pub fn split_glb(b: &[u8]) -> Result<(&[u8], Option<&[u8]>)> {
@@ -335,7 +383,7 @@ pub(crate) fn parse_with_budget(bytes: &[u8], resolve: &dyn Fn(&str) -> Option<V
     }
     for ext in arr(&j, "extensionsRequired") {
         let e = ext.as_str().unwrap_or("");
-        if !matches!(e, "KHR_materials_unlit" | "KHR_materials_emissive_strength") {
+        if !SUPPORTED_EXTENSIONS.contains(&e) {
             return Err(ModelError::Unsupported(format!("required extension {e}")));
         }
     }
@@ -351,20 +399,28 @@ pub(crate) fn parse_with_budget(bytes: &[u8], resolve: &dyn Fn(&str) -> Option<V
     let d = Doc { j: &j, buffers, zero_left: Cell::new(MAX_ZERO_COMPONENTS), read_left: Cell::new(read_budget), read_cap: read_budget };
 
     // Images → textures (decoded once per image; samplers set the wrap modes).
-    let mut images: Vec<Option<Arc<Texture>>> = vec![];
-    for im in arr(&j, "images") {
-        let data = if let Some(u) = im.get("uri").and_then(Value::as_str) {
-            load_uri(u, resolve).ok()
-        } else if let Some(bv) = idx(im, "bufferView") {
-            arr(&j, "bufferViews").get(bv).and_then(|v| {
-                let b = d.buffers.get(idx(v, "buffer").unwrap_or(0))?;
-                let o = idx(v, "byteOffset").unwrap_or(0);
-                b.get(o..o.checked_add(idx(v, "byteLength").unwrap_or(0))?).map(<[u8]>::to_vec)
-            })
-        } else {
-            None
-        };
-        images.push(data.and_then(|b| Texture::decode(&b).ok()).map(Arc::new));
+    let bytes_of = |im: &Value| -> Option<Cow<'_, [u8]>> {
+        if let Some(u) = im.get("uri").and_then(Value::as_str) {
+            return load_uri(u, resolve).ok().map(Cow::Owned);
+        }
+        let v = arr(&j, "bufferViews").get(idx(im, "bufferView")?)?;
+        let b = d.buffers.get(idx(v, "buffer").unwrap_or(0))?;
+        let o = idx(v, "byteOffset").unwrap_or(0);
+        b.get(o..o.checked_add(idx(v, "byteLength").unwrap_or(0))?).map(Cow::Borrowed)
+    };
+    let mut images: Vec<Option<Texture>> = vec![];
+    let mut missing: Vec<String> = vec![];
+    let sizes: Vec<Option<(u32, u32)>> = arr(&j, "images").iter().take(MAX_IMAGES).map(|im| Texture::size_of(&bytes_of(im)?)).collect();
+    let (side, mut texels) = texture_side(&sizes);
+    let mut source = 0u64;
+    for (i, im) in arr(&j, "images").iter().enumerate() {
+        source += sizes.get(i).copied().flatten().map_or(0, |(w, h)| w as u64 * h as u64);
+        let known = sizes.get(i).is_some_and(Option::is_some) && source <= MAX_SOURCE_TEXELS;
+        let image = known.then(|| bytes_of(im)).flatten().and_then(|b| Texture::decode_within(&b, side).ok());
+        if image.is_none() {
+            missing.push(image_name(im, i));
+        }
+        images.push(image);
     }
     let wrap = |v: u64| match v {
         33071 => Wrap::Clamp,
@@ -373,18 +429,38 @@ pub(crate) fn parse_with_budget(bytes: &[u8], resolve: &dyn Fn(&str) -> Option<V
     };
     let mut textures: Vec<Arc<Texture>> = vec![];
     let mut tex_map: Vec<Option<usize>> = vec![];
+    let mut wrapped: BTreeMap<(usize, [u8; 2]), usize> = BTreeMap::new();
     for t in arr(&j, "textures") {
-        let Some(img) = idx(t, "source").and_then(|s| images.get(s).cloned().flatten()) else {
-            tex_map.push(None);
-            continue;
-        };
         let samp = idx(t, "sampler").and_then(|s| arr(&j, "samplers").get(s));
         let ws = samp.and_then(|s| s.get("wrapS")).and_then(Value::as_u64).unwrap_or(10497);
         let wt = samp.and_then(|s| s.get("wrapT")).and_then(Value::as_u64).unwrap_or(10497);
         let w = [wrap(ws), wrap(wt)];
-        let tex = if img.wrap == w { img } else { Arc::new(Texture { wrap: w, ..(*img).clone() }) };
-        tex_map.push(Some(textures.len()));
-        textures.push(tex);
+        let Some(source) = idx(t, "source") else {
+            tex_map.push(None);
+            continue;
+        };
+        let key = (source, w.map(|w| w as u8));
+        if let Some(slot) = wrapped.get(&key) {
+            tex_map.push(Some(*slot));
+            continue;
+        }
+        let twin = wrapped.range((source, [0; 2])..=(source, [u8::MAX; 2])).next().map(|(_, slot)| textures[*slot].clone());
+        let texture = match twin {
+            Some(twin) if texels + twin.data.len() as u64 > MAX_TEXTURE_TEXELS => Some(twin),
+            Some(twin) => {
+                texels += twin.data.len() as u64;
+                Some(Arc::new(Texture { wrap: w, ..(*twin).clone() }))
+            }
+            None => images.get_mut(source).and_then(Option::take).map(|image| Arc::new(Texture { wrap: w, ..image })),
+        };
+        let Some(texture) = texture else {
+            tex_map.push(None);
+            continue;
+        };
+        let slot = textures.len();
+        textures.push(texture);
+        wrapped.insert(key, slot);
+        tex_map.push(Some(slot));
     }
     let tref = |v: Option<&Value>| -> Option<TexRef> {
         let v = v?;
@@ -393,8 +469,15 @@ pub(crate) fn parse_with_budget(bytes: &[u8], resolve: &dyn Fn(&str) -> Option<V
     };
 
     let mut materials = vec![];
+    let mut uv_transforms = vec![];
+    let requires_uv_transform = arr(&j, "extensionsRequired").iter().any(|e| e == "KHR_texture_transform");
     for m in arr(&j, "materials") {
         let pbr = m.get("pbrMetallicRoughness").cloned().unwrap_or(Value::Null);
+        uv_transforms.push(match UvTransform::shared(m) {
+            Ok(transform) => transform,
+            Err(()) if requires_uv_transform => return Err(ModelError::Unsupported("KHR_texture_transform that differs between the maps of one material".into())),
+            Err(()) => None,
+        });
         let bc = nums(&pbr, "baseColorFactor", [1.0; 4]);
         let ext = m.get("extensions");
         let strength = ext.and_then(|e| e.get("KHR_materials_emissive_strength")).map_or(1.0, |e| num(e, "emissiveStrength", 1.0));
@@ -420,6 +503,7 @@ pub(crate) fn parse_with_budget(bytes: &[u8], resolve: &dyn Fn(&str) -> Option<V
             alpha_cutoff: num(m, "alphaCutoff", 0.5) as f32,
             double_sided: m.get("doubleSided").and_then(Value::as_bool).unwrap_or(false),
             unlit: ext.and_then(|e| e.get("KHR_materials_unlit")).is_some(),
+            transmission: ext.and_then(|e| e.get("KHR_materials_transmission")).map_or(0.0, |e| num(e, "transmissionFactor", 0.0)).clamp(0.0, 1.0) as f32,
         });
     }
 
@@ -427,7 +511,10 @@ pub(crate) fn parse_with_budget(bytes: &[u8], resolve: &dyn Fn(&str) -> Option<V
     for m in arr(&j, "meshes") {
         let mut mesh = Mesh { name: m.get("name").and_then(Value::as_str).unwrap_or("").to_string(), primitives: vec![] };
         for p in arr(m, "primitives") {
-            if let Some(prim) = primitive(&d, p, &materials)? {
+            if let Some(mut prim) = primitive(&d, p, &materials)? {
+                if let Some(t) = prim.material.and_then(|m| uv_transforms.get(m).copied().flatten()) {
+                    prim.uvs.iter_mut().for_each(|uv| *uv = t.apply(*uv));
+                }
                 mesh.primitives.push(prim);
             }
         }
@@ -536,7 +623,27 @@ pub(crate) fn parse_with_budget(bytes: &[u8], resolve: &dyn Fn(&str) -> Option<V
         .and_then(|e| e.get("KHR_lights_punctual"))
         .map(|e| arr(e, "lights").iter().enumerate().map(|(i, l)| light(l, i)).collect())
         .unwrap_or_default();
-    Ok(Model { meshes, nodes, roots, materials, textures, skins, animations, cameras, lights })
+    Ok(Model { meshes, nodes, roots, materials, textures, skins, animations, cameras, lights, missing, rest_bounds: None })
+}
+
+pub(crate) fn texture_side(sizes: &[Option<(u32, u32)>]) -> (u32, u64) {
+    let mut side = crate::MAX_TEXTURE_SIDE;
+    loop {
+        let scaled = |(w, h): (u32, u32)| {
+            let k = (side as f64 / w.max(h).max(1) as f64).min(1.0);
+            (w as f64 * k) as u64 * (h as f64 * k) as u64
+        };
+        let texels: u64 = sizes.iter().flatten().map(|s| scaled(*s)).sum();
+        if texels <= MAX_TEXTURE_TEXELS || side <= 64 {
+            return (side, texels);
+        }
+        side /= 2;
+    }
+}
+
+fn image_name(image: &Value, index: usize) -> String {
+    let uri = image.get("uri").and_then(Value::as_str).filter(|u| !u.starts_with("data:")).map(uri_decode);
+    uri.or_else(|| image.get("name").and_then(Value::as_str).map(str::to_string)).unwrap_or_else(|| format!("Texture {}", index + 1))
 }
 
 fn name_or(v: &Value, d: String) -> String {

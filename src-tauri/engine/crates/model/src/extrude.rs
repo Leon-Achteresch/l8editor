@@ -146,9 +146,103 @@ struct Contour {
     /// Smooth-shaded vertex (shallow corner).
     smooth: Vec<bool>,
     bevel: f64,
+    inset: f64,
+    room: Vec<f64>,
 }
 
-fn contour(mut pts: Vec<P>, outer: bool, bevel: f64) -> Contour {
+const LIMIT_PASSES: usize = 12;
+const SHORTEST_EDGE: f64 = 0.02;
+
+fn limit_room(pts: &[P], miter: &[P], edge_n: &[P], inset: f64, room: &mut [f64]) {
+    let n = pts.len();
+    for _ in 0..LIMIT_PASSES {
+        let mut settled = true;
+        for i in 0..n {
+            let j = (i + 1) % n;
+            let along = [-edge_n[i][1], edge_n[i][0]];
+            let length = (pts[j][0] - pts[i][0]).hypot(pts[j][1] - pts[i][1]);
+            let loss = inset * (0..2).map(|k| (miter[j][k] * room[j] - miter[i][k] * room[i]) * along[k]).sum::<f64>();
+            let spare = length * (1.0 - SHORTEST_EDGE);
+            if loss > spare * (1.0 + 1e-9) {
+                let share = spare / loss;
+                room[i] *= share;
+                room[j] *= share;
+                settled = false;
+            }
+        }
+        if settled {
+            break;
+        }
+    }
+}
+
+const CROSSING_PASSES: usize = 16;
+const CROSSING_STEP: f64 = 0.8;
+
+struct CapEdge {
+    contour: usize,
+    from: usize,
+    to: usize,
+    a: P,
+    b: P,
+}
+
+impl CapEdge {
+    fn touches(&self, o: &CapEdge) -> bool {
+        self.contour == o.contour && (self.from == o.to || self.to == o.from || self.from == o.from)
+    }
+
+    fn crosses(&self, o: &CapEdge) -> bool {
+        let side = |a: P, b: P, p: P| (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+        side(self.a, self.b, o.a) * side(self.a, self.b, o.b) < 0.0 && side(o.a, o.b, self.a) * side(o.a, o.b, self.b) < 0.0
+    }
+}
+
+fn cap_edges(cs: &[Contour]) -> Vec<CapEdge> {
+    let mut edges: Vec<CapEdge> = cs
+        .iter()
+        .enumerate()
+        .flat_map(|(contour, c)| {
+            let at = move |i: usize| -> P { std::array::from_fn(|k| c.pts[i][k] - c.miter[i][k] * c.inset * c.room[i]) };
+            (0..c.pts.len()).map(move |from| {
+                let to = (from + 1) % c.pts.len();
+                CapEdge { contour, from, to, a: at(from), b: at(to) }
+            })
+        })
+        .collect();
+    edges.sort_by(|e, f| e.a[0].min(e.b[0]).total_cmp(&f.a[0].min(f.b[0])));
+    edges
+}
+
+fn part_crossing_bevels(cs: &mut [Contour]) {
+    if cs.iter().all(|c| c.inset <= 0.0) {
+        return;
+    }
+    for _ in 0..CROSSING_PASSES {
+        let edges = cap_edges(cs);
+        let mut hit: Vec<Vec<bool>> = cs.iter().map(|c| vec![false; c.pts.len()]).collect();
+        for (i, e) in edges.iter().enumerate() {
+            let (right, low, high) = (e.a[0].max(e.b[0]), e.a[1].min(e.b[1]), e.a[1].max(e.b[1]));
+            for f in edges[i + 1..].iter().take_while(|f| f.a[0].min(f.b[0]) <= right) {
+                if f.a[1].max(f.b[1]) >= low && f.a[1].min(f.b[1]) <= high && !e.touches(f) && e.crosses(f) {
+                    for edge in [e, f] {
+                        hit[edge.contour][edge.from] = true;
+                        hit[edge.contour][edge.to] = true;
+                    }
+                }
+            }
+        }
+        if !hit.iter().flatten().any(|h| *h) {
+            return;
+        }
+        for (c, hit) in cs.iter_mut().zip(hit) {
+            c.room.iter_mut().zip(hit).filter(|(_, hit)| *hit).for_each(|(room, _)| *room *= CROSSING_STEP);
+            limit_room(&c.pts, &c.miter, &c.edge_n, c.inset, &mut c.room);
+        }
+    }
+}
+
+fn contour(mut pts: Vec<P>, outer: bool, bevel: f64, depth: f64) -> Contour {
     // Outer counter-clockwise (in x/y), holes clockwise: the outward normal is (dy, −dx).
     let ccw = signed_area(&pts) > 0.0;
     if ccw != outer {
@@ -170,16 +264,21 @@ fn contour(mut pts: Vec<P>, outer: bool, bevel: f64) -> Contour {
         let d = n0[0] * n1[0] + n0[1] * n1[1];
         let s = [n0[0] + n1[0], n0[1] + n1[1]];
         let k = 1.0 + d;
-        miter[i] = if k < 0.25 {
+        let notch = n0[0] * n1[1] - n0[1] * n1[0] < 0.0;
+        miter[i] = if k < 0.25 || notch && d < 0.0 {
             // Very sharp corner: limit the miter (offset along the bisector, length 2.8).
             let l = s[0].hypot(s[1]).max(1e-12);
-            [s[0] / l * 2.8, s[1] / l * 2.8]
+            let reach = if notch { std::f64::consts::SQRT_2 } else { 2.8 };
+            [s[0] / l * reach, s[1] / l * reach]
         } else {
             [s[0] / k, s[1] / k]
         };
         smooth[i] = d > 0.82; // < ~35° turn
     }
-    Contour { pts, edge_n, miter, smooth, bevel }
+    let inset = bevel.clamp(0.0, depth * 0.5);
+    let mut room = vec![1.0; n];
+    limit_room(&pts, &miter, &edge_n, inset, &mut room);
+    Contour { pts, edge_n, miter, smooth, bevel, inset, room }
 }
 
 /// Rings of a contour: (inset, z) from the front cap to the back cap.
@@ -250,9 +349,12 @@ fn build(outlines: &[Outline], p: &ExtrudeParams, split: bool) -> Vec<Primitive>
         (prim.positions.len() - 1) as u32
     };
     for o in outlines {
-        let mut cs = vec![contour(o.outer.clone(), true, p.bevel_depth)];
+        let mut cs = vec![contour(o.outer.clone(), true, p.bevel_depth, depth)];
         for h in &o.holes {
-            cs.push(contour(h.clone(), false, p.bevel_depth * p.hole_bevel.clamp(0.0, 1.0)));
+            cs.push(contour(h.clone(), false, p.bevel_depth * p.hole_bevel.clamp(0.0, 1.0), depth));
+        }
+        if p.bevel != BevelStyle::None {
+            part_crossing_bevels(&mut cs);
         }
         // Positions per contour per ring.
         let mut ring_pos: Vec<Vec<Vec<[f64; 3]>>> = vec![];
@@ -260,7 +362,7 @@ fn build(outlines: &[Outline], p: &ExtrudeParams, split: bool) -> Vec<Primitive>
         for c in &cs {
             let rs = rings(p.bevel, c.bevel, depth);
             let pos: Vec<Vec<[f64; 3]>> =
-                rs.iter().map(|&(inset, z)| c.pts.iter().zip(&c.miter).map(|(q, m)| [q[0] - m[0] * inset, q[1] - m[1] * inset, z]).collect()).collect();
+                rs.iter().map(|&(inset, z)| c.pts.iter().zip(&c.miter).zip(&c.room).map(|((q, m), room)| [q[0] - m[0] * inset * room, q[1] - m[1] * inset * room, z]).collect()).collect();
             ring_pos.push(pos);
             ring_par.push(rs);
         }

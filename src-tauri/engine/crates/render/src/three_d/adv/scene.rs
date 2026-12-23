@@ -50,6 +50,7 @@ pub struct Material {
     /// 0 opaque, 1 mask, 2 blend.
     pub alpha_mode: u32,
     pub alpha_cutoff: f32,
+    pub transmission: f32,
     /// Layer opacity (multiplies alpha).
     pub opacity: f32,
     /// Texture indices (−1 = none).
@@ -84,6 +85,7 @@ impl Default for Material {
             occlusion_strength: 1.0,
             alpha_mode: 0,
             alpha_cutoff: 0.5,
+            transmission: 0.0,
             opacity: 1.0,
             tex_base: -1,
             tex_mr: -1,
@@ -107,7 +109,7 @@ impl Default for Material {
 impl Material {
     /// Drawn in the transparent (sorted, blended) pass.
     pub fn transparent(&self) -> bool {
-        self.alpha_mode == 2 || self.opacity < 0.999 || self.shadows_only
+        self.alpha_mode == 2 || self.opacity < 0.999 || self.shadows_only || self.transmission > 0.0
     }
 }
 
@@ -216,10 +218,17 @@ pub struct Scene {
     pub lights: Vec<Light>,
     pub shadows: Vec<ShadowMap>,
     pub shadow_texels: Vec<f32>,
+    pub shadow_tiles: Vec<bool>,
     pub env: Option<EnvInfo>,
     pub ambient: [f32; 3],
     /// Shading inputs and outputs are linear (no sRGB conversion needed).
     pub linear_io: bool,
+}
+
+impl Scene {
+    pub fn refracts(&self) -> bool {
+        self.materials.iter().any(|m| m.visible && m.transmission > 0.0)
+    }
 }
 
 /// Row-major f32 copy of a matrix.
@@ -293,7 +302,8 @@ impl Builder {
     }
 
     fn material(&mut self, m: Material) -> u32 {
-        self.s.materials.push(m);
+        let transmission = if m.shadows_only { 0.0 } else { m.transmission };
+        self.s.materials.push(Material { transmission, ..m });
         (self.s.materials.len() - 1) as u32
     }
 
@@ -389,6 +399,29 @@ fn card_material(ctx: &EvalCtx, layer: &Layer) -> Material {
         specular_k: c.specular * 2.0,
         ambient_k: c.ambient,
         ..Material::default()
+    }
+}
+
+fn apply_finish(ctx: &EvalCtx, layer: &Layer, m: &mut Material, lin: bool) {
+    let Some(g) = layer.props.sub("materialOptions") else { return };
+    let share = |name: &str| g.get(name).map(|p| (ctx.value(layer, p).as_f64() / 100.0).clamp(0.0, 1.0) as f32);
+    if let Some(glass) = share("glass") {
+        m.transmission = glass;
+    }
+    if matches!(layer.source, LayerSource::Primitive { .. }) {
+        return;
+    }
+    if let Some(roughness) = share("roughness") {
+        m.metallic = share("metallic").unwrap_or(0.0);
+        m.roughness = roughness;
+        m.tex_mr = -1;
+        (m.diffuse_k, m.specular_k, m.ambient_k) = (1.0, 1.0, 1.0);
+    }
+    if g.get("baseColor").is_some() {
+        let c = ctx.color(layer, g, "baseColor");
+        let l = |v: f32| if lin { v } else { srgb_to_linear(v) };
+        m.base = [l(c[0]), l(c[1]), l(c[2]), m.base[3]];
+        m.tex_base = -1;
     }
 }
 
@@ -506,6 +539,7 @@ fn model_layer(r: &Renderer, ctx: &EvalCtx, layer: &Layer, b: &mut Builder) {
                 model::AlphaMode::Blend => 2,
             },
             alpha_cutoff: mm.alpha_cutoff,
+            transmission: mm.transmission,
             opacity,
             tex_base: tex(b, mm.base_color_tex, true),
             tex_mr: tex(b, mm.metallic_roughness_tex, false),
@@ -516,6 +550,8 @@ fn model_layer(r: &Renderer, ctx: &EvalCtx, layer: &Layer, b: &mut Builder) {
             unlit: mm.unlit,
             ..opts
         };
+        let mut m = m;
+        apply_finish(ctx, layer, &mut m, lin);
         mats.push(b.material(m));
     }
     for inst in mdl.instances(clip, t) {
@@ -585,13 +621,14 @@ pub fn extruded_meshes(ctx: &EvalCtx, layer: &Layer, p: &model::extrude::Extrude
                 };
                 for g in &tg.glyphs {
                     let op = (g.xf.opacity / 100.0).clamp(0.0, 1.0) as f32;
+                    let region = glyph_region(g);
                     if g.apply_fill && g.fill[3] * op > 0.0 {
                         let c = [g.fill[0], g.fill[1], g.fill[2], g.fill[3] * op];
-                        groups.push((vec![g.local.clone()], c, g.m, usize::from(!stroke_on_top), g.xf.surface_colors(c)));
+                        groups.push((vec![region.clone()], c, g.m, usize::from(!stroke_on_top), g.xf.surface_colors(c)));
                     }
                     if g.stroke_width > 0.0 && g.stroke[3] * op > 0.0 {
                         let st = l8engine_path::StrokeStyle { width: g.stroke_width, join: g.join, ..Default::default() };
-                        if let Some(region) = crate::shapes::stroke_region(std::slice::from_ref(&g.local), &st) {
+                        if let Some(region) = crate::shapes::stroke_region(std::slice::from_ref(if g.bold > 0.0 { &region } else { &g.local }), &st) {
                             let c = [g.stroke[0], g.stroke[1], g.stroke[2], g.stroke[3] * op];
                             groups.push((vec![region], c, g.m, usize::from(stroke_on_top), g.xf.surface_colors(c)));
                         }
@@ -629,11 +666,22 @@ pub fn extruded_meshes(ctx: &EvalCtx, layer: &Layer, p: &model::extrude::Extrude
     out
 }
 
+fn glyph_region(g: &crate::text::PlacedGlyph) -> kurbo::BezPath {
+    use l8engine_path::{FillRule::NonZero, Join, StrokeStyle};
+    let region = crate::shapes::fill_region(std::slice::from_ref(&g.local), NonZero);
+    let grown = StrokeStyle { width: g.bold * 2.0, join: Join::Round, ..Default::default() };
+    match (g.bold > 0.0).then(|| crate::shapes::stroke_region(std::slice::from_ref(&g.local), &grown)).flatten() {
+        Some(rim) => l8engine_path::boolean::boolean_n(&[(region, NonZero), (rim, NonZero)], |inside| inside.contains(&true)),
+        None => region,
+    }
+}
+
 fn extruded_layer(r: &Renderer, ctx: &EvalCtx, layer: &Layer, p: &model::extrude::ExtrudeParams, b: &mut Builder) {
-    let base = card_material(ctx, layer);
+    let mut base = card_material(ctx, layer);
     let opacity = (ctx.opacity(layer) as f32 * r.opacity_mul()).clamp(0.0, 1.0);
     let world = b.outer * ctx.world_matrix(layer);
     let lin = b.s.linear_io;
+    apply_finish(ctx, layer, &mut base, lin);
     for (mesh, c, local) in extruded_meshes(ctx, layer, p) {
         let l = |v: f32| if lin { v } else { srgb_to_linear(v) };
         let m = b.material(Material {
@@ -693,6 +741,7 @@ fn card_layer(r: &Renderer, ctx: &EvalCtx, layer: &Layer, b: &mut Builder) {
 #[derive(Clone, Copy)]
 pub(crate) struct EnvLight {
     src: Option<u64>,
+    look: u32,
     color: [f32; 3],
     rot: f32,
     casts_shadows: bool,
@@ -724,6 +773,7 @@ fn lights(ctx: &EvalCtx, lin: bool) -> (Vec<Light>, [f32; 3], Option<EnvLight>) 
                     let rot = ctx.f(layer, g, "rotation", 0.0).to_radians() as f32;
                     env = Some(EnvLight {
                         src,
+                        look: g.get("look").map_or(0, |p| ctx.value(layer, p).as_enum()),
                         color,
                         rot,
                         casts_shadows: ctx.b(layer, g, "castsShadows"),
@@ -855,8 +905,39 @@ pub(crate) fn dominant_direction(w: u32, h: u32, d: &[[f32; 4]], tint: [f32; 3],
     ([x / len, y / len, z / len], (len / weight).clamp(0.0, 1.0))
 }
 
+pub(crate) struct Prefiltered {
+    levels: Vec<(u32, u32, Vec<[f32; 4]>)>,
+    irradiance: Vec<[f32; 4]>,
+}
+
+pub(crate) fn prefilter(w: u32, h: u32, data: Vec<[f32; 4]>) -> Prefiltered {
+    let (mut w, mut h, mut d) = (w, h, data);
+    while w > 1024 {
+        (w, h, d) = half(w, h, &d);
+    }
+    let mut levels = vec![(w, h, d)];
+    while let Some((w, h, d)) = levels.last().filter(|l| l.0 > 8 && l.1 > 4) {
+        let next = half(*w, *h, d);
+        levels.push(next);
+    }
+    let (sw, sh, sd) = levels.iter().find(|l| l.0 <= 64).or(levels.last()).map_or((0, 0, &[][..]), |l| (l.0, l.1, &l.2[..]));
+    let irradiance = irradiance_map(sw, sh, sd, 32, 16);
+    Prefiltered { levels, irradiance }
+}
+
 /// Prefilter an environment image into the scene's textures.
 pub(crate) fn add_environment(b: &mut Builder, env: &EnvLight, w: u32, h: u32, data: Vec<[f32; 4]>) {
+    let light = environment_light(env, w, h, &data);
+    install_environment(b, env, light, &prefilter(w, h, data));
+}
+
+struct KeyLight {
+    tint: [f32; 3],
+    sun: [f32; 3],
+    key: f32,
+}
+
+fn environment_light(env: &EnvLight, w: u32, h: u32, data: &[[f32; 4]]) -> KeyLight {
     // Intensity × colour folded into the radiance (one scalar on the GPU): tint the texels.
     // A white (or off) light leaves them as they are.
     let k = (env.color[0] + env.color[1] + env.color[2]) / 3.0;
@@ -866,29 +947,17 @@ pub(crate) fn add_environment(b: &mut Builder, env: &EnvLight, w: u32, h: u32, d
     // pass — and weighted by the tint, so the shadow follows the radiance the light emits:
     // opposing chromatic regions that cancel untinted need not cancel once the colour removes
     // one of them (a red light over equally bright red and blue sides shadows from the red).
-    let (sun, key) = if env.casts_shadows { dominant_direction(w, h, &data, tint, env.rot) } else { ([0.0; 3], 0.0) };
-    // Radiance level 0 at most 1024 wide.
-    let (mut w, mut h, mut d) = (w, h, data);
-    while w > 1024 {
-        (w, h, d) = half(w, h, &d);
-    }
+    let (sun, key) = if env.casts_shadows { dominant_direction(w, h, data, tint, env.rot) } else { ([0.0; 3], 0.0) };
+    KeyLight { tint, sun, key }
+}
+
+fn install_environment(b: &mut Builder, env: &EnvLight, light: KeyLight, maps: &Prefiltered) {
+    let KeyLight { tint, sun, key } = light;
     let first = b.s.textures.len() as u32;
-    let mut levels = 0;
-    let mut small: Option<(u32, u32, Vec<[f32; 4]>)> = None;
-    loop {
-        b.texture_from(w, h, [0, 1], d.iter().copied());
-        levels += 1;
-        if w <= 64 && small.is_none() {
-            small = Some((w, h, d.clone()));
-        }
-        if w <= 8 || h <= 4 {
-            break;
-        }
-        (w, h, d) = half(w, h, &d);
+    for (w, h, d) in &maps.levels {
+        b.texture_from(*w, *h, [0, 1], d.iter().copied());
     }
-    let (sw, sh, sd) = small.unwrap_or((w, h, d));
-    let irr = irradiance_map(sw, sh, &sd, 32, 16);
-    let ii = b.texture_from(32, 16, [0, 1], irr.into_iter()) as u32;
+    let ii = b.texture_from(32, 16, [0, 1], maps.irradiance.iter().copied()) as u32;
     if tint != [1.0, 1.0, 1.0] {
         for t in first..=ii {
             let ti = b.s.textures[t as usize];
@@ -901,9 +970,9 @@ pub(crate) fn add_environment(b: &mut Builder, env: &EnvLight, w: u32, h: u32, d
     }
     b.s.env = Some(EnvInfo {
         radiance: first,
-        mips: levels,
+        mips: maps.levels.len() as u32,
         irradiance: ii,
-        intensity: k,
+        intensity: (env.color[0] + env.color[1] + env.color[2]) / 3.0,
         rotation: env.rot,
         sun,
         key,
@@ -1087,8 +1156,14 @@ pub(crate) fn build_at(r: &Renderer, ctx: &EvalCtx, sub: Option<&EvalCtx>, run: 
                 // environment map" for an Environment light — so the light always lights the
                 // scene per its parameters, and its dominant region casts shadows (#2436).
                 EnvPixels::Absent => {
-                    let (w, h, d) = default_environment();
-                    add_environment(&mut b, &env, w, h, d)
+                    if let Some(maps) = super::studio::prefiltered(env.look) {
+                        let (w, h, d) = &maps.levels[0];
+                        let light = environment_light(&env, *w, *h, d);
+                        install_environment(&mut b, &env, light, maps);
+                    } else {
+                        let (w, h, d) = default_environment();
+                        add_environment(&mut b, &env, w, h, d)
+                    }
                 }
                 // A selected or found source that produced no pixels (deleted layer, missing
                 // footage, failed decode): no environment at all — the light contributes

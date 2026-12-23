@@ -784,14 +784,19 @@ pub fn extrusion_outlines(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup) ->
                 return None;
             }
             let (c, region) = match &d.paint {
-                Paint::Fill { color, .. } => (*color, paths),
-                Paint::Gradient { g, stroke: None, .. } => (g.sample(0.5), paths),
+                Paint::Fill { color, rule } => (*color, vec![fill_region(&paths, *rule)]),
+                Paint::Gradient { g, stroke: None, rule, .. } => (g.sample(0.5), vec![fill_region(&paths, *rule)]),
                 Paint::Stroke { color, style } => (*color, vec![stroke_region(&paths, style)?]),
                 Paint::Gradient { g, stroke: Some(style), .. } => (g.sample(0.5), vec![stroke_region(&paths, style)?]),
             };
             Some((region, [c[0], c[1], c[2], c[3] * d.opacity], d.surfaces))
         })
         .collect()
+}
+
+pub fn fill_region(paths: &[BezPath], rule: FillRule) -> BezPath {
+    let whole: BezPath = paths.iter().flat_map(|p| p.elements().iter().copied()).collect();
+    l8engine_path::boolean::resolved(&whole, rule).unwrap_or(whole)
 }
 
 /// The filled region a stroke covers: its outline with self-overlaps resolved (non-zero).

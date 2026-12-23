@@ -1596,3 +1596,82 @@ fn environment_shadows_match_the_after_effects_look() {
         assert!(w >= 3.5, "{name}: the edge ramps over {w} px (After Effects' env shadows are soft)");
     }
 }
+
+#[test]
+fn overlapping_glyph_outlines_keep_their_counters_open() {
+    let covered = |faux_bold: bool| {
+        let (mut p, cid) = project(200, 200);
+        add(&mut p, cid, LayerSource::Text, |l| {
+            l.switches.three_d = true;
+            let doc = l8engine_keyframe::TextDoc { text: "e".into(), size: 200.0, fill: [1.0; 4], apply_fill: true, faux_bold, ..Default::default() };
+            set(l, "text/sourceText", Value::Text(Box::new(doc)));
+            let mut next = 10_000u64;
+            l.props.children.push(build::extrusion_geometry_options(&mut build::Ids(&mut next)).into());
+            set(l, "geometryOptions/extrusionDepth", Value::Scalar(20.0));
+        });
+        let ctx = crate::EvalCtx::new(&p, cid, p.comp(cid).unwrap(), Tick::ZERO);
+        let l = &ctx.comp.layers[0];
+        let flat = l8engine_path::boolean::filled_area(&crate::text::text_geom(&ctx, l).unwrap().glyphs[0].local, l8engine_path::FillRule::NonZero);
+        let meshes = scene::extruded_meshes(&ctx, l, &scene::extrusion_params(&ctx, l).unwrap());
+        let mesh = &meshes[0].0;
+        let front: f64 = mesh
+            .indices
+            .chunks_exact(3)
+            .map(|t| [0, 1, 2].map(|k| mesh.positions[t[k] as usize].map(f64::from)))
+            .filter(|t| t.iter().all(|q| q[2] < 1e-3))
+            .map(|[a, b, c]| ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs() / 2.0)
+            .sum();
+        (flat, front)
+    };
+    let (flat, front) = covered(false);
+    assert!((front / flat - 1.0).abs() < 0.03, "{front} statt {flat}");
+    let (_, bold) = covered(true);
+    assert!(bold > front * 1.05, "{bold} <= {front}");
+}
+
+#[test]
+fn skipping_empty_shadow_tiles_never_changes_the_light() {
+    for (ortho, radius) in [(true, 1.0), (true, 25.0), (false, 8.0)] {
+        let m = ShadowMap { ortho, view: if ortho { flat_map(256, 1.0, radius).view } else { [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 100.0]] }, focal: if ortho { 1.0 } else { 100.0 }, ..flat_map(256, 1.0, radius) };
+        let mut texels = vec![f32::INFINITY; 256 * 256];
+        let mut tiles = vec![false; 256];
+        for (x, y) in (100..140).flat_map(|x| (60..90).map(move |y| (x, y))) {
+            texels[y * 256 + x] = 10.0;
+            tiles[y / shade::SHADOW_TILE * 16 + x / shade::SHADOW_TILE] = true;
+        }
+        let (mut skipped, mut shaded) = (0, 0);
+        for (x, y) in (-40..40).flat_map(|x| (-40..40).map(move |y| (x as f32 * 4.3, y as f32 * 4.1))) {
+            let p = [x, y, 13.5];
+            let lit = shade::shadow_factor(&m, &texels, p, FACING, 1.0);
+            if shade::clear_of_casters(&m, &tiles, p) {
+                assert_eq!(lit, 1.0, "{p:?}");
+                skipped += 1;
+            } else if lit < 1.0 {
+                shaded += 1;
+            }
+        }
+        assert!(skipped > 1000 && shaded > 20, "{skipped} {shaded}");
+    }
+}
+
+#[test]
+fn shadow_rows_cover_every_texel_a_triangle_holds() {
+    let mut seed = 7u32;
+    let mut next = || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 8) as f64 / (1 << 24) as f64 * 64.0
+    };
+    for _ in 0..500 {
+        let t = [[next(), next()], [next(), next()], [next(), next()]];
+        let [a, b, c] = t;
+        let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        for (x, y) in (0..64).flat_map(|y| (0..64).map(move |x| (x as f64 + 0.5, y as f64 + 0.5))) {
+            let e0 = ((c[0] - b[0]) * (y - b[1]) - (c[1] - b[1]) * (x - b[0])) / area;
+            let e1 = ((a[0] - c[0]) * (y - c[1]) - (a[1] - c[1]) * (x - c[0])) / area;
+            if e0 >= 0.0 && e1 >= 0.0 && 1.0 - e0 - e1 >= 0.0 {
+                let (from, to) = super::raster::row_span(t, y);
+                assert!(from - 1.0 <= x && x <= to + 1.0, "{t:?} {x} {y}: {from}..{to}");
+            }
+        }
+    }
+}
