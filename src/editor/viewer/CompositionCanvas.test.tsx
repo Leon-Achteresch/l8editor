@@ -285,3 +285,16 @@ it("uses the engine's composition-aware text default for both preview and creati
   fireEvent.submit(field.closest("form") ?? field);
   await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.newText", { text: "Small", position: [160, 90], fill: "#7065ee", justify: "left" }));
 });
+
+it("opens the text under a double-click that lands on the capturing viewport", async () => {
+  const { viewport, point, execute } = setup({ layers: [viewerLayer({ isText: true, text: "Before" })] });
+  fireEvent.doubleClick(viewport, point(5, 5));
+  expect(screen.queryByRole("textbox", { name: "Text in der Vorschau" })).toBeNull();
+  fireEvent.doubleClick(viewport, point(100, 60));
+  const textarea = screen.getByRole("textbox", { name: "Text in der Vorschau" });
+  fireEvent.change(textarea, { target: { value: "After" } });
+  fireEvent.doubleClick(textarea, point(100, 60));
+  expect(textarea).toHaveProperty("value", "After");
+  fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.setText", { comp: 10, layer: 1, text: "After" }));
+});

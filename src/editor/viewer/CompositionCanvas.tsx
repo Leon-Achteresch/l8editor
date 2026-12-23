@@ -55,9 +55,9 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
       grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)}
       selectedLayers={selectedLayers} busy={busy} execute={props.execute} />
     <div ref={viewportRef} {...guideAnchor("preview.canvas")} className="viewer canvas-viewport" data-tool={tool} data-dragging={panning}
-      onPointerDown={(event) => interaction.begin(event)} onPointerMove={interaction.move} onPointerUp={(event) => { void interaction.end(event); }} onPointerCancel={interaction.drop}
+      onPointerDown={(event) => interaction.begin(event)} onPointerMove={interaction.move} onPointerUp={(event) => { void interaction.end(event); }} onPointerCancel={interaction.drop} onDoubleClick={interaction.openTextAt}
       onLostPointerCapture={(event) => { if (event.target === event.currentTarget) interaction.drop(event); }}>
-      <CanvasStage stageRef={stageRef} layout={layout} pan={pan} hintId={hintId} onKeyDown={interaction.keyDown} onDoubleClick={interaction.openText}>
+      <CanvasStage stageRef={stageRef} layout={layout} pan={pan} hintId={hintId} onKeyDown={interaction.keyDown}>
         <CanvasFrame frame={frame} preview={interaction.previewFrame} busy={busy} />
         <DragCanvas {...interaction.dragSurface} />
         {playback && <PlaybackCanvas {...playback} />}

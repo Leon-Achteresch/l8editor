@@ -61,7 +61,6 @@ export interface CanvasStageProps {
   pan: LiveValue<Point>;
   hintId: string;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
-  onDoubleClick: () => void;
   children: ReactNode;
 }
 

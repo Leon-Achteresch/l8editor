@@ -11,7 +11,7 @@ import { gestureView, transforms } from "../lib/gesture-view";
 import { DEGREES_PER_PIXEL } from "../lib/space-draft";
 import type { CanvasInteractionOptions } from "../types/canvas";
 import type { GestureView } from "../types/gesture";
-import type { CameraMotion, CanvasGesture, Point, TextEdit, TransformMode } from "../types/scene";
+import type { CameraMotion, CanvasGesture, Point, TextEdit, TransformMode, ViewerLayer } from "../types/scene";
 import { useAfterCommit } from "./use-after-commit";
 import { useCanvasPreview } from "./use-canvas-preview";
 import { newTextLength } from "../../lib/new-text-length";
@@ -97,9 +97,12 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     preview.request({ comp: comp.id, time, batch: { label: "Edit Text", steps: [{ command, params }] } });
   };
   const editText = (edit: TextEdit) => { setTextEdit(edit); previewText(edit, edit.text); };
-  const openText = () => {
-    const layer = layers.find((item) => selectedLayers.includes(item.id) && item.isText && !item.locked);
-    if (layer) editText({ layer: layer.id, text: layer.text ?? "", position: applyMatrix(layer.matrix, [layer.anchor[0], layer.anchor[1]]) });
+  const editLayerText = (layer: ViewerLayer | undefined) => {
+    if (layer?.isText && !layer.locked) editText({ layer: layer.id, text: layer.text ?? "", position: applyMatrix(layer.matrix, [layer.anchor[0], layer.anchor[1]]) });
+  };
+  const openText = () => editLayerText(layers.find((item) => selectedLayers.includes(item.id) && item.isText && !item.locked));
+  const openTextAt = (event: { clientX: number; clientY: number }) => {
+    if (tool === "select" && !textEdit) editLayerText(hitLayer(layers, pointAt(event), selectedLayers));
   };
   const saveText = async (text: string) => {
     if (!textEdit) return false;
@@ -209,5 +212,5 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     if (drafts.length) void execute("engine.batch", transformBatch(comp.id, time, drafts, "move", selectedLayers, comp.layers));
   };
   return { view, textEdit, dragSurface: drag.surface, previewFrame: preview.frame, previewError: preview.error,
-    begin, move, end, cancel, drop, keyDown, saveText, openText, previewText: (text: string) => { if (textEdit) previewText(textEdit, text); } };
+    begin, move, end, cancel, drop, keyDown, saveText, openText, openTextAt, previewText: (text: string) => { if (textEdit) previewText(textEdit, text); } };
 }
