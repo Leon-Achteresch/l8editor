@@ -219,8 +219,8 @@ fn unsaved_work_is_backed_up_on_schedule_and_failures_are_reported() {
 fn settings_that_cannot_be_written_are_reported() {
     let home = Home::new();
     let engine = home.start();
-    std::fs::remove_dir_all(home.path("config")).unwrap();
-    std::fs::write(home.path("config"), "file").unwrap();
+    std::fs::remove_file(home.path("config/prefs.json")).unwrap();
+    std::fs::create_dir_all(home.path("config/prefs.json/blocked")).unwrap();
     let error = engine.call("prefs.set".into(), json!({"key": "general.undoLevels", "value": 7})).unwrap_err();
     assert!(error.contains("Neustart"), "{error}");
     assert_eq!(call(&engine, "prefs.get", json!({"key": "general.undoLevels"})), json!(7));
