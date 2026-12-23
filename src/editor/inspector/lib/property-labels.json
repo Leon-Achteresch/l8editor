@@ -1,5 +1,16 @@
 {
   "properties": {
+    "Layer Styles": "Ebenenstile", "Blending Options": "Mischoptionen", "Drop Shadow": "Schlagschatten", "Inner Shadow": "Innerer Schatten",
+    "Outer Glow": "Äußeres Leuchten", "Inner Glow": "Inneres Leuchten", "Bevel and Emboss": "Abgeflachte Kante", "Satin": "Glanz",
+    "Color Overlay": "Farbüberlagerung", "Gradient Overlay": "Verlaufsüberlagerung", "Global Light Angle": "Winkel des globalen Lichts",
+    "Global Light Altitude": "Höhe des globalen Lichts", "Use Global Light": "Globales Licht verwenden", "Red": "Rot", "Green": "Grün", "Blue": "Blau",
+    "Knockout": "Aussparung", "Blend Interior Styles as Group": "Innere Stile als Gruppe mischen",
+    "Use Blend Ranges from Source": "Mischbereiche der Quelle verwenden", "Spread": "Ausbreitung", "Noise": "Rauschen",
+    "Layer Knocks Out Drop Shadow": "Ebene spart Schatten aus", "Choke": "Rand verengen", "Color Type": "Farbart", "Gradient Smoothness": "Glätte des Verlaufs",
+    "Technique": "Technik", "Jitter": "Zittern", "Style": "Stil", "Direction": "Richtung", "Soften": "Weichzeichnen", "Highlight Mode": "Modus der Lichter",
+    "Highlight Color": "Farbe der Lichter", "Highlight Opacity": "Deckkraft der Lichter", "Shadow Mode": "Modus der Schatten",
+    "Shadow Color": "Farbe der Schatten", "Shadow Opacity": "Deckkraft der Schatten", "Invert": "Umkehren", "Reverse": "Umkehren",
+    "Align with Layer": "An Ebene ausrichten",
     "Transform": "Transformieren", "Anchor Point": "Ankerpunkt", "Position": "Position", "Scale": "Skalierung", "Rotation": "Drehung",
     "X Rotation": "X-Drehung", "Y Rotation": "Y-Drehung", "Z Rotation": "Z-Drehung", "Orientation": "Ausrichtung im Raum",
     "Opacity": "Deckkraft", "X Position": "X-Position", "Y Position": "Y-Position", "Z Position": "Z-Position",

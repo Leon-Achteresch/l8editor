@@ -82,6 +82,12 @@ it("translates numbered default names of shapes and masks but no other name in t
   for (const name of ["Mask", "Group 1 Kopie", "Start 1", "Mein Fill 1", "Group"]) expect(propertyLabel("contents/group", name)).toBe(name);
 });
 
+it("translates layer styles and their values", () => {
+  expect(propertyLabel("layerStyles", "Layer Styles")).toBe("Ebenenstile");
+  expect(propertyLabel("layerStyles/dropShadow", "Drop Shadow")).toBe("Schlagschatten");
+  expect(propertyLabel("layerStyles/dropShadow/useGlobalLight", "Use Global Light")).toBe("Globales Licht verwenden");
+});
+
 it("explains a property by its place, not by a matching word", () => {
   expect(propertyTerm("transform/scale", "Skalierung")).toBe("scale");
   expect(propertyTerm("contents/rect/size", "Größe")).toBeNull();
