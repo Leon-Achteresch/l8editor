@@ -38,6 +38,8 @@ pub struct History {
     /// Alternative futures kept when a new step was made after undoing.
     pub branches: Vec<Branch>,
     pub(crate) trail: Option<Box<crate::agents::AgentTrail>>,
+    /// How often someone else's change was carried into the states ([`History::carry`]).
+    pub rebases: u64,
 }
 
 /// A line of states that grows from another state of the history.
@@ -198,6 +200,17 @@ pub(crate) fn own_label(label: &str) -> String {
 }
 
 impl History {
+    /// Replace every state of the working line by what `carry` makes of it, after someone else
+    /// changed the project. Branches and the single steps inside an agent's step are given up.
+    pub fn carry(&mut self, carry: &mut dyn FnMut(&Arc<Project>) -> Arc<Project>) {
+        self.branches.clear();
+        self.trail = None;
+        self.rebases += 1;
+        for (_, state) in self.undo.iter_mut().chain(&mut self.redo) {
+            *state = carry(state);
+        }
+    }
+
     /// Record a new step made from `before`: the redo line (if any) is kept as a branch.
     pub fn record(&mut self, label: &str, before: Arc<Project>, levels: usize) {
         self.abandon_redo(&before);

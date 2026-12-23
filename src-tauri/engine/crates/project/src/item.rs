@@ -167,8 +167,8 @@ impl Project {
     /// `Name` → `Name 2`, then `Name 3`). Items for which `ignore` holds don't count.
     pub fn numbered_item_name(&self, base: &str, ignore: impl Fn(&Item) -> bool) -> String {
         let stem = base.trim_end_matches(|c: char| c.is_ascii_digit()).trim_end();
-        let taken = |n: &str| self.items.values().any(|i| i.name == n && !ignore(i));
-        (2u64..).map(|k| format!("{stem} {k}")).find(|n| !taken(n)).unwrap_or_default()
+        let taken: std::collections::HashSet<&str> = self.items.values().filter(|i| !ignore(i)).map(|i| i.name.as_str()).collect();
+        (2u64..).map(|k| format!("{stem} {k}")).find(|n| !taken.contains(n.as_str())).unwrap_or_default()
     }
     /// `base` when no project item has that name, else the next free numbered name as
     /// [`Project::numbered_item_name`] gives it. Items for which `ignore` holds don't count.

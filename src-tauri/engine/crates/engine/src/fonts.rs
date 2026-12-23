@@ -12,19 +12,33 @@ pub struct UsedFont {
     pub faces: BTreeSet<FaceId>,
 }
 
-pub fn used_fonts(project: &Project) -> Vec<UsedFont> {
-    let mut letters: BTreeMap<(String, String), BTreeSet<char>> = BTreeMap::new();
+fn each_text(project: &Project, visit: &mut dyn FnMut((String, String), &str)) {
     for layer in project.comps().flat_map(|(_, comp)| comp.layers.iter()) {
         layer.props.walk("", &mut |_, property| {
             for value in std::iter::once(&property.value).chain(property.keys.iter().map(|key| &key.value)) {
                 let Value::Text(document) = value else { continue };
                 let runs = document.runs.iter().map(|run| (run.style.font.clone(), run.style.style.clone()));
                 for font in std::iter::once((document.font.clone(), document.style.clone())).chain(runs) {
-                    letters.entry(font).or_default().extend(document.text.chars().filter(|letter| !letter.is_whitespace() && !letter.is_control()));
+                    visit(font, &document.text);
                 }
             }
         });
     }
+}
+
+pub fn font_names(project: &Project) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    each_text(project, &mut |(family, style), _| {
+        names.insert(format!("{family}\u{0}{style}"));
+    });
+    names
+}
+
+pub fn used_fonts(project: &Project) -> Vec<UsedFont> {
+    let mut letters: BTreeMap<(String, String), BTreeSet<char>> = BTreeMap::new();
+    each_text(project, &mut |font, text| {
+        letters.entry(font).or_default().extend(text.chars().filter(|letter| !letter.is_whitespace() && !letter.is_control()));
+    });
     let used = letters.into_iter().map(|((family, style), letters)| {
         let resolved = l8engine_text::resolve(&family, &style);
         let main = face(resolved.face);

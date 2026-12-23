@@ -608,18 +608,18 @@ fn touches(a: &Layer, edge: ClipEdge, b: &Layer, tolerance: Tick) -> bool {
 pub(crate) fn drop_lone_joins(comp: &mut Comp, copies: &[LayerId]) {
     let mut lone = vec![];
     let tolerance = Tick(comp.frame_duration().0 / 2);
-    for id in copies {
-        let Some(l) = comp.layer(*id) else { continue };
+    let chosen: std::collections::HashSet<LayerId> = copies.iter().copied().collect();
+    let copied: Vec<&Layer> = comp.layers.iter().filter(|l| chosen.contains(&l.id)).collect();
+    for l in &copied {
         for edge in EDGES {
             for medium in [Medium::Picture, Medium::Sound] {
                 let joined = |l: &Layer, edge| match medium {
                     Medium::Picture => l.transitions.at(edge).is_some_and(|t| t.joined),
                     Medium::Sound => l.audio_fades.joined(edge),
                 };
-                let company =
-                    || copies.iter().filter(|c| *c != id).filter_map(|c| comp.layer(*c)).any(|o| touches(l, edge, o, tolerance) && joined(o, opposite(edge)));
+                let company = || copied.iter().filter(|o| o.id != l.id).any(|o| touches(l, edge, o, tolerance) && joined(o, opposite(edge)));
                 if joined(l, edge) && !company() {
-                    lone.push(Target { layer: *id, edge, medium });
+                    lone.push(Target { layer: l.id, edge, medium });
                 }
             }
         }

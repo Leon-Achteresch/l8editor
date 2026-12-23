@@ -42,7 +42,7 @@ fn demo(s: &mut Session, _: &Value) -> Result<Value> {
 
 pub const PROJECT_FONTS_FOLDER: &str = "Schriften";
 
-fn load_project_fonts(project: &str) {
+pub fn load_project_fonts(project: &str) {
     let folder = std::path::Path::new(project).with_file_name(PROJECT_FONTS_FOLDER);
     if folder.is_dir() {
         l8engine_text::fonts::scan_system();

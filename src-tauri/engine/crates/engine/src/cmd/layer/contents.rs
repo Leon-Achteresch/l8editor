@@ -1,3 +1,5 @@
+use l8engine_project::limits::{MAX_GROUP_DEPTH, nests_deeper};
+
 use super::create::{apply_text_params, text_range_p};
 use super::{
     EngineError, GroupKind, Ids, ItemId, KV, LayerId, MaskMode, Node, Project, PropGroup, Result, Session, TextDoc, Value, b_p, bad, build, json, layer_mut,
@@ -124,6 +126,9 @@ pub(super) fn add_shape_item(s: &mut Session, p: &Value) -> Result<Value> {
         let uid = g.uid;
         proj.next_id = next;
         shape_item_target(proj, cid, lid, group_uid)?.children.push(g.into());
+        if nests_deeper(&layer_mut(proj, cid, lid)?.props, MAX_GROUP_DEPTH) {
+            return Err(bad("layer.addShapeItem", "these groups are nested too deeply"));
+        }
         Ok(uid)
     })?;
     // The new item's property path, ready for prop.set / add_keyframe (`contents/trim#2/end`).

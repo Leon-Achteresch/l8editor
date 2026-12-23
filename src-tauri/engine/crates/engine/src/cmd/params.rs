@@ -168,12 +168,18 @@ pub(crate) fn layers_or(s: &Session, p: &Value, fallback: &[LayerId]) -> Result<
     let resolve =
         |v: &Value| resolve_layer(comp, v).ok_or_else(|| EngineError::Other(format!("no layer {v} (use a layer id, \"#n\" or a name from comp.info)")));
     if let Some(Value::Array(a)) = p.get("layers") {
-        return Ok((cid, a.iter().map(resolve).collect::<Result<_>>()?));
+        return Ok((cid, distinct(a.iter().map(resolve).collect::<Result<Vec<_>>>()?)));
     }
     if let Some(v) = p.get("layer").filter(|v| !v.is_null()) {
         return Ok((cid, vec![resolve(v)?]));
     }
-    Ok((cid, fallback.iter().copied().filter(|l| comp.layer(*l).is_some()).collect()))
+    Ok((cid, distinct(fallback.iter().copied().filter(|l| comp.layer(*l).is_some()).collect())))
+}
+
+pub fn distinct<T: Copy + Eq + std::hash::Hash>(mut list: Vec<T>) -> Vec<T> {
+    let mut seen = std::collections::HashSet::with_capacity(list.len());
+    list.retain(|entry| seen.insert(*entry));
+    list
 }
 
 /// Whether a layer can be picked by the user (Select All, Ctrl+Up/Down, a Timeline click): not

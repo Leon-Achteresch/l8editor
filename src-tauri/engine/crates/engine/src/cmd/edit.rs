@@ -2,9 +2,10 @@
 
 use l8engine_color::Label;
 use l8engine_keyframe::Value as KV;
-use l8engine_project::{ClipEdge, Comp, Expression, ItemId, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
+use l8engine_project::{ClipEdge, Comp, Expression, FreeNames, ItemId, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet};
 
 use super::{CommandSpec, has_comp, has_layers, layers_or, layers_p, match_path_of, selected_leaf_props, str_p};
 use crate::{EngineError, KeyRef, LinkClip, Result, Session, cmd};
@@ -89,9 +90,11 @@ fn deselect_all(s: &mut Session, _: &Value) -> Result<Value> {
 /// Copied layers keep their parent and track matte: the copy of that layer when it was copied
 /// too, else the layer itself when it is in `comp`, else none. `map`: (original, copy).
 fn relink_copies(comp: &mut Comp, map: &[(LayerId, LayerId)]) {
-    let present: Vec<LayerId> = comp.layers.iter().map(|l| l.id).collect();
-    let link = |id: LayerId| map.iter().find(|(o, _)| *o == id).map(|(_, c)| *c).or(present.contains(&id).then_some(id));
-    for l in comp.layers.iter_mut_where(|l| map.iter().any(|(_, c)| *c == l.id)) {
+    let present: HashSet<LayerId> = comp.layers.iter().map(|l| l.id).collect();
+    let fresh: HashSet<LayerId> = map.iter().map(|(_, copy)| *copy).collect();
+    let links: HashMap<LayerId, LayerId> = map.iter().rev().copied().collect();
+    let link = |id: LayerId| links.get(&id).copied().or(present.contains(&id).then_some(id));
+    for l in comp.layers.iter_mut_where(|l| fresh.contains(&l.id)) {
         l.parent = l.parent.and_then(link);
         l.track_matte = l.track_matte.and_then(|m| link(m.layer).map(|layer| TrackMatte { layer, ..m }));
     }
@@ -156,13 +159,14 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
     let new = s.edit("Duplicate", None, |proj, st| {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
+        let mut names = FreeNames::beside(comp.layers.iter().map(|l| l.name.as_str()));
         let mut created = vec![];
         let mut map = vec![];
         for id in &ids {
             let Some(i) = comp.layers.iter().position(|l| l.id == *id) else { continue };
             let mut l = comp.layers[i].clone();
             reid(&mut l, &mut next);
-            l.name = comp.unique_layer_name(&l.name);
+            l.name = names.unique(&l.name);
             created.push(l.id);
             map.push((*id, l.id));
             comp.layers.insert(i, l);
@@ -627,12 +631,13 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         let at = st.selected_layers.first().and_then(|id| comp.layers.iter().position(|l| l.id == *id)).unwrap_or(0);
+        let mut names = FreeNames::beside(comp.layers.iter().map(|l| l.name.as_str()));
         let mut created = vec![];
         let mut map = vec![];
         for (k, mut l) in clip.into_iter().enumerate() {
             let original = l.id;
             reid(&mut l, &mut next);
-            l.name = comp.unique_layer_name(&l.name);
+            l.name = names.unique(&l.name);
             created.push(l.id);
             map.push((original, l.id));
             comp.layers.insert(at + k, l);

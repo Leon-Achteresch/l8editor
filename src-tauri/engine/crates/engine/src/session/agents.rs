@@ -361,6 +361,20 @@ impl Session {
         }
     }
 
+    /// Keep running analyses at their step while [`History::carry`] replaces the states. Returns the
+    /// states they started from; the history has to keep these. Call it before `carry`.
+    pub fn carry_analyses(&mut self, carry: &mut dyn FnMut(&Arc<Project>) -> Arc<Project>) -> Vec<Arc<Project>> {
+        self.follow_joined_steps();
+        let mut kept = Vec::new();
+        for state in self.agents.origins.values_mut().flat_map(|origin| origin.since.iter_mut().chain(&mut origin.start)) {
+            let Some(old) = state.upgrade() else { continue };
+            let new = carry(&old);
+            *state = Arc::downgrade(&new);
+            kept.push(new);
+        }
+        kept
+    }
+
     pub(crate) fn analysed_states(&mut self) -> Vec<(&'static str, Arc<Project>)> {
         self.follow_joined_steps();
         let origins = self.agents.origins.iter();

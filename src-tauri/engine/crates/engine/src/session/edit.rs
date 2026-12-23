@@ -73,6 +73,9 @@ impl Session {
                 self.roto_pending.push(r);
             }
         }
+        if let Some(guard) = &self.edit_guard {
+            guard(&before, &p).map_err(EngineError::Other)?;
+        }
         // Nothing changed (a value set to what it already was): no undo step, not modified.
         if p.same_content(&before) {
             self.state = st;

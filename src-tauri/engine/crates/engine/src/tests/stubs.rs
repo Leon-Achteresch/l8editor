@@ -698,3 +698,28 @@ fn free_transform_drag_undoes_in_one_step() {
     s.execute("edit.redo", json!({})).unwrap();
     assert_eq!(mask_path(&s, l, m), after, "redo restores the whole drag");
 }
+
+#[test]
+fn shape_groups_nest_only_as_deep_as_a_project_file_holds() {
+    let mut s = comp();
+    let l = s.execute("layer.newShape", json!({"kind": "rect"})).unwrap()["layer"].as_u64().unwrap();
+    let mut item = layer(&s, l).props.sub("contents").unwrap().groups().next().unwrap().uid;
+    let refused = (0..100).find_map(|_| match s.execute("path.groupShapes", json!({"layer": l, "items": [item]})) {
+        Ok(made) => {
+            item = made["group"].as_u64().unwrap();
+            None
+        }
+        Err(error) => Some(error.to_string()),
+    });
+    assert!(refused.unwrap().contains("nested too deeply"));
+    let mut target = item;
+    let refused = (0..100).find_map(|_| match s.execute("layer.addShapeItem", json!({"layer": l, "kind": "group", "group": target})) {
+        Ok(made) => {
+            target = made["uid"].as_u64().unwrap();
+            None
+        }
+        Err(error) => Some(error.to_string()),
+    });
+    assert!(refused.unwrap().contains("nested too deeply"));
+    assert!(l8engine_project::Project::from_json(&s.project.to_file_json().unwrap()).is_ok());
+}

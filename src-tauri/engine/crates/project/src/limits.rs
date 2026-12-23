@@ -37,6 +37,14 @@ pub const MOTION_BLUR_SAMPLES: (u32, u32) = (2, 64);
 /// Composition Settings ▸ Advanced ▸ Adaptive Sample Limit.
 pub const ADAPTIVE_SAMPLE_LIMIT: (u32, u32) = (16, 256);
 
+/// How deep property groups may nest inside a layer. A project file only holds 128 nested levels.
+pub const MAX_GROUP_DEPTH: usize = 32;
+
+/// Whether `group` nests more than `levels` groups. Never looks deeper than that.
+pub fn nests_deeper(group: &PropGroup, levels: usize) -> bool {
+    levels == 0 || group.groups().any(|inner| nests_deeper(inner, levels - 1))
+}
+
 /// A width or height from 1 to [`MAX_SIZE`].
 pub fn size(v: u64) -> u32 {
     // In range after the clamp, so the cast can't truncate.
@@ -248,7 +256,7 @@ fn fps(r: FrameRate) -> String {
 
 /// Brings a read item (and its proxy) within the limits; one line per corrected value is added
 /// to `notes`.
-pub(crate) fn repair_item(item: &mut Item, notes: &mut Vec<String>) {
+pub fn repair_item(item: &mut Item, notes: &mut Vec<String>) {
     repair_kind(&item.name, &mut item.kind, notes);
     if let Some(proxy) = &mut item.proxy {
         repair_footage(&format!("{} (proxy)", item.name), &mut proxy.footage, notes);

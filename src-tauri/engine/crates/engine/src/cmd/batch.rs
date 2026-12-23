@@ -2,6 +2,7 @@
 //! use what earlier ones returned (`"$1.layer"` is step 1's `layer` result). Agents build a
 //! layer, animate it and style it in one round trip; a failing step rolls everything back.
 
+use std::cell::Cell;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -12,6 +13,17 @@ use crate::{EngineError, Result, Services, Session};
 /// Commands that can't run inside a batch (they nest batches), besides the commands that run
 /// scripts ([`super::scripts::RUNS_SCRIPTS`]).
 const NOT_IN_BATCH: &[&str] = &["engine.batch", "text.importSrt", "anim.applyPeakPattern", "variants.queue"];
+
+const MAX_INSERTED: usize = 1_000_000;
+
+fn size(v: &Value) -> usize {
+    match v {
+        Value::String(s) => 1 + s.len(),
+        Value::Array(a) => 1 + a.iter().map(size).sum::<usize>(),
+        Value::Object(o) => 1 + o.iter().map(|(k, x)| k.len() + size(x)).sum::<usize>(),
+        _ => 1,
+    }
+}
 
 /// Resolve a `$N` / `$N.key.0.key` reference against the results so far.
 fn reference(s: &str, results: &[Value]) -> Option<Result<Value>> {
@@ -40,7 +52,7 @@ fn reference(s: &str, results: &[Value]) -> Option<Result<Value>> {
 }
 
 /// Replace every `$N…` string in `v` (recursively) with the referenced result.
-fn substitute(v: &Value, results: &[Value], services: &dyn Services) -> Result<Value> {
+fn substitute(v: &Value, results: &[Value], services: &dyn Services, inserted: &Cell<usize>) -> Result<Value> {
     Ok(match v {
         Value::String(s) => match reference(s, results) {
             Some(r) => {
@@ -48,12 +60,16 @@ fn substitute(v: &Value, results: &[Value], services: &dyn Services) -> Result<V
                 if !services.allows_reference(&r) {
                     return Err(bad("engine.batch", format!("`{s}` names a file: give its path instead")));
                 }
+                inserted.set(inserted.get() + size(&r));
+                if inserted.get() > MAX_INSERTED {
+                    return Err(bad("engine.batch", "the steps insert too much from earlier results; use fewer or smaller `$` references"));
+                }
                 r
             }
             None => v.clone(),
         },
-        Value::Array(a) => Value::Array(a.iter().map(|x| substitute(x, results, services)).collect::<Result<_>>()?),
-        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| Ok((k.clone(), substitute(x, results, services)?))).collect::<Result<_>>()?),
+        Value::Array(a) => Value::Array(a.iter().map(|x| substitute(x, results, services, inserted)).collect::<Result<_>>()?),
+        Value::Object(o) => Value::Object(o.iter().map(|(k, x)| Ok((k.clone(), substitute(x, results, services, inserted)?))).collect::<Result<_>>()?),
         _ => v.clone(),
     })
 }
@@ -85,10 +101,14 @@ fn run_steps(s: &mut Session, p: &Value) -> Result<Value> {
     // about to be dropped: the UI must not act on them.
     let event_mark = s.events.len();
     let mut results: Vec<Value> = Vec::with_capacity(steps.len());
+    let inserted = Cell::new(0);
     for (i, step) in steps.iter().enumerate() {
         let run = |s: &mut Session, results: &[Value]| -> Result<Value> {
             if s.tracking_cancelled() {
                 return Err(EngineError::Cancelled);
+            }
+            if let Some(guard) = &s.edit_guard {
+                guard(&s.project, &s.project).map_err(EngineError::Other)?;
             }
             let id = step
                 .get("command")
@@ -102,7 +122,7 @@ fn run_steps(s: &mut Session, p: &Value) -> Result<Value> {
             let raw = step.get("params").cloned().unwrap_or_else(|| json!({}));
             let params = match step.get("literalParams") {
                 Some(Value::Bool(true)) => raw,
-                None | Some(Value::Bool(false)) => substitute(&raw, results, s.services.as_ref())?,
+                None | Some(Value::Bool(false)) => substitute(&raw, results, s.services.as_ref(), &inserted)?,
                 _ => return Err(bad("engine.batch", "literalParams must be a boolean")),
             };
             let result = s.execute_checked(id, params)?;
@@ -291,5 +311,33 @@ mod tests {
         // Bad references are reported.
         let e = s.execute_checked("engine.batch", json!({"steps": [{"command": "layer.rename", "params": {"layer": "$3.layer", "name": "x"}}]})).unwrap_err();
         assert!(e.to_string().contains("refers to step 3"), "{e}");
+    }
+
+    #[test]
+    fn references_cannot_multiply_a_large_result() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"width": 100, "height": 100})).unwrap();
+        let layers: Vec<_> = (0..900).map(|_| s.execute("layer.newNull", json!({})).unwrap()["layer"].clone()).collect();
+        let steps = |count: usize| {
+            let select = json!({"command": "layer.select", "params": {"layers": layers}});
+            json!({"steps": [select, {"command": "layer.setComment", "params": {"layers": [layers[0]], "comment": vec!["$1"; count]}}]})
+        };
+        let refused = s.execute_checked("engine.batch", steps(20_000)).unwrap_err().to_string();
+        assert!(refused.contains("insert too much"), "{refused}");
+        let small = s.execute_checked("engine.batch", steps(10)).map_err(|error| error.to_string());
+        assert!(small.as_ref().err().is_none_or(|error| !error.contains("insert too much")), "{small:?}");
+    }
+
+    #[test]
+    fn a_guard_can_stop_a_batch_between_steps_that_change_nothing() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"width": 100, "height": 100})).unwrap();
+        s.execute("layer.newNull", json!({})).unwrap();
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = calls.clone();
+        s.edit_guard = Some(std::sync::Arc::new(move |_, _| if seen.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3 { Ok(()) } else { Err("enough".into()) }));
+        let steps = vec![json!({"command": "edit.copy"}); 10];
+        assert!(s.execute_checked("engine.batch", json!({"steps": steps})).unwrap_err().to_string().contains("enough"));
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 4);
     }
 }

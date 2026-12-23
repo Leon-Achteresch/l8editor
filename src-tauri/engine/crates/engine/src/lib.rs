@@ -92,15 +92,17 @@ mod fonts;
 mod services;
 mod session;
 
-pub use cmd::file::PROJECT_FONTS_FOLDER;
+pub use cmd::file::{PROJECT_FONTS_FOLDER, load_project_fonts};
 pub use cmd::{animation_presets, text_presets};
 pub use doc_state::{CompSelection, EditorState, KeyClip, KeyMove, KeyRef, LinkClip, VertexRef};
 pub use error::{EngineError, Result};
 pub use event::Event;
-pub use fonts::{FontRow, UsedFont, font_features, font_menu, font_preview, font_styles, text_families, used_fonts};
+pub use fonts::{FontRow, UsedFont, font_names, font_features, font_menu, font_preview, font_styles, text_families, used_fonts};
 pub use services::{FsServices, Importer, Services};
 pub use session::agents;
 pub use session::upgrade_effects;
+
+pub type EditGuard = Arc<dyn Fn(&Project, &Project) -> std::result::Result<(), String> + Send + Sync>;
 
 pub struct Session {
     pub project: Arc<Project>,
@@ -208,6 +210,8 @@ pub struct Session {
     /// Loads WebAssembly effect plug-ins (set by the host that links `l8engine-plugin` with
     /// its runtime): `effect.plugins.load`.
     pub plugin_loader: Option<PluginLoader>,
+    pub edit_guard: Option<EditGuard>,
+    pub preview_limit: Option<std::time::Duration>,
     /// ScriptUI windows and panels opened by scripts (see [`scriptui`]).
     pub script_ui: scriptui::ScriptUi,
     /// The last physical-memory reading (Settings ▸ Memory & CPU budgets); `None` = unknown
@@ -344,6 +348,8 @@ impl Default for Session {
             snapshot: None,
             script: None,
             plugin_loader: None,
+            edit_guard: None,
+            preview_limit: None,
             script_ui: scriptui::ScriptUi::default(),
             sys_memory: None,
             key_move: None,

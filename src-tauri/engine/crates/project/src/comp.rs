@@ -276,11 +276,12 @@ impl Comp {
 
     /// Unique layer name with a numeric suffix (`Shape Layer 2`).
     pub fn unique_layer_name(&self, base: &str) -> String {
-        if !self.layers.iter().any(|l| l.name == base) {
+        let taken: std::collections::HashSet<&str> = self.layers.iter().map(|l| l.name.as_str()).collect();
+        if !taken.contains(base) {
             return base.to_string();
         }
         let stem = base.trim_end_matches(|c: char| c.is_ascii_digit()).trim_end();
-        (2..).map(|i| format!("{stem} {i}")).find(|n| !self.layers.iter().any(|l| &l.name == n)).unwrap_or_default()
+        (2..).map(|i| format!("{stem} {i}")).find(|n| !taken.contains(n.as_str())).unwrap_or_default()
     }
 }
 
