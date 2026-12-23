@@ -102,7 +102,9 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
   };
   const openText = () => editLayerText(layers.find((item) => selectedLayers.includes(item.id) && item.isText && !item.locked));
   const openTextAt = (event: { clientX: number; clientY: number }) => {
-    if (tool === "select" && !textEdit) editLayerText(hitLayer(layers, pointAt(event), selectedLayers));
+    if (tool !== "select" || textEdit) return;
+    const point = pointAt(event);
+    editLayerText([hitLayer(layers, point, []), hitLayer(layers, point, selectedLayers)].find((layer) => layer?.isText));
   };
   const saveText = async (text: string) => {
     if (!textEdit) return false;

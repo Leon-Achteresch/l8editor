@@ -13,3 +13,10 @@ it("counts further files and gives no format reason for other causes", () => {
   expect(summary).toBe("Nicht alle Dateien konnten importiert werden: clip.png und 2 weitere.");
   expect(editorErrorMessage("Andere Meldung:\nDetail").summary).toBe("Andere Meldung:");
 });
+
+it("keeps the general message when a line names no file and claims no reason for files it did not see", () => {
+  const heading = "Nicht alle Dateien konnten importiert werden:";
+  expect(editorErrorMessage(`${heading}\nlayer style ignored: Bevel`).summary).toBe(heading);
+  expect(editorErrorMessage(`${heading}\n/a.txt: unsupported media: a.txt\nWeitere Fehler: 1`).summary).toBe(`${heading} a.txt und 1 weitere.`);
+  expect(editorErrorMessage("nothing to undo").summary).toBe("Es gibt nichts rückgängig zu machen.");
+});

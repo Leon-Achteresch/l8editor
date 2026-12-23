@@ -298,3 +298,9 @@ it("opens the text under a double-click that lands on the capturing viewport", a
   fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
   await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.setText", { comp: 10, layer: 1, text: "After" }));
 });
+
+it("opens the front text on a double-click even if a layer behind it is selected", () => {
+  const { viewport, point } = setup({ selectedLayers: [2], layers: [viewerLayer({ isText: true, text: "Vorn" }), viewerLayer({ id: 2 })] });
+  fireEvent.doubleClick(viewport, point(100, 60));
+  expect(screen.getByRole("textbox", { name: "Text in der Vorschau" })).toHaveProperty("value", "Vorn");
+});

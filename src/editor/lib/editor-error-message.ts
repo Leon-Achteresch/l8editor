@@ -17,6 +17,8 @@ export function editorErrorMessage(error: string) {
     : error.includes("a render never writes one file twice") ? "Mehrere Ausgaben verwenden dieselbe Datei. Wähle unterschiedliche Namen oder Ordner."
     : error.startsWith("cannot read ") ? "Datei konnte nicht geöffnet werden."
     : error.startsWith("cannot write ") ? "Datei konnte nicht gespeichert werden."
+    : error.includes("nothing to undo") ? "Es gibt nichts rückgängig zu machen."
+    : error.includes("nothing to redo") ? "Es gibt nichts zu wiederholen."
     : error === "not a text project file" ? "Diese Datei ist kein lesbares Projekt."
     : error.includes("is not a project L8 Engine can open") ? "Projektdatei ist beschädigt oder nicht unterstützt."
     : clipErrorText(error) ?? error;
