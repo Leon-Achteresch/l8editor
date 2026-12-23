@@ -12,7 +12,7 @@ const STEMS = [
 ];
 const TECHNICAL = new RegExp(`[\\p{L}\\p{N}-]*(${STEMS.join("|")})[\\p{L}\\p{N}-]*`, "giu");
 const ABBREVIATION = /(?<![\p{L}\p{N}.-])[A-Z][A-Z0-9]{1,6}(?![\p{L}\p{N}]|:\d)/gu;
-const EVERYDAY = new Set(["KI", "OK", "PC", "ID", "ZIP", "PDF", "PNG", "JPG", "JPEG", "GIF", "KB", "MB", "GB", "TB", "URL", "USB", "RAM", "MIT", "ESC", "F1", "F6", "L8"]);
+const EVERYDAY = new Set(["KI", "OK", "PC", "ID", "ZIP", "PDF", "PNG", "JPG", "JPEG", "GIF", "KB", "MB", "GB", "TB", "URL", "USA", "USB", "RAM", "MIT", "ESC", "F1", "F6", "L8"]);
 
 const LABELS = GLOSSARY_IDS.flatMap((id) => [GLOSSARY[id].term, GLOSSARY[id].english, ...GLOSSARY[id].keywords]).map((label) => label.toLowerCase());
 const LABEL_WORDS = new Set(LABELS.flatMap((label) => label.split(/[^\p{L}\p{N}.]+/u)));

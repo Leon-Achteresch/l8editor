@@ -53,7 +53,7 @@ DSGVO (Vertragserfüllung).
   Konto und keine Nutzungsstatistik.
 - Schreibst du dem KI-Chat, gehen deine Nachricht und Angaben aus dem Projekt
   an den Anbieter, den du gewählt hast, zum Beispiel ChatGPT.
-- Mit Ollama oder LM Studio läuft die KI auf deinem Rechner. Dann bleibt auch
+- Läuft das KI-Modell auf deinem Rechner, zum Beispiel mit Ollama, bleibt auch
   der Chat hier.
 - Aus Canva holt l8editor nur Designs, wenn du es verbindest. Hochgeladen wird
   nichts.
@@ -72,7 +72,7 @@ IP-Adresse. Es gelten seine Datenschutzbestimmungen.
 
 ### Von selbst
 
-**Neue Versionen** · `github.com`
+**Neue Versionen** · `github.com`, `release-assets.githubusercontent.com`
 Beim Start, danach alle vier Stunden und sobald die Internetverbindung
 zurückkehrt, jeweils nur bei sichtbarem Fenster. Die App lädt dabei eine kleine
 Datei mit der neuesten Versionsnummer und den Neuerungen, ohne Kennung und ohne
@@ -85,7 +85,8 @@ in sicherer, aktueller Software.
 
 **Browser-Technik unter Windows** · keine Verbindung
 Die Oberfläche läuft in WebView2 von Microsoft. Dieses Programm meldet sich von sich
-aus bei Microsoft und lädt eigene Bausteine nach. l8editor schaltet beides ab. Stürzt
+aus bei Microsoft und lädt eigene Bausteine nach. l8editor schaltet beides ab. Fehlt
+WebView2 auf dem Rechner, lädt es der Installer bei der Installation von Microsoft. Stürzt
 WebView2 selbst ab, entscheiden deine Windows-Einstellungen, ob Microsoft einen
 Absturzbericht bekommt.
 
@@ -99,11 +100,13 @@ Absturzbericht bekommt.
 | Claude | installiertes Claude Code mit deinem Claude-Konto | Anthropic (USA) |
 | Anthropic | dein API-Schlüssel | Anthropic (USA) |
 | Eigener Endpunkt | die Adresse, die du einträgst | Betreiber dieser Adresse |
-| Ollama, LM Studio | Programm auf deinem Rechner | niemand |
+| Ollama, LM Studio | Programm auf deinem Rechner | niemand, außer bei Ollama-Modellen mit „cloud“ im Namen: Ollama |
 
 - Beim Öffnen des Chats fragt die App, ob du angemeldet bist, und lädt die Liste
-  der Modelle. Einem Modell hinter einem eigenen Endpunkt, bei Ollama und bei
-  LM Studio stellt sie einmal eine Testfrage. Projektdaten sind nicht dabei.
+  der Modelle. Hast du noch keinen Anbieter gewählt, fragt sie Codex und Claude Code.
+  Einem Modell hinter einem eigenen Endpunkt, bei Ollama und bei LM Studio stellt sie
+  nach jedem App-Start eine kurze Testfrage, bei fremden Anbietern erst nach dem
+  Hinweis unten. Angaben aus dem Projekt sind nie dabei.
 - Mit jeder Nachricht gehen mit: deine Eingabe, das bisherige Gespräch samt
   Ergebnissen der Werkzeuge, die aktuelle Auswahl und der Stand einer laufenden
   Führung. Die KI liest dazu aus dem Projekt, was sie braucht: Namen von Medien,
@@ -115,6 +118,8 @@ Absturzbericht bekommt.
 - Hängst du ein Video oder Bild als Stilvorlage an, wertet dein Rechner es aus. An
   die KI gehen eine Beschreibung des Stils und höchstens 16 kleine Einzelbilder, nie
   die Datei und nie ihr Name. Die Bilder kannst du vorher ansehen und abwählen.
+- Will die KI etwas außerhalb des Projekts lesen, zum Beispiel Ordner oder
+  Einstellungen, Dateien schreiben oder etwas laden, fragt die App dich vorher.
 - Vor der ersten Nachricht an einen Anbieter zeigt die App einmal, was gesendet
   wird. Vorher lässt sich nichts senden.
 - l8editor liest die Zugangsdaten von Codex und Claude Code nicht. Nutzungs-
@@ -143,10 +148,11 @@ Fehlermeldungen und auf Wunsch ein Bild der App ohne Medien kommen dazu; jeden T
 kannst du abwählen. Pfade, Schlüssel, dein Benutzername und Namen und Texte aus dem
 Projekt werden vorher entfernt. Senden kannst du über ein GitHub-Formular im Browser
 oder, nur auf Klick, über die GitHub-CLI mit deinem Konto. Ist die CLI installiert,
-lässt die App sie beim Öffnen des Formulars prüfen, ob du angemeldet bist; dabei
-fragt die CLI bei GitHub nach. Der Inhalt ist öffentlich, sobald du ihn absendest.
-Während das Formular offen ist, lädt die App ohne Anmeldung die offenen Meldungen
-von GitHub, um ähnliche zu zeigen; deine Beschreibung wird dabei nicht übertragen.
+lässt die App sie prüfen, ob du angemeldet bist; dabei fragt die CLI bei GitHub nach.
+Ihre Nutzungsstatistik schaltet die App dafür ab. Außerdem lädt die App ohne Anmeldung
+die offenen Meldungen von GitHub, um ähnliche zu zeigen; deine Beschreibung wird dabei
+nicht übertragen. Beides geschieht, sobald eine Meldung offen ist, also auch bei einem
+Entwurf im KI-Chat. Der Inhalt ist öffentlich, sobald du ihn absendest.
 Hilft dir die KI beim Schreiben, gehen deine Worte und die bereinigten Angaben an
 deinen KI-Anbieter.
 
@@ -185,7 +191,7 @@ die App dort.
 | Importierte Canva-Designs | Ordner `canva` der App-Daten |
 | MCP-Einstellung und Protokoll der MCP-Aufrufe (Werkzeug, Zeit, Ergebnis) | `mcp.json` und `mcp-audit.jsonl` der App-Daten; das Protokoll lässt sich leeren |
 | Letzte Absturzmeldung | `last-crash.txt` der App-Daten |
-| Oberfläche, zuletzt geöffnete Projekte, nicht gesendete Meldungen (ohne Bild), die letzten fünf Fehlermeldungen | Browser-Speicher der App |
+| Oberfläche, zuletzt geöffnete Projekte, bestätigte KI-Hinweise (mit der Adresse eines eigenen Endpunkts), nicht gesendete Meldungen (ohne Bild), die letzten fünf Fehlermeldungen | Browser-Speicher der App |
 | Zwischenspeicher für Vorschau, Ton und Vorschaubilder | Cache-Ordner, ab Werk `L8 Engine` im lokalen Datenordner, einstellbar unter „Speicher & Leistung“ |
 
 Fehlermeldungen und Absturz bietet die App nur 24 Stunden lang für eine Meldung an.

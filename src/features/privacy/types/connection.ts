@@ -1,3 +1,4 @@
+import type { GlossaryId } from "@/components/glossary/types/glossary";
 import type { SettingId } from "@/features/settings/types/setting";
 
 export interface Connection {
@@ -8,4 +9,5 @@ export interface Connection {
   sends: string;
   hosts: readonly string[];
   setting?: SettingId;
+  term?: GlossaryId;
 }

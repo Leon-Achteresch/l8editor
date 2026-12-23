@@ -1,11 +1,12 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Button } from "@/components/ui/button";
 import { SettingsRow } from "@/features/preferences/settings-row";
 import { SETTINGS } from "@/features/settings/lib/catalogue";
 import { settingsLink } from "@/features/settings/lib/settings-link";
 import type { ConnectionRowProps } from "./types/connection-row";
 
-export function ConnectionRow({ connection: { title, when, to, sends, setting } }: ConnectionRowProps) {
-  return <SettingsRow title={title} control={setting && <Button asChild variant="secondary" size="sm">
+export function ConnectionRow({ connection: { title, when, to, sends, setting, term } }: ConnectionRowProps) {
+  return <SettingsRow title={<GlossaryTerm id={term}>{title}</GlossaryTerm>} control={setting && <Button asChild variant="secondary" size="sm">
     <a href={settingsLink(SETTINGS[setting].section, setting)} aria-label={`${title}: Einstellung öffnen`}>Einstellung</a>
   </Button>}>
     <dl className="privacy-facts">

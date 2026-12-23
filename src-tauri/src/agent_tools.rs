@@ -54,6 +54,8 @@ const LASTING_COMMANDS: &[&str] = &[
     "view.extendedViewer",
     "window.assignWorkspaceShortcut",
 ];
+const BEYOND_PROJECT: &[&str] = &["prefs.get", "script.settings.get"];
+const BEYOND_PROJECT_GROUPS: &[&str] = &["help.", "mediaBrowser."];
 const BLOCKED_TOOLS: &[&str] = &["control", "script_ui"];
 
 pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {
@@ -74,24 +76,31 @@ pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {
 }
 
 fn confirms_any(args: &Value) -> bool {
-    let single = command_of(args).map(|id| (id, args.get("params")));
-    let steps = args.get("steps").and_then(Value::as_array).into_iter().flatten();
-    single
-        .into_iter()
-        .chain(steps.filter_map(|step| command_of(step).map(|id| (id, step.get("params")))))
-        .any(|(id, params)| confirms_command(id, params))
+    let steps = unpacked(args.get("steps"));
+    std::iter::once(args)
+        .chain(steps.as_array().into_iter().flatten())
+        .any(|step| command_of(step).is_some_and(|id| confirms_command(id, &unpacked(step.get("params")))))
+}
+
+fn unpacked(value: Option<&Value>) -> Value {
+    match value {
+        Some(Value::String(text)) => serde_json::from_str(text).unwrap_or_default(),
+        Some(value) => value.clone(),
+        None => Value::Null,
+    }
 }
 
 fn command_of(value: &Value) -> Option<&str> {
-    value.get("command").or_else(|| value.get("id")).and_then(Value::as_str)
+    ["command", "id"].iter().filter_map(|key| value.get(*key)).find(|id| !id.is_null()).and_then(Value::as_str)
 }
 
-fn confirms_command(id: &str, params: Option<&Value>) -> bool {
+fn confirms_command(id: &str, params: &Value) -> bool {
     if id == "engine.batch" {
-        return params.is_some_and(confirms_any);
+        return confirms_any(params);
     }
     let lasting = crate::preferences::changes_settings(id) || LASTING_COMMANDS.contains(&id);
-    lasting || id.starts_with("file.") || id == "renderQueue.render" || writes_files(id) || RUNS_SCRIPTS.contains(&id)
+    let beyond_project = BEYOND_PROJECT.contains(&id) || BEYOND_PROJECT_GROUPS.iter().any(|group| id.starts_with(group));
+    lasting || beyond_project || id.starts_with("file.") || id == "renderQueue.render" || writes_files(id) || RUNS_SCRIPTS.contains(&id)
 }
 
 pub fn confinement(session: &Session) -> Result<Confinement, String> {

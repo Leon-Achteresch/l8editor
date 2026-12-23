@@ -24,7 +24,7 @@ export async function loadProfiles(): Promise<AiProfile[]> {
 }
 
 export function runsLocally(profile: AiProfile, model = "") {
-  if (CLOUD_MODEL.test(model)) return false;
+  if (profile.id !== "lmstudio" && CLOUD_MODEL.test(model)) return false;
   try { return LOCAL_HOSTS.has(new URL(profile.baseUrl ?? "").hostname); }
   catch { return false; }
 }

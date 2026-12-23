@@ -80,9 +80,33 @@ fn lasting_settings_need_a_confirmation() {
     for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "view.customRgb", "roto.model.download"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
-    for id in ["prefs.get", "shortcuts.list"] {
-        assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Edit), "{id}");
+    assert_eq!(tier("command_run", &json!({"id": "shortcuts.list"})), Ok(Tier::Edit));
+}
+
+#[test]
+fn looking_beyond_the_project_needs_a_confirmation() {
+    for id in ["prefs.get", "mediaBrowser.list", "help.systemInfo", "help.systemReport", "script.settings.get"] {
+        assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
+    assert_eq!(tier("command_run", &json!({"id": "project.summary"})), Ok(Tier::Edit));
+}
+
+#[test]
+fn a_confirmation_cannot_be_avoided_by_how_the_call_is_written() {
+    let steps = json!([{"command": "roto.model.download", "params": {"id": "mobilesam"}}]);
+    let batch = json!({"steps": steps});
+    let calls = [
+        ("command_run", json!({"id": "engine.batch", "params": batch.to_string()})),
+        ("execute_command", json!({"command": null, "id": "file.save"})),
+        ("command_batch", json!({"steps": [{"command": null, "id": "file.save"}]})),
+        ("command_batch", json!({"steps": [{"id": "engine.batch", "params": batch.to_string()}]})),
+        ("batch", json!({"steps": steps.to_string()})),
+    ];
+    for (tool, args) in calls {
+        assert_eq!(tier(tool, &args), Ok(Tier::Confirm), "{tool} {args}");
+    }
+    assert_eq!(tier("command_run", &json!({"id": "comp.new", "params": "{\"name\":\"file.save\"}"})), Ok(Tier::Edit));
+    assert_eq!(tier("batch", &json!({"steps": "kein JSON"})), Ok(Tier::Edit));
 }
 
 #[test]

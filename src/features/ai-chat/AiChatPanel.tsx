@@ -66,7 +66,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   };
   const acceptNotice = () => {
     notice.accept();
-    panel.current?.querySelector("textarea")?.focus();
+    panel.current?.querySelector<HTMLElement>(".ai-chat-composer textarea")?.focus();
   };
   return <aside ref={panel} className="ai-chat" aria-label="KI-Chat" hidden={!open} inert={!open} data-reference-drop={answer.mode === "do" && !request && chat.ready && !chat.busy ? "on" : "off"}>
     <header className="ai-chat-header">
