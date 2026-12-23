@@ -64,3 +64,13 @@ fn a_still_image_claims_no_motion_or_sound() {
     let text = written(&analysis(vec![], true));
     assert!(text.contains("Standbild") && !text.contains("Schnitt") && !text.contains("Ton:"), "{text}");
 }
+
+#[test]
+fn a_slow_drift_is_not_called_still() {
+    let mut drifting = analysis(vec![], false);
+    drifting.activity = vec![0.006; drifting.activity.len()];
+    drifting.limit = 0.012;
+    drifting.events.clear();
+    let text = written(&drifting);
+    assert!(text.contains("keine abgegrenzten Animationen; dazu verändert sich das Bild 100 % der Zeit langsam"), "{text}");
+}

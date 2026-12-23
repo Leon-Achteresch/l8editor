@@ -3,12 +3,16 @@ use super::events::{Direction, Easing, Effect, Event, quantile};
 use super::key_images::KeyImages;
 use super::music;
 use super::sample::{GRID, Sample};
+use super::shots;
 use std::collections::BTreeMap;
 
 const CURVE_CHARS: usize = 60;
 const MAX_LISTED_TIMES: usize = 24;
 const TOP_SHARES: usize = 3;
 const MAX_FRAME_RATE: f64 = 240.0;
+const DRIFT_ACTIVITY: f32 = 0.002;
+const DRIFT_SHARE: f32 = 0.4;
+const RESTLESS_GROUND: usize = 12;
 
 pub fn text(analysis: &Analysis) -> String {
     let mut lines = vec![format_line(analysis)];
@@ -111,10 +115,12 @@ fn motion_lines(analysis: &Analysis) -> Vec<String> {
         _ => "sehr kräftig",
     };
     let (long, short): (Vec<&Event>, Vec<&Event>) = analysis.events.iter().partition(|event| event.is_long());
+    let drifting = analysis.activity.iter().filter(|activity| (DRIFT_ACTIVITY..analysis.limit).contains(*activity)).count() as f32 / analysis.activity.len().max(1) as f32;
+    let drift = if drifting < DRIFT_SHARE { String::new() } else { format!("; dazu verändert sich das Bild {} der Zeit langsam und fließend", percent(drifting)) };
     if analysis.events.is_empty() {
-        return vec![format!("Bewegung: {force}, keine abgegrenzten Animationen")];
+        return vec![format!("Bewegung: {force}, keine abgegrenzten Animationen{drift}")];
     }
-    let mut lines = vec![format!("Bewegung: {force}, {} der Zeit bewegt sich etwas", percent(moving))];
+    let mut lines = vec![format!("Bewegung: {force}, {} der Zeit deutliche Animationen{drift}", percent(moving))];
     if !short.is_empty() {
         let pauses = analysis.events.windows(2).map(|pair| (pair[1].start - pair[0].end).max(0.0));
         let rest = if analysis.events.len() < 2 { String::new() } else { format!(", dazwischen etwa {} Ruhe", seconds(median(pauses))) };
@@ -242,18 +248,18 @@ fn layout_line(analysis: &Analysis) -> String {
     let vertical = place([row(0), row(1), row(2)], ["oben", "mittig", "unten"]);
     let horizontal = place([column(0), column(1), column(2)], ["links", "mittig", "rechts"]);
     let first = analysis.samples.first().map_or([0.0; 3], |sample| sample.background);
-    let changes = analysis.samples.windows(2).filter(|pair| color_step(pair[0].background, pair[1].background)).count();
-    let ground = if changes == 0 { format!("Grund bleibt {}", super::palette::hex(first)) } else { format!("Grundfarbe wechselt {changes}-mal") };
+    let changes = analysis.samples.windows(2).filter(|pair| shots::ground_changes(&pair[0], &pair[1])).count();
+    let ground = match changes {
+        0 => format!("Grund bleibt {}", super::palette::hex(first)),
+        1..=RESTLESS_GROUND => format!("Grundfarbe wechselt {changes}-mal"),
+        _ => "Grund ändert sich ständig".into(),
+    };
     format!("Aufteilung: Inhalt füllt im Mittel {}, Schwerpunkt senkrecht {vertical}, waagrecht {horizontal}; {ground}", percent(content))
 }
 
 fn place(shares: [f32; 3], names: [&'static str; 3]) -> &'static str {
     let highest = (0..3).max_by(|a, b| shares[*a].total_cmp(&shares[*b])).unwrap_or(1);
     if shares[highest] < 0.42 { "verteilt" } else { names[highest] }
-}
-
-fn color_step(a: [f32; 3], b: [f32; 3]) -> bool {
-    super::palette::distance(super::palette::oklab(a), super::palette::oklab(b)) > 0.12
 }
 
 fn sound_line(analysis: &Analysis) -> String {

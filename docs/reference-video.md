@@ -10,8 +10,9 @@ ein Kontaktbogen mit wenigen Einzelbildern, nie das Video und nie der Dateiname.
    zu 30 Bildern/s und bricht nach 45 s Rechenzeit mit dem bis dahin Gelesenen ab. Der
    Regler verschiebt bei längeren Videos ein Fenster von 60 s.
 2. Je Bild misst `sample.rs` Änderung, Bewegungsrichtung, Größenänderung, Drehung,
-   Helligkeit, Farbe, Fläche und Schriftanteil. Schnitte findet dieselbe Erkennung wie
-   „Szenen erkennen“ (`l8engine_raster::cuts`).
+   Helligkeit, Farbe, Fläche und Schriftanteil. `shots.rs` findet Schnitte mit derselben
+   Erkennung wie „Szenen erkennen“ (`l8engine_raster::cuts`) und zusätzlich Sprünge der
+   Grundfarbe, weil flache Szenen oft gleich hell sind.
 3. `events.rs` fasst Bewegung zu Animationen zusammen (Dauer, Pause, Beschleunigung,
    Staffelung, Nachfedern), `music.rs` schätzt den Takt, `profile.rs` schreibt den Text.
 4. `key_images.rs` wählt möglichst verschiedene ruhige Bilder und drei Bilder einer

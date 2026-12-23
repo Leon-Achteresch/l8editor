@@ -4,8 +4,8 @@ use super::key_images::{self, KeyImages};
 use super::music::{self, Beat};
 use super::palette::{Histogram, Swatch};
 use super::sample::{ANALYSIS_SIDE, Look, Sample};
+use super::shots;
 use l8engine_engine::raster::Image;
-use l8engine_engine::raster::cuts::{CutOpts, detect};
 use rayon::prelude::*;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -73,8 +73,7 @@ pub fn run(clip: &Clip, range: Range, job: &Job) -> Result<Analysis, String> {
     if samples.len() < count {
         range.end = range.start + samples.len() as f64 / rate;
     }
-    let scores: Vec<f32> = samples.iter().map(|sample| sample.break_score).collect();
-    let cuts = detect(&scores, &CutOpts::default());
+    let cuts = shots::cuts(&samples);
     let activity = events::activity(&samples, &cuts, rate);
     let audio = clip.audio(range.start, range.seconds(), music::RATE);
     if job.cancel.load(Ordering::Relaxed) {

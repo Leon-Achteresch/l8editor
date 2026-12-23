@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+const LAB_BUDGET: Duration = Duration::from_secs(600);
 
 fn setting(name: &str, fallback: u32) -> u32 {
     std::env::var(name).ok().and_then(|value| value.parse().ok()).unwrap_or(fallback)
@@ -34,7 +36,7 @@ fn profiles_every_video_in_the_media_folder() {
             }
         };
         let opened = began.elapsed();
-        let result = match analysis::run(&clip, Range { start: 0.0, end: analysis::MAX_SECONDS }, &Job::new(&cancel, &|_| {})) {
+        let result = match analysis::run(&clip, Range { start: 0.0, end: analysis::MAX_SECONDS }, &Job { cancel: &cancel, progress: &|_| {}, budget: LAB_BUDGET }) {
             Ok(result) => result,
             Err(error) => {
                 println!("## {name}: {error} ({:?})", began.elapsed());
@@ -81,7 +83,7 @@ struct Measures {
 fn measure(path: &Path) -> Result<Measures, String> {
     let cancel = Arc::new(AtomicBool::new(false));
     let clip = Clip::open(path)?;
-    let result = analysis::run(&clip, Range { start: 0.0, end: analysis::MAX_SECONDS }, &Job::new(&cancel, &|_| {}))?;
+    let result = analysis::run(&clip, Range { start: 0.0, end: analysis::MAX_SECONDS }, &Job { cancel: &cancel, progress: &|_| {}, budget: LAB_BUDGET })?;
     let seconds = result.range.seconds().max(0.1);
     let mut lengths: Vec<f64> = result.events.iter().filter(|event| !event.is_long()).map(|event| event.seconds()).collect();
     lengths.sort_by(f64::total_cmp);

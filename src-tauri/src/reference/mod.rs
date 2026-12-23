@@ -9,6 +9,7 @@ mod palette;
 mod profile;
 mod sample;
 mod sheet;
+mod shots;
 mod text_area;
 
 #[cfg(test)]
