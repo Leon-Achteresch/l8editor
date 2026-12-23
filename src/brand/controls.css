@@ -39,8 +39,8 @@
   input[data-studio-control=field][type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--l8-focus-ring), 0 0 0 1px var(--l8-focus); }
   input[type=checkbox], input[type=radio] { accent-color: var(--l8-primary); }
   progress { width: 100%; height: 4px; accent-color: var(--l8-accent); }
-  progress:not(:indeterminate) { appearance: none; overflow: hidden; border: 0; border-radius: var(--l8-radius-pill); background: var(--l8-key-active); }
-  progress::-webkit-progress-bar { background: var(--l8-key-active); }
+  progress:not(:indeterminate) { appearance: none; overflow: hidden; border: 0; border-radius: var(--l8-radius-pill); background: var(--l8-line-strong); }
+  progress::-webkit-progress-bar { background: var(--l8-line-strong); }
   progress::-webkit-progress-value { border-radius: var(--l8-radius-pill); background: var(--l8-accent); transition: inline-size var(--l8-duration-base) var(--l8-ease-out); }
   progress::-moz-progress-bar { background: var(--l8-accent); }
 

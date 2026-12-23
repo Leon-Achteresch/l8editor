@@ -34,7 +34,7 @@ export function TransitionLibrary(props: TransitionLibraryProps) {
       </div>
       <p className="studio-note">{props.selectedCount ? `${props.selectedCount} ${props.selectedCount === 1 ? "Ebene" : "Ebenen"} ausgewählt. Oder auf eine Schnittkante in der Timeline ziehen.` : "Auf eine Schnittkante in der Timeline ziehen."}</p>
       <div className="transition-library-actions">
-        <Button size="sm" disabled={!library.canApply} onClick={() => { void library.apply(); }}>{library.pending ? "Wird angewendet …" : "Auf Auswahl anwenden"}</Button>
+        <Button size="sm" disabled={!library.canApply} onClick={() => { void library.apply(); }}>{library.pending ? "Wird angewendet …" : "Übergang anwenden"}</Button>
         <Button size="sm" variant="outline" disabled={!library.valid || library.isStandard || library.saving} onClick={library.saveStandard}>Als Standard</Button>
       </div>
       {library.error && <p role="alert" className="studio-error">{library.error}</p>}

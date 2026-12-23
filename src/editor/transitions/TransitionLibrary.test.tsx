@@ -46,13 +46,13 @@ it("lists all transitions and applies the chosen one to the selection", async ()
   const duration = screen.getByRole("spinbutton");
   await user.clear(duration);
   await user.type(duration, "0.5");
-  await user.click(screen.getByRole("button", { name: "Auf Auswahl anwenden" }));
+  await user.click(screen.getByRole("button", { name: "Übergang anwenden" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("transition.apply", { edge: "both", kind: "wipe", direction: "right", curve: "linear", duration: 0.5 });
 });
 
 it("needs a selection and a valid duration", async () => {
   const user = await open({ selectedCount: 0 });
-  expect(screen.getByRole("button", { name: "Auf Auswahl anwenden" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "Übergang anwenden" })).toHaveProperty("disabled", true);
   await user.clear(screen.getByRole("spinbutton"));
   expect(screen.getByRole("button", { name: "Als Standard" })).toHaveProperty("disabled", true);
 });
