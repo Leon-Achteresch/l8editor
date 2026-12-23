@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { AiChatConversation } from "./AiChatConversation";
 import { REFERENCE_REQUEST } from "./reference/lib/reference-message";
 import type { AiChatConversationProps } from "./types/ai-chat-conversation";
@@ -24,6 +25,7 @@ function chatWith(send: AiChatConversationProps["chat"]["send"]): AiChatConversa
 }
 
 beforeEach(() => {
+  useFeedbackStore.setState({ request: null });
   mocks.open.mockReset().mockResolvedValue("C:\\Clips\\reel.mp4");
   mocks.invoke.mockReset().mockImplementation((command: string) => command === "reference_analyze"
     ? new Promise((resolve, reject) => { settle = { resolve, reject }; })
@@ -114,4 +116,17 @@ it("leaves the reference out while the assistant shows how it is done", async ()
   expect(send).toHaveBeenCalledWith("Wie exportiere ich?");
   switchTo("do");
   expect(screen.getByText("reel.mp4")).toBeTruthy();
+});
+
+it("sends a problem report without the attached reference and keeps it for later", async () => {
+  const { user, send, input } = await attach();
+  await act(async () => settle.resolve(VIDEO));
+  act(() => useFeedbackStore.setState({ request: { error: null } }));
+  expect(screen.queryByRole("button", { name: "Stilvorlage anhängen" })).toBeNull();
+  await user.type(input, "Der Export hängt.{Enter}");
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  const [text, blocks] = send.mock.calls[0] ?? [];
+  expect(text).toBe("Der Export hängt.");
+  expect(JSON.stringify(blocks)).not.toContain(VIDEO.profile);
+  expect(await screen.findByText("reel.mp4")).toBeTruthy();
 });
