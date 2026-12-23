@@ -155,7 +155,9 @@ async function switchSuite(page, ui) {
   }
   const heap = async () => {
     await page.send("HeapProfiler.collectGarbage");
-    return Math.round((await page.send("Runtime.getHeapUsage")).usedSize / 2 ** 20);
+    const { usedSize, backingStorageSize = 0, embedderHeapUsedSize = 0 } = await page.send("Runtime.getHeapUsage");
+    const mb = (bytes) => Math.round(bytes / 2 ** 20);
+    return { heapMb: mb(usedSize), buffersMb: mb(backingStorageSize), elementsMb: mb(embedderHeapUsedSize) };
   };
   const nodes = async () => (await page.send("Memory.getDOMCounters"));
   const samples = [];
@@ -163,7 +165,7 @@ async function switchSuite(page, ui) {
   const total = Number(values.switches);
   for (let index = 0; index <= total; index++) {
     loads.push(Math.round(await ui.openProject(index % 2 ? other : project)));
-    if (index === 2 || index === total || index === Math.round(total / 2 / 2) * 2) samples.push({ after: index, heapMb: await heap(), ...await nodes(), ...await memory() });
+    if (index === 2 || index === total || index === Math.round(total / 2 / 2) * 2) samples.push({ after: index, ...await heap(),...await nodes(), ...await memory() });
   }
   return { largeLoadMs: median(loads.filter((_, index) => index % 2 === 0)), smallLoadMs: median(loads.filter((_, index) => index % 2)), samples };
 }
