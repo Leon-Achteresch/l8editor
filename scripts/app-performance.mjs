@@ -8,7 +8,7 @@ import { buildLargeProject } from "./lib/large-project.mjs";
 import { cpuBetween, memoryOf, processSnapshot, processTree } from "./lib/process-tree.mjs";
 
 const { values } = parseArgs({ options: {
-  app: { type: "string" }, port: { type: "string", default: "9236" }, suite: { type: "string", default: "startup,memory,idle,actions,switches" },
+  app: { type: "string" }, port: { type: "string", default: "9236" }, suite: { type: "string", default: "startup,memory,welcome,idle,actions,switches" },
   runs: { type: "string", default: "5" }, cores: { type: "string" }, throttle: { type: "string", default: "1" }, repeats: { type: "string", default: "8" },
   project: { type: "string" }, media: { type: "string" }, idle: { type: "string", default: "60" }, switches: { type: "string", default: "30" }, out: { type: "string" },
 } });
@@ -43,11 +43,10 @@ function tools(page) {
   };
   const openProject = async (path) => {
     const started = performance.now();
-    const before = await page.evaluate(`document.querySelector(".editor-workspace")?.dataset.probe ?? null`);
     await page.evaluate(`document.querySelector(".editor-workspace")?.setAttribute("data-probe", "old")`);
     await emit("tauri://drag-drop", { paths: [path], position: { x: 10, y: 10 } });
     await page.until(`document.querySelector(".editor-workspace:not([data-probe])") && ${DEMO_READY}`, ACTION_TIMEOUT_MS);
-    return { ms: performance.now() - started, before };
+    return performance.now() - started;
   };
   const demo = async () => {
     await page.evaluate(`[...document.querySelectorAll("button")].find((button) => ["Demo entdecken"].includes(button.textContent.trim())).click()`);
@@ -78,7 +77,7 @@ async function memorySuite(page, ui) {
   const empty = await memory();
   await ui.demo();
   const demo = await memory();
-  const loadMs = (await ui.openProject(project)).ms;
+  const loadMs = await ui.openProject(project);
   const large = await memory();
   return { empty, demo, large, loadMs: Math.round(loadMs) };
 }
@@ -163,7 +162,7 @@ async function switchSuite(page, ui) {
   const loads = [];
   const total = Number(values.switches);
   for (let index = 0; index <= total; index++) {
-    loads.push(Math.round((await ui.openProject(index % 2 ? other : project)).ms));
+    loads.push(Math.round(await ui.openProject(index % 2 ? other : project)));
     if (index === 2 || index === total || index === Math.round(total / 2 / 2) * 2) samples.push({ after: index, heapMb: await heap(), ...await nodes(), ...await memory() });
   }
   return { largeLoadMs: median(loads.filter((_, index) => index % 2 === 0)), smallLoadMs: median(loads.filter((_, index) => index % 2)), samples };
@@ -179,7 +178,7 @@ async function prepareProject() {
 }
 
 const wanted = values.suite.split(",");
-const suites = { memory: memorySuite, idle: idleSuite, actions: actionSuite, switches: switchSuite };
+const suites = { memory: memorySuite, welcome: idleSuite, idle: idleSuite, actions: actionSuite, switches: switchSuite };
 await prepareProject();
 if (wanted.includes("startup")) report.results.startup = await startup();
 for (const name of wanted.filter((name) => name in suites)) {
@@ -188,7 +187,7 @@ for (const name of wanted.filter((name) => name in suites)) {
   try {
     if (Number(values.throttle) > 1) await page.send("Emulation.setCPUThrottlingRate", { rate: Number(values.throttle) });
     if (name === "actions" || name === "idle") await ui.openProject(project);
-    if (name === "idle") await pause(SETTLE_MS);
+    if (name === "idle" || name === "welcome") await pause(SETTLE_MS);
     report.results[name] = await suites[name](page, ui);
   } catch (error) { report.results[name] = { error: error.message }; }
   page.close();
