@@ -1,5 +1,6 @@
 import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PausedWhileHidden } from "@/components/interaction/PausedWhileHidden";
 import { LIBRARY_TABS } from "./lib/library-tabs";
 import type { LibraryPanelProps } from "./types/library-panel";
 
@@ -12,8 +13,8 @@ export function LibraryPanel({ tab, onTabChange, media, mediaCount, effects }: L
           <TabsTrigger value="effects" {...guideAnchor("library.effects")}>Effekte</TabsTrigger>
         </TabsList>
       </header>
-      <TabsContent className="library-panel-content" value="media" forceMount>{media}</TabsContent>
-      <TabsContent className="library-panel-content" value="effects" forceMount>{effects}</TabsContent>
+      <TabsContent className="library-panel-content" value="media" forceMount><PausedWhileHidden active={tab === "media"}>{media}</PausedWhileHidden></TabsContent>
+      <TabsContent className="library-panel-content" value="effects" forceMount><PausedWhileHidden active={tab === "effects"}>{effects}</PausedWhileHidden></TabsContent>
     </aside>
   </Tabs>;
 }

@@ -15,7 +15,11 @@ export function useLibraryApply({ context, tree, onApplied }: LibraryApplyContex
   const currentTarget = useRef<LibraryTarget>({ key });
   if (currentTarget.current.key !== key) currentTarget.current = { key };
   const target = currentTarget.current;
+  const latest = useRef({ context, tree });
+  latest.current = { context, tree };
   const apply = useCallback(async (entry: LibraryEntry) => {
+    const { context, tree } = latest.current;
+    const target = currentTarget.current;
     if (!context || context.busy || locked.current || entry.error) return;
     setFeedback(null);
     if (entry.kind === "preset" && (!tree || hasTransformAnimation(tree))) {
@@ -49,6 +53,6 @@ export function useLibraryApply({ context, tree, onApplied }: LibraryApplyContex
       locked.current = false;
       setPending(false);
     }
-  }, [context, tree, target, onApplied]);
+  }, [onApplied]);
   return { apply, pending, message: feedback?.target === target ? feedback?.message : null, error: feedback?.target === target ? feedback?.error : null };
 }
