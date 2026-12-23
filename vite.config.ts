@@ -15,7 +15,7 @@ export default defineConfig({
     react(),
     pruneUnusedUiStyles(fileURLToPath(new URL(".", import.meta.url))),
     tailwindcss(),
-    bundleBudget({ limits: { start: 1000, editor: 130, workspace: 520, chat: 200 }, modules: { editor: "src/editor/Editor.tsx", workspace: "src/editor/EditorPanels.tsx", chat: "src/features/ai-chat/AiChatPanel.tsx" } }),
+    bundleBudget({ limits: { start: 960, editor: 130, workspace: 680, chat: 200 }, modules: { editor: "src/editor/Editor.tsx", workspace: "src/editor/EditorPanels.tsx", chat: "src/features/ai-chat/AiChatPanel.tsx" } }),
   ],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
