@@ -55,7 +55,7 @@ it("turns a filled form into a cleaned issue and leaves out what is switched off
   expect(await screen.findByText(/^Auf GitHub geöffnet/)).toBeTruthy();
   expect(new URL(calls("open_issue")[0].url).searchParams.get("title")).toBe("[Projektinhalt] lädt nicht");
   expect(body()).toContain("1. Öffnen\n2. Warten");
-  expect(body()).toContain("- Projektgröße: 1080 × 1920, 25 FPS, 3 Ebenen, 10 s");
+  expect(body()).toContain("- Projektgröße: 1080 × 1920, 25 fps, 3 Ebenen, 10 s");
   expect(body()).toContain("cannot read [Pfad].mp4");
   expect(body()).not.toMatch(/Windows 11|erika|Hochzeit/);
 });

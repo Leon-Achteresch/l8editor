@@ -6,7 +6,7 @@ import { AREAS } from "./lib/areas";
 import { draftTitle } from "./lib/draft-title";
 import type { FeedbackSectionProps } from "./types/feedback-form";
 
-const KINDS = [{ value: "bug", label: "Fehler" }, { value: "idea", label: "Wunsch" }];
+const KINDS = [{ value: "bug", label: "Problem" }, { value: "idea", label: "Wunsch" }];
 const AREA_OPTIONS = AREAS.map((area) => ({ value: area, label: area }));
 
 export function FeedbackFields({ form: { draft, edit, notice } }: FeedbackSectionProps) {

@@ -1,6 +1,7 @@
 import { guideAnchor } from "@/features/guide/lib/guide-anchors";
 import { useContext } from "react";
 import { createPortal } from "react-dom";
+import { formatCommandShortcut } from "@/features/shell/lib/command-shortcut";
 import { AppHeaderSlotContext } from "@/features/shell/lib/app-header-slot";
 import { ArrowUpRight, Check, Redo2, Undo2 } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
@@ -19,7 +20,7 @@ export function EditorToolbar({ name, onProjects, busy, connected = true, active
       <span className="editor-breadcrumb-divider" aria-hidden="true">/</span>
       <strong>{name}</strong>
       <span className="engine-status" data-state={status} role="status"><i aria-hidden="true" /><span>{ENGINE_STATUS_LABELS[status]}</span></span>
-      {execute && <Button className="editor-save" variant="ghost" size="sm" title="Cmd/Strg + S" data-dirty={dirty ? "true" : undefined} disabled={busy || !dirty} onClick={() => { void execute("file.save"); }}>
+      {execute && <Button className="editor-save" variant="ghost" size="sm" title={formatCommandShortcut("Cmd+S")} data-dirty={dirty ? "true" : undefined} disabled={busy || !dirty} onClick={() => { void execute("file.save"); }}>
         {saved && <Check size={12} aria-hidden="true" />}{saved ? "Gespeichert" : "Speichern"}
       </Button>}
     </nav>

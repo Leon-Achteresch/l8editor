@@ -38,7 +38,7 @@ it("previews every cue and frame-rounded interval before explicitly confirmed im
   expect(screen.getAllByRole("button", { name: "Untertitel importieren" })[1]).toHaveProperty("disabled", true);
   confirm(); apply();
   await waitFor(() => expect(view.execute).toHaveBeenCalledExactlyOnceWith("text.importSrt", { comp: 1, text, expectedPreview: fixture, confirmImport: true }));
-  await screen.findByText("2 Textebenen importiert. Rückgängig mit Undo.");
+  await screen.findByText("2 Textebenen importiert.");
   expect(screen.queryByRole("checkbox")).toBeNull();
 });
 it("invalidates consent on input edit and discards without changing the project", async () => {

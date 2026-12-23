@@ -10,7 +10,7 @@ const MAC_KEYS: Record<string, string> = {
 const PC_KEYS: Record<string, string> = {
   Cmd: "Strg", Mod: "Strg", Ctrl: "Strg", Control: "Strg", Shift: "Umschalt",
   Space: "Leertaste", Enter: "Enter", Backspace: "Rücktaste", Delete: "Entf", Insert: "Einfg", Escape: "Esc",
-  Home: "Pos1", End: "Ende", PageUp: "Bild ↑", PageDown: "Bild ↓", ...ARROWS,
+  Home: "Pos1", End: "Ende", PageUp: "Bild↑", PageDown: "Bild↓", ...ARROWS,
 };
 
 export function formatCommandShortcut(hint: string | undefined, platform = globalThis.navigator?.platform) {

@@ -15,7 +15,7 @@ export function FontBatchDialog(props: FontBatchDialogProps) {
     retry: false, gcTime: 0, refetchOnWindowFocus: false, placeholderData: undefined });
   return <Dialog open onOpenChange={open => { if (!open && !applying) props.onClose(); }}>
     <DialogContent size="md" showCloseButton={!applying}>
-      <DialogHeader><DialogTitle>Schriften gemeinsam zuordnen</DialogTitle><DialogDescription>Nur gemerkte Textebenen. Basis und alle Textkeys; übrige Formatierung bleibt erhalten.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>Schriften gemeinsam zuordnen</DialogTitle><DialogDescription>Nur gemerkte Textebenen. Basis und alle Text-Keyframes; übrige Formatierung bleibt erhalten.</DialogDescription></DialogHeader>
       {(!inspection.data || inspection.isFetching || inspection.isError) && <ul className="font-batch-targets" aria-label="Sammelauswahl">{props.entries.map(entry => <li key={`${entry.comp}:${entry.layer}`}><span>{entry.name}</span><Button size="sm" variant="ghost" disabled={props.context.busy || applying} aria-label={`${entry.name} entfernen`} onClick={() => props.remove(entry)}>Entfernen</Button></li>)}</ul>}
       {!targets.length && <p className="studio-note">Keine Textebenen gewählt.</p>}
       {inspection.isFetching && <p role="status" className="studio-note">Ziele und Fontinventar werden gelesen …</p>}

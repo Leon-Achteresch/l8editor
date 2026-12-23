@@ -11,9 +11,9 @@ const GROUPS: Record<string, string> = {
   File: "Datei", Edit: "Bearbeiten", Composition: "Komposition", Layer: "Ebene", Effect: "Effekt", Animation: "Animation", View: "Ansicht", "Tools & Panels": "Werkzeuge",
 };
 const COMMAND_GROUPS: Record<string, string> = {
-  time: "Zeitmarke", renderQueue: "Komposition", keys: "Animation", anim: "Animation", prop: "Animation", layer: "Ebene", path: "Ebene", edit: "Bearbeiten", comp: "Komposition", file: "Datei", project: "Datei",
+  time: "Abspielkopf", renderQueue: "Komposition", keys: "Animation", anim: "Animation", prop: "Animation", layer: "Ebene", path: "Ebene", edit: "Bearbeiten", comp: "Komposition", file: "Datei", project: "Datei",
 };
-const GROUP_ORDER = ["Werkzeuge", "Zeitmarke", "Bearbeiten", "Datei", "Komposition", "Ebene", "Animation", "Effekt", "Ansicht", "Weitere"];
+const GROUP_ORDER = ["Werkzeuge", "Abspielkopf", "Bearbeiten", "Datei", "Komposition", "Ebene", "Animation", "Effekt", "Ansicht", "Weitere"];
 const API_ONLY = "Commands";
 const APPLICATION = "Application";
 

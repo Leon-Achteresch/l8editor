@@ -33,7 +33,7 @@ it("opens with F1 and finds terms by German, English and everyday words", async 
 
 it("opens at the term of the focused field and closes with F1", async () => {
   const user = userEvent.setup();
-  render(<><label><GlossaryTerm>Bildrate</GlossaryTerm><Input aria-label="Kompositions-FPS" /></label><GlossaryPalette /></>);
+  render(<><label><GlossaryTerm>Bildrate</GlossaryTerm><Input aria-label="Kompositionsbildrate" /></label><GlossaryPalette /></>);
   await user.click(screen.getByRole("textbox"));
   await user.keyboard("{F1}");
   expect((await screen.findByRole("region", { name: "Erklärung" })).textContent).toContain(GLOSSARY.frameRate.text);

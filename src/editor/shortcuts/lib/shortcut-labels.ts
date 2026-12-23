@@ -8,7 +8,7 @@ const BOUND_LABELS: Record<string, string> = {
   'layer.sampling {"sampling":"bicubic","toggle":true}': "Skalierung: Bikubisch",
   'layer.setSwitch {"switch":"shy"}': "Schüchtern umschalten",
   'layer.setSwitch {"switch":"lock"}': "Ebene sperren",
-  'layer.setSwitch {"switch":"audio"}': "Ton der Ebene umschalten",
+  'layer.setSwitch {"switch":"audio"}': "Audio der Ebene umschalten",
   'layer.setSwitch {"switch":"video"}': "Sichtbarkeit umschalten",
   'layer.setSwitch {"switch":"solo"}': "Solo umschalten",
   'layer.setSwitch {"switch":"fx"}': "Effekte der Ebene umschalten",

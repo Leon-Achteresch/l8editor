@@ -12,7 +12,7 @@ import { SystemSettings } from "./sections/system-settings";
 import { TimelineSettings } from "./sections/timeline-settings";
 import { ShortcutSettings } from "./shortcuts/shortcut-settings";
 import type { ComponentType } from "react";
-import type { SettingsNavigationProps } from "./types/controls";
+import type { SettingsPageProps } from "./types/controls";
 import type { SettingsSectionId } from "./types/setting";
 
 const CONTENT: Record<SettingsSectionId, ComponentType> = {
@@ -21,7 +21,7 @@ const CONTENT: Record<SettingsSectionId, ComponentType> = {
   privacy: PrivacySettings, license: LicenseSettingsPage, desktop: SystemSettings,
 };
 
-export function SettingsSectionContent({ section }: SettingsNavigationProps) {
+export function SettingsSectionContent({ section }: Pick<SettingsPageProps, "section">) {
   const Content = CONTENT[section];
   return <Content />;
 }

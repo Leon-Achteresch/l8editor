@@ -34,7 +34,7 @@ export function TimelinePropertyRow({ property, context, depth }: TimelineProper
       {property.keys.map((key) => {
         const time = keyCompTime(key.time, context);
         if (time < 0 || time >= context.duration) return null;
-        return <KeyframeMarker key={key.time} property={property.name} time={time} duration={context.duration} tooltip={`${key.in} / ${key.out} · Shift-Klick: Mehrfachauswahl`}
+        return <KeyframeMarker key={key.time} property={property.name} time={time} duration={context.duration} tooltip={`${key.in} / ${key.out} · Umschalt-Klick: Mehrfachauswahl`}
           selected={isKeySelected(property, context, key.time)} disabled={context.busy}
           onSelect={(toggle) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, toggle)); }} />;
       })}

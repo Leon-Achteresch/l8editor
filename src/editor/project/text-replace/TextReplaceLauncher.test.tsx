@@ -109,7 +109,7 @@ it("blocks uncommitted Inspector text without committing drafts and resets an ol
 it("shows blocked style-boundary hits and skipped layers honestly; deletion is explicit and visible in the plan",async()=>{
  const blocked=structuredClone(fixture);const second=blocked.targets[1];if(!second)throw new Error("fixture");
  second.hits[1]={start:4,end:6,supported:false,style:null,reason:"Treffer überschreitet Zeichenstilgrenze"} as unknown as typeof second.hits[number];
- Object.assign(blocked,{textLayers:3,scannedLayers:3,unsupported:[{comp:1,compName:"First",layer:5,layerName:"Countdown",reason:"Animierter Source Text; alle Textkeys ausgelassen"}]});
+ Object.assign(blocked,{textLayers:3,scannedLayers:3,unsupported:[{comp:1,compName:"First",layer:5,layerName:"Countdown",reason:"Animierter Source Text; alle Text-Keyframes ausgelassen"}]});
  const answer=vi.mocked(engineCall).getMockImplementation();
  vi.mocked(engineCall).mockImplementation(async(command,params)=>command==="text.searchContent"?blocked:{...await answer?.(command,params) as object,search:blocked});
  render(view());const user=await search();

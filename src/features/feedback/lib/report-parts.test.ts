@@ -14,7 +14,7 @@ it("describes app, system and project in one line each", () => {
   expect(parts.map(({ id, text }) => [id, text])).toEqual([
     ["app", "l8editor 1.5.0, WebView 143.0"],
     ["system", "Windows 11, Build 26300 (x86_64)"],
-    ["project", "1920 × 1080, 29,97 FPS, 1 Ebene, 12,5 s"],
+    ["project", "1920 × 1080, 29,97 fps, 1 Ebene, 12,5 s"],
     ["crash", "index out of bounds (src/x.rs:7)"],
   ]);
 });

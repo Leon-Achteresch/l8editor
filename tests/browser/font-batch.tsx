@@ -58,7 +58,7 @@ function FontBatchFixture() {
       const checked = fontBatchPlanSchema.parse(plan(request.targets,request.targetFamily,request.fontFamilyMap));
       if (JSON.stringify(checked) !== JSON.stringify(request.expectedPlan)) throw new Error("Schriftplan veraltet.");
       for (const t of request.targets) mapped.add(t.layer);
-      setResult(`${request.targets.length} Ziele gemeinsam geändert · Text und je2 Textkeys erhalten`); revision++; setDisplayRevision(revision); return true;
+      setResult(`${request.targets.length} Ziele gemeinsam geändert · Text und je2 Text-Keyframes erhalten`); revision++; setDisplayRevision(revision); return true;
     } };
   const tree: PropertyGroup = { uid: 0, path: "", name: "Layer", children: [{ uid: 1, path: "text", name: "Text", children: [
     { uid: selected.prop, path: "text/sourceText", name: "Source Text", type: "text", value: document.text, document, keys: [0,1].map(time => ({ time, value: document, in: "Hold", out: "Hold" })) },

@@ -27,7 +27,7 @@ export function FontBatchMapping(props: FontBatchMappingProps) {
         <Button size="sm" disabled={flow.disabled || !flow.confirmed} onClick={() => void flow.apply()}>Sammelwechsel anwenden</Button>
       </>}
     </>}
-    <p className="studio-note">Text, übrige Stile und Keydaten bleiben erhalten. Umbruch und Schriftmetriken können sich ändern.</p>
+    <p className="studio-note">Text, übrige Stile und Keyframes bleiben erhalten. Umbruch und Schriftmetriken können sich ändern.</p>
     {flow.pending && <p role="status" className="studio-note">Schriftplan wird geprüft oder übernommen …</p>}
     {flow.error && <p role="alert" className="studio-error">{flow.error}</p>}
   </div>;

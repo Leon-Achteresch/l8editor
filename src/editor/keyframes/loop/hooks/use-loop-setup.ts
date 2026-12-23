@@ -34,7 +34,7 @@ export function useLoopSetup(props:LoopSetupFormProps) {
       if(!plan?.changed || !confirmed)return;props.onApplying(true);setConfirmed(false);
       try {
         const success=await props.context.execute("keys.setupLoop",{target:plan.source.target,periodSeconds:plan.settings.periodSeconds,offsetSeconds:plan.settings.offsetSeconds,expectedPlan:plan,confirmLoop:true});
-        if(mounted.current){if(success)props.onClose();else throw new Error("Loop nicht übernommen. Keybereich neu öffnen und prüfen.");}
+        if(mounted.current){if(success)props.onClose();else throw new Error("Loop nicht übernommen. Keyframe-Bereich neu öffnen und prüfen.");}
       }finally{if(mounted.current){props.onApplying(false);setPlan(null);}}
     }),
   };

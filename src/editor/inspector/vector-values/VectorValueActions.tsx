@@ -19,7 +19,7 @@ export function VectorValueActions(props: VectorValueActionsProps) {
         <DropdownMenuItem disabled={actions.disabled || !actions.compatible} onSelect={() => { void actions.run("paste"); }}><ClipboardPaste size={14}/>Nur Werte einsetzen</DropdownMenuItem>
         <DropdownMenuSeparator/>
         <DropdownMenuLabel className="vector-value-hint">{actions.snapshot ? `${actions.snapshot.name}: ${actions.snapshot.value.join(" · ")}` : "Keine kopierten Vektorwerte."}</DropdownMenuLabel>
-        <p className="vector-value-hint">{props.dirty ? "Eingabe zuerst übernehmen." : actions.snapshot && !actions.compatible ? "Nur gleiche Dimension: XY zu XY, XYZ zu XYZ." : "Statisch oder am vorhandenen Key. Vor Expressions; ohne Raum-/Einheitenumrechnung."}</p>
+        <p className="vector-value-hint">{props.dirty ? "Eingabe zuerst übernehmen." : actions.snapshot && !actions.compatible ? "Nur gleiche Dimension: XY zu XY, XYZ zu XYZ." : "Statisch oder am vorhandenen Keyframe. Vor Expressions; ohne Raum-/Einheitenumrechnung."}</p>
       </DropdownMenuContent>
     </DropdownMenu>{props.children}</div>
     {actions.feedback && <p className="vector-value-feedback" role={actions.feedback.error ? "alert" : "status"}>{actions.feedback.message}</p>}

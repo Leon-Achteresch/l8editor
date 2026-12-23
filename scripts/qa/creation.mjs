@@ -25,7 +25,7 @@ export async function runCreationQa({ engineCall, button, click, input, ready, u
   });
   await record("composition creation rejects invalid dimensions, rate and duration without a command", async () => {
     await open();
-    for (const [name, value, reset] of [["Kompositionsname", " ", "Neue Komposition"], ["Kompositionsbreite", "3", "1920"], ["Kompositionshöhe", "", "1080"], ["Kompositions-FPS", "0", "30"], ["Kompositionsdauer", "0.001", "5"]]) {
+    for (const [name, value, reset] of [["Kompositionsname", " ", "Neue Komposition"], ["Kompositionsbreite", "3", "1920"], ["Kompositionshöhe", "", "1080"], ["Kompositionsbildrate", "0", "30"], ["Kompositionsdauer", "0.001", "5"]]) {
       input(field(name), value); await nextUiCheck();
       dialog().querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       await until(() => dialog()?.querySelector('[role="alert"]'));
@@ -51,7 +51,7 @@ export async function runCreationQa({ engineCall, button, click, input, ready, u
   }
   await record("one-frame composition keeps time and playback controls within frame zero", async () => {
     await open();
-    for (const [name, value] of [["Kompositionsname", "Ein Frame 🌿"], ["Kompositionsbreite", "64"], ["Kompositionshöhe", "36"], ["Kompositions-FPS", "10"], ["Kompositionsdauer", "0.1"]]) input(field(name), value);
+    for (const [name, value] of [["Kompositionsname", "Ein Frame 🌿"], ["Kompositionsbreite", "64"], ["Kompositionshöhe", "36"], ["Kompositionsbildrate", "10"], ["Kompositionsdauer", "0.1"]]) input(field(name), value);
     await nextUiCheck(); click(button("Komposition erstellen")); await until(() => !dialog()); await ready();
     const created = await state(); assert(created.comp.duration === .1 && created.comp.frameRate === 10, "Not one frame");
     click(button("Letzter Frame")); await ready(); assert((await state()).project.time === 0, "Last frame exceeded zero");

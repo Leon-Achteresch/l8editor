@@ -20,9 +20,9 @@ export function AiChatKeyForm({ error, onSave }: AiChatKeyFormProps) {
     setEdited(false);
     try { await onSave(value); } finally { setSaving(false); }
   };
-  const alert = invalid ? "Der Key beginnt mit sk-ant-." : edited ? null : error;
+  const alert = invalid ? "Der API-Key beginnt mit sk-ant-." : edited ? null : error;
   return <form className="ai-chat-key" onSubmit={(event) => void submit(event)}>
-    <p>Der Agent bearbeitet dein Projekt und macht aus Problemen und Ideen GitHub-Issues. Für Anthropic brauchst du einen eigenen API-Key.</p>
+    <p>Die KI bearbeitet dein Projekt und macht aus Problemen und Ideen GitHub-Issues. Für Anthropic brauchst du einen eigenen API-Key.</p>
     <label htmlFor={id}>Anthropic-API-Key</label>
     <Input id={id} type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={key} aria-invalid={Boolean(alert) || undefined} aria-describedby={`${id}-hint`} onChange={(event) => { setKey(event.target.value); setInvalid(false); setEdited(true); }} />
     <small id={`${id}-hint`} role={alert ? "alert" : undefined}>{alert ?? "Liegt im Schlüsselbund dieses Geräts."}</small>

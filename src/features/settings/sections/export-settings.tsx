@@ -27,7 +27,7 @@ export function ExportSettings() {
       <SettingSwitch id="export.motionBlur" checked={options.motionBlur} onChange={(motionBlur) => change({ motionBlur })} />
       <SettingSwitch id="export.transparency" checked={options.transparency} onChange={(transparency) => change({ transparency })} />
     </SettingsGroup>
-    <SettingsGroup title="Ton">
+    <SettingsGroup title="Audio">
       <SettingSelect id="export.audio" value={options.audio} options={AUDIO_OPTIONS} onChange={(audio) => change({ audio })} />
       <SettingSelect id="export.sampleRate" value={options.sampleRate} options={SAMPLE_RATE_OPTIONS} onChange={(sampleRate) => change({ sampleRate })} />
       <SettingSelect id="export.audioChannels" value={options.audioChannels} options={CHANNEL_OPTIONS} onChange={(audioChannels) => change({ audioChannels })} />

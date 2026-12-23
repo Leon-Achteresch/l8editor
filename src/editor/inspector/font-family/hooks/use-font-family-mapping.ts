@@ -25,7 +25,7 @@ export function useFontFamilyMapping({ plan, context }: FontFamilyMappingProps) 
         const success = await context.execute("layer.setText", { comp: plan.comp, layer: plan.layer, prop: plan.prop, expectedRevision: plan.revision,
           targetFamily: family, fontFamilyMap: plan.sources.map(source => ({ source: source.id, style: choices[source.id] })), confirmFontChange: true });
         if (!mounted.current) return;
-        if (success) setMessage("Schriftzuordnung übernommen. Rückgängig über Undo.");
+        if (success) setMessage("Schriftzuordnung übernommen.");
         else setError("Schriftwechsel nicht übernommen. Auswahl erneut prüfen und bestätigen.");
       } catch (cause) { if (mounted.current) setError(errorMessage(cause, "Schriftwechsel fehlgeschlagen.")); }
       finally { locked.current = false; if (mounted.current) setPending(false); }

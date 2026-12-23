@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { MessageSquareText, Search, Settings } from "lucide-react";
 import { IconButton } from "@/components/interaction/IconButton";
 import { useState } from "react";
+import { formatCommandShortcut } from "./lib/command-shortcut";
 import { WindowControls } from "./window-controls";
 import { usesMacWindowHeader, usesCustomWindowControls } from "./lib/window-platform";
 import { WorkspaceSearch } from "./workspace-search";
@@ -20,7 +21,7 @@ export function AppHeader({ editorSlotRef, chatOpen, onChatToggle }: AppHeaderPr
   return <header className={`app-header${customControls ? " app-header-custom-controls" : ""}${macHeader ? " app-header-mac" : ""}`} data-tauri-drag-region>
     <ProjectMenu onSearch={() => setSearchOpen(true)} />
     <div className="app-header-editor" ref={editorSlotRef} hidden={!editorVisible} inert={!editorVisible} />
-    <Button variant="secondary" className="app-header-search" onClick={() => setSearchOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+P Meta+Shift+P" title="Befehlszentrale · Strg/Cmd + Umschalt + P">
+    <Button variant="secondary" className="app-header-search" onClick={() => setSearchOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+P Meta+Shift+P" title={`Befehlszentrale · ${formatCommandShortcut("Cmd+Shift+P")}`}>
       <Search size={14} strokeWidth={1.75} /><span>Befehle suchen …</span>
     </Button>
     <nav aria-label="Hauptnavigation" className="app-header-actions">

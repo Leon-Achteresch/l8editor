@@ -17,7 +17,7 @@ const time = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digi
 function projectText({ project }: FeedbackFacts) {
   if (!project) return "";
   const layers = project.layers === 1 ? "1 Ebene" : `${project.layers} Ebenen`;
-  return `${project.width} × ${project.height}, ${number.format(project.frameRate)} FPS, ${layers}, ${number.format(project.seconds)} s`;
+  return `${project.width} × ${project.height}, ${number.format(project.frameRate)} fps, ${layers}, ${number.format(project.seconds)} s`;
 }
 
 function errorText(shown: string | null, logged: LoggedError[], clean: (text: string) => string, redact: (text: string) => string) {

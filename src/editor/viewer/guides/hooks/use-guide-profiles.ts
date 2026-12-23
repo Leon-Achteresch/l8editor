@@ -50,7 +50,7 @@ export function useGuideProfiles({ target, generation, revision, busy, execute }
       setPending(true); setError(null); setMessage(null);
       try {
         const success = await execute("view.applyGuideProfile", { comp: target.id, profile, expectedRevision: data.revision, confirmAppend: true });
-        if (success) setMessage("Hilfslinien ergänzt. Rückgängig über Undo.");
+        if (success) setMessage("Hilfslinien ergänzt.");
         else setError("Hilfslinien wurden nicht übernommen. Ziel erneut prüfen und bewusst bestätigen.");
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Hilfslinien konnten nicht übernommen werden.");

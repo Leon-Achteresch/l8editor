@@ -72,8 +72,11 @@ it("shows attached images even without text", () => {
 it("names tools in plain words and details the commands", () => {
   expect(toolLabel("command_batch")).toBe("Mehrere Schritte ausführen");
   expect(toolLabel("neu")).toBe("neu");
-  expect(toolDetail({ steps: [{ id: "comp.new" }, { command: "layer.newText" }, null] })).toBe("comp.new, layer.newText");
+  expect(toolDetail({ steps: [{ id: "comp.new" }, { command: "layer.newText" }, null] })).toBe("Neue Komposition, Textebene");
+  expect(toolDetail({ steps: [{ id: "layer.timing" }, { id: "layer.timing" }, { id: "neu.befehl" }] })).toBe("Zeit der Ebene ändern, neu.befehl");
   expect(toolDetail({ effect: "Glow" })).toBe("Glow");
-  expect(toolDetail({ path: "transform/opacity" })).toBe("transform/opacity");
+  expect(toolDetail({ path: "transform/opacity" })).toBe("Deckkraft");
+  expect(toolDetail({ path: "text/sourceText" })).toBe("Textinhalt");
+  expect(toolDetail({ path: "effects/#1/unbekannt" })).toBe("effects/#1/unbekannt");
   expect([toolDetail(null), toolDetail("x"), toolDetail({ steps: [] }), toolDetail({ id: 3 })]).toEqual([null, null, null, null]);
 });

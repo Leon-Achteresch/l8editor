@@ -8,7 +8,7 @@ export function useLegacyKeyMigration() {
   useEffect(() => {
     if (!isTauri()) return;
     migrateLegacyAnthropicKey().catch((cause: unknown) => {
-      toast.error(errorMessage(cause, "Der Anthropic-Key konnte nicht in den Schlüsselbund übernommen werden."));
+      toast.error(errorMessage(cause, "Der Anthropic-API-Key konnte nicht in den Schlüsselbund übernommen werden."));
     });
   }, []);
 }

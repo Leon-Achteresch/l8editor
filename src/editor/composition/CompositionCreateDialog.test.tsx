@@ -80,7 +80,7 @@ it("marks only the invalid fields after a rejected submit and clears them on edi
   const execute = vi.fn();
   render(<CompositionCreateDialog busy={false} execute={execute} onClose={vi.fn()} />);
   const width = screen.getByRole("spinbutton", { name: "Kompositionsbreite" });
-  const frameRate = screen.getByRole("spinbutton", { name: "Kompositions-FPS" });
+  const frameRate = screen.getByRole("spinbutton", { name: "Kompositionsbildrate" });
   await user.clear(width);
   await user.type(width, "2");
   await user.clear(frameRate);

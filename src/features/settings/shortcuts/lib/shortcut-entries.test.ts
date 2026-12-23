@@ -16,7 +16,7 @@ it("offers only commands that do something in this app", () => {
     testCommand("layer.timing", [], { path: ["Commands"] }),
     testCommand("time.nextFrame", ["PageDown"], { path: ["Commands"] }),
   ]), null);
-  expect(entries.map((entry) => [entry.label, entry.group])).toEqual([["Duplizieren", "Bearbeiten"], ["Einstellungen", "Bearbeiten"], ["1 Frame vor", "Zeitmarke"]]);
+  expect(entries.map((entry) => [entry.label, entry.group])).toEqual([["Duplizieren", "Bearbeiten"], ["Einstellungen", "Bearbeiten"], ["1 Frame vor", "Abspielkopf"]]);
 });
 
 it("reports conflicts between overlapping areas but not between separate panels", () => {

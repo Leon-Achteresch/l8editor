@@ -21,6 +21,14 @@ it("explains every technical term the interface shows", () => {
   expect([...new Set(missing)], "Add the term to src/components/glossary/lib/glossary.json or use a simpler word").toEqual([]);
 });
 
+it("uses one word for one thing in the interface", () => {
+  const replaced = /\b(?:Zeitmarke|Undo|Redo|Textkeys?|Keybereich|Keydaten|Preset|Shift|Ctrl|FPS)\b|⌘|\bKeys?\b(?<!API-Keys?)/;
+  const shortcuts = /^(?:\w+(?:\+\w+)+\s*)+$/;
+  const found = Object.entries(sources).flatMap(([path, source]) =>
+    interfaceTexts(parse(path, source)).filter((text) => replaced.test(text) && /\s/.test(text) && !shortcuts.test(text)).map((text) => `${path} · „${text}“`));
+  expect([...new Set(found)], "Abspielkopf, Rückgängig, Keyframe, Vorlage, Umschalt, Strg, fps, API-Key").toEqual([]);
+});
+
 it("reports a technical term without an entry, also inside compounds, templates and props", () => {
   const texts = interfaceTexts(parse("sample.tsx", "const a = <p title=\"Rotoskopie starten\">Displacement wählen {`Histogramm ${1} öffnen`}</p>;"));
   expect(texts.flatMap(uncoveredTerms)).toEqual(["Rotoskopie", "Displacement", "Histogramm"]);

@@ -67,8 +67,8 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
         {ready && <AiModelSelect models={models.models} value={models.model} loading={models.loading} disabled={chat.busy} onChange={models.choose} />}
       </div>
       <IconButton icon={<SquarePen size={15} />} title="Neues Gespräch" tooltip="Neues Gespräch" disabled={!chat.messages.length} onClick={chat.reset} />
-      {anthropic && keyReady && <IconButton icon={<KeyRound size={15} />} title="API-Key entfernen" tooltip={`Anthropic-Key …${key.status?.last4 ?? ""} aus dem Schlüsselbund entfernen`} onClick={() => void key.clear().then(report)} />}
-      {custom && endpointReady && <IconButton icon={<Unplug size={15} />} title="Endpunkt entfernen" tooltip={`${ai.current?.baseUrl ?? "Eigenen Endpunkt"} und Key aus dem Schlüsselbund entfernen`} disabled={chat.busy} onClick={() => void endpoint.remove().then(report)} />}
+      {anthropic && keyReady && <IconButton icon={<KeyRound size={15} />} title="API-Key entfernen" tooltip={`Anthropic-API-Key …${key.status?.last4 ?? ""} aus dem Schlüsselbund entfernen`} onClick={() => void key.clear().then(report)} />}
+      {custom && endpointReady && <IconButton icon={<Unplug size={15} />} title="Endpunkt entfernen" tooltip={`${ai.current?.baseUrl ?? "Eigenen Endpunkt"} und API-Key aus dem Schlüsselbund entfernen`} disabled={chat.busy} onClick={() => void endpoint.remove().then(report)} />}
       <IconButton icon={<X size={15} />} title="Schließen" tooltip="KI-Chat schließen" onClick={onClose} />
     </header>
     {locked && <AiChatProGate />}

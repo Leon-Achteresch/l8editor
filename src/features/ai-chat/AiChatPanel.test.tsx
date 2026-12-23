@@ -263,7 +263,7 @@ it("shows tool steps with their outcome and takes a whole answer back", async ()
   expect(await screen.findByText("Komposition angelegt.")).toBeTruthy();
   const steps = screen.getAllByRole("listitem");
   expect(steps.map((step) => step.dataset.status)).toEqual(["done", "error"]);
-  expect(steps[0].textContent).toBe("Befehl ausführencomp.new");
+  expect(steps[0].textContent).toBe("Befehl ausführenNeue Komposition");
   expect(steps[1].textContent).toContain("Unbekannter Effekt");
   const sent = mocks.invoke.mock.calls.find(([command]) => command === "ai_agent");
   await user.click(screen.getByRole("button", { name: "Rückgängig" }));

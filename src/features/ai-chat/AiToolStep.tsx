@@ -12,7 +12,7 @@ export function AiToolStep({ call, result, running = false }: AiToolStepProps) {
     {status === "open" && <CircleDashed size={12} aria-label="Offen" />}
     {status === "running" && <Spinner aria-label="Läuft" />}
     <span className="ai-tool-step-name">{toolLabel(call.name)}</span>
-    {detail && <code className="ai-tool-step-detail" title={detail}>{detail}</code>}
+    {detail && <span className="ai-tool-step-detail" title={detail}>{detail}</span>}
     {result?.is_error && <p className="ai-tool-step-error">{result.content}</p>}
     {result?.image && <img className="ai-tool-step-preview" src={`data:image/png;base64,${result.image}`} alt="Vorschau des Projekts" />}
   </div>;

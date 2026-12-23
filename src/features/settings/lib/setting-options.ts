@@ -21,7 +21,7 @@ export const WHEEL_OPTIONS = [
 
 export const CLIP_START_OPTIONS = [
   { value: "start", label: "Am Anfang" },
-  { value: "playhead", label: "An der Zeitmarke" },
+  { value: "playhead", label: "Am Abspielkopf" },
 ] as const;
 
 export const LENGTH_OPTIONS = [
@@ -30,7 +30,7 @@ export const LENGTH_OPTIONS = [
 ] as const;
 
 export const AFTER_STOP_OPTIONS = [
-  { value: "stay", label: "Zeitmarke bleibt stehen" },
+  { value: "stay", label: "Abspielkopf bleibt stehen" },
   { value: "return", label: "Zurück zum Startpunkt" },
 ] as const;
 

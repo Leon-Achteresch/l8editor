@@ -23,7 +23,7 @@ Rules:
 - "kind" is "new" for something that did not exist before, "improved" for something that got better, "fixed" for a removed problem.
 - "commits" lists the "n" values the note is based on.
 - "en" is English. "de" says the same in natural German, as a German speaker would write it, addressing the reader as "du" where needed. Never translate word by word.
-- German terms used in the app: timeline = Timeline, keyframe = Keyframe, playhead = Zeitmarke, layer = Ebene, clip = Clip, viewer = Vorschau, inspector = Eigenschaften, composition = Komposition, export = Export, undo = Rückgängig, snapping = Einrasten.`;
+- German terms used in the app: timeline = Timeline, keyframe = Keyframe, playhead = Abspielkopf, layer = Ebene, clip = Clip, viewer = Vorschau, inspector = Eigenschaften, composition = Komposition, export = Export, undo = Rückgängig, snapping = Einrasten.`;
 
 export const answerSchema = {
   type: "object",

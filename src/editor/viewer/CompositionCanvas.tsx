@@ -42,9 +42,9 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     : tool === "hand" ? "Ziehen, um die Ansicht zu verschieben. F: einpassen."
     : tool === "track" ? "Ein markantes Detail im Video anklicken. Die ausgewählte Ebene folgt ihm."
     : tool === "text" ? "Klicken, um Text zu setzen oder zu bearbeiten."
-    : tool === "rect" || tool === "ellipse" ? "Form aufziehen. Shift: gleiche Seiten."
+    : tool === "rect" || tool === "ellipse" ? "Form aufziehen. Umschalt: gleiche Seiten."
     : selected.some((layer) => !layer.editable) ? "Diese Ebene über die Eigenschaften bearbeiten."
-    : "Ziehen: verschieben · Shift: einschränken · Esc: abbrechen";
+    : "Ziehen: verschieben · Umschalt: einschränken · Esc: abbrechen";
   return <>
     <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); cutTool?.select(); setTool(next); }} onToolFocus={() => stageRef.current?.focus()} busy={busy} canTrack={tracking.canTrack}
       cutMode={cutTool?.cutMode} canCut={cutTool?.available} onCut={cutTool && (() => { interaction.cancel(); tracking.cancel(); setTool("select"); cutTool.activate(); })} />

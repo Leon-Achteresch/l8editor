@@ -16,7 +16,7 @@ export function TimelineSettings() {
       <SettingSwitch id="timeline.snapping" checked={timeline.snapping} onChange={(snapping) => change("timeline", { snapping })} />
       <SettingSelect id="timeline.wheel" value={timeline.wheel} options={WHEEL_OPTIONS} onChange={(wheel) => change("timeline", { wheel })} />
     </SettingsGroup>
-    <EngineSettingsGate title="Neue Clips">{(engine) => <SettingsGroup title="Neue Clips">
+    <EngineSettingsGate title="Neue Ebenen">{(engine) => <SettingsGroup title="Neue Ebenen">
       <SettingSelect id="general.createLayersAtCompStart" value={engine.settings.general.createLayersAtCompStart ? "start" : "playhead"} options={CLIP_START_OPTIONS}
         onChange={(value) => engine.change({ "general.createLayersAtCompStart": value === "start" })} />
       <SettingLength id="import.stillFootage" fixed={engine.settings.import.stillFootage === "seconds"} seconds={engine.settings.import.stillSeconds}

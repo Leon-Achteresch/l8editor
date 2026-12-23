@@ -18,7 +18,7 @@ it("writes a complete report and leaves out what is switched off", () => {
     "### Schritte zum Nachstellen\n1. Timeline öffnen\n2. Zoomen\n3. Loslassen",
     "### Erwartet\nBleibt.",
     "### Tatsächlich\nSpringt.",
-    "### Angaben\n- Art: Fehler\n- Bereich: Timeline\n- App-Version: l8editor 1.5.0",
+    "### Angaben\n- Art: Problem\n- Bereich: Timeline\n- App-Version: l8editor 1.5.0",
     "### Fehlermeldungen\n````text\n```\nboom\n```\n````",
   ].join("\n\n"));
 });

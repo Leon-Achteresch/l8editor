@@ -41,7 +41,7 @@ it("withdraws plan and consent after either time field changes and refuses inval
 it("exposes native source error/retry, plan/apply errors and cancellation without mutation",async()=>{
  vi.mocked(engineCall).mockRejectedValueOnce("Vorhandene fremde Expression wird nicht überschrieben.");render(view());const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"Loop einrichten …"}));
  expect((await screen.findByRole("alert")).textContent).toContain("fremde Expression");await user.click(screen.getByRole("button",{name:"Erneut prüfen"}));await screen.findByRole("spinbutton",{name:"Loopperiode in Sekunden"});
- vi.mocked(engineCall).mockRejectedValueOnce("Keybereich veraltet.");await user.click(screen.getByRole("button",{name:"Loop prüfen"}));expect((await screen.findByRole("alert")).textContent).toContain("veraltet");
+ vi.mocked(engineCall).mockRejectedValueOnce("Keyframe-Bereich veraltet.");await user.click(screen.getByRole("button",{name:"Loop prüfen"}));expect((await screen.findByRole("alert")).textContent).toContain("veraltet");
  await user.click(screen.getByRole("button",{name:"Loop prüfen"}));await screen.findByRole("region",{name:"Loopvorschau"});execute.mockResolvedValueOnce(false);
  await user.click(screen.getByRole("checkbox",{name:"Gezeigte Loop-Expression übernehmen"}));await user.click(screen.getByRole("button",{name:"Loop anwenden"}));expect((await screen.findByRole("alert")).textContent).toContain("nicht übernommen");
  expect(screen.queryByRole("region",{name:"Loopvorschau"})).toBeNull();await user.keyboard("{Escape}");await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());expect(execute).toHaveBeenCalledTimes(1);

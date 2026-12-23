@@ -11,7 +11,7 @@ export function ResetAllSettings() {
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle>Alle Einstellungen zurücksetzen?</AlertDialogTitle>
-        <AlertDialogDescription>Tastenkürzel, Projekte, Schlüssel und Lizenz bleiben erhalten.</AlertDialogDescription>
+        <AlertDialogDescription>Tastenkürzel, Projekte, API-Keys und Lizenz bleiben erhalten.</AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>Abbrechen</AlertDialogCancel>

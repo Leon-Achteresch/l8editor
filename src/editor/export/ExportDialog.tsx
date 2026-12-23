@@ -43,7 +43,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
           <DialogTitle>Komposition exportieren</DialogTitle>
           <DialogDescription>
             Komposition, Ziel und Formate wählen. Ein Klick exportiert alle
-            Varianten.
+            gewählten Formate.
           </DialogDescription>
         </DialogHeader>
         <form

@@ -24,11 +24,11 @@ export async function inspectGuideProfile(target: GuideTarget, profile?: GuidePr
   try {
     const raw = await engineCall("view.guideProfile", { comp: target.id, ...(profile ? { profile } : {}) });
     const result = inspectionSchema.safeParse(raw);
-    if (!result.success) throw new Error("Guide-Antwort ist unvollständig oder ungültig.");
+    if (!result.success) throw new Error("Hilfslinien-Antwort ist unvollständig oder ungültig.");
     const data = result.data;
     if (data.comp !== target.id || data.document.width !== target.width || data.document.height !== target.height
       || (profile && JSON.stringify(data.document) !== JSON.stringify(guideDocumentSchema.parse(profile.document)))) {
-      throw new Error("Guide-Profil oder Ziel ist nicht mehr aktuell.");
+      throw new Error("Hilfslinienprofil oder Ziel ist nicht mehr aktuell.");
     }
     return data;
   } catch (cause) {

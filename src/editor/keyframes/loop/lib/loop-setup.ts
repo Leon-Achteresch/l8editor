@@ -26,7 +26,7 @@ export const loopSourceSchema=z.object({
   keys:z.array(z.object({layerTick:tick,compTick:tick,layerSeconds:seconds,compSeconds:seconds,selected:z.boolean(),valueJson}).strict()).min(2).max(128),
   rangeStart:seconds,rangeEnd:seconds,rangeDuration:period,
 }).strict().superRefine((s,ctx)=>{
-  const fail=()=>ctx.addIssue({code:"custom",message:"Widersprüchlicher Keybereich."});
+  const fail=()=>ctx.addIssue({code:"custom",message:"Widersprüchlicher Keyframe-Bereich."});
   const selected=s.keys.filter(k=>k.selected);
   if(selected.length!==s.selection.length || JSON.stringify(selected.map(k=>k.layerTick))!==JSON.stringify(s.selection)
     || new Set(s.selection).size!==s.selection.length || s.keys.some((k,i)=>i>0 && (tickNumber(k.layerTick)??0n)<=(tickNumber(s.keys[i-1]?.layerTick ?? "0")??0n))
@@ -50,11 +50,11 @@ export function loopValue(value:string) {const parsed=numericValue.parse(JSON.pa
 export async function readLoopSource(selected:LoopTarget,times:number[]) {
   try {
     const parsed=loopSourceSchema.safeParse(await engineCall("keys.loopSource",selected));
-    if(!parsed.success)throw new Error("Keybereich ist unvollständig oder ungültig.");
+    if(!parsed.success)throw new Error("Keyframe-Bereich ist unvollständig oder ungültig.");
     const s=parsed.data;
-    if(JSON.stringify(s.target)!==JSON.stringify(selected) || JSON.stringify(s.keys.filter(k=>k.selected).map(k=>k.layerSeconds))!==JSON.stringify([...times].sort((a,b)=>a-b)))throw new Error("Keybereich gehört zu einer anderen Auswahl.");
+    if(JSON.stringify(s.target)!==JSON.stringify(selected) || JSON.stringify(s.keys.filter(k=>k.selected).map(k=>k.layerSeconds))!==JSON.stringify([...times].sort((a,b)=>a-b)))throw new Error("Keyframe-Bereich gehört zu einer anderen Auswahl.");
     return s;
-  }catch(cause){throw new Error(errorMessage(cause,"Keybereich konnte nicht gelesen werden."));}
+  }catch(cause){throw new Error(errorMessage(cause,"Keyframe-Bereich konnte nicht gelesen werden."));}
 }
 export async function readLoopPlan(source:LoopSource,periodSeconds:number,offsetSeconds:number) {
   try {

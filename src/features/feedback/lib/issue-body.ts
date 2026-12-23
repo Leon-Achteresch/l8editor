@@ -38,7 +38,7 @@ export function issueBody(draft: FeedbackDraft, parts: ReportPart[], redact: (te
     bug && section("Schritte zum Nachstellen", numbered(own(draft.steps))),
     bug && section("Erwartet", own(draft.expected)),
     bug && section("Tatsächlich", own(draft.actual)),
-    section("Angaben", [`- Art: ${bug ? "Fehler" : "Wunsch"}`, `- Bereich: ${draft.area}`, ...facts].join("\n")),
+    section("Angaben", [`- Art: ${bug ? "Problem" : "Wunsch"}`, `- Bereich: ${draft.area}`, ...facts].join("\n")),
     ...included.filter((part) => LOG_PARTS.has(part.id)).map((part) => section(PART_LABELS[part.id], fenced(cut(redact(part.text).trim(), logLength)))),
   ].filter(Boolean).join("\n\n");
 }

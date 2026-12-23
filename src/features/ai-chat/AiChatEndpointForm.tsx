@@ -30,7 +30,7 @@ export function AiChatEndpointForm({ error, onSave }: AiChatEndpointFormProps) {
     <Input id={`${id}-url`} inputMode="url" autoComplete="off" spellCheck={false} placeholder="http://localhost:8000/v1" value={url} aria-invalid={Boolean(alert) || undefined} aria-describedby={`${id}-hint`} onChange={(event) => edit(() => setUrl(event.target.value))} />
     <label htmlFor={`${id}-key`}>API-Key (optional)</label>
     <Input id={`${id}-key`} type="password" autoComplete="off" spellCheck={false} value={key} onChange={(event) => edit(() => setKey(event.target.value))} />
-    <small id={`${id}-hint`} role={alert ? "alert" : undefined}>{alert ?? "Der Key liegt im Schlüsselbund dieses Geräts."}</small>
+    <small id={`${id}-hint`} role={alert ? "alert" : undefined}>{alert ?? "Der API-Key liegt im Schlüsselbund dieses Geräts."}</small>
     <Button type="submit" disabled={!url.trim() || saving}>Speichern</Button>
   </form>;
 }

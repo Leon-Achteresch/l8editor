@@ -45,7 +45,7 @@ export function useLibraryApply({ context, tree, onApplied }: LibraryApplyContex
       if (success && (entry.kind !== "effectValues" || (mounted.current && currentTarget.current === target))) onApplied(entry.key);
       if (!mounted.current || currentTarget.current !== target) return;
       if (success) {
-        setFeedback({ target, message: `${entry.name} hinzugefügt. Rückgängig mit ⌘ / Ctrl + Z.`, error: null });
+        setFeedback({ target, message: `${entry.name} hinzugefügt.`, error: null });
       } else setFeedback({ target, message: null, error: `${entry.name} konnte nicht angewendet werden.` });
     } catch (cause) {
       setFeedback({ target, message: null, error: errorMessage(cause, "Anwenden fehlgeschlagen.") });

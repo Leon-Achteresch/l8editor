@@ -28,7 +28,7 @@ export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "layer.replaceSource": "Quelle der Ebene ersetzen", "layer.selectNext": "Nächste Ebene auswählen", "layer.selectPrevious": "Vorherige Ebene auswählen",
   "layer.extendSelectionNext": "Nächste Ebene dazunehmen", "layer.extendSelectionPrevious": "Vorherige Ebene dazunehmen",
   "layer.moveInToStart": "Ebene an den Anfang schieben", "layer.moveOutToEnd": "Ebene ans Ende schieben", "layer.moveEarlier": "Ebene 1 Frame früher", "layer.moveLater": "Ebene 1 Frame später",
-  "layer.moveEarlier10": "Ebene 10 Frames früher", "layer.moveLater10": "Ebene 10 Frames später", "layer.stretchInToTime": "Anfang zur Zeitmarke dehnen", "layer.stretchOutToTime": "Ende zur Zeitmarke dehnen",
+  "layer.moveEarlier10": "Ebene 10 Frames früher", "layer.moveLater10": "Ebene 10 Frames später", "layer.stretchInToTime": "Anfang zum Abspielkopf dehnen", "layer.stretchOutToTime": "Ende zum Abspielkopf dehnen",
   "layer.addMask": "Neue Maske", "layer.mask.shape": "Maskenform …", "layer.mask.invert": "Maske umkehren", "layer.mask.selectNext": "Nächste Maske auswählen", "layer.mask.selectPrevious": "Vorherige Maske auswählen",
   "layer.hideOtherVideo": "Andere Ebenen ausblenden", "layer.showAllVideo": "Alle Ebenen einblenden", "layer.unlockAll": "Alle Ebenen entsperren", "layer.centerAnchor": "Ankerpunkt mittig setzen",
   "layer.enableTimeRemap": "Zeitverzerrung aktivieren", "layer.autoOrient": "Automatisch ausrichten …", "layer.castsShadows": "Schattenwurf umschalten", "layer.addMarker": "Marker auf der Ebene setzen",

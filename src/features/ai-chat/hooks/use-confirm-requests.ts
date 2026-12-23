@@ -21,7 +21,7 @@ export function useConfirmRequests() {
       if (request.success) setQueue((current) => [...current, request.data]);
     }).then(
       (stop) => { if (disposed) stop(); else unlisten = stop; },
-      (cause: unknown) => console.error("Rückfragen des Agenten können nicht empfangen werden.", cause),
+      (cause: unknown) => console.error("Rückfragen der KI können nicht empfangen werden.", cause),
     );
     return () => { disposed = true; unlisten?.(); };
   }, []);

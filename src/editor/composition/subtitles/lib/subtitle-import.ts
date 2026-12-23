@@ -31,7 +31,7 @@ export const srtPreviewSchema = z.object({
       if (frames < 2 || cue.animationEnd === undefined || cue.animationEnd <= cue.start || cue.animationEnd >= cue.end
         || Math.abs(cue.animationEnd - expectedEnd) > FRAME_TIME_TOLERANCE_SECONDS)
         context.addIssue({ code: "custom", message: "Ungültige Cue-Animationszeit." });
-    } else if (cue.animationEnd !== undefined) context.addIssue({ code: "custom", message: "Animationszeit ohne Preset." });
+    } else if (cue.animationEnd !== undefined) context.addIssue({ code: "custom", message: "Animationszeit ohne Vorlage." });
     number = cue.number; end = cue.end; sourceEnd = cue.sourceEnd;
   }
 });

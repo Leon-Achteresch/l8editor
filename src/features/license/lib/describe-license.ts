@@ -16,7 +16,7 @@ function summarize(status: LicenseStatus) {
   switch (status.state) {
     case "selfBuilt": return "Eigenbau: alle Funktionen frei, keine Lizenz nötig.";
     case "licensed": return `Aktiv für ${status.email}. Updates bis ${day(status.updatesUntil)}.`;
-    case "trial": return `Testphase: noch ${status.daysLeft} ${status.daysLeft === 1 ? "Tag" : "Tage"}. KI-Agent und Bearbeiten über MCP sind frei.`;
-    case "expired": return "Testphase abgelaufen. KI-Agent und Bearbeiten über MCP brauchen Pro; Bearbeitung, Export und Lesen über MCP bleiben frei.";
+    case "trial": return `Testphase: noch ${status.daysLeft} ${status.daysLeft === 1 ? "Tag" : "Tage"}. KI-Chat und Bearbeiten über MCP sind frei.`;
+    case "expired": return "Testphase abgelaufen. KI-Chat und Bearbeiten über MCP brauchen Pro; Bearbeitung, Export und Lesen über MCP bleiben frei.";
   }
 }

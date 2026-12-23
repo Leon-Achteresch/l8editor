@@ -16,7 +16,7 @@ export function useMotionPreset({ tree, context }: MotionPresetsProps) {
     try {
       const batch = motionPresetBatch(preset, tree, context, options);
       setPending(true);
-      if (await context.execute("engine.batch", batch)) setMessage("Animation hinzugefügt. Rückgängig mit ⌘ / Ctrl + Z.");
+      if (await context.execute("engine.batch", batch)) setMessage("Animation hinzugefügt.");
       else setError("Animation konnte nicht hinzugefügt werden.");
     } catch (cause) {
       setError(errorMessage(cause, "Animation konnte nicht hinzugefügt werden."));

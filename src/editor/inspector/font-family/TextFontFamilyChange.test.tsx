@@ -41,7 +41,7 @@ it("uses the existing inspector and requires every source style mapping plus sep
     await choose(`Zielschnitt für ${source.family} ${source.style}`, "Regular");
   }
   expect(apply.hasAttribute("disabled")).toBe(true); expect(view.execute).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Basis und alle Textkeys dieser Ebene ändern" })); fireEvent.click(apply);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Basis und alle Text-Keyframes dieser Ebene ändern" })); fireEvent.click(apply);
   await waitFor(() => expect(view.execute).toHaveBeenCalledExactlyOnceWith("layer.setText", {
     comp: 1, layer: 2, prop: 12, expectedRevision: 14, targetFamily: "JetBrains Mono",
     fontFamilyMap: [{ source: 0, style: "Regular" }, { source: 1, style: "Regular" }, { source: 2, style: "Regular" }], confirmFontChange: true,

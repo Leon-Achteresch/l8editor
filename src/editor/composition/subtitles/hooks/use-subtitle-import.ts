@@ -51,7 +51,7 @@ export function useSubtitleImport({ comp, busy, execute }: SubtitleImportProps) 
         const success = await execute("text.importSrt", { comp: comp.id, text, ...(plan.animation ? { animation: plan.animation } : {}), expectedPreview: plan, confirmImport: true });
         if (!mounted.current) return;
         setPlan(null);
-        if (success) setMessage(`${plan.cues.length} Textebenen importiert. Rückgängig mit Undo.`);
+        if (success) setMessage(`${plan.cues.length} Textebenen importiert.`);
         else setError("Import nicht übernommen. Eingabe und Ziel erneut prüfen.");
       } catch (cause) {
         if (mounted.current) { setPlan(null); setError(errorMessage(cause, "Untertitelimport fehlgeschlagen.")); }

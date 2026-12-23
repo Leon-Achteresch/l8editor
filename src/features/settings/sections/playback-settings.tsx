@@ -21,6 +21,6 @@ export function PlaybackSettings() {
     </div>} />
     <SettingRow id="playback.viewer" control={<Button asChild variant="secondary" size="sm"><a href="#/">Zur Vorschau</a></Button>} />
   </SettingsGroup>}</EngineSettingsGate>
-  <SettingsGroup title="Ton"><AudioOutputSetting /></SettingsGroup>
+  <SettingsGroup title="Audio"><AudioOutputSetting /></SettingsGroup>
   </>;
 }

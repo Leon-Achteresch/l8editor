@@ -1065,8 +1065,8 @@ try {
       ["Kompositionsname", " ", original.name], ["Kompositionsbreite", "", "640"],
       ["Kompositionsbreite", "3", "640"], ["Kompositionsbreite", "30001", "640"],
       ["Kompositionsbreite", "4.5", "640"], ["Kompositionshöhe", "0", "360"],
-      ["Kompositions-FPS", "", "30"], ["Kompositions-FPS", "0", "30"],
-      ["Kompositions-FPS", "1001", "30"], ["Kompositionsdauer", "0", "5"],
+      ["Kompositionsbildrate", "", "30"], ["Kompositionsbildrate", "0", "30"],
+      ["Kompositionsbildrate", "1001", "30"], ["Kompositionsdauer", "0", "5"],
       ["Kompositionsdauer", "-1", "5"], ["Kompositionsdauer", "0.001", "5"],
     ]) {
       await record(`composition rejects ${label}: ${JSON.stringify(value)}`, async () => {
@@ -1093,7 +1093,7 @@ try {
     }
     for (const rate of [24000/1001,30000/1001,60]) {
       await record(`composition exact frame rate ${rate} survives a name-only edit`, async () => {
-        input(field("Kompositions-FPS"), String(rate)); await Promise.resolve(); submit(); await ready();
+        input(field("Kompositionsbildrate"), String(rate)); await Promise.resolve(); submit(); await ready();
         assert(Math.abs((await engineCall("l8.snapshot")).comp.frameRate-rate)<1e-10, "Fractional rate changed");
         input(field("Kompositionsname"), "Rate · 空"); await Promise.resolve(); submit(); await ready();
         assert(Math.abs((await engineCall("l8.snapshot")).comp.frameRate-rate)<1e-10, "Name-only edit rounded rate");

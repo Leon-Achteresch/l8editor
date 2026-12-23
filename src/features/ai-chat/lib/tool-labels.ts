@@ -1,3 +1,15 @@
+import { EDITOR_COMMAND_LABELS } from "@/editor/lib/editor-command-labels";
+import { PROPERTY_LABELS } from "@/editor/inspector/lib/property-labels";
+
+const COMMAND_LABELS: Readonly<Record<string, string>> = {
+  ...EDITOR_COMMAND_LABELS,
+  "comp.new": "Neue Komposition", "comp.settings": "Komposition ändern", "footage.missing": "Fehlende Medien suchen",
+  "keys.select": "Keyframes auswählen", "keys.set": "Keyframes ändern", "prop.set": "Wert ändern", "prop.addKey": "Keyframe setzen", "time.set": "Abspielkopf setzen",
+  "layer.applyTextPreset": "Textanimation", "layer.arrange": "Reihenfolge ändern", "layer.autoTrace": "Bild vektorisieren", "layer.sceneEditDetection": "Szenen erkennen",
+  "layer.select": "Ebene auswählen", "layer.setBlendMode": "Füllmethode ändern", "layer.setParent": "Übergeordnete Ebene", "layer.setText": "Text ändern", "layer.timing": "Zeit der Ebene ändern",
+};
+const ENDING = /\s…$/;
+
 const TOOL_LABELS: Readonly<Record<string, string>> = {
   command_list: "Befehle nachschlagen",
   describe_command: "Befehl nachschlagen",
@@ -27,14 +39,25 @@ function commandOf(value: unknown): string | null {
   return typeof id === "string" ? id : null;
 }
 
+function commandsOf(input: unknown): string[] {
+  if (!input || typeof input !== "object") return [];
+  return ("steps" in input && Array.isArray(input.steps) ? input.steps : [input]).flatMap((step: unknown) => commandOf(step) ?? []);
+}
+
 export function commandNames(input: unknown): string | null {
-  if (!input || typeof input !== "object") return null;
-  if ("steps" in input && Array.isArray(input.steps)) return input.steps.map(commandOf).filter(Boolean).join(", ") || null;
-  return commandOf(input);
+  return commandsOf(input).join(", ") || null;
+}
+
+function propertyName(path: string) {
+  const id = path.split("/").at(-1)?.split("#")[0] ?? "";
+  const words = id.replace(/([A-Z])/g, " $1");
+  return PROPERTY_LABELS.get(words.charAt(0).toUpperCase() + words.slice(1)) ?? path;
 }
 
 export function toolDetail(input: unknown): string | null {
+  const commands = commandsOf(input).map((id) => COMMAND_LABELS[id]?.replace(ENDING, "") ?? id);
+  if (commands.length) return [...new Set(commands)].join(", ");
   if (!input || typeof input !== "object") return null;
-  const value = commandNames(input) ?? ("effect" in input ? input.effect : "path" in input ? input.path : null);
-  return typeof value === "string" ? value : null;
+  if ("effect" in input && typeof input.effect === "string") return input.effect;
+  return "path" in input && typeof input.path === "string" ? propertyName(input.path) : null;
 }

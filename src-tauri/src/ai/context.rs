@@ -99,7 +99,7 @@ pub fn section(snapshot: &Snapshot) -> String {
             number(comp, "height"),
             number(comp, "duration"),
         ),
-        format!("- Zeitmarke: {} s", seconds(time)),
+        format!("- Abspielkopf: {} s", seconds(time)),
         format!("- Ausgewählte Ebenen: {}", entries(&layers)),
         format!("- Ausgewählte Eigenschaften: {}", entries(&props)),
         format!("- Ausgewählte Keyframes: {}", entries(&keys)),

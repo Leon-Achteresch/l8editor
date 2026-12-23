@@ -18,7 +18,7 @@ export function KeyframeStrip({ property, context }: KeyframeStripProps) {
         const time = keyCompTime(key.time, context);
         const outside = time < 0 || time >= context.duration;
         return <KeyframeMarker key={key.time} property={property.name} time={time} duration={context.duration} selected={isKeySelected(property, context, key.time)} disabled={context.busy || outside}
-          tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : " · Shift-Klick: Mehrfachauswahl"}`}
+          tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : " · Umschalt-Klick: Mehrfachauswahl"}`}
           onSelect={(toggle) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, toggle)); }} />;
       })}
       <i className="keyframe-playhead" style={{ left: `${timelinePercent(context.time, context.duration)}%` }} />
