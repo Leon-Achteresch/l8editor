@@ -30,6 +30,9 @@ mod sound_outputs;
 mod system_limits;
 mod variants;
 mod viewer;
+
+const CHOSEN_EXIT: i32 = 0;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = tauri::generate_context!();
@@ -171,13 +174,19 @@ pub fn run() {
         .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
-            preview::cleanup_on_exit(app, &event);
+            if let tauri::RunEvent::ExitRequested { code: Some(CHOSEN_EXIT), .. } = &event {
+                use tauri::Manager;
+                if let Err(error) = app.state::<l8engine::Engine>().discard_changes() {
+                    eprintln!("{error}");
+                }
+            }
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
+                app.state::<l8engine::Engine>().shut_down();
                 app.state::<mcp::endpoint::McpEndpoint>().stop();
                 app.state::<handover::commands::Handover>().stop();
-                app.state::<l8engine::Engine>().shut_down();
             }
+            preview::cleanup_on_exit(app, &event);
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = &event {
                 use tauri::Manager;

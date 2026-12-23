@@ -10,7 +10,7 @@ mod tracking_requests;
 use crate::preferences::Keeper;
 use tracking_requests::{TrackingRequest, TrackingRequests};
 
-const SHUT_DOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+const SHUT_DOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
 type SettingsHost = (PathBuf, Box<dyn Fn(Value) + Send>);
 
 pub(crate) enum Request {
@@ -177,10 +177,19 @@ impl Engine {
             .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
     }
 
-    pub(crate) fn shut_down(&self) {
-        let ended = self.with(|backend| {
+    pub(crate) fn discard_changes(&self) -> Result<(), String> {
+        self.post(|backend| {
             if let Some(session) = backend.session() {
                 session.end_recovery();
+            }
+        })
+    }
+
+    pub(crate) fn shut_down(&self) {
+        self.tracking_requests.cancel_all();
+        let ended = self.with(|backend| {
+            if let Some(session) = backend.session() {
+                session.end_session();
             }
         });
         if let Ok(ended) = ended {

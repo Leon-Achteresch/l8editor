@@ -22,11 +22,11 @@ fn new_project(s: &mut Session, _: &Value) -> Result<Value> {
         crate::doc_path::resolve_footage(&mut proj, Some(&tpl));
         s.replace_project(proj, None);
         s.stored_paths.add(&s.project, Some(&tpl));
-        s.update_sentinel();
+        s.restart_autosaves();
         return Ok(json!({"template": tpl}));
     }
     s.replace_project(Project::default(), None);
-    s.update_sentinel();
+    s.restart_autosaves();
     Ok(Value::Null)
 }
 

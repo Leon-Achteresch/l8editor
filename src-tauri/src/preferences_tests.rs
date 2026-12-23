@@ -174,9 +174,128 @@ fn a_crash_offers_the_backup_until_it_is_answered_but_a_clean_exit_does_not() {
     assert_eq!((&summary["path"], &summary["dirty"]), (&Value::Null, &json!(true)));
     assert_eq!(call(&next, "prefs.get", json!({"key": "recentProjects"})), json!([]));
     assert_eq!(call(&next, "l8.startReport", json!({"done": true}))["recovery"], Value::Null);
+    next.discard_changes().unwrap();
     next.shut_down();
 
     assert_eq!(call(&home.start(), "l8.startReport", json!({}))["recovery"], Value::Null);
+}
+
+struct Unsaved {
+    home: Home,
+    engine: Engine,
+    project: PathBuf,
+    saved: Vec<u8>,
+}
+
+fn unsaved_changes() -> Unsaved {
+    let home = Home::new();
+    let project = home.path("Film.ecproj");
+    let engine = home.start();
+    call(&engine, "comp.new", json!({"width": 64, "height": 36, "name": "Gespeichert"}));
+    call(&engine, "file.saveAs", json!({"path": project}));
+    let saved = std::fs::read(&project).unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    call(&engine, "comp.new", json!({"width": 64, "height": 36, "name": "Ungespeichert"}));
+    Unsaved { home, engine, project, saved }
+}
+
+fn back_up(engine: &Engine) {
+    call(engine, "file.autoSave", json!({}));
+    engine.with(|backend| backend.session().unwrap().autosave_wait().unwrap()).unwrap().recv().unwrap();
+}
+
+fn backups(home: &Home) -> usize {
+    std::fs::read_dir(home.path(autosave::AUTOSAVE_FOLDER)).map_or(0, |entries| entries.count())
+}
+
+#[test]
+fn a_shutdown_with_unsaved_changes_backs_them_up_and_offers_the_backup() {
+    for backed_up_before in [false, true] {
+        let Unsaved { home, engine, project, saved } = unsaved_changes();
+        if backed_up_before {
+            back_up(&engine);
+            call(&engine, "comp.new", json!({"width": 64, "height": 36, "name": "Zuletzt"}));
+        }
+        engine.shut_down();
+        drop(engine);
+        assert_eq!(std::fs::read(&project).unwrap(), saved, "the saved project stays as it was");
+        assert_eq!(backups(&home), 1 + usize::from(backed_up_before), "an earlier backup is kept");
+        let report = call(&home.start(), "l8.startReport", json!({}));
+        assert_eq!((&report["crashed"], &report["recovery"]["project"]), (&json!(project), &json!(project)));
+        let backup = std::fs::read_to_string(report["recovery"]["path"].as_str().unwrap()).unwrap();
+        assert!(backup.contains(if backed_up_before { "Zuletzt" } else { "Ungespeichert" }));
+    }
+}
+
+#[test]
+fn a_shutdown_writes_no_second_backup_of_the_same_changes() {
+    let Unsaved { home, engine, .. } = unsaved_changes();
+    back_up(&engine);
+    engine.shut_down();
+    drop(engine);
+    assert_eq!(backups(&home), 1);
+    assert!(call(&home.start(), "l8.startReport", json!({}))["recovery"]["path"].is_string());
+}
+
+#[test]
+fn changes_that_were_discarded_or_saved_are_not_offered() {
+    for discarded in [false, true] {
+        let Unsaved { home, engine, .. } = unsaved_changes();
+        back_up(&engine);
+        if discarded {
+            engine.discard_changes().unwrap();
+        } else {
+            call(&engine, "file.save", json!({}));
+        }
+        engine.shut_down();
+        drop(engine);
+        assert_eq!(backups(&home), 1);
+        assert_eq!(call(&home.start(), "l8.startReport", json!({})), json!({"damaged": false, "recovery": null, "crashed": null}));
+    }
+}
+
+#[test]
+fn a_new_project_leaves_the_newest_backup_of_an_older_one_alone() {
+    let Unsaved { home, engine, .. } = unsaved_changes();
+    back_up(&engine);
+    for name in ["Erstes", "Zweites"] {
+        call(&engine, "file.newProject", json!({}));
+        call(&engine, "comp.new", json!({"width": 64, "height": 36, "name": name}));
+        back_up(&engine);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    call(&engine, "file.open", json!({"path": home.path("Film.ecproj")}));
+    call(&engine, "comp.new", json!({"width": 64, "height": 36, "name": "Film"}));
+    back_up(&engine);
+    call(&engine, "file.newProject", json!({}));
+    call(&engine, "comp.new", json!({"width": 64, "height": 36, "name": "Drittes"}));
+    engine.shut_down();
+    let folder = home.path("config").join(autosave::AUTOSAVE_FOLDER);
+    let texts: Vec<String> = std::fs::read_dir(folder).unwrap().map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap()).collect();
+    for name in ["Erstes", "Zweites", "Drittes"] {
+        assert!(texts.iter().any(|text| text.contains(name)), "{name}");
+    }
+}
+
+#[test]
+fn a_shutdown_backs_up_an_untitled_project_but_neither_writes_nor_offers_any_when_backups_are_turned_off() {
+    for enabled in [true, false] {
+        let home = Home::new();
+        let engine = home.start();
+        call(&engine, "comp.new", json!({"width": 64, "height": 36, "name": "Älter"}));
+        back_up(&engine);
+        engine.discard_changes().unwrap();
+        engine.shut_down();
+        drop(engine);
+        home.write_settings(json!({"autoSave": {"enabled": enabled}}));
+        let engine = home.start();
+        call(&engine, "comp.new", json!({"width": 64, "height": 36, "name": "Ohne Titel"}));
+        engine.shut_down();
+        drop(engine);
+        let recovery = call(&home.start(), "l8.startReport", json!({}))["recovery"].clone();
+        assert_eq!(recovery["path"].is_string(), enabled, "{recovery}");
+        assert_eq!(recovery["project"], Value::Null);
+    }
 }
 
 #[test]

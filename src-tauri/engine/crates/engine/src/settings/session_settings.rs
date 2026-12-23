@@ -214,6 +214,10 @@ impl Session {
     pub(crate) fn note_project_path(&mut self, path: &str) {
         self.prefs.push_recent(path);
         self.save_prefs();
+        self.restart_autosaves();
+    }
+
+    pub(crate) fn restart_autosaves(&mut self) {
         let _ = self.autosave_wait();
         self.autosave =
             autosave::AutoSaveState { last: self.autosave.last, sentinel: self.autosave.sentinel, background: self.autosave.background, ..Default::default() };
@@ -378,6 +382,32 @@ impl Session {
         self.autosave.sentinel = true;
         self.update_sentinel();
         r.filter(|_| self.prefs.startup.offer_crash_recovery)
+    }
+
+    pub fn end_session(&mut self) {
+        if !self.autosave.sentinel {
+            return;
+        }
+        if !self.is_dirty() {
+            return self.end_recovery();
+        }
+        if self.prefs.auto_save.enabled {
+            self.update_sentinel();
+            if let Err(error) = self.back_up_changes() {
+                log::warn!("{error}");
+            }
+        }
+    }
+
+    fn back_up_changes(&mut self) -> Result<()> {
+        if let Err(error) = self.autosave_wait() {
+            log::warn!("{error}");
+        }
+        if self.autosave.saved_revision == Some(self.revision) {
+            return Ok(());
+        }
+        self.autosave_now()?;
+        self.autosave_wait()
     }
 
     pub fn continue_recovery(&mut self) {

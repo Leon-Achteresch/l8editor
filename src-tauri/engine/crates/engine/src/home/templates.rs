@@ -823,7 +823,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = main_comp(&proj);
     let poster = cid.and_then(|c| proj.comp(c)).map(|c| c.poster_time).unwrap_or(Tick::ZERO);
     s.replace_project(proj, None);
-    s.update_sentinel();
+    s.restart_autosaves();
     if let Some(c) = cid {
         s.open_comp(c);
         s.set_time(poster);
