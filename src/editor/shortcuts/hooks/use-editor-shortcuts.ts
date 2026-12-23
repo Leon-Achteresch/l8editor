@@ -1,5 +1,5 @@
 import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { startProject } from "../../lib/start-project";
 import { unsupportedFrontendCommand, worksInEditor } from "../../lib/frontend-command-support";
 import { opensInterface } from "../../tools/lib/editor-tools";

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { loadRenderQueue } from "@/editor/timeline/lib/render-queue";
 import { useGuideStore } from "../lib/guide-store";
 import type { GuideWorld } from "../types/guide-run";

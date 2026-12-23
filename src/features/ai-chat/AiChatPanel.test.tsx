@@ -19,7 +19,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   }),
 }));
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: async () => () => undefined }) }));
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class { onmessage: ((event: unknown) => void) | null = null; } }));
 
 const KEY = "sk-ant-test-key";

@@ -10,7 +10,7 @@ vi.mock("@tauri-apps/api/event", () => ({
     return () => mocks.events.delete(name);
   }),
 }));
-vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true }));
 
 afterEach(() => { mocks.events.clear(); mocks.invoke.mockReset(); mocks.invoke.mockImplementation(async () => true); mocks.toastError.mockReset(); });

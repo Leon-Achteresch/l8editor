@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isTauri } from "@tauri-apps/api/core";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { engineCall } from "@/editor/lib/engine";
 import { errorMessage } from "@/lib/error-message";
 import { ENGINE_SETTINGS_KEY, loadEngineSettings, withEngineValues } from "../lib/engine-settings";

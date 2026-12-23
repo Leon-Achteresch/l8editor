@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
 import { engineCall } from "@/editor/lib/engine";
 import { errorMessage } from "@/lib/error-message";

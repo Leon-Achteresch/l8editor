@@ -11,7 +11,7 @@ import { ALL_SECTIONS } from "../lib/reset-settings";
 import { useResetSettings } from "./use-reset-settings";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("@/lib/toast", () => ({ toast: toasts }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
 vi.mock("@/editor/lib/engine", () => ({ engineCall: vi.fn() }));
 

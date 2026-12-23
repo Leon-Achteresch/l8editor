@@ -15,7 +15,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn((_name: string, handler:
 vi.mock("../lib/engine", async (original) => ({ ...await original<typeof import("../lib/engine")>(), engineCall: vi.fn() }));
 
 const toasts = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), dismiss: vi.fn(), success: vi.fn(), info: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("@/lib/toast", () => ({ toast: toasts }));
 
 const EMPTY = snapshotSchema.parse({ project: { path: null, dirty: false, time: 0, selectedLayers: [], items: [] }, layer: null, viewer: [], comp: null });
 const RECOVERY = { project: "C:\\Videos\\Intro.ecproj", path: "C:\\Videos\\Intro auto-save 2.ecproj", savedAt: 1_766_440_000_000 };

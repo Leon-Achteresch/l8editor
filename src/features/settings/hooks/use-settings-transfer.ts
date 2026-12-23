@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { save } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { engineCall } from "@/editor/lib/engine";
 import { refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
 import { errorMessage } from "@/lib/error-message";

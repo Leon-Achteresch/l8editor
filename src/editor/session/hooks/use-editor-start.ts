@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { errorMessage } from "@/lib/error-message";
 import { useEditorSettings } from "@/stores/editor-settings-store";
 import { parseRecentProjects, RECENT_PROJECTS_KEY } from "../../overview/lib/recent-projects";

@@ -1,5 +1,5 @@
 import { KeyRound, SquarePen, Unplug, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef } from "react";

@@ -14,7 +14,7 @@ import type { Guide } from "./types/guide";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), toast: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true }));
-vi.mock("sonner", () => ({ toast: Object.assign(mocks.toast, { error: mocks.toast }) }));
+vi.mock("@/lib/toast", () => ({ toast: Object.assign(mocks.toast, { error: mocks.toast }) }));
 
 const GUIDE: Guide = { title: "Titel drehen", layer: "Titel", steps: [
   { text: "Zieh den Abspielkopf auf 2 Sekunden.", anchor: "timeline.ruler", done: { kind: "time", at: 2 } },

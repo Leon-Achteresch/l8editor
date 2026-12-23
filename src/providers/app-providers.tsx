@@ -1,4 +1,4 @@
-import { Toaster } from "@/components/ui/sonner";
+import { DeferredToaster } from "./DeferredToaster";
 import { HotkeysProvider } from "@tanstack/react-hotkeys";
 import { PacerProvider } from "@tanstack/react-pacer";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -17,7 +17,7 @@ export function AppProviders({
     <QueryClientProvider client={queryClient}>
       <PacerProvider defaultOptions={{ debouncer: defaultDebounceOptions }}>
         <HotkeysProvider defaultOptions={{ hotkey: { preventDefault: true } }}>
-          <SharedTooltipProvider>{children}<Toaster /></SharedTooltipProvider>
+          <SharedTooltipProvider>{children}<DeferredToaster /></SharedTooltipProvider>
         </HotkeysProvider>
       </PacerProvider>
     </QueryClientProvider>

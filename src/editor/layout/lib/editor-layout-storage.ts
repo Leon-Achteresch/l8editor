@@ -1,5 +1,5 @@
 import type { LayoutStorage } from "react-resizable-panels";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const TOTAL_PERCENT = 100;
 const PERCENT_TOLERANCE = 0.01;

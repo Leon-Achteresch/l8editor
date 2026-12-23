@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isTauri } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { engineCall } from "@/editor/lib/engine";
 import { refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
 import { useKeyboardLayout } from "@/editor/shortcuts/hooks/use-keyboard-layout";

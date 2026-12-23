@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useEditorSettings } from "@/stores/editor-settings-store";
 
 const TOAST_ID = "timeline-snapping";
