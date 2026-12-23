@@ -1,3 +1,5 @@
+import { MOD_KEY } from "./environment.mjs";
+
 // Real native engine checks through the editor's visible timeline controls.
 export async function runWorkspaceQa({ engineCall,button,click,input,ready,until,nextUiCheck,record,hitOnly=false }) {
   const assert = (condition,message) => { if (!condition) throw new Error(message); };
@@ -32,7 +34,7 @@ export async function runWorkspaceQa({ engineCall,button,click,input,ready,until
   if(hitOnly) return;
   await record("timeline single, additive, toggle and range selection use the actual layer order", async () => {
     await select("Title"); assert(same((await state()).project.selectedLayers,ids(initial,["Title"])),"Single selection failed");
-    await select("Second Ü",{metaKey:true}); assert(same((await state()).project.selectedLayers,ids(initial,["Title","Second Ü"])),"Additive selection failed");
+    await select("Second Ü",MOD_KEY); assert(same((await state()).project.selectedLayers,ids(initial,["Title","Second Ü"])),"Additive selection failed");
     await select("Title",{ctrlKey:true}); assert(same((await state()).project.selectedLayers,ids(initial,["Second Ü"])),"Toggle selection failed");
     await select("Title",{shiftKey:true}); assert(same((await state()).project.selectedLayers,ids(initial,["Title","Second Ü"])),"Range selection failed");
     await select("Title"); await select("Title",{ctrlKey:true}); assert((await state()).project.selectedLayers.length===0,"Selection could not be cleared");
@@ -76,7 +78,7 @@ export async function runWorkspaceQa({ engineCall,button,click,input,ready,until
     assert((await state()).comp.layers.find((layer) => layer.id===audio.id).switches.audio!==before,"Audio switch unchanged"); await undo();
   });
   await record("multi-layer switches and Alt solo isolation preserve unselected layers",async () => {
-    await select("Title"); await select("Second Ü",{metaKey:true});
+    await select("Title"); await select("Second Ü",MOD_KEY);
     click(row("Title").querySelector('[data-switch="video"]')); await ready();
     for (const name of ["Title","Second Ü"]) assert((await state()).comp.layers.find((layer) => layer.name===name).switches.video===false,"Multi visibility failed");
     assert((await state()).comp.layers.find((layer) => layer.name==="Third").switches.video,"Unselected visibility changed"); await undo();

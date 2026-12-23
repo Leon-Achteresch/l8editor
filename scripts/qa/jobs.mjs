@@ -1,8 +1,10 @@
+import { isOwnedPath } from "./environment.mjs";
+
 export async function runJobsQa({engineCall,button,click,input,ready,until,nextUiCheck,record,paletteCommand,report}) {
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
-  const folder=new URLSearchParams(location.search).get('folder');assert(folder?.startsWith('/tmp/l8-qa-'),'Owned job folder required');
+  const folder=new URLSearchParams(location.search).get('folder');assert(isOwnedPath(folder),'Owned job folder required');
   const queue=()=>engineCall('renderQueue.list');
-  const rowMenu=()=>document.querySelector('.render-queue-panel button[aria-label^="Renderauftrag "]');
+  const rowMenu=()=>document.querySelector('.render-queue-panel button[aria-haspopup="menu"][aria-label^="Renderauftrag "]');
   const waitQueue=async(check)=>{let state;const start=performance.now();do{state=await queue();if(check(state))return state;await nextUiCheck();}while(performance.now()-start<20000);throw new Error(`Unexpected queue: ${JSON.stringify(state)}`);};
   const add=async(name)=>{
     await engineCall('comp.settings',{width:512,height:288,duration:120,frameRate:60});

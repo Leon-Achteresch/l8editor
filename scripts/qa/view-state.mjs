@@ -1,7 +1,9 @@
+import { isOwnedPath } from "./environment.mjs";
+
 export async function runViewStateQa({ engineCall, dispatchDesktopCommand, button, click, input, ready, until, nextUiCheck, record }) {
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const folder = new URLSearchParams(location.search).get("folder");
-  assert(folder?.startsWith("/tmp/l8-qa-"), "Owned view-state fixture required");
+  assert(isOwnedPath(folder), "Owned view-state fixture required");
   const search = () => document.querySelector('[aria-label="Ebenen suchen"]');
   const zoom = () => document.querySelector('.layer-timeline [aria-label="Timeline-Zoom"]');
   const beforeSearch = search(), beforeZoom = zoom();

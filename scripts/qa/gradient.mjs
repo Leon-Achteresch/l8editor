@@ -1,8 +1,10 @@
+import { propertyLabel } from "../../src/editor/inspector/lib/property-labels";
+
 export async function runGradientQa({engineCall,click,input,ready,until,nextUiCheck,record,button}) {
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
   function locate(node, parents=[]) {
-    if (node.type==='gradient') return {node,parents};
-    for(const child of node.children??[]){const result=locate(child,node.path?[...parents,node.name]:parents);if(result)return result;}
+    if (node.type==='gradient') return {node,parents,label:propertyLabel(node.path,node.name)};
+    for(const child of node.children??[]){const result=locate(child,node.path?[...parents,propertyLabel(node.path,node.name)]:parents);if(result)return result;}
   }
   const initial=locate((await engineCall('l8.snapshot')).layer.properties);
   assert(initial,'Gradient fixture missing');
@@ -15,12 +17,12 @@ export async function runGradientQa({engineCall,click,input,ready,until,nextUiCh
     await until(()=>disclosure.querySelector(".motion-disclosure-body > .property-group"));
     group=disclosure.querySelector(".motion-disclosure-body > .property-group");
   }
-  const field=(suffix)=>document.querySelector(`.property-panel [aria-label="${initial.node.name} ${suffix}"]`);
+  const field=(suffix)=>document.querySelector(`.property-panel [aria-label="${initial.label} ${suffix}"]`);
   const current=async()=>locate((await engineCall('l8.snapshot')).layer.properties).node;
   const submit=async(control,value)=>{control.focus();input(control,value);await nextUiCheck();control.closest('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await ready();};
   await record('native gradient editor reveals controls without exposing JSON',async()=>{
     assert(document.querySelector('.gradient-input-preview'),'Missing gradient preview');
-    assert(!document.querySelector(`.property-panel textarea[aria-label="${initial.node.name}"]`),'JSON is visible by default');
+    assert(!document.querySelector(`.property-panel textarea[aria-label="${initial.label}"]`),'JSON is visible by default');
     click([...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find(item=>item.textContent.trim().endsWith('Verlauf bearbeiten')));
     await until(()=>field('Farbposition'));
   });
@@ -44,7 +46,7 @@ export async function runGradientQa({engineCall,click,input,ready,until,nextUiCh
   });
   await record('native inserted gradient stop remains selected after sorted snapshot and Undo removes it',async()=>{
     const before=(await current()).value.v.colors.length;
-    click(button(`${initial.node.name} Farbstopp hinzufügen`));await nextUiCheck();
+    click(button(`${initial.label} Farbstopp hinzufügen`));await nextUiCheck();
     const control=field('Farbposition');assert(control.value==='50','Inserted stop missed the open gap');
     control.closest('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await ready();
     assert((await current()).value.v.colors.length===before+1,'Inserted stop was not committed');

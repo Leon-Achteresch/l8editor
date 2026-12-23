@@ -41,8 +41,14 @@ export async function runDraftQa({engineCall,emitTo,input,button,click,ready,unt
     if(layers.length) await engineCall("layer.select", {layers});
     if(!check(await engineCall("l8.snapshot"))) throw new Error("Draft absent from saved project");
   };
+  const openInspector = async (name) => {
+    const tab=[...document.querySelectorAll('.inspector [role="tab"]')].find(item=>item.textContent===name);
+    click(tab); await until(()=>tab.getAttribute("aria-selected")==="true");
+  };
   await record("native Save commits composition settings and persists their exact dimensions",async () => {
+    await openInspector("Komposition");
     await saveFocused(document.querySelector('[aria-label="Kompositionsbreite"]'),"800",state=>state.comp.width===800);
+    await openInspector("Eigenschaften");
   });
   await record("native Save commits an expanded timeline property",async () => {
     click(button("Title Eigenschaften"));

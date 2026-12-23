@@ -1,3 +1,5 @@
+import { MOD_KEY } from "./environment.mjs";
+
 export async function runPropertiesQa({ engineCall, button, click, input, ready, until, nextUiCheck, record, paletteCommand }) {
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const state = () => engineCall("l8.snapshot");
@@ -61,7 +63,7 @@ export async function runPropertiesQa({ engineCall, button, click, input, ready,
     key(2).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })); await ready();
     assert((await state()).project.selectedKeys.length === 2, "Shift did not select two keys");
     assert(key(1).getAttribute("aria-pressed") === "true" && key(2).getAttribute("aria-pressed") === "true", "Key selection is invisible");
-    key(1).dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true })); await ready();
+    key(1).dispatchEvent(new MouseEvent("click", { bubbles: true, ...MOD_KEY })); await ready();
     assert((await state()).project.selectedKeys.length === 1 && key(1).getAttribute("aria-pressed") === "false", "Cmd did not toggle selection");
     key(1).dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); await ready();
     assert((await state()).project.selectedKeys.length === 2, "Ctrl did not extend selection");

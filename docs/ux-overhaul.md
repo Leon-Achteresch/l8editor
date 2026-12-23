@@ -92,6 +92,17 @@ L8_PREVIEW_BENCHMARK_URL=http://localhost:1420/scripts/ux-qa.html \
 
 Voraussetzung ist der laufende Vite-Server (`bun run dev`). Diese Prüfung erzeugt ein eigenes Projekt in einer separaten Engine-Sitzung. Sie arbeitet nicht am geöffneten Nutzerprojekt. Sie prüft reale Property-Übernahmen und Seek, tatsächliche Reiterwechsel, Ebenenerstellung, Undo/Redo und das Schließen der letzten Komposition. Ergebnisse erscheinen als `PREVIEW_CASE` und `PREVIEW_WEBVIEW`. Ein vorhandener Demo-Projektstand in der eigentlichen App bleibt davon unberührt.
 
+Ohne Zusatz läuft der Grundablauf. `?scope=<name>` prüft einen Bereich, zum Beispiel `gradient`, `playback`, `project-usage`, `layout` oder `navigation`. Endet ein Bereich mit `…Ready`, ist er bestanden und bleibt für Screenshots offen. `&debug` hält das Fenster nach einem Fehler offen; `stack` nennt die Stelle im Skript.
+
+Bereiche mit Dateien brauchen einen eigenen Wegwerf-Ordner, dessen Name mit `l8-qa-` beginnt, unter `/tmp` oder im Windows-Temp-Ordner:
+
+| Zusatz | Bereiche | Erwartete Dateien |
+| --- | --- | --- |
+| `&folder=` | `workspace`, `drafts`, `safety`, `view-state`, `jobs`, `project`, `start`, `file-dialogs` | `exports/QA_Audio_wav.wav` für `workspace` |
+| `&folder=` | `export`, `queue`, `audio` | `QA_Protected_h264.mp4`; ein Ordner namens `blocked.mp4`; `native-dialogs/Überprüfung α.png`, `native-dialogs/QA audio.wav` und `Tracking fixture.mp4` |
+| `&fixture=` | `tracking`, `tracking-cancel`, `keyframe-density` | ein Video, für die letzten beiden mindestens 300 Sekunden |
+| `&project=` und `&fixture=` | `overview`, `files` | `Corrupt.ecproj`, `Binary.ecproj`, `Unreadable.ecproj`, `Unsupported.xyz` und `Corrupt.png` daneben, dazu ein gültiges Bild |
+
 ## Grenzen der Bewertung
 
 Windows-WebView2, echte Offline-/Ruhezustandswechsel und ein Produktions-Login müssen separat auf der jeweiligen Umgebung geprüft werden. Code- und Mocktests ersetzen diese Laufzeitbedingungen nicht. Größere neue Engine-Funktionen wie ein Graph-Editor, ziehbare Keyframes oder hochauflösende adaptive Renderstufen waren zu diesem Stand eigenständige Produktarbeit und werden hier nicht als bestehende Funktionen dargestellt.

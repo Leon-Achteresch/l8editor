@@ -1,5 +1,7 @@
 import { playbackShowsPixels } from "./canvas-pixels.mjs";
 
+const PLAYBACK_FRAME_RATE = 10;
+
 // Runs only inside the disposable native UX verification session.
 export async function runPlaybackQa({ engineCall, button, click, input, ready, until, nextUiCheck, record }) {
   const press = (key, code, extra = {}) => {
@@ -24,7 +26,7 @@ export async function runPlaybackQa({ engineCall, button, click, input, ready, u
     await until(() => control.matches(":enabled")); await ready();
   };
   const active = () => document.querySelector('.playback-canvas:not([hidden])');
-  const time = () => Number.parseFloat(document.querySelector('.preview-controls output').textContent);
+  const time = () => Number.parseInt(document.querySelector('.playback-time span').textContent, 10) / PLAYBACK_FRAME_RATE;
   const start = async () => {
     document.activeElement?.blur(); click(button("Vorschau wiedergeben"));
     await until(active);
@@ -118,7 +120,7 @@ export async function runPlaybackQa({ engineCall, button, click, input, ready, u
     await openOptions(); await select("Vorschaubereich","Gesamte Dauer"); await select("Vorschaustart","Bereichsanfang"); await escape();
     const duration = document.querySelector('[aria-label="Kompositionsdauer"]');
     const submit = () => duration.closest("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
-    input(duration,"2001"); await nextUiCheck(); submit(); await ready();
+    input(duration,"4001"); await nextUiCheck(); submit(); await ready();
     click(button("Vorschau wiedergeben"));
     await until(() => document.querySelector('.editor-error')?.textContent.includes("Vorschaubereich zu lang"));
     input(duration,"0.6"); await nextUiCheck(); submit();

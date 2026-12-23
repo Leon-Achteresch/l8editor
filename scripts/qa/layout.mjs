@@ -11,7 +11,7 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
       assert(rect?.width > 100 && rect.height > 100, `Unusable ${name} pane`);
     }
   });
-  for (const [name, part, key] of [["Breite Projekt", "stage", "ArrowRight"], ["Höhe Timeline", "rows", "ArrowUp"], ["Breite Inspector", "columns", "ArrowLeft"]]) {
+  for (const [name, part, key] of [["Breite Bibliothek", "stage", "ArrowRight"], ["Höhe Timeline", "rows", "ArrowUp"], ["Breite Inspector", "columns", "ArrowLeft"]]) {
     await record(`keyboard resize of ${name} persists without remounting the editor`, async () => {
       const control = separator(name); const before = control.getAttribute("aria-valuenow");
       control.focus();
@@ -24,13 +24,6 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
       assert(document.querySelector('.canvas-stage') === viewer, "Resizing replaced the viewer");
     });
   }
-  await record("all workspace navigation actions focus their visible panel", async () => {
-    const rail = document.querySelector('[aria-label="Arbeitsbereiche"]');
-    for (const [label, selector] of [["Projekt und Medien", ".project-panel"], ["Komposition", ".composition-panel"], ["Timeline", ".timeline-workspace"], ["Eigenschaften und Effekte", ".inspector"]]) {
-      click([...rail.querySelectorAll('button')].find(control => control.getAttribute("aria-label") === label));
-      await nextUiCheck(); assert(document.activeElement === document.querySelector(selector), `Navigation failed: ${label}`);
-    }
-  });
   await record("theme choices apply and persist while settings retain the mounted project", async () => {
     click(button("Einstellungen")); await until(() => document.querySelector('.settings-page'));
     click(document.querySelector('.settings-navigation a[href="#/settings/appearance"]')); await until(() => document.querySelector('.settings-page .appearance-options'));

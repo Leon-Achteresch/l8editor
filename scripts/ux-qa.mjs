@@ -26,6 +26,8 @@ import { runLayoutQa } from "./qa/layout.mjs";
 import { runPropertiesQa } from "./qa/properties.mjs";
 import { runCreationQa } from "./qa/creation.mjs";
 import { runDraftQa } from "./qa/drafts.mjs";
+import { isOwnedPath, UNWRITABLE_FOLDER } from "./qa/environment.mjs";
+import { propertyLabel } from "../src/editor/inspector/lib/property-labels";
 import { viewerPixelReport } from "./qa/viewer-pixels.mjs";
 import { createRoot } from "react-dom/client";
 import { NativeShellProvider } from "../src/features/desktop/native-shell-provider";
@@ -162,7 +164,7 @@ async function purplePixelsAt(time) {
   return count;
 }
 async function record(name, check) {
-  await check();
+  try { await check(); } catch (error) { throw new Error(`${name}: ${error}`, { cause: error }); }
   results.push(name);
   await invoke("benchmark_progress", { result: { check: name, passed: true } });
 }
@@ -269,7 +271,7 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "keyframe-density") {
     const title=(await engineCall("l8.snapshot")).layer.id;
     const fixture=new URLSearchParams(location.search).get("fixture");
-    assert(fixture?.startsWith("/tmp/l8-qa-"),"Owned keyframe video required");
+    assert(isOwnedPath(fixture),"Owned keyframe video required");
     await engineCall("comp.settings",{duration:300});
     await engineCall("file.import",{paths:[fixture],addToComp:true});
     await engineCall("layer.select",{layers:[title]});
@@ -280,7 +282,7 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "tracking-cancel") {
     const title=(await engineCall("l8.snapshot")).layer.id;
     const fixture=new URLSearchParams(location.search).get("fixture");
-    assert(fixture?.startsWith("/tmp/l8-qa-"),"Owned cancellation video required");
+    assert(isOwnedPath(fixture),"Owned cancellation video required");
     await engineCall("comp.settings",{duration:300});
     await engineCall("file.import",{paths:[fixture],addToComp:true});
     await engineCall("layer.select",{layers:[title]});
@@ -288,7 +290,7 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "tracking") {
     const title = (await engineCall("l8.snapshot")).layer.id;
     const fixture = new URLSearchParams(location.search).get("fixture");
-    assert(fixture?.startsWith("/tmp/l8-qa-"), "Owned video fixture required");
+    assert(isOwnedPath(fixture), "Owned video fixture required");
     await engineCall("file.import", { paths: [fixture], addToComp: true });
     await engineCall("layer.select", { layers: [title] });
   }
@@ -298,12 +300,12 @@ try {
     await engineCall("layer.newSolid", { color:"#3366ff" });
     await engineCall("comp.open", { comp:main });
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned export folder required");
+    assert(isOwnedPath(folder), "Owned export folder required");
     await engineCall("file.import", { paths:[`${folder}/QA_Protected_h264.mp4`],addToComp:false });
   }
   if (new URLSearchParams(location.search).get("scope") === "project") {
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned project folder required");
+    assert(isOwnedPath(folder), "Owned project folder required");
     const first = await engineCall("l8.snapshot");
     await engineCall("file.save", { path:`${folder}/Context A.ecproj` });
     await engineCall("file.newProject");
@@ -315,7 +317,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") === "workspace") {
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned workspace folder required");
+    assert(isOwnedPath(folder), "Owned workspace folder required");
     await engineCall("layer.setTransform", {prop:"position",value:[160,180,0]});
     await engineCall("layer.newText", {text:"Second Ü",size:30,position:[320,180]});
     await engineCall("layer.newText", {text:"Third",size:30,position:[480,180]});
@@ -329,12 +331,12 @@ try {
   }
   if (["drafts", "safety", "account-menu"].includes(new URLSearchParams(location.search).get("scope"))) {
     const folder=new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"),"Owned draft project folder required");
+    assert(isOwnedPath(folder),"Owned draft project folder required");
     await engineCall("file.save",{path:`${folder}/Drafts.ecproj`});
   }
   if (new URLSearchParams(location.search).get("scope") === "audio") {
     const folder=new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"),"Owned audio fixture folder required");
+    assert(isOwnedPath(folder),"Owned audio fixture folder required");
     const main=(await engineCall("l8.snapshot")).comp.id;
     await engineCall("file.import",{paths:[`${folder}/native-dialogs/Überprüfung α.png`,`${folder}/native-dialogs/QA audio.wav`,`${folder}/Tracking fixture.mp4`],addToComp:true});
     const nested=await engineCall("comp.new",{name:"Audio nested",width:64,height:36,duration:1,frameRate:30});
@@ -343,7 +345,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") === "file-dialogs") {
     const folder=new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"),"Owned native dialog folder required");
+    assert(isOwnedPath(folder),"Owned native dialog folder required");
     await engineCall("file.save",{path:`${folder}/Original.ecproj`});
     await engineCall("prop.set",{path:"transform/opacity",value:17});
     await engineCall("file.saveAs",{path:`${folder}/Bestehend.ecproj`});
@@ -351,7 +353,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") === "view-state") {
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned view-state folder required");
+    assert(isOwnedPath(folder), "Owned view-state folder required");
     await engineCall("file.save", { path: `${folder}/View State A.ecproj` });
     await engineCall("file.newProject");
     await engineCall("comp.new", { name: "Other Main", width: 640, height: 360, duration: 5, frameRate: 30 });
@@ -367,7 +369,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") && ["overview", "files"].includes(new URLSearchParams(location.search).get("scope"))) {
     const path = new URLSearchParams(location.search).get("project");
-    assert(path && path.startsWith("/tmp/l8-qa-overview-"), "Owned temporary project path required");
+    assert(isOwnedPath(path), "Owned temporary project path required");
     await engineCall("file.save", { path });
     localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: `${path}.missing`, openedAt: 1 }]));
   }
@@ -519,7 +521,7 @@ try {
     await runRenderQueueQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
     await restorePreview();
     if (new URLSearchParams(location.search).get("show") === "completed") {
-      click([...document.querySelectorAll('.render-queue-panel button')].find(item=>item.getAttribute('aria-label')?.startsWith("Renderauftrag ")));
+      click(document.querySelector('.render-queue-panel button[aria-haspopup="menu"][aria-label^="Renderauftrag "]'));
       await until(()=>document.querySelector('[role="menu"]'));
     }
     await invoke("benchmark_progress",{result:{queueReady:true,checks:results}});
@@ -645,7 +647,7 @@ try {
       const stage = document.querySelector('.canvas-stage');
       for (const [command,path] of [["file.save",`${folder}/Context B.ecproj`],["file.saveAs",`${folder}/Context saved as.ecproj`]]) {
         dispatchDesktopCommand(command,{path}); await nextUiCheck();
-        await until(() => document.querySelector('.editor-toolbar-path')?.textContent.includes(path.split("/").pop()) || document.body.textContent.includes(path.split("/").pop())); await ready();
+        await until(() => document.body.textContent.includes(path.split("/").pop())); await ready();
         assert(document.querySelector('[aria-label="Projekt durchsuchen"]') === search && search.value === "verification", "Save reset project search");
         assert(document.querySelector('.canvas-stage') === stage && document.querySelector('.canvas-grid'), "Save remounted viewer");
         const state = await engineCall("l8.snapshot"); assert(state.project.path === path && !state.project.dirty, "Save state mismatch");
@@ -675,8 +677,8 @@ try {
       await engineCall("comp.new",{name:"Nested Ünicode",width:320,height:180,duration:1,frameRate:24});
       const nested = (await engineCall("l8.snapshot")).comp.id;
       await engineCall("project.move",{items:[nested],folder:inner}); await engineCall("comp.open",{comp:first});
-      dispatchDesktopCommand("file.save"); await until(() => document.querySelector('.project-workspace-footer')?.textContent.includes("4 Elemente")); await ready();
-      const row = (name) => [...document.querySelectorAll('.reference-asset-list button')].find((control) => control.textContent.startsWith(name));
+      dispatchDesktopCommand("file.save"); await until(() => document.querySelector('.library-panel [data-studio-count] [aria-hidden]')?.textContent === "4"); await ready();
+      const row = (name) => [...document.querySelectorAll('.project-item-list button')].find((control) => control.textContent.startsWith(name));
       assert(row("Outer") && !row("Inner") && !row("Nested"), "Collapsed folders reveal descendants");
       click(row("Outer")); await until(() => row("Inner")); assert(!row("Nested"), "Nested folder expanded unexpectedly");
       click(row("Inner")); await until(() => row("Nested"));
@@ -686,7 +688,7 @@ try {
       row("Nested").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
       await until(() => document.querySelector('.composition-heading h2')?.textContent === "Nested Ünicode"); await ready();
       assert((await engineCall("l8.snapshot")).comp.id === nested, "Enter opened wrong composition");
-      input(search,"absent phrase"); await until(() => document.querySelector('.reference-project-empty')?.textContent.includes("Keine Treffer"));
+      input(search,"absent phrase"); await until(() => document.querySelector('.project-list-empty')?.textContent.includes("Keine Treffer"));
       input(search,""); await until(() => row("Outer") && !row("Inner"));
       assert(!row("Nested"), "Search clearing lost collapsed folder state");
       click(row("UX verification")); row("UX verification").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));
@@ -698,7 +700,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") === "export") {
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned export folder required");
+    assert(isOwnedPath(folder), "Owned export folder required");
     assert(EXPORT_FORMATS.length === 14, "Export format inventory changed");
     const original = await engineCall("l8.snapshot");
     click(button("Export"));
@@ -1431,12 +1433,13 @@ try {
       const findText = (node) => node?.type === "text" ? node : node?.children?.map(findText).find(Boolean);
       const source = findText(snapshot.layer.properties);
       assert(source, "Source Text property missing");
+      const sourceLabel = propertyLabel(source.path, source.name);
       const trigger = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.endsWith("Text"));
       click(trigger);
-      await until(() => document.querySelector(`textarea[aria-label="${source.name}"]`));
-      const text = document.querySelector(`textarea[aria-label="${source.name}"]`);
+      await until(() => document.querySelector(`textarea[aria-label="${sourceLabel}"]`));
+      const text = document.querySelector(`textarea[aria-label="${sourceLabel}"]`);
       assert(text.value === "Title", "Inspector still exposes JSON instead of text");
-      const details = document.querySelector(`textarea[aria-label="${source.name} Dokumentdetails"]`);
+      const details = document.querySelector(`textarea[aria-label="${sourceLabel} Dokumentdetails"]`);
       assert(!details || details.closest('[inert]'), "Expert JSON is visible by default");
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(text, 'Grüße 🌿\n"L8"');
       text.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1446,10 +1449,10 @@ try {
       const changed = findText((await engineCall("l8.snapshot")).layer.properties);
       assert(changed.document.text === 'Grüße 🌿\n"L8"', "Unicode text was not saved");
       assert(changed.document.size === source.document.size && JSON.stringify(changed.document.fill) === JSON.stringify(source.document.fill), "Text edit changed existing formatting");
-      assert(document.querySelector(`textarea[aria-label="${source.name}"]`) === text, "Text field remounted after save");
+      assert(document.querySelector(`textarea[aria-label="${sourceLabel}"]`) === text, "Text field remounted after save");
       click([...document.querySelectorAll('.text-document-input button')].find((item) => item.textContent.endsWith("Textformat")));
-      await until(() => document.querySelector(`input[aria-label="${source.name} Schriftgröße"]`));
-      const size = document.querySelector(`input[aria-label="${source.name} Schriftgröße"]`);
+      await until(() => document.querySelector(`input[aria-label="${sourceLabel} Schriftgröße"]`));
+      const size = document.querySelector(`input[aria-label="${sourceLabel} Schriftgröße"]`);
       input(size, "");
       await nextUiCheck();
       size.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -1467,7 +1470,7 @@ try {
     await record("broken thumbnail data displays a fallback and a new source recovers", async () => {
       const item = { id: -1, name: "QA thumbnail", type: "Footage" };
       const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-      const key = ["project-thumbnail", 0, item];
+      const key = ["project-thumbnail", 0, item.id];
       client.setQueryData(key, "data:image/png;base64,broken");
       const fixture = document.createElement("div");
       fixture.id = "qa-thumbnail";
@@ -1597,8 +1600,8 @@ try {
     click(button("Timeline vergrößern"));
     click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Spuren"));
     await until(() => [...document.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "Spuren" && tab.getAttribute("aria-selected") === "true"));
-    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "UX verification"));
-    await until(() => [...document.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "UX verification" && tab.getAttribute("aria-selected") === "true"));
+    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Ebenen"));
+    await until(() => [...document.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "Ebenen" && tab.getAttribute("aria-selected") === "true"));
     assert(document.querySelector('input[aria-label="Ebenen suchen"]') === search && search.value === "Title", "Timeline search lost");
     assert(document.querySelector('input[aria-label="Timeline-Zoom"]').value === "2", "Timeline zoom lost");
     input(search, "");
@@ -1615,11 +1618,11 @@ try {
     const snapshot = await engineCall("l8.snapshot");
     assert(snapshot.comp.layers.find((layer) => layer.name === "Title").in === 1, "Clip timing not applied");
     assert(document.querySelector('input[aria-label="Clip-Anfang"]') === field, "Clip field remounted on save");
-    assert(![...document.querySelectorAll('.timeline-track-actions button')].some((item) => item.textContent.includes("Text")), "Duplicate text creation in track view");
+    assert(![...document.querySelectorAll('.track-timeline button')].some((item) => item.textContent.trim() === "Text"), "Duplicate text creation in track view");
     click(button("Rückgängig"));
     await ready();
     assert(document.querySelector('input[aria-label="Clip-Anfang"]') === field && field.value === "0", "Undo remounted or failed to refresh clip input");
-    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "UX verification"));
+    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Ebenen"));
     await until(() => document.querySelector('.layer-timeline')?.closest('[role="tabpanel"]')?.getAttribute("data-state") === "active");
   });
   await record("layer creation menu dispatches to native engine", async () => {
@@ -1660,7 +1663,7 @@ try {
     const stopped = await engineCall("renderQueue.list");
     assert(!stopped.rendering, "Export still rendering after stop");
     await until(() => document.querySelector('input[aria-label="Export Zielordner"]')?.disabled === false);
-    input(document.querySelector('input[aria-label="Export Zielordner"]'), "/dev/null/l8-qa");
+    input(document.querySelector('input[aria-label="Export Zielordner"]'), UNWRITABLE_FOLDER);
     await Promise.resolve();
     await until(() => [...document.querySelectorAll(".export-dialog button")].some((item) => item.textContent === "Komposition exportieren" && !item.disabled));
     click(button("Komposition exportieren"));
@@ -1901,7 +1904,7 @@ try {
 } catch (error) {
   try { await engineCall("renderQueue.stop"); } catch { /* Preserve the original failure if no render job exists. */ }
   try { await restorePreview(); } catch (restoreError) { error = new Error(`${error}; restoring preview settings failed: ${restoreError}`); }
-  await invoke("benchmark_progress", { result: { suite: "ux", passed: false, checks: results, error: String(error), screen: document.body.innerText.slice(0, 1000) } });
+  await invoke("benchmark_progress", { result: { suite: "ux", passed: false, checks: results, error: String(error), stack: (error.cause ?? error).stack, screen: document.body.innerText.slice(0, 1000) } });
   if (new URLSearchParams(location.search).has("debug")) await new Promise(() => {});
   await invoke("benchmark_result", { result: { suite: "ux", passed: false, checks: results, error: String(error) } });
 }

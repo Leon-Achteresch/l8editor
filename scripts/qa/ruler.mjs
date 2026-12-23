@@ -20,7 +20,7 @@ export async function runRulerQa({ engineCall, input, ready, until, nextUiCheck,
     await ready();
     const state = await engineCall("l8.snapshot");
     assert(Math.abs(state.project.time - target) < 1e-5, "Timeline navigation did not reach the intended frame");
-    assert(document.querySelector(".layer-time-display output").textContent === "00:01:00:00", "Timeline disagrees with actual frame counting");
+    assert(document.querySelector(".playback-time").firstChild.textContent === "00:01:00:00", "Timeline disagrees with actual frame counting");
   });
   await record("native timeline reaches the final valid frame", async () => {
     const last = Math.ceil(comp.duration * comp.frameRate - 1e-7) - 1;

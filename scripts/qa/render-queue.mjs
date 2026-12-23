@@ -1,7 +1,9 @@
+import { isOwnedPath } from "./environment.mjs";
+
 export async function runRenderQueueQa({engineCall, button, click, input, ready, until, nextUiCheck, record}) {
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const folder = new URLSearchParams(location.search).get("folder");
-  assert(folder?.startsWith("/tmp/l8-qa-"), "Owned queue output folder required");
+  assert(isOwnedPath(folder), "Owned queue output folder required");
   const control = name => [...document.querySelectorAll('.render-queue-panel button')].find(item=>item.textContent.trim()===name);
   const listing = () => engineCall("renderQueue.list");
   const waitStatus = async (status) => {
@@ -9,7 +11,7 @@ export async function runRenderQueueQa({engineCall, button, click, input, ready,
     do { queue = await listing(); if (queue.items.some(item=>item.statusLabel===status)) return queue; await nextUiCheck(); } while(performance.now()-start<30000);
     throw new Error(`Missing ${status} item: ${JSON.stringify(queue)}`);
   };
-  const menu = async (row = 0) => { click(document.querySelectorAll('.render-queue-panel button[aria-label^="Renderauftrag "]')[row]); await until(()=>document.querySelector('[role="menu"]')); };
+  const menu = async (row = 0) => { click(document.querySelectorAll('.render-queue-panel button[aria-haspopup="menu"][aria-label^="Renderauftrag "]')[row]); await until(()=>document.querySelector('[role="menu"]')); };
   const item = label => [...document.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()===label);
   click([...document.querySelectorAll('[role="tab"]')].find(item=>item.textContent==="Renderliste"));
   await until(()=>document.querySelector('.render-queue-empty'));

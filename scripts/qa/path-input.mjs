@@ -1,8 +1,10 @@
+import { propertyLabel } from "../../src/editor/inspector/lib/property-labels";
+
 export async function runPathInputQa({engineCall,click,input,ready,until,nextUiCheck,record,button}) {
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
   function locate(node,parents=[]) {
-    if(node.type==='path')return {node,parents};
-    for(const child of node.children??[]){const result=locate(child,node.path?[...parents,node.name]:parents);if(result)return result;}
+    if(node.type==='path')return {node,parents,label:propertyLabel(node.path,node.name)};
+    for(const child of node.children??[]){const result=locate(child,node.path?[...parents,propertyLabel(node.path,node.name)]:parents);if(result)return result;}
   }
   const initial=locate((await engineCall('l8.snapshot')).layer.properties);
   assert(initial,'Path fixture missing');
@@ -14,12 +16,12 @@ export async function runPathInputQa({engineCall,click,input,ready,until,nextUiC
     await until(()=>disclosure.querySelector('.motion-disclosure-body > .property-group'));
     group=disclosure.querySelector('.motion-disclosure-body > .property-group');
   }
-  const field=suffix=>document.querySelector(`.property-panel [aria-label="${initial.node.name} ${suffix}"]`);
+  const field=suffix=>document.querySelector(`.property-panel [aria-label="${initial.label} ${suffix}"]`);
   const current=async()=>locate((await engineCall('l8.snapshot')).layer.properties).node;
   const submit=async(control,value)=>{control.focus();input(control,value);await nextUiCheck();control.closest('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await ready();};
   await record('native path preview and point fields open without technical JSON',async()=>{
     assert(document.querySelector('.path-input-preview path')?.getAttribute('d').includes('C'),'Bezier preview missing');
-    assert(!document.querySelector(`.property-panel textarea[aria-label="${initial.node.name}"]`),'Path JSON visible by default');
+    assert(!document.querySelector(`.property-panel textarea[aria-label="${initial.label}"]`),'Path JSON visible by default');
     click([...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find(item=>item.textContent.trim().endsWith('Pfad bearbeiten')));
     await until(()=>field('Punkt X'));assert(field('Punkt X').value==='-100','Initial point coordinate wrong');
   });

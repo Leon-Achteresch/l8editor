@@ -1,3 +1,5 @@
+import { MOD_KEY } from "./environment.mjs";
+
 export async function runIntegrityQa({engineCall,button,click,ready,until,nextUiCheck,record}) {
   const assert=(condition,message)=>{if(!condition)throw new Error(message);};
   const current=async()=>{const snapshot=await engineCall("l8.snapshot");return JSON.stringify({project:snapshot.project,comp:snapshot.comp,layer:snapshot.layer});};
@@ -21,7 +23,7 @@ export async function runIntegrityQa({engineCall,button,click,ready,until,nextUi
     const search=document.querySelector('[aria-label="Projekt durchsuchen"]');
     for(const selector of ['[aria-label="Kompositionsname"]','[aria-label="Deckkraft"]']){
       const field=document.querySelector(selector);const original=field.value;field.focus();
-      press('f',{metaKey:true});await until(()=>document.activeElement===search);
+      press('f',MOD_KEY);await until(()=>document.activeElement===search);
       assert(search.tabIndex===0&&field.value===original,"Find altered field value or keyboard order");
     }
     assert(document.querySelector('.canvas-stage')===viewer,"Find remounted viewer");
@@ -37,7 +39,7 @@ export async function runIntegrityQa({engineCall,button,click,ready,until,nextUi
   await record("motion presets preserve an existing key and recover after Undo",async()=>{
     await engineCall('prop.addKey',{path:'transform/opacity',time:0,value:60,timeBase:'comp'});
     click(button('Nächster Frame'));await ready();
-    click([...document.querySelectorAll('[role="tab"]')].find(item=>item.textContent==='Effekte & Vorlagen'));
+    click([...document.querySelectorAll('[role="tab"]')].find(item=>item.textContent==='Effekte'&&item.closest('.library-panel')));
     await until(()=>document.querySelector('.effect-library-kinds'));
     click(button('Animationen'));await until(()=>document.querySelector('.motion-preset-apply:not(:disabled)'));
     click(button('Animation anwenden'));await until(()=>document.querySelector('.motion-presets [role="alert"]'));

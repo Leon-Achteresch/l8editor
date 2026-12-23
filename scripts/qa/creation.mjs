@@ -61,7 +61,7 @@ export async function runCreationQa({ engineCall, button, click, input, ready, u
   });
   await record("A/B/A composition changes discard an unapplied draft and retain each composition",async () => {
     const openComp = async (name) => {
-      const control=[...document.querySelectorAll('.reference-asset-list button')].find(item=>item.textContent.trim().startsWith(name));
+      const control=[...document.querySelectorAll('.project-item-list button')].find(item=>item.textContent.trim().startsWith(name));
       assert(control,"Composition project row missing");
       control.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})); await ready();
       assert((await state()).comp.name===name,"Wrong active composition");
