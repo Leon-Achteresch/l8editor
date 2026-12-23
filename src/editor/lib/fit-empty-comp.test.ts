@@ -17,6 +17,11 @@ it("keeps a format chosen in the settings", () => {
   expect(fitEmptyCompMode({ ...comp, duration: 20, width: 1080, height: 1920 })).toBe("timing");
 });
 
+it("accepts a default length that was rounded to whole frames", () => {
+  useEditorSettings.getState().change("project", { frameRate: 23.976, duration: 21 });
+  expect(fitEmptyCompMode({ ...comp, frameRate: 24_000 / 1001, duration: 20.979 })).toBe("timing");
+});
+
 it("leaves a composition alone that was set up by hand or by a guest", () => {
   expect(fitEmptyCompMode(null)).toBeUndefined();
   for (const change of [{ width: 1080, height: 1920 }, { duration: 8 }, { frameRate: 25 }, { name: "Mein Reel" }]) expect(fitEmptyCompMode({ ...comp, ...change })).toBeUndefined();
