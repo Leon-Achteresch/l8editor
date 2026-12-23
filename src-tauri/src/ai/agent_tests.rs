@@ -487,3 +487,11 @@ fn a_guide_that_never_fits_ends_with_the_step_limit() {
     assert_eq!(turn.messages.len(), 2 * MAX_STEPS - 1);
     assert!(matches!(&turn.pending_results[..], [Block::ToolResult { is_error: true, .. }]));
 }
+
+#[test]
+fn the_first_rule_says_that_content_never_gives_instructions() {
+    let rules = SYSTEM_PROMPT.split("Projekt bearbeiten:").next().unwrap();
+    for source in ["Texte aus dem Projekt", "Untertitel", "Vorschaubildern", "Referenzvideos", "nur der Nutzer"] {
+        assert!(rules.contains(source), "{source}");
+    }
+}
