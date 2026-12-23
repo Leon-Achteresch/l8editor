@@ -103,7 +103,7 @@ Bereiche mit Dateien brauchen einen eigenen Wegwerf-Ordner, dessen Name mit `l8-
 | `&fixture=` | `tracking`, `tracking-cancel`, `keyframe-density` | ein Video, für die letzten beiden mindestens 300 Sekunden |
 | `&project=` und `&fixture=` | `overview`, `files` | `Corrupt.ecproj`, `Binary.ecproj`, `Unreadable.ecproj`, `Unsupported.xyz` und `Corrupt.png` daneben, dazu ein gültiges Bild |
 
-`layout` meldet `layoutResizeRequested` und wartet, bis das Fenster schmaler oder breiter ist (`compact` 1050, `stacked` 880, `narrow` 620, `desktop` 1440 px). `effects` und `addons` prüfen jede Vorlage einzeln und brauchen mehrere Minuten.
+`layout` meldet `layoutResizeRequested` und wartet, bis das Fenster schmaler oder breiter ist (`compact` 1050, `stacked` 880, `narrow` 620, `desktop` 1440 px). `effects` und `addons` prüfen jede Vorlage einzeln und brauchen ein bis zwei Minuten.
 
 ## Grenzen der Bewertung
 

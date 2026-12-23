@@ -28,3 +28,11 @@ it("rounds a stored value, steps and types from the exact one and changes nothin
   await user.tab();
   expect(field).toHaveProperty("value", "12.346");
 });
+
+it("replaces the whole number when typing right after tabbing into the field", async () => {
+  const user = userEvent.setup();
+  render(<Field />);
+  await user.tab();
+  await user.keyboard("3");
+  expect(changed).toHaveBeenLastCalledWith(3);
+});
