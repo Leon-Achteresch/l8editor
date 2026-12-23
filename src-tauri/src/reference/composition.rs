@@ -5,6 +5,7 @@ use crate::preview::PreviewSource;
 use crate::preview_pool;
 use l8engine_engine::Session;
 use l8engine_engine::raster::{Image, resample};
+use l8engine_engine::time::{FrameRate, Tick};
 use rayon::prelude::*;
 use serde_json::Value;
 use std::sync::Arc;
@@ -17,7 +18,7 @@ pub struct Composition {
     source: PreviewSource,
     size: (u32, u32),
     duration: f64,
-    frame_rate: f64,
+    frame_rate: FrameRate,
 }
 
 impl Composition {
@@ -29,7 +30,7 @@ impl Composition {
             source: PreviewSource::of(session, id, ANALYSIS_SIDE)?,
             size: (comp.width, comp.height),
             duration: comp.duration.seconds(),
-            frame_rate: comp.frame_rate.as_f64(),
+            frame_rate: comp.frame_rate,
         })
     }
 }
@@ -44,15 +45,15 @@ impl Film for Composition {
     }
 
     fn frame_rate(&self) -> f64 {
-        self.frame_rate
+        self.frame_rate.as_f64()
     }
 
     fn frame(&self, time: f64, long_side: u32, cancel: &Arc<AtomicBool>) -> Result<Arc<Image>, String> {
         if cancel.load(Ordering::Relaxed) {
             return Err(CANCELLED.into());
         }
-        let frame = self.source.time_of((time * self.frame_rate) as u32, self.frame_rate);
-        let image = Image::from_rgba8(self.source.width, self.source.height, &self.source.render(frame));
+        let start = self.frame_rate.tick_of(self.frame_rate.frame_at(Tick::from_seconds_f64(time)));
+        let image = Image::from_rgba8(self.source.width, self.source.height, &self.source.render(start));
         let (width, height) = fit(self.size, long_side);
         Ok(Arc::new(if (image.width, image.height) == (width, height) { image } else { resample(&image, width, height) }))
     }

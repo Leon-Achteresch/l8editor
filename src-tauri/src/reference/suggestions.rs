@@ -49,7 +49,7 @@ fn preset(effect: Effect, direction: Direction) -> &'static str {
 
 pub fn manner(easing: Easing, typical: f64) -> &'static str {
     match easing {
-        _ if typical < SWITCH_SECONDS => "meist harte Umschaltungen: Ebenen ohne Animation mit layer.timing erscheinen lassen",
+        _ if (f64::EPSILON..SWITCH_SECONDS).contains(&typical) => "meist harte Umschaltungen: Ebenen ohne Animation mit layer.timing erscheinen lassen",
         Easing::Out => "ease snappy, Beginn genau auf dem Schnitt oder am Anfang",
         Easing::In => "eigene Keyframes mit easyEaseOut",
         Easing::InOut => "layerOffset oder eigene Keyframes mit easyEase",

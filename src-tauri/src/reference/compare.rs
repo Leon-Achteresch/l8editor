@@ -16,6 +16,7 @@ use std::sync::atomic::AtomicBool;
 
 const UNKNOWN: &str = "Die Auswertung dieser Vorlage liegt nicht mehr vor. Prüfe stattdessen mit render_preview.";
 const UNREAD_SECONDS: f64 = 1.0;
+const INCOMPLETE: &str = "Die Komposition ließ sich nicht vollständig messen. Prüfe sie mit render_preview.";
 const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
 const INTERRUPTED: &str = "Der Vergleich wurde unterbrochen.";
 
@@ -25,16 +26,18 @@ pub async fn run(engine: &Engine, folder: &Path, input: &Value) -> Result<ToolOu
     let captured = engine.with(move |backend| Composition::capture(backend.session().ok_or(NO_SESSION)?, wanted.as_ref()))?;
     let cancel = Arc::new(AtomicBool::new(false));
     let _guard = CancelOnDrop(cancel.clone());
-    tauri::async_runtime::spawn_blocking(move || compare(&captured.recv().map_err(|_| INTERRUPTED)??, &entry, &cancel))
+    tauri::async_runtime::spawn_blocking(move || compare(&captured.recv().map_err(|_| INTERRUPTED)??, &entry, &Job::new(&cancel, &|_| {})))
         .await
         .map_err(|_| INTERRUPTED.to_string())?
 }
 
-fn compare(composition: &Composition, entry: &Entry, cancel: &Arc<AtomicBool>) -> Result<ToolOutput, String> {
-    let job = Job::new(cancel, &|_| {});
-    let analysis = analysis::run(composition, Range { start: 0.0, end: MAX_SECONDS }, &job)?;
-    let checks = entry.measures.compare(&Measures::of(&analysis));
-    let (keys, frames) = analysis::images(composition, &analysis::key_images(&analysis, STYLE_IMAGES), CELL_SIDE, cancel)?;
+fn compare(composition: &Composition, entry: &Entry, job: &Job) -> Result<ToolOutput, String> {
+    let analysis = analysis::run(composition, Range { start: 0.0, end: MAX_SECONDS }, job)?;
+    if !analysis.complete {
+        return Err(INCOMPLETE.into());
+    }
+    let checks = entry.measures.compare(&Measures { seconds: composition.duration(), ..Measures::of(&analysis) });
+    let (keys, frames) = analysis::images(composition, &analysis::key_images(&analysis, STYLE_IMAGES), CELL_SIDE, job.cancel)?;
     let sheet = sheet::compose(&frames, CELL_SIDE);
     let png = encode_png(sheet.width, sheet.height, sheet.rgba(), 0).map_err(|error| error.to_string())?;
     let mut lines = vec![report(&composition.name, &checks, &analysis), profile::caption(&analysis, &keys)];

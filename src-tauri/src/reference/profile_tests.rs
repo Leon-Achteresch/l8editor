@@ -69,6 +69,14 @@ fn a_still_image_claims_no_motion_or_sound() {
 }
 
 #[test]
+fn one_long_phase_is_not_called_a_switch() {
+    let mut flowing = analysis(vec![], false);
+    flowing.events[0].end = flowing.events[0].start + 4.0;
+    let text = written(&flowing);
+    assert!(text.contains("alle lang und durchgehend") && !text.contains("0,00 s") && !text.contains("Umschaltungen"), "{text}");
+}
+
+#[test]
 fn a_slow_drift_is_not_called_still() {
     let mut drifting = analysis(vec![], false);
     drifting.activity = vec![0.006; drifting.activity.len()];

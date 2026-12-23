@@ -57,7 +57,17 @@ fn a_long_composition_says_how_much_was_measured() {
     let (engine, folder) = (Engine::start().unwrap(), folder_with_reference());
     engine.call("comp.new".into(), json!({"name": "Lang", "width": 320, "height": 180, "duration": 90, "frameRate": 1})).unwrap();
     let text = compared(&engine, folder.path(), json!({"reference": ID})).unwrap().text;
-    assert!(text.contains("nur die ersten 60,0 s von 90,0 s") && text.contains("kürzer als die Vorlage"), "{text}");
+    assert!(text.contains("320×180, 90,0 s statt") && text.contains("nur die ersten 60,0 s von 90,0 s"), "{text}");
+}
+
+#[test]
+fn a_cut_off_measurement_gives_no_advice() {
+    let (engine, folder) = (engine_with(320, "#ffffff", true), folder_with_reference());
+    let entry = cache::find(folder.path(), ID).unwrap();
+    let composition = engine.with(|backend| Composition::capture(backend.session().unwrap(), None)).unwrap().recv().unwrap().unwrap();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let hurried = Job { cancel: &cancel, progress: &|_| {}, budget: std::time::Duration::ZERO };
+    assert_eq!(compare(&composition, &entry, &hurried).err().as_deref(), Some(INCOMPLETE));
 }
 
 #[test]

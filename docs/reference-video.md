@@ -66,6 +66,9 @@ Auswertung wie die Vorlage; die Werte der Gruppe „Messung“ werden verglichen
 | Bearbeitbar | nur Text-, Form- und Flächenebenen mit Keyframes, kein eingefügtes Bild |
 | Handwerk (Sicht) | Schrift lesbar, nichts ungewollt abgeschnitten oder überlagert |
 
+`compare_style` prüft dieselben neun Messwerte und nennt „Ruhe“ dort „Bewegte Zeit“. Ist die
+Vorlage ein Standbild, zählen nur Seitenverhältnis, Helligkeit, Sättigung und Grundfläche.
+
 ## Ergebnis mit 14 Vorlagen
 
 Zwei Runden am 23.12.2026, Claude bediente dabei die Werkzeuge des Chats und baute je
@@ -137,6 +140,14 @@ MotionGraphicsAnimation: CC BY-SA 4.0; Chase-Logo: gemeinfrei) und Internet Arch
 `cathodic-protection-test-station-iso-15589-wiring-guide`: CC BY 4.0; `085002`: CC BY-SA 4.0;
 `HowMuchSleepDoWeReallyNeedRecommendedSleepTimeForEveryAge`: gemeinfrei). Die Dateien liegen
 nicht im Repository.
+
+## Selbst nachmessen
+
+Die ignorierten Tests in `reference/lab_tests.rs` werten einen Ordner aus und vergleichen
+gleichnamige Ergebnisse; ihre Variablen stehen im jeweiligen `ignore`-Text.
+`ai/cli/lab_tests.rs` bietet einem Modell außerhalb der App die Werkzeuge des Chats an: Die
+Zugangsdaten liegen danach in `L8_REFERENCE_HOST`, `lab_export` nimmt die Angaben von
+`renderQueue.export`, `lab_stop` beendet den Lauf.
 
 ## Dauer
 

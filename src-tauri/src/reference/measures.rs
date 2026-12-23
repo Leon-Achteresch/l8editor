@@ -63,6 +63,14 @@ impl Measures {
         }
     }
 
+    pub fn has_short_phases(&self) -> bool {
+        self.typical > 0.0
+    }
+
+    pub fn typical_text(&self) -> String {
+        if self.has_short_phases() { seconds(self.typical) } else { "keine kurzen Phasen".into() }
+    }
+
     pub fn compare(&self, found: &Self) -> Vec<Check> {
         let motion = if self.still { Vec::new() } else { self.compare_motion(found) };
         std::iter::once(self.compare_format(found)).chain(motion).chain(self.compare_colors(found)).collect()
@@ -94,16 +102,23 @@ impl Measures {
                 advice: if found.per_second > self.per_second {
                     "Bewegungen überlappen lassen, damit sie eine Phase bilden, oder streichen"
                 } else {
-                    "Bewegungen durch mindestens 0,15 s Stillstand trennen oder weitere setzen"
+                    "Bewegungen durch mindestens 0,2 s Stillstand trennen oder weitere setzen"
                 }
                 .into(),
             },
             Check {
                 name: "Typische Dauer",
                 passed: near(self.typical, found.typical, TEMPO_SHARE),
-                wanted: seconds(self.typical),
-                found: seconds(found.typical),
-                advice: if found.typical > self.typical { "duration und Versatz der Ebenen verkürzen" } else { "duration verlängern oder Ebenen weiter versetzen" }.into(),
+                wanted: self.typical_text(),
+                found: found.typical_text(),
+                advice: match (self.has_short_phases(), found.has_short_phases()) {
+                    _ if found.per_second == 0.0 => "Bewegungen setzen, bisher steht alles still",
+                    (false, _) => "Bewegungen ohne Pause ineinander laufen lassen",
+                    (true, false) => "die durchgehende Bewegung durch Stillstand in kurze Phasen teilen",
+                    _ if found.typical > self.typical => "duration verkürzen und Ebenen mit layerOffset 0 gemeinsam starten",
+                    _ => "duration verlängern oder Ebenen weiter versetzen",
+                }
+                .into(),
             },
             Check {
                 name: "Bewegte Zeit",
