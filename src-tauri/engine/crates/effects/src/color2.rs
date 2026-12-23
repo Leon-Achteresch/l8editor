@@ -142,14 +142,16 @@ impl Curve {
         (&self.xs, &self.ys, &self.ms, &self.lut)
     }
 
+    #[inline]
     pub fn eval(&self, x: f32) -> f32 {
         if !(0.0..=1.0).contains(&x) {
             return self.eval_exact(x);
         }
         let f = x * LUT_N as f32;
-        let i = (f as usize).min(LUT_N - 1);
+        let i = (f as i32).min(LUT_N as i32 - 1);
         let t = f - i as f32;
-        self.lut[i] + (self.lut[i + 1] - self.lut[i]) * t
+        let [low, high] = [self.lut[i as usize], self.lut[i as usize + 1]];
+        low + (high - low) * t
     }
 }
 
@@ -201,6 +203,10 @@ fn curves(ctx: &EffectCtx, mut b: Buf) -> Buf {
         return b;
     }
     let chans = [r, g, bl];
+    if let (Some(m), [None, None, None], None) = (&m, &chans, &a) {
+        map_ca(&mut b.img, |c, al| (c.map(|v| m.eval(v)), al));
+        return b;
+    }
     map_ca(&mut b.img, |c, al| {
         let o = [0, 1, 2].map(|i| ev(&chans[i], ev(&m, c[i])));
         (o, ev(&a, al))

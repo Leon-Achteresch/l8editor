@@ -223,8 +223,10 @@ fn glow(ctx: &EffectCtx, mut b: Buf) -> Buf {
         b.pad((radius * 1.5).ceil() as u32 + 2);
     }
     // Bright pass.
-    let mut bright = b.img.clone();
-    bright.data.par_iter_mut().for_each(|px| {
+    let mut bright = Image::for_overwrite(b.img.width, b.img.height);
+    bright.data.par_iter_mut().zip(b.img.data.par_iter()).for_each(|(out, source)| {
+        *out = *source;
+        let px = out;
         let a = px[3];
         if a <= 0.0 {
             *px = [0.0; 4];
