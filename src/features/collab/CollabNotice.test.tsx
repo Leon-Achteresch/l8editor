@@ -33,7 +33,7 @@ it("offers the host the state from before the session until it is decided", asyn
   const execute = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
   render(<CollabNotice execute={execute} />);
   show({ role: "host", phase: "ended", ended: "stopped", backup: { path: "C:/Film before session 1.ecproj", project: "C:/Film.ecproj" } });
-  expect(screen.getByRole("status").textContent).toBe("Die gemeinsame Sitzung ist beendet.");
+  expect(screen.getByRole("status").textContent).toBe("Die gemeinsame Sitzung ist beendet. Stellst du den Stand davor wieder her, fehlen alle Änderungen seit ihrem Beginn, auch die nach ihrem Ende.");
   const restore = screen.getByRole("button", { name: "Stand vor der Sitzung wiederherstellen" });
   await userEvent.click(restore);
   expect(execute).toHaveBeenCalledWith("file.open", { path: "C:/Film before session 1.ecproj" });

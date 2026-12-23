@@ -8,10 +8,15 @@ export function mediaMessage({ role, media, mediaProblem }: CollabStatus) {
   return role === "host" ? "Medien werden für die Gäste vorbereitet …" : media < 1 ? `Medien werden übertragen · ${PERCENT.format(media)}` : "Medien werden geprüft …";
 }
 
+const SINCE = "Stellst du den Stand davor wieder her, fehlen alle Änderungen seit ihrem Beginn, auch die nach ihrem Ende.";
 const COPY = "Das Projekt ist jetzt deine eigene Kopie.";
 
 export function endMessage({ role, ended, participants, backup }: CollabStatus) {
-  if (role === "host") return ended === "projectSwitched" ? "Du hast das Projekt gewechselt. Die gemeinsame Sitzung ist beendet." : backup && "Die gemeinsame Sitzung ist beendet.";
+  if (role === "host") {
+    const over = "Die gemeinsame Sitzung ist beendet.";
+    const told = ended === "projectSwitched" ? `Du hast das Projekt gewechselt. ${over}` : backup && over;
+    return backup ? `${told} ${SINCE}` : told;
+  }
   const host = participants.find((person) => person.id === 0)?.name ?? "Der Gastgeber";
   switch (ended) {
     case "stopped": return `${host} hat die Sitzung beendet. ${COPY}`;

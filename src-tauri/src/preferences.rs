@@ -310,7 +310,8 @@ fn adopt_backup(session: &mut Session, params: &Value) -> Result<Value, String> 
     let backup = params["path"].as_str().filter(|path| session.path.as_deref() == Some(*path)).ok_or("Die Sicherung ist nicht geöffnet.")?;
     session.prefs.recent_projects.retain(|path| path != backup);
     session.save_prefs();
-    session.path = params["project"].as_str().map(str::to_owned);
+    let replaces_newer = |project: &&str| autosave::is_session_backup(Path::new(backup)) && modified(project) > modified(backup);
+    session.path = params["project"].as_str().filter(|project| !replaces_newer(project)).map(str::to_owned);
     session.mark_unsaved();
     session.update_sentinel();
     Ok(Value::Null)

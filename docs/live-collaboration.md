@@ -45,6 +45,9 @@ das nicht, startet die Sitzung nicht.
   Sitzungen.
 - Das Angebot am Ende bleibt stehen, bis der Gastgeber es annimmt oder schließt. Danach und nach
   einem Neustart liegt die Kopie unter „Einstellungen“ → „Sicherungen“.
+- Wiederherstellen verwirft alle Änderungen seit Beginn der Sitzung, auch die nach ihrem Ende.
+  Wurde das Projekt seitdem gespeichert, fragt „Speichern“ nach einem neuen Speicherort und
+  ersetzt die neuere Datei nicht.
 - „Änderungen zurücknehmen“ geht auch für Personen, die schon weg sind, solange die Sitzung läuft.
   Erst ab 100 Personen oder 256 MiB Gelöschtem vergisst der Gastgeber einzelne davon.
 

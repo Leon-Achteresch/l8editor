@@ -154,6 +154,12 @@ fn numbered_in(fs: &dyn FileOps, dir: &Path, stem: &str, slot: &str) -> Vec<(u32
     v
 }
 
+/// Whether `path` is a copy that was made before a project was edited together.
+pub fn is_session_backup(path: &Path) -> bool {
+    let name = path.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
+    name.rsplit_once(&format!(" {SESSION_SLOT} ")).is_some_and(|(stem, _)| number_of(stem, SESSION_SLOT, &name).is_some())
+}
+
 /// The copies of `stem` in `dir` that were made before it was edited together ([`plan_session_in`]).
 pub fn existing_session(dir: &Path, stem: &str) -> Vec<(u32, PathBuf, std::time::SystemTime)> {
     numbered_in(&StdFiles, dir, stem, SESSION_SLOT)

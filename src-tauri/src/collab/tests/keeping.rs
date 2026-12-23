@@ -44,14 +44,18 @@ fn the_state_from_before_the_session_can_be_brought_back_however_many_auto_saves
         auto_save(&engine);
     }
     host.end(End::Stopped);
-    must(&engine, "file.save", json!({}));
     auto_save(&engine);
-    assert_eq!(names(&engine).len(), 1);
     let path = backup.path.to_string_lossy().into_owned();
-    must(&engine, "file.open", json!({"path":path}));
-    must(&engine, "l8.adoptBackup", json!({"path":path,"project":backup.project}));
-    let summary = must(&engine, "project.summary", json!({}));
-    assert_eq!((names(&engine).len(), &summary["path"], &summary["dirty"]), (6, &json!(file), &json!(true)));
+    let restored = || {
+        must(&engine, "file.open", json!({"path":path}));
+        must(&engine, "l8.adoptBackup", json!({"path":path,"project":backup.project}));
+        let summary = must(&engine, "project.summary", json!({}));
+        assert_eq!((names(&engine).len(), &summary["dirty"]), (6, &json!(true)));
+        summary["path"].clone()
+    };
+    assert_eq!(restored(), json!(file));
+    must(&engine, "file.save", json!({}));
+    assert_eq!(restored(), json!(null), "a newer project file is not replaced without asking");
 }
 
 #[test]
