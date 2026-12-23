@@ -22,6 +22,7 @@ import type { EditorFrame, EditorPixels } from "../types/frame";
 import { createEditorCommandQueue } from "../lib/editor-command-queue";
 import { EDITOR_COMMAND_LABELS } from "../lib/editor-command-labels";
 import { updateEditor } from "../lib/editor-update";
+import { announceFittedComp, fitEmptyCompMode } from "../lib/fit-empty-comp";
 import { commitEditorDrafts, EDITOR_COMMAND_IDLE, EDITOR_SAVED_STATE, isEditorDraftCommit } from "../lib/editor-draft-commit";
 
 const ENGINE_FAILURE = "Engine-Aufruf fehlgeschlagen.";
@@ -113,7 +114,7 @@ export function useEditor() {
       // An attempted replacement can change the engine even if its response is lost.
       // Clear only after dialogs/unsaved protection, so cancelling those keeps this project’s report.
       if (PROJECT_REPLACEMENT_COMMANDS.has(command)) { setProjectOpenReport(null); clearLottieExport(); }
-      const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
+      const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), fitEmptyComp: fitEmptyCompMode(), ...resolved } : resolved;
       const previous = currentSnapshot.current;
       const generation = currentProjectGeneration.current;
       const update = await updateEditor({
@@ -125,6 +126,7 @@ export function useEditor() {
           ...(previous?.viewerPin ? { viewerPin: previous.viewerPin } : {}) },
       });
       if (!mounted.current) return false;
+      if (command === "file.import") announceFittedComp(previous?.comp, update.state.snapshot.comp);
       const projectReplaced = PROJECT_REPLACEMENT_COMMANDS.has(command) && (update.state.commandSucceeded ?? !update.state.error);
       if (projectReplaced && !update.pixels && !update.state.frame && !update.state.raster?.reused) {
         setFrame(null); frameCurrent.current = false; frameRevision.current = undefined;

@@ -99,8 +99,6 @@ impl Pipe {
         }
     }
 
-    /// Convert decoded footage `f` into the working space, rolling off HDR highlights when
-    /// unmanaged, where no later step brings them back into range.
     pub fn enter(&self, img: &mut Image, f: &Footage) {
         let Some(conversion) = self.media_in(f) else { return };
         convert(img, &conversion);

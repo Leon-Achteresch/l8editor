@@ -105,6 +105,7 @@ pub(crate) mod vpe;
 pub(crate) mod vr_editor;
 mod warp_cmds;
 mod wire;
+mod import_fit;
 pub(crate) mod watch_folder;
 #[cfg(test)]
 pub(crate) use app_more::report_text as report_text_for_tests;

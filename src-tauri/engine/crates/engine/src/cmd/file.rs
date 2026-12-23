@@ -4,7 +4,7 @@ use l8engine_color::Label;
 use l8engine_project::{FootageKind, ItemId, ItemKind, LayerSource, Project};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, always, b_p, bad, str_p};
+use super::{CommandSpec, always, b_p, bad, import_fit, str_p};
 use crate::sequence::{SequenceOptions, Source};
 use crate::{EngineError, Result, Session, cmd};
 
@@ -186,11 +186,12 @@ fn revert(s: &mut Session, _: &Value) -> Result<Value> {
 /// the file being read and how many are left (Window ▸ Progress, `jobs.list`), then adds them in
 /// one undo step, selects them and reports how many arrived ("Imported 3 items").
 fn import_cmd(s: &mut Session, p: &Value) -> Result<Value> {
-    super::app_more::grouped(s, "Import", |s| import_files(s, p))
+    let target = if p.get("comp").is_some() { Some(super::comp_id(s, p)?) } else { s.active_comp_id() };
+    let fit = import_fit::wanted(s, target, p);
+    super::app_more::grouped(s, "Import", |s| import_files(s, p, target, fit))
 }
 
-fn import_files(s: &mut Session, p: &Value) -> Result<Value> {
-    let target = if p.get("comp").is_some() { Some(super::comp_id(s, p)?) } else { s.active_comp_id() };
+fn import_files(s: &mut Session, p: &Value, target: Option<ItemId>, fit: Option<import_fit::Fit>) -> Result<Value> {
     let mut pending = prepare_import(s, p)?;
     if b_p(p, "background").unwrap_or(false) && !pending.sources.is_empty() {
         let sources = std::mem::take(&mut pending.sources);
@@ -214,7 +215,7 @@ fn import_files(s: &mut Session, p: &Value) -> Result<Value> {
                 super::app_more::grouped(s, "Import", |s| {
                     let made = pending.comps.len() + probed.iter().filter(|r| r.is_ok()).count();
                     let mut r = add_footage(s, pending, probed)?;
-                    finish_import(s, &mut r, target, &p);
+                    finish_import(s, &mut r, target, &p, None);
                     let mut toast = format!("Imported {made} item{}", if made == 1 { "" } else { "s" });
                     let errors: Vec<&str> = r["errors"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
                     match errors.as_slice() {
@@ -231,19 +232,38 @@ fn import_files(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let probed = pending.sources.iter().map(|src| pending.prober.probe(src)).collect();
     let mut r = add_footage(s, pending, probed)?;
-    finish_import(s, &mut r, target, p);
+    finish_import(s, &mut r, target, p, fit);
     Ok(r)
 }
 
 /// After an import (its result `r`): with `newComp`, the new items become one new composition;
 /// otherwise with `addToComp`, layers of `target`. What couldn't be added joins the result's errors.
-fn finish_import(s: &mut Session, r: &mut Value, target: Option<ItemId>, p: &Value) {
-    let errors = if b_p(p, "newComp").unwrap_or(false) { new_comp(s, r) } else { add_to_comp(s, r, target, p) };
+fn finish_import(s: &mut Session, r: &mut Value, target: Option<ItemId>, p: &Value, fit: Option<import_fit::Fit>) {
+    let errors = if b_p(p, "newComp").unwrap_or(false) { new_comp(s, r) } else { add_fitting(s, r, target, p, fit) };
     if !errors.is_empty()
         && let Some(e) = r.get_mut("errors").and_then(Value::as_array_mut)
     {
         e.extend(errors.into_iter().map(Value::from));
     }
+}
+
+fn add_fitting(s: &mut Session, r: &Value, target: Option<ItemId>, p: &Value, fit: Option<import_fit::Fit>) -> Vec<String> {
+    let items = imported(s, r);
+    let fit = fit.filter(|_| b_p(p, "addToComp").unwrap_or(false));
+    let mut errors = vec![];
+    let fit = fit.filter(|fit| {
+        import_fit::before(s, *fit, &items).unwrap_or_else(|e| {
+            errors.push(e.to_string());
+            false
+        })
+    });
+    errors.extend(add_to_comp(s, r, target, p));
+    if let Some(fit) = fit
+        && let Err(e) = import_fit::after(s, fit, &items)
+    {
+        errors.push(e.to_string());
+    }
+    errors
 }
 
 /// With `addToComp`, put what an import (its result `r`) made into `target`, the comp that was
@@ -848,7 +868,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["File", "Import"],
             Some("Cmd+I"),
-            "{paths: [string] (files or folders), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default false: picked or dropped files import as stills, as in After Effects; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (Photoshop, PDF, Illustrator and EPS files), layer?: name|index (footage of one Photoshop layer), page?: number from 1 (PDF / Illustrator page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to a composition), comp?: the composition to add them to (default the active one), time?, index?, position? (where they go, as in layer.addItem), newComp?: bool (make one new composition of the footage and solids imported, as file.newCompFromSelection with single; a layered file imported as a composition is that composition and gets no other; takes precedence over addToComp), background?: bool (probe the files in a background job, jobs.list / jobs.wait; returns {job})}",
+            "{paths: [string] (files or folders), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default false: picked or dropped files import as stills, as in After Effects; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (Photoshop, PDF, Illustrator and EPS files), layer?: name|index (footage of one Photoshop layer), page?: number from 1 (PDF / Illustrator page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to a composition), comp?: the composition to add them to (default the active one), time?, index?, position? (where they go, as in layer.addItem), fitEmptyComp?: all|timing (with addToComp, while nothing happened since the project was made: size, frame rate and length follow the first video and clips play one after another; timing keeps size and rate), newComp?: bool (make one new composition of the footage and solids imported, as file.newCompFromSelection with single; a layered file imported as a composition is that composition and gets no other; takes precedence over addToComp), background?: bool (probe the files in a background job, jobs.list / jobs.wait; returns {job})}",
             always,
             import_cmd
         ),
