@@ -33,7 +33,7 @@ export function TimelineLayerBar(props: TimelineLayerBarProps) {
         event.preventDefault();
         const delta = (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 10 : 1) / frameRate;
         void execute("layer.timing", { layers: props.moving ?? [layer.id], delta });
-      }}><ClipWaveform clip={layer} duration={duration} paused={busy} /><span>{layer.name}</span></Button>
+      }}><ClipWaveform clip={layer} duration={duration} paused={busy} /><span className="timeline-clip-name">{layer.name}</span></Button>
     <ClipEdges clip={layer} start={drag.start} end={drag.endTime} duration={duration} frameRate={frameRate} reachable={!cutMode && (selected || hovered)} busy={busy || Boolean(cutMode)} execute={execute} />
     {preview && <TimelineCutPreview time={preview.time} duration={duration} frameRate={frameRate} valid={preview.valid} pending={pendingCut?.layer === layer.id && pendingCut.time === preview.time} />}
     {!cutMode && (["in", "out"] as const).map((edge) => <span key={edge} role="slider" tabIndex={busy || layer.switches?.locked ? -1 : 0}

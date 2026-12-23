@@ -87,6 +87,16 @@ it("drops a dragged transition on the nearer clip edge", async () => {
   expect(document.querySelector(".transition-drag")).toBeNull();
 });
 
+it("keeps the text of the app from being selected only while a transition is dragged", async () => {
+  await open();
+  clipAt();
+  expect(fireEvent(document.body, new Event("selectstart", { bubbles: true, cancelable: true }))).toBe(true);
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Schieben" }), { pointerId: 1, button: 0, clientX: 10, clientY: 200 });
+  expect(fireEvent(document.body, new Event("selectstart", { bubbles: true, cancelable: true }))).toBe(false);
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: 200 });
+  expect(fireEvent(document.body, new Event("selectstart", { bubbles: true, cancelable: true }))).toBe(true);
+});
+
 it("does nothing when a drag ends elsewhere, is cancelled with Escape or was only a click", async () => {
   await open();
   clipAt();

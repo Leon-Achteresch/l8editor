@@ -5,6 +5,8 @@ import { transitionTargetAt } from "../lib/transition-target";
 import type { TransitionDragOptions, TransitionDragState } from "../types/transition-library";
 import type { TransitionKind } from "../types/transitions";
 
+const preventSelection = (event: Event) => event.preventDefault();
+
 export function useTransitionDrag({ settings, disabled, execute }: TransitionDragOptions) {
   const [drag, setDrag] = useState<TransitionDragState | null>(null);
   const stop = useRef<(() => void) | null>(null);
@@ -40,6 +42,7 @@ export function useTransitionDrag({ settings, disabled, execute }: TransitionDra
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("keydown", escape, true);
+      window.removeEventListener("selectstart", preventSelection);
       stop.current = null;
       setDrag(null);
     };
@@ -47,6 +50,7 @@ export function useTransitionDrag({ settings, disabled, execute }: TransitionDra
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", escape, true);
+    window.addEventListener("selectstart", preventSelection);
   }
 
   return { drag, begin };

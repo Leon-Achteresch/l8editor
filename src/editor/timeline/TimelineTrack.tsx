@@ -44,7 +44,7 @@ export function TimelineTrack({ track, label, clips, duration, busy, selectedLay
             if (!busy && event.detail > 0) cut.cut(clip, event.clientX, event.currentTarget);
             return;
           }
-          void execute("layer.select", { layers: timelineLayerSelection(clips, clip.id, selectedLayers, event, groups), ...(event.altKey && { single: true }) }); }}><ClipWaveform clip={clip} duration={duration} paused={busy} />{clip.type === "Text" && <span aria-hidden="true" className="timeline-text-symbol">T</span>}<span className="timeline-clip-name">{clip.name}</span></Button>
+          void execute("layer.select", { layers: timelineLayerSelection(clips, clip.id, selectedLayers, event, groups), ...(event.altKey && { single: true }) }); }}><ClipWaveform clip={clip} duration={duration} paused={busy} /><span className="timeline-clip-name">{clip.type === "Text" && <span aria-hidden="true" className="timeline-text-symbol">T</span>}{clip.name}</span></Button>
         <ClipEdges clip={clip} start={clip.in} end={clip.out} duration={duration} frameRate={frameRate} reachable={!cutMode && (hovered === clip.id || selectedLayers.includes(clip.id))} busy={busy || Boolean(cutMode)} rowClips={clips} execute={execute} />
       </Fragment>)}
       {preview && <TimelineCutPreview time={preview.time} duration={duration} frameRate={frameRate} valid={preview.valid} pending={pendingCut?.layer === preview.layer && pendingCut.time === preview.time} />}
