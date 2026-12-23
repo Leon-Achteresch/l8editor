@@ -38,6 +38,7 @@ fn frequent_kinds_come_first_and_stay_few() {
 #[test]
 fn very_short_phases_are_switches_and_not_animations() {
     assert!(manner(Easing::Linear, 0.1).contains("layer.timing"));
-    assert_eq!(manner(Easing::Linear, 0.3), "ease linear");
+    assert_eq!(manner(Easing::Linear, 0.3), "ease linear und duration etwa 0,20 s");
+    assert!(manner(Easing::Out, 0.3).starts_with("ease snappy und duration etwa 0,75 s"));
     assert_eq!(manner(Easing::Linear, 0.0), "ease linear");
 }

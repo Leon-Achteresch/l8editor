@@ -1,8 +1,10 @@
-use super::events::{Direction, Easing, Effect, Event};
+use super::events::{Direction, Easing, Effect, Event, SMOOTHING_SECONDS};
+use super::profile::seconds;
 use std::collections::BTreeMap;
 
 const MAX_SUGGESTIONS: usize = 4;
 const SWITCH_SECONDS: f64 = 0.2;
+const FAST_START_FACTOR: f64 = 2.5;
 const MOVE: &str = "add_keyframe auf transform/position";
 
 pub fn presets(events: &[Event], mostly_moving: bool) -> Vec<&'static str> {
@@ -47,13 +49,16 @@ fn preset(effect: Effect, direction: Direction) -> &'static str {
     }
 }
 
-pub fn manner(easing: Easing, typical: f64) -> &'static str {
+pub fn manner(easing: Easing, typical: f64) -> String {
+    if (f64::EPSILON..SWITCH_SECONDS).contains(&typical) {
+        return "meist harte Umschaltungen: Ebenen ohne Animation mit layer.timing erscheinen lassen".into();
+    }
+    let lasting = |factor: f64, added: f64| if typical > 0.0 { format!(" und duration etwa {}", seconds(typical * factor + added)) } else { String::new() };
     match easing {
-        _ if (f64::EPSILON..SWITCH_SECONDS).contains(&typical) => "meist harte Umschaltungen: Ebenen ohne Animation mit layer.timing erscheinen lassen",
-        Easing::Out => "ease snappy, Beginn genau auf dem Schnitt oder am Anfang",
-        Easing::In => "eigene Keyframes mit easyEaseOut",
-        Easing::InOut => "layerOffset oder eigene Keyframes mit easyEase",
-        Easing::Linear => "ease linear",
+        Easing::Out => format!("ease snappy{}, Beginn genau auf dem Schnitt oder am Anfang", lasting(FAST_START_FACTOR, 0.0)),
+        Easing::In => "eigene Keyframes mit easyEaseOut".into(),
+        Easing::InOut => "layerOffset oder eigene Keyframes mit easyEase".into(),
+        Easing::Linear => format!("ease linear{}", lasting(1.0, -SMOOTHING_SECONDS)),
     }
 }
 

@@ -47,9 +47,9 @@ fn the_profile_names_format_tempo_easing_color_and_images() {
         "nach rechts 100 %",
         "#FFFFFF 90 %",
         "Takt etwa 120 BPM",
-        "Zielwerte: 0,50 Phasen je Sekunde",
+        "Zielwerte: 0,50 Phasen je Sekunde, typisch 0,63 s lang, 32 % der Zeit in Bewegung, kein harter Schnitt",
         "Phasen (Anfang+Dauer in s): 0,4+0,6",
-        "Passende Bewegungen (motion.apply): add_keyframe auf transform/position; ease snappy, Beginn",
+        "Passende Bewegungen (motion.apply): add_keyframe auf transform/position; ease snappy und duration etwa 1,58 s, Beginn",
         "Bilder 1–2 bei 0,1 · 1,9 s; eine typische Bewegung im Ablauf, Bilder 3–5 bei 0,60 · 0,80 · 1,00 s",
     ] {
         assert!(text.contains(part), "{part} fehlt in\n{text}");

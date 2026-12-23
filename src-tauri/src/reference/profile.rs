@@ -124,10 +124,11 @@ fn motion_lines(analysis: &Analysis) -> Vec<String> {
     }
     let mut lines = vec![
         format!(
-            "Zielwerte: {} Phasen je Sekunde, {}, {} der Zeit in Bewegung",
+            "Zielwerte: {} Phasen je Sekunde, {}, {} der Zeit in Bewegung, {}",
             number(measures.per_second, 2),
             if measures.has_short_phases() { format!("typisch {} lang", seconds(measures.typical)) } else { "alle lang und durchgehend".into() },
-            percent(measures.moving as f32)
+            percent(measures.moving as f32),
+            measures.shot.map_or("kein harter Schnitt".into(), |shot| format!("alle {} ein harter Schnitt", seconds(shot)))
         ),
         format!("Phasen (Anfang+Dauer in s): {}", phases(analysis, |_| None)),
         format!("Passende Bewegungen (motion.apply): {}", preset_text(analysis, &measures)),

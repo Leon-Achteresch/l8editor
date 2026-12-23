@@ -144,9 +144,9 @@ impl Measures {
                 found: shot(found.shot),
                 advice: match (self.shot, found.shot) {
                     (None, _) => "Wechsel überblenden oder schieben statt hart zu schneiden".into(),
-                    (Some(wanted), None) => format!("alle {} Grundfarbe und Inhalt im selben Bild wechseln", seconds(wanted)),
+                    (Some(wanted), None) => format!("alle {} den ganzen Inhalt im selben Bild wechseln, möglichst samt Grundfarbe", seconds(wanted)),
                     (Some(wanted), Some(found)) if found < wanted => "weniger harte Wechsel".into(),
-                    _ => "mehr harte Wechsel, jeder auf deutlich anderem Grund".into(),
+                    _ => "mehr harte Wechsel, jeder mit anderem Grund oder ganz anderem, großem Motiv".into(),
                 },
             },
             Check {

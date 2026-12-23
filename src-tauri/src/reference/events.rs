@@ -1,7 +1,7 @@
 use super::sample::Sample;
 use serde::{Deserialize, Serialize};
 
-const SMOOTHING_SECONDS: f64 = 0.1;
+pub const SMOOTHING_SECONDS: f64 = 0.1;
 const ACTIVE_SHARE: f32 = 0.12;
 const MIN_ACTIVITY: f32 = 0.012;
 const GAP_SECONDS: f64 = 0.1;
