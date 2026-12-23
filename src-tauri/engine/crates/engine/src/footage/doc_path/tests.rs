@@ -336,6 +336,48 @@ fn a_file_an_effect_reads_from_a_share_is_named_on_opening_and_read_once_chosen_
 }
 
 #[test]
+fn the_user_can_allow_exactly_one_network_folder() {
+    let mut document = l8engine_project::Project::default();
+    let mut add = |name: &str, path: &str, proxy: Option<&str>| {
+        let id = document.add_item(name, crate::color::Label::None, None, ItemKind::Footage(Footage { path: path.into(), ..far_footage() }));
+        document.item_mut(id).unwrap().proxy = proxy.map(|path| Box::new(Proxy { footage: Footage { path: path.into(), ..far_footage() }, enabled: true }));
+    };
+    let near = if cfg!(windows) { r"C:\media\near.png" } else { "/media/near.png" };
+    add("a", r"\\nas\clips\a.png", None);
+    add("b", r"\\nas\clips\b.png", None);
+    add("below", r"\\nas\clips\more\c.png", None);
+    add("other", r"\\nas2\clips\d.png", None);
+    add("proxied", near, Some(r"\\nas\clips\e.png"));
+    struct Known;
+    impl Services for Known {
+        fn read_file(&self, _: &str) -> std::io::Result<Vec<u8>> {
+            Err(std::io::ErrorKind::NotFound.into())
+        }
+        fn write_file(&self, _: &str, _: &[u8]) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn exists(&self, path: &str) -> bool {
+            !path.ends_with("b.png")
+        }
+    }
+    let mut s = Session { services: Arc::new(Known), ..Default::default() };
+    s.adopt_footage(&mut document, if cfg!(windows) { r"C:\work\p.ecproj" } else { "/work/p.ecproj" }, Default::default());
+    s.project = Arc::new(document);
+    let folders = |s: &mut Session| -> Vec<(String, serde_json::Value)> {
+        let missing = s.execute("footage.missing", json!({})).unwrap();
+        missing["missing"].as_array().unwrap().iter().map(|row| (row["name"].as_str().unwrap().into(), row["network"].clone())).collect()
+    };
+    let named = |name: &str, folder: Option<&str>| (name.to_string(), json!(folder));
+    let far = [named("below", Some(r"\\nas\clips\more")), named("other", Some(r"\\nas2\clips"))];
+    assert_eq!(folders(&mut s), [vec![named("a", Some(r"\\nas\clips")), named("b", Some(r"\\nas\clips"))], far.to_vec()].concat());
+
+    assert_eq!(s.allow_media_folder(r"\\nas\clips").unwrap(), json!({"checked": 3, "missing": 1, "probed": 0}));
+    assert_eq!(folders(&mut s), [vec![named("b", None)], far.to_vec()].concat());
+    assert!(!s.project.item(footage_id(&s, "proxied")).unwrap().proxy.as_ref().unwrap().footage.missing);
+    assert!(s.history.undo.is_empty());
+}
+
+#[test]
 fn stored_paths_resolve_against_the_project() {
     let doc = std::env::temp_dir().join("art").join("intro.ecproj");
     let doc = doc.to_str().unwrap();

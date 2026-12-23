@@ -269,6 +269,11 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
     if let Some(result) = crate::preferences::dispatch(backend, command, &params) {
         return result;
     }
+    if command == "l8.allowMediaFolder" {
+        let folder = params["folder"].as_str().ok_or("Ungültiger Medienordner")?;
+        let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+        return session.allow_media_folder(folder).map_err(|error| error.to_string());
+    }
     if command == "l8.workspaceCapture" {
         let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
         let project = session

@@ -1,13 +1,15 @@
+import { NetworkMediaFolders } from "../project/relink/NetworkMediaFolders";
 import { TimelineInterchangeList } from "./TimelineInterchangeList";
 import type { TimelineInterchangeReportProps } from "./types/timeline-interchange";
 
-export function TimelineInterchangeReport({ report }: TimelineInterchangeReportProps) {
+export function TimelineInterchangeReport({ report, generation, execute }: TimelineInterchangeReportProps) {
   if (report.kind === "import") {
     const { comps, missing, warnings } = report.result;
     return (
       <div className="interchange-report" role="status">
         <p>{comps.length === 1 ? "1 Komposition importiert." : `${comps.length} Kompositionen importiert.`}</p>
         <TimelineInterchangeList title="Fehlende Medien" items={missing} />
+        {missing.length > 0 && <NetworkMediaFolders generation={generation} execute={execute} />}
         <TimelineInterchangeList title="Nicht übernommen" items={warnings} />
         {missing.length === 0 && warnings.length === 0 && <p>Alles übernommen.</p>}
       </div>

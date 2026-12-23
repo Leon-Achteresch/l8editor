@@ -86,6 +86,10 @@ fn paths_of(f: &Footage) -> impl Iterator<Item = &String> {
     std::iter::once(&f.path).chain(&f.sequence).filter(|q| !q.is_empty())
 }
 
+fn folder_of(path: &str) -> Option<&str> {
+    path.rsplit_once(['/', '\\']).map(|(folder, _)| folder)
+}
+
 /// Footage paths that came from a document, with the path of that document (`None`: one without
 /// a file). Any other path was chosen in this session and is followed as given.
 #[derive(Clone, Debug, Default)]
@@ -137,6 +141,14 @@ impl StoredPaths {
 
     pub(crate) fn is_file(&self, path: &str, other: &str) -> bool {
         self.follow(path).is_ok_and(|file| crate::output_guard::same_file(&file, Path::new(other)))
+    }
+
+    pub(crate) fn network_folder(&self, f: &Footage) -> Option<String> {
+        paths_of(f).find(|q| self.follow(q) == Err(NotFollowed::Refused(Refused::Network))).and_then(|q| folder_of(q)).map(str::to_string)
+    }
+
+    fn allows_with(&self, f: &Footage, folder: &str) -> bool {
+        paths_of(f).all(|q| self.follow(q).is_ok() || folder_of(q) == Some(folder))
     }
 
     /// Whether every file of `f` is followed, or the first that is not and why.
@@ -217,6 +229,21 @@ impl crate::Session {
     /// The file to open for footage path `stored` in this session's project.
     pub fn stored_path(&self, stored: &str) -> Result<PathBuf, NotFollowed> {
         self.stored_paths.follow(stored)
+    }
+
+    pub fn allow_media_folder(&mut self, folder: &str) -> crate::Result<serde_json::Value> {
+        let stored = &self.stored_paths;
+        let meant = |f: &&Footage| stored.network_folder(f).as_deref() == Some(folder) && stored.allows_with(f, folder);
+        let found: Vec<(ItemId, Footage)> = self.project.items.values().flat_map(|item| footage_of(item).filter(meant).map(|f| (item.id, f.clone()))).collect();
+        for (_, f) in &found {
+            self.stored_paths.allow(f);
+        }
+        let items: Vec<ItemId> = found.into_iter().map(|(id, _)| id).collect();
+        let stored = self.stored_paths.clone();
+        for proxy in Arc::make_mut(&mut self.project).items.values_mut().filter(|item| items.contains(&item.id)).filter_map(|item| item.proxy.as_deref_mut()) {
+            proxy.footage.missing &= stored.check(&proxy.footage).is_err();
+        }
+        crate::footage_check::start(self, Some(items), true)
     }
 
     pub(crate) fn choose_effect_file(&mut self, path: &str) {

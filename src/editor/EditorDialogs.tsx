@@ -35,7 +35,7 @@ export function EditorDialogs({ workspace }: EditorDialogsProps) {
       engineError={error} project={snapshot?.project ?? null} comp={comp ?? null} busy={busy} execute={execute} />
     <VariantsDialog key={`variants:${projectGeneration}`} open={variantsOpen} onOpenChange={setVariantsOpen} project={snapshot?.project ?? null} comp={comp ?? null} />
     <TimelineInterchangeDialog key={`interchange:${projectGeneration}:${interchange.run}`} mode={interchange.mode} open={interchange.open} onOpenChange={setInterchangeOpen}
-      comp={comp ?? null} execute={execute} />
+      comp={comp ?? null} generation={projectGeneration} execute={execute} />
     <AudioKeyframesDialog key={`audio-keys:${projectGeneration}:${audioKeys.run}`} open={audioKeys.open} onOpenChange={setAudioKeysOpen}
       comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} execute={execute} />
     <KeyframeAssistDialog key={`key-assist:${projectGeneration}:${keyAssist.run}`} mode={keyAssist.mode} open={keyAssist.open} onOpenChange={setKeyAssistOpen}

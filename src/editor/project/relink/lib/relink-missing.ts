@@ -3,7 +3,7 @@ import { z } from "zod";
 import { engineCall } from "../../../lib/engine";
 import type { MissingMedia, RelinkLinks, RelinkSearch } from "../types/relink";
 
-const missingSchema = z.object({ missing: z.array(z.object({ item: z.number(), name: z.string(), path: z.string() })) });
+const missingSchema = z.object({ missing: z.array(z.object({ item: z.number(), name: z.string(), path: z.string(), network: z.string().nullish() })) });
 
 const searchSchema = z.object({
   items: z.array(z.object({

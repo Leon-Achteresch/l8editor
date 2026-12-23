@@ -220,7 +220,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
 fn missing(s: &mut Session, _: &Value) -> Result<Value> {
     let list: Vec<Value> = missing_items(s)
         .into_iter()
-        .map(|(id, f)| json!({"item": id.0, "name": s.project.item(id).map(|i| i.name.clone()).unwrap_or_default(), "path": f.path}))
+        .map(|(id, f)| json!({"item": id.0, "name": s.project.item(id).map(|i| i.name.clone()).unwrap_or_default(), "path": f.path, "network": s.stored_paths.network_folder(&f)}))
         .collect();
     Ok(json!({"missing": list}))
 }
@@ -240,7 +240,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_footage,
             relink
         ),
-        crate::query!("footage.missing", "Missing Footage", "{} → {missing: [{item, name, path}]}", missing),
+        crate::query!("footage.missing", "Missing Footage", "{} → {missing: [{item, name, path, network: folder on a network share that is not opened, or null}]}", missing),
     ]
 }
 
@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(s.history.undo.len(), undo + 1);
         assert_eq!((path_of(&s, a), path_of(&s, b)), (target("x/a.mov"), target("y/b.mov")));
         let missing = s.execute("footage.missing", json!({})).unwrap();
-        assert_eq!(missing["missing"], json!([{"item": c.0, "name": "c.mov", "path": "/gone/three/c.mov"}]));
+        assert_eq!(missing["missing"], json!([{"item": c.0, "name": "c.mov", "path": "/gone/three/c.mov", "network": null}]));
         s.execute("edit.undo", json!({})).unwrap();
         assert_eq!((path_of(&s, a), path_of(&s, b)), ("/gone/one/a.mov".to_string(), "/gone/two/b.mov".to_string()));
         let _ = std::fs::remove_dir_all(d);

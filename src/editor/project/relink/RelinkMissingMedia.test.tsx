@@ -10,7 +10,7 @@ vi.mock("../../lib/engine", () => ({ engineCall: mocks.engineCall }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: mocks.open }));
 
 const report = { path: "/projects/Intro.ecproj", savedBy: "0.19.0", repaired: [], newerVersion: false };
-const media = (item: number, name: string) => ({ item, name, path: `/gone/${name}` });
+const media = (item: number, name: string, network: string | null = null) => ({ item, name, path: `${network ?? "/gone"}/${name}`, network });
 let missing = [media(1, "a.mov"), media(2, "b.mov"), media(3, "c.mov")];
 
 beforeEach(() => {
@@ -64,6 +64,36 @@ it("lets a single entry be chosen by hand", async () => {
   await waitFor(() => expect(execute).toHaveBeenCalledWith("engine.batch", { label: "Fehlende Medien verknüpfen", steps: [
     { command: "footage.relink", params: { item: 3, path: "/elsewhere/c.mov" } },
   ] }));
+});
+
+it("lets the user allow exactly one network folder and tells what was found", async () => {
+  const nas = String.raw`\\nas\clips`, other = String.raw`\\nas2\clips`;
+  missing = [media(1, "a.mov", nas), media(2, "b.mov", nas), media(3, "c.mov", other), media(4, "d.mov")];
+  const { user, execute } = setup();
+  execute.mockResolvedValue(true);
+  const section = await screen.findByRole("region", { name: "Medien im Netzwerk" });
+  expect(within(section).getAllByRole("listitem").map(item => item.firstChild?.textContent)).toEqual([nas, other]);
+  mocks.engineCall.mockClear();
+  mocks.engineCall.mockImplementation((command: string) => {
+    if (command === "l8.allowMediaFolder") { missing = [media(2, "b.mov"), media(3, "c.mov", other), media(4, "d.mov")]; return Promise.resolve({ checked: 2, missing: 1, probed: 0 }); }
+    return Promise.resolve({ missing });
+  });
+  await user.click(screen.getByRole("button", { name: `Ordner zulassen: ${nas}` }));
+  expect(await within(section).findByText("1 Medium verbunden. 1 Datei im Ordner nicht gefunden.")).toBeTruthy();
+  expect(mocks.engineCall.mock.calls[0]).toEqual(["l8.allowMediaFolder", { folder: nas }]);
+  expect(execute).toHaveBeenCalledExactlyOnceWith("project.summary");
+  await waitFor(() => expect(screen.queryByRole("button", { name: `Ordner zulassen: ${nas}` })).toBeNull());
+  expect(screen.getByRole("button", { name: `Ordner zulassen: ${other}` })).toBeTruthy();
+});
+
+it("keeps the network folder listed when it cannot be allowed", async () => {
+  missing = [media(1, "a.mov", "//nas/clips")];
+  const { user } = setup();
+  await screen.findByRole("region", { name: "Medien im Netzwerk" });
+  mocks.engineCall.mockRejectedValueOnce(new Error("Keine lokale Engine-Sitzung"));
+  await user.click(screen.getByRole("button", { name: "Ordner zulassen: //nas/clips" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Keine lokale Engine-Sitzung");
+  expect(screen.getByRole("button", { name: "Ordner zulassen: //nas/clips" })).toHaveProperty("disabled", false);
 });
 
 it("shows nothing when no media are missing and nothing was corrected", async () => {

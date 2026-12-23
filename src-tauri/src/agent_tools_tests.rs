@@ -400,6 +400,14 @@ fn a_confirmed_project_import_widens_reading_but_every_named_file_still_asks() {
 }
 
 #[test]
+fn allowing_a_network_folder_is_out_of_reach_for_tools() {
+    let engine = Engine::start().unwrap();
+    let args = json!({"id": "l8.allowMediaFolder", "params": {"folder": "x"}});
+    assert_eq!(tier("command_run", &args), Ok(Tier::Confirm));
+    assert!(call(&engine, "command_run", &args, true, || {}).map(json_of).unwrap_err().contains("unknown command"));
+}
+
+#[test]
 fn unusual_spellings_of_a_full_path_are_recognised() {
     for path in ["\u{a0}C:/a.cube", "\tC:/a.cube", "c:a.cube", "\\\\?\\C:\\a.cube", "//server/a/b", "FILE:///C:/a", "a/..", "..\\a", "~"] {
         assert!(names_files(&json!({"value": path})), "{path:?}");

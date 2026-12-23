@@ -24,11 +24,14 @@ export interface TimelineInterchangeDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   comp: Snapshot["comp"];
+  generation: number;
   execute: ExecuteCommand;
 }
 
 export interface TimelineInterchangeReportProps {
   report: TimelineInterchangeReport;
+  generation: number;
+  execute: ExecuteCommand;
 }
 
 export interface TimelineInterchangeListProps {

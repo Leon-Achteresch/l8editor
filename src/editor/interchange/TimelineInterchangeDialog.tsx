@@ -23,7 +23,7 @@ export function TimelineInterchangeDialog(props: TimelineInterchangeDialogProps)
         </DialogHeader>
         {state.report ? (
           <>
-            <TimelineInterchangeReport report={state.report} />
+            <TimelineInterchangeReport report={state.report} generation={props.generation} execute={props.execute} />
             <DialogFooter>
               <Button type="button" onClick={() => props.onOpenChange(false)}>Schließen</Button>
             </DialogFooter>

@@ -4,6 +4,17 @@ export interface MissingMedia {
   item: number;
   name: string;
   path: string;
+  network?: string | null;
+}
+
+export interface CheckedMedia {
+  checked: number;
+  missing: number;
+}
+
+export interface NetworkMediaFoldersProps {
+  generation: number;
+  execute: ExecuteCommand;
 }
 
 export type RelinkResult = { status: "matched"; path: string } | { status: "ambiguous" | "notFound" };
