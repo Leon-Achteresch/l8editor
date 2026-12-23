@@ -392,7 +392,9 @@ impl Session {
             return self.end_recovery();
         }
         if self.prefs.auto_save.enabled {
-            self.update_sentinel();
+            if self.autosave.last_path.is_some() {
+                self.update_sentinel();
+            }
             if let Err(error) = self.back_up_changes() {
                 log::warn!("{error}");
             }

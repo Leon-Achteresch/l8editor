@@ -23,6 +23,7 @@ pub const SENTINEL: &str = "session.lock";
 pub const CRASHED_PROJECT: &str = "crashed-project";
 pub const OPENING_PROJECT: &str = "opening-project";
 const EXT: &str = "ecproj";
+const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
 /// Auto-save bookkeeping of a session.
 #[derive(Clone, Debug, Default)]
@@ -191,6 +192,12 @@ impl WritePlan {
     }
 }
 
+fn abandoned_temps(fs: &dyn FileOps, dir: &Path, newest: Option<std::time::SystemTime>) -> Vec<PathBuf> {
+    let Some(newest) = newest.filter(|_| dir.file_name().is_some_and(|name| name == AUTOSAVE_FOLDER)) else { return vec![] };
+    let old = |modified| newest.duration_since(modified).is_ok_and(|age| age > ABANDONED_AFTER);
+    fs.list(dir).into_iter().filter(|(name, modified)| crate::config::is_temp(name) && old(*modified)).map(|(name, _)| dir.join(name)).collect()
+}
+
 /// Pick the next auto-save slot (without writing anything).
 pub fn plan_in(fs: &dyn FileOps, prefs: &Prefs, project: Option<&str>, fallback: Option<&Path>, last_slot: Option<u32>) -> std::io::Result<WritePlan> {
     let dir = folder(prefs, project, fallback).ok_or_else(|| std::io::Error::other("no auto-save folder for an untitled project"))?;
@@ -199,8 +206,9 @@ pub fn plan_in(fs: &dyn FileOps, prefs: &Prefs, project: Option<&str>, fallback:
     let have = existing_in(fs, &dir, &stem);
     let slot = next_slot(&have, last_slot, max);
     let path = dir.join(file_name(&stem, slot));
+    let abandoned = abandoned_temps(fs, &dir, have.iter().map(|(_, _, modified)| *modified).max());
     // Max versions lowered: drop slots above it.
-    let stale = have.into_iter().filter(|(n, _, _)| *n > max).map(|(_, p, _)| p).collect();
+    let stale = have.into_iter().filter(|(n, _, _)| *n > max).map(|(_, p, _)| p).chain(abandoned).collect();
     Ok(WritePlan { path, slot, stale })
 }
 

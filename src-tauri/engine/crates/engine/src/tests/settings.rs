@@ -920,6 +920,41 @@ fn save_as_during_autosave_keeps_recovery_consistent_if_the_reset_fails() {
 }
 
 #[test]
+fn a_backup_removes_only_old_temporary_files_of_the_app_beside_the_backups() {
+    let project = tmp("autosave-abandoned");
+    let backups = project.join(autosave::AUTOSAVE_FOLDER);
+    std::fs::create_dir_all(&backups).unwrap();
+    let day = std::time::Duration::from_secs(24 * 60 * 60);
+    let put = |path: PathBuf, age| {
+        std::fs::write(&path, "x").unwrap();
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(std::time::SystemTime::now() - age).unwrap();
+    };
+    put(backups.join(".l8engine-12-0.tmp"), day * 2);
+    put(project.join(".l8engine-12-0.tmp"), day * 2);
+    put(backups.join(".l8engine-13-0.tmp"), day / 2);
+    for name in [".l8engine-12.tmp", ".l8engine-12-x.tmp", ".l8engine-12-0.tmp.bak", "12-0.tmp"] {
+        put(backups.join(name), day * 2);
+    }
+    let file = project.join("Film.ecproj").to_string_lossy().into_owned();
+    let write = |last| autosave::write(&Prefs::default(), Some(&file), None, last, "{}").unwrap().1;
+    let slot = write(None);
+    assert!(backups.join(".l8engine-12-0.tmp").is_file(), "without an earlier backup there is nothing to compare its age with");
+    write(Some(slot));
+    assert!(project.join(".l8engine-12-0.tmp").is_file());
+    let kept = [
+        ".l8engine-12-0.tmp.bak",
+        ".l8engine-12-x.tmp",
+        ".l8engine-12.tmp",
+        ".l8engine-13-0.tmp",
+        "12-0.tmp",
+        "Film auto-save 1.ecproj",
+        "Film auto-save 2.ecproj",
+    ];
+    assert_eq!(names(&backups), kept);
+    std::fs::remove_dir_all(project).unwrap();
+}
+
+#[test]
 fn atomic_write_survives_a_crash_mid_write() {
     let d = tmp("atomic");
     let f = d.join("p.ecproj");

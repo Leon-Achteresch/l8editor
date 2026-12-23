@@ -227,6 +227,84 @@ fn a_shutdown_with_unsaved_changes_backs_them_up_and_offers_the_backup() {
     }
 }
 
+struct FullDisk(Arc<dyn ConfigStore>);
+
+impl FileOps for FullDisk {
+    fn list(&self, dir: &Path) -> Vec<(String, SystemTime)> {
+        self.0.files().list(dir)
+    }
+    fn write(&self, _: &Path, _: &[u8]) -> IoResult<()> {
+        Err(Error::from(std::io::ErrorKind::StorageFull))
+    }
+    fn remove(&self, path: &Path) -> IoResult<()> {
+        self.0.files().remove(path)
+    }
+    fn is_file(&self, path: &Path) -> bool {
+        self.0.files().is_file(path)
+    }
+}
+
+impl ConfigStore for FullDisk {
+    fn read(&self, name: &str) -> Option<String> {
+        self.0.read(name)
+    }
+    fn write(&self, name: &str, data: &str) -> IoResult<()> {
+        self.0.write(name, data)
+    }
+    fn remove(&self, name: &str) -> IoResult<()> {
+        self.0.remove(name)
+    }
+    fn dir(&self) -> Option<PathBuf> {
+        self.0.dir()
+    }
+    fn files(&self) -> &dyn FileOps {
+        self
+    }
+}
+
+fn fill_disk(engine: &Engine) {
+    let fill = |backend: &mut Backend| {
+        let session = backend.session().unwrap();
+        session.config = session.config.take().map(|config| Arc::new(FullDisk(config)) as Arc<dyn ConfigStore>);
+    };
+    engine.with(fill).unwrap().recv().unwrap();
+}
+
+#[test]
+fn a_failed_backup_offers_nothing_the_user_discarded_but_an_earlier_one_of_the_same_work() {
+    for (titled, backed_up_before) in [(false, false), (false, true), (true, false), (true, true)] {
+        let home = Home::new();
+        let project = json!({"path": home.path("Film.ecproj")});
+        let add = |engine: &Engine, name: &str| call(engine, "comp.new", json!({"width": 64, "height": 36, "name": name}));
+        let engine = home.start();
+        add(&engine, "Grund");
+        if titled {
+            call(&engine, "file.saveAs", project.clone());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        add(&engine, "Verworfen");
+        back_up(&engine);
+        engine.discard_changes().unwrap();
+        engine.shut_down();
+        let engine = home.start();
+        if titled {
+            call(&engine, "file.open", project);
+        }
+        add(&engine, "Neue Arbeit");
+        if backed_up_before {
+            std::thread::sleep(Duration::from_millis(20));
+            back_up(&engine);
+            add(&engine, "Zuletzt");
+        }
+        fill_disk(&engine);
+        engine.shut_down();
+        let offer = call(&home.start(), "l8.startReport", json!({}))["recovery"]["path"].clone();
+        let text = offer.as_str().map(|path| std::fs::read_to_string(path).unwrap());
+        assert_eq!(text.is_some_and(|text| text.contains("Neue Arbeit") && !text.contains("Verworfen")), backed_up_before);
+        assert_eq!(offer.is_string(), backed_up_before, "titled {titled}");
+    }
+}
+
 #[test]
 fn a_shutdown_writes_no_second_backup_of_the_same_changes() {
     let Unsaved { home, engine, .. } = unsaved_changes();

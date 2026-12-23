@@ -187,6 +187,15 @@ impl ConfigStore for DirConfig {
     }
 }
 
+const TEMP_PREFIX: &str = ".l8engine-";
+const TEMP_SUFFIX: &str = ".tmp";
+
+pub(crate) fn is_temp(name: &str) -> bool {
+    let number = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let middle = name.strip_prefix(TEMP_PREFIX).and_then(|rest| rest.strip_suffix(TEMP_SUFFIX));
+    middle.and_then(|middle| middle.split_once('-')).is_some_and(|(process, count)| number(process) && number(count))
+}
+
 /// A new, empty temporary file next to `path` for an atomic write of it, and its path. The name
 /// is unique to this process and this write (`.l8engine-<pid>-<n>.tmp`) and the file is created
 /// exclusively, so two writers never share one and nothing already at that name (a file, a
@@ -199,7 +208,7 @@ fn create_temp(path: &Path) -> std::io::Result<(std::fs::File, PathBuf)> {
     let mut last = None;
     for _ in 0..16 {
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let tmp = path.with_file_name(format!(".l8engine-{}-{n}.tmp", std::process::id()));
+        let tmp = path.with_file_name(format!("{TEMP_PREFIX}{}-{n}{TEMP_SUFFIX}", std::process::id()));
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
             Ok(f) => return Ok((f, tmp)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => last = Some(e),
