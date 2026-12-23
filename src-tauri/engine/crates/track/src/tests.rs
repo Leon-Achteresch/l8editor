@@ -328,3 +328,64 @@ fn featureless_regions_stay_put() {
         }
     }
 }
+
+#[test]
+fn candidates_rank_by_score_then_distance_with_close_and_missing_scores() {
+    let mut cands: Vec<(f64, [f64; 2])> = (0..600u32)
+        .map(|i| {
+            let step = i * 7919 % 600;
+            (0.5 + step as f64 * 0.4e-9, [(i * 31 % 601) as f64, 0.0])
+        })
+        .collect();
+    cands.extend((0..40).map(|i| (f64::NAN, [i as f64, 1.0])));
+    cands.extend([(0.9, [50.0, 0.0]), (0.9 + 1e-13, [9.0, 0.0]), (-0.3, [0.0, 0.0])]);
+    best_first(&mut cands, [0.0, 0.0]);
+    assert_eq!([cands[0].1, cands[1].1], [[9.0, 0.0], [50.0, 0.0]]);
+    assert!(cands[2..602].windows(2).all(|w| w[0].0 > w[1].0 - 1e-9), "scores fall");
+    assert!(cands[602..642].iter().all(|c| c.0.is_nan()));
+    assert_eq!(cands[642].0, -0.3);
+}
+
+#[test]
+fn nearly_equal_matches_on_smooth_shading_keep_the_point_in_place() {
+    for (sx, sy) in [(1.0, 0.0), (0.0, 1.0), (0.7, 0.4), (0.3, -0.9), (-0.5, 0.8)] {
+        let mut img = Image::new(240, 240);
+        for y in 0..240 {
+            for x in 0..240 {
+                let v = 0.5 + 0.001 * (sx * (x as f32 - 120.0) + sy * (y as f32 - 120.0));
+                img.set(x, y, [v, v, v, 1.0]);
+            }
+        }
+        let mut tr = Tracker::new(TrackOptions::default(), &[spec([120.0, 120.0], 32.0, 96.0)], &Frame::new(&img));
+        for _ in 0..5 {
+            let r = tr.step(&Frame::new(&img))[0];
+            assert!(dist(r.center, [120.0, 120.0]) < 0.5, "{sx} {sy}: {:?}", r.center);
+            assert!(r.confidence > 99.0);
+        }
+    }
+}
+
+#[test]
+fn pixels_that_are_not_numbers_neither_stop_nor_lose_the_point() {
+    let pose = |x: f64| Pose { c: [x, 100.0], rot: 0.0, scale: 1.0 };
+    let clean = frame(200, 200, pose(100.0), 24.0, 0.0, 0, None);
+    let moved = frame(200, 200, pose(103.0), 24.0, 0.0, 0, None);
+    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        for channel in Channel::ALL {
+            let opts = TrackOptions { channel, action: ConfidenceAction::Continue, ..Default::default() };
+            let mut spoiled = moved.clone();
+            spoiled.set(140, 72, [bad, bad, bad, 1.0]);
+            let mut tr = Tracker::new(opts.clone(), &[spec([100.0, 100.0], 32.0, 96.0)], &Frame::new(&clean));
+            let r = tr.step(&Frame::new(&spoiled))[0];
+            assert!(dist(r.center, [103.0, 100.0]) < 0.1, "{bad} {channel:?}: {:?}", r.center);
+
+            let mut first = clean.clone();
+            first.set(100, 100, [bad, bad, bad, 1.0]);
+            let mut tr = Tracker::new(opts, &[spec([100.0, 100.0], 32.0, 96.0)], &Frame::new(&first));
+            for img in [&moved, &first] {
+                let r = tr.step(&Frame::new(img))[0];
+                assert!(r.center.iter().chain([&r.rotation, &r.scale, &r.confidence]).all(|v| v.is_finite()), "{bad} {channel:?}: {r:?}");
+            }
+        }
+    }
+}
