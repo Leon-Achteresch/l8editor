@@ -13,11 +13,11 @@ import "./color-panel.css";
 
 export function ColorPanel({ comp, project, active, playing, revision, execute, onCompare }: ColorPanelProps) {
   const layers = comp?.layers.filter((layer) => project?.selectedLayers.includes(layer.id) && !layer.audioOnly && !["Null", "Camera", "Light"].includes(layer.type)) ?? [];
-  const ids = layers.filter((layer) => !layer.switches?.locked).map((layer) => layer.id);
+  const ids = layers.filter((layer) => !layer.switches?.locked && layer.switches?.video !== false).map((layer) => layer.id);
   const color = useColorCorrection({ comp: comp?.id ?? 0, layers: ids, time: project?.time ?? 0, active: active && ids.length > 0 && !playing, revision, execute });
   const lut = useToolAction();
   const { state } = color;
-  if (!ids.length) return <p className="studio-note color-empty">{layers.length ? "Dieser Clip ist gesperrt." : "Wähle einen Clip im Bild aus."}</p>;
+  if (!ids.length) return <p className="studio-note color-empty">{!layers.length ? "Wähle einen Clip im Bild aus." : layers.every((layer) => layer.switches?.locked) ? "Dieser Clip ist gesperrt." : "Dieser Clip ist ausgeblendet."}</p>;
   if (color.failed && !state) return <p role="alert" className="studio-error color-empty">Die Farbwerte konnten nicht geladen werden. <Button size="sm" variant="outline" onClick={color.reload}>Erneut laden</Button></p>;
   const slider = (control: ColorControl) => <ColorSlider key={control.id} control={control} value={color.draft[control.id] ?? state?.values[control.id] ?? control.initial}
     animated={Boolean(state?.animated.includes(control.id))} disabled={!state || playing} onChange={color.change} />;

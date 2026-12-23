@@ -64,6 +64,12 @@ it("clamps typed numbers and resets a slider on double click", async () => {
   await waitFor(() => expect(execute).toHaveBeenLastCalledWith("color.adjust", expect.objectContaining({ values: { exposure: 0 } })));
 });
 
+it("says that a hidden clip cannot be corrected", () => {
+  setup([clip(1, { switches: { video: false } })], [1]);
+  expect(screen.getByText("Dieser Clip ist ausgeblendet.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "LUT wählen …" })).toBeNull();
+});
+
 it("loads, names and removes a LUT and explains a broken file", async () => {
   mocks.chooseLut.mockResolvedValue("C:\\Looks\\Warm.cube");
   execute.mockResolvedValueOnce(false);
