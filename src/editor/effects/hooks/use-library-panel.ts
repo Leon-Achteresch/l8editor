@@ -24,8 +24,6 @@ export function useLibraryPanel({ active = true, context, stage = null, timeline
   const { results: list } = navigation;
   const { kind, category, collection, search } = library;
   useEffect(() => { for (let box = list.current?.parentElement; box?.closest(".effect-library"); box = box.parentElement) box.scrollTop = 0; }, [list, kind, category, collection, search]);
-  const selectedKey = selection?.key;
-  useEffect(() => { if (selectedKey) list.current?.querySelector('[data-selected=true] .effect-library-entry')?.scrollIntoView?.({ block: "nearest", behavior: "instant" }); }, [list, selectedKey]);
   const layers = selectedLayers(stage);
   const disabled = !context || (stage ? stage.busy : context.busy) || pending;
   const tryOut = useRef((_entry: LibraryEntry) => {});

@@ -1,7 +1,11 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { engineCall } from "../../lib/engine";
 import { useLibraryApply } from "./use-library-apply";
 import type { LibraryApplyContext, LibraryEntry } from "../types/effect-library";
+import type { LibraryStage } from "../types/effects-panel";
+
+vi.mock("../../lib/engine", async (original) => ({ ...await original<typeof import("../../lib/engine")>(), engineCall: vi.fn() }));
 
 const entry: LibraryEntry = { id: "ec.color.tint", key: "effect:ec.color.tint", name: "Tint", category: "Color", kind: "effect" };
 function options(): LibraryApplyContext {
@@ -48,4 +52,16 @@ it("keeps a late rejection out of the replacement composition", async () => {
   await act(async () => { fail(new Error("Late failure")); await applying; });
   expect(result.current.error).toBeNull();
   expect(initial.onApplied).not.toHaveBeenCalled();
+});
+
+it("remembers the state of the layer an entry is dropped on, not of the one selected before", async () => {
+  vi.mocked(engineCall).mockResolvedValue({ properties: { path: "", uid: 1, name: "Bild", children: [{ path: "effects", uid: 50, name: "Effects", children: [] }] } });
+  const stage: LibraryStage = { projectGeneration: 1, comp: 1, width: 100, height: 100, busy: false, layers: [], selected: [2], viewer: [], highestUid: () => 9, execute: async () => true };
+  const onApplied = vi.fn();
+  const { result, rerender } = renderHook(useLibraryApply, { initialProps: { context: null, stage, onApplied } });
+  stage.execute = async (command) => { if (command === "layer.select") rerender({ context: null, stage: { ...stage, selected: [3] }, onApplied }); return true; };
+  rerender({ context: null, stage: { ...stage }, onApplied });
+  void result.current.apply(entry, { layers: [3] });
+  await waitFor(() => expect(result.current).toMatchObject({ message: "Tint hinzugefügt.", addedAfter: 50 }));
+  expect(engineCall).toHaveBeenCalledWith("layer.tree", { comp: 1, layer: 3 });
 });

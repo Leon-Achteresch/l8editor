@@ -14,9 +14,14 @@ it("finds the effect that was added last, not one of its inner groups", () => {
   expect(groupAddedAfter(tree([group(12, "effects/#1"), old]), 11)).toBe(12);
 });
 
-it("finds an added text animator and falls back to the transform group", () => {
-  expect(groupAddedAfter(tree([old], [group(14, "text/animators/animator")]), 11)).toBe(14);
+it("finds an added text animator wherever it sits and falls back to the transform group", () => {
+  expect(groupAddedAfter(tree([old], [group(14, "text/animators/animator", [group(15, "text/animators/animator/selectors")])]), 11)).toBe(14);
   expect(groupAddedAfter(tree([old]), 11)).toBe(7);
+});
+
+it("finds the effect of a layer that is new itself, or its transform group", () => {
+  expect(groupAddedAfter(tree([old]), 0)).toBe(10);
+  expect(groupAddedAfter(tree([]), 0)).toBe(7);
 });
 
 it("knows which groups lead to a node", () => {

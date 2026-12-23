@@ -106,6 +106,7 @@ it("shows the choices of engine properties in German and keeps names the user ga
   expect(optionLabel("text/moreOptions/anchorGrouping", "Line")).toBe("Zeile");
   expect(optionLabel("effects/#1/type", "Line")).toBe("Linie");
   expect(optionLabel("effects/#1/mask", "Mask 2")).toBe("Maske 2");
+  expect(optionLabel("effects/#1/mapSource", "Effects & Masks")).toBe("Effekte und Masken");
   expect(optionLabel("effects/#1/space", "Rec. 2020")).toBe("Rec. 2020");
   expect(optionLabel("text/pathOptions/path", "None")).toBe("Ohne");
   expect(optionLabel("text/pathOptions/path", "Center")).toBe("Center");

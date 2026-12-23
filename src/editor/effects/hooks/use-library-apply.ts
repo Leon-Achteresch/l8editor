@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { engineCall } from "../../lib/engine";
 import { effectPresetContextSchema } from "../lib/effect-values";
+import { highestLayerUid } from "../lib/highest-layer-uid";
 import { addsLayer } from "../lib/layer-fit";
 import { motionParams } from "../lib/motion-options";
 import { readMotionState } from "../lib/motion-presets";
@@ -41,17 +42,20 @@ export function useLibraryApply({ context, stage = null, onApplied }: LibraryApp
     const adding = addsLayer(entry);
     const ids = adding ? [] : layers ?? (selected ? selected.split(",").map(Number) : []);
     if ((!ids.length && !adding) || comp === undefined || !execute || busy || locked.current || entry.error) return;
-    const addedAfter = stage?.highestUid?.() ?? 0;
     const dropped = layers ? `${generation}:${comp}:${layers.join()}` : null;
     const reachable = () => mounted.current && (adding || currentTarget.current === target || (dropped !== null && currentTarget.current.key === dropped));
     const report = (message: string | null, error: string | null, live?: LiveMotion) => {
       if (reachable()) setFeedback({ target: currentTarget.current, addedAfter, message, error, live });
     };
+    let addedAfter = stage?.highestUid?.() ?? 0;
     locked.current = true;
     setFeedback(null);
     setPending(true);
     try {
-      if (dropped !== null && !adding && dropped !== key && !await execute("layer.select", { comp, layers: ids })) return;
+      if (dropped !== null && !adding && dropped !== key) {
+        addedAfter = await highestLayerUid(comp, ids[0]);
+        if (!await execute("layer.select", { comp, layers: ids })) return;
+      }
       const success = await run(entry, ids, options, swap);
       if (success === null) return;
       if (success && (entry.kind !== "effectValues" || reachable())) onApplied(entry.key);

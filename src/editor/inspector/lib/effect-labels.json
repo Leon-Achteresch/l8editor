@@ -468,6 +468,7 @@
     "Animation": "Animation", "Phase": "Phase", "Position": "Position", "Radius": "Radius", "Text": "Text"
   },
   "options": {
+    "Masks": "Masken", "Effects & Masks": "Effekte und Masken",
     "Line": "Linie", "Corner": "Ecke", "Custom (.ocio file)": "Eigene (.ocio-Datei)", "Full": "Voll", "Half": "Halb", "Only": "Nur",
     "Red": "Rot", "Green": "Grün", "Blue": "Blau", "Yellow": "Gelb", "Violet": "Violett", "Black": "Schwarz", "White": "Weiß", "Gray": "Grau",
     "Reds": "Rottöne", "Yellows": "Gelbtöne", "Greens": "Grüntöne", "Cyans": "Cyantöne", "Blues": "Blautöne", "Magentas": "Magentatöne", "Whites": "Weiß", "Neutrals": "Graustufen", "Blacks": "Schwarz",
