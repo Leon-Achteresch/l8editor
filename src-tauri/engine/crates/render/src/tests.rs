@@ -6,6 +6,7 @@ use l8engine_time::{FrameRate, Tick};
 
 use crate::render_frame;
 
+mod adjustment;
 mod audio_fx;
 mod auto;
 mod aux_channels;

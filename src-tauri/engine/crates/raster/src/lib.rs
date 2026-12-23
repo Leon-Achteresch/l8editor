@@ -5,7 +5,9 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+mod bilinear;
 pub mod blur;
+mod box_columns;
 pub mod channels3d;
 pub mod cuts;
 pub mod flow;
@@ -17,9 +19,12 @@ pub mod yuv;
 use l8engine_color::{BlendMode, blend_pixel};
 use rayon::prelude::*;
 
-pub use blur::{box_blur, directional_blur, gaussian_blur, gaussian_blur_exact, gaussian_is_exact, radial_blur};
+pub use blur::{
+    box_blur, directional_blur, gaussian_blur, gaussian_blur_exact, gaussian_blur_exact_in_place, gaussian_blur_in_place, gaussian_is_exact, radial_blur,
+};
 pub use channels3d::AuxChannels;
-pub use warp::{Sampling, WarpOpts, accumulate_warp, composite_warp, composite_warp_changed, composite_warp_reference, resample};
+pub use warp::{Sampling, WarpOpts, accumulate_warp, composite_warp, composite_warp_changed, composite_warp_reference, composite_warps, resample};
+mod recycle;
 mod rgba_delta;
 pub use rgba_delta::changed_rgba_rows;
 
@@ -31,8 +36,7 @@ pub type Px = [f32; 4];
 pub const MAX_PADDED_SIDE: u32 = 30_000;
 
 /// Clamp (colour ≤ alpha ≤ 1, NaN → 0) and round half up to `levels` steps (`inv` = 1 / levels):
-/// one pixel of an 8/16 bpc buffer. Values are non-negative after the clamp, so the integer
-/// conversion rounds like `round()` and vectorises.
+/// one pixel of an 8/16 bpc buffer.
 #[allow(clippy::manual_clamp)] // max/min map NaN to 0; clamp would keep NaN
 #[inline(always)]
 pub fn quantize_px(p: &mut Px, levels: f32, inv: f32) {
@@ -44,35 +48,71 @@ pub fn quantize_px(p: &mut Px, levels: f32, inv: f32) {
     p[3] = a;
 }
 
-/// `v` (0..=65 535) rounded half up. The same either way; the fastest on each target: x86-64's
-/// baseline converts to integers in one instruction but has no `floor` (SSE4.1), while in wasm
-/// `floor` is one instruction and converting back from `u32` several (about 1.5× faster there).
+const INTEGER_STEP: f32 = 8_388_608.0;
+
+/// `v` (0..=65 535) rounded half up.
 #[inline(always)]
 fn round_half_up(v: f32) -> f32 {
-    if cfg!(target_arch = "wasm32") { (v + 0.5).floor() } else { (v + 0.5) as u32 as f32 }
+    let v = v + 0.5;
+    if cfg!(target_arch = "wasm32") {
+        return v.floor();
+    }
+    let nearest = (v + INTEGER_STEP) - INTEGER_STEP;
+    nearest - if nearest > v { 1.0 } else { 0.0 }
+}
+
+#[allow(clippy::manual_clamp)]
+#[inline(always)]
+fn to_bytes(px: Px) -> [u8; 4] {
+    px.map(|v| round_half_up(v.max(0.0).min(1.0) * 255.0) + INTEGER_STEP).map(|v| v.to_bits() as u8)
+}
+
+fn row_over(out: &mut [u8], row: &[Px], bg: [f32; 3]) {
+    for (o, p) in out.as_chunks_mut::<4>().0.iter_mut().zip(row) {
+        let k = 1.0 - p[3].clamp(0.0, 1.0);
+        *o = to_bytes([p[0] + bg[0] * k, p[1] + bg[1] * k, p[2] + bg[2] * k, 1.0]);
+    }
 }
 
 #[inline]
 fn straight_rgba8(pixel: &Px) -> [u8; 4] {
     let alpha = pixel[3].clamp(0.0, 1.0);
     let inverse_alpha = if alpha > 0.0 { 1.0 / pixel[3] } else { 0.0 };
-    let channel = |value: f32| ((value * inverse_alpha).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-    [channel(pixel[0]), channel(pixel[1]), channel(pixel[2]), (alpha * 255.0 + 0.5) as u8]
+    to_bytes([pixel[0] * inverse_alpha, pixel[1] * inverse_alpha, pixel[2] * inverse_alpha, alpha])
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Image {
     pub width: u32,
     pub height: u32,
     pub data: Vec<Px>,
 }
 
+impl Clone for Image {
+    fn clone(&self) -> Image {
+        let mut data = recycle::unspecified(self.data.len());
+        data.copy_from_slice(&self.data);
+        Image { width: self.width, height: self.height, data }
+    }
+}
+
+impl Drop for Image {
+    fn drop(&mut self) {
+        recycle::give_back(std::mem::take(&mut self.data));
+    }
+}
+
 impl Image {
     pub fn new(width: u32, height: u32) -> Image {
-        Image { width, height, data: vec![[0.0; 4]; width as usize * height as usize] }
+        Image { width, height, data: recycle::transparent(width as usize * height as usize) }
+    }
+    pub fn for_overwrite(width: u32, height: u32) -> Image {
+        Image { width, height, data: recycle::unspecified(width as usize * height as usize) }
     }
     pub fn filled(width: u32, height: u32, px: Px) -> Image {
-        Image { width, height, data: vec![px; width as usize * height as usize] }
+        let mut img = Image::for_overwrite(width, height);
+        img.data.fill(px);
+        img
     }
     pub fn is_empty(&self) -> bool {
         self.width == 0 || self.height == 0
@@ -204,7 +244,7 @@ impl Image {
     }
     /// Sub-rectangle copy (clipped).
     pub fn crop(&self, x: i64, y: i64, w: u32, h: u32) -> Image {
-        let mut out = Image::new(w, h);
+        let mut out = Image::for_overwrite(w, h);
         out.rows_mut().for_each(|(oy, row)| {
             for (ox, px) in row.iter_mut().enumerate() {
                 *px = self.get(x + ox as i64, y + oy as i64);
@@ -287,13 +327,10 @@ impl Image {
     }
     /// Composite over an opaque background colour and return opaque 8-bit RGBA.
     pub fn to_rgba8_over(&self, bg: [f32; 3]) -> Vec<u8> {
-        self.map_rgba8(|o, p, _, _| {
-            let k = 1.0 - p[3].clamp(0.0, 1.0);
-            for c in 0..3 {
-                o[c] = ((p[c] + bg[c] * k).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            }
-            o[3] = 255;
-        })
+        let mut out = vec![0u8; self.data.len() * 4];
+        let w = self.width.max(1) as usize;
+        out.par_chunks_mut(w * 4).zip(self.data.par_chunks(w)).for_each(|(out, row)| row_over(out, row, bg));
+        out
     }
     /// [`Image::to_rgba8_over`] with the colour dithered ([`dither_u8`]).
     pub fn to_rgba8_over_dithered(&self, bg: [f32; 3]) -> Vec<u8> {
@@ -425,6 +462,49 @@ impl Mask {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reused_buffers_start_transparent_and_clones_are_exact() {
+        for _ in 0..3 {
+            let full = Image::filled(640, 360, [0.25, 0.5, 0.75, 1.0]);
+            let copy = full.clone();
+            assert_eq!(copy, full);
+            drop((full, copy));
+            assert!(Image::new(600, 350).data.iter().all(|p| *p == [0.0; 4]));
+            let mut partly = Image::for_overwrite(610, 355);
+            assert_eq!(partly.data.len(), 610 * 355);
+            partly.data.fill([1.0; 4]);
+        }
+    }
+
+    #[test]
+    fn rounding_is_half_up_for_every_code_and_fraction() {
+        for code in 0..=65_535u32 {
+            for fraction in [0.0f32, 0.25, 0.499, 0.5, 0.501, 0.75, 0.996] {
+                let v = code as f32 + fraction;
+                assert_eq!(round_half_up(v).to_bits(), ((v + 0.5) as u32 as f32).to_bits(), "{v}");
+            }
+        }
+    }
+
+    #[test]
+    fn bytes_round_like_the_saturating_conversion() {
+        let old = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+        for i in -2_000..=130_000 {
+            let v = i as f32 / 127_500.0;
+            assert_eq!(to_bytes([v, 0.0, 1.0, v]), [old(v), 0, 255, old(v)], "{v}");
+        }
+        assert_eq!(to_bytes([f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.0]), [0, 255, 0, 0]);
+    }
+
+    #[test]
+    fn quantizing_clamps_to_alpha_and_drops_nan() {
+        let mut px = [1.7, -0.4, f32::NAN, 0.5];
+        quantize_px(&mut px, 255.0, 1.0 / 255.0);
+        let alpha = 128.0 / 255.0;
+        assert!((px[0] - alpha).abs() < 1e-6 && (px[3] - alpha).abs() < 1e-6);
+        assert_eq!([px[1], px[2]], [0.0, 0.0]);
+    }
 
     #[test]
     fn dither_keeps_exact_codes_and_averages_the_rest() {

@@ -287,7 +287,7 @@ fn wiggle_paths_spatial_phase_renders() {
                 build::shape_fill(ids, RED),
             ]
         });
-        render_frame(&p, cid, Tick::from_seconds_f64(0.5), 1.0).data
+        render_frame(&p, cid, Tick::from_seconds_f64(0.5), 1.0).data.clone()
     };
     let zero = render(0.0);
     assert!(render(90.0) != zero, "Spatial Phase 90° draws the shape of 0°");

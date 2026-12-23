@@ -1,131 +1,190 @@
 //! Blurs: separable box passes (exact running sums) approximating Gaussians, a sampled Gaussian
 //! kernel for small sigmas, plus directional and radial (spin/zoom) blurs.
 //!
-//! Box passes run straight on row-major pixels: horizontal passes per row, vertical passes over
-//! blocks of rows with a per-column running sum (no transposes), ping-ponging between two
-//! buffers so a Gaussian allocates two images regardless of the number of passes.
+//! All horizontal passes run on one row at a time and all vertical passes on one narrow strip of
+//! columns, between small scratch buffers, so a blur reads and writes the image twice regardless
+//! of the number of passes.
 
 use rayon::prelude::*;
 
+use crate::box_columns::box_columns;
 use crate::{Image, Px};
 
-/// One horizontal box pass of radius `r` (window 2r+1) over each row of `src` (width `w`) into
-/// `out`; `repeat` = edge pixels extend, otherwise transparent.
-fn box_h_into(src: &[Px], out: &mut [Px], w: usize, r: usize, repeat: bool) {
-    if r == 0 {
-        out.copy_from_slice(src);
-        return;
-    }
-    let norm = 1.0 / (2 * r + 1) as f32;
-    out.par_chunks_mut(w).zip(src.par_chunks(w)).for_each(|(o, row)| {
-        let get = |i: isize| -> Px {
-            if i < 0 {
-                if repeat { row[0] } else { [0.0; 4] }
-            } else if i as usize >= w {
-                if repeat { row[w - 1] } else { [0.0; 4] }
-            } else {
-                row[i as usize]
-            }
-        };
-        let mut acc = [0.0f32; 4];
-        for i in -(r as isize)..=(r as isize) {
-            let p = get(i);
-            for c in 0..4 {
-                acc[c] += p[c];
-            }
-        }
-        for x in 0..w {
-            o[x] = acc.map(|v| v * norm);
-            let add = get(x as isize + r as isize + 1);
-            let sub = get(x as isize - r as isize);
-            for c in 0..4 {
-                acc[c] += add[c] - sub[c];
-            }
-        }
-    });
+const STRIP: usize = 64;
+
+enum Kernel {
+    Boxes(Vec<usize>),
+    Taps(Vec<f64>),
 }
 
-/// One vertical box pass (same semantics as [`box_h_into`] along columns).
-fn box_v_into(src: &[Px], out: &mut [Px], w: usize, h: usize, r: usize, repeat: bool) {
-    if r == 0 {
-        out.copy_from_slice(src);
-        return;
+impl Kernel {
+    fn is_empty(&self) -> bool {
+        match self {
+            Kernel::Boxes(radii) => radii.is_empty(),
+            Kernel::Taps(taps) => taps.is_empty(),
+        }
     }
+}
+
+fn box_row(src: &[Px], out: &mut [Px], r: usize, repeat: bool) {
+    let w = src.len();
     let norm = 1.0 / (2 * r + 1) as f32;
-    let block = (4 * r).clamp(32, 256);
-    let row = |i: isize| -> Option<&[Px]> {
+    let get = |i: isize| -> Px {
         if i < 0 {
-            repeat.then(|| &src[0..w])
-        } else if i as usize >= h {
-            repeat.then(|| &src[(h - 1) * w..h * w])
+            if repeat { src[0] } else { [0.0; 4] }
+        } else if i as usize >= w {
+            if repeat { src[w - 1] } else { [0.0; 4] }
         } else {
-            Some(&src[i as usize * w..(i as usize + 1) * w])
+            src[i as usize]
         }
     };
-    out.par_chunks_mut(w * block).enumerate().for_each(|(bi, chunk)| {
-        let ya = (bi * block) as isize;
-        let mut acc = vec![[0.0f32; 4]; w];
-        for i in ya - r as isize..=ya + r as isize {
-            if let Some(rw) = row(i) {
-                for (a, p) in acc.iter_mut().zip(rw) {
-                    for c in 0..4 {
-                        a[c] += p[c];
-                    }
+    let mut acc = [0.0f32; 4];
+    for i in -(r as isize)..=(r as isize) {
+        let p = get(i);
+        for c in 0..4 {
+            acc[c] += p[c];
+        }
+    }
+    let mut step = |o: &mut Px, add: Px, sub: Px| {
+        *o = acc.map(|v| v * norm);
+        for c in 0..4 {
+            acc[c] += add[c] - sub[c];
+        }
+    };
+    let (left, right) = if w > 2 * r + 1 { (r, w - r - 1) } else { (w, w) };
+    for (x, o) in out[..left].iter_mut().enumerate() {
+        step(o, get((x + r + 1) as isize), get(x as isize - r as isize));
+    }
+    if left < right {
+        for ((o, add), sub) in out[left..right].iter_mut().zip(&src[2 * r + 1..]).zip(src) {
+            step(o, *add, *sub);
+        }
+    }
+    for (x, o) in out[right..].iter_mut().enumerate() {
+        step(o, get((right + x + r + 1) as isize), get((right + x) as isize - r as isize));
+    }
+}
+
+fn line(src: &[Px], w: usize, i: isize, repeat: bool) -> Option<&[Px]> {
+    let h = (src.len() / w) as isize;
+    let i = if repeat { i.clamp(0, h - 1) } else { i };
+    (i >= 0 && i < h).then(|| &src[i as usize * w..(i as usize + 1) * w])
+}
+
+fn add_weighted(acc: &mut [[f64; 4]], src: &[Px], weight: f64) {
+    for (a, p) in acc.iter_mut().zip(src) {
+        for c in 0..4 {
+            a[c] += f64::from(p[c]) * weight;
+        }
+    }
+}
+
+fn taps_row(src: &[Px], out: &mut [Px], taps: &[f64], acc: &mut Vec<[f64; 4]>, repeat: bool) {
+    let w = src.len();
+    acc.clear();
+    acc.resize(w, [0.0; 4]);
+    let r = taps.len() / 2;
+    for (i, &weight) in taps.iter().enumerate() {
+        let (before, after) = (r.saturating_sub(i).min(w), i.saturating_sub(r).min(w));
+        if repeat {
+            add_weighted(&mut acc[..before], &vec![src[0]; before], weight);
+            add_weighted(&mut acc[w - after..], &vec![src[w - 1]; after], weight);
+        }
+        add_weighted(&mut acc[before..w - after], &src[after..w - before], weight);
+    }
+    for (o, a) in out.iter_mut().zip(acc) {
+        *o = a.map(|v| v as f32);
+    }
+}
+
+fn taps_lines(src: &[Px], out: &mut [Px], w: usize, taps: &[f64], repeat: bool) {
+    let r = (taps.len() / 2) as isize;
+    let mut acc = [[0.0f64; 4]; STRIP];
+    let acc = &mut acc[..w];
+    for (y, o) in out.chunks_exact_mut(w).enumerate() {
+        acc.fill([0.0; 4]);
+        for (i, &weight) in taps.iter().enumerate() {
+            if let Some(p) = line(src, w, y as isize + i as isize - r, repeat) {
+                add_weighted(acc, p, weight);
+            }
+        }
+        for (o, a) in o.iter_mut().zip(&*acc) {
+            *o = a.map(|v| v as f32);
+        }
+    }
+}
+
+fn filter_rows(img: &mut Image, source: Option<&Image>, kernel: &Kernel, repeat: bool) {
+    let w = img.width as usize;
+    let scratch = || (vec![[0.0f32; 4]; w], vec![[0.0f32; 4]; w], Vec::new());
+    img.data.par_chunks_mut(w).enumerate().for_each_init(scratch, |(a, b, acc), (y, row)| {
+        a.copy_from_slice(source.map_or(&*row, |s| &s.data[y * w..(y + 1) * w]));
+        match kernel {
+            Kernel::Taps(taps) if !taps.is_empty() => {
+                taps_row(a, b, taps, acc, repeat);
+                std::mem::swap(a, b);
+            }
+            Kernel::Taps(_) => {}
+            Kernel::Boxes(radii) => {
+                for radius in radii {
+                    box_row(a, b, *radius, repeat);
+                    std::mem::swap(a, b);
                 }
             }
         }
-        for (yy, o) in chunk.chunks_mut(w).enumerate() {
-            let y = ya + yy as isize;
-            for (o, a) in o.iter_mut().zip(&acc) {
-                *o = a.map(|v| v * norm);
-            }
-            match (row(y + r as isize + 1), row(y - r as isize)) {
-                (Some(add), Some(sub)) => {
-                    for ((a, p), q) in acc.iter_mut().zip(add).zip(sub) {
-                        for c in 0..4 {
-                            a[c] += p[c] - q[c];
-                        }
-                    }
-                }
-                (Some(add), None) => {
-                    for (a, p) in acc.iter_mut().zip(add) {
-                        for c in 0..4 {
-                            a[c] += p[c];
-                        }
-                    }
-                }
-                (None, Some(sub)) => {
-                    for (a, q) in acc.iter_mut().zip(sub) {
-                        for c in 0..4 {
-                            a[c] -= q[c];
-                        }
-                    }
-                }
-                (None, None) => {}
-            }
-        }
+        row.copy_from_slice(a);
     });
 }
 
-/// Run horizontal passes with radii `rx` then vertical passes with radii `ry`.
-fn box_passes(img: &Image, rx: &[usize], ry: &[usize], repeat: bool) -> Image {
+fn filter_columns(img: &mut Image, kernel: &Kernel, repeat: bool) {
     let (w, h) = (img.width as usize, img.height as usize);
-    let passes: Vec<(bool, usize)> = rx.iter().map(|&r| (false, r)).chain(ry.iter().map(|&r| (true, r))).filter(|p| p.1 > 0).collect();
-    if passes.is_empty() || w == 0 || h == 0 {
+    if kernel.is_empty() {
+        return;
+    }
+    let mut strips: Vec<Vec<&mut [Px]>> = (0..w.div_ceil(STRIP)).map(|_| Vec::with_capacity(h)).collect();
+    for row in img.data.chunks_mut(w) {
+        for (strip, part) in strips.iter_mut().zip(row.chunks_mut(STRIP)) {
+            strip.push(part);
+        }
+    }
+    let scratch = || (vec![[0.0f32; 4]; STRIP * h], vec![[0.0f32; 4]; STRIP * h]);
+    match kernel {
+        Kernel::Boxes(radii) => strips.into_par_iter().for_each(|mut strip| box_columns(&mut strip, radii, repeat)),
+        Kernel::Taps(taps) => strips.into_par_iter().for_each_init(scratch, |(a, b), mut strip| {
+            let sw = strip[0].len();
+            for (line, part) in a.chunks_exact_mut(sw).zip(&strip) {
+                line.copy_from_slice(part);
+            }
+            taps_lines(&a[..sw * h], &mut b[..sw * h], sw, taps, repeat);
+            for (line, part) in b.chunks_exact(sw).zip(&mut strip) {
+                part.copy_from_slice(line);
+            }
+        }),
+    }
+}
+
+fn separable(img: &Image, rows: &Kernel, columns: &Kernel, repeat: bool) -> Image {
+    if img.is_empty() || (rows.is_empty() && columns.is_empty()) {
         return img.clone();
     }
-    let mut a = Image::new(img.width, img.height);
-    let mut b = Image::new(img.width, img.height);
-    for (i, &(vertical, r)) in passes.iter().enumerate() {
-        let src: &[Px] = if i == 0 { &img.data } else { &a.data };
-        if vertical {
-            box_v_into(src, &mut b.data, w, h, r, repeat);
-        } else {
-            box_h_into(src, &mut b.data, w, r, repeat);
-        }
-        std::mem::swap(&mut a, &mut b);
+    let mut out = Image::for_overwrite(img.width, img.height);
+    filter_rows(&mut out, Some(img), rows, repeat);
+    filter_columns(&mut out, columns, repeat);
+    out
+}
+
+fn separable_in_place(img: &mut Image, rows: &Kernel, columns: &Kernel, repeat: bool) {
+    if img.is_empty() {
+        return;
     }
-    a
+    if !rows.is_empty() {
+        filter_rows(img, None, rows, repeat);
+    }
+    filter_columns(img, columns, repeat);
+}
+
+fn boxes(radii: Vec<usize>) -> Kernel {
+    Kernel::Boxes(radii.into_iter().filter(|r| *r > 0).collect())
 }
 
 /// Box radii for `n` passes approximating a Gaussian of `sigma` (Kovesi / "boxes for Gauss").
@@ -147,14 +206,20 @@ fn box_radii(sigma: f64, n: usize) -> Vec<usize> {
 /// Separable box blur with given radii, `iterations` passes.
 pub fn box_blur(img: &Image, rx: usize, ry: usize, iterations: usize, repeat: bool) -> Image {
     let n = iterations.max(1);
-    box_passes(img, &vec![rx; n], &vec![ry; n], repeat)
+    separable(img, &boxes(vec![rx; n]), &boxes(vec![ry; n]), repeat)
 }
 
 /// Gaussian blur with standard deviations in pixels (3 box passes per axis).
 pub fn gaussian_blur(img: &Image, sigma_x: f64, sigma_y: f64, repeat: bool) -> Image {
-    let rx = if sigma_x > 0.05 { box_radii(sigma_x, 3) } else { vec![] };
-    let ry = if sigma_y > 0.05 { box_radii(sigma_y, 3) } else { vec![] };
-    box_passes(img, &rx, &ry, repeat)
+    separable(img, &gaussian_boxes(sigma_x), &gaussian_boxes(sigma_y), repeat)
+}
+
+fn gaussian_boxes(sigma: f64) -> Kernel {
+    boxes(if sigma > 0.05 { box_radii(sigma, 3) } else { vec![] })
+}
+
+pub fn gaussian_blur_in_place(img: &mut Image, sigma_x: f64, sigma_y: f64, repeat: bool) {
+    separable_in_place(img, &gaussian_boxes(sigma_x), &gaussian_boxes(sigma_y), repeat);
 }
 
 /// Below this sigma (pixels) three integer-radius box passes are too coarse (sigma under ~0.6 is
@@ -166,39 +231,27 @@ pub fn gaussian_is_exact(sigma_x: f64, sigma_y: f64) -> bool {
     sigma_x.max(sigma_y) < EXACT_SIGMA_BELOW
 }
 
-/// One separable pass of a sampled Gaussian (radius 3 sigma) along x or y.
-fn gauss_pass(img: &Image, sigma: f64, vertical: bool, repeat: bool) -> Image {
+/// The sampled Gaussian (radius 3 sigma) one separable pass weights its pixels with.
+fn gaussian_taps(sigma: f64) -> Kernel {
     // Below 1e-3 the kernel is the identity in f64; tiny sigmas would also make 2σ² underflow to 0 (NaN taps).
-    if sigma.is_nan() || sigma <= 1e-3 || img.is_empty() {
-        return img.clone();
+    if sigma.is_nan() || sigma <= 1e-3 {
+        return Kernel::Taps(vec![]);
     }
     let r = (sigma * 3.0).ceil() as i64;
     let mut k: Vec<f64> = (-r..=r).map(|i| (-((i * i) as f64) / (2.0 * sigma * sigma)).exp()).collect();
     let total: f64 = k.iter().sum();
     k.iter_mut().for_each(|v| *v /= total);
-    let w = img.width as usize;
-    let mut out = Image::new(img.width, img.height);
-    out.rows_mut().for_each(|(y, row)| {
-        for x in 0..w {
-            let mut acc = [0.0f64; 4];
-            for (i, wt) in k.iter().enumerate() {
-                let d = i as i64 - r;
-                let (sx, sy) = if vertical { (x as i64, y as i64 + d) } else { (x as i64 + d, y as i64) };
-                let p = if repeat { img.get_clamped(sx, sy) } else { img.get(sx, sy) };
-                for c in 0..4 {
-                    acc[c] += p[c] as f64 * wt;
-                }
-            }
-            row[x] = acc.map(|v| v as f32);
-        }
-    });
-    out
+    Kernel::Taps(k)
 }
 
 /// Gaussian blur as a true sampled kernel, continuous in sigma (for small sigmas, see
 /// [`gaussian_is_exact`]).
 pub fn gaussian_blur_exact(img: &Image, sigma_x: f64, sigma_y: f64, repeat: bool) -> Image {
-    gauss_pass(&gauss_pass(img, sigma_x, false, repeat), sigma_y, true, repeat)
+    separable(img, &gaussian_taps(sigma_x), &gaussian_taps(sigma_y), repeat)
+}
+
+pub fn gaussian_blur_exact_in_place(img: &mut Image, sigma_x: f64, sigma_y: f64, repeat: bool) {
+    separable_in_place(img, &gaussian_taps(sigma_x), &gaussian_taps(sigma_y), repeat);
 }
 
 /// Motion blur along `angle_deg` (0 = vertical in AE's Directional Blur, measured clockwise from
@@ -314,16 +367,16 @@ mod tests {
 
     #[test]
     fn passes_match_direct_box_filter() {
-        let mut img = Image::new(53, 301);
+        let mut img = Image::new(70, 301);
         for y in 0..301 {
-            for x in 0..53 {
+            for x in 0..70 {
                 let v = crate::hash_noise(x, y, 3);
                 img.set(x, y, [v * 0.5, v * 0.25, v, v]);
             }
         }
         for repeat in [false, true] {
-            for (rx, ry) in [(0, 3), (2, 0), (5, 9), (40, 70), (1, 200)] {
-                let fast = box_passes(&img, &[rx, rx + 1], &[ry, ry / 2], repeat);
+            for (rx, ry) in [(0, 3), (2, 0), (5, 9), (40, 70), (1, 200), (80, 400)] {
+                let fast = separable(&img, &boxes(vec![rx, rx + 1]), &boxes(vec![ry, ry / 2]), repeat);
                 let mut slow = img.clone();
                 for r in [rx, rx + 1] {
                     slow = box_ref(&slow, r, false, repeat);
@@ -335,6 +388,66 @@ mod tests {
                     for c in 0..4 {
                         assert!((p[c] - q[c]).abs() < 1e-4, "r {rx},{ry} repeat {repeat} px {i}: {p:?} vs {q:?}");
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sampled_kernel_matches_direct_sums_on_small_and_large_images() {
+        for (w, h) in [(1, 1), (3, 2), (33, 5), (70, 41)] {
+            let mut img = Image::new(w, h);
+            for y in 0..h {
+                for x in 0..w {
+                    let v = crate::hash_noise(x, y, 7);
+                    img.set(x, y, [v * 0.5, v * 0.25, v, v]);
+                }
+            }
+            for repeat in [false, true] {
+                for (sx, sy) in [(0.4, 2.9), (1.7, 0.0), (0.0, 1.2)] {
+                    let mut slow = img.clone();
+                    for (kernel, vertical) in [(gaussian_taps(sx), false), (gaussian_taps(sy), true)] {
+                        let Kernel::Taps(taps) = kernel else { panic!("a sampled kernel") };
+                        if taps.is_empty() {
+                            continue;
+                        }
+                        let src = slow.clone();
+                        for y in 0..h {
+                            for x in 0..w {
+                                let mut acc = [0.0f64; 4];
+                                for (i, weight) in taps.iter().enumerate() {
+                                    let d = i as i64 - (taps.len() / 2) as i64;
+                                    let (qx, qy) = if vertical { (x as i64, y as i64 + d) } else { (x as i64 + d, y as i64) };
+                                    let p = if repeat { src.get_clamped(qx, qy) } else { src.get(qx, qy) };
+                                    for c in 0..4 {
+                                        acc[c] += p[c] as f64 * weight;
+                                    }
+                                }
+                                slow.set(x, y, acc.map(|v| v as f32));
+                            }
+                        }
+                    }
+                    assert_eq!(gaussian_blur_exact(&img, sx, sy, repeat), slow, "{w}x{h} sigma {sx},{sy} repeat {repeat}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn blurring_in_place_equals_blurring_a_copy() {
+        for (w, h) in [(1, 9), (9, 1), (47, 65), (0, 4)] {
+            let mut img = Image::new(w, h);
+            for (i, p) in img.data.iter_mut().enumerate() {
+                *p = [crate::hash_noise(i as u32, 1, 2); 4];
+            }
+            for (sx, sy) in [(4.0, 6.0), (0.0, 5.0), (5.0, 0.0), (0.0, 0.0)] {
+                for repeat in [false, true] {
+                    let mut boxed = img.clone();
+                    gaussian_blur_in_place(&mut boxed, sx, sy, repeat);
+                    assert_eq!(boxed, gaussian_blur(&img, sx, sy, repeat));
+                    let mut exact = img.clone();
+                    gaussian_blur_exact_in_place(&mut exact, sx / 3.0, sy / 3.0, repeat);
+                    assert_eq!(exact, gaussian_blur_exact(&img, sx / 3.0, sy / 3.0, repeat));
                 }
             }
         }

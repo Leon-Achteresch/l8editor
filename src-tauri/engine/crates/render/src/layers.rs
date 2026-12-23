@@ -1,8 +1,8 @@
 use super::frames::adaptive_samples;
 use super::opts::{LayerTiming, Through};
 use super::{
-    Arc, BlendMode, Buf, Comp, EvalCtx, Image, IndexedParallelIterator, IntoParallelRefIterator, IntoParallelRefMutIterator, Layer, LayerSource, Mat3,
-    MatteKind, ParallelIterator, Quality, Region, Renderer, Sampling, Tick, WarpOpts, cache, color, composite_warp_changed, masks, styles, vec2,
+    Arc, BlendMode, Buf, Comp, EvalCtx, Image, IndexedParallelIterator, IntoParallelRefIterator, IntoParallelRefMutIterator, ItemKind, Layer, LayerSource,
+    Mat3, MatteKind, ParallelIterator, Quality, Region, Renderer, Sampling, Tick, WarpOpts, cache, color, composite_warp_changed, masks, styles, vec2,
 };
 
 /// Blend policy for placing a layer, including optional output-depth quantization.
@@ -364,14 +364,7 @@ impl<'a> Renderer<'a> {
         if let [m] = pl.matrices.as_slice() {
             return composite_warp_changed(target, &buf.img, m, &opts, quantize);
         }
-        // Sub-samples sum straight into one buffer (each warp is row-parallel).
-        let mut acc = Image::new(target.width, target.height);
-        let k = 1.0 / pl.matrices.len() as f32;
-        for m in &pl.matrices {
-            l8engine_raster::accumulate_warp(&mut acc, &buf.img, m, opts.sampling, k);
-        }
-        target.blend_from(&acc, mode, opacity, pl.seed);
-        None
+        l8engine_raster::composite_warps(target, &buf.img, &pl.matrices, &opts, quantize)
     }
 
     /// Draw a 2D layer into `canvas`; returns the region it may have changed.
@@ -385,8 +378,7 @@ impl<'a> Renderer<'a> {
             return Region::Empty;
         }
         if layer.switches.adjustment {
-            self.draw_adjustment(ctx, layer, canvas, opacity);
-            return Region::Full;
+            return self.draw_adjustment(ctx, layer, canvas, opacity);
         }
         let mut timing = self.profile.map(|_| LayerTiming { depth: self.depth, layer: layer.name.clone(), ..Default::default() });
         let t0 = web_time::Instant::now();
@@ -523,8 +515,11 @@ impl<'a> Renderer<'a> {
 
     /// Adjustment layer: effects applied to the comp below, limited to the layer's footprint
     /// and its track matte, and blended back in the layer's blend mode.
-    fn draw_adjustment(&self, ctx: &EvalCtx, layer: &Layer, canvas: &mut Image, opacity: f32) {
-        let Some(mut foot) = self.source(ctx, layer) else { return };
+    fn draw_adjustment(&self, ctx: &EvalCtx, layer: &Layer, canvas: &mut Image, opacity: f32) -> Region {
+        if opacity == 1.0 && layer.blend_mode == BlendMode::Normal && self.adjusts_whole_frame(ctx, layer, canvas) {
+            return self.replace_adjusted(ctx, layer, canvas);
+        }
+        let Some(mut foot) = self.source(ctx, layer) else { return Region::Full };
         let _ = masks::apply(ctx, layer, &mut foot, self.mask_blur(ctx, layer));
         let mut matte = Image::new(canvas.width, canvas.height);
         self.place(ctx, layer, &foot, &mut matte, BlendMode::Normal, 1.0);
@@ -545,7 +540,7 @@ impl<'a> Renderer<'a> {
             color::convert(&mut adjusted.img, &c);
         }
         if adjusted.img.width != canvas.width || adjusted.img.height != canvas.height {
-            return;
+            return Region::Full;
         }
         if layer.blend_mode != BlendMode::Normal {
             // The adjusted comp is a layer in that mode over the comp below, as in After Effects:
@@ -557,7 +552,7 @@ impl<'a> Renderer<'a> {
                 }
             });
             canvas.blend_from(&iso, layer.blend_mode, opacity, layer.id.0 as u32);
-            return;
+            return Region::Full;
         }
         canvas.data.par_iter_mut().zip(adjusted.img.data.par_iter()).zip(matte.data.par_iter()).for_each(|((c, a), m)| {
             let k = m[3] * opacity;
@@ -565,6 +560,51 @@ impl<'a> Renderer<'a> {
                 c[i] += (a[i] - c[i]) * k;
             }
         });
+        Region::Full
+    }
+
+    fn adjusts_whole_frame(&self, ctx: &EvalCtx, layer: &Layer, canvas: &Image) -> bool {
+        let LayerSource::Solid { item } = layer.source else { return false };
+        let Some(ItemKind::Solid(solid)) = self.project.item(item).map(|i| &i.kind) else { return false };
+        let masked = layer.masks().is_some_and(|m| !m.children.is_empty());
+        if masked
+            || layer.track_matte.is_some()
+            || layer.preserve_transparency
+            || self.blurred(ctx, layer)
+            || self.sampling(layer) == l8engine_raster::Sampling::Bicubic
+        {
+            return false;
+        }
+        let s = self.opts.scale;
+        let (w, h) = ((solid.width as f64 * s).ceil(), (solid.height as f64 * s).ceil());
+        let inverse = self.buf_matrix(ctx, layer, &Buf { img: Image::default(), offset: [0.0; 2], scale: s }).inverse();
+        let (x1, y1) = (canvas.width as f64 - 0.5, canvas.height as f64 - 0.5);
+        inverse.is_some_and(|m| {
+            m.is_affine()
+                && [(0.5, 0.5), (x1, 0.5), (0.5, y1), (x1, y1)].iter().all(|&(x, y)| {
+                    let p = m.apply(vec2(x, y));
+                    p.x >= 0.5 && p.y >= 0.5 && p.x <= w - 0.5 && p.y <= h - 0.5
+                })
+        })
+    }
+
+    fn replace_adjusted(&self, ctx: &EvalCtx, layer: &Layer, canvas: &mut Image) -> Region {
+        let (w, h) = (canvas.width, canvas.height);
+        let origin = self.roi_offset().map_or([0.0; 2], |(x, y, _, _)| [-x, -y]);
+        let mut below = Buf { img: std::mem::take(canvas), offset: origin, scale: self.opts.scale };
+        if let Some(c) = self.pipe.from_blend() {
+            color::convert(&mut below.img, &c);
+        }
+        let mut adjusted = self.apply_effects(ctx, layer, below, true);
+        let crop = l8engine_effects::adjustment_crop(adjusted.offset, origin, (adjusted.img.width, adjusted.img.height), (w, h));
+        if crop.is_some() || (adjusted.img.width, adjusted.img.height) != (w, h) {
+            let (dx, dy) = crop.unwrap_or_default();
+            adjusted.img = adjusted.img.crop(dx, dy, w, h);
+        }
+        *canvas = adjusted.img;
+        let Some(c) = self.pipe.to_blend() else { return Region::Empty };
+        color::convert(canvas, &c);
+        Region::Full
     }
 }
 

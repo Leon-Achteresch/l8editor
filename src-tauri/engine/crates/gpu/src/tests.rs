@@ -1137,7 +1137,7 @@ fn adjustment_footprint_uploads_once_under_time_dependent_effects() {
         }
         // Noise changes every frame: the frames differ.
         assert!(prev.as_ref() != Some(&img.data), "frame {k} repeats the previous one");
-        prev = Some(img.data);
+        prev = Some(img.data.clone());
         check(&format!("noise adjustment frame {k}"), compare_at(&s, opts(), t(k)), 0.0);
     }
 }
@@ -1206,7 +1206,7 @@ fn upload_budget_bounds_the_layer_textures_kept() {
         r.cache = Some(cache);
         let before = g.ctx.transfer_stats().upload_bytes;
         let img = g.render(&r, s.cid, Tick::from_seconds_f64(k as f64 / 30.0)).expect("the GPU renders the frame");
-        (img.data, g.ctx.transfer_stats().upload_bytes - before)
+        (img.data.clone(), g.ctx.transfer_stats().upload_bytes - before)
     };
     let fits = l8engine_render::cache::LayerCache::new(64 << 20);
     let (a, _) = frame(&fits, 0);
@@ -1278,7 +1278,7 @@ fn static_effect_layers_draw_from_the_cache() {
     let mut frames = Vec::new();
     for k in 0..3 {
         let before = g.ctx.transfer_stats().upload_bytes;
-        frames.push(g.render(&r, s.cid, t(k)).expect("the GPU renders the frame").data);
+        frames.push(g.render(&r, s.cid, t(k)).expect("the GPU renders the frame").data.clone());
         let up = g.ctx.transfer_stats().upload_bytes - before;
         if k == 2 {
             assert_eq!(up, 0, "the cached layer uploaded again");

@@ -40,11 +40,11 @@ fn gaussian(ctx: &EffectCtx, mut b: Buf) -> Buf {
     }
     let (sx, sy) = (s * kx, s * ky);
     // Small sigmas: integer-radius box passes would step (and do nothing below ~0.6 px), so sample the kernel (#1939).
-    b.img = if l8engine_raster::gaussian_is_exact(sx, sy) {
-        l8engine_raster::gaussian_blur_exact(&b.img, sx, sy, repeat || ctx.adjustment)
+    if l8engine_raster::gaussian_is_exact(sx, sy) {
+        l8engine_raster::gaussian_blur_exact_in_place(&mut b.img, sx, sy, repeat || ctx.adjustment);
     } else {
-        gaussian_blur(&b.img, sx, sy, repeat || ctx.adjustment)
-    };
+        l8engine_raster::gaussian_blur_in_place(&mut b.img, sx, sy, repeat || ctx.adjustment);
+    }
     b
 }
 
@@ -253,9 +253,9 @@ fn glow(ctx: &EffectCtx, mut b: Buf) -> Buf {
         }
     });
     let s = glow_sigma(radius);
-    let blurred = gaussian_blur(&bright, s * kx, s * ky, false);
+    l8engine_raster::gaussian_blur_in_place(&mut bright, s * kx, s * ky, false);
     let mode = ctx.params.e("operation");
-    b.img.data.par_iter_mut().zip(blurred.data.par_iter()).for_each(|(o, g)| {
+    b.img.data.par_iter_mut().zip(bright.data.par_iter()).for_each(|(o, g)| {
         // Intensity scales the glow's colour; with the colour channels its coverage stays.
         let g = [g[0] * intensity, g[1] * intensity, g[2] * intensity, if alpha_based { g[3] * intensity } else { g[3] }];
         match mode {
