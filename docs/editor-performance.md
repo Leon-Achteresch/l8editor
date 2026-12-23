@@ -18,8 +18,8 @@ umgebaut: Beim Verschieben, Skalieren und Drehen setzt WebGL die Ebenen zusammen
 
 Release-Builds ohne LTO, Windows 11, 32 GB RAM. „Vorher“ ist Stand `9f75b34a`, „Nachher“
 der Stand mit den Änderungen unten. Das große Projekt hat 200 Ebenen, 2.000 Keyframes und
-50 Medien. **Während aller Läufe war der Rechner durch fremde Arbeit zu 50 bis 99 %
-ausgelastet.** Alt und Neu liefen deshalb möglichst direkt nacheinander. Ausnahme: Die
+50 Medien. **Während aller Läufe außer beim Start war der Rechner durch fremde Arbeit zu 50
+bis 99 % ausgelastet.** Alt und Neu liefen deshalb möglichst direkt nacheinander. Ausnahme: Die
 Projektwechsel des alten Stands wurden rund zwei Stunden früher gemessen.
 
 ### Bedienung im großen Projekt
@@ -55,22 +55,45 @@ die beiden anderen den endgültigen.
 
 ### Start
 
-Vom Prozessstart bis zur bedienbaren Oberfläche, Mediane zweier Reihen mit je 7 Starts,
-alt und neu im Wechsel. Die erste Reihe maß einen Zwischenstand, die zweite den endgültigen. Die
-Dateien lagen bereits im Dateicache von Windows; ein Start direkt nach dem Hochfahren ist
-nicht gemessen.
+Alt ist Stand `483266f`, neu der Stand mit dem kleineren Startpaket. Zwei Reihen mit je
+14 Starts je Stand und Kernzahl, alt und neu im Wechsel, 3 bis 23 % Fremdlast. Die Dateien
+lagen bereits im Dateicache von Windows; ein Start direkt nach dem Hochfahren ist nicht
+gemessen. Zeiten ab Prozessstart, Median beider Reihen, in Klammern das mittlere Viertel bis
+Dreiviertel der zweiten Reihe.
 
-| Prozessorkerne | Vorher | Nachher | Ziel |
+| Seite fertig aufgebaut | Alt | Neu |
+| --- | ---: | ---: |
+| 2 Kerne | 740 / 904 ms (838–930) | 716 / 858 ms (812–1.004) |
+| 4 Kerne | 541 / 573 ms (555–599) | 517 / 550 ms (532–587) |
+| alle Kerne | 489 / 507 ms (480–611) | 478 / 487 ms (474–499) |
+
+| Im Bild und bedienbar | Alt | Neu | Ziel |
 | --- | ---: | ---: | ---: |
-| alle | 984 / 730 ms | 990 / 735 ms | 2.000 ms |
-| 4 | 860 / 804 ms | 974 / 987 ms | – |
-| 2 | 1.148 / 1.077 ms | 1.243 / 1.358 ms | 4.000 ms |
+| 2 Kerne | 767 / 922 ms (884–970) | 778 / 1.241 ms (830–1.317) | 4.000 ms |
+| 4 Kerne | 559 / 633 ms (579–862) | 556 / 588 ms (559–847) | – |
+| alle Kerne | 510 / 625 ms (517–976) | 510 / 591 ms (501–739) | 2.000 ms |
 
-**Die Ziele sind erreicht, schneller ist der Start aber nicht geworden.** Mit 2 und 4 Kernen
-war der neue Stand in beiden Reihen um 95 bis 281 ms langsamer. Er enthält auch alle neuen
-Funktionen seit dem alten Stand; welcher Anteil woher kommt, ist nicht geklärt. Mehr als die
-Hälfte der Zeit vergeht im Prozessstart und in WebView2, bevor die Oberfläche lädt. Den Editor
-schon im HTML vorzuladen, brachte im Versuch nur etwa 4 % und wurde nicht übernommen.
+**Die Seite ist in jeder Reihe 11 bis 46 ms früher fertig als im alten Stand. Sichtbar
+schneller ist der Start dadurch nicht.** Zwei Gründe:
+
+- Rund 60 % der Zeit vergehen im Prozessstart und in WebView2, bevor die Seite lädt. Auf die
+  Seite selbst entfallen mit 2 Kernen noch 237 bis 312 ms, vorher 290 bis 341 ms.
+- In 35 von 96 neuen und 30 von 96 alten Starts kam das erste Bild 0,15 bis 1,2 s nach der
+  fertigen Seite. In den aufgezeichneten Starts dauerte `D3D11CreateDevice` im Grafikprozess
+  von WebView2 entweder rund 30 ms oder 160 bis 540 ms, alt und neu gleich oft. Der Aufruf
+  beginnt, bevor die Seite lädt, und l8editor selbst lädt auf der Startseite keinen
+  Grafiktreiber. Gemessen auf einer Intel UHD 770. Solche Starts verschieben den Median,
+  zuletzt bei 2 Kernen.
+
+Frühere Messungen zeigten den neuen Stand mit 2 und 4 Kernen 95 bis 281 ms langsamer. Die
+Ursache war das Startpaket: Es bestand aus vielen kleinen Dateien, die WebView2 einzeln über
+die App holt, und lud den ganzen Editor schon für die Startseite. Jetzt ist es eine Datei mit
+982 statt 1.739 KB. Arbeitsfläche, Dialoge, Meldungen, Glossar und deutsche
+Eigenschaftsnamen laden danach im Leerlauf oder sofort, wenn man sie braucht.
+
+Die Verdeckt-Erkennung von Windows war bei diesen Messungen aus
+(`--disable-features=CalculateNativeWinOcclusion`), weil WebView2 sonst kein Bild liefert,
+sobald ein anderes Fenster davor liegt.
 
 Unter Windows wartet die App beim Öffnen des Fensters bis zu 30 Sekunden, wenn der vorige
 Browser-Prozess seinen Datenordner noch belegt (`0x800700AA`). Vorher beendete sie sich dann
@@ -106,7 +129,8 @@ Privater Speicher aller Prozesse der App, CPU als Anteil eines Kerns:
   150 ms. Doppelklicks und gehaltene Tasten während eines Befehls werden verworfen.
 - Verborgene Bibliotheksbereiche werden nicht mehr mitgezeichnet.
 - Ein neues Projekt gibt die dekodierten Bilder des alten sofort frei.
-- KI-Chat, Problemmeldung und Lizenztexte laden erst beim Öffnen.
+- KI-Chat, Problemmeldung und Lizenztexte laden erst beim Öffnen. Die Startseite öffnet,
+  bevor Arbeitsfläche und Dialoge geladen sind.
 
 ### Budgets im Build und in den Tests
 
@@ -116,6 +140,8 @@ Privater Speicher aller Prozesse der App, CPU als Anteil eines Kerns:
 - `src/editor/test/editor-render-budget.test.tsx` begrenzt eingehängte Zeilen und
   Neuzeichnungen je Auswahl und verlangt danach eine ruhige Sekunde.
 - `src/brand/endless-animations.test.ts` meldet neue Endlosanimationen.
+- `src/editor/test/editor-deferred-parts.test.tsx` prüft, dass Dialoge, Add-ons und Projekte
+  auch direkt nach dem Start öffnen.
 
 ### Wiederholen
 
