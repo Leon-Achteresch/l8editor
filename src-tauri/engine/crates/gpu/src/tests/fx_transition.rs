@@ -35,6 +35,9 @@ fn grid_and_scale_wipes() {
     effect_case("ec.transition.ccgridwipe", &[("completion", n(40.0)), ("center", pt(33.0, 21.0))]);
     effect_case("ec.transition.ccgridwipe", &[("completion", n(60.0)), ("rotation", n(20.0)), ("border", n(3.0)), ("tiles", n(7.0)), ("shape", e(0))]);
     effect_case("ec.transition.ccgridwipe", &[("completion", n(35.0)), ("shape", e(2)), ("reverse", on()), ("tiles", n(5.0))]);
+    for tiles in [3.0, 7.0, 14.0] {
+        effect_case("ec.transition.ccgridwipe", &[("completion", n(40.0)), ("tiles", n(tiles)), ("center", pt(35.5, 21.5))]);
+    }
     effect_case("ec.transition.ccradialscalewipe", &[("completion", n(40.0)), ("center", pt(30.0, 20.0))]);
     effect_case("ec.transition.ccradialscalewipe", &[("completion", n(30.0)), ("center", pt(40.0, 25.0)), ("reverse", on())]);
     effect_case("ec.transition.ccscalewipe", &[("stretch", n(2.0)), ("center", pt(30.0, 20.0))]);
@@ -63,6 +66,9 @@ fn geometric_transitions() {
         effect_case("ec.transition.ccjaws", &[("completion", n(20.0)), ("shape", e(shape)), ("direction", n(25.0)), ("width", n(13.0))]);
     }
     effect_case("ec.transition.cclinesweep", &[("completion", n(40.0))]);
+    for thickness in [3.5, 7.0, 11.0] {
+        effect_case("ec.transition.cclinesweep", &[("completion", n(30.0)), ("thickness", n(thickness)), ("direction", n(0.0)), ("slant", n(9.0))]);
+    }
     effect_case(
         "ec.transition.cclinesweep",
         &[("completion", n(50.0)), ("direction", n(35.0)), ("slant", n(-12.0)), ("thickness", n(7.0)), ("flipDirection", on())],

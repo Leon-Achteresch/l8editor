@@ -201,7 +201,17 @@ fn ftr_blocks(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 // ---------------------------------------------------------------- CC Grid Wipe (transition::grid_wipe)
 // u[0] = (shape, reverse); f[0] = (cx, cy, sin, cos); f[1] = (cell size, max distance,
-// completion, border).
+// completion, border); f[2].x = the part of the cell size f32 drops.
+
+const FTR_EDGE_SLACK: f32 = 1e-6;
+const FTR_F32_ROUNDING: f32 = 1.2e-7;
+
+fn ftr_cell(q: f32, size: f32, size_rest: f32) -> f32 {
+    let n = round(q / size);
+    let rest = fma(-n, size, q) - n * size_rest;
+    let slack = FTR_EDGE_SLACK * size + FTR_F32_ROUNDING * abs(q);
+    return select(n - 1.0, n, rest >= -slack);
+}
 
 fn ftr_metric(shape: u32, d: vec2<f32>) -> f32 {
     switch shape {
@@ -229,7 +239,7 @@ fn ftr_grid(@builtin(global_invocation_id) gid: vec3<u32>) {
     let co = P.f[0].w;
     let q = vec2<f32>(d.x * co + d.y * s, -d.x * s + d.y * co);
     let cs = P.f[1].x;
-    let cc = (floor(q / cs) + 0.5) * cs;
+    let cc = (vec2<f32>(ftr_cell(q.x, cs, P.f[2].x), ftr_cell(q.y, cs, P.f[2].x)) + 0.5) * cs;
     var o = clamp(ftr_metric(P.u[0].x, cc) / P.f[1].y, 0.0, 1.0);
     if (P.u[0].y != 0u) {
         o = 1.0 - o;
@@ -395,7 +405,7 @@ fn ftr_jaws(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 // ---------------------------------------------------------------- CC Line Sweep (transition2::line_sweep)
 // u[0] = (flip, slant ≥ 0); f[0] = (sin, cos, v0, u0); f[1] = (thickness, |slant|, strips,
-// total travel); f[2].x = completion.
+// total travel); f[2] = (completion, the part of the thickness f32 drops).
 
 @compute @workgroup_size(16, 16)
 fn ftr_line_sweep(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -409,7 +419,7 @@ fn ftr_line_sweep(@builtin(global_invocation_id) gid: vec3<u32>) {
     let u = f.x * cs + f.y * sn;
     let v = -f.x * sn + f.y * cs;
     let nstr = P.f[1].z;
-    var k = floor((v - P.f[0].z) / P.f[1].x);
+    var k = ftr_cell(v - P.f[0].z, P.f[1].x, P.f[2].y);
     if (P.u[0].x != 0u) {
         k = nstr - 1.0 - k;
     }
