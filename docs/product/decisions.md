@@ -92,7 +92,7 @@ Grund: Der Editor selbst bleibt unbeschränkt, und die Wurzeln folgen dem gerade
 Verworfen: `Backend::confine` für die ganze Sitzung; es würde auch die Importe und Medien des Nutzers einschränken.
 
 **DA02 · 2026-12-11 · Zur Stufe `confirm` gehören neben `open_project`, `save_project`, `run_script`, `file.*` und `renderQueue.render` alle Befehle, die laut Confinement Dateien schreiben oder Skripte ausführen, sowie `render_frame` mit `path`; Befehle in `engine.batch` werden mitgeprüft.**
-Grund: „Schreibt Dateien" soll vollständig erfasst sein, nicht nur über Namenspräfixe.
+Grund: „Schreibt Dateien" soll vollständig erfasst sein, nicht nur über Namenspräfixe. Lesewerkzeuge, die über einen Parameter etwas ändern, zählen mit diesem Parameter nicht als Lesen: `history` mit `goto` ist `edit`, `render_preview` mit `path` ist `confirm`.
 Verworfen: Nur die Liste aus der Roadmap.
 
 **DA03 · 2026-12-11 · A2 bringt einen schlanken Rust-Aufruf der Anthropic Messages API (`ai_anthropic_message`) mit; A3 baut ihn zur Anbieterschicht aus.**

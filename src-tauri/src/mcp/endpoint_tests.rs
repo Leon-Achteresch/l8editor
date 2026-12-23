@@ -161,9 +161,11 @@ fn read_only_mode_lists_and_runs_only_reading_tools() {
     assert_eq!(text(&refused), READ_ONLY);
     let read = client.call(3, "get_project", json!({}));
     assert_eq!(read["isError"], false);
+    assert_eq!(text(&client.call(4, "history", json!({"goto": 0}))), READ_ONLY);
+    assert_eq!(client.call(5, "history", json!({}))["isError"], false);
     assert_eq!(changes.load(Ordering::Relaxed), 0);
     let outcomes: Vec<Outcome> = audit(dir.path()).iter().map(|entry| entry.outcome).collect();
-    assert_eq!(outcomes, [Outcome::ReadOnly, Outcome::Ok]);
+    assert_eq!(outcomes, [Outcome::ReadOnly, Outcome::Ok, Outcome::ReadOnly, Outcome::Ok]);
 }
 
 #[test]

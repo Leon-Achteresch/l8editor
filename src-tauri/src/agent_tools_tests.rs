@@ -47,6 +47,35 @@ fn tiers_follow_what_a_tool_can_undo() {
 }
 
 #[test]
+fn a_reading_tool_that_changes_something_through_a_parameter_is_no_longer_reading() {
+    assert_eq!(tier("history", &json!({})), Ok(Tier::Read));
+    assert_eq!(tier("history", &json!({"goto": null})), Ok(Tier::Read));
+    for goto in [json!(0), json!("0"), json!("state-id")] {
+        assert_eq!(tier("history", &json!({"goto": goto})), Ok(Tier::Edit), "{goto}");
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    engine.call("comp.new".into(), json!({"width": 64, "height": 36})).unwrap();
+    let frame = folder.path().join("frame.png");
+    assert!(call(&engine, "render_preview", &json!({"path": frame.to_string_lossy()}), false, || {}).is_err());
+    assert!(!frame.exists());
+}
+
+#[test]
+fn reading_tools_take_only_parameters_known_to_change_nothing() {
+    const HARMLESS: &[&str] = &[
+        "command", "comp", "compact", "depth", "enabled_only", "filter", "flat", "id", "layer", "max_side", "path", "query", "rescan", "schemas", "time",
+        "transparent", "variable",
+    ];
+    for name in READ_TOOLS {
+        let schema = tools::find(name).unwrap().input_schema();
+        for key in schema["properties"].as_object().unwrap().keys().filter(|key| !HARMLESS.contains(&key.as_str())) {
+            assert_ne!(tier(name, &json!({key.as_str(): 1})), Ok(Tier::Read), "`{name}` with `{key}`");
+        }
+    }
+}
+
+#[test]
 fn lasting_settings_need_a_confirmation() {
     for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "view.customRgb"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");

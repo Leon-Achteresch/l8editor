@@ -61,10 +61,12 @@ pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {
     if tool.bridge_only || BLOCKED_TOOLS.contains(&name) || name.starts_with("ui_") {
         return Err(format!("`{name}` ist in l8editor nicht verfügbar"));
     }
-    if READ_TOOLS.contains(&name) {
+    let given = |key: &str| args.get(key).is_some_and(|value| !value.is_null());
+    let writes_frame = matches!(name, "render_frame" | "render_preview") && given("path");
+    let jumps_in_history = name == "history" && given("goto");
+    if READ_TOOLS.contains(&name) && !writes_frame && !jumps_in_history {
         return Ok(Tier::Read);
     }
-    let writes_frame = name == "render_frame" && args.get("path").is_some_and(|path| !path.is_null());
     let confirms = CONFIRM_TOOLS.contains(&name)
         || writes_frame
         || (COMMAND_TOOLS.contains(&name) && confirms_any(args));
