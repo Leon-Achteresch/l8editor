@@ -1781,8 +1781,9 @@ fn automation_roots_confine_the_footage_a_project_names() {
     // Relative to the project: `../elsewhere/secret.png`, written into a copy of a project.
     let own = project("own.ecproj", &p(&read, "own.png"));
     let text = std::fs::read_to_string(&own).unwrap();
-    assert!(text.contains(&p(&read, "own.png")) || text.contains("own.png"), "{text}");
-    let relative = text.replace(&p(&read, "own.png"), "../elsewhere/secret.png").replace("\"own.png\"", "\"../elsewhere/secret.png\"");
+    let stored = json!(p(&read, "own.png")).to_string();
+    assert!(text.contains(&stored), "{text}");
+    let relative = text.replace(&stored, "\"../elsewhere/secret.png\"");
     std::fs::write(read.join("relative.ecproj"), relative).unwrap();
     projects.push(("relative", p(&read, "relative.ecproj")));
 
