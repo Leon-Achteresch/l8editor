@@ -53,6 +53,14 @@ fn deviations_come_with_values_and_advice() {
 }
 
 #[test]
+fn a_long_composition_says_how_much_was_measured() {
+    let (engine, folder) = (Engine::start().unwrap(), folder_with_reference());
+    engine.call("comp.new".into(), json!({"name": "Lang", "width": 320, "height": 180, "duration": 90, "frameRate": 1})).unwrap();
+    let text = compared(&engine, folder.path(), json!({"reference": ID})).unwrap().text;
+    assert!(text.contains("nur die ersten 60,0 s von 90,0 s") && text.contains("kürzer als die Vorlage"), "{text}");
+}
+
+#[test]
 fn unknown_references_and_compositions_say_what_to_do() {
     let (engine, folder) = (engine_with(320, "#ffffff", true), folder_with_reference());
     for reference in [json!("ffffffffffff"), json!("0123"), json!(""), json!("../../../../x"), json!(7), Value::Null] {

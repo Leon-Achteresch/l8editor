@@ -21,7 +21,7 @@ const BUILD_RULES = `Umsetzung:
 - Höchstens 24 Schritte: je Einstellung ein command_batch mit Ebenen, layer.timing und motion.apply.
 - Harter Schnitt: Alle Ebenen samt Fläche enden mit layer.timing, im selben Moment beginnen die nächsten auf deutlich anderem Grund.
 - Mehrteilige Motive hängst du mit layer.setParent an ein layer.newNull und bewegst nur das.
-- Nach layer.newText erst layer.centerAnchor, dann die Position setzen, sonst sitzt der Text nicht mittig. Unbekannte Schriften werden still ersetzt, list_fonts nennt vorhandene.
+- Nach layer.newText sofort layer.centerAnchor und layer.setTransform mit prop position, erst danach bewegen, sonst sitzt der Text falsch. Unbekannte Schriften werden still ersetzt, list_fonts nennt vorhandene.
 - Linien wachsen über layer.addShapeItem trim, Verläufe über den Effekt Gradient Ramp.
 - Nennt der Nutzer keinen Inhalt, nimm kurze eigene Texte und einfache Formen, nie Texte, Marken oder Figuren der Vorlage.
 - Prüfe mit compare_style statt render_preview. Bessere die Abweichungen gesammelt in einem Schritt nach, prüf höchstens noch zweimal. Wünsche des Nutzers gehen vor.`;

@@ -2,6 +2,7 @@ use super::analysis::{self, Analysis, Job, MAX_SECONDS, Range};
 use super::cache::{self, Entry};
 use super::command::{CELL_SIDE, CancelOnDrop, STYLE_IMAGES};
 use super::composition::Composition;
+use super::film::Film;
 use super::measures::{Check, Measures};
 use super::profile::{self, easing_value};
 use super::sheet;
@@ -14,6 +15,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 const UNKNOWN: &str = "Die Auswertung dieser Vorlage liegt nicht mehr vor. Prüfe stattdessen mit render_preview.";
+const UNREAD_SECONDS: f64 = 1.0;
 const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
 const INTERRUPTED: &str = "Der Vergleich wurde unterbrochen.";
 
@@ -35,8 +37,11 @@ fn compare(composition: &Composition, entry: &Entry, cancel: &Arc<AtomicBool>) -
     let (keys, frames) = analysis::images(composition, &analysis::key_images(&analysis, STYLE_IMAGES), CELL_SIDE, cancel)?;
     let sheet = sheet::compose(&frames, CELL_SIDE);
     let png = encode_png(sheet.width, sheet.height, sheet.rgba(), 0).map_err(|error| error.to_string())?;
-    let text = format!("{}\n{}", report(&composition.name, &checks, &analysis), profile::caption(&analysis, &keys));
-    Ok(ToolOutput { text, image: Some(base64::encode(&png)) })
+    let mut lines = vec![report(&composition.name, &checks, &analysis), profile::caption(&analysis, &keys)];
+    if analysis.range.end + UNREAD_SECONDS < composition.duration() {
+        lines.push(format!("Gemessen sind nur die ersten {} von {}.", profile::seconds(analysis.range.end), profile::seconds(composition.duration())));
+    }
+    Ok(ToolOutput { text: lines.join("\n"), image: Some(base64::encode(&png)) })
 }
 
 fn report(name: &str, checks: &[Check], analysis: &Analysis) -> String {
