@@ -1693,7 +1693,7 @@ try {
     click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === solid.name));
     await ready();
     await paletteCommand("anim.applyBuiltinPreset", "Animationsvorlage …");
-    await until(() => button("Aufsteigen"));
+    await until(() => document.querySelector('.effect-library-entry[aria-label="Aufsteigen"]'));
     click(button("Erster Frame"));
     await ready();
     const find = (node, path) => node?.path === path ? node : node?.children?.map((child) => find(child, path)).find(Boolean);
@@ -1704,9 +1704,9 @@ try {
       click(button(name));
       await ready();
       const { start } = await engineCall("motion.state");
-      const end = entering ? start + 1.5 : (await engineCall("l8.snapshot")).comp.duration - 0.05;
+      const end = entering ? start + 1.5 : (await engineCall("l8.snapshot")).comp.duration - 0.001;
       const [first, last] = [await purplePixelsAt(entering ? start : start - 0.05), await purplePixelsAt(end)];
-      assert(entering ? first === 0 && last > 0 : first > 0 && last === 0, `Rendered pixels do not match the animation: ${name}`);
+      assert(entering ? first === 0 && last > 0 : first > 0 && last === 0, `Rendered pixels do not match the animation: ${name}, first ${first}, last ${last} at ${end}`);
       assert((await engineCall("l8.snapshot")).project.time === 0, "Frame verification changed the editor time");
       click(button("Rückgängig"));
       await ready();

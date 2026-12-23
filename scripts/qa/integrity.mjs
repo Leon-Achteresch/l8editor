@@ -41,7 +41,7 @@ export async function runIntegrityQa({engineCall,button,click,ready,until,nextUi
     click(button('Nächster Frame'));await ready();
     click([...document.querySelectorAll('[role="tab"]')].find(item=>item.textContent==='Effekte'&&item.closest('.library-panel')));
     await until(()=>document.querySelector('.effect-library-kinds'));
-    click(button('Animationen'));await until(()=>button('Aufsteigen'));
+    click(button('Animationen'));await until(()=>document.querySelector('.effect-library-entry[aria-label="Aufsteigen"]'));
     click(button('Aufsteigen'));await ready();
     const property=await engineCall('prop.get',{path:'transform/opacity'});
     assert(property.keys.length>1&&property.keys.at(-1).value===60,"Preset lost the existing value");
