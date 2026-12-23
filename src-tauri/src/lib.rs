@@ -17,7 +17,6 @@ mod preview_activity;
 mod preview_pool;
 mod preview_shared;
 mod system_limits;
-mod system_readings;
 mod variants;
 mod viewer;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -47,7 +46,7 @@ pub fn run() {
             app.manage(ai::answer_undo::AnswerSteps::default());
             app.manage(ai::capability::ModelChecks::default());
             app.manage(ai::transcript::TranscriptFiles::default());
-            system_readings::install();
+            system_limits::use_in_engine();
             let handle = app.handle().clone();
             let settings = mcp::config::config_dir(&app.config().identifier).join(preferences::FOLDER);
             let engine = l8engine::Engine::start_in(settings, move |report| {

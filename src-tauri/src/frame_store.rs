@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
 use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 const MIN_SEGMENT_BYTES: u64 = 128 * 1024 * 1024;
@@ -26,18 +27,25 @@ struct Segment {
     keys: Vec<u64>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CachePlace {
+    pub folder: Option<PathBuf>,
+    pub limit: Option<u64>,
+}
+
 #[derive(Default)]
 struct Contents {
     index: HashMap<u64, Entry>,
     segments: VecDeque<Segment>,
     bytes: u64,
     next: u64,
+    place: CachePlace,
+    budget: u64,
+    segment_bytes: u64,
 }
 
 pub struct FrameStore {
     contents: Mutex<Contents>,
-    budget: u64,
-    segment_bytes: u64,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -48,13 +56,31 @@ pub enum Stored {
 
 impl FrameStore {
     pub fn open() -> Self {
-        let free = crate::system_limits::free_disk(&std::env::temp_dir()).unwrap_or(FALLBACK_BUDGET * DISK_SHARE);
-        let budget = (free / DISK_SHARE).min(MAX_BUDGET);
+        let budget = disk_budget(&CachePlace::default(), 0);
         Self::with_budget(budget, segment_size(budget))
     }
 
     pub fn with_budget(budget: u64, segment_bytes: u64) -> Self {
-        Self { contents: Mutex::default(), budget, segment_bytes }
+        Self { contents: Mutex::new(Contents { budget, segment_bytes, ..Default::default() }) }
+    }
+
+    pub fn settle(&self, place: &CachePlace) -> Result<(), String> {
+        let mut contents = self.lock()?;
+        if contents.place == *place {
+            return Ok(());
+        }
+        if contents.place.folder != place.folder {
+            contents.clear();
+        }
+        contents.budget = disk_budget(place, contents.bytes);
+        contents.segment_bytes = segment_size(contents.budget);
+        contents.place = place.clone();
+        while contents.bytes > contents.budget && contents.evict_oldest(&HashSet::new()) {}
+        Ok(())
+    }
+
+    pub fn bytes(&self) -> u64 {
+        self.lock().map_or(0, |contents| contents.bytes)
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Contents>, String> {
@@ -71,7 +97,7 @@ impl FrameStore {
 
     fn insert_with(&self, key: u64, packed: &[u8], pinned: &HashSet<u64>, write: impl Fn(&File, &[u8], u64) -> std::io::Result<()>) -> Result<Stored, String> {
         loop {
-            let place = match self.lock()?.reserve(key, packed.len() as u64, self.budget, self.segment_bytes, pinned) {
+            let place = match self.lock()?.reserve(key, packed.len() as u64, pinned) {
                 Ok(Reserved::Place(place)) => place,
                 Ok(Reserved::Known) => return Ok(Stored::Kept),
                 Ok(Reserved::Full) => return Ok(Stored::Full),
@@ -115,10 +141,7 @@ impl FrameStore {
     }
 
     pub fn clear(&self) -> Result<(), String> {
-        let mut contents = self.lock()?;
-        contents.index.clear();
-        contents.segments.clear();
-        contents.bytes = 0;
+        self.lock()?.clear();
         Ok(())
     }
 }
@@ -130,17 +153,23 @@ enum Reserved {
 }
 
 impl Contents {
-    fn reserve(&mut self, key: u64, needed: u64, budget: u64, segment_bytes: u64, pinned: &HashSet<u64>) -> std::io::Result<Reserved> {
+    fn clear(&mut self) {
+        self.index.clear();
+        self.segments.clear();
+        self.bytes = 0;
+    }
+
+    fn reserve(&mut self, key: u64, needed: u64, pinned: &HashSet<u64>) -> std::io::Result<Reserved> {
         if self.index.contains_key(&key) {
             return Ok(Reserved::Known);
         }
-        while self.bytes + needed > budget {
+        while self.bytes + needed > self.budget {
             if !self.evict_oldest(pinned) {
                 return Ok(Reserved::Full);
             }
         }
-        if self.segments.back().is_none_or(|segment| segment.end + needed > segment_bytes) {
-            let file = Arc::new(tempfile::tempfile()?);
+        if self.segments.back().is_none_or(|segment| segment.end + needed > self.segment_bytes) {
+            let file = Arc::new(segment_file(self.place.folder.as_deref())?);
             self.segments.push_back(Segment { id: self.next, file, end: 0, bytes: 0, keys: vec![] });
             self.next += 1;
         }
@@ -173,6 +202,16 @@ impl Contents {
         self.index.retain(|_, entry| entry.segment != segment.id);
         true
     }
+}
+
+fn segment_file(folder: Option<&Path>) -> std::io::Result<File> {
+    folder.map_or_else(tempfile::tempfile, |folder| tempfile::tempfile_in(folder).or_else(|_| tempfile::tempfile()))
+}
+
+fn disk_budget(place: &CachePlace, used: u64) -> u64 {
+    let folder = place.folder.clone().unwrap_or_else(std::env::temp_dir);
+    let available = crate::system_limits::free_disk(&folder).map_or(FALLBACK_BUDGET * DISK_SHARE, |free| free + used);
+    (available / DISK_SHARE).min(MAX_BUDGET).min(place.limit.unwrap_or(MAX_BUDGET))
 }
 
 fn segment_size(budget: u64) -> u64 {
@@ -269,6 +308,37 @@ mod tests {
         assert_eq!(store.insert(2, &[2; 101], &HashSet::new()).unwrap(), Stored::Full);
         assert_eq!(store.insert(3, &[3; 100], &HashSet::new()).unwrap(), Stored::Kept);
         assert!(!store.contains(1) && store.contains(3));
+    }
+
+    #[test]
+    fn follows_the_chosen_folder_and_limit() {
+        let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let place = |folder: &Path, limit| CachePlace { folder: Some(folder.to_owned()), limit: Some(limit) };
+        let store = FrameStore::with_budget(1_000, 20);
+        store.settle(&place(first.path(), 60)).unwrap();
+        store.lock().unwrap().segment_bytes = 20;
+        for key in 0..6u64 {
+            assert_eq!(store.insert(key, &[key as u8; 10], &HashSet::new()).unwrap(), Stored::Kept);
+        }
+        assert_eq!(store.bytes(), 60);
+        #[cfg(windows)]
+        assert_eq!(std::fs::read_dir(first.path()).unwrap().count(), 3);
+        store.settle(&place(first.path(), 60)).unwrap();
+        assert!(store.contains(0));
+        store.settle(&place(first.path(), 20)).unwrap();
+        assert_eq!(store.bytes(), 20);
+        assert_eq!(store.read(5).unwrap().unwrap(), vec![5; 10]);
+        store.settle(&place(second.path(), 20)).unwrap();
+        assert_eq!(store.bytes(), 0);
+        assert_eq!(std::fs::read_dir(first.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_missing_cache_folder_falls_back_to_the_temporary_one() {
+        let store = FrameStore::open();
+        store.settle(&CachePlace { folder: Some(std::env::temp_dir().join("l8-fehlt").join("cache")), limit: Some(1 << 30) }).unwrap();
+        assert_eq!(store.insert(1, &[1; 10], &HashSet::new()).unwrap(), Stored::Kept);
+        assert_eq!(store.read(1).unwrap().unwrap(), vec![1; 10]);
     }
 
     #[test]

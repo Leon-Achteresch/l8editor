@@ -1,5 +1,5 @@
 use crate::frame_keys::FrameKeys;
-use crate::frame_store::{FrameStore, Stored};
+use crate::frame_store::{CachePlace, FrameStore, Stored};
 use crate::preview_shared::SharedFrames;
 use l8engine_engine::{
     Session,
@@ -77,8 +77,16 @@ pub struct PreviewSource {
     opts: RenderOpts,
     background: [f32; 3],
     epoch: u64,
+    place: CachePlace,
     pub width: u32,
     pub height: u32,
+}
+
+fn cache_place(session: &Session) -> CachePlace {
+    session.disk_cache.as_ref().map_or_else(CachePlace::default, |cache| CachePlace {
+        folder: Some(cache.folder().to_owned()),
+        limit: Some(u64::from(session.prefs.disk.disk_cache_max_gb.max(1)) << 30),
+    })
 }
 
 impl PreviewSource {
@@ -113,6 +121,7 @@ impl PreviewSource {
             }),
             background: c.background,
             epoch: session.cache_epoch(),
+            place: cache_place(session),
             width,
             height,
         })
@@ -348,6 +357,10 @@ impl Previews {
         self.store.get().map_or(Ok(()), FrameStore::clear)
     }
 
+    pub fn bytes(&self) -> u64 {
+        self.store.get().map_or(0, FrameStore::bytes)
+    }
+
     fn active(&self, id: &str) -> Result<Arc<PreviewRun>, String> {
         self.state()?.active.as_ref().filter(|run| run.id == id).cloned().ok_or(ENDED.into())
     }
@@ -408,6 +421,7 @@ pub async fn l8engine_preview(
         let source = crate::l8engine::Engine::preview_source(sender, &request)?;
         let run = Arc::new(PreviewRun::new(source, &request)?);
         previews.activate(run.clone(), stops, &shared)?;
+        previews.store().settle(&run.source.place)?;
         let (sent, started) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("l8-preview-run".into())
