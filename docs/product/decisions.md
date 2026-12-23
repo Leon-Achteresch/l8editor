@@ -208,7 +208,7 @@ Verworfen: Video an ein Modell mit Videoeingang senden (nur ein Anbieter, teuer,
 
 **DA28 · 2026-12-23 · A20: Liegt eine Stilvorlage im Gespräch, bekommt das Modell das Werkzeug `compare_style`. Es misst die Komposition mit derselben Auswertung wie die Vorlage, nennt Abweichungen mit Abhilfe und zeigt einen Kontaktbogen. Es ersetzt dort `render_preview`.**
 Grund: Das Profil beschreibt zusammenhängende Bewegung im ganzen Bild, das Modell setzt einzelne Keyframes. Ohne Rückmeldung traf es Tempo, Ruhe und Beschleunigung nur zufällig, und zwei Einzelbilder zeigen davon nichts. Ein Vergleich kostet so viel wie ein Prüfbild und dauerte auf dem Testrechner bei 4 bis 30 s langen Kompositionen unter 2 s.
-Grenze: Die Messwerte liegen bei der Auswertung im Zwischenspeicher (höchstens 40). Fehlt der Eintrag, verweist das Werkzeug auf `render_preview`. Der externe MCP-Zugang bietet es nicht an, dort gibt es keine Stilvorlagen.
+Grenze: Die Messwerte liegen bei der Auswertung im Zwischenspeicher (höchstens 40). Fehlt der Eintrag oder dauert die Messung länger als 45 s, verweist das Werkzeug auf `render_preview`. Der externe MCP-Zugang bietet es nicht an, dort gibt es keine Stilvorlagen.
 Verworfen: das Werkzeug immer anbieten (kostet in jedem Gespräch Tokens); die Abweichungen ohne Zutun des Modells beheben (Geschmack und Nutzerwunsch gehen vor).
 
 **DF01 · 2026-12-23 · Probleme melden: ein Formular für beide Wege. Die Karte `draft_issue` füllt dasselbe `FeedbackDraftForm` aus, das ohne KI leer im selben Panel erscheint. Technische Angaben ergänzt die App, nicht das Modell.**

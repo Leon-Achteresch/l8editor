@@ -102,7 +102,7 @@ impl Measures {
                 advice: if found.per_second > self.per_second {
                     "Bewegungen überlappen lassen, damit sie eine Phase bilden, oder streichen"
                 } else {
-                    "Bewegungen durch mindestens 0,2 s Stillstand trennen oder weitere setzen"
+                    "Bewegungen durch mindestens 0,25 s Stillstand trennen oder weitere setzen"
                 }
                 .into(),
             },
@@ -113,6 +113,7 @@ impl Measures {
                 found: found.typical_text(),
                 advice: match (self.has_short_phases(), found.has_short_phases()) {
                     _ if found.per_second == 0.0 => "Bewegungen setzen, bisher steht alles still",
+                    _ if self.per_second == 0.0 => "Bewegungen streichen, die Vorlage hat keine",
                     (false, _) => "Bewegungen ohne Pause ineinander laufen lassen",
                     (true, false) => "die durchgehende Bewegung durch Stillstand in kurze Phasen teilen",
                     _ if found.typical > self.typical => "duration verkürzen und Ebenen mit layerOffset 0 gemeinsam starten",

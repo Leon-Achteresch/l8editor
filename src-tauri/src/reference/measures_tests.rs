@@ -64,6 +64,8 @@ fn missing_short_phases_are_named_and_not_read_as_zero_seconds() {
     let chopped = duration(flowing.clone(), measures());
     assert!(!chopped.passed && chopped.wanted == "keine kurzen Phasen" && chopped.advice.contains("ohne Pause"), "{}", chopped.advice);
     assert!(duration(flowing.clone(), flowing.clone()).passed);
+    let calm = duration(Measures { per_second: 0.0, ..flowing.clone() }, measures());
+    assert!(calm.advice.contains("streichen"), "{}", calm.advice);
     let still = duration(measures(), Measures { per_second: 0.0, ..flowing });
     assert!(still.advice.contains("steht alles still"), "{}", still.advice);
 }
