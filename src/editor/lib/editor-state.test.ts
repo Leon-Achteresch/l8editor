@@ -40,9 +40,12 @@ it("names the properties of a selected layer in German from the very first state
   const { readEditorState } = await import("./editor-state");
   expect(propertyTexts()).toBeNull();
   const opacity = { uid: 3, path: "transform/opacity", name: "Opacity", type: "scalar", value: 100, keys: [] };
-  const layer = { properties: { uid: 1, path: "", name: "Titel", children: [{ uid: 2, path: "transform", name: "Transform", children: [opacity] }] } };
+  const knee = { uid: 6, path: "effects/#1/knee", name: "Knee (dB)", type: "scalar", value: 6, keys: [] };
+  const effects = { uid: 4, path: "effects", name: "Effects", children: [{ uid: 5, path: "effects/#1", name: "Compressor", children: [knee] }] };
+  const layer = { properties: { uid: 1, path: "", name: "Titel", children: [{ uid: 2, path: "transform", name: "Transform", children: [opacity] }, effects] } };
   const read = await readEditorState({ ...state, snapshot: { ...state.snapshot, layer } });
   expect(JSON.stringify(read.snapshot.layer)).toContain("Deckkraft");
+  expect(JSON.stringify(read.snapshot.layer)).toContain("Knick (dB)");
 });
 
 it("does not load the labels as long as no layer is selected", async () => {
