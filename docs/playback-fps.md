@@ -107,9 +107,14 @@ das Rendertempo ungefähr: 31 und 47 statt 14 und 18 Bilder/s mit 16 Workern, ab
 unter voller Fremdlast gemessen. **Alle übrigen Startzeiten in diesem Dokument stammen aus
 Builds ohne LTO** und sind im ausgelieferten Programm kürzer.
 
-Auf vier Threads begrenzt startet das Videoprojekt mit 30 FPS nach 8 bis 11 s. In Ruhe lief
-es danach ohne Pause. In zwei Läufen mit schwankender Fremdlast lud es einmal für 0,6 bis
-0,9 s nach.
+Danach kam mehr Reserve für Rechner mit wenigen Workern dazu. Sechs weitere Läufe mit dieser
+Endfassung und echtem Release-Profil starteten bei 24 FPS nach 0,7 s (0,6 bis 0,9) und bei
+30 FPS nach 1,3 s (1,2 bis 1,3), bei 1 bis 53 % Last.
+
+**Schwacher Rechner, noch nicht ganz stabil:** Auf vier Threads begrenzt startet das
+Videoprojekt mit 30 FPS nach 10 bis 14 s. Einer von fünf Läufen lud danach einmal für rund
+0,6 s nach. Ohne die größere Reserve waren es drei von fünf, bei 8 bis 11 s Wartezeit. Auf
+den vier Threads liefen auch andere Programme.
 
 ### 60 FPS
 
