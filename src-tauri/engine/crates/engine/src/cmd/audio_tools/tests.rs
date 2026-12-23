@@ -219,3 +219,24 @@ fn waveforms_come_in_slices_of_the_media() {
     assert_eq!(run(&mut s, "audio.peaks", json!({"item": item, "from": 9.5, "to": 99}))["peaks"].as_array().unwrap().len(), 50);
     assert!(s.execute_checked("audio.peaks", json!({"item": 9999})).is_err());
 }
+
+#[test]
+fn beat_markers_stay_with_the_music_and_move_only_with_it() {
+    for (music_start, expected) in [(0.0, 8.0), (6.0, 6.0)] {
+        let mut s = session(click, 20.0);
+        let music = add(&mut s, "voice.wav", 20.0);
+        s.execute_checked("layer.timing", json!({"layers": [music], "start": music_start})).unwrap();
+        let text = |s: &mut Session, start: f64, end: f64| {
+            let id = s.execute_checked("layer.newText", json!({"text": "Clip"})).unwrap()["layer"].as_u64().unwrap();
+            s.execute_checked("layer.timing", json!({"layers": [id], "in": start, "out": end})).unwrap();
+            id
+        };
+        text(&mut s, 0.0, 20.0);
+        let cut = text(&mut s, 2.0, 4.0);
+        let comp = s.state.active_comp.unwrap();
+        let marker = l8engine_project::Marker { time: Tick::from_seconds_f64(8.0), comment: "Takt".into(), label: l8engine_color::Label::Aqua, ..Default::default() };
+        Arc::make_mut(&mut s.project).comp_mut(comp).unwrap().markers.push(marker);
+        s.execute_checked("clip.rippleDelete", json!({"layers": [cut]})).unwrap();
+        assert_eq!(s.execute_checked("markers.list", json!({})).unwrap()[0]["time"], json!(expected), "music from {music_start}");
+    }
+}

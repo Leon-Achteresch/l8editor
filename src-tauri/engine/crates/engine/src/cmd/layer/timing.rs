@@ -1,3 +1,7 @@
+use std::collections::HashMap;
+
+use l8engine_project::{Comp, TimelineTrack, TimelineTrackKind};
+
 use super::{
     EngineError, ItemKind, Label, Layer, LayerId, LayerSource, Result, Session, Tick, Value, b_p, bad, build, f_p, json, layer_mut, layers_p, merge_p,
     resolve_layer, str_p, unlocked, with,
@@ -144,6 +148,32 @@ pub(super) fn slip(s: &mut Session, p: &Value) -> Result<Value> {
     }))
 }
 
+fn restack_tracks(comp: &mut Comp, moved: &[LayerId]) {
+    let depth: HashMap<LayerId, usize> = comp.layers.iter().enumerate().map(|(index, layer)| (layer.id, index)).collect();
+    let mut groups = vec![];
+    for track in std::mem::take(&mut comp.timeline_tracks) {
+        let (taken, rest): (Vec<_>, Vec<_>) = track.layers.iter().copied().partition(|id| moved.contains(id));
+        if track.kind == TimelineTrackKind::Audio || taken.is_empty() {
+            comp.timeline_tracks.push(track);
+        } else if rest.is_empty() {
+            groups.push(track);
+        } else {
+            let name = comp.layer(taken[0]).map_or_else(|| track.name.clone(), |layer| layer.name.chars().filter(|c| !c.is_control()).take(80).collect());
+            groups.push(TimelineTrack { name, layers: taken, ..track.clone() });
+            comp.timeline_tracks.push(TimelineTrack { layers: rest, ..track });
+        }
+    }
+    for mut group in groups {
+        while comp.timeline_tracks.iter().any(|track| track.id == group.id) {
+            group.id.push('+');
+        }
+        let top = group.layers.iter().filter_map(|id| depth.get(id)).min().copied().unwrap_or(0);
+        let below = |track: &TimelineTrack| track.kind == TimelineTrackKind::Audio || track.layers.iter().any(|id| depth.get(id).is_some_and(|index| *index > top));
+        let at = comp.timeline_tracks.iter().position(below).unwrap_or(comp.timeline_tracks.len());
+        comp.timeline_tracks.insert(at, group);
+    }
+}
+
 pub(super) fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let ids = unlocked(s, cid, ids, "layer.arrange")?;
@@ -163,11 +193,6 @@ pub(super) fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
     };
     s.edit("Arrange Layers", None, |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
-        comp.timeline_tracks.retain_mut(|track| {
-            let clips = track.layers.len();
-            track.layers.retain(|id| !ids.contains(id));
-            clips == 0 || !track.layers.is_empty()
-        });
         // Bring Forward / Send Backward move each layer one step past the next layer that isn't
         // moving (a run of selected layers moves as one; one already at the end stays).
         if above.is_none() && index.is_none() && matches!(how.as_str(), "forward" | "backward") {
@@ -188,6 +213,7 @@ pub(super) fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
                     }
                 }
             }
+            restack_tracks(comp, &ids);
             return Ok(());
         }
         let mut picked: Vec<Layer> = Vec::new();
@@ -208,6 +234,7 @@ pub(super) fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
         for (k, l) in picked.into_iter().enumerate() {
             comp.layers.insert((at + k).min(comp.layers.len()), l);
         }
+        restack_tracks(comp, &ids);
         Ok(())
     })?;
     Ok(Value::Null)

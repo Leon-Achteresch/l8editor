@@ -36,6 +36,7 @@ const CLIP_ERROR_TEXTS: [string, string][] = [
   ["select keyframes first", "Wähle zuerst Keyframes aus."],
   ["the composition has no markers", "Hier gibt es keine Marker."],
   ["edit text or select a text layer", "Wähle zuerst einen Text aus."],
+  ["a clip needs at least one frame", "Der Clip muss mindestens einen Frame lang sein."],
   ["clip must fit inside the composition", "Der Clip passt nicht mehr in die Komposition. Kürze ihn oder verlängere die Komposition."],
   ["is locked (Layer", "Der Clip ist gesperrt."],
 ];

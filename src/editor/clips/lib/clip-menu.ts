@@ -18,7 +18,7 @@ export function clipMenuEntries(clips: TimelineClip[], grouped: boolean): ClipMe
   return [
     [{ command: "edit.cut" }, { command: "edit.copy" }, { command: "edit.paste" }, { command: "clip.pasteAttributes" }, { command: "edit.duplicate" }],
     [{ command: "edit.splitLayer", label: "Am Abspielkopf teilen" }, { command: "clip.trimStart" }, { command: "clip.trimEnd" }, grouped ? { command: "clip.ungroup" } : { command: "clip.group" }],
-    ...(visible ? [[{ command: "layer.arrange", params: { to: "front" }, label: "Ganz nach vorn" }, { command: "layer.arrange", params: { to: "back" }, label: "Ganz nach hinten" }]] : []),
+    ...(visible ? [[{ command: "layer.arrange", params: { to: "front" }, label: "Ganz nach vorne" }, { command: "layer.arrange", params: { to: "back" }, label: "Ganz nach hinten" }]] : []),
     [...(timed ? [{ command: "clip.speedRamp" }] : []), ...(visible ? [{ command: "color.adjust" }] : []), ...(sound ? [{ command: "audio.normalize" }, { command: "audio.duck" }, { command: "clip.removeSilences" }, { command: "audio.markBeats" }] : [])],
     [{ command: "layer.setSwitch", params: { switch: "lock", value: lock }, label: lock ? "Sperren" : "Entsperren" },
       ...(sound ? [{ command: "layer.setSwitch", params: { switch: "audio", value: !mute }, label: mute ? "Stummschalten" : "Ton einschalten" }] : []),

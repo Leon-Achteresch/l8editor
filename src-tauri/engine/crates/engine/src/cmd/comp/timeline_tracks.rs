@@ -29,7 +29,7 @@ fn group_reach(comp: &Comp, id: LayerId) -> Option<(Tick, Tick)> {
     let mates: Vec<LayerId> = crate::cmd::clips::expand_groups(comp, &[id]).into_iter().filter(|mate| *mate != id).collect();
     let moving = || comp.layers.iter().filter(|layer| mates.contains(&layer.id) && !layer.switches.locked);
     let (first, last) = (moving().map(|layer| layer.in_point).min()?, moving().map(|layer| layer.out_point).max()?);
-    Some(((Tick::ZERO - first).min(Tick::ZERO), (comp.duration - last).max(Tick::ZERO)))
+    Some(((Tick::ZERO - first).min(Tick::ZERO), if last > comp.duration { comp.duration } else { comp.duration - last }))
 }
 
 pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
@@ -78,7 +78,10 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
                 *point = frame_rate.snap_nearest(l8engine_time::Tick::from_seconds_f64(time));
             }
         }
-        if layer.out_point - layer.in_point < frame_rate.tick_of(1) || (layer.out_point > duration && !already_overruns) {
+        if layer.out_point - layer.in_point < frame_rate.tick_of(1) {
+            return Err(bad("comp.setTimelineTracks", "a clip needs at least one frame"));
+        }
+        if layer.out_point > duration && !already_overruns {
             return Err(bad("comp.setTimelineTracks", "clip must fit inside the composition"));
         }
     }

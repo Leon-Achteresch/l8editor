@@ -69,8 +69,8 @@ it("removes a whole group from a multiple selection", () => {
 it("brings a picture to the front but offers no order for sound", async () => {
   const user = setup([3], { layers: [layer(1), layer(3, { type: "Text", hasAudio: false }), layer(4, { audioOnly: true })] });
   fireEvent.contextMenu(screen.getByText("Clip 3"));
-  await user.click(screen.getByRole("menuitem", { name: "Ganz nach vorn" }));
+  await user.click(screen.getByRole("menuitem", { name: "Ganz nach vorne" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("layer.arrange", { to: "front" });
   fireEvent.contextMenu(screen.getByText("Clip 4"));
-  expect(items()).not.toContain("Ganz nach vorn");
+  expect(items()).not.toContain("Ganz nach vorne");
 });

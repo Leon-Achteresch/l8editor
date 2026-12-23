@@ -320,7 +320,7 @@ fn hundreds_of_cuts_in_a_large_project_stay_fast() {
     let second = l8engine_time::Tick::from_seconds_f64;
     let ranges: Vec<_> = (0..800).map(|index| (second(f64::from(index) * 4.0 + 1.0), second(f64::from(index) * 4.0 + 2.0))).collect();
     let started = std::time::Instant::now();
-    super::cut_ranges(&mut comp, &mut next, l8engine_project::LayerId(long), &ranges);
+    super::cut_ranges(&mut comp, &mut next, l8engine_project::LayerId(long), &ranges, &Default::default());
     assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
     assert_eq!(comp.timeline_tracks[0].layers.len(), 801);
     let mut spans: Vec<_> = comp.timeline_tracks[0].layers.iter().filter_map(|id| comp.layer(*id)).map(|layer| (layer.in_point, layer.out_point)).collect();
@@ -447,7 +447,7 @@ fn cutting_keeps_attached_clips_and_fades_at_the_outer_edges() {
     layer.audio_fades = l8engine_project::AudioFades { fade_in_ms: 500, fade_out_ms: 500, ..Default::default() };
     let second = l8engine_time::Tick::from_seconds_f64;
     let mut next = s.project.next_id;
-    super::cut_ranges(&mut comp, &mut next, id, &[(second(0.0), second(1.0)), (second(4.0), second(5.0))]);
+    super::cut_ranges(&mut comp, &mut next, id, &[(second(0.0), second(1.0)), (second(4.0), second(5.0))], &Default::default());
     let mut pieces: Vec<_> = comp.layers.iter().filter(|layer| layer.name == "Voice").collect();
     pieces.sort_by_key(|layer| layer.in_point);
     assert_eq!(pieces.len(), 2);
@@ -480,39 +480,23 @@ fn ramps_on_staggered_clips_are_refused_instead_of_leaving_gaps() {
 }
 
 #[test]
-fn beat_markers_stay_with_the_music_when_a_gap_closes() {
-    let mut s = comp(30.0, 20.0);
-    let a = clip(&mut s, "A", 0.0, 4.0);
-    let b = clip(&mut s, "B", 4.0, 6.0);
-    let c = clip(&mut s, "C", 6.0, 9.0);
-    let music = clip(&mut s, "Music", 0.0, 20.0);
-    put(&mut s, &[&[a, b, c], &[music]]);
-    let cid = s.state.active_comp.unwrap();
-    s.edit("Beat", None, |project, _| {
-        let marker = l8engine_project::Marker {
-            time: l8engine_time::Tick::from_seconds_f64(8.0),
-            comment: "Takt".into(),
-            label: l8engine_color::Label::Aqua,
-            ..Default::default()
-        };
-        project.comp_mut(cid).unwrap().markers.push(marker);
-        Ok(())
-    })
-    .unwrap();
-    s.execute_checked("clip.rippleDelete", json!({"layers": [b]})).unwrap();
-    near(span(&mut s, c), (4.0, 7.0));
-    assert_eq!(s.execute_checked("markers.list", json!({})).unwrap()[0]["time"], json!(8.0));
-}
-
-#[test]
-fn arranging_a_clip_takes_it_off_its_saved_track() {
+fn arranging_keeps_the_clips_of_a_track_together() {
     let mut s = comp(30.0, 20.0);
     let video = clip(&mut s, "Video", 0.0, 9.0);
-    let title = clip(&mut s, "Title", 1.0, 3.0);
-    put(&mut s, &[&[video], &[title]]);
-    s.execute_checked("layer.arrange", json!({"layers": [title], "to": "front"})).unwrap();
+    let logo = clip(&mut s, "Logo", 0.0, 9.0);
+    let (one, two) = (clip(&mut s, "One", 1.0, 3.0), clip(&mut s, "Two", 3.0, 5.0));
+    let layers = |s: &mut Session| -> Vec<(String, Value)> {
+        let info = s.execute_checked("comp.info", json!({})).unwrap();
+        info["timelineTracks"].as_array().unwrap().iter().map(|track| (track["name"].as_str().unwrap().to_string(), track["layers"].clone())).collect()
+    };
+    put(&mut s, &[&[video], &[logo], &[one, two]]);
+    s.execute_checked("layer.arrange", json!({"layers": [one, two], "to": "front"})).unwrap();
+    assert_eq!(layers(&mut s), [("T2".to_string(), json!([one, two])), ("T0".into(), json!([video])), ("T1".into(), json!([logo]))]);
+    s.execute_checked("layer.arrange", json!({"layers": [two], "to": "back"})).unwrap();
+    assert_eq!(layers(&mut s)[0], ("T2".to_string(), json!([one])));
+    assert_eq!(layers(&mut s)[3], ("Two".to_string(), json!([two])));
     let info = s.execute_checked("comp.info", json!({})).unwrap();
-    assert_eq!(info["layers"][0]["id"], json!(title));
-    assert_eq!(info["timelineTracks"].as_array().unwrap().len(), 1);
-    assert_eq!(info["timelineTracks"][0]["layers"], json!([video]));
+    s.execute_checked("comp.setTimelineTracks", json!({"tracks": info["timelineTracks"]})).unwrap();
+    let after = s.execute_checked("comp.info", json!({})).unwrap();
+    assert_eq!(after["layers"], info["layers"]);
 }

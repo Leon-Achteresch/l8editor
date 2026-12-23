@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use l8engine_project::{Comp, ItemId, LayerId};
 use l8engine_time::Tick;
@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::super::{b_p, bad, comp_id, f_p, layers_p, str_p, unlocked};
 use super::links::hand_over;
 use super::split::split_at;
-use super::sync::{Closed, close, is_clip, own_tracks, track_index, tracks};
+use super::sync::{Closed, close, is_clip, music, own_tracks, track_index, tracks};
 use crate::cmd::app_more::grouped;
 use crate::{EngineError, Result, Session};
 
@@ -39,11 +39,12 @@ pub(super) fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     let track_of = tracks(comp);
     let own = own_tracks(comp, &track_of, &ids);
     let targets: Vec<u64> = ids.iter().map(|id| id.0).collect();
+    let music = music(s, cid);
     grouped(s, "Ripple Delete", |s| {
         s.execute("edit.clear", json!({"comp": cid.0, "layers": targets}))?;
         let closed = s.edit("Ripple Delete", None, |project, _| {
             let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
-            Ok(ranges.iter().rev().map(|range| close(comp, &track_of, *range, &own)).collect::<Vec<_>>())
+            Ok(ranges.iter().rev().map(|range| close(comp, &track_of, *range, &own, &music)).collect::<Vec<_>>())
         })?;
         let mut result = report(&closed);
         result["deleted"] = json!(targets.len());
@@ -60,7 +61,7 @@ pub(crate) fn swallowed(comp: &Comp, id: LayerId, ranges: &[(Tick, Tick)]) -> Ve
     unlocked_mates(comp, id).into_iter().filter(|mate| *mate != id && inside(mate)).collect()
 }
 
-pub(crate) fn cut_ranges(comp: &mut Comp, next: &mut u64, id: LayerId, ranges: &[(Tick, Tick)]) {
+pub(crate) fn cut_ranges(comp: &mut Comp, next: &mut u64, id: LayerId, ranges: &[(Tick, Tick)], music: &HashSet<LayerId>) {
     let mut heirs: HashMap<LayerId, LayerId> = HashMap::new();
     for (from, to) in ranges.iter().rev() {
         let mates = unlocked_mates(comp, id);
@@ -76,7 +77,7 @@ pub(crate) fn cut_ranges(comp: &mut Comp, next: &mut u64, id: LayerId, ranges: &
             track.layers.retain(|layer| !gone.contains(layer));
         }
         heirs.extend(gone.iter().filter_map(|layer| Some((*layer, *rest.get(layer)?))));
-        close(comp, &track_of, (*from, *to), &own);
+        close(comp, &track_of, (*from, *to), &own, music);
     }
     hand_over(comp, &heirs);
 }
@@ -128,13 +129,14 @@ pub(super) fn close_gaps(s: &mut Session, p: &Value) -> Result<Value> {
     if plans.iter().all(|ids| gaps(comp, spans(comp, ids)).is_empty()) {
         return Err(bad(CMD, "there are no gaps"));
     }
+    let music = music(s, cid);
     let closed = s.edit("Close Gaps", None, |project, _| {
         let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let mut closed = vec![];
         for ids in &plans {
             let own = own_tracks(comp, &track_of, ids);
             for gap in gaps(comp, spans(comp, ids)).into_iter().rev() {
-                closed.push(close(comp, &track_of, gap, &own));
+                closed.push(close(comp, &track_of, gap, &own, &music));
             }
         }
         if closed.iter().all(|entry| entry.moved == 0) {
@@ -179,6 +181,7 @@ fn trim(s: &mut Session, p: &Value, start: bool) -> Result<Value> {
     let (cid, at, ids) = under_playhead(s, p, if start { "clip.trimStart" } else { "clip.trimEnd" })?;
     let ripple = b_p(p, "ripple").unwrap_or(true);
     let label = if start { "Trim Start to Playhead" } else { "Trim End to Playhead" };
+    let music = music(s, cid);
     let (closed, from) = s.edit(label, None, |project, _| {
         let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let track_of = tracks(comp);
@@ -192,7 +195,7 @@ fn trim(s: &mut Session, p: &Value, start: bool) -> Result<Value> {
                 layer.out_point = at;
             }
         }
-        let closed = if ripple { close(comp, &track_of, range, &own) } else { Closed::default() };
+        let closed = if ripple { close(comp, &track_of, range, &own, &music) } else { Closed::default() };
         Ok((closed, range.0))
     })?;
     if start && closed.by > Tick::ZERO && s.active_comp_id() == Some(cid) {

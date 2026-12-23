@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use l8engine_keyframe::{Ease, Interp, Keyframe, Value as KV};
 use l8engine_project::build::Ids;
 use l8engine_project::{Comp, LayerId};
@@ -5,7 +7,7 @@ use l8engine_time::Tick;
 use serde_json::{Value, json};
 
 use super::super::{b_p, bad, layers_p, str_p, unlocked};
-use super::sync::{Tracks, close, open, overlaps, own_tracks, tracks};
+use super::sync::{Tracks, close, music, open, overlaps, own_tracks, tracks};
 use crate::cmd::layer_time::{remap_prop, remappable};
 use crate::{EngineError, Result, Session};
 
@@ -111,15 +113,15 @@ fn runs(changes: &[Change]) -> Vec<Vec<Change>> {
     out
 }
 
-fn make_room(comp: &mut Comp, track_of: &Tracks, run: &[Change]) {
+fn make_room(comp: &mut Comp, track_of: &Tracks, run: &[Change], music: &HashSet<LayerId>) {
     let ids: Vec<LayerId> = run.iter().map(|change| change.id).collect();
     let own = own_tracks(comp, track_of, &ids);
     let before = run.iter().map(|change| change.before).max().unwrap_or(Tick::ZERO);
     let after = run.iter().map(|change| change.after).max().unwrap_or(Tick::ZERO);
     if after < before {
-        close(comp, track_of, (after, before), &own);
+        close(comp, track_of, (after, before), &own, music);
     } else {
-        open(comp, track_of, before, after - before, &own, &ids);
+        open(comp, track_of, before, after - before, &own, &ids, music);
     }
 }
 
@@ -154,6 +156,7 @@ pub(super) fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     if targets.is_empty() {
         return Err(bad(CMD, "select a video, audio or composition clip"));
     }
+    let music = music(s, cid);
     let changed = s.edit("Speed Ramp", None, |project, _| {
         let mut next = project.next_id;
         let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
@@ -184,7 +187,7 @@ pub(super) fn apply(s: &mut Session, p: &Value) -> Result<Value> {
                 return Err(bad(CMD, "the selected clips overlap each other in time"));
             }
             for run in runs.iter().rev() {
-                make_room(comp, &track_of, run);
+                make_room(comp, &track_of, run, &music);
             }
         }
         if overlaps(comp, &track_of) > crowded {

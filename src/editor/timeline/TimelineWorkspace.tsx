@@ -3,6 +3,7 @@ import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { propertyFilterLabel } from "../inspector/lib/property-filter-label";
 import { LayerCreationMenu } from "./LayerCreationMenu";
 import { useState } from "react";
+import type { KeyboardEvent } from "react";
 import { useSnapTargets } from "./hooks/use-snap-targets";
 import { SnapTargetsContext } from "./lib/snap-context";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,8 @@ import type { TimelineView, TimelineWorkspaceProps } from "./types/workspace";
 import "./layer-timeline.css";
 import "./cut-tool.css";
 
+const FRAME_STEPS: Record<string, string | undefined> = { ArrowLeft: "time.previousFrame", ArrowRight: "time.nextFrame" };
+
 export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilter, cutTool, commands = [], onCommand = () => {}, ...props }: TimelineWorkspaceProps) {
   const cut = { cutMode: cutTool.cutMode, pendingCut: cutTool.pendingCut, onCut: cutTool.onCut };
   const [toolsSlot, setToolsSlot] = useState<HTMLDivElement | null>(null);
@@ -22,7 +25,13 @@ export function TimelineWorkspace({ view: tab, onViewChange: setTab, onClearFilt
   if (!visited.includes(tab)) setVisited([...visited, tab]);
   const snapTargets = useSnapTargets(props.comp, props.time);
   const menu = { comp: props.comp, selectedLayers: props.selectedLayers, commands, busy: props.busy, execute: props.execute, onCommand };
-  return <SnapTargetsContext value={snapTargets}><Tabs tabIndex={-1} className="timeline-workspace studio-panel" value={tab} onValueChange={(value) => { if (value === "layers" || value === "tracks" || value === "render") setTab(value); }}>
+  const stepFrame = (event: KeyboardEvent<HTMLDivElement>) => {
+    const command = FRAME_STEPS[event.key];
+    if (!command || event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    void props.execute(command);
+  };
+  return <SnapTargetsContext value={snapTargets}><Tabs tabIndex={-1} onKeyDown={stepFrame} className="timeline-workspace studio-panel" value={tab} onValueChange={(value) => { if (value === "layers" || value === "tracks" || value === "render") setTab(value); }}>
     <header className="studio-panel-bar timeline-workspace-bar">
       <TabsList className="timeline-panel-tabs" aria-label="Timeline-Ansichten">
         <TabsTrigger value="layers" {...guideAnchor("timeline.layers")}><GlossaryTerm>Ebenen</GlossaryTerm></TabsTrigger>
