@@ -22,6 +22,21 @@ pub const LANGUAGES: &[(&str, &str)] = &[
 /// Settings ▸ Startup & Repair ▸ Window Graphics: (label, `startup.windowGraphics` value).
 pub const WINDOW_GRAPHICS: &[(&str, &str)] = &[("Automatic", "auto"), ("OpenGL (compatibility)", "gl")];
 
+pub const TRANSITION_KINDS: &[(&str, &str)] = &[
+    ("Dissolve", "dissolve"),
+    ("Dip to Black", "dipBlack"),
+    ("Dip to White", "dipWhite"),
+    ("Wipe", "wipe"),
+    ("Push", "push"),
+    ("Slide", "slide"),
+    ("Zoom", "zoom"),
+    ("Blur", "blur"),
+];
+
+pub const TRANSITION_DIRECTIONS: &[(&str, &str)] = &[("Right", "right"), ("Left", "left"), ("Up", "up"), ("Down", "down")];
+
+pub const TRANSITION_CURVES: &[(&str, &str)] = &[("Linear", "linear"), ("Smooth", "smooth"), ("Exponential", "exponential")];
+
 /// Settings ▸ Appearance ▸ Appearance Mode: (label, `appearance.appearanceMode` value). Auto
 /// follows the operating system's light or dark appearance.
 pub const APPEARANCE_MODES: &[(&str, &str)] = &[("Sync with System", "auto"), ("Dark", "dark"), ("Light", "light")];
@@ -39,6 +54,9 @@ pub const THEMES: &[(&str, &str)] = &[("Dark", "dark"), ("Darker", "darker"), ("
 pub(super) fn choices(key: &str) -> Option<&'static [(&'static str, &'static str)]> {
     match key {
         "general.language" => Some(LANGUAGES),
+        "general.defaultTransition" => Some(TRANSITION_KINDS),
+        "general.defaultTransitionDirection" => Some(TRANSITION_DIRECTIONS),
+        "general.defaultTransitionCurve" => Some(TRANSITION_CURVES),
         "startup.windowGraphics" => Some(WINDOW_GRAPHICS),
         "appearance.appearanceMode" => Some(APPEARANCE_MODES),
         "appearance.darkTheme" => Some(DARK_THEMES),

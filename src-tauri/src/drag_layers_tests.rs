@@ -115,6 +115,16 @@ fn background_layers_and_foreground_add_up_to_the_normal_render() {
 }
 
 #[test]
+fn a_fading_layer_is_dragged_with_its_current_opacity() {
+    let mut s = Scene::new();
+    let moved = s.card("#ff0000", 70.0);
+    s.exec("layer.fade", json!({"layers":[moved],"in":1}));
+    s.exec("time.set", json!({"time":0.4}));
+    assert!((s.split(&[moved]).meta["layers"][0]["opacity"].as_f64().unwrap() - 0.4).abs() < 1e-6);
+    s.assert_matches("fading", &[moved]);
+}
+
+#[test]
 fn everything_below_the_moved_layer_may_be_complex() {
     let mut s = Scene::new();
     let low = s.card("#ff0000", 50.0);
@@ -162,7 +172,7 @@ fn a_large_composition_is_split_at_the_requested_size() {
 #[test]
 fn unsupported_scenes_return_no_layers() {
     type Change = fn(&mut Scene, [u64; 3]);
-    let cases: [(&str, Change); 17] = [
+    let cases: [(&str, Change); 18] = [
         ("blend mode", |s, [_, moved, _]| drop(s.exec("layer.setBlendMode", json!({"layers":[moved],"mode":"Multiply"})))),
         ("blend mode above", |s, [_, _, top]| drop(s.exec("layer.setBlendMode", json!({"layers":[top],"mode":"Multiply"})))),
         ("adjustment above", |s, _| drop(s.exec("layer.newAdjustment", json!({})))),
@@ -178,6 +188,7 @@ fn unsupported_scenes_return_no_layers() {
         ("preserve transparency above", |s, [_, _, top]| drop(s.exec("layer.setSwitch", json!({"layers":[top],"switch":"preserveTransparency","value":true})))),
         ("layer style", |s, [_, moved, _]| drop(s.exec("layer.style.add", json!({"layers":[moved],"style":"dropShadow"})))),
         ("wireframe", |s, [_, moved, _]| drop(s.exec("layer.quality", json!({"layers":[moved],"quality":"wireframe"})))),
+        ("running transition", |s, [_, moved, _]| drop(s.exec("transition.apply", json!({"layers":[moved],"edge":"start","kind":"wipe","duration":1})))),
         ("hidden", |s, [_, moved, _]| drop(s.exec("layer.setSwitch", json!({"layers":[moved],"switch":"video","value":false})))),
         ("effect reads the moved layer", |s, [low, moved, _]| {
             s.exec("effect.apply", json!({"layers":[low],"effect":"ec.channel.setmatte"}));

@@ -1,4 +1,4 @@
-use super::choices::{APPEARANCE_MODES, DARK_THEMES, LANGUAGES, LIGHT_THEMES, WINDOW_GRAPHICS};
+use super::choices::{APPEARANCE_MODES, DARK_THEMES, LANGUAGES, LIGHT_THEMES, TRANSITION_CURVES, TRANSITION_DIRECTIONS, TRANSITION_KINDS, WINDOW_GRAPHICS};
 use super::{Value, json};
 
 // ---------------------------------------------------------------- schema (Settings dialog)
@@ -97,6 +97,11 @@ pub fn pages() -> Vec<Page> {
                 s("general.createSplitLayersAbove", "Create Split Layers Above Original Layer", B, true),
                 s("general.useSystemColorPicker", "Use System Color Picker", B, false),
                 Note("L8 Engine always uses its own colour picker (the same on every platform and the web)."),
+                Section("Default Transition"),
+                s("general.defaultTransition", "Transition", Kind::Choice(TRANSITION_KINDS), true),
+                s("general.defaultTransitionDirection", "Direction", Kind::Choice(TRANSITION_DIRECTIONS), true),
+                s("general.defaultTransitionCurve", "Curve", Kind::Choice(TRANSITION_CURVES), true),
+                s("general.defaultTransitionSeconds", "Duration", Kind::Float(0.01, 60.0, "s"), true),
             ],
         },
         Page {

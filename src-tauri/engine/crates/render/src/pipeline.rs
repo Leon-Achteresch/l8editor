@@ -3,6 +3,7 @@ use super::footage::{FootageSource, is_vector_footage};
 use super::frames::{blend_frames, cineon_frame, content_bounds, field_frame, frame_blend_mode, frame_position, frame_size, interpret_pixels, roi_inside};
 use super::fx_host::{FxHost, essential_overrides};
 use super::opts::{Collapse3d, LayerTiming, MAX_THROUGH, RenderOpts, Through};
+use super::transitions::StackItem;
 use super::{
     Arc, AutoKey, AutoPick, BlendMode, Buf, Comp, EffectCtx, EffectEnv, EvalCtx, Footage, FootageKind, FrameBlend, FrameRate, GroupKind, Image, ItemId,
     ItemKind, Layer, LayerCache, LayerSource, Params, Project, Quality, Region, Renderer, Tick, cache, color, masks, shapes, styles, text, three_d, vec2,
@@ -215,6 +216,9 @@ impl<'a> Renderer<'a> {
         }
         let LayerSource::Comp { item } = &layer.source else { return None };
         if self.project.comp_contains(*item, ctx.comp_id) || self.project.comp(*item).is_none() {
+            return None;
+        }
+        if self.nested_isolates(ctx, layer, *item) {
             return None;
         }
         if layer.masks().is_some_and(|m| !m.children.is_empty()) {
@@ -436,8 +440,8 @@ impl<'a> Renderer<'a> {
         // planes project through the offset camera — and Advanced 3D as the frame, padded.
         if self.depth == 0
             && let Some(r) = self.opts.roi
-            && comp.has_3d()
-            && (roi_inside(r, comp.width, comp.height) || comp.renderer == l8engine_project::Renderer::Advanced3D)
+            && ((comp.has_3d() && (roi_inside(r, comp.width, comp.height) || comp.renderer == l8engine_project::Renderer::Advanced3D))
+                || super::transitions::isolating_at(&self.ctx(comp_id, comp, t)))
         {
             let full = Renderer { opts: RenderOpts { roi: None, ..self.opts }, ..*self }.comp_frame(comp_id, t);
             let (x0, y0) = ((r[0] * s).round() as i64, (r[1] * s).round() as i64);
@@ -492,7 +496,22 @@ impl<'a> Renderer<'a> {
     /// `blank`: the canvas is fully transparent (lets the first layer skip re-quantising).
     fn draw_comp(&self, ctx: &EvalCtx<'a>, canvas: &mut Image, mut blank: bool) {
         // Bottom-to-top, with runs of consecutive 3D layers depth-sorted (farthest first).
-        let visible = self.visible_layers(ctx);
+        for item in self.stack(ctx) {
+            match item {
+                StackItem::Layers(visible) => {
+                    self.draw_layers(ctx, &visible, canvas, blank);
+                    blank &= visible.is_empty();
+                }
+                StackItem::Transition(group) => {
+                    self.draw_transition(ctx, &group, canvas);
+                    self.pipe.quantize(canvas);
+                    blank = false;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn draw_layers(&self, ctx: &EvalCtx<'a>, visible: &[&'a Layer], canvas: &mut Image, mut blank: bool) {
         let mut i = 0;
         while i < visible.len() {
             if visible[i].is_3d() {

@@ -36,6 +36,7 @@ mod item;
 mod layer;
 mod layers;
 mod settings;
+mod transitions;
 
 pub use audio_fades::{AudioFades, MAX_AUDIO_FADE_MS, supports_audio_fades};
 pub use comp::{Comp, Guide, Renderer, Resolution};
@@ -46,6 +47,9 @@ pub use layers::Layers;
 pub use settings::{
     APP_VERSION, BitDepth, ColorEngine, CuePoint, HdrMode, Marker, ProjectError, ProjectSettings, SCHEMA_EFFECT_SPACE, SCHEMA_VERSION, SavedView,
     TimeDisplayStyle, is_newer_version, saved_by, saved_view,
+};
+pub use transitions::{
+    ClipEdge, ClipTransition, ClipTransitions, FadeCurve, JoinWindow, MAX_TRANSITION_SECONDS, TransitionDirection, TransitionKind, supports_transitions,
 };
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

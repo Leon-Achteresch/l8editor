@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use l8engine_project::{ItemId, LayerId, Marker, Project};
+use l8engine_project::{ClipEdge, ItemId, LayerId, Marker, Project};
 use l8engine_raster::cuts::{self, CutOpts};
 use l8engine_render::{ExprHost, FootageSource, LayerCache, RenderOpts, Renderer};
 use l8engine_time::Tick;
@@ -173,7 +173,9 @@ fn apply(s: &mut Session, cid: ItemId, lid: LayerId, mode: Mode, cuts: &[Tick]) 
             let mut b = l.clone();
             super::edit::reid(&mut b, &mut next);
             b.in_point = *t;
+            b.clear_edge(ClipEdge::Start);
             l.out_point = *t;
+            l.clear_edge(ClipEdge::End);
             ids.push(b.id);
             cm.layers.insert(cur, b);
         }

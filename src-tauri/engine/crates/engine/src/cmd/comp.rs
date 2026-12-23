@@ -3,7 +3,7 @@
 mod timeline_tracks;
 
 use l8engine_color::Label;
-use l8engine_project::{Comp, ItemId, ItemKind, Marker, limits};
+use l8engine_project::{ClipEdge, Comp, ItemId, ItemKind, Marker, limits};
 use l8engine_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
@@ -221,6 +221,12 @@ fn trim_to_wa(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad("comp.trimToWorkArea", "the work area must cover at least one frame inside the composition"));
         }
         for l in &mut c.layers {
+            if l.in_point < a {
+                l.clear_edge(ClipEdge::Start);
+            }
+            if l.out_point > b {
+                l.clear_edge(ClipEdge::End);
+            }
             l.start_time -= a;
             l.in_point = (l.in_point - a).max(Tick::ZERO);
             l.out_point = (l.out_point - a).min(b - a);

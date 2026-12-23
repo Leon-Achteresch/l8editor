@@ -11,7 +11,7 @@ use l8engine_color::BlendMode;
 use l8engine_effects::Buf;
 use l8engine_project::{ItemId, Layer, Quality};
 use l8engine_raster::Image;
-use l8engine_render::{EvalCtx, Renderer, styles};
+use l8engine_render::{EvalCtx, Renderer, StackItem, TransitionGroup, TransitionPart, styles};
 use l8engine_time::Tick;
 
 use crate::context::{Enc, GpuImage};
@@ -73,7 +73,52 @@ fn on_cpu(e: &mut Enc, canvas: &mut GpuImage, f: impl FnOnce(&mut Image)) -> Opt
 }
 
 fn draw_comp<'a>(e: &mut Enc, r: &Renderer<'a>, ctx: &EvalCtx<'a>, canvas: &mut GpuImage) -> Option<()> {
-    let visible = r.visible_layers(ctx);
+    for item in r.stack(ctx) {
+        match item {
+            StackItem::Layers(visible) => draw_layers(e, r, ctx, &visible, canvas)?,
+            StackItem::Transition(group) => draw_transition(e, r, ctx, &group, canvas)?,
+        }
+    }
+    Some(())
+}
+
+fn draw_transition<'a>(e: &mut Enc, r: &Renderer<'a>, ctx: &EvalCtx<'a>, group: &TransitionGroup<'a>, canvas: &mut GpuImage) -> Option<()> {
+    let pipe = r.pipe();
+    let mut mixed = e.zeros(canvas.width, canvas.height);
+    for part in &group.parts {
+        let at = ctx.at(part.time);
+        let mut picture = e.zeros(canvas.width, canvas.height);
+        draw_layers(e, r, &at, &[part.layer], &mut picture)?;
+        if part.has_effects() {
+            picture = transition_picture(e, r, &at, part, picture)?;
+        }
+        let (accumulate, opts) =
+            (if part.over { None } else { Some(part.gain) }, ops::WarpOptions { sampling: part.sampling, mode: BlendMode::Normal, opacity: 1.0, seed: 0 });
+        mixed = ops::warp(e, &mixed, &picture, &part.matrix(r.opts.scale), opts, accumulate);
+    }
+    *canvas = ops::blend_full(e, canvas, &mixed, group.mode, 1.0, group.seed, pipe.levels);
+    Some(())
+}
+
+fn transition_picture(e: &mut Enc, r: &Renderer, ctx: &EvalCtx, part: &TransitionPart, mut picture: GpuImage) -> Option<GpuImage> {
+    let pipe = r.pipe();
+    let (w, h) = (picture.width, picture.height);
+    if let Some(c) = pipe.from_blend() {
+        picture = ops::convert(e, &picture, &c);
+    }
+    let mut fx = crate::effects::GpuFx::new(e, picture, [0.0; 2], r.opts.scale, pipe.levels);
+    r.run_transition_effects(ctx, part, &mut fx);
+    let (mut picture, offset, _) = fx.finish()?;
+    if let Some((dx, dy)) = l8engine_effects::adjustment_crop(offset, [0.0; 2], (picture.width, picture.height), (w, h)) {
+        picture = e.crop(&picture, dx, dy, w, h);
+    }
+    if let Some(c) = pipe.to_blend() {
+        picture = ops::convert(e, &picture, &c);
+    }
+    Some(picture)
+}
+
+fn draw_layers<'a>(e: &mut Enc, r: &Renderer<'a>, ctx: &EvalCtx<'a>, visible: &[&'a Layer], canvas: &mut GpuImage) -> Option<()> {
     let levels = r.pipe().levels;
     let mut i = 0;
     while i < visible.len() {

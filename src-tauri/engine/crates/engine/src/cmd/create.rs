@@ -212,6 +212,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
                     let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
                     let at = c.layers.iter().position(|x| x.id == lid).ok_or(EngineError::NoComp)?;
                     c.layers[at] = l;
+                    crate::cmd::transitions::swap_track_layer(c, lid, id);
                     st.selected_layers = vec![id];
                     Ok(id)
                 })?;

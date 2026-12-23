@@ -2,7 +2,7 @@
 
 use l8engine_color::Label;
 use l8engine_keyframe::Value as KV;
-use l8engine_project::{Comp, Expression, ItemId, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
+use l8engine_project::{ClipEdge, Comp, Expression, ItemId, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
 
@@ -95,6 +95,8 @@ fn relink_copies(comp: &mut Comp, map: &[(LayerId, LayerId)]) {
         l.parent = l.parent.and_then(link);
         l.track_matte = l.track_matte.and_then(|m| link(m.layer).map(|layer| TrackMatte { layer, ..m }));
     }
+    let copies: Vec<LayerId> = map.iter().map(|(_, copy)| *copy).collect();
+    super::transitions::drop_lone_joins(comp, &copies);
 }
 
 /// Fresh ids for a copied layer (and its property uids).
@@ -689,7 +691,9 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
             let mut b = comp.layers[i].clone();
             reid(&mut b, &mut next);
             b.in_point = t;
+            b.clear_edge(ClipEdge::Start);
             comp.layers[i].out_point = t;
+            comp.layers[i].clear_edge(ClipEdge::End);
             created.push(b.id);
             comp.layers.insert(if above { i } else { i + 1 }, b);
         }
@@ -798,17 +802,21 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
                 let mut tail = c.layers[i].clone();
                 reid(&mut tail, &mut next);
                 tail.in_point = b;
+                tail.clear_edge(ClipEdge::Start);
                 if extract {
                     shift(&mut tail, Tick::ZERO - gap);
                 }
                 c.layers[i].out_point = a;
+                c.layers[i].clear_edge(ClipEdge::End);
                 c.layers.insert(i, tail);
                 i += 2;
             } else if lin < a {
                 c.layers[i].out_point = a;
+                c.layers[i].clear_edge(ClipEdge::End);
                 i += 1;
             } else {
                 c.layers[i].in_point = b;
+                c.layers[i].clear_edge(ClipEdge::Start);
                 if extract {
                     shift(&mut c.layers[i], Tick::ZERO - gap);
                 }

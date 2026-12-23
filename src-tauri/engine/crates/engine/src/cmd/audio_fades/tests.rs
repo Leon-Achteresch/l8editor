@@ -87,7 +87,7 @@ fn mixes_on_top_of_existing_stereo_keys_and_expression_and_round_trips() {
     assert_eq!(run(&mut s, "audio.setFades", edit(&initial, 1000, 1500))["changed"], true);
     assert_eq!(s.history.undo.len(), history + 1);
     let mut expected = original.clone();
-    expected.audio_fades = AudioFades { fade_in_ms: 1000, fade_out_ms: 1500 };
+    expected.audio_fades = AudioFades { fade_in_ms: 1000, fade_out_ms: 1500, ..Default::default() };
     assert_eq!(layer(&s, t), &expected);
     assert!(layer(&s, t).same_pixels(&original));
     for ((time, expected_gain), before) in times.into_iter().zip([0.0, 0.5, 1.0, 0.5, 0.0]).zip(&baseline) {

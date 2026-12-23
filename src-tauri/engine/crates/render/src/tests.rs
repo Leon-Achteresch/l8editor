@@ -25,6 +25,7 @@ mod remap;
 mod roi;
 mod styles;
 mod time;
+mod transitions;
 
 fn setup() -> (Project, ItemId, Comp) {
     let mut p = Project::default();

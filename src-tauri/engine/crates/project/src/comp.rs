@@ -318,7 +318,7 @@ impl Comp {
             background,
             work_area,
             layers: _,
-            timeline_tracks: _,
+            timeline_tracks,
             markers,
             shutter_angle,
             shutter_phase,
@@ -360,6 +360,7 @@ impl Comp {
             && *global_light == o.global_light
             && *guides == o.guides
             && *essential == o.essential
+            && (*timeline_tracks == o.timeline_tracks || !(self.has_joins() || o.has_joins()))
     }
 
     /// The comp-time span (`in_point..out_point` of every layer changed, added or removed,
@@ -409,7 +410,8 @@ impl Comp {
         let (a, p) = (self.shutter_angle / 360.0, self.shutter_phase / 360.0);
         let fd = self.frame_duration().seconds();
         let (before, after) = (Tick::from_seconds_f64(p.max(p + a).max(0.0) * fd), Tick::from_seconds_f64(-p.min(p + a).min(0.0) * fd));
-        span.map(|(s, e)| (s - before, e + after))
+        let reach = self.transition_reach().max(o.transition_reach());
+        span.map(|(s, e)| (s - before - reach, e + after + reach))
     }
 
     /// Some layer is soloed: only the soloed layers draw.

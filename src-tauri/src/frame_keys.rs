@@ -1,7 +1,7 @@
 use l8engine_engine::effects::{READS_COMP_SCENE, is_time_dependent, paint::is_paint};
 use l8engine_engine::keyframe::Value;
 use l8engine_engine::project::{
-    Comp, FootageKind, GroupKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Marker, Node, Project, ProjectSettings, PropGroup, Property, TimeDisplayStyle, essential,
+    ClipEdge, Comp, FootageKind, GroupKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Marker, Node, Project, ProjectSettings, PropGroup, Property, TimeDisplayStyle, essential,
 };
 use l8engine_engine::render::{RenderOpts, disk_cache};
 use l8engine_engine::time::Tick;
@@ -68,15 +68,48 @@ impl Span {
     }
 }
 
+struct Ramp {
+    from: Tick,
+    to: Tick,
+    hash: u64,
+    holds: bool,
+}
+
+impl Ramp {
+    fn all(comp: &Comp, layer: &Layer) -> Vec<Self> {
+        let reversed = layer.stretch < 0.0;
+        let [fade_in, fade_out] = layer.transitions.effective(layer.out_point - layer.in_point);
+        let matte = layer.track_matte.and_then(|matte| comp.layer(matte.layer)).map(|matte| (matte.in_point, matte.out_point));
+        [(ClipEdge::Start, layer.in_point, layer.in_point + fade_in), (ClipEdge::End, layer.out_point - fade_out, layer.out_point)]
+            .into_iter()
+            .filter_map(|(edge, from, to)| {
+                let transition = layer.transitions.at(edge)?;
+                let window = comp.transition_window(layer, edge);
+                let (from, to) = window.map_or((from, to), |window| (window.start, window.end));
+                let partner = comp.transition_partner(layer, edge).map(|partner| partner.id);
+                let mut key = KeyHasher::default();
+                key.debug(&(transition, from, to, layer.in_point, layer.out_point, reversed, partner, matte));
+                Some(Self { from, to, hash: key.finish(), holds: window.is_some() || reversed })
+            })
+            .collect()
+    }
+
+    fn runs_at(&self, time: Tick) -> bool {
+        self.from <= time && time < self.to
+    }
+}
+
 struct LayerKey {
     span: Span,
     sources: Vec<Span>,
+    ramps: Vec<Ramp>,
     hash: u64,
     still: bool,
 }
 
 pub struct FrameKeys {
     base: u64,
+    whole: u64,
     layers: Option<Vec<LayerKey>>,
 }
 
@@ -88,7 +121,7 @@ impl FrameKeys {
         base.debug(&epoch);
         if any_expression(comp) {
             disk_cache::comp_content_key(&without_editor_state(project), id).hash(&mut base.0);
-            return Some(Self { base: base.finish(), layers: None });
+            return Some(Self { base: base.finish(), whole: 0, layers: None });
         }
         base.debug(&visible_settings(&project.settings));
         base.debug(&Comp { duration: Tick(0), display_start: Tick(0), markers: vec![], essential: None, ..shell(comp) });
@@ -101,8 +134,8 @@ impl FrameKeys {
                 let shown = layer.has_video() && (!solo || layer.switches.solo) && (opts.guides || !layer.switches.guide);
                 (shown || casts(layer)).then(|| contents.layer_key(comp, layer, shown, shutter))
             })
-            .collect();
-        Some(Self { base: base.finish(), layers: Some(layers) })
+            .collect::<Vec<_>>();
+        Some(Self { base: base.finish(), whole: whole(&layers), layers: Some(layers) })
     }
 
     pub fn at(&self, time: Tick) -> u64 {
@@ -112,7 +145,7 @@ impl FrameKeys {
             time.0.hash(&mut key);
             return key.finish();
         };
-        let mut still = true;
+        let (mut still, mut holds) = (true, false);
         for layer in layers {
             let (from, to) = layer.span.seen_from(time);
             if from >= to {
@@ -123,12 +156,30 @@ impl FrameKeys {
                 source.seen_from(time).hash(&mut key);
             }
             still &= layer.still;
+            for ramp in layer.ramps.iter().filter(|ramp| ramp.runs_at(time)) {
+                ramp.hash.hash(&mut key);
+                still = false;
+                holds |= ramp.holds;
+            }
+        }
+        if holds {
+            self.whole.hash(&mut key);
         }
         if !still {
             time.0.hash(&mut key);
         }
         key.finish()
     }
+}
+
+fn whole(layers: &[LayerKey]) -> u64 {
+    let mut key = DefaultHasher::new();
+    for layer in layers {
+        (layer.hash, layer.span.from.0, layer.span.to.0).hash(&mut key);
+        layer.sources.iter().for_each(|source| (source.from.0, source.to.0).hash(&mut key));
+        layer.ramps.iter().for_each(|ramp| ramp.hash.hash(&mut key));
+    }
+    key.finish()
 }
 
 fn shell(comp: &Comp) -> Comp {
@@ -141,7 +192,9 @@ fn clear_editor_state(comp: &mut Comp) {
     comp.work_area = (Tick(0), Tick(0));
     comp.poster_time = Tick(0);
     comp.guides.clear();
-    comp.timeline_tracks.clear();
+    if !comp.has_joins() {
+        comp.timeline_tracks.clear();
+    }
     comp.hide_shy = false;
     comp.resolution = Default::default();
 }
@@ -204,16 +257,24 @@ impl Contents<'_> {
         self.hash_layer(&mut key, layer);
         let mut still = self.is_still(layer);
         let mut sources = vec![];
+        let mut ramps = Ramp::all(comp, layer);
         for dependency in found {
             self.hash_layer(&mut key, dependency);
             still &= self.is_still(dependency);
+            let own = Ramp::all(comp, dependency);
             if other_times {
                 key.debug(&(dependency.in_point, dependency.out_point));
+                own.iter().for_each(|ramp| key.debug(&ramp.hash));
             } else if dependency.source != LayerSource::Null {
                 sources.push(Span::of(dependency, shutter));
             }
+            ramps.extend(own);
         }
-        LayerKey { span: Span::of(layer, shutter), sources, hash: key.finish(), still }
+        let mut span = Span::of(layer, shutter);
+        for window in [ClipEdge::Start, ClipEdge::End].into_iter().filter_map(|edge| comp.transition_window(layer, edge)) {
+            (span.from, span.to) = (span.from.min(window.start), span.to.max(window.end));
+        }
+        LayerKey { span, sources, ramps, hash: key.finish(), still }
     }
 
     fn hash_layer(&mut self, key: &mut KeyHasher, layer: &Layer) {
@@ -224,6 +285,7 @@ impl Contents<'_> {
         visible.markers.clear();
         visible.markers_locked = false;
         visible.audio_fades = Default::default();
+        visible.transitions = Default::default();
         visible.in_point = Tick(0);
         visible.out_point = Tick(0);
         visible.switches = layer.switches.pixels();
@@ -293,8 +355,11 @@ impl Contents<'_> {
         let mut shell = shell(comp);
         shell.markers = comp.markers.iter().filter(|marker| marker.protected).map(|marker| Marker { comment: String::new(), ..marker.clone() }).collect();
         key.debug(&shell);
+        if comp.has_joins() {
+            key.debug(&comp.timeline_tracks);
+        }
         for layer in &comp.layers {
-            key.debug(&(layer.in_point, layer.out_point, layer.switches.video, layer.switches.solo, layer.switches.guide));
+            key.debug(&(layer.transitions, layer.in_point, layer.out_point, layer.switches.video, layer.switches.solo, layer.switches.guide));
             self.hash_layer(key, layer);
         }
     }

@@ -49,7 +49,7 @@ fn isolate(s: &Session, cid: ItemId, t: Tick, scale: f64) -> Result<(Image, Vec<
     let ids: Vec<LayerId> = comp
         .layers
         .iter()
-        .filter(|l| l.has_video() && l.is_active_at(t) && !l.switches.adjustment && !l.switches.guide && !l.environment && (!any_solo || l.switches.solo))
+        .filter(|l| l.has_video() && comp.shows(l, t) && !l.switches.adjustment && !l.switches.guide && !l.environment && (!any_solo || l.switches.solo))
         .map(|l| l.id)
         .collect();
     let mut out = vec![];

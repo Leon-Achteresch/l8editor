@@ -87,13 +87,15 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
     }))
 }
 
-fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project) -> Value {
+fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project, comp: &l8engine_project::Comp) -> Value {
     json!({
         "id": l.id.0, "index": idx, "name": l.name, "type": l.source.type_name(), "label": l.label.name(),
         "audioOnly": l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.kind == l8engine_project::FootageKind::Audio)),
         "hasAudio": matches!(&l.source, LayerSource::Comp { .. }) || l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.has_audio || f.kind == l8engine_project::FootageKind::Audio)),
         "in": l.in_point.seconds(), "out": l.out_point.seconds(), "start": l.start_time.seconds(), "stretch": l.stretch,
         "audioFades": (!l.audio_fades.is_empty()).then_some(l.audio_fades),
+        "transitions": super::transitions::layer_json(project, comp, l, false),
+        "audioTransitions": super::transitions::layer_json(project, comp, l, true),
         "blendMode": l.blend_mode.label(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.label()})),
         "switches": serde_json::to_value(&l.switches).unwrap_or_default(),
@@ -111,7 +113,7 @@ fn comp_info(s: &mut Session, p: &Value) -> Result<Value> {
         "workArea": [c.work_area.0.seconds(), c.work_area.1.seconds()], "background": c.background,
         "preserveFrameRate": c.preserve_frame_rate, "preserveResolution": c.preserve_resolution,
         "resolution": c.resolution.label(), "resolutionFactor": c.resolution.factor(),
-        "layers": c.layers.iter().enumerate().map(|(i, l)| layer_json(l, i + 1, &s.project)).collect::<Vec<_>>(),
+        "layers": c.layers.iter().enumerate().map(|(i, l)| layer_json(l, i + 1, &s.project, c)).collect::<Vec<_>>(),
     }))
 }
 
@@ -216,7 +218,7 @@ fn layer_tree(s: &mut Session, p: &Value) -> Result<Value> {
     let l = c.layer(lid).ok_or(EngineError::NoComp)?;
     let depth = p.get("depth").and_then(Value::as_u64).unwrap_or(DEFAULT_LAYER_TREE_DEPTH as u64) as usize;
     let t = p.get("time").and_then(Value::as_f64).map(l8engine_time::Tick::from_seconds_f64).unwrap_or_else(|| s.time());
-    let mut o = layer_json(l, idx, &s.project);
+    let mut o = layer_json(l, idx, &s.project, c);
     o["time"] = json!(t.seconds());
     o["properties"] = group_json(&l.props, "", l, t, 0, depth);
     Ok(o)

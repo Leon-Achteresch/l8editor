@@ -11,6 +11,7 @@ mod effect_value_presets;
 pub(crate) mod app_more;
 mod autotrace;
 mod audio_fades;
+mod transitions;
 mod speech_mix;
 mod batch;
 mod brand_color;
@@ -207,6 +208,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(peak_pattern::specs());
         v.extend(brand_color::specs());
         v.extend(audio_fades::specs());
+        v.extend(transitions::specs());
         v.extend(speech_mix::specs());
         v.extend(subtitle_import::specs());
         v.extend(layer_time::specs());

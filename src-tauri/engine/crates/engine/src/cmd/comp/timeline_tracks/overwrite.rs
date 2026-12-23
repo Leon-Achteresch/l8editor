@@ -1,4 +1,4 @@
-use l8engine_project::{Comp, LayerId, TimelineTrack};
+use l8engine_project::{ClipEdge, Comp, LayerId, TimelineTrack};
 
 use super::{Result, bad};
 
@@ -23,13 +23,21 @@ pub(super) fn clear_destination(comp: &mut Comp, tracks: &mut [TimelineTrack], m
         match (left, right) {
             (true, true) => {
                 layer.out_point = start;
+                layer.clear_edge(ClipEdge::End);
                 let mut fragment = original;
                 crate::cmd::edit::reid(&mut fragment, next_id);
                 fragment.in_point = end;
+                fragment.clear_edge(ClipEdge::Start);
                 fragments.push(fragment);
             }
-            (true, false) => layer.out_point = start,
-            (false, true) => layer.in_point = end,
+            (true, false) => {
+                layer.out_point = start;
+                layer.clear_edge(ClipEdge::End);
+            }
+            (false, true) => {
+                layer.in_point = end;
+                layer.clear_edge(ClipEdge::Start);
+            }
             (false, false) => removed.push(id),
         }
     }

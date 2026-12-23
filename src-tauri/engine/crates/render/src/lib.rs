@@ -44,6 +44,7 @@ mod fx_host;
 mod layers;
 mod opts;
 mod pipeline;
+mod transitions;
 
 pub use accel::{Accelerator, Backend, FxStep, FxTarget};
 pub use footage::{CancellableFootage, FloatCurve, FootageSource, NoFootage, is_vector_footage};
@@ -61,6 +62,7 @@ pub(crate) use opts::Collapse3d;
 pub use opts::{LayerTiming, RenderOpts};
 use opts::{MAX_THROUGH, Through};
 pub use pipeline::{Collapsed, MediaOverride, PropertyOverride};
+pub use transitions::{StackItem, TransitionGroup, TransitionPart};
 
 pub struct Renderer<'a> {
     pub project: &'a Project,

@@ -4,7 +4,7 @@ use l8engine_engine::{
     project::{Comp, ItemId, Layer, LayerId, Project, Quality},
     geom::{Mat3, Rect, vec2},
     raster::{Image, accumulate_warp},
-    render::{Placement, RenderOpts, Renderer, frame_size},
+    render::{Placement, RenderOpts, Renderer, StackItem, frame_size},
 };
 use rayon::prelude::*;
 use serde_json::{Value, json};
@@ -42,6 +42,9 @@ fn split(backend: &mut Backend, params: &Value) -> Result<Vec<u8>, String> {
     let opts = RenderOpts { scale, backend: l8engine_engine::render::Backend::Auto, ..Default::default() };
     let renderer = session.renderer(opts);
     let ctx = renderer.eval_ctx(id, time).ok_or("Keine aktive Komposition")?;
+    if renderer.stack(&ctx).iter().any(|item| matches!(item, StackItem::Transition(_))) {
+        return Ok(unsupported());
+    }
     let visible = renderer.visible_layers(&ctx);
     let Some(run) = separable_run(&renderer, comp, &visible, &moved) else {
         return Ok(unsupported());
@@ -51,8 +54,7 @@ fn split(backend: &mut Backend, params: &Value) -> Result<Vec<u8>, String> {
     let mut images = vec![];
     for layer in &visible[run.clone()] {
         let Some(buffer) = renderer.layer_buf(&ctx, layer) else { continue };
-        let opacity = layer.transform().map_or(100.0, |transform| ctx.f(layer, transform, "opacity", 100.0));
-        let opacity = (opacity / 100.0).clamp(0.0, 1.0);
+        let opacity = ctx.opacity(layer).clamp(0.0, 1.0);
         let placement = renderer.placement(&ctx, layer, &buffer);
         if placement.matrices.len() == 1 {
             layers.push(json!({"id": layer.id.0, "width": buffer.img.width, "height": buffer.img.height, "offset": buffer.offset, "scale": buffer.scale, "opacity": opacity}));

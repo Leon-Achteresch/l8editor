@@ -17,7 +17,7 @@
 
 use l8engine_effects::Params;
 use l8engine_effects::audio_fx;
-use l8engine_project::{Comp, GroupKind, ItemId, ItemKind, Layer, LayerSource, Node, Project};
+use l8engine_project::{AudioFades, ClipEdge, Comp, GroupKind, ItemId, ItemKind, JoinWindow, Layer, LayerSource, Node, Project};
 use l8engine_time::{TICKS_PER_SECOND, Tick};
 
 use crate::{EvalCtx, ExprHost, FootageSource};
@@ -131,7 +131,8 @@ impl MixEnv<'_> {
     fn layer_raw(&self, l: &Layer, i0: i64, n: usize, reversed: bool) -> Vec<f32> {
         let rate = self.rate;
         let mut out = vec![0.0f32; n * 2];
-        let (in_i, out_i) = (units_ceil(l.in_point, rate), units_ceil(l.out_point, rate));
+        let (start, end) = if reversed { (l.in_point, l.out_point) } else { sounding_span(self.project, self.comp, l) };
+        let (in_i, out_i) = (units_ceil(start, rate), units_ceil(end, rate));
         if reversed {
             // Mirror the clipped range, fetch it forwards, reverse.
             let a = i0.max(in_i);
@@ -280,12 +281,56 @@ struct AudioSources<'a> {
     rate: u32,
 }
 
-/// The clip envelope multiplies the evaluated stereo levels after layer effects.
-fn clip_fade_gain(l: &Layer, [fade_in, fade_out]: [Tick; 2], t: Tick) -> f32 {
-    let ramp = |distance: Tick, duration: Tick| {
-        if duration == Tick::ZERO { 1.0 } else { (distance.0 as f64 / duration.0 as f64).clamp(0.0, 1.0) as f32 }
-    };
-    ramp(t - l.in_point, fade_in) * ramp(l.out_point - t, fade_out)
+fn audio_joins(project: &Project, comp: &Comp, l: &Layer) -> [Option<JoinWindow>; 2] {
+    if l.audio_fades.is_empty() || !l8engine_project::supports_audio_fades(project, l) {
+        return [None; 2];
+    }
+    [ClipEdge::Start, ClipEdge::End].map(|edge| comp.audio_window(l, edge))
+}
+
+fn sounding_span(project: &Project, comp: &Comp, l: &Layer) -> (Tick, Tick) {
+    let [start, end] = audio_joins(project, comp, l);
+    let (first, last) = project.source_span(l);
+    (start.map_or(l.in_point, |w| w.start.max(first).min(l.in_point)), end.map_or(l.out_point, |w| w.end.min(last).max(l.out_point)))
+}
+
+struct ClipEnvelope {
+    start: Tick,
+    end: Tick,
+    fades: AudioFades,
+    ramps: [Tick; 2],
+    joins: [Option<JoinWindow>; 2],
+    span: (Tick, Tick),
+}
+
+impl ClipEnvelope {
+    fn of(project: &Project, comp: &Comp, l: &Layer) -> ClipEnvelope {
+        let fades = if l8engine_project::supports_audio_fades(project, l) { l.audio_fades } else { AudioFades::default() };
+        let joins = audio_joins(project, comp, l);
+        let (start, end) = sounding_span(project, comp, l);
+        ClipEnvelope {
+            start,
+            end,
+            fades,
+            ramps: fades.effective(l.out_point - l.in_point),
+            joins,
+            span: (l.in_point, l.out_point),
+        }
+    }
+
+    fn gain(&self, t: Tick) -> f32 {
+        let ramp = |distance: Tick, duration: Tick| if duration <= Tick::ZERO { 1.0 } else { distance.0 as f64 / duration.0 as f64 };
+        let [fade_in, fade_out] = self.ramps;
+        let into = match self.joins[0] {
+            Some(w) => ramp(t - w.start, w.end - w.start),
+            None => ramp(t - self.span.0, fade_in),
+        };
+        let out = match self.joins[1] {
+            Some(w) => ramp(w.end - t, w.end - w.start),
+            None => ramp(self.span.1 - t, fade_out),
+        };
+        (self.fades.curve_in.audio_gain(into) * self.fades.curve_out.audio_gain(out)) as f32
+    }
 }
 
 fn mix_into(sources: &AudioSources<'_>, comp_id: ItemId, start: Tick, out: &mut [f32], depth: usize) {
@@ -303,16 +348,16 @@ fn mix_into(sources: &AudioSources<'_>, comp_id: ItemId, start: Tick, out: &mut 
             continue;
         }
         // Sample range of the block that falls inside the layer's [in, out).
-        let a = (units_ceil(l.in_point, rate) - s0).clamp(0, frames as i64) as usize;
-        let b = (units_ceil(l.out_point, rate) - s0).clamp(0, frames as i64) as usize;
+        let envelope = ClipEnvelope::of(project, comp, l);
+        let a = (units_ceil(envelope.start, rate) - s0).clamp(0, frames as i64) as usize;
+        let b = (units_ceil(envelope.end, rate) - s0).clamp(0, frames as i64) as usize;
         if a >= b {
             continue;
         }
         let mut gains = env.level_gains(l, s0 + a as i64, b - a);
-        if !l.audio_fades.is_empty() && l8engine_project::supports_audio_fades(project, l) {
-            let durations = l.audio_fades.effective(l.out_point - l.in_point);
+        if !envelope.fades.is_empty() {
             for (i, [left, right]) in gains.iter_mut().enumerate() {
-                let gain = clip_fade_gain(l, durations, sample_tick(s0 + (a + i) as i64, rate));
+                let gain = envelope.gain(sample_tick(s0 + (a + i) as i64, rate));
                 *left *= gain;
                 *right *= gain;
             }
@@ -526,5 +571,66 @@ mod tests {
             let (worst, _) = stretch_error(stretch, 8_000);
             assert!(worst < 1e-2, "stretch {stretch}%: error {worst} at 8 kHz");
         }
+    }
+
+    fn joined_tones(before_ms: u32, after_ms: u32, curve: l8engine_project::FadeCurve, seconds: f64) -> (Project, ItemId) {
+        let mut p = Project::default();
+        let f = Footage {
+            path: "dc.wav".into(),
+            kind: FootageKind::Audio,
+            has_audio: true,
+            frame_rate: FrameRate::new(25, 1),
+            duration: Tick::from_seconds_f64(seconds),
+            ..Default::default()
+        };
+        let fid = p.add_item("dc.wav", l8engine_color::Label::SeaFoam, None, ItemKind::Footage(f));
+        let base = Comp::new(64, 64, FrameRate::new(25, 1), Tick::from_seconds_f64(4.0));
+        let mut a = build::layer(&mut p, &base, "a", LayerSource::Footage { item: fid }, (0, 0), None);
+        let mut b = build::layer(&mut p, &base, "b", LayerSource::Footage { item: fid }, (0, 0), None);
+        let cut = Tick::from_seconds_f64(2.0);
+        (a.in_point, a.out_point) = (Tick::ZERO, cut);
+        b.start_time = Tick::from_seconds_f64(1.0);
+        (b.in_point, b.out_point) = (cut, Tick::from_seconds_f64(4.0));
+        a.audio_fades = AudioFades { fade_out_ms: before_ms, curve_out: curve, join_out: true, ..Default::default() };
+        b.audio_fades = AudioFades { fade_in_ms: after_ms, curve_in: curve, join_in: true, ..Default::default() };
+        let mut comp = base;
+        comp.layers = vec![a, b].into();
+        let cid = p.add_item("C", l8engine_color::Label::Sandstone, None, ItemKind::Comp(comp.into()));
+        (p, cid)
+    }
+
+    fn left_at(p: &Project, cid: ItemId, seconds: f64) -> f64 {
+        f64::from(mix_comp(p, &Dc, None, cid, Tick::from_seconds_f64(seconds), 1, 1000)[0]) / 0.25
+    }
+
+    #[test]
+    fn audio_joins_play_both_clips_across_the_cut() {
+        use l8engine_project::FadeCurve;
+        let (p, cid) = joined_tones(500, 500, FadeCurve::Linear, 10.0);
+        for t in [1.0, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0] {
+            assert!((left_at(&p, cid, t) - 1.0).abs() < 1e-3, "linear joins of equal material keep the level at {t}");
+        }
+        let (p, cid) = joined_tones(500, 500, FadeCurve::Smooth, 10.0);
+        assert!((left_at(&p, cid, 2.0) - std::f64::consts::SQRT_2).abs() < 1e-3);
+        let (p, cid) = joined_tones(0, 1000, FadeCurve::Linear, 10.0);
+        assert!((left_at(&p, cid, 1.99) - 1.0).abs() < 1e-3 && (left_at(&p, cid, 2.5) - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn audio_joins_without_spare_material_stay_silent_instead_of_repeating() {
+        let (p, cid) = joined_tones(500, 500, l8engine_project::FadeCurve::Linear, 2.0);
+        assert!((left_at(&p, cid, 2.25) - 0.75).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_join_mixes_the_same_samples_in_any_block_size() {
+        let (p, cid) = joined_tones(300, 700, l8engine_project::FadeCurve::Smooth, 10.0);
+        let start = Tick::from_seconds_f64(1.5);
+        let whole = mix_comp(&p, &Dc, None, cid, start, 1500, 1000);
+        let mut blocks = vec![];
+        for i in 0..150 {
+            blocks.extend(mix_comp(&p, &Dc, None, cid, start + Tick::from_units(i * 10, 1000), 10, 1000));
+        }
+        assert!(whole.iter().zip(&blocks).all(|(a, b)| (a - b).abs() < 1e-6));
     }
 }

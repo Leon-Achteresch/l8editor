@@ -92,6 +92,10 @@ impl Preview {
         assert!(extra.is_empty(), "{label}: rendered {extra:?} again without need");
     }
 
+    fn undo_steps(&mut self) -> usize {
+        self.backend.session().unwrap().history.undo.len()
+    }
+
     fn undo(&mut self) {
         self.edit("edit.undo", json!({}), &NONE);
     }
@@ -538,12 +542,85 @@ fn editor_only_changes_keep_every_frame() {
     }
 }
 
-fn random_edit(p: &mut Preview, layers: &[u64], next: &mut dyn FnMut(u64) -> u64) -> Option<String> {
+#[test]
+fn fades_and_transitions_move_and_render_only_their_range() {
+    let mut p = Preview::new();
+    p.solid("#203040");
+    let [first, second] = [p.rect("#ff0000", [20.0, 18.0]), p.rect("#00ff00", [30.0, 18.0])];
+    p.span(first, 0.0, 2.0);
+    p.span(second, 2.0, 4.0);
+    p.update("start");
+    p.edit("layer.fade", json!({"layers":[first],"in":1}), &[0..10]);
+    p.edit("layer.fade", json!({"layers":[first],"in":0.5}), &[0..5]);
+    p.edit("transition.apply", json!({"layers":[first],"edge":"end","kind":"push","duration":1}), &[15..25]);
+    p.edit("transition.edit", json!({"layer":first,"edge":"end","kind":"wipe"}), &[15..25]);
+    p.edit("prop.set", json!({"layer":second,"path":"transform/opacity","value":50}), &[15..FRAMES]);
+    p.edit("layer.setSwitch", json!({"layers":[second],"switch":"video","value":false}), &[15..FRAMES]);
+    p.undo();
+    p.edit("layer.timing", json!({"layers":[second],"delta":0.5}), &[15..FRAMES]);
+    p.undo();
+    let track = |id: &str, layers: &[u64]| json!({"id":id,"name":id,"kind":"video","layers":layers});
+    let third = p.rect("#0000ff", [40.0, 18.0]);
+    p.span(third, 3.0, 4.0);
+    p.update("third");
+    p.edit("comp.setTimelineTracks", json!({"tracks":[track("a", &[first, third]), track("b", &[second])]}), &[15..25, 30..FRAMES]);
+    p.edit("transition.remove", json!({"layers":[first, second]}), &[0..5, 15..25]);
+}
+
+#[test]
+fn a_held_clip_follows_the_camera_it_is_held_under() {
+    let mut p = Preview::new();
+    p.solid("#203040");
+    let [first, second] = [p.rect("#ff0000", [20.0, 18.0]), p.rect("#00ff00", [30.0, 18.0])];
+    let nest = p.layer("layer.precompose", json!({"layers":[first],"name":"Inner"}));
+    p.exec("layer.timing", json!({"layers":[nest],"start":-2}));
+    p.span(nest, 0.0, 2.0);
+    p.span(second, 2.0, 4.0);
+    p.exec("layer.setSwitch", json!({"layers":[nest, second],"switch":"threeD","value":true}));
+    let early = p.layer("layer.newCamera", json!({"type":"oneNode","preset":"35mm"}));
+    p.span(early, 0.0, 2.0);
+    let late = p.layer("layer.newCamera", json!({"type":"oneNode","preset":"35mm"}));
+    p.span(late, 2.0, 4.0);
+    p.exec("transition.apply", json!({"layers":[nest],"edge":"end","duration":1,"align":"center"}));
+    p.update("start");
+    p.edit("prop.set", json!({"layer":early,"path":"transform/position","value":[50,5,-90]}), &[0..25]);
+    p.edit("prop.set", json!({"layer":late,"path":"transform/position","value":[5,30,-90]}), &[15..FRAMES]);
+}
+
+#[test]
+fn a_held_clip_follows_the_fade_of_its_matte() {
+    let mut p = Preview::new();
+    p.solid("#203040");
+    let [first, second, matte] = [p.solid("#ff0000"), p.solid("#00ff00"), p.rect("#ffffff", [30.0, 18.0])];
+    p.span(first, 0.0, 2.0);
+    p.span(second, 2.0, 4.0);
+    p.span(matte, 0.0, 2.0);
+    p.exec("layer.setTrackMatte", json!({"layers":[first],"matte":matte,"kind":"alpha"}));
+    p.exec("transition.apply", json!({"layers":[first],"edge":"end","duration":1,"align":"center"}));
+    p.update("start");
+    p.edit("layer.fade", json!({"layers":[matte],"out":1}), &[10..25]);
+    p.edit("layer.fade", json!({"layers":[matte],"out":0.5}), &[10..25]);
+}
+
+#[test]
+fn transitions_inside_a_precomp_reach_the_outer_preview() {
+    let mut p = Preview::new();
+    let [first, second] = [p.solid("#ff0000"), p.solid("#00ff00")];
+    p.span(first, 0.0, 2.0);
+    p.span(second, 2.0, 4.0);
+    let inner = p.exec("layer.precompose", json!({"layers":[first, second],"name":"Inner"}))["comp"].as_u64().unwrap();
+    p.update("start");
+    p.edit("transition.apply", json!({"comp":inner,"layers":[first],"edge":"end","kind":"slide","duration":1}), &all());
+    p.edit("transition.edit", json!({"comp":inner,"layer":first,"edge":"end","kind":"dipWhite"}), &all());
+    p.undo();
+}
+
+fn random_edit(p: &mut Preview, layers: &[u64], setup: usize, next: &mut dyn FnMut(u64) -> u64) -> Option<String> {
     let layer = layers[next(layers.len() as u64) as usize];
     let other = layers[next(layers.len() as u64) as usize];
     let (a, b) = (next(35) as f64 / 10.0, next(60) as f64);
     let on = next(2) == 1;
-    let (command, params) = match next(17) {
+    let (command, params) = match next(19) {
         0 => ("layer.timing", json!({"layers":[layer],"in":a,"out":(a + 0.1 + b / 20.0).min(4.0)})),
         1 => ("layer.timing", json!({"layers":[layer],"delta":a - 1.7})),
         2 => ("prop.set", json!({"layer":layer,"path":"transform/opacity","value":b + 40.0})),
@@ -560,7 +637,11 @@ fn random_edit(p: &mut Preview, layers: &[u64], next: &mut dyn FnMut(u64) -> u64
         13 => ("layer.setBlendMode", json!({"layers":[layer],"mode":(["Normal","Multiply","Screen"][next(3) as usize])})),
         14 => ("effect.apply", json!({"layers":[layer],"effect":(["Echo","Noise","Gaussian Blur","Transform"][next(4) as usize])})),
         15 => ("effect.removeAll", json!({"layers":[layer]})),
-        _ => ("edit.undo", json!({})),
+        16 => ("layer.fade", json!({"layers":[layer],"in":a / 3.0,"out":b / 40.0,"curve":(["linear","smooth","exponential"][next(3) as usize])})),
+        17 => ("transition.apply", json!({"layers":[layer, other],"edge":(["start","end","both"][next(3) as usize]),"duration":0.1 + a / 3.0,
+            "kind":(["dissolve","dipBlack","wipe","push","slide","zoom","blur"][next(7) as usize])})),
+        _ if p.undo_steps() > setup => ("edit.undo", json!({})),
+        _ => return None,
     };
     let label = format!("{command} {params}");
     p.backend.exec(command, params).ok().map(|_| label)
@@ -588,9 +669,10 @@ fn random_edit_sequences_never_show_outdated_pixels() {
             p.layer("layer.newLight", json!({"kind":"Point","position":[20,10,-80],"castsShadows":true})),
         ];
         let mut history = vec!["start".to_string()];
-        for _ in 0..40 {
+        let setup = p.undo_steps();
+        for _ in 0..48 {
             p.update(&format!("seed {seed}: {history:#?}"));
-            history.extend(random_edit(&mut p, &layers, &mut next));
+            history.extend(random_edit(&mut p, &layers, setup, &mut next));
         }
         assert!(history.len() > 30, "seed {seed}: too few edits worked");
     });

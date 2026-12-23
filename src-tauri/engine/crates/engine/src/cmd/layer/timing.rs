@@ -256,6 +256,8 @@ pub(super) fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         let b = sel.iter().map(|l| l.out_point).max().unwrap_or(comp.duration).min(comp.duration);
         (a, b)
     };
+    let joins = crate::cmd::transitions::OuterJoins::of(&s.project, &comp, &ids, span);
+    let adjust = adjust || joins.holds_frames;
     let (offset, dur) = if adjust && span.1 > span.0 { (span.0, span.1 - span.0) } else { (Tick(0), comp.duration) };
     let new = s.edit("Pre-compose", None, |proj, st| {
         let mut inner = comp.nested_like(comp.width, comp.height, dur);
@@ -271,17 +273,30 @@ pub(super) fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
             l.in_point -= offset;
             l.out_point -= offset;
         }
+        let (transitions, audio_fades) = crate::cmd::transitions::take_outer_joins(&mut inner, (span.0 - offset, span.1 - offset));
+        if !adjust {
+            joins.extend(&mut inner);
+        }
         let iid = proj.add_item(&name, Label::Sandstone, None, ItemKind::Comp(inner.into()));
         let mut l = build::layer(proj, &comp, &name, LayerSource::Comp { item: iid }, (comp.width, comp.height), Some(dur));
         l.name = name.clone();
         l.start_time = offset;
         l.in_point = offset;
         l.out_point = offset + dur;
+        let joined = !transitions.is_empty() || !audio_fades.is_empty();
+        if joined {
+            (l.in_point, l.out_point) = span;
+            l.transitions = transitions;
+            l.audio_fades = audio_fades;
+        }
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let at = c.layers.iter().position(|l| ids.contains(&l.id)).unwrap_or(0);
         c.layers.retain(|l| !ids.contains(&l.id));
         let lid = l.id;
         c.layers.insert(at.min(c.layers.len()), l);
+        if joined {
+            joins.take_track_place(c, &ids, lid, span);
+        }
         st.selected_layers = vec![lid];
         Ok((iid, lid))
     })?;

@@ -953,6 +953,7 @@ pub fn layer(project: &mut Project, comp: &Comp, name: &str, source: LayerSource
         environment_background: false,
         auto_orient,
         audio_fades: Default::default(),
+        transitions: Default::default(),
         props: root,
     }
 }

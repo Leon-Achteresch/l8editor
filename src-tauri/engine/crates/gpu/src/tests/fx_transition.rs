@@ -161,3 +161,41 @@ fn with_other_layers() {
         }
     }
 }
+
+#[test]
+fn clip_transitions_match_the_cpu() {
+    use l8engine_color::BlendMode;
+    use l8engine_project::{ClipTransition, FadeCurve, TransitionDirection as D, TransitionKind as K};
+    let rate = l8engine_time::FrameRate::FPS_30;
+    for (kind, direction) in [
+        (K::Dissolve, D::Right),
+        (K::DipBlack, D::Right),
+        (K::DipWhite, D::Right),
+        (K::Wipe, D::Right),
+        (K::Wipe, D::Up),
+        (K::Push, D::Left),
+        (K::Slide, D::Down),
+        (K::Zoom, D::Right),
+        (K::Blur, D::Right),
+    ] {
+        for depth in [BitDepth::Bpc8, BitDepth::Bpc32] {
+            for joined in [true, false] {
+                for mode in [BlendMode::Normal, BlendMode::Screen] {
+                    let t = ClipTransition { kind, direction, duration: rate.tick_of(8), curve: FadeCurve::Smooth, joined };
+                    let mut s = Scene::new(depth);
+                    let bg = s.footage(97, 61);
+                    s.push(bg);
+                    let mut a = s.footage(97, 61);
+                    (a.in_point, a.out_point, a.transitions.end, a.blend_mode) = (Tick::ZERO, rate.tick_of(20), Some(t), mode);
+                    s.push(a);
+                    let mut b = s.solid([0.2, 0.7, 0.4], 60, 40);
+                    (b.in_point, b.out_point, b.transitions.start, b.blend_mode) = (rate.tick_of(20), rate.tick_of(50), Some(t), mode);
+                    s.push(b);
+                    for i in [12, 16, 19, 20, 24, 27] {
+                        check(&format!("{kind:?} {direction:?} {depth:?} joined {joined} {mode:?} frame {i}"), compare_at(&s, opts(), rate.tick_of(i)), 0.0);
+                    }
+                }
+            }
+        }
+    }
+}

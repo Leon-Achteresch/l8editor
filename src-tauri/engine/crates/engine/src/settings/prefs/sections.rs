@@ -45,6 +45,10 @@ page!(General {
     expression_pick_whip_compact: bool = true,
     /// Create Split Layers Above Original Layer (After Effects' default).
     create_split_layers_above: bool = true,
+    default_transition: String = "dissolve".into(),
+    default_transition_direction: String = "right".into(),
+    default_transition_curve: String = "linear".into(),
+    default_transition_seconds: f64 = 1.0,
     use_system_color_picker: bool = false,
     /// Number of projects in File ▸ Open Recent.
     recent_items: u32 = 10,

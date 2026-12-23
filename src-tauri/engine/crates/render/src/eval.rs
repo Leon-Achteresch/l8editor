@@ -230,7 +230,8 @@ impl<'a> EvalCtx<'a> {
     }
 
     pub fn opacity(&self, layer: &Layer) -> f64 {
-        layer.transform().map(|tr| self.f(layer, tr, "opacity", 100.0)).unwrap_or(100.0) / 100.0
+        let own = layer.transform().map(|tr| self.f(layer, tr, "opacity", 100.0)).unwrap_or(100.0) / 100.0;
+        own * crate::transitions::plain_gain(self, layer)
     }
 
     /// The comp's active camera at this time: (view-projection to comp pixels, eye, zoom).
