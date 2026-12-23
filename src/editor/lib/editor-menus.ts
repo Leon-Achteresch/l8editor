@@ -3,6 +3,7 @@ export const EDITOR_MENUS = [
   { label: "Bearbeiten", commands: ["edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.clear", "edit.selectAll"] },
   { label: "Komposition", commands: ["comp.new", "comp.settings", "renderQueue.add", "comp.saveFrameAs", "variants.queue", "comp.close"] },
   { label: "Ebene", commands: ["layer.newText", "layer.newSolid", "layer.newShape", "layer.newNull", "layer.newCamera", "layer.newLight", "layer.rename", "layer.precompose", "edit.splitLayer"] },
+  { label: "Ton", commands: ["audio.normalize", "audio.duck", "clip.removeSilences", "audio.markBeats"] },
   { label: "Effekt", commands: ["effect.applyLast", "effect.copy", "effect.paste", "effect.removeAll"] },
   { label: "Animation", commands: ["transition.applyDefault", "transition.remove", "keys.easyEase", "keys.easyEaseIn", "keys.easyEaseOut", "keys.delete", "keys.copy", "keys.paste", "keys.smooth", "keys.wiggle", "keys.audioToKeyframes"] },
   { label: "Ansicht", commands: ["view.zoomIn", "view.zoomOut", "view.grid"] },

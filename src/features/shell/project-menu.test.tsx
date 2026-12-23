@@ -53,14 +53,14 @@ it("disables export without a composition and removes actions when leaving the e
   expect(screen.queryByRole("button", { name: /^Speichern$/ })).toBeNull();
 });
 
-it("offers all nine categories, disables unavailable engine actions and opens the command center", async () => {
+it("offers every category, disables unavailable engine actions and opens the command center", async () => {
   const user = userEvent.setup();
   const onSearch = vi.fn(); const onCommand = vi.fn();
   const undo = { id: "edit.undo", label: "Rückgängig", params: "{}", enabled: true, why: null };
   const redo = { ...undo, id: "edit.redo", label: "Wiederholen", enabled: false, why: "Nichts zu wiederholen" };
   render(<ProjectMenuContext value={editorCommandActions([undo, redo], [], false, onCommand)}><ProjectMenu onSearch={onSearch} /></ProjectMenuContext>);
   await user.click(screen.getByRole("button", { name: "L8-Menü" }));
-  expect(screen.getAllByRole("tab")).toHaveLength(9);
+  expect(screen.getAllByRole("tab")).toHaveLength(10);
   await user.click(screen.getByRole("tab", { name: "Bearbeiten" }));
   expect(screen.getByRole("button", { name: "Wiederholen" }).hasAttribute("disabled")).toBe(true);
   await user.click(screen.getByRole("button", { name: "Rückgängig" }));

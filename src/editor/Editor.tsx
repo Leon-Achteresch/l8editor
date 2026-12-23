@@ -12,7 +12,7 @@ import { useEditorVisible } from "./hooks/use-editor-visible";
 import { useBusyAttribute } from "./hooks/use-busy-attribute";
 import { EditorActivityContext } from "./lib/editor-activity-context";
 import { repeatedInputGuard } from "./lib/repeated-input";
-import { useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 
 import { filterProperties } from "./inspector/lib/filter-properties";
 import { ShortcutDialog } from "./shortcuts/ShortcutDialog";
@@ -30,6 +30,7 @@ import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
 import { EditorLayout } from "./layout/EditorLayout";
 import { ExpressionSearchPalette } from "./expression-search/ExpressionSearchPalette";
 import { LayoutProfilesPopover } from "./layout/LayoutProfilesPopover";
+import { LazyEditorToolDialog } from "./tools/LazyEditorToolDialog";
 import { useLayoutProfiles } from "./layout/hooks/use-layout-profiles";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
@@ -109,6 +110,8 @@ export function Editor() {
     setAudioKeysOpen,
     keyAssist,
     setKeyAssistOpen,
+    tool,
+    closeTool,
     selectedLayer,
     propertyContext,
     action,
@@ -158,6 +161,7 @@ export function Editor() {
         selectedKeyCount={snapshot?.project.selectedKeys?.length ?? 0} execute={execute} />
       <HandoverDialog key={`handover:${handover.run}`} open={handover.open} onOpenChange={setHandoverOpen} />
       {incomingHandover && <AcceptHandoverDialog key={incomingHandover} path={incomingHandover} execute={execute} onClose={closeIncomingHandover} />}
+      {tool && <Suspense fallback={null}><LazyEditorToolDialog key={`tool:${projectGeneration}`} tool={tool} comp={comp ?? null} project={snapshot?.project ?? null} busy={busy} execute={execute} onClose={closeTool} /></Suspense>}
       <AnimatePresence>
         {request?.command === "comp.new" && <CompositionCreateDialog key="comp-new" busy={busy} execute={execute} onClose={() => setRequest(null)} />}
       </AnimatePresence>

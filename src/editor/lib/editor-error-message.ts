@@ -1,4 +1,5 @@
 import { INVALID_RESPONSE_MESSAGE } from "@/lib/error-message";
+import { clipErrorText } from "./clip-error-texts";
 
 function isSerializedData(error: string) {
   if (!/^\s*[[{]/.test(error)) return false;
@@ -17,6 +18,6 @@ export function editorErrorMessage(error: string) {
     : error.startsWith("cannot write ") ? "Datei konnte nicht gespeichert werden."
     : error === "not a text project file" ? "Diese Datei ist kein lesbares Projekt."
     : error.includes("is not a project L8 Engine can open") ? "Projektdatei ist beschädigt oder nicht unterstützt."
-    : error;
+    : clipErrorText(error) ?? error;
   return { summary, details: summary === error ? "" : error };
 }

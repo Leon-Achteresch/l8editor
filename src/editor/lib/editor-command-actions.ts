@@ -7,7 +7,7 @@ import type { ProjectMenuAction } from "@/features/shell/types/project-menu";
 
 const COMMAND_GROUPS: Record<string, string> = {
   file: "Datei", edit: "Bearbeiten", comp: "Komposition", renderQueue: "Komposition", variants: "Komposition",
-  layer: "Ebene", effect: "Effekt", keys: "Animation", view: "Ansicht", app: "Hilfe",
+  clip: "Clip", audio: "Ton", color: "Effekt", layer: "Ebene", text: "Ebene", markers: "Komposition", effect: "Effekt", keys: "Animation", view: "Ansicht", app: "Hilfe",
 };
 
 const MENU_LABELS = new Map<string, string>();

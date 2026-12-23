@@ -32,7 +32,7 @@ it("uses one word for one thing in the interface", () => {
 it("reports a technical term without an entry, also inside compounds, templates and props", () => {
   const texts = interfaceTexts(parse("sample.tsx", "const a = <p title=\"Rotoskopie starten\">Displacement wählen {`Histogramm ${1} öffnen`}</p>;"));
   expect(texts.flatMap(uncoveredTerms)).toEqual(["Rotoskopie", "Displacement", "Histogramm"]);
-  expect(uncoveredTerms("LUT laden")).toEqual(["LUT"]);
+  expect(uncoveredTerms("HUD laden")).toEqual(["HUD"]);
   expect(uncoveredTerms("Wellenform anzeigen")).toEqual(["Wellenform"]);
   expect(uncoveredTerms("Keyframes am Abspielkopf setzen")).toEqual([]);
 });

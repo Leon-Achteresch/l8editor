@@ -1,0 +1,37 @@
+const CLIP_ERROR_TEXTS: [string, string][] = [
+  ["no unlocked clip under the playhead", "Unter dem Abspielkopf liegt kein bearbeitbarer Clip."],
+  ["there are no gaps", "Es gibt keine Lücken."],
+  ["a locked clip or another track keeps the gap open", "Ein gesperrter Clip hält die Lücke offen."],
+  ["no clip in this direction", "Ab hier liegt kein Clip mehr."],
+  ["select at least two clips", "Wähle mindestens zwei Clips aus."],
+  ["the clips are not grouped", "Diese Clips sind nicht gruppiert."],
+  ["copy a clip first", "Kopiere zuerst einen Clip."],
+  ["the copied clip has none of these attributes", "Der kopierte Clip hat keines dieser Attribute."],
+  ["plays backwards; turn that off first", "Der Clip läuft rückwärts. Schalte das zuerst aus."],
+  ["has no forward range to speed up", "Dieser Clip steht still und hat kein Tempo."],
+  ["the next clip is in the way", "Der nächste Clip ist im Weg. Entsperre oder verschiebe ihn zuerst."],
+  ["the selected clips overlap each other in time", "Diese Clips sind gegeneinander versetzt. Ändere sie nacheinander."],
+  ["unknown track", "Diese Spur gibt es nicht mehr."],
+  ["the audible clip", "Ein hörbarer Clip ist gesperrt. Entsperre ihn oder wähle einzelne Clips."],
+  ["select a video, audio or composition clip", "Wähle ein Video, einen Ton oder eine Unterkomposition aus."],
+  ["there is no audible clip", "Hier ist kein hörbarer Clip."],
+  ["the audio is longer than 60 minutes", "Der Ton ist länger als 60 Minuten."],
+  ["select a clip with sound", "Wähle einen Clip mit Ton aus."],
+  ["there is nothing loud enough to measure", "Hier ist nichts laut genug zum Messen."],
+  ["select the music clip first", "Wähle zuerst den Musik-Clip aus."],
+  ["there is no other clip with speech", "Es fehlt ein zweiter Clip mit Sprache."],
+  ["no speech found", "In den anderen Clips wurde keine Sprache gefunden."],
+  ["the clip is silent", "Der Clip ist durchgehend still."],
+  ["no pause found", "Keine Pause gefunden."],
+  ["too many pauses", "Zu viele Pausen. Erhöhe die kürzeste Pause."],
+  ["no steady beat found", "Kein gleichmäßiger Takt gefunden."],
+  ["this file is not a readable .cube LUT", "Diese Datei ist keine lesbare LUT."],
+  ["there is no color correction", "Dieser Clip hat keine Farbkorrektur."],
+  ["select a visible clip", "Wähle einen Clip im Bild aus."],
+  ["there are no captions", "Hier sind noch keine Untertitel."],
+  ["is locked (Layer", "Der Clip ist gesperrt."],
+];
+
+export function clipErrorText(error: string) {
+  return CLIP_ERROR_TEXTS.find(([part]) => error.includes(part))?.[1];
+}

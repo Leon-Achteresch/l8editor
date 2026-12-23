@@ -5,6 +5,7 @@ import { startProject } from "../lib/start-project";
 import { useProjectMenu } from "../hooks/use-project-menu";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import type { MouseEvent } from "react";
+import type { EngineCommand } from "../types/editor";
 
 import { useEditorShortcuts } from "../shortcuts/hooks/use-editor-shortcuts";
 import { useScrubPreview } from "../playback/hooks/use-scrub-preview";
@@ -34,6 +35,9 @@ import { isFrameExportCommand } from "../export/frame/lib/frame-export";
 import { useFrameExport } from "../export/frame/hooks/use-frame-export";
 import { EDITOR_COMMAND_LABELS } from "../lib/editor-command-labels";
 import type { TimelineInterchangeState } from "../interchange/types/timeline-interchange";
+import { isEditorTool } from "../tools/lib/editor-tools";
+import type { EditorToolState } from "../tools/types/editor-tool";
+
 
 function openShortcuts() {
   window.location.hash = "/settings/shortcuts";
@@ -86,6 +90,7 @@ export function useEditorWorkspace() {
     if (binding.command === "variants.queue") { setVariantsOpen(true); return; }
     if (binding.command === AUDIO_KEYFRAMES_COMMAND) { openAudioKeys(); return; }
     if (openKeyAssist(binding.command)) return;
+    if (openTool(binding.command)) return;
     if (isFrameExportCommand(binding.command)) { void exportFrame(); return; }
     if (isTimelineInterchangeCommand(binding.command)) { openInterchange(binding.command); return; }
     if (activateTimelineTool(binding.command)) return;
@@ -133,6 +138,15 @@ export function useEditorWorkspace() {
   const openInterchange = (command: string) => setInterchange((current) => ({ mode: command === "file.exportTimeline" ? "export" : "import", open: true, run: current.run + 1 }));
   const [audioKeys, setAudioKeys] = useState({ open: false, run: 0 });
   const openAudioKeys = () => setAudioKeys((current) => ({ open: true, run: current.run + 1 }));
+  const [toolRun, setToolRun] = useState(0);
+  const [tool, setTool] = useState<EditorToolState | null>(null);
+  const openTool = (command: string) => {
+    if (!isEditorTool(command)) return false;
+    setToolRun(toolRun + 1);
+    setTool({ command, run: toolRun + 1 });
+    return true;
+  };
+  const closeTool = () => setTool(null);
   const [keyAssist, setKeyAssist] = useState<KeyframeAssistState>({ mode: "smooth", open: false, run: 0 });
   const openKeyAssist = (command: string) => {
     const mode = keyframeAssistMode(command);
@@ -174,6 +188,59 @@ export function useEditorWorkspace() {
   }, []);
   const newProject = () => { void startProject(execute); };
   const demo = () => action("file.openDemoProject");
+  const runEngineCommand = (command: EngineCommand) => {
+    if (command.id === "expr.search") { setExpressionSearchOpen(true); return; }
+    if (command.id === "file.openDemoProject") {
+      demo();
+      return;
+    }
+    if (command.id === "file.newProject") {
+      newProject();
+      return;
+    }
+    if (command.id === "comp.close") {
+      action(command.id);
+      return;
+    }
+    if (command.id === "renderQueue.add" || command.id === "renderQueue.export") {
+      openExport();
+      return;
+    }
+    if (command.id === "variants.queue") {
+      setVariantsOpen(true);
+      return;
+    }
+    if (command.id === AUDIO_KEYFRAMES_COMMAND) {
+      openAudioKeys();
+      return;
+    }
+    if (openKeyAssist(command.id)) return;
+    if (openTool(command.id)) return;
+    if (isFrameExportCommand(command.id)) {
+      void exportFrame();
+      return;
+    }
+    if (isTimelineInterchangeCommand(command.id)) {
+      openInterchange(command.id);
+      return;
+    }
+    if (command.id === "comp.new") {
+      create();
+      return;
+    }
+    const binding = bindings.find((item) => item.command === command.id);
+    runShortcut(binding ?? {
+      key: command.id,
+      command: command.id,
+      label: EDITOR_COMMAND_LABELS[command.id] ?? command.label,
+      keys: [],
+      scope: "Editor",
+    });
+  };
+  const runCommand = (id: string) => {
+    const command = commands.find((item) => item.id === id);
+    if (command?.enabled) runEngineCommand(command);
+  };
   useProjectMenu({
     commands,
     bindings,
@@ -186,54 +253,7 @@ export function useEditorWorkspace() {
     onExport: openExport,
     onOverview: openOverview,
     onHandover: openHandover,
-    onCommand: (command) => {
-      if (command.id === "expr.search") { setExpressionSearchOpen(true); return; }
-      if (command.id === "file.openDemoProject") {
-        demo();
-        return;
-      }
-      if (command.id === "file.newProject") {
-        newProject();
-        return;
-      }
-      if (command.id === "comp.close") {
-        action(command.id);
-        return;
-      }
-      if (command.id === "renderQueue.add" || command.id === "renderQueue.export") {
-        openExport();
-        return;
-      }
-      if (command.id === "variants.queue") {
-        setVariantsOpen(true);
-        return;
-      }
-      if (command.id === AUDIO_KEYFRAMES_COMMAND) {
-        openAudioKeys();
-        return;
-      }
-      if (openKeyAssist(command.id)) return;
-      if (isFrameExportCommand(command.id)) {
-        void exportFrame();
-        return;
-      }
-      if (isTimelineInterchangeCommand(command.id)) {
-        openInterchange(command.id);
-        return;
-      }
-      if (command.id === "comp.new") {
-        create();
-        return;
-      }
-      const binding = bindings.find((item) => item.command === command.id);
-      runShortcut(binding ?? {
-        key: command.id,
-        command: command.id,
-        label: EDITOR_COMMAND_LABELS[command.id] ?? command.label,
-        keys: [],
-        scope: "Editor",
-      });
-    },
+    onCommand: runEngineCommand,
   });
   return {
     execute,
@@ -279,6 +299,7 @@ export function useEditorWorkspace() {
     cache,
     previewClock: scrub?.active ? scrub.clock : clock,
     busy,
+    runCommand,
     comp,
     active,
     openExport,
@@ -292,6 +313,9 @@ export function useEditorWorkspace() {
     setAudioKeysOpen,
     keyAssist,
     setKeyAssistOpen,
+    tool,
+    openTool,
+    closeTool,
     selectedLayer,
     propertyContext,
     action,
