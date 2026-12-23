@@ -419,7 +419,7 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
             }
             let dst = format!("{folder}/(Footage)/{name}");
             // A file that is already where its copy goes stays (it is not copied onto itself).
-            if !crate::output_guard::same_file(std::path::Path::new(src), std::path::Path::new(&dst))
+            if !s.stored_paths.is_file(src, &dst)
                 && let Some(source) = protected.find(std::path::Path::new(&dst))
             {
                 return Err(EngineError::Other(format!("Nothing was collected. {}", source.refusal(&dst, crate::output_guard::Use::Export))));
@@ -440,10 +440,10 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
     for (id, pairs) in plan {
         let mut new_paths = vec![];
         for (src, dst) in &pairs {
-            if crate::output_guard::same_file(std::path::Path::new(src), std::path::Path::new(dst)) {
+            if s.stored_paths.is_file(src, dst) {
                 copied += 1;
             } else {
-                match s.services.read_file(src).and_then(|bytes| s.write_output_with(&protected, dst, &bytes).map_err(std::io::Error::other)) {
+                match s.stored_paths.read(s.services.as_ref(), src).and_then(|bytes| s.write_output_with(&protected, dst, &bytes).map_err(std::io::Error::other)) {
                     Ok(()) => copied += 1,
                     Err(e) => errors.push(format!("{src}: {e}")),
                 }

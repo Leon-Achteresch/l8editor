@@ -641,6 +641,11 @@ fn project_of(s: &Session, id: Option<&str>, path: Option<&str>) -> Result<Opene
     Ok((cached_builtin(id)?, b.name.to_string(), vec![]))
 }
 
+fn document_of(s: &Session, id: Option<&str>, path: Option<&str>) -> Option<String> {
+    let saved = || Some(user_dir(s)?.join(id?.strip_prefix("user/")?).to_string_lossy().into_owned());
+    path.map(str::to_string).or_else(saved)
+}
+
 fn base_name(path: &str) -> String {
     path.rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).unwrap_or("footage").to_string()
 }
@@ -687,7 +692,7 @@ fn embed_footage(s: &Session, proj: &mut Project, entries: &mut Vec<(String, Vec
         let mut data = vec![];
         let mut missing = None;
         for file in &files {
-            match s.services.read_file(file) {
+            match s.stored_paths.read(s.services.as_ref(), file) {
                 Ok(b) => data.push((file.clone(), b)),
                 Err(e) => {
                     missing = Some(format!("{file}: {e}"));
@@ -822,7 +827,10 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let cid = main_comp(&proj);
     let poster = cid.and_then(|c| proj.comp(c)).map(|c| c.poster_time).unwrap_or(Tick::ZERO);
+    let (document, own) = (document_of(s, str_p(p, "id"), str_p(p, "path")), footage.iter().cloned().collect());
+    crate::doc_path::resolve_linked(&mut proj, document.as_deref(), &own);
     s.replace_project(proj, None);
+    s.stored_paths.add_items(s.project.items.values(), document.as_deref(), &own);
     s.restart_autosaves();
     if let Some(c) = cid {
         s.open_comp(c);

@@ -98,7 +98,7 @@ impl Source {
 /// The files the project reads: footage (every frame of a sequence), proxies and the project file.
 #[derive(Default)]
 pub(crate) struct Protected {
-    files: Vec<(PathBuf, Source)>,
+    files: Vec<(Option<PathBuf>, Source)>,
     by_path: HashMap<String, usize>,
     /// Hashes of native identities, built once. Handles are closed after indexing so long
     /// sequences do not exhaust the process's file descriptors. Hash hits are verified with
@@ -130,14 +130,20 @@ impl Protected {
     fn add_footage(&mut self, s: &Session, f: &Footage, source: &Source) {
         for stored in std::iter::once(&f.path).chain(&f.sequence).filter(|p| !p.is_empty()) {
             // The file the media layer opens for the path the project stores.
-            let path = s.stored_path(stored).unwrap_or_else(|_| PathBuf::from(stored));
-            self.add(path, source.clone());
+            match s.stored_path(stored) {
+                Ok(path) => self.add(path, source.clone()),
+                Err(_) => self.add_name(Path::new(stored), None, source.clone()),
+            }
         }
     }
 
     fn add(&mut self, path: PathBuf, source: Source) {
-        self.by_path.entry(key(&path)).or_insert(self.files.len());
-        self.files.push((path, source));
+        self.add_name(&path.clone(), Some(path), source);
+    }
+
+    fn add_name(&mut self, name: &Path, file: Option<PathBuf>, source: Source) {
+        self.by_path.entry(key(name)).or_insert(self.files.len());
+        self.files.push((file, source));
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -169,7 +175,7 @@ impl Protected {
         let indexed = self.by_identity.get_or_init(|| {
             let mut ids: HashMap<u64, Vec<usize>> = HashMap::new();
             for (i, (known, _)) in self.files.iter().enumerate() {
-                if let Some(handle) = self.handle(known) {
+                if let Some(handle) = known.as_deref().and_then(|known| self.handle(known)) {
                     ids.entry(identity_hash(&handle)).or_default().push(i);
                 }
             }
@@ -177,7 +183,7 @@ impl Protected {
         });
         indexed.get(&identity_hash(&output))?.iter().find_map(|i| {
             let (known, source) = self.files.get(*i)?;
-            (self.handle(known)? == output).then_some(source)
+            (self.handle(known.as_deref()?)? == output).then_some(source)
         })
     }
 

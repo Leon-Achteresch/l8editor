@@ -329,13 +329,10 @@ impl Contents<'_> {
             }
             key.debug(&item.proxy);
             let mut paths = vec![];
-            if let ItemKind::Footage(footage) = &item.kind {
+            let own = if let ItemKind::Footage(footage) = &item.kind { Some(footage) } else { None };
+            for footage in own.into_iter().chain(item.proxy.as_deref().map(|proxy| &proxy.footage)).filter(|footage| !footage.missing) {
                 paths.push(&footage.path);
                 paths.extend(&footage.sequence);
-            }
-            if let Some(proxy) = &item.proxy {
-                paths.push(&proxy.footage.path);
-                paths.extend(&proxy.footage.sequence);
             }
             for path in paths {
                 if let Ok(file) = std::fs::metadata(path) {

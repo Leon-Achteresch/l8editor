@@ -90,7 +90,7 @@ fn confirms_any(args: &Value) -> bool {
         .any(|step| command_of(step).is_some_and(|id| confirms_command(id, &unpacked(step.get("params")))))
 }
 
-fn unpacked(value: Option<&Value>) -> Value {
+pub(crate) fn unpacked(value: Option<&Value>) -> Value {
     match value {
         Some(Value::String(text)) => serde_json::from_str(text).unwrap_or_default(),
         Some(value) => value.clone(),
@@ -98,7 +98,7 @@ fn unpacked(value: Option<&Value>) -> Value {
     }
 }
 
-fn command_of(value: &Value) -> Option<&str> {
+pub(crate) fn command_of(value: &Value) -> Option<&str> {
     ["command", "id"].iter().filter_map(|key| value.get(*key)).find(|id| !id.is_null()).and_then(Value::as_str)
 }
 
@@ -115,7 +115,7 @@ fn confirms_command(id: &str, params: &Value) -> bool {
 pub fn confinement(session: &Session) -> Result<Confinement, String> {
     let project = session.path.as_deref().and_then(folder_of);
     let media = session.project.items.values().filter_map(|item| match &item.kind {
-        ItemKind::Footage(footage) => folder_of(&footage.path),
+        ItemKind::Footage(footage) => session.stored_path(&footage.path).ok()?.parent().map(Path::to_path_buf),
         _ => None,
     });
     let output = Some(session.prefs.export.default_output_folder.trim())

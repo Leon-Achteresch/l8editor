@@ -1,7 +1,7 @@
 use super::names::{MEDIA_FOLDER, file_name, is_entry, portable};
 use super::references::{each_file_text, each_footage};
 use l8engine_engine::doc_path::{self, StoredPaths};
-use l8engine_engine::effects::ocio_config::referenced_files;
+use l8engine_engine::effects::{linked_file::is_followed, ocio_config::referenced_files};
 use l8engine_engine::model;
 use l8engine_engine::project::{Footage, FootageKind, Project};
 use std::cell::RefCell;
@@ -47,7 +47,7 @@ impl<'a> Collector<'a> {
     pub fn collect(&mut self, project: &mut Project) {
         each_footage(project, &mut |name, footage| self.footage(name, footage));
         each_file_text(project, &mut |text| {
-            let packed = self.effect_file(Path::new(text.trim()));
+            let packed = is_followed(text).then(|| self.effect_file(Path::new(text.trim()))).flatten();
             *text = packed.unwrap_or_else(|| self.absent(text));
         });
     }

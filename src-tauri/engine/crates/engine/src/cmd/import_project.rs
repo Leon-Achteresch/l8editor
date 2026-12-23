@@ -28,18 +28,18 @@ fn read_project(s: &Session, path: &str) -> Result<(Project, Option<String>)> {
 }
 
 /// Footage paths stored in the imported project are resolved against its file
-/// ([`crate::doc_path::resolve_footage`]): relative ones become paths beside it, and items whose
+/// ([`Session::adopt_footage`]): relative ones become paths beside it, and items whose
 /// path is not followed are marked missing. Returns the footage paths that are missing, as stored.
-fn resolve_footage(s: &Session, project: &mut Project, path: &str) -> Vec<String> {
+fn adopt_footage(s: &mut Session, project: &mut Project, path: &str) -> Vec<String> {
     let stored: std::collections::HashMap<ItemId, String> =
         project.items.values().filter_map(|i| if let ItemKind::Footage(f) = &i.kind { Some((i.id, f.path.clone())) } else { None }).collect();
-    let refused = crate::doc_path::resolve_footage(project, Some(path));
+    let refused = s.adopt_footage(project, path, &Default::default());
     let services = s.services.clone();
     let exists = |p: &String| p.is_empty() || services.exists(p);
     let mut missing: Vec<String> = refused.iter().map(|(_, p, _)| p.clone()).collect();
     for it in project.items.values() {
         if let ItemKind::Footage(f) = &it.kind {
-            if refused.iter().any(|(id, _, _)| *id == it.id) {
+            if refused.iter().any(|(id, p, _)| *id == it.id && (*p == f.path || f.sequence.contains(p))) {
                 continue;
             }
             let present = if f.sequence.is_empty() { exists(&f.path) } else { f.sequence.iter().all(exists) };
@@ -63,8 +63,7 @@ fn import_project(s: &mut Session, p: &Value) -> Result<Value> {
     let (mut sub, saved_by) = read_project(s, &path)?;
     crate::upgrade_effects(&mut sub);
     let file = std::path::Path::new(&path);
-    let missing = resolve_footage(s, &mut sub, &path);
-    s.stored_paths.add(&sub, Some(&path));
+    let missing = adopt_footage(s, &mut sub, &path);
     // The imported project's own render queue stays behind (as for templates).
     let base = s.project.next_id;
     if sub.next_id.checked_add(base).is_none() {

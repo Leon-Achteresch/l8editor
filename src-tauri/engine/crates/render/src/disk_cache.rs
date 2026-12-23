@@ -873,6 +873,9 @@ fn file_stamp(h: &mut Hash128, path: &str, virtual_id: Option<VirtualFileId<'_>>
 }
 
 fn footage_stamp(h: &mut Hash128, f: &l8engine_project::Footage, virtual_id: Option<VirtualFileId<'_>>) {
+    if f.missing {
+        return;
+    }
     file_stamp(h, &f.path, virtual_id);
     for p in &f.sequence {
         file_stamp(h, p, virtual_id);

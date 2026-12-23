@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use l8engine_project::{Footage, ItemId, ItemKind};
+use l8engine_project::{Footage, ItemId, ItemKind, Proxy};
 use serde_json::json;
 
 use crate::{Event, Services, Session};
@@ -139,6 +139,115 @@ fn footage_on_other_computers_is_never_looked_at() {
             assert!(q.execute("edit.editOriginal", json!({})).is_err());
             assert!(q.execute("file.revealInFinder", json!({})).is_err());
         }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+const FAR: &str = r"\\192.0.2.1\share\x.png";
+
+fn far_footage() -> Footage {
+    Footage { path: FAR.into(), width: 64, height: 48, has_video: true, ..Default::default() }
+}
+
+fn is_far(f: &Footage) -> bool {
+    f.path.contains("192.0.2.1")
+}
+
+fn work_with_everything(s: &mut Session, folder: &std::path::Path) {
+    let far: Vec<(ItemId, String)> =
+        s.project.items.values().filter_map(|i| if let ItemKind::Footage(f) = &i.kind { is_far(f).then(|| (i.id, f.path.clone())) } else { None }).collect();
+    s.execute("footage.check", json!({"wait": true})).unwrap();
+    s.execute("footage.reloadChanged", json!({})).unwrap();
+    s.execute("footage.missing", json!({})).unwrap();
+    s.execute("file.checkOutput", json!({"path": folder.join("out.mp4").to_string_lossy()})).unwrap();
+    s.execute("file.collectFiles", json!({"folder": folder.join("collected").to_string_lossy()})).unwrap();
+    for (id, path) in far {
+        assert_eq!(s.execute("file.checkOutput", json!({"path": path})).unwrap()["blocked"], true);
+        s.state.project_selection = vec![id];
+        assert!(s.execute("edit.editOriginal", json!({})).is_err());
+        assert!(s.stored_paths.read(s.services.as_ref(), &path).is_err());
+    }
+}
+
+#[test]
+fn templates_timelines_and_proxies_follow_footage_like_a_project_does() {
+    let root = std::env::temp_dir().join(format!("ec-doc-kinds-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("collected")).unwrap();
+    std::fs::write(root.join("near.png"), b"x").unwrap();
+    std::fs::write(root.join("near-2.png"), b"x").unwrap();
+    let at = |name: &str| root.join(name).to_string_lossy().into_owned();
+
+    let mut s = Session::default();
+    let comp = s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 48, "frameRate": 25, "duration": 2})).unwrap()["comp"].as_u64().unwrap();
+    let project = Arc::make_mut(&mut s.project);
+    let far = project.add_item("far", crate::color::Label::None, None, ItemKind::Footage(far_footage()));
+    project.add_item("near", crate::color::Label::None, None, ItemKind::Footage(Footage { path: "near.png".into(), ..far_footage() }));
+    let half = project.add_item("half", crate::color::Label::None, None, ItemKind::Footage(Footage { path: "near-2.png".into(), ..far_footage() }));
+    project.item_mut(half).unwrap().proxy = Some(Box::new(Proxy { footage: far_footage(), enabled: true }));
+    s.execute("layer.addItem", json!({"comp": comp, "item": far.0})).unwrap();
+    s.execute("file.saveAs", json!({"path": at("p.ecproj")})).unwrap();
+    s.execute("file.exportTimeline", json!({"comp": comp, "path": at("cut.xml"), "prerender": "none"})).unwrap();
+    let entries = [
+        ("manifest.json".to_string(), json!({"format": "l8engine-template", "version": 1, "name": "T", "comp": comp}).to_string().into_bytes()),
+        ("project.ecproj".to_string(), std::fs::read(at("p.ecproj")).unwrap()),
+    ];
+    std::fs::write(at("t.ectemplate"), l8engine_lottie::zip::store(&entries)).unwrap();
+
+    let calls = [
+        ("file.open", json!({"path": at("p.ecproj")})),
+        ("file.importProject", json!({"path": at("p.ecproj")})),
+        ("essential.importTemplate", json!({"path": at("t.ectemplate"), "addToComp": false})),
+        ("templates.create", json!({"path": at("t.ectemplate")})),
+        ("file.importTimeline", json!({"path": at("cut.xml")})),
+    ];
+    for (command, params) in calls {
+        let rec = Arc::new(Recording::default());
+        let mut o = Session { services: rec.clone(), ..Default::default() };
+        o.execute(command, params).unwrap_or_else(|error| panic!("{command}: {error}"));
+        let refused: Vec<&Footage> = o.project.items.values().filter_map(|i| if let ItemKind::Footage(f) = &i.kind { is_far(f).then_some(f) } else { None }).collect();
+        assert!(matches!(refused[..], [f] if f.missing && o.stored_path(&f.path).is_err()), "{command}: {refused:?}");
+        if command != "file.importTimeline" {
+            let proxy = o.project.item(footage_id(&o, "half")).unwrap().proxy.clone().unwrap().footage;
+            assert!(proxy.missing && proxy.path == FAR, "{command}");
+            assert_eq!(std::path::Path::new(&footage(&o, "near").path), root.join("near.png"), "{command}");
+            assert!(!footage(&o, "near").missing, "{command}");
+        }
+        work_with_everything(&mut o, &root);
+        let local = root.to_string_lossy().into_owned();
+        for path in rec.0.lock().unwrap().iter() {
+            assert!(path.starts_with(&local), "{command} looked at {path}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_template_keeps_the_media_it_brings() {
+    let root = std::env::temp_dir().join(format!("ec-doc-own-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let mut s = Session::default();
+    let comp = s.execute("comp.new", json!({"width": 64, "height": 48})).unwrap()["comp"].as_u64().unwrap();
+    let packed = Footage { path: "media/7/clip.png".into(), ..far_footage() };
+    Arc::make_mut(&mut s.project).add_item("clip", crate::color::Label::None, None, ItemKind::Footage(packed));
+    let entries = [
+        ("manifest.json".to_string(), json!({"format": "l8engine-template", "version": 1, "name": "T", "comp": comp}).to_string().into_bytes()),
+        ("project.ecproj".to_string(), s.project.to_file_json().unwrap().into_bytes()),
+        ("media/7/clip.png".to_string(), b"x".to_vec()),
+    ];
+    let path = root.join("t.ectemplate");
+    std::fs::write(&path, l8engine_lottie::zip::store(&entries)).unwrap();
+    for (command, params) in [
+        ("essential.importTemplate", json!({"path": path.to_string_lossy(), "addToComp": false})),
+        ("templates.create", json!({"path": path.to_string_lossy(), "footageDir": root.join("out").to_string_lossy()})),
+    ] {
+        let mut o = Session::default();
+        o.execute(command, params).unwrap();
+        let brought = footage(&o, "clip").clone();
+        assert!(!brought.missing && std::path::Path::new(&brought.path).is_file(), "{command} {}", brought.path);
+        assert_eq!(o.stored_paths.read(o.services.as_ref(), &brought.path).unwrap(), b"x", "{command}");
+        assert_eq!(o.execute("footage.check", json!({"wait": true})).unwrap()["missing"], 0, "{command}");
     }
     let _ = std::fs::remove_dir_all(&root);
 }

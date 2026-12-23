@@ -827,7 +827,7 @@ fn export_template(s: &mut Session, p: &Value) -> Result<Value> {
             let files: Vec<String> = if f.sequence.is_empty() { vec![f.path.clone()] } else { f.sequence.clone() };
             let mut stored = vec![];
             for (k, file) in files.iter().enumerate() {
-                if let Ok(bytes) = s.services.read_file(file) {
+                if let Ok(bytes) = s.stored_paths.read(s.services.as_ref(), file) {
                     let entry = format!("media/{}/{}", id.0, file_name(file));
                     entries.push((entry.clone(), bytes));
                     if k == 0 {
@@ -917,7 +917,7 @@ fn import_template(s: &mut Session, p: &Value) -> Result<Value> {
     let tcomp = manifest.get("comp").and_then(Value::as_u64).map(ItemId).ok_or_else(|| bad(C, "manifest has no `comp`"))?;
     // Media next to the template: `<dir>/<stem> Media/<item>/<file>`.
     let pp = std::path::Path::new(&path);
-    let dir = pp.parent().map(|d| d.to_path_buf()).unwrap_or_default();
+    let dir = pp.parent().map(|d| std::path::absolute(d).unwrap_or_else(|_| d.to_path_buf())).unwrap_or_default();
     let stem = pp.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "Template".into());
     let media_dir = dir.join(format!("{stem} Media"));
     let mut written = std::collections::HashMap::new();
@@ -943,6 +943,7 @@ fn import_template(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     }
+    s.adopt_footage(&mut sub, &path, &written.into_values().collect());
     let target = if b_p(p, "addToComp") == Some(false) { None } else { comp_id(s, p).ok() };
     let base = s.project.next_id;
     essential::offset_ids(&mut sub, base);
