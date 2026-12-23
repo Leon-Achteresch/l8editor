@@ -93,7 +93,7 @@ bun scripts/preview-pacing.mjs --port 9231 --project demo,real,heavy --clip C:/P
 | ---: | --- |
 | 0 | Alle Fälle im Budget |
 | 1 | Verstoß, Fehler oder deutlich schlechter als die Vergleichsdatei |
-| 2 | Kein Verstoß, aber der Bildschirm ist langsamer als die Projekt-FPS |
+| 2 | Kein Verstoß, aber der Bildschirm ist zu langsam für die Vorgabe. Beim Ziehen heißt das: höchstens 1 ms über seinem P95 in Ruhe |
 
 | Prüfung | Vorgabe | Option |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ bun scripts/preview-pacing.mjs --port 9231 --project demo,real,heavy --clip C:/P
 | Hänger über 250 ms, ab 0,5 s nach dem ersten Bild | 0 | `--hangs` |
 | Abweichung von der Referenz, drei Bilder je Projekt | 0 von 255 | `--pixels` |
 | Start aus fertigem Cache | nur Anzeige | `--restart <ms>` |
-| Ziehen: P95 der Bildabstände | 17 ms oder ein Bildschirmtakt, plus Timerauflösung | `--p95` |
+| Ziehen: P95 der Bildabstände | 17 ms plus Timerauflösung | `--p95` |
 | Ziehen: Endlage wie zuletzt gezeigt, ein Undo-Schritt | immer | – |
 
 Pünktlich heißt: höchstens 5 ms vor und spätestens einen Bildschirmtakt plus 1 ms nach

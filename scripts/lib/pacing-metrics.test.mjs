@@ -81,11 +81,12 @@ it("reports a display below the project rate as a limit, never as passed", () =>
 });
 
 it("allows a drag one display period plus the timer resolution", () => {
-  const drag = { fps: 30, refreshMs: 16.67, timerMs: 0.1, images: { count: 300, p95: 17.1 }, changed: true, endDistance: 0, oneUndoStep: true };
+  const drag = { fps: 30, refreshMs: 13.5, idleP95Ms: 14, timerMs: 0.1, images: { count: 300, p95: 17.1 }, changed: true, endDistance: 0, oneUndoStep: true };
   expect(judgeDrag(drag, { p95: 17 })).toEqual({ status: "passed", reasons: [] });
   expect(judgeDrag({ ...drag, images: { count: 300, p95: 17.2 } }, { p95: 17 }).status).toBe("failed");
-  expect(judgeDrag({ ...drag, refreshMs: 33.3, images: { count: 150, p95: 33.4 } }, { p95: 17 }).status).toBe("passed");
-  expect(judgeDrag({ ...drag, refreshMs: 40, images: { count: 120, p95: 40 } }, { p95: 17 }).status).toBe("limited");
+  expect(judgeDrag({ ...drag, refreshMs: 18.4, idleP95Ms: 19, images: { count: 270, p95: 19.5 } }, { p95: 17 }).status).toBe("limited");
+  expect(judgeDrag({ ...drag, refreshMs: 18.4, idleP95Ms: 19, images: { count: 270, p95: 20.2 } }, { p95: 17 }).status).toBe("failed");
+  expect(judgeDrag({ ...drag, refreshMs: 40, idleP95Ms: 40, images: { count: 120, p95: 40 } }, { p95: 17 }).status).toBe("limited");
   for (const broken of [{ changed: false }, { endDistance: 0.5 }, { endDistance: null }, { oneUndoStep: false }, { images: { count: 0, p95: 0 } }]) {
     expect(judgeDrag({ ...drag, ...broken }, { p95: 17 }).status).toBe("failed");
   }

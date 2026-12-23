@@ -30,16 +30,16 @@ function slowestSecond(times, until) {
   }));
 }
 
-function idleRefresh(ticks, pressed) {
+function idleGap(ticks, pressed, fraction) {
   const idle = ticks.filter((time) => time < pressed);
-  return medianGap(idle.length > 1 ? idle : ticks);
+  return percentile(gaps(idle.length > 1 ? idle : ticks), fraction);
 }
 
 export function summarizePacing({ draws, ticks, pressed, until, frames }, fps) {
   const first = draws[0]?.[0] ?? 0;
   const settled = draws.filter(([time]) => time - first >= STARTUP_MS);
   const startupGapMax = round(gaps(draws.slice(0, draws.length - settled.length + 1).map(([time]) => time)).at(-1) ?? 0);
-  const refresh = idleRefresh(ticks, pressed);
+  const refresh = idleGap(ticks, pressed, 0.5);
   return { startupGapMax, refreshMs: round(refresh), playingRefreshMs: round(medianGap(ticks.filter((time) => time >= first))),
     ...summarizeSettled(settled, { refresh, frames, until: until ?? draws.at(-1)?.[0] ?? 0 }, fps) };
 }
@@ -72,7 +72,7 @@ export function summarizeGaps(times) {
 export function summarizeDrag({ draws, ticks, pressed, until }) {
   const images = draws.map(([time]) => time).filter((time) => time >= pressed);
   return { images: { ...summarizeGaps([...images, until]), count: images.length },
-    firstImageMs: images.length > 0 ? round(images[0] - pressed) : null, refreshMs: round(idleRefresh(ticks, pressed)) };
+    firstImageMs: images.length > 0 ? round(images[0] - pressed) : null, refreshMs: round(idleGap(ticks, pressed, 0.5)), idleP95Ms: round(idleGap(ticks, pressed, 0.95)) };
 }
 
 export function quadDistance(left, right) {
@@ -80,12 +80,12 @@ export function quadDistance(left, right) {
   return Math.max(...left.map(([x, y], index) => Math.hypot(x - right[index][0], y - right[index][1])));
 }
 
-function verdict(violations, { refreshMs, fps }, changes) {
+function verdict(violations, { refreshMs, fps }, changes, limit) {
   const worse = changes.filter((change) => change.worse)
     .map(({ label, unit, before, now }) => `${label} schlechter als vorher: ${display(before)} → ${display(now)}${unit}`);
   const reasons = [...violations.filter(Boolean), ...worse];
-  const limits = belowProjectRate(refreshMs, fps)
-    ? [`Bildschirm schafft nur ${display(1000 / refreshMs)} Hz, das Projekt braucht ${display(fps)} FPS`] : [];
+  const limits = [limit, belowProjectRate(refreshMs, fps)
+    && `Bildschirm schafft nur ${display(1000 / refreshMs)} Hz, das Projekt braucht ${display(fps)} FPS`].filter(Boolean);
   return { status: reasons.length > 0 ? "failed" : limits.length > 0 ? "limited" : "passed", reasons: [...reasons, ...limits] };
 }
 
@@ -108,8 +108,9 @@ export function judgePacing(result, budget, changes = []) {
 
 export function judgeDrag(result, budget, changes = []) {
   if (result.error) return { status: "failed", reasons: [result.error] };
-  const { images, refreshMs, timerMs, changed, endDistance, oneUndoStep } = result;
-  const allowed = Math.max(budget.p95, refreshMs) + timerMs;
+  const { images, refreshMs, idleP95Ms, timerMs, changed, endDistance, oneUndoStep } = result;
+  const wanted = budget.p95 + timerMs;
+  const allowed = Math.max(wanted, idleP95Ms + TIMER_TOLERANCE_MS + timerMs);
   return verdict([
     !(refreshMs > 0) && "Bildschirmtakt nicht messbar",
     images.count < 2 && "keine Bilder beim Ziehen",
@@ -117,7 +118,7 @@ export function judgeDrag(result, budget, changes = []) {
     !changed && "Ebene hat sich nicht verändert",
     changed && (endDistance === null || !(endDistance <= QUAD_TOLERANCE_PX)) && (endDistance === null ? "Endlage beim Ziehen nicht lesbar" : `Endlage weicht um ${display(endDistance)} px vom letzten Bild ab`),
     !oneUndoStep && "ein Undo-Schritt stellt den Anfang nicht wieder her",
-  ], result, changes);
+  ], result, changes, images.p95 > wanted && images.p95 <= allowed && `P95 ${display(images.p95)} ms statt ${display(wanted)} ms, der Bildschirm selbst liegt in Ruhe bei ${display(idleP95Ms)} ms`);
 }
 
 const muchSlower = (now, before) => now > before * 1.5 && now - before > 250;
