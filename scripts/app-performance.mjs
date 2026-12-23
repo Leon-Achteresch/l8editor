@@ -12,7 +12,7 @@ const { values } = parseArgs({ options: {
   runs: { type: "string", default: "5" }, cores: { type: "string" }, throttle: { type: "string", default: "1" }, repeats: { type: "string", default: "8" },
   project: { type: "string" }, media: { type: "string" }, idle: { type: "string", default: "60" }, switches: { type: "string", default: "30" }, out: { type: "string" },
 } });
-if (!values.app || !values.project) throw new Error("--app <exe> und --project <Pfad.ecprojx> angeben. Fehlt das Projekt, wird es dort angelegt.");
+if (!values.app || !values.project) throw new Error("--app <exe> und --project <Pfad.ecproj> angeben. Fehlt das Projekt, wird es dort angelegt.");
 const app = resolve(values.app);
 const project = resolve(values.project).replaceAll("\\", "/");
 const image = basename(app);
@@ -172,9 +172,8 @@ async function prepareProject() {
   if (existsSync(project)) return;
   const { page } = await launch();
   const media = values.media ? readdirSync(values.media).map((name) => resolve(values.media, name).replaceAll("\\", "/")) : [];
-  await buildLargeProject(tools(page).call, { path: project, media });
-  page.close();
-  await stopApp(app);
+  try { await buildLargeProject(tools(page).call, { path: project, media }); }
+  finally { page.close(); await stopApp(app); }
 }
 
 const wanted = values.suite.split(",");

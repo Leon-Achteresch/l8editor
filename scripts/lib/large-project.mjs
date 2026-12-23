@@ -28,6 +28,6 @@ export async function buildLargeProject(call, { path, layers = 200, media = [] }
     await call("engine.batch", { label: "Ebene", steps: [sourceOf(index, items), ...keysOf(index),
       { command: "layer.timing", params: { layers: ["$1.layer"], in: start, out: start + VISIBLE_SECONDS } }] });
   }
-  await call("layer.deselectAll", {});
+  await call("layer.select", { layers: [] });
   await call("file.saveAs", { path });
 }

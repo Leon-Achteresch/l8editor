@@ -17,6 +17,7 @@ export interface TimelineLayerRowProps extends TimelineCutTool {
   layer: TimelineLayer;
   index: number;
   alternate: boolean;
+  complete: boolean;
   parentLabel?: string;
   loadParents: (layer: number) => readonly StudioSelectOption[];
   selectedLayers: number[];

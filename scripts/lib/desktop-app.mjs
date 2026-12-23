@@ -7,10 +7,23 @@ const EDITOR_READY = `(async () => {
   const ready = () => document.querySelector('.editor[aria-busy="false"]') && document.querySelector(".welcome-actions button:not(:disabled), .layer-timeline");
   while (!ready()) await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => { const channel = new MessageChannel(); channel.port1.onmessage = resolve; channel.port2.postMessage(null); });
-  const paint = performance.getEntriesByName("first-contentful-paint")[0];
-  return { readyAt: performance.timeOrigin + performance.now(), documentAt: performance.timeOrigin, paintedAt: paint ? performance.timeOrigin + paint.startTime : null,
+  const readyAt = performance.timeOrigin + performance.now();
+  const firstPaint = () => performance.getEntriesByName("first-contentful-paint")[0];
+  for (const deadline = performance.now() + 2000; !firstPaint() && performance.now() < deadline;) await new Promise((resolve) => setTimeout(resolve, 20));
+  const paint = firstPaint();
+  return { readyAt, documentAt: performance.timeOrigin, paintedAt: paint ? performance.timeOrigin + paint.startTime : null,
     memory: performance.memory?.usedJSHeapSize, scripts: performance.getEntriesByType("resource").filter((entry) => entry.initiatorType === "script" || entry.name.endsWith(".js")).length };
 })()`;
+
+const CONNECT_RETRY_MS = 15;
+const NAVIGATED = /context was destroyed|Cannot find context|Inspected target navigated/;
+
+async function editorStart(page) {
+  for (;;) {
+    try { return await page.evaluate(EDITOR_READY); }
+    catch (error) { if (!NAVIGATED.test(error.message)) throw error; }
+  }
+}
 
 export async function launchApp({ app, port, cores }) {
   const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` };
@@ -18,8 +31,8 @@ export async function launchApp({ app, port, cores }) {
   const spawnedAt = Date.now();
   if (mask) spawn("cmd.exe", ["/c", "start", "l8editor", "/affinity", mask, app.replaceAll("/", "\\")], { stdio: "ignore", env });
   else spawn(app, [], { stdio: "ignore", env, detached: true }).unref();
-  const page = await connectPage(port);
-  const start = await page.evaluate(EDITOR_READY);
+  const page = await connectPage(port, CONNECT_RETRY_MS);
+  const start = await editorStart(page);
   const since = (value) => value === null ? null : Math.round(value - spawnedAt);
   return { page, start: { documentMs: since(start.documentAt), visibleMs: since(start.paintedAt), readyMs: since(start.readyAt), scripts: start.scripts } };
 }

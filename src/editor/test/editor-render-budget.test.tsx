@@ -12,6 +12,7 @@ const LAYERS = 200;
 const COMMITS_PER_SELECTION = 3;
 const MOUNTED_ROWS = 40;
 const IDLE_MS = 1_000;
+const SLOW_MACHINE_MS = 15_000;
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke, isTauri: () => true, Channel: class {} }));
@@ -44,7 +45,9 @@ it("selects a layer in a large project with few renders and stays still afterwar
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { container } = render(<AppProviders queryClient={client}><Profiler id="app" onRender={() => { commits += 1; }}><AppShell><Editor /></AppShell></Profiler></AppProviders>);
   await screen.findByText(`${LAYERS} Ebenen`);
-  expect(container.querySelectorAll(".layer-timeline-row").length).toBeLessThanOrEqual(MOUNTED_ROWS);
+  const rows = container.querySelectorAll(".layer-timeline-row").length;
+  expect(rows).toBeLessThanOrEqual(MOUNTED_ROWS);
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Sichtbarkeit: / })).toHaveLength(rows), { timeout: SLOW_MACHINE_MS });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, IDLE_MS)); });
 
   commits = 0;

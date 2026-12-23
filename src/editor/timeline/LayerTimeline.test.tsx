@@ -18,6 +18,8 @@ const comp: NonNullable<LayerTimelineProps["comp"]> = { id: 1, name: "Intro", wi
   { id: 9, name: "Background", type: "Solid", in: 0, out: 5, start: 0, stretch: 100 },
 ] };
 
+const SLOW_MACHINE_MS = 15_000;
+
 function setup(overrides: Partial<LayerTimelineProps> = {}) {
   const execute = vi.fn().mockResolvedValue(true);
   const props = { comp, time: 1, selectedLayers: [7], propertyTree: tree, busy: false, execute, ...overrides };
@@ -368,6 +370,8 @@ it("mounts only the layers near the viewport and still reaches every layer by ke
   expect(container.querySelectorAll(".layer-timeline-row").length).toBeLessThan(40);
   expect(screen.queryByRole("button", { name: "Ebene 200" })).toBeNull();
   expect(screen.getByText("200 Ebenen")).toBeTruthy();
+  const rows = container.querySelectorAll(".layer-timeline-row").length;
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Sichtbarkeit: / })).toHaveLength(rows), { timeout: SLOW_MACHINE_MS });
   await user.click(screen.getByRole("searchbox", { name: "Ebenen suchen" }));
   await user.keyboard("{ArrowUp}");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ebene 200" }));
