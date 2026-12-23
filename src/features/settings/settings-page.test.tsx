@@ -55,8 +55,17 @@ it("says so when nothing matches and leaves the search with Escape", async () =>
   await show("/settings/general");
   const search = screen.getByRole("searchbox", { name: "Einstellungen durchsuchen" });
   await userEvent.type(search, "xyzzy");
-  expect(screen.getByText(/0 Treffer/)).toBeTruthy();
+  expect(screen.getByText(/Keine Treffer/)).toBeTruthy();
   await userEvent.keyboard("{Escape}");
+  expect(screen.getByRole("heading", { name: "Allgemein" })).toBeTruthy();
+});
+
+it("marks no section while searching and opens one from the results", async () => {
+  await show("/settings/general");
+  await userEvent.type(screen.getByRole("searchbox", { name: "Einstellungen durchsuchen" }), "bitrate");
+  const navigation = screen.getByRole("navigation", { name: "Einstellungsbereiche" });
+  expect(within(navigation).queryByRole("link", { current: "page" })).toBeNull();
+  await userEvent.click(within(navigation).getByRole("link", { name: "Allgemein" }));
   expect(screen.getByRole("heading", { name: "Allgemein" })).toBeTruthy();
 });
 

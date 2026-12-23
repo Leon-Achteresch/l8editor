@@ -53,7 +53,7 @@ export function useDesktopUpdates(mode: EditorSettings["updates"]["mode"] = "ins
       setState({ ...INITIAL_STATE, phase: update ? "available" : "current", version: update?.version ?? null,
         notes: update?.body ?? null, releases: update ? announcedReleases(update.rawJson, info.version, update.version) : [], checkedAt: Date.now() });
     } catch {
-      if (revision === generation.current) setState((current) => ({ ...current, phase: "error", error: "Update-Prüfung fehlgeschlagen. Verbindung prüfen und erneut versuchen." }));
+      if (revision === generation.current) setState((current) => ({ ...current, phase: "error", error: "Prüfe die Verbindung und versuche es erneut." }));
     } finally { if (revision === generation.current) locked.current = false; }
   }, [info]);
 

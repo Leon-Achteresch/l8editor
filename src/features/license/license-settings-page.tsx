@@ -15,7 +15,7 @@ export function LicenseSettingsPage() {
   return <>
     <SettingsGroup title="Status">
       <SettingRow id="license.status" description={description}
-        control={canBuy ? <Button onClick={() => void openPurchase()}>Pro kaufen</Button> : undefined} />
+        control={canBuy ? <Button size="sm" onClick={() => void openPurchase()}>Pro kaufen</Button> : undefined} />
     </SettingsGroup>
     {status && status.state !== "selfBuilt" && <LicenseKeyForm busy={license.busy} error={license.activateError} onActivate={license.activate} onLoadFile={license.loadFile} />}
   </>;

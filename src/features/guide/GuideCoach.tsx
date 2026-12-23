@@ -37,7 +37,7 @@ export function GuideCoach({ run, world, hop, target }: GuideCoachProps) {
     } finally { setWorking(false); }
   };
   return <GuideCardFrame title={`Führung: ${run.guide.title}`} heading={`Schritt ${run.index + 1} von ${run.guide.steps.length}`} target={target} closeTitle="Führung beenden" onClose={stop}>
-    <progress className="guide-card-progress" aria-hidden="true" max={run.guide.steps.length} value={run.index} />
+    <progress aria-hidden="true" max={run.guide.steps.length} value={run.index} />
     <div className="guide-card-text" aria-live="polite" aria-atomic="true">
       {run.notice === "undone" && <small>{UNDONE}</small>}
       {detour ? <><p>{detour}</p><small>{step.text}</small></> : <p>{step.text}</p>}

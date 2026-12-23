@@ -28,7 +28,7 @@ export function SettingsPage({ section, setting }: SettingsPageProps) {
       </header>
       <Input type="search" aria-label="Einstellungen durchsuchen" placeholder="Suchen …" value={query} onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }} />
-      <SettingsNavigation section={section} />
+      <SettingsNavigation section={searching ? null : section} onSelect={() => setQuery("")} />
     </aside>
     <div className="settings-main">
       {searching ? <SettingsSearchResults query={query} onSelect={() => setQuery("")} />

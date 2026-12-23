@@ -5,7 +5,7 @@
 .export-formats > button[aria-pressed="true"] { border-color: var(--l8-line-strong); background: var(--l8-key-active); color: var(--l8-ink); }
 .export-format-check { display: grid; place-items: center; width: 15px; height: 15px; flex-shrink: 0; border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-2xs); transition: background var(--l8-duration-fast), border-color var(--l8-duration-fast); }
 .export-format-check > span { display: grid; place-items: center; }
-.export-formats [aria-pressed="true"] .export-format-check { background: var(--l8-ink); color: var(--l8-ground); border-color: var(--l8-ink); }
+.export-formats [aria-pressed="true"] .export-format-check { background: var(--l8-primary); color: var(--l8-primary-ink); border-color: var(--l8-primary); }
 .export-formats strong { display: block; font-size: var(--l8-type-xs); font-weight: var(--l8-weight-strong); }
 .export-formats small { display: block; margin-top: 3px; color: var(--l8-ink-3); font-size: var(--l8-type-2xs); font-weight: var(--l8-weight-regular); }
 .export-more-formats { margin-top: var(--l8-space-2); }
@@ -18,7 +18,6 @@
 .export-progress { flex: 1 0 100%; min-width: 0; padding: var(--l8-space-3); border-radius: var(--l8-radius-sm); background: var(--l8-key-hover); font-size: var(--l8-type-sm); }
 .export-progress-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--l8-space-3); }
 .export-progress-heading strong { min-width: 0; overflow-wrap: anywhere; }
-.export-progress progress { width: 100%; height: 6px; accent-color: var(--l8-primary); }
 .export-progress p { margin-top: 6px; font-size: var(--l8-type-xs); overflow-wrap: anywhere; }
 .export-progress > p[role="alert"] { color: var(--l8-danger); font-weight: var(--l8-weight-medium); }
 .export-progress .motion-disclosure-body ul { display: grid; gap: var(--l8-space-2); }

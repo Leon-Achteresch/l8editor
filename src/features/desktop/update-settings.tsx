@@ -45,7 +45,7 @@ export function UpdateSettings() {
     </div>}>
       {details && <>
         {updates?.error && <p role="alert">{updates.error}</p>}
-        {phase === "downloading" && <progress className="desktop-update-progress" aria-label="Update herunterladen" value={updates?.total ? updates.downloaded : undefined} max={updates?.total ?? undefined} />}
+        {phase === "downloading" && <progress aria-label="Update herunterladen" value={updates?.total ? updates.downloaded : undefined} max={updates?.total ?? undefined} />}
         {updates?.checkedAt && <p className="settings-meta">Zuletzt geprüft: {new Date(updates.checkedAt).toLocaleString("de-DE")}</p>}
         {updates?.releases.length ? <ReleaseHistory releases={updates.releases} /> : updates?.notes && <pre className="studio-code">{updates.notes}</pre>}
       </>}

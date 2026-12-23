@@ -9,9 +9,6 @@
 .guide-card { position:absolute; top:0; left:0; display:flex; flex-direction:column; gap:var(--l8-space-2); width:min(300px, calc(100vw - 24px)); padding:var(--l8-space-3); border-radius:var(--l8-radius-lg); outline:none; border:1px solid var(--l8-line-strong); background:var(--l8-float); box-shadow:var(--l8-shadow-float); color:var(--l8-ink); font-size:var(--l8-type-sm); pointer-events:auto; }
 .guide-card:focus-visible { box-shadow:var(--l8-shadow-float), 0 0 0 2px var(--l8-focus); }
 .guide-card-header { display:flex; align-items:center; justify-content:space-between; min-height:var(--l8-control-sm); color:var(--l8-ink-3); font-size:var(--l8-type-xs); font-weight:var(--l8-weight-medium); }
-.guide-card-progress { width:100%; height:3px; overflow:hidden; border:0; border-radius:var(--l8-radius-pill); appearance:none; background:var(--l8-key); }
-.guide-card-progress::-webkit-progress-bar { background:var(--l8-key); }
-.guide-card-progress::-webkit-progress-value { border-radius:var(--l8-radius-pill); background:var(--l8-accent); transition:inline-size var(--l8-duration-base) var(--l8-ease-out); }
 .guide-card-text { display:flex; flex-direction:column; gap:var(--l8-space-1); }
 .guide-card-text p { margin:0; font-size:var(--l8-type-md); font-weight:var(--l8-weight-medium); line-height:1.4; }
 .guide-card-text small { color:var(--l8-ink-3); font-size:var(--l8-type-xs); line-height:1.4; }

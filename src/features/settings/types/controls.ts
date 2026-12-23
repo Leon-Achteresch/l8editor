@@ -54,7 +54,8 @@ export interface EngineSettingsGateProps {
 }
 
 export interface SettingsNavigationProps {
-  section: SettingsSectionId;
+  section: SettingsSectionId | null;
+  onSelect: () => void;
 }
 
 export interface SettingsSearchResultsProps {

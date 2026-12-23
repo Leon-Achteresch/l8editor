@@ -22,6 +22,6 @@ export function LicenseKeyForm({ busy, error, onActivate, onLoadFile }: LicenseK
       {error && <p role="alert">{error}</p>}
     </SettingsRow>
     <SettingsRow title="Lizenzdatei" description="Alternativ die heruntergeladene Datei laden."
-      control={<Button variant="secondary" disabled={busy} onClick={onLoadFile}>Laden …</Button>} />
+      control={<Button variant="secondary" size="sm" disabled={busy} onClick={onLoadFile}>Laden …</Button>} />
   </SettingsGroup>;
 }

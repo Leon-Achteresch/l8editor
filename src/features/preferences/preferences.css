@@ -20,7 +20,7 @@
 .settings-navigation a[aria-current=page] { color:var(--l8-ink); font-weight:var(--l8-weight-medium); background:transparent; }
 .settings-navigation a:focus-visible { outline-offset:-2px; }
 
-.settings-main { min-width:0; overflow-y:auto; padding:var(--l8-space-6) var(--l8-space-8) var(--l8-space-12); }
+.settings-main { min-width:0; overflow-y:auto; scrollbar-gutter:stable; padding:var(--l8-space-6) var(--l8-space-8) var(--l8-space-12); }
 .settings-content, .settings-results { width:100%; max-width:680px; margin:0 auto; }
 .settings-content-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--l8-space-4); min-height:32px; margin-bottom:var(--l8-space-4); }
 .settings-content-heading h2 { margin:0; font-size:var(--l8-type-xl); line-height:1.4; font-weight:var(--l8-weight-strong); text-wrap:balance; }

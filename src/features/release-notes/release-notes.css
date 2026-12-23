@@ -7,4 +7,4 @@
 .release-notes ul { display:flex; flex-direction:column; gap:6px; margin:0; padding-left:16px; list-style:disc; }
 .release-notes li { overflow-wrap:anywhere; text-wrap:pretty; }
 .release-notes li::marker { color:var(--l8-ink-3); }
-.settings-row-detail > .release-notes { margin-top:8px; }
+.settings-row-detail .release-notes { margin-top:8px; }
