@@ -5,6 +5,8 @@ import { Plus } from "lucide-react";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { Button } from "@/components/ui/button";
 import { TimelineNavigation } from "./TimelineNavigation";
+import { PeerTimeline } from "@/features/collab/lib/session-parts";
+import { WhileCollaborating } from "@/features/collab/WhileCollaborating";
 import { TimelinePlayhead } from "./TimelinePlayhead";
 import { TimelineTools } from "./TimelineTools";
 import { TimelineZoom } from "./TimelineZoom";
@@ -38,6 +40,7 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
       {tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={labels[index]} clips={clips[index]} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} actions={trackActions} groups={comp?.clipGroups} />)}
       {!comp?.layers.length && <p className="layer-timeline-empty">{comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</p>}
       <TimelinePlayhead clock={clock} time={editorTime} draft={draft} duration={duration} frameRate={frameRate} />
+      {comp && <WhileCollaborating><PeerTimeline comp={comp.id} duration={duration} /></WhileCollaborating>}
     </div></div>
     <footer className="studio-panel-bar layer-timeline-footer">
       {selected ? <TimelineClipSettings key={`${comp?.id}:${selected.id}`} clip={selected} tracks={tracks} duration={duration} frameRate={frameRate} busy={busy}

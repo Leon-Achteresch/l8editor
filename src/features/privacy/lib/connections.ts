@@ -60,6 +60,16 @@ export const CONNECTIONS: readonly Connection[] = [
     hosts: ["raw.githubusercontent.com", "storage.googleapis.com"],
   },
   {
+    id: "collab",
+    title: "Gemeinsam bearbeiten",
+    when: "Ab Werk aus. Nur wenn du eine Sitzung startest oder einer beitrittst.",
+    to: "Direkt die Rechner der anderen, ohne Server dazwischen",
+    sends: "Als Gastgeber das Projekt mit Medien und Schriften, als Gast deine Änderungen. Alle sehen den Namen, den du eingibst, deine Auswahl und deinen Mauszeiger. Was angekommen ist, behalten die anderen.",
+    hosts: [],
+    setting: "general.collaboration",
+    term: "liveSession",
+  },
+  {
     id: "mcp",
     title: "Andere KI-Programme (MCP)",
     when: "Nur wenn du den Zugang einschaltest",

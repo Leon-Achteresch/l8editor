@@ -6,7 +6,7 @@ const flag = (fallback: boolean) => z.boolean().catch(fallback);
 
 export const EXPORT_FORMAT_IDS = ["h264", "hevc", "av1", "prores", "webm", "gif", "png", "jpeg", "tiff", "exr", "tga", "uncompressed", "wav", "aiff"] as const;
 
-const generalSchema = z.object({ startScreen: z.enum(["welcome", "overview", "last"]).catch("welcome") });
+const generalSchema = z.object({ startScreen: z.enum(["welcome", "overview", "last"]).catch("welcome"), collaboration: flag(false) });
 const updatesSchema = z.object({ mode: z.enum(["install", "notify", "manual"]).catch("install") });
 
 const projectSchema = z.object({

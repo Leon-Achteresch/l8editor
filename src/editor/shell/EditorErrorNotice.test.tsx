@@ -24,6 +24,8 @@ it.each([
   ["invalid parameters for renderQueue.export: clip.mp4 is footage, and a render never replaces footage; choose another Output To", "Die Ausgabe würde eine Projektquelle überschreiben. Wähle einen anderen Dateinamen oder Ordner."],
   ["a render never writes one file twice; choose another Output To", "Mehrere Ausgaben verwenden dieselbe Datei. Wähle unterschiedliche Namen oder Ordner."],
   ["cannot write /tmp/clip.ecproj: disk full", "Datei konnte nicht gespeichert werden."],
+  ["invalid parameters for `keys.exponentialScale`: too many keyframes: up to 1900000 would be created, one command makes at most 500000; choose a shorter range", "Das wären zu viele Keyframes auf einmal. Wähle einen kürzeren Bereich."],
+  ["this frame takes too long to draw", "Dieses Bild ist zu aufwendig für die Vorschau. Nimm die letzte Änderung zurück oder vereinfache es."],
   ["not a text project file", "Diese Datei ist kein lesbares Projekt."],
   ["/tmp/clip.ecproj is not a project L8 Engine can open: invalid JSON", "Projektdatei ist beschädigt oder nicht unterstützt."],
 ])("explains file failures while keeping the original details available: %s", async (error, summary) => {

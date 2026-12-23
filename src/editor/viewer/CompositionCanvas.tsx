@@ -13,6 +13,8 @@ import { CanvasToolMenu } from "./CanvasToolMenu";
 import { CanvasTextEditor } from "./CanvasTextEditor";
 import { CanvasTrackingPanel } from "./CanvasTrackingPanel";
 import { GuideLines } from "./guides/GuideLines";
+import { PeerViewer } from "@/features/collab/lib/session-parts";
+import { WhileCollaborating } from "@/features/collab/WhileCollaborating";
 import { useViewerShortcuts } from "./hooks/use-viewer-shortcuts";
 import { useCanvasTracking } from "./hooks/use-canvas-tracking";
 import { useCanvasLayout } from "./hooks/use-canvas-layout";
@@ -63,6 +65,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
         {comp.guides && <GuideLines guides={comp.guides} width={comp.width} height={comp.height} />}
         <CanvasGestureLayer view={view} layers={layers} selectedLayers={selectedLayers} playing={Boolean(playback?.active)} busy={busy} tool={tool} color={color}
           width={comp.width} height={comp.height} scale={layout.scale} trackPoint={tracking.pick?.point} onTransform={interaction.begin} />
+        <WhileCollaborating><PeerViewer comp={comp.id} layers={layers} width={comp.width} height={comp.height} scale={layout.scale} /></WhileCollaborating>
       </CanvasStage>
       {interaction.textEdit && <CanvasTextEditor key={`${interaction.textEdit.layer}:${interaction.textEdit.position.join()}`} edit={interaction.textEdit} busy={busy} onSave={interaction.saveText} onPreview={interaction.previewText} onCancel={interaction.cancel} />}
       {tracking.pick && <CanvasTrackingPanel pick={tracking.pick} sourceName={comp.layers.find((layer) => layer.id === tracking.pick?.source.id)?.name ?? "Video"} targetName={comp.layers.find((layer) => layer.id === tracking.pick?.target.id)?.name ?? "Zielebene"} time={props.time} end={tracking.end} busy={busy || tracking.pending} error={tracking.error} cancelling={tracking.cancelling} onTrack={async (size) => { const success = await tracking.track(size); if (success) setTool("select"); return success; }} onCancel={tracking.cancel} />}

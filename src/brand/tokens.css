@@ -163,6 +163,15 @@
 }
 
 :root, .dark {
+  --l8-peer-0: #2563c9;
+  --l8-peer-1: #b4461a;
+  --l8-peer-2: #7a3fc4;
+  --l8-peer-3: #1c7346;
+  --l8-peer-4: #b3286e;
+  --l8-peer-5: #0b7285;
+  --l8-peer-6: #8a5a00;
+  --l8-peer-7: #b23c3c;
+  --l8-peer-ink: #ffffff;
   --background: var(--l8-ground);
   --foreground: var(--l8-ink);
   --card: var(--l8-plate);

@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
+import { CollabHost } from "@/features/collab/CollabHost";
 import { GuideHost } from "@/features/guide/GuideHost";
 import { openFirstSteps } from "@/features/guide/lib/first-steps";
 import { LazyGlossaryNote } from "@/components/glossary/LazyGlossaryNote";
@@ -69,6 +70,7 @@ export function Editor() {
         )}
       </AnimatePresence>
       {dialogsWanted && <Suspense fallback={null}><LazyEditorDialogs workspace={workspace} /></Suspense>}
+      <CollabHost snapshot={snapshot} clock={workspace.clock} execute={execute} />
       {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => openOverview()} onDemo={demo} onFirstSteps={openFirstSteps} onAddons={workspace.addonDialog.browse} /> : <Suspense fallback={<p role="status" className="sr-only">Arbeitsfläche wird geladen …</p>}><LazyEditorPanels workspace={workspace} layoutSlot={layoutSlot} /></Suspense>}
       <GuideHost snapshot={snapshot} playing={playing} execute={execute} />
       <LegalNotices />

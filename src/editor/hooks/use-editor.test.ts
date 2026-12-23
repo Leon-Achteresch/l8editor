@@ -440,3 +440,19 @@ it("keeps the pinned source across edit composition changes and uses that source
   expect(result.current.snapshot?.viewerPin).toBeNull();
   expect(result.current.frame).toBe("data:image/png;base64,child");
 });
+
+it("keeps a command error through refreshes and drops a failed refresh once one succeeds", async () => {
+  const editor = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  editor.fail("prop.set");
+  await act(async () => { await result.current.execute("prop.set"); });
+  await act(async () => { await result.current.execute("project.summary"); });
+  expect(result.current.error).toBe("Command failed");
+  editor.failRender();
+  await act(async () => { await result.current.execute("project.summary"); });
+  expect(result.current.error).toBe("Render failed");
+  editor.recoverRender();
+  await act(async () => { await result.current.execute("project.summary"); });
+  expect(result.current.error).toBeNull();
+});

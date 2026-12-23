@@ -10,6 +10,8 @@ import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
 import { openLegalNotices } from "../shell/lib/legal-notices-event";
 import { FIRST_STEPS_COMMAND, openFirstSteps } from "@/features/guide/lib/first-steps";
 import { isTauri } from "@tauri-apps/api/core";
+import { openCollab } from "@/features/collab/lib/collab-store";
+import { useEditorSettings } from "@/stores/editor-settings-store";
 
 const GLOSSARY_KEYWORDS = ["Glossar", "Lexikon", "Was ist"];
 const SHORTCUTS_COMMAND = "app.keyboardShortcuts";
@@ -22,6 +24,7 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
   useLayoutEffect(() => { callbacks.current = { onCommand, onRequest, onShortcuts, onExport, onOverview, onHandover, onRecord }; });
   const hasEngineActions = Boolean(commands && onCommand);
   const hasExport = Boolean(onExport);
+  const collaboration = useEditorSettings((state) => state.general.collaboration);
   const hasOverview = Boolean(onOverview);
   const hasHandover = Boolean(onHandover);
   const hasRecord = Boolean(onRecord);
@@ -48,6 +51,7 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       ...(hasOverview ? [{ id: "app.projects", label: "Projekte", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Studio", "Übersicht", "Projekt wechseln"], onSelect: () => { if (!busy) callbacks.current.onOverview?.(); } }] : []),
       ...(engineActions.length ? engineActions : fallbackActions),
       ...(hasHandover ? [{ id: "app.handover", label: "Projekt übergeben …", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Übergabe", "Weitergeben", "Paket", "Urlaub", "Vertretung"], onSelect: () => { if (!busy) callbacks.current.onHandover?.(); } }] : []),
+      ...(collaboration ? [{ id: "app.collab", label: "Gemeinsam bearbeiten …", group: "Datei", menuGroup: "Datei", keywords: ["Zusammenarbeit", "Live", "Einladen", "Beitreten", "Team"], onSelect: openCollab }] : []),
       ...(engineActions.length ? [{ id: "app.shortcuts", label: SHORTCUTS_LABEL, group: "Hilfe", menuGroup: "Hilfe", onSelect: () => callbacks.current.onShortcuts() }] : []),
       ...(hasRecord ? [{ id: "app.record", label: "Ton aufnehmen …", group: "Ton", menuGroup: "Ton", disabled: busy || !active, keywords: ["Mikrofon", "Voiceover", "Stimme", "Sprechen", "Aufnahme"], onSelect: () => callbacks.current.onRecord?.() }] : []),
       ...EDITOR_PANELS.map((panel) => ({ id: `panel.${panel.selector}`, label: panel.label, group: "Fenster", menuGroup: "Fenster", onSelect: () => focusEditorPanel(panel.selector) })),
@@ -55,6 +59,6 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       { id: FIRST_STEPS_COMMAND, label: EDITOR_COMMAND_LABELS[FIRST_STEPS_COMMAND], group: "Hilfe", menuGroup: "Hilfe", disabled: busy, keywords: ["Führung", "Anleitung", "Tutorial", "Einstieg"], onSelect: openFirstSteps },
       { id: "app.notices", label: "Lizenzen & Quellen", group: "Hilfe", menuGroup: "Hilfe", onSelect: openLegalNotices },
     ]);
-  }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview, hasHandover, hasRecord, glossaryTerms]);
+  }, [register, commands, bindings, hasEngineActions, busy, active, path, execute, hasExport, hasOverview, hasHandover, hasRecord, glossaryTerms, collaboration]);
   useEffect(() => () => register?.([]), [register]);
 }

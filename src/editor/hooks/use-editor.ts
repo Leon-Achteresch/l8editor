@@ -25,6 +25,7 @@ import { updateEditor } from "../lib/editor-update";
 import { commitEditorDrafts, EDITOR_COMMAND_IDLE, EDITOR_SAVED_STATE, isEditorDraftCommit } from "../lib/editor-draft-commit";
 
 const ENGINE_FAILURE = "Engine-Aufruf fehlgeschlagen.";
+const REFRESH_COMMAND = "project.summary";
 const PROJECT_REPLACEMENT_COMMANDS = new Set(["file.open", "file.openDemoProject", "file.newProject", "file.revert"]);
 
 export function useEditor() {
@@ -45,6 +46,7 @@ export function useEditor() {
   const currentSnapshot = useRef<Snapshot | null>(null);
   const frameCurrent = useRef(false);
   const bindingsLoaded = useRef(false);
+  const refreshFailed = useRef(false);
   const commandsRevision = useRef<number | undefined>(undefined);
   const frameRevision = useRef<number | undefined>(undefined);
   const mounted = useRef(true);
@@ -93,8 +95,8 @@ export function useEditor() {
   const runCommand = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
     if (!mounted.current) return false;
     const preservePreview = preservesEditorFrame(command, params);
-    begin();
-    setError(null);
+    const refreshing = command === REFRESH_COMMAND;
+    if (!refreshing) { begin(); setError(null); refreshFailed.current = false; }
     try {
       // Dispatch ordinary edits before yielding to React's busy render so the
       // native work can overlap that commit. Only file dialogs need this await.
@@ -129,6 +131,10 @@ export function useEditor() {
       }
       if (projectReplaced) useProjectStore.getState().markOpenedByUser(update.state.snapshot.project.epoch ?? 0);
       applyState(update.state, update.pixels);
+      if (refreshing) {
+        if (refreshFailed.current && !update.state.error) setError(null);
+        refreshFailed.current = Boolean(update.state.error);
+      }
       if (projectReplaced && update.state.projectOpenReport) setProjectOpenReport(update.state.projectOpenReport);
       if (command === "file.exportLottie" && (update.state.commandSucceeded ?? !update.state.error) && update.state.lottieExportResult) {
         if (update.state.lottieExportResult.path !== resolved.path) throw new Error("Die Lottie-Antwort gehört zu einem anderen Exportziel.");
@@ -146,6 +152,7 @@ export function useEditor() {
       return !update.state.error && !update.state.cancelled;
     } catch (cause) {
       frameCurrent.current = false;
+      refreshFailed.current = refreshing;
       setError(errorMessage(cause, ENGINE_FAILURE));
       // A failed operation can still have produced an engine-side change.
       try { await refresh(changesShortcutBindings(command)); } catch { /* The original failure remains visible. */ }
@@ -185,7 +192,7 @@ export function useEditor() {
     frameCurrent.current = false;
     bindingsLoaded.current = false;
     setPreviewRevision((revision) => revision + 1);
-    void queue("project.summary");
+    void queue(REFRESH_COMMAND);
   }, [queue]);
   const reportListenerFailure = useCallback((cause: unknown) => setError(errorMessage(cause, ENGINE_FAILURE)), []);
   useEngineChanged(connected, reloadAfterTool, reportListenerFailure);

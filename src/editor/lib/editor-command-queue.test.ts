@@ -63,3 +63,13 @@ it("retains queued edits when a failed project replacement retains its generatio
   expect(await Promise.all([queue("file.open"), queue("prop.set", { value: 42 })])).toEqual([false, true]);
   expect(run).toHaveBeenCalledTimes(2);
 });
+
+it("keeps at most one refresh waiting, however fast others change the project", async () => {
+  let release: (value: boolean) => void = () => {};
+  const run = vi.fn().mockImplementationOnce(() => new Promise<boolean>((resolve) => { release = resolve; })).mockResolvedValue(true);
+  const queue = createEditorCommandQueue(run);
+  const refreshes = Array.from({ length: 30 }, () => queue("project.summary"));
+  release(true);
+  expect(await Promise.all(refreshes)).toEqual(Array(30).fill(true));
+  expect(run).toHaveBeenCalledTimes(2);
+});

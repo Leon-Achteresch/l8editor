@@ -10,6 +10,7 @@ import { blendModeLabel } from "../inspector/lib/property-labels";
 import { TimelineSwitches } from "./TimelineSwitches";
 import { TimelineLayerBar } from "./TimelineLayerBar";
 import { layerLabelColor } from "./lib/layer-label";
+import { usePeerMark } from "@/features/collab/hooks/use-peer-mark";
 import type { TimelineLayerRowProps, TimelineRowStyle } from "./types/row";
 
 const LAYER_ICONS: Record<string, LucideIcon> = { Text: Type, Shape: Star, Null: Square, Camera, Light: Lightbulb, Composition: Film, Audio: Volume2 };
@@ -17,9 +18,10 @@ const BLEND_MODES = ["Normal", "Multiply", "Screen", "Overlay", "Add", "Differen
 
 export const TimelineLayerRow = memo(function TimelineLayerRow({ layer, index, alternate, complete, parentLabel, loadParents, selectedLayers, expanded, modes, grouped, duration, frameRate, busy, execute, cutMode, pendingCut, onCut, onExpand, onSelect }: TimelineLayerRowProps) {
   const selected = selectedLayers.includes(layer.id);
+  const peer = usePeerMark(layer.id);
   const Icon = LAYER_ICONS[layer.type] ?? Box;
   const style: TimelineRowStyle = { "--layer-color": layerLabelColor(layer.label, layer.type) };
-  return <div className="layer-timeline-row" data-clip={layer.id} data-layer-target={layer.id} data-grouped={grouped} data-alternate={alternate} data-selected={selected} style={style}>
+  return <div className="layer-timeline-row" data-clip={layer.id} data-peer={peer} data-layer-target={layer.id} data-grouped={grouped} data-alternate={alternate} data-selected={selected} style={style}>
     <div className="layer-info-cell">
       {complete ? <TimelineSwitches layer={layer} selectedLayers={selectedLayers} busy={busy} execute={execute} /> : <span />}
       <span className="layer-label-swatch" title={layer.label ?? layer.type} /><span className="layer-index">{layer.index ?? index + 1}</span>

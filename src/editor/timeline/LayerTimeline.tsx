@@ -11,6 +11,8 @@ import { useLayerSearchNavigation } from "./hooks/use-layer-search-navigation";
 import { LayerTimelineRows } from "./LayerTimelineRows";
 import { SceneDetectionLauncher } from "./SceneDetectionLauncher";
 import { TimelineNavigation } from "./TimelineNavigation";
+import { PeerTimeline } from "@/features/collab/lib/session-parts";
+import { WhileCollaborating } from "@/features/collab/WhileCollaborating";
 import { TimelinePlayhead } from "./TimelinePlayhead";
 import { TimelineTools } from "./TimelineTools";
 import { TimelineZoom } from "./TimelineZoom";
@@ -65,6 +67,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
         </div>
         {rows}
         <TimelinePlayhead clock={clock} time={editorTime} draft={draft} duration={duration} frameRate={frameRate} />
+        {comp && <WhileCollaborating><PeerTimeline comp={comp.id} duration={duration} /></WhileCollaborating>}
       </div>
     </div>
     <footer className="studio-panel-bar layer-timeline-footer">
