@@ -4,7 +4,7 @@ import labels from "./effect-labels.json";
 import { propertyLabel } from "./property-labels";
 
 const SOURCES = import.meta.glob<string>("../../../../src-tauri/engine/crates/effects/src/**/*.rs", { query: "?raw", import: "default", eager: true });
-const VISIBLE_PARAMETER = /\bpp?\(\s*(?:"[^"]*"|[\w:]+)\s*,\s*"([^"]+)"(?![^\n]*ParamUi::Hidden)/g;
+const VISIBLE_PARAMETER = /\b(?:pp?|prop)\(\s*(?:"[^"]*"|[\w:]+)\s*,\s*"([^"]+)"(?![^\n]*ParamUi::Hidden)/g;
 const KNOWN_NAMES = new Set(Object.keys(labels.parameters));
 
 beforeAll(loadEffectLabels);
@@ -13,6 +13,7 @@ it("translates effect parameters, also numbered ones, but not the effect itself"
   expect(propertyLabel("effects/#1/blurriness", "Blurriness")).not.toBe("Blurriness");
   expect(propertyLabel("effects/#1/color3", "Color 3")).toBe("Farbe 3");
   expect(propertyLabel("effects/#1", "Color 3")).toBe("Color 3");
+  expect(propertyLabel("effects/#1/#1/transform", "Transform: Brush 2")).toBe("Transformieren: Pinsel 2");
   expect(propertyLabel("effects/plugin/value", "Sparkle Boost 2")).toBe("Sparkle Boost 2");
 });
 

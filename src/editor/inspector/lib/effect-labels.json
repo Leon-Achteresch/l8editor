@@ -65,7 +65,7 @@
     "Bubble Amount": "Anzahl der Blasen", "Bubble Growth Speed": "Wachstum der Blasen", "Bubble Orientation": "Ausrichtung der Blasen",
     "Bubble Size": "Blasengröße", "Bubble Speed": "Blasentempo", "Bubble Texture": "Blasentextur", "Bubble Texture Layer": "Ebene für Blasentextur",
     "Bubbles": "Blasen", "Build From One Image": "Aus einem Bild aufbauen", "Bulge Center": "Mitte der Wölbung", "Bulge Height": "Höhe der Wölbung",
-    "Bump Layer": "Relief-Ebene", "Bump Map": "Reliefkarte", "Burn": "Nachbelichten", "Burst": "Ausbruch",
+    "Bump Layer": "Relief-Ebene", "Bump Map": "Reliefkarte", "Burn": "Verbrennen", "Burst": "Ausbruch",
     "Bypass Linear Light Conversion": "Umrechnung in lineares Licht umgehen", "Calculate Edge Details": "Kantendetails berechnen",
     "Camera Position": "Kameraposition", "Camera System": "Kamerasystem", "Cannon": "Kanone", "Cannon Text": "Kanonentext", "Card Scale": "Kartengröße",
     "Caustics Strength": "Stärke der Lichtbrechung", "CCC ID": "CCC-ID", "Cell Pattern": "Zellmuster", "Cells Horizontal": "Zellen horizontal",
@@ -135,7 +135,7 @@
     "Fill Point": "Füllpunkt", "Fill Selector": "Füllauswahl", "Fill Type": "Füllart", "Filter": "Filter", "Filter Environment": "Umgebung filtern",
     "Filter Options": "Filteroptionen", "Filtering": "Filterung", "Fine Tuning": "Feinabstimmung", "Fixed Endpoint": "Fester Endpunkt", "Flakes": "Flocken",
     "Flare Brightness": "Helligkeit des Lichtreflexes", "Flare Center": "Mitte des Lichtreflexes", "Flip Axis": "Spiegelachse",
-    "Flip Direction": "Drehrichtung", "Flip Order": "Reihenfolge des Umdrehens", "Floor": "Boden", "Flow Layer": "Fluss-Ebene", "Flow Map": "Flusskarte",
+    "Flip Direction": "Richtung umkehren", "Flip Order": "Reihenfolge des Umdrehens", "Floor": "Boden", "Flow Layer": "Fluss-Ebene", "Flow Map": "Flusskarte",
     "Flow Map Fits": "Anpassung der Flusskarte", "Flow Map Steepness": "Steilheit der Flusskarte", "Flow Steps": "Flussschritte", "Focal Bias": "Fokus-Tendenz",
     "Focal Length": "Brennweite", "Focal Plane": "Schärfeebene", "Focal Plane Thickness": "Dicke der Schärfeebene", "Fog Color": "Nebelfarbe",
     "Fog End Depth": "Tiefe am Nebelende", "Fog Opacity": "Nebeldeckkraft", "Fog Start Depth": "Tiefe am Nebelanfang",
@@ -454,6 +454,10 @@
     "Nose Tip": "Nasenspitze", "Left Nostril": "Linkes Nasenloch", "Right Nostril": "Rechtes Nasenloch", "Mouth Left": "Mund links",
     "Mouth Right": "Mund rechts", "Mouth Top": "Mund oben", "Mouth Bottom": "Mund unten", "Chin": "Kinn", "Left Jaw": "Kiefer links",
     "Right Jaw": "Kiefer rechts",
+    "Diameter": "Durchmesser", "Hardness": "Härte", "Flow": "Fluss", "Clone Source": "Klonquelle", "Clone Position": "Klonposition", "Clone Time": "Klonzeit",
+    "Clone Time Shift": "Zeitversatz beim Klonen", "Triangles": "Dreiecke", "Deform": "Verformen", "Extent": "Ausdehnung", "In Front": "Davor",
+    "Mesh": "Gitter", "Brush": "Pinsel", "Clone": "Klon", "Eraser": "Radierer", "Transform: Brush": "Transformieren: Pinsel",
+    "Transform: Clone": "Transformieren: Klon", "Transform: Eraser": "Transformieren: Radierer", "Puppet Pin": "Marionettenstift", "Starch": "Versteifung", "Overlap": "Überlappung",
     "Animation": "Animation", "Phase": "Phase", "Position": "Position", "Radius": "Radius", "Text": "Text"
   },
   "options": {
