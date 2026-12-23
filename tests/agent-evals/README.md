@@ -9,6 +9,8 @@
   aufgerufen, `pointer` wählt einen Wert (JSON-Pointer), `equals` oder `length`
   legt fest, was erwartet wird. Zahlen gelten bis 0,001 als gleich.
 
+`references/` enthält die Messwerte eigener Filme, gegen die `compare_style` in den Aufgaben 51 bis 53 prüft.
+
 Geprüft wird der Projektstand, nicht der Wortlaut der Antwort. Endet eine Antwort
 mit einer Führung (`show_steps`), führt der Lauf ihre Schritte nacheinander aus
 und prüft danach den Projektstand.

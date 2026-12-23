@@ -19,9 +19,13 @@ ein Kontaktbogen mit wenigen Einzelbildern, nie das Video und nie der Dateiname.
    typischen Bewegung. `sheet.rs` setzt sie zu einem Kontaktbogen zusammen.
 5. Das Ergebnis liegt unter `references/` im App-Datenordner, höchstens 40 Einträge.
    Ändert sich die Datei oder der Ausschnitt, wird neu ausgewertet. Vorzeitig beendete
-   Auswertungen werden nicht gespeichert.
+   Auswertungen dienen nur dem Vergleich und werden beim nächsten Anhängen wiederholt.
 6. `src/features/ai-chat/reference/lib/reference-message.ts` ergänzt die gewählte Nähe
    (frei, nah am Stil, genau), die Zahl der Varianten und die Regeln für die Umsetzung.
+7. `suggestions.rs` nennt zu den gemessenen Bewegungen passende Vorlagen für `motion.apply`
+   samt Beschleunigung. Die KI muss sie nicht suchen.
+8. `compare_style` misst die fertige Komposition mit derselben Auswertung (`measures.rs`) und
+   nennt Abweichungen mit Abhilfe, dazu einen Kontaktbogen der Komposition.
 
 Lehnt ein Modell über die OpenAI-Schnittstelle die Bilder ab, fragt l8editor einmal ohne
 Bilder nach, sagt das im Chat und merkt es sich bis zum Neustart. Das Stilprofil allein
@@ -64,35 +68,67 @@ Auswertung wie die Vorlage; die Werte der Gruppe „Messung“ werden verglichen
 
 ## Ergebnis mit 14 Vorlagen
 
-Durchgespielt am 23.12.2026. Claude bediente dabei die Werkzeuge der laufenden App über
-MCP und baute je Vorlage eine Komposition mit eigenem Inhalt, zusammen rund 800
-Werkzeugaufrufe ohne Fehler. Gerendert wurde mit dem Export der App. „Messung“ zählt die
-neun gemessenen Werte; die Kriterien nach Sicht erfüllen alle 14.
+Zwei Runden am 23.12.2026, Claude bediente dabei die Werkzeuge des Chats und baute je
+Vorlage eine Komposition mit eigenem Inhalt. Gerendert wurde mit dem Export der App. Beide
+Runden misst dasselbe unveränderte Programm mit denselben Grenzen. „Messung“ zählt die neun
+gemessenen Werte.
 
-| Vorlage | Art | Messung | Offene Abweichung |
-|---|---|---|---|
-| Cautiva 2 tipografia kinetica | kinetische Typografie | 9 von 9 | keine |
-| Galaxy Watch4 (Werbespot) | Produktvideo | 9 von 9 | keine |
-| MotionGraphicsAnimation | Erklärvideo, flache Formen | 9 von 9 | keine |
-| Trick or Treat | kinetische Typografie | 8 von 9 | Beschleunigung |
-| 36 Days of Animated Type | flache Formen | 8 von 9 | Beschleunigung |
-| TubeTrailer Intro | Logo-Intro | 8 von 9 | Schnitt |
-| Vinheta TV UMC | Logo mit 3D-Look | 8 von 9 | Beschleunigung |
-| rC3 NOW/HERE | Eventvideo mit 3D-Look | 8 von 9 | mehr Ruhe |
-| How Much Sleep Do We Need | gezeichnete Infografik | 8 von 9 | Schnitt |
-| Chase Manhattan Bank Logo | ruhig, minimalistisch | 7 von 9 | mehr und längere Animationen |
-| Cathodic Protection Test Station | Infografik mit Text | 7 von 9 | Dauer, Beschleunigung |
-| Bunte Kleckse | abstrakte Schleife | 7 von 9 | Dauer, Beschleunigung |
-| 2D Intro 60fps | Intro, schnelle Formen | 6 von 9 | kürzere Animationen, mehr Ruhe |
-| Sushi Monsters 37 | Hochformat 9:16, Realfilm | 6 von 9 | weniger Animationen, mehr Ruhe |
+| Vorlage | Art | Runde 1 | Runde 2 | Offen in Runde 2 |
+|---|---|---|---|---|
+| Cautiva 2 tipografia kinetica | kinetische Typografie | 9 | 9 | |
+| Galaxy Watch4 (Werbespot) | Produktvideo | 9 | 9 | |
+| MotionGraphicsAnimation | Erklärvideo, flache Formen | 9 | 9 | |
+| Trick or Treat | kinetische Typografie | 8 | 9 | |
+| 36 Days of Animated Type | flache Formen | 8 | 9 | |
+| TubeTrailer Intro | Logo-Intro | 8 | 9 | |
+| Vinheta TV UMC | Logo mit 3D-Look | 8 | 9 | |
+| rC3 NOW/HERE | Eventvideo mit 3D-Look | 8 | 9 | |
+| How Much Sleep Do We Need | gezeichnete Infografik | 8 | 9 | |
+| Chase Manhattan Bank Logo | ruhig, minimalistisch | 7 | 9 | |
+| Cathodic Protection Test Station | Infografik mit Text | 7 | 8 | Beschleunigung |
+| Bunte Kleckse | abstrakte Schleife | 7 | 9 | |
+| 2D Intro 60fps | Intro, schnelle Formen | 6 | 9 | |
+| Sushi Monsters 37 | Hochformat 9:16, Realfilm | 6 | 9 | |
 
-Streng nach den Kriterien oben, also mit allen neun Messwerten, bestehen drei von 14. Nach
-der ersten Runde war es keine. Realfilm lässt sich mit Formen und
-Text nur im Aufbau, in den Farben und im Schnitt nachempfinden.
+Alle neun Werte erfüllen damit 13 von 14 statt drei. Sieben davon stimmten schon im ersten
+Entwurf, vier nach einem Vergleich. Für „36 Days“ und „2D Intro“ brauchte es mehrere neue
+Entwürfe, also mehr, als der Chat in einer Antwort vorsieht. Die Infografik hat in 60 s nur
+zwei Umschaltungen, deren Beschleunigung sich kaum bestimmen lässt.
 
-Beim Durchspielen gefunden und behoben: gleich helle Farbwechsel fehlten als Schnitt, das
-Schnittbild verfälschte die Richtung, langsames Treiben galt als Stillstand, und die Namen der
-Beschleunigung passten nicht zu den Werten von `add_keyframe`.
+@@GEGENPROBE@@
+
+### Ursachen
+
+In Runde 1 fehlte am häufigsten die Beschleunigung (6 Vorlagen), dann typische Dauer (4),
+Ruhe und Zahl der Animationen (je 3) und Schnitt (2). Dahinter stand dreimal dasselbe: Das
+Profil misst zusammenhängende Bewegung im ganzen Bild, die KI setzte einzelne Keyframes und
+sah nie, was daraus wurde.
+
+- Das Profil nennt jetzt Zielwerte und jede Phase mit Anfang und Dauer statt nur Anteile.
+- Die Regeln erklären, was eine Phase ist und welche Bewegung als Ruhe zählt.
+- Phasen unter 0,2 s sind meist harte Umschaltungen. Das Profil sagt das, statt sie
+  „gleichförmig“ zu nennen.
+- `compare_style` ersetzt die zwei Prüfbilder.
+
+Bekannte Grenzen: Realfilm lässt sich mit Formen und Text nur im Aufbau, in den Farben und im
+Schnitt nachempfinden. Die Messung sieht Bewegung und Farbe, nicht Schönheit; deshalb gehört
+der Kontaktbogen zum Vergleich.
+
+### Kosten je Anfrage
+
+Berechnet für Claude Sonnet 5.6 (Eingabe 2 $, Ausgabe 10 $, Cache schreiben 2,50 $ und lesen
+0,10 $ je Million Tokens) aus den Aufträgen und Werkzeugaufrufen beider Runden, 3,2 Zeichen
+je Token. Denk-Tokens fehlen in beiden Spalten.
+
+| Mittel über 14 Vorlagen | Runde 1 | Runde 2 |
+|---|---|---|
+| Auftrag mit Stilprofil und Kontaktbogen | 1616 Tokens | 1647 Tokens |
+| Ausgabe | 6165 Tokens | 3989 Tokens |
+| Schritte | 7,5 | 5,8 |
+| Kosten | 13,0 ct | 10,0 ct |
+
+Runde 1 ist ohne Nachbessern gerechnet, Runde 2 mit allen Vergleichen und Korrekturen der
+gezeigten Fassung. Billiger wird es, weil ein `motion.apply` mehrere Keyframe-Aufrufe ersetzt.
 
 Quellen: Wikimedia Commons (Trick or Treat, Cautiva 2, 36 Days, 2D Intro: CC BY 3.0;
 MotionGraphicsAnimation: CC BY-SA 4.0; Chase-Logo: gemeinfrei) und Internet Archive
@@ -129,8 +165,10 @@ Fast die ganze Zeit braucht das Dekodieren, nicht die Messung.
 | variable oder fehlende Bildrate | Messung nach Zeit, Profil nennt keine falsche Rate |
 | Abbruch | endet nach dem laufenden Bild, vorige Vorlage bleibt |
 | Modell ohne Bilder, „Bilder mitsenden“ aus | Stilprofil allein |
+| Vorlage nicht mehr im Zwischenspeicher, unbekannte Komposition | `compare_style` sagt, was stattdessen geht |
 
 ## Evals
 
 `tests/agent-evals/tasks/51` bis `53` spielen die drei Nähen ohne Bilder durch: nah am Stil,
-frei mit zwei Varianten, genau. Ihre Profile stammen von eigenen Filmen.
+frei mit zwei Varianten, genau, jeweils mit `compare_style` am Ende. Ihre Profile und die
+Messwerte in `tests/agent-evals/references/` stammen von eigenen Filmen.

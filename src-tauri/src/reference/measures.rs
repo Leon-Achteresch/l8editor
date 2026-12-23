@@ -130,7 +130,7 @@ impl Measures {
                     (None, _) => "Wechsel überblenden oder schieben statt hart zu schneiden".into(),
                     (Some(wanted), None) => format!("alle {} Grundfarbe und Inhalt im selben Bild wechseln", seconds(wanted)),
                     (Some(wanted), Some(found)) if found < wanted => "weniger harte Wechsel".into(),
-                    _ => "mehr harte Wechsel".into(),
+                    _ => "mehr harte Wechsel, jeder auf deutlich anderem Grund".into(),
                 },
             },
             Check {

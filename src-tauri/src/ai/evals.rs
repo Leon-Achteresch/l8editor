@@ -3,6 +3,7 @@ use super::chat::chat;
 use super::guide::{self, Goal, SHOW_STEPS_TOOL};
 use super::profiles::Endpoint;
 use super::provider::{Block, ChatRequest, ChatResponse, Message, Role, StopReason, StreamEvent};
+use super::style_tool::StyleTools;
 use super::turn_log::TurnLog;
 use crate::confirm::{ConfirmRequest, Confirmations};
 use crate::l8engine::Engine;
@@ -15,8 +16,12 @@ use std::path::{Path, PathBuf};
 const TOLERANCE: f64 = 1e-3;
 const NO_CONFIRMATION: &str = "Evals beantworten keine Rückfragen";
 
+fn eval_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/agent-evals")
+}
+
 pub fn task_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/agent-evals/tasks")
+    eval_dir().join("tasks")
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -139,7 +144,8 @@ pub async fn evaluate(model: &mut impl Model, model_name: &str, task: &EvalTask)
         }
     }
     let confirmations = Confirmations::default();
-    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {} };
+    let host = StyleTools { tools: &tools, engine: &engine, folder: eval_dir() };
     let prompt = vec![Message { role: Role::User, content: vec![Block::Text { text: task.prompt.clone() }] }];
     let mut log = TurnLog::new(&|_| {});
     if let Err(error) = run_turn(model, &host, model_name, &prompt, &mut log).await {

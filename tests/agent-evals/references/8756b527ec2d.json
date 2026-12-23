@@ -1,0 +1,65 @@
+{
+  "reference": {
+    "name": "intro-3d.mp4",
+    "width": 1920,
+    "height": 1080,
+    "duration": 4.0,
+    "start": 0.0,
+    "end": 4.0,
+    "still": false,
+    "profile": "Format: 1920×1080 quer, 60 Bilder/s, ausgewertet 0,0–4,00 s von 4,00 s\nSchnitt: 1 harter Schnitt bei 0,9; Einstellungen im Mittel 2,00 s (0,95–3,05 s), Rhythmus wechselnd\nZielwerte: 0,50 Phasen je Sekunde, typisch 0,77 s lang, 32 % der Zeit in Bewegung\nPhasen (Anfang+Dauer in s): 0,1+0,8 · 0,9+0,5\nPassende Bewegungen (motion.apply): riseIn direction down, zoomPunch; layerOffset oder eigene Keyframes mit easyEase\nBewegung: sehr kräftig; dazu verändert sich das Bild 42 % der Zeit langsam und fließend\nBeschleunigung (geschätzt): weich los und weich abgebremst (easyEase) 100 %\nRichtung: nach oben 50 %, von der Mitte nach außen (größer werdend) 50 %\nWirkung: baut Inhalt auf 50 %, wandelt Vorhandenes um 50 %\nBewegungsverlauf (je Ziffer 0,07 s, 0 ruhig bis 9 stark): 002345789987531234544210000000000000000000000000000000000000\nFarben (Anteil an der Fläche): #E4E6E3 91 %, #000000 4 %, #FE2D12 3 %; hell, mittlerer Kontrast, fast unbunt\nOberfläche: flächig, klare Formen ohne Verläufe; etwa 1 % der Fläche vermutlich Schrift\nAufteilung: Inhalt füllt im Mittel 10 %, Schwerpunkt senkrecht mittig, waagrecht links; Grund bleibt #E4E6E3\nTon: ohne Ton\nKennung für compare_style: 8756b527ec2d",
+    "sheet": {
+      "mediaType": "image/jpeg",
+      "data": "",
+      "width": 518,
+      "height": 594,
+      "times": [
+        0.15,
+        0.9833333333333333,
+        1.5833333333333333,
+        2.4166666666666665,
+        3.9833333333333334,
+        0.30333333333333334,
+        0.5333333333333333,
+        0.84
+      ],
+      "caption": "Kontaktbogen (zeilenweise von links oben): Bilder 1–5 bei 0,1 · 1,0 · 1,6 · 2,4 · 4,0 s; eine typische Bewegung im Ablauf, Bilder 6–8 bei 0,30 · 0,53 · 0,84 s"
+    },
+    "detailedSheet": {
+      "mediaType": "image/jpeg",
+      "data": "",
+      "width": 518,
+      "height": 594,
+      "times": [
+        0.15,
+        0.9833333333333333,
+        1.5833333333333333,
+        2.4166666666666665,
+        3.9833333333333334,
+        0.30333333333333334,
+        0.5333333333333333,
+        0.84
+      ],
+      "caption": "Kontaktbogen (zeilenweise von links oben): Bilder 1–5 bei 0,1 · 1,0 · 1,6 · 2,4 · 4,0 s; eine typische Bewegung im Ablauf, Bilder 6–8 bei 0,30 · 0,53 · 0,84 s"
+    }
+  },
+  "measures": {
+    "size": [
+      1920,
+      1080
+    ],
+    "seconds": 4.0,
+    "still": false,
+    "per_second": 0.5,
+    "typical": 0.7666666666666666,
+    "moving": 0.31666666666666665,
+    "shot": 2.0,
+    "easings": [
+      "InOut"
+    ],
+    "brightness": 0.8354529062906901,
+    "saturation": 0.03892178138097127,
+    "ground": 0.9119428396224976
+  },
+  "complete": true
+}

@@ -495,7 +495,7 @@ Status: erledigt 23.12.2026. Werkzeug `show_steps` in `src-tauri/src/ai/guide/`,
 
 ### A20 · Stilvorlage im KI-Chat
 
-Status: erledigt 23.12.2026. Auswertung auf dem Gerät in `src-tauri/src/reference/`, Karte und Auftragstext in `src/features/ai-chat/reference/` (DA27). Mit 14 frei lizenzierten Videos und 18 Randfall-Dateien durchgespielt, drei Evals; Messwerte in `docs/reference-video.md`.
+Status: erledigt 23.12.2026. Auswertung auf dem Gerät in `src-tauri/src/reference/`, Karte und Auftragstext in `src/features/ai-chat/reference/` (DA27). Mit 14 frei lizenzierten Videos und 18 Randfall-Dateien durchgespielt, drei Evals. Die KI wählt Bewegungen aus der Vorlagen-Bibliothek und prüft ihr Ergebnis mit `compare_style` (DA28): 13 von 14 Vorlagen erfüllen alle neun Messwerte statt drei; Messwerte und Gegenprobe in `docs/reference-video.md`.
 
 ## Workstream B · Go-live
 
