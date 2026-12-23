@@ -13,7 +13,7 @@ vi.mock("../hooks/use-editor", () => ({ useEditor: () => ({ ...state, snapshot: 
   project: { path: null, dirty: false, time: 0, selectedLayers: [7], items: [] },
   comp: { id: 1, name: "Intro", width: 640, height: 360, duration: 5, frameRate: 30, layers: [{ id: 7, name: "Title", type: "Text", in: 0, out: 5, start: 0, stretch: 100 }] },
   layer: { properties: { uid: 0, path: "", name: "Layer", children: [] } }, viewer: [],
-} satisfies Snapshot, bindings: [], frame: null, busy: false, error: null, previewRevision: 0 }) }));
+} satisfies Snapshot, bindings: [], frame: null, busy: false, running: { get: () => false, set: () => {}, subscribe: () => () => {} }, error: null, previewRevision: 0 }) }));
 
 it("routes unbound native file commands through the file picker instead of a typed-path dialog", async () => {
   state.commands = [{ id: "file.saveCopyAsXml", label: "Save a Copy As XML", params: "{path}", enabled: true, why: null }];

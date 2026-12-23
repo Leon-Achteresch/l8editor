@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
+import { EditorActivityContext } from "../../lib/editor-activity-context";
 import { createLiveValue } from "../../playback/lib/live-value";
 import { useDragLayers } from "../drag/hooks/use-drag-layers";
 import { createFrameTask } from "../lib/frame-task";
@@ -17,6 +18,7 @@ const DRAG_THRESHOLD = 3;
 
 export function useCanvasInteraction(options: CanvasInteractionOptions) {
   const { comp, layers, selectedLayers, time, busy, execute, viewportRef, stageRef, layout, tool, setTool, color, snapping, pan } = options;
+  const running = useContext(EditorActivityContext);
   const [view] = useState(() => createLiveValue<GestureView | null>(null));
   const [frame] = useState(createFrameTask);
   const active = useRef<CanvasGesture | null>(null);
@@ -117,7 +119,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     view.set(gestureView(gesture, scene));
   };
   const begin = (event: PointerEvent, mode?: TransformMode) => {
-    if (event.button !== 0 || busy || textEdit || active.current || releasing.current) return;
+    if (event.button !== 0 || busy || running.get() || textEdit || active.current || releasing.current) return;
     const start = pointAt(event);
     const base: CanvasGesture = { start, current: start, grab: [0, 0], dragged: false, pointer: event.pointerId, layers: [], selection: selectedLayers, click: selectedLayers,
       mode: "move", shift: event.shiftKey, alt: event.altKey };
@@ -183,7 +185,7 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
       event.preventDefault(); event.stopPropagation(); cancel(); return;
     }
     if (active.current) { event.preventDefault(); event.stopPropagation(); return; }
-    if (busy || releasing.current || textEdit || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (busy || running.get() || releasing.current || textEdit || event.metaKey || event.ctrlKey || event.altKey) return;
     const directions: Record<string, Point> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const direction = directions[event.key];
     if (!direction || !selectedLayers.length) return;

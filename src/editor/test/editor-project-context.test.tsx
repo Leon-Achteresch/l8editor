@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "../Editor";
+import { createLiveValue } from "../playback/lib/live-value";
 import { mockResizeHitAreas } from "../layout/test/mock-resize-hit-areas";
 import type { LottieExportReport } from "../export/types/lottie-export-result";
 import type { ProjectOpenReport } from "../project/types/project-open-report";
@@ -17,7 +18,7 @@ const snapshot: Snapshot = {
 };
 let exportReport: LottieExportReport | null = null;
 let openingReport: ProjectOpenReport | null = null;
-const state = { snapshot, projectGeneration: 0, commands: [], bindings: [], frame: null, busy: false,
+const state = { snapshot, projectGeneration: 0, commands: [], bindings: [], frame: null, busy: false, running: createLiveValue(false),
   error: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true) };
 vi.mock("../hooks/use-editor", () => ({ useEditor: () => ({ ...state, projectOpenReport: openingReport, lottieExportReport: exportReport }) }));
 beforeEach(() => { mockResizeHitAreas(); state.snapshot = snapshot; state.projectGeneration = 0; openingReport = null; exportReport = null; });

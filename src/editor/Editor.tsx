@@ -9,6 +9,10 @@ import { AudioKeyframesDialog } from "./animation/audio/AudioKeyframesDialog";
 import { TimelineInterchangeDialog } from "./interchange/TimelineInterchangeDialog";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
 import { useEditorVisible } from "./hooks/use-editor-visible";
+import { useBusyAttribute } from "./hooks/use-busy-attribute";
+import { EditorActivityContext } from "./lib/editor-activity-context";
+import { repeatedInputGuard } from "./lib/repeated-input";
+import { useRef, useState } from "react";
 
 import { filterProperties } from "./inspector/lib/filter-properties";
 import { ShortcutDialog } from "./shortcuts/ShortcutDialog";
@@ -54,6 +58,7 @@ export function Editor() {
   const visible = useEditorVisible();
   const {
     execute,
+    running,
     overviewOpen,
     setOverviewOpen,
     snapshot,
@@ -110,13 +115,16 @@ export function Editor() {
     demo,
     newProject,
   } = useEditorWorkspace();
+  const root = useRef<HTMLDivElement>(null);
+  useBusyAttribute(root, running, busy);
+  const [inputGuard] = useState(() => repeatedInputGuard(running.get));
   const timelineSession = useTimelineViewStates(snapshot, projectGeneration);
   const cutTool = useTimelineCutTool({ comp: comp ?? null, busy: timelineBusy ?? busy, execute, time: snapshot?.project.time ?? 0, view: timelineView });
   const hasProject = Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty);
   const layoutProfiles = useLayoutProfiles(active || hasProject);
   return (
-    <FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
-    <div className="editor studio-editor" data-density={density} aria-busy={busy}>
+    <EditorActivityContext value={running}><FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
+    <div ref={root} className="editor studio-editor" data-density={density} {...inputGuard}>
       <EditorSession snapshot={snapshot} busy={busy} execute={execute} onOverview={() => setOverviewOpen(true)} />
       <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
       <EditorToolbar
@@ -250,6 +258,6 @@ export function Editor() {
       <GuideHost snapshot={snapshot} playing={playing} execute={execute} />
       <LegalNotices />
     </div>
-    </ProjectThumbnailProvider></FontBatchProvider>
+    </ProjectThumbnailProvider></FontBatchProvider></EditorActivityContext>
   );
 }

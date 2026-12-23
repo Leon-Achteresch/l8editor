@@ -5,9 +5,10 @@ import { AppProviders } from "@/providers/app-providers";
 import { LazyMotion, domAnimation } from "motion/react";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "../Editor";
+import { createLiveValue } from "../playback/lib/live-value";
 import type { Snapshot } from "../types/editor";
 
-const state = { snapshot: null as Snapshot | null, commands: [], bindings: [], frame: null, busy: false,
+const state = { snapshot: null as Snapshot | null, commands: [], bindings: [], frame: null, busy: false, running: createLiveValue(false),
   error: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true) };
 vi.hoisted(() => {
   vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));

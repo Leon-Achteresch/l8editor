@@ -1,6 +1,8 @@
 import { guideAnchor } from "@/features/guide/lib/guide-anchors";
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
+import { EditorActivityContext } from "../lib/editor-activity-context";
+import { useBusyAttribute } from "../hooks/use-busy-attribute";
 import { PlaybackCanvas } from "../playback/PlaybackCanvas";
 import { CanvasToolbar } from "./CanvasToolbar";
 import { CanvasFrame } from "./CanvasFrame";
@@ -32,6 +34,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   const interaction = useCanvasInteraction({ ...props, tool, setTool, color, snapping, stageRef, viewportRef, layout, pan, onTrackPoint: tracking.choosePoint });
   useViewerShortcuts({ stageRef, busy, tool, setTool, cancel: interaction.cancel, onZoom: changeZoom, onGrid: () => setGrid((current) => !current) });
   const { view } = interaction;
+  useBusyAttribute(viewportRef, useContext(EditorActivityContext), busy);
   const panning = useSyncExternalStore(view.subscribe, () => view.get()?.gesture.mode === "pan");
   const selected = layers.filter((layer) => selectedLayers.includes(layer.id));
   const hint = cutTool?.pendingCut ? "Schnitt wird gesetzt …"
@@ -48,7 +51,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     <CanvasToolbar color={color} onColor={setColor} scale={layout.scale} onZoom={changeZoom}
       grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)}
       selectedLayers={selectedLayers} busy={busy} execute={props.execute} />
-    <div ref={viewportRef} {...guideAnchor("preview.canvas")} className="viewer canvas-viewport" data-tool={tool} data-dragging={panning} aria-busy={busy}
+    <div ref={viewportRef} {...guideAnchor("preview.canvas")} className="viewer canvas-viewport" data-tool={tool} data-dragging={panning}
       onPointerDown={(event) => interaction.begin(event)} onPointerMove={interaction.move} onPointerUp={(event) => { void interaction.end(event); }} onPointerCancel={interaction.drop}
       onLostPointerCapture={(event) => { if (event.target === event.currentTarget) interaction.drop(event); }}>
       <CanvasStage stageRef={stageRef} layout={layout} pan={pan} hintId={hintId} onKeyDown={interaction.keyDown} onDoubleClick={interaction.openText}>

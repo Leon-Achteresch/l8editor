@@ -5,6 +5,7 @@ import { useEditorStageStore } from "@/stores/editor-stage-store";
 import { useProjectStore } from "@/stores/project-store";
 import { useEditorVisible } from "./use-editor-visible";
 import { useEngineChanged } from "./use-engine-changed";
+import { useCommandActivity } from "./use-command-activity";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
@@ -34,7 +35,7 @@ export function useEditor() {
   const [bindings, setBindings] = useState<ShortcutBinding[]>([]);
   const [frame, setFrame] = useState<EditorFrame | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, running, begin, finish } = useCommandActivity();
   const [previewRevision, setPreviewRevision] = useState(0);
   const [projectOpenReport, setProjectOpenReport] = useState<ProjectOpenReport | null>(null);
   const [projectGeneration, setProjectGeneration] = useState(0);
@@ -92,7 +93,7 @@ export function useEditor() {
   const runCommand = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
     if (!mounted.current) return false;
     const preservePreview = preservesEditorFrame(command, params);
-    setBusy(true);
+    begin();
     setError(null);
     try {
       // Dispatch ordinary edits before yielding to React's busy render so the
@@ -149,8 +150,8 @@ export function useEditor() {
       // A failed operation can still have produced an engine-side change.
       try { await refresh(changesShortcutBindings(command)); } catch { /* The original failure remains visible. */ }
       return false;
-    } finally { if (mounted.current) setBusy(false); }
-  }, [applyState, refresh, clearLottieExport, acceptLottieExport]);
+    } finally { if (mounted.current) finish(); }
+  }, [applyState, refresh, clearLottieExport, acceptLottieExport, begin, finish]);
   const [queue] = useState(() => createEditorCommandQueue(runCommand, () => currentProjectGeneration.current));
   const execute = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
     const queuedParams = command === "file.exportLottie" ? prepareLottieExport(params) : params;
@@ -192,5 +193,5 @@ export function useEditor() {
     if (!connected || !visible) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });
   }, [execute, connected, visible]);
-  return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision, projectGeneration, projectOpenReport, lottieExportReport, incomingHandover: incomingHandovers.at(0) ?? null, closeIncomingHandover };
+  return { snapshot, commands, bindings, frame, error, busy, running, execute, previewRevision, projectGeneration, projectOpenReport, lottieExportReport, incomingHandover: incomingHandovers.at(0) ?? null, closeIncomingHandover };
 }

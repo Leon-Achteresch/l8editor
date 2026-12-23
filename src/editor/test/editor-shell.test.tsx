@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "../Editor";
+import { createLiveValue } from "../playback/lib/live-value";
 import { mockResizeHitAreas } from "../layout/test/mock-resize-hit-areas";
 import type { Snapshot } from "../types/editor";
 
@@ -15,7 +16,7 @@ const activeSnapshot: Snapshot = {
 };
 
 const editorState = {
-  snapshot: null as Snapshot | null, commands: [], bindings: [], frame: null, busy: false,
+  snapshot: null as Snapshot | null, commands: [], bindings: [], frame: null, busy: false, running: createLiveValue(false),
   error: null, result: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true),
 };
 

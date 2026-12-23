@@ -46,6 +46,7 @@ export function useEditorWorkspace() {
     bindings,
     frame,
     busy: engineBusy,
+    running,
     error,
     execute,
     previewRevision,
@@ -65,12 +66,13 @@ export function useEditorWorkspace() {
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("media");
   const [timelineView, setTimelineView] = useState<TimelineView>("layers");
   const pinnedAway = Boolean(snapshot?.viewerPin && snapshot.viewerPin.comp !== snapshot.comp?.id);
-  const { playing, playbackError, togglePlayback, surface, clock, cache } = usePlayback({
+  const { playing, playbackError, togglePlayback: toggleAnyPlayback, surface, clock, cache } = usePlayback({
     snapshot: pinnedAway ? null : snapshot,
     busy: engineBusy,
     execute,
     previewRevision,
   });
+  const togglePlayback = (shortcut?: unknown) => { if (playing || shortcut === "stop" || !running.get()) toggleAnyPlayback(shortcut); };
   const visible = useEditorVisible();
   const stopHiddenPlayback = useEffectEvent(() => { if (playing) togglePlayback("stop"); });
   useEffect(() => { if (!visible) stopHiddenPlayback(); }, [visible]);
@@ -107,6 +109,7 @@ export function useEditorWorkspace() {
     commands,
     bindings,
     busy,
+    running,
     execute,
     onPlayback: togglePlayback,
     onRequest: requestShortcut,
@@ -234,6 +237,7 @@ export function useEditorWorkspace() {
   });
   return {
     execute,
+    running,
     overviewOpen,
     setOverviewOpen,
     snapshot,

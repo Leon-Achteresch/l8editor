@@ -354,7 +354,8 @@ it("keeps the native command receiver registered while another edit is pending",
   invoke.mockImplementationOnce((...args) => new Promise((resolve) => { release = () => { resolve(respond(...args)); }; }));
   let first: Promise<boolean> = Promise.resolve(false);
   act(() => { first = result.current.execute("prop.set", { value: 10 }); });
-  expect(result.current.busy).toBe(true);
+  expect(result.current.running.get()).toBe(true);
+  await waitFor(() => expect(result.current.busy).toBe(true));
   act(() => { dispatchDesktopCommand("edit.undo"); });
   expect(invoke).toHaveBeenCalledTimes(1);
   await act(async () => { release(); expect(await first).toBe(true); });
