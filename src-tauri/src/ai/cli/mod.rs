@@ -22,6 +22,7 @@ pub const MAX_CALLS: usize = 60;
 pub const TOO_MANY_CALLS: &str = "Die Antwort hat die Höchstzahl an Schritten erreicht.";
 pub const DEFAULT_MODEL: &str = "default";
 const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
+const ANNOUNCEMENT_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CliKind {
@@ -62,6 +63,14 @@ fn path_text(path: PathBuf) -> String {
     path.to_string_lossy().into_owned()
 }
 
+fn take_announced(announced: &mut Vec<String>, name: &str) -> bool {
+    let found = announced.iter().position(|known| known == name);
+    if let Some(index) = found {
+        announced.remove(index);
+    }
+    found.is_some()
+}
+
 pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
     let folder = tempfile::Builder::new().prefix("l8editor-chat-").tempdir().map_err(|error| format!("Temporärer Ordner fehlt: {error}"))?;
     let mut bridge = Bridge::open(folder.path(), chat_tools()).map_err(|error| format!("Werkzeugzugang nicht gestartet: {error}"))?;
@@ -69,7 +78,27 @@ pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[M
     let launch = launch::prepare(cli, folder.path(), model, &system, history).map_err(|error| format!("{} nicht vorbereitet: {error}", cli.kind.name()))?;
     let mut process = Process::spawn(launch, folder).map_err(|error| format!("{} startet nicht: {error}", cli.kind.name()))?;
     let mut calls = 0;
+    let mut announced = Vec::new();
+    let mut waiting: Option<ToolRequest> = None;
+    let mut overdue = false;
     loop {
+        if let Some(request) = waiting.take_if(|request| take_announced(&mut announced, &request.name) || overdue) {
+            overdue = false;
+            calls += 1;
+            if calls > MAX_CALLS {
+                return Err(TOO_MANY_CALLS.into());
+            }
+            let ToolRequest { name, input, reply } = request;
+            let id = new_call_id();
+            log.tool_use(Block::ToolUse { id: id.clone(), name: name.clone(), input: input.clone() });
+            if is_card(&name) {
+                return Ok(());
+            }
+            let result = call(host, &name, &input).await;
+            log.result(result_block(&id, result.clone()));
+            let _ = reply.send(result);
+        }
+        let patience = if waiting.is_some() { ANNOUNCEMENT_TIMEOUT } else { cli.idle };
         tokio::select! {
             biased;
             line = process.lines.recv() => {
@@ -80,6 +109,7 @@ pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[M
                     match event {
                         CliEvent::Delta(text) => log.delta(&text),
                         CliEvent::Text(text) => log.text(&text),
+                        CliEvent::Call(name) => announced.push(name),
                         CliEvent::Done => {
                             log.flush();
                             return Ok(());
@@ -88,23 +118,12 @@ pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[M
                     }
                 }
             }
-            Some(request) = bridge.requests.recv() => {
-                calls += 1;
-                if calls > MAX_CALLS {
-                    return Err(TOO_MANY_CALLS.into());
+            Some(request) = bridge.requests.recv(), if waiting.is_none() => waiting = Some(request),
+            _ = tokio::time::sleep(patience) => {
+                if waiting.is_none() {
+                    return Err(format!("{} antwortet nicht. Versuche es erneut.", cli.kind.name()));
                 }
-                let ToolRequest { name, input, reply } = request;
-                let id = new_call_id();
-                log.tool_use(Block::ToolUse { id: id.clone(), name: name.clone(), input: input.clone() });
-                if is_card(&name) {
-                    return Ok(());
-                }
-                let result = call(host, &name, &input).await;
-                log.result(result_block(&id, result.clone()));
-                let _ = reply.send(result);
-            }
-            _ = tokio::time::sleep(cli.idle) => {
-                return Err(format!("{} antwortet nicht. Versuche es erneut.", cli.kind.name()));
+                overdue = true;
             }
         }
     }

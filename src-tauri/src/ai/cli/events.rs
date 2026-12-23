@@ -1,4 +1,5 @@
 use super::CliKind;
+use super::launch::SERVER;
 use crate::ai::http::{CONTEXT_TOO_LONG, exceeds_context};
 use serde_json::Value;
 
@@ -13,6 +14,7 @@ const OUTDATED: [&str; 5] = ["unexpected argument", "unknown option", "unknown f
 pub enum CliEvent {
     Delta(String),
     Text(String),
+    Call(String),
     Done,
     Failed(String),
 }
@@ -32,6 +34,7 @@ fn text(value: &Value, pointer: &str) -> Option<String> {
 fn codex(event: &Value) -> Option<CliEvent> {
     match event["type"].as_str()? {
         "item.completed" if event["item"]["type"] == "agent_message" => text(event, "/item/text").map(CliEvent::Text),
+        "item.started" if event["item"]["type"] == "mcp_tool_call" => text(event, "/item/tool").map(CliEvent::Call),
         "turn.completed" => Some(CliEvent::Done),
         "turn.failed" => Some(CliEvent::Failed(text(event, "/error/message").unwrap_or_default())),
         _ => None,
@@ -50,12 +53,19 @@ fn claude(event: &Value) -> Vec<CliEvent> {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|block| block["type"] == "text")
-            .filter_map(|block| text(block, "/text").map(CliEvent::Text))
+            .filter_map(claude_block)
             .collect(),
         Some("result") if event["is_error"] == true || event["subtype"] != "success" => vec![CliEvent::Failed(claude_failure(event))],
         Some("result") => vec![CliEvent::Done],
         _ => Vec::new(),
+    }
+}
+
+fn claude_block(block: &Value) -> Option<CliEvent> {
+    match block["type"].as_str()? {
+        "text" => text(block, "/text").map(CliEvent::Text),
+        "tool_use" => block["name"].as_str()?.strip_prefix("mcp__")?.strip_prefix(SERVER)?.strip_prefix("__").map(|name| CliEvent::Call(name.to_string())),
+        _ => None,
     }
 }
 

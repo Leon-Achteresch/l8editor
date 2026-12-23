@@ -13,6 +13,8 @@ fn codex_messages_and_endings_are_read() {
     assert_eq!(codex(json!({"type": "turn.completed", "usage": {}})), [CliEvent::Done]);
     assert_eq!(codex(json!({"type": "turn.failed", "error": {"message": "Kaputt"}})), [CliEvent::Failed("Kaputt".into())]);
     assert!(codex(json!({"type": "error", "message": "Reconnecting"})).is_empty());
+    assert_eq!(codex(json!({"type": "item.started", "item": {"type": "mcp_tool_call", "tool": "get_comp"}})), [CliEvent::Call("get_comp".into())]);
+    assert!(codex(json!({"type": "item.started", "item": {"type": "tool_call", "tool": "exec"}})).is_empty());
     assert!(codex(json!({"type": "item.completed", "item": {"type": "mcp_tool_call", "tool": "get_comp"}})).is_empty());
 }
 
@@ -23,6 +25,9 @@ fn claude_streams_text_and_reports_failures_from_the_result() {
     assert_eq!(claude(delta), [CliEvent::Delta("Hal".into())]);
     let answer = json!({"type": "assistant", "message": {"model": "m", "content": [{"type": "thinking", "thinking": "x"}, {"type": "text", "text": "Hallo"}]}});
     assert_eq!(claude(answer), [CliEvent::Text("Hallo".into())]);
+    let call = |name: &str| json!({"type": "assistant", "message": {"model": "m", "content": [{"type": "text", "text": "Los"}, {"type": "tool_use", "name": name}]}});
+    assert_eq!(claude(call("mcp__l8editor__get_comp")), [CliEvent::Text("Los".into()), CliEvent::Call("get_comp".into())]);
+    assert_eq!(claude(call("ToolSearch")), [CliEvent::Text("Los".into())]);
     let synthetic = json!({"type": "assistant", "message": {"model": "<synthetic>", "content": [{"type": "text", "text": "Not logged in"}]}});
     assert!(claude(synthetic).is_empty());
     let nested = json!({"type": "assistant", "parent_tool_use_id": "t1", "message": {"model": "m", "content": [{"type": "text", "text": "Intern"}]}});

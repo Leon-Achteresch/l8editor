@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
 
-const SERVER: &str = "l8editor";
+pub(super) const SERVER: &str = "l8editor";
 const SYSTEM_FILE: &str = "system.md";
 const SERVERS_FILE: &str = "servers.json";
 const WORK_FOLDER: &str = "work";

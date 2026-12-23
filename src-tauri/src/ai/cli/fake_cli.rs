@@ -46,6 +46,10 @@ impl Tools {
 
     fn request(&mut self, method: &str, params: Value) -> Value {
         let id = self.send(method, params);
+        self.wait(id)
+    }
+
+    fn wait(&mut self, id: u64) -> Value {
         loop {
             let mut line = String::new();
             assert!(self.output.read_line(&mut line).unwrap() > 0, "relay closed");
@@ -101,6 +105,19 @@ impl Voice {
         self.emit(json!({"type": "assistant", "message": {"model": "fake", "content": [{"type": "text", "text": text}]}}));
     }
 
+    fn announce(&self, tool: &str) {
+        self.emit(if self.claude {
+            json!({"type": "assistant", "message": {"model": "fake", "content": [{"type": "tool_use", "id": "t", "name": format!("mcp__l8editor__{tool}"), "input": {}}]}})
+        } else {
+            json!({"type": "item.started", "item": {"type": "mcp_tool_call", "server": "l8editor", "tool": tool}})
+        });
+    }
+
+    fn call(&self, tools: &mut Tools, name: &str, args: Value) -> Value {
+        self.announce(name);
+        tools.call(name, args)
+    }
+
     fn finish(&self) {
         self.emit(if self.claude { json!({"type": "result", "subtype": "success", "is_error": false}) } else { json!({"type": "turn.completed"}) });
     }
@@ -131,7 +148,7 @@ fn fake_cli() {
         "success" => {
             let mut tools = tools_of(&args);
             voice.say("Ich lege los.");
-            let made = tools.call("command_run", new_comp());
+            let made = voice.call(&mut tools, "command_run", new_comp());
             assert_eq!(made["isError"], false, "{made}");
             voice.say("Komposition angelegt.");
             voice.finish();
@@ -152,26 +169,43 @@ fn fake_cli() {
         }
         "card" => {
             let mut tools = tools_of(&args);
-            tools.call("draft_issue", json!({"kind": "bug", "title": "Zoom", "body": "Springt."}));
+            voice.call(&mut tools, "draft_issue", json!({"kind": "bug", "title": "Zoom", "body": "Springt."}));
             voice.say("Das darf nicht mehr ankommen.");
             voice.finish();
         }
         "crash" => {
             let mut tools = tools_of(&args);
-            tools.call("command_run", new_comp());
+            voice.call(&mut tools, "command_run", new_comp());
             eprintln!("panicked at irgendwo");
             std::process::exit(101);
         }
         "crash-in-call" => {
             let mut tools = tools_of(&args);
+            voice.announce("command_run");
             tools.send("tools/call", json!({"name": "command_run", "arguments": new_comp()}));
             std::thread::sleep(std::time::Duration::from_millis(300));
             std::process::exit(3);
         }
+        "late-text" => {
+            let mut tools = tools_of(&args);
+            let id = tools.send("tools/call", json!({"name": "command_run", "arguments": new_comp()}));
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            voice.say("Ich lege los.");
+            voice.announce("command_run");
+            tools.wait(id);
+            voice.say("Komposition angelegt.");
+            voice.finish();
+        }
+        "unannounced" => {
+            let mut tools = tools_of(&args);
+            tools.call("command_run", new_comp());
+            voice.say("Komposition angelegt.");
+            voice.finish();
+        }
         "endless" => {
             let mut tools = tools_of(&args);
             loop {
-                tools.call("get_project", json!({}));
+                voice.call(&mut tools, "get_project", json!({}));
             }
         }
         "garbage" => {

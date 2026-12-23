@@ -130,6 +130,27 @@ fn a_crash_keeps_the_finished_steps_and_explains_itself() {
 }
 
 #[test]
+fn a_tool_call_waits_for_the_text_that_was_written_before_it() {
+    for kind in BOTH {
+        let turn = answer(&fake(kind, "late-text"), &Calls::default(), "Los");
+        assert_eq!(turn.error, None);
+        assert_eq!(texts(&turn), ["Ich lege los.", "Komposition angelegt."]);
+        assert!(matches!(&turn.messages[0].content[0], Block::Text { text } if text == "Ich lege los."));
+        assert!(matches!(&turn.messages[1].content[0], Block::ToolUse { .. }));
+    }
+}
+
+#[test]
+fn a_tool_call_the_cli_never_announces_still_runs() {
+    for kind in BOTH {
+        let host = Calls::default();
+        let turn = answer(&fake(kind, "unannounced"), &host, "Los");
+        assert_eq!((turn.error, host.0.load(Ordering::SeqCst)), (None, 1));
+        assert!(matches!(&turn.messages[1].content[0], Block::ToolResult { is_error: false, .. }));
+    }
+}
+
+#[test]
 fn an_endless_answer_stops_at_the_call_limit() {
     let host = Calls::default();
     let turn = answer(&fake(CliKind::Codex, "endless"), &host, "Los");
