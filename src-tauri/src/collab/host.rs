@@ -1,7 +1,7 @@
 use super::channel::{self, Hangup, Incoming, PING_INTERVAL, Receiver, Sender};
 use super::code::{FIRST_PORT, Invite, PORT_COUNT, Secret};
 use super::delta;
-use super::desk::{Desk, Seen as Observed};
+use super::desk::{Desk, MAX_LEFT_BYTES, Seen as Observed};
 use super::handshake::{self, Entry, Gate, TICKET_ID_BYTES, TICKET_KEY_BYTES, Ticket};
 use super::media::{Packer, Parcel, Tokens, read_piece};
 use super::policy::{MAX_COMMAND_BYTES, MAX_PROJECT, weight};
@@ -131,6 +131,7 @@ struct State {
     epoch: u64,
     changed_at: Instant,
     by_guest: bool,
+    edited: bool,
     authors: VecDeque<(u64, u32)>,
     wire: Arc<Project>,
     wire_revision: u64,
@@ -211,6 +212,7 @@ impl Host {
                 epoch,
                 changed_at: Instant::now(),
                 by_guest: false,
+                edited: false,
                 authors: VecDeque::new(),
                 wire: Arc::default(),
                 wire_revision: 0,
@@ -273,6 +275,7 @@ impl Host {
         state.engine_revision = engine_revision;
         state.changed_at = Instant::now();
         state.by_guest |= refresh;
+        state.edited |= author != HOST_ID;
         state.authors.push_back((desk.revision, author));
         if state.authors.len() > KEPT_AUTHORS {
             state.authors.pop_front();
@@ -299,6 +302,10 @@ impl Host {
 
     pub fn people(&self) -> Vec<Participant> {
         self.state().people.clone()
+    }
+
+    pub fn edited_by_guests(&self) -> bool {
+        self.state().edited
     }
 
     pub fn media(&self) -> (bool, Option<String>) {
@@ -385,8 +392,10 @@ impl Host {
             (person.left, person.connected) = (true, false);
         }
         let left: Vec<u32> = state.people.iter().filter(|person| person.left).map(|person| person.id).collect();
-        let mut forgotten: Vec<u32> = left.iter().take(left.len().saturating_sub(MAX_PARTICIPANTS)).copied().collect();
+        drop(state);
+        let mut forgotten = locked(&self.desk).surplus(&left, MAX_LEFT_BYTES);
         forgotten.extend((!kept).then_some(id));
+        let mut state = self.state();
         state.people.retain(|person| !forgotten.contains(&person.id));
         state.seen_version += 1;
         let version = state.seen_version;

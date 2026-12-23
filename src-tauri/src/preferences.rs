@@ -289,13 +289,18 @@ fn backups(session: &Session) -> Value {
     let prefs = session.autosave_prefs();
     let root = session.default_autosave_root();
     let folder = autosave::folder(&prefs, session.path.as_deref(), root.as_deref());
-    let mut found = folder.as_deref().map(|dir| autosave::existing(dir, &autosave::project_stem(session.path.as_deref()))).unwrap_or_default();
-    found.sort_by_key(|backup| Reverse(backup.2));
+    let stem = autosave::project_stem(session.path.as_deref());
+    let marked = |found: Vec<(u32, PathBuf, SystemTime)>, before_session: bool| found.into_iter().map(move |(_, path, saved)| (saved, path, before_session));
+    let mut found: Vec<_> = folder
+        .iter()
+        .flat_map(|dir| marked(autosave::existing(dir, &stem), false).chain(marked(autosave::existing_session(dir, &stem), true)))
+        .collect();
+    found.sort_by_key(|backup| Reverse(backup.0));
     let items: Vec<Value> = found
         .into_iter()
-        .map(|(_, path, saved)| {
+        .map(|(saved, path, before_session)| {
             let bytes = std::fs::metadata(&path).map(|data| data.len()).unwrap_or_default();
-            json!({"path": path, "savedAt": millis(saved), "bytes": bytes})
+            json!({"path": path, "savedAt": millis(saved), "bytes": bytes, "beforeSession": before_session})
         })
         .collect();
     json!({"folder": folder, "project": session.path, "items": items})

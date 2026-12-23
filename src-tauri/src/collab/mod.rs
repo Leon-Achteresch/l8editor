@@ -1,3 +1,4 @@
+mod backup;
 mod channel;
 mod code;
 pub mod commands;
@@ -8,6 +9,7 @@ mod handshake;
 mod host;
 mod media;
 mod overlay;
+mod own_path;
 mod policy;
 mod projection;
 mod protocol;
@@ -16,7 +18,7 @@ mod splice;
 mod view;
 
 #[cfg(test)]
-mod tests;
+pub mod tests;
 
 use protocol::Seen;
 use serde::Serialize;

@@ -26,7 +26,7 @@ Zugriff auf Geräte im lokalen Netzwerk. Beides muss erlaubt sein.
 | Rückgängig | Nimmt nur eigene Schritte zurück. Was andere seitdem geändert haben, bleibt |
 | Eine Ebene, die du angelegt hast und jemand anderes bearbeitet hat | Bleibt auch nach deinem Rückgängig stehen |
 | Verbindung weg | Der Gast kann nichts ändern, verbindet sich zwei Minuten lang selbst neu und gleicht ab |
-| Sitzung vorbei | Der Gast behält das Projekt als eigene, ungespeicherte Kopie |
+| Sitzung vorbei | Der Gast behält das Projekt als eigene, ungespeicherte Kopie. Haben Gäste etwas geändert, bietet die App dem Gastgeber „Stand vor der Sitzung wiederherstellen“ an |
 | Gastgeber öffnet ein anderes Projekt | Die Sitzung endet |
 
 Speichern, Import, Export, Ausdrücke, Analysen (Tracking, Szenenerkennung), KI-Änderungen
@@ -34,6 +34,19 @@ sowie Wackeln, Glätten, exponentielles Skalieren, aufgezeichnete Bewegungen, Zw
 Masken, 3D-Vorlagen und 3D-Modelle bleiben beim Gastgeber. Dasselbe gilt vorerst für die
 Werkzeuge für Clips (Gruppen, Lücken schließen, Temporampen), für Ton, Farbkorrektur, fertige
 Animationen und Looks. Vorschauauflösung, Auswahl, Abspielkopf und Zoom gehören jedem selbst.
+
+## Sicherung
+
+Vor jeder Sitzung legt der Gastgeber eine Kopie des Projekts an, auch von Ungespeichertem. Klappt
+das nicht, startet die Sitzung nicht.
+
+- Sie liegt bei den automatischen Sicherungen und heißt `<Projekt> before session N.ecproj`.
+  Automatische Sicherungen verdrängen sie nie. Je Projekt bleiben die Kopien der letzten zehn
+  Sitzungen.
+- Das Angebot am Ende bleibt stehen, bis der Gastgeber es annimmt oder schließt. Danach und nach
+  einem Neustart liegt die Kopie unter „Einstellungen“ → „Sicherungen“.
+- „Änderungen zurücknehmen“ geht auch für Personen, die schon weg sind, solange die Sitzung läuft.
+  Erst ab 100 Personen oder 256 MiB Gelöschtem vergisst der Gastgeber einzelne davon.
 
 ## Medien
 
@@ -91,9 +104,13 @@ werden direkt am Element bewegt, React zeichnet dafür nichts neu.
 - Das Projekt wächst durch Gäste höchstens auf 5000 Ebenen, 1000 je Komposition, und um 32 MiB,
   Medien nicht mitgezählt. Eine Ebene bleibt unter 4 MiB, verschachtelte Kompositionen ergeben
   zusammen höchstens 5000 Kopien.
-- Ein Vorschaubild darf während einer Sitzung höchstens fünf Sekunden rechnen. Danach bricht
-  die Vorschau mit einem Hinweis ab, statt das Programm zu blockieren. Das gilt auch beim Gast.
+- Ein Vorschaubild darf während einer Sitzung höchstens fünf Sekunden rechnen und nur begrenzt
+  Speicher belegen. Sonst bricht die Vorschau mit einem Hinweis ab, statt das Programm zu
+  blockieren. Vereinfacht wird nie: Ein Bild sieht genauso aus wie ohne Sitzung oder es fehlt.
+  Das gilt auch beim Gast. Export und alles außerhalb einer Sitzung haben diese Grenzen nicht.
 - Gäste sehen Dateinamen, nie Ordnerpfade oder Exportziele des Gastgebers.
+- Nennt ein Gast eine Datei auf seinem Rechner, lehnt seine eigene App das ab, bevor etwas
+  gesendet wird. Ein Gastauftrag schaltet beim Gastgeber nie eine Datei frei.
 
 ## Grenzen
 
@@ -105,5 +122,6 @@ werden direkt am Element bewegt, React zeichnet dafür nichts neu.
   fremde Projektdatei, deshalb nur Codes von Leuten annehmen, denen man vertraut.
 - Wer bearbeiten darf, kann das Projekt so aufwendig machen, dass die Vorschau langsam wird.
   „Entfernen“ und „Änderungen zurücknehmen“ stellen den alten Stand wieder her.
+- Bilder, die ohne Sitzung mehrere Sekunden rechnen, erscheinen während einer Sitzung nicht.
 - Zwei Personen, die Keyframes derselben Eigenschaft ändern, behalten beide ihre Keyframes,
   solange es verschiedene Zeitpunkte sind.

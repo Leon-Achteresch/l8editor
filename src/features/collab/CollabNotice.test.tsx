@@ -29,6 +29,29 @@ it("tells a guest what happened and closes once the copy is saved", async () => 
   expect(invoke).toHaveBeenCalledWith("collab_close");
 });
 
+it("offers the host the state from before the session until it is decided", async () => {
+  const execute = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  render(<CollabNotice execute={execute} />);
+  show({ role: "host", phase: "ended", ended: "stopped", backup: { path: "C:/Film before session 1.ecproj", project: "C:/Film.ecproj" } });
+  expect(screen.getByRole("status").textContent).toBe("Die gemeinsame Sitzung ist beendet.");
+  const restore = screen.getByRole("button", { name: "Stand vor der Sitzung wiederherstellen" });
+  await userEvent.click(restore);
+  expect(execute).toHaveBeenCalledWith("file.open", { path: "C:/Film before session 1.ecproj" });
+  expect(invoke).not.toHaveBeenCalled();
+  await userEvent.click(restore);
+  expect(invoke.mock.calls).toEqual([
+    ["l8engine_call", { command: "l8.adoptBackup", params: { path: "C:/Film before session 1.ecproj", project: "C:/Film.ecproj" } }],
+    ["collab_close"],
+  ]);
+});
+
+it("closes by itself when no guest changed anything", () => {
+  render(<CollabNotice execute={vi.fn()} />);
+  show({ role: "host", phase: "ended", ended: "stopped" });
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(invoke).toHaveBeenCalledWith("collab_close");
+});
+
 it("closes by itself when there is nothing to tell", () => {
   render(<CollabNotice execute={vi.fn()} />);
   show({ role: "guest", phase: "ended", ended: "moved" });

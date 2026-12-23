@@ -24,6 +24,9 @@ pub const CRASHED_PROJECT: &str = "crashed-project";
 pub const OPENING_PROJECT: &str = "opening-project";
 const EXT: &str = "ecproj";
 const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+const SLOT: &str = "auto-save";
+const SESSION_SLOT: &str = "before session";
+const MAX_SESSION_BACKUPS: usize = 10;
 
 /// Auto-save bookkeeping of a session.
 #[derive(Clone, Debug, Default)]
@@ -109,7 +112,11 @@ pub fn file_name(stem: &str, n: u32) -> String {
 
 /// The slot number of an auto-save file name for `stem`.
 pub fn slot_of(stem: &str, name: &str) -> Option<u32> {
-    let rest = name.strip_prefix(stem)?.strip_prefix(" auto-save ")?;
+    number_of(stem, SLOT, name)
+}
+
+fn number_of(stem: &str, slot: &str, name: &str) -> Option<u32> {
+    let rest = name.strip_prefix(stem)?.strip_prefix(' ')?.strip_prefix(slot)?.strip_prefix(' ')?;
     rest.strip_suffix(&format!(".{EXT}"))?.parse().ok()
 }
 
@@ -138,9 +145,18 @@ pub fn existing(dir: &Path, stem: &str) -> Vec<(u32, PathBuf, std::time::SystemT
 
 /// [`existing`] through `fs`.
 pub fn existing_in(fs: &dyn FileOps, dir: &Path, stem: &str) -> Vec<(u32, PathBuf, std::time::SystemTime)> {
-    let mut v: Vec<_> = fs.list(dir).into_iter().filter_map(|(name, m)| Some((slot_of(stem, &name)?, dir.join(&name), m))).collect();
+    numbered_in(fs, dir, stem, SLOT)
+}
+
+fn numbered_in(fs: &dyn FileOps, dir: &Path, stem: &str, slot: &str) -> Vec<(u32, PathBuf, std::time::SystemTime)> {
+    let mut v: Vec<_> = fs.list(dir).into_iter().filter_map(|(name, m)| Some((number_of(stem, slot, &name)?, dir.join(&name), m))).collect();
     v.sort_by_key(|x| x.0);
     v
+}
+
+/// The copies of `stem` in `dir` that were made before it was edited together ([`plan_session_in`]).
+pub fn existing_session(dir: &Path, stem: &str) -> Vec<(u32, PathBuf, std::time::SystemTime)> {
+    numbered_in(&StdFiles, dir, stem, SESSION_SLOT)
 }
 
 /// The slot to write next: after `last` (this session), else after the newest file on disk,
@@ -210,6 +226,18 @@ pub fn plan_in(fs: &dyn FileOps, prefs: &Prefs, project: Option<&str>, fallback:
     // Max versions lowered: drop slots above it.
     let stale = have.into_iter().filter(|(n, _, _)| *n > max).map(|(_, p, _)| p).chain(abandoned).collect();
     Ok(WritePlan { path, slot, stale })
+}
+
+/// Where the copy goes that is made before a project is edited together. It lies next to the
+/// auto-saves, but their rotation never touches it: only the copies of later sessions displace it.
+pub fn plan_session_in(fs: &dyn FileOps, prefs: &Prefs, project: Option<&str>, fallback: Option<&Path>) -> std::io::Result<WritePlan> {
+    let dir = folder(prefs, project, fallback).ok_or_else(|| std::io::Error::other("no auto-save folder for an untitled project"))?;
+    let stem = project_stem(project);
+    let have = numbered_in(fs, &dir, &stem, SESSION_SLOT);
+    let slot = have.last().map_or(1, |(number, ..)| number.saturating_add(1));
+    let surplus = (have.len() + 1).saturating_sub(MAX_SESSION_BACKUPS);
+    let stale = have.into_iter().take(surplus).map(|(_, path, _)| path).collect();
+    Ok(WritePlan { path: dir.join(format!("{stem} {SESSION_SLOT} {slot}.{EXT}")), slot, stale })
 }
 
 /// The newest auto-save of a project, if any.

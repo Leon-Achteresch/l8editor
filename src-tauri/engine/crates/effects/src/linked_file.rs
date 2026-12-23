@@ -1,12 +1,29 @@
 use l8engine_keyframe::stored_path::leaves_this_computer;
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::io::{Error, Result};
 use std::sync::RwLock;
 
 static CHOSEN: RwLock<BTreeSet<String>> = RwLock::new(BTreeSet::new());
 
+thread_local! {
+    static CHOOSING: Cell<bool> = const { Cell::new(true) };
+}
+
+/// Runs an edit someone else asked for: whatever it names, nobody here chose that file.
+pub fn without_choosing<R>(work: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CHOOSING.set(self.0);
+        }
+    }
+    let _restore = Restore(CHOOSING.replace(false));
+    work()
+}
+
 pub fn choose(path: &str) -> bool {
-    leaves_this_computer(path) && CHOSEN.write().is_ok_and(|mut chosen| chosen.insert(path.trim().to_string()))
+    CHOOSING.get() && leaves_this_computer(path) && CHOSEN.write().is_ok_and(|mut chosen| chosen.insert(path.trim().to_string()))
 }
 
 pub fn is_followed(path: &str) -> bool {
@@ -30,6 +47,9 @@ mod tests {
             assert!(!is_followed(share), "{share}");
             assert!(crate::load_lut(share).is_none());
         }
+        assert!(!without_choosing(|| choose(r"\\server\share\chosen.cube")));
+        assert!(std::panic::catch_unwind(|| without_choosing(|| panic!("an edit that breaks off"))).is_err());
+        assert!(!is_followed(r"\\server\share\chosen.cube"));
         assert!(choose(r"\\server\share\chosen.cube "));
         assert!(!choose(r"\\server\share\chosen.cube") && !choose("C:/luts/a.cube"));
         assert!(is_followed(r"\\server\share\chosen.cube"));

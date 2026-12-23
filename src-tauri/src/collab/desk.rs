@@ -3,8 +3,9 @@ use super::policy::{self, Budget, MAX_GROWTH, TOO_BIG, TOO_SLOW, weight};
 use super::protocol::{Answer, Order, Role, Steps};
 use super::view;
 use l8engine_automation::Backend;
+use l8engine_engine::effects::linked_file::without_choosing;
 use l8engine_engine::project::Project;
-use l8engine_engine::render::budget::limited;
+use l8engine_engine::render::budget::{limited, out_of_time};
 use l8engine_engine::{EditorState, Event, History, KeyMove, Services, Session};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -12,13 +13,14 @@ use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::time::Instant;
 
 const WATCHING: &str = "Du siehst in dieser Sitzung nur zu.";
 const BROKEN: &str = "Die Engine hat diese Änderung abgebrochen.";
 const GONE: &str = "Das hat gerade jemand anderes gelöscht.";
 const MAX_HISTORY_BYTES: i64 = 64 << 20;
 const MAX_ANSWER_BYTES: i64 = 1 << 20;
+const MAX_LEFT: usize = 100;
+pub const MAX_LEFT_BYTES: i64 = 256 << 20;
 const MAX_ERROR_LETTERS: usize = 400;
 
 #[derive(Default)]
@@ -140,6 +142,22 @@ impl Desk {
         *seat = Seat { origin: std::mem::take(&mut seat.origin), behind: seat.behind.take(), ..Default::default() };
         seat.catch_up(&self.project);
         !seat.origin.undo.is_empty()
+    }
+
+    pub fn surplus(&mut self, left: &[u32], most: i64) -> Vec<u32> {
+        let mut held: Vec<(i64, u32)> = vec![];
+        for id in left {
+            let Some(seat) = self.seats.get_mut(id) else { continue };
+            seat.catch_up(&self.project);
+            let bytes = seat.origin.undo.last().map_or(0, |(_, state)| policy::exchanged(&self.project, state).0);
+            held.push((bytes, *id));
+        }
+        let mut forgotten: Vec<u32> = held.drain(..held.len().saturating_sub(MAX_LEFT)).map(|(_, id)| id).collect();
+        held.sort_unstable();
+        while held.iter().map(|(bytes, _)| bytes).sum::<i64>() > most {
+            forgotten.extend(held.pop().map(|(_, id)| id));
+        }
+        forgotten
     }
 
     pub fn steps(&self, guest: u32) -> Steps {
@@ -279,7 +297,12 @@ fn without_reach(backend: &mut Backend, command: &str, params: Value, budget: Bu
     let (journal, events) = (std::mem::take(&mut session.journal), std::mem::take(&mut session.events));
     let deadline = budget.deadline();
     session.edit_guard = Some(Arc::new(move |before: &Project, after: &Project| budget.check(before, after).map_err(str::to_owned)));
-    let ran = catch_unwind(AssertUnwindSafe(|| limited(Some(deadline), || backend.exec(command, params))));
+    let ran = catch_unwind(AssertUnwindSafe(|| {
+        limited(Some(deadline), || {
+            let answer = without_choosing(|| backend.exec(command, params));
+            if out_of_time() { Err(TOO_SLOW.to_string()) } else { answer.map_err(|error| error.to_string()) }
+        })
+    }));
     if let Some(session) = backend.session() {
         session.services = services;
         (session.importer, session.exporter) = (importer, exporter);
@@ -289,8 +312,7 @@ fn without_reach(backend: &mut Backend, command: &str, params: Value, budget: Bu
         let purges = std::mem::replace(&mut session.events, events).into_iter().filter(|event| matches!(event, Event::PurgeCaches));
         session.events.extend(purges);
     }
-    let value = ran.map_err(|_| BROKEN.to_string())?.map_err(|error| error.to_string())?;
-    if Instant::now() < deadline { Ok(value) } else { Err(TOO_SLOW.into()) }
+    ran.unwrap_or_else(|_| Err(BROKEN.into()))
 }
 
 fn names_missing(session: &Session, command: &str, params: &Value) -> bool {
@@ -307,5 +329,86 @@ fn names_missing(session: &Session, command: &str, params: &Value) -> bool {
     match steps {
         Some(steps) => steps.iter().filter_map(|step| step.get("params")).any(named),
         None => named(params),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::collab::locked;
+    use crate::collab::projection::each_property;
+    use crate::collab::tests::{room, support::LUT_EFFECT};
+    use l8engine_engine::effects::linked_file::is_followed;
+    use serde_json::json;
+    use std::sync::Mutex;
+
+    fn order(desk: &mut Desk, backend: &mut Backend, guest: u32, command: &str, params: Value) -> Result<Value, String> {
+        desk.seat(guest);
+        let view = view::capture(&backend.session().unwrap().state);
+        let answer = desk.run(backend, guest, Role::Edit, Order { seq: 1, command: command.into(), params, view }, &Arc::default());
+        answer.error.map_or(Ok(answer.result.unwrap_or_default()), Err)
+    }
+
+    fn studio() -> (Backend, Vec<u64>) {
+        let mut backend = Backend::headless(l8engine_host::session());
+        backend.exec("comp.new", json!({"width":64,"height":36})).unwrap();
+        let layers = ["klein", &"groß".repeat(20_000), &"mittel".repeat(5_000)]
+            .map(|text| backend.exec("layer.newText", json!({"text":text})).unwrap()["layer"].as_u64().unwrap());
+        (backend, layers.to_vec())
+    }
+
+    #[test]
+    fn what_most_people_who_left_did_stays_known_and_the_largest_goes_first() {
+        room::share();
+        let (mut backend, layers) = studio();
+        let mut desk = Desk::new(backend.session().unwrap());
+        for (guest, layer) in (1..).zip(&layers) {
+            order(&mut desk, &mut backend, guest, "edit.clear", json!({"layers":[layer]})).unwrap();
+            assert!(desk.retire(guest));
+        }
+        assert_eq!(desk.surplus(&[1, 2, 3], MAX_LEFT_BYTES), [0; 0]);
+        assert_eq!(desk.surplus(&[1, 2, 3], 60_000), [2]);
+        assert_eq!(desk.surplus(&[1, 2, 3], 25_000), [2, 3]);
+        let desk = Mutex::new(desk);
+        for guest in [3, 1, 2] {
+            assert!(locked(&desk).take_back(backend.session().unwrap(), guest, "Zurück"));
+        }
+        assert_eq!(backend.session().unwrap().project.comps().map(|(_, comp)| comp.layers.len()).sum::<usize>(), 3);
+    }
+
+    #[test]
+    fn more_people_than_are_remembered_forget_the_first() {
+        room::share();
+        let (mut backend, layers) = studio();
+        let mut desk = Desk::new(backend.session().unwrap());
+        let guests: Vec<u32> = (1..=MAX_LEFT as u32 + 2).collect();
+        for guest in &guests {
+            order(&mut desk, &mut backend, *guest, "layer.rename", json!({"layer":layers[0],"name":format!("Name {guest}")})).unwrap();
+            assert!(desk.retire(*guest));
+        }
+        assert_eq!(desk.surplus(&guests, MAX_LEFT_BYTES), [1, 2]);
+    }
+
+    #[test]
+    fn no_order_of_a_guest_marks_a_file_as_chosen() {
+        room::share();
+        let (mut backend, layers) = studio();
+        let mut desk = Desk::new(backend.session().unwrap());
+        backend.exec("effect.apply", json!({"layers":[layers[0]],"effect":LUT_EFFECT})).unwrap();
+        let mut lut = 0;
+        let project = backend.session().unwrap().project.clone();
+        each_property(&project.comps().next().unwrap().1.layer(l8engine_engine::project::LayerId(layers[0])).unwrap().props, &mut |property| {
+            if property.match_id.ends_with("lut") {
+                lut = property.uid;
+            }
+        });
+        desk.observe(backend.session().unwrap());
+        let share = |name: &str| format!(r"\\collab.invalid\{name}\look.cube");
+        let set = |name: &str| json!({"layer":layers[0],"prop":lut,"value":share(name)});
+        assert!(order(&mut desk, &mut backend, 1, "prop.set", set("direct")).is_err());
+        assert!(order(&mut desk, &mut backend, 1, "engine.batch", json!({"steps":[{"command":"prop.set","params":set("batch")}]})).is_err());
+        assert!(!is_followed(&share("direct")) && !is_followed(&share("batch")));
+        backend.exec("prop.set", set("host")).unwrap();
+        assert!(is_followed(&share("host")));
     }
 }

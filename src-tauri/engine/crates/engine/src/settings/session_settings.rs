@@ -309,6 +309,19 @@ impl Session {
         Ok(path)
     }
 
+    /// A copy of the project as it is now, to keep while others edit it too: a job that writes it
+    /// ([`autosave::plan_session_in`]) and returns its path. Auto-saves and recovery go on as before.
+    pub fn session_backup_job(&self) -> impl FnOnce() -> std::io::Result<std::path::PathBuf> + Send + use<> {
+        let (project, config, path) = (self.project.clone(), self.config.clone(), self.path.clone());
+        let (prefs, root) = (self.autosave_prefs(), self.default_autosave_root());
+        move || {
+            let files: &dyn crate::config::FileOps = config.as_ref().map_or(&crate::config::StdFiles, |config| config.files());
+            let plan = autosave::plan_session_in(files, &prefs, path.as_deref(), root.as_deref())?;
+            plan.write(files, project.to_json_compact().as_bytes())?;
+            Ok(plan.path)
+        }
+    }
+
     /// Advance recovery bookkeeping only for a successfully written snapshot.
     fn commit_autosave(&mut self, path: String, slot: u32, revision: u64) {
         self.autosave.last_slot = Some(slot);

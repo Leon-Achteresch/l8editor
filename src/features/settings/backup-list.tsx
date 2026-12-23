@@ -18,7 +18,7 @@ export function BackupList() {
     {data && data.items.length > 0 && <ul className="settings-list">
       {data.items.map((backup) => {
         const when = new Date(backup.savedAt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-        return <li key={backup.path}><span>{when}</span><span className="settings-value">{formatBytes(backup.bytes)}</span>
+        return <li key={backup.path}><span>{when}{backup.beforeSession && " · vor gemeinsamer Sitzung"}</span><span className="settings-value">{formatBytes(backup.bytes)}</span>
           <Button variant="secondary" size="sm" aria-label={`Sicherung vom ${when} öffnen`} onClick={() => open(backup.path)}>Öffnen</Button></li>;
       })}
     </ul>}

@@ -3,6 +3,7 @@ use super::code::Invite;
 use super::delta;
 use super::handshake::{self, Key, Refusal, Ticket};
 use super::media::{Complete, Shelf};
+use super::own_path::{OWN_FILE, names_own_file};
 use super::policy::{MAX_COMMAND_BYTES, MAX_STATE_BYTES, TOO_BIG};
 use super::projection::Projection;
 use super::protocol::{self, Answer, End, FromGuest, FromHost, Order, Participant, Presence, Role, Seen, Steps};
@@ -623,6 +624,9 @@ impl Guest {
             Phase::Ended(_) => Err(OVER.to_string()),
         };
         open(self.phase())?;
+        if names_own_file(&params, || locked(&self.replica).wire.clone()) {
+            return Err(OWN_FILE.into());
+        }
         let captured = engine.with(|backend| {
             backend.session().map(|session| (view::capture(&session.state), Mark { revision: session.revision, epoch: session.script_ui.project_epoch }))
         })?;

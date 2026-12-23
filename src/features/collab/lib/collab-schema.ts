@@ -20,6 +20,7 @@ export const statusSchema = z.object({
   address: z.string().nullable(),
   media: z.number().min(0).max(1).nullable(),
   mediaProblem: z.string().nullable(),
+  backup: z.object({ path: z.string(), project: z.string().nullable() }).nullable(),
 });
 
 export const networkSchema = z.object({ name: z.string(), address: z.string() });

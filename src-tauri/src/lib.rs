@@ -28,6 +28,8 @@ mod recordings;
 mod reference;
 #[cfg(test)]
 mod scene3d_tests;
+#[cfg(test)]
+mod security_same_tests;
 mod sound_outputs;
 #[cfg(test)]
 mod stored_media_tests;

@@ -543,7 +543,7 @@ fn a_guest_adding_more_than_fits_is_told_and_stays_connected() {
 }
 
 #[test]
-fn people_who_left_do_not_pile_up() {
+fn what_people_who_left_did_stays_known() {
     let host_engine = studio();
     let shared = layer(&host_engine, "Ebene");
     let host = host(&host_engine);
@@ -553,7 +553,7 @@ fn people_who_left_do_not_pile_up() {
         a.leave();
         eventually("gegangen", || host.people().iter().all(|person| !person.connected || person.name == "Anna"));
     }
-    assert_eq!(host.people().iter().filter(|person| person.left).count(), 8);
+    assert_eq!(host.people().iter().filter(|person| person.left).count(), 11);
     assert_eq!(opacity(&host_engine, shared), 10.0);
 }
 

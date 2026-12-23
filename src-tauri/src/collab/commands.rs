@@ -1,3 +1,4 @@
+use super::backup::{Backup, before_session};
 use super::code::Invite;
 use super::guest::{Guest, Phase};
 use super::host::{self, Host};
@@ -28,6 +29,7 @@ enum Part {
 #[derive(Default)]
 pub struct Collab {
     part: Mutex<Option<Part>>,
+    backup: Mutex<Option<Backup>>,
     entering: Mutex<()>,
 }
 
@@ -46,6 +48,7 @@ pub struct Status {
     address: Option<String>,
     media: Option<f64>,
     media_problem: Option<String>,
+    backup: Option<Backup>,
 }
 
 #[derive(Debug, Serialize)]
@@ -88,6 +91,7 @@ impl Collab {
                     address: Some(host.address.to_string()),
                     media: packing.then_some(0.0),
                     media_problem,
+                    backup: locked(&self.backup).clone().filter(|_| host.ended().is_some() && host.edited_by_guests()),
                 }
             }
             Some(Part::Guest(guest)) => {
@@ -211,7 +215,9 @@ pub async fn collab_start(app: AppHandle, name: String, address: Option<Ipv4Addr
         let path = engine.with(|backend| backend.session().and_then(|session| session.path.clone()))?.recv().ok().flatten();
         let stem = path.as_deref().and_then(|path| std::path::Path::new(path).file_stem()).map(|stem| stem.to_string_lossy().into_owned());
         let version = app.package_info().version.to_string();
+        let backup = before_session(&engine)?;
         let host = Host::start(engine, listener, version, &name, stem.unwrap_or_else(|| UNNAMED.into()), reporter(&app))?;
+        *locked(&collab.backup) = Some(backup);
         *locked(&collab.part) = Some(Part::Host(host));
         (reporter(&app))(Notice::Status);
         Ok(())
@@ -279,6 +285,7 @@ pub fn collab_leave(collab: State<'_, Collab>) {
 pub fn collab_close(app: AppHandle, collab: State<'_, Collab>) -> Result<(), String> {
     collab.free()?;
     *locked(&collab.part) = None;
+    *locked(&collab.backup) = None;
     app.emit(STATUS_EVENT, ()).map_err(|error| error.to_string())
 }
 

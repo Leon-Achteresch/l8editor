@@ -10,8 +10,8 @@ export function mediaMessage({ role, media, mediaProblem }: CollabStatus) {
 
 const COPY = "Das Projekt ist jetzt deine eigene Kopie.";
 
-export function endMessage({ role, ended, participants }: CollabStatus) {
-  if (role === "host") return ended === "projectSwitched" ? "Du hast das Projekt gewechselt. Die gemeinsame Sitzung ist beendet." : null;
+export function endMessage({ role, ended, participants, backup }: CollabStatus) {
+  if (role === "host") return ended === "projectSwitched" ? "Du hast das Projekt gewechselt. Die gemeinsame Sitzung ist beendet." : backup && "Die gemeinsame Sitzung ist beendet.";
   const host = participants.find((person) => person.id === 0)?.name ?? "Der Gastgeber";
   switch (ended) {
     case "stopped": return `${host} hat die Sitzung beendet. ${COPY}`;
