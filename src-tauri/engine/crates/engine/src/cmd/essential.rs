@@ -943,7 +943,7 @@ fn import_template(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     }
-    s.adopt_footage(&mut sub, &path, &written.into_values().collect());
+    s.adopt_footage(&mut sub, &path, written.into_values().collect());
     let target = if b_p(p, "addToComp") == Some(false) { None } else { comp_id(s, p).ok() };
     let base = s.project.next_id;
     essential::offset_ids(&mut sub, base);

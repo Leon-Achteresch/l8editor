@@ -218,6 +218,34 @@ impl Session {
         }
     }
 
+    pub fn held_jobs(&self) -> Vec<String> {
+        let held = [
+            ("render", self.render_job.is_some()),
+            ("track", self.track_job.is_some()),
+            ("maskTrack", self.mask_job.is_some()),
+            ("warp", self.warp_job.is_some()),
+            ("camera", self.camera_job.is_some()),
+            ("roto", self.roto_job.is_some()),
+        ];
+        let singles = held.into_iter().filter(|(_, held)| *held).map(|(id, _)| id.to_string());
+        singles.chain(self.tasks.iter().map(|task| format!("task:{}", task.id))).collect()
+    }
+
+    pub fn poll_job(&mut self, id: &str) -> bool {
+        match id {
+            "render" => self.poll_render(),
+            "track" => self.poll_track(),
+            "maskTrack" => self.poll_mask_track(),
+            "warp" => self.poll_warp(false),
+            "camera" => self.poll_camera(false),
+            "roto" => self.poll_roto(false),
+            _ => {
+                let finished = self.tasks.iter().position(|task| format!("task:{}", task.id) == id && lock(&task.ctl.state).finished);
+                finished.map(|index| self.finish_task(index)).is_some()
+            }
+        }
+    }
+
     /// Every running background job.
     pub fn jobs(&self) -> Vec<JobInfo> {
         let mut out = vec![];

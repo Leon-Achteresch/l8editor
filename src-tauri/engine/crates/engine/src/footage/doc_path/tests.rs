@@ -146,7 +146,7 @@ fn footage_on_other_computers_is_never_looked_at() {
 const FAR: &str = r"\\192.0.2.1\share\x.png";
 
 fn far_footage() -> Footage {
-    Footage { path: FAR.into(), width: 64, height: 48, has_video: true, ..Default::default() }
+    Footage { path: FAR.into(), width: 64, height: 48, has_video: true, codec: "PSD".into(), ..Default::default() }
 }
 
 fn is_far(f: &Footage) -> bool {
@@ -165,6 +165,7 @@ fn work_with_everything(s: &mut Session, folder: &std::path::Path) {
         assert_eq!(s.execute("file.checkOutput", json!({"path": path})).unwrap()["blocked"], true);
         s.state.project_selection = vec![id];
         assert!(s.execute("edit.editOriginal", json!({})).is_err());
+        assert!(s.execute("file.replaceWithLayeredComp", json!({"item": id.0})).is_err());
         assert!(s.stored_paths.read(s.services.as_ref(), &path).is_err());
     }
 }
@@ -230,7 +231,9 @@ fn a_template_keeps_the_media_it_brings() {
     let mut s = Session::default();
     let comp = s.execute("comp.new", json!({"width": 64, "height": 48})).unwrap()["comp"].as_u64().unwrap();
     let packed = Footage { path: "media/7/clip.png".into(), ..far_footage() };
+    let mixed = Footage { sequence: vec![packed.path.clone(), FAR.into()], ..packed.clone() };
     Arc::make_mut(&mut s.project).add_item("clip", crate::color::Label::None, None, ItemKind::Footage(packed));
+    Arc::make_mut(&mut s.project).add_item("mixed", crate::color::Label::None, None, ItemKind::Footage(mixed));
     let entries = [
         ("manifest.json".to_string(), json!({"format": "l8engine-template", "version": 1, "name": "T", "comp": comp}).to_string().into_bytes()),
         ("project.ecproj".to_string(), s.project.to_file_json().unwrap().into_bytes()),
@@ -242,13 +245,87 @@ fn a_template_keeps_the_media_it_brings() {
         ("essential.importTemplate", json!({"path": path.to_string_lossy(), "addToComp": false})),
         ("templates.create", json!({"path": path.to_string_lossy(), "footageDir": root.join("out").to_string_lossy()})),
     ] {
-        let mut o = Session::default();
+        let rec = Arc::new(Recording::default());
+        let mut o = Session { services: rec.clone(), ..Default::default() };
         o.execute(command, params).unwrap();
         let brought = footage(&o, "clip").clone();
         assert!(!brought.missing && std::path::Path::new(&brought.path).is_file(), "{command} {}", brought.path);
         assert_eq!(o.stored_paths.read(o.services.as_ref(), &brought.path).unwrap(), b"x", "{command}");
-        assert_eq!(o.execute("footage.check", json!({"wait": true})).unwrap()["missing"], 0, "{command}");
+        assert!(footage(&o, "mixed").missing && o.stored_paths.check(footage(&o, "mixed")).is_err(), "{command}");
+        assert_eq!(o.execute("footage.check", json!({"wait": true})).unwrap()["missing"], 1, "{command}");
+        assert!(rec.0.lock().unwrap().iter().all(|path| !path.contains("192.0.2.1")), "{command}");
     }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_sequence_is_found_again_only_with_frames_that_are_followed() {
+    let root = std::env::temp_dir().join(format!("ec-doc-frames-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("new")).unwrap();
+    for name in ["new/a_1.png", "new/a_2.png"] {
+        std::fs::write(root.join(name), b"x").unwrap();
+    }
+    let at = |name: &str| root.join(name).to_string_lossy().into_owned();
+    let frames = |second: String| Footage { path: at("a_1.png"), kind: l8engine_project::FootageKind::Sequence, sequence: vec![at("a_1.png"), second], ..far_footage() };
+    let mut s = Session::default();
+    let project = Arc::make_mut(&mut s.project);
+    project.add_item("moved", crate::color::Label::None, None, ItemKind::Footage(frames(at("a_2.png"))));
+    project.add_item("mixed", crate::color::Label::None, None, ItemKind::Footage(frames(FAR.into())));
+    s.execute("file.saveAs", json!({"path": at("new/p.ecproj")})).unwrap();
+
+    let rec = Arc::new(Recording::default());
+    let mut o = Session { services: rec.clone(), ..Default::default() };
+    o.execute("file.open", json!({"path": at("new/p.ecproj")})).unwrap();
+    assert_eq!(o.execute("footage.check", json!({"wait": true})).unwrap()["relinked"], 1);
+    assert!(!footage(&o, "moved").missing && footage(&o, "moved").sequence.iter().all(|path| std::path::Path::new(path).is_file()));
+    assert!(footage(&o, "mixed").missing);
+    let mixed = footage_id(&o, "mixed").0;
+    assert!(o.execute("footage.relink", json!({"item": mixed, "path": at("new/a_1.png")})).is_err());
+    assert!(o.stored_path(FAR).is_err());
+    assert!(rec.0.lock().unwrap().iter().all(|path| !path.contains("192.0.2.1")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_document_naming_media_the_user_chose_does_not_take_it_away() {
+    let mut document = Session::default();
+    Arc::make_mut(&mut document.project).add_item("far", crate::color::Label::None, None, ItemKind::Footage(far_footage()));
+    let mut s = Session::default();
+    let adopt = |s: &mut Session| s.adopt_footage(&mut document.project.as_ref().clone(), "C:/work/other.ecproj", Default::default()).len();
+    s.project = document.project.clone();
+    assert_eq!(adopt(&mut s), 0);
+    assert!(s.stored_path(FAR).is_ok());
+    s.project = Default::default();
+    assert_eq!(adopt(&mut s), 1);
+    assert!(s.stored_path(FAR).is_err());
+}
+
+#[test]
+fn a_file_an_effect_reads_from_a_share_is_named_on_opening_and_read_once_chosen_again() {
+    const LUT: &str = r"\\192.0.2.1\luts\look.cube";
+    let root = std::env::temp_dir().join(format!("ec-doc-lut-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("p.ecproj").to_string_lossy().into_owned();
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"width": 64, "height": 48})).unwrap();
+    let layer = s.execute("layer.newSolid", json!({})).unwrap()["layer"].clone();
+    s.execute("effect.apply", json!({"effect": "ec.utility.applylut", "layers": [layer]})).unwrap();
+    let set = json!({"layer": layer, "path": "effects/#1/lut", "value": LUT});
+    s.execute("prop.set", set.clone()).unwrap();
+    s.execute("file.saveAs", json!({"path": path})).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap().replace("look.cube", "other.cube");
+    std::fs::write(&path, text).unwrap();
+
+    let mut o = Session::default();
+    o.execute("file.open", json!({"path": path})).unwrap();
+    let named = |event: &Event| matches!(event, Event::Toast { message, .. } if message.contains("other.cube"));
+    assert!(o.drain_events().iter().any(named));
+    let chosen = json!({"layer": layer, "path": "effects/#1/lut", "value": LUT.replace("look", "other")});
+    o.execute("prop.set", chosen).unwrap();
+    assert!(o.drain_events().iter().any(|event| matches!(event, Event::PurgeCaches)));
+    assert!(crate::doc_path::unread_effect_files(&o.project).is_empty());
     let _ = std::fs::remove_dir_all(&root);
 }
 

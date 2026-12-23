@@ -5,12 +5,8 @@ use std::sync::RwLock;
 
 static CHOSEN: RwLock<BTreeSet<String>> = RwLock::new(BTreeSet::new());
 
-pub fn choose(path: &str) {
-    if names_network_file(path)
-        && let Ok(mut chosen) = CHOSEN.write()
-    {
-        chosen.insert(path.trim().to_string());
-    }
+pub fn choose(path: &str) -> bool {
+    names_network_file(path) && CHOSEN.write().is_ok_and(|mut chosen| chosen.insert(path.trim().to_string()))
 }
 
 pub fn is_followed(path: &str) -> bool {
@@ -34,7 +30,8 @@ mod tests {
             assert!(!is_followed(share), "{share}");
             assert!(crate::load_lut(share).is_none());
         }
-        choose(r"\\server\share\chosen.cube ");
+        assert!(choose(r"\\server\share\chosen.cube "));
+        assert!(!choose(r"\\server\share\chosen.cube") && !choose("C:/luts/a.cube"));
         assert!(is_followed(r"\\server\share\chosen.cube"));
         assert!(!is_followed(r"\\server\share\a.cube"));
     }

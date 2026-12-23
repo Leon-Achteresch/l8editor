@@ -46,8 +46,10 @@ fn import_timeline(s: &mut Session, p: &Value) -> Result<Value> {
     let services = s.services.clone();
     let rate = s.sequence_rate();
     let document = path.clone();
+    let chosen = s.chosen_paths();
+    let followed = chosen.clone();
     let mut probe = move |m: &str| -> Option<l8engine_project::Footage> {
-        if crate::doc_path::resolve(m, Some(&document)).is_err() || !services.exists(m) {
+        if (!followed.contains(m) && crate::doc_path::resolve(m, Some(&document)).is_err()) || !services.exists(m) {
             return None;
         }
         crate::sequence::probe_path(importer.as_deref()?, services.as_ref(), m, rate).ok()
@@ -57,7 +59,7 @@ fn import_timeline(s: &mut Session, p: &Value) -> Result<Value> {
         st.project_selection = r.comps.clone();
         Ok(r)
     })?;
-    s.stored_paths.add_items(res.items.iter().filter_map(|id| s.project.item(*id)), Some(&path), &Default::default());
+    s.stored_paths.add_items(res.items.iter().filter_map(|id| s.project.item(*id)), Some(&path), &chosen);
     if let Some(c) = res.comps.first() {
         s.open_comp(*c);
     }

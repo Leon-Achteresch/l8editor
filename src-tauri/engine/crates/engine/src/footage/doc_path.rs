@@ -67,10 +67,10 @@ fn is_windows_rooted(p: &Path) -> bool {
 
 /// The paths of `f` (its file and every frame of an image sequence) resolved against the document
 /// saved at `document`, or why one of them is not followed.
-fn footage_paths(f: &Footage, document: Option<&str>) -> Result<(String, Vec<String>), (String, NotFollowed)> {
+fn footage_paths(f: &Footage, document: Option<&str>, own: &HashSet<String>) -> Result<(String, Vec<String>), (String, NotFollowed)> {
     let one = |q: &String| -> Result<String, (String, NotFollowed)> {
-        if q.is_empty() {
-            return Ok(String::new());
+        if q.is_empty() || own.contains(q) {
+            return Ok(q.clone());
         }
         resolve(q, document).map(|p| p.to_string_lossy().into_owned()).map_err(|why| (q.clone(), why))
     };
@@ -156,8 +156,11 @@ pub(crate) fn resolve_linked(p: &mut Project, project: Option<&str>, own: &HashS
     let mut refused = vec![];
     for item in p.items.values_mut() {
         let linked = if let ItemKind::Footage(f) = &mut item.kind { Some(f) } else { None };
-        for f in linked.into_iter().chain(item.proxy.as_deref_mut().map(|proxy| &mut proxy.footage)).filter(|f| !own.contains(&f.path)) {
-            match footage_paths(f, project) {
+        if let Some(proxy) = item.proxy.as_deref_mut() {
+            proxy.footage.missing = false;
+        }
+        for f in linked.into_iter().chain(item.proxy.as_deref_mut().map(|proxy| &mut proxy.footage)) {
+            match footage_paths(f, project, own) {
                 Ok((path, sequence)) => {
                     f.path = path;
                     f.sequence = sequence;
@@ -173,19 +176,36 @@ pub(crate) fn resolve_linked(p: &mut Project, project: Option<&str>, own: &HashS
     refused
 }
 
-fn follow_effect_files(p: &Project, project: Option<&str>) {
+fn each_effect_file(p: &Project, mut each: impl FnMut(&str)) {
     for layer in p.comps().flat_map(|(_, comp)| comp.layers.iter()) {
         layer.props.walk("", &mut |_, property| {
             for value in std::iter::once(&property.value).chain(property.keys.iter().map(|key| &key.value)) {
                 if let Value::Str(file) = value
                     && names_network_file(file)
-                    && resolve(file, project).is_ok()
                 {
-                    l8engine_effects::linked_file::choose(file);
+                    each(file);
                 }
             }
         });
     }
+}
+
+fn follow_effect_files(p: &Project, project: Option<&str>) {
+    each_effect_file(p, |file| {
+        if resolve(file, project).is_ok() {
+            l8engine_effects::linked_file::choose(file);
+        }
+    });
+}
+
+pub(crate) fn unread_effect_files(p: &Project) -> Vec<String> {
+    let mut unread = std::collections::BTreeSet::new();
+    each_effect_file(p, |file| {
+        if !l8engine_effects::linked_file::is_followed(file) {
+            unread.insert(file.to_string());
+        }
+    });
+    unread.into_iter().collect()
 }
 
 /// The message for footage whose stored path is not followed.
@@ -199,9 +219,14 @@ impl crate::Session {
         self.stored_paths.follow(stored)
     }
 
-    pub(crate) fn adopt_footage(&mut self, p: &mut Project, document: &str, own: &HashSet<String>) -> Vec<(ItemId, String, NotFollowed)> {
-        let refused = resolve_linked(p, Some(document), own);
-        self.stored_paths.add_items(p.items.values(), Some(document), own);
+    pub(crate) fn chosen_paths(&self) -> HashSet<String> {
+        self.project.items.values().flat_map(footage_of).flat_map(paths_of).filter(|q| !self.stored_paths.0.contains_key(*q)).cloned().collect()
+    }
+
+    pub(crate) fn adopt_footage(&mut self, p: &mut Project, document: &str, mut own: HashSet<String>) -> Vec<(ItemId, String, NotFollowed)> {
+        own.extend(self.chosen_paths());
+        let refused = resolve_linked(p, Some(document), &own);
+        self.stored_paths.add_items(p.items.values(), Some(document), &own);
         refused
     }
 }

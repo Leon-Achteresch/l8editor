@@ -97,7 +97,7 @@ pub trait FootageSource: Send + Sync {
     /// instead (the reason then says it is the proxy's), else the footage item's own. A
     /// composition has one only through its proxy.
     fn item_problem(&self, item: &l8engine_project::Item) -> Option<String> {
-        match item.proxy.as_deref().filter(|px| px.enabled && px.footage.has_video) {
+        match item.proxy.as_deref().filter(|px| px.enabled && px.footage.has_video && !px.footage.missing) {
             Some(px) => self.problem(&px.footage).map(|why| format!("Proxy: {why}")),
             None => match &item.kind {
                 ItemKind::Footage(f) => self.problem(f),

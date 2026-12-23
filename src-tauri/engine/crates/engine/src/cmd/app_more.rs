@@ -172,7 +172,7 @@ fn replace_with_layered_comp(s: &mut Session, p: &Value) -> Result<Value> {
         Some(ItemKind::Footage(f)) if f.codec == "PSD" || f.path.to_ascii_lowercase().ends_with(".psd") => f.path.clone(),
         _ => return Err(bad("file.replaceWithLayeredComp", "the item is not layered footage (a Photoshop file)")),
     };
-    let bytes = s.services.read_file(&path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
+    let bytes = s.stored_paths.read(s.services.as_ref(), &path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
     grouped(s, "Replace Footage", |s| {
         let (comp, _, _) = super::file::import_psd_comp(s, &path, bytes, false)?;
         let comp = ItemId(comp);

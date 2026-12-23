@@ -22,7 +22,7 @@ fn context(s: &mut Session, p: &Value) -> Result<Value> {
     };
     // Session::render_rgba8 uses the default CurrentSettings proxy policy. The renderer also
     // requires has_video; an enabled audio-only proxy therefore is not an image source.
-    let proxy = item.proxy.as_deref().filter(|proxy| proxy.enabled && proxy.footage.has_video);
+    let proxy = item.proxy.as_deref().filter(|proxy| proxy.enabled && proxy.footage.has_video && !proxy.footage.missing);
     let footage = proxy.map(|proxy| &proxy.footage).or(original);
     let scope = if proxy.is_some() {
         "proxy"

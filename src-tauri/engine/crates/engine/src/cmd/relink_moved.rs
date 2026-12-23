@@ -82,11 +82,12 @@ fn remap(path: &str, old_root: &[&str], new_root: &str) -> Option<String> {
 }
 
 /// The item's file and, for an image sequence, every frame, moved by `f`; `None` unless its main
-/// file maps.
-fn moved_footage(footage: &Footage, f: impl Fn(&str) -> Option<String>) -> Option<Footage> {
+/// file maps and every other frame is followed.
+fn moved_footage(footage: &Footage, stored: &crate::doc_path::StoredPaths, f: impl Fn(&str) -> Option<String>) -> Option<Footage> {
+    let kept = |frame: &String| stored.follow(frame).ok().map(|file| file.to_string_lossy().into_owned());
     let mut nf = footage.clone();
     nf.path = f(&footage.path)?;
-    nf.sequence = footage.sequence.iter().map(|p| f(p).unwrap_or_else(|| p.clone())).collect();
+    nf.sequence = footage.sequence.iter().map(|p| f(p).or_else(|| kept(p))).collect::<Option<_>>()?;
     nf.missing = false;
     Some(nf)
 }
@@ -119,10 +120,10 @@ pub(crate) fn moved_candidates(project_dir: &str, path: &str) -> Vec<String> {
 
 /// A missing item found again under a moved project's folder ([`moved_candidates`]), with its
 /// sequence frames moved alongside.
-pub(crate) fn find_moved(services: &dyn Services, project_dir: &str, f: &Footage) -> Option<Footage> {
+pub(crate) fn find_moved(services: &dyn Services, stored: &crate::doc_path::StoredPaths, project_dir: &str, f: &Footage) -> Option<Footage> {
     moved_candidates(project_dir, &f.path).into_iter().filter(|c| services.exists(c)).find_map(|hit| {
         let (old_root, new_root) = moved_root(&f.path, &hit)?;
-        moved_footage(f, |q| if q == f.path { Some(hit.clone()) } else { remap(q, &old_root, &new_root) })
+        moved_footage(f, stored, |q| if q == f.path { Some(hit.clone()) } else { remap(q, &old_root, &new_root) })
     })
 }
 
@@ -178,13 +179,13 @@ pub(crate) fn moved_with(s: &Session, item: ItemId, old_path: &str, new_path: &s
         if id == item {
             continue;
         }
-        let same_place = moved_footage(&f, |q| remap(q, &old_root, &new_root)).filter(|nf| present(services.as_ref(), &s.stored_paths, nf));
+        let same_place = moved_footage(&f, &s.stored_paths, |q| remap(q, &old_root, &new_root)).filter(|nf| present(services.as_ref(), &s.stored_paths, nf));
         let same_folder = || {
             let dir = new_dir.as_deref()?;
             let dir_parts = parts(dir);
             let old_dir_len = parts(&f.path).len().checked_sub(1)?;
             let old_dir: Vec<&str> = parts(&f.path).get(..old_dir_len)?.to_vec();
-            moved_footage(&f, |q| remap(q, &old_dir, dir).or_else(|| Some(join(dir, &[file_name(q)])))).filter(|nf| {
+            moved_footage(&f, &s.stored_paths, |q| remap(q, &old_dir, dir).or_else(|| Some(join(dir, &[file_name(q)])))).filter(|nf| {
                 // Only frames in that one folder (a name match, not a guess deeper down).
                 present(services.as_ref(), &s.stored_paths, nf) && parts(&nf.path).len() == dir_parts.len() + 1
             })
@@ -209,7 +210,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
     let (old_root, new_root) = moved_root(&old.path, &path).ok_or_else(|| bad(CMD, "cannot compare the old and new paths"))?;
     // The item itself: its file is `path`; its sequence frames move with it.
     let main =
-        moved_footage(&old, |q| if q == old.path { Some(path.clone()) } else { remap(q, &old_root, &new_root) }).ok_or_else(|| bad(CMD, "cannot relink"))?;
+        moved_footage(&old, &s.stored_paths, |q| if q == old.path { Some(path.clone()) } else { remap(q, &old_root, &new_root) }).ok_or_else(|| bad(CMD, "cannot relink"))?;
     let mut found = vec![(item, main)];
     found.extend(moved_with(s, item, &old.path, &path));
     apply(s, "Relink Footage", found)

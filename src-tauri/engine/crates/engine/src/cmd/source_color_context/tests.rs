@@ -69,6 +69,7 @@ fn active_image_proxy_and_original_profiles_stay_distinct() {
     s.execute("file.interpretFootage", json!({"item":id.0,"colorProfile":"rec709"})).unwrap();
     let ItemKind::Footage(mut proxy) = s.project.item(id).unwrap().kind.clone() else { panic!("fixture") };
     proxy.color_profile = Some(ColorSpace::DisplayP3);
+    proxy.missing = false;
     s.edit("Proxy fixture", None, |project, _| {
         project.item_mut(id).unwrap().proxy = Some(Box::new(Proxy { footage: proxy, enabled: true }));
         Ok(())

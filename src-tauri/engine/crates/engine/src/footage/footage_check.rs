@@ -75,7 +75,7 @@ pub fn start(s: &mut Session, items: Option<Vec<ItemId>>, wait: bool) -> crate::
             // Moved with the project: the same place under the project's folder.
             if !present
                 && let Some(dir) = &project_dir
-                && let Some(nf) = crate::commands::relink_moved::find_moved(services.as_ref(), dir, f)
+                && let Some(nf) = crate::commands::relink_moved::find_moved(services.as_ref(), &stored, dir, f)
             {
                 found.push((j.id, Found::Moved(Box::new(nf))));
                 continue;
