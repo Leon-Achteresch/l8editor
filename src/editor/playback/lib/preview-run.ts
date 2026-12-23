@@ -106,7 +106,7 @@ export async function startPreview(options: PreviewRunOptions): Promise<PreviewR
     if (playing) { report(0, now); return; }
     const order = upcoming(ticksPerPass(settings));
     const waitMs = msUntilPlaythrough({ order, ready: session.ready, framesPerSecond: session.rate.perSecond(now),
-      playedPerSecond: settings.plan.fps / settings.plan.step });
+      playedPerSecond: settings.plan.fps / settings.plan.step, workers: session.workers });
     report(waitMs, now);
     const first = order.slice(0, PRELOADED_FRAMES);
     loader.want(order.slice(0, slots).filter((frame) => session.ready.has(frame)));

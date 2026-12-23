@@ -46,7 +46,7 @@ async function setup({ end = 9, loop = false, cached = [] as number[], includeAu
   let session!: PreviewSessionOptions;
   openPreviewSession.mockImplementation(async (options: PreviewSessionOptions) => {
     session = options;
-    return { width: 2, height: 2, ready, rate, get finished() { return state.finished; }, get truncated() { return state.truncated; },
+    return { width: 2, height: 2, workers: 1, ready, rate, get finished() { return state.finished; }, get truncated() { return state.truncated; },
       readFrame: async (frame: number) => new Uint8Array(16).fill(frame).buffer, readAudio: async () => new ArrayBuffer(0) };
   });
   const putImageData = vi.fn();

@@ -3,6 +3,7 @@ export interface PlaythroughState {
   ready: ReadonlySet<number>;
   framesPerSecond: number;
   playedPerSecond: number;
+  workers: number;
 }
 
 export interface RenderRate {

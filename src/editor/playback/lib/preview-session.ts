@@ -54,7 +54,7 @@ export async function openPreviewSession({ settings, signal, onProgress, onFaile
   rate.begin(start.workers, performance.now());
   for (const [from, to] of start.cached) for (let frame = from; frame <= to; frame++) ready.add(frame);
   return {
-    width: start.width, height: start.height, ready, rate,
+    width: start.width, height: start.height, workers: start.workers, ready, rate,
     get finished() { return state !== "running"; },
     get truncated() { return state === "truncated"; },
     readFrame: async (frame, offset) => {

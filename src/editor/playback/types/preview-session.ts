@@ -18,6 +18,7 @@ export interface PreviewSessionOptions extends PreviewTarget {
 export interface PreviewSession {
   width: number;
   height: number;
+  workers: number;
   ready: ReadonlySet<number>;
   rate: RenderRate;
   readonly finished: boolean;

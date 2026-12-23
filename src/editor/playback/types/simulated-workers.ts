@@ -4,4 +4,5 @@ export interface SimulatedWorkers {
   warmUpMs: number;
   fps: number;
   seed?: number;
+  slowdown?: number;
 }

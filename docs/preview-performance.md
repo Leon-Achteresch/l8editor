@@ -51,7 +51,8 @@ Beenden werden die Dateien freigegeben.
 
 - **Start:** `playthrough` rechnet mit der kleinsten von drei Raten: seit Beginn samt halb
   fertiger Bilder, seit der ersten Runde aller Worker und über die letzten 1,5 s. Dazu
-  kommen 15 % Reserve und 250 ms Vorlauf. Die ersten drei Bilder müssen geladen sein. Der
+  kommen 250 ms Vorlauf und eine Reserve von 15 % bei 16 Workern, 28 % bei zwei und 43 %
+  bei einem, weil wenige Worker stärker schwanken. Die ersten drei Bilder müssen geladen sein. Der
   Ton wird schon beim Klick vorbereitet.
 - **Laden:** 4 bis 16 Plätze, zusammen höchstens 72 MiB. Unter Windows schreibt die App
   das entpackte Bild direkt in den gemeinsamen Speicher der WebView. Auf macOS und Linux,
