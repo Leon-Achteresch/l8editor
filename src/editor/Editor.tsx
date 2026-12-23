@@ -31,6 +31,7 @@ import { EditorLayout } from "./layout/EditorLayout";
 import { ExpressionSearchPalette } from "./expression-search/ExpressionSearchPalette";
 import { LayoutProfilesPopover } from "./layout/LayoutProfilesPopover";
 import { LazyEditorToolDialog } from "./tools/LazyEditorToolDialog";
+import { ColorPanel } from "./color/ColorPanel";
 import { useLayoutProfiles } from "./layout/hooks/use-layout-profiles";
 import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
 import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
@@ -111,6 +112,7 @@ export function Editor() {
     keyAssist,
     setKeyAssistOpen,
     tool,
+    openTool,
     closeTool,
     selectedLayer,
     propertyContext,
@@ -234,6 +236,7 @@ export function Editor() {
               expanded={Boolean(propertyFilter)}
               revealPath={propertyFilter.startsWith("path:") ? propertyFilter : undefined}
               composition={<CompositionSettingsPanel comp={comp ?? null} generation={projectGeneration} revision={previewRevision} busy={busy} execute={execute} />}
+              color={<ColorPanel comp={comp ?? null} project={snapshot?.project ?? null} active={visible && inspectorTab === "color"} playing={playing} revision={previewRevision} execute={execute} onCompare={() => openTool("color.compare")} />}
               tab={inspectorTab}
               onTabChange={setInspectorTab}
             />

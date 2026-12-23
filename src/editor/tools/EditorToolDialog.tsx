@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { CompareDialog } from "../color/CompareDialog";
 import { BeatsDialog } from "../sound/BeatsDialog";
 import { DuckingDialog } from "../sound/DuckingDialog";
 import { LoudnessDialog } from "../sound/LoudnessDialog";
@@ -10,6 +11,7 @@ const TOOLS: Record<string, ComponentType<EditorToolProps>> = {
   "audio.duck": DuckingDialog,
   "clip.removeSilences": PausesDialog,
   "audio.markBeats": BeatsDialog,
+  "color.compare": CompareDialog,
 };
 
 export function EditorToolDialog({ tool, comp, project, ...props }: EditorToolDialogProps) {

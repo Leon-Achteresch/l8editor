@@ -77,7 +77,7 @@ it("shows editing tabs without a technical command console", () => {
   editorState.snapshot = activeSnapshot;
   renderEditor();
   const tabs = screen.getByRole("tablist", { name: "Inspector-Bereiche" });
-  expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Eigenschaften", "Komposition"]);
+  expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Eigenschaften", "Farbe", "Komposition"]);
   const library = screen.getByRole("tablist", { name: "Bibliotheksbereiche" });
   expect(within(library).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Medien", "Effekte", "3D"]);
   expect(screen.queryByRole("combobox", { name: "Engine-Befehl" })).toBeNull();

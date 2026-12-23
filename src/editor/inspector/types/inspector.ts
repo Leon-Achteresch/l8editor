@@ -6,6 +6,7 @@ export type InspectorTab = typeof INSPECTOR_TABS[number];
 
 export type InspectorProps = PropertyPanelProps & {
   composition: ReactNode;
+  color?: ReactNode;
   tab: InspectorTab;
   onTabChange: (tab: InspectorTab) => void;
 };

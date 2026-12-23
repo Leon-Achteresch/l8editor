@@ -38,6 +38,7 @@ import type { TimelineInterchangeState } from "../interchange/types/timeline-int
 import { isEditorTool } from "../tools/lib/editor-tools";
 import type { EditorToolState } from "../tools/types/editor-tool";
 
+const COLOR_COMMAND = "color.adjust";
 
 function openShortcuts() {
   window.location.hash = "/settings/shortcuts";
@@ -141,6 +142,7 @@ export function useEditorWorkspace() {
   const [toolRun, setToolRun] = useState(0);
   const [tool, setTool] = useState<EditorToolState | null>(null);
   const openTool = (command: string) => {
+    if (command === COLOR_COMMAND) { setInspectorTab("color"); focusWorkspaceSection(".inspector"); return true; }
     if (!isEditorTool(command)) return false;
     setToolRun(toolRun + 1);
     setTool({ command, run: toolRun + 1 });
