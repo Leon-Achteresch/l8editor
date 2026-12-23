@@ -77,7 +77,7 @@ export function ProjectWorkspace(props: ProjectWorkspaceProps) {
       <Button size="sm" variant="ghost" {...guideAnchor("media.import")} disabled={busy} onClick={() => { void execute("file.import"); }}>Importieren …</Button>
       <CanvaImport execute={execute} busy={busy} />
       <span className="studio-panel-bar-spacer" />
-      {onCreate && <Button size="sm" variant="secondary" {...guideAnchor("media.comp")} disabled={busy} onClick={onCreate}><Plus size={13} aria-hidden="true" />Komposition</Button>}
+      {onCreate && <Button size="sm" variant="secondary" disabled={busy} onClick={onCreate}><Plus size={13} aria-hidden="true" />Komposition</Button>}
     </footer>
   </section>;
 }

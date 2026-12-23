@@ -27,8 +27,8 @@ function snapshot(changes: Parameters<typeof world>[0] = {}): Snapshot {
   return { project: { epoch: state.epoch, path: null, dirty: false, time: state.time, selectedLayers: state.selected, items: [{ id: 1, name: "Main", type: "Composition" }] }, layer: state.tree && { properties: state.tree }, viewer: [], comp: state.comp };
 }
 
-function host(current: Snapshot | null, playing = false, visible = true) {
-  return <QueryClientProvider client={new QueryClient()}><LazyMotion features={domAnimation}><EditorVisibilityContext value={visible}>
+function host(current: Snapshot | null, playing = false, visible = true, client = new QueryClient()) {
+  return <QueryClientProvider client={client}><LazyMotion features={domAnimation}><EditorVisibilityContext value={visible}>
     <button data-guide="timeline.ruler">Zeitleiste</button><button data-guide="preview.play">Play</button>
     <GuideHost snapshot={current} playing={playing} execute={execute} />
   </EditorVisibilityContext></LazyMotion></QueryClientProvider>;
@@ -135,18 +135,32 @@ it("never offers to change another composition or a deleted layer", async () => 
   await waitFor(() => expect(screen.queryByRole("button", { name: PERFORM })).toBeNull());
 });
 
-it("counts only an export that starts after the step came up", async () => {
-  const item = (id: number) => ({ id, compName: "Main", status: "Rendering", statusLabel: "Rendering", outputPath: null, renderSettingsSummary: "", outputModuleSummary: "" });
-  const queue = (...ids: number[]) => mocks.invoke.mockResolvedValue({ items: ids.map(item), rendering: true });
-  queue(1);
-  render(host(snapshot()));
-  begin({ title: "Speichern", steps: [{ text: "Klick auf Exportieren.", anchor: "export.start", done: { kind: "export" } }] });
+const EXPORT: Guide = { title: "Speichern", steps: [{ text: "Klick auf Exportieren.", anchor: "export.start", done: { kind: "export" } }] };
+
+function renderQueue(...ids: number[]) {
+  return { items: ids.map((id) => ({ id, compName: "Main", status: "Rendering", statusLabel: "Rendering", outputPath: null, renderSettingsSummary: "", outputModuleSummary: "" })), rendering: true };
+}
+
+async function waitForExport(before: object, after: object, client?: QueryClient) {
+  mocks.invoke.mockResolvedValue(before);
+  render(host(snapshot(), false, true, client));
+  begin(EXPORT);
   await screen.findByRole("region");
   await waitFor(() => expect(mocks.invoke).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(useGuideStore.getState().run?.status).toBe("running");
-  queue(1, 2);
+  mocks.invoke.mockResolvedValue(after);
   await waitFor(() => expect(useGuideStore.getState().run?.status).toBe("finished"), { timeout: 3_000 });
+}
+
+it("counts only an export that starts after the step came up", async () => {
+  await waitForExport(renderQueue(1), renderQueue(1, 2));
+});
+
+it("ignores the remembered exports of an earlier project", async () => {
+  const client = new QueryClient();
+  client.setQueryData(["engine", "render-queue"], renderQueue(1), { updatedAt: Date.now() - 5_000 });
+  await waitForExport(renderQueue(), renderQueue(1), client);
 });
 
 it("explains a control that stays disabled", async () => {

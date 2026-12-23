@@ -1,7 +1,7 @@
 import type { Guide, GuideDraft } from "../types/guide";
 import type { GuideRequest, GuideRun, GuideWorld, StepMark, StepOrigin } from "../types/guide-run";
 import { goalMet, isLasting, newLayer } from "./guide-goals";
-import { guideProperty, numbers, textOf } from "./guide-values";
+import { atKeyTime, guideProperty, numbers, textOf } from "./guide-values";
 
 const SETTLED: readonly StepMark[] = ["done", "helped"];
 
@@ -60,9 +60,18 @@ function stepMet(run: GuideRun, step: number, world: GuideWorld): boolean | null
   return goalMet(run.guide.steps[step].done, world, { layer: run.layers[step] ?? null, known: run.known, origin: run.origins[step] ?? null });
 }
 
+function preparesKeyframe(run: GuideRun, step: number, world: GuideWorld) {
+  const { done } = run.guide.steps[step];
+  const next = run.guide.steps[step + 1]?.done;
+  return done.kind === "value" && next?.kind === "keyframe" && next.property === done.property
+    && atKeyTime(world.time, next.at) && stepMet(run, step + 1, world) === false;
+}
+
 function isBroken(run: GuideRun, step: number, world: GuideWorld) {
   if (step === run.index) return run.created[step] !== undefined && !stepMet(run, step, world);
-  return step < run.index && SETTLED.includes(run.marks[step]) && isLasting(run.guide.steps[step].done) && stepMet(run, step, world) === false;
+  if (step > run.index || !SETTLED.includes(run.marks[step])) return false;
+  const needed = isLasting(run.guide.steps[step].done) || preparesKeyframe(run, step, world);
+  return needed && stepMet(run, step, world) === false;
 }
 
 function before<T>(record: Record<number, T>, index: number): Record<number, T> {

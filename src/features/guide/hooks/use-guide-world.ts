@@ -10,11 +10,18 @@ const QUEUE_POLL_MS = 800;
 const STARTED = new Set(["Queued", "Rendering", "Done"]);
 
 function useExporting(active: boolean) {
+  const since = useRef<number | null>(null);
   const before = useRef<ReadonlySet<number> | null>(null);
-  const { data } = useQuery({ queryKey: ["engine", "render-queue"], queryFn: loadRenderQueue, enabled: active, retry: false, refetchInterval: active ? QUEUE_POLL_MS : false });
-  if (!active) before.current = null;
-  else if (data && before.current === null) before.current = new Set(data.items.map((item) => item.id));
-  return active && Boolean(data?.items.some((item) => STARTED.has(item.status ?? "") && !before.current?.has(item.id)));
+  const { data, dataUpdatedAt } = useQuery({ queryKey: ["engine", "render-queue"], queryFn: loadRenderQueue, enabled: active, retry: false, refetchInterval: active ? QUEUE_POLL_MS : false });
+  if (!active) {
+    since.current = null;
+    before.current = null;
+    return false;
+  }
+  since.current ??= Date.now();
+  if (!data || dataUpdatedAt < since.current) return false;
+  before.current ??= new Set(data.items.map((item) => item.id));
+  return data.items.some((item) => STARTED.has(item.status ?? "") && !before.current?.has(item.id));
 }
 
 export function useGuideWorld({ snapshot, playing }: Pick<GuideHostProps, "snapshot" | "playing">) {

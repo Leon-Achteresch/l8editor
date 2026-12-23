@@ -4,7 +4,7 @@
   "library.media": { "label": "Medien", "via": [] },
   "library.effects": { "label": "Effekte", "via": [] },
   "media.import": { "label": "Importieren …", "via": ["library.media"] },
-  "media.comp": { "label": "Komposition", "via": ["library.media"] },
+  "preview.comp": { "label": "Neue Komposition", "via": [] },
   "comp.create": { "label": "Komposition erstellen", "via": [] },
   "effects.effects": { "label": "Effekte", "via": ["library.effects"] },
   "effects.motions": { "label": "Animationen", "via": ["library.effects"] },

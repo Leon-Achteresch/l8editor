@@ -40,6 +40,18 @@ it("returns to a step that undo removed", () => {
   expect(observeRun(run, world())).toMatchObject({ index: 0, notice: "undone", marks: ["open", "open"] });
 });
 
+it("returns to the value when undo removed it together with its keyframe", () => {
+  const source = guide({ kind: "value", property: "position", value: [-400] }, KEY_AT_START, TO_TWO);
+  const placed = { values: { position: [-400, 540, 0] } };
+  const typed = observeRun(begin(source), world({ tree: tree(placed) }));
+  expect(typed.index).toBe(1);
+  expect(observeRun(typed, world())).toMatchObject({ index: 0, notice: "undone" });
+  const keyed = observeRun(typed, world({ tree: tree({ ...placed, keys: { position: [key(0, [-400, 540, 0])] } }) }));
+  expect(keyed.index).toBe(2);
+  expect(observeRun(keyed, world({ tree: tree(placed) }))).toMatchObject({ index: 1, notice: "undone" });
+  expect(observeRun(keyed, world())).toMatchObject({ index: 0, notice: "undone", marks: ["open", "open", "open"] });
+});
+
 it("keeps a finished step while another layer is selected", () => {
   const keyed = world({ tree: tree({ keys: { position: [key(0, [-400, 540, 0])] } }) });
   const run = observeRun(begin(guide(KEY_AT_START, TO_TWO)), keyed);

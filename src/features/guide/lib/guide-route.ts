@@ -4,7 +4,7 @@ import { anchorInfo } from "./guide-anchors";
 import { coveringDialog, findAnchor, hasDraft, isDisabled, isPressed, offscreen, pinnedOver, rectOf } from "./guide-dom";
 
 const SPOT_WIDTH = 28;
-const WAYS_TO_COMP: readonly GuideAnchor[] = ["comp.create", "welcome.new", "media.comp", "library.media"];
+const WAYS_TO_COMP: readonly GuideAnchor[] = ["comp.create", "welcome.new", "preview.comp"];
 
 function requirements(anchor: GuideAnchor): GuideAnchor[] {
   const { via } = anchorInfo(anchor);

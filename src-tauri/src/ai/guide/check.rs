@@ -91,7 +91,7 @@ fn key_tolerance(at: f64) -> f64 {
 
 fn fitting_anchors(goal: &Goal) -> &'static [&'static str] {
     match goal {
-        Goal::Comp { .. } => &["welcome.new", "media.comp", "comp.create", "comp.format", "comp.duration", "comp.apply"],
+        Goal::Comp { .. } => &["welcome.new", "preview.comp", "comp.create", "comp.format", "comp.duration", "comp.apply"],
         Goal::AddLayer { layer: LayerKind::Text } => &["timeline.add.text"],
         Goal::AddLayer { layer: LayerKind::Solid } => &["timeline.add.solid"],
         Goal::AddLayer { layer: LayerKind::Shape } => &["timeline.add.shape"],

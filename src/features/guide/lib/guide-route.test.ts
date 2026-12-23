@@ -61,11 +61,9 @@ it("sends people without a project to the start page", () => {
   page(button("welcome.new"));
   const add: GuideGoal = { kind: "addLayer", layer: "text" };
   expect(route("timeline.add.text", add, { open: false })).toBe("open welcome.new");
-  page(button("library.media", `aria-selected="false"`));
-  expect(route("timeline.add.text", add, { open: false })).toBe("open library.media");
-  page(button("library.media", `aria-selected="true"`) + button("media.comp"));
-  expect(route("timeline.add.text", add, { open: false })).toBe("open media.comp");
-  page(button("library.media", `aria-selected="true"`) + button("media.comp") + `<div data-slot="dialog-content">${button("comp.create")}</div>`);
+  page(button("preview.comp"));
+  expect(route("timeline.add.text", add, { open: false })).toBe("open preview.comp");
+  page(button("preview.comp") + `<div data-slot="dialog-content">${button("comp.create")}</div>`);
   expect(route("timeline.add.text", add, { open: false })).toBe("open comp.create");
 });
 
