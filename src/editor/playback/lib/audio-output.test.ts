@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { fakeAudioOutputs } from "@/test/fake-audio-outputs";
 
 beforeEach(() => vi.resetModules());
@@ -34,11 +34,33 @@ it("falls back to the system while the device is unplugged and returns to it", a
   await vi.waitFor(() => expect(opened[0].sinkId).toBe("a"));
 });
 
-it("keeps the last of several quick choices", async () => {
+it.each([[["a", "b", "c"]], [["b", "a"]], [["b", ""]]])("ends on the last of the quick choices %j", async (choices) => {
   const { opened } = fakeAudioOutputs(["a", "b", "c"]);
-  const choose = await start("");
-  for (const id of ["a", "b", "c"]) choose(id);
-  await vi.waitFor(() => expect(opened[0].sinkId).toBe("c"));
-  await Promise.resolve();
-  expect(opened[0].sinkId).toBe("c");
+  const choose = await start("a");
+  const { audioRouted } = await import("./preview-audio-context");
+  await audioRouted();
+  expect(opened[0].sinkId).toBe("a");
+  for (const id of choices) {
+    choose(id);
+    await new Promise((resolve) => { setTimeout(resolve, 2); });
+  }
+  await audioRouted();
+  expect(opened[0].sinkId).toBe(choices.at(-1));
+});
+
+it("does not hold the preview back when a device never answers", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  const { opened } = fakeAudioOutputs(["a"]);
+  await start("");
+  opened[0].setSinkId = () => new Promise(() => {});
+  const { useEditorSettings } = await import("@/stores/editor-settings-store");
+  useEditorSettings.getState().change("playback", { audioOutput: { id: "a", label: "a" } });
+  const { audioRouted } = await import("./preview-audio-context");
+  const ready = vi.fn();
+  void audioRouted().then(ready);
+  await vi.advanceTimersByTimeAsync(399);
+  expect(ready).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(ready).toHaveBeenCalled();
 });

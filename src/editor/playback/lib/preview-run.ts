@@ -6,7 +6,7 @@ import { frameRanges } from "./frame-ranges";
 import { playableSettings } from "./playable-settings";
 import { msUntilPlaythrough } from "./playthrough";
 import { setPlaybackPriority } from "./playback-priority";
-import { previewAudioContext } from "./preview-audio-context";
+import { audioRouted, previewAudioContext } from "./preview-audio-context";
 import { PREVIEW_LOADED_BYTES, PREVIEW_MAX_SLOTS, PREVIEW_MIN_SLOTS } from "./preview-limits";
 import { previewFrameAtTick, previewFrames } from "./preview-plan";
 import { openPreviewSession } from "./preview-session";
@@ -29,6 +29,7 @@ async function chooseClock({ target }: PreviewRunOptions, settings: PreviewSetti
   if (!settings.includeAudio || Math.abs(settings.plan.fps - target.frameRate) > SAME_SPEED) return createSilentClock();
   const context = previewAudioContext();
   if (!context) return createSilentClock();
+  await audioRouted();
   const audio = createAudioClock({ context, settings, frameRate: target.frameRate, read: session.readAudio, onError });
   return await audio.preload() ? audio : createSilentClock();
 }

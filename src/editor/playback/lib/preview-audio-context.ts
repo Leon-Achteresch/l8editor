@@ -3,13 +3,20 @@ import { routeAudio, watchAudioOutputs } from "./audio-output";
 
 const MAX_SAMPLE_RATE = 192_000;
 const REDUCED_SAMPLE_RATE = 48_000;
+const ROUTING_LIMIT_MS = 400;
 const LATENCY: AudioContextOptions = { latencyHint: "playback" };
 
 let context: AudioContext | null = null;
 let following = false;
+let routing = Promise.resolve();
 
 function route() {
-  if (context && context.state !== "closed") void routeAudio(context);
+  const current = context;
+  if (current && current.state !== "closed") routing = routing.then(() => routeAudio(current));
+}
+
+export function audioRouted() {
+  return Promise.race([routing, new Promise<void>((resolve) => { setTimeout(resolve, ROUTING_LIMIT_MS); })]);
 }
 
 function followAudioOutput() {

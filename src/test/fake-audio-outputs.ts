@@ -1,5 +1,7 @@
 import { onTestFinished, vi } from "vitest";
 
+const SWITCH_MS = 5;
+
 export function fakeAudioOutputs(ids: string[]) {
   let connected = ids;
   const devices = new EventTarget();
@@ -18,6 +20,8 @@ export function fakeAudioOutputs(ids: string[]) {
     constructor() { Context.opened.push(this); }
     async setSinkId(id: string) {
       if (id && !connected.includes(id)) throw new DOMException("missing", "NotFoundError");
+      if (id === this.sinkId) return;
+      await new Promise((resolve) => { setTimeout(resolve, SWITCH_MS); });
       this.sinkId = id;
     }
   }

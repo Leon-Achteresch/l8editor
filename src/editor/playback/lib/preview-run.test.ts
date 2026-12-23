@@ -11,7 +11,7 @@ vi.mock("./preview-session", () => ({ openPreviewSession }));
 vi.mock("./shared-frames", () => ({ openSharedFrames }));
 vi.mock("./playback-priority", () => ({ setPlaybackPriority }));
 vi.mock("./audio-clock", () => ({ createAudioClock }));
-vi.mock("./preview-audio-context", () => ({ previewAudioContext: () => ({}) }));
+vi.mock("./preview-audio-context", () => ({ previewAudioContext: () => ({}), audioRouted: async () => {} }));
 
 const callbacks = new Map<number, FrameRequestCallback>();
 let id = 0;
