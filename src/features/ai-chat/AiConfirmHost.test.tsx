@@ -47,3 +47,34 @@ it("names an MCP client as the origin and reports an expired request", async () 
   await user.click(screen.getByRole("button", { name: "Ausführen" }));
   await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Die Rückfrage ist abgelaufen und wurde abgelehnt."));
 });
+
+it("does not take a double click for an answer to the next question", async () => {
+  render(<AiConfirmHost />);
+  await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
+  const ask = (id: string, command: string) => mocks.events.get("ai:confirm")?.({ payload: { id, tool: "command_run", args: { id: command }, origin: "mcp" } });
+  act(() => { ask("confirm-1", "prefs.get"); ask("confirm-2", "file.save"); });
+  const button = await screen.findByRole("button", { name: "Ausführen" });
+  act(() => button.click());
+  act(() => screen.queryByRole("button", { name: "Ausführen" })?.click());
+  expect(mocks.invoke.mock.calls).toEqual([["ai_confirm", { id: "confirm-1", approve: true }]]);
+  expect(screen.getByRole("alertdialog").textContent).toContain("file.save");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ablehnen" }));
+
+  await waitFor(() => expect(screen.getByRole("button", { name: "Ausführen" })).toHaveProperty("disabled", false), { timeout: 2000 });
+  act(() => screen.getByRole("button", { name: "Ausführen" }).click());
+  expect(mocks.invoke).toHaveBeenLastCalledWith("ai_confirm", { id: "confirm-2", approve: true });
+});
+
+it("also pauses for a question that arrives right after an answer, but declining always works", async () => {
+  render(<AiConfirmHost />);
+  await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
+  const ask = (id: string) => act(() => mocks.events.get("ai:confirm")?.({ payload: { id, tool: "save_project", args: {}, origin: "mcp" } }));
+  ask("confirm-1");
+  const button = await screen.findByRole("button", { name: "Ausführen" });
+  act(() => button.click());
+  ask("confirm-2");
+  act(() => screen.queryByRole("button", { name: "Ausführen" })?.click());
+  expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  act(() => screen.getByRole("button", { name: "Ablehnen" }).click());
+  expect(mocks.invoke).toHaveBeenLastCalledWith("ai_confirm", { id: "confirm-2", approve: false });
+});

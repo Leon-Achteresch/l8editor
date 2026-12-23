@@ -1,8 +1,13 @@
+import { useEffect, useRef } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { commandNames } from "./lib/tool-labels";
 import type { AiConfirmDialogProps } from "./types/ai-confirm-dialog";
 
-export function AiConfirmDialog({ request, onAnswer }: AiConfirmDialogProps) {
+export function AiConfirmDialog({ request, locked, onAnswer }: AiConfirmDialogProps) {
+  const decline = useRef<HTMLButtonElement>(null);
+  const id = request?.id;
+  useEffect(() => { if (id && locked) decline.current?.focus(); }, [id, locked]);
+
   return <AlertDialog open={request !== null} onOpenChange={(open) => { if (!open) onAnswer(false); }}>
     <AlertDialogContent className="ai-confirm">
       <AlertDialogHeader>
@@ -11,8 +16,8 @@ export function AiConfirmDialog({ request, onAnswer }: AiConfirmDialogProps) {
       </AlertDialogHeader>
       <pre className="ai-confirm-args" aria-label="Parameter">{JSON.stringify(request?.args ?? {}, null, 2)}</pre>
       <AlertDialogFooter>
-        <AlertDialogCancel>Ablehnen</AlertDialogCancel>
-        <AlertDialogAction onClick={(event) => { event.preventDefault(); onAnswer(true); }}>Ausführen</AlertDialogAction>
+        <AlertDialogCancel ref={decline}>Ablehnen</AlertDialogCancel>
+        <AlertDialogAction disabled={locked} onClick={(event) => { event.preventDefault(); onAnswer(true); }}>Ausführen</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>;

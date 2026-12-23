@@ -30,8 +30,12 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   undo: "Rückgängig machen",
 };
 
+function labelIn(labels: Readonly<Record<string, string>>, name: string) {
+  return Object.hasOwn(labels, name) ? labels[name] : name;
+}
+
 export function toolLabel(name: string) {
-  return TOOL_LABELS[name] ?? name;
+  return labelIn(TOOL_LABELS, name);
 }
 
 function unpacked(value: unknown): unknown {
@@ -61,7 +65,7 @@ function propertyName(path: string) {
 }
 
 export function toolDetail(input: unknown): string | null {
-  const commands = commandsIn(input).map((id) => COMMAND_LABELS[id]?.replace(ENDING, "") ?? id);
+  const commands = commandsIn(input).map((id) => labelIn(COMMAND_LABELS, id).replace(ENDING, ""));
   if (commands.length) return [...new Set(commands)].join(", ");
   if (!input || typeof input !== "object") return null;
   if ("effect" in input && typeof input.effect === "string") return input.effect;

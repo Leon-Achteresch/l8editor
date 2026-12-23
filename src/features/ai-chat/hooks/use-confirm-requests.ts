@@ -6,11 +6,14 @@ import { z } from "zod";
 import type { AiConfirmRequest } from "../types/ai-confirm-request";
 
 const CONFIRM_EVENT = "ai:confirm";
+const PAUSE_AFTER_ANSWER_MS = 700;
 const EXPIRED = "Die Rückfrage ist abgelaufen und wurde abgelehnt.";
 const requestSchema = z.object({ id: z.string(), tool: z.string(), args: z.unknown(), origin: z.literal("mcp").optional() });
 
 export function useConfirmRequests() {
   const [queue, setQueue] = useState<AiConfirmRequest[]>([]);
+  const [answers, setAnswers] = useState(0);
+  const [settled, setSettled] = useState(0);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -26,10 +29,18 @@ export function useConfirmRequests() {
     return () => { disposed = true; unlisten?.(); };
   }, []);
 
+  useEffect(() => {
+    if (!answers) return;
+    const timer = setTimeout(() => setSettled(answers), PAUSE_AFTER_ANSWER_MS);
+    return () => clearTimeout(timer);
+  }, [answers]);
+
   const request = queue[0] ?? null;
+  const locked = answers !== settled;
 
   function answer(approve: boolean) {
-    if (!request) return;
+    if (!request || (approve && locked)) return;
+    setAnswers((count) => count + 1);
     setQueue((current) => current.filter((entry) => entry.id !== request.id));
     invoke<boolean>("ai_confirm", { id: request.id, approve }).then(
       (delivered) => { if (approve && !delivered) toast.error(EXPIRED); },
@@ -37,5 +48,5 @@ export function useConfirmRequests() {
     );
   }
 
-  return { request, answer };
+  return { request, locked, answer };
 }
