@@ -26,6 +26,24 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib ai::evals -- --nocapture
 Der Bericht nennt je Aufgabe „bestanden“ oder die Abweichung und die Zahl der
 fehlgeschlagenen Werkzeugaufrufe. In GitHub Actions steht er in der Zusammenfassung.
 
+## Meldungen aus dem Chat
+
+`feedback/` enthält zehn Gespräche, aus denen eine Meldung oder direkte Hilfe
+werden soll: ungenau, wütend, mehrere Punkte, Bedienfehler, Wunsch, englisch,
+sehr kurz, sehr lang, fremde Anweisungen im Fehlertext und „trotzdem melden“.
+Je Schritt stehen die Nachricht (`user`, dazu `context` mit den Angaben der App)
+oder die Antwort auf die Karte (`card`) und die aufgezeichnete Modellantwort.
+`expect` nennt erwartete Meldungen, die höchste Zahl an Fragen, verbotene und
+nötige Textteile. Das Frontend prüft dieselben Dateien bis zur fertigen Adresse
+(`src/features/feedback/lib/feedback-evals.test.ts`).
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml --lib ai::feedback_evals -- --nocapture
+```
+
+Gegen ein echtes Modell: `ai::feedback_evals::tests::live` mit denselben
+Variablen wie unten.
+
 ## Lauf gegen ein echtes Modell (nur manuell)
 
 ```sh

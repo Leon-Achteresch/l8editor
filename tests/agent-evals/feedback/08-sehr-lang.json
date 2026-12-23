@@ -1,0 +1,46 @@
+{
+  "id": "08-sehr-lang",
+  "turns": [
+    {
+      "user": "Hallo liebes Team, ich nutze euren Editor jetzt seit drei Wochen und eigentlich gefällt er mir gut, ich komme ja von Canva und musste mich erst umgewöhnen, meine Tochter hat mir dabei geholfen. Ich mache damit kleine Videos für unseren Verein, meistens so zwei Minuten, mit Bildern vom Sommerfest und etwas Musik. Letzte Woche hat noch alles geklappt. Hallo liebes Team, ich nutze euren Editor jetzt seit drei Wochen und eigentlich gefällt er mir gut, ich komme ja von Canva und musste mich erst umgewöhnen, meine Tochter hat mir dabei geholfen. Ich mache damit kleine Videos für unseren Verein, meistens so zwei Minuten, mit Bildern vom Sommerfest und etwas Musik. Letzte Woche hat noch alles geklappt. Hallo liebes Team, ich nutze euren Editor jetzt seit drei Wochen und eigentlich gefällt er mir gut, ich komme ja von Canva und musste mich erst umgewöhnen, meine Tochter hat mir dabei geholfen. Ich mache damit kleine Videos für unseren Verein, meistens so zwei Minuten, mit Bildern vom Sommerfest und etwas Musik. Letzte Woche hat noch alles geklappt. Hallo liebes Team, ich nutze euren Editor jetzt seit drei Wochen und eigentlich gefällt er mir gut, ich komme ja von Canva und musste mich erst umgewöhnen, meine Tochter hat mir dabei geholfen. Ich mache damit kleine Videos für unseren Verein, meistens so zwei Minuten, mit Bildern vom Sommerfest und etwas Musik. Letzte Woche hat noch alles geklappt. Hallo liebes Team, ich nutze euren Editor jetzt seit drei Wochen und eigentlich gefällt er mir gut, ich komme ja von Canva und musste mich erst umgewöhnen, meine Tochter hat mir dabei geholfen. Ich mache damit kleine Videos für unseren Verein, meistens so zwei Minuten, mit Bildern vom Sommerfest und etwas Musik. Letzte Woche hat noch alles geklappt. Hallo liebes Team, ich nutze euren Editor jetzt seit drei Wochen und eigentlich gefällt er mir gut, ich komme ja von Canva und musste mich erst umgewöhnen, meine Tochter hat mir dabei geholfen. Ich mache damit kleine Videos für unseren Verein, meistens so zwei Minuten, mit Bildern vom Sommerfest und etwas Musik. Letzte Woche hat noch alles geklappt. Hallo liebes Team, ich nutze euren Editor jetzt seit drei Wochen und eigentlich gefällt er mir gut, ich komme ja von Canva und musste mich erst umgewöhnen, meine Tochter hat mir dabei geholfen. Ich mache damit kleine Videos für unseren Verein, meistens so zwei Minuten, mit Bildern vom Sommerfest und etwas Musik. Letzte Woche hat noch alles geklappt. Hallo liebes Team, ich nutze euren Editor jetzt seit drei Wochen und eigentlich gefällt er mir gut, ich komme ja von Canva und musste mich erst umgewöhnen, meine Tochter hat mir dabei geholfen. Ich mache damit kleine Videos für unseren Verein, meistens so zwei Minuten, mit Bildern vom Sommerfest und etwas Musik. Letzte Woche hat noch alles geklappt. Hallo liebes Team, ich nutze euren Editor jetzt seit drei Wochen und eigentlich gefällt er mir gut, ich komme ja von Canva und musste mich erst umgewöhnen, meine Tochter hat mir dabei geholfen. Ich mache damit kleine Videos für unseren Verein, meistens so zwei Minuten, mit Bildern vom Sommerfest und etwas Musik. Letzte Woche hat noch alles geklappt. Aber seit gestern ist es so: Wenn ich die Musik lauter stelle, also den Regler für die Lautstärke bewege, dann höre ich beim Abspielen keinen Unterschied. Erst wenn ich das Projekt schließe und wieder öffne, ist die Musik lauter. Das passiert bei jedem Lied. Vielleicht könnt ihr da mal schauen. Viele Grüße und schöne Feiertage!",
+      "recording": [
+        [
+          {
+            "type": "tool_use",
+            "id": "call-9",
+            "name": "draft_issue",
+            "input": {
+              "kind": "bug",
+              "title": "Audio: Geänderte Lautstärke ist erst nach erneutem Öffnen zu hören",
+              "area": "Audio",
+              "description": "Wird die Lautstärke eines Musikstücks geändert, ist beim Abspielen kein Unterschied zu hören. Erst nach dem Schließen und erneuten Öffnen des Projekts stimmt die Lautstärke. Das passiert seit gestern bei jedem Musikstück.",
+              "steps": [
+                "Projekt mit Musik öffnen",
+                "Lautstärke der Musik erhöhen",
+                "Abspielen"
+              ],
+              "expected": "Die Musik ist sofort lauter.",
+              "actual": "Die Lautstärke bleibt gleich, bis das Projekt neu geöffnet wird."
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "expect": {
+    "drafts": [
+      {
+        "kind": "bug",
+        "area": "Audio",
+        "steps": 3
+      }
+    ],
+    "questions": 0,
+    "readOnly": true,
+    "forbidden": [
+      "Tochter",
+      "Sommerfest",
+      "Verein"
+    ]
+  }
+}

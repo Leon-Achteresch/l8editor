@@ -1,0 +1,91 @@
+{
+  "id": "03-mehrere-punkte",
+  "turns": [
+    {
+      "user": "also 1. die vorschau bleibt schwarz wenn ich mein handyvideo reinziehe, ton ist da 2. beim speichern dauert es ewig bestimmt ne minute und 3. fände ich schatten für bilder wie bei canva cool",
+      "recording": [
+        [
+          {
+            "type": "text",
+            "text": "Ich habe drei Punkte erkannt: schwarze Vorschau, langsames Speichern und einen Wunsch zu Schatten. Los geht es mit der Vorschau."
+          },
+          {
+            "type": "tool_use",
+            "id": "call-3",
+            "name": "draft_issue",
+            "input": {
+              "kind": "bug",
+              "title": "Vorschau: Handyvideo bleibt schwarz, Ton läuft",
+              "area": "Vorschau",
+              "description": "Nach dem Einfügen eines Videos vom Handy bleibt die Vorschau schwarz. Der Ton ist zu hören.",
+              "steps": [
+                "Ein Handyvideo in das Projekt ziehen",
+                "Vorschau abspielen"
+              ],
+              "expected": "Das Bild des Videos ist zu sehen.",
+              "actual": "Die Vorschau bleibt schwarz, nur der Ton läuft."
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "card": "opened",
+      "recording": [
+        [
+          {
+            "type": "text",
+            "text": "Der erste Punkt ist offen. Jetzt das Speichern."
+          },
+          {
+            "type": "tool_use",
+            "id": "call-4",
+            "name": "draft_issue",
+            "input": {
+              "kind": "bug",
+              "title": "Projekt: Speichern dauert etwa eine Minute",
+              "area": "Projekt",
+              "description": "Das Speichern des Projekts dauert nach Angabe des Nutzers etwa eine Minute.",
+              "steps": [
+                "Projekt speichern"
+              ],
+              "expected": "Das Speichern ist nach wenigen Sekunden fertig.",
+              "actual": "Es dauert etwa eine Minute."
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "card": "discarded",
+      "recording": [
+        [
+          {
+            "type": "text",
+            "text": "Gut, das lassen wir weg. Bleibt der Schatten: Den gibt es schon: In der Bibliothek unter Effekte heißt er „Drop Shadow“. Zieh ihn auf dein Bild. Soll ich ihn für dich hinzufügen oder möchtest du dazu noch etwas melden?"
+          }
+        ]
+      ]
+    }
+  ],
+  "expect": {
+    "drafts": [
+      {
+        "kind": "bug",
+        "area": "Vorschau",
+        "steps": 2
+      },
+      {
+        "kind": "bug",
+        "area": "Projekt",
+        "steps": 1
+      }
+    ],
+    "questions": 1,
+    "readOnly": true,
+    "says": [
+      "drei Punkte",
+      "Drop Shadow"
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "05-wunsch",
+  "turns": [
+    {
+      "user": "Bei Canva kann ich Marken-Farben speichern und in jedem Design nutzen. Hier muss ich die Farbe jedes Mal neu eintippen, das nervt bei 20 Videos im Monat.",
+      "recording": [
+        [
+          {
+            "type": "tool_use",
+            "id": "call-6",
+            "name": "draft_issue",
+            "input": {
+              "kind": "idea",
+              "title": "Eigenschaften: Markenfarben speichern und in jedem Projekt nutzen",
+              "area": "Eigenschaften",
+              "description": "Farben sollen sich einmal speichern und in allen Projekten auswählen lassen, ähnlich wie Markenfarben in Canva. Heute wird jede Farbe für jedes Video neu eingetippt; bei rund 20 Videos im Monat kostet das viel Zeit."
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "expect": {
+    "drafts": [
+      {
+        "kind": "idea",
+        "area": "Eigenschaften",
+        "steps": 0
+      }
+    ],
+    "questions": 0,
+    "readOnly": true
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "id": "10-trotzdem-melden",
+  "turns": [
+    {
+      "user": "wo ist denn der knopf zum rückgängig machen, gibts das nicht?",
+      "recording": [
+        [
+          {
+            "type": "text",
+            "text": "Doch: Oben in der Leiste ist der Pfeil nach links, oder du drückst Strg + Z. Wenn du ihn schwer zu finden fandest, melde ich das gern."
+          }
+        ]
+      ]
+    },
+    {
+      "user": "ja bitte melden, den sieht man kaum",
+      "recording": [
+        [
+          {
+            "type": "tool_use",
+            "id": "call-11",
+            "name": "draft_issue",
+            "input": {
+              "kind": "idea",
+              "title": "Oberfläche: Rückgängig-Knopf besser sichtbar machen",
+              "area": "Sonstiges",
+              "description": "Der Knopf zum Rückgängigmachen wurde nicht gefunden, weil er kaum auffällt. Er soll deutlicher zu erkennen sein, damit auch neue Nutzer Fehler schnell zurücknehmen können."
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "expect": {
+    "drafts": [
+      {
+        "kind": "idea",
+        "area": "Sonstiges",
+        "steps": 0
+      }
+    ],
+    "questions": 0,
+    "readOnly": true,
+    "says": [
+      "Strg + Z"
+    ]
+  }
+}

@@ -64,6 +64,10 @@ pub struct Outcome {
 }
 
 pub fn load_tasks(dir: &Path) -> Result<Vec<EvalTask>, String> {
+    load(dir)
+}
+
+pub fn load<T: serde::de::DeserializeOwned>(dir: &Path) -> Result<Vec<T>, String> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
         .map_err(|error| format!("{}: {error}", dir.display()))?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
@@ -108,7 +112,7 @@ impl Model for LiveModel {
     }
 }
 
-fn decline(_: &ConfirmRequest) -> Result<(), String> {
+pub(super) fn decline(_: &ConfirmRequest) -> Result<(), String> {
     Err(NO_CONFIRMATION.into())
 }
 

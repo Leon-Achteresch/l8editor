@@ -169,7 +169,7 @@ fn fake_cli() {
         }
         "card" => {
             let mut tools = tools_of(&args);
-            voice.call(&mut tools, "draft_issue", json!({"kind": "bug", "title": "Zoom", "body": "Springt."}));
+            voice.call(&mut tools, "draft_issue", json!({"kind": "bug", "title": "Zoom", "area": "Timeline", "description": "Springt."}));
             voice.say("Das darf nicht mehr ankommen.");
             voice.finish();
         }

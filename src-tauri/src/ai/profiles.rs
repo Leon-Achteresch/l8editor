@@ -37,6 +37,7 @@ pub enum Protocol {
     OpenAiCompatible,
 }
 
+#[derive(Clone)]
 pub struct Endpoint {
     pub label: String,
     pub base_url: String,
