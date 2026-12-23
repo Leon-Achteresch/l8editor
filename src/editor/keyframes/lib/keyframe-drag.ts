@@ -2,6 +2,8 @@ import { keyCompTime } from "../../inspector/lib/key-time";
 import type { PropertyContext } from "../../inspector/types/properties";
 import type { KeyframeDragRange, KeyframeDragTarget, KeyframeTransform } from "../types/keyframe-drag";
 
+const ROUNDING = 1e-6;
+
 export const KEPT_KEYFRAMES: KeyframeTransform = { offset: 0, scale: 1, anchor: 0 };
 
 export function selectedKeyRows(context: PropertyContext): number[][] {
@@ -25,17 +27,23 @@ export function keyframeDragRange(rows: number[][]): KeyframeDragRange {
   return { first, last, smallestGap: Math.min(...gaps, last - first) };
 }
 
-export function keyframeTransform(target: Pick<KeyframeDragTarget, "time" | "duration" | "frameRate">, seconds: number, scaling: boolean, { first, last, smallestGap }: KeyframeDragRange): KeyframeTransform {
-  const { time, duration, frameRate } = target;
-  const frame = 1 / frameRate;
-  const end = duration - frame;
-  const snapped = Math.round(seconds * frameRate) / frameRate;
-  if (!scaling || smallestGap < frame / 2) return { ...KEPT_KEYFRAMES, offset: Math.max(Math.min(0, -first), Math.min(Math.max(0, end - last), snapped)) };
-  const fromEnd = time - first < frame / 2;
-  const anchor = fromEnd ? last : first;
-  const room = fromEnd ? anchor / (anchor - first) : (end - anchor) / (last - anchor);
-  const wanted = (time + snapped - anchor) / (time - anchor);
-  return { offset: 0, scale: Math.max(Math.min(1, frame / smallestGap), Math.min(Math.max(1, room), wanted)), anchor };
+function moveOffset({ duration, frameRate }: Pick<KeyframeDragTarget, "duration" | "frameRate">, seconds: number, { first, last }: KeyframeDragRange) {
+  const earliest = Math.min(0, Math.ceil(-first * frameRate - ROUNDING));
+  const latest = Math.max(0, Math.floor((duration - last) * frameRate + ROUNDING) - 1);
+  return (Math.max(earliest, Math.min(latest, Math.round(seconds * frameRate))) || 0) / frameRate;
+}
+
+export function keyframeTransform(target: Pick<KeyframeDragTarget, "time" | "duration" | "frameRate">, seconds: number, scaling: boolean, range: KeyframeDragRange): KeyframeTransform {
+  const { first, last, smallestGap } = range;
+  const frame = 1 / target.frameRate;
+  if (!scaling || first < 0 || smallestGap < frame * (1 - ROUNDING)) return { ...KEPT_KEYFRAMES, offset: moveOffset(target, seconds, range) };
+  const fromStart = target.time - first < frame / 2;
+  const anchor = fromStart ? last : first;
+  const room = fromStart ? anchor / (anchor - first) : (target.duration - frame - anchor) / (last - anchor);
+  const snapped = Math.round(seconds * target.frameRate) / target.frameRate;
+  const wanted = (target.time + snapped - anchor) / (target.time - anchor);
+  const smallest = Math.min(1, frame * (1 + ROUNDING) / smallestGap);
+  return { offset: 0, scale: Math.max(smallest, Math.min(Math.max(1, room), wanted)), anchor };
 }
 
 export function keyframeDragBatch(target: KeyframeDragTarget, { offset, scale, anchor }: KeyframeTransform) {

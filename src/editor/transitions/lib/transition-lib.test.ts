@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { fadeCurvePoints, fadeLevel } from "./fade-curve";
 import { FREE_JOIN, fadeLength, formatEdgeDuration, moveJoin, snapToFrame } from "./edge-time";
 import { joinAlign } from "./join-align";
-import { transitionTargetAt } from "./transition-target";
+import { transitionLengths, transitionTargetAt } from "./transition-target";
 
 const RATES = [24000 / 1001, 25, 30000 / 1001, 60000 / 1001];
 
@@ -57,4 +57,11 @@ it("picks the nearer clip edge under the pointer and skips locked clips", () => 
   clip.dataset.transitionLocked = "true";
   expect(transitionTargetAt([label], 120, 1)).toBeNull();
   expect(transitionTargetAt([document.createElement("p")], 120, 1)).toBeNull();
+});
+
+it("reads the whole length of a transition across a cut, not only the share of one clip", () => {
+  const edge = { kind: "dissolve" as const, curve: "linear" as const, duration: 0.5, effective: 0.5, partner: 3 };
+  const lengths = transitionLengths({ transitions: { start: { ...edge, window: [4.5, 5.5] }, end: { ...edge, partner: null, duration: 2 } } });
+  expect(lengths).toEqual({ "data-transition-start": 1, "data-transition-end": 2 });
+  expect(transitionLengths({ transitions: { start: { ...edge, kind: undefined } } })["data-transition-start"]).toBeUndefined();
 });

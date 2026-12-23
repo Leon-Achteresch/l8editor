@@ -1,3 +1,4 @@
+import { MAX_TRANSITION_SECONDS } from "./edge-time";
 import type { TimelineLayer } from "../../timeline/types/row";
 import type { TransitionTarget } from "../types/transition-library";
 import type { EdgeSide } from "../types/transitions";
@@ -5,7 +6,11 @@ import type { EdgeSide } from "../types/transitions";
 export const CLIP_SELECTOR = "[data-transition-clip]";
 
 export function transitionLengths({ transitions }: Pick<TimelineLayer, "transitions">) {
-  const length = (edge: EdgeSide) => transitions?.[edge]?.kind ? transitions[edge].duration : undefined;
+  const length = (side: EdgeSide) => {
+    const edge = transitions?.[side];
+    if (!edge?.kind) return undefined;
+    return Math.min(MAX_TRANSITION_SECONDS, edge.window ? edge.window[1] - edge.window[0] : edge.duration);
+  };
   return { "data-transition-start": length("start"), "data-transition-end": length("end") };
 }
 

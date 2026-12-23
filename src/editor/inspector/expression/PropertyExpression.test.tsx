@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LazyMotion, domAnimation } from "motion/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -38,6 +38,15 @@ it("hands an unsaved expression to a save of the whole project", async () => {
   fireEvent.change(field, { target: { value: "time * 10" } });
   await commitEditorDrafts();
   expect(execute).toHaveBeenCalledExactlyOnceWith("prop.setExpression", { ...target, expression: "time * 10" });
+});
+
+it("sends a saved expression only once while the panel still shows the old one", async () => {
+  const field = setup();
+  fireEvent.change(field, { target: { value: "time" } });
+  fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+  await commitEditorDrafts();
+  expect(execute).toHaveBeenCalledTimes(1);
 });
 
 it("removes the expression only on request", async () => {
