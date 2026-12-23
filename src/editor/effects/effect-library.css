@@ -14,7 +14,7 @@
 .effect-library-card .effect-library-entry { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; height: auto; padding: 4px 4px 6px; touch-action: pan-y; }
 .effect-library-card[data-selected=true] .effect-library-entry { background: var(--l8-key-active); }
 .effect-library-card[data-misfit=true] .preset-preview { opacity: .45; }
-.effect-library-card-name { overflow: hidden; padding-inline: 2px; color: var(--l8-ink); font-size: var(--l8-type-xs); line-height: 1.3; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.effect-library-card-name { padding-inline: 2px; color: var(--l8-ink); font-size: var(--l8-type-xs); line-height: 1.3; text-align: left; overflow-wrap: anywhere; white-space: normal; }
 .effect-library-card .effect-library-favorite { position: absolute; top: 8px; right: 8px; border-radius: var(--l8-radius-pill); background: var(--l8-float); color: var(--l8-ink-2); opacity: 0; transition: opacity var(--l8-duration-fast); }
 .effect-library-card:is(:hover, :focus-within) .effect-library-favorite, .effect-library-card .effect-library-favorite[aria-pressed=true] { opacity: 1; }
 .effect-library-card .effect-library-favorite[aria-pressed=true] { color: var(--l8-accent); }
@@ -28,7 +28,7 @@
 .effect-library-row .effect-library-entry { flex: 1; justify-content: flex-start; gap: var(--l8-space-2); min-width: 0; height: auto; min-height: 46px; padding: 6px 32px 6px 6px; text-align: left; }
 .effect-library-icon { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); color: var(--l8-ink-3); background: var(--l8-well); }
 .effect-library-entry-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.effect-library-entry-copy > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--l8-type-xs); font-weight: var(--l8-weight-medium); }
+.effect-library-entry-copy > strong { overflow-wrap: anywhere; white-space: normal; font-size: var(--l8-type-xs); font-weight: var(--l8-weight-medium); }
 .effect-library-entry-copy > small { color: var(--l8-ink-3); font-size: var(--l8-type-2xs); }
 .effect-library-row .effect-library-favorite { position: absolute; right: 4px; color: var(--l8-ink-3); }
 .effect-library-row .effect-library-favorite[aria-pressed=true] { color: var(--l8-accent); }
