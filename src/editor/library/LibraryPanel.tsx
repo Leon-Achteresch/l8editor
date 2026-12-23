@@ -9,7 +9,7 @@ export function LibraryPanel({ tab, onTabChange, media, mediaCount, effects }: L
     <aside className="library-panel studio-panel" aria-label="Bibliothek">
       <header className="studio-panel-bar">
         <TabsList aria-label="Bibliotheksbereiche">
-          <TabsTrigger value="media" {...guideAnchor("library.media")}>Medien{mediaCount > 0 && <span data-studio-count><span aria-hidden="true">{mediaCount}</span><span className="sr-only">, {mediaCount} Elemente</span></span>}</TabsTrigger>
+          <TabsTrigger value="media" {...guideAnchor("library.media")}>Medien{mediaCount > 0 && <span data-studio-count><span aria-hidden="true">{mediaCount}</span><span className="sr-only">, {mediaCount} {mediaCount === 1 ? "Element" : "Elemente"}</span></span>}</TabsTrigger>
           <TabsTrigger value="effects" {...guideAnchor("library.effects")}>Effekte</TabsTrigger>
         </TabsList>
       </header>

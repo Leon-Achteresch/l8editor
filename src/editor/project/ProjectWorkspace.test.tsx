@@ -111,6 +111,13 @@ it("compares direct usage counts in media rows and refreshes them with the proje
   expect(within(logo).queryByLabelText("3 direkte Ebenenverwendungen")).toBeNull();
 });
 
+it("shows the actions of the selected composition once after switching between compositions", () => {
+  const items = [1, 2, 3].map(id => ({ id, name: `Szene ${id}`, type: "Composition", usageCount: 1 }));
+  render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={{ ...project, items }} active busy={false} execute={vi.fn()} /></QueryClientProvider>);
+  for (const { name } of [...items, ...items]) fireEvent.click(screen.getByRole("button", { name: new RegExp(name) }));
+  for (const name of ["Verwendet in …", "Proxy"]) expect(screen.getAllByRole("button", { name })).toHaveLength(1);
+});
+
 it("previews a visible match, clears hidden detail actions and restores the prior selection", () => {
   const execute = vi.fn();
   render(<QueryClientProvider client={new QueryClient()}><ProjectWorkspace project={project} active busy={false} execute={execute} /></QueryClientProvider>);

@@ -67,8 +67,8 @@ export const ProjectWorkspace = memo(function ProjectWorkspace(props: ProjectWor
       </div>
       {(showUsage || selectedRow.folderPath != null || selectedItem.type === "Composition" || hasProxyActions(selectedItem)) && <div className="project-preview-actions">
         {selectedRow.folderPath != null && <Button variant="ghost" size="sm" onClick={reveal}><FolderTree aria-hidden="true" />Im Projekt zeigen</Button>}
-        {showUsage && <ProjectUsageMenu key={selectedItem.id} itemId={selectedItem.id} index={index} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
-        {hasProxyActions(selectedItem) && <ProjectProxyMenu key={selectedItem.id} item={selectedItem} busy={busy} execute={execute} />}
+        {showUsage && <ProjectUsageMenu key={`usage-${selectedItem.id}`} itemId={selectedItem.id} index={index} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
+        {hasProxyActions(selectedItem) && <ProjectProxyMenu key={`proxy-${selectedItem.id}`} item={selectedItem} busy={busy} execute={execute} />}
         {selectedItem.type === "Composition" && <CompositionVariant root={selectedItem.id} name={selectedItem.name} generation={props.generation ?? 0} revision={props.revision ?? 0} busy={busy} execute={execute} />}
       </div>}
     </div>}
