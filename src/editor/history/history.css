@@ -1,0 +1,11 @@
+@layer studio {
+  .history-popover { display: grid; gap: var(--l8-space-3); width: 260px; }
+  .history-scroll { max-height: min(360px, 50vh); }
+  .history-scroll ol { display: grid; margin: 0; padding: var(--l8-space-1); list-style: none; }
+  .history-scroll h3 { margin: 0; padding: var(--l8-space-2) var(--l8-space-3) 0; border-top: 1px solid var(--l8-line); color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-weight: var(--l8-weight-medium); }
+  .history-entry { justify-content: flex-start; width: 100%; gap: var(--l8-space-2); font-weight: var(--l8-weight-regular); }
+  .history-entry > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .history-entry[data-undone=true] { color: var(--l8-ink-3); }
+  .history-entry[aria-current] { background: var(--l8-well); font-weight: var(--l8-weight-medium); }
+  .history-entry-mark { display: inline-grid; flex: none; width: 12px; place-items: center; }
+}

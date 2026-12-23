@@ -10,7 +10,7 @@ import type { EditorToolbarProps } from "./types/editor-toolbar";
 import { AddonLauncher } from "../addons/AddonLauncher";
 import { ENGINE_STATUS_LABELS } from "./lib/engine-status";
 
-export function EditorToolbar({ name, onProjects, busy, connected = true, active, dirty, canUndo, canRedo, onUndo, onRedo, onExport, execute, layoutProfiles }: EditorToolbarProps) {
+export function EditorToolbar({ name, onProjects, busy, connected = true, active, dirty, canUndo, canRedo, onUndo, onRedo, onExport, execute, layoutProfiles, history }: EditorToolbarProps) {
   const headerSlot = useContext(AppHeaderSlotContext);
   const status = busy ? "busy" : connected ? "ready" : "offline";
   const saved = connected && !dirty;
@@ -28,6 +28,7 @@ export function EditorToolbar({ name, onProjects, busy, connected = true, active
       <div className="editor-history">
         <IconButton icon={<Undo2 size={15} />} title="Rückgängig" tooltip="Letzte Änderung rückgängig machen" disabled={busy || !canUndo} onClick={onUndo} />
         <IconButton icon={<Redo2 size={15} />} title="Wiederholen" tooltip="Letzte Änderung wiederholen" disabled={busy || !canRedo} onClick={onRedo} />
+        {history}
       </div>
       {execute && <AddonLauncher busy={busy} execute={execute} />}
       {layoutProfiles}

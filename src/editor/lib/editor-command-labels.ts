@@ -7,6 +7,7 @@ export const EDITOR_COMMAND_LABELS: Record<string, string> = {
   "file.saveAs": "Speichern unter …", "file.import": "Importieren …", "file.importTimeline": "Schnittliste importieren …", "file.exportTimeline": "Schnittliste exportieren …", "file.openDemoProject": "Demo öffnen", "app.firstSteps": "Erste Schritte",
   "edit.undo": "Rückgängig", "edit.redo": "Wiederholen", "edit.cut": "Ausschneiden", "edit.copy": "Kopieren",
   "edit.paste": "Einfügen", "edit.duplicate": "Duplizieren", "edit.clear": "Löschen", "edit.selectAll": "Alles auswählen",
+  "edit.history": "Verlauf …",
   "audio.normalize": "Lautheit angleichen …", "audio.duck": "Musik unter Sprache absenken …", "clip.removeSilences": "Pausen entfernen …", "audio.markBeats": "Takt markieren …",
   "color.adjust": "Farben korrigieren …", "color.compare": "Vorher und nachher vergleichen …", "color.reset": "Farbkorrektur entfernen",
   "text.captionStyle": "Untertitel gestalten …",

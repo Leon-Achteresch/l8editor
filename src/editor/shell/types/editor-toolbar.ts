@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 export interface EditorToolbarProps {
   layoutProfiles?: ReactNode;
+  history?: ReactNode;
   name: string;
   onProjects?: () => void;
   busy: boolean;

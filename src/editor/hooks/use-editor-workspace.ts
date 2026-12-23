@@ -38,6 +38,7 @@ import type { TimelineInterchangeState } from "../interchange/types/timeline-int
 import { isEditorTool } from "../tools/lib/editor-tools";
 import type { EditorToolState } from "../tools/types/editor-tool";
 
+const HISTORY_COMMAND = "edit.history";
 const COLOR_COMMAND = "color.adjust";
 
 function openShortcuts() {
@@ -139,11 +140,13 @@ export function useEditorWorkspace() {
   const openInterchange = (command: string) => setInterchange((current) => ({ mode: command === "file.exportTimeline" ? "export" : "import", open: true, run: current.run + 1 }));
   const [audioKeys, setAudioKeys] = useState({ open: false, run: 0 });
   const openAudioKeys = () => setAudioKeys((current) => ({ open: true, run: current.run + 1 }));
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [recordingOpen, setRecordingOpen] = useState(false);
   const openRecording = useCallback(() => setRecordingOpen(true), []);
   const [toolRun, setToolRun] = useState(0);
   const [tool, setTool] = useState<EditorToolState | null>(null);
   const openTool = (command: string) => {
+    if (command === HISTORY_COMMAND) { setHistoryOpen(true); return true; }
     if (command === COLOR_COMMAND) { setInspectorTab("color"); focusWorkspaceSection(".inspector"); return true; }
     if (!isEditorTool(command)) return false;
     setToolRun(toolRun + 1);
@@ -318,6 +321,8 @@ export function useEditorWorkspace() {
     setAudioKeysOpen,
     keyAssist,
     setKeyAssistOpen,
+    historyOpen,
+    setHistoryOpen,
     recordingOpen,
     setRecordingOpen,
     tool,

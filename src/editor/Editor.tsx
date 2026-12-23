@@ -30,6 +30,7 @@ import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
 import { EditorLayout } from "./layout/EditorLayout";
 import { ExpressionSearchPalette } from "./expression-search/ExpressionSearchPalette";
 import { LayoutProfilesPopover } from "./layout/LayoutProfilesPopover";
+import { HistoryPopover } from "./history/HistoryPopover";
 import { LazyEditorToolDialog } from "./tools/LazyEditorToolDialog";
 import { ColorPanel } from "./color/ColorPanel";
 import { RecordingPopover } from "./recording/RecordingPopover";
@@ -112,6 +113,8 @@ export function Editor() {
     setAudioKeysOpen,
     keyAssist,
     setKeyAssistOpen,
+    historyOpen,
+    setHistoryOpen,
     recordingOpen,
     setRecordingOpen,
     tool,
@@ -139,6 +142,8 @@ export function Editor() {
       <EditorSession snapshot={snapshot} busy={busy} execute={execute} onOverview={() => setOverviewOpen(true)} />
       <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
       <EditorToolbar
+        history={<HistoryPopover open={historyOpen} onOpenChange={setHistoryOpen} revision={previewRevision} busy={busy} execute={execute}
+          disabled={busy || !commands.some((command) => (command.id === "edit.undo" || command.id === "edit.redo") && command.enabled)} />}
         layoutProfiles={(active || hasProject) ? <LayoutProfilesPopover controller={layoutProfiles} /> : undefined}
         onProjects={() => setOverviewOpen(true)}
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
