@@ -77,6 +77,7 @@ fn rejects_old_unknown_corrupt_or_project_bound_profile_values() {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn appends_portable_sets_atomically_preserving_target_modules_n10_guard_and_history() {
     let (mut s, dir, id) = setup();
     s.execute("render.addOutputModule", json!({"item":id,"format":"png"})).unwrap();

@@ -19,6 +19,7 @@ pub(super) fn read(s: &mut Session, dir: &Path) -> Result<Value> {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn nested_and_root_suggestions_leave_templates_state_history_and_disk_unchanged() {
     let (mut s, dir, comp, _) = setup();
     let project = s.project.to_json();
@@ -41,7 +42,18 @@ fn nested_and_root_suggestions_leave_templates_state_history_and_disk_unchanged(
     assert_eq!(read(&mut s, dir.path()).unwrap()["items"][0]["relativeFolder"], "");
 }
 
+#[cfg(not(unix))]
 #[test]
+fn project_folder_outputs_are_refused_without_unix_and_change_nothing() {
+    let (mut s, dir, _, _) = setup();
+    let project = s.project.to_json();
+    assert!(read(&mut s, dir.path()).unwrap_err().to_string().contains("nur auf Unix"));
+    assert_eq!(s.project.to_json(), project);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn preview_does_not_intercept_undo_redo_and_recomputes_after_project_edits() {
     let (mut s, dir, _, folder) = setup();
     s.execute("project.rename", json!({"item":folder.0,"name":"English"})).unwrap();
@@ -120,6 +132,7 @@ fn malformed_parent_chains_are_rejected() {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn checks_collisions_with_unselected_items_and_additional_output_modules() {
     let (mut s, dir, comp, _) = setup();
     let destination = dir.path().canonicalize().unwrap().join("Package/Deutsch/Title.mp4");
@@ -139,6 +152,7 @@ fn checks_collisions_with_unselected_items_and_additional_output_modules() {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn sequences_preserve_frame_pattern_and_use_renderer_frame_collisions() {
     let (mut s, dir, comp, _) = setup();
     let item = &mut std::sync::Arc::make_mut(&mut s.project).render_queue[0];
@@ -167,6 +181,7 @@ fn rejects_unknown_filename_tokens_missing_comp_and_missing_version() {
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn renderer_segments_and_bit_depth_names_are_reflected_and_protected_files_are_refused() {
     let (mut s, dir, _, _) = setup();
     let root = dir.path().canonicalize().unwrap();
@@ -187,6 +202,7 @@ fn renderer_segments_and_bit_depth_names_are_reflected_and_protected_files_are_r
 }
 
 #[test]
+#[cfg_attr(not(unix), ignore = "project folder outputs need Unix")]
 fn equal_filenames_in_distinct_project_folders_are_allowed() {
     let (mut s, dir, _, _) = setup();
     s.execute("comp.new", json!({"name":"Other","width":32,"height":32,"duration":1})).unwrap();
