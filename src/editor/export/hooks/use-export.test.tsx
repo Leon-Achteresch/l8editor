@@ -48,6 +48,22 @@ it("names the file after the renamed composition until a name is typed", () => {
   expect(result.current.name).toBe("Sushi");
 });
 
+it("counts only the exports in the list as it is when the dialog opens", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+  const entry = { id: 1, compName: "Intro", status: "Done", statusLabel: "Done", renderSettingsSummary: "", outputModuleSummary: "", outputPath: "/out/Intro.mp4" };
+  client.setQueryData(["engine", "render-queue"], { items: [entry], rendering: false });
+  vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+  const onExportStarted = vi.fn();
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, duration: 5, frameRate: 30, layers: [] };
+  const project = { path: null, dirty: false, time: 0, selectedLayers: [], items: [{ id: 1, name: "Intro", type: "Composition", duration: 5 }] };
+  const { result } = renderHook(() => useExport({ comp, project, open: true, busy: false, execute: vi.fn().mockResolvedValue(true), onExportStarted }),
+    { wrapper: ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  act(() => result.current.setFolder("/out"));
+  await waitFor(() => expect(result.current.queue.data?.items).toEqual([]));
+  await act(async () => { await result.current.start(); });
+  expect(onExportStarted).toHaveBeenCalledExactlyOnceWith("/out", 0);
+});
+
 it("starts nothing when the user does not want earlier files replaced", async () => {
   vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
   vi.mocked(confirmReplacement).mockResolvedValueOnce(false);

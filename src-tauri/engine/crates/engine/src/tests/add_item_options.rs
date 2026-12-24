@@ -130,11 +130,12 @@ fn fit_scales_pictures_into_the_comp_and_puts_them_under_titles() {
 }
 
 #[test]
-fn fit_puts_the_first_picture_under_the_only_title() {
+fn fit_puts_the_first_picture_under_the_only_title_and_over_a_shape() {
     let mut s = Session::default();
     s.execute_checked("comp.new", json!({"width": 640, "height": 360, "frameRate": 30, "duration": 10})).unwrap();
+    let shape = s.execute_checked("layer.newShape", json!({"kind": "rect", "size": [640, 360]})).unwrap()["layer"].as_u64().unwrap();
     let title = s.execute_checked("layer.newText", json!({"text": "Titel"})).unwrap()["layer"].as_u64().unwrap();
     let item = picture(&mut s, 640, 360, true);
     let id = s.execute_checked("layer.addItem", json!({"item": item, "fit": true})).unwrap()["layer"].as_u64().unwrap();
-    assert_eq!(s.active_comp().unwrap().layers.iter().map(|l| l.id.0).collect::<Vec<_>>(), [title, id]);
+    assert_eq!(s.active_comp().unwrap().layers.iter().map(|l| l.id.0).collect::<Vec<_>>(), [title, id, shape]);
 }

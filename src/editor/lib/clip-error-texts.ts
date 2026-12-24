@@ -61,6 +61,7 @@ const CLIP_ERROR_TEXTS: [string, string][] = [
   ["select layers or properties first", "Wähle zuerst Ebenen oder Eigenschaften aus."],
   ["select layers or project items first", "Wähle zuerst Ebenen oder Medien aus."],
   ["select shape items", "Wähle zuerst Teile einer Form in der Timeline aus."],
+  ["nothing to track in that direction", "In dieser Richtung ist die Ebene zu Ende."],
   ["has no pixels to track", "Diese Ebene hat kein Bild, das sich verfolgen lässt."],
   ["to track", "Wähle zuerst aus, was verfolgt werden soll."],
   ["select a precomp", "Wähle zuerst eine Unterkomposition oder ein Medium aus."],

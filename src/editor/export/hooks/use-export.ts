@@ -54,6 +54,7 @@ export function useExport({
     queryFn: loadRenderQueue,
     enabled: open,
     retry: false,
+    staleTime: 0,
     refetchInterval: (query) => (open && query.state.data?.rendering ? 400 : false),
   });
   const compositions = useProjectCompositions(project?.items);
