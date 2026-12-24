@@ -50,7 +50,7 @@ export function useSettingsTransfer() {
     if (settings.shortcuts) await engineCall("shortcuts.import", { preset: settings.shortcuts });
     await refreshSavedEditorState();
     await client.invalidateQueries({ queryKey: ["engine"] });
-    if (rejected.length) toast.warning(`Einstellungen importiert. ${rejected.length} Werte passten nicht und blieben unverändert.`);
+    if (rejected.length) toast.warning(`Einstellungen importiert. ${rejected.length === 1 ? "1 Wert passte nicht und blieb" : `${rejected.length} Werte passten nicht und blieben`} unverändert.`);
     else toast.success("Einstellungen importiert.");
   }, "Einstellungen konnten nicht importiert werden.");
   return { busy, exportSettings, importSettings };

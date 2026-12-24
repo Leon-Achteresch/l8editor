@@ -23,7 +23,7 @@ export function CollabPeople() {
   const reconnecting = status.phase === "reconnecting";
   return <Popover open={open} onOpenChange={(panelOpen) => useCollabStore.setState({ panelOpen })}>
     <PopoverTrigger asChild>
-      <Button variant="ghost" size="sm" className="collab-people" data-collab-control="" aria-label={`Gemeinsame Sitzung, ${people.length} Personen`}>
+      <Button variant="ghost" size="sm" className="collab-people" data-collab-control="" aria-label={`Gemeinsame Sitzung, ${people.length === 1 ? "1 Person" : `${people.length} Personen`}`}>
         {people.slice(0, SHOWN).map((person) => <PersonBadge key={person.id} person={person} />)}
         {people.length > SHOWN && <span>+{people.length - SHOWN}</span>}
       </Button>
