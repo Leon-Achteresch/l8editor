@@ -950,3 +950,31 @@ fn layer_tree_exposes_full_text_document_at_requested_time() {
     let restored = s.execute("layer.tree", json!({"time": 2})).unwrap();
     assert_eq!(source(&restored["properties"]).unwrap()["document"], initial["document"]);
 }
+
+#[test]
+fn the_playhead_moves_to_the_new_end_when_a_composition_gets_shorter() {
+    use l8engine_project::ItemId;
+    use l8engine_time::{FrameRate, Tick};
+
+    let mut s = Session::default();
+    let first = s.execute("comp.new", json!({"frameRate": 30, "duration": 10})).unwrap()["comp"].as_u64().unwrap();
+    let last_frame = |seconds: f64| Tick::from_seconds_f64(seconds) - FrameRate::FPS_30.frame_duration();
+    s.execute("time.set", json!({"time": 8})).unwrap();
+    s.execute("comp.settings", json!({"duration": 9})).unwrap();
+    assert_eq!(s.time(), Tick::from_seconds_f64(8.0), "a playhead inside stays where it is");
+    s.execute("comp.settings", json!({"duration": 6})).unwrap();
+    assert_eq!(s.time(), last_frame(6.0));
+
+    s.execute("comp.settings", json!({"duration": 12})).unwrap();
+    s.execute("time.set", json!({"time": 11})).unwrap();
+    assert!(s.undo());
+    assert_eq!(s.time(), last_frame(6.0), "undoing a longer duration");
+
+    s.execute("comp.workArea", json!({"start": 1, "end": 3})).unwrap();
+    s.execute("comp.trimToWorkArea", json!({})).unwrap();
+    assert_eq!(s.time(), last_frame(2.0));
+
+    s.execute("comp.new", json!({"frameRate": 30, "duration": 10})).unwrap();
+    s.execute("comp.settings", json!({"comp": first, "duration": 1})).unwrap();
+    assert_eq!(s.time_of(ItemId(first)), last_frame(1.0), "a composition that is not shown");
+}

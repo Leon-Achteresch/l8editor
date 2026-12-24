@@ -65,7 +65,16 @@ impl Session {
             self.state.current_track = None;
         }
         self.state.project_selection.retain(|i| p.item(*i).is_some());
+        self.keep_times_inside();
         commands::text_edit::sanitize(self);
+    }
+
+    pub(super) fn keep_times_inside(&mut self) {
+        for (id, time) in &mut self.state.times {
+            if let Some(comp) = self.project.comp(*id).filter(|comp| *time >= comp.duration) {
+                *time = comp_frame_at(comp, *time);
+            }
+        }
     }
 
     pub fn active_comp(&self) -> Option<&Comp> {
