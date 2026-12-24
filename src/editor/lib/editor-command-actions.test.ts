@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { createCommandSearch } from "@/lib/command-search";
 import { editorCommandActions } from "./editor-command-actions";
 
 it("shares enabled state, categories and shortcuts without dispatching unavailable commands", () => {
@@ -58,6 +59,14 @@ it("hides commands that the engine only hands on to a window this app does not h
   const command = (id: string) => ({ id, label: id, enabled: true, params: "{}", why: null });
   const ids = ["file.newFromTemplate", "anim.browsePresets", "effect.manage", "layer.openLayer", "layer.style.options", "comp.flowchart", "playback.audio", "playback.cacheWhenIdle", "project.deleteWithoutConfirmation"];
   expect(editorCommandActions([...ids, "playback.toggle"].map(command), [], false, vi.fn()).map((action) => action.id)).toEqual(["playback.toggle"]);
+});
+
+it("finds a new mask by everyday words but keeps cutting first", () => {
+  const command = (id: string) => ({ id, label: id, enabled: true, params: "{}", why: null });
+  const search = createCommandSearch(editorCommandActions(["layer.addMask", "edit.cut"].map(command), [], false, vi.fn()));
+  const found = (query: string) => search(query).map((action) => action.label);
+  for (const query of ["ausschneiden", "ausschn"]) expect(found(query)).toEqual(["Ausschneiden", "Neue Maske"]);
+  for (const query of ["freistellen", "Ausschnitt"]) expect(found(query)).toEqual(["Neue Maske"]);
 });
 
 it("leaves relinking to the open notice", () => {

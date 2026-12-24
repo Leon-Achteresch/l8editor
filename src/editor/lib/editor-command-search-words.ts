@@ -5,5 +5,6 @@ export const EDITOR_COMMAND_SEARCH_WORDS: Record<string, string[]> = {
   "audio.duck": ["Ducking", "Hintergrundmusik leiser"],
   "clip.removeSilences": ["Stille entfernen", "Sprechpausen"],
   "audio.markBeats": ["Beat", "Rhythmus"],
+  "layer.addMask": ["freistellen", "ausschneiden", "Ausschnitt"],
   "text.captionStyle": ["Karaoke", "Captions"],
 };
