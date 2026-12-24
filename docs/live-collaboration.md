@@ -125,6 +125,8 @@ werden direkt am Element bewegt, React zeichnet dafür nichts neu.
   fremde Projektdatei, deshalb nur Codes von Leuten annehmen, denen man vertraut.
 - Wer bearbeiten darf, kann das Projekt so aufwendig machen, dass die Vorschau langsam wird.
   „Entfernen“ und „Änderungen zurücknehmen“ stellen den alten Stand wieder her.
+- Hat jemand anderes dieselbe Eigenschaft nach dir geändert, fällt dein Schritt aus deinem Verlauf.
+  „Rückgängig“ nimmt dann ohne Hinweis deinen Schritt davor zurück. „Wiederholen“ holt ihn zurück.
 - Bilder, die ohne Sitzung mehrere Sekunden rechnen, erscheinen während einer Sitzung nicht.
 - Zwei Personen, die Keyframes derselben Eigenschaft ändern, behalten beide ihre Keyframes,
   solange es verschiedene Zeitpunkte sind.

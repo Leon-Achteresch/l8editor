@@ -41,6 +41,7 @@ Verglichen wurde entlang der Arbeitsschritte in Premiere Pro, After Effects, DaV
 | Schneiden | Anfang oder Ende bis zum Abspielkopf wegschneiden | Q und W | `clip.trimStart`, `clip.trimEnd` | Gilt für alle ausgewählten Clips, sonst für den Clip unter dem Abspielkopf auf derselben Spur. Ohne Auswahl gilt der oberste. Nicht während der Wiedergabe. |
 | Schneiden | Alle Spuren teilen, alles ab Abspielkopf auswählen | L8-Menü „Clip“ | `clip.splitAll`, `clip.selectFrom` | Kameras, Lichter und Null-Objekte werden nicht geteilt. |
 | Schneiden | Clips rasten auch an Markern und Taktschlägen ein | Timeline, Alt schaltet es beim Ziehen aus | nur Oberfläche | Ergänzt das Einrasten an Clips und Abspielkopf. Auf einer anderen Spur rastet der Clip erst beim Loslassen ein. |
+| Anordnen | Clips verschieben | Timeline | `layer.timing` | Bekannte Grenze: Ein Clip lässt sich nicht über das Ende der Komposition schieben. Vorher die Dauer unter „Komposition“ verlängern oder das Ende des letzten Clips herausziehen. |
 | Anordnen | Clips gruppieren | Alt+G und Alt+Umschalt+G, Alt+Klick wählt einen einzelnen Clip | `clip.group`, `clip.ungroup` | Gruppen gelten für Auswahl, Verschieben und Teilen, nicht für Trimmen. |
 | Anordnen | Spuren umbenennen, verschieben, löschen, stummschalten, ausblenden, sperren | Kopf jeder Spur | `comp.setTimelineTracks`, `layer.setSwitch` | |
 | Anordnen | Rechtsklick-Menü für Clips und Spuren | Timeline | vorhandene Befehle | |
