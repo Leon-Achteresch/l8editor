@@ -43,7 +43,7 @@ it("previews every cue and frame-rounded interval before explicitly confirmed im
   expect(screen.getByText(/In der Datei: 0,01 s/)).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Untertitel importieren" })[1]).toHaveProperty("disabled", true);
   expect(screen.getByText("Setz zuerst das Häkchen.")).toBeTruthy();
-  confirm(); expect(screen.queryByText("Setz zuerst das Häkchen.")).toBeNull(); apply();
+  confirm(); expect(screen.getByText("Bereit zum Importieren.")).toBeTruthy(); apply();
   await waitFor(() => expect(view.execute).toHaveBeenCalledExactlyOnceWith("text.importSrt", { comp: 1, text, expectedPreview: fixture, confirmImport: true }));
   await screen.findByText("2 Textebenen importiert.");
   expect(screen.queryByRole("checkbox")).toBeNull();

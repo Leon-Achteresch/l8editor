@@ -34,8 +34,8 @@ export function SubtitleImportForm(props: SubtitleImportProps) {
           <span>{cue.text}</span></li>)}
       </ol>
       <label className="subtitle-import-confirm"><Checkbox checked={flow.confirmed} disabled={flow.disabled} onCheckedChange={value => flow.setConfirmed(value === true)} />Neue Textebenen in „{props.comp.name}“ anlegen</label>
-      <Button size="sm" disabled={flow.disabled || !flow.confirmed} aria-describedby={flow.confirmed ? undefined : hintId} onClick={() => { void flow.apply(); }}>Untertitel importieren</Button>
-      {!flow.disabled && !flow.confirmed && <p id={hintId} className="muted">Setz zuerst das Häkchen.</p>}
+      <Button size="sm" disabled={flow.disabled || !flow.confirmed} aria-describedby={hintId} onClick={() => { void flow.apply(); }}>Untertitel importieren</Button>
+      <p id={hintId} className="muted">{flow.confirmed ? "Bereit zum Importieren." : "Setz zuerst das Häkchen."}</p>
       <Button size="sm" variant="ghost" disabled={flow.disabled} onClick={flow.discard}>Vorschau verwerfen</Button>
     </>}
     {flow.pending && <p role="status">Untertitel werden geprüft oder übernommen …</p>}
