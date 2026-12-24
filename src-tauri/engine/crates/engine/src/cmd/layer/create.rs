@@ -329,6 +329,29 @@ fn set_anchor(l: &mut Layer, pos: Option<[f64; 2]>) {
     }
 }
 
+fn is_picture(source: &LayerSource, project: &Project) -> bool {
+    match source {
+        LayerSource::Comp { .. } | LayerSource::Solid { .. } => true,
+        LayerSource::Footage { item } => project.item(*item).is_some_and(|it| matches!(&it.kind, ItemKind::Footage(f) if f.has_video)),
+        _ => false,
+    }
+}
+
+fn under_titles(comp: &Comp, project: &Project) -> usize {
+    let picture = comp.layers.iter().position(|layer| !layer.switches.adjustment && is_picture(&layer.source, project));
+    picture.unwrap_or_else(|| comp.layers.iter().rposition(|layer| matches!(layer.source, LayerSource::Text)).map_or(0, |last| last + 1))
+}
+
+fn fit_into(layer: &mut Layer, comp: &Comp, (width, height): (f64, f64)) {
+    let factor = (f64::from(comp.width) * comp.pixel_aspect / width).min(f64::from(comp.height) / height);
+    if factor.is_finite()
+        && factor > 0.0
+        && let Some(scale) = layer.props.prop_mut("transform/scale")
+    {
+        scale.value = KV::Vec3([factor * 100.0, factor * 100.0, 100.0]);
+    }
+}
+
 pub(super) fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let item = match p.get("item") {
@@ -375,7 +398,13 @@ pub(super) fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
         ItemKind::Solid(so) => (LayerSource::Solid { item }, (so.width, so.height), None),
         ItemKind::Folder => return Err(bad("layer.addItem", "folders can't be layers")),
     };
-    let index = index_p(p, "layer.addItem")?;
+    let aspect = match &it.kind {
+        ItemKind::Footage(f) => f.pixel_aspect,
+        ItemKind::Comp(c) => c.pixel_aspect,
+        _ => 1.0,
+    };
+    let fit = b_p(p, "fit").unwrap_or(false) && is_picture(&src, &s.project);
+    let index = index_p(p, "layer.addItem")?.or_else(|| fit.then(|| under_titles(&comp, &s.project)));
     let position = position_p(p, "layer.addItem")?;
     let fr = comp.frame_rate;
     let default_start = if s.prefs.general.create_layers_at_comp_start || s.active_comp_id() != Some(cid) { Tick::ZERO } else { s.time() };
@@ -399,6 +428,9 @@ pub(super) fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
         }
         place(&mut l, position);
         set_anchor(&mut l, anchor);
+        if fit {
+            fit_into(&mut l, &comp, (f64::from(size.0) * aspect, f64::from(size.1)));
+        }
         insert_layer_at(proj, st, cid, l, index)
     })?;
     Ok(json!({"layer": id.0}))

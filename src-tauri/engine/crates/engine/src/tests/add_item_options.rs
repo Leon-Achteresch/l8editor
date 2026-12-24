@@ -1,7 +1,7 @@
 //! `layer.addItem {in, out, anchor}` (#2026): place a layer's In / Out points and Anchor Point in
 //! the same call, so one command does what addItem + layer.timing + prop.set did.
 
-use l8engine_project::{Layer, LayerId, LayerSource};
+use l8engine_project::{Footage, FootageKind, ItemKind, Layer, LayerId, LayerSource};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
 
@@ -90,4 +90,49 @@ fn in_and_out_before_the_start_land_and_a_three_value_anchor_is_refused() {
     let id = s.execute_checked("layer.addItem", json!({"item": item, "time": 5.0, "in": 1.0, "out": 2.0})).unwrap()["layer"].as_u64().unwrap();
     assert_eq!((secs(layer(&s, id).in_point), secs(layer(&s, id).out_point)), (1.0, 2.0));
     assert!(s.execute_checked("layer.addItem", json!({"item": item, "anchor": [1.0, 2.0, 3.0]})).is_err());
+}
+
+fn picture(s: &mut Session, width: u32, height: u32, has_video: bool) -> u64 {
+    let footage = Footage { kind: if has_video { FootageKind::Video } else { FootageKind::Audio }, width, height, has_video, duration: Tick::from_seconds_f64(2.0), ..Footage::default() };
+    s.edit("Import", None, |project, _| Ok(project.add_item("Clip", l8engine_color::Label::Aqua, None, ItemKind::Footage(footage)).0)).unwrap()
+}
+
+fn scale(s: &Session, id: u64) -> [f64; 3] {
+    layer(s, id).props.prop("transform/scale").unwrap().value.as_vec3()
+}
+
+#[test]
+fn fit_scales_pictures_into_the_comp_and_puts_them_under_titles() {
+    let (mut s, _, background) = setup();
+    let title = s.execute_checked("layer.newText", json!({"text": "Titel"})).unwrap()["layer"].as_u64().unwrap();
+    let sound = picture(&mut s, 0, 0, false);
+    let music = s.execute_checked("layer.addItem", json!({"item": sound, "index": 1, "fit": true})).unwrap()["layer"].as_u64().unwrap();
+    assert_eq!(scale(&s, music), [100.0; 3]);
+    let add = |s: &mut Session, width, height, more: Value| {
+        let item = picture(s, width, height, true);
+        let mut params = json!({"item": item, "fit": true});
+        params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        s.execute_checked("layer.addItem", params).unwrap()["layer"].as_u64().unwrap()
+    };
+    let wide = add(&mut s, 1280, 360, json!({}));
+    let tall = add(&mut s, 90, 180, json!({}));
+    assert_eq!(scale(&s, wide), [50.0, 50.0, 100.0]);
+    assert_eq!(scale(&s, tall), [200.0, 200.0, 100.0]);
+    let order = |s: &Session| s.active_comp().unwrap().layers.iter().map(|l| l.id.0).collect::<Vec<_>>();
+    assert_eq!(order(&s), [music, title, tall, wide, background]);
+    let front = add(&mut s, 640, 360, json!({"index": 1}));
+    assert_eq!(order(&s)[0], front);
+    let plain = picture(&mut s, 1280, 720, true);
+    let plain = s.execute_checked("layer.addItem", json!({"item": plain})).unwrap()["layer"].as_u64().unwrap();
+    assert_eq!(scale(&s, plain), [100.0; 3]);
+}
+
+#[test]
+fn fit_puts_the_first_picture_under_the_only_title() {
+    let mut s = Session::default();
+    s.execute_checked("comp.new", json!({"width": 640, "height": 360, "frameRate": 30, "duration": 10})).unwrap();
+    let title = s.execute_checked("layer.newText", json!({"text": "Titel"})).unwrap()["layer"].as_u64().unwrap();
+    let item = picture(&mut s, 640, 360, true);
+    let id = s.execute_checked("layer.addItem", json!({"item": item, "fit": true})).unwrap()["layer"].as_u64().unwrap();
+    assert_eq!(s.active_comp().unwrap().layers.iter().map(|l| l.id.0).collect::<Vec<_>>(), [title, id]);
 }
