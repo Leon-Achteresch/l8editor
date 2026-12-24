@@ -475,3 +475,12 @@ it("keeps a command error through refreshes and drops a failed refresh once one 
   await act(async () => { await result.current.execute("project.summary"); });
   expect(result.current.error).toBeNull();
 });
+
+it("fits imported media into the open composition", async () => {
+  mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  invoke.mockClear();
+  await act(async () => { expect(await result.current.execute("file.import", { paths: ["/clip.mp4"] })).toBe(true); });
+  expect(invoke.mock.calls[0]?.[1].params.params).toMatchObject({ paths: ["/clip.mp4"], addToComp: true, fitLayers: true });
+});

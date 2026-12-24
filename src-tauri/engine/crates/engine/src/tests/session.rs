@@ -122,6 +122,9 @@ fn imported_files_go_into_the_comp_where_they_were_dropped() {
     s.execute("file.import", json!({"paths": ["/drop/c.png"]})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), 3);
     assert!(s.execute("layer.addItem", json!({"item": "a.png", "position": [1.0]})).is_err(), "position needs x and y");
+    s.execute("file.import", json!({"paths": ["/drop/d.png"], "addToComp": true, "fitLayers": true})).unwrap();
+    let fitted = s.active_comp().unwrap().layers.iter().find(|l| l.name == "d.png").unwrap();
+    assert_eq!(fitted.props.prop("transform/scale").map(|p| p.value.clone()), Some(l8engine_keyframe::Value::Vec3([500.0, 500.0, 100.0])));
 }
 
 /// #270: files dropped or picked in the Import dialog (`file.import {background}`) are probed in
