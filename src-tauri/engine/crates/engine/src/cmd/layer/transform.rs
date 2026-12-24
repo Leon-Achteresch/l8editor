@@ -143,7 +143,8 @@ pub(super) fn transform_op(s: &mut Session, p: &Value) -> Result<Value> {
     match op.as_str() {
         "flipH" => return flip_layers(s, cid, &ids, 0, "Flip Horizontal"),
         "flipV" => return flip_layers(s, cid, &ids, 1, "Flip Vertical"),
-        _ => {}
+        "reset" | "center" | "fit" | "fitWidth" | "fitHeight" => {}
+        _ => return Err(bad("layer.transform", "op: reset|center|fit|fitWidth|fitHeight|flipH|flipV")),
     }
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let t = s.time();

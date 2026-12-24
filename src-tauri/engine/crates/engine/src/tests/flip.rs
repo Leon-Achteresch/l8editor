@@ -119,3 +119,17 @@ fn flipping_a_null_turns_around_its_anchor_and_a_camera_is_refused() {
     assert!(s.execute("layer.transform", json!({"layers": [camera], "op": "flipH"})).is_err());
     assert_eq!(s.history.undo.len(), steps);
 }
+
+#[test]
+fn an_unknown_operation_names_the_allowed_ones_and_changes_nothing() {
+    let (mut s, id) = setup();
+    let steps = s.history.undo.len();
+    for op in ["mirror", "flip", ""] {
+        let error = s.execute("layer.transform", json!({"layers": [id], "op": op})).unwrap_err().to_string();
+        assert!(["reset", "center", "fitWidth", "flipH", "flipV"].iter().all(|known| error.contains(known)), "{error}");
+    }
+    assert_eq!(s.history.undo.len(), steps);
+    for op in ["reset", "center", "fit", "fitWidth", "fitHeight", "flipH", "flipV"] {
+        s.execute("layer.transform", json!({"layers": [id], "op": op})).unwrap();
+    }
+}

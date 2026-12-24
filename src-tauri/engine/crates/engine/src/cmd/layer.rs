@@ -218,7 +218,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Transform",
             ["Layer", "Transform"],
             None,
-            "{layers?, op: reset|center|fit|fitWidth|fitHeight|flipH|flipV}",
+            "{layers?, op: reset|center|fit|fitWidth|fitHeight|flipH|flipV (mirror left-right / top-bottom in place: the picture keeps its position, size and keyframes)}",
             has_layers,
             transform_op
         ),
