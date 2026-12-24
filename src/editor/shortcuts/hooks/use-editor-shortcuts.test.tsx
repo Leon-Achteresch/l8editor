@@ -645,3 +645,20 @@ it("never deletes the layer while its mask is being shaped", () => {
   expect(erase).toHaveBeenCalledOnce();
   setErase(null);
 });
+
+it.each(["layer-name", "layer-duration-bar", "timeline-track-clip"])("plays with Space after a click on a clip and still selects another clip with the keyboard (%s)", (name) => {
+  const props = options();
+  renderHook(() => useEditorShortcuts(props));
+  const clip = document.body.appendChild(document.createElement("button"));
+  clip.className = name;
+  clip.focus();
+  clip.ariaPressed = "false";
+  expect(fireEvent.keyDown(clip, { key: " ", code: "Space" })).toBe(true);
+  fireEvent.keyUp(clip, { key: " ", code: "Space" });
+  expect(props.onPlayback).not.toHaveBeenCalled();
+  clip.ariaPressed = "true";
+  expect(fireEvent.keyDown(clip, { key: " ", code: "Space" })).toBe(false);
+  fireEvent.keyUp(clip, { key: " ", code: "Space" });
+  expect(props.onPlayback).toHaveBeenCalledExactlyOnceWith("spacebar");
+  clip.remove();
+});

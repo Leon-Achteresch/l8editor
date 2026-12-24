@@ -8,7 +8,7 @@ import type { ShortcutChord } from "../types/shortcut-chord";
 import { shortcutScopeActive, shortcutScopePriority } from "../lib/shortcut-scope";
 import { useHotkeys } from "@tanstack/react-hotkeys";
 import type { UseHotkeyDefinition } from "@tanstack/react-hotkeys";
-import { acceptsShortcutInInput, editorOwnsKeyboard, toReactHotkey } from "../lib/shortcuts";
+import { acceptsShortcutInInput, editorOwnsKeyboard, selectedClipFocused, toReactHotkey } from "../lib/shortcuts";
 import type { EditorShortcutsOptions } from "../types/shortcuts";
 import { isTauri } from "@tauri-apps/api/core";
 import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
@@ -155,6 +155,11 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
       }, options: { enabled: Boolean(snapshot && binding) || fallback?.options.enabled,
         ignoreInputs, requireReset: requiresKeyRelease(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };
     }),
+    ...chords.filter((chord) => /(^|\+)Space$/.test(chord.key)).map((chord) => ({ hotkey: chord.hotkey, callback: (event: KeyboardEvent) => {
+      const active = bindingFor(chord);
+      if (active && selectedClipFocused()) dispatch(active, chord.key, event, event.repeat);
+    }, options: { target: globalThis.document?.body, enabled: Boolean(snapshot), ignoreInputs: false,
+      preventDefault: false, stopPropagation: false, requireReset: false } })),
     ...fallbacks.filter((fallback) => !chordHotkeys.has(identity(fallback.hotkey))),
   ];
   const ready = useShortcutsReady(snapshot !== null);

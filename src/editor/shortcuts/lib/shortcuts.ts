@@ -42,6 +42,10 @@ export function acceptsShortcutInInput(command?: string) {
   return command !== undefined && (isFileDialogCommand(command) || command === "file.newProject" || command === "app.find");
 }
 
+export function selectedClipFocused() {
+  return document.activeElement?.closest(".layer-name,.layer-duration-bar,.timeline-track-clip")?.getAttribute("aria-pressed") === "true";
+}
+
 export function editorOwnsKeyboard(command?: string) {
   const active = document.activeElement;
   if (document.querySelector('[role="dialog"], dialog[open], [role="alertdialog"], [role="menu"], [role="listbox"]')) return false;
