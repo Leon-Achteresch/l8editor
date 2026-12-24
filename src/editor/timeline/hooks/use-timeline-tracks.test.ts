@@ -52,3 +52,13 @@ it("moves music that is longer than the composition", () => {
   result.current.dropClip(7, "v1", 2);
   expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, time: 2 } }));
 });
+
+it("asks for a longer composition only when the end of the last clip is pulled beyond it", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const last = { ...clip, in: 2, out: 5 };
+  const { result } = renderHook(() => useTimelineTracks({ comp: { ...comp, layers: [last] }, execute }));
+  void result.current.updateClip(last, "v1", 2, 7);
+  expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, out: 7, extend: true } }));
+  void result.current.updateClip(last, "v1", 2, 4);
+  expect(execute).toHaveBeenLastCalledWith("comp.setTimelineTracks", expect.objectContaining({ clip: { layer: 7, out: 4 } }));
+});

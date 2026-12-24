@@ -1,5 +1,6 @@
 import { useContext, useRef, useState } from "react";
 import { SnapTargetsContext } from "../lib/snap-context";
+import { clipReach } from "../lib/clip-reach";
 import { snapOffset, snapTolerance } from "../lib/snap-edges";
 import { snapTimelineTime } from "../lib/timeline-scale";
 import type { TimelineLayerBarProps } from "../types/row";
@@ -37,7 +38,7 @@ export function useLayerBar({ layer, duration, frameRate, busy, execute, moving 
     const free = Math.round((event.clientX - current.x) / current.width * duration * frameRate) / frameRate;
     const raw = free + (magnet(event, current.operation, free, snapTolerance(current.width, duration)) ?? 0);
     if (current.operation === "in") return snapTimelineTime(layer.in + raw, Math.min(duration, layer.out), frameRate) - layer.in;
-    if (current.operation === "out") return Math.max(layer.in + 1 / frameRate, Math.min(Math.max(duration, layer.out), layer.out + raw)) - layer.out;
+    if (current.operation === "out") return Math.max(layer.in + 1 / frameRate, Math.min(clipReach(layer, duration, frameRate), layer.out + raw)) - layer.out;
     return Math.max(Math.min(0, -layer.in), Math.min(Math.max(0, duration - layer.out), raw));
   };
   const move = (event: LayerBarPointerEvent) => {
@@ -58,8 +59,9 @@ export function useLayerBar({ layer, duration, frameRate, busy, execute, moving 
     moved.current = moved.current || Math.abs(event.clientX - current.x) > DRAG_THRESHOLD;
     cancel();
     if (!moved.current || !amount) return;
+    const extend = current.operation === "out" && layer.out + amount > Math.max(duration, layer.out);
     setPending({ start: layer.in + (current.operation !== "out" ? amount : 0), end: layer.out + (current.operation !== "in" ? amount : 0) });
-    try { await execute("layer.timing", current.operation === "move" ? { layers: moving ?? [layer.id], delta: amount } : { layers: [layer.id], [current.operation]: layer[current.operation] + amount }); }
+    try { await execute("layer.timing", current.operation === "move" ? { layers: moving ?? [layer.id], delta: amount } : { layers: [layer.id], [current.operation]: layer[current.operation] + amount, ...(extend && { extend }) }); }
     finally { setPending(null); }
   };
   return { begin, move, end, cancel, moved, snapped, start: pending?.start ?? layer.in + (operation !== "out" ? delta : 0), endTime: pending?.end ?? layer.out + (operation !== "in" ? delta : 0) };

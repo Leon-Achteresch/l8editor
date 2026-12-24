@@ -341,6 +341,14 @@ fn lengthen(project: &mut Project, host: ItemId, end: Tick) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn reach(s: &mut Session, host: ItemId, layers: &[LayerId]) -> Result<()> {
+    let comp = s.project.comp(host).ok_or(EngineError::NoComp)?;
+    let before = comp.duration;
+    let end = comp.layers.iter().filter(|layer| layers.contains(&layer.id)).map(|layer| layer.out_point).max().unwrap_or(before);
+    s.edit("Extend Composition", None, |project, _| lengthen(project, host, end))?;
+    follow(s, host, before, &mut vec![])
+}
+
 pub(super) fn follow(s: &mut Session, host: ItemId, before: Tick, notes: &mut Vec<String>) -> Result<()> {
     let Some(comp) = s.project.comp(host).filter(|comp| comp.duration != before) else { return Ok(()) };
     let whole = comp.layers.iter().filter(|layer| layer.out_point == before).filter_map(|layer| {

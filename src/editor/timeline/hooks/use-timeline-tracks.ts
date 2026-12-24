@@ -61,6 +61,7 @@ export function useTimelineTracks({ comp, execute }: Pick<TimelineProps, "comp" 
       layer: clip.id,
       ...(start !== clip.in && { in: start }),
       ...(end !== clip.out && { out: end }),
+      ...(comp && end > Math.max(comp.duration, clip.out) && { extend: true }),
     });
   return { tracks, labels, clips, addTrack, dropClip, updateClip, trackActions };
 }

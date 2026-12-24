@@ -10,7 +10,7 @@ mod sync;
 mod tests;
 
 pub(crate) use groups::{expand as expand_groups, live as live_groups};
-pub(crate) use length::following_content;
+pub(crate) use length::{following_content, source_end};
 pub(crate) use links::relink;
 pub(crate) use ripple::{cut_ranges, swallowed};
 pub(crate) use split::keep_together;

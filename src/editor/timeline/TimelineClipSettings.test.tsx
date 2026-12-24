@@ -89,3 +89,14 @@ it("stays quiet about a clip that is longer than the composition until its time 
   fireEvent.change(screen.getByRole("spinbutton", { name: "Clip-Ende" }), { target: { value: "70" } });
   expect(screen.getByText(/Gültigen Zeitraum/)).toBeTruthy();
 });
+
+it("accepts an end beyond a full composition as far as the source goes", async () => {
+  const onChange = vi.fn().mockResolvedValue(true);
+  render(<TimelineClipSettings clip={{ ...clip, sourceEnd: 8 }} tracks={tracks} duration={5} frameRate={30} busy={false} onChange={onChange} />);
+  const end = screen.getByRole("spinbutton", { name: "Clip-Ende" });
+  fireEvent.change(end, { target: { value: "9" } });
+  expect(screen.getByText(/Gültigen Zeitraum/)).toBeTruthy();
+  fireEvent.change(end, { target: { value: "7" } });
+  await userEvent.click(screen.getByRole("button", { name: "Übernehmen" }));
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("v1", 0, 7);
+});

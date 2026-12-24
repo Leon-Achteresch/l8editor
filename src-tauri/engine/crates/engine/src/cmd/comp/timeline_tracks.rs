@@ -7,6 +7,9 @@ use l8engine_time::Tick;
 use serde_json::{Value, json};
 
 use super::{EngineError, Result, Session, bad, comp_id};
+use crate::cmd::{addons, app_more::grouped};
+
+const LONGEST_COMPOSITION: f64 = 86_400.0;
 
 fn move_group(s: &Session, comp: &mut Comp, cid: ItemId, id: LayerId) -> Vec<LayerId> {
     let start = |comp: &Comp| comp.layer(id).map_or(Tick::ZERO, |layer| layer.start_time);
@@ -34,6 +37,21 @@ fn group_reach(comp: &Comp, id: LayerId) -> Option<(Tick, Tick)> {
 }
 
 pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
+    let pulled = p.get("clip").filter(|clip| extends(clip)).and_then(|clip| clip.get("layer")).and_then(Value::as_u64).map(LayerId);
+    let Some(id) = pulled else { return place(s, p) };
+    let cid = comp_id(s, p)?;
+    grouped(s, "Timeline Tracks", |s| {
+        let placed = place(s, p)?;
+        addons::reach(s, cid, &[id])?;
+        Ok(placed)
+    })
+}
+
+fn extends(clip: &Value) -> bool {
+    clip.get("extend").and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn place(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let mut tracks: Vec<TimelineTrack> =
         serde_json::from_value(p.get("tracks").cloned().unwrap_or(Value::Null)).map_err(|_| bad("comp.setTimelineTracks", "invalid tracks"))?;
@@ -51,6 +69,7 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad("comp.setTimelineTracks", "clip is locked"));
         }
         let already_overruns = layer.out_point > duration;
+        let latest_out = if extends(clip) { LONGEST_COMPOSITION } else { duration.max(layer.out_point).seconds() };
         if let Some(time) = clip.get("time") {
             let time = time
                 .as_f64()
@@ -74,7 +93,7 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(time) = clip.get(key) {
                 let time = time
                     .as_f64()
-                    .filter(|time| time.is_finite() && *time >= 0.0 && *time <= duration.seconds())
+                    .filter(|time| time.is_finite() && *time >= 0.0 && *time <= latest_out)
                     .ok_or_else(|| bad("comp.setTimelineTracks", "invalid trim time"))?;
                 *point = frame_rate.snap_nearest(l8engine_time::Tick::from_seconds_f64(time));
             }
@@ -82,7 +101,7 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
         if layer.out_point - layer.in_point < frame_rate.tick_of(1) {
             return Err(bad("comp.setTimelineTracks", "a clip needs at least one frame"));
         }
-        if layer.out_point > duration && !already_overruns {
+        if layer.out_point > duration && !already_overruns && !extends(clip) {
             return Err(bad("comp.setTimelineTracks", "clip must fit inside the composition"));
         }
     }

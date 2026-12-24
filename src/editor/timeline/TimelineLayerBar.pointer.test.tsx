@@ -92,3 +92,34 @@ it("keeps a clip that starts before the composition in place", () => {
   fireEvent.pointerUp(bar, { pointerId: 1, clientX: 100 });
   expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], delta: 1 });
 });
+
+function lastClip(sourceEnd: number | null, more: Record<string, unknown> = {}) {
+  const execute = vi.fn().mockResolvedValue(true);
+  render(<TimelineLayerBar layer={{ id: 1, name: "Clip", type: "Footage", in: 2, out: 5, start: 0, stretch: 100, sourceEnd, ...more }} duration={5} frameRate={30} selected busy={false} execute={execute} />);
+  const handle = screen.getByRole("slider", { name: "Clip Ende" });
+  const cell = handle.closest(".layer-time-cell");
+  if (!cell) throw new Error("Missing cell");
+  vi.spyOn(cell, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 500, 30));
+  return { handle, execute };
+}
+
+it("pulls the last clip of a full composition out again as far as its source goes", () => {
+  const { handle, execute } = lastClip(8);
+  fireEvent.pointerDown(handle, { pointerId: 1, clientX: 500, button: 0 });
+  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 600 });
+  expect(screen.getByText("00:00:06:00")).toBeTruthy();
+  fireEvent.pointerUp(handle, { pointerId: 1, clientX: 900 });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], out: 8, extend: true });
+});
+
+it("makes a full composition longer with the arrow key", () => {
+  const { handle, execute } = lastClip(null);
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], out: expect.closeTo(5 + 1 / 30), extend: true });
+});
+
+it("keeps music inside a full composition", () => {
+  const { handle, execute } = lastClip(60, { audioOnly: true });
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.timing", { layers: [1], out: 5 });
+});

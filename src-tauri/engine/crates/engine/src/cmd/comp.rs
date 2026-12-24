@@ -301,7 +301,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Timeline Tracks",
             [],
             None,
-            "{comp?, tracks: [{id, name, kind: video|audio, layers: [id]}], clip?: {layer, time?, in?, out?}}",
+            "{comp?, tracks: [{id, name, kind: video|audio, layers: [id]}], clip?: {layer, time?, in?, out?, extend?: true makes the composition longer when out lies beyond its end}}",
             has_comp,
             timeline_tracks::set
         ),

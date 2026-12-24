@@ -2,6 +2,8 @@ use std::collections::HashMap;
 
 use l8engine_project::{Comp, TimelineTrack, TimelineTrackKind};
 
+use crate::cmd::{addons, app_more::grouped};
+
 use super::{
     EngineError, ItemKind, Label, Layer, LayerId, LayerSource, Result, Session, Tick, Value, b_p, bad, build, f_p, json, layer_mut, layers_p, merge_p,
     resolve_layer, str_p, unlocked, with,
@@ -9,6 +11,13 @@ use super::{
 
 pub(super) fn timing(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
+    if b_p(p, "extend").unwrap_or(false) {
+        return grouped(s, "Layer Timing", |s| {
+            let placed = timing(s, &with(p, "extend", json!(false)))?;
+            addons::reach(s, cid, &ids)?;
+            Ok(placed)
+        });
+    }
     let t = s.time();
     let op = str_p(p, "op").unwrap_or("set").to_string();
     // Layer times stay on frame boundaries of the comp (as in AE).
@@ -169,7 +178,8 @@ fn restack_tracks(comp: &mut Comp, moved: &[LayerId]) {
             group.id.push('+');
         }
         let top = group.layers.iter().filter_map(|id| depth.get(id)).min().copied().unwrap_or(0);
-        let below = |track: &TimelineTrack| track.kind == TimelineTrackKind::Audio || track.layers.iter().any(|id| depth.get(id).is_some_and(|index| *index > top));
+        let below =
+            |track: &TimelineTrack| track.kind == TimelineTrackKind::Audio || track.layers.iter().any(|id| depth.get(id).is_some_and(|index| *index > top));
         let at = comp.timeline_tracks.iter().position(below).unwrap_or(comp.timeline_tracks.len());
         comp.timeline_tracks.insert(at, group);
     }

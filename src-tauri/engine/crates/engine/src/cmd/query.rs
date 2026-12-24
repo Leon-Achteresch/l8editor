@@ -107,6 +107,7 @@ fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project, comp: 
         "transitions": super::transitions::layer_json(project, comp, l, false),
         "audioTransitions": super::transitions::layer_json(project, comp, l, true),
         "item": l.source.item().map(|item| item.0), "soundSource": sound_source(l, project), "timeRemapped": l.props.get("timeRemap").is_some(),
+        "sourceEnd": super::clips::source_end(project, l).map(l8engine_time::Tick::seconds),
         "blendMode": l.blend_mode.label(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.label()})),
         "switches": serde_json::to_value(&l.switches).unwrap_or_default(),

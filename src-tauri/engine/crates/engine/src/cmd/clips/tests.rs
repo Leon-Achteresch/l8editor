@@ -576,3 +576,53 @@ fn an_overrunning_clip_counts_as_filled() {
     s.execute_checked("clip.rippleDelete", json!({"layers": [first]})).unwrap();
     assert_eq!(s.active_comp().unwrap().duration.seconds(), 6.0);
 }
+
+#[test]
+fn pulling_the_last_clip_beyond_the_end_makes_the_composition_longer() {
+    let ways: [(&str, fn(u64, u64) -> Value); 2] = [
+        ("layer.timing", |_, last| json!({"layers": [last], "out": 12.0, "extend": true})),
+        (
+            "comp.setTimelineTracks",
+            |first, last| json!({"tracks": [{"id": "t0", "name": "T0", "kind": "video", "layers": [first, last]}], "clip": {"layer": last, "out": 12.0, "extend": true}}),
+        ),
+    ];
+    for (command, params) in ways {
+        let mut s = comp(30.0, 10.0);
+        let ground = clip(&mut s, "Ground", 0.0, 10.0);
+        let (first, last) = (clip(&mut s, "A", 0.0, 6.0), clip(&mut s, "B", 6.0, 10.0));
+        put(&mut s, &[&[first, last], &[ground]]);
+        let before = s.project.clone();
+        s.execute_checked(command, params(first, last)).unwrap();
+        near(span(&mut s, last), (6.0, 12.0));
+        let now = s.active_comp().unwrap();
+        assert_eq!((now.duration.seconds(), now.work_area.1.seconds()), (12.0, 12.0), "{command}");
+        if command == "layer.timing" {
+            near(span(&mut s, ground), (0.0, 12.0));
+        }
+        assert!(s.undo());
+        assert!(s.project.same_content(&before), "{command}: one undo");
+    }
+}
+
+#[test]
+fn a_clip_tells_how_far_its_source_reaches() {
+    let mut s = comp(30.0, 10.0);
+    let text = clip(&mut s, "Text", 0.0, 10.0);
+    let inner = nested(&mut s, 2.0, 4.0);
+    s.execute_checked("layer.timing", json!({"layers": [inner], "out": 3.0})).unwrap();
+    let info = s.execute_checked("comp.info", json!({})).unwrap();
+    let end = |id: u64| info["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == id).unwrap()["sourceEnd"].clone();
+    assert_eq!(end(text), Value::Null);
+    assert!(end(inner).as_f64().unwrap() >= 4.0);
+}
+
+#[test]
+fn a_clip_that_runs_over_can_be_shortened_step_by_step_on_its_track() {
+    let mut s = comp(30.0, 10.0);
+    let long = clip(&mut s, "Long", 0.0, 14.0);
+    let set = |out: f64| json!({"tracks": [{"id": "t0", "name": "T0", "kind": "video", "layers": [long]}], "clip": {"layer": long, "out": out}});
+    s.execute_checked("comp.setTimelineTracks", set(12.0)).unwrap();
+    near(span(&mut s, long), (0.0, 12.0));
+    assert_eq!(s.active_comp().unwrap().duration.seconds(), 10.0);
+    assert!(s.execute_checked("comp.setTimelineTracks", set(13.0)).is_err());
+}

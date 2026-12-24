@@ -1,5 +1,6 @@
 import { errorMessage } from "@/lib/error-message";
 import { useMemo, useRef, useState } from "react";
+import { clipReach } from "../lib/clip-reach";
 import { timelineTrackLabels } from "../lib/timeline-tracks";
 import type { TimelineClipSettingsProps } from "../types/timeline-track";
 
@@ -35,8 +36,9 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
       load: () => tracks.flatMap((item, index) => item.kind === kind ? [{ value: item.id, label: labelAt(index) }] : []),
     };
   }, [tracks, labels, target, kind]);
+  const reach = clipReach(clip, duration, frameRate);
   const validTiming = Number.isFinite(start) && Number.isFinite(end)
-    && frameRate > 0 && start >= 0 && start < duration && (end <= duration || end === clip.out) && end - start >= 1 / frameRate - FRAME_DURATION_TOLERANCE;
+    && frameRate > 0 && start >= 0 && start < duration && end <= reach && end - start >= 1 / frameRate - FRAME_DURATION_TOLERANCE;
   const dirty = track !== assigned || start !== clip.in || end !== clip.out;
   const validation = target < 0 ? (clip.audioOnly ? "Audiospur wählen." : "Videospur wählen.")
     : validTiming || !dirty ? null : "Gültigen Zeitraum von mindestens einem Frame wählen.";
@@ -58,5 +60,5 @@ export function useClipSettings({ clip, tracks, duration, frameRate, busy, onCha
       return false;
     } finally { saving.current = false; setPending(false); }
   }
-  return { track, setTrack, start, setStart, end, setEnd, trackOptions, validation, validationRejected: rejectedDraft === draftKey, disabled, dirty, error, save };
+  return { reach, track, setTrack, start, setStart, end, setEnd, trackOptions, validation, validationRejected: rejectedDraft === draftKey, disabled, dirty, error, save };
 }
