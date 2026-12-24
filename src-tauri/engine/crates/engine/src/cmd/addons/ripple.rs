@@ -28,10 +28,11 @@ pub fn fills_the_video(project: &Project, layer: &Layer) -> bool {
 
 pub fn captions(project: &Project, host: ItemId) -> Vec<Captions> {
     let regular = |layer: &&Layer| !layer.switches.locked && (layer.stretch - 100.0).abs() < 1e-9 && layer.props.get("timeRemap").is_none();
+    let half_frame = project.comp(host).map_or(0, |comp| comp.frame_duration().0 / 2);
     let read = |layer: &Layer| {
         let own = project.comp(layer.source.item()?).filter(|comp| !comp.addon_edited())?;
         let cues = own.addon.as_ref()?.values.get("cues")?.as_array()?.clone();
-        let trimmed = (layer.out_point - layer.comp_time(own.duration)).abs() > own.frame_duration();
+        let trimmed = (layer.out_point - layer.comp_time(own.duration)).abs().0 > half_frame;
         Some(Captions { layer: layer.id, start: layer.start_time, span: [layer.in_point, layer.out_point], trimmed, cues })
     };
     let layers = project.comp(host).into_iter().flat_map(|comp| comp.layers.iter());
@@ -101,7 +102,7 @@ pub fn follow_cuts(s: &mut Session, host: ItemId, before: &[Captions], cuts: &[(
         change(s, host, old.layer, |layer| {
             layer.in_point = new.span[0];
             if new.trimmed {
-                layer.out_point = new.span[1];
+                layer.out_point = new.span[1].min(layer.out_point);
             }
         })?;
     }

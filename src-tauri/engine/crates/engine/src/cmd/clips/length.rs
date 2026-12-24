@@ -1,4 +1,5 @@
 use l8engine_project::{FootageKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Project};
+use l8engine_render::audio::comp_has_audio;
 use l8engine_time::Tick;
 use serde_json::json;
 
@@ -35,7 +36,7 @@ fn sounding(project: &Project, cid: ItemId) -> Vec<(LayerId, [Tick; 3])> {
                 LayerSource::Footage { item } => {
                     matches!(project.item(*item).map(|item| &item.kind), Some(ItemKind::Footage(footage)) if footage.has_audio || footage.kind == FootageKind::Audio)
                 }
-                LayerSource::Comp { item } => project.comp(*item).is_some_and(|comp| comp.addon.is_none()),
+                LayerSource::Comp { item } => project.comp(*item).is_some_and(|comp| comp.addon.is_none()) && comp_has_audio(project, *item),
                 _ => false,
             }
     };

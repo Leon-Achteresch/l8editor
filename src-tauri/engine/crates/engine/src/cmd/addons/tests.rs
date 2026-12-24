@@ -885,6 +885,14 @@ fn karaoke_that_begins_inside_a_cut_or_was_trimmed_keeps_its_words_in_place() {
     assert!((to - 10.0).abs() < 0.04, "{to}");
 
     let (mut s, host) = opened(30.0, 20.0);
+    let parts = [part(&mut s, 0.0, 3.0), part(&mut s, 3.0, 6.0), part(&mut s, 6.0, 20.0)];
+    let made = karaoke(&mut s);
+    place(&mut s, &made, 5.0, Some(13.0 - 1.0 / 30.0));
+    s.execute("clip.rippleDelete", json!({"layers": [parts[1]]})).unwrap();
+    let (_, to, _) = shown(&s, host, &made);
+    assert!((to - 10.0 + 1.0 / 30.0).abs() < 0.001, "{to}");
+
+    let (mut s, host) = opened(30.0, 20.0);
     let parts = [part(&mut s, 0.0, 2.0), part(&mut s, 2.0, 4.0), part(&mut s, 4.0, 7.0), part(&mut s, 7.0, 8.0), part(&mut s, 8.0, 20.0)];
     let made = karaoke(&mut s);
     place(&mut s, &made, 5.0, Some(9.0));

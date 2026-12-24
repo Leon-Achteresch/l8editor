@@ -313,7 +313,11 @@ fn a_recording_that_accompanies_silent_pictures_is_never_cut_and_keeps_its_karao
         s.execute("layer.timing", json!({"layers": [id], "in": from, "out": to})).unwrap();
         id
     };
-    let middle = [picture(0, 3), picture(3, 6), picture(6, 12)][1];
+    picture(0, 3);
+    picture(6, 12);
+    let title = run(&mut s, "comp.new", json!({"name": "Title", "duration": 3, "frameRate": 25, "open": false}))["comp"].clone();
+    run(&mut s, "layer.addItem", json!({"item": title, "time": 3}));
+    let middle = s.state.selected_layers[0].0;
     let cues = json!([{"text": "Hallo du", "start": 4, "end": 5}, {"text": "Bis bald", "start": 7, "end": 9}]);
     let made = run(&mut s, "addon.create", json!({"id": "karaoke", "values": {"cues": cues}}));
     run(&mut s, "clip.rippleDelete", json!({"layers": [middle]}));
