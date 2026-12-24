@@ -63,6 +63,13 @@ const PROJECT_GROUPS: &[&str] = &[
 ];
 const BEYOND_PROJECT: &[&str] = &["anim.effectPresets", "comp.presets", "effect.plugins.list", "face.models", "render.backend", "roto.models", "view.displayColor"];
 const FILES_BESIDE_SOURCE: &str = "shapesFromVector";
+const READ_ROOTS: &str = "(automation read roots:";
+const WRITE_ROOTS: &str = "(automation write roots:";
+const UNREACHABLE: &[&str] = &["it is outside the automation roots", "it can't be resolved"];
+const NEVER_CONFINED: &str = "is not available while file access is confined";
+pub const NO_READING_HERE: &str = "Diese Datei liegt außerhalb der Ordner dieses Projekts, die KI darf sie nicht lesen. Öffne oder importiere sie selbst.";
+pub const NO_WRITING_HERE: &str = "Hier darf die KI nichts speichern. Erlaubt sind der Ordner des gespeicherten Projekts und dein Standardordner für Exporte.";
+pub const BY_HAND_ONLY: &str = "Diesen Befehl darf die KI nicht ausführen. Er geht nur von Hand.";
 const BLOCKED_TOOLS: &[&str] = &["control", "script_ui"];
 
 pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {
@@ -126,6 +133,19 @@ pub fn confinement(session: &Session) -> Result<Confinement, String> {
     Confinement::new(&read, &write).map_err(|error| error.to_string())
 }
 
+fn plain_refusal(error: String) -> String {
+    let unreachable = UNREACHABLE.iter().any(|reason| error.contains(reason));
+    if unreachable && error.contains(READ_ROOTS) {
+        NO_READING_HERE.into()
+    } else if unreachable && error.contains(WRITE_ROOTS) {
+        NO_WRITING_HERE.into()
+    } else if error.contains(NEVER_CONFINED) {
+        BY_HAND_ONLY.into()
+    } else {
+        error
+    }
+}
+
 fn folder_of(path: &str) -> Option<PathBuf> {
     Path::new(path).parent().map(Path::to_path_buf)
 }
@@ -146,7 +166,7 @@ pub(crate) fn run_confined(backend: &mut Backend, name: &str, args: &Value) -> R
     backend
         .scoped_confinement(confinement, |backend| tools::run(backend, name, args))
         .map_err(|_| "L8 Engine hat das Werkzeug abgebrochen.".to_string())?
-        .map_err(|error| error.to_string())
+        .map_err(|error| plain_refusal(error.to_string()))
 }
 
 pub fn call(

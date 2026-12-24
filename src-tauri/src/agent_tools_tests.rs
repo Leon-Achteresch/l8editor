@@ -272,6 +272,24 @@ fn a_path_outside_the_project_folder_is_refused_and_the_editor_stays_unconfined(
 }
 
 #[test]
+fn a_refusal_is_explained_in_plain_words_but_a_mistake_stays_correctable() {
+    let folder = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    let run = |id: &str, params: Value| call(&engine, "command_run", &json!({"id": id, "params": params}), true, || {}).err().unwrap_or_default();
+    let import = |path: &Path| run("file.import", json!({"paths": [path.to_string_lossy()]}));
+    let existing = outside.path().join("private.mp4");
+    std::fs::write(&existing, "x").unwrap();
+
+    assert_eq!(run("file.saveCopy", json!({"path": outside.path().join("copy.ecproj").to_string_lossy()})), NO_WRITING_HERE);
+    assert_eq!(import(&existing), NO_READING_HERE);
+    assert_eq!(import(&outside.path().join("missing.mp4")), NO_READING_HERE);
+    assert_eq!(run("script.run", json!({"code": "1"})), BY_HAND_ONLY);
+    assert!(import(Path::new("clip.mp4")).contains("absolute path"));
+    assert!(import(&folder.path().join("..").join("clip.mp4")).contains("`..` is not allowed"));
+}
+
+#[test]
 fn an_unsaved_project_may_write_nowhere() {
     let session = l8engine_host::session();
     let confinement = confinement(&session).unwrap();
