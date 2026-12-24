@@ -3,7 +3,7 @@ use super::{CliKind, program};
 use crate::ai::profiles::ProfileId;
 use serde::Serialize;
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -14,11 +14,12 @@ const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
 pub struct CliStatus {
     pub ready: bool,
     pub hint: Option<String>,
+    pub command: Option<String>,
 }
 
 pub fn missing(kind: CliKind) -> String {
     match kind {
-        CliKind::Codex => "Installiere Codex von OpenAI und melde dich darin mit deinem ChatGPT-Konto an.",
+        CliKind::Codex => "ChatGPT läuft hier über Codex, ein Programm von OpenAI. Es fehlt auf diesem Rechner: Installiere es und melde dich darin mit deinem ChatGPT-Konto an. Oder wähle oben einen anderen Anbieter.",
         CliKind::Claude => "Installiere Claude Code von Anthropic und melde dich darin mit deinem Claude-Konto an.",
     }
     .into()
@@ -30,6 +31,18 @@ pub fn signed_out(kind: CliKind) -> String {
         CliKind::Claude => "Melde dich bei Claude Code an: Öffne ein Terminal und führe „claude auth login“ aus.",
     }
     .into()
+}
+
+pub(super) fn login(kind: CliKind, program: &Path, search: &[PathBuf]) -> String {
+    let (name, login) = match kind {
+        CliKind::Codex => ("codex", "login"),
+        CliKind::Claude => ("claude", "auth login"),
+    };
+    if program.parent().is_some_and(|folder| search.iter().any(|known| known == folder)) {
+        return format!("{name} {login}");
+    }
+    let call = if cfg!(windows) { "& " } else { "" };
+    format!("{call}\"{}\" {login}", program.display())
 }
 
 async fn output(program: PathBuf, args: &[&str]) -> Option<String> {
@@ -49,14 +62,16 @@ pub(super) fn reports_signed_out(kind: CliKind, output: &str) -> bool {
 
 async fn check(kind: CliKind) -> CliStatus {
     let Some(program) = program::locate(kind).await else {
-        return CliStatus { ready: false, hint: Some(missing(kind)) };
+        return CliStatus { ready: false, hint: Some(missing(kind)), command: None };
     };
     let args: &[&str] = match kind {
         CliKind::Codex => &["-c", NO_ANALYTICS, "login", "status"],
         CliKind::Claude => &["auth", "status"],
     };
+    let search: Vec<PathBuf> = std::env::var_os("PATH").map(|path| std::env::split_paths(&path).collect()).unwrap_or_default();
+    let command = login(kind, &program, &search);
     let signed_out_now = output(program, args).await.is_some_and(|text| reports_signed_out(kind, &text));
-    CliStatus { ready: !signed_out_now, hint: signed_out_now.then(|| signed_out(kind)) }
+    CliStatus { ready: !signed_out_now, hint: signed_out_now.then(|| signed_out(kind)), command: signed_out_now.then_some(command) }
 }
 
 pub async fn codex_models() -> Vec<String> {

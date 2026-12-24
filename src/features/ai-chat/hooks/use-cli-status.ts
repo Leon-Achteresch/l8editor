@@ -14,7 +14,7 @@ export function useCliStatus(profile: AiProfileId | null) {
     let active = true;
     loadCliStatus(profile).then(
       (status) => { if (active) setChecked({ ...status, request }); },
-      (reason: unknown) => { if (active) setChecked({ ready: false, hint: errorMessage(reason, "Die Prüfung ist fehlgeschlagen."), request }); },
+      (reason: unknown) => { if (active) setChecked({ ready: false, hint: errorMessage(reason, "Die Prüfung ist fehlgeschlagen."), command: null, request }); },
     );
     return () => { active = false; };
   }, [profile, request]);
@@ -25,6 +25,7 @@ export function useCliStatus(profile: AiProfileId | null) {
     checking,
     ready: !checking && known?.ready === true,
     hint: known?.hint ?? null,
+    command: known?.command ?? null,
     recheck: () => setAttempt((value) => value + 1),
   };
 }

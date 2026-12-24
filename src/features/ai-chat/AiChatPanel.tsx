@@ -91,7 +91,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     {locked && <AiChatProGate />}
     {!locked && !ai.profile && <p className="ai-chat-status" role="status"><Spinner aria-hidden="true" />Anbieter werden gesucht …</p>}
     {!locked && viaCli && cli.checking && !cli.hint && <p className="ai-chat-status" role="status"><Spinner aria-hidden="true" />Anmeldung wird geprüft …</p>}
-    {!locked && viaCli && cli.hint && <AiChatCliSetup hint={cli.hint} checking={cli.checking} onRecheck={cli.recheck} />}
+    {!locked && viaCli && cli.hint && <AiChatCliSetup hint={cli.hint} command={cli.command} checking={cli.checking} onRecheck={cli.recheck} />}
     {!locked && anthropic && !key.status && <p className="ai-chat-status" role="status"><Spinner aria-hidden="true" />Schlüsselbund wird gelesen …</p>}
     {!locked && anthropic && key.status && !keyReady && <AiChatKeyForm error={key.error} onSave={key.save} />}
     {!locked && custom && ai.current && !endpointReady && <AiChatEndpointForm key={String(endpointSaved)} baseUrl={endpointSaved ? ai.current.baseUrl : null} error={endpoint.error} onSave={saveEndpoint} onCancel={() => { endpoint.dismissError(); setEditingEndpoint(false); }} onRemove={removeEndpoint} />}

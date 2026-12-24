@@ -246,3 +246,13 @@ fn cancelling_inside_a_tool_call_stops_the_cli_and_closes_the_call() {
         assert!(matches!(&turn.messages.last().unwrap().content[0], Block::ToolResult { is_error: true, content, .. } if content == "Vom Nutzer abgebrochen."));
     }
 }
+
+#[test]
+fn the_sign_in_command_works_where_the_terminal_knows_the_program_and_where_it_does_not() {
+    let folder = std::path::PathBuf::from(if cfg!(windows) { r"C:\Programme\Codex" } else { "/opt/codex" });
+    let program = folder.join("codex.exe");
+    assert_eq!(status::login(CliKind::Codex, &program, std::slice::from_ref(&folder)), "codex login");
+    let full = status::login(CliKind::Codex, &program, &[]);
+    assert!(full.ends_with("codex.exe\" login") && full.contains('"'), "{full}");
+    assert_eq!(full.starts_with("& "), cfg!(windows));
+}

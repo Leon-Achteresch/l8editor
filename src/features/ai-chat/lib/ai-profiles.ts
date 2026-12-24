@@ -34,7 +34,7 @@ export function isCliProfile(profile: AiProfileId | null) {
 }
 
 export async function loadCliStatus(profile: AiProfileId): Promise<AiCliStatus> {
-  return z.object({ ready: z.boolean(), hint: z.string().nullable() }).parse(await invoke<unknown>("ai_cli_status", { profile }));
+  return z.object({ ready: z.boolean(), hint: z.string().nullable(), command: z.string().nullable() }).parse(await invoke<unknown>("ai_cli_status", { profile }));
 }
 
 export async function loadModels(profile: AiProfileId): Promise<string[]> {

@@ -11,6 +11,7 @@
 .ai-chat-empty { display:flex; flex-direction:column; align-items:center; gap:var(--l8-space-2); margin:auto 0; padding:0 var(--l8-space-4); color:var(--l8-ink-3); text-align:center; line-height:1.5; }
 .ai-chat-status { display:flex; align-items:center; gap:6px; margin:0; color:var(--l8-ink-3); font-size:var(--l8-type-xs); }
 .ai-chat > .ai-chat-status { padding:var(--l8-space-5) 14px; }
+.ai-chat > .ai-chat-long { padding-block:var(--l8-space-2); }
 .ai-chat-status svg { width:13px; height:13px; }
 .ai-chat-error { display:flex; flex-direction:column; align-items:flex-start; gap:var(--l8-space-2); padding:var(--l8-space-3); border-radius:var(--l8-radius-md); background:var(--l8-danger-surface); color:var(--l8-danger); }
 .ai-chat-composer { display:flex; align-items:flex-end; gap:6px; flex-shrink:0; padding:10px 12px 12px; border-top:1px solid var(--l8-line); }
@@ -21,6 +22,10 @@
 .ai-chat-key small { color:var(--l8-ink-3); font-size:var(--l8-type-xs); }
 .ai-chat-key small[role=alert] { color:var(--l8-danger); }
 .ai-chat-key [data-slot=button] { align-self:flex-start; margin-top:var(--l8-space-2); }
+.ai-login-steps { display:flex; flex-direction:column; gap:var(--l8-space-3); margin:0 0 var(--l8-space-2); padding-left:18px; color:var(--l8-ink-2); line-height:1.5; list-style:decimal; }
+.ai-login-command { display:flex; align-items:center; justify-content:space-between; gap:var(--l8-space-2); margin-top:var(--l8-space-2); padding:4px 4px 4px 10px; border-radius:var(--l8-radius-md); background:var(--l8-field); }
+.ai-login-command code { color:var(--l8-ink); font-family:var(--l8-font-mono); user-select:all; }
+.ai-chat-key .ai-login-command [data-slot=button] { align-self:center; margin:0; }
 .ai-chat-key-actions { display:flex; flex-wrap:wrap; gap:var(--l8-space-2); }
 .ai-issue-draft { display:flex; flex-direction:column; flex-shrink:0; gap:var(--l8-space-2); padding:12px; border:1px solid var(--l8-line); border-radius:var(--l8-radius-lg); background:var(--l8-raised); box-shadow:var(--l8-shadow-plate); }
 .ai-issue-draft > header { display:flex; align-items:center; gap:5px; color:var(--l8-ink-3); font-size:var(--l8-type-2xs); font-weight:var(--l8-weight-medium); }
