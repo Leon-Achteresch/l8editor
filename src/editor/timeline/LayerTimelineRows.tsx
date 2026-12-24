@@ -60,6 +60,6 @@ export function LayerTimelineRows(props: LayerTimelineRowsProps) {
       </div>;
     })}
     {marquee.rect && <KeyframeMarquee rect={marquee.rect} />}
-    {visible.length === 0 && <div className="layer-timeline-empty">{emptyMessage}</div>}
+    {visible.length === 0 && emptyMessage && <div className="layer-timeline-empty">{emptyMessage}</div>}
   </div>;
 }

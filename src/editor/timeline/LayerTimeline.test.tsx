@@ -303,6 +303,19 @@ it("offers one visible switch-mode action", () => {
   expect(screen.getAllByRole("button", { name: "Schalter / Füllmethode" })).toHaveLength(1);
 });
 
+it("offers three ways to start in an empty composition", async () => {
+  const onTemplates = vi.fn();
+  const { user, execute } = setup({ comp: { ...comp, layers: [] }, onTemplates });
+  await user.click(screen.getByRole("button", { name: "Medien wählen …" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("file.import");
+  await user.click(screen.getByRole("button", { name: "Vorlage wählen …" }));
+  expect(onTemplates).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Führung starten" }));
+  expect(useGuideStore.getState().request?.id).toBe("add-text");
+  await user.type(screen.getByRole("searchbox", { name: "Ebenen suchen" }), "x");
+  expect(screen.queryByRole("button", { name: "Führung starten" })).toBeNull();
+});
+
 it("explains when existing layers are hidden by the shy filter", async () => {
   const { user } = setup({ comp: { ...comp, layers: comp.layers.map((layer) => ({ ...layer, switches: { shy: true } })) } });
   await user.click(screen.getByRole("button", { name: "Schüchterne Ebenen ausblenden" }));

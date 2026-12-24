@@ -115,6 +115,7 @@ export function EditorPanels({ workspace, layoutSlot }: EditorPanelsProps) {
             propertyTree={snapshot?.layer?.properties}
             propertyFilter={propertyFilter}
             onClearFilter={clearPropertyFilter}
+            onTemplates={addonDialog.browse}
             revision={previewRevision}
             key={`${timelineSession.generation}:${comp?.id ?? "empty"}`}
             comp={comp ?? null}

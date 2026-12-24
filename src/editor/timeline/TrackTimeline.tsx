@@ -8,6 +8,7 @@ import { TimelineNavigation } from "./TimelineNavigation";
 import { PeerTimeline } from "@/features/collab/lib/session-parts";
 import { WhileCollaborating } from "@/features/collab/WhileCollaborating";
 import { TimelinePlayhead } from "./TimelinePlayhead";
+import { EmptyTimelineStart } from "./EmptyTimelineStart";
 import { TimelineTools } from "./TimelineTools";
 import { TimelineZoom } from "./TimelineZoom";
 import { TimelineTrack } from "./TimelineTrack";
@@ -18,7 +19,7 @@ import type { TimelineProps } from "./types/timeline";
 import { useTimelineWheel } from "./hooks/use-timeline-wheel";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 
-export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, cache, scrub, cutMode, pendingCut, onCut, toolsSlot, active = true }: TimelineProps) {
+export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, execute, clock, cache, scrub, cutMode, pendingCut, onCut, toolsSlot, onTemplates, active = true }: TimelineProps) {
   const { reveal } = useMotionFeedback();
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "tracksZoom", 1);
   const scroller = useTimelineWheel({ zoom, onZoom: setZoom });
@@ -38,7 +39,8 @@ export function TrackTimeline({ comp, time: editorTime, selectedLayers, busy, ex
         <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} markers={comp?.markers} comp={comp?.id} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />
       </div>
       {tracks.map((track, index) => <TimelineTrack cutMode={cutMode} pendingCut={pendingCut} onCut={onCut} frameRate={frameRate} key={track.id} track={track} label={labels[index]} clips={clips[index]} duration={duration} busy={busy} selectedLayers={selectedLayers} execute={execute} onDropClip={dropClip} actions={trackActions} groups={comp?.clipGroups} />)}
-      {!comp?.layers.length && <p className="layer-timeline-empty">{comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet."}</p>}
+      {!comp && <p className="layer-timeline-empty">Keine Komposition geöffnet.</p>}
+      {comp && !comp.layers.length && <EmptyTimelineStart busy={busy} execute={execute} onTemplates={onTemplates} />}
       <TimelinePlayhead clock={clock} time={editorTime} draft={draft} duration={duration} frameRate={frameRate} />
       {comp && <WhileCollaborating><PeerTimeline comp={comp.id} duration={duration} /></WhileCollaborating>}
     </div></div>

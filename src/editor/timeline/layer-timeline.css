@@ -67,6 +67,8 @@
 .layer-playhead-area > i { position:absolute; top:0; bottom:0; width:1px; background:var(--l8-accent); }
 .layer-playhead-area > i::before { content:''; display:block; position:sticky; top:0; margin-left:-5px; width:11px; height:12px; border-radius:var(--l8-radius-2xs) var(--l8-radius-2xs) var(--l8-radius-xs) var(--l8-radius-xs); background:var(--l8-accent); }
 .layer-timeline-empty { padding:32px 16px 0 calc(var(--layer-header-width) + 20px); font-size:var(--l8-type-sm); color:var(--l8-muted); white-space:normal; }
+.timeline-empty-start { display:grid; justify-items:center; gap:12px; padding:28px 16px; font-size:var(--l8-type-sm); color:var(--l8-ink-2); white-space:normal; text-align:center; }
+.timeline-empty-start > div { display:flex; flex-wrap:wrap; justify-content:center; gap:var(--l8-space-2); }
 .layer-timeline-footer { padding-left:var(--l8-space-3); gap:2px; }
 .layer-timeline-zoom { display:flex; align-items:center; gap:2px; margin-left:var(--l8-space-2); }
 .layer-timeline-zoom button { color:var(--l8-muted); }

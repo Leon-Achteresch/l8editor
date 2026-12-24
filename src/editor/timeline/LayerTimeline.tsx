@@ -8,6 +8,7 @@ import { projectNameMatcher } from "../lib/project-name-search";
 import { useTimelineWheel } from "./hooks/use-timeline-wheel";
 import { useTimelineViewState } from "./hooks/use-timeline-view-state";
 import { useLayerSearchNavigation } from "./hooks/use-layer-search-navigation";
+import { EmptyTimelineStart } from "./EmptyTimelineStart";
 import { LayerTimelineRows } from "./LayerTimelineRows";
 import { SceneDetectionLauncher } from "./SceneDetectionLauncher";
 import { TimelineNavigation } from "./TimelineNavigation";
@@ -22,7 +23,7 @@ import type { LayerTimelineProps, TimelineLayer } from "./types/row";
 
 const NO_LAYERS: TimelineLayer[] = [];
 
-export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, cache, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "", toolsSlot, active = true }: LayerTimelineProps) {
+export function LayerTimeline({ comp, time: editorTime, selectedLayers, selectedKeys, busy, execute, clock, cache, scrub, cutMode, pendingCut, onCut, propertyTree, revision = 0, propertyFilter = "", toolsSlot, onTemplates, active = true }: LayerTimelineProps) {
   const [zoom, setZoom] = useTimelineViewState(comp?.id, "layerZoom", 1);
   const scroller = useTimelineWheel({ zoom, onZoom: setZoom });
   const [draft, setDraft] = useState<number | null>(null);
@@ -43,7 +44,8 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
     return layers.filter(layer => !(hideShy && layer.switches?.shy) && (!matches || matches(layer.name)));
   }, [layers, search, hideShy]);
   const { searchInput, results, focusRow, resultsId, navigate, leaveResults, returnAfterSelection } = useLayerSearchNavigation(visible.length);
-  const emptyMessage = search.trim() ? "Keine passenden Ebenen." : hideShy && layers.length ? "Schüchterne Ebenen sind ausgeblendet." : comp ? "Noch keine Ebenen." : "Keine Komposition geöffnet.";
+  const untouched = Boolean(comp && !layers.length && !search.trim());
+  const emptyMessage = search.trim() ? "Keine passenden Ebenen." : hideShy && layers.length ? "Schüchterne Ebenen sind ausgeblendet." : comp ? "" : "Keine Komposition geöffnet.";
   // Scrubbing changes the ruler at pointer frequency; the unchanged layer stack
   // (including its many switches and menus) does not need to render each time.
   const rows = useMemo(() => <LayerTimelineRows id={resultsId} comp={comp} time={editorTime} visible={visible} layers={layers} selectedLayers={selectedLayers} selectedKeys={selectedKeys} modes={modes}
@@ -66,6 +68,7 @@ export function LayerTimeline({ comp, time: editorTime, selectedLayers, selected
           <TimelineNavigation duration={duration} frameRate={frameRate} clock={clock} time={editorTime} draft={draft} busy={busy} active={Boolean(comp)} workArea={comp?.workArea} markers={comp?.markers} comp={comp?.id} execute={execute} onDraft={setDraft} scrub={scrub} cache={cache} />
         </div>
         {rows}
+        {untouched && <EmptyTimelineStart busy={busy} execute={execute} onTemplates={onTemplates} />}
         <TimelinePlayhead clock={clock} time={editorTime} draft={draft} duration={duration} frameRate={frameRate} />
         {comp && <WhileCollaborating><PeerTimeline comp={comp.id} duration={duration} /></WhileCollaborating>}
       </div>
