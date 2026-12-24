@@ -228,6 +228,7 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
                 pr.keys = vec![Keyframe::new(lt, KV::Scalar(*src)).hold()];
             }
         }
+        super::clips::leave_overlapped_tracks(comp, &ids);
         proj.next_id = next;
         Ok(())
     })?;

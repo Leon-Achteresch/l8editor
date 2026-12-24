@@ -689,6 +689,22 @@ fn a_clip_that_overlaps_its_neighbour_gets_its_own_track_again() {
     }
 }
 
+#[test]
+fn freezing_and_sequencing_over_a_neighbour_leave_the_track_too() {
+    for command in ["layer.freezeOnLastFrame", "layer.sequence"] {
+        let mut s = comp(25.0, 20.0);
+        let a = nested(&mut s, 0.0, 9.0);
+        s.execute_checked("time.set", json!({"time": 4.0})).unwrap();
+        let right = s.execute_checked("edit.splitLayer", json!({"layers": [a]})).unwrap()[0].as_u64().unwrap();
+        let params = if command == "layer.sequence" { json!({"layers": [a, right], "overlap": true, "duration": 1.0}) } else { json!({"layers": [a]}) };
+        s.execute_checked(command, params).unwrap();
+        assert!(span(&mut s, a).1 > span(&mut s, right).0, "{command}");
+        let tracks = saved_tracks(&mut s);
+        assert_eq!(tracks[0]["layers"], json!([right]), "{command}");
+        s.execute_checked("comp.setTimelineTracks", json!({"tracks": tracks})).unwrap();
+    }
+}
+
 fn saved_tracks(s: &mut Session) -> Value {
     s.execute_checked("comp.info", json!({})).unwrap()["timelineTracks"].clone()
 }
