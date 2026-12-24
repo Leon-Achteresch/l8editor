@@ -85,6 +85,16 @@ fn maps_error_responses_and_stream_errors() {
 }
 
 #[test]
+fn an_empty_account_and_a_web_page_are_named_in_plain_words() {
+    let quota = r#"{"error":{"message":"You exceeded your current quota","code":"insufficient_quota"}}"#;
+    let served = serve(Protocol::OpenAiCompatible, "429 Too Many Requests", "application/json", quota, false);
+    assert_eq!(run(&served.endpoint).0.unwrap_err(), "Dein Guthaben bei diesem Anbieter ist aufgebraucht.");
+    let served = serve(Protocol::OpenAiCompatible, "200 OK", "text/html", "<html><body>Login</body></html>", false);
+    let error = tauri::async_runtime::block_on(models(&served.endpoint)).unwrap_err();
+    assert!(error.contains("nicht wie ein KI-Server"), "{error}");
+}
+
+#[test]
 fn a_too_long_conversation_is_named() {
     let served = serve(Protocol::OpenAiCompatible, "400 Bad Request", "application/json", r#"{"error":{"message":"This model's maximum context length is 8192 tokens.","code":"context_length_exceeded"}}"#, false);
     assert_eq!(run(&served.endpoint).0.unwrap_err(), "Das Gespräch ist zu lang für dieses Modell.");

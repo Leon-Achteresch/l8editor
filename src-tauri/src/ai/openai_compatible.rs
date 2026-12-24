@@ -8,6 +8,7 @@ use std::sync::{Mutex, PoisonError};
 const IMAGE_NOT_SENT: &str = "(Bild nicht übermittelt)";
 const IMAGES_REFUSED: &str = "Dieses Modell hat die Bilder abgelehnt. Ich arbeite nur mit dem Text weiter.\n\n";
 const IMAGE_WORDS: [&str; 4] = ["image", "images", "vision", "multimodal"];
+const NO_CREDIT: &str = "Dein Guthaben bei diesem Anbieter ist aufgebraucht.";
 const INVALID_REQUEST: [u16; 3] = [400, 415, 422];
 const UNRELATED_TO_IMAGES: [u16; 5] = [401, 402, 403, 408, 429];
 
@@ -26,6 +27,9 @@ pub(super) fn error_message(endpoint: &Endpoint, status: u16, data: &Value) -> S
         .or_else(|| data.get("error"))
         .and_then(Value::as_str);
     let code = data.pointer("/error/code").and_then(Value::as_str);
+    if code == Some("insufficient_quota") {
+        return NO_CREDIT.into();
+    }
     if code == Some("context_length_exceeded") || message.is_some_and(exceeds_context) {
         return CONTEXT_TOO_LONG.into();
     }
@@ -308,6 +312,9 @@ pub async fn models(endpoint: &Endpoint) -> Result<Vec<String>, String> {
     let data = read_json(response).await;
     if !is_success(status) {
         return Err(error_message(endpoint, status, &data));
+    }
+    if !data.is_object() {
+        return Err(format!("{} antwortet nicht wie ein KI-Server. Stimmt die Adresse? Oft endet sie auf /v1.", endpoint.label));
     }
     Ok(super::profiles::model_ids(&data))
 }
