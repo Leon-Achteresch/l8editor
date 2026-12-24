@@ -64,7 +64,7 @@ export const CONNECTIONS: readonly Connection[] = [
     title: "Gemeinsam bearbeiten",
     when: "Ab Werk aus. Nur wenn du eine Sitzung startest oder einer beitrittst.",
     to: "Direkt die Rechner der anderen, ohne Server dazwischen",
-    sends: "Als Gastgeber das Projekt mit Medien und Schriften, als Gast deine Änderungen. Alle sehen den Namen, den du eingibst, deine Auswahl und deinen Mauszeiger. Was angekommen ist, behalten die anderen.",
+    sends: "Als Gastgeber das Projekt mit Namen, Medien und Schriften, als Gast deine Änderungen. Alle sehen den Namen, den du eingibst, deine Auswahl und deinen Mauszeiger. Was angekommen ist, behalten die anderen.",
     hosts: [],
     setting: "general.collaboration",
     term: "liveSession",

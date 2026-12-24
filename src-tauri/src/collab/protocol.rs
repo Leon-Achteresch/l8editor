@@ -3,7 +3,7 @@ use super::view::View;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const HOST_ID: u32 = 0;
 pub const MAX_PARTICIPANTS: usize = 8;
 const MAX_NAME: usize = 40;
@@ -144,6 +144,7 @@ pub enum FromHost {
     },
     Participants {
         participants: Vec<Participant>,
+        project: String,
     },
     Parcel {
         number: u32,

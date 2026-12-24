@@ -8,6 +8,17 @@ use serde_json::{Value, json};
 use std::time::Instant;
 
 #[test]
+fn a_guest_follows_the_name_of_the_project_but_never_learns_its_folder() {
+    let folder = tempfile::tempdir().unwrap();
+    let engine = studio();
+    let host = host(&engine);
+    let (_guest_engine, guest) = join(&host, "Ben");
+    assert_eq!(guest.project(), "Unbenanntes Projekt");
+    must(&engine, "file.saveAs", json!({"path": folder.path().join("Größe 🎬.ecproj")}));
+    eventually("der neue Name kommt an", || guest.project() == "Größe 🎬");
+}
+
+#[test]
 fn guests_see_the_project_and_both_sides_edit_it() {
     let host_engine = studio();
     let first = layer(&host_engine, "Titel");

@@ -187,8 +187,8 @@ einschaltest. Startest du dann eine Sitzung, nimmt dein Rechner Verbindungen aus
 gewählten Netz an, bis du sie beendest. Trittst du einer bei, verbindet sich die App mit
 der Adresse aus dem Einladungscode. Die Verbindung ist verschlüsselt und braucht den Code.
 
-- Als Gastgeber sendest du den Gästen das Projekt, seine Medien und die Schriften mit
-  Weitergabe-Recht. Dateinamen sehen sie, deine Ordner nicht. Was angekommen ist,
+- Als Gastgeber sendest du den Gästen das Projekt, seinen Namen, seine Medien und die
+  Schriften mit Weitergabe-Recht. Dateinamen sehen sie, deine Ordner nicht. Was angekommen ist,
   behalten sie auch nach der Sitzung.
 - Als Gast sendest du dem Gastgeber deine Änderungen.
 - Alle in der Sitzung sehen den Namen, den du eingibst, deine Auswahl, deinen

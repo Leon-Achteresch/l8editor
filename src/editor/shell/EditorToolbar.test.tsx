@@ -18,3 +18,12 @@ it("never tells a guest that the shared project is saved", () => {
   act(() => useCollabStore.setState({ status: { ...IDLE_STATUS, role: "guest", phase: "ended" } }));
   expect(screen.getByRole("button", { name: "Gespeichert" })).toBeTruthy();
 });
+
+it("shows a guest the name of the shared project without hidden characters", () => {
+  useCollabStore.setState({ status: { ...IDLE_STATUS, role: "guest", phase: "active", project: "Größe 🎬\u202Egnp" } });
+  render(toolbar);
+  expect(screen.getByText("Größe 🎬[U+202E]gnp").tagName).toBe("BDI");
+  expect(screen.queryByText("Film")).toBeNull();
+  act(() => useCollabStore.setState({ status: { ...IDLE_STATUS, role: "host", phase: "active" } }));
+  expect(screen.getByText("Film")).toBeTruthy();
+});

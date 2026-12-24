@@ -64,6 +64,7 @@ struct State {
     ready: bool,
     you: u32,
     people: Vec<Participant>,
+    project: String,
     own: Option<Presence>,
     own_version: u64,
     outdated: bool,
@@ -103,7 +104,6 @@ pub struct Guest {
     ticket: Ticket,
     app: String,
     name: String,
-    pub project: String,
     comp: Option<u64>,
     engine: Engine,
     state: Mutex<State>,
@@ -181,7 +181,6 @@ impl Guest {
             ticket,
             app,
             name,
-            project,
             comp,
             engine,
             state: Mutex::new(State {
@@ -189,6 +188,7 @@ impl Guest {
                 ready: false,
                 you,
                 people: Vec::new(),
+                project,
                 own: None,
                 own_version: 0,
                 outdated: false,
@@ -233,6 +233,10 @@ impl Guest {
 
     pub fn phase(&self) -> Phase {
         self.state().phase
+    }
+
+    pub fn project(&self) -> String {
+        self.state().project.clone()
     }
 
     pub fn people(&self) -> (u32, Vec<Participant>) {
@@ -434,8 +438,9 @@ impl Guest {
                     }
                     self.changed.notify_all();
                 }
-                FromHost::Participants { participants } => {
+                FromHost::Participants { participants, project } => {
                     let mut state = self.state();
+                    state.project = protocol::name(&project);
                     state.people = participants
                         .into_iter()
                         .take(protocol::MAX_PARTICIPANTS)

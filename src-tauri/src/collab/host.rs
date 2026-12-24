@@ -41,6 +41,7 @@ const NOTICE_INTERVAL: Duration = Duration::from_millis(80);
 const PACKING_INTERVAL: Duration = Duration::from_secs(1);
 const PIECES_AT_ONCE: usize = 4;
 const TOO_LARGE: &str = "Dieses Projekt ist zu groß für eine gemeinsame Sitzung.";
+const UNNAMED: &str = "Unbenanntes Projekt";
 const NO_PORT: &str = "Es ist kein Anschluss für die gemeinsame Sitzung frei.";
 
 struct Door {
@@ -125,6 +126,7 @@ fn total(replies: &VecDeque<Arc<Reply>>) -> usize {
 
 struct State {
     running: Option<(u32, Arc<AtomicBool>)>,
+    name: String,
     project: Arc<Project>,
     revision: u64,
     engine_revision: u64,
@@ -160,10 +162,13 @@ impl State {
     }
 }
 
+fn project_name(session: &l8engine_engine::Session) -> String {
+    session.path.as_deref().and_then(|path| std::path::Path::new(path).file_stem()).map_or_else(|| UNNAMED.into(), |stem| stem.to_string_lossy().into_owned())
+}
+
 pub struct Host {
     pub address: SocketAddrV4,
     app: String,
-    name: String,
     engine: Engine,
     desk: Arc<Mutex<Desk>>,
     state: Mutex<State>,
@@ -178,15 +183,15 @@ pub fn listen(ip: Ipv4Addr) -> Result<TcpListener, String> {
 }
 
 impl Host {
-    pub fn start(engine: Engine, listener: TcpListener, app: String, person: &str, project: String, report: Report) -> Result<Arc<Self>, String> {
+    pub fn start(engine: Engine, listener: TcpListener, app: String, person: &str, report: Report) -> Result<Arc<Self>, String> {
         listener.set_nonblocking(true).map_err(|error| error.to_string())?;
         let std::net::SocketAddr::V4(address) = listener.local_addr().map_err(|error| error.to_string())? else {
             return Err(NO_PORT.into());
         };
-        let (desk, engine_revision) = engine
+        let (desk, engine_revision, name) = engine
             .with(|backend| {
                 limit_preview(backend.session(), Some(PREVIEW_LIMIT));
-                backend.session().map(|session| (Desk::new(session), session.revision))
+                backend.session().map(|session| (Desk::new(session), session.revision, project_name(session)))
             })?
             .recv()
             .ok()
@@ -201,11 +206,11 @@ impl Host {
         let host = Arc::new(Self {
             address,
             app,
-            name: project,
             engine,
             desk: Arc::new(Mutex::new(desk)),
             state: Mutex::new(State {
                 running: None,
+                name,
                 project: current,
                 revision,
                 engine_revision,
@@ -249,8 +254,9 @@ impl Host {
             match observed {
                 Observed::Nothing => {}
                 Observed::Changed => host.publish(session.revision, HOST_ID, false),
-                Observed::OtherProject => host.end(End::ProjectSwitched),
+                Observed::OtherProject => return host.end(End::ProjectSwitched),
             }
+            host.call_project(project_name(session));
         })))?;
         let clerk = host.clone();
         spawn("collab-clerk", move || clerk.keep_books())?;
@@ -265,6 +271,16 @@ impl Host {
 
     fn state(&self) -> MutexGuard<'_, State> {
         locked(&self.state)
+    }
+
+    fn call_project(&self, name: String) {
+        let mut state = self.state();
+        if state.name != name {
+            state.name = name;
+            state.people_version += 1;
+            drop(state);
+            self.changed.notify_all();
+        }
     }
 
     fn publish(&self, engine_revision: u64, author: u32, refresh: bool) {
@@ -469,8 +485,11 @@ impl Host {
                 return;
             }
         };
-        let comp = self.state().seen.get(&HOST_ID).and_then(|(_, presence)| presence.as_ref()?.comp);
-        let welcome = FromHost::Welcome { you: id, ticket_id: hex(&ticket.id), ticket_key: hex(&ticket.key), project: self.name.clone(), comp };
+        let (comp, project) = {
+            let state = self.state();
+            (state.seen.get(&HOST_ID).and_then(|(_, presence)| presence.as_ref()?.comp), state.name.clone())
+        };
+        let welcome = FromHost::Welcome { you: id, ticket_id: hex(&ticket.id), ticket_key: hex(&ticket.key), project, comp };
         if sender.message(&encode(&welcome)).is_ok() {
             let (writer, line) = (self.clone(), hangup.clone());
             let started = spawn("collab-writer", move || {
@@ -847,7 +866,8 @@ impl Host {
                 || state.authors.iter().any(|(changed, author)| *changed > sent_revision && *changed <= revision && *author != id);
             if people != state.people_version {
                 people = state.people_version;
-                messages.push(FromHost::Participants { participants: state.people.iter().filter(|person| !person.left).cloned().collect() });
+                let participants = state.people.iter().filter(|person| !person.left).cloned().collect();
+                messages.push(FromHost::Participants { participants, project: state.name.clone() });
             }
             if seen != state.seen_version && looked.elapsed() >= SEEN_INTERVAL {
                 messages.push(FromHost::Seen { seen: seen_by(&state, id, seen) });

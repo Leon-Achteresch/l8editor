@@ -18,7 +18,6 @@ const FAREWELL: Duration = Duration::from_millis(400);
 const BUSY: &str = "Es läuft schon eine gemeinsame Sitzung.";
 const NO_NETWORK: &str = "Dieser Rechner ist mit keinem Netzwerk verbunden.";
 const MEDIA_FOLDER: &str = "l8editor/Gemeinsam bearbeitet";
-const UNNAMED: &str = "Unbenanntes Projekt";
 
 #[derive(Clone)]
 enum Part {
@@ -113,7 +112,7 @@ impl Collab {
                     you,
                     may_edit: guest.may_edit(),
                     participants,
-                    project: Some(guest.project.clone()),
+                    project: Some(guest.project()),
                     media: share.or(unpacking.then_some(1.0)),
                     media_problem,
                     ..Default::default()
@@ -212,11 +211,9 @@ pub async fn collab_start(app: AppHandle, name: String, address: Option<Ipv4Addr
         };
         let listener = host::listen(address.ok_or(NO_NETWORK)?.address)?;
         let engine = app.state::<Engine>().inner().clone();
-        let path = engine.with(|backend| backend.session().and_then(|session| session.path.clone()))?.recv().ok().flatten();
-        let stem = path.as_deref().and_then(|path| std::path::Path::new(path).file_stem()).map(|stem| stem.to_string_lossy().into_owned());
         let version = app.package_info().version.to_string();
         let backup = before_session(&engine)?;
-        let host = Host::start(engine, listener, version, &name, stem.unwrap_or_else(|| UNNAMED.into()), reporter(&app))?;
+        let host = Host::start(engine, listener, version, &name, reporter(&app))?;
         *locked(&collab.backup) = Some(backup);
         *locked(&collab.part) = Some(Part::Host(host));
         (reporter(&app))(Notice::Status);

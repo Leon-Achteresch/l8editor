@@ -53,7 +53,7 @@ pub fn layer(engine: &Engine, name: &str) -> u64 {
 }
 
 pub fn host_on(engine: &Engine, listener: TcpListener) -> Arc<Host> {
-    Host::start(engine.clone(), listener, APP.into(), "Anna", "Film".into(), silent()).unwrap()
+    Host::start(engine.clone(), listener, APP.into(), "Anna", silent()).unwrap()
 }
 
 pub fn host(engine: &Engine) -> Arc<Host> {

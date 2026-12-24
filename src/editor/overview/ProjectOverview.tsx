@@ -4,6 +4,7 @@ import { Illustration } from "@/components/illustration/Illustration";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useSharedProjectName } from "@/features/collab/hooks/use-shared-project-name";
 import { CompositionCard } from "./CompositionCard";
 import { RecentProjectCard } from "./RecentProjectCard";
 import { useProjectOverview } from "./hooks/use-project-overview";
@@ -14,6 +15,8 @@ import "./project-overview.css";
 export function ProjectOverview(props: ProjectOverviewProps) {
   const state = useProjectOverview(props);
   const project = props.snapshot?.project;
+  const sharedName = useSharedProjectName();
+  const currentName = sharedName ? <bdi>{sharedName}</bdi> : projectFileName(project?.path);
   return <Dialog open={props.open} onOpenChange={(open) => { if (!state.pending) props.onOpenChange(open); }}>
     <DialogContent size="md" className="studio-overview" showCloseButton={!state.pending}
       onOpenAutoFocus={(event) => {
@@ -32,7 +35,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         if (target?.isConnected) { event.preventDefault(); target.focus({ preventScroll: true }); }
       }}>
       <header className="studio-overview-heading">
-        <DialogTitle>{state.tab === "projects" ? "Projekte" : projectFileName(project?.path)}</DialogTitle>
+        <DialogTitle>{state.tab === "projects" ? "Projekte" : currentName}</DialogTitle>
       </header>
       <DialogDescription className="studio-overview-description">{state.tab === "projects" ? "Ein Projekt bündelt deine Medien und deine Arbeit." : "Kompositionen teilen dieses Projekt in Abschnitte mit eigener Timeline auf."}</DialogDescription>
       <div className="studio-library">
@@ -58,7 +61,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         {state.tab === "projects" && <section className="studio-library-content" aria-label="Projekte">
           {project && <section className="studio-project-entry" aria-label="Aktuelles Projekt">
             <h2 className="studio-section-heading">Aktuelles Projekt</h2>
-            <strong>{projectFileName(project.path)}</strong>
+            <strong>{currentName}</strong>
             <div className="studio-project-entry-actions">
               <Button variant="secondary" size="sm" disabled={state.disabled} onClick={state.resumeProject}>Projekt fortsetzen</Button>
               <Button variant="ghost" size="sm" disabled={state.disabled} onClick={() => state.selectTab("compositions")}><Film size={14} aria-hidden="true" />Kompositionen verwalten<span className="studio-tab-count">{state.compositions.length}</span></Button>
@@ -81,7 +84,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         </div>
         <section className="studio-current-project" aria-label="Projekt speichern">
           <span className="studio-save-status" role="status" data-dirty={project?.dirty || !project?.path} title={project?.dirty ? "Ungespeicherte Änderungen" : project?.path ? "Gespeichert" : "Noch nicht gespeichert"}><i /><span className="sr-only">{project?.dirty ? "Ungespeicherte Änderungen" : project?.path ? "Gespeichert" : "Noch nicht gespeichert"}</span></span>
-          <span className="studio-current-name" title={project?.path ?? undefined}>{project ? projectFileName(project.path) : "Kein Projekt geöffnet"}</span>
+          <span className="studio-current-name" title={project?.path ?? undefined}>{project ? currentName : "Kein Projekt geöffnet"}</span>
           <IconButton size="icon-sm" disabled={state.disabled} icon={<SaveAll size={15} />} title="Speichern unter …" tooltip="Speichern unter …" onClick={() => state.fileAction("file.saveAs", "Speichern unter")} />
           <IconButton size="icon-sm" disabled={state.disabled} icon={<Save size={15} />} title="Speichern" tooltip="Speichern" onClick={() => state.fileAction("file.save", "Projekt speichern")} />
         </section>

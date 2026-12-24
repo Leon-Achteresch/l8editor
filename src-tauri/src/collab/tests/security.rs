@@ -46,7 +46,7 @@ fn curious_host(shown: Arc<Project>) -> (Invite, Arc<Mutex<Vec<String>>>) {
         let _ = receiver.next();
         say(FromHost::Welcome { you: 1, ticket_id: "00".repeat(16), ticket_key: "00".repeat(32), project: "X".into(), comp: None });
         let person = |id: u32| protocol::Participant { id, name: "N".into(), color: 0, role: Role::Edit, connected: true, left: false };
-        say(FromHost::Participants { participants: vec![person(HOST_ID), person(1)] });
+        say(FromHost::Participants { participants: vec![person(HOST_ID), person(1)], project: "Film".into() });
         let delta = Box::new(delta::between(&Project::default(), &shown));
         say(FromHost::State { revision: 1, engine_revision: 1, epoch: 1, whole: true, foreign: true, delta, steps: Steps::default() });
         while let Ok(Incoming::Message(message)) = receiver.next() {
