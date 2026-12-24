@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { repeatedInputGuard } from "../lib/repeated-input";
 import { KeyframeMarker } from "./KeyframeMarker";
 
 const execute = vi.fn();
@@ -19,7 +20,7 @@ function setup() {
   const drag = { comp: 1, layer: 2, prop: 9, duration: 10, frameRate: 30, selected: true, selection: () => [[1, 2]], disabled: false, execute };
   const marker = (time: number) => <KeyframeMarker key={time} property="Position" time={time} duration={10} incoming="Linear" outgoing="Hold" tooltip="" selected disabled={false} drag={{ ...drag, keyTime: time, time }} onSelect={onSelect} onJump={onJump} />;
   const view = (markers: boolean) => <div className="layer-timeline-body"><div className="layer-property-keys">{markers && <>{marker(1)}{marker(2)}</>}</div></div>;
-  const { container, rerender } = render(view(true));
+  const { container, rerender } = render(view(true), { wrapper: ({ children }) => <div {...repeatedInputGuard(() => true)}>{children}</div> });
   return { unmountMarkers: () => rerender(view(false)), root: container.querySelector<HTMLElement>(".layer-timeline-body"), last: screen.getByRole("button", { name: "Position Keyframe bei 2.000 Sekunden" }) };
 }
 
@@ -51,6 +52,7 @@ it("still selects on a plain click", async () => {
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(false);
   expect(onJump).not.toHaveBeenCalled();
   fireEvent.click(last, { detail: 2 });
+  fireEvent.doubleClick(last);
   expect(onJump).toHaveBeenCalledOnce();
   expect(onSelect).toHaveBeenCalledOnce();
 });
