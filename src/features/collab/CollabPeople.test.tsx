@@ -25,7 +25,7 @@ it("stays out of the way without a session", () => {
 it("lets the host hand out the code, change roles, take back and remove", async () => {
   render(<CollabPeople />);
   show({ role: "host", you: 0, code: "ABCD-EFGH-JKMN-PQRS", codeSeconds: 600, participants: [person(0, "Anna"), person(1, "Ben"), person(2, "Cem", { connected: false, left: true })] });
-  await userEvent.click(screen.getByRole("button", { name: "Gemeinsame Sitzung, 3 Personen" }));
+  await userEvent.click(screen.getByRole("button", { name: "Gemeinsame Sitzung, 2 Personen" }));
   expect(await screen.findByText("ABCD-EFGH-JKMN-PQRS")).toBeTruthy();
   expect(screen.getByText("Anna (du)")).toBeTruthy();
   expect(screen.getByText("ist gegangen")).toBeTruthy();
