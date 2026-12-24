@@ -178,7 +178,7 @@ fn list_when(store: &impl SecretStore, claude_code: bool) -> Vec<ProfileInfo> {
 
 pub fn set_custom(store: &impl SecretStore, base_url: &str, key: Option<&str>) -> Result<(), String> {
     let base_url = valid_base_url(base_url)?;
-    let key = key.map(str::trim).filter(|key| !key.is_empty()).map(keys::valid_key).transpose()?;
+    let key = key.map(str::trim).filter(|key| !key.is_empty()).map(|key| keys::valid_key(key, 1)).transpose()?;
     let record = CustomEndpoint { base_url, key: key.map(str::to_string) };
     let text = serde_json::to_string(&record).map_err(|_| "Ungültige Adresse".to_string())?;
     store.set(CUSTOM_ACCOUNT, &text)

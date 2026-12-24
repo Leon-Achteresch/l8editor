@@ -60,6 +60,16 @@ fn the_profile_list_never_contains_a_key() {
 }
 
 #[test]
+fn an_own_server_may_use_a_short_key_that_is_never_shown() {
+    let store = MemoryStore::default();
+    set_custom(&store, "http://192.168.0.5:8080/v1", Some(" EMPTY ")).unwrap();
+    assert_eq!(resolve(&store, ProfileId::Custom).unwrap().key.as_deref(), Some("EMPTY"));
+    let custom = list(&store).into_iter().find(|profile| profile.id == ProfileId::Custom).unwrap();
+    assert_eq!((custom.ready, custom.key_last4), (true, None));
+    assert!(set_custom(&store, "http://192.168.0.5:8080/v1", Some("two words")).is_err());
+}
+
+#[test]
 fn only_plain_http_addresses_are_accepted() {
     assert!(valid_base_url("http://localhost:11434/v1").is_ok());
     for bad in ["ftp://host/v1", "file:///etc/passwd", "https://user:pw@host/v1", "https://host/v1?x=1", "not a url", ""] {
