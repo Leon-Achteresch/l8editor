@@ -17,6 +17,7 @@ pub mod license;
 #[cfg(windows)]
 mod main_window;
 mod mcp;
+mod open_export;
 mod playback_priority;
 mod preferences;
 mod preview;
@@ -150,6 +151,7 @@ pub fn run() {
             collab::commands::collab_show,
             desktop::update_missing_space,
             desktop::open_issue,
+            open_export::open_export,
             feedback::facts::feedback_facts,
             feedback::issues::feedback_open_issues,
             feedback::send::feedback_cli_ready,
