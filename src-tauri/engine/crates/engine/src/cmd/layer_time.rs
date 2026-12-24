@@ -77,6 +77,7 @@ fn time_stretch(s: &mut Session, p: &Value) -> Result<Value> {
             l.in_point = fr.snap_nearest(a.min(b));
             l.out_point = fr.snap_nearest(a.max(b)).max(l.in_point + fr.frame_duration());
         }
+        super::clips::leave_overlapped_tracks(comp, &ids);
         Ok(())
     })?;
     Ok(Value::Null)

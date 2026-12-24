@@ -90,6 +90,7 @@ pub(super) fn timing(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             }
         }
+        crate::cmd::clips::leave_overlapped_tracks(comp, &ids);
         Ok(())
     })?;
     Ok(Value::Null)

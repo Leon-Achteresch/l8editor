@@ -668,6 +668,27 @@ fn new_tracks_keep_the_order_of_the_layers() {
     assert_eq!(saved_tracks(&mut s), json!([]));
 }
 
+#[test]
+fn a_clip_that_overlaps_its_neighbour_gets_its_own_track_again() {
+    for (command, params) in
+        [("layer.timing", json!({"out": 5.0})), ("layer.timing", json!({"delta": 1.0})), ("layer.timeStretch", json!({"percent": 200, "hold": "in"}))]
+    {
+        let mut s = comp(25.0, 20.0);
+        let a = clip(&mut s, "A", 0.0, 9.0);
+        s.execute_checked("time.set", json!({"time": 4.0})).unwrap();
+        let right = s.execute_checked("edit.splitLayer", json!({"layers": [a]})).unwrap()[0].as_u64().unwrap();
+        let mut params = params;
+        params["layers"] = json!([a]);
+        s.execute_checked(command, params).unwrap();
+        assert!(span(&mut s, a).1 > 4.0, "{command}");
+        let tracks = saved_tracks(&mut s);
+        assert_eq!(tracks[0]["layers"], json!([right]), "{command}");
+        s.execute_checked("comp.setTimelineTracks", json!({"tracks": tracks})).unwrap();
+        s.execute_checked("layer.timing", json!({"layers": [right], "in": 6.0, "out": 9.0})).unwrap();
+        assert_eq!(saved_tracks(&mut s)[0]["layers"], json!([right]));
+    }
+}
+
 fn saved_tracks(s: &mut Session) -> Value {
     s.execute_checked("comp.info", json!({})).unwrap()["timelineTracks"].clone()
 }

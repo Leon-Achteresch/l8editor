@@ -35,6 +35,17 @@ pub(super) fn overlaps(comp: &Comp, tracks: &Tracks) -> usize {
     spans.windows(2).filter(|pair| pair[0].0 == pair[1].0 && pair[0].2 > pair[1].1).count()
 }
 
+pub(crate) fn leave_overlapped_tracks(comp: &mut Comp, changed: &[LayerId]) {
+    let spans: HashMap<LayerId, (Tick, Tick)> = comp.layers.iter().map(|layer| (layer.id, (layer.in_point, layer.out_point))).collect();
+    for id in changed {
+        let Some((from, to)) = spans.get(id).copied() else { continue };
+        let hit = |other: &LayerId| other != id && spans.get(other).is_some_and(|(start, end)| *start < to && from < *end);
+        for track in comp.timeline_tracks.iter_mut().filter(|track| track.layers.contains(id) && track.layers.iter().any(hit)) {
+            track.layers.retain(|other| other != id);
+        }
+    }
+}
+
 pub(super) fn is_clip(layer: &Layer) -> bool {
     layer.source.is_av()
 }

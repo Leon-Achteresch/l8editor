@@ -14,6 +14,7 @@ pub(crate) use length::{following_content, source_end};
 pub(crate) use links::relink;
 pub(crate) use ripple::{cut_ranges, swallowed};
 pub(crate) use split::{keep_together, save_tracks};
+pub(crate) use sync::leave_overlapped_tracks;
 
 use super::{CommandSpec, has_comp, has_layers};
 use crate::cmd;
