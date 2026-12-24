@@ -1,11 +1,11 @@
 use crate::l8engine::Engine;
 use l8engine_automation::Backend;
-use l8engine_automation::confine::{Confinement, names_files, writes_files};
+use l8engine_automation::confine::{Confinement, Lookup, names_files, writes_files};
 use l8engine_automation::tools::{self, Reply};
 use l8engine_engine::Session;
 use l8engine_engine::commands::scripts::RUNS_SCRIPTS;
 use l8engine_engine::project::ItemKind;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 pub const ENGINE_CHANGED: &str = "engine:changed";
@@ -35,6 +35,8 @@ const READ_TOOLS: &[&str] = &[
 ];
 const CONFIRM_TOOLS: &[&str] = &["open_project", "save_project", "run_script"];
 const COMMAND_TOOLS: &[&str] = &["execute_command", "command_run", "batch", "command_batch"];
+const FILE_TOOLS: &[(&str, &str)] = &[("run_script", "script.run"), ("open_project", "file.open"), ("save_project", "file.save"), ("render_frame", "comp.saveFrameAs"), ("render_preview", "comp.saveFrameAs")];
+const COMP_FROM_MEDIA: &str = "file.newCompFromSelection";
 const LASTING_COMMANDS: &[&str] = &[
     "anim.clearRecentPresets",
     "comp.deletePreset",
@@ -66,6 +68,8 @@ const FILES_BESIDE_SOURCE: &str = "shapesFromVector";
 const READ_ROOTS: &str = "(automation read roots:";
 const WRITE_ROOTS: &str = "(automation write roots:";
 const UNREACHABLE: &[&str] = &["it is outside the automation roots", "it can't be resolved"];
+const NOT_SAVED: &str = "the project has no file yet";
+pub const SAVE_FIRST: &str = "Das Projekt hat noch keinen Ort auf deinem Rechner. Speichere es zuerst selbst oder wähle einen vollen Pfad in deinem Standardordner für Exporte.";
 const NEVER_CONFINED: &str = "is not available while file access is confined";
 pub const NO_READING_HERE: &str = "Diese Datei liegt außerhalb der Ordner dieses Projekts, die KI darf sie nicht lesen. Öffne oder importiere sie selbst.";
 pub const NO_WRITING_HERE: &str = "Hier darf die KI nichts speichern. Erlaubt sind der Ordner des gespeicherten Projekts und dein Standardordner für Exporte.";
@@ -113,13 +117,49 @@ fn confirms_command(id: &str, params: &Value) -> bool {
     if id == "engine.batch" {
         return confirms_any(params);
     }
+    if id == COMP_FROM_MEDIA {
+        return names_files(params) || params.get("addToRenderQueue").is_some_and(|queue| !matches!(queue, Value::Null | Value::Bool(false)));
+    }
     let in_project = id.split('.').next().is_some_and(|group| PROJECT_GROUPS.contains(&group));
     let beside_source = id == "layer.create" && params["op"].as_str().is_some_and(|op| op == FILES_BESIDE_SOURCE || op.starts_with('$'));
     let beyond_project = !in_project || beside_source || BEYOND_PROJECT.contains(&id);
     beyond_project || LASTING_COMMANDS.contains(&id) || id == "renderQueue.render" || writes_files(id) || names_files(params) || RUNS_SCRIPTS.contains(&id)
 }
 
+pub async fn may_ask(engine: &Engine, name: &str, args: &Value) -> Result<(), String> {
+    let (name, args) = (name.to_string(), args.clone());
+    let checked = engine.with(move |backend| refused_anyway(backend.session().ok_or("Keine lokale Engine-Sitzung")?, &name, &args))?;
+    crate::ai::answer_undo::reply(checked).await?
+}
+
+fn refused_anyway(session: &Session, name: &str, args: &Value) -> Result<(), String> {
+    let (read, write) = roots(session);
+    let limits = Confinement::new(&read, &write).map_err(|error| error.to_string())?.by_name(&read, &write);
+    let check = |id: &str, params: &Value| limits.check_command(id, params).map_err(|error| plain_refusal(error.to_string()));
+    let alone = |id: &str, params: &Value| {
+        let project = json!({"path": session.path});
+        let needs = check(id, params)?;
+        needs.iter().filter(|need| **need != Lookup::RenderOutputs).try_for_each(|need| limits.check_lookup(need, &project)).map_err(|error| plain_refusal(error.to_string()))
+    };
+    if let Some((_, id)) = FILE_TOOLS.iter().find(|(tool, _)| *tool == name) {
+        return alone(id, &json!({"path": args.get("path")}));
+    }
+    let steps = unpacked(args.get("steps"));
+    if let (Some(id), Value::Null) = (command_of(args), &steps) {
+        return alone(id, &unpacked(args.get("params")));
+    }
+    std::iter::once(args)
+        .chain(steps.as_array().into_iter().flatten())
+        .filter_map(|step| command_of(step).map(|id| (id, unpacked(step.get("params")))))
+        .try_for_each(|(id, params)| check(id, &params).map(drop))
+}
+
 pub fn confinement(session: &Session) -> Result<Confinement, String> {
+    let (read, write) = roots(session);
+    Confinement::new(&read, &write).map_err(|error| error.to_string())
+}
+
+fn roots(session: &Session) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let project = session.path.as_deref().and_then(folder_of);
     let media = session.project.items.values().filter_map(|item| match &item.kind {
         ItemKind::Footage(footage) => session.stored_path(&footage.path).ok()?.parent().map(Path::to_path_buf),
@@ -130,7 +170,7 @@ pub fn confinement(session: &Session) -> Result<Confinement, String> {
         .map(PathBuf::from);
     let read = usable_roots(project.iter().cloned().chain(media));
     let write = usable_roots(project.into_iter().chain(output));
-    Confinement::new(&read, &write).map_err(|error| error.to_string())
+    (read, write)
 }
 
 fn plain_refusal(error: String) -> String {
@@ -139,6 +179,8 @@ fn plain_refusal(error: String) -> String {
         NO_READING_HERE.into()
     } else if unreachable && error.contains(WRITE_ROOTS) {
         NO_WRITING_HERE.into()
+    } else if error.contains(NOT_SAVED) {
+        SAVE_FIRST.into()
     } else if error.contains(NEVER_CONFINED) {
         BY_HAND_ONLY.into()
     } else {

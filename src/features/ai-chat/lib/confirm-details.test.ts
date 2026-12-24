@@ -6,7 +6,6 @@ function details(...steps: { id: string; params?: unknown }[]) {
 }
 
 it("says only what the steps really do", () => {
-  expect(details({ id: "file.newCompFromSelection" }, { id: "clip.removeSilences" })).toEqual({ effects: [], paths: [], unclear: false });
   expect(details({ id: "layer.newText" }, { id: "file.saveCopy", params: { path: "D:/Projekt/kopie.ecproj" } })).toEqual({
     effects: ["Speichert auf deinem Rechner. Vorhandene Dateien können dabei ersetzt werden."], paths: ["D:/Projekt/kopie.ecproj"], unclear: false,
   });
@@ -32,6 +31,7 @@ it("does not let one known step hide what another one does", () => {
   expect(warned({ id: "prefs.get" }, { id: "color.adjust", params: { lut: "C:/looks/a.cube" } })).toBe(true);
   expect(warned({ id: "layer.create", params: { op: "shapesFromVector" } }, { id: "file.save" })).toBe(true);
   expect(warned({ id: "layer.newText" })).toBe(true);
+  expect(warned({ id: "file.newCompFromSelection", params: { addToRenderQueue: true } })).toBe(true);
   expect(details({ id: "shortcuts.export", params: { path: "C:/k.json" } }).effects[0]).toContain("Speichert auf deinem Rechner");
   expect(confirmDetails("run_script", { code: "1" }).effects).toEqual(["Führt ein Skript oder Programm auf deinem Rechner aus."]);
 });

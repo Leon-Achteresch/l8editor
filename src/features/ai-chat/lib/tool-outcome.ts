@@ -3,6 +3,7 @@ import type { ToolResultBlock, ToolUseBlock } from "../types/ai-chat";
 import { unpacked } from "./tool-labels";
 
 export const DECLINED = "Vom Nutzer abgelehnt.";
+export const UNANSWERED = "Nicht ausgeführt: Die Rückfrage blieb eine Minute unbeantwortet.";
 export const STEP_LIMIT = "Nicht ausgeführt: Die Antwort hat die Höchstzahl an Schritten erreicht.";
 const batchSchema = z.object({ failed: z.number(), results: z.array(z.object({ ok: z.boolean() })) });
 

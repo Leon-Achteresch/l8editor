@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { AiToolSteps } from "./AiToolSteps";
-import { DECLINED, STEP_LIMIT } from "./lib/tool-outcome";
+import { DECLINED, STEP_LIMIT, UNANSWERED } from "./lib/tool-outcome";
 import type { ToolResultBlock } from "./types/ai-chat";
 
 const call = (id: string, name = "command_run") => ({ type: "tool_use" as const, id, name, input: {} });
@@ -17,6 +17,12 @@ it("counts declined steps apart from failed ones and explains the step limit", (
   render(<AiToolSteps calls={["a", "b", "c", "d"].map((id) => call(id))} results={results({ a: ["{}", false], b: [DECLINED, true], c: ["kaputt", true], d: [STEP_LIMIT, true] })} running={false} />);
   expect(screen.getByRole("button", { name: /4 Schritte, 2 fehlgeschlagen, 1 abgelehnt/ })).toBeTruthy();
   expect(screen.getByText(/zu viele Schritte auf einmal/)).toBeTruthy();
+});
+
+it("does not call an unanswered question a refusal", () => {
+  render(<AiToolSteps calls={[call("a")]} results={results({ a: [UNANSWERED, true] })} running={false} />);
+  expect(screen.getByRole("listitem").textContent).toContain("blieb eine Minute unbeantwortet");
+  expect(screen.getByText(/fragt die KI noch einmal/)).toBeTruthy();
 });
 
 it("explains the step limit for a short list too", () => {

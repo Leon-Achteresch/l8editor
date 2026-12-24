@@ -15,8 +15,8 @@ it("queues confirmation requests and answers them in order", async () => {
   const { result, unmount } = renderHook(() => useConfirmRequests());
   await waitFor(() => expect(mocks.handlers.has("ai:confirm")).toBe(true));
   act(() => {
-    mocks.handlers.get("ai:confirm")?.({ payload: { id: "confirm-1", tool: "save_project", args: {} } });
-    mocks.handlers.get("ai:confirm")?.({ payload: { id: "confirm-2", tool: "run_script", args: { code: "1" } } });
+    mocks.handlers.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id: "confirm-1", tool: "save_project", args: {} } });
+    mocks.handlers.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id: "confirm-2", tool: "run_script", args: { code: "1" } } });
     mocks.handlers.get("ai:confirm")?.({ payload: { tool: "invalid" } });
   });
   expect(result.current.request?.id).toBe("confirm-1");

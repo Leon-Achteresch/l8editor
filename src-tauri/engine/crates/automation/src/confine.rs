@@ -39,6 +39,7 @@ pub enum Access {
 pub struct Confinement {
     read: Vec<PathBuf>,
     write: Vec<PathBuf>,
+    by_name: bool,
 }
 
 /// Commands that run code, act outside the project or open other applications, besides the
@@ -174,7 +175,12 @@ impl Confinement {
         let real = |p: &PathBuf| p.canonicalize().map_err(|e| Error::BadArgs(format!("automation root {}: {e}", p.display())));
         let read = read.iter().map(real).collect::<Result<Vec<_>>>()?;
         let write = write.iter().map(real).collect::<Result<Vec<_>>>()?;
-        Ok(Self { read, write })
+        Ok(Self { read, write, by_name: false })
+    }
+
+    pub fn by_name(&self, read: &[PathBuf], write: &[PathBuf]) -> Self {
+        let spelled = |real: &[PathBuf], given: &[PathBuf]| real.iter().chain(given).map(|p| spelling(p)).collect();
+        Self { read: spelled(&self.read, read), write: spelled(&self.write, write), by_name: true }
     }
 
     fn roots(&self, access: Access) -> impl Iterator<Item = &PathBuf> {
@@ -197,7 +203,7 @@ impl Confinement {
         if p.components().any(|c| matches!(c, Component::ParentDir)) {
             return Err(denied("`..` is not allowed"));
         }
-        let real = resolve(p).ok_or_else(|| denied("it can't be resolved"))?;
+        let real = if self.by_name { spelling(p) } else { resolve(p).ok_or_else(|| denied("it can't be resolved"))? };
         if self.roots(access).any(|r| real.starts_with(r)) { Ok(real) } else { Err(denied("it is outside the automation roots")) }
     }
 
@@ -561,6 +567,15 @@ fn absolute_strings(v: &Value, skip: &[&str], out: &mut Vec<String>) {
     }
 }
 
+fn spelling(p: &Path) -> PathBuf {
+    let text = p.to_string_lossy();
+    let text = match text.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => text.strip_prefix(r"\\?\").unwrap_or(&text).to_string(),
+    };
+    PathBuf::from(if cfg!(windows) { text.to_lowercase() } else { text })
+}
+
 /// `p` with symbolic links resolved: its longest existing ancestor's real path plus the rest
 /// (which doesn't exist yet, so can't be a link).
 fn resolve(p: &Path) -> Option<PathBuf> {
@@ -578,6 +593,32 @@ fn resolve(p: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limits_by_name_agree_with_the_real_ones_and_never_look_at_the_disk() {
+        let dir = std::env::temp_dir().join(format!("ec-confine-by-name-{}", std::process::id()));
+        let root = dir.join("Projekt");
+        std::fs::create_dir_all(&root).unwrap();
+        let roots = [root.clone()];
+        let real = Confinement::new(&roots, &roots).unwrap();
+        let named = real.by_name(&roots, &roots);
+        let inside = root.join("neu").join("clip.mp4");
+        let beside = dir.join("Projekt 2").join("clip.mp4");
+        for limits in [&real, &named] {
+            assert!(limits.check(&inside.to_string_lossy(), Access::Write).is_ok());
+            assert!(limits.check(&beside.to_string_lossy(), Access::Read).is_err());
+            assert!(limits.check("clip.mp4", Access::Read).is_err());
+            assert!(limits.check(&root.join("..").join("x").to_string_lossy(), Access::Read).is_err());
+        }
+        #[cfg(windows)]
+        {
+            assert!(named.check(&inside.to_string_lossy().to_uppercase().replace('\\', "/"), Access::Read).is_ok());
+            let started = std::time::Instant::now();
+            assert!(named.check(r"\\192.0.2.1\share\clip.mp4", Access::Read).is_err());
+            assert!(started.elapsed() < std::time::Duration::from_millis(200));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     /// Commands whose parameters are named like files but aren't: property paths
     /// (`path|prop`), project folders, layers to track or target.

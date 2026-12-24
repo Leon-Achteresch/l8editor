@@ -15,7 +15,7 @@ use super::style_tool::{COMPARE_STYLE_TOOL, StyleTools, tools_for};
 use super::turn_log::{TurnEvent, TurnLog};
 use crate::agent_tools::{self, Tier};
 use crate::agent_wait::{self, Call};
-use crate::confirm::{CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
+use crate::confirm::{Answer, CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
 use crate::undo_run::{ANSWER_LABEL, UndoRun};
 use l8engine_automation::tools::Reply;
@@ -29,6 +29,7 @@ pub const MAX_STEPS: usize = 24;
 pub const MAX_ANSWER_TOKENS: u32 = 8_192;
 pub const STEP_LIMIT: &str = "Nicht ausgeführt: Die Antwort hat die Höchstzahl an Schritten erreicht.";
 pub const DECLINED: &str = "Vom Nutzer abgelehnt.";
+pub const UNANSWERED: &str = "Nicht ausgeführt: Die Rückfrage blieb eine Minute unbeantwortet.";
 const ONE_CARD: &str = "Nicht angezeigt: Je Antwort geht nur eine Karte. Ruf das Werkzeug danach erneut auf.";
 const MAX_ID_CHARS: usize = 64;
 const STOPPED: &str = "Vom Nutzer abgebrochen.";
@@ -227,8 +228,13 @@ impl ToolHost for EngineTools<'_> {
     async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
         let tier = agent_tools::tier(name, input)?;
         agent_tools::may_change(self.engine, tier)?;
-        if tier == Tier::Confirm && !self.confirmations.ask(name, input, CONFIRM_TIMEOUT, self.announce).await {
-            return Err(DECLINED.into());
+        if tier == Tier::Confirm {
+            agent_tools::may_ask(self.engine, name, input).await?;
+            match self.confirmations.ask(name, input, CONFIRM_TIMEOUT, self.announce).await {
+                Answer::Approved => {}
+                Answer::Declined => return Err(DECLINED.into()),
+                Answer::Expired => return Err(UNANSWERED.into()),
+            }
         }
         let call = Call { name: name.to_string(), args: agent_input(name, input), undo: self.undo.clone(), stopped: Arc::new(|| false) };
         let reply = agent_wait::run(self.engine, call).await;

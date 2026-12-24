@@ -2,6 +2,7 @@ use super::audit::{self, AuditEntry, Outcome};
 use crate::agent_tools::{self, Tier};
 use crate::agent_wait::{self, Call, STOPPED};
 use crate::ai::answer_undo::reply;
+use crate::confirm::Answer;
 use crate::l8engine::Engine;
 use crate::undo_run::{PROGRAM_LABEL, UndoRun};
 use l8engine_automation::server::{call_result, modern_result_fields};
@@ -14,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const READ_ONLY: &str = "l8editor MCP ist im Nur-Lesen-Modus. In l8editor unter Einstellungen auf Bearbeiten umstellen.";
 pub const DECLINED: &str = "Der Nutzer hat den Aufruf in l8editor abgelehnt.";
+pub const UNANSWERED: &str = "Die Rückfrage in l8editor blieb eine Minute unbeantwortet.";
 pub const CLOSED: &str = "l8editor MCP wurde während der Rückfrage ausgeschaltet.";
 const MAX_LOGGED_NAME: usize = 64;
 const PARSE_ERROR: i64 = -32700;
@@ -22,7 +24,7 @@ const INVALID_PARAMS: i64 = -32602;
 const INTERNAL_ERROR: i64 = -32603;
 
 pub trait Ui: Send + Sync + 'static {
-    fn confirm(&self, tool: &str, args: &Value) -> impl Future<Output = bool> + Send;
+    fn confirm(&self, tool: &str, args: &Value) -> impl Future<Output = Answer> + Send;
     fn may_edit(&self) -> impl Future<Output = Result<(), String>> + Send;
     fn changed(&self);
 }
@@ -146,8 +148,13 @@ impl<U: Ui> Host<U> {
             return refused(Some(tier), Outcome::Locked, &locked);
         }
         if tier == Tier::Confirm {
-            if !self.ui.confirm(name, &args).await {
-                return refused(Some(tier), Outcome::Declined, DECLINED);
+            if let Err(error) = agent_tools::may_ask(&self.engine, name, &args).await {
+                return refused(Some(tier), Outcome::Failed, &error);
+            }
+            match self.ui.confirm(name, &args).await {
+                Answer::Approved => {}
+                Answer::Declined => return refused(Some(tier), Outcome::Declined, DECLINED),
+                Answer::Expired => return refused(Some(tier), Outcome::Declined, UNANSWERED),
             }
             if !self.open.load(Ordering::Relaxed) {
                 return refused(Some(tier), Outcome::Declined, CLOSED);

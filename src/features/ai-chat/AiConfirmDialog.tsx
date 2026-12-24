@@ -23,6 +23,7 @@ export function AiConfirmDialog({ request, locked, onAnswer }: AiConfirmDialogPr
             {total > 1 && <span>{step.count} ×</span>} <strong>{step.label}</strong>
           </li>)}</ul>
           {effects.map((effect) => <p key={effect}>{effect}</p>)}
+          <p>Antwortest du nicht innerhalb einer Minute, passiert nichts.</p>
           {paths.length > 0 && <ul className="ai-confirm-paths" aria-label="Dateien und Ordner">{paths.map((path) => <li key={path}>{path}</li>)}</ul>}
         </div></AlertDialogDescription>
       </AlertDialogHeader>

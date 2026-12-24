@@ -14,6 +14,14 @@ pub struct ConfirmRequest {
     pub id: String,
     pub tool: String,
     pub args: Value,
+    pub expires_in_ms: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    Approved,
+    Declined,
+    Expired,
 }
 
 #[derive(Default)]
@@ -44,21 +52,25 @@ impl Confirmations {
         args: &Value,
         timeout: Duration,
         announce: impl FnOnce(&ConfirmRequest) -> Result<(), String>,
-    ) -> bool {
+    ) -> Answer {
         let id = format!("confirm-{}", self.next.fetch_add(1, Ordering::Relaxed));
         let (answer, answered) = oneshot::channel();
         match self.pending.lock() {
             Ok(mut pending) => {
                 pending.insert(id.clone(), answer);
             }
-            Err(_) => return false,
+            Err(_) => return Answer::Declined,
         }
         let pending = Pending { confirmations: self, id };
-        let request = ConfirmRequest { id: pending.id.clone(), tool: tool.to_string(), args: args.clone() };
+        let request = ConfirmRequest { id: pending.id.clone(), tool: tool.to_string(), args: args.clone(), expires_in_ms: timeout.as_millis() as u64 };
         if announce(&request).is_err() {
-            return false;
+            return Answer::Declined;
         }
-        matches!(tokio::time::timeout(timeout, answered).await, Ok(Ok(true)))
+        match tokio::time::timeout(timeout, answered).await {
+            Ok(Ok(true)) => Answer::Approved,
+            Ok(_) => Answer::Declined,
+            Err(_) => Answer::Expired,
+        }
     }
 
     pub fn answer(&self, id: &str, approve: bool) -> bool {

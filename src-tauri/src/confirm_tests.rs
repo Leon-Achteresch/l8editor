@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 const LONG: Duration = Duration::from_secs(5);
 
-fn ask_and_answer(confirmations: &Confirmations, approve: Option<bool>, timeout: Duration) -> (bool, Option<ConfirmRequest>) {
+fn ask_and_answer(confirmations: &Confirmations, approve: Option<bool>, timeout: Duration) -> (Answer, Option<ConfirmRequest>) {
     let announced = RefCell::new(None);
     let args = json!({"path": "/p.ecproj"});
     let approved = tauri::async_runtime::block_on(async {
@@ -27,7 +27,7 @@ fn ask_and_answer(confirmations: &Confirmations, approve: Option<bool>, timeout:
 fn an_approval_lets_the_tool_run() {
     let confirmations = Confirmations::default();
     let (approved, request) = ask_and_answer(&confirmations, Some(true), LONG);
-    assert!(approved);
+    assert_eq!(approved, Answer::Approved);
     let request = request.unwrap();
     assert_eq!(request.tool, "save_project");
     assert_eq!(request.args, json!({"path": "/p.ecproj"}));
@@ -35,12 +35,14 @@ fn an_approval_lets_the_tool_run() {
 }
 
 #[test]
-fn a_rejection_or_silence_declines() {
+fn a_rejection_declines_and_silence_expires() {
     let confirmations = Confirmations::default();
-    assert!(!ask_and_answer(&confirmations, Some(false), LONG).0);
+    assert_eq!(ask_and_answer(&confirmations, Some(false), LONG).0, Answer::Declined);
     let (approved, request) = ask_and_answer(&confirmations, None, Duration::from_millis(20));
-    assert!(!approved);
-    assert!(!confirmations.answer(&request.unwrap().id, true));
+    assert_eq!(approved, Answer::Expired);
+    let request = request.unwrap();
+    assert_eq!(request.expires_in_ms, 20);
+    assert!(!confirmations.answer(&request.id, true));
 }
 
 #[test]
@@ -50,6 +52,6 @@ fn a_request_nobody_can_see_is_declined() {
     let approved = tauri::async_runtime::block_on(confirmations.ask("run_script", &args, LONG, |_| {
         Err("Kein Fenster".into())
     }));
-    assert!(!approved);
+    assert_eq!(approved, Answer::Declined);
     assert!(confirmations.pending.lock().unwrap().is_empty());
 }

@@ -12,7 +12,6 @@ const EFFECTS: readonly (readonly [RegExp, string])[] = [
   [/^edit\.purgeUndo$/, "Löscht den Verlauf. „Rückgängig“ geht danach nicht mehr."],
   [/\.model\.(download|install)$/, "Lädt ein Modell auf deinen Rechner."],
 ];
-const HARMLESS = "file.newCompFromSelection";
 const WRITES_BESIDE_SOURCE = "layer.create";
 const FREE = new Set(freeCommands.split(/\s+/).filter((id) => id && id !== WRITES_BESIDE_SOURCE));
 const FULL_PATH = /^\s*([a-z]:|[\\/~]|file:)/i;
@@ -28,7 +27,7 @@ export function confirmDetails(tool: string, args: unknown): AiConfirmDetails {
   const steps = commands.length ? commands : [{ id: tool, params: args }];
   const effectsOf = (id: string) => EFFECTS.filter(([command]) => command.test(id)).map(([, effect]) => effect);
   const known = [...new Set(steps.flatMap((step) => effectsOf(step.id)))];
-  const explained = (id: string) => id === HARMLESS || effectsOf(id).length > 0;
+  const explained = (id: string) => effectsOf(id).length > 0;
   const unclear = !steps.some((step) => explained(step.id)) || steps.some(({ id, params }) => !explained(id) && (!FREE.has(id) || pathsIn(params).length > 0));
   return { effects: unclear ? [...known, BEYOND_PROJECT] : known, paths: [...new Set(pathsIn(args))], unclear };
 }

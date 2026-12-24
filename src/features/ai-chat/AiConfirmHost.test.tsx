@@ -20,7 +20,7 @@ it("asks before a confirm tool runs and sends each answer to Rust", async () => 
   render(<AiConfirmHost />);
   await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
 
-  act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-1", tool: "save_project", args: { path: "/a.ecproj" } } }));
+  act(() => mocks.events.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id: "confirm-1", tool: "save_project", args: { path: "/a.ecproj" } } }));
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog.textContent).toContain("Projekt speichern");
   expect(dialog.textContent).toContain("Vorhandene Dateien können dabei ersetzt werden.");
@@ -28,7 +28,7 @@ it("asks before a confirm tool runs and sends each answer to Rust", async () => 
   await user.click(screen.getByRole("button", { name: "Ausführen" }));
   expect(mocks.invoke).toHaveBeenCalledWith("ai_confirm", { id: "confirm-1", approve: true });
 
-  act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-2", tool: "command_batch", args: { steps: [{ id: "layer.newText" }, { id: "file.save" }] } } }));
+  act(() => mocks.events.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id: "confirm-2", tool: "command_batch", args: { steps: [{ id: "layer.newText" }, { id: "file.save" }] } } }));
   await screen.findByRole("alertdialog");
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["1 × Textebene", "1 × Projekt speichern"]);
   await user.click(screen.getByRole("button", { name: "Ablehnen" }));
@@ -43,17 +43,17 @@ it("names an MCP client as the origin and reports an expired request", async () 
   render(<AiConfirmHost />);
   await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
 
-  act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-9", tool: "save_project", args: {}, origin: "mcp" } }));
+  act(() => mocks.events.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id: "confirm-9", tool: "save_project", args: {}, origin: "mcp" } }));
   const dialog = await screen.findByRole("alertdialog");
   expect(dialog.textContent).toContain("Ein anderes Programm (MCP) möchte");
   await user.click(screen.getByRole("button", { name: "Ausführen" }));
-  await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Die Rückfrage ist abgelaufen und wurde abgelehnt."));
+  await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Die Rückfrage blieb eine Minute unbeantwortet. Es wurde nichts ausgeführt."));
 });
 
 it("does not take a double click for an answer to the next question", async () => {
   render(<AiConfirmHost />);
   await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
-  const ask = (id: string, command: string) => mocks.events.get("ai:confirm")?.({ payload: { id, tool: "command_run", args: { id: command }, origin: "mcp" } });
+  const ask = (id: string, command: string) => mocks.events.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id, tool: "command_run", args: { id: command }, origin: "mcp" } });
   act(() => { ask("confirm-1", "prefs.get"); ask("confirm-2", "file.save"); });
   const button = await screen.findByRole("button", { name: "Ausführen" });
   act(() => button.click());
@@ -70,7 +70,7 @@ it("does not take a double click for an answer to the next question", async () =
 it("also pauses for a question that arrives right after an answer, but declining always works", async () => {
   render(<AiConfirmHost />);
   await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
-  const ask = (id: string) => act(() => mocks.events.get("ai:confirm")?.({ payload: { id, tool: "save_project", args: {}, origin: "mcp" } }));
+  const ask = (id: string) => act(() => mocks.events.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id, tool: "save_project", args: {}, origin: "mcp" } }));
   ask("confirm-1");
   const button = await screen.findByRole("button", { name: "Ausführen" });
   act(() => button.click());
@@ -86,8 +86,18 @@ it("sums up a long batch and still shows every file", async () => {
   await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
   const files = [...Array.from({ length: 23 }, (_, index) => `C:/clips/${index}.mp4`), "D:/other/stray.mp4"];
   const steps = [...files.map((path) => ({ id: "file.import", params: { paths: [path] } })), { id: "file.save" }];
-  act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-1", tool: "command_batch", args: { steps } } }));
+  act(() => mocks.events.get("ai:confirm")?.({ payload: { expires_in_ms: 60_000, id: "confirm-1", tool: "command_batch", args: { steps } } }));
   const dialog = await screen.findByRole("alertdialog", { name: "25 Schritte ausführen?" });
   expect(screen.getAllByRole("listitem").slice(0, 2).map((item) => item.textContent)).toEqual(["24 × Dateien importieren", "1 × Projekt speichern"]);
   for (const file of files) expect(dialog.textContent).toContain(file);
+});
+
+it("closes a question nobody answers and says that nothing happened", async () => {
+  render(<AiConfirmHost />);
+  await waitFor(() => expect(mocks.events.has("ai:confirm")).toBe(true));
+  act(() => mocks.events.get("ai:confirm")?.({ payload: { expires_in_ms: 40, id: "confirm-1", tool: "save_project", args: {} } }));
+  expect((await screen.findByRole("alertdialog")).textContent).toContain("innerhalb einer Minute");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(mocks.toastError).toHaveBeenCalledWith("Die Rückfrage blieb eine Minute unbeantwortet. Es wurde nichts ausgeführt.");
+  expect(mocks.invoke).not.toHaveBeenCalled();
 });

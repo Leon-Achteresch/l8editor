@@ -290,6 +290,58 @@ fn a_refusal_is_explained_in_plain_words_but_a_mistake_stays_correctable() {
 }
 
 #[test]
+fn what_would_be_refused_anyway_is_refused_without_asking() {
+    let folder = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    let ask = |engine: &Engine, tool: &str, args: Value| tauri::async_runtime::block_on(may_ask(engine, tool, &args));
+    let copy = |place: &Path| json!({"id": "file.saveCopy", "params": {"path": place.join("copy.ecproj").to_string_lossy()}});
+    let import = |path: &str| json!({"id": "file.import", "params": {"paths": [path]}});
+
+    assert_eq!(ask(&engine, "command_run", copy(folder.path())), Ok(()));
+    assert_eq!(ask(&engine, "command_run", copy(outside.path())), Err(NO_WRITING_HERE.into()));
+    assert_eq!(ask(&engine, "command_run", import(&outside.path().join("a.mp4").to_string_lossy())), Err(NO_READING_HERE.into()));
+    assert!(ask(&engine, "command_run", import("a.mp4")).unwrap_err().contains("absolute path"));
+    let steps = json!([{"id": "comp.new"}, copy(outside.path())]);
+    assert_eq!(ask(&engine, "command_batch", json!({"steps": steps})), Err(NO_WRITING_HERE.into()));
+    assert_eq!(ask(&engine, "command_batch", json!({"steps": steps.to_string()})), Err(NO_WRITING_HERE.into()));
+    assert_eq!(ask(&engine, "run_script", json!({"code": "1"})), Err(BY_HAND_ONLY.into()));
+    assert_eq!(ask(&engine, "render_frame", json!({"comp": "/Titel", "path": folder.path().join("a.png").to_string_lossy()})), Ok(()));
+    for (tool, args) in [("command_run", json!({"id": "prefs.get"})), ("command_run", json!({"id": "file.save"})), ("save_project", json!({})), ("open_project", json!({"new": true}))] {
+        assert_eq!(ask(&engine, tool, args.clone()), Ok(()), "{tool} {args}");
+    }
+
+    let unsaved = Engine::start().unwrap();
+    for (tool, args) in [("command_run", json!({"id": "file.save"})), ("save_project", json!({})), ("command_run", json!({"id": "renderQueue.add"}))] {
+        assert_eq!(ask(&unsaved, tool, args.clone()), Err(SAVE_FIRST.into()), "{tool} {args}");
+    }
+}
+
+#[test]
+fn a_composition_from_project_media_is_free_but_queueing_it_still_asks() {
+    let id = "file.newCompFromSelection";
+    for params in [json!({}), json!({"single": true, "sequence": true}), json!({"addToRenderQueue": false}), json!({"addToRenderQueue": null})] {
+        assert_eq!(tier("command_run", &json!({"id": id, "params": params})), Ok(Tier::Edit), "{params}");
+    }
+    for params in [json!({"addToRenderQueue": true}), json!({"addToRenderQueue": "$1"}), json!({"path": "C:/a.mp4"})] {
+        assert_eq!(tier("command_run", &json!({"id": id, "params": params})), Ok(Tier::Confirm), "{params}");
+        assert_eq!(tier("command_run", &json!({"id": id, "params": params.to_string()})), Ok(Tier::Confirm), "{params}");
+    }
+    let engine = Engine::start().unwrap();
+    run(&engine, "comp.new", json!({"width": 64, "height": 36})).unwrap();
+    let solid = run(&engine, "layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+    assert!(solid["layer"].is_number());
+    let items = engine.call("project.summary".into(), json!({})).unwrap()["items"].as_array().unwrap().clone();
+    let media = items.iter().find(|item| item["type"] == "Solid").unwrap()["id"].clone();
+    run(&engine, "project.select", json!({"items": [media]})).unwrap();
+    let before = engine.call("project.summary".into(), json!({})).unwrap();
+    run(&engine, id, json!({})).unwrap();
+    engine.call("edit.undo".into(), json!({})).unwrap();
+    let after = engine.call("project.summary".into(), json!({})).unwrap();
+    assert_eq!((&after["items"], &after["undo"]), (&before["items"], &before["undo"]));
+}
+
+#[test]
 fn an_unsaved_project_may_write_nowhere() {
     let session = l8engine_host::session();
     let confinement = confinement(&session).unwrap();

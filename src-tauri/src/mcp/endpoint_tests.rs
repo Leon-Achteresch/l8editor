@@ -58,6 +58,12 @@ impl Client {
     }
 }
 
+fn saved_engine(dir: &Path) -> Engine {
+    let engine = Engine::start().unwrap();
+    engine.call("file.saveAs".into(), json!({"path": dir.join("project.ecproj").to_string_lossy()})).unwrap();
+    engine
+}
+
 fn token(dir: &Path) -> String {
     config::read_endpoint(dir).unwrap().token
 }
@@ -173,7 +179,7 @@ fn a_declined_confirmation_does_not_run_the_tool() {
     let dir = tempfile::tempdir().unwrap();
     let ui = TestUi::default();
     let asked = ui.asked.clone();
-    let _running = started(dir.path(), ui, McpMode::Edit);
+    let _running = start(dir.path(), saved_engine(dir.path()), ui, McpMode::Edit).unwrap();
     let mut client = Client::connect(dir.path(), &token(dir.path()));
     let target = dir.path().join("saved.ecproj");
     let result = client.call(1, "save_project", json!({"path": target.to_string_lossy()}));
@@ -219,7 +225,7 @@ fn switching_to_read_only_during_a_confirmation_refuses_the_approved_call() {
     let dir = tempfile::tempdir().unwrap();
     let ui = TestUi { approve: true, ..TestUi::default() };
     let while_asking = ui.while_asking.clone();
-    let running = started(dir.path(), ui, McpMode::Edit);
+    let running = start(dir.path(), saved_engine(dir.path()), ui, McpMode::Edit).unwrap();
     while_asking.lock().unwrap().replace(running.read_only.clone());
     let mut client = Client::connect(dir.path(), &token(dir.path()));
     let target = dir.path().join("saved.ecproj");

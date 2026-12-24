@@ -3,7 +3,7 @@ use super::config::{self, EndpointFile, McpMode, McpSettings};
 use super::relay::request_ids;
 use super::session::{Client, Host, Ui};
 use crate::agent_tools;
-use crate::confirm::{CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
+use crate::confirm::{Answer, CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
 use serde_json::Value;
 use std::collections::VecDeque;
@@ -173,7 +173,7 @@ pub(crate) async fn authenticated(reader: &mut BufReader<tokio::net::tcp::OwnedR
 struct AppUi(tauri::AppHandle);
 
 impl Ui for AppUi {
-    async fn confirm(&self, tool: &str, args: &Value) -> bool {
+    async fn confirm(&self, tool: &str, args: &Value) -> Answer {
         use tauri::{Emitter, Manager};
         let app = &self.0;
         crate::desktop::show_main_window(app);

@@ -160,6 +160,7 @@ expr.errors
 expr.languageMenu
 expr.reveal
 expr.search
+file.newCompFromSelection
 footage.check
 footage.clearInOut
 footage.info
