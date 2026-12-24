@@ -98,9 +98,11 @@ sobald ein anderes Fenster davor liegt.
 
 Unter Windows wartet die App beim Öffnen des Fensters bis zu 30 Sekunden, wenn der vorige
 Browser-Prozess seinen Datenordner noch belegt (`0x800700AA`). Bei jedem anderen Fehler von
-WebView2 und wenn es 15 Sekunden lang nicht antwortet, versucht sie es bis zu dreimal neu. Klappt es nicht oder fehlt
-WebView2, erklärt ein Windows-Fenster, was zu tun ist. Der gescheiterte Start hinterlässt
-keinen Absturzvermerk und lässt die Sicherung des letzten Projekts unberührt.
+WebView2 versucht sie es bis zu dreimal neu, ebenso wenn es nicht antwortet (beim ersten Versuch
+nach 15 Sekunden, bei jedem weiteren 15 Sekunden später). Klappt es nicht oder fehlt WebView2,
+erklärt ein Windows-Fenster, was zu tun ist. Der gescheiterte Start hinterlässt keinen
+Absturzvermerk und lässt die Sicherung des letzten Projekts unberührt. Endet der Browser-Prozess
+erst, wenn das Fenster schon offen ist, bleibt es leer; das fängt die App nicht ab.
 
 ### Speicher und Leerlauf
 
