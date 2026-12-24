@@ -9,7 +9,7 @@ import "./mask-editor.css";
 
 export function MaskEditor(props: MaskEditorProps) {
   const { layer, masks, width, height, scale } = props;
-  const { surface, active, selected, shown, grab, release, grabPoint, move, end, cancel, convert, keyDown } = useMaskEditing(props);
+  const { surface, active, selected, shown, grab, release, grabPoint, move, end, cancel, keyDown } = useMaskEditing(props);
   useEffect(() => { surface.current?.focus(); }, [surface]);
   const project = (point: Point) => applyMatrix(layer.matrix, point);
   const path = outline(shown.shape, project);
@@ -21,6 +21,6 @@ export function MaskEditor(props: MaskEditorProps) {
     <path className="mask-halo" d={path} />
     <path className="mask-line" d={path} />
     <path className="mask-edge" d={path} onPointerDown={(event) => grab(event, { kind: "outline" })} />
-    <MaskHandles shape={shown.shape} feather={shown.feather} selected={selected} scale={scale} project={project} onGrab={grab} onPoint={grabPoint} onConvert={convert} />
+    <MaskHandles shape={shown.shape} feather={shown.feather[0]} selected={selected} scale={scale} project={project} onGrab={grab} onPoint={grabPoint} />
   </svg>;
 }

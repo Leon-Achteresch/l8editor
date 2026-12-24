@@ -10,7 +10,7 @@ const FEATHER_GAP = 34;
 const HIT_RADIUS = 11;
 const CURSORS = ["nwse-resize", "nesw-resize", "nwse-resize", "nesw-resize"];
 
-export function MaskHandles({ shape, feather, selected, scale, project, onGrab, onPoint, onConvert }: MaskHandlesProps) {
+export function MaskHandles({ shape, feather, selected, scale, project, onGrab, onPoint }: MaskHandlesProps) {
   const size = (pixels: number) => pixels / scale;
   const { left, top, right, bottom } = shapeBounds(shape);
   const corners: Point[] = [[left, top], [right, top], [right, bottom], [left, bottom]];
@@ -51,8 +51,7 @@ export function MaskHandles({ shape, feather, selected, scale, project, onGrab, 
     {selected.flatMap((index) => [tangent(index, "in"), tangent(index, "out")])}
     {shape.vertices.map((vertex, index) => {
       const spot = project(vertex);
-      return <g key={index} className="mask-point" data-handle="point" data-selected={selected.includes(index) || undefined} onPointerDown={(event) => onPoint(event, index)}
-        onDoubleClick={(event) => { event.stopPropagation(); onConvert(index); }}>
+      return <g key={index} className="mask-point" data-handle="point" data-selected={selected.includes(index) || undefined} onPointerDown={(event) => onPoint(event, index)}>
         <circle className="mask-hit" cx={spot[0]} cy={spot[1]} r={size(HIT_RADIUS)} />
         <rect {...square(spot, POINT_SIZE)} />
       </g>;

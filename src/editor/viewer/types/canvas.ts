@@ -62,6 +62,7 @@ export interface CanvasStageProps {
   pan: LiveValue<Point>;
   hintId: string;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  delegate?: string;
   children: ReactNode;
 }
 

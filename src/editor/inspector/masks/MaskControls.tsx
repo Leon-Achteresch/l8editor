@@ -4,10 +4,10 @@ import { StudioSelect } from "@/components/interaction/StudioSelect";
 import { Button } from "@/components/ui/button";
 import { maskEditingKey, useMaskEditingStore } from "@/stores/mask-editing-store";
 import { currentMatte, MATTE_KINDS } from "./lib/matte";
-import type { PropertyContext } from "../types/properties";
+import type { MaskControlsProps } from "./types/mask-controls";
 import "./mask-controls.css";
 
-export function MaskControls({ context, hasMasks }: { context: PropertyContext; hasMasks: boolean }) {
+export function MaskControls({ context, hasMasks }: MaskControlsProps) {
   const editing = maskEditingKey(context.comp, context.layer);
   const shaping = useMaskEditingStore((state) => state.layer === editing);
   const setEditing = useMaskEditingStore((state) => state.setLayer);
@@ -18,7 +18,7 @@ export function MaskControls({ context, hasMasks }: { context: PropertyContext; 
   return <div className="mask-controls">
     <div className="mask-actions">
       <Button size="sm" variant="secondary" disabled={context.busy} onClick={() => { void addMask(); }}><Plus size={12} aria-hidden="true" />Maske hinzufügen</Button>
-      {hasMasks && <Button size="sm" variant="secondary" aria-pressed={shaping} disabled={context.locked} onClick={() => setEditing(shaping ? null : editing)}><SquareDashedMousePointer size={12} aria-hidden="true" />{shaping ? "Fertig" : "Im Bild formen"}</Button>}
+      {hasMasks && <Button size="sm" variant="secondary" aria-pressed={shaping} disabled={context.locked || (context.selectedLayerCount ?? 1) !== 1} onClick={() => setEditing(shaping ? null : editing)}><SquareDashedMousePointer size={12} aria-hidden="true" />{shaping ? "Fertig" : "Im Bild formen"}</Button>}
     </div>
     <div className="mask-matte"><GlossaryTerm id="matte" side="left">Maskieren mit</GlossaryTerm>
       <StudioSelect aria-label="Maskieren mit" value={matte?.layer ?? ""} disabled={context.busy} options={layers} onValueChange={(layer) => setMatte(layer, matte?.kind ?? MATTE_KINDS[0].value)} />

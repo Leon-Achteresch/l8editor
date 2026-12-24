@@ -98,3 +98,7 @@ export function reshape(shape: MaskShape, grip: MaskGrip, motion: MaskMotion): M
   const moves = (index: number) => grip.kind !== "points" || grip.indexes.includes(index);
   return { ...shape, vertices: shape.vertices.map((point, index) => moves(index) ? add(point, delta) : point) };
 }
+
+export function softer([x, y]: Point, delta: number): Point {
+  return [Math.max(0, x + delta), Math.max(0, y + delta)];
+}

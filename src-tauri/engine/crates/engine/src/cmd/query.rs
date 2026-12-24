@@ -164,7 +164,28 @@ pub(super) fn property_path(group: &PropGroup, uid: l8engine_project::Uid) -> Op
     })
 }
 
-fn group_json(g: &PropGroup, path: &str, l: &Layer, ctx: &crate::render::EvalCtx, depth: usize, max_depth: usize) -> Value {
+/// Time one property tree may spend on expressions; later ones stay without a computed value.
+const TREE_EXPRESSION_TIME: web_time::Duration = web_time::Duration::from_millis(60);
+
+struct TreeEval<'a> {
+    ctx: crate::render::EvalCtx<'a>,
+    spent: std::cell::Cell<web_time::Duration>,
+}
+
+impl TreeEval<'_> {
+    fn evaluated(&self, l: &Layer, p: &l8engine_project::Property, value: &l8engine_keyframe::Value) -> Option<Value> {
+        let host = self.ctx.expr.filter(|_| p.has_expression())?;
+        if self.spent.get() >= TREE_EXPRESSION_TIME {
+            return None;
+        }
+        let started = web_time::Instant::now();
+        let evaluated = host.eval(&self.ctx, l, p, value).ok();
+        self.spent.set(self.spent.get() + started.elapsed());
+        evaluated.map(|value| value.to_json())
+    }
+}
+
+fn group_json(g: &PropGroup, path: &str, l: &Layer, eval: &TreeEval, depth: usize, max_depth: usize) -> Value {
     let children: Vec<Value> = if depth >= max_depth {
         vec![]
     } else {
@@ -176,7 +197,7 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, ctx: &crate::render::EvalCtx
                 let cpath = if path.is_empty() { seg } else { format!("{path}/{seg}") };
                 match c {
                     Node::Prop(p) => {
-                        let value = p.value_at(l.layer_time(ctx.time));
+                        let value = p.value_at(l.layer_time(eval.ctx.time));
                         let mut o = json!({"path": cpath, "uid": p.uid, "match": p.match_id, "name": p.name, "type": p.value.kind_name(), "value": value.to_json()});
                         if let l8engine_keyframe::Value::Text(document) = &value {
                             o["document"] = json!(document);
@@ -191,8 +212,8 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, ctx: &crate::render::EvalCtx
                         }
                         if let Some(e) = &p.expr {
                             o["expression"] = json!(e.text);
-                            if let Some(evaluated) = ctx.expr.filter(|_| p.has_expression()).and_then(|h| h.eval(ctx, l, p, &value).ok()) {
-                                o["evaluated"] = evaluated.to_json();
+                            if let Some(evaluated) = eval.evaluated(l, p, &value) {
+                                o["evaluated"] = evaluated;
                             }
                         }
                         let options = l.popup_options(p).or_else(|| {
@@ -212,7 +233,7 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, ctx: &crate::render::EvalCtx
                         }
                         o
                     }
-                    Node::Group(g) => group_json(g, &cpath, l, ctx, depth + 1, max_depth),
+                    Node::Group(g) => group_json(g, &cpath, l, eval, depth + 1, max_depth),
                 }
             })
             .collect()
@@ -244,9 +265,9 @@ fn layer_tree(s: &mut Session, p: &Value) -> Result<Value> {
     let t = p.get("time").and_then(Value::as_f64).map(l8engine_time::Tick::from_seconds_f64).unwrap_or_else(|| s.time());
     let mut o = layer_json(l, idx, &s.project, c);
     o["time"] = json!(t.seconds());
-    let mut ctx = crate::render::EvalCtx::new(&s.project, cid, c, t);
-    ctx.expr = s.expr.as_deref();
-    o["properties"] = group_json(&l.props, "", l, &ctx, 0, depth);
+    let ctx = crate::render::EvalCtx { footage: Some(s.footage.as_ref()), expr: s.expr.as_deref(), ..crate::render::EvalCtx::new(&s.project, cid, c, t) };
+    let eval = TreeEval { ctx, spent: Default::default() };
+    o["properties"] = group_json(&l.props, "", l, &eval, 0, depth);
     Ok(o)
 }
 

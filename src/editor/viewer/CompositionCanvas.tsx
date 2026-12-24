@@ -27,7 +27,10 @@ import "./viewer.css";
 
 export function CompositionCanvas(props: CompositionCanvasProps) {
   const { comp, frame, layers, selectedLayers, busy, playback, cutTool } = props;
-  const [tool, setTool] = useState<ViewerTool>("select");
+  const [pickedTool, setPickedTool] = useState<ViewerTool>("select");
+  const maskTool = useMaskTool(props);
+  const tool = maskTool ? "select" : pickedTool;
+  const setTool = (next: ViewerTool) => { setPickedTool(next); if (next !== "select") maskTool?.close(); };
   const [color, setColor] = useState("#7065ee");
   const [grid, setGrid] = useState(false);
   const [snapping, setSnapping] = useState(true);
@@ -38,7 +41,6 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   const interaction = useCanvasInteraction({ ...props, tool, setTool, color, snapping, stageRef, viewportRef, layout, pan, onTrackPoint: tracking.choosePoint });
   useViewerShortcuts({ stageRef, busy, tool, setTool, cancel: interaction.cancel, onZoom: changeZoom, onGrid: () => setGrid((current) => !current) });
   const { view } = interaction;
-  const maskTool = useMaskTool(props, tool);
   useBusyAttribute(viewportRef, useContext(EditorActivityContext), busy);
   const panning = useSyncExternalStore(view.subscribe, () => view.get()?.gesture.mode === "pan");
   const selected = layers.filter((layer) => selectedLayers.includes(layer.id));
@@ -53,7 +55,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     : selected.some((layer) => !layer.editable) ? "Diese Ebene über die Eigenschaften bearbeiten."
     : "Ziehen: verschieben · Ecke ziehen: Größe, mit Umschalt frei · Esc: abbrechen";
   return <>
-    <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); maskTool?.close(); cutTool?.select(); setTool(next); }} onToolFocus={() => stageRef.current?.focus()} busy={busy} canTrack={tracking.canTrack} canMoveCamera={layers.some((layer) => layer.space)}
+    <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); cutTool?.select(); setTool(next); }} onToolFocus={() => stageRef.current?.focus()} busy={busy} canTrack={tracking.canTrack} canMoveCamera={layers.some((layer) => layer.space)}
       cutMode={cutTool?.cutMode} canCut={cutTool?.available} onCut={cutTool && (() => { interaction.cancel(); tracking.cancel(); setTool("select"); cutTool.activate(); })} />
     <CanvasToolbar color={color} onColor={setColor} scale={layout.scale} onZoom={changeZoom}
       grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)}
@@ -61,7 +63,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     <div ref={viewportRef} {...guideAnchor("preview.canvas")} className="viewer canvas-viewport" data-tool={tool} data-dragging={panning}
       onPointerDown={(event) => interaction.begin(event)} onPointerMove={interaction.move} onPointerUp={(event) => { void interaction.end(event); }} onPointerCancel={interaction.drop} onDoubleClick={interaction.openTextAt}
       onLostPointerCapture={(event) => { if (event.target === event.currentTarget) interaction.drop(event); }}>
-      <CanvasStage stageRef={stageRef} layout={layout} pan={pan} hintId={hintId} onKeyDown={interaction.keyDown}>
+      <CanvasStage delegate={maskTool ? ".mask-editor" : undefined} stageRef={stageRef} layout={layout} pan={pan} hintId={hintId} onKeyDown={interaction.keyDown}>
         <CanvasFrame frame={frame} preview={interaction.previewFrame} busy={busy} />
         <DragCanvas {...interaction.dragSurface} />
         {playback && <PlaybackCanvas {...playback} />}

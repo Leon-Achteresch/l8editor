@@ -23,7 +23,7 @@ export interface LayerMask {
 export type TangentSide = "in" | "out";
 
 export type MaskGrip =
-  | { kind: "points"; indexes: number[] }
+  | { kind: "points"; indexes: number[]; pressed: number }
   | { kind: "tangent"; index: number; side: TangentSide }
   | { kind: "move" }
   | { kind: "outline" }
@@ -37,12 +37,19 @@ export interface MaskDrag {
   client: Point;
   dragged: boolean;
   mask: LayerMask;
+  time: number;
+}
+
+export interface MaskPress {
+  mask: number;
+  index: number;
+  at: number;
 }
 
 export interface MaskDraft {
   mask: number;
   shape: MaskShape;
-  feather: number;
+  feather: Point;
 }
 
 export interface MaskMotion {
@@ -72,7 +79,6 @@ export interface MaskHandlesProps {
   project: (point: Point) => Point;
   onGrab: (event: PointerEvent, grip: MaskGrip) => void;
   onPoint: (event: PointerEvent, index: number) => void;
-  onConvert: (index: number) => void;
 }
 
 export interface MaskEditorProps {

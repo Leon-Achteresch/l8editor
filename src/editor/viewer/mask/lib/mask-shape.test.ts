@@ -7,10 +7,10 @@ const square: MaskShape = { vertices: [[0, 0], [100, 0], [100, 100], [0, 100]], 
 const pull = (grip: MaskGrip, to: [number, number], keys = {}, shape = square) => reshape(shape, grip, { from: [0, 0], to, ...still, ...keys });
 
 it("moves only the grabbed points and keeps everything else", () => {
-  const moved = pull({ kind: "points", indexes: [1, 2] }, [10, 5]);
+  const moved = pull({ kind: "points", indexes: [1, 2], pressed: 1 }, [10, 5]);
   expect(moved.vertices).toEqual([[0, 0], [110, 5], [110, 105], [0, 100]]);
   expect(moved.feather).toBe(square.feather);
-  expect(pull({ kind: "points", indexes: [0] }, [10, 5], { shift: true }).vertices[0]).toEqual([10, 0]);
+  expect(pull({ kind: "points", indexes: [0], pressed: 0 }, [10, 5], { shift: true }).vertices[0]).toEqual([10, 0]);
 });
 
 it("moves the whole mask", () => {

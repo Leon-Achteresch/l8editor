@@ -9,6 +9,13 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 pub const LIVE_PREVIEW_MAX_SIDE: u32 = 640;
 
+fn shapes_mask(path: &str) -> bool {
+    matches!(
+        path.split('/').collect::<Vec<_>>()[..],
+        ["masks", _, "path" | "feather"]
+    )
+}
+
 pub fn preview(backend: &mut Backend, params: Value) -> Result<(Backend, f64), String> {
     let time = params
         .get("time")
@@ -36,17 +43,18 @@ pub fn preview(backend: &mut Backend, params: Value) -> Result<(Backend, f64), S
                 | "camera.pan"
                 | "camera.dolly"
         ) && !(command == "prop.set"
-            && matches!(
-                path,
-                "transform/position"
-                    | "transform/positionX"
-                    | "transform/positionY"
-                    | "transform/positionZ"
-                    | "transform/scale"
-                    | "transform/rotation"
-                    | "transform/rotationX"
-                    | "transform/rotationY"
-            ))
+            && (shapes_mask(path)
+                || matches!(
+                    path,
+                    "transform/position"
+                        | "transform/positionX"
+                        | "transform/positionY"
+                        | "transform/positionZ"
+                        | "transform/scale"
+                        | "transform/rotation"
+                        | "transform/rotationX"
+                        | "transform/rotationY"
+                )))
         {
             return Err("Dieser Befehl ist für eine temporäre Vorschau nicht zulässig".into());
         }
@@ -581,5 +589,28 @@ mod tests {
         assert_ne!(layers(&mut backend).unwrap(), original);
         backend.exec("edit.undo", json!({})).unwrap();
         assert_eq!(layers(&mut backend).unwrap(), original);
+    }
+
+    #[test]
+    fn shaping_a_mask_shows_live_without_touching_the_project() {
+        let mut backend = Backend::headless(l8engine_host::session());
+        backend.exec("comp.new", json!({"width": 64, "height": 64, "duration": 1, "frameRate": 10})).unwrap();
+        let layer = backend.exec("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].clone();
+        backend.exec("layer.addMask", json!({"layer": layer})).unwrap();
+        let comp = backend.session().unwrap().active_comp_id().unwrap().0;
+        let still = backend.render(None, Some(0.0), 64).unwrap().png;
+        let tree = backend.exec("layer.tree", json!({"layer": layer})).unwrap();
+        let masks = tree["properties"]["children"].as_array().unwrap().iter().find(|group| group["path"] == "masks").unwrap();
+        let mask = masks["children"][0]["path"].as_str().unwrap().to_string();
+        let corner = [0.0, 0.0];
+        let triangle = json!({"t": "Path", "v": {"vertices": [[0, 0], [32, 0], [0, 32]], "in_tangents": [corner, corner, corner], "out_tangents": [corner, corner, corner], "closed": true}});
+        for (path, value) in [("path", triangle), ("feather", json!([20, 20]))] {
+            let batch = json!({"label": "Edit Mask", "steps": [{"command": "prop.set", "params": {"comp": comp, "layer": layer, "path": format!("{mask}/{path}"), "value": value, "time": 0, "timeBase": "comp"}}]});
+            let (mut live, time) = preview(&mut backend, json!({"comp": comp, "time": 0, "batch": batch})).unwrap();
+            assert_ne!(live.render(None, Some(time), 64).unwrap().png, still, "{path}");
+        }
+        assert_eq!(backend.render(None, Some(0.0), 64).unwrap().png, still);
+        let refused = json!({"steps": [{"command": "prop.set", "params": {"layer": layer, "path": format!("{mask}/opacity"), "value": 0}}]});
+        assert!(preview(&mut backend, json!({"comp": comp, "time": 0, "batch": refused})).is_err());
     }
 }
