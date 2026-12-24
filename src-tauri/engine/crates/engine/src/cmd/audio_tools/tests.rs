@@ -379,3 +379,15 @@ fn a_recording_that_accompanies_silent_pictures_is_never_cut_and_keeps_its_karao
     assert_eq!(comp.duration.seconds(), 12.0);
     assert_eq!(comp.layers.iter().find(|layer| layer.id.0 == voice).unwrap().out_point.seconds(), 12.0);
 }
+
+#[test]
+fn music_as_long_as_the_video_follows_when_the_last_clip_with_sound_goes() {
+    let mut s = session(talk, 10.0);
+    picture(&mut s, 0.0, 6.0);
+    let last = filmed(&mut s, "voice.wav", 4.0);
+    s.execute_checked("layer.timing", json!({"layers": [last], "start": 6})).unwrap();
+    let music = add(&mut s, "music.wav", 60.0);
+    s.execute_checked("layer.timing", json!({"layers": [music], "out": 10})).unwrap();
+    run(&mut s, "clip.rippleDelete", json!({"layers": [last]}));
+    assert_eq!((ends_at(&s, music), s.active_comp().unwrap().duration.seconds()), (6.0, 6.0));
+}

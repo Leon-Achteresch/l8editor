@@ -109,7 +109,8 @@ pub(crate) fn following_content<T>(s: &mut Session, cid: ItemId, label: &str, f:
             addons::follow_cuts(s, cid, &addons::captions(&before, cid), &ripple.cuts)?;
         }
         let mut beds = beds(&before, cid);
-        beds.retain(|bed| !bed.sound || accompanies(&s.project, cid, bed.id));
+        let whole = before.comp(cid).map(|comp| comp.duration);
+        beds.retain(|bed| !bed.sound || Some(bed.span.1) == whole || accompanies(&s.project, cid, bed.id));
         beds.retain(|bed| s.project.comp(cid).and_then(|comp| comp.layer(bed.id)).is_some_and(|layer| (layer.in_point, layer.out_point) == bed.span));
         let filled = content_end(&before, cid, &beds).is_some_and(|(end, duration)| end >= duration);
         if let Some((end, _)) = content_end(&s.project, cid, &beds).filter(|(end, duration)| filled && end < duration) {
