@@ -29,14 +29,21 @@ async function preview() {
 function confirm() { fireEvent.click(screen.getByRole("checkbox", { name: "Neue Textebenen in „Intro“ anlegen" })); }
 function apply() { fireEvent.click(screen.getAllByRole("button", { name: "Untertitel importieren" })[1]); }
 
+it("names the frame rate and length of the target in German", () => {
+  const view = setup(); expect(screen.getByText(/25 Bilder\/s · 3 s lang/)).toBeTruthy();
+  view.change({ comp: { ...base.comp, frameRate: 24_000 / 1_001, duration: 6.5 } });
+  expect(screen.getByText(/23,976 Bilder\/s · 6,5 s lang/)).toBeTruthy();
+});
+
 it("previews every cue and frame-rounded interval before explicitly confirmed import", async () => {
   const view = setup(); expect(engineCall).not.toHaveBeenCalled(); expect(view.execute).not.toHaveBeenCalled();
   await preview();
   expect(screen.getByRole("list", { name: "Geprüfte Untertitel" }).children).toHaveLength(2);
   expect(screen.getByText("$1.layer")).toBeTruthy();
-  expect(screen.getByText(/SRT: 0.010 s/)).toBeTruthy();
+  expect(screen.getByText(/In der Datei: 0,01 s/)).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Untertitel importieren" })[1]).toHaveProperty("disabled", true);
-  confirm(); apply();
+  expect(screen.getByText("Setz zuerst das Häkchen.")).toBeTruthy();
+  confirm(); expect(screen.queryByText("Setz zuerst das Häkchen.")).toBeNull(); apply();
   await waitFor(() => expect(view.execute).toHaveBeenCalledExactlyOnceWith("text.importSrt", { comp: 1, text, expectedPreview: fixture, confirmImport: true }));
   await screen.findByText("2 Textebenen importiert.");
   expect(screen.queryByRole("checkbox")).toBeNull();
@@ -111,18 +118,22 @@ function animated(preset: "typewriter" | "fadeUpCharacters") {
 }
 it("requires a conscious choice even for no animation", async () => {
   const view = setup(false);
+  const hint = () => document.getElementById(screen.getByRole("button", { name: "Vorschau prüfen" }).getAttribute("aria-describedby") ?? "")?.textContent;
+  expect(hint()).toContain("SRT-Datei");
   fireEvent.change(screen.getByRole("textbox", { name: "SRT-Text" }), { target: { value: text } });
   expect(screen.getByRole("button", { name: "Vorschau prüfen" })).toHaveProperty("disabled", true);
+  expect(hint()).toContain("„Ohne Animation“");
   expect(view.execute).not.toHaveBeenCalled(); expect(engineCall).not.toHaveBeenCalled();
   choose("Ohne Animation");
+  expect(hint()).toBeUndefined();
   expect(screen.getByRole("button", { name: "Vorschau prüfen" })).toHaveProperty("disabled", false);
 });
 it.each([["typewriter", "Schreibmaschine"], ["fadeUpCharacters", "Zeichen einblenden"]] as const)("previews the actual cue times and imports the explicitly chosen preset %s", async (preset, label) => {
   const view = setup(); choose(label); const plan = animated(preset); vi.mocked(engineCall).mockResolvedValueOnce(plan);
   await preview();
   expect(engineCall).toHaveBeenCalledExactlyOnceWith("text.srtPreview", { comp: 1, text, animation: preset });
-  expect(screen.getByText("Vollständig sichtbar ab 0.480 s")).toBeTruthy();
-  expect(screen.getByText("Vollständig sichtbar ab 1.520 s")).toBeTruthy();
+  expect(screen.getByText("Vollständig sichtbar ab 0,48 s")).toBeTruthy();
+  expect(screen.getByText("Vollständig sichtbar ab 1,52 s")).toBeTruthy();
   confirm(); apply();
   await waitFor(() => expect(view.execute).toHaveBeenCalledExactlyOnceWith("text.importSrt", { comp: 1, text, animation: preset, expectedPreview: plan, confirmImport: true }));
 });

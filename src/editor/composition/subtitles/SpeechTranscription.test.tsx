@@ -46,7 +46,7 @@ it("says where the sound goes before anything is sent", async () => {
 it("explains what is missing without a usable profile", async () => {
   mockAi([profile("anthropic", true), profile("ollama", true), profile("custom", false)], async () => SRT);
   open();
-  expect(await screen.findByText(/Endpunkt mit Transkription einrichten/)).toBeTruthy();
+  expect(await screen.findByText(/im KI-Chat unter „Eigener Endpunkt“/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Transkribieren" })).toBeNull();
 });
 

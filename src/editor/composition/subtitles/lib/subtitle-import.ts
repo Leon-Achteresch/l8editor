@@ -73,4 +73,15 @@ function subtitleEncoding(bytes: Uint8Array) {
   return "utf-8";
 }
 
-export function subtitleTime(seconds: number) { return `${seconds.toFixed(3)} s`; }
+const german = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
+
+export function subtitleTime(seconds: number) { return `${german.format(seconds)} s`; }
+
+export function subtitleTarget(frameRate: number, duration: number) {
+  return `${german.format(frameRate)} Bilder/s · ${subtitleTime(duration)} lang`;
+}
+
+export function missingSubtitleInput(text: string, animation: string | null) {
+  if (!text.trim()) return "Wähl zuerst eine SRT-Datei oder füg den Text ein.";
+  return animation ? null : "Wähl zuerst bei „Animation“ einen Eintrag, zum Beispiel „Ohne Animation“.";
+}
