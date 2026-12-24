@@ -39,6 +39,25 @@ fn add(s: &mut Session, path: &str, seconds: f64) -> u64 {
     s.state.selected_layers[0].0
 }
 
+fn filmed(s: &mut Session, path: &str, seconds: f64) -> u64 {
+    let duration = Tick::from_seconds_f64(seconds);
+    let video =
+        Footage { kind: FootageKind::Video, width: 64, height: 64, has_video: true, has_audio: true, duration, path: path.into(), ..Default::default() };
+    let item = Arc::make_mut(&mut s.project).add_item(path, l8engine_color::Label::Aqua, None, ItemKind::Footage(video));
+    s.execute("layer.addItem", json!({"item": item.0, "time": 0})).unwrap();
+    s.state.selected_layers[0].0
+}
+
+fn picture(s: &mut Session, from: f64, to: f64) -> u64 {
+    let id = s.execute("layer.newText", json!({"text": "Picture"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timing", json!({"layers": [id], "in": from, "out": to})).unwrap();
+    id
+}
+
+fn ends_at(s: &Session, layer: u64) -> f64 {
+    s.active_comp().unwrap().layers.iter().find(|other| other.id.0 == layer).unwrap().out_point.seconds()
+}
+
 fn run(s: &mut Session, command: &str, params: Value) -> Value {
     s.execute_checked(command, params).unwrap()
 }
@@ -275,19 +294,48 @@ fn a_voice_that_ends_inside_the_composition_is_never_cut_off() {
 fn removing_pauses_shortens_trimmed_music_that_ends_with_the_video_or_before() {
     for end in [9.0, 8.4] {
         let mut s = session(talk, 9.0);
-        let voice = add(&mut s, "voice.wav", 8.0);
+        let voice = filmed(&mut s, "voice.wav", 8.0);
         let music = add(&mut s, "music.wav", 60.0);
         s.execute_checked("layer.timing", json!({"layers": [music], "out": end})).unwrap();
-        let title = s.execute("layer.newText", json!({"text": "Title"})).unwrap()["layer"].as_u64().unwrap();
-        s.execute("layer.timing", json!({"layers": [title], "in": 8, "out": 9})).unwrap();
+        picture(&mut s, 8.0, 9.0);
         let before = s.project.clone();
         run(&mut s, "clip.removeSilences", json!({"layer": voice, "padding": 0.0}));
-        let comp = s.active_comp().unwrap();
-        assert!((comp.duration.seconds() - 5.0).abs() < 0.2, "{end}: {:?}", comp.duration);
-        assert_eq!(comp.layers.iter().find(|layer| layer.id.0 == music).unwrap().out_point, comp.duration);
+        assert!((s.active_comp().unwrap().duration.seconds() - 5.0).abs() < 0.2, "{end}");
+        assert_eq!(ends_at(&s, music), s.active_comp().unwrap().duration.seconds());
         assert!(s.undo());
         assert!(s.project.same_content(&before));
     }
+}
+
+#[test]
+fn a_recording_that_ends_before_the_video_keeps_every_word() {
+    let mut s = session(talk, 10.0);
+    picture(&mut s, 0.0, 2.0);
+    let first = add(&mut s, "voice.wav", 10.0);
+    s.execute_checked("time.set", json!({"time": 6})).unwrap();
+    run(&mut s, "edit.splitLayer", json!({"layers": [first]}));
+    let second = s.active_comp().unwrap().layers.iter().find(|layer| layer.in_point.seconds() == 6.0).unwrap().id.0;
+    run(&mut s, "clip.rippleDelete", json!({"layers": [second]}));
+    assert_eq!((ends_at(&s, first), s.active_comp().unwrap().duration.seconds()), (6.0, 6.0));
+
+    let mut s = session(talk, 10.0);
+    picture(&mut s, 0.0, 2.0);
+    let last = picture(&mut s, 2.0, 10.0);
+    let voice = add(&mut s, "voice.wav", 8.0);
+    s.execute_checked("layer.timing", json!({"layers": [voice], "out": 6})).unwrap();
+    let music = add(&mut s, "music.wav", 60.0);
+    s.execute_checked("layer.timing", json!({"layers": [music], "out": 10})).unwrap();
+    run(&mut s, "clip.rippleDelete", json!({"layers": [last]}));
+    assert_eq!((ends_at(&s, voice), s.active_comp().unwrap().duration.seconds()), (6.0, 6.0));
+
+    let mut s = session(talk, 10.0);
+    picture(&mut s, 0.0, 2.0);
+    let voice = add(&mut s, "voice.wav", 8.0);
+    s.execute_checked("layer.timing", json!({"layers": [voice], "out": 6})).unwrap();
+    let effect = filmed(&mut s, "voice.wav", 1.0);
+    s.execute_checked("layer.timing", json!({"layers": [effect], "start": 9})).unwrap();
+    run(&mut s, "clip.rippleDelete", json!({"layers": [effect]}));
+    assert_eq!(ends_at(&s, voice), 6.0);
 }
 
 #[test]

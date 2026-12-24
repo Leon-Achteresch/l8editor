@@ -44,17 +44,19 @@ fn sounding(project: &Project, cid: ItemId) -> Vec<(LayerId, [Tick; 3])> {
     layers.filter(audible).map(|layer| (layer.id, [layer.start_time, layer.in_point, layer.out_point])).collect()
 }
 
+fn accompanies(project: &Project, cid: ItemId, sound: LayerId) -> bool {
+    sounding(project, cid).iter().any(|(id, _)| *id != sound)
+}
+
 fn beds(project: &Project, cid: ItemId) -> Vec<Bed> {
     let Some(comp) = project.comp(cid) else { return vec![] };
     let sounds = music(project, cid);
-    let heard = sounding(project, cid);
-    let accompanies = |layer: &Layer| heard.iter().any(|(id, _)| *id != layer.id);
     let goes_on = |layer: &Layer| source_end(project, layer).is_some_and(|end| end - layer.out_point >= comp.frame_duration());
     let bed = |layer: &Layer| {
         let sound = sounds.contains(&layer.id);
-        let ends = if sound { layer.out_point <= comp.duration } else { layer.out_point == comp.duration };
+        let ends = layer.out_point == comp.duration || (sound && sounds.len() == 1 && layer.out_point < comp.duration);
         let fits = layer.in_point <= Tick::ZERO && ends;
-        (fits && if sound { goes_on(layer) && accompanies(layer) } else { addons::fills_the_video(project, layer) }).then_some(Bed {
+        (fits && if sound { goes_on(layer) && accompanies(project, cid, layer.id) } else { addons::fills_the_video(project, layer) }).then_some(Bed {
             id: layer.id,
             span: (layer.in_point, layer.out_point),
             sound,
@@ -107,6 +109,7 @@ pub(crate) fn following_content<T>(s: &mut Session, cid: ItemId, label: &str, f:
             addons::follow_cuts(s, cid, &addons::captions(&before, cid), &ripple.cuts)?;
         }
         let mut beds = beds(&before, cid);
+        beds.retain(|bed| !bed.sound || accompanies(&s.project, cid, bed.id));
         beds.retain(|bed| s.project.comp(cid).and_then(|comp| comp.layer(bed.id)).is_some_and(|layer| (layer.in_point, layer.out_point) == bed.span));
         let filled = content_end(&before, cid, &beds).is_some_and(|(end, duration)| end >= duration);
         if let Some((end, _)) = content_end(&s.project, cid, &beds).filter(|(end, duration)| filled && end < duration) {
