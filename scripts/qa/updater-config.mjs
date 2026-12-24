@@ -23,7 +23,7 @@ if (import.meta.main) {
       },
     },
   };
-  for (const [name, version] of [["old", OLD_VERSION], ["new", NEW_VERSION]]) {
-    await writeFile(`${target}/updater-${name}.conf.json`, JSON.stringify({ ...config, version }));
-  }
+  const withoutFileTypes = { ...config, bundle: { ...config.bundle, fileAssociations: [] } };
+  await writeFile(`${target}/updater-old.conf.json`, JSON.stringify({ ...withoutFileTypes, version: OLD_VERSION }));
+  await writeFile(`${target}/updater-new.conf.json`, JSON.stringify({ ...config, version: NEW_VERSION }));
 }

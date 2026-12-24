@@ -7,7 +7,7 @@ previous=$2
 bun=$(command -v bun)
 
 in_container() {
-  docker run --rm --env GITHUB_ACTIONS --volume "$PWD:/work" --volume "$bun:/usr/local/bin/bun:ro" --workdir /work "$@"
+  docker run --rm --env GITHUB_ACTIONS --env TAURI_CONFIG_FILE --volume "$PWD:/work" --volume "$bun:/usr/local/bin/bun:ro" --workdir /work "$@"
 }
 
 in_container ubuntu:24.04 bash scripts/test-linux-package.sh "$installers"/*.deb "$previous"/*.deb

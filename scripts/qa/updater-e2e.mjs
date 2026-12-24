@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
+import { openProjectByDoubleClick } from "./double-click.mjs";
 import { allowRemoteControl, callTool, fileState, findPackage, installApp, installedVersion, openMcpClient, runningProcesses, startApp, stopApp } from "./updater-app.mjs";
-import { NEW_VERSION, OLD_VERSION } from "./updater-config.mjs";
+import { NEW_VERSION, OLD_VERSION, UPDATER_IDENTIFIER } from "./updater-config.mjs";
 import { startUpdateServer } from "./updater-server.mjs";
 
 const START_TIMEOUT_MS = 90_000;
@@ -103,6 +104,7 @@ const scenarios = {
       stopApp();
     });
   },
+  ...(process.platform === "linux" ? {} : { "double-click after the update": () => openProjectByDoubleClick(binary, UPDATER_IDENTIFIER) }),
 };
 
 for (const [name, run] of Object.entries(scenarios)) {

@@ -2,5 +2,21 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "l8editor Development",
   "mainBinaryName": "l8editor-development",
-  "identifier": "com.leon.l8editor.development"
+  "identifier": "com.leon.l8editor.development",
+  "bundle": {
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/mime/packages/l8editor.xml": null,
+          "/usr/share/mime/packages/l8editor-development.xml": "../packaging/linux/l8editor-mime.xml"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/mime/packages/l8editor.xml": null,
+          "/usr/share/mime/packages/l8editor-development.xml": "../packaging/linux/l8editor-mime.xml"
+        }
+      }
+    }
+  }
 }

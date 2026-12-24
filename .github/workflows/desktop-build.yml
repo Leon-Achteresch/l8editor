@@ -26,6 +26,10 @@ on:
         description: Artifact with the release-notes.json to ship. Empty keeps the notes in the source.
         type: string
         default: ''
+      previous-release:
+        description: Published version the upgrade test starts from. Empty packages the same app as 0.0.1 without file types.
+        type: string
+        default: ''
       signed:
         description: Sign the update packages, plus the apps when certificates are configured.
         type: boolean
@@ -148,7 +152,15 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: bun run tauri build --ci $PROFILE_FLAG --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config "$TAURI_CONFIG_FILE" ${WINDOWS_SIGNING_CONFIG:+--config "$WINDOWS_SIGNING_CONFIG"} -- --locked
+        run: |
+          options=(--ci $PROFILE_FLAG --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config "$TAURI_CONFIG_FILE" ${WINDOWS_SIGNING_CONFIG:+--config "$WINDOWS_SIGNING_CONFIG"})
+          if ! bun run tauri build "${options[@]}" -- --locked 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            grep -q 'hdiutil: create failed' "$RUNNER_TEMP/build.log"
+            echo '::warning::The disk image tool was busy. Packaging the finished app again.'
+            sleep 30
+            rm -f "$BUNDLE"/*/rw.*.dmg
+            bun run tauri bundle "${options[@]}"
+          fi
       - name: Collect the installers and checksums
         run: |
           mkdir -p installers
@@ -159,9 +171,28 @@ jobs:
           done
           $(command -v sha256sum || echo shasum -a 256) -- * > "SHA256SUMS-${{ matrix.platform }}"
           cat "SHA256SUMS-${{ matrix.platform }}"
-      - name: Package the same app as an older version for the upgrade test
+      - name: Fetch the published version for the upgrade test
+        if: inputs.previous-release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PREVIOUS_RELEASE: ${{ inputs.previous-release }}
         run: |
-          echo '{"version":"0.0.1","bundle":{"createUpdaterArtifacts":false}}' > previous.conf.json
+          case "$RUNNER_OS" in
+            macOS) patterns=(--pattern '*_${{ matrix.arch }}.app.tar.gz') ;;
+            Linux) patterns=(--pattern '*.deb' --pattern '*.rpm') ;;
+            Windows) patterns=(--pattern '*-setup.exe' --pattern '*.msi') ;;
+          esac
+          gh release download "v$PREVIOUS_RELEASE" --dir previous "${patterns[@]}"
+          if [ "$RUNNER_OS" = macOS ]; then
+            tar -xzf previous/*.app.tar.gz -C previous
+            rm -rf "$BUNDLE"/macos/*.app
+          fi
+          ls previous
+      - name: Package the same app as an older version for the upgrade test
+        if: inputs.previous-release == ''
+        run: |
+          echo '{"version":"0.0.1","bundle":{"createUpdaterArtifacts":false,"fileAssociations":[]}}' > previous.conf.json
           env -u APPLE_ID -u APPLE_PASSWORD -u APPLE_TEAM_ID bun run tauri bundle --ci $PROFILE_FLAG --target ${{ matrix.target }} --bundles ${{ matrix.previous }} --config "$TAURI_CONFIG_FILE" --config previous.conf.json
           mkdir previous
           if [ "$RUNNER_OS" = macOS ]; then

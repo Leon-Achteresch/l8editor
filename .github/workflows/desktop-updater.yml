@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/desktop-updater.yml'
       - 'scripts/qa/updater-*.mjs'
+      - 'scripts/qa/double-click.mjs'
       - 'src/features/desktop/**'
       - 'src-tauri/Cargo.lock'
       - 'src-tauri/src/desktop.rs'

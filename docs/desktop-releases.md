@@ -22,10 +22,14 @@ enthalten je System eine Datei `SHA256SUMS-<System>`.
 
 Vor dem Hochladen durchläuft jedes Paket denselben Test: ältere Version
 installieren, auf die neue aktualisieren, Version prüfen, `--mcp` ansprechen,
-Fenster öffnen, entfernen. Das deb läuft in Ubuntu 24.04, das rpm in Fedora,
+Fenster öffnen, ein Projekt per Doppelklick öffnen, entfernen. `.ecproj` und
+`.l8pack` müssen nach dem Update mit der App verknüpft sein und nach dem
+Entfernen nicht mehr. Das deb läuft in Ubuntu 24.04, das rpm in Fedora,
 jeweils in einem leeren Container, damit fehlende Abhängigkeiten auffallen.
-Das AppImage wird nur gestartet. Die „ältere Version“ ist dieselbe App, als
-0.0.1 verpackt. Den eingebauten Updater prüft `desktop-updater.yml`.
+Das AppImage wird nur gestartet, es verknüpft keine Dateien. Die „ältere
+Version“ ist im Release-Lauf der letzte veröffentlichte Release, sonst dieselbe
+App ohne Dateitypen, als 0.0.1 verpackt. Den eingebauten Updater prüft
+`desktop-updater.yml`, unter Windows und macOS auch mit Doppelklick danach.
 
 Die Skripte `scripts/test-windows-installer.ps1`, `scripts/test-macos-app.sh`
 und `scripts/test-linux-packages.sh` laufen nur in GitHub Actions, damit sie

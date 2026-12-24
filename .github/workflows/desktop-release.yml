@@ -108,6 +108,7 @@ jobs:
       version: ${{ needs.plan.outputs.version }}
       artifact-prefix: l8editor-release
       notes-artifact: release-notes
+      previous-release: ${{ needs.plan.outputs.published }}
       signed: true
     secrets:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

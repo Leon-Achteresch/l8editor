@@ -39,8 +39,8 @@ export async function installApp(directory) {
   return binary;
 }
 
-export async function allowRemoteControl() {
-  const directory = join(SETTINGS_ROOT[process.platform](), UPDATER_IDENTIFIER);
+export async function allowRemoteControl(identifier = UPDATER_IDENTIFIER) {
+  const directory = join(SETTINGS_ROOT[process.platform](), identifier);
   await mkdir(directory, { recursive: true });
   await writeFile(join(directory, "mcp.json"), JSON.stringify({ enabled: true, mode: "edit" }));
 }

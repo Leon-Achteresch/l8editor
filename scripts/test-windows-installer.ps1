@@ -6,11 +6,26 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'This test installs and removes l8editor. Run it only on a disposable CI machine.' }
 
+$fileTypes = '.ecproj', '.l8pack'
 $uninstallKeys = @(
   'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
   'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
   'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
 )
+
+Add-Type -Namespace Shell -Name Association -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("shlwapi.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern int AssocQueryString(int flags, int value, string extension, string verb, System.Text.StringBuilder result, ref int length);
+'@
+$ignoreUnknownTypes = 0x400
+$executableOfType = 2
+
+function Get-LinkedProgram([string]$Extension) {
+  $length = 1024
+  $program = [System.Text.StringBuilder]::new($length)
+  if ([Shell.Association]::AssocQueryString($ignoreUnknownTypes, $executableOfType, $Extension, 'open', $program, [ref]$length) -ne 0) { return '' }
+  $program.ToString()
+}
 
 function Find-Installer([string]$Directory, [string]$Pattern) {
   Get-ChildItem $Directory -Recurse -File -Filter $Pattern | Select-Object -First 1
@@ -72,6 +87,7 @@ function Test-Package([string]$Pattern) {
     Install-Package $previous $directory
     $installed = Get-InstalledVersion $product
     if ($installed -ne ($previous.Name -split '_')[1]) { throw "Older version is registered as '$installed'." }
+    foreach ($type in $fileTypes) { Write-Output "$($previous.Name): $type opens with '$(Get-LinkedProgram $type)'." }
   }
 
   Install-Package $installer $directory
@@ -82,13 +98,23 @@ function Test-Package([string]$Pattern) {
   bun scripts/acceptance-smoke.mjs $executable.FullName $version
   if ($LASTEXITCODE -ne 0) { throw 'Acceptance smoke test failed.' }
   Test-Window $executable.FullName
+  foreach ($type in $fileTypes) {
+    $linked = Get-LinkedProgram $type
+    if ($linked -ne $executable.FullName) { throw "$type opens with '$linked' after installing $($installer.Name)." }
+  }
+  bun scripts/qa/double-click.mjs $executable.FullName
+  if ($LASTEXITCODE -ne 0) { throw 'A double-click on a project does not open it.' }
 
   Uninstall-Package $installer $directory
   $deadline = (Get-Date).AddSeconds(30)
   while ((Test-Path $executable.FullName) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
   if (Test-Path $executable.FullName) { throw "$($installer.Name) left the application behind." }
   if (Get-InstalledVersion $product) { throw "$($installer.Name) is still registered after removal." }
-  Write-Output "$($installer.Name): installed, upgraded, started and removed."
+  foreach ($type in $fileTypes) {
+    $linked = Get-LinkedProgram $type
+    if ($linked) { throw "$type still opens with '$linked' after removing $($installer.Name)." }
+  }
+  Write-Output "$($installer.Name): installed, upgraded, linked, started and removed."
 }
 
 Test-Package '*.msi'
