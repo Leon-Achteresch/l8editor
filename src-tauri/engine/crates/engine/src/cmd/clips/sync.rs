@@ -1,9 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
-use l8engine_project::{Comp, FootageKind, ItemId, ItemKind, Layer, LayerId};
+use l8engine_project::{Comp, FootageKind, ItemId, ItemKind, Layer, LayerId, Project};
 use l8engine_time::Tick;
 
-use crate::Session;
 use crate::cmd::audio_tools::is_beat;
 
 const UNSAVED_TRACK: &str = "layer-";
@@ -77,14 +76,26 @@ fn room_before(comp: &Comp, tracks: &Tracks, moves: &HashSet<LayerId>, limit: Ti
         .max(Tick::ZERO)
 }
 
-pub(crate) fn music(s: &Session, comp: ItemId) -> HashSet<LayerId> {
-    let sound_only = |item: ItemId| matches!(s.project.item(item).map(|item| &item.kind), Some(ItemKind::Footage(f)) if f.kind == FootageKind::Audio);
-    let layers = s.project.comp(comp).into_iter().flat_map(|comp| comp.layers.iter());
+pub(super) fn music(project: &Project, comp: ItemId) -> HashSet<LayerId> {
+    let sound_only = |item: ItemId| matches!(project.item(item).map(|item| &item.kind), Some(ItemKind::Footage(f)) if f.kind == FootageKind::Audio);
+    let layers = project.comp(comp).into_iter().flat_map(|comp| comp.layers.iter());
     layers.filter(|layer| layer.source.item().is_some_and(sound_only)).map(|layer| layer.id).collect()
 }
 
 fn music_stays(comp: &Comp, music: &HashSet<LayerId>, moving: &HashSet<LayerId>, from: Tick, to: Tick) -> bool {
     comp.layers.iter().any(|layer| music.contains(&layer.id) && !moving.contains(&layer.id) && layer.in_point <= from && layer.out_point > to)
+}
+
+#[derive(Default)]
+pub(crate) struct Ripple {
+    pub(super) music: HashSet<LayerId>,
+    pub(super) cuts: Vec<(Tick, Tick)>,
+}
+
+impl Ripple {
+    pub(super) fn new(project: &Project, comp: ItemId) -> Self {
+        Self { music: music(project, comp), cuts: vec![] }
+    }
 }
 
 #[derive(Default)]
@@ -94,7 +105,7 @@ pub(super) struct Closed {
     pub all_tracks: bool,
 }
 
-pub(super) fn close(comp: &mut Comp, tracks: &Tracks, (from, to): (Tick, Tick), own: &HashSet<usize>, music: &HashSet<LayerId>) -> Closed {
+pub(super) fn close(comp: &mut Comp, tracks: &Tracks, (from, to): (Tick, Tick), own: &HashSet<usize>, ripple: &mut Ripple) -> Closed {
     let gap = to - from;
     if gap <= Tick::ZERO {
         return Closed::default();
@@ -110,7 +121,8 @@ pub(super) fn close(comp: &mut Comp, tracks: &Tracks, (from, to): (Tick, Tick), 
         shift(layer, Tick::ZERO - by);
     }
     if all_tracks {
-        let beats_stay = music_stays(comp, music, &moving, from, to);
+        ripple.cuts.push((from, to));
+        let beats_stay = music_stays(comp, &ripple.music, &moving, from, to);
         for marker in comp.markers.iter_mut().filter(|marker| !(beats_stay && is_beat(marker))) {
             if marker.time >= to {
                 marker.time = marker.time - by;

@@ -13,7 +13,6 @@ pub(crate) use groups::{expand as expand_groups, live as live_groups};
 pub(crate) use length::following_content;
 pub(crate) use links::relink;
 pub(crate) use ripple::{cut_ranges, swallowed};
-pub(crate) use sync::music;
 pub(crate) use split::keep_together;
 
 use super::{CommandSpec, has_comp, has_layers};
@@ -21,15 +20,7 @@ use crate::cmd;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        cmd!(
-            "clip.rippleDelete",
-            "Ripple Delete",
-            [],
-            None,
-            "{layers?} deletes the clips and moves everything after them earlier",
-            has_layers,
-            ripple::delete
-        ),
+        cmd!("clip.rippleDelete", "Ripple Delete", [], None, "{layers?} deletes the clips and moves everything after them earlier", has_layers, ripple::delete),
         cmd!(
             "clip.closeGaps",
             "Close Gaps",

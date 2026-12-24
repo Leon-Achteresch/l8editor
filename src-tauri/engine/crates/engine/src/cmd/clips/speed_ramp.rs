@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use l8engine_keyframe::{Ease, Interp, Keyframe, Value as KV};
 use l8engine_project::build::Ids;
 use l8engine_project::{Comp, LayerId};
@@ -7,7 +5,7 @@ use l8engine_time::Tick;
 use serde_json::{Value, json};
 
 use super::super::{b_p, bad, layers_p, str_p, unlocked};
-use super::sync::{Tracks, close, music, open, overlaps, own_tracks, tracks};
+use super::sync::{Ripple, Tracks, close, open, overlaps, own_tracks, tracks};
 use crate::cmd::layer_time::{remap_prop, remappable};
 use crate::{EngineError, Result, Session};
 
@@ -113,15 +111,16 @@ fn runs(changes: &[Change]) -> Vec<Vec<Change>> {
     out
 }
 
-fn make_room(comp: &mut Comp, track_of: &Tracks, run: &[Change], music: &HashSet<LayerId>) {
+fn make_room(comp: &mut Comp, track_of: &Tracks, run: &[Change], ripple: &mut Ripple) {
     let ids: Vec<LayerId> = run.iter().map(|change| change.id).collect();
     let own = own_tracks(comp, track_of, &ids);
     let before = run.iter().map(|change| change.before).max().unwrap_or(Tick::ZERO);
     let after = run.iter().map(|change| change.after).max().unwrap_or(Tick::ZERO);
     if after < before {
-        close(comp, track_of, (after, before), &own, music);
+        close(comp, track_of, (after, before), &own, ripple);
+        ripple.cuts.clear();
     } else {
-        open(comp, track_of, before, after - before, &own, &ids, music);
+        open(comp, track_of, before, after - before, &own, &ids, &ripple.music);
     }
 }
 
@@ -156,8 +155,7 @@ pub(super) fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     if targets.is_empty() {
         return Err(bad(CMD, "select a video, audio or composition clip"));
     }
-    let music = music(s, cid);
-    let ramp = |s: &mut Session| {
+    let ramp = |s: &mut Session, room: &mut Ripple| {
         s.edit("Speed Ramp", None, |project, _| {
             let mut next = project.next_id;
             let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
@@ -188,7 +186,7 @@ pub(super) fn apply(s: &mut Session, p: &Value) -> Result<Value> {
                     return Err(bad(CMD, "the selected clips overlap each other in time"));
                 }
                 for run in runs.iter().rev() {
-                    make_room(comp, &track_of, run, &music);
+                    make_room(comp, &track_of, run, room);
                 }
             }
             if overlaps(comp, &track_of) > crowded {
@@ -203,6 +201,6 @@ pub(super) fn apply(s: &mut Session, p: &Value) -> Result<Value> {
                 .collect::<Vec<_>>())
         })
     };
-    let changed = if ripple { super::following_content(s, cid, "Speed Ramp", ramp) } else { ramp(s) }?;
+    let changed = if ripple { super::following_content(s, cid, "Speed Ramp", ramp) } else { ramp(s, &mut Ripple::default()) }?;
     Ok(json!({"layers": changed}))
 }

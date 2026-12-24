@@ -234,7 +234,8 @@ fn beat_markers_stay_with_the_music_and_move_only_with_it() {
         text(&mut s, 0.0, 20.0);
         let cut = text(&mut s, 2.0, 4.0);
         let comp = s.state.active_comp.unwrap();
-        let marker = l8engine_project::Marker { time: Tick::from_seconds_f64(8.0), comment: "Takt".into(), label: l8engine_color::Label::Aqua, ..Default::default() };
+        let marker =
+            l8engine_project::Marker { time: Tick::from_seconds_f64(8.0), comment: "Takt".into(), label: l8engine_color::Label::Aqua, ..Default::default() };
         Arc::make_mut(&mut s.project).comp_mut(comp).unwrap().markers.push(marker);
         s.execute_checked("clip.rippleDelete", json!({"layers": [cut]})).unwrap();
         assert_eq!(s.execute_checked("markers.list", json!({})).unwrap()[0]["time"], json!(expected), "music from {music_start}");
@@ -266,4 +267,37 @@ fn a_voice_that_ends_inside_the_composition_is_never_cut_off() {
     s.execute("layer.timing", json!({"layers": [clip], "in": 6, "out": 10})).unwrap();
     s.execute_checked("clip.rippleDelete", json!({"layers": [clip]})).unwrap();
     assert_eq!(s.active_comp().unwrap().duration.seconds(), 10.0);
+}
+
+#[test]
+fn removing_pauses_shortens_music_that_was_cut_to_the_length_of_the_video() {
+    let mut s = session(talk, 9.0);
+    let voice = add(&mut s, "voice.wav", 8.0);
+    let music = add(&mut s, "music.wav", 60.0);
+    s.execute_checked("layer.timing", json!({"layers": [music], "out": 9})).unwrap();
+    let title = s.execute("layer.newText", json!({"text": "Title"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timing", json!({"layers": [title], "in": 8, "out": 9})).unwrap();
+    let before = s.project.clone();
+    run(&mut s, "clip.removeSilences", json!({"layer": voice, "padding": 0.0}));
+    let comp = s.active_comp().unwrap();
+    assert!((comp.duration.seconds() - 5.0).abs() < 0.2, "{:?}", comp.duration);
+    assert_eq!(comp.layers.iter().find(|layer| layer.id.0 == music).unwrap().out_point, comp.duration);
+    assert!(s.undo());
+    assert!(s.project.same_content(&before));
+}
+
+#[test]
+fn karaoke_stays_on_the_words_when_pauses_are_removed() {
+    let mut s = session(talk, 8.0);
+    s.expr = Some(Arc::new(l8engine_expr::Expressions));
+    let voice = add(&mut s, "voice.wav", 8.0);
+    let cues = [json!({"text": "Hallo du", "start": 1, "end": 3}), json!({"text": "Bis bald", "start": 5, "end": 7})];
+    let made = run(&mut s, "addon.create", json!({"id": "karaoke", "values": {"cues": cues}}));
+    run(&mut s, "clip.removeSilences", json!({"layer": voice, "padding": 0.0}));
+    let comp = s.project.comp(ItemId(made["comp"].as_u64().unwrap())).unwrap();
+    let cues = comp.addon.as_ref().unwrap().values["cues"].as_array().unwrap();
+    for (cue, (start, end)) in cues.iter().zip([(0.0, 2.0), (2.0, 4.0)]) {
+        assert!((cue["start"].as_f64().unwrap() - start).abs() < 0.15 && (cue["end"].as_f64().unwrap() - end).abs() < 0.15, "{cue}");
+    }
+    assert!((s.active_comp().unwrap().duration.seconds() - 4.0).abs() < 0.2);
 }

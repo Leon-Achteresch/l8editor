@@ -320,7 +320,7 @@ fn hundreds_of_cuts_in_a_large_project_stay_fast() {
     let second = l8engine_time::Tick::from_seconds_f64;
     let ranges: Vec<_> = (0..800).map(|index| (second(f64::from(index) * 4.0 + 1.0), second(f64::from(index) * 4.0 + 2.0))).collect();
     let started = std::time::Instant::now();
-    super::cut_ranges(&mut comp, &mut next, l8engine_project::LayerId(long), &ranges, &Default::default());
+    super::cut_ranges(&mut comp, &mut next, l8engine_project::LayerId(long), &ranges, &mut Default::default());
     assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
     assert_eq!(comp.timeline_tracks[0].layers.len(), 801);
     let mut spans: Vec<_> = comp.timeline_tracks[0].layers.iter().filter_map(|id| comp.layer(*id)).map(|layer| (layer.in_point, layer.out_point)).collect();
@@ -447,7 +447,7 @@ fn cutting_keeps_attached_clips_and_fades_at_the_outer_edges() {
     layer.audio_fades = l8engine_project::AudioFades { fade_in_ms: 500, fade_out_ms: 500, ..Default::default() };
     let second = l8engine_time::Tick::from_seconds_f64;
     let mut next = s.project.next_id;
-    super::cut_ranges(&mut comp, &mut next, id, &[(second(0.0), second(1.0)), (second(4.0), second(5.0))], &Default::default());
+    super::cut_ranges(&mut comp, &mut next, id, &[(second(0.0), second(1.0)), (second(4.0), second(5.0))], &mut Default::default());
     let mut pieces: Vec<_> = comp.layers.iter().filter(|layer| layer.name == "Voice").collect();
     pieces.sort_by_key(|layer| layer.in_point);
     assert_eq!(pieces.len(), 2);

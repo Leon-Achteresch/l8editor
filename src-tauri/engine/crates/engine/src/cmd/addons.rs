@@ -6,6 +6,7 @@ mod keys;
 mod match_cut;
 mod numbers;
 mod pictures;
+mod ripple;
 mod sound;
 mod stage;
 mod subtitles;
@@ -30,6 +31,7 @@ use stage::{Entrance, Stage};
 use values::Values;
 
 pub use catalog::{ADDONS_JSON, load};
+pub(super) use ripple::{captions, fills_the_video, follow_cuts};
 
 const FOLDER: &str = "Add-ons";
 const FALLBACK_FORMAT: &str = "9:16";
@@ -339,8 +341,8 @@ fn lengthen(project: &mut Project, host: ItemId, end: Tick) -> Result<()> {
     Ok(())
 }
 
-fn follow(s: &mut Session, host: ItemId, before: Tick, notes: &mut Vec<String>) -> Result<()> {
-    let Some(comp) = s.project.comp(host).filter(|comp| comp.duration > before) else { return Ok(()) };
+pub(super) fn follow(s: &mut Session, host: ItemId, before: Tick, notes: &mut Vec<String>) -> Result<()> {
+    let Some(comp) = s.project.comp(host).filter(|comp| comp.duration != before) else { return Ok(()) };
     let whole = comp.layers.iter().filter(|layer| layer.out_point == before).filter_map(|layer| {
         let own = s.project.comp(layer.source.item()?)?;
         let addon = catalog::find(&own.addon.as_ref()?.id).filter(|addon| addon.span == Span::Whole)?;

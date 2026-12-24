@@ -777,3 +777,86 @@ fn poll_results_always_add_up() {
     assert_eq!(numbers::percent("rund 4,5% mehr"), Some(4.5));
     assert_eq!(numbers::percent("10.000"), None);
 }
+
+fn part(s: &mut Session, from: f64, to: f64) -> u64 {
+    let layer = s.execute("layer.newText", json!({"text": "Clip"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timing", json!({"layers": [layer], "in": from, "out": to})).unwrap();
+    layer
+}
+
+fn cue_times(s: &Session, made: &Value) -> Vec<(f64, f64)> {
+    let time = |cue: &Value, key: &str| cue[key].as_f64().unwrap();
+    comp_of(s, made).addon.unwrap().values["cues"].as_array().unwrap().iter().map(|cue| (time(cue, "start"), time(cue, "end"))).collect()
+}
+
+const CUES: [(f64, f64); 4] = [(0.5, 2.0), (3.0, 5.0), (4.2, 5.8), (6.5, 8.0)];
+
+fn karaoke(s: &mut Session) -> Value {
+    let cues: Vec<Value> = CUES.iter().map(|(start, end)| json!({"text": "Hallo du da", "start": start, "end": end})).collect();
+    s.execute("addon.create", json!({"id": "karaoke", "values": {"cues": cues}})).unwrap()
+}
+
+#[test]
+fn karaoke_follows_the_cuts_of_its_video_in_one_undo_step() {
+    let removed = vec![(0.5, 2.0), (3.0, 4.0), (4.5, 6.0)];
+    let cases: [(&str, fn(&[u64]) -> Value, Vec<(f64, f64)>); 3] = [
+        ("clip.rippleDelete", |parts| json!({"layers": [parts[1]]}), removed.clone()),
+        ("clip.closeGaps", |parts| json!({"layers": [parts[0]]}), removed),
+        ("clip.trimStart", |parts| json!({"layers": [parts[0]], "time": 1.0}), vec![(0.0, 1.0), (2.0, 4.0), (3.2, 4.8), (5.5, 7.0)]),
+    ];
+    for (command, params, expected) in cases {
+        let (mut s, host) = opened(30.0, 12.0);
+        let mut parts = vec![part(&mut s, 0.0, 4.0), part(&mut s, 4.0, 6.0), part(&mut s, 6.0, 12.0)];
+        if command == "clip.closeGaps" {
+            s.execute("edit.clear", json!({"layers": [parts.remove(1)]})).unwrap();
+            let tracks = [json!({"id": "v", "name": "V", "kind": "video", "layers": parts})];
+            s.execute("comp.setTimelineTracks", json!({"tracks": tracks})).unwrap();
+        }
+        let made = karaoke(&mut s);
+        let before = s.project.clone();
+        s.execute(command, params(&parts)).unwrap();
+        assert_eq!(cue_times(&s, &made), expected, "{command}");
+        let layer = layer_of(&s, host, &made);
+        assert_eq!(layer.in_point, Tick::ZERO, "{command}");
+        assert!((layer.out_point.seconds() - expected.last().unwrap().1).abs() < 0.04, "{command}: {:?}", layer.out_point);
+        assert!(!comp_of(&s, &made).addon_edited());
+        assert!(s.undo());
+        assert!(s.project.same_content(&before), "{command}: one undo");
+    }
+}
+
+#[test]
+fn cuts_leave_karaoke_alone_that_was_changed_by_hand_or_loses_everything() {
+    let (mut s, host) = opened(30.0, 12.0);
+    let parts = [part(&mut s, 0.0, 4.0), part(&mut s, 4.0, 12.0)];
+    let made = karaoke(&mut s);
+    let inner = made["comp"].clone();
+    let first = comp_of(&s, &made).layers.iter().next().unwrap().id.0;
+    s.execute("layer.rename", json!({"comp": inner, "layer": first, "name": "Von Hand"})).unwrap();
+    s.execute("prop.set", json!({"comp": inner, "layer": first, "path": "transform/rotation", "value": 5})).unwrap();
+    assert!(comp_of(&s, &made).addon_edited());
+    s.execute("clip.rippleDelete", json!({"comp": host, "layers": [parts[0]]})).unwrap();
+    assert_eq!(cue_times(&s, &made), CUES);
+
+    let (mut s, _) = opened(30.0, 12.0);
+    let all = part(&mut s, 0.0, 10.0);
+    part(&mut s, 10.0, 12.0);
+    let made = karaoke(&mut s);
+    s.execute("clip.rippleDelete", json!({"layers": [all]})).unwrap();
+    assert_eq!(cue_times(&s, &made), CUES);
+}
+
+#[test]
+fn a_progress_bar_over_the_whole_video_ends_with_the_shortened_video() {
+    let (mut s, host) = opened(30.0, 12.0);
+    let first = part(&mut s, 0.0, 4.0);
+    part(&mut s, 4.0, 12.0);
+    let made = s.execute("addon.create", json!({"id": "progress"})).unwrap();
+    let before = s.project.clone();
+    s.execute("clip.rippleDelete", json!({"layers": [first]})).unwrap();
+    assert_eq!(s.project.comp(ItemId(host)).unwrap().duration.seconds(), 8.0);
+    assert_eq!(layer_of(&s, host, &made).out_point.seconds(), 8.0);
+    assert_eq!(comp_of(&s, &made).duration.seconds(), 8.0);
+    assert!(s.undo());
+    assert!(s.project.same_content(&before));
+}

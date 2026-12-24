@@ -66,15 +66,14 @@ pub(super) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, "too many pauses; raise the shortest pause"));
     }
     let swallowed: Vec<u64> = s.project.comp(cid).map(|comp| clips::swallowed(comp, id, &pauses)).unwrap_or_default().iter().map(|id| id.0).collect();
-    let music = clips::music(s, cid);
-    clips::following_content(s, cid, "Remove Pauses", |s| {
+    clips::following_content(s, cid, "Remove Pauses", |s, ripple| {
         if !swallowed.is_empty() {
             s.execute("edit.clear", json!({"comp": cid.0, "layers": swallowed}))?;
         }
         s.edit("Remove Pauses", None, |project, state| {
             let mut next = project.next_id;
             let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
-            clips::cut_ranges(comp, &mut next, id, &pauses, &music);
+            clips::cut_ranges(comp, &mut next, id, &pauses, ripple);
             project.next_id = next;
             let comp = project.comp(cid).ok_or(EngineError::NoComp)?;
             state.selected_layers.retain(|id| comp.layer(*id).is_some());
