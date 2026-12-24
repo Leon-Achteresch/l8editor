@@ -62,6 +62,7 @@ export function Editor() {
         onUndo={() => action("edit.undo")}
         onRedo={() => action("edit.redo")}
         onExport={openExport}
+        exportOpen={exportOpen}
         execute={execute}
       />
       <AnimatePresence initial={false}>

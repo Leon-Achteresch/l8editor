@@ -15,5 +15,6 @@ export interface EditorToolbarProps {
   onUndo: () => void;
   onRedo: () => void;
   onExport: () => void;
+  exportOpen?: boolean;
   execute?: ExecuteCommand;
 }

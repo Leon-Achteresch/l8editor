@@ -10,12 +10,15 @@ import type { EditorToolbarProps } from "./types/editor-toolbar";
 import { isGuest, useCollabStore } from "@/features/collab/lib/collab-store";
 import { CollabPeople } from "@/features/collab/lib/session-parts";
 import { WhileCollaborating } from "@/features/collab/WhileCollaborating";
+import { useExportActivityStore } from "@/stores/export-activity-store";
+import { ExportActivity } from "./ExportActivity";
 import { ENGINE_STATUS_LABELS } from "./lib/engine-status";
 
-export function EditorToolbar({ name, onProjects, busy, connected = true, active, dirty, canUndo, canRedo, onUndo, onRedo, onExport, execute, layoutProfiles, history }: EditorToolbarProps) {
+export function EditorToolbar({ name, onProjects, busy, connected = true, active, dirty, canUndo, canRedo, onUndo, onRedo, onExport, exportOpen = false, execute, layoutProfiles, history }: EditorToolbarProps) {
   const headerSlot = useContext(AppHeaderSlotContext);
   const status = busy ? "busy" : connected ? "ready" : "offline";
   const guest = useCollabStore(isGuest);
+  const exporting = useExportActivityStore((state) => state.running);
   const saved = connected && !dirty;
   const toolbar = <div className="editor-toolbar" role="group" aria-label="Projektaktionen">
     <nav aria-label="Projektpfad" className="editor-breadcrumb">
@@ -35,7 +38,7 @@ export function EditorToolbar({ name, onProjects, busy, connected = true, active
         {history}
       </div>
       {layoutProfiles}
-      <Button variant="default" {...guideAnchor("header.export")} disabled={busy || !active} onClick={onExport}>Export<ArrowUpRight size={14} aria-hidden="true" /></Button>
+      <Button variant="default" {...guideAnchor("header.export")} disabled={busy || !active} onClick={onExport}>{exporting ? <ExportActivity dialogOpen={exportOpen} /> : "Export"}<ArrowUpRight size={14} aria-hidden="true" /></Button>
     </div>
   </div>;
   return headerSlot ? createPortal(toolbar, headerSlot) : toolbar;
