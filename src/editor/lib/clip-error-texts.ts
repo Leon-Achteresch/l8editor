@@ -108,8 +108,19 @@ const CLIP_ERROR_TEXTS: [string, string][] = [
   ["only managed in the web app", "Das gibt es nur in der Web-Version."],
 ];
 
+const REAL_FAILURES = new Set(["too many keyframes", "takes too long to draw", "nested too deeply", "unknown track", "this file is not a readable .cube LUT", "not available"]);
+
+function matchingText(error: string) {
+  return CLIP_ERROR_TEXTS.find(([part]) => error.includes(part));
+}
+
+export function isHarmless(error: string) {
+  const part = matchingText(error)?.[0];
+  return part !== undefined && !REAL_FAILURES.has(part) && !/os error|panicked|failed/i.test(error);
+}
+
 export function clipErrorText(error: string) {
-  return CLIP_ERROR_TEXTS.find(([part]) => error.includes(part))?.[1];
+  return matchingText(error)?.[1];
 }
 
 export function commandReason(why: string | null) {

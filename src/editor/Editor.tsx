@@ -17,6 +17,7 @@ import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
 import { EditorSession } from "./session/EditorSession";
 import { OlderBackupNotice } from "./session/OlderBackupNotice";
 import { EditorErrorNotice } from "./shell/EditorErrorNotice";
+import { useErrorHint } from "./hooks/use-error-hint";
 import { EditorToolbar } from "./shell/EditorToolbar";
 import { LazyEditorDialogs } from "./shell/LazyEditorDialogs";
 import { LazyEditorPanels } from "./shell/LazyEditorPanels";
@@ -31,6 +32,8 @@ export function Editor() {
     execute, running, snapshot, commands, error, busy, active, playing, playbackError, previewRevision, projectGeneration,
     overviewOpen, openOverview, exportOpen, openExport, historyOpen, setHistoryOpen, action, create, demo, newProject,
   } = workspace;
+  const visibleError = exportOpen || overviewOpen ? null : error;
+  const hinted = useErrorHint(visibleError);
   const root = useRef<HTMLDivElement>(null);
   useBusyAttribute(root, running, busy);
   const [inputGuard] = useState(() => repeatedInputGuard(running.get));
@@ -67,9 +70,7 @@ export function Editor() {
       />
       <AnimatePresence initial={false}>
         {playbackError && <EditorErrorNotice key="playback-error" error={playbackError} />}
-        {error && !exportOpen && !overviewOpen && (
-          <EditorErrorNotice key="engine-error" error={error} />
-        )}
+        {visibleError && !hinted && <EditorErrorNotice key="engine-error" error={visibleError} />}
       </AnimatePresence>
       {dialogsWanted && <Suspense fallback={null}><LazyEditorDialogs workspace={workspace} /></Suspense>}
       <OlderBackupNotice project={snapshot?.project} execute={execute} />
