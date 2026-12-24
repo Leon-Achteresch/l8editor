@@ -24,7 +24,7 @@ export function KeyframeStrip({ property, context }: KeyframeStripProps) {
       })}
       <i className="keyframe-playhead" style={{ left: `${timelinePercent(context.time, context.duration)}%` }} />
     </div>}
-    <MotionDisclosure className="keyframe-disclosure" lazy disabled={context.busy} title={`${property.keys.length} Keyframes bearbeiten`}>
+    <MotionDisclosure className="keyframe-disclosure" lazy disabled={context.busy} title={`${property.keys.length} ${property.keys.length === 1 ? "Keyframe" : "Keyframes"} bearbeiten`}>
       <KeyframeEditor property={property} context={context} entries={entries}/>
     </MotionDisclosure>
   </div>;

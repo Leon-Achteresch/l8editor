@@ -1,6 +1,6 @@
 import { asksForName, HIDDEN_COMMANDS, needsParameters, unsupportedFrontendCommand } from "./frontend-command-support";
 import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
-import { clipErrorText } from "./clip-error-texts";
+import { commandReason } from "./clip-error-texts";
 import { EDITOR_COMMAND_LABELS } from "./editor-command-labels";
 import { EDITOR_COMMAND_SEARCH_WORDS } from "./editor-command-search-words";
 import { EDITOR_MENUS } from "./editor-menus";
@@ -35,7 +35,7 @@ export function editorCommandActions(commands: EngineCommand[], bindings: Shortc
     return {
       id: command.id, label: EDITOR_COMMAND_LABELS[command.id] ?? command.label, group: menuGroup ?? COMMAND_GROUPS[command.id.split(".")[0]] ?? "Weitere",
       menuGroup, hint: binding?.keys.join(" / "), keywords: [command.id, command.label, ...(EDITOR_COMMAND_SEARCH_WORDS[command.id] ?? []), ...(binding?.keys ?? [])],
-      disabled: busy || !command.enabled || unsupported, reason: unsupported ? "Noch nicht verfügbar" : busy ? "Während der Wiedergabe oder Verarbeitung nicht verfügbar" : clipErrorText(command.why ?? "") ?? command.why ?? undefined,
+      disabled: busy || !command.enabled || unsupported, reason: unsupported ? "Noch nicht verfügbar" : busy ? "Während der Wiedergabe oder Verarbeitung nicht verfügbar" : commandReason(command.why),
       onSelect: () => { if (!busy && command.enabled && !unsupported) onCommand(command); },
     };
   });

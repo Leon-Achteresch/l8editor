@@ -1,5 +1,6 @@
 import { INVALID_RESPONSE_MESSAGE } from "@/lib/error-message";
 import { clipErrorText } from "./clip-error-texts";
+import { looksEnglish } from "./english-text";
 import { importErrorText } from "./import-error-text";
 
 function isSerializedData(error: string) {
@@ -26,11 +27,9 @@ export function editorErrorMessage(error: string) {
     : error.includes("a render never writes one file twice") ? "Mehrere Ausgaben verwenden dieselbe Datei. Wähle unterschiedliche Namen oder Ordner."
     : error.startsWith("cannot read ") ? "Datei konnte nicht geöffnet werden."
     : error.startsWith("cannot write ") ? `Datei konnte nicht gespeichert werden. ${writeFailureHint(error)}`.trim()
-    : error.includes("nothing to undo") ? "Es gibt nichts rückgängig zu machen."
-    : error.includes("nothing to redo") ? "Es gibt nichts zu wiederholen."
     : error === "not a text project file" ? "Diese Datei ist kein lesbares Projekt."
     : error.includes("is not a project L8 Engine can open") ? "Projektdatei ist beschädigt oder nicht unterstützt."
     : error.includes("select a property in the timeline") ? "Wähle zuerst einen Keyframe der Eigenschaft aus oder klicke mit Alt auf ihre Stoppuhr."
-    : clipErrorText(error) ?? error;
+    : clipErrorText(error) ?? (looksEnglish(error) ? "Das hat nicht geklappt." : error);
   return { summary, details: summary === error ? "" : error };
 }
