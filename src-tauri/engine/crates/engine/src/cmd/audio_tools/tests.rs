@@ -272,20 +272,22 @@ fn a_voice_that_ends_inside_the_composition_is_never_cut_off() {
 }
 
 #[test]
-fn removing_pauses_shortens_music_that_was_cut_to_the_length_of_the_video() {
-    let mut s = session(talk, 9.0);
-    let voice = add(&mut s, "voice.wav", 8.0);
-    let music = add(&mut s, "music.wav", 60.0);
-    s.execute_checked("layer.timing", json!({"layers": [music], "out": 9})).unwrap();
-    let title = s.execute("layer.newText", json!({"text": "Title"})).unwrap()["layer"].as_u64().unwrap();
-    s.execute("layer.timing", json!({"layers": [title], "in": 8, "out": 9})).unwrap();
-    let before = s.project.clone();
-    run(&mut s, "clip.removeSilences", json!({"layer": voice, "padding": 0.0}));
-    let comp = s.active_comp().unwrap();
-    assert!((comp.duration.seconds() - 5.0).abs() < 0.2, "{:?}", comp.duration);
-    assert_eq!(comp.layers.iter().find(|layer| layer.id.0 == music).unwrap().out_point, comp.duration);
-    assert!(s.undo());
-    assert!(s.project.same_content(&before));
+fn removing_pauses_shortens_trimmed_music_that_ends_with_the_video_or_before() {
+    for end in [9.0, 8.4] {
+        let mut s = session(talk, 9.0);
+        let voice = add(&mut s, "voice.wav", 8.0);
+        let music = add(&mut s, "music.wav", 60.0);
+        s.execute_checked("layer.timing", json!({"layers": [music], "out": end})).unwrap();
+        let title = s.execute("layer.newText", json!({"text": "Title"})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.timing", json!({"layers": [title], "in": 8, "out": 9})).unwrap();
+        let before = s.project.clone();
+        run(&mut s, "clip.removeSilences", json!({"layer": voice, "padding": 0.0}));
+        let comp = s.active_comp().unwrap();
+        assert!((comp.duration.seconds() - 5.0).abs() < 0.2, "{end}: {:?}", comp.duration);
+        assert_eq!(comp.layers.iter().find(|layer| layer.id.0 == music).unwrap().out_point, comp.duration);
+        assert!(s.undo());
+        assert!(s.project.same_content(&before));
+    }
 }
 
 #[test]

@@ -52,7 +52,8 @@ fn beds(project: &Project, cid: ItemId) -> Vec<Bed> {
     let goes_on = |layer: &Layer| source_end(project, layer).is_some_and(|end| end - layer.out_point >= comp.frame_duration());
     let bed = |layer: &Layer| {
         let sound = sounds.contains(&layer.id);
-        let fits = layer.in_point <= Tick::ZERO && layer.out_point == comp.duration;
+        let ends = if sound { layer.out_point <= comp.duration } else { layer.out_point == comp.duration };
+        let fits = layer.in_point <= Tick::ZERO && ends;
         (fits && if sound { goes_on(layer) && accompanies(layer) } else { addons::fills_the_video(project, layer) }).then_some(Bed {
             id: layer.id,
             span: (layer.in_point, layer.out_point),
@@ -84,7 +85,7 @@ fn shorten(s: &mut Session, cid: ItemId, end: Tick, beds: &[Bed]) -> Result<()> 
             let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
             let end = comp.duration;
             for layer in comp.layers.iter_mut_where(|layer| !layer.switches.locked && beds.iter().any(|bed| bed.sound && bed.id == layer.id)) {
-                layer.out_point = end;
+                layer.out_point = layer.out_point.min(end);
             }
             Ok(())
         })?;
