@@ -1,4 +1,7 @@
+import menuLabels from "./editor-menu-labels.json";
+
 export const EDITOR_COMMAND_LABELS: Record<string, string> = {
+  ...menuLabels,
   "help.docs": "Begriffe erklären",
   "expr.search": "Expressions durchsuchen …",
   "variants.queue": "Varianten aus CSV …",

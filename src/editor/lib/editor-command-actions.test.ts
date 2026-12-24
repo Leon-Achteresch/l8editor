@@ -79,5 +79,5 @@ it("offers only named commands and engine menu entries that work without input",
     command("file.runScript", "{path (.jsx/.js JavaScript)}", ["File"]),
     command("layer.mask.shape", "{rect}", ["Layer"]),
   ], [], false, vi.fn());
-  expect(actions.map((action) => action.id)).toEqual(["keys.timeReverse", "layer.autoTrace", "layer.rename", "window.saveWorkspaceAs", "file.exportLottie"]);
+  expect(actions.map((action) => action.id)).toEqual(["keys.timeReverse", "layer.autoTrace", "layer.rename", "file.exportLottie"]);
 });

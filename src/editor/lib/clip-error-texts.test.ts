@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import inventory from "../../../docs/qa/runtime-command-inventory.json";
 import { commandReason } from "./clip-error-texts";
+import { editorCommandActions } from "./editor-command-actions";
+import { EDITOR_COMMAND_LABELS } from "./editor-command-labels";
 import { editorErrorMessage } from "./editor-error-message";
 import { looksEnglish } from "./english-text";
 
@@ -12,6 +14,13 @@ it("gives every reason of the engine in German", () => {
   expect(commandReason("a mesh warp job is already running")).toBe("Es läuft schon eine Analyse.");
   expect(commandReason(null)).toBeUndefined();
   expect(commandReason("geht nur bei Text")).toBe("geht nur bei Text");
+});
+
+it("offers no command without a German name", () => {
+  const commands = inventory.commands.map((command) => ({ ...command, enabled: true, why: null }));
+  const offered = editorCommandActions(commands, [], false, () => {});
+  expect(offered.length).toBeGreaterThan(200);
+  expect(offered.filter((action) => !(action.id in EDITOR_COMMAND_LABELS) && action.reason !== "Noch nicht verfügbar").map((action) => action.id)).toEqual([]);
 });
 
 it("never leads with an unknown English engine error but keeps it as a detail", () => {

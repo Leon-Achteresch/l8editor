@@ -1,4 +1,4 @@
-import { asksForName, HIDDEN_COMMANDS, needsParameters, unsupportedFrontendCommand } from "./frontend-command-support";
+import { asksForName, HIDDEN_COMMANDS, needsParameters, OTHER_WINDOWS, unsupportedFrontendCommand } from "./frontend-command-support";
 import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
 import { commandReason } from "./clip-error-texts";
 import { EDITOR_COMMAND_LABELS } from "./editor-command-labels";
@@ -19,7 +19,7 @@ for (const menu of EDITOR_MENUS) for (const id of menu.commands) {
 }
 
 function isOffered({ id, menu, params }: EngineCommand) {
-  if (HIDDEN_COMMANDS.has(id)) return false;
+  if (HIDDEN_COMMANDS.has(id) || OTHER_WINDOWS.test(id)) return false;
   return id in EDITOR_COMMAND_LABELS || (menu?.length !== 0 && (!needsParameters(params) || asksForName(params) || isFileDialogCommand(id)));
 }
 
