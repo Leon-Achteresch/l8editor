@@ -8,6 +8,7 @@
       { "de": "3D-Titel, Produkte, Logos und Kamerafahrten mit Vorlagen, Materialien und Licht. Drehen und bewegen geht direkt in der Vorschau.", "en": "3D titles, products, logos and camera moves with templates, materials and light. Rotate and move them right in the preview." },
       { "de": "Blenden und Übergänge ziehst du direkt in der Timeline oder aus der Bibliothek auf deine Clips.", "en": "Drag fades and transitions right in the timeline or from the library onto your clips." },
       { "de": "Clips schneidest du ohne Lücken, gruppierst sie und änderst ihr Tempo mittendrin.", "en": "Edit clips without gaps, group them and change their speed midway." },
+      { "de": "Keyframes ziehst du direkt in der Timeline und legst fest, wie sanft eine Bewegung startet und endet. Masken und Expressions legst du jetzt in den Eigenschaften der Ebene an.", "en": "Drag keyframes right in the timeline and set how softly a movement starts and ends. Add masks and expressions in the properties of a layer." },
       { "de": "Ton: Lautstärke angleichen, Musik unter Sprache absenken, Pausen entfernen, den Takt markieren und deine Stimme aufnehmen.", "en": "Sound: match loudness, lower music under speech, remove pauses, mark the beat and record your voice." },
       { "de": "Farben korrigierst du mit Reglern und LUTs und vergleichst vorher und nachher.", "en": "Correct colors with sliders and LUTs and compare before and after." },
       { "de": "Eine Komposition in andere Formate umwandeln und mehrere nacheinander exportieren, mit Vorgaben für YouTube, TikTok und Instagram.", "en": "Turn a composition into other formats and export several in a row, with presets for YouTube, TikTok and Instagram." },
@@ -19,6 +20,10 @@
     ],
     "improved": [
       { "de": "Die Vorschau spielt jetzt auch Ton. Ein grüner Balken zeigt, was schon berechnet ist.", "en": "The preview now plays sound. A green bar shows what is already rendered." },
+      { "de": "Importierte Videos und Bilder passen sich der Größe deiner Komposition an. Ein neues Projekt übernimmt Format und Länge deines ersten Videos.", "en": "Imported videos and pictures fit the size of your composition. A new project takes the format and length of your first video." },
+      { "de": "Ziehst du in der Vorschau an einer Ecke, bleibt das Seitenverhältnis erhalten. Mit Umschalt änderst du es frei.", "en": "Dragging a corner in the preview keeps the proportions. Hold Shift to change them freely." },
+      { "de": "Schriften wählst du jetzt aus einer Liste, statt den Namen einzutippen.", "en": "Pick fonts from a list instead of typing their name." },
+      { "de": "Vor dem Ersetzen eines Exports fragt l8editor nach, und die alte Datei bleibt, bis die neue fertig ist. Das Ergebnis öffnest du direkt aus der App.", "en": "l8editor asks before it replaces an export, and the old file stays until the new one is complete. Open the result right from the app." },
       {
         "de": "Projekte öffnest du jetzt per Doppelklick. Verschiebst du einen Projektordner, findet l8editor die Medien darin wieder.",
         "en": "Open projects with a double-click. If you move a project folder, l8editor finds the media inside it again."
@@ -27,11 +32,13 @@
       { "de": "Rückgängig hat jetzt einen Verlauf: Ein Klick bringt dich zu einem früheren Schritt zurück.", "en": "Undo now has a history: one click takes you back to an earlier step." },
       { "de": "Strg+Y wiederholt jetzt den letzten Schritt. Die alte Belegung wählst du unter „Einstellungen“ → „Tastenkürzel“ als Vorlage „After Effects“.", "en": "Ctrl+Y now redoes the last step. Pick the \"After Effects\" preset under Settings, Keyboard shortcuts for the old keys." },
       { "de": "Alle Einstellungen stehen auf einer Seite mit Suche. Eigene Tastenkürzel bleiben jetzt auch nach einem Neustart erhalten.", "en": "All settings are on one page with a search. Your own shortcuts now survive a restart." },
-      { "de": "Effektwerte heißen jetzt deutsch, und F1 erklärt Fachbegriffe in einfachen Worten.", "en": "Effect values now have German names, and F1 explains technical terms in plain words." },
+      { "de": "Effektwerte und Befehle heißen jetzt deutsch, und F1 erklärt Fachbegriffe in einfachen Worten.", "en": "Effect values and commands now have German names, and F1 explains technical terms in plain words." },
       { "de": "Sicherheit verbessert: deine Dateien und Projekte sind besser geschützt.", "en": "Security improved: your files and projects are better protected." }
     ],
     "fixed": [
-      { "de": "Updates warten auf laufende Exporte und brechen bei langsamem Internet nicht mehr nach zwei Minuten ab.", "en": "Updates wait for running exports and no longer stop after two minutes on a slow connection." }
+      { "de": "Updates warten auf laufende Exporte und brechen bei langsamem Internet nicht mehr nach zwei Minuten ab.", "en": "Updates wait for running exports and no longer stop after two minutes on a slow connection." },
+      { "de": "HDR-Videos vom Handy sehen nicht mehr blass aus.", "en": "HDR videos from your phone no longer look washed out." },
+      { "de": "Untertitel aus SRT-Dateien lassen sich jetzt importieren.", "en": "Subtitles from SRT files can now be imported." }
     ]
   },
   {
