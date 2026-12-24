@@ -54,7 +54,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
   }, [commands]);
   const visible = useEditorVisible();
   const enabled = Boolean(snapshot) && !busy;
-  const dispatch = (binding: (typeof bindings)[number], key: string, source?: "palette" | KeyboardEvent) => {
+  const dispatch = (binding: (typeof bindings)[number], key: string, source?: "palette" | KeyboardEvent, repeated = false) => {
     const working = Boolean(running?.get());
     const mustWait = (busy || working) && (!availableWhileBusy(binding.command)
       || (binding.command === "playback.toggle" ? working && !playing : waiting.any()));
@@ -67,7 +67,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
       source.stopPropagation();
       if (source.repeat && requiresKeyRelease(binding.command)) return;
     }
-    if (mustWait) { waiting.add({ binding, key }); return; }
+    if (mustWait) { if (!repeated) waiting.add({ binding, key }); return; }
     if (binding.command === "help.docs") { openGlossary(); return; }
     if (unsupportedFrontendCommand(binding.command)) { toast.info("Dieser Befehl ist noch nicht verfügbar."); return; }
     if (binding.command === "playback.toggle") {
@@ -141,14 +141,14 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
         // Consume the key only if its physical binding owns the focused panel.
         return { hotkey: chord.hotkey, callback: (event: KeyboardEvent) => {
           const active = bindingFor(chord);
-          if (active) dispatch(active, chord.key, event);
+          if (active) dispatch(active, chord.key, event, event.repeat);
         }, options: { target: globalThis.document?.body, enabled: Boolean(snapshot), ignoreInputs,
           preventDefault: false, stopPropagation: false, requireReset: false } };
       }
       const fallback = fallbackByHotkey.get(identity(chord.hotkey));
-      return { hotkey: chord.hotkey, callback: () => {
+      return { hotkey: chord.hotkey, callback: (event: KeyboardEvent) => {
         const active = bindingFor(chord);
-        if (active && !(unsupportedFrontendCommand(active.command) && fallback?.options.enabled)) dispatch(active, chord.key);
+        if (active && !(unsupportedFrontendCommand(active.command) && fallback?.options.enabled)) dispatch(active, chord.key, undefined, event.repeat);
         else if (fallback?.options.enabled) fallback.callback();
       }, options: { enabled: Boolean(snapshot && binding) || fallback?.options.enabled,
         ignoreInputs, requireReset: requiresKeyRelease(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };

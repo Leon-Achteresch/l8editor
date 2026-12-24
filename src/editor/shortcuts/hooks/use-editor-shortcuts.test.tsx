@@ -591,3 +591,21 @@ it("does not collect keys during playback", () => {
   rerender({ ...props, busy: false, playing: false });
   expect(props.execute).not.toHaveBeenCalled();
 });
+
+it("collects no key repeats and ends the line with saving", () => {
+  const { running, props } = runningOptions();
+  if (props.snapshot) props.snapshot.project.path = "/project.ecproj";
+  for (const [id, key] of [["layer.moveLater", "PageDown"], ["file.save", "Cmd+S"]]) {
+    props.commands.push({ id, label: id, enabled: true, params: "{}", why: null });
+    props.bindings.push({ key: id, command: id, label: id, scope: "Application", keys: [key] });
+  }
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "PageDown" });
+  fireEvent.keyDown(document, { key: "PageDown", repeat: true });
+  fireEvent.keyDown(document, { key: "PageDown", repeat: true });
+  fireEvent.keyUp(document, { key: "PageDown" });
+  press("s", { ctrlKey: true });
+  press("d", { ctrlKey: true });
+  act(() => running.set(false));
+  expect(vi.mocked(props.execute).mock.calls.map(([command]) => command)).toEqual(["layer.moveLater", "file.save"]);
+});
