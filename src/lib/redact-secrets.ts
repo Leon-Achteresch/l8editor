@@ -40,6 +40,7 @@ const PATHS = [
 
 const QUOTED_PATH = /(["'„“»`])(?:[A-Za-z]:[\\/]|\\\\|~?\/(?=[^\s/]))[^"'„“”«»`\n]*(?=["'“”«`])/g;
 const KNOWN_TYPE = new RegExp(`\\.(?:${KNOWN_TYPES})$`, "i");
+const FILE_TYPE = /[^.]\.[A-Za-z0-9]{1,8}$/;
 const QUOTES = /(["`])(?:(?!\1)[^\n]){1,400}\1|(?<![\p{L}\p{N}])'[^'\n]{1,400}'(?![\p{L}\p{N}])|„[^“”\n]{1,400}[“”]|“[^”\n]{1,400}”|»[^«\n]{1,400}«/gu;
 
 export function redactKeys(text: string): string {
@@ -53,11 +54,18 @@ export function redactKeys(text: string): string {
 }
 
 export function redactPaths(text: string): string {
+  const files = new Map<string, string>();
+  const marked = (path: string, type = "") => {
+    const file = path.split(/[\\/]/).at(-1) ?? "";
+    if (FILE_TYPE.test(file)) files.set(file, `${PATH_MARK}${type}`);
+    return `${PATH_MARK}${type}`;
+  };
   const paths = text
     .replace(FILE_LINK, "")
-    .replace(QUOTED_PATH, (path: string, quote: string) => `${quote}${PATH_MARK}${KNOWN_TYPE.exec(path)?.[0] ?? ""}`)
+    .replace(QUOTED_PATH, (path: string, quote: string) => `${quote}${marked(path, KNOWN_TYPE.exec(path)?.[0])}`)
     .replace(ACCOUNT_FOLDER, "$1_");
-  return PATHS.reduce((rest, pattern) => rest.replace(pattern, (_, type: string | undefined) => `${PATH_MARK}${type ?? ""}`), paths);
+  const clean = PATHS.reduce((rest, pattern) => rest.replace(pattern, (path: string, type: string | undefined) => marked(path, type)), paths);
+  return [...files].sort(([a], [b]) => b.length - a.length).reduce((rest, [file, mark]) => rest.replaceAll(file, () => mark), clean);
 }
 
 export function redactSecrets(text: string): string {

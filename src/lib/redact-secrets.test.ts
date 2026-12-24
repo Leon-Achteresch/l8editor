@@ -72,3 +72,8 @@ it("stays fast with very long texts", () => {
   for (const text of ["a".repeat(40_000), "a/".repeat(20_000), "C:\\a b ".repeat(6_000), "1a-".repeat(13_000), "'".repeat(20_000), "key: ".repeat(8_000), "x@".repeat(20_000)]) withoutQuotes(redactSecrets(text));
   expect(performance.now() - start).toBeLessThan(3_000);
 });
+
+it("removes the bare file name when an error repeats it after the path", () => {
+  expect(redactSecrets("C:\\Filme\\Kündigung Meier.txt: unsupported media: Kündigung Meier.txt: unrecognised format")).toBe("[Pfad].txt: unsupported media: [Pfad].txt: unrecognised format");
+  expect(redactSecrets("Brief.pages fehlt („/home/erika/Brief.pages“), Musik.mp3 bleibt")).toBe("[Pfad] fehlt („[Pfad]“), Musik.mp3 bleibt");
+});
