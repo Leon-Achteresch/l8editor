@@ -53,7 +53,7 @@ pub fn load_project_fonts(project: &str) {
     let dirs = font_folders(project);
     if !dirs.is_empty() {
         l8engine_text::fonts::scan_system();
-        l8engine_text::fonts::add_source(&l8engine_text::fonts::DirectorySource { dirs });
+        l8engine_text::fonts::add_source(&l8engine_text::fonts::DirectorySource { dirs, origin: l8engine_text::fonts::PROJECT });
     }
 }
 
@@ -65,7 +65,7 @@ pub(super) fn carry_project_fonts(s: &mut Session, from: Option<&str>, to: &str)
 }
 
 fn copy_project_fonts(project: &Project, from: Option<&str>, to: &str) -> std::io::Result<()> {
-    use l8engine_text::fonts::{DirectorySource, FaceData, FontSource, face};
+    use l8engine_text::fonts::{DirectorySource, FaceData, FontSource, PROJECT, face};
     let target = std::path::Path::new(to).with_file_name(PROJECT_FONTS_FOLDER);
     let dirs: Vec<_> = from.map(font_folders).unwrap_or_default().into_iter().filter(|source| *source != target).collect();
     if dirs.is_empty() {
@@ -73,7 +73,7 @@ fn copy_project_fonts(project: &Project, from: Option<&str>, to: &str) -> std::i
     }
     let names = |id| (face(id).info.family.clone(), face(id).info.style.clone());
     let used: std::collections::BTreeSet<_> = crate::fonts::used_fonts(project).into_iter().flat_map(|font| font.faces).map(names).collect();
-    let present = (DirectorySource { dirs }).faces().into_iter().filter(|face| used.contains(&(face.family.clone(), face.style.clone())));
+    let present = (DirectorySource { dirs, origin: PROJECT }).faces().into_iter().filter(|face| used.contains(&(face.family.clone(), face.style.clone())));
     let files: std::collections::BTreeSet<_> = present.filter_map(|face| if let FaceData::File(file) = face.data { Some(file) } else { None }).collect();
     for file in files {
         let bytes = std::fs::read(&file)?;

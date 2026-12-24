@@ -11,7 +11,10 @@ workspace = true
 
 [dependencies]
 l8engine-keyframe = { workspace = true }
+l8engine-raster = { workspace = true }
 kurbo = { workspace = true }
+tiny-skia = { workspace = true }
+image = { workspace = true }
 # Font tables, glyph outlines and metrics (MIT OR Apache-2.0).
 skrifa = { workspace = true }
 # OpenType shaping (HarfBuzz port on read-fonts, MIT).

@@ -12,9 +12,12 @@
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock, RwLock};
 
+use kurbo::PathEl;
+use skrifa::bitmap::BitmapStrike;
 use skrifa::instance::{LocationRef, Size};
 use skrifa::{FontRef, MetadataProvider};
 
+use crate::outlines::{self, Refusal};
 use crate::sfnt::{FaceNames, NamedInstance, read_faces, read_faces_bytes};
 
 /// Bundled fonts (SIL OFL 1.1; see `assets/fonts/*.attribution` and ATTRIBUTION.md).
@@ -28,6 +31,10 @@ pub static NOTO_SERIF_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Not
 
 /// The default family for new text.
 pub const DEFAULT_FAMILY: &str = "Inter";
+
+pub const BUNDLED: &str = "bundled";
+pub const SYSTEM: &str = "system";
+pub const PROJECT: &str = "project";
 
 /// Index of a face in the database.
 pub type FaceId = usize;
@@ -73,6 +80,7 @@ pub trait FontSource: Send + Sync {
 /// folders and the scan finds nothing.
 pub struct DirectorySource {
     pub dirs: Vec<PathBuf>,
+    pub origin: &'static str,
 }
 
 impl DirectorySource {
@@ -97,7 +105,7 @@ impl DirectorySource {
         #[cfg(all(unix, not(target_os = "macos"), not(target_arch = "wasm32")))]
         dirs.extend(crate::font_dirs::unix_font_dirs(&crate::font_dirs::FontEnv::from_process()));
         dirs.extend(extra_dirs(std::env::var_os("L8ENGINE_FONT_DIRS").as_deref()));
-        Self { dirs }
+        Self { dirs, origin: SYSTEM }
     }
 }
 
@@ -134,7 +142,7 @@ impl FontSource for DirectorySource {
         for f in files {
             let Ok(mut file) = std::fs::File::open(&f) else { continue };
             for n in read_faces(&mut file) {
-                out.push(info_from(n, FaceData::File(f.clone()), "system"));
+                out.push(info_from(n, FaceData::File(f.clone()), self.origin));
             }
         }
         out
@@ -161,9 +169,11 @@ fn info_from(n: FaceNames, data: FaceData, origin: &'static str) -> FaceInfo {
 /// A loaded (or loadable) face.
 pub struct Face {
     pub id: FaceId,
+    pub(crate) serial: u64,
     pub info: FaceInfo,
     bytes: OnceLock<Option<FaceBytes>>,
     shaper: OnceLock<harfrust::ShaperData>,
+    drawn: RwLock<std::collections::HashMap<char, bool>>,
 }
 
 #[derive(Clone)]
@@ -195,12 +205,24 @@ pub struct VMetrics {
 }
 
 impl Face {
+    fn new(id: FaceId, info: FaceInfo) -> Arc<Face> {
+        static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let serial = SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Arc::new(Face { id, serial, info, bytes: OnceLock::new(), shaper: OnceLock::new(), drawn: Default::default() })
+    }
+    pub fn is_installed(&self) -> bool {
+        matches!(self.info.origin, BUNDLED | SYSTEM)
+    }
     fn bytes(&self) -> Option<&[u8]> {
         self.bytes
-            .get_or_init(|| match &self.info.data {
-                FaceData::Static(b) => Some(FaceBytes::Static(b)),
-                FaceData::Shared(b) => Some(FaceBytes::Shared(b.clone())),
-                FaceData::File(p) => std::fs::read(p).ok().map(|v| FaceBytes::Shared(Arc::new(v))),
+            .get_or_init(|| {
+                let bytes = match &self.info.data {
+                    FaceData::Static(b) => FaceBytes::Static(b),
+                    FaceData::Shared(b) => FaceBytes::Shared(b.clone()),
+                    FaceData::File(p) => FaceBytes::Shared(Arc::new(std::fs::read(p).ok()?)),
+                };
+                let usable = FontRef::from_index(bytes.get(), self.info.index).is_ok_and(|font| outlines::has_usable_axes(&font));
+                usable.then_some(bytes)
             })
             .as_ref()
             .map(FaceBytes::get)
@@ -232,7 +254,12 @@ impl Face {
     /// fallback moves on to a face that draws the character. Characters that are blank by nature
     /// (spaces, format characters) count as covered by any mapping.
     pub fn has_char(&self, c: char) -> bool {
-        self.font().is_some_and(|f| covers(&f, c))
+        if let Some(&known) = self.drawn.read().unwrap_or_else(std::sync::PoisonError::into_inner).get(&c) {
+            return known;
+        }
+        let Some(covered) = self.font().map_or(Some(false), |f| covers(&f, c)) else { return false };
+        self.drawn.write().unwrap_or_else(std::sync::PoisonError::into_inner).insert(c, covered);
+        covered
     }
     /// Horizontal advance and vertical origin above the baseline, in pixels.
     pub(crate) fn vertical_origin(&self, gid: u32, px: f32) -> Option<(f64, f64)> {
@@ -302,36 +329,36 @@ struct Db {
     fallback: Arc<Face>,
     faces: Vec<Arc<Face>>,
     scanned: bool,
+    revision: u64,
 }
 
 /// Keep the compiled-in regular face available independently of discovery results.
 fn bundled_default_face() -> Arc<Face> {
-    let info =
-        read_faces_bytes(INTER_REGULAR).into_iter().next().map(|n| info_from(n, FaceData::Static(INTER_REGULAR), "bundled")).unwrap_or_else(|| FaceInfo {
-            family: DEFAULT_FAMILY.into(),
-            style: "Regular".into(),
-            weight: 400,
-            italic: false,
-            index: 0,
-            data: FaceData::Static(INTER_REGULAR),
-            origin: "bundled",
-            native_family: None,
-            full_name: "Inter Regular".into(),
-            postscript: Some("Inter-Regular".into()),
-            variable: false,
-            instances: Vec::new(),
-        });
-    Arc::new(Face { id: 0, info, bytes: OnceLock::new(), shaper: OnceLock::new() })
+    let info = read_faces_bytes(INTER_REGULAR).into_iter().next().map(|n| info_from(n, FaceData::Static(INTER_REGULAR), BUNDLED)).unwrap_or_else(|| FaceInfo {
+        family: DEFAULT_FAMILY.into(),
+        style: "Regular".into(),
+        weight: 400,
+        italic: false,
+        index: 0,
+        data: FaceData::Static(INTER_REGULAR),
+        origin: BUNDLED,
+        native_family: None,
+        full_name: "Inter Regular".into(),
+        postscript: Some("Inter-Regular".into()),
+        variable: false,
+        instances: Vec::new(),
+    });
+    Face::new(0, info)
 }
 
 fn db() -> &'static RwLock<Db> {
     static DB: OnceLock<RwLock<Db>> = OnceLock::new();
     DB.get_or_init(|| {
         let fallback = bundled_default_face();
-        let mut db = Db { faces: vec![fallback.clone()], fallback, scanned: false };
+        let mut db = Db { faces: vec![fallback.clone()], fallback, scanned: false, revision: 0 };
         for b in [INTER_MEDIUM, INTER_SEMIBOLD, INTER_BOLD, INTER_ITALIC, JETBRAINS_MONO_REGULAR, NOTO_SERIF_REGULAR] {
             for n in read_faces_bytes(b) {
-                push(&mut db, info_from(n, FaceData::Static(b), "bundled"));
+                push(&mut db, info_from(n, FaceData::Static(b), BUNDLED));
             }
         }
         RwLock::new(db)
@@ -340,7 +367,8 @@ fn db() -> &'static RwLock<Db> {
 
 fn push(db: &mut Db, info: FaceInfo) -> FaceId {
     let id = db.faces.len();
-    db.faces.push(Arc::new(Face { id, info, bytes: OnceLock::new(), shaper: OnceLock::new() }));
+    db.faces.push(Face::new(id, info));
+    db.revision += 1;
     id
 }
 
@@ -351,9 +379,13 @@ pub fn add_source(src: &dyn FontSource) -> usize {
     let mut d = db().write().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut n = 0;
     for f in faces {
-        let known = d.faces.iter().position(|g| g.info.family.eq_ignore_ascii_case(&f.family) && g.info.style.eq_ignore_ascii_case(&f.style));
+        let named = |g: &Face| g.info.family.eq_ignore_ascii_case(&f.family) && g.info.style.eq_ignore_ascii_case(&f.style);
+        let known = d.faces.iter().position(|g| named(g) && (g.is_installed() || f.origin == PROJECT || g.is_gone()));
         match known {
-            Some(id) if d.faces[id].is_gone() => d.faces[id] = Arc::new(Face { id, info: f, bytes: OnceLock::new(), shaper: OnceLock::new() }),
+            Some(id) if d.faces[id].is_gone() => {
+                d.faces[id] = Face::new(id, f);
+                d.revision += 1;
+            }
             Some(_) => {}
             None => {
                 push(&mut d, f);
@@ -473,6 +505,10 @@ pub fn scan_system_in_background() {
             scan_system();
         });
     }
+}
+
+pub(crate) fn revision() -> u64 {
+    db().read().unwrap_or_else(std::sync::PoisonError::into_inner).revision
 }
 
 pub fn system_scanned() -> bool {
@@ -630,7 +666,7 @@ fn resolve_alias(family: &str, style: &str) -> Option<Resolved> {
     subs.iter().find_map(|s| resolve_in(s, style)).map(|r| Resolved { missing: true, ..r })
 }
 
-fn resolve_in(family: &str, style: &str) -> Option<Resolved> {
+pub(crate) fn resolve_in(family: &str, style: &str) -> Option<Resolved> {
     let faces = all_faces();
     let fam: Vec<&Arc<Face>> = faces.iter().filter(|f| f.info.family.eq_ignore_ascii_case(family)).collect();
     if fam.is_empty() {
@@ -956,7 +992,7 @@ fn file_covers(f: &Face, c: char) -> bool {
     }
     let FaceData::File(p) = &f.info.data else { return f.has_char(c) };
     let Ok(data) = std::fs::read(p) else { return false };
-    FontRef::from_index(&data, f.info.index).ok().is_some_and(|font| covers(&font, c))
+    FontRef::from_index(&data, f.info.index).ok().and_then(|font| covers(&font, c)) == Some(true)
 }
 
 /// Characters that legitimately draw nothing: whitespace and the default-ignorable code points
@@ -970,40 +1006,31 @@ fn blank_by_nature(c: char) -> bool {
 }
 
 /// Whether `font` maps `c` to a glyph it can draw (see [`Face::has_char`]).
-fn covers(font: &FontRef, c: char) -> bool {
-    let Some(gid) = font.charmap().map(c).filter(|g| g.to_u32() != 0) else { return false };
-    blank_by_nature(c) || glyph_draws(font, gid)
+fn covers(font: &FontRef, c: char) -> Option<bool> {
+    let Some(gid) = font.charmap().map(c).filter(|g| g.to_u32() != 0) else { return Some(false) };
+    if blank_by_nature(c) { Some(true) } else { glyph_draws(font, gid) }
 }
 
 /// Whether a glyph has an outline, a colour glyph or a bitmap in any strike.
-fn glyph_draws(font: &FontRef, gid: skrifa::GlyphId) -> bool {
-    use skrifa::outline::{DrawSettings, OutlinePen};
-    /// Counts the drawing segments of an outline.
-    struct Segments(usize);
-    impl OutlinePen for Segments {
-        fn move_to(&mut self, _: f32, _: f32) {}
-        fn line_to(&mut self, _: f32, _: f32) {
-            self.0 += 1;
-        }
-        fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {
-            self.0 += 1;
-        }
-        fn curve_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {
-            self.0 += 1;
-        }
-        fn close(&mut self) {}
-    }
-    if let Some(outline) = font.outline_glyphs().get(gid) {
-        let mut pen = Segments(0);
-        if outline.draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::default()), &mut pen).is_ok() && pen.0 > 0 {
-            return true;
-        }
-    }
-    if font.color_glyphs().get(gid).is_some() {
-        return true;
-    }
+fn glyph_draws(font: &FontRef, gid: skrifa::GlyphId) -> Option<bool> {
+    let outlined = match outlines::outline(font, gid, LocationRef::default()) {
+        Ok(path) => path.elements().iter().any(|part| !matches!(part, PathEl::MoveTo(_) | PathEl::ClosePath)),
+        Err(Refusal::Unusable) => false,
+        Err(Refusal::TextIsFull) => return None,
+    };
+    Some(outlined || font.color_glyphs().get(gid).is_some() || bitmaps(font).any(|strike| strike.get(gid).is_some()))
+}
+
+pub(crate) const MOST_STRIKES: usize = 256;
+const MOST_STRIKE_TABLES: u64 = 100_000;
+
+pub(crate) fn bitmaps<'a>(font: &FontRef<'a>) -> impl Iterator<Item = BitmapStrike<'a>> + use<'a> {
+    use skrifa::raw::TableProvider;
     let strikes = font.bitmap_strikes();
-    (0..strikes.len()).any(|i| strikes.get(i).is_some_and(|s| s.get(gid).is_some()))
+    let sizes = font.cblc().map(|table| table.bitmap_sizes()).or_else(|_| font.eblc().map(|table| table.bitmap_sizes())).unwrap_or_default();
+    let tables: u64 = sizes.iter().map(|size| u64::from(size.number_of_index_subtables())).sum();
+    let fits = strikes.len() <= MOST_STRIKES && sizes.len() <= MOST_STRIKES && tables <= MOST_STRIKE_TABLES;
+    fits.then(|| (0..strikes.len()).filter_map(move |index| strikes.get(index))).into_iter().flatten()
 }
 
 /// Results of the search over every installed font in [`fallback_for`], per 256-character block and
@@ -1050,12 +1077,12 @@ pub fn fallback_for_locale(c: char, prefer: FaceId, tag: &str) -> FaceId {
 /// environment, and layout asks for a fallback for every character.
 fn fallback_with_locale(c: char, prefer: FaceId, locale: impl FnOnce() -> CjkLocale) -> FaceId {
     let p = face(prefer);
-    if p.has_char(c) || c.is_control() {
+    if p.has_char(c) || c.is_control() || outlines::text_is_full() {
         return prefer;
     }
     let faces = all_faces();
     // prefer a face of the same italic-ness that is bundled (cheap)
-    for f in faces.iter().filter(|f| f.info.origin == "bundled") {
+    for f in faces.iter().filter(|f| f.info.origin == BUNDLED) {
         if f.has_char(c) {
             return f.id;
         }
@@ -1074,7 +1101,7 @@ fn fallback_with_locale(c: char, prefer: FaceId, locale: impl FnOnce() -> CjkLoc
         }
     }
     // Faces that are loaded already come next (cheap).
-    for f in faces.iter().filter(|f| f.info.origin != "bundled" && f.bytes.get().is_some()) {
+    for f in faces.iter().filter(|f| f.info.origin != BUNDLED && f.bytes.get().is_some()) {
         if f.has_char(c) {
             return f.id;
         }
@@ -1091,7 +1118,9 @@ fn fallback_with_locale(c: char, prefer: FaceId, locale: impl FnOnce() -> CjkLoc
         scan_system();
     }
     let found = system_fallback(c, &p.info.style);
-    fallback_cache().write().unwrap_or_else(std::sync::PoisonError::into_inner).insert(key, found);
+    if !outlines::text_is_full() {
+        fallback_cache().write().unwrap_or_else(std::sync::PoisonError::into_inner).insert(key, found);
+    }
     found.unwrap_or(prefer)
 }
 
@@ -1123,7 +1152,7 @@ fn family_faces(script: FallbackScript, prefer: &Face, locale: CjkLocale) -> Arc
 /// weight and slant break ties among the faces of the first covering family.
 fn system_fallback(c: char, style: &str) -> Option<FaceId> {
     let faces = all_faces();
-    let first = faces.iter().find(|f| f.info.origin != "bundled" && file_covers(f, c))?;
+    let first = faces.iter().take_while(|_| !outlines::text_is_full()).find(|f| f.info.origin != BUNDLED && file_covers(f, c))?;
     let r = resolve_in(&first.info.family, style)?;
     Some(if face(r.face).has_char(c) { r.face } else { first.id })
 }

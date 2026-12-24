@@ -4,6 +4,8 @@
 //! inter-character blending). Per-character 3D characters are handed to the 3D compositor as
 //! separate planes (see [`per_char_planes`]).
 
+pub(crate) mod emoji;
+
 use std::borrow::Cow;
 
 use l8engine_color::BlendMode;
@@ -522,6 +524,7 @@ pub struct PlacedGlyph {
     /// Where the pivot sits in the unanimated layout (layer space): `m · (p − rest)` carries a
     /// point of the static layout to where the animation puts this character.
     pub rest: [f64; 2],
+    pub emoji: Option<emoji::EmojiInk>,
 }
 
 impl PlacedGlyph {
@@ -533,6 +536,12 @@ impl PlacedGlyph {
     /// Outline in layer space (2D).
     pub fn path(&self) -> BezPath {
         l8engine_path::transform(std::slice::from_ref(&self.local), &self.m2()).remove(0)
+    }
+    fn ink(&self) -> Cow<'_, BezPath> {
+        self.emoji.as_ref().map_or(Cow::Borrowed(&self.local), |emoji| Cow::Owned(emoji.outline()))
+    }
+    fn ink_in_layer(&self) -> BezPath {
+        l8engine_path::transform(std::slice::from_ref(&*self.ink()), &self.m2()).remove(0)
     }
     /// [`Self::bold`] in layer space.
     fn bold_in_layer(&self) -> f64 {
@@ -641,6 +650,10 @@ fn align_index(j: Justify) -> u8 {
 
 /// Lay out and animate a text layer.
 pub fn text_geom(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
+    l8engine_text::outlines::within_text(|| placed_text(ctx, layer))
+}
+
+fn placed_text(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
     let doc = source_text(ctx, layer)?;
     let text = layer.props.sub("text")?;
     let lay = layout_doc(&doc);
@@ -807,7 +820,8 @@ pub fn text_geom(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
                 _ => (g.path.clone(), g.advance),
             },
         };
-        if outline.elements().is_empty() {
+        let is_emoji = !g.emoji.is_empty() && subs[gi].is_none();
+        if outline.elements().is_empty() && !is_emoji {
             continue;
         }
         let pivot = match extents.get(&group_key(g)) {
@@ -815,7 +829,9 @@ pub fn text_geom(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
             _ => [o[0] + adv / 2.0 + galign[0] / 100.0 * adv, o[1] + galign[1] / 100.0 * size],
         };
         // Outline relative to the pivot.
-        let local = kurbo::Affine::translate((o[0] - pivot[0], o[1] - pivot[1])) * outline;
+        let to_pivot = kurbo::Affine::translate((o[0] - pivot[0], o[1] - pivot[1]));
+        let local = to_pivot * outline;
+        let emoji = is_emoji.then(|| emoji::EmojiInk { face: g.face, parts: g.emoji.iter().map(|part| part.moved(to_pivot)).collect() });
         // Rx · Ry · Rz (Z turns first): the order After Effects gives a 3D layer's X / Y / Z
         // Rotation too. #1876 moves layers to it with a helper, `Mat4::rotation_xyz`; once both
         // land, this should call that helper (one convention, one place).
@@ -847,10 +863,11 @@ pub fn text_geom(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
             stroke,
             stroke_width: (base_stroke_w + x.stroke_width).max(0.0),
             join: path_join(doc.line_join),
-            bold: if g.synth_bold { FAUX_BOLD_RADIUS * g.size } else { 0.0 },
+            bold: if g.synth_bold && emoji.is_none() { FAUX_BOLD_RADIUS * g.size } else { 0.0 },
             apply_fill: st.apply_fill,
             char_index: g.char_index,
             rest,
+            emoji,
         });
     }
     Some(TextGeom { doc, glyphs, fill_stroke, blend })
@@ -859,7 +876,7 @@ pub fn text_geom(ctx: &EvalCtx, layer: &Layer) -> Option<TextGeom> {
 /// Outlines of all glyphs in layer space with their animation state (for text → shapes, bounds
 /// and hit testing).
 pub fn glyph_paths(ctx: &EvalCtx, layer: &Layer) -> Vec<(BezPath, CharXf)> {
-    text_geom(ctx, layer).map(|t| t.glyphs.iter().map(|g| (g.path(), g.xf)).collect()).unwrap_or_default()
+    text_geom(ctx, layer).map(|t| t.glyphs.iter().map(|g| (g.ink_in_layer(), g.xf)).collect()).unwrap_or_default()
 }
 
 fn path_join(j: l8engine_keyframe::LineJoin) -> l8engine_path::Join {
@@ -877,7 +894,8 @@ type Pass = (usize, bool);
 fn passes(geom: &TextGeom) -> Vec<Pass> {
     let doc = &geom.doc;
     let n = geom.glyphs.len();
-    let fill_on = |i: usize| geom.glyphs[i].apply_fill;
+    let is_emoji = |i: usize| geom.glyphs[i].emoji.is_some();
+    let fill_on = |i: usize| geom.glyphs[i].apply_fill || is_emoji(i);
     let has_stroke = |i: usize| geom.glyphs[i].stroke_width > 0.0;
     let mut v = Vec::with_capacity(n * 2);
     match geom.fill_stroke {
@@ -886,14 +904,14 @@ fn passes(geom: &TextGeom) -> Vec<Pass> {
             v.extend((0..n).filter(|i| fill_on(*i)).map(|i| (i, false)));
         }
         2 => {
-            v.extend((0..n).filter(|i| fill_on(*i)).map(|i| (i, false)));
-            v.extend((0..n).filter(|i| has_stroke(*i)).map(|i| (i, true)));
+            v.extend((0..n).filter(|i| fill_on(*i)).flat_map(|i| (is_emoji(i) && has_stroke(i)).then_some((i, true)).into_iter().chain([(i, false)])));
+            v.extend((0..n).filter(|i| has_stroke(*i) && !is_emoji(*i)).map(|i| (i, true)));
         }
         _ => {
             for i in 0..n {
                 let f = fill_on(i).then_some((i, false));
                 let s = has_stroke(i).then_some((i, true));
-                if doc.stroke_over_fill {
+                if doc.stroke_over_fill && !is_emoji(i) {
                     v.extend(f);
                     v.extend(s);
                 } else {
@@ -952,10 +970,11 @@ fn raster_pass(g: &PlacedGlyph, stroke: bool, paths: &[BezPath], m: &Mat3, rect:
             *px = [col[0] * k, col[1] * k, col[2] * k, k];
         }
     }
-    if blur_px[0] > 0.05 || blur_px[1] > 0.05 {
-        img = l8engine_raster::gaussian_blur(&img, blur_px[0] / 2.0, blur_px[1] / 2.0, false);
-    }
-    img
+    blurred(img, blur_px)
+}
+
+fn blurred(img: Image, blur_px: [f64; 2]) -> Image {
+    if blur_px[0] > 0.05 || blur_px[1] > 0.05 { l8engine_raster::gaussian_blur(&img, blur_px[0] / 2.0, blur_px[1] / 2.0, false) } else { img }
 }
 
 fn blit(dst: &mut Image, src: &Image, at: [i64; 2], mode: BlendMode) {
@@ -982,7 +1001,7 @@ fn blit(dst: &mut Image, src: &Image, at: [i64; 2], mode: BlendMode) {
 /// An opaque, unblurred fill pass: where such fills of one colour touch or overlap, compositing
 /// them one by one would let their anti-aliased edges show the background through.
 fn solid_fill(g: &PlacedGlyph, stroke: bool) -> bool {
-    !stroke && g.xf.blur == [0.0; 2] && g.fill[3] >= 1.0 && g.xf.opacity >= 100.0
+    !stroke && g.emoji.is_none() && g.xf.blur == [0.0; 2] && g.fill[3] >= 1.0 && g.xf.opacity >= 100.0
 }
 
 /// The passes in drawing order, consecutive opaque fills of one colour gathered into a run that
@@ -1029,7 +1048,8 @@ fn draw_glyphs(geom: &TextGeom, img: &mut Image, to_px: &Mat3, s: f64, only: Opt
         let Some(g) = run.first().map(|&gi| &geom.glyphs[gi]) else { continue };
         // One glyph is drawn from its own outline; a run from its glyphs' outlines in layer
         // space, all wound the same way so overlaps add up instead of cancelling (NonZero).
-        let local = Cow::Borrowed(std::slice::from_ref(&g.local));
+        let ink = g.ink();
+        let local = Cow::Borrowed(std::slice::from_ref(&*ink));
         let (paths, m, bold): (Cow<[BezPath]>, Mat3, f64) = match (only, run.as_slice()) {
             (Some(_), _) => (local, *to_px, g.bold),
             (None, [_]) => (local, *to_px * g.m2(), g.bold),
@@ -1054,7 +1074,10 @@ fn draw_glyphs(geom: &TextGeom, img: &mut Image, to_px: &Mat3, s: f64, only: Opt
         if rect[2] <= rect[0] || rect[3] <= rect[1] {
             continue;
         }
-        let patch = raster_pass(g, stroke, &paths, &m, rect, blur, bold);
+        let patch = match &g.emoji {
+            Some(emoji) => blurred(emoji::raster(g, emoji, stroke, &m, rect), blur),
+            None => raster_pass(g, stroke, &paths, &m, rect, blur, bold),
+        };
         blit(img, &patch, [rect[0], rect[1]], if only.is_some() { BlendMode::Normal } else { geom.blend });
     }
 }
@@ -1065,7 +1088,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, s: f64) -> Buf {
     let Some(geom) = text_geom(ctx, layer) else { return empty() };
     let mut bounds: Option<kurbo::Rect> = None;
     for g in &geom.glyphs {
-        if let Some(b) = l8engine_path::bounds(&[g.path()]) {
+        if let Some(b) = l8engine_path::bounds(&[g.ink_in_layer()]) {
             let [bx, by] = axis_reach(&g.m2(), 2.0 * g.bold);
             let pad = g.stroke_width + 2.0 + g.xf.blur[0].max(g.xf.blur[1]) * 1.5;
             let b = b.inflate(pad + bx, pad + by);
@@ -1094,7 +1117,7 @@ pub fn per_char_planes(ctx: &EvalCtx, layer: &Layer, s: f64) -> Vec<(Buf, Mat4)>
         if g.xf.opacity <= 0.0 {
             continue;
         }
-        let Some(b) = l8engine_path::bounds(std::slice::from_ref(&g.local)) else { continue };
+        let Some(b) = l8engine_path::bounds(std::slice::from_ref(&*g.ink())) else { continue };
         let pad = g.stroke_width + 2.0 * g.bold + 2.0 + g.xf.blur[0].max(g.xf.blur[1]) * 1.5;
         let b = b.inflate(pad, pad);
         let w = ((b.width() * s).ceil() as u32 + 4).clamp(1, 4096);

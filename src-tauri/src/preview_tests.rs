@@ -366,6 +366,34 @@ fn layers_that_add_up_too_loud_stay_below_the_ceiling_like_in_the_export() {
     assert!(peak(&heard) <= ceiling && peak(&heard) > ceiling * 0.95, "{}", peak(&heard));
 }
 
+#[test]
+fn emoji_of_this_system_look_the_same_in_every_text_color() {
+    let drawn = |text: &str, color: &str| {
+        let mut backend = Backend::headless(l8engine_host::session());
+        exec(&mut backend, "comp.new", json!({"width":480,"height":270,"duration":2,"frameRate":10}));
+        exec(&mut backend, "layer.newText", json!({"text":text,"size":120,"fill":color,"position":[60,190]}));
+        let request = request(&mut backend, 0..1, 480);
+        run(&mut backend, &request).source.render(Tick(0))
+    };
+    let colored = |pixels: &[u8]| {
+        let spread = |&&[r, g, b, _]: &&[u8; 4]| r.max(g).max(b) - r.min(g).min(b) > 60;
+        pixels.as_chunks::<4>().0.iter().filter(spread).count()
+    };
+    let nothing = drawn(" ", "#ffffff");
+    assert!(drawn("Ab", "#ffffff") != drawn("Ab", "#0000ff") && colored(&drawn("Ab", "#ffffff")) == 0);
+    let known = l8engine_engine::text::resolve("Inter", "Regular").face;
+    for emoji in ["😀", "👍🏽", "👨‍👩‍👧‍👦", "❤️", "🏳️‍🌈", "1️⃣", "⭐"] {
+        if l8engine_engine::text::emoji::face_for(emoji, known).is_none() {
+            assert!(cfg!(target_os = "linux"), "no color font draws {emoji}");
+            eprintln!("skipped {emoji}: this system has no color emoji font");
+            continue;
+        }
+        let [white, blue] = ["#ffffff", "#0000ff"].map(|color| drawn(emoji, color));
+        assert!(white == blue && white != nothing, "{emoji}");
+        assert!(emoji != "😀" || colored(&white) > 800, "{} colored pixels", colored(&white));
+    }
+}
+
 fn rate_scene(frame_rate: f64, first: u32) -> (Backend, PreviewRequest) {
     let mut backend = Backend::headless(l8engine_host::session());
     exec(&mut backend, "comp.new", json!({"width":64,"height":36,"duration":4,"frameRate":frame_rate}));
