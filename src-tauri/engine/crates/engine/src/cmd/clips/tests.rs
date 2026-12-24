@@ -539,13 +539,38 @@ fn closing_gaps_shortens_a_filled_composition_and_keeps_an_empty_one() {
 }
 
 #[test]
-fn a_logo_over_everything_or_an_overrunning_clip_does_not_hold_the_length() {
+fn a_logo_over_everything_holds_the_length_only_without_video_clips() {
     let mut s = comp(30.0, 10.0);
-    let (first, _) = (clip(&mut s, "A", 0.0, 4.0), clip(&mut s, "B", 4.0, 10.0));
+    let mut video = |start: f64, end: f64| {
+        let seconds = l8engine_time::Tick::from_seconds_f64;
+        let footage = l8engine_project::Footage {
+            kind: l8engine_project::FootageKind::Video,
+            width: 64,
+            height: 64,
+            duration: seconds(end - start),
+            has_video: true,
+            ..Default::default()
+        };
+        let item = std::sync::Arc::make_mut(&mut s.project).add_item("V", l8engine_color::Label::Aqua, None, l8engine_project::ItemKind::Footage(footage));
+        s.execute_checked("layer.addItem", json!({"item": item.0, "time": start})).unwrap();
+        s.state.selected_layers[0].0
+    };
+    let (first, _) = (video(0.0, 4.0), video(4.0, 10.0));
     clip(&mut s, "Logo", 0.0, 10.0);
     s.execute_checked("clip.rippleDelete", json!({"layers": [first]})).unwrap();
     assert_eq!(s.active_comp().unwrap().duration.seconds(), 6.0);
 
+    let mut s = comp(30.0, 10.0);
+    let photo = clip(&mut s, "Photo", 0.0, 10.0);
+    let (_, late) = (clip(&mut s, "One", 1.0, 3.0), clip(&mut s, "Two", 8.0, 10.0));
+    s.execute_checked("clip.rippleDelete", json!({"layers": [late]})).unwrap();
+    assert_eq!(s.active_comp().unwrap().duration.seconds(), 10.0);
+    s.execute_checked("clip.trimEnd", json!({"layers": [photo], "time": 7.0})).unwrap();
+    assert_eq!(s.active_comp().unwrap().duration.seconds(), 7.0);
+}
+
+#[test]
+fn an_overrunning_clip_counts_as_filled() {
     let mut s = comp(30.0, 10.0);
     let (first, _) = (clip(&mut s, "A", 0.0, 8.0), clip(&mut s, "B", 8.0, 14.0));
     s.execute_checked("clip.rippleDelete", json!({"layers": [first]})).unwrap();

@@ -10,9 +10,11 @@ fn content_end(s: &Session, cid: ItemId) -> Option<(Tick, Tick)> {
     let comp = s.project.comp(cid)?;
     let duration = comp.frame_rate.snap_nearest(comp.duration);
     let sounds = music(s, cid);
-    let backdrop = |layer: &Layer| layer.in_point <= Tick::ZERO && layer.out_point >= comp.duration && lasts_forever(&s.project, layer);
-    let picture = |layer: &Layer| layer.switches.video && !layer.switches.adjustment && !layer.switches.guide && !backdrop(layer);
-    let counts = |layer: &&Layer| is_clip(layer) && if sounds.contains(&layer.id) { layer.out_point <= duration } else { picture(layer) };
+    let drawn = |layer: &Layer| is_clip(layer) && !sounds.contains(&layer.id) && layer.switches.video && !layer.switches.adjustment && !layer.switches.guide;
+    let has_clips = comp.layers.iter().any(|layer| drawn(layer) && !lasts_forever(&s.project, layer));
+    let backdrop = |layer: &Layer| has_clips && layer.in_point <= Tick::ZERO && layer.out_point >= comp.duration && lasts_forever(&s.project, layer);
+    let inside = |layer: &Layer| comp.frame_rate.snap_nearest(layer.out_point) <= duration;
+    let counts = |layer: &&Layer| if sounds.contains(&layer.id) { inside(layer) } else { drawn(layer) && !backdrop(layer) };
     let end = comp.layers.iter().filter(counts).map(|layer| layer.out_point).max()?;
     Some((comp.frame_rate.snap_nearest(end), duration))
 }
