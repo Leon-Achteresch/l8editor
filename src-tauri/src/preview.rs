@@ -6,7 +6,12 @@ use l8engine_engine::{
     Session,
     project::{ItemId, Project},
     raster::{pack_rgba, unpack_rgba},
-    render::{Accelerator, ExprHost, FootageSource, LayerCache, RenderOpts, Renderer, budget::limited, frame_size},
+    render::{
+        Accelerator, ExprHost, FootageSource, LayerCache, RenderOpts, Renderer,
+        audio::{AudioSources, MasterMix, comp_has_audio},
+        budget::limited,
+        frame_size,
+    },
     time::Tick,
 };
 use serde::{Deserialize, Serialize};
@@ -82,6 +87,7 @@ pub struct PreviewSource {
     background: [f32; 3],
     epoch: u64,
     place: CachePlace,
+    master: MasterMix,
     pub width: u32,
     pub height: u32,
 }
@@ -131,6 +137,7 @@ impl PreviewSource {
             background: c.background,
             epoch: session.cache_epoch(),
             place: cache_place(session),
+            master: MasterMix::default(),
             width,
             height,
         })
@@ -168,13 +175,11 @@ impl PreviewSource {
     }
 
     fn mix(&self, start: Tick, frames: usize, rate: u32) -> Vec<u8> {
-        if !l8engine_engine::render::audio::comp_has_audio(&self.project, self.comp) {
+        if !comp_has_audio(&self.project, self.comp) {
             return vec![];
         }
-        l8engine_engine::render::audio::mix_comp(&self.project, self.footage.as_ref(), self.expr.as_deref(), self.comp, start, frames, rate)
-            .into_iter()
-            .flat_map(f32::to_le_bytes)
-            .collect()
+        let sources = AudioSources { project: &self.project, footage: self.footage.as_ref(), expr: self.expr.as_deref(), rate };
+        self.master.mix(&sources, self.comp, start, frames).into_iter().flat_map(f32::to_le_bytes).collect()
     }
 }
 

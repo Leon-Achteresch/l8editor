@@ -346,6 +346,26 @@ fn sound_chunks_join_without_gaps_and_silent_comps_stay_empty() {
     assert_eq!(parts, whole);
 }
 
+#[test]
+fn layers_that_add_up_too_loud_stay_below_the_ceiling_like_in_the_export() {
+    let (mut backend, base, clip) = scene();
+    exec(&mut backend, "effect.apply", json!({"layers":[base, clip],"effect":"Tone"}));
+    exec(&mut backend, "layer.timing", json!({"layers":[clip],"in":0,"out":2}));
+    for layer in [base, clip] {
+        exec(&mut backend, "prop.set", json!({"layer":layer,"path":"effects/#1/level","value":80}));
+    }
+    let session = backend.session().unwrap();
+    let comp = session.active_comp_id().unwrap();
+    let raw = l8engine_engine::render::audio::mix_comp(&session.project, session.footage.as_ref(), None, comp, Tick(0), 48_000, 48_000);
+    let peak = |samples: &[f32]| samples.iter().fold(0.0f32, |most, sample| most.max(sample.abs()));
+    assert!(peak(&raw) > 1.0, "{}", peak(&raw));
+    let request = request(&mut backend, 0..5, 64);
+    let bytes = run(&mut backend, &request).source.mix(Tick(0), 48_000, 48_000);
+    let heard: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|sample| f32::from_le_bytes(*sample)).collect();
+    let ceiling = l8engine_engine::render::audio::db_to_gain(l8engine_engine::render::audio::CEILING_DB);
+    assert!(peak(&heard) <= ceiling && peak(&heard) > ceiling * 0.95, "{}", peak(&heard));
+}
+
 fn rate_scene(frame_rate: f64, first: u32) -> (Backend, PreviewRequest) {
     let mut backend = Backend::headless(l8engine_host::session());
     exec(&mut backend, "comp.new", json!({"width":64,"height":36,"duration":4,"frameRate":frame_rate}));

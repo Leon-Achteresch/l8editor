@@ -177,6 +177,7 @@ pub(crate) struct Cx<'a> {
     pub frame_times: Option<Mutex<Vec<(u64, f64)>>>,
     /// Files written to an overflow folder.
     pub overflowed: Mutex<Vec<String>>,
+    pub master: l8engine_render::audio::MasterMix,
     staging: Staging,
 }
 
@@ -231,7 +232,7 @@ impl<'a> Cx<'a> {
         let frame_times = (job.options.log == RenderLog::PlusPerFrameInfo).then(|| Mutex::new(Vec::new()));
         // With deferred readbacks, buffers computed from a missed pass's placeholders are not kept.
         cache.set_gate(job.accel.and_then(|a| a.miss_gate()));
-        Cx { job, project, cache, frame_times, overflowed: Mutex::new(vec![]), staging: Staging::default() }
+        Cx { job, project, cache, frame_times, overflowed: Mutex::new(vec![]), master: Default::default(), staging: Staging::default() }
     }
 
     pub fn comp(&self) -> Option<&Comp> {

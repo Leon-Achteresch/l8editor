@@ -256,7 +256,8 @@ fn deinterleave(buf: &[f32], channels: usize) -> Vec<Vec<f32>> {
 /// The comp's audio over `n` samples from `start`, interleaved with the module's channel count
 /// (mono = the average of left and right).
 pub(crate) fn mix(cx: &Cx, start: l8engine_time::Tick, n: usize, sr: u32) -> Vec<f32> {
-    let st = l8engine_render::audio::mix_comp(&cx.project, cx.footage, cx.expr, cx.comp, start, n, sr);
+    let sources = l8engine_render::audio::AudioSources { project: &cx.project, footage: cx.footage, expr: cx.expr, rate: sr };
+    let st = cx.master.mix(&sources, cx.comp, start, n);
     if cx.output.audio_channels == 1 { st.as_chunks::<2>().0.iter().map(|p| (p[0] + p[1]) * 0.5).collect() } else { st }
 }
 

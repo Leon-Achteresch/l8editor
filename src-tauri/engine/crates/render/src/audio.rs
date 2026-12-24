@@ -15,7 +15,10 @@
 //! Time-remapped layers follow the source time, a held time is silent. Time-stretched layers are resampled nearest-sample; reversed (negative stretch) layers are
 //! silent for now.
 
+mod master;
 mod remap;
+
+pub use master::{CEILING_DB, MasterMix};
 
 use l8engine_effects::Params;
 use l8engine_effects::audio_fx;
@@ -29,8 +32,12 @@ const MAX_DEPTH: usize = 16;
 /// `frames` stereo sample frames of `comp`'s mix from comp time `start` at `rate` Hz,
 /// interleaved (L R L R …).
 pub fn mix_comp(project: &Project, footage: &dyn FootageSource, expr: Option<&dyn ExprHost>, comp: ItemId, start: Tick, frames: usize, rate: u32) -> Vec<f32> {
+    mix_sources(&AudioSources { project, footage, expr, rate }, comp, start, frames)
+}
+
+fn mix_sources(sources: &AudioSources<'_>, comp: ItemId, start: Tick, frames: usize) -> Vec<f32> {
     let mut out = vec![0.0f32; frames * 2];
-    mix_into(&AudioSources { project, footage, expr, rate }, comp, start, &mut out, 0);
+    mix_into(sources, comp, start, &mut out, 0);
     out
 }
 
@@ -284,11 +291,11 @@ impl MixEnv<'_> {
 }
 
 /// Shared inputs for composition audio mixing, including nested compositions.
-struct AudioSources<'a> {
-    project: &'a Project,
-    footage: &'a dyn FootageSource,
-    expr: Option<&'a dyn ExprHost>,
-    rate: u32,
+pub struct AudioSources<'a> {
+    pub project: &'a Project,
+    pub footage: &'a dyn FootageSource,
+    pub expr: Option<&'a dyn ExprHost>,
+    pub rate: u32,
 }
 
 fn audio_joins(project: &Project, comp: &Comp, l: &Layer) -> [Option<JoinWindow>; 2] {
