@@ -114,7 +114,8 @@ impl Session {
         // A Cryptomatte probe is keyed by the revision: an older one never answers again.
         self.drop_crypto_probe();
         // Back at the saved state (undo, redo, a history jump or a rolled-back batch).
-        if Arc::ptr_eq(&self.project, &self.saved_project) {
+        let exported = self.exported.iter().any(|state| std::ptr::eq(state.as_ptr(), Arc::as_ptr(&self.project)));
+        if exported || Arc::ptr_eq(&self.project, &self.saved_project) {
             self.saved_revision = self.revision;
         }
         self.refresh_disk_salt(false);
@@ -245,12 +246,19 @@ impl Session {
     pub fn mark_saved(&mut self) {
         self.saved_project = self.project.clone();
         self.saved_revision = self.revision;
+        self.exported.clear();
+    }
+
+    pub(crate) fn keep_saved(&mut self) {
+        self.exported.push(Arc::downgrade(&self.project));
+        self.saved_revision = self.revision;
     }
 
     /// The project has changes its file doesn't (a session restored with unsaved changes): it
     /// stays modified until it is saved, whatever is undone.
     pub fn mark_unsaved(&mut self) {
         self.saved_project = Arc::new(Project::default());
+        self.exported.clear();
         self.bump();
     }
 

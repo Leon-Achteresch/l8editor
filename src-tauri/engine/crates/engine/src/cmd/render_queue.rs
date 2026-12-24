@@ -645,6 +645,7 @@ fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(C, refusal));
     }
     s.autosave_before_render();
+    let unchanged = !s.is_dirty();
     let ids = s.edit("Export Composition", None, |project, _| {
         let mut ids = vec![];
         for mut item in jobs {
@@ -654,6 +655,9 @@ fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(ids)
     })?;
+    if unchanged {
+        s.keep_saved();
+    }
     s.start_render_items(b_p(p, "wait").unwrap_or(false), Some(&ids)).map_err(EngineError::Other)?;
     Ok(json!({"item": ids.first(), "items": ids, "rendering": s.is_rendering()}))
 }

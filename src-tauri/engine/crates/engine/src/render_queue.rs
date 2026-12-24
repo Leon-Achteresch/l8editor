@@ -552,6 +552,7 @@ impl Session {
         items.retain(|modules| modules.first().is_none_or(|(it, _)| !refused.iter().any(|r| r.item == it.id)));
         problems.extend(refused.iter().map(|r| (r.item, RenderStatus::Failed(r.reason.clone()))));
         if !problems.is_empty() {
+            let unchanged = !self.is_dirty();
             self.amend(|project| {
                 for (id, st) in problems {
                     if let Some(i) = project.render_queue.iter_mut().find(|i| i.id == id) {
@@ -560,6 +561,9 @@ impl Session {
                 }
             });
             self.bump();
+            if unchanged {
+                self.keep_saved();
+            }
         }
         if let Some(first) = refused.first() {
             let message = if refused.len() == 1 {
@@ -706,6 +710,7 @@ impl Session {
         let changed = !updates.is_empty();
         let mut post: Vec<(u64, String)> = vec![];
         if changed {
+            let unchanged = self.revision == self.saved_revision;
             let before = self.project.clone();
             let p = Arc::make_mut(&mut self.project);
             for u in &updates {
@@ -738,6 +743,9 @@ impl Session {
             }
             self.history.follow_state(&before, &self.project);
             self.bump();
+            if unchanged {
+                self.keep_saved();
+            }
         }
         if finished && let Some(mut job) = self.render_job.take() {
             if let Some(t) = job.thread.take() {

@@ -121,6 +121,8 @@ pub struct Session {
     /// The project as last opened or saved: the project is unmodified while it is this very
     /// snapshot, so undoing back to the saved state clears the modified mark.
     pub saved_project: Arc<Project>,
+    #[doc(hidden)]
+    pub exported: Vec<std::sync::Weak<Project>>,
     pub path: Option<String>,
     pub state: EditorState,
     pub services: Arc<dyn Services>,
@@ -299,6 +301,7 @@ impl Default for Session {
         let project = Arc::new(Project::default());
         Session {
             saved_project: project.clone(),
+            exported: vec![],
             project,
             history: History::default(),
             revision: 0,
