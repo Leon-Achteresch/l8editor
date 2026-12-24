@@ -348,6 +348,26 @@ fn value(s: &l8engine_engine::Session, l: u64, path: &str) -> l8engine_engine::k
 }
 
 #[test]
+fn property_tree_reports_what_an_expression_makes_of_the_value() {
+    let mut s = super::session();
+    s.execute("comp.new", json!({"width": 200, "height": 200, "frameRate": 30, "duration": 4})).unwrap();
+    let layer = s.execute("layer.newSolid", json!({"color": "#ffffff"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("prop.set", json!({"layer": layer, "path": "transform/rotation", "value": 10})).unwrap();
+    let rotation = |s: &mut l8engine_engine::Session, time: f64| {
+        let tree = s.execute("layer.tree", json!({"layer": layer, "time": time})).unwrap();
+        let transform = tree["properties"]["children"].as_array().unwrap().iter().find(|group| group["path"] == "transform").unwrap().clone();
+        transform["children"].as_array().unwrap().iter().find(|property| property["path"] == "transform/rotation").unwrap().clone()
+    };
+    assert!(rotation(&mut s, 2.0).get("evaluated").is_none());
+    s.execute("prop.setExpression", json!({"layer": layer, "path": "transform/rotation", "expression": "value + time * 30"})).unwrap();
+    let property = rotation(&mut s, 2.0);
+    assert_eq!(property["value"].as_f64(), Some(10.0));
+    assert_eq!(property["evaluated"].as_f64(), Some(70.0));
+    s.execute("prop.setExpression", json!({"layer": layer, "path": "transform/rotation", "expression": "value + missing"})).unwrap();
+    assert!(rotation(&mut s, 2.0).get("evaluated").is_none());
+}
+
+#[test]
 fn pick_whip_expressions_evaluate() {
     let mut s = super::session();
     s.execute("comp.new", json!({"name": "C", "width": 200, "height": 200, "frameRate": 30, "duration": 2})).unwrap();

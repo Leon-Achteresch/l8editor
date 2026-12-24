@@ -164,7 +164,7 @@ pub(super) fn property_path(group: &PropGroup, uid: l8engine_project::Uid) -> Op
     })
 }
 
-fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, depth: usize, max_depth: usize) -> Value {
+fn group_json(g: &PropGroup, path: &str, l: &Layer, ctx: &crate::render::EvalCtx, depth: usize, max_depth: usize) -> Value {
     let children: Vec<Value> = if depth >= max_depth {
         vec![]
     } else {
@@ -176,7 +176,7 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                 let cpath = if path.is_empty() { seg } else { format!("{path}/{seg}") };
                 match c {
                     Node::Prop(p) => {
-                        let value = p.value_at(l.layer_time(t));
+                        let value = p.value_at(l.layer_time(ctx.time));
                         let mut o = json!({"path": cpath, "uid": p.uid, "match": p.match_id, "name": p.name, "type": p.value.kind_name(), "value": value.to_json()});
                         if let l8engine_keyframe::Value::Text(document) = &value {
                             o["document"] = json!(document);
@@ -191,6 +191,9 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                         }
                         if let Some(e) = &p.expr {
                             o["expression"] = json!(e.text);
+                            if let Some(evaluated) = ctx.expr.filter(|_| p.has_expression()).and_then(|h| h.eval(ctx, l, p, &value).ok()) {
+                                o["evaluated"] = evaluated.to_json();
+                            }
                         }
                         let options = l.popup_options(p).or_else(|| {
                             if l8engine_effects::is_layer_source(g, p) {
@@ -209,7 +212,7 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                         }
                         o
                     }
-                    Node::Group(g) => group_json(g, &cpath, l, t, depth + 1, max_depth),
+                    Node::Group(g) => group_json(g, &cpath, l, ctx, depth + 1, max_depth),
                 }
             })
             .collect()
@@ -241,7 +244,9 @@ fn layer_tree(s: &mut Session, p: &Value) -> Result<Value> {
     let t = p.get("time").and_then(Value::as_f64).map(l8engine_time::Tick::from_seconds_f64).unwrap_or_else(|| s.time());
     let mut o = layer_json(l, idx, &s.project, c);
     o["time"] = json!(t.seconds());
-    o["properties"] = group_json(&l.props, "", l, t, 0, depth);
+    let mut ctx = crate::render::EvalCtx::new(&s.project, cid, c, t);
+    ctx.expr = s.expr.as_deref();
+    o["properties"] = group_json(&l.props, "", l, &ctx, 0, depth);
     Ok(o)
 }
 

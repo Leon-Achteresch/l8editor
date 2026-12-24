@@ -17,6 +17,7 @@ export interface PropertyValue {
   name: string;
   type: string;
   value: unknown;
+  evaluated?: unknown;
   document?: unknown;
   keys: PropertyKey[];
   expression?: string;

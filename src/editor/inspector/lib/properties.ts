@@ -16,7 +16,7 @@ const ROUNDED_TYPES: ReadonlySet<string> = new Set(["scalar", "vec2", "vec3", "c
 const keySchema = z.object({ time: z.number().finite(), value: z.unknown(), in: z.string(), out: z.string() });
 const propertyValueSchema: z.ZodType<PropertyValue> = z.object({
   path: z.string(), uid: z.number(), name: z.string(), type: z.string(), value: z.unknown(),
-  document: z.unknown().optional(),
+  evaluated: z.unknown().optional(), document: z.unknown().optional(),
   keys: z.array(keySchema).default([]), expression: z.string().optional(),
   options: z.array(z.object({ value: z.number(), label: z.string() })).optional(),
 }).transform((property) => ({

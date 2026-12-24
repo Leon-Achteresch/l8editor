@@ -1,3 +1,6 @@
 .studio-editor .property-field .property-expression { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--l8-space-1); align-items: start; padding: var(--l8-space-1) 0; }
 .property-expression textarea { width: 100%; min-height: 44px; resize: vertical; }
 .property-expression p { grid-column: 1 / -1; }
+.computed-value { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: var(--l8-space-1); min-height: 24px; color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-weight: var(--l8-weight-medium); }
+.computed-number { overflow: hidden; color: var(--l8-warning); font: var(--l8-type-xs) var(--l8-font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.layer-property-value > .computed-number { display: block; padding: 0 var(--l8-space-1); line-height: 20px; }
