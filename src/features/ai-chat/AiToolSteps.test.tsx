@@ -8,7 +8,7 @@ const call = (id: string, name = "command_run") => ({ type: "tool_use" as const,
 const results = (entries: Record<string, [string, boolean]>) => new Map<string, ToolResultBlock>(Object.entries(entries).map(([id, [content, is_error]]) => [id, { type: "tool_result", tool_use_id: id, content, is_error }]));
 
 it("does not tick off a batch in which a step failed", () => {
-  render(<AiToolSteps calls={[{ ...call("a", "command_batch"), input: { steps: [{ id: "comp.new" }, { id: "x.y" }, { id: "file.save" }] } }]} results={results({ a: ['{"completed":1,"failed":1,"results":[{"ok":true},{"ok":false,"error":"unknown command"}]}', false] })} running={false} />);
+  render(<AiToolSteps calls={[{ ...call("a", "command_batch"), input: { steps: [{ id: "comp.new" }, { id: "x.y" }, { id: "engine.batch", params: { steps: [{ id: "comp.new" }, { id: "time.set" }] } }] } }]} results={results({ a: ['{"completed":1,"failed":1,"results":[{"ok":true},{"ok":false,"error":"unknown command"}]}', false] })} running={false} />);
   expect(screen.queryByLabelText("Ausgeführt")).toBeNull();
   expect(screen.getByRole("listitem").textContent).toContain("Geklappt: 1 von 3 Schritten.");
 });
