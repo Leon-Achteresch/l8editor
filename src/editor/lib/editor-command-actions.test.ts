@@ -96,3 +96,11 @@ it("offers only named commands and engine menu entries that work without input",
   ], [], false, vi.fn());
   expect(actions.map((action) => action.id)).toEqual(["keys.timeReverse", "layer.autoTrace", "layer.rename", "file.exportLottie"]);
 });
+
+it.each(["Am Abspielkopf teilen", "schneiden", "trennen"])("finds cutting a clip under „%s“", (query) => {
+  const command = (id: string, label: string) => ({ id, label, enabled: true, params: "{}", why: null });
+  const search = createCommandSearch(editorCommandActions([command("edit.cut", "Cut"), command("edit.splitLayer", "Split Layer"), command("layer.rename", "Rename")], [], false, vi.fn()));
+  const found = search(query).map((action) => action.id);
+  expect(found).toContain("edit.splitLayer");
+  expect(found).not.toContain("layer.rename");
+});
