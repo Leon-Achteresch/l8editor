@@ -295,6 +295,37 @@ fn packed_fonts_follow_the_project_to_another_folder() {
 }
 
 #[test]
+fn an_older_backup_saved_elsewhere_brings_the_fonts_of_its_project() {
+    let desk = tempfile::tempdir().unwrap();
+    let family = "Handover Backup Test";
+    let mut backend = backend();
+    let document = desk.path().join("Film.ecproj");
+    write(&desk.path().join("Schriften/1/Haus.ttf"), &font(family, 0));
+    exec(&mut backend, "file.saveAs", json!({"path": document}));
+    exec(&mut backend, "file.open", json!({"path": document}));
+    exec(&mut backend, "comp.new", json!({"width": 64, "height": 36}));
+    exec(&mut backend, "layer.newText", json!({"text": "ABC"}));
+    exec(&mut backend, "layer.setText", json!({"font": family}));
+    let backup = desk.path().join("L8 Engine Auto-Save/Film auto-save 1.ecproj");
+    std::fs::create_dir(backup.parent().unwrap()).unwrap();
+    exec(&mut backend, "file.saveCopy", json!({"path": backup}));
+    std::fs::remove_dir_all(backup.with_file_name("Schriften")).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    exec(&mut backend, "file.save", json!({}));
+    let copied = |name: &str| std::fs::read(desk.path().join(name).join("Schriften/1/Haus.ttf")).is_ok_and(|bytes| bytes == font(family, 0));
+    exec(&mut backend, "file.open", json!({"path": backup}));
+    std::fs::create_dir(desk.path().join("Direkt")).unwrap();
+    exec(&mut backend, "file.saveCopy", json!({"path": desk.path().join("Direkt/Film.ecproj")}));
+    assert!(copied("Direkt"), "a backup opened on its own finds the fonts too");
+    let adopted = crate::preferences::dispatch(&mut backend, "l8.adoptBackup", &json!({"path": backup, "project": document})).unwrap().unwrap();
+    assert_eq!(adopted["projectNewer"], json!(true));
+    let elsewhere = desk.path().join("Neu/Film.ecproj");
+    std::fs::create_dir(elsewhere.parent().unwrap()).unwrap();
+    exec(&mut backend, "file.saveAs", json!({"path": elsewhere}));
+    assert!(copied("Neu"));
+}
+
+#[test]
 fn projects_beyond_the_limits_of_the_reader_are_refused_before_packing() {
     let (entries, listed, project) = (super::archive::MAX_ENTRIES - 2, super::manifest::MAX_MANIFEST_BYTES, super::accept::MAX_PROJECT_BYTES);
     assert!(fits(entries, listed, project));

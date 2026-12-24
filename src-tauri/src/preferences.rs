@@ -314,6 +314,12 @@ fn adopt_backup(session: &mut Session, params: &Value) -> Result<Value, String> 
     let project_newer = project.is_some_and(|project| modified(project) > modified(backup));
     let saved_at = modified(backup).map(millis).unwrap_or_default();
     session.path = project.filter(|_| !project_newer).map(str::to_owned);
+    if let Some(project) = project {
+        l8engine_engine::load_project_fonts(project);
+        session.fonts_beside = Some(project.to_owned());
+        session.layer_cache.clear();
+        session.events.push(l8engine_engine::Event::PurgeCaches);
+    }
     session.mark_unsaved();
     session.update_sentinel();
     Ok(json!({"savedAt": saved_at, "projectNewer": project_newer}))

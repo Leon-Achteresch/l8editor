@@ -177,6 +177,7 @@ pub struct Session {
     pub journal: Vec<(String, Value)>,
     /// Processed-layer pixels reused across frames and edits (content-keyed, never stale).
     pub layer_cache: Arc<LayerCache>,
+    pub fonts_beside: Option<String>,
     /// The last Cryptomatte pick probe (see [`Session::crypto_probe_job`]). Public only so that
     /// other crates can build a `Session { .. }`; its type is crate-private.
     #[doc(hidden)]
@@ -337,6 +338,7 @@ impl Default for Session {
             drained_purges: 0,
             journal: vec![],
             layer_cache: Arc::new(LayerCache::default()),
+            fonts_beside: None,
             crypto_probe: Default::default(),
             disk_cache: None,
             prefs: prefs::Prefs::default(),
