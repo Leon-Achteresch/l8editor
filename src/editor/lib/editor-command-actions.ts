@@ -19,7 +19,7 @@ for (const menu of EDITOR_MENUS) for (const id of menu.commands) {
 }
 
 function isOffered({ id, menu, params }: EngineCommand) {
-  if (HIDDEN_COMMANDS.has(id) || OTHER_WINDOWS.test(id)) return false;
+  if (HIDDEN_COMMANDS.has(id) || OTHER_WINDOWS.test(id) || unsupportedFrontendCommand(id)) return false;
   return id in EDITOR_COMMAND_LABELS || (menu?.length !== 0 && (!needsParameters(params) || asksForName(params) || isFileDialogCommand(id)));
 }
 
@@ -31,12 +31,11 @@ export function editorCommandActions(commands: EngineCommand[], bindings: Shortc
   return commands.filter(isOffered).map((command) => {
     const menuGroup = MENU_LABELS.get(command.id);
     const binding = bindingsByCommand.get(command.id);
-    const unsupported = unsupportedFrontendCommand(command.id);
     return {
       id: command.id, label: EDITOR_COMMAND_LABELS[command.id] ?? command.label, group: menuGroup ?? COMMAND_GROUPS[command.id.split(".")[0]] ?? "Weitere",
       menuGroup, hint: binding?.keys.join(" / "), keywords: [command.id, command.label, ...(EDITOR_COMMAND_SEARCH_WORDS[command.id] ?? []), ...(binding?.keys ?? [])],
-      disabled: busy || !command.enabled || unsupported, reason: unsupported ? "Noch nicht verfügbar" : busy ? "Während der Wiedergabe oder Verarbeitung nicht verfügbar" : commandReason(command.why),
-      onSelect: () => { if (!busy && command.enabled && !unsupported) onCommand(command); },
+      disabled: busy || !command.enabled, reason: busy ? "Während der Wiedergabe oder Verarbeitung nicht verfügbar" : commandReason(command.why),
+      onSelect: () => { if (!busy && command.enabled) onCommand(command); },
     };
   });
 }

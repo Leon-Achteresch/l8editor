@@ -24,7 +24,7 @@ it("offers no command without a German name", () => {
   const commands = inventory.commands.map((command) => ({ ...command, enabled: true, why: null }));
   const offered = editorCommandActions(commands, [], false, () => {});
   expect(offered.length).toBeGreaterThan(200);
-  expect(offered.filter((action) => !(action.id in EDITOR_COMMAND_LABELS) && action.reason !== "Noch nicht verfügbar").map((action) => action.id)).toEqual([]);
+  expect(offered.filter((action) => !(action.id in EDITOR_COMMAND_LABELS)).map((action) => action.id)).toEqual([]);
 });
 
 it("never leads with an unknown English engine error but keeps it as a detail", () => {

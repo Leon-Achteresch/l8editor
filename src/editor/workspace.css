@@ -111,7 +111,7 @@
 .composition-panel > .canvas-toolbar { grid-column: 3; grid-row: 1; }
 .composition-panel > .viewer { grid-column: 1 / -1; grid-row: 2; border-block: 1px solid var(--l8-line); }
 .composition-panel > .preview-controls { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
-.composition-panel > .canvas-context { grid-column: 1 / -1; grid-row: 3; justify-self: end; max-width: calc(100% - 300px); }
+.composition-panel > .canvas-context { grid-column: 1 / -1; grid-row: 3; justify-self: end; max-width: calc(100% - 340px); }
 @container viewer (max-width: 460px) { .playback-time > span { display: none; } .composition-panel > .preview-controls { gap: var(--l8-space-2); } }
 @container viewer (max-width: 760px) { .canvas-context > span:not(.canvas-context-error) { display: none; } }
 .viewer { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 160px; overflow: hidden; background: radial-gradient(circle at 1px 1px, var(--l8-line) 1px, transparent 0) 0 0 / 20px 20px, var(--l8-stage); }
@@ -157,7 +157,7 @@
 .property-field .numeric-vector input[data-slot=input] { padding-inline: 15px 2px; }
 @container inspector (max-width: 360px) {
   .property-field .numeric-vector small { display: none; }
-  .property-field .numeric-vector input[data-slot=input] { padding-inline: 5px 2px; }
+  .property-field .numeric-vector input[data-slot=input] { padding-inline: 3px 0; }
 }
 .studio-editor .motion-disclosure-body { padding-block: 2px 6px; }
 .keyframe-track { position: relative; height: 24px; margin: 8px 12px 2px; background: linear-gradient(var(--l8-line-strong), var(--l8-line-strong)) center / 100% 1px no-repeat; }
