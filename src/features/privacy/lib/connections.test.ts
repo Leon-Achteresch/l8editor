@@ -27,6 +27,7 @@ const NAMED_BUT_NEVER_CONTACTED: Record<string, string> = {
   "discord.gg": "Hilfe-Links der Engine, in l8editor ausgeblendet",
   "great-ui.com": "Urhebervermerk",
   "x.com": "Urhebervermerk",
+  "go.microsoft.com": "WebView2-Hinweis beim gescheiterten Start, öffnet auf Klick den Browser",
 };
 
 function filesIn(path: string): string[] {

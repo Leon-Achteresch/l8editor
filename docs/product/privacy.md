@@ -87,7 +87,9 @@ in sicherer, aktueller Software.
 **Browser-Technik unter Windows** · in der Regel keine Verbindung
 Die Oberfläche läuft in WebView2 von Microsoft. Dieses Programm meldet sich von sich
 aus bei Microsoft und lädt eigene Bausteine nach. l8editor schaltet beides ab. Fehlt
-WebView2 auf dem Rechner, lädt es der Installer bei der Installation von Microsoft. Wird
+WebView2 auf dem Rechner, lädt es der Installer bei der Installation von Microsoft. Kann
+die App ihr Fenster nicht öffnen, bietet sie das Installationsprogramm an; erst mit „Ja“
+lädt es dein Browser über `go.microsoft.com` von Microsoft. Wird
 der allererste Start der App abgebrochen, meldet sich WebView2 beim nächsten Start
 einmal bei Microsoft; was es dabei sendet, legt Microsoft fest. Stürzt
 WebView2 selbst ab, entscheiden deine Windows-Einstellungen, ob Microsoft einen
