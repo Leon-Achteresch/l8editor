@@ -10,6 +10,7 @@ import { isProjectFile } from "../lib/project-files";
 import { droppedReference } from "@/features/ai-chat/reference/lib/reference-drop";
 import { editorOwnsKeyboard } from "@/editor/shortcuts/lib/shortcuts";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
+import { confirmRunningExport } from "../lib/confirm-running-export";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { ProjectBusyError } from "../lib/project-busy-error";
 import { startReport } from "@/features/feedback/lib/start-report";
@@ -47,7 +48,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
       quitting = true;
       try {
         let ready: boolean;
-        try { ready = await protectUnsavedProject("Beenden", true, { readyTimeoutMs: QUIT_READY_TIMEOUT_MS }); }
+        try { ready = await confirmRunningExport(QUIT_READY_TIMEOUT_MS) && await protectUnsavedProject("Beenden", true, { readyTimeoutMs: QUIT_READY_TIMEOUT_MS }); }
         catch (cause) { ready = !disposed && await quitUnsaved(cause); }
         if (ready && !disposed && !blocked.current) await exit(0);
       }

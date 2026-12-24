@@ -12,6 +12,7 @@ import { useProjectFolderOutputs } from "./hooks/use-project-folder-outputs";
 import { ProjectFolderOutputPreview } from "./ProjectFolderOutputPreview";
 import { RenderQueueItemMenu } from "./RenderQueueItemMenu";
 import { DeliveryProfiles } from "./DeliveryProfiles";
+import { keptOutputText } from "../export/lib/kept-output-text";
 import type { RenderQueuePanelProps } from "./types/workspace";
 
 export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: RenderQueuePanelProps) {
@@ -60,7 +61,7 @@ export function RenderQueuePanel({ comp, busy, execute, revision = 0, active }: 
         disabled={disabled || !queue.data?.items.length}
         onCheckedChange={value => { folderPreview.invalidate(); destinations.toggleAll(value === true); }}
       /></th><th>#</th><th>Komposition</th><th>Status</th><th>Rendereinstellungen</th><th>Ausgabemodul</th><th>Ausgabe</th><th><span className="sr-only">Aktionen</span></th></tr></thead>
-      <tbody>{queue.data?.items.map((item, index) => <tr key={item.id}><td><Checkbox aria-label={`Renderauftrag ${item.compName ?? item.id} auswählen`} checked={destinations.selectedIds.has(item.id)} onCheckedChange={value => { folderPreview.invalidate(); destinations.toggle(item.id, value === true); }} disabled={disabled} /></td><td>{index + 1}</td><td>{item.compName}</td><td>{item.statusLabel}</td><td>{item.renderSettingsSummary}</td><td>{item.outputModuleSummary}{item.extraOutputs.map((output, index) => <div key={index}>{output.summary}</div>)}</td><td>{item.outputPath ?? "Nicht festgelegt"}{item.extraOutputs.map((output, index) => <div key={index}>{output.outputPath}</div>)}{item.failure && <p role="alert" className="studio-error">{item.failure}</p>}</td><td><RenderQueueItemMenu name={item.compName ?? String(index + 1)} disabled={disabled} status={item.status}
+      <tbody>{queue.data?.items.map((item, index) => <tr key={item.id}><td><Checkbox aria-label={`Renderauftrag ${item.compName ?? item.id} auswählen`} checked={destinations.selectedIds.has(item.id)} onCheckedChange={value => { folderPreview.invalidate(); destinations.toggle(item.id, value === true); }} disabled={disabled} /></td><td>{index + 1}</td><td>{item.compName}</td><td>{item.statusLabel}</td><td>{item.renderSettingsSummary}</td><td>{item.outputModuleSummary}{item.extraOutputs.map((output, index) => <div key={index}>{output.summary}</div>)}</td><td>{item.outputPath ?? "Nicht festgelegt"}{item.extraOutputs.map((output, index) => <div key={index}>{output.outputPath}</div>)}{item.failure && <p role="alert" className="studio-error">{item.failure}</p>}{item.keptOutputs.map(kept => <p key={kept.path} role="status" title={kept.path}>{keptOutputText(kept)}</p>)}</td><td><RenderQueueItemMenu name={item.compName ?? String(index + 1)} disabled={disabled} status={item.status}
         onSetQueued={render => { void run("renderQueue.setRender", { item: item.id, render }); }} onRetry={() => { void run("renderQueue.setRender", { item: item.id, render: true }, true); }} onRemove={() => { void run("renderQueue.remove", { item: item.id }); }} /></td></tr>)}</tbody></table>
     {!queue.isLoading && !queue.isError && !queue.data?.items.length && <div className="render-queue-empty"><Illustration name="render-queue" size={64} /><p>Keine Komposition in der Renderliste.</p></div>}
   </section>;

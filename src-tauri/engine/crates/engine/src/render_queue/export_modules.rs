@@ -1,13 +1,14 @@
-use super::{Arc, AtomicBool, CANCELLED, ExportJob, ExportResult, Exporter, JobShared, Ordering, RenderQueueItem, Work, lock};
+use super::{Arc, AtomicBool, CANCELLED, ExportJob, ExportResult, Exporter, JobShared, KeptOutput, Ordering, RenderQueueItem, Work, lock};
 
 pub(super) async fn run(
     work: &Work,
     modules: &[(RenderQueueItem, String)],
     shared: &JobShared,
     notify: &mut dyn FnMut(&JobShared),
-    started: web_time::Instant,
-    item_started: web_time::Instant,
+    (started, item_started): (web_time::Instant, web_time::Instant),
+    kept: &mut Vec<KeptOutput>,
 ) -> Result<ExportResult, String> {
+    let planned: Vec<String> = work.items.iter().flatten().map(|(_, path)| path.clone()).collect();
     let cache = Arc::new(l8engine_render::LayerCache::default());
     let jobs: Vec<_> = modules
         .iter()
@@ -22,6 +23,7 @@ pub(super) async fn run(
             storage: work.storage.as_deref(),
             label: format!("#{} {} (output module {})", item.id, work.project.item(item.comp).map(|item| item.name.as_str()).unwrap_or_default(), index + 1),
             nested_switches: work.nested_switches,
+            planned: &planned,
             cache: Some(cache.clone()),
         })
         .collect();
@@ -46,18 +48,24 @@ pub(super) async fn run(
         && jobs.iter().all(|job| !job.item.settings.skip_existing)
         && work.accel.as_ref().is_none_or(|gpu| !gpu.available())
     {
-        return parallel(work.exporter.as_ref(), &jobs, &mut update);
+        return parallel(work.exporter.as_ref(), &jobs, &mut update, kept);
     }
     let mut first = None;
     for (index, job) in jobs.iter().enumerate() {
-        let result = work.exporter.export_async(job, &mut |done, total| update(index, done, total)).await?;
+        let mut result = work.exporter.export_async(job, &mut |done, total| update(index, done, total)).await?;
+        kept.append(&mut result.kept);
         first.get_or_insert(result);
     }
     first.ok_or_else(|| "no output module".into())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn parallel(exporter: &dyn Exporter, jobs: &[ExportJob<'_>], progress: &mut dyn FnMut(usize, u64, u64) -> bool) -> Result<ExportResult, String> {
+fn parallel(
+    exporter: &dyn Exporter,
+    jobs: &[ExportJob<'_>],
+    progress: &mut dyn FnMut(usize, u64, u64) -> bool,
+    kept: &mut Vec<KeptOutput>,
+) -> Result<ExportResult, String> {
     enum Message {
         Progress(usize, u64, u64),
         Finished(usize, Result<ExportResult, String>),
@@ -97,8 +105,12 @@ fn parallel(exporter: &dyn Exporter, jobs: &[ExportJob<'_>], progress: &mut dyn 
                             cancelled.store(true, Ordering::Relaxed);
                         }
                     }
-                    Message::Finished(0, Ok(result)) => first = Some(result),
-                    Message::Finished(_, Ok(_)) => {}
+                    Message::Finished(index, Ok(mut result)) => {
+                        kept.append(&mut result.kept);
+                        if index == 0 {
+                            first = Some(result);
+                        }
+                    }
                     Message::Finished(_, Err(error)) => {
                         // Preserve the actual failure rather than a sibling's cancellation.
                         if failure.is_none() || failure.as_deref() == Some(CANCELLED) {

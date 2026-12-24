@@ -12,6 +12,8 @@ mod ms_rounded_footage;
 mod native_audio_sample_positions;
 mod opus_roundtrip;
 mod render_settings;
+#[cfg(not(target_arch = "wasm32"))]
+mod replacing_outputs;
 mod roundtrip;
 mod targa_sequence;
 mod uncompressed_mov;

@@ -15,21 +15,12 @@ pub(crate) enum Out<'a> {
     Mem { path: String, cur: Cursor<Vec<u8>>, sink: &'a Sink },
 }
 
-/// Create `path` (parent directories included) or an in-memory file for `sink`.
-pub(crate) fn create<'a>(sink: Option<&'a Sink>, path: &str) -> Result<Out<'a>> {
-    match sink {
-        Some(sink) => Ok(Out::Mem { path: path.to_string(), cur: Cursor::new(Vec::new()), sink }),
-        None => {
-            if let Some(dir) = std::path::Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()) {
-                std::fs::create_dir_all(dir).map_err(io)?;
-            }
-            Ok(Out::File(BufWriter::new(std::fs::File::create(path).map_err(io)?)))
-        }
-    }
+pub(crate) fn staged(file: std::fs::File) -> Out<'static> {
+    Out::File(BufWriter::new(file))
 }
 
-pub(crate) fn create_guarded(root: &str, path: &str) -> Result<Out<'static>> {
-    Ok(Out::File(BufWriter::new(crate::guarded_output::create(root, path).map_err(io)?)))
+pub(crate) fn memory<'a>(sink: &'a Sink, path: &str) -> Out<'a> {
+    Out::Mem { path: path.to_string(), cur: Cursor::new(Vec::new()), sink }
 }
 
 /// Whether `path` already exists (never for a sink: it has no memory of earlier jobs).

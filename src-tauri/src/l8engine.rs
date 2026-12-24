@@ -12,6 +12,7 @@ use crate::preferences::Keeper;
 use tracking_requests::{TrackingRequest, TrackingRequests};
 
 const SHUT_DOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
+const STOPPED_EXPORT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 type SettingsHost = (PathBuf, Box<dyn Fn(Value) + Send>);
 
 pub(crate) enum Request {
@@ -230,7 +231,9 @@ impl Engine {
         self.tracking_requests.cancel_all();
         let ended = self.with(|backend| {
             if let Some(session) = backend.session() {
+                session.stop_render();
                 session.end_session();
+                session.wait_for_render(STOPPED_EXPORT_TIMEOUT);
             }
         });
         if let Ok(ended) = ended {
@@ -314,6 +317,10 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
         let folder = params["folder"].as_str().ok_or("Ungültiger Medienordner")?;
         let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
         return session.allow_media_folder(folder).map_err(|error| error.to_string());
+    }
+    if command == "l8.existingOutputs" {
+        let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+        return session.existing_outputs(&params).map_err(|error| error.to_string());
     }
     if command == "l8.workspaceCapture" {
         let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
@@ -581,6 +588,9 @@ mod editor_benchmark;
 #[cfg(test)]
 #[path = "export_tests.rs"]
 mod export_tests;
+#[cfg(test)]
+#[path = "export_replacing_tests.rs"]
+mod export_replacing_tests;
 #[cfg(test)]
 #[path = "text_direction_tests.rs"]
 mod text_direction_tests;

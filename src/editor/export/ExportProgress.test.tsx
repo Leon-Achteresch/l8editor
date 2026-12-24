@@ -63,3 +63,16 @@ it("reports every queue state when a failed export precedes a completed or pause
   expect(screen.getByText("Renderliste · 2 abgeschlossen · 1 wartend")).toBe(screen.getByRole("status"));
   expect(screen.queryByRole("button", { name: "Fehlerdetails" })).toBeNull();
 });
+
+it("tells where the new file is when the earlier one could not be replaced, and explains a full disk", () => {
+  const item = { id: 1, compName: "Intro", statusLabel: "Done", renderSettingsSummary: "", outputModuleSummary: "", outputPath: "C:\\Videos\\Intro.mp4" };
+  const kept = { ...item, status: "Done", keptOutputs: [{ wanted: "C:\\Videos\\Intro.mp4", path: "C:\\Videos\\Intro_1.mp4" }] };
+  const full = { ...item, status: { Failed: "i/o: There is not enough space on the disk. (os error 112)" } };
+  const view = (entry: object) => <QueryClientProvider client={new QueryClient()}>
+    <ExportProgress queue={renderQueueSchema.parse({ rendering: false, items: [entry] })} execute={vi.fn()} />
+  </QueryClientProvider>;
+  const { rerender } = render(view(kept));
+  expect(screen.getByText(/„Intro\.mp4“ wurde nicht ersetzt.*„Intro_1\.mp4“/)).toBeTruthy();
+  rerender(view(full));
+  expect(screen.getByRole("alert").textContent).toContain("Der Datenträger ist voll. Schaffe Platz und exportiere erneut. (os error 112)");
+});

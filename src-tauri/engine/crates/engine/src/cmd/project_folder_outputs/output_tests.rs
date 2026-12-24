@@ -45,6 +45,7 @@ impl Exporter for PngExporter {
                     label: job.label.clone(),
                     storage: job.storage,
                     overflow: job.project.render_prefs.overflow_folders.clone(),
+                    planned: job.planned,
                 },
             },
             &mut |p| progress(p.done, p.total) && !(self.late == Some("cancel") && p.done > 0),
@@ -60,6 +61,7 @@ impl Exporter for PngExporter {
             audio: report.audio,
             log: report.log,
             overflow: report.overflow,
+            kept: report.kept.into_iter().collect(),
         })
     }
 }
@@ -199,7 +201,7 @@ fn preexisting_outputs_or_late_write_failures_preserve_originals_and_report_fail
 }
 
 #[test]
-fn guarded_cancellation_retains_partial_files_and_never_unlinks_by_stale_paths() {
+fn guarded_cancellation_leaves_no_partial_files_behind() {
     let (mut s, dir, _, _) = setup();
     png(&mut s);
     let preview = adopt(&mut s, dir.path());
@@ -207,7 +209,10 @@ fn guarded_cancellation_retains_partial_files_and_never_unlinks_by_stale_paths()
     let _ = s.execute("renderQueue.render", json!({"wait":true}));
     assert_eq!(s.project.render_queue[0].status, RenderStatus::UserStopped);
     let first = sequence_path(preview["items"][0]["path"].as_str().unwrap(), 0);
-    assert!(std::fs::read(&first).unwrap().starts_with(b"\x89PNG"));
+    let folder = Path::new(&first).parent().unwrap();
+    assert_eq!(std::fs::read_dir(folder).unwrap().count(), 0);
+    let staged = |entry: std::io::Result<std::fs::DirEntry>| entry.unwrap().file_name().to_string_lossy().starts_with(".l8engine-export-");
+    assert!(!std::fs::read_dir(dir.path()).unwrap().any(staged));
 }
 
 #[cfg(windows)]

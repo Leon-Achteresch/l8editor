@@ -2,7 +2,7 @@ import { message } from "@tauri-apps/plugin-dialog";
 import { z } from "zod";
 import { engineCall } from "@/editor/lib/engine";
 import { resolveFileCommand } from "./file-dialogs";
-import { ProjectBusyError } from "./project-busy-error";
+import { withinTime } from "./within-time";
 import { commitEditorDrafts, refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
 import type { ProjectSafetyOptions } from "../types/project-safety";
 
@@ -11,15 +11,6 @@ const projectSafetySchema = z.object({ dirty: z.boolean(), path: z.string().null
 async function readProject(options: ProjectSafetyOptions) {
   if (!options.draftsPrepared && !await commitEditorDrafts()) return null;
   return projectSafetySchema.parse(await engineCall("project.summary"));
-}
-
-function withinTime<T>(work: Promise<T>, timeoutMs: number | undefined) {
-  if (timeoutMs === undefined) return work;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new ProjectBusyError()), timeoutMs);
-  });
-  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
 export async function protectUnsavedProject(action: string, allowDiscard = false, options: ProjectSafetyOptions = {}) {

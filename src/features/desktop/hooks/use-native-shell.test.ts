@@ -7,6 +7,7 @@ import { CloseRequestedEvent } from "@tauri-apps/api/window";
 import type { Window as TauriWindow } from "@tauri-apps/api/window";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { protectUnsavedProject } from "../lib/project-safety";
+import { exportIsRunning } from "../lib/update-safety";
 import { useNativeShell } from "./use-native-shell";
 import { useNativeShellSession } from "./use-native-shell-session";
 import { NativeShellProvider } from "../native-shell-provider";
@@ -27,6 +28,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ message: native.message }));
 vi.mock("@tauri-apps/plugin-process", () => ({ exit: native.exit }));
 vi.mock("../lib/editor-commands", () => ({ dispatchDesktopCommand: vi.fn().mockReturnValue(true) }));
 vi.mock("../lib/project-safety", () => ({ protectUnsavedProject: vi.fn() }));
+vi.mock("../lib/update-safety", () => ({ exportIsRunning: vi.fn() }));
 
 beforeEach(() => {
   native.listen.mockReset().mockResolvedValue(native.unlisten);
@@ -36,6 +38,7 @@ beforeEach(() => {
   native.exit.mockReset().mockResolvedValue(undefined);
   native.unlisten.mockClear();
   vi.mocked(protectUnsavedProject).mockReset().mockResolvedValue(true);
+  vi.mocked(exportIsRunning).mockReset().mockResolvedValue(false);
 });
 afterEach(() => { window.location.hash = ""; });
 function action(payload: unknown) {
@@ -116,6 +119,18 @@ it("keeps the window open after cancelling the dirty-project prompt", async () =
   expect(event.isPreventDefault()).toBe(true);
   expect(native.exit).not.toHaveBeenCalled();
 });
+it("asks before closing while an export runs and keeps it running unless the user agrees", async () => {
+  vi.mocked(exportIsRunning).mockResolvedValue(true);
+  native.message.mockResolvedValueOnce("Weiter exportieren").mockResolvedValueOnce("Abbrechen und schließen");
+  renderHook(() => useNativeShell(vi.fn(), false));
+  await act(async () => { close(); });
+  expect(native.message).toHaveBeenCalledExactlyOnceWith("Export läuft noch. Abbrechen und schließen?", expect.objectContaining({ kind: "warning" }));
+  expect(protectUnsavedProject).not.toHaveBeenCalled();
+  expect(native.exit).not.toHaveBeenCalled();
+  await act(async () => { action("desktop.quit"); });
+  await waitFor(() => expect(native.exit).toHaveBeenCalledExactlyOnceWith(0));
+  expect(protectUnsavedProject).toHaveBeenCalledOnce();
+});
 it("does not quit after the session unmounts while the save prompt is open", async () => {
   let finish: (saved: boolean) => void = () => {};
   vi.mocked(protectUnsavedProject).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
@@ -128,7 +143,7 @@ it("reports a failed save prompt and prevents concurrent quit prompts", async ()
   let fail: (cause: unknown) => void = () => {};
   vi.mocked(protectUnsavedProject).mockReturnValue(new Promise((_resolve, reject) => { fail = reject; }));
   renderHook(() => useNativeShell(vi.fn(), false));
-  close(); close();
+  await act(async () => { close(); close(); });
   expect(protectUnsavedProject).toHaveBeenCalledOnce();
   await act(async () => { fail(new Error("Disk unavailable")); });
   expect(native.message).toHaveBeenCalledWith(expect.stringContaining("nicht geprüft"), expect.objectContaining({ kind: "warning" }));

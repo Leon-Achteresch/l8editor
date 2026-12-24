@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadRenderQueue } from "../../timeline/lib/render-queue";
 import { useProjectCompositions } from "../../project/hooks/use-project-compositions";
 import { chooseExportFolder } from "../lib/export-destination";
+import { confirmReplacement } from "../lib/confirm-replacement";
 import { windowsOutputFilenameError } from "../../lib/windows-output-filename-error";
 import {
   exportFileName,
@@ -104,12 +105,11 @@ export function useExport({
     setPending(true);
     setError(null);
     try {
-      const ok = await execute(
-        "renderQueue.export",
-        extras.length
-          ? { jobs: [exportRequest(selectedComp, folder, name, formats, options), ...extras.map((extra) => exportRequest(extra.id, folder, extra.name, formats, { ...optionsFor(extra.id, options), timeSpan: options.timeSpan === "custom" ? "comp" : options.timeSpan }))] }
-          : exportRequest(selectedComp, folder, name, formats, options),
-      );
+      const request = extras.length
+        ? { jobs: [exportRequest(selectedComp, folder, name, formats, options), ...extras.map((extra) => exportRequest(extra.id, folder, extra.name, formats, { ...optionsFor(extra.id, options), timeSpan: options.timeSpan === "custom" ? "comp" : options.timeSpan }))] }
+        : exportRequest(selectedComp, folder, name, formats, options);
+      if (!await confirmReplacement(request)) return;
+      const ok = await execute("renderQueue.export", request);
       if (ok) onExportStarted?.(folder);
       else
         setError(

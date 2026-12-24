@@ -1319,6 +1319,14 @@ pub struct RenderQueueItem {
     /// The Log menu: what the render log next to the output records.
     #[serde(default, skip_serializing_if = "RenderLog::is_default")]
     pub log: RenderLog,
+    #[serde(skip)]
+    pub kept: Vec<KeptOutput>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptOutput {
+    pub wanted: String,
+    pub path: String,
 }
 
 /// Render Queue item ▸ Log.
@@ -1441,6 +1449,7 @@ impl RenderQueueItem {
             extra_outputs: vec![],
             post_render: PostRenderAction::None,
             log: RenderLog::ErrorsOnly,
+            kept: vec![],
         }
     }
     /// Every output module, the first one first.

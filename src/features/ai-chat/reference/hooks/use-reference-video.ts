@@ -2,7 +2,7 @@ import { useDebouncer } from "@tanstack/react-pacer";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { cancelReference, chooseReferenceFile, readReference } from "../lib/reference-client";
-import { fileName } from "../lib/reference-file";
+import { fileName } from "@/lib/file-name";
 import type { ReferenceRange, ReferenceState, ReferenceWish } from "../types/reference-video";
 
 const EMPTY: ReferenceState = { path: null, video: null, range: null, reading: null, error: null };

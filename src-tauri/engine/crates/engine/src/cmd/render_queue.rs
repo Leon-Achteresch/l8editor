@@ -17,6 +17,8 @@ use serde_json::{Map, Value, json};
 use super::{CommandSpec, always, b_p, bad, comp_id, f_p, has_comp, str_p};
 use crate::{EngineError, Result, Session, cmd, query};
 
+mod existing_outputs;
+
 fn can_add(s: &Session) -> std::result::Result<(), String> {
     not_rendering(s)?;
     if s.comp_for_queue(&Value::Null).is_ok() { Ok(()) } else { Err("select or open a composition".into()) }
@@ -491,6 +493,7 @@ fn module_mut(it: &mut RenderQueueItem, m: usize) -> &mut OutputModule {
 
 /// A finished item that is edited goes back to Queued (AE re-queues on change).
 pub(super) fn requeue(it: &mut RenderQueueItem) {
+    it.kept.clear();
     if it.render && !matches!(it.status, RenderStatus::Rendering) {
         it.status = RenderStatus::Queued;
     }
@@ -509,6 +512,9 @@ fn item_summary(s: &Session, it: &RenderQueueItem) -> Map<String, Value> {
     fields.insert("renderSettingsSummary".into(), json!(it.settings.summary()));
     fields.insert("outputModuleSummary".into(), json!(it.output.summary()));
     fields.insert("extraOutputs".into(), Value::Array(extra));
+    if !it.kept.is_empty() {
+        fields.insert("keptOutputs".into(), json!(it.kept));
+    }
     fields
 }
 
@@ -615,15 +621,19 @@ fn export_item(s: &mut Session, p: &Value) -> Result<RenderQueueItem> {
     Ok(item)
 }
 
+fn export_items(s: &mut Session, p: &Value) -> Result<Vec<RenderQueueItem>> {
+    match p.get("jobs") {
+        None => Ok(vec![export_item(s, p)?]),
+        Some(jobs) => {
+            let jobs = jobs.as_array().filter(|jobs| !jobs.is_empty() && jobs.len() <= MAX_EXPORT_JOBS).ok_or_else(|| bad(EXPORT, "jobs: 1 to 50 exports"))?;
+            jobs.iter().map(|job| export_item(s, job)).collect()
+        }
+    }
+}
+
 fn export_composition(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = EXPORT;
-    let jobs = match p.get("jobs") {
-        None => vec![export_item(s, p)?],
-        Some(jobs) => {
-            let jobs = jobs.as_array().filter(|jobs| !jobs.is_empty() && jobs.len() <= MAX_EXPORT_JOBS).ok_or_else(|| bad(C, "jobs: 1 to 50 exports"))?;
-            jobs.iter().map(|job| export_item(s, job)).collect::<Result<_>>()?
-        }
-    };
+    let jobs = export_items(s, p)?;
     let exporter = s.exporter.as_ref().ok_or_else(|| bad(C, "export is unavailable"))?;
     let formats = exporter.formats();
     let groups = jobs.iter().map(|item| s.outputs_of(item, Some(&formats)).map_err(|status| bad(C, format!("{status:?}")))).collect::<Result<Vec<_>>>()?;
@@ -664,6 +674,7 @@ fn set_render(s: &mut Session, p: &Value) -> Result<Value> {
         let it = &mut proj.render_queue[i];
         it.render = on;
         it.status = if on { RenderStatus::Queued } else { RenderStatus::Unqueued };
+        it.kept.clear();
         Ok(())
     })?;
     Ok(json!({"render": on}))
@@ -763,6 +774,7 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
         it.started = None;
         it.render_time = None;
         it.last_output = None;
+        it.kept.clear();
         let id = it.id;
         proj.render_queue.insert(i + 1, it);
         Ok(id)
@@ -934,6 +946,7 @@ fn save_current_preview(s: &mut Session, p: &Value) -> Result<Value> {
         path: &path,
         storage: s.storage_quota.as_deref(),
         label: "Save Current Preview".into(),
+        planned: &[],
         nested_switches: s.prefs.general.switches_affect_nested_comps,
     };
     let r = exporter.export(&job, &mut |_, _| true).map_err(EngineError::Other)?;

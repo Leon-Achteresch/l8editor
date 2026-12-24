@@ -4,13 +4,16 @@
 
 use std::sync::Mutex;
 
-use l8engine_project::render_queue::{AlphaMode, Channels, CurrentOrOff, EffectsMode, FrameSample, RenderLog, ResizeQuality, SwitchOverride, log_path};
+use l8engine_project::render_queue::{
+    AlphaMode, Channels, CurrentOrOff, EffectsMode, FrameSample, KeptOutput, RenderLog, ResizeQuality, SwitchOverride, log_path, sequence_parts,
+};
 use l8engine_project::{BitDepth, Comp, Project};
 use l8engine_raster::Image;
 use l8engine_render::{Backend, LayerCache, RenderOpts, Renderer};
 use l8engine_time::Tick;
 use web_time::Instant;
 
+use crate::staging::{self, Naming, Staging, Target};
 use crate::{Job, RenderQuality, out};
 
 /// GPU frames rendered at once by default: one, as the export scheduler's single GPU worker
@@ -174,7 +177,7 @@ pub(crate) struct Cx<'a> {
     pub frame_times: Option<Mutex<Vec<(u64, f64)>>>,
     /// Files written to an overflow folder.
     pub overflowed: Mutex<Vec<String>>,
-    written: Mutex<Vec<String>>,
+    staging: Staging,
 }
 
 impl<'a> std::ops::Deref for Cx<'a> {
@@ -228,7 +231,7 @@ impl<'a> Cx<'a> {
         let frame_times = (job.options.log == RenderLog::PlusPerFrameInfo).then(|| Mutex::new(Vec::new()));
         // With deferred readbacks, buffers computed from a missed pass's placeholders are not kept.
         cache.set_gate(job.accel.and_then(|a| a.miss_gate()));
-        Cx { job, project, cache, frame_times, overflowed: Mutex::new(vec![]), written: Mutex::new(vec![]) }
+        Cx { job, project, cache, frame_times, overflowed: Mutex::new(vec![]), staging: Staging::default() }
     }
 
     pub fn comp(&self) -> Option<&Comp> {
@@ -484,40 +487,43 @@ impl<'a> Cx<'a> {
         crate::fit(px, img.width, img.height, w, h)
     }
 
-    /// Open a file and remember ownership for cancellation cleanup (including overflow paths).
     pub fn create(&self, path: &str) -> crate::Result<out::Out<'_>> {
-        let file = if let Some(root) = &self.output.destination_root {
-            if self.sink.is_some() || (self.settings.storage_overflow && self.job.options.storage.is_some()) {
-                return Err(crate::ExportError::Io("Guarded folder outputs require the local filesystem without storage overflow".into()));
-            }
-            out::create_guarded(root, path)?
-        } else {
-            out::create(self.sink, path)?
-        };
-        if self.sink.is_none() {
-            self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(path.to_owned());
+        let root = self.output.destination_root.as_deref();
+        if root.is_some() && (self.sink.is_some() || (self.settings.storage_overflow && self.job.options.storage.is_some())) {
+            return Err(crate::ExportError::Io("Guarded folder outputs require the local filesystem without storage overflow".into()));
         }
-        Ok(file)
+        if let Some(sink) = self.sink {
+            return Ok(out::memory(sink, path));
+        }
+        let overflowed = || self.overflowed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|other| other == path);
+        let shared = (self.output.format.is_sequence() && !overflowed()).then(|| staging::parent(format!("{}#", sequence_parts(self.job.path).0).as_ref()));
+        self.staging.create(&Target { path: path.as_ref(), shared, root }).map(out::staged).map_err(crate::io)
+    }
+
+    pub fn finish(&self, keep_going: &mut dyn FnMut() -> bool) -> crate::Result<Option<KeptOutput>> {
+        if self.staging.write_through(keep_going).map_err(crate::io)? { self.publish() } else { Err(crate::ExportError::Cancelled) }
+    }
+
+    fn publish(&self) -> crate::Result<Option<KeptOutput>> {
+        let before = self.output.format.is_sequence().then(|| sequence_parts(self.job.path).0);
+        let lead = before.as_deref().and_then(|before| before.rsplit(['/', '\\']).next()).filter(|lead| !lead.is_empty());
+        let naming = Naming { root: self.output.destination_root.as_deref(), lead, planned: self.job.options.planned };
+        self.staging.publish(&naming).map_err(crate::io)
+    }
+
+    pub fn publish_frame(&self, path: &str) -> crate::Result<()> {
+        if self.sink.is_some() || !self.settings.skip_existing || self.output.destination_root.is_some() {
+            return Ok(());
+        }
+        self.staging.publish_new(path.as_ref()).map_err(crate::io)
+    }
+
+    pub fn discard(&self) {
+        self.staging.discard();
     }
 
     pub fn remove_cancelled_outputs(&self) -> crate::Result<()> {
-        // Guarded writes own descriptors, not later path bindings. Keep completed N10 files
-        // on cancellation instead of unlinking a path whose parents may now name other files.
-        if self.output.destination_root.is_some() {
-            return Ok(());
-        }
-        let mut failure = None;
-        for path in self.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter() {
-            if let Err(e) = std::fs::remove_file(path)
-                && e.kind() != std::io::ErrorKind::NotFound
-            {
-                failure.get_or_insert_with(|| crate::ExportError::Io(format!("cannot remove cancelled output {path}: {e}")));
-            }
-        }
-        match failure {
-            Some(error) => Err(error),
-            None => Ok(()),
-        }
+        self.staging.remove_published().map_err(crate::ExportError::Io)
     }
 
     /// Where a file goes: `path`, or (Use Storage Overflow) the first overflow folder with room
@@ -555,9 +561,12 @@ impl<'a> Cx<'a> {
             Ok(r) => s.push_str(&format!("Result: Done ({} frames, {}×{}, {} bytes) in {seconds:.2} s\n", r.frames, r.width, r.height, r.bytes)),
             Err(e) => s.push_str(&format!("Result: Failed\nError: {e}\n")),
         }
-        let over = self.overflowed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let over = self.overflowed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
         if !over.is_empty() {
             s.push_str(&format!("Storage overflow: {} file(s) written to overflow folders (first: {})\n", over.len(), over[0]));
+        }
+        if let Ok(crate::Report { kept: Some(kept), .. }) = result {
+            s.push_str(&format!("Saved as: {} ({} was not replaced)\n", kept.path, kept.wanted));
         }
         if level != RenderLog::ErrorsOnly {
             s.push_str("\nRender Settings:\n");
@@ -582,7 +591,7 @@ impl<'a> Cx<'a> {
         let mut f = self.create(&path).ok()?;
         std::io::Write::write_all(&mut f, s.as_bytes()).ok()?;
         f.finish().ok()?;
-        Some(path)
+        self.publish().ok()?.map(|kept| kept.path).or(Some(path))
     }
 }
 

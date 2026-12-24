@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/error-message";
 import { loadRenderQueue } from "../../../timeline/lib/render-queue";
+import { confirmReplacement } from "../../../export/lib/confirm-replacement";
 import { chooseProxyFile, queueProxy } from "../lib/project-proxy";
 import type { ProjectProxyProps, ProxyJobState } from "../types/project-proxy";
 
@@ -40,7 +41,12 @@ export function useProjectProxy({ item, execute }: ProjectProxyProps) {
     error: queue.isError ? errorMessage(queue.error, "Fortschritt nicht abrufbar.") : error,
     rendering: state.status === "rendering",
     create: () => run(async () => {
-      setJob(await queueProxy(item.id));
+      const queued = await queueProxy(item.id);
+      if (!await confirmReplacement({})) {
+        await execute("renderQueue.remove", { item: queued });
+        return;
+      }
+      setJob(queued);
       if (!await execute("renderQueue.render", { wait: false })) throw new Error("Rendern konnte nicht starten.");
     }, "Proxy konnte nicht erstellt werden."),
     choose: () => run(async () => {

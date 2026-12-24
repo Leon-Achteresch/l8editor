@@ -149,6 +149,7 @@ fn prerender(
         path,
         storage: None,
         label: format!("Pre-render {}", l.name),
+        planned: &[],
         nested_switches: cx.nested_switches,
     };
     let r = exporter.export(&job, progress)?;

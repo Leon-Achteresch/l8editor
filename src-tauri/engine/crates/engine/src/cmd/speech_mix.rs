@@ -2,7 +2,6 @@ use super::{CommandSpec, bad, comp_id, str_p};
 use crate::{EngineError, Result, Session, query};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
-use std::io::Write;
 
 const RATE: u32 = 16_000;
 const CHUNK_FRAMES: usize = RATE as usize;
@@ -27,10 +26,7 @@ fn wav_header(samples: usize) -> Vec<u8> {
 }
 
 fn mono_pcm(stereo: &[f32]) -> Vec<u8> {
-    stereo
-        .chunks_exact(2)
-        .flat_map(|pair| ((((pair[0] + pair[1]) * 0.5).clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16).to_le_bytes())
-        .collect()
+    stereo.chunks_exact(2).flat_map(|pair| ((((pair[0] + pair[1]) * 0.5).clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16).to_le_bytes()).collect()
 }
 
 fn speech_mix(s: &mut Session, p: &Value) -> Result<Value> {
@@ -45,16 +41,14 @@ fn speech_mix(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("audio.speechMix", "the composition has no audio"));
     }
     let samples = (seconds * RATE as f64).round() as usize;
-    let mut file = std::io::BufWriter::new(std::fs::File::create(path).map_err(|e| EngineError::Other(e.to_string()))?);
-    let io = |e: std::io::Error| EngineError::Other(e.to_string());
-    file.write_all(&wav_header(samples)).map_err(io)?;
+    let mut file = wav_header(samples);
     for first in (0..samples).step_by(CHUNK_FRAMES) {
         let frames = CHUNK_FRAMES.min(samples - first);
         let start = Tick::from_units(first as i64, RATE as i64);
         let mix = l8engine_render::audio::mix_comp(&s.project, s.footage.as_ref(), s.expr.as_deref(), cid, start, frames, RATE);
-        file.write_all(&mono_pcm(&mix)).map_err(io)?;
+        file.extend(mono_pcm(&mix));
     }
-    file.flush().map_err(io)?;
+    s.write_output(path, &file)?;
     Ok(json!({"path": path, "seconds": seconds, "rate": RATE}))
 }
 

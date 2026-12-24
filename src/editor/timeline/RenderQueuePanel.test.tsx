@@ -4,8 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { RenderQueuePanel } from "./RenderQueuePanel";
 import { engineCall } from "../lib/engine";
+import { confirmReplacement } from "../export/lib/confirm-replacement";
 
 vi.mock("../lib/engine", () => ({ engineCall: vi.fn() }));
+vi.mock("../export/lib/confirm-replacement", () => ({ confirmReplacement: vi.fn().mockResolvedValue(true) }));
 
 it("queues a composition at the given destination and renders the queue", async () => {
   const user = userEvent.setup();
@@ -163,7 +165,7 @@ it("reports a partial move and stops requesting later changes after failure", as
 it("selects the current queue by keyboard and keeps later additions out of the selection", async () => {
   const items = [1, 2, 3].map(id => ({
     id, compName: `Comp ${id}`, statusLabel: "Queued", outputPath: `/old/${id}.mp4`,
-    renderSettingsSummary: "Best", outputModuleSummary: "H.264", extraOutputs: [],
+    renderSettingsSummary: "Best", outputModuleSummary: "H.264", extraOutputs: [], keptOutputs: [],
   }));
   const initial = { items: items.slice(0, 2), rendering: false };
   vi.mocked(engineCall).mockResolvedValue(initial);
@@ -224,4 +226,21 @@ it("pauses a waiting job and schedules it again without starting the queue", asy
     ["renderQueue.setRender", { item: 42, render: false }],
     ["renderQueue.setRender", { item: 42, render: true }],
   ]);
+});
+
+it("renders nothing until the user agrees to replace earlier files", async () => {
+  const item = { id: 4, compName: "Intro", statusLabel: "Queued", outputPath: "/tmp/intro.mp4", renderSettingsSummary: "", outputModuleSummary: "" };
+  vi.mocked(engineCall).mockResolvedValue({ items: [item], rendering: false });
+  vi.mocked(confirmReplacement).mockResolvedValueOnce(false);
+  const execute = vi.fn().mockResolvedValue(true);
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={execute} /></QueryClientProvider>);
+  await screen.findByRole("cell", { name: "Intro" });
+  await userEvent.click(screen.getByRole("button", { name: "Rendern" }));
+  expect(confirmReplacement).toHaveBeenCalledExactlyOnceWith({});
+  expect(execute).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Rendern" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("renderQueue.render", { wait: false }));
+  client.clear();
 });

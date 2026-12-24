@@ -2,7 +2,10 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { QueueDestination } from "../types/queue-destination";
 import { loadRenderQueue } from "../lib/render-queue";
+import { confirmReplacement } from "../../export/lib/confirm-replacement";
 import type { RenderQueuePanelProps } from "../types/workspace";
+
+const RENDER = "renderQueue.render";
 
 export function useRenderQueue({ comp, busy, execute, revision = 0, active = true }: RenderQueuePanelProps) {
   const locked = useRef(false);
@@ -14,9 +17,12 @@ export function useRenderQueue({ comp, busy, execute, revision = 0, active = tru
     if (busy || locked.current || !comp) return false;
     locked.current = true; setPending(true); setError(null);
     try {
+      if (command === RENDER && !await confirmReplacement({})) return false;
       const success = await execute(command, params);
       if (!success) { setError("Renderaktion fehlgeschlagen. Erneut versuchen."); return false; }
-      if (startAfter && !await execute("renderQueue.render", { wait: false })) {
+      if (!startAfter) return true;
+      if (!await confirmReplacement({})) return false;
+      if (!await execute(RENDER, { wait: false })) {
         setError("Export konnte nicht starten. Erneut rendern.");
         return false;
       }

@@ -5,7 +5,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { ProjectProxyMenu } from "./ProjectProxyMenu";
 import type { ProjectItem } from "../types/project-workspace";
 
-const mocks = vi.hoisted(() => ({ engineCall: vi.fn(), open: vi.fn() }));
+const mocks = vi.hoisted(() => ({ engineCall: vi.fn(), open: vi.fn(), confirmReplacement: vi.fn() }));
+vi.mock("../../export/lib/confirm-replacement", () => ({ confirmReplacement: mocks.confirmReplacement }));
 vi.mock("../../lib/engine", () => ({ engineCall: mocks.engineCall }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: mocks.open }));
 
@@ -15,6 +16,7 @@ let renderQueue: unknown;
 beforeEach(() => {
   mocks.open.mockReset();
   mocks.engineCall.mockReset();
+  mocks.confirmReplacement.mockReset().mockResolvedValue(true);
   renderQueue = { items: [queueItem("Rendering")], rendering: true, progress: { current: 9, done: 5, total: 10, elapsed: 1, remaining: 1 } };
   mocks.engineCall.mockImplementation((command: string) => {
     if (command === "file.createProxy") return Promise.resolve({ item: 9, comp: 3, kind: "movie", output: "/out/Main_proxy.mov", time: 0 });
@@ -44,6 +46,15 @@ it("creates a composition proxy, shows its progress and refreshes the project wh
   renderQueue = { items: [queueItem("Done")], rendering: false, progress: null };
   await vi.waitFor(() => expect(execute).toHaveBeenCalledWith("project.summary"), { timeout: 2000 });
   await vi.waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+});
+
+it("takes the proxy off the render list when the user keeps the files the list would replace", async () => {
+  mocks.confirmReplacement.mockResolvedValue(false);
+  const { user, execute } = setup({ id: 3, name: "Main", type: "Composition" });
+  await choose(user, "Proxy erstellen");
+  await vi.waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("renderQueue.remove", { item: 9 }));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("reports a proxy render that cannot write its file", async () => {

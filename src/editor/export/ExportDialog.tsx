@@ -182,10 +182,7 @@ export function ExportDialog(props: CompositionExportDialogProps) {
                   {format.path}
                 </p>
               ))}
-              <span>
-                Vorhandene Ausgabedateien werden ersetzt. Quelldateien sind
-                geschützt.
-              </span>
+              <span>Vor dem Ersetzen vorhandener Dateien wird gefragt.</span>
             </div>
           )}
           <DialogFooter>

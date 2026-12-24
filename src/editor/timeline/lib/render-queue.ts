@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { engineCall } from "../../lib/engine";
+import { exportFailureText } from "../../export/lib/export-failure-text";
 import { renderTemplateLabel } from "./render-template-label";
 
 const labels: Record<string, string> = {
@@ -25,6 +26,7 @@ const itemSchema = z
         z.object({ summary: z.string().transform(renderTemplateLabel), outputPath: z.string().nullable() }),
       )
       .default([]),
+    keptOutputs: z.array(z.object({ wanted: z.string(), path: z.string() })).default([]),
   })
   .transform((item) => {
     const labelKey = item.statusLabel.replaceAll(" ", "");
@@ -33,7 +35,7 @@ const itemSchema = z
     return {
       ...item,
       status,
-      failure: typeof item.status === "object" ? item.status.Failed : undefined,
+      failure: typeof item.status === "object" ? exportFailureText(item.status.Failed) : undefined,
       statusLabel: labels[status ?? labelKey] ?? labels[labelKey] ?? item.statusLabel,
     };
   });

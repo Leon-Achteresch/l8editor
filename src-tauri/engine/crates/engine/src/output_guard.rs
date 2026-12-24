@@ -630,6 +630,24 @@ impl Session {
         Ok(paths)
     }
 
+    pub(crate) fn replaced_files(&self, item: &RenderQueueItem, path: &str) -> Result<Vec<PathBuf>, String> {
+        let Some(comp) = self.project.comp(item.comp) else { return Ok(Vec::new()) };
+        let sequence = item.output.format.is_sequence();
+        if (sequence && item.settings.skip_existing) || item.output.destination_root.is_some() {
+            return Ok(Vec::new());
+        }
+        let mut found = Vec::new();
+        for path in self.write_paths(item, path)? {
+            if sequence {
+                found.extend(frames_on_disk(&path, item.settings.first_frame(comp), item.settings.frame_count(comp))?);
+            } else if exists(&path) {
+                found.push(PathBuf::from(path.as_ref()));
+            }
+        }
+        found.sort();
+        Ok(found)
+    }
+
     /// What `path`, an output of `m`, writes. `by_identity`: see [`Target::file`].
     fn write_of(&self, m: &RenderQueueItem, path: &str, by_identity: bool) -> Write {
         let target = if m.output.format.is_sequence() {

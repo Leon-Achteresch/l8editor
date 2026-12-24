@@ -91,6 +91,7 @@ pub fn strip_outputs(project: &mut Project) {
     project.render_templates.output_modules.iter_mut().for_each(strip_output);
     for item in &mut project.render_queue {
         item.last_output = None;
+        item.kept.clear();
         if let RenderStatus::Failed(reason) = &mut item.status {
             reason.clear();
         }

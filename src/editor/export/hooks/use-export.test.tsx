@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { expect, it, vi } from "vitest";
 import { engineCall } from "../../lib/engine";
 import { chooseExportFolder } from "../lib/export-destination";
+import { confirmReplacement } from "../lib/confirm-replacement";
 import { useExport } from "./use-export";
 
 vi.mock("../../lib/engine", () => ({ engineCall: vi.fn() }));
 vi.mock("../lib/export-destination", () => ({ chooseExportFolder: vi.fn() }));
+vi.mock("../lib/confirm-replacement", () => ({ confirmReplacement: vi.fn().mockResolvedValue(true) }));
 
 function Wrapper({ children }: PropsWithChildren) {
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
@@ -44,4 +46,24 @@ it("names the file after the renamed composition until a name is typed", () => {
   act(() => result.current.setName("Sushi"));
   rerender({ ...comp, name: "Anders" });
   expect(result.current.name).toBe("Sushi");
+});
+
+it("starts nothing when the user does not want earlier files replaced", async () => {
+  vi.mocked(engineCall).mockResolvedValue({ items: [], rendering: false });
+  vi.mocked(confirmReplacement).mockResolvedValueOnce(false);
+  const execute = vi.fn().mockResolvedValue(true);
+  const onExportStarted = vi.fn();
+  const comp = { id: 1, name: "Intro", width: 640, height: 360, duration: 5, frameRate: 30, layers: [] };
+  const project = { path: null, dirty: false, time: 0, selectedLayers: [], items: [{ id: 1, name: "Intro", type: "Composition", duration: 5 }] };
+  const { result } = renderHook(() => useExport({ comp, project, open: true, busy: false, execute, onExportStarted }), { wrapper: Wrapper });
+  act(() => result.current.setFolder("/out"));
+  await waitFor(() => expect(result.current.canStart).toBe(true));
+  await act(async () => { await result.current.start(); });
+  expect(execute).not.toHaveBeenCalled();
+  expect(result.current).toMatchObject({ error: null, pending: false });
+  await act(async () => { await result.current.start(); });
+  const request = vi.mocked(confirmReplacement).mock.lastCall?.[0];
+  expect(request).toMatchObject({ comp: 1, outputs: [{ output: "/out/Intro_h264.mp4" }] });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("renderQueue.export", request);
+  expect(onExportStarted).toHaveBeenCalledExactlyOnceWith("/out");
 });
