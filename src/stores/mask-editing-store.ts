@@ -5,5 +5,9 @@ export const maskEditingKey = (comp: number, layer: number) => `${comp}:${layer}
 
 export const useMaskEditingStore = create<MaskEditingState>()((set) => ({
   layer: null,
-  setLayer: (layer) => set({ layer }),
+  opening: false,
+  selection: { mask: null, points: [] },
+  setLayer: (layer) => set({ layer, opening: layer !== null, selection: { mask: null, points: [] } }),
+  opened: () => set({ opening: false }),
+  select: (selection) => set({ selection }),
 }));

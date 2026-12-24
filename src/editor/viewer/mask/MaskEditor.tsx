@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useMaskEditingStore } from "@/stores/mask-editing-store";
 import { applyMatrix } from "../lib/geometry";
 import type { Point } from "../types/scene";
 import { useMaskEditing } from "./hooks/use-mask-editing";
@@ -10,7 +11,13 @@ import "./mask-editor.css";
 export function MaskEditor(props: MaskEditorProps) {
   const { layer, masks, width, height, scale } = props;
   const { surface, active, selected, shown, grab, release, grabPoint, move, end, cancel, keyDown } = useMaskEditing(props);
-  useEffect(() => { surface.current?.focus(); }, [surface]);
+  const opening = useMaskEditingStore((state) => state.opening);
+  const opened = useMaskEditingStore((state) => state.opened);
+  useEffect(() => {
+    if (!opening) return;
+    surface.current?.focus();
+    opened();
+  }, [opening, opened, surface]);
   const project = (point: Point) => applyMatrix(layer.matrix, point);
   const path = outline(shown.shape, project);
   return <svg ref={surface} className="mask-editor" viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`${active.name} formen`} tabIndex={0}

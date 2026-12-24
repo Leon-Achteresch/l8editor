@@ -1,5 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
+import { useMaskEditingStore } from "@/stores/mask-editing-store";
 import { EditorActivityContext } from "../../../lib/editor-activity-context";
 import { applyMatrix, IDENTITY, inverseMatrix } from "../../lib/geometry";
 import type { Point } from "../../types/scene";
@@ -19,11 +20,11 @@ export function useMaskEditing({ comp, layer, masks, width, height, time, busy, 
   const saving = useRef(false);
   const lastPress = useRef<MaskPress | null>(null);
   const abandon = useRef(onCancel);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const [picked, setPicked] = useState<number[]>([]);
+  const selection = useMaskEditingStore((state) => state.selection);
+  const select = useMaskEditingStore((state) => state.select);
   const [draft, setDraft] = useState<MaskDraft | null>(null);
-  const active = masks.find((mask) => mask.uid === chosen) ?? masks[masks.length - 1];
-  const selected = picked.filter((index) => index < active.shape.vertices.length);
+  const active = masks.find((mask) => mask.uid === selection.mask) ?? masks[masks.length - 1];
+  const selected = selection.points.filter((index) => index < active.shape.vertices.length);
   const toLayer = useMemo(() => inverseMatrix(layer.matrix) ?? IDENTITY, [layer.matrix]);
   const target = { comp, layer: layer.id, time };
   useLayoutEffect(() => { abandon.current = onCancel; }, [onCancel]);
@@ -40,7 +41,7 @@ export function useMaskEditing({ comp, layer, masks, width, height, time, busy, 
     if (!box?.width || !box.height) return [0, 0];
     return applyMatrix(toLayer, [(event.clientX - box.left) / box.width * width, (event.clientY - box.top) / box.height * height]);
   };
-  const choose = (mask: LayerMask, points: number[]) => { setChosen(mask.uid); setPicked(points); };
+  const choose = (mask: LayerMask, points: number[]) => select({ mask: mask.uid, points });
   const cancel = () => { drag.current = null; setDraft(null); onCancel(); };
 
   const take = (event: PointerEvent) => {
@@ -59,12 +60,12 @@ export function useMaskEditing({ comp, layer, masks, width, height, time, busy, 
   const release = (event: PointerEvent) => {
     if (event.button !== 0) return;
     take(event);
-    if (!drag.current) setPicked([]);
+    if (!drag.current) choose(active, []);
   };
   const grabPoint = (event: PointerEvent, index: number) => {
     const known = selected.includes(index);
     const next = event.shiftKey ? known ? selected.filter((other) => other !== index) : [...selected, index] : known ? selected : [index];
-    if (event.button === 0 && !blocked()) setPicked(next);
+    if (event.button === 0 && !blocked()) choose(active, next);
     grab(event, { kind: "points", indexes: next, pressed: index });
   };
   const follow = ({ mask, grip, from }: MaskDrag, event: PointerEvent): MaskDraft => {
@@ -107,7 +108,7 @@ export function useMaskEditing({ comp, layer, masks, width, height, time, busy, 
     if (!dragged) {
       if (grip.kind === "outline") await insertPoint(mask, current.from);
       if (grip.kind === "points" && !event.shiftKey) await pressPoint(mask, grip.pressed, event.timeStamp);
-      if (grip.kind === "move") setPicked([]);
+      if (grip.kind === "move") choose(active, []);
       return;
     }
     const next = follow(current, event);
@@ -116,7 +117,7 @@ export function useMaskEditing({ comp, layer, masks, width, height, time, busy, 
   };
   const removePoints = async () => {
     if (active.shape.vertices.length - selected.length < MIN_POINTS) return;
-    if (await commit("engine.batch", deletePointsBatch(layer.id, active, selected))) setPicked([]);
+    if (await commit("engine.batch", deletePointsBatch(layer.id, active, selected))) choose(active, []);
   };
   const nudge = (step: Point) => {
     const from = applyMatrix(toLayer, [0, 0]);

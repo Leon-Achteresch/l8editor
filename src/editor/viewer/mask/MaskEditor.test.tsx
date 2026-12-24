@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { useMaskEditingStore } from "@/stores/mask-editing-store";
 import { createLiveValue } from "../../playback/lib/live-value";
 import { CanvasStage } from "../CanvasStage";
 import type { Point, ViewerLayer } from "../types/scene";
@@ -18,6 +19,7 @@ const layer: ViewerLayer = { id: 7, quad: [[0, 0], [100, 0], [100, 100], [0, 100
 const target = { comp: 1, layer: 7, time: 2, timeBase: "comp" };
 
 beforeEach(() => {
+  useMaskEditingStore.getState().setLayer("1:7");
   for (const spy of [onPreview, onCommit, onCancel, onClose]) spy.mockReset();
   onCommit.mockResolvedValue(true);
   Element.prototype.setPointerCapture = vi.fn();
@@ -147,4 +149,15 @@ it("hands the keyboard to the mask whenever the canvas gets the focus", () => {
   render(<CanvasStage stageRef={{ current: null }} layout={{ width: 10, height: 10, scale: 1, left: 0, top: 0 }} pan={createLiveValue<Point>([0, 0])} hintId="hint" onKeyDown={vi.fn()} delegate=".mask-editor"><svg className="mask-editor" tabIndex={0} role="group" aria-label="Maske" /></CanvasStage>);
   act(() => screen.getByRole("region", { name: "Komposition bearbeiten" }).focus());
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "Maske" }));
+});
+
+it("takes the focus only when it was just opened and keeps its points across scrubbing", () => {
+  const first = setup();
+  expect(document.activeElement).toBe(first.editor);
+  first.press(first.points()[1], 110, 0);
+  fireEvent.pointerUp(first.editor, { pointerId: 1, clientX: 110, clientY: 0 });
+  first.unmount();
+  const { editor, points } = setup();
+  expect(document.activeElement).not.toBe(editor);
+  expect(points().map((point) => point.hasAttribute("data-selected"))).toEqual([false, true, false, false]);
 });

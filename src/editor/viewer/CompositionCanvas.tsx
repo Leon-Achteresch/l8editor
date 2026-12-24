@@ -30,7 +30,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   const [pickedTool, setPickedTool] = useState<ViewerTool>("select");
   const maskTool = useMaskTool(props);
   const tool = maskTool ? "select" : pickedTool;
-  const setTool = (next: ViewerTool) => { setPickedTool(next); if (next !== "select") maskTool?.close(); };
+  const setTool = (next: ViewerTool) => { setPickedTool(next); maskTool?.close(); };
   const [color, setColor] = useState("#7065ee");
   const [grid, setGrid] = useState(false);
   const [snapping, setSnapping] = useState(true);
