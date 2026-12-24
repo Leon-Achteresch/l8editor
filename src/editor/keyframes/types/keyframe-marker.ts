@@ -11,4 +11,5 @@ export interface KeyframeMarkerProps {
   disabled: boolean;
   drag?: KeyframeDragTarget;
   onSelect: (toggle: boolean) => void;
+  onJump: () => void;
 }

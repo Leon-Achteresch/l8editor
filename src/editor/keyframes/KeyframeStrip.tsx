@@ -7,7 +7,7 @@ import "./keyframes.css";
 import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
 import { KeyframeMarker } from "./KeyframeMarker";
 import { keyCompTime } from "../inspector/lib/key-time";
-import { keySelectionBatch, isKeySelected } from "../inspector/lib/properties";
+import { keyClickParams, isKeySelected } from "../inspector/lib/properties";
 import type { KeyframeStripProps } from "../inspector/types/properties";
 
 export function KeyframeStrip({ property, context }: KeyframeStripProps) {
@@ -19,8 +19,9 @@ export function KeyframeStrip({ property, context }: KeyframeStripProps) {
         const time = keyCompTime(key.time, context);
         const outside = time < 0 || time >= context.duration;
         return <KeyframeMarker key={key.time} property={property.name} time={time} duration={context.duration} incoming={key.in} outgoing={key.out} selected={isKeySelected(property, context, key.time)} disabled={context.busy || outside}
-          tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : " · Umschalt-Klick: Mehrfachauswahl"}`}
-          onSelect={(toggle) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, toggle)); }} />;
+          tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : " · Doppelklick: hinspringen · Umschalt-Klick: Mehrfachauswahl"}`}
+          onSelect={(toggle) => { void context.execute("keys.select", keyClickParams(property, context, key.time, toggle)); }}
+          onJump={() => { void context.execute("time.set", { comp: context.comp, time }); }} />;
       })}
       <i className="keyframe-playhead" style={{ left: `${timelinePercent(context.time, context.duration)}%` }} />
     </div>}

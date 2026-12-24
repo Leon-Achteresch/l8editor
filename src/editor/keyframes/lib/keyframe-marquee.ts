@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { MarqueeRect } from "../types/keyframe-marquee";
 
-const markerKeySchema = z.object({ layer: z.number(), prop: z.number(), time: z.number() });
+export const markerKeySchema = z.object({ layer: z.number(), prop: z.number(), time: z.number() });
 
 export function marqueeRect(x1: number, y1: number, x2: number, y2: number): MarqueeRect {
   return { left: Math.min(x1, x2), top: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };

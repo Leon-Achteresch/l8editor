@@ -217,10 +217,7 @@ it("expands editable properties and locates stretched keyframes in composition t
   fireEvent.submit(field.closest("form") ?? field);
   expect(execute).toHaveBeenLastCalledWith("prop.set", { comp: 1, layer: 7, path: "transform/opacity", time: 1, timeBase: "comp", value: 50 });
   await user.click(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }));
-  expect(execute).toHaveBeenLastCalledWith("engine.batch", { label: "Select Keyframe", steps: [
-    { command: "keys.select", params: { comp: 1, keys: [{ layer: 7, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true } },
-    { command: "time.set", params: { comp: 1, time: 2 } },
-  ] });
+  expect(execute).toHaveBeenLastCalledWith("keys.select", { comp: 1, keys: [{ layer: 7, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true });
 });
 
 it("previews scrubbing and commits pointer and keyboard navigation once", () => {
@@ -339,10 +336,7 @@ it("does not offer descendants as a parent and still allows clearing an existing
 it.each([{ shiftKey: true }, { metaKey: true }, { ctrlKey: true }])("extends or toggles a keyframe selection using modifiers %j", (modifiers) => {
   const { execute } = setup({ propertyFilter: "animated" });
   fireEvent.click(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }), modifiers);
-  expect(execute).toHaveBeenLastCalledWith("engine.batch", expect.objectContaining({ steps: [
-    { command: "keys.select", params: { comp: 1, keys: [{ layer: 7, prop: "transform/opacity", time: .5 }], timeBase: "layer", toggle: true, selectProperties: true } },
-    { command: "time.set", params: { comp: 1, time: 2 } },
-  ] }));
+  expect(execute).toHaveBeenLastCalledWith("keys.select", { comp: 1, keys: [{ layer: 7, prop: "transform/opacity", time: .5 }], timeBase: "layer", toggle: true, selectProperties: true });
 });
 
 it("exposes the actual engine key selection instead of marking every key identically", () => {

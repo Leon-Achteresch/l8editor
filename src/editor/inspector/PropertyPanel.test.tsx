@@ -63,10 +63,7 @@ it("navigates and eases a stretched key, then sends an atomic deletion", async (
   const execute = vi.fn().mockResolvedValue(true);
   render(<PropertyPanel tree={tree} context={{ ...base, execute }} />);
   await user.click(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }));
-  expect(execute).toHaveBeenLastCalledWith("engine.batch", { label: "Select Keyframe", steps: [
-    { command: "keys.select", params: { comp: 8, keys: [{ layer: 9, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true } },
-    { command: "time.set", params: { time: 2, comp: 8 } },
-  ] });
+  expect(execute).toHaveBeenLastCalledWith("keys.select", { comp: 8, keys: [{ layer: 9, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true });
   await user.click(screen.getByText("1 Keyframe bearbeiten"));
   await user.click(screen.getByRole("button", { name: "Opacity Easy Ease bei 2.000 Sekunden" }));
   expect(execute).toHaveBeenLastCalledWith("engine.batch", expect.objectContaining({ steps: [
@@ -224,10 +221,7 @@ it("navigates reversed layer keys using their stored time and blocks keys outsid
   const user = userEvent.setup();
   const { rerender } = render(<PropertyPanel tree={tree} context={{ ...base, start: 3, stretch: -200, execute }} />);
   await user.click(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }));
-  expect(execute).toHaveBeenCalledExactlyOnceWith("engine.batch", expect.objectContaining({ steps: [
-    { command: "keys.select", params: { comp: 8, keys: [{ layer: 9, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true } },
-    { command: "time.set", params: { comp: 8, time: 2 } },
-  ] }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("keys.select", { comp: 8, keys: [{ layer: 9, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true });
   rerender(<PropertyPanel tree={tree} context={{ ...base, start: -2, stretch: 100, execute }} />);
   const outside = screen.getByRole("button", { name: "Opacity Keyframe bei -1.500 Sekunden" });
   expect(outside).toHaveProperty("disabled", true);

@@ -15,7 +15,7 @@ function setup(selectedLayers: number[], options: Partial<Comp> = {}, busy = fal
   const comp: Comp = { id: 1, name: "Film", width: 10, height: 10, duration: 10, frameRate: 25, layers: [layer(1), layer(2), layer(3, { type: "Text", hasAudio: false })], ...options };
   const commands = ["edit.cut", "edit.copy", "edit.clear", "edit.splitLayer"].map((id) => ({ id, label: id, params: "{}", enabled: true, why: null }));
   render(<ClipContextMenu comp={comp} selectedLayers={selectedLayers} commands={commands} busy={busy} execute={execute} onCommand={onCommand}>
-    <div>{comp.layers.map(({ id, name }) => <p key={id} data-clip={id}>{name}</p>)}<section data-track="v1">Spur</section><p>Lineal</p></div>
+    <div>{comp.layers.map(({ id, name }) => <p key={id} data-clip={id}>{name}</p>)}<section data-track="v1">Spur</section><p data-clip={1}><button data-key={JSON.stringify({ layer: 1, prop: 9, time: 2 })} aria-pressed={false}>Keyframe</button></p><p>Lineal</p></div>
   </ClipContextMenu>);
   return userEvent.setup();
 }
@@ -86,4 +86,14 @@ it("flips a picture in place but offers no flip for sound or a camera", async ()
     expect(items()).not.toContain("Horizontal spiegeln");
     await user.keyboard("{Escape}");
   }
+});
+
+it("offers keyframe actions on a keyframe instead of clip actions", async () => {
+  const user = setup([1]);
+  fireEvent.contextMenu(screen.getByText("Keyframe"));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("keys.select", { comp: 1, keys: [{ layer: 1, prop: 9, time: 2 }], timeBase: "layer", selectProperties: true });
+  expect(items()).toEqual(["Kopieren", "Am Abspielkopf einfügen", "Weich", "Linear", "Halten", "Kurve …", "Löschen"]);
+  expect(screen.getByRole("menuitem", { name: "Am Abspielkopf einfügen" }).getAttribute("aria-disabled")).toBe("true");
+  await user.click(screen.getByRole("menuitem", { name: "Halten" }));
+  expect(execute).toHaveBeenLastCalledWith("keys.interpolation", { interpolation: "hold" });
 });

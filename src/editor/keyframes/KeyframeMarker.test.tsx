@@ -4,18 +4,20 @@ import { KeyframeMarker } from "./KeyframeMarker";
 
 const execute = vi.fn();
 const onSelect = vi.fn();
+const onJump = vi.fn();
 const WIDTH = 100;
 
 beforeEach(() => {
   execute.mockReset().mockResolvedValue(true);
   onSelect.mockReset();
+  onJump.mockReset();
   Element.prototype.setPointerCapture = vi.fn();
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, WIDTH, 20));
 });
 
 function setup() {
   const drag = { comp: 1, layer: 2, prop: 9, duration: 10, frameRate: 30, selected: true, selection: () => [[1, 2]], disabled: false, execute };
-  const marker = (time: number) => <KeyframeMarker key={time} property="Position" time={time} duration={10} incoming="Linear" outgoing="Hold" tooltip="" selected disabled={false} drag={{ ...drag, keyTime: time, time }} onSelect={onSelect} />;
+  const marker = (time: number) => <KeyframeMarker key={time} property="Position" time={time} duration={10} incoming="Linear" outgoing="Hold" tooltip="" selected disabled={false} drag={{ ...drag, keyTime: time, time }} onSelect={onSelect} onJump={onJump} />;
   const view = (markers: boolean) => <div className="layer-timeline-body"><div className="layer-property-keys">{markers && <>{marker(1)}{marker(2)}</>}</div></div>;
   const { container, rerender } = render(view(true));
   return { unmountMarkers: () => rerender(view(false)), root: container.querySelector<HTMLElement>(".layer-timeline-body"), last: screen.getByRole("button", { name: "Position Keyframe bei 2.000 Sekunden" }) };
@@ -47,6 +49,10 @@ it("still selects on a plain click", async () => {
   await drag(last, 1);
   expect(execute).not.toHaveBeenCalled();
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(false);
+  expect(onJump).not.toHaveBeenCalled();
+  fireEvent.click(last, { detail: 2 });
+  expect(onJump).toHaveBeenCalledOnce();
+  expect(onSelect).toHaveBeenCalledOnce();
 });
 
 it("selects with the keyboard right after a drag", async () => {
