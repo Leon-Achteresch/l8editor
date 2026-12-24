@@ -979,6 +979,18 @@ Animationsvorgaben; Tracking ist im Viewer angebunden.
 
 Status: erledigt 23.12.2026 (D59). 168 Vorlagen: Einblenden, Betonen, Ausblenden, Schleife, Text, Kamera, Looks und bewegte Hintergründe. Suche auf Deutsch und Englisch, Favoriten, zuletzt benutzt, Vorschau beim Überfahren, Klicken oder Ziehen auf eine oder mehrere Ebenen. Beschreibung in `docs/motion-library.md`, vier Agenten-Evals (63 bis 66).
 
+### C21 · Kurveneditor für Keyframes
+
+- Nach 1.6.0. Werte und Geschwindigkeit einer Eigenschaft als Kurve über die
+  Zeit, mit ziehbaren Keyframes und Griffen und mehreren Eigenschaften
+  übereinander.
+- Heute: Dialog „Keyframe-Kurve“ mit Verlauf und Prozentwerten für alle
+  ausgewählten Keyframes, Ziehen und Dehnen in der Timeline.
+- Vorhanden in der Engine: `keys.velocity`, `keys.interpolation`, `keys.set`,
+  `keys.move`, `keys.transform`.
+- Akzeptanz: jedes Ziehen ist ein Undo-Schritt, das Bild folgt live, 5.000
+  Keyframes bleiben flüssig. Screenshot geprüft.
+
 ### C3b · Warp-Analyse auf die Quelldauer begrenzen
 
 - Bekannter Engine-Fehler (12.12.2026): Die Warp-Analyse auf der Precomp-Ebene
