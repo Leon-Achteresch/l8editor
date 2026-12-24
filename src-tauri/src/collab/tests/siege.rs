@@ -57,7 +57,9 @@ impl Scene {
     }
 
     fn rogue_id(&self) -> u32 {
-        self.host.people().iter().find(|person| person.name == "Böse").unwrap().id
+        let found = || self.host.people().iter().find(|person| person.name == "Böse").map(|person| person.id);
+        eventually("beigetreten", || found().is_some());
+        found().unwrap()
     }
 }
 
