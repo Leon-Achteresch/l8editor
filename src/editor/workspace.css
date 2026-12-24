@@ -169,6 +169,7 @@
 .inspector-content > .motion-disclosure { margin-top: 12px; border-top: 1px solid var(--l8-line); }
 
 .timeline-workspace { container: timeline / inline-size; }
+.editor .timeline-workspace:focus { outline: none; }
 .timeline-workspace-tools { display: flex; align-items: center; flex: 1; min-width: 0; }
 .timeline-workspace-tools:empty { display: block; }
 .timeline-workspace-actions { display: flex; align-items: center; flex-shrink: 0; gap: var(--l8-space-2); }

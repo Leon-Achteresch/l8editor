@@ -9,6 +9,8 @@ use crate::{EngineError, Result, Session, cmd};
 
 const CMD: &str = "text.captionStyle";
 const CAPTION_NAME: &str = "Untertitel ";
+const FILL_AND_STROKE: &str = "text/moreOptions/fillStroke";
+const ALL_FILLS_OVER_STROKES: u32 = 1;
 const SHADOW: &str = "dropShadow";
 const BOX_HEIGHT: f64 = 0.2;
 
@@ -129,6 +131,9 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(place) = position.as_deref().and_then(|position| free_text_position(&comp, layer, position)) {
                 s.execute("prop.set", json!({"comp": cid.0, "layer": id.0, "path": "transform/position", "value": place}))?;
             }
+            if style.is_some() && layer.props.prop(FILL_AND_STROKE).is_some() {
+                s.execute("prop.set", json!({"comp": cid.0, "layer": id.0, "path": FILL_AND_STROKE, "value": ALL_FILLS_OVER_STROKES}))?;
+            }
             if let Some(look) = &style {
                 let has_shadow = layer.layer_styles().is_some_and(|styles| styles.groups().any(|group| group.match_id == SHADOW));
                 if look.shadow && !has_shadow {
@@ -209,6 +214,8 @@ mod tests {
         for id in &ids[..2] {
             let doc = doc(&s, *id);
             assert!(doc.all_caps && doc.apply_stroke && !doc.stroke_over_fill);
+            let layering = s.active_comp().unwrap().layer(LayerId(*id)).unwrap().props.prop(FILL_AND_STROKE).unwrap().value.clone();
+            assert!(matches!(layering, KV::Enum(ALL_FILLS_OVER_STROKES)), "a thick outline must not cover the letter before it: {layering:?}");
             assert!((doc.size - 1080.0 * 0.07 * 1.4).abs() < 1e-6);
             assert!((top_in_frame(&s, *id) - (1920.0 - 384.0) / 2.0).abs() < 1e-6, "{}", top_in_frame(&s, *id));
             assert_eq!(doc.text, "Hallo");
