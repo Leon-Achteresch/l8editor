@@ -54,6 +54,12 @@ it("offers timeline interchange once in the file menu and hides the format query
   ]);
 });
 
+it("hides commands that the engine only hands on to a window this app does not have", () => {
+  const command = (id: string) => ({ id, label: id, enabled: true, params: "{}", why: null });
+  const ids = ["file.newFromTemplate", "anim.browsePresets", "effect.manage", "layer.openLayer", "layer.style.options", "comp.flowchart", "playback.audio", "playback.cacheWhenIdle", "project.deleteWithoutConfirmation"];
+  expect(editorCommandActions([...ids, "playback.toggle"].map(command), [], false, vi.fn()).map((action) => action.id)).toEqual(["playback.toggle"]);
+});
+
 it("leaves relinking to the open notice", () => {
   const command = (id: string) => ({ id, label: id, enabled: true, params: "{}", why: null });
   expect(editorCommandActions([command("footage.missing"), command("footage.relink"), command("file.relinkFootage")], [], false, vi.fn())).toEqual([]);

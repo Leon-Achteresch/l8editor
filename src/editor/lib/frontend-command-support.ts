@@ -1,6 +1,7 @@
 import { VIEWER_SHORTCUT_COMMANDS } from "../viewer/lib/viewer-shortcut-event";
 
-export const HIDDEN_COMMANDS = new Set(["help.docs", "expr.reveal", "variants.plan", "file.timelineFormats", "footage.missing", "footage.relink", "file.relinkFootage", "audio.speechMix", "color.state", "markers.set", "markers.nested", "audio.peaks", "audio.loudness", "audio.silences", "audio.beats", "edit.history.list", "edit.history.goto", "comp.saveFrameAsPsd", "comp.saveFrameAsExr", "layer.align", "layer.distribute", "transition.apply", "transition.edit", "layer.fade", "audio.setFades", "layer.mask.shape", "track.motion"]);
+export const HIDDEN_COMMANDS = new Set(["help.docs", "expr.reveal", "variants.plan", "file.timelineFormats", "footage.missing", "footage.relink", "file.relinkFootage", "audio.speechMix", "color.state", "markers.set", "markers.nested", "audio.peaks", "audio.loudness", "audio.silences", "audio.beats", "edit.history.list", "edit.history.goto", "comp.saveFrameAsPsd", "comp.saveFrameAsExr", "layer.align", "layer.distribute", "transition.apply", "transition.edit", "layer.fade", "audio.setFades", "layer.mask.shape", "track.motion",
+  "anim.browsePresets", "comp.flowchart", "effect.manage", "file.newFromTemplate", "layer.openLayer", "layer.style.options", "playback.audio", "playback.cacheWhenIdle", "project.deleteWithoutConfirmation"]);
 const APP_COMMANDS = new Set(["app.commandPalette", "app.keyboardShortcuts", "app.find", "app.settings"]);
 
 export const OTHER_WINDOWS = /^(window|help)\./;
