@@ -289,11 +289,12 @@ impl Session {
         let path = plan.path.to_string_lossy().into_owned();
         if self.autosave.background && !cfg!(target_arch = "wasm32") {
             let project = self.project.clone();
+            let view = self.saved_view();
             let config = self.config.clone();
             let job = plan.clone();
             let pending =
                 autosave::PendingWrite::spawn(plan.path.clone(), plan.slot, self.revision, self.path.clone(), self.script_ui.project_epoch, move || {
-                    let json = project.to_json_compact();
+                    let json = project.to_backup_json(&view);
                     match &config {
                         Some(c) => job.write(c.files(), json.as_bytes()),
                         None => job.write(&crate::config::StdFiles, json.as_bytes()),
@@ -302,7 +303,7 @@ impl Session {
                 .map_err(fail)?;
             self.autosave.pending = Some(pending);
         } else {
-            let json = self.project.to_json_compact();
+            let json = self.project.to_backup_json(&self.saved_view());
             plan.write(self.file_ops(), json.as_bytes()).map_err(fail)?;
             self.commit_autosave(path.clone(), plan.slot, self.revision);
         }
@@ -312,12 +313,12 @@ impl Session {
     /// A copy of the project as it is now, to keep while others edit it too: a job that writes it
     /// ([`autosave::plan_session_in`]) and returns its path. Auto-saves and recovery go on as before.
     pub fn session_backup_job(&self) -> impl FnOnce() -> std::io::Result<std::path::PathBuf> + Send + use<> {
-        let (project, config, path) = (self.project.clone(), self.config.clone(), self.path.clone());
+        let (project, view, config, path) = (self.project.clone(), self.saved_view(), self.config.clone(), self.path.clone());
         let (prefs, root) = (self.autosave_prefs(), self.default_autosave_root());
         move || {
             let files: &dyn crate::config::FileOps = config.as_ref().map_or(&crate::config::StdFiles, |config| config.files());
             let plan = autosave::plan_session_in(files, &prefs, path.as_deref(), root.as_deref())?;
-            plan.write(files, project.to_json_compact().as_bytes())?;
+            plan.write(files, project.to_backup_json(&view).as_bytes())?;
             Ok(plan.path)
         }
     }

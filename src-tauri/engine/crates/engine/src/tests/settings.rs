@@ -814,6 +814,29 @@ fn background_autosave_session(dir: &std::path::Path) -> (Session, Arc<AutosaveT
 }
 
 #[test]
+fn every_backup_opens_on_the_composition_and_frame_that_were_open() {
+    let dir = tmp("autosave-view");
+    let (mut s, _store) = background_autosave_session(&dir);
+    let first = s.state.active_comp.unwrap();
+    s.execute("comp.new", json!({"name": "Work", "duration": 10})).unwrap();
+    s.execute("time.set", json!({"time": 2})).unwrap();
+    let (comp, time) = (s.state.active_comp.unwrap(), s.time());
+    assert_ne!(comp, first);
+    let in_background = s.autosave_now().unwrap();
+    s.autosave_wait().unwrap();
+    s.autosave.background = false;
+    let at_once = s.autosave_now().unwrap();
+    let before_session = s.session_backup_job()().unwrap().to_string_lossy().into_owned();
+    for backup in [in_background, at_once, before_session] {
+        let mut reopened = Session::default();
+        reopened.execute("file.open", json!({"path": backup})).unwrap();
+        assert_eq!((reopened.state.active_comp, reopened.time()), (Some(comp), time), "{backup}");
+        assert!(reopened.project.same_content(&s.project));
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn background_autosave_failure_retries_the_same_revision_and_retains_recovery() {
     let dir = tmp("autosave-retry");
     let (mut s, store) = background_autosave_session(&dir);

@@ -304,6 +304,9 @@ impl Project {
     pub fn to_json_compact(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
+    pub fn to_backup_json(&self, view: &SavedView) -> String {
+        self.to_file_json_with_view(view, true).unwrap_or_else(|_| self.to_json_compact())
+    }
     pub fn from_json(s: &str) -> Result<Project, ProjectError> {
         Project::from_json_repaired(s).map(|(p, _)| p)
     }
