@@ -860,3 +860,55 @@ fn a_progress_bar_over_the_whole_video_ends_with_the_shortened_video() {
     assert!(s.undo());
     assert!(s.project.same_content(&before));
 }
+
+#[test]
+fn karaoke_that_begins_inside_a_cut_or_was_trimmed_keeps_its_words_in_place() {
+    let place = |s: &mut Session, made: &Value, start: f64, out: Option<f64>| {
+        s.execute("layer.timing", json!({"layers": [made["layer"]], "start": start})).unwrap();
+        if let Some(out) = out {
+            s.execute("layer.timing", json!({"layers": [made["layer"]], "out": out})).unwrap();
+        }
+    };
+    let shown = |s: &Session, host: u64, made: &Value| {
+        let layer = layer_of(s, host, made);
+        let start = layer.start_time.seconds();
+        let cues: Vec<(f64, f64)> = cue_times(s, made).iter().map(|(from, to)| (from + start, to + start)).collect();
+        (layer.in_point.seconds(), layer.out_point.seconds(), cues)
+    };
+    let (mut s, host) = opened(30.0, 20.0);
+    let parts = [part(&mut s, 0.0, 3.0), part(&mut s, 3.0, 6.0), part(&mut s, 6.0, 20.0)];
+    let made = karaoke(&mut s);
+    place(&mut s, &made, 5.0, None);
+    s.execute("clip.rippleDelete", json!({"layers": [parts[1]]})).unwrap();
+    let (from, to, cues) = shown(&s, host, &made);
+    assert_eq!((from, cues), (3.0, vec![(3.0, 4.0), (5.0, 7.0), (6.2, 7.8), (8.5, 10.0)]));
+    assert!((to - 10.0).abs() < 0.04, "{to}");
+
+    let (mut s, host) = opened(30.0, 20.0);
+    let parts = [part(&mut s, 0.0, 2.0), part(&mut s, 2.0, 4.0), part(&mut s, 4.0, 7.0), part(&mut s, 7.0, 8.0), part(&mut s, 8.0, 20.0)];
+    let made = karaoke(&mut s);
+    place(&mut s, &made, 5.0, Some(9.0));
+    s.execute("clip.rippleDelete", json!({"layers": [parts[1], parts[3]]})).unwrap();
+    let (from, to, cues) = shown(&s, host, &made);
+    assert_eq!((from, to), (3.0, 6.0));
+    assert_eq!(cues[0], (3.5, 5.0));
+}
+
+#[test]
+fn a_background_returns_when_a_shortened_video_grows_again() {
+    let (mut s, host) = opened(30.0, 12.0);
+    let ground = s.execute("layer.newSolid", json!({"color": "#336699"})).unwrap()["layer"].as_u64().unwrap();
+    let (first, last) = (clip(&mut s, "Eins", 4.0), clip(&mut s, "Zwei", 30.0));
+    let mut add = |item: u64, from: f64, to: f64| {
+        s.execute("layer.addItem", json!({"comp": host, "item": item, "time": from})).unwrap();
+        let id = s.state.selected_layers[0].0;
+        s.execute("layer.timing", json!({"layers": [id], "out": to})).unwrap();
+        id
+    };
+    let (first, last) = (add(first, 0.0, 4.0), add(last, 4.0, 12.0));
+    s.execute("clip.rippleDelete", json!({"layers": [first]})).unwrap();
+    assert_eq!(s.project.comp(ItemId(host)).unwrap().duration.seconds(), 8.0);
+    s.execute("layer.timing", json!({"layers": [last], "out": 15, "extend": true})).unwrap();
+    let comp = s.project.comp(ItemId(host)).unwrap();
+    assert_eq!((comp.duration.seconds(), comp.layer(LayerId(ground)).unwrap().out_point.seconds()), (15.0, 15.0));
+}

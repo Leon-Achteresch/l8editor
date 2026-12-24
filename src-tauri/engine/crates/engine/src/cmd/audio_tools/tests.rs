@@ -301,3 +301,25 @@ fn karaoke_stays_on_the_words_when_pauses_are_removed() {
     }
     assert!((s.active_comp().unwrap().duration.seconds() - 4.0).abs() < 0.2);
 }
+
+#[test]
+fn a_recording_that_accompanies_silent_pictures_is_never_cut_and_keeps_its_karaoke() {
+    let mut s = session(talk, 12.0);
+    s.expr = Some(Arc::new(l8engine_expr::Expressions));
+    let voice = add(&mut s, "voice.wav", 12.5);
+    s.execute_checked("layer.timing", json!({"layers": [voice], "out": 12})).unwrap();
+    let mut picture = |from: i32, to: i32| {
+        let id = s.execute("layer.newText", json!({"text": "Picture"})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("layer.timing", json!({"layers": [id], "in": from, "out": to})).unwrap();
+        id
+    };
+    let middle = [picture(0, 3), picture(3, 6), picture(6, 12)][1];
+    let cues = json!([{"text": "Hallo du", "start": 4, "end": 5}, {"text": "Bis bald", "start": 7, "end": 9}]);
+    let made = run(&mut s, "addon.create", json!({"id": "karaoke", "values": {"cues": cues}}));
+    run(&mut s, "clip.rippleDelete", json!({"layers": [middle]}));
+    let kept = &s.project.comp(ItemId(made["comp"].as_u64().unwrap())).unwrap().addon.as_ref().unwrap().values["cues"];
+    assert_eq!((kept[0]["start"].as_f64(), kept[1]["end"].as_f64()), (Some(4.0), Some(9.0)));
+    let comp = s.active_comp().unwrap();
+    assert_eq!(comp.duration.seconds(), 12.0);
+    assert_eq!(comp.layers.iter().find(|layer| layer.id.0 == voice).unwrap().out_point.seconds(), 12.0);
+}

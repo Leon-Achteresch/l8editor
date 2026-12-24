@@ -327,7 +327,7 @@ fn lengthen(project: &mut Project, host: ItemId, end: Tick) -> Result<()> {
     let growing: Vec<LayerId> = comp
         .layers
         .iter()
-        .filter(|layer| layer.in_point <= Tick::ZERO && layer.out_point == old && lasts_forever(project, layer))
+        .filter(|layer| layer.in_point <= Tick::ZERO && (old..end).contains(&layer.out_point) && lasts_forever(project, layer))
         .map(|layer| layer.id)
         .collect();
     let comp = project.comp_mut(host).ok_or(EngineError::NoComp)?;

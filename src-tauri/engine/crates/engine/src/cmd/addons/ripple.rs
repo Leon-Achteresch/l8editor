@@ -12,6 +12,7 @@ pub struct Captions {
     layer: LayerId,
     start: Tick,
     span: [Tick; 2],
+    trimmed: bool,
     cues: Vec<Value>,
 }
 
@@ -30,7 +31,8 @@ pub fn captions(project: &Project, host: ItemId) -> Vec<Captions> {
     let read = |layer: &Layer| {
         let own = project.comp(layer.source.item()?).filter(|comp| !comp.addon_edited())?;
         let cues = own.addon.as_ref()?.values.get("cues")?.as_array()?.clone();
-        Some(Captions { layer: layer.id, start: layer.start_time, span: [layer.in_point, layer.out_point], cues })
+        let trimmed = (layer.out_point - layer.comp_time(own.duration)).abs() > own.frame_duration();
+        Some(Captions { layer: layer.id, start: layer.start_time, span: [layer.in_point, layer.out_point], trimmed, cues })
     };
     let layers = project.comp(host).into_iter().flat_map(|comp| comp.layers.iter());
     layers.filter(regular).filter(|layer| spans(project, layer, Span::Cues)).filter_map(read).collect()
@@ -41,8 +43,8 @@ fn times(cue: &Value) -> Option<[f64; 2]> {
 }
 
 impl Captions {
-    fn after(&self, cuts: &[(Tick, Tick)]) -> Self {
-        let (mut start, mut span) = (self.start, self.span);
+    fn after(&self, cuts: &[(Tick, Tick)]) -> (Self, Tick) {
+        let (mut start, mut span, mut shifted) = (self.start, self.span, self.start);
         let mut marks: Vec<Option<[Tick; 2]>> =
             self.cues.iter().map(|cue| times(cue).map(|times| times.map(|time| start + Tick::from_seconds_f64(time)))).collect();
         for (from, to) in cuts {
@@ -50,8 +52,9 @@ impl Captions {
             let whole = span[0] >= *to;
             let moved = |at: Tick| if whole || at >= *to { at - gap } else { at.min(*from) };
             if whole {
-                start = start - gap;
+                shifted = shifted - gap;
             }
+            start = moved(start);
             span = span.map(moved);
             marks.iter_mut().flatten().for_each(|mark| *mark = mark.map(moved));
         }
@@ -69,27 +72,37 @@ impl Captions {
             }
             Some(cue)
         };
-        Self { layer: self.layer, start, span, cues: self.cues.iter().zip(&marks).filter_map(keep).collect() }
+        let cues = self.cues.iter().zip(&marks).filter_map(keep).collect();
+        (Self { layer: self.layer, start, span, trimmed: self.trimmed, cues }, shifted)
     }
+}
+
+fn change(s: &mut Session, host: ItemId, id: LayerId, f: impl FnOnce(&mut Layer)) -> Result<()> {
+    s.edit("Add-on", None, |project, _| {
+        f(project.comp_mut(host).ok_or(EngineError::NoComp)?.layer_mut(id).ok_or(EngineError::NoComp)?);
+        Ok(())
+    })
 }
 
 pub fn follow_cuts(s: &mut Session, host: ItemId, before: &[Captions], cuts: &[(Tick, Tick)]) -> Result<()> {
     for old in before {
-        let new = old.after(cuts);
+        let (new, shifted) = old.after(cuts);
         let placed = s.project.comp(host).and_then(|comp| comp.layer(old.layer));
-        let Some(item) = placed.filter(|layer| layer.start_time == new.start).and_then(|layer| layer.source.item()) else { continue };
+        let Some(item) = placed.filter(|layer| layer.start_time == shifted).and_then(|layer| layer.source.item()) else { continue };
         let alone = users(&s.project, item).iter().filter(|user| user.host == host).count() == 1;
-        if !alone || new.cues.is_empty() || new.cues == old.cues {
+        if !alone || new.cues.is_empty() || (new.cues == old.cues && new.start == shifted) {
             continue;
         }
+        change(s, host, old.layer, |layer| {
+            layer.start_time = new.start;
+            layer.out_point += new.start - shifted;
+        })?;
         update(s, &json!({"comp": host.0, "layer": old.layer.0, "values": {"cues": new.cues}, "extend": false}))?;
-        s.edit("Add-on", None, |project, _| {
-            let layer = project.comp_mut(host).ok_or(EngineError::NoComp)?.layer_mut(old.layer).ok_or(EngineError::NoComp)?;
+        change(s, host, old.layer, |layer| {
             layer.in_point = new.span[0];
-            if layer.out_point == old.span[1] {
+            if new.trimmed {
                 layer.out_point = new.span[1];
             }
-            Ok(())
         })?;
     }
     Ok(())

@@ -28,14 +28,31 @@ pub(crate) fn source_end(project: &Project, layer: &Layer) -> Option<Tick> {
     Some(layer.comp_time(Tick::ZERO).max(layer.comp_time(length)))
 }
 
+fn sounding(project: &Project, cid: ItemId) -> Vec<(LayerId, [Tick; 3])> {
+    let audible = |layer: &&Layer| {
+        layer.switches.audio
+            && match &layer.source {
+                LayerSource::Footage { item } => {
+                    matches!(project.item(*item).map(|item| &item.kind), Some(ItemKind::Footage(footage)) if footage.has_audio || footage.kind == FootageKind::Audio)
+                }
+                LayerSource::Comp { item } => project.comp(*item).is_some_and(|comp| comp.addon.is_none()),
+                _ => false,
+            }
+    };
+    let layers = project.comp(cid).into_iter().flat_map(|comp| comp.layers.iter());
+    layers.filter(audible).map(|layer| (layer.id, [layer.start_time, layer.in_point, layer.out_point])).collect()
+}
+
 fn beds(project: &Project, cid: ItemId) -> Vec<Bed> {
     let Some(comp) = project.comp(cid) else { return vec![] };
     let sounds = music(project, cid);
+    let heard = sounding(project, cid);
+    let accompanies = |layer: &Layer| heard.iter().any(|(id, _)| *id != layer.id);
     let goes_on = |layer: &Layer| source_end(project, layer).is_some_and(|end| end - layer.out_point >= comp.frame_duration());
     let bed = |layer: &Layer| {
         let sound = sounds.contains(&layer.id);
         let fits = layer.in_point <= Tick::ZERO && layer.out_point == comp.duration;
-        (fits && if sound { goes_on(layer) } else { addons::fills_the_video(project, layer) }).then_some(Bed {
+        (fits && if sound { goes_on(layer) && accompanies(layer) } else { addons::fills_the_video(project, layer) }).then_some(Bed {
             id: layer.id,
             span: (layer.in_point, layer.out_point),
             sound,
@@ -83,7 +100,10 @@ pub(crate) fn following_content<T>(s: &mut Session, cid: ItemId, label: &str, f:
     grouped(s, label, |s| {
         let mut ripple = Ripple::new(&before, cid);
         let done = f(s, &mut ripple)?;
-        addons::follow_cuts(s, cid, &addons::captions(&before, cid), &ripple.cuts)?;
+        let spoken = sounding(&before, cid);
+        if spoken.is_empty() || sounding(&s.project, cid) != spoken {
+            addons::follow_cuts(s, cid, &addons::captions(&before, cid), &ripple.cuts)?;
+        }
         let mut beds = beds(&before, cid);
         beds.retain(|bed| s.project.comp(cid).and_then(|comp| comp.layer(bed.id)).is_some_and(|layer| (layer.in_point, layer.out_point) == bed.span));
         let filled = content_end(&before, cid, &beds).is_some_and(|(end, duration)| end >= duration);
