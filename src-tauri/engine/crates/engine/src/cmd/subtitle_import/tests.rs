@@ -232,3 +232,41 @@ fn import_accepts_the_preview_after_a_round_trip_through_the_interface() {
     params["expectedPreview"]["cues"][0]["end"] = json!(1.5);
     assert!(s.execute_checked("text.importSrt", params).is_err());
 }
+
+#[test]
+fn captions_and_texts_stay_in_front_of_the_pictures_whatever_is_selected() {
+    let (mut s, comp) = setup();
+    let mut add = |name: &str, time: f64, kind: l8engine_project::FootageKind| {
+        let picture = kind == l8engine_project::FootageKind::Video;
+        let footage = l8engine_project::Footage {
+            kind,
+            width: 64,
+            height: 64,
+            duration: l8engine_time::Tick::from_seconds_f64(1.0),
+            has_video: picture,
+            has_audio: !picture,
+            ..Default::default()
+        };
+        let item = std::sync::Arc::make_mut(&mut s.project).add_item(name, l8engine_color::Label::Aqua, None, l8engine_project::ItemKind::Footage(footage));
+        s.execute_checked("layer.addItem", json!({"comp":comp,"item":item.0,"time":time,"index":100})).unwrap()["layer"].as_u64().unwrap()
+    };
+    let (first, second, music) = (
+        add("first", 0.0, l8engine_project::FootageKind::Video),
+        add("second", 1.0, l8engine_project::FootageKind::Video),
+        add("music", 0.0, l8engine_project::FootageKind::Audio),
+    );
+    let tracks = json!([{"id":"v","name":"V","kind":"video","layers":[first,second]},{"id":"a","name":"A","kind":"audio","layers":[music]}]);
+    s.execute_checked("comp.setTimelineTracks", json!({"comp":comp,"tracks":tracks})).unwrap();
+    let start = s.project.clone();
+    let front = |s: &Session| s.active_comp().unwrap().layers.iter().position(|layer| layer.id.0 == first).unwrap();
+    for selected in [music, second, first] {
+        s.execute_checked("layer.select", json!({"layers":[selected]})).unwrap();
+        s.execute_checked("layer.newText", json!({"comp":comp,"text":"Titel"})).unwrap();
+        assert_eq!(front(&s), 1, "a title with {selected} selected");
+        s.execute_checked("layer.select", json!({"layers":[selected]})).unwrap();
+        let params = request(&mut s, comp, "1\n00:00:00,000 --> 00:00:00,500\nHallo\n");
+        s.execute_checked("text.importSrt", params).unwrap();
+        assert_eq!(front(&s), 2, "captions with {selected} selected");
+        s.project = start.clone();
+    }
+}

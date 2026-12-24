@@ -66,17 +66,26 @@ pub(crate) fn start_at(l: &mut Layer, start: Tick) {
     l.in_point = start;
 }
 
+fn above(project: &Project, cid: ItemId, selected: LayerId) -> usize {
+    let Some(comp) = project.comp(cid) else { return 0 };
+    let sound = |layer: &Layer| {
+        let item = layer.source.item().and_then(|item| project.item(item));
+        matches!(item.map(|item| &item.kind), Some(ItemKind::Footage(footage)) if footage.kind == l8engine_project::FootageKind::Audio)
+    };
+    let track = comp.timeline_tracks.iter().find(|track| track.layers.contains(&selected));
+    let beside = |layer: &Layer| layer.id == selected || track.is_some_and(|track| track.layers.contains(&layer.id));
+    comp.layer(selected).filter(|layer| !sound(layer)).and_then(|_| comp.layers.iter().position(beside)).unwrap_or(0)
+}
+
 /// [`insert_layer`] at stack position `at` (0 = top) instead of above the selected layer.
 pub(crate) fn insert_layer_at(proj: &mut Project, st: &mut crate::EditorState, cid: ItemId, mut layer: Layer, at: Option<usize>) -> Result<LayerId> {
     // Text and shape layers in Advanced 3D comps get Geometry Options (extrusion, bevels).
     if proj.comp(cid).is_some_and(|c| c.renderer == l8engine_project::Renderer::Advanced3D) {
         crate::cmd::model3d::add_geometry_options(&mut proj.next_id, &mut layer);
     }
+    let at = at.unwrap_or_else(|| st.selected_layers.first().map_or(0, |id| above(proj, cid, *id)));
     let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
-    let at = match at {
-        Some(i) => i.min(comp.layers.len()),
-        None => st.selected_layers.first().and_then(|id| comp.layers.iter().position(|l| l.id == *id)).unwrap_or(0),
-    };
+    let at = at.min(comp.layers.len());
     let id = layer.id;
     comp.layers.insert(at, layer);
     st.selected_layers = vec![id];
@@ -189,7 +198,9 @@ pub(super) fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(o) = q.as_object_mut() {
         o.remove("box");
         o.remove("name");
+        o.remove("index");
     }
+    let index = index_p(p, "layer.newText")?;
     let layer_name = str_p(p, "name").map(str::to_string);
     apply_text_params("layer.newText", &q, &mut doc, None)?;
     let mut pos = position_p(p, "layer.newText")?;
@@ -221,7 +232,7 @@ pub(super) fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
             pr.value = KV::Vec3([pos[0], pos[1], 0.0]);
         }
         let n = doc.char_len();
-        let id = insert_layer(proj, st, cid, l)?;
+        let id = insert_layer_at(proj, st, cid, l, index)?;
         if edit {
             st.text_edit = Some(crate::cmd::text_edit::TextEdit {
                 layer: id,

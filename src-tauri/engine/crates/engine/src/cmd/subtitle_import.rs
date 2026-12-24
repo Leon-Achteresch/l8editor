@@ -136,7 +136,7 @@ fn steps(comp: u64, checked: &Value) -> Vec<Value> {
     let mut steps = Vec::new();
     for cue in checked["cues"].as_array().into_iter().flatten() {
         steps.push(json!({"command":"layer.newText","literalParams":true,"params":{
-            "comp":comp,"text":cue["text"],"name":format!("Untertitel {}", cue["number"]),
+            "comp":comp,"index":1,"text":cue["text"],"name":format!("Untertitel {}", cue["number"]),
             "box":checked["box"],"size":checked["fontSize"],"justify":"center","edit":false}}));
         let reference = format!("${}.layer", steps.len());
         steps.push(json!({"command":"layer.timing","params":{"comp":comp,"layers":[reference.clone()],
