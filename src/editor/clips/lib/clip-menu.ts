@@ -1,3 +1,4 @@
+import { FLIP_COMMAND, FLIPS } from "../../lib/flip-layers";
 import type { TimelineClip } from "../../timeline/types/timeline-track";
 import type { ClipMenuEntry, ClipMenuTarget } from "../types/clip-menu";
 
@@ -15,10 +16,12 @@ export function clipMenuEntries(clips: TimelineClip[], grouped: boolean): ClipMe
   const mute = some((clip) => clip.switches?.audio !== false);
   const hide = some((clip) => clip.switches?.video !== false);
   const visible = some((clip) => !clip.audioOnly);
+  const picture = some((clip) => !clip.audioOnly && !["Camera", "Light"].includes(clip.type));
   return [
     [{ command: "edit.cut" }, { command: "edit.copy" }, { command: "edit.paste" }, { command: "clip.pasteAttributes" }, { command: "edit.duplicate" }],
     [{ command: "edit.splitLayer", label: "Am Abspielkopf teilen" }, { command: "clip.trimStart" }, { command: "clip.trimEnd" }, grouped ? { command: "clip.ungroup" } : { command: "clip.group" }],
     ...(visible ? [[{ command: "layer.arrange", params: { to: "front" }, label: "Ganz nach vorne" }, { command: "layer.arrange", params: { to: "back" }, label: "Ganz nach hinten" }]] : []),
+    picture ? FLIPS.map((flip) => ({ command: FLIP_COMMAND, ...flip })) : [],
     [...(timed ? [{ command: "clip.speedRamp" }] : []), ...(visible ? [{ command: "color.adjust" }] : []), ...(sound ? [{ command: "audio.normalize" }, { command: "audio.duck" }, { command: "clip.removeSilences" }, { command: "audio.markBeats" }] : [])],
     [{ command: "layer.setSwitch", params: { switch: "lock", value: lock }, label: lock ? "Sperren" : "Entsperren" },
       ...(sound ? [{ command: "layer.setSwitch", params: { switch: "audio", value: !mute }, label: mute ? "Stummschalten" : "Ton einschalten" }] : []),

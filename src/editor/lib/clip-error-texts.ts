@@ -32,6 +32,7 @@ const CLIP_ERROR_TEXTS: [string, string][] = [
   ["no steady beat found", "Kein gleichmäßiger Takt gefunden."],
   ["this file is not a readable .cube LUT", "Diese Datei ist keine lesbare LUT."],
   ["there is no color correction", "Dieser Clip hat keine Farbkorrektur."],
+  ["select a visible clip to flip", "Hier gibt es kein Bild zum Spiegeln."],
   ["select a visible clip", "Wähle einen Clip im Bild aus."],
   ["there are no captions", "Hier sind noch keine Untertitel."],
   ["select two or more layers", "Wähle mindestens zwei Clips aus."],

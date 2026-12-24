@@ -70,3 +70,23 @@ it("offers the video export once in the file menu under everyday words", () => {
   exports[0].onSelect();
   expect(onExport).toHaveBeenCalledOnce();
 });
+
+it("offers both flips in the layer menu and only with a selected layer", () => {
+  let actions: ProjectMenuAction[] = [];
+  const register = (value: SetStateAction<ProjectMenuAction[]>) => { actions = typeof value === "function" ? value(actions) : value; };
+  const execute = vi.fn().mockResolvedValue(true);
+  const command = { id: "layer.transform", label: "Transform", params: "{layers?, op: reset|flipH|flipV}", enabled: true, why: null };
+  const props: ProjectMenuOptions = { commands: [command], bindings: [], busy: false, active: true, path: null, execute, onCommand: vi.fn(), onRequest: vi.fn(), onShortcuts: vi.fn() };
+  const { rerender } = renderHook(useProjectMenu, { initialProps: props,
+    wrapper: ({ children }: PropsWithChildren) => createElement(ProjectMenuRegistrationContext, { value: register }, children),
+  });
+  const flips = () => actions.filter((action) => action.label.endsWith("spiegeln"));
+  expect(flips().map(({ label, menuGroup }) => [label, menuGroup])).toEqual([["Horizontal spiegeln", "Ebene"], ["Vertikal spiegeln", "Ebene"]]);
+  expect(flips()[0].keywords).toEqual(expect.arrayContaining(["drehen", "umdrehen", "flip"]));
+  flips()[1].onSelect();
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.transform", { op: "flipV" });
+  rerender({ ...props, commands: [{ ...command, enabled: false, why: "select a layer first" }] });
+  expect(flips()[0]).toMatchObject({ disabled: true, reason: "Wähle zuerst eine Ebene aus." });
+  flips()[0].onSelect();
+  expect(execute).toHaveBeenCalledOnce();
+});

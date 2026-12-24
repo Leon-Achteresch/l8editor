@@ -4,6 +4,8 @@ import { focusWorkspaceSection } from "@/features/shell/lib/workspace-navigation
 import type { ProjectMenuOptions } from "../types/project-menu";
 import { editorCommandActions } from "../lib/editor-command-actions";
 import { EDITOR_COMMAND_LABELS } from "../lib/editor-command-labels";
+import { commandReason } from "../lib/clip-error-texts";
+import { FLIP_COMMAND, FLIP_KEYWORDS, FLIPS } from "../lib/flip-layers";
 import { EDITOR_PANELS, focusEditorPanel } from "../lib/editor-panels";
 import { useGlossaryTerms } from "@/components/glossary/hooks/use-glossary-terms";
 import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
@@ -49,12 +51,16 @@ export function useProjectMenu({ commands, bindings, onCommand, busy, active, pa
       { id: "shortcuts", label: SHORTCUTS_LABEL, onSelect: () => callbacks.current.onShortcuts() },
     ];
     const engineActions = commands && hasEngineActions ? editorCommandActions(commands, bindings ?? [], busy, (command) => callbacks.current.onCommand?.(command)).filter((action) => action.id !== SHORTCUTS_COMMAND && action.id !== EXPORT_COMMAND) : [];
+    const flipCommand = commands?.find((command) => command.id === FLIP_COMMAND);
+    const flipActions = flipCommand ? FLIPS.map(({ params, label }) => ({ id: `${FLIP_COMMAND}.${params.op}`, label, group: "Ebene", menuGroup: "Ebene", disabled: busy || !flipCommand.enabled, reason: busy ? undefined : commandReason(flipCommand.why), keywords: FLIP_KEYWORDS,
+      onSelect: () => { if (!busy && flipCommand.enabled) void execute(FLIP_COMMAND, params); } })) : [];
     const exportKeys = bindings?.find((binding) => binding.command === EXPORT_COMMAND)?.keys.join(" / ");
     const fallbackGroups: Record<string, string> = { new: "Komposition", export: "Komposition", shortcuts: "Hilfe" };
     const fallbackActions = fileActions.map((action) => ({ ...action, group: fallbackGroups[action.id] ?? "Datei", menuGroup: fallbackGroups[action.id] ?? "Datei" }));
     register([
       ...(hasOverview ? [{ id: "app.projects", label: "Projekte", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Studio", "Übersicht", "Projekt wechseln"], onSelect: () => { if (!busy) callbacks.current.onOverview?.(); } }] : []),
       ...(engineActions.length ? engineActions : fallbackActions),
+      ...flipActions,
       ...(engineActions.length && hasExport ? [{ id: EXPORT_COMMAND, label: "Video exportieren …", group: "Datei", menuGroup: "Datei", disabled: busy || !active, hint: exportKeys, keywords: ["Export", "Rendern", "Ausgeben", "MP4", "Film speichern"], onSelect: () => { if (!busy) callbacks.current.onExport?.(); } }] : []),
       ...(hasHandover ? [{ id: "app.handover", label: "Projekt übergeben …", group: "Datei", menuGroup: "Datei", disabled: busy, keywords: ["Übergabe", "Weitergeben", "Paket", "Urlaub", "Vertretung"], onSelect: () => { if (!busy) callbacks.current.onHandover?.(); } }] : []),
       ...(collaboration ? [{ id: "app.collab", label: "Gemeinsam bearbeiten …", group: "Datei", menuGroup: "Datei", keywords: ["Zusammenarbeit", "Live", "Einladen", "Beitreten", "Team"], onSelect: openCollab }] : []),

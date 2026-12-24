@@ -1,7 +1,7 @@
 use super::create::{color_p, pixel_aspect_p};
 use super::{
-    EngineError, ItemKind, KV, LayerId, LayerSource, PropGroup, Result, Session, Tick, Value, bad, has_layers, json, layer_mut, layer_p, layers_p, limits,
-    str_p, unlocked,
+    EngineError, ItemId, ItemKind, KV, Layer, LayerId, LayerSource, PropGroup, Result, Session, Tick, Value, bad, has_layers, json, layer_mut, layer_p,
+    layers_p, limits, str_p, unlocked,
 };
 
 /// Move Position by `(dx, dy)`, including every key. Separated dimensions move X and Y as well
@@ -68,10 +68,83 @@ pub(crate) fn transform_default(m: &str, (w, h): (f64, f64), (cw, ch): (f64, f64
     })
 }
 
+fn mirrored(value: &KV, axis: usize, centre: f64) -> KV {
+    let mut parts = value.components();
+    if let Some(part) = parts.get_mut(axis) {
+        *part = 2.0 * centre - *part;
+    }
+    value.with_components(&parts)
+}
+
+fn flip(tr: &mut PropGroup, axis: usize, centre: Option<f64>) {
+    if let Some(scale) = tr.get_mut("scale") {
+        scale.value = mirrored(&scale.value, axis, 0.0);
+        for key in &mut scale.keys {
+            key.value = mirrored(&key.value, axis, 0.0);
+            for eases in [&mut key.in_ease, &mut key.out_ease] {
+                if let Some(shared) = eases.first().copied() {
+                    eases.resize(3, shared);
+                    eases[axis].speed = -eases[axis].speed;
+                }
+            }
+        }
+    }
+    if let Some(centre) = centre
+        && let Some(anchor) = tr.get_mut("anchor")
+    {
+        anchor.value = mirrored(&anchor.value, axis, centre);
+        for key in &mut anchor.keys {
+            key.value = mirrored(&key.value, axis, centre);
+            key.spatial_in[axis] = -key.spatial_in[axis];
+            key.spatial_out[axis] = -key.spatial_out[axis];
+        }
+    }
+}
+
+fn flip_layers(s: &mut Session, cid: ItemId, ids: &[LayerId], axis: usize, label: &str) -> Result<Value> {
+    let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
+    let ectx = l8engine_render::EvalCtx {
+        expr: s.expr.as_deref(),
+        footage: Some(s.footage.as_ref()),
+        ..l8engine_render::EvalCtx::new(&s.project, cid, &comp, s.time())
+    };
+    let turns_with_parent =
+        |layer: &Layer| std::iter::successors(layer.parent, |id| comp.layer(*id)?.parent).take(comp.layers.len()).any(|id| ids.contains(&id));
+    let centres: Vec<(LayerId, Option<f64>)> = comp
+        .layers
+        .iter()
+        .filter(|l| ids.contains(&l.id) && !turns_with_parent(l))
+        .filter_map(|l| {
+            if l.source == LayerSource::Null {
+                return Some((l.id, None));
+            }
+            let b = l8engine_render::content_bounds(&ectx, l).filter(|b| b.iter().all(|v| v.is_finite()))?;
+            Some((l.id, Some((b[axis] + b[axis + 2]) / 2.0)))
+        })
+        .collect();
+    if centres.is_empty() {
+        return Err(EngineError::Other("select a visible clip to flip".into()));
+    }
+    s.edit(label, None, |proj, _| {
+        for (lid, centre) in &centres {
+            if let Some(tr) = layer_mut(proj, cid, *lid)?.transform_mut() {
+                flip(tr, axis, *centre);
+            }
+        }
+        Ok(())
+    })?;
+    Ok(Value::Null)
+}
+
 pub(super) fn transform_op(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let ids = unlocked(s, cid, ids, "layer.transform")?;
     let op = str_p(p, "op").unwrap_or("reset").to_string();
+    match op.as_str() {
+        "flipH" => return flip_layers(s, cid, &ids, 0, "Flip Horizontal"),
+        "flipV" => return flip_layers(s, cid, &ids, 1, "Flip Vertical"),
+        _ => {}
+    }
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let t = s.time();
     // A shape or text layer has no source item, so source_size is (0, 0): the fit ops size it by
@@ -136,11 +209,6 @@ pub(super) fn transform_op(s: &mut Session, p: &Value) -> Result<Value> {
                     set(tr, "scale", KV::Vec3([sx * 100.0, sy * 100.0, sz]));
                     update_position(tr, lt, |p| [cw / 2.0, ch / 2.0, p[2]]);
                     set(tr, "anchor", KV::Vec3([anchor[0], anchor[1], az]));
-                }
-                "flipH" | "flipV" => {
-                    let cur = tr.get("scale").map(|p| p.value_at(lt).as_vec3()).unwrap_or([100.0; 3]);
-                    let v = if op == "flipH" { [-cur[0], cur[1], cur[2]] } else { [cur[0], -cur[1], cur[2]] };
-                    set(tr, "scale", KV::Vec3(v));
                 }
                 _ => {}
             }

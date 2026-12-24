@@ -74,3 +74,16 @@ it("brings a picture to the front but offers no order for sound", async () => {
   fireEvent.contextMenu(screen.getByText("Clip 4"));
   expect(items()).not.toContain("Ganz nach vorne");
 });
+
+it("flips a picture in place but offers no flip for sound or a camera", async () => {
+  const user = setup([3], { layers: [layer(1, { type: "Camera", hasAudio: false }), layer(3, { type: "Text", hasAudio: false }), layer(4, { audioOnly: true })] });
+  fireEvent.contextMenu(screen.getByText("Clip 3"));
+  expect(items()).toContain("Vertikal spiegeln");
+  await user.click(screen.getByRole("menuitem", { name: "Horizontal spiegeln" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.transform", { op: "flipH" });
+  for (const name of ["Clip 1", "Clip 4"]) {
+    fireEvent.contextMenu(screen.getByText(name));
+    expect(items()).not.toContain("Horizontal spiegeln");
+    await user.keyboard("{Escape}");
+  }
+});
