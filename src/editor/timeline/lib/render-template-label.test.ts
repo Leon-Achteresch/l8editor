@@ -14,6 +14,7 @@ it("names every built-in template of the engine in German", () => {
 });
 
 it.each([
+  ["Custom", "Eigene Einstellungen"],
   ["Best Settings · Half", "Beste Qualität · Halb"],
   ["H.264 · 10000 kbps", "H.264 · 10.000 kbit/s"],
   ["PNG Sequence · RGB + Alpha", "PNG-Sequenz · RGB + Alpha"],
