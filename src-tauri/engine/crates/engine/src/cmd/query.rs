@@ -101,7 +101,7 @@ fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project, comp: 
     json!({
         "id": l.id.0, "index": idx, "name": l.name, "type": l.source.type_name(), "label": l.label.name(),
         "audioOnly": l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.kind == l8engine_project::FootageKind::Audio)),
-        "hasAudio": matches!(&l.source, LayerSource::Comp { .. }) || l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.has_audio || f.kind == l8engine_project::FootageKind::Audio)),
+        "hasAudio": matches!(&l.source, LayerSource::Comp { item } if l8engine_render::audio::comp_has_audio(project, *item)) || l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.has_audio || f.kind == l8engine_project::FootageKind::Audio)),
         "in": l.in_point.seconds(), "out": l.out_point.seconds(), "start": l.start_time.seconds(), "stretch": l.stretch,
         "audioFades": (!l.audio_fades.is_empty()).then_some(l.audio_fades),
         "transitions": super::transitions::layer_json(project, comp, l, false),

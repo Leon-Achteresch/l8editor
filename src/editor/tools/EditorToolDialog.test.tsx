@@ -68,6 +68,17 @@ it("lowers the selected music and keeps the dialog open after a failure", async 
   expect(onClose).not.toHaveBeenCalled();
 });
 
+it.each([["audio.duck", "Musik"], ["clip.removeSilences", "Clip"]])("starts %s with the topmost clip that has sound", (command, label) => {
+  mocks.engineCall.mockResolvedValue({ layer: 2, pauses: [], seconds: 0 });
+  setup(command, [clip(4, "Fortschrittsbalken", { type: "Composition", hasAudio: false, audioOnly: false }), music, voice], []);
+  expect(screen.getByRole("combobox", { name: label }).textContent).toBe("Musik");
+});
+
+it.each(["audio.duck", "clip.removeSilences"])("says so when %s finds no clip with sound", (command) => {
+  setup(command, [clip(4, "Fortschrittsbalken", { type: "Composition", hasAudio: false, audioOnly: false })], [4]);
+  expect(screen.getByRole("alert").textContent).toBe("In dieser Komposition ist kein Clip mit Ton.");
+});
+
 it("needs a second sounding clip to lower music", () => {
   setup("audio.duck", [music, title], [2]);
   expect(screen.getByRole("alert").textContent).toBe("Es fehlt ein zweiter Clip mit Sprache.");
