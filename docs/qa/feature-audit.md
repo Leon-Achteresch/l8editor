@@ -221,7 +221,7 @@ Quellbereiche: `viewer`.
 | F123 | Verschieben | Test + Nativ | Echte Mausgeste: [160,180] → [190,1914867;200,4522974]; ein Undo stellt exakt den Ausgangswert her |
 | F124 | Skalieren | Test + Nativ | Echte Griffgeste → [148,9344546;126,9860010;100] Prozent; ein Undo zurück auf [100,100,100]; Shift separat Test |
 | F125 | Drehen | Test + Nativ | Echter Drehgriff → 46,036393°; ein Undo zurück auf 0° |
-| F126 | Shift-Einschränkung | Test | Shift begrenzt Bewegung, hält Seitenverhältnis und zeichnet Quadrat in Geometrie-/Canvas-Tests |
+| F126 | Shift-Einschränkung | Test | Shift begrenzt Bewegung, gibt beim Skalieren das Seitenverhältnis frei und zeichnet Quadrat in Geometrie-/Canvas-Tests |
 | F127 | Alt | Test | Alt-Auswahl durch Ebenen und deaktiviertes Snapping; kein pauschaler nativer Nachweis aller Modifikatoren |
 | F128 | Escape | Test + Nativ | Canvas-Textentwurf per Escape unverändert verwerfen; laufende Drag-Geste im Canvas-Test |
 | F129 | Text erstellen/bearbeiten | Test + Nativ | Mehrzeiliges Unicode im Canvas-Editor per echtem Cmd+Enter speichern, Engine-/Pixelvergleich und Undo; leere Eingabe gesperrt, Escape verwirft |

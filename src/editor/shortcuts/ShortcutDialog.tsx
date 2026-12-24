@@ -41,7 +41,7 @@ export function ShortcutDialog({ binding, busy, execute, onClose, engineError }:
               />
             )}
           </label>
-          {(error || failed) && <p role="alert" className="studio-error">{error || (engineError ? editorErrorMessage(engineError).summary : "Befehl konnte nicht ausgeführt werden. Bitte die Eingabe prüfen.")}</p>}
+          {(error || failed) && <p role="alert" className="studio-error">{error || (engineError ? editorErrorMessage(engineError, "Befehl konnte nicht ausgeführt werden.").summary : "Befehl konnte nicht ausgeführt werden. Bitte die Eingabe prüfen.")}</p>}
           <DialogFooter>
             <Button variant="outline" type="button" onClick={onClose}>
               Abbrechen

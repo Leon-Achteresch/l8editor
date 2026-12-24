@@ -17,7 +17,7 @@ export function useToolAction() {
     setPending(true);
     setError(null);
     try { await work(() => mounted.current); }
-    catch (cause) { if (mounted.current) setError(editorErrorMessage(errorMessage(cause, fallback)).summary); }
+    catch (cause) { if (mounted.current) setError(editorErrorMessage(errorMessage(cause, fallback), fallback).summary); }
     finally {
       running.current = false;
       if (mounted.current) setPending(false);

@@ -5,6 +5,8 @@ import { errorMessage } from "@/lib/error-message";
 import { editorErrorMessage } from "../../lib/editor-error-message";
 import { engineCall } from "../../lib/engine";
 
+const UNREADABLE = "Der Ton konnte nicht ausgewertet werden.";
+
 export function useSoundQuery<T>(command: string, params: Record<string, unknown> | null, read: (value: unknown) => T) {
   const wanted = params ? JSON.stringify(params) : "";
   const [settled] = useDebouncedValue(wanted, defaultDebounceOptions);
@@ -21,6 +23,6 @@ export function useSoundQuery<T>(command: string, params: Record<string, unknown
   return {
     data: ready ? query.data : undefined,
     loading: Boolean(wanted) && !ready,
-    error: ready && query.isError ? editorErrorMessage(errorMessage(query.error, "Der Ton konnte nicht ausgewertet werden.")).summary : null,
+    error: ready && query.isError ? editorErrorMessage(errorMessage(query.error, UNREADABLE), UNREADABLE).summary : null,
   };
 }

@@ -338,8 +338,8 @@ fn is_picture(source: &LayerSource, project: &Project) -> bool {
 }
 
 fn under_titles(comp: &Comp, project: &Project) -> usize {
-    let picture = comp.layers.iter().position(|layer| !layer.switches.adjustment && is_picture(&layer.source, project));
-    picture.unwrap_or_else(|| comp.layers.iter().rposition(|layer| matches!(layer.source, LayerSource::Text)).map_or(0, |last| last + 1))
+    let under = comp.layers.iter().position(|layer| matches!(layer.source, LayerSource::Text)).map_or(0, |title| title + 1);
+    comp.layers.iter().skip(under).position(|layer| !layer.switches.adjustment && is_picture(&layer.source, project)).map_or(comp.layers.len(), |picture| under + picture)
 }
 
 fn fit_into(layer: &mut Layer, comp: &Comp, (width, height): (f64, f64)) {

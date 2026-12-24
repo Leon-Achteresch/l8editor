@@ -1,5 +1,7 @@
 export interface ExportActivityState {
   running: boolean;
-  start: () => void;
+  since: number | null;
+  start: (since: number) => void;
   finish: () => void;
+  reset: () => void;
 }

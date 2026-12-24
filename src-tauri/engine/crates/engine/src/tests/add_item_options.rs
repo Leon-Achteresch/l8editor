@@ -122,6 +122,8 @@ fn fit_scales_pictures_into_the_comp_and_puts_them_under_titles() {
     assert_eq!(order(&s), [music, title, tall, wide, background]);
     let front = add(&mut s, 640, 360, json!({"index": 1}));
     assert_eq!(order(&s)[0], front);
+    let under_logo = add(&mut s, 640, 360, json!({}));
+    assert_eq!(order(&s), [front, music, title, under_logo, tall, wide, background]);
     let plain = picture(&mut s, 1280, 720, true);
     let plain = s.execute_checked("layer.addItem", json!({"item": plain})).unwrap()["layer"].as_u64().unwrap();
     assert_eq!(scale(&s, plain), [100.0; 3]);

@@ -9,6 +9,6 @@ export const CanvasHandle = memo(function CanvasHandle({ corner, busy, onTransfo
   return corner === null
     ? <IconButton className="canvas-handle canvas-rotate" icon={<RotateCw className="size-3" />} title="Drehen" tooltip="Ziehen: um den Ankerpunkt drehen. Umschalt: in 15°-Schritten." disabled={busy} tabIndex={-1} aria-hidden
       onPointerDown={(event) => onTransform(event, "rotate")} />
-    : <IconButton className={`canvas-handle canvas-handle-${corner}`} icon={<Square className="size-2.5" />} title={`Skalieren ${CORNERS[corner]}`} tooltip="Ziehen: um den Ankerpunkt skalieren. Umschalt: Seitenverhältnis beibehalten." disabled={busy} tabIndex={-1} aria-hidden
+    : <IconButton className={`canvas-handle canvas-handle-${corner}`} icon={<Square className="size-2.5" />} title={`Skalieren ${CORNERS[corner]}`} tooltip="Ziehen: um den Ankerpunkt skalieren. Umschalt: Seitenverhältnis frei." disabled={busy} tabIndex={-1} aria-hidden
       onPointerDown={(event) => onTransform(event, "scale")} />;
 });

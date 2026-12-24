@@ -54,7 +54,7 @@ export interface ExportMoreCompositionsProps {
 
 export interface CompositionExportDialogProps extends ExportDialogProps {
   lastFolder?: string;
-  onExportStarted?: (folder: string) => void;
+  onExportStarted?: (folder: string, since: number) => void;
 }
 
 export interface ExportAdvancedOptionsProps {

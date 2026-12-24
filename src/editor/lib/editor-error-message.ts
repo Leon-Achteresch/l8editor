@@ -18,7 +18,7 @@ function writeFailureHint(error: string) {
   return "";
 }
 
-export function editorErrorMessage(error: string) {
+export function editorErrorMessage(error: string, fallback = "Das hat nicht geklappt.") {
   if (isSerializedData(error)) return { summary: INVALID_RESPONSE_MESSAGE, details: error.trim() };
   const lineBreak = error.indexOf("\n");
   if (lineBreak > 0) return { summary: importErrorText(error) ?? error.slice(0, lineBreak), details: error.slice(lineBreak + 1).trim() };
@@ -30,6 +30,6 @@ export function editorErrorMessage(error: string) {
     : error === "not a text project file" ? "Diese Datei ist kein lesbares Projekt."
     : error.includes("is not a project L8 Engine can open") ? "Projektdatei ist beschädigt oder nicht unterstützt."
     : error.includes("select a property in the timeline") ? "Wähle zuerst einen Keyframe der Eigenschaft aus oder klicke mit Alt auf ihre Stoppuhr."
-    : clipErrorText(error) ?? (looksEnglish(error) ? "Das hat nicht geklappt." : error);
+    : clipErrorText(error) ?? (looksEnglish(error) ? fallback : error);
   return { summary, details: summary === error ? "" : error };
 }

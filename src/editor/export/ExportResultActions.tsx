@@ -1,11 +1,13 @@
 import { FolderOpen, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useExportActivityStore } from "@/stores/export-activity-store";
 import { canViewExport, openExport } from "../lib/open-export";
-import { finishedExports } from "./lib/finished-exports";
+import { exportsSince, finishedExports } from "./lib/finished-exports";
 import type { ExportResultActionsProps } from "./types/progress";
 
 export function ExportResultActions({ items }: ExportResultActionsProps) {
-  const paths = finishedExports(items);
+  const since = useExportActivityStore((state) => state.since);
+  const paths = finishedExports(exportsSince(items, since));
   const last = paths.at(-1);
   if (!last) return null;
   return <div className="export-result-actions">

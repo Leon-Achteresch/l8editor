@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { compactNumber } from "@/lib/compact-number";
 import { displayedNumber } from "@/lib/displayed-number";
 import type { NumericVectorProps } from "./types/properties";
@@ -19,7 +20,7 @@ export function NumericVector({ name, value, resetKey = "", busy, onChange }: Nu
   return <div className="numeric-vector">
     {parts.map((part, index) => <label key={index} title={`${axes[index]} ${part}`}><small>{axes[index]}</small><Input data-studio-control="field"
       aria-label={`${name} ${axes[index]}`} type="number" step="any" value={focused === index ? part : compactNumber(part, SHOWN_CHARACTERS[value.length] ?? part.length)} readOnly={busy}
-      onFocus={() => setFocused(index)} onBlur={() => setFocused(null)}
+      onFocus={(event) => { flushSync(() => setFocused(index)); event.currentTarget.select(); }} onBlur={() => setFocused(null)}
       onChange={(event) => {
         const next = parts.map((current, axis) => axis === index ? event.target.value : current);
         setParts(next);

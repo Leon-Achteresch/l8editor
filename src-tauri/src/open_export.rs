@@ -21,14 +21,14 @@ fn opener(place: &Path, folder: bool) -> Command {
     use std::os::windows::process::CommandExt;
     let mut command = Command::new("explorer.exe");
     let select = if folder && place.is_file() { "/select," } else { "" };
-    command.raw_arg(format!("{select}\"{}\"", place.display()));
+    command.raw_arg(format!("{select}\"{}\"", place.display().to_string().replace('/', "\\")));
     command
 }
 
 #[cfg(target_os = "macos")]
 fn opener(place: &Path, folder: bool) -> Command {
     let mut command = Command::new("open");
-    if folder && place.is_file() {
+    if folder {
         command.arg("-R");
     }
     command.arg(place);
@@ -42,7 +42,7 @@ fn opener(place: &Path, folder: bool) -> Command {
     command
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_export(path: String, folder: bool) -> Result<(), String> {
     let place = target(&path, folder)?;
     let mut child = opener(&place, folder).spawn().map_err(|_| "Die Datei lässt sich nicht öffnen.")?;
@@ -77,6 +77,8 @@ mod tests {
         assert_eq!(target(&text(&dir.join("Bild_[#####].png")), true).unwrap(), dir);
         assert!(arguments(&video, false).contains("Mein, Film.MP4"));
         assert!(arguments(&video, true).contains(&text(&dir)));
+        #[cfg(target_os = "windows")]
+        assert_eq!(arguments(std::path::Path::new("C:/Meine Videos/weg.mp4"), true), "\"C:\\Meine Videos\\weg.mp4\"");
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

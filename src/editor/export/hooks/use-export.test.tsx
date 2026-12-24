@@ -65,5 +65,5 @@ it("starts nothing when the user does not want earlier files replaced", async ()
   const request = vi.mocked(confirmReplacement).mock.lastCall?.[0];
   expect(request).toMatchObject({ comp: 1, outputs: [{ output: "/out/Intro_h264.mp4" }] });
   expect(execute).toHaveBeenCalledExactlyOnceWith("renderQueue.export", request);
-  expect(onExportStarted).toHaveBeenCalledExactlyOnceWith("/out");
+  expect(onExportStarted).toHaveBeenCalledExactlyOnceWith("/out", 0);
 });

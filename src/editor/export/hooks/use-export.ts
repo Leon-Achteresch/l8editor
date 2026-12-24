@@ -12,6 +12,7 @@ import {
   exportRequest,
   exportValidation,
 } from "../lib/export-settings";
+import { newestExportId } from "../lib/finished-exports";
 import { lastExportFolder } from "../lib/last-export-folder";
 import { exportDefaults } from "../lib/export-defaults";
 import { useEditorSettings } from "@/stores/editor-settings-store";
@@ -106,13 +107,14 @@ export function useExport({
     locked.current = true;
     setPending(true);
     setError(null);
+    const since = newestExportId(queue.data?.items ?? []);
     try {
       const request = extras.length
         ? { jobs: [exportRequest(selectedComp, folder, name, formats, options), ...extras.map((extra) => exportRequest(extra.id, folder, extra.name, formats, { ...optionsFor(extra.id, options), timeSpan: options.timeSpan === "custom" ? "comp" : options.timeSpan }))] }
         : exportRequest(selectedComp, folder, name, formats, options);
       if (!await confirmReplacement(request)) return;
       const ok = await execute("renderQueue.export", request);
-      if (ok) onExportStarted?.(folder);
+      if (ok) onExportStarted?.(folder, since);
       else
         setError(
           "Export konnte nicht gestartet werden. Bitte die Fehlermeldung im Editor prüfen.",
