@@ -66,6 +66,7 @@ function Test-Window([string]$Executable) {
     if ($application.WaitForExit(15000)) { throw "Installed application exited during startup: $($application.ExitCode)" }
     $application.Refresh()
     if ($application.MainWindowHandle -eq 0) { throw 'Installed application did not create a native window.' }
+    if ($application.MainWindowTitle -like '*kann nicht starten*') { throw 'Installed application could not open its window.' }
     if (-not $application.Responding) { throw 'Installed application is not responding.' }
   } finally {
     if (-not $application.HasExited) {

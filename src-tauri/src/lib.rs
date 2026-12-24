@@ -66,7 +66,7 @@ pub fn run() {
         .setup(|app| {
             use tauri::Manager;
             #[cfg(windows)]
-            main_window::open(app)?;
+            main_window::open(app);
             app.manage(ai::requests::AiRequests::default());
             app.manage(canva::CanvaState::default());
             app.manage(confirm::Confirmations::default());

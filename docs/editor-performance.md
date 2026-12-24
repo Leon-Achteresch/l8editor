@@ -97,8 +97,10 @@ Die Verdeckt-Erkennung von Windows war bei diesen Messungen aus
 sobald ein anderes Fenster davor liegt.
 
 Unter Windows wartet die App beim Öffnen des Fensters bis zu 30 Sekunden, wenn der vorige
-Browser-Prozess seinen Datenordner noch belegt (`0x800700AA`). Vorher beendete sie sich dann
-ohne Meldung.
+Browser-Prozess seinen Datenordner noch belegt (`0x800700AA`). Bei jedem anderen Fehler von
+WebView2 und wenn es 15 Sekunden lang nicht antwortet, versucht sie es bis zu dreimal neu. Klappt es nicht oder fehlt
+WebView2, erklärt ein Windows-Fenster, was zu tun ist. Der gescheiterte Start hinterlässt
+keinen Absturzvermerk und lässt die Sicherung des letzten Projekts unberührt.
 
 ### Speicher und Leerlauf
 

@@ -1,21 +1,51 @@
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 use tauri::webview::WebviewWindowBuilder;
 use tauri::{App, Manager};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::System::Threading::GetCurrentThreadId;
+use windows::Win32::UI::WindowsAndMessaging::{
+    IDYES, MB_ICONERROR, MB_SETFOREGROUND, MB_YESNO, MSG, MessageBoxW, PM_REMOVE, PeekMessageW,
+    PostThreadMessageW, WM_QUIT,
+};
+use windows::core::HSTRING;
 
 const BROWSER_FOLDER_IN_USE: &str = "0x800700AA";
-const RETRY_PAUSE: Duration = Duration::from_millis(250);
-const RETRIES: u32 = 120;
+const BUSY_PAUSE: Duration = Duration::from_millis(250);
+const BUSY_RETRIES: u32 = 120;
+const FAILED_PAUSE: Duration = Duration::from_secs(1);
+const FAILED_RETRIES: u32 = 3;
+const LONGEST_ATTEMPT: Duration = Duration::from_secs(15);
+const FAILED_START: i32 = 1;
+const FAILURE_TITLE: &str = "l8editor kann nicht starten";
+const DOWNLOAD_PAGE: &str = "https://developer.microsoft.com/microsoft-edge/webview2/";
 
-pub fn open(app: &App) -> tauri::Result<()> {
+pub fn open(app: &App) {
+    let problem = match tauri::webview_version() {
+        Err(_) => missing(),
+        Ok(version) => match create(app) {
+            Ok(()) => return,
+            Err(error) => broken(&version, &error.to_string()),
+        },
+    };
+    eprintln!("{problem}");
+    tauri_plugin_single_instance::destroy(app);
+    if wants_download(&problem) {
+        let _ = crate::desktop::open_in_browser(DOWNLOAD_PAGE);
+    }
+    std::process::exit(FAILED_START);
+}
+
+fn create(app: &App) -> tauri::Result<()> {
     let config = app
         .config()
         .app
         .windows
         .first()
         .ok_or(tauri::Error::WindowNotFound)?;
-    let retried = until_browser_is_free(RETRY_PAUSE, |attempt| {
+    let retried = with_retries(std::thread::sleep, |attempt| {
         let builder = WebviewWindowBuilder::from_config(app.handle(), config)?;
-        builder.visible(attempt == 0).build().map(|_| attempt > 0)
+        within(LONGEST_ATTEMPT, || builder.visible(attempt == 0).build()).map(|_| attempt > 0)
     })?;
     if retried && let Some(window) = app.get_webview_window(&config.label) {
         window.show()?;
@@ -23,59 +53,161 @@ pub fn open(app: &App) -> tauri::Result<()> {
     Ok(())
 }
 
-fn until_browser_is_free<T>(
-    pause: Duration,
+fn with_retries<T>(
+    mut wait: impl FnMut(Duration),
     mut open: impl FnMut(u32) -> tauri::Result<T>,
 ) -> tauri::Result<T> {
-    let mut attempt = 0;
+    let (mut busy, mut failed) = (0, 0);
     loop {
-        match open(attempt) {
-            Err(error)
-                if attempt < RETRIES && error.to_string().contains(BROWSER_FOLDER_IN_USE) =>
-            {
-                attempt += 1;
-                std::thread::sleep(pause);
-            }
-            outcome => return outcome,
+        let error = match open(busy + failed) {
+            Err(error) => error,
+            opened => return opened,
+        };
+        eprintln!("The window could not be opened: {error}");
+        let (count, limit, pause) = if error.to_string().contains(BROWSER_FOLDER_IN_USE) {
+            (&mut busy, BUSY_RETRIES, BUSY_PAUSE)
+        } else {
+            (&mut failed, FAILED_RETRIES, FAILED_PAUSE)
+        };
+        if *count == limit {
+            return Err(error);
         }
+        *count += 1;
+        wait(pause);
+    }
+}
+
+fn within<T>(limit: Duration, wait_for_browser: impl FnOnce() -> T) -> T {
+    let waiting_thread = unsafe { GetCurrentThreadId() };
+    let (answered, answer) = mpsc::channel::<()>();
+    let watch = std::thread::spawn(move || {
+        if answer.recv_timeout(limit) == Err(RecvTimeoutError::Timeout) {
+            let _ = unsafe { PostThreadMessageW(waiting_thread, WM_QUIT, WPARAM(0), LPARAM(0)) };
+        }
+    });
+    let outcome = wait_for_browser();
+    drop(answered);
+    let _ = watch.join();
+    let _ = unsafe { PeekMessageW(&mut MSG::default(), None, WM_QUIT, WM_QUIT, PM_REMOVE) };
+    outcome
+}
+
+fn missing() -> String {
+    format!(
+        "Auf diesem PC fehlt WebView2 von Microsoft. l8editor zeigt damit seine Fenster an. Es ist kostenlos.\n\n\
+         So geht es weiter:\n\
+         1. WebView2 von der Microsoft-Seite laden und installieren.\n\
+         2. l8editor neu starten.\n\n\
+         {DOWNLOAD_PAGE}\n\n\
+         Seite jetzt im Browser öffnen?"
+    )
+}
+
+fn broken(version: &str, error: &str) -> String {
+    format!(
+        "l8editor konnte sein Fenster nicht öffnen. Deine Projekte sind davon nicht betroffen.\n\n\
+         Das hilft meistens:\n\
+         1. l8editor noch einmal starten.\n\
+         2. Den PC neu starten.\n\
+         3. WebView2 von Microsoft reparieren: Windows-Einstellungen, Apps, Installierte Apps, nach „WebView2“ suchen, Ändern, Reparieren.\n\
+         4. Ist WebView2 veraltet, die aktuelle Version von der Microsoft-Seite installieren.\n\n\
+         {DOWNLOAD_PAGE}\n\n\
+         Seite jetzt im Browser öffnen?\n\n\
+         Technische Angabe: WebView2 {version}, {error}"
+    )
+}
+
+fn wants_download(problem: &str) -> bool {
+    let (text, title) = (HSTRING::from(problem), HSTRING::from(FAILURE_TITLE));
+    unsafe {
+        MessageBoxW(
+            None,
+            &text,
+            &title,
+            MB_YESNO | MB_ICONERROR | MB_SETFOREGROUND,
+        ) == IDYES
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::Win32::UI::WindowsAndMessaging::GetMessageW;
 
-    fn failure(message: &str) -> tauri::Error {
-        std::io::Error::other(message.to_owned()).into()
+    const DISCONNECTED: &str = "WebView2 error: HRESULT(0x80010108)";
+    const BUSY: &str = "WebView2 error: HRESULT(0x800700AA)";
+
+    fn open_after(failures: &[&str]) -> (tauri::Result<u32>, Vec<Duration>) {
+        let mut pauses = Vec::new();
+        let opened = with_retries(
+            |pause| pauses.push(pause),
+            |attempt| match failures.get(attempt as usize) {
+                Some(message) => Err(std::io::Error::other((*message).to_owned()).into()),
+                None => Ok(attempt),
+            },
+        );
+        (opened, pauses)
+    }
+
+    #[test]
+    fn opens_at_once_without_a_failure() {
+        let (opened, pauses) = open_after(&[]);
+        assert_eq!((opened.unwrap(), pauses.len()), (0, 0));
     }
 
     #[test]
     fn waits_until_the_previous_browser_has_let_go_of_the_folder() {
-        let opened = until_browser_is_free(Duration::ZERO, |attempt| {
-            if attempt < 3 {
-                Err(failure("WebView2 error: HRESULT(0x800700AA)"))
-            } else {
-                Ok(attempt)
-            }
-        });
-        assert_eq!(opened.unwrap(), 3);
+        let (opened, pauses) = open_after(&[BUSY; BUSY_RETRIES as usize]);
+        assert_eq!(opened.unwrap(), BUSY_RETRIES);
+        assert_eq!(pauses, [BUSY_PAUSE; BUSY_RETRIES as usize]);
+        assert!(open_after(&[BUSY; BUSY_RETRIES as usize + 1]).0.is_err());
     }
 
     #[test]
-    fn gives_up_at_once_on_another_error_and_after_the_last_retry() {
-        let mut attempts = 0;
-        let other = until_browser_is_free(Duration::ZERO, |_| -> tauri::Result<()> {
-            attempts += 1;
-            Err(failure("WebView2 error: HRESULT(0x80004005)"))
+    fn tries_three_more_times_when_the_browser_disconnects() {
+        let (opened, pauses) = open_after(&[DISCONNECTED; 3]);
+        assert_eq!(opened.unwrap(), 3);
+        assert_eq!(pauses, [FAILED_PAUSE; 3]);
+        let (opened, pauses) = open_after(&[DISCONNECTED; 4]);
+        assert!(opened.unwrap_err().to_string().contains("0x80010108"));
+        assert_eq!(pauses.len(), 3);
+    }
+
+    #[test]
+    fn a_busy_folder_after_a_disconnect_does_not_use_up_the_retries() {
+        let (opened, _) = open_after(&[
+            DISCONNECTED,
+            BUSY,
+            BUSY,
+            BUSY,
+            BUSY,
+            DISCONNECTED,
+            DISCONNECTED,
+        ]);
+        assert_eq!(opened.unwrap(), 7);
+    }
+
+    #[test]
+    fn a_browser_that_never_answers_ends_the_attempt_without_a_trace() {
+        let answer = within(Duration::from_millis(50), || unsafe {
+            GetMessageW(&mut MSG::default(), None, 0, 0)
         });
-        assert!(other.is_err());
-        assert_eq!(attempts, 1);
-        let mut attempts = 0;
-        let busy = until_browser_is_free(Duration::ZERO, |_| -> tauri::Result<()> {
-            attempts += 1;
-            Err(failure("WebView2 error: HRESULT(0x800700AA)"))
+        assert_eq!(answer.0, 0);
+        within(Duration::ZERO, || {
+            std::thread::sleep(Duration::from_millis(50))
         });
-        assert!(busy.is_err());
-        assert_eq!(attempts, RETRIES + 1);
+        assert!(
+            !unsafe { PeekMessageW(&mut MSG::default(), None, WM_QUIT, WM_QUIT, PM_REMOVE) }
+                .as_bool()
+        );
+    }
+
+    #[test]
+    fn the_explanation_names_the_way_out_and_the_cause() {
+        let text = broken("159.0.4402.78", DISCONNECTED);
+        for part in ["Reparieren", DOWNLOAD_PAGE, "159.0.4402.78", "0x80010108"] {
+            assert!(text.contains(part), "{part}");
+        }
+        assert!(missing().contains(DOWNLOAD_PAGE));
     }
 }
