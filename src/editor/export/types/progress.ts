@@ -8,4 +8,5 @@ export interface ExportProgressProps {
   onReport?: () => void;
 }
 
+export type ExportResultActionsProps = Pick<ExportProgressProps["queue"], "items">;
 export type ExportQueueSummaryProps = Pick<ExportProgressProps["queue"], "items"> & Pick<ExportProgressProps, "onReport">;

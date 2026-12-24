@@ -71,7 +71,7 @@ it("updates export choices when the selected composition disappears and another 
   expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({ comp: 2 }));
 });
 
-it("reuses the last accepted destination across compositions and clears it for a new project", async () => {
+it("reuses the last accepted destination across compositions and projects", async () => {
   const { user, execute, showComposition, client } = setup();
   await waitFor(() => expect(client.getQueryData(["engine", "render-queue"])).toBeDefined());
   const folder = () => screen.getByRole("textbox", { name: "Export Zielordner" });
@@ -91,7 +91,7 @@ it("reuses the last accepted destination across compositions and clears it for a
   showComposition(comp);
   expect(folder()).toHaveProperty("value", "/out/Film ");
   showComposition(comp, 1);
-  expect(folder()).toHaveProperty("value", "");
+  expect(folder()).toHaveProperty("value", "/out/Film ");
 });
 
 it("keeps a newer folder edit when an earlier composition's export start resolves late", async () => {

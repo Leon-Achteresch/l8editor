@@ -9,7 +9,7 @@ vi.mock("../timeline/lib/render-queue", () => ({ loadRenderQueue: mocks.load }))
 vi.mock("@/lib/toast", () => ({ toast: { success: mocks.success, error: mocks.error } }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 
-const item = { id: 1, compName: "Film", statusLabel: "Export abgeschlossen", status: "Done", outputPath: "C:/v/Film.mp4" };
+const item = { id: 1, compName: "Film", statusLabel: "Export abgeschlossen", status: "Done", outputPath: "C:/v/Film.mp4", keptOutputs: [] };
 const client = new QueryClient();
 const show = (dialogOpen: boolean) => render(<QueryClientProvider client={client}><ExportActivity dialogOpen={dialogOpen} /></QueryClientProvider>);
 

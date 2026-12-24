@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent } from "react";
 import { toast } from "@/lib/toast";
 import { useExportActivityStore } from "@/stores/export-activity-store";
 import { exportProgressDetails } from "../../export/lib/export-progress";
+import { finishedExports } from "../../export/lib/finished-exports";
 import { openExport } from "../../lib/open-export";
 import { loadRenderQueue } from "../../timeline/lib/render-queue";
 
@@ -15,7 +16,7 @@ export function useExportActivity(dialogOpen: boolean) {
     useExportActivityStore.getState().finish();
     const items = queue.data?.items ?? [];
     if (dialogOpen || !items.length || items.some((item) => item.status === "UserStopped")) return;
-    const path = items.at(-1)?.outputPath;
+    const path = finishedExports(items).at(-1);
     if (items.some((item) => item.failure)) toast.error("Export fehlgeschlagen. Details stehen unter „Export“.");
     else toast.success("Export abgeschlossen.", path ? { action: { label: "Ordner öffnen", onClick: () => { void openExport(path, true); } } } : undefined);
   });

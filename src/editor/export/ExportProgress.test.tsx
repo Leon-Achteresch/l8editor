@@ -5,6 +5,9 @@ import { expect, it, vi } from "vitest";
 import { ExportProgress } from "./ExportProgress";
 import { renderQueueSchema } from "../timeline/lib/render-queue";
 
+const invoke = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("@tauri-apps/api/core", async (original) => ({ ...await original<typeof import("@tauri-apps/api/core")>(), invoke }));
+
 it("displays the current queue item and its estimate, then resets when the next item begins", () => {
   const client = new QueryClient();
   const items = ["Entwurf", "Interview", "Abspann"].map((compName, index) => ({
@@ -75,4 +78,18 @@ it("tells where the new file is when the earlier one could not be replaced, and 
   expect(screen.getByText(/„Intro\.mp4“ wurde nicht ersetzt.*„Intro_1\.mp4“/)).toBeTruthy();
   rerender(view(full));
   expect(screen.getByRole("alert").textContent).toContain("Der Datenträger ist voll. Schaffe Platz und exportiere erneut. (os error 112)");
+});
+
+it("offers to view the finished file under the name it really got", async () => {
+  const user = userEvent.setup();
+  const item = { id: 1, compName: "Film", status: "Done", statusLabel: "Done", renderSettingsSummary: "", outputModuleSummary: "", outputPath: "C:/v/Film.mp4", keptOutputs: [{ wanted: "C:/v/Film.mp4", path: "C:/v/Film 2.mp4" }] };
+  const view = (items: object[]) => <QueryClientProvider client={new QueryClient()}><ExportProgress queue={renderQueueSchema.parse({ rendering: false, items })} execute={vi.fn()} /></QueryClientProvider>;
+  const { rerender } = render(view([item]));
+  await user.click(screen.getByRole("button", { name: "Ansehen" }));
+  await user.click(screen.getByRole("button", { name: "Ordner öffnen" }));
+  expect(invoke.mock.calls).toEqual([["open_export", { path: "C:/v/Film 2.mp4", folder: false }], ["open_export", { path: "C:/v/Film 2.mp4", folder: true }]]);
+  rerender(view([{ ...item, outputPath: "C:/v/Bild_[#####].png", keptOutputs: [] }]));
+  expect(screen.queryByRole("button", { name: "Ansehen" })).toBeNull();
+  rerender(view([{ ...item, status: { Failed: "disk full" } }]));
+  expect(screen.queryByRole("button", { name: "Ordner öffnen" })).toBeNull();
 });

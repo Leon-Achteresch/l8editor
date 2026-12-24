@@ -21,6 +21,7 @@
 .export-more-compositions { display: grid; gap: var(--l8-space-2); min-width: 0; margin: 0; padding: var(--l8-space-3); }
 .export-progress p { margin-top: 6px; font-size: var(--l8-type-xs); overflow-wrap: anywhere; }
 .export-progress > p[role="alert"] { color: var(--l8-danger); font-weight: var(--l8-weight-medium); }
+.export-result-actions { display: flex; flex-wrap: wrap; gap: var(--l8-space-2); margin-top: var(--l8-space-2); }
 .export-progress .motion-disclosure-body ul { display: grid; gap: var(--l8-space-2); }
 .export-progress .motion-disclosure-body li { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .export-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

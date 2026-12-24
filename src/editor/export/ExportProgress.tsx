@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { exportProgressDetails } from "./lib/export-progress";
 import { ExportQueueSummary } from "./ExportQueueSummary";
+import { ExportResultActions } from "./ExportResultActions";
 import type { ExportProgressProps } from "./types/progress";
 
 export function ExportProgress({ queue, execute, onReport }: ExportProgressProps) {
@@ -44,7 +45,7 @@ export function ExportProgress({ queue, execute, onReport }: ExportProgressProps
           <progress aria-label="Exportfortschritt" max={1} value={fraction} />
           <p>{details && <>{details} · </>}Du kannst diesen Dialog schließen.</p>
         </>
-      ) : <ExportQueueSummary items={queue.items} onReport={onReport} />}
+      ) : <><ExportQueueSummary items={queue.items} onReport={onReport} /><ExportResultActions items={queue.items} /></>}
       {error && <p role="alert">{error}</p>}
     </section>
   );

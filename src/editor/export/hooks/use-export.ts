@@ -12,6 +12,7 @@ import {
   exportRequest,
   exportValidation,
 } from "../lib/export-settings";
+import { lastExportFolder } from "../lib/last-export-folder";
 import { exportDefaults } from "../lib/export-defaults";
 import { useEditorSettings } from "@/stores/editor-settings-store";
 import { useEngineSettings } from "@/features/settings/hooks/use-engine-settings";
@@ -32,7 +33,8 @@ export function useExport({
   const [typedName, setName] = useState<string>();
   const [folderDraft, setFolder] = useState<string>();
   const { settings } = useEngineSettings();
-  const folder = folderDraft ?? (lastFolder || settings?.export.defaultOutputFolder || "");
+  const [remembered] = useState(lastExportFolder);
+  const folder = folderDraft ?? (lastFolder || settings?.export.defaultOutputFolder || remembered);
   const [defaults] = useState(() => exportDefaults(useEditorSettings.getState().export));
   const [formats, setFormatChoice] = useState(defaults.formats);
   const [options, setOptionChoice] = useState(defaults.options);
