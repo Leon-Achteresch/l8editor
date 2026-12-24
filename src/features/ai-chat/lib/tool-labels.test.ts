@@ -20,6 +20,14 @@ it("ignores a command name hidden in the prototype of a call", () => {
   expect(ids(Object.setPrototypeOf({}, hidden))).toEqual(["command_run"]);
 });
 
+it("says in German how a layer is flipped, also inside a batch", () => {
+  const flip = (op: string) => ({ id: "layer.transform", params: { op } });
+  expect(toolDetail(flip("flipH"))).toBe("Horizontal spiegeln");
+  expect(toolDetail({ id: "layer.transform", params: JSON.stringify({ op: "flipV" }) })).toBe("Vertikal spiegeln");
+  expect(toolDetail({ steps: [flip("flipH"), flip("fit")] })).toBe("Horizontal spiegeln, Ebene ausrichten oder einpassen");
+  expect(toolDetail({ id: "layer.transform" })).toBe("Ebene ausrichten oder einpassen");
+});
+
 it("shows names it does not know as they are", () => {
   for (const id of ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"]) {
     expect(toolDetail({ id }), id).toBe(id);

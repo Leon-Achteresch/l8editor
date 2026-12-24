@@ -1,4 +1,5 @@
 import { EDITOR_COMMAND_LABELS } from "@/editor/lib/editor-command-labels";
+import { FLIP_COMMAND, FLIPS } from "@/editor/lib/flip-layers";
 import { PROPERTY_LABELS } from "@/editor/inspector/lib/property-labels";
 import type { AiCommandStep } from "../types/ai-command-step";
 import type { AiConfirmStep } from "../types/ai-confirm-step";
@@ -14,6 +15,15 @@ const COMMAND_LABELS: Readonly<Record<string, string>> = {
   "project.select": "Medien auswählen", "file.newCompFromSelection": "Komposition aus Medien anlegen", "file.closeProject": "Projekt schließen", "app.quit": "l8editor beenden",
   "prefs.get": "Einstellungen lesen", "prefs.set": "Einstellungen ändern", "prefs.reset": "Einstellungen zurücksetzen", "edit.purgeUndo": "Verlauf löschen", "mediaBrowser.list": "Ordner ansehen", "script.run": "Skript ausführen", "file.runScript": "Skript ausführen", "file.executeFile": "Datei ausführen",
   "layer.centerAnchor": "Ankerpunkt zentrieren", "layer.setTransform": "Position, Größe oder Drehung ändern", "text.importSrt": "Untertitel importieren",
+  "layer.transform": "Ebene ausrichten oder einpassen", "layer.align": "Ebenen ausrichten", "layer.distribute": "Ebenen verteilen", "layer.setSwitch": "Schalter der Ebene ändern", "layer.setTrackMatte": "Track-Matte ändern", "layer.slip": "Inhalt der Ebene verschieben",
+  "layer.fade": "Ein- und ausblenden", "layer.addShapeItem": "Form ergänzen", "layer.newPrimitive": "3D-Form", "layer.new3dPrimitive": "3D-Form", "layer.addTextAnimator": "Text animieren", "shape.newPath": "Pfad zeichnen", "shape.newShape": "Form zeichnen", "mask.new": "Neue Maske", "mask.remove": "Maske entfernen",
+  "transition.apply": "Übergang einfügen", "transition.edit": "Übergang ändern", "motion.presets": "Animationen nachschlagen", "motion.state": "Animation lesen", "material.preset": "Material ändern", "material.set": "Material ändern",
+  "scene3d.cameraMove": "Kamerafahrt", "scene3d.focus": "Kamera scharf stellen", "scene3d.lighting": "3D-Licht ändern", "addon.read": "Add-on lesen",
+  "comp.info": "Komposition lesen", "comp.open": "Komposition öffnen", "comp.workArea": "Arbeitsbereich ändern", "comp.scale": "Komposition skalieren", "project.summary": "Projekt lesen", "project.usage": "Verwendung nachschlagen", "project.rename": "Umbenennen", "project.duplicate": "Duplizieren", "project.delete": "Aus dem Projekt löschen",
+  "prop.get": "Wert lesen", "prop.reset": "Wert zurücksetzen", "prop.toggleKey": "Keyframe setzen oder entfernen", "keys.info": "Keyframes lesen", "keys.move": "Keyframes verschieben", "keys.setEase": "Tempo der Keyframes ändern", "time.go": "Abspielkopf setzen", "time.step": "Abspielkopf setzen",
+  "effect.list": "Effekte nachschlagen", "effect.remove": "Effekt entfernen", "effect.duplicate": "Effekt duplizieren", "effect.reorder": "Effekte umsortieren", "effect.reset": "Effekt zurücksetzen", "effect.toggle": "Effekt ein- oder ausschalten",
+  "audio.setFades": "Ton ein- und ausblenden", "audio.loudness": "Lautstärke messen", "audio.silences": "Pausen suchen", "audio.beats": "Takt suchen", "markers.set": "Marker setzen", "markers.delete": "Marker löschen", "edit.history.list": "Verlauf lesen",
+  "text.fonts": "Schriften nachschlagen", "text.presets": "Textanimationen nachschlagen", "text.searchContent": "Text suchen", "text.replaceMatches": "Text ersetzen", "renderQueue.list": "Renderliste lesen",
   "layer.select": "Ebene auswählen", "layer.setBlendMode": "Füllmethode ändern", "layer.setParent": "Übergeordnete Ebene", "layer.setText": "Text ändern", "layer.timing": "Zeit der Ebene ändern",
 };
 const ENDING = /\s…$/;
@@ -74,6 +84,12 @@ function commandLabel(id: string) {
   return labelIn(COMMAND_LABELS, id).replace(ENDING, "");
 }
 
+function stepLabel({ id, params }: AiCommandStep) {
+  const values = unpacked(params);
+  const op = id === FLIP_COMMAND && values && typeof values === "object" && "op" in values ? values.op : null;
+  return FLIPS.find((flip) => flip.params.op === op)?.label ?? commandLabel(id);
+}
+
 export function confirmSteps(tool: string, input: unknown): AiConfirmStep[] {
   const counts = new Map<string, number>();
   for (const id of commandsIn(input)) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -88,7 +104,7 @@ function propertyName(path: string) {
 }
 
 export function toolDetail(input: unknown): string | null {
-  const commands = commandsIn(input).map(commandLabel);
+  const commands = commandSteps(input).map(stepLabel);
   if (commands.length) return [...new Set(commands)].join(", ");
   if (!input || typeof input !== "object") return null;
   if ("effect" in input && typeof input.effect === "string") return input.effect;
