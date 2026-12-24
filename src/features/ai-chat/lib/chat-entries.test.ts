@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { chatEntries } from "./chat-entries";
-import { CANCELLED, STOPPED_NOTE, UNDONE_NOTE } from "./chat-notes";
-import { withUndone } from "./chat-undo";
+import { CANCELLED, CHANGED_NOTE, STOPPED_NOTE } from "./chat-notes";
+import { messagesToKeep, withChangedNote, withUndoStates } from "./chat-undo";
 import { historyAfter } from "./finished-turn";
 import { toolDetail, toolLabel } from "./tool-labels";
 import type { ChatMessage, ToolUseBlock } from "../types/ai-chat";
@@ -26,37 +26,40 @@ it("joins steps across messages, keeps cards apart and places the undo after its
   expect(new Set(entries.map((entry) => entry.key)).size).toBe(entries.length);
 });
 
-it("places the note right after its answer and moves later answers along", () => {
+const text = (words: string) => ({ type: "text" as const, text: words });
+
+it("marks answers as taken back or there again without touching the messages", () => {
   const conversation = {
-    messages: [user({ type: "text", text: "A" }), assistant({ type: "text", text: "Fertig A." }), user({ type: "text", text: "B" }), assistant({ type: "text", text: "Fertig B." })],
-    pendingResults: [], project: null, local: false,
+    messages: [user(text("A")), assistant(text("Fertig A.")), user(text("B")), assistant(text("Fertig B."))],
+    pendingResults: [], project: null, local: false, stale: false,
     answers: [{ id: "first", end: 1, undone: false }, { id: "second", end: 3, undone: false }],
   };
-  const undone = withUndone(conversation, "first");
-  expect(chatEntries(undone.messages, undone.answers).map((entry) => entry.kind)).toEqual(["user", "text", "note", "user", "text", "undo"]);
-  expect(undone.answers).toEqual([{ id: "second", end: 4, undone: false }]);
-  expect(withUndone(conversation, "unbekannt")).toBe(conversation);
+  const undone = withUndoStates(conversation, { first: true, fremd: true });
+  expect(undone).toEqual({ ...conversation, stale: true, answers: [{ id: "first", end: 1, undone: true }, conversation.answers[1]] });
+  expect(chatEntries(undone.messages, undone.answers).map((entry) => entry.kind)).toEqual(["user", "text", "undo", "user", "text", "undo"]);
+  expect(chatEntries(messagesToKeep(undone), []).map((entry) => entry.kind)).toEqual(["user", "text", "note", "user", "text"]);
+  expect(messagesToKeep(conversation)).toEqual(conversation.messages);
+  expect(withUndoStates(undone, { first: true })).toBe(undone);
+  expect(withUndoStates(undone, { first: false }).answers).toEqual(conversation.answers);
+  expect(withUndoStates(conversation, {})).toBe(conversation);
 });
 
-it("answers left-over calls before the note so the history stays valid", () => {
+it("puts the hint for the AI behind the tool results, once, and keeps it out of the chat", () => {
+  const left = { type: "tool_result" as const, tool_use_id: "d", content: "Verworfen" };
+  const asked = [user(text("A")), assistant(call("d", "draft_issue")), user(left, text("Weiter"))];
+  expect(messagesToKeep({ messages: asked, pendingResults: [], local: false, project: null, stale: true, answers: [{ id: "first", end: 1, undone: true }] })).toEqual(asked);
+  const noted = withChangedNote(asked);
+  expect(noted[2].content).toEqual([left, text(CHANGED_NOTE), text("Weiter")]);
+  expect(withChangedNote(noted)).toBe(noted);
+  expect(withChangedNote(asked.slice(0, 2))).toEqual(asked.slice(0, 2));
+  expect(chatEntries(noted, []).at(-1)).toMatchObject({ kind: "user", text: "Weiter", report: false });
+});
+
+it("answers left-over calls when an answer is stopped so the history stays valid", () => {
   const left = { type: "tool_result" as const, tool_use_id: "a", content: "Nicht ausgeführt", is_error: true };
-  const conversation = { messages: [user({ type: "text", text: "A" }), assistant(call("a"))], pendingResults: [left], project: null, local: false, answers: [{ id: "first", end: 1, undone: false }] };
-  const undone = withUndone(conversation, "first");
-  expect(undone.messages[2].content).toEqual([left, { type: "text", text: UNDONE_NOTE }]);
-  expect(undone.pendingResults).toEqual([]);
-
-  const continued = { ...conversation, pendingResults: [], messages: [...conversation.messages, user(left, { type: "text", text: "Weiter" }), assistant({ type: "text", text: "Ja." })] };
-  expect(withUndone(continued, "first").messages).toBe(continued.messages);
-  expect(historyAfter(conversation.messages.slice(0, 1), { messages: [assistant(call("a"))], pendingResults: [left], undoable: true, projectEpoch: null, error: CANCELLED })).toEqual({
-    messages: [...conversation.messages, user(left, { type: "text", text: STOPPED_NOTE })], pendingResults: [],
+  expect(historyAfter([user(text("A"))], { messages: [assistant(call("a"))], pendingResults: [left], undoable: true, projectEpoch: null, error: CANCELLED })).toEqual({
+    messages: [user(text("A")), assistant(call("a")), user(left, text(STOPPED_NOTE))], pendingResults: [],
   });
-});
-
-it("keeps an open card answerable when its answer is taken back", () => {
-  const conversation = { messages: [user({ type: "text", text: "A" }), assistant(call("d", "draft_issue"))], pendingResults: [], project: null, local: false, answers: [{ id: "first", end: 1, undone: false }] };
-  const undone = withUndone(conversation, "first");
-  expect(undone.messages).toBe(conversation.messages);
-  expect(undone.answers).toEqual([{ id: "first", end: 1, undone: true }]);
 });
 
 it("keeps the key of streamed text when it becomes a message", () => {

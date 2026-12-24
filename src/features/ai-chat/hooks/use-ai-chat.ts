@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { useProjectStore } from "@/stores/project-store";
-import { cancelAgentTurn, sendAgentTurn, undoAnswer } from "../lib/ai-chat-client";
+import { cancelAgentTurn, sendAgentTurn, undoAnswer, undoneAnswers } from "../lib/ai-chat-client";
 import { pendingCard } from "../lib/chat-cards";
 import { CANCELLED, CONTINUE_REQUEST } from "../lib/chat-notes";
-import { withUndone } from "../lib/chat-undo";
+import { messagesToKeep, withChangedNote, withUndoStates } from "../lib/chat-undo";
+import { isLongTalk } from "../lib/long-talk";
 import { guideProgress, supersededBy } from "../lib/guide-card";
 import { historyAfter } from "../lib/finished-turn";
 import { deleteTranscript, loadTranscript, saveTranscript } from "../lib/transcript-client";
@@ -13,7 +14,7 @@ import type { ChatError, ChatMessage, ContentBlock, Conversation, ImageBlock, Li
 import type { AiTarget } from "../types/ai-profile";
 import type { AnswerMode } from "../types/answer-mode";
 
-const EMPTY: Conversation = { messages: [], pendingResults: [], answers: [], local: false, project: null };
+const EMPTY: Conversation = { messages: [], pendingResults: [], answers: [], stale: false, local: false, project: null };
 
 function firstLine(reason: unknown, fallback: string) {
   return errorMessage(reason, fallback).split("\n")[0];
@@ -26,6 +27,7 @@ function logFailure(what: string) {
 export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
   const path = useProjectStore((state) => state.path);
   const epoch = useProjectStore((state) => state.epoch);
+  const revision = useProjectStore((state) => state.revision);
   const userEpoch = useProjectStore((state) => state.userEpoch);
   const [conversation, setConversation] = useState<Conversation>(EMPTY);
   const [live, setLive] = useState<LiveAnswer | null>(null);
@@ -64,7 +66,7 @@ export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
     const openedByAgent = userEpoch !== epoch && (running.current !== null || answeredEpoch.current === epoch);
     if (messages.length && (renamed || reloaded || openedByAgent)) {
       if (!renamed && !openedByAgent) stop();
-      setConversation((latest) => ({ ...latest, project: { path, epoch }, answers: renamed ? latest.answers : [] }));
+      setConversation((latest) => ({ ...latest, project: { path, epoch }, messages: renamed ? latest.messages : messagesToKeep(latest), answers: renamed ? latest.answers : [] }));
       return;
     }
     clear(project?.path ?? null);
@@ -80,16 +82,30 @@ export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
 
   useEffect(() => {
     if (!current || busy || !path || !messages.length) return;
-    saveTranscript(path, { messages, pendingResults, local }).catch(logFailure("Der Chatverlauf konnte nicht gespeichert werden."));
-  }, [current, busy, path, messages, pendingResults, local]);
+    saveTranscript(path, { messages: messagesToKeep(conversation), pendingResults, local }).catch(logFailure("Der Chatverlauf konnte nicht gespeichert werden."));
+  }, [current, busy, path, conversation]);
 
-  async function advance(next: ChatMessage[]) {
+  const undoable = !busy && answers.length > 0;
+  useEffect(() => {
+    if (!undoable) return;
+    let active = true;
+    undoneAnswers().then(
+      (undone) => {
+        if (active) setConversation((latest) => withUndoStates(latest, undone));
+      },
+      logFailure("Der Stand der Antworten konnte nicht gelesen werden."),
+    );
+    return () => { active = false; };
+  }, [undoable, revision]);
+
+  async function advance(asked: ChatMessage[]) {
     if (!target || staysLocal || busy) return;
+    const next = conversation.stale ? withChangedNote(asked) : asked;
     const answer: RunningAnswer = { id: crypto.randomUUID(), savePath: null };
     const isRunning = () => running.current === answer;
     const nowLocal = local || target.local;
     running.current = answer;
-    setConversation((latest) => ({ ...latest, messages: next, pendingResults: [], local: nowLocal }));
+    setConversation((latest) => ({ ...latest, messages: next, pendingResults: [], stale: false, local: nowLocal }));
     setLive(EMPTY_ANSWER);
     setError(null);
     try {
@@ -142,7 +158,7 @@ export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
     setError(null);
     try {
       await undoAnswer(id);
-      setConversation((latest) => withUndone(latest, id));
+      setConversation((latest) => withUndoStates(latest, { [id]: true }));
     } catch (reason) {
       setError({ message: firstLine(reason, "Die Antwort konnte nicht zurückgenommen werden."), retry: false });
     }
@@ -161,6 +177,7 @@ export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
   return {
     messages: live ? [...messages, ...live.messages] : messages,
     liveText: live?.text ?? "",
+    long: target !== null && !target.local && isLongTalk(messages),
     pendingResults, answers, pendingCardId: busy ? null : card?.id ?? null,
     ready: target !== null && !staysLocal, staysLocal, busy, stopping, error,
     send, answerCard, stop, undo, retry, reset,

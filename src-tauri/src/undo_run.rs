@@ -41,6 +41,10 @@ impl UndoRun {
         result.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
+    pub fn begun(&self) -> Vec<UndoStep> {
+        self.made.lock().map(|made| made.steps.clone()).unwrap_or_default()
+    }
+
     pub fn only_step(&self, session: &Session) -> Option<UndoStep> {
         let made = self.made.lock().ok()?;
         let mut kept = made.in_history(session);

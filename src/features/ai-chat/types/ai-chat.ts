@@ -65,6 +65,7 @@ export interface Transcript {
 
 export interface Conversation extends Transcript {
   answers: AgentAnswer[];
+  stale: boolean;
   project: OpenProject | null;
 }
 

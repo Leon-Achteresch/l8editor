@@ -74,6 +74,7 @@ export function AiChatConversation({ chat, mode, onModeChange }: AiChatConversat
           : chat.error.retry && <Button size="sm" variant="secondary" disabled={!chat.ready} onClick={chat.retry}>Erneut versuchen</Button>}
       </div>}
     </div>
+    {chat.long && <p className="ai-chat-status ai-chat-long">Langes Gespräch: Jede Nachricht schickt den Verlauf mit. Ein neues Gespräch verbraucht weniger.</p>}
     {request && <ReportRequestNotice request={request} />}
     {attaches && <ReferenceCard reference={reference} />}
     <AiChatComposer ready={chat.ready && !preparing} busy={chat.busy} stopping={chat.stopping} text={draft} mode={mode} reference={attaches ? reference : null} onModeChange={onModeChange} onTextChange={setDraft} onSend={submit} onStop={chat.stop} inputRef={input} />

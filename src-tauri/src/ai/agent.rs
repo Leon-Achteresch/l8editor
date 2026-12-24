@@ -330,6 +330,7 @@ pub async fn ai_agent(
         answer(profile, &host, &model, &messages, &mut log).await
     };
     let outcome = requests.run(&id, answered).await;
+    steps.mark_replaced(&undo.begun());
     let step = receive(engine.with(move |backend| backend.session().and_then(|session| undo.only_step(session)))?).await?;
     let undoable = step.is_some();
     if let Some(step) = step {

@@ -256,9 +256,18 @@ fn the_agent_builds_an_animated_title_that_one_undo_removes() {
     assert_eq!(block_on(steps.undo(&engine, "answer")), Err(crate::ai::answer_undo::NOT_ON_TOP.to_string()));
     assert_eq!(comps(&engine), 1);
     read(&engine, "undo", json!({}));
+    let undone = || block_on(steps.undone(&engine)).unwrap().get("answer").copied();
+    assert_eq!(undone(), Some(false));
     assert_eq!(block_on(steps.undo(&engine, "answer")), Ok(()));
-    assert_eq!(comps(&engine), 0);
+    assert_eq!((comps(&engine), undone()), (0, Some(true)));
     assert!(block_on(steps.undo(&engine, "answer")).is_err());
+    engine.call("edit.redo".into(), json!({})).unwrap();
+    assert_eq!((comps(&engine), undone()), (1, Some(false)));
+    engine.call("comp.new".into(), json!({"width": 64, "height": 36})).unwrap();
+    engine.call("edit.undo".into(), json!({})).unwrap();
+    engine.call("edit.undo".into(), json!({})).unwrap();
+    engine.call("comp.new".into(), json!({"width": 64, "height": 36})).unwrap();
+    assert_eq!(undone(), Some(true));
 }
 
 struct Stalling {
@@ -315,6 +324,55 @@ fn tools_that_need_a_confirmation_are_declined_without_an_answer() {
 
     assert_eq!(result, Err(DECLINED.to_string()));
     assert_eq!(changes.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn the_state_of_several_answers_follows_the_history() {
+    let engine = Engine::start().unwrap();
+    let confirmations = Confirmations::default();
+    let steps = AnswerSteps::default();
+    let small = json!({"width": 64, "height": 36});
+    let answer = |id: &str| {
+        let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: answer_undo() };
+        block_on(host.run("command_run", &json!({"id": "comp.new", "params": small}))).unwrap();
+        steps.mark_replaced(&host.undo.as_ref().unwrap().begun());
+        steps.remember(id, step_of(&engine, &host.undo).unwrap());
+    };
+    let states = || {
+        let undone = block_on(steps.undone(&engine)).unwrap();
+        ["a", "b", "c"].map(|id| undone.get(id).copied())
+    };
+    answer("a");
+    answer("b");
+    assert_eq!(states(), [Some(false), Some(false), None]);
+    engine.call("edit.undo".into(), json!({})).unwrap();
+    engine.call("edit.undo".into(), json!({})).unwrap();
+    assert_eq!(states(), [Some(true), Some(true), None]);
+    engine.call("edit.redo".into(), json!({})).unwrap();
+    assert_eq!(states(), [Some(false), Some(true), None]);
+    engine.call("edit.undo".into(), json!({})).unwrap();
+    answer("c");
+    assert_eq!(states(), [Some(true), Some(true), Some(false)]);
+    assert!(block_on(steps.undo(&engine, "a")).is_err());
+}
+
+#[test]
+fn a_question_nobody_answers_is_not_called_a_refusal_and_a_hopeless_one_is_never_asked() {
+    let folder = tempfile::tempdir().unwrap();
+    let engine = saved_engine(folder.path());
+    let asked = AtomicUsize::new(0);
+    let confirmations = Confirmations::default();
+    let count = |_: &crate::confirm::ConfirmRequest| {
+        asked.fetch_add(1, Ordering::Relaxed);
+        Err("Kein Fenster".to_string())
+    };
+    let host = EngineTools { engine: &engine, confirmations: &confirmations, announce: &count, changed: &|| {}, undo: answer_undo() };
+    let run = |id: &str, params: Value| block_on(host.run("command_run", &json!({"id": id, "params": params}))).unwrap_err();
+    assert_eq!(run("script.run", json!({"code": "1"})), crate::agent_tools::BY_HAND_ONLY);
+    assert_eq!(run("file.saveCopy", json!({"path": std::env::temp_dir().join("x.ecproj").to_string_lossy()})), crate::agent_tools::NO_WRITING_HERE);
+    assert_eq!(asked.load(Ordering::Relaxed), 0);
+    assert_eq!(run("file.save", json!({})), DECLINED);
+    assert_eq!(asked.load(Ordering::Relaxed), 1);
 }
 
 #[derive(Default)]

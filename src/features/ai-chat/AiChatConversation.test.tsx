@@ -19,7 +19,7 @@ let settle: { resolve: (video: unknown) => void; reject: (reason: unknown) => vo
 
 function chatWith(send: AiChatConversationProps["chat"]["send"]): AiChatConversationProps["chat"] {
   return {
-    messages: [], liveText: "", pendingResults: [], answers: [], pendingCardId: null, ready: true, staysLocal: false, busy: false, stopping: false, error: null,
+    messages: [], long: false, liveText: "", pendingResults: [], answers: [], pendingCardId: null, ready: true, staysLocal: false, busy: false, stopping: false, error: null,
     send, answerCard: vi.fn(), stop: vi.fn(), undo: vi.fn(), retry: vi.fn(), reset: vi.fn(),
   };
 }

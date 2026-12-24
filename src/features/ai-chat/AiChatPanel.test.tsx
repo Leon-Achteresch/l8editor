@@ -8,7 +8,7 @@ import { useProjectStore } from "@/stores/project-store";
 import { AiChatPanel } from "./AiChatPanel";
 import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { startReport } from "@/features/feedback/lib/start-report";
-import { STOPPED_NOTE, SUPERSEDED, UNDONE_NOTE } from "./lib/chat-notes";
+import { CHANGED_NOTE, STOPPED_NOTE, SUPERSEDED } from "./lib/chat-notes";
 import { SUGGESTIONS } from "./lib/suggestions";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), toastError: vi.fn(), claudeCode: { offered: false }, keychain: { key: null as string | null, broken: false, endpoint: null as string | null }, events: new Map<string, (event: { payload: unknown }) => void>() }));
@@ -71,7 +71,7 @@ beforeEach(() => {
   useProjectStore.setState({ path: null, epoch: 0, userEpoch: null });
   useFeedbackStore.setState({ drafts: [], formId: null, request: null, screenshots: {}, sendingId: null });
   transcripts.clear();
-  cliStatus.mockImplementation(async () => ({ ready: true, hint: null }));
+  cliStatus.mockImplementation(async () => ({ ready: true, hint: null, command: null }));
   mocks.keychain.key = null;
   mocks.keychain.broken = false;
   mocks.keychain.endpoint = null;
@@ -95,6 +95,7 @@ beforeEach(() => {
     if (command === "ai_custom_endpoint_delete") { mocks.keychain.endpoint = null; return profiles(); }
     if (command === "ai_models") return models(args);
     if (command === "ai_model_tools") return toolSupport(args);
+    if (command === "ai_undone_answers") return {};
     if (command === "ai_confirm" || command === "ai_undo_answer" || command === "ai_cancel") return true;
     if (mocks.keychain.broken) throw "Der System-Schlüsselbund ist nicht verfügbar.";
     if (command === "ai_key_set") mocks.keychain.key = args.key ?? null;
@@ -277,9 +278,7 @@ it("shows tool steps with their outcome and takes a whole answer back", async ()
   anthropic.mockResolvedValueOnce(reply({ type: "text", text: "Neu gelesen." }));
   await user.type(screen.getByLabelText("Nachricht"), "Nur eine Komposition{Enter}");
   expect(await screen.findByText("Neu gelesen.")).toBeTruthy();
-  expect(anthropic.mock.calls[1][0].messages.slice(-2)).toEqual([
-    { role: "user", content: [{ type: "text", text: UNDONE_NOTE }] }, { role: "user", content: [{ type: "text", text: "Nur eine Komposition" }] },
-  ]);
+  expect(anthropic.mock.calls[1][0].messages.at(-1)).toEqual({ role: "user", content: [{ type: "text", text: CHANGED_NOTE }, { type: "text", text: "Nur eine Komposition" }] });
   expect(screen.queryByText(/Hinweis von l8editor/)).toBeNull();
 });
 
@@ -497,7 +496,7 @@ it("needs no key: the signed-in CLI is ready at once and gets the default model"
 it("picks the CLI that is signed in when nothing was chosen before", async () => {
   localStorage.clear();
   mocks.claudeCode.offered = true;
-  cliStatus.mockImplementation(async ({ profile }: { profile: string }) => profile === "claude" ? { ready: true, hint: null } : { ready: false, hint: "Installiere Codex." });
+  cliStatus.mockImplementation(async ({ profile }: { profile: string }) => profile === "claude" ? { ready: true, hint: null, command: null } : { ready: false, hint: "Installiere Codex.", command: null });
   render(<AiChatPanel open onClose={vi.fn()} />);
   expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
   expect(screen.getByRole("combobox", { name: "Anbieter" }).textContent).toBe("Claude (über Claude Code)");
@@ -514,7 +513,7 @@ it("keeps Anthropic for people who already saved a key", async () => {
 
 it("says in one sentence what to do when the CLI is missing and checks again", async () => {
   localStorage.setItem(PROFILE, "codex");
-  cliStatus.mockResolvedValueOnce({ ready: false, hint: "Installiere Codex von OpenAI." });
+  cliStatus.mockResolvedValueOnce({ ready: false, hint: "Installiere Codex von OpenAI.", command: null });
   const user = userEvent.setup();
   render(<AiChatPanel open onClose={vi.fn()} />);
   expect(await screen.findByText("Installiere Codex von OpenAI.")).toBeTruthy();
@@ -522,6 +521,39 @@ it("says in one sentence what to do when the CLI is missing and checks again", a
   await user.click(screen.getByRole("button", { name: "Erneut prüfen" }));
   expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
   expect(screen.queryByText("Installiere Codex von OpenAI.")).toBeNull();
+});
+
+it("explains the sign-in step by step and copies the command", async () => {
+  localStorage.setItem(PROFILE, "codex");
+  cliStatus.mockResolvedValueOnce({ ready: false, hint: "Melde dich bei Codex an.", command: "codex login" });
+  const user = userEvent.setup();
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect(await screen.findByText("codex login")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Befehl kopieren" }));
+  expect(await navigator.clipboard.readText()).toBe("codex login");
+  expect(await screen.findByRole("button", { name: "Kopiert" })).toBeTruthy();
+});
+
+it("says quietly that a long talk with a distant provider costs more", async () => {
+  mocks.keychain.key = KEY;
+  transcripts.set("/lang.ecproj", { messages: [{ role: "user", content: [{ type: "text", text: "a".repeat(120_000) }] }, { role: "assistant", content: [{ type: "text", text: "Ja." }] }], pendingResults: [], local: false });
+  useProjectStore.setState({ path: "/lang.ecproj", epoch: 1 });
+  render(<AiChatPanel open onClose={vi.fn()} />);
+  expect(await screen.findByText(/Ein neues Gespräch verbraucht weniger/)).toBeTruthy();
+});
+
+it("marks an answer as there again after it was redone in the editor", async () => {
+  const { user, field } = await openChat();
+  anthropic.mockResolvedValueOnce({ messages: [{ role: "assistant", content: [{ type: "text", text: "Fertig." }] }], pendingResults: [], undoable: true });
+  await user.type(field, "Los{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Rückgängig" }));
+  expect(await screen.findByText("Zurückgenommen")).toBeTruthy();
+  const id = mocks.invoke.mock.calls.find(([command]) => command === "ai_agent")?.[1].id;
+  const original = mocks.invoke.getMockImplementation();
+  mocks.invoke.mockImplementation(async (command: string, args: unknown) => command === "ai_undone_answers" ? { [id]: false } : original?.(command, args));
+  act(() => useProjectStore.getState().setProject(null, 0));
+  expect(await screen.findByRole("button", { name: "Rückgängig" })).toBeTruthy();
+  expect(screen.queryByText("Zurückgenommen")).toBeNull();
 });
 
 it("streams text and tool steps while the answer is running", async () => {

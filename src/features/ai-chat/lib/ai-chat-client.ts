@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { z } from "zod";
 import { withRecentImages } from "./recent-images";
 import { turnEventSchema, turnSchema } from "./chat-schemas";
 import type { AgentTurn, ChatMessage, TurnEvent } from "../types/ai-chat";
@@ -23,6 +24,10 @@ export async function sendAgentTurn(id: string, target: AiTarget, messages: Chat
 
 export async function cancelAgentTurn(id: string): Promise<void> {
   await invoke("ai_cancel", { id });
+}
+
+export async function undoneAnswers(): Promise<Record<string, boolean>> {
+  return z.record(z.string(), z.boolean()).parse(await invoke<unknown>("ai_undone_answers"));
 }
 
 export async function undoAnswer(id: string): Promise<void> {
