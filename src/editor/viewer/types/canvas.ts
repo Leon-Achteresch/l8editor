@@ -1,7 +1,7 @@
 import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { EditorFrame } from "../../types/frame";
-import type { ExecuteCommand } from "../../inspector/types/properties";
+import type { ExecuteCommand, PropertyGroup } from "../../inspector/types/properties";
 import type { LiveValue } from "../../playback/types/live-value";
 import type { PlaybackSurface } from "../../playback/types/preview";
 import type { TimelineCutController } from "../../timeline/types/cut-tool";
@@ -18,6 +18,7 @@ export interface CompositionCanvasProps {
   execute: ExecuteCommand;
   playback?: PlaybackSurface;
   cutTool?: TimelineCutController;
+  layerTree?: PropertyGroup;
 }
 
 export interface CanvasToolbarProps {

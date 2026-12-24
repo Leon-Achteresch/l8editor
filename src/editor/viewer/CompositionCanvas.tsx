@@ -12,6 +12,8 @@ import { DragCanvas } from "./drag/DragCanvas";
 import { CanvasToolMenu } from "./CanvasToolMenu";
 import { CanvasTextEditor } from "./CanvasTextEditor";
 import { CanvasTrackingPanel } from "./CanvasTrackingPanel";
+import { useMaskTool } from "./mask/hooks/use-mask-tool";
+import { LazyMaskEditor } from "./mask/LazyMaskEditor";
 import { GuideLines } from "./guides/GuideLines";
 import { PeerViewer } from "@/features/collab/lib/session-parts";
 import { WhileCollaborating } from "@/features/collab/WhileCollaborating";
@@ -36,10 +38,12 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   const interaction = useCanvasInteraction({ ...props, tool, setTool, color, snapping, stageRef, viewportRef, layout, pan, onTrackPoint: tracking.choosePoint });
   useViewerShortcuts({ stageRef, busy, tool, setTool, cancel: interaction.cancel, onZoom: changeZoom, onGrid: () => setGrid((current) => !current) });
   const { view } = interaction;
+  const maskTool = useMaskTool(props, tool);
   useBusyAttribute(viewportRef, useContext(EditorActivityContext), busy);
   const panning = useSyncExternalStore(view.subscribe, () => view.get()?.gesture.mode === "pan");
   const selected = layers.filter((layer) => selectedLayers.includes(layer.id));
-  const hint = cutTool?.pendingCut ? "Schnitt wird gesetzt …"
+  const hint = maskTool ? "Punkte und Griffe ziehen · Linie anklicken: neuer Punkt · Doppelklick: rund oder eckig · Entf: löschen · Esc: fertig"
+    : cutTool?.pendingCut ? "Schnitt wird gesetzt …"
     : cutTool?.cutMode ? "Clip in der Timeline anklicken, um ihn zu schneiden. Esc: beenden."
     : tool === "hand" ? "Ziehen, um die Ansicht zu verschieben. F: einpassen."
     : tool === "camera" ? "Ziehen: Kamera drehen · Umschalt: verschieben · Alt: vor und zurück · Pfeiltasten: 5°"
@@ -49,7 +53,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
     : selected.some((layer) => !layer.editable) ? "Diese Ebene über die Eigenschaften bearbeiten."
     : "Ziehen: verschieben · Ecke ziehen: Größe, mit Umschalt frei · Esc: abbrechen";
   return <>
-    <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); cutTool?.select(); setTool(next); }} onToolFocus={() => stageRef.current?.focus()} busy={busy} canTrack={tracking.canTrack} canMoveCamera={layers.some((layer) => layer.space)}
+    <CanvasToolMenu tool={tool} onTool={(next) => { interaction.cancel(); tracking.cancel(); maskTool?.close(); cutTool?.select(); setTool(next); }} onToolFocus={() => stageRef.current?.focus()} busy={busy} canTrack={tracking.canTrack} canMoveCamera={layers.some((layer) => layer.space)}
       cutMode={cutTool?.cutMode} canCut={cutTool?.available} onCut={cutTool && (() => { interaction.cancel(); tracking.cancel(); setTool("select"); cutTool.activate(); })} />
     <CanvasToolbar color={color} onColor={setColor} scale={layout.scale} onZoom={changeZoom}
       grid={grid} onGrid={() => setGrid(!grid)} snapping={snapping} onSnapping={() => setSnapping(!snapping)}
@@ -63,8 +67,10 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
         {playback && <PlaybackCanvas {...playback} />}
         {grid && <div className="canvas-grid" aria-hidden="true" />}
         {comp.guides && <GuideLines guides={comp.guides} width={comp.width} height={comp.height} />}
-        <CanvasGestureLayer view={view} layers={layers} selectedLayers={selectedLayers} playing={Boolean(playback?.active)} busy={busy} tool={tool} color={color}
+        <CanvasGestureLayer view={view} layers={layers} selectedLayers={selectedLayers} playing={Boolean(playback?.active)} busy={busy || Boolean(maskTool)} tool={tool} color={color}
           width={comp.width} height={comp.height} scale={layout.scale} trackPoint={tracking.pick?.point} onTransform={interaction.begin} />
+        {maskTool && <LazyMaskEditor key={maskTool.layer.id} comp={comp.id} layer={maskTool.layer} masks={maskTool.masks} width={comp.width} height={comp.height} scale={layout.scale} time={props.time} busy={busy}
+          onPreview={interaction.previewBatch} onCommit={interaction.commitLive} onCancel={interaction.cancel} onClose={() => { maskTool.close(); stageRef.current?.focus(); }} />}
         <WhileCollaborating><PeerViewer comp={comp.id} layers={layers} width={comp.width} height={comp.height} scale={layout.scale} /></WhileCollaborating>
       </CanvasStage>
       {interaction.textEdit && <CanvasTextEditor key={`${interaction.textEdit.layer}:${interaction.textEdit.position.join()}`} edit={interaction.textEdit} busy={busy} onSave={interaction.saveText} onPreview={interaction.previewText} onCancel={interaction.cancel} />}

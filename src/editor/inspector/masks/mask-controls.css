@@ -1,2 +1,3 @@
 .mask-controls { display: grid; gap: var(--l8-space-2); justify-items: start; padding: var(--l8-space-1) 0 var(--l8-space-2); }
 .mask-matte { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: var(--l8-space-2); align-items: center; width: 100%; color: var(--l8-secondary); font-size: var(--l8-type-xs); }
+.mask-actions { display: flex; flex-wrap: wrap; gap: var(--l8-space-2); }

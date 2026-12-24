@@ -9,6 +9,8 @@ import { applyMatrix, hitLayer, nearestCorner, transformBatch, transformDraft } 
 import { gestureCommit } from "../lib/gesture-commit";
 import { gestureView, transforms } from "../lib/gesture-view";
 import { DEGREES_PER_PIXEL } from "../lib/space-draft";
+import type { ExecuteCommand } from "../../inspector/types/properties";
+import type { CanvasPreviewRequest } from "../types/preview";
 import type { CanvasInteractionOptions } from "../types/canvas";
 import type { GestureView } from "../types/gesture";
 import type { CameraMotion, CanvasGesture, Point, TextEdit, TransformMode, ViewerLayer } from "../types/scene";
@@ -189,6 +191,12 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
   };
   const drop = (event: PointerEvent) => { if (active.current?.pointer === event.pointerId) cancel(); };
 
+  const previewBatch = (batch: CanvasPreviewRequest["batch"]) => preview.request({ comp: comp.id, time, batch });
+  const commitLive: ExecuteCommand = async (command, params) => {
+    const token = hold();
+    try { return await execute(command, params); } finally { release(token); }
+  };
+
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,button")) return;
     if (event.key === "Escape") {
@@ -214,5 +222,5 @@ export function useCanvasInteraction(options: CanvasInteractionOptions) {
     if (drafts.length) void execute("engine.batch", transformBatch(comp.id, time, drafts, "move", selectedLayers, comp.layers));
   };
   return { view, textEdit, dragSurface: drag.surface, previewFrame: preview.frame, previewError: preview.error,
-    begin, move, end, cancel, drop, keyDown, saveText, openText, openTextAt, previewText: (text: string) => { if (textEdit) previewText(textEdit, text); } };
+    previewBatch, commitLive, begin, move, end, cancel, drop, keyDown, saveText, openText, openTextAt, previewText: (text: string) => { if (textEdit) previewText(textEdit, text); } };
 }

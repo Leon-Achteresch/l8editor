@@ -75,6 +75,7 @@ export function EditorPanels({ workspace, layoutSlot }: EditorPanelsProps) {
             time={snapshot?.project.time ?? 0}
             execute={execute}
             cutTool={cutTool}
+            layerTree={snapshot?.layer?.properties}
           />
           <PreviewControls
             pinnedAway={pinnedAway}
