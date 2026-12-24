@@ -84,10 +84,12 @@ Selbst gebaute Versionen und Pakete aus einer Paketverwaltung suchen nie.
 Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; das berechtigte Interesse liegt
 in sicherer, aktueller Software.
 
-**Browser-Technik unter Windows** · keine Verbindung
+**Browser-Technik unter Windows** · in der Regel keine Verbindung
 Die Oberfläche läuft in WebView2 von Microsoft. Dieses Programm meldet sich von sich
 aus bei Microsoft und lädt eigene Bausteine nach. l8editor schaltet beides ab. Fehlt
-WebView2 auf dem Rechner, lädt es der Installer bei der Installation von Microsoft. Stürzt
+WebView2 auf dem Rechner, lädt es der Installer bei der Installation von Microsoft. Wird
+der allererste Start der App abgebrochen, meldet sich WebView2 beim nächsten Start
+einmal bei Microsoft; was es dabei sendet, legt Microsoft fest. Stürzt
 WebView2 selbst ab, entscheiden deine Windows-Einstellungen, ob Microsoft einen
 Absturzbericht bekommt.
 
