@@ -257,3 +257,13 @@ fn removing_pauses_leaves_no_black_end_under_longer_music() {
     assert!(s.undo());
     assert!(s.project.same_content(&before));
 }
+
+#[test]
+fn a_voice_that_ends_inside_the_composition_is_never_cut_off() {
+    let mut s = session(talk, 10.0);
+    add(&mut s, "voice.wav", 10.0);
+    let clip = s.execute("layer.newText", json!({"text": "Clip"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timing", json!({"layers": [clip], "in": 6, "out": 10})).unwrap();
+    s.execute_checked("clip.rippleDelete", json!({"layers": [clip]})).unwrap();
+    assert_eq!(s.active_comp().unwrap().duration.seconds(), 10.0);
+}

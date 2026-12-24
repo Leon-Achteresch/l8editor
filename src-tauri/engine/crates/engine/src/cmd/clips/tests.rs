@@ -537,3 +537,17 @@ fn closing_gaps_shortens_a_filled_composition_and_keeps_an_empty_one() {
     s.execute_checked("clip.rippleDelete", json!({"layers": [first, last]})).unwrap();
     assert_eq!(s.active_comp().unwrap().duration.seconds(), 8.0);
 }
+
+#[test]
+fn a_logo_over_everything_or_an_overrunning_clip_does_not_hold_the_length() {
+    let mut s = comp(30.0, 10.0);
+    let (first, _) = (clip(&mut s, "A", 0.0, 4.0), clip(&mut s, "B", 4.0, 10.0));
+    clip(&mut s, "Logo", 0.0, 10.0);
+    s.execute_checked("clip.rippleDelete", json!({"layers": [first]})).unwrap();
+    assert_eq!(s.active_comp().unwrap().duration.seconds(), 6.0);
+
+    let mut s = comp(30.0, 10.0);
+    let (first, _) = (clip(&mut s, "A", 0.0, 8.0), clip(&mut s, "B", 8.0, 14.0));
+    s.execute_checked("clip.rippleDelete", json!({"layers": [first]})).unwrap();
+    assert_eq!(s.active_comp().unwrap().duration.seconds(), 6.0);
+}

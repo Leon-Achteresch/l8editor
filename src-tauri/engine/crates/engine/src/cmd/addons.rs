@@ -308,7 +308,7 @@ fn generate(s: &mut Session, plan: &Plan, found: Option<&Existing>) -> Result<Ma
     Ok(Made { comp: id, seconds, notes })
 }
 
-fn lasts_forever(project: &Project, layer: &Layer) -> bool {
+pub(super) fn lasts_forever(project: &Project, layer: &Layer) -> bool {
     match layer.source {
         LayerSource::Comp { .. } => false,
         LayerSource::Footage { item } => project.item(item).is_some_and(|item| item.duration().is_none()),
