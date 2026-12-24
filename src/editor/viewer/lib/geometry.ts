@@ -86,7 +86,7 @@ export function transformDraft(layer: ViewerLayer, gesture: TransformMotion, del
     const start = applyMatrix(localInverse, gesture.start), current = applyMatrix(localInverse, gesture.current);
     const a: Point = [start[0] - anchor[0], start[1] - anchor[1]], b: Point = [current[0] - anchor[0], current[1] - anchor[1]];
     const ratio: Point = [Math.abs(a[0]) > 1e-6 ? b[0] / a[0] : 1, Math.abs(a[1]) > 1e-6 ? b[1] / a[1] : 1];
-    if (gesture.shift) {
+    if (!gesture.shift) {
       const length = a[0] ** 2 + a[1] ** 2;
       const uniform = length > 1e-6 ? (a[0] * b[0] + a[1] * b[1]) / length : 1;
       ratio[0] = uniform; ratio[1] = uniform;

@@ -115,15 +115,15 @@ it.each([[false, 160], [true, 158]])("temporarily bypasses snapping with Alt (%s
   ]) })));
 });
 
-it("scales with a corner handle and preserves the aspect ratio with Shift", async () => {
+it("scales with a corner handle and preserves the aspect ratio", async () => {
   const { point, viewport, execute } = setup({ selectedLayers: [1] });
   const handle = viewport.querySelector('.canvas-handle[aria-label="Skalieren unten rechts"]');
   if (!handle) throw new Error("Missing scale handle");
-  fireEvent.pointerDown(handle, { ...point(140, 80), shiftKey: true });
-  fireEvent.pointerMove(viewport, { ...point(180, 100), shiftKey: true });
-  fireEvent.pointerUp(viewport, { ...point(180, 100), shiftKey: true });
+  fireEvent.pointerDown(handle, point(140, 80));
+  fireEvent.pointerMove(viewport, point(190, 95));
+  fireEvent.pointerUp(viewport, point(190, 95));
   await waitFor(() => expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ label: "Scale Layer", steps: expect.arrayContaining([
-    expect.objectContaining({ command: "prop.set", params: expect.objectContaining({ path: "transform/scale", value: [200, 200, 100] }) }),
+    expect.objectContaining({ command: "prop.set", params: expect.objectContaining({ path: "transform/scale", value: [expect.closeTo(215), expect.closeTo(215), 100] }) }),
   ]) })));
 });
 

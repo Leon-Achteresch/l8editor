@@ -33,10 +33,10 @@ describe("canvas transforms", () => {
     expect(transformDraft(viewerLayer(), canvasGesture({ shift: true, current: [130, 70] })).position).toEqual([130, 60, 0]);
   });
 
-  it("scales and flips about the actual anchor with a proportional option", () => {
+  it("scales and flips about the actual anchor and keeps the aspect ratio unless Shift frees it", () => {
     const gesture = canvasGesture({ mode: "scale", start: [140, 80], current: [180, 80] });
-    expect(transformDraft(viewerLayer(), gesture).scale).toEqual([200, 100, 100]);
-    const draft = transformDraft(viewerLayer(), { ...gesture, shift: true });
+    expect(transformDraft(viewerLayer(), { ...gesture, shift: true }).scale).toEqual([200, 100, 100]);
+    const draft = transformDraft(viewerLayer(), gesture);
     expect(draft.scale[0]).toBeCloseTo(draft.scale[1]);
     expect(transformDraft(viewerLayer(), { ...gesture, current: [60, 40] }).scale).toEqual([-100, -100, 100]);
   });

@@ -377,7 +377,7 @@ it.each([
   ["oben links", [60, 40], [20, 20], [200, 200]],
   ["oben rechts", [140, 40], [180, 20], [200, 200]],
   ["unten rechts", [140, 80], [120, 70], [50, 50]],
-  ["unten links", [60, 80], [140, 80], [-100, 100]],
+  ["unten links", [60, 80], [140, 80], [-60, -60]],
 ] as const)("scales with the handle %s", async (name, from, to, scale) => {
   const { down, move, up, handle, execute, corner } = setup();
   down([from[0], from[1]], {}, handle(`Skalieren ${name}`));
@@ -391,12 +391,12 @@ it.each([
   expect(shown).toEqual(near(100 - 0.4 * scale[0], 60 - 0.2 * scale[1]));
 });
 
-it("keeps an axis whose handle sits on the anchor even when the handle is grabbed off-centre", async () => {
+it("keeps an axis whose handle sits on the anchor when Shift frees the axes", async () => {
   const layer = viewerLayer({ matrix: [[1, 0, 60], [0, 1, 40], [0, 0, 1]], position: [60, 40, 0] });
   const { down, move, up, handle, execute } = setup({ layers: [layer] });
-  down([62, 81], {}, handle("Skalieren unten links"));
-  move([112, 121]);
-  up([112, 121]);
+  down([62, 81], { shiftKey: true }, handle("Skalieren unten links"));
+  move([112, 121], { shiftKey: true });
+  up([112, 121], { shiftKey: true });
   await settle();
   expect(written(execute)).toEqual([{ layer: 1, path: "transform/scale", value: near(100, 200, 100) }]);
 });
