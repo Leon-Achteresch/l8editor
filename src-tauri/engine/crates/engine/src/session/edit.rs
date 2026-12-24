@@ -281,6 +281,7 @@ impl Session {
         self.drop_tasks();
         self.script_ui.project_epoch = self.script_ui.project_epoch.wrapping_add(1);
         p.fix_next_id();
+        crate::render_queue::stop_unfinished(&mut p);
         upgrade_effects(&mut p);
         // The media layer keys decoded frames by path: files of the new project may have changed
         // since an earlier project decoded them (#1070).

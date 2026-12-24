@@ -283,6 +283,12 @@ pub fn bytes_per_frame(om: &OutputModule, w: u32, h: u32, fps: f64) -> f64 {
     }
 }
 
+pub(crate) fn stop_unfinished(project: &mut Project) {
+    for item in project.render_queue.iter_mut().filter(|item| item.status == RenderStatus::Rendering) {
+        item.status = RenderStatus::UserStopped;
+    }
+}
+
 fn unix_now() -> u64 {
     web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }

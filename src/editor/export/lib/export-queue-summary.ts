@@ -2,7 +2,7 @@ import type { ExportQueueSummaryProps } from "../types/progress";
 
 const statusLabels = new Map([
   ["Done", "abgeschlossen"], ["Failed", "fehlgeschlagen"], ["Queued", "wartend"],
-  ["Unqueued", "pausiert"], ["UserStopped", "gestoppt"], ["NeedsOutput", "ohne Ausgabeziel"],
+  ["Unqueued", "pausiert"], ["UserStopped", "abgebrochen"], ["NeedsOutput", "ohne Ausgabeziel"],
 ]);
 
 export function exportQueueSummary(items: ExportQueueSummaryProps["items"]) {

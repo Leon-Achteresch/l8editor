@@ -8,7 +8,7 @@ const labels: Record<string, string> = {
   Failed: "Export fehlgeschlagen",
   Rendering: "Wird exportiert",
   Queued: "Wartet",
-  UserStopped: "Gestoppt",
+  UserStopped: "Abgebrochen",
   Unqueued: "Pausiert",
   NeedsOutput: "Ziel fehlt",
 };

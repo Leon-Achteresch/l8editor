@@ -285,3 +285,29 @@ fn a_file_saved_beside_the_earlier_one_is_named_even_if_the_next_output_fails() 
     s.execute("renderQueue.setOutput", json!({"item": id, "path": good})).unwrap();
     assert_eq!(kept(&s), []);
 }
+
+#[test]
+fn a_project_saved_during_a_render_opens_with_that_item_stopped_and_ready_to_render_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("saved.ecproj");
+    let (mut s, ex) = rq_session();
+    for name in ["running", "waiting", "finished"] {
+        s.execute("renderQueue.add", json!({"output": crate::tests::stubs::tmp_out(&format!("rq/{name}.mp4"))})).unwrap();
+    }
+    let queue = &mut Arc::make_mut(&mut s.project).render_queue;
+    (queue[0].status, queue[2].status) = (RenderStatus::Rendering, RenderStatus::Done);
+    s.execute("file.saveAs", json!({"path": path})).unwrap();
+    assert!(std::fs::read_to_string(&path).unwrap().contains("\"Rendering\""), "the file itself still says so");
+
+    s.execute("file.open", json!({"path": path})).unwrap();
+    let statuses = |s: &Session| s.project.render_queue.iter().map(|item| item.status.clone()).collect::<Vec<_>>();
+    assert_eq!(statuses(&s), [RenderStatus::UserStopped, RenderStatus::Queued, RenderStatus::Done]);
+    assert!(!s.is_dirty() && !s.is_rendering());
+
+    let id = s.project.render_queue[0].id;
+    s.execute("renderQueue.setRender", json!({"item": id, "render": true})).unwrap();
+    s.execute("renderQueue.render", json!({"wait": true})).unwrap();
+    s.poll_render();
+    assert_eq!(statuses(&s), vec![RenderStatus::Done; 3]);
+    assert_eq!(ex.log.lock().unwrap().len(), 2);
+}
