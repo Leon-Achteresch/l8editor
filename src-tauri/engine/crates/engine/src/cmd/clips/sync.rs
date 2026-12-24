@@ -5,7 +5,7 @@ use l8engine_time::Tick;
 
 use crate::cmd::audio_tools::is_beat;
 
-const UNSAVED_TRACK: &str = "layer-";
+pub(super) const UNSAVED_TRACK: &str = "layer-";
 
 pub(super) type Tracks = HashMap<LayerId, usize>;
 

@@ -626,3 +626,48 @@ fn a_clip_that_runs_over_can_be_shortened_step_by_step_on_its_track() {
     assert_eq!(s.active_comp().unwrap().duration.seconds(), 10.0);
     assert!(s.execute_checked("comp.setTimelineTracks", set(13.0)).is_err());
 }
+
+#[test]
+fn pieces_of_a_clip_without_a_saved_track_stay_on_its_track() {
+    for command in ["edit.splitLayer", "clip.splitAll"] {
+        let mut s = comp(25.0, 20.0);
+        let below = clip(&mut s, "Below", 18.0, 20.0);
+        let a = clip(&mut s, "A", 0.0, 9.0);
+        clip(&mut s, "Above", 19.0, 20.0);
+        for time in [6.0, 3.0] {
+            s.execute_checked("time.set", json!({"time": time})).unwrap();
+            s.execute_checked(command, json!({"layers": [a]})).unwrap();
+        }
+        let tracks = s.execute_checked("comp.info", json!({})).unwrap()["timelineTracks"].clone();
+        assert_eq!(tracks.as_array().unwrap().len(), 1, "{command}");
+        assert_eq!(tracks[0]["id"], format!("layer-{a}"));
+        let pieces: Vec<u64> = tracks[0]["layers"].as_array().unwrap().iter().map(|id| id.as_u64().unwrap()).collect();
+        assert_eq!(pieces.len(), 3);
+        s.execute_checked("comp.setTimelineTracks", json!({"tracks": tracks})).unwrap();
+        let middle = *pieces.iter().find(|id| span(&mut s, **id).0 == 3.0).unwrap();
+        let last = *pieces.iter().find(|id| span(&mut s, **id).0 == 6.0).unwrap();
+        s.execute_checked("edit.clear", json!({"layers": [middle]})).unwrap();
+        s.execute_checked("clip.closeGaps", json!({"track": format!("layer-{a}")})).unwrap();
+        near(span(&mut s, a), (0.0, 3.0));
+        near(span(&mut s, last), (3.0, 6.0));
+        near(span(&mut s, below), (15.0, 17.0));
+    }
+}
+
+#[test]
+fn new_tracks_keep_the_order_of_the_layers() {
+    let mut s = comp(25.0, 20.0);
+    let low = clip(&mut s, "Low", 0.0, 4.0);
+    let high = clip(&mut s, "High", 0.0, 4.0);
+    s.execute_checked("time.set", json!({"time": 2.0})).unwrap();
+    s.execute_checked("clip.splitAll", json!({})).unwrap();
+    let tracks = saved_tracks(&mut s);
+    let ids: Vec<&str> = tracks.as_array().unwrap().iter().map(|track| track["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, [format!("layer-{high}"), format!("layer-{low}")]);
+    assert!(s.undo());
+    assert_eq!(saved_tracks(&mut s), json!([]));
+}
+
+fn saved_tracks(s: &mut Session) -> Value {
+    s.execute_checked("comp.info", json!({})).unwrap()["timelineTracks"].clone()
+}

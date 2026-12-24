@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use l8engine_project::{ClipEdge, Comp, LayerId};
+use l8engine_project::{ClipEdge, Comp, FootageKind, ItemId, ItemKind, LayerId, Project, TimelineTrack, TimelineTrackKind};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
 
 use super::super::{bad, comp_id, f_p, layers_p, str_p};
-use super::sync::{is_clip, track_index, tracks};
+use super::sync::{UNSAVED_TRACK, is_clip, track_index, tracks};
 use crate::{EngineError, Result, Session};
 
 pub(super) fn split_at(comp: &mut Comp, next: &mut u64, ids: &[LayerId], at: Tick) -> Vec<(LayerId, LayerId)> {
@@ -42,6 +42,34 @@ pub(crate) fn keep_together(comp: &mut Comp, copies: &[(LayerId, LayerId)]) {
     super::groups::regroup(comp, copies);
 }
 
+pub(crate) fn save_tracks(project: &mut Project, cid: ItemId, ids: &[LayerId]) {
+    let Some(comp) = project.comp(cid) else { return };
+    let mut tracks = comp.timeline_tracks.clone();
+    for (index, layer) in comp.layers.iter().enumerate().filter(|(_, layer)| ids.contains(&layer.id)) {
+        if tracks.iter().any(|track| track.layers.contains(&layer.id)) {
+            continue;
+        }
+        let audio =
+            layer.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.kind == FootageKind::Audio));
+        let kind = if audio { TimelineTrackKind::Audio } else { TimelineTrackKind::Video };
+        let mut id = format!("{UNSAVED_TRACK}{}", layer.id.0);
+        while tracks.iter().any(|track| track.id == id) {
+            id.push('+');
+        }
+        let name: String = layer.name.chars().filter(|c| !c.is_control()).take(80).collect();
+        let name = if name.trim().is_empty() { "Clip".into() } else { name };
+        let below = |track: &TimelineTrack| {
+            (track.kind == TimelineTrackKind::Audio && !audio)
+                || (track.kind == kind && track.layers.iter().any(|id| comp.layers.iter().skip(index).any(|layer| layer.id == *id)))
+        };
+        let at = tracks.iter().position(below).unwrap_or(tracks.len());
+        tracks.insert(at, TimelineTrack { id, name, kind, layers: vec![layer.id] });
+    }
+    if let Some(comp) = project.comp_mut(cid) {
+        comp.timeline_tracks = tracks;
+    }
+}
+
 pub(super) fn split_all(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
@@ -58,6 +86,7 @@ pub(super) fn split_all(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("clip.splitAll", "no unlocked clip under the playhead"));
     }
     let copies = s.edit("Split Clips", None, |project, state| {
+        save_tracks(project, cid, &ids);
         let mut next = project.next_id;
         let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let copies = split_at(comp, &mut next, &ids, at);

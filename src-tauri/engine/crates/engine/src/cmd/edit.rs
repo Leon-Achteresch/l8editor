@@ -692,7 +692,16 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
     // Settings ▸ General ▸ Create Split Layers Above Original Layer.
     let above = s.prefs.general.create_split_layers_above;
     copies_fit(s, cid, |layer| ids.contains(&layer.id) && t > layer.in_point && t < layer.out_point)?;
+    let cut: Vec<LayerId> = s
+        .project
+        .comp(cid)
+        .into_iter()
+        .flat_map(|comp| comp.layers.iter())
+        .filter(|layer| ids.contains(&layer.id) && t > layer.in_point && t < layer.out_point)
+        .map(|layer| layer.id)
+        .collect();
     let new = s.edit("Split Layer", None, |proj, st| {
+        super::clips::save_tracks(proj, cid, &cut);
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         let mut created = vec![];

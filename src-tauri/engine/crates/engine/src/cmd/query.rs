@@ -164,7 +164,6 @@ pub(super) fn property_path(group: &PropGroup, uid: l8engine_project::Uid) -> Op
     })
 }
 
-/// Time one property tree may spend on expressions; later ones stay without a computed value.
 const TREE_EXPRESSION_TIME: web_time::Duration = web_time::Duration::from_millis(60);
 
 struct TreeEval<'a> {

@@ -71,6 +71,8 @@ pub(super) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
             s.execute("edit.clear", json!({"comp": cid.0, "layers": swallowed}))?;
         }
         s.edit("Remove Pauses", None, |project, state| {
+            let mates = project.comp(cid).map(|comp| clips::expand_groups(comp, &[id])).unwrap_or_default();
+            clips::save_tracks(project, cid, &mates);
             let mut next = project.next_id;
             let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
             clips::cut_ranges(comp, &mut next, id, &pauses, ripple);

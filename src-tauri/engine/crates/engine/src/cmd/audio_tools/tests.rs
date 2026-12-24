@@ -157,6 +157,8 @@ fn pauses_are_found_and_cut_out_with_the_clips_around_them() {
     spans.sort_by(|a, b| a.0.total_cmp(&b.0));
     assert_eq!(spans.len(), 2);
     assert!(spans[0].0 < 0.01 && (spans[0].1 - 2.0).abs() < 0.1 && (spans[1].0 - spans[0].1).abs() < 1e-9, "{spans:?}");
+    let [track] = &comp.timeline_tracks[..] else { panic!("{:?}", comp.timeline_tracks) };
+    assert!(track.kind == l8engine_project::TimelineTrackKind::Audio && track.layers.len() == 2, "{track:?}");
     let title_at = comp.layers.iter().find(|layer| layer.id.0 == title).unwrap().in_point.seconds();
     assert!((title_at - 4.0).abs() < 0.2, "{title_at}");
     assert!(s.undo());
