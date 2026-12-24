@@ -2,7 +2,6 @@ use l8engine_project::{ItemId, LayerId};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
 
-use super::super::app_more::grouped;
 use super::super::{bad, clips, f_p, unlocked};
 use super::activity::{levels, tick};
 use super::mix::one_layer;
@@ -68,7 +67,7 @@ pub(super) fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let swallowed: Vec<u64> = s.project.comp(cid).map(|comp| clips::swallowed(comp, id, &pauses)).unwrap_or_default().iter().map(|id| id.0).collect();
     let music = clips::music(s, cid);
-    grouped(s, "Remove Pauses", |s| {
+    clips::following_content(s, cid, "Remove Pauses", |s| {
         if !swallowed.is_empty() {
             s.execute("edit.clear", json!({"comp": cid.0, "layers": swallowed}))?;
         }

@@ -5,10 +5,10 @@ use l8engine_time::Tick;
 use serde_json::{Value, json};
 
 use super::super::{b_p, bad, comp_id, f_p, layers_p, str_p, unlocked};
+use super::length::following_content;
 use super::links::hand_over;
 use super::split::split_at;
 use super::sync::{Closed, close, is_clip, music, own_tracks, track_index, tracks};
-use crate::cmd::app_more::grouped;
 use crate::{EngineError, Result, Session};
 
 fn merged(mut ranges: Vec<(Tick, Tick)>) -> Vec<(Tick, Tick)> {
@@ -40,7 +40,7 @@ pub(super) fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     let own = own_tracks(comp, &track_of, &ids);
     let targets: Vec<u64> = ids.iter().map(|id| id.0).collect();
     let music = music(s, cid);
-    grouped(s, "Ripple Delete", |s| {
+    following_content(s, cid, "Ripple Delete", |s| {
         s.execute("edit.clear", json!({"comp": cid.0, "layers": targets}))?;
         let closed = s.edit("Ripple Delete", None, |project, _| {
             let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
@@ -130,19 +130,21 @@ pub(super) fn close_gaps(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, "there are no gaps"));
     }
     let music = music(s, cid);
-    let closed = s.edit("Close Gaps", None, |project, _| {
-        let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
-        let mut closed = vec![];
-        for ids in &plans {
-            let own = own_tracks(comp, &track_of, ids);
-            for gap in gaps(comp, spans(comp, ids)).into_iter().rev() {
-                closed.push(close(comp, &track_of, gap, &own, &music));
+    let closed = following_content(s, cid, "Close Gaps", |s| {
+        s.edit("Close Gaps", None, |project, _| {
+            let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
+            let mut closed = vec![];
+            for ids in &plans {
+                let own = own_tracks(comp, &track_of, ids);
+                for gap in gaps(comp, spans(comp, ids)).into_iter().rev() {
+                    closed.push(close(comp, &track_of, gap, &own, &music));
+                }
             }
-        }
-        if closed.iter().all(|entry| entry.moved == 0) {
-            return Err(bad(CMD, "a locked clip or another track keeps the gap open"));
-        }
-        Ok(closed)
+            if closed.iter().all(|entry| entry.moved == 0) {
+                return Err(bad(CMD, "a locked clip or another track keeps the gap open"));
+            }
+            Ok(closed)
+        })
     })?;
     let mut result = report(&closed);
     result["gaps"] = json!(closed.iter().filter(|entry| entry.moved > 0).count());
@@ -182,22 +184,25 @@ fn trim(s: &mut Session, p: &Value, start: bool) -> Result<Value> {
     let ripple = b_p(p, "ripple").unwrap_or(true);
     let label = if start { "Trim Start to Playhead" } else { "Trim End to Playhead" };
     let music = music(s, cid);
-    let (closed, from) = s.edit(label, None, |project, _| {
-        let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
-        let track_of = tracks(comp);
-        let own = own_tracks(comp, &track_of, &ids);
-        let edges = comp.layers.iter().filter(|layer| ids.contains(&layer.id)).map(|layer| if start { layer.in_point } else { layer.out_point });
-        let range = if start { (edges.max().unwrap_or(at), at) } else { (at, edges.min().unwrap_or(at)) };
-        for layer in comp.layers.iter_mut_where(|layer| ids.contains(&layer.id)) {
-            if start {
-                layer.in_point = at;
-            } else {
-                layer.out_point = at;
+    let cut = |s: &mut Session| {
+        s.edit(label, None, |project, _| {
+            let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
+            let track_of = tracks(comp);
+            let own = own_tracks(comp, &track_of, &ids);
+            let edges = comp.layers.iter().filter(|layer| ids.contains(&layer.id)).map(|layer| if start { layer.in_point } else { layer.out_point });
+            let range = if start { (edges.max().unwrap_or(at), at) } else { (at, edges.min().unwrap_or(at)) };
+            for layer in comp.layers.iter_mut_where(|layer| ids.contains(&layer.id)) {
+                if start {
+                    layer.in_point = at;
+                } else {
+                    layer.out_point = at;
+                }
             }
-        }
-        let closed = if ripple { close(comp, &track_of, range, &own, &music) } else { Closed::default() };
-        Ok((closed, range.0))
-    })?;
+            let closed = if ripple { close(comp, &track_of, range, &own, &music) } else { Closed::default() };
+            Ok((closed, range.0))
+        })
+    };
+    let (closed, from) = if ripple { following_content(s, cid, label, cut) } else { cut(s) }?;
     if start && closed.by > Tick::ZERO && s.active_comp_id() == Some(cid) {
         s.set_time(from.max(Tick::ZERO));
     }

@@ -240,3 +240,20 @@ fn beat_markers_stay_with_the_music_and_move_only_with_it() {
         assert_eq!(s.execute_checked("markers.list", json!({})).unwrap()[0]["time"], json!(expected), "music from {music_start}");
     }
 }
+
+#[test]
+fn removing_pauses_leaves_no_black_end_under_longer_music() {
+    let mut s = session(talk, 9.0);
+    let voice = add(&mut s, "voice.wav", 8.0);
+    add(&mut s, "music.wav", 60.0);
+    let title = s.execute("layer.newText", json!({"text": "Title"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timing", json!({"layers": [title], "in": 8, "out": 9})).unwrap();
+    let before = s.project.clone();
+    run(&mut s, "clip.removeSilences", json!({"layer": voice, "padding": 0.0}));
+    let comp = s.active_comp().unwrap();
+    let title = comp.layers.iter().find(|layer| layer.id.0 == title).unwrap();
+    assert!((comp.duration.seconds() - 5.0).abs() < 0.2, "{:?}", comp.duration);
+    assert_eq!(comp.duration, comp.frame_rate.snap_nearest(title.out_point));
+    assert!(s.undo());
+    assert!(s.project.same_content(&before));
+}

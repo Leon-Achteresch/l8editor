@@ -1,5 +1,6 @@
 mod attributes;
 mod groups;
+mod length;
 mod links;
 mod ripple;
 mod speed_ramp;
@@ -9,6 +10,7 @@ mod sync;
 mod tests;
 
 pub(crate) use groups::{expand as expand_groups, live as live_groups};
+pub(crate) use length::following_content;
 pub(crate) use links::relink;
 pub(crate) use ripple::{cut_ranges, swallowed};
 pub(crate) use sync::music;

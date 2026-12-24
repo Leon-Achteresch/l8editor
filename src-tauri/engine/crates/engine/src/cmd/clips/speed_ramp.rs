@@ -157,49 +157,52 @@ pub(super) fn apply(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, "select a video, audio or composition clip"));
     }
     let music = music(s, cid);
-    let changed = s.edit("Speed Ramp", None, |project, _| {
-        let mut next = project.next_id;
-        let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
-        let rate = comp.frame_rate;
-        let track_of = tracks(comp);
-        let crowded = overlaps(comp, &track_of);
-        let mut changed = vec![];
-        for (id, start, from, to) in &targets {
-            let keys = curve(&points, (*from, *to));
-            let length = rate.snap_nearest(Tick::from_seconds_f64(keys.last().map_or(0.0, |key| key.0))).max(rate.frame_duration());
-            let layer = comp.layers.find_mut(|layer| layer.id == *id).ok_or(EngineError::NoComp)?;
-            let base = layer.layer_time(layer.in_point);
-            let scale = 100.0 / layer.stretch;
-            let mut remap = layer.props.get("timeRemap").cloned().unwrap_or_else(|| remap_prop(&mut Ids(&mut next)));
-            remap.keys = keys.iter().map(|(time, value, speed)| key(base + Tick::from_seconds_f64(time * scale), *value, speed / scale)).collect();
-            remap.value = KV::Scalar(*from);
-            remap.expr = None;
-            match layer.props.get_mut("timeRemap") {
-                Some(existing) => *existing = remap,
-                None => layer.props.children.insert(0, l8engine_project::Node::Prop(remap)),
+    let ramp = |s: &mut Session| {
+        s.edit("Speed Ramp", None, |project, _| {
+            let mut next = project.next_id;
+            let comp = project.comp_mut(cid).ok_or(EngineError::NoComp)?;
+            let rate = comp.frame_rate;
+            let track_of = tracks(comp);
+            let crowded = overlaps(comp, &track_of);
+            let mut changed = vec![];
+            for (id, start, from, to) in &targets {
+                let keys = curve(&points, (*from, *to));
+                let length = rate.snap_nearest(Tick::from_seconds_f64(keys.last().map_or(0.0, |key| key.0))).max(rate.frame_duration());
+                let layer = comp.layers.find_mut(|layer| layer.id == *id).ok_or(EngineError::NoComp)?;
+                let base = layer.layer_time(layer.in_point);
+                let scale = 100.0 / layer.stretch;
+                let mut remap = layer.props.get("timeRemap").cloned().unwrap_or_else(|| remap_prop(&mut Ids(&mut next)));
+                remap.keys = keys.iter().map(|(time, value, speed)| key(base + Tick::from_seconds_f64(time * scale), *value, speed / scale)).collect();
+                remap.value = KV::Scalar(*from);
+                remap.expr = None;
+                match layer.props.get_mut("timeRemap") {
+                    Some(existing) => *existing = remap,
+                    None => layer.props.children.insert(0, l8engine_project::Node::Prop(remap)),
+                }
+                let before = std::mem::replace(&mut layer.out_point, *start + length);
+                changed.push(Change { id: *id, start: *start, before, after: *start + length });
             }
-            let before = std::mem::replace(&mut layer.out_point, *start + length);
-            changed.push(Change { id: *id, start: *start, before, after: *start + length });
-        }
-        if ripple {
-            let runs = runs(&changed);
-            if runs.iter().any(|run| run.iter().any(|change| run.iter().any(|other| change.start >= other.before))) {
-                return Err(bad(CMD, "the selected clips overlap each other in time"));
+            if ripple {
+                let runs = runs(&changed);
+                if runs.iter().any(|run| run.iter().any(|change| run.iter().any(|other| change.start >= other.before))) {
+                    return Err(bad(CMD, "the selected clips overlap each other in time"));
+                }
+                for run in runs.iter().rev() {
+                    make_room(comp, &track_of, run, &music);
+                }
             }
-            for run in runs.iter().rev() {
-                make_room(comp, &track_of, run, &music);
+            if overlaps(comp, &track_of) > crowded {
+                return Err(bad(CMD, "the next clip is in the way"));
             }
-        }
-        if overlaps(comp, &track_of) > crowded {
-            return Err(bad(CMD, "the next clip is in the way"));
-        }
-        project.next_id = next;
-        let comp = project.comp(cid).ok_or(EngineError::NoComp)?;
-        Ok(changed
-            .iter()
-            .filter_map(|change| comp.layer(change.id))
-            .map(|layer| json!({"layer": layer.id.0, "in": layer.in_point.seconds(), "out": layer.out_point.seconds()}))
-            .collect::<Vec<_>>())
-    })?;
+            project.next_id = next;
+            let comp = project.comp(cid).ok_or(EngineError::NoComp)?;
+            Ok(changed
+                .iter()
+                .filter_map(|change| comp.layer(change.id))
+                .map(|layer| json!({"layer": layer.id.0, "in": layer.in_point.seconds(), "out": layer.out_point.seconds()}))
+                .collect::<Vec<_>>())
+        })
+    };
+    let changed = if ripple { super::following_content(s, cid, "Speed Ramp", ramp) } else { ramp(s) }?;
     Ok(json!({"layers": changed}))
 }

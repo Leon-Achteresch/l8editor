@@ -500,3 +500,40 @@ fn arranging_keeps_the_clips_of_a_track_together() {
     let after = s.execute_checked("comp.info", json!({})).unwrap();
     assert_eq!(after["layers"], info["layers"]);
 }
+
+#[test]
+fn a_filled_composition_ends_with_its_last_picture_after_closing_gaps() {
+    let cuts: [(&str, fn(u64, u64) -> Value, f64); 4] = [
+        ("clip.rippleDelete", |first, _| json!({"layers": [first]}), 6.0),
+        ("clip.rippleDelete", |_, last| json!({"layers": [last]}), 4.0),
+        ("clip.trimStart", |first, _| json!({"layers": [first], "time": 1.0}), 9.0),
+        ("clip.trimEnd", |_, last| json!({"layers": [last], "time": 7.0}), 7.0),
+    ];
+    for longer in [0.0, 5.0] {
+        for (command, params, expected) in cuts {
+            let mut s = comp(30.0, 60.0);
+            let (first, last) = (clip(&mut s, "A", 0.0, 4.0), clip(&mut s, "B", 4.0, 10.0));
+            s.execute_checked("comp.settings", json!({"duration": 10.0 + longer})).unwrap();
+            s.execute_checked("time.set", json!({"time": 9.5})).unwrap();
+            let before = s.project.clone();
+            s.execute_checked(command, params(first, last)).unwrap();
+            let now = s.active_comp().unwrap();
+            let expected = if longer > 0.0 { 15.0 } else { expected };
+            assert_eq!((now.duration.seconds(), now.work_area.1.seconds()), (expected, expected), "{command}");
+            assert!(s.time() < s.active_comp().unwrap().duration, "{command}: the playhead stays inside");
+            assert!(s.undo());
+            assert!(s.project.same_content(&before), "{command}: one undo");
+        }
+    }
+}
+
+#[test]
+fn closing_gaps_shortens_a_filled_composition_and_keeps_an_empty_one() {
+    let mut s = comp(30.0, 12.0);
+    let (first, last) = (clip(&mut s, "A", 0.0, 4.0), clip(&mut s, "B", 8.0, 12.0));
+    put(&mut s, &[&[first, last]]);
+    s.execute_checked("clip.closeGaps", json!({"layers": [first, last]})).unwrap();
+    assert_eq!(s.active_comp().unwrap().duration.seconds(), 8.0);
+    s.execute_checked("clip.rippleDelete", json!({"layers": [first, last]})).unwrap();
+    assert_eq!(s.active_comp().unwrap().duration.seconds(), 8.0);
+}
