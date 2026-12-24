@@ -7,7 +7,9 @@ export const useMaskEditingStore = create<MaskEditingState>()((set) => ({
   layer: null,
   opening: false,
   selection: { mask: null, points: [] },
+  erase: null,
   setLayer: (layer) => set({ layer, opening: layer !== null, selection: { mask: null, points: [] } }),
   opened: () => set({ opening: false }),
   select: (selection) => set({ selection }),
+  setErase: (erase) => set({ erase }),
 }));

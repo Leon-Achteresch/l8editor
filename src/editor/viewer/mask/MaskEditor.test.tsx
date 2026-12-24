@@ -161,3 +161,13 @@ it("takes the focus only when it was just opened and keeps its points across scr
   expect(document.activeElement).not.toBe(editor);
   expect(points().map((point) => point.hasAttribute("data-selected"))).toEqual([false, true, false, false]);
 });
+
+it("deletes picked points on request from elsewhere, for example after scrubbing", async () => {
+  const { editor, points, press, unmount } = setup();
+  press(points()[1], 110, 0);
+  fireEvent.pointerUp(editor, { pointerId: 1, clientX: 110, clientY: 0 });
+  await act(async () => { useMaskEditingStore.getState().erase?.(); });
+  expect(onCommit).toHaveBeenCalledExactlyOnceWith("engine.batch", expect.objectContaining({ label: "Delete Mask Vertices" }));
+  unmount();
+  expect(useMaskEditingStore.getState().erase).toBeNull();
+});

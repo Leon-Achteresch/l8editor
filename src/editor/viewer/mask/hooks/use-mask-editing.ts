@@ -22,6 +22,7 @@ export function useMaskEditing({ comp, layer, masks, width, height, time, busy, 
   const abandon = useRef(onCancel);
   const selection = useMaskEditingStore((state) => state.selection);
   const select = useMaskEditingStore((state) => state.select);
+  const setErase = useMaskEditingStore((state) => state.setErase);
   const [draft, setDraft] = useState<MaskDraft | null>(null);
   const active = masks.find((mask) => mask.uid === selection.mask) ?? masks[masks.length - 1];
   const selected = selection.points.filter((index) => index < active.shape.vertices.length);
@@ -119,6 +120,13 @@ export function useMaskEditing({ comp, layer, masks, width, height, time, busy, 
     if (active.shape.vertices.length - selected.length < MIN_POINTS) return;
     if (await commit("engine.batch", deletePointsBatch(layer.id, active, selected))) choose(active, []);
   };
+  const erase = () => { if (!blocked() && selected.length) void removePoints(); };
+  const eraseNow = useRef(erase);
+  useLayoutEffect(() => { eraseNow.current = erase; });
+  useEffect(() => {
+    setErase(() => eraseNow.current());
+    return () => setErase(null);
+  }, [setErase]);
   const nudge = (step: Point) => {
     const from = applyMatrix(toLayer, [0, 0]);
     const to = applyMatrix(toLayer, step);
@@ -128,14 +136,14 @@ export function useMaskEditing({ comp, layer, masks, width, height, time, busy, 
   const keyDown = (event: KeyboardEvent) => {
     const dragging = drag.current !== null;
     const arrow = ARROWS[event.key];
-    const erase = event.key === "Delete" || event.key === "Backspace";
-    const own = !event.ctrlKey && !event.metaKey && !event.altKey && (arrow || erase || event.key === "Escape");
+    const erases = event.key === "Delete" || event.key === "Backspace";
+    const own = !event.ctrlKey && !event.metaKey && !event.altKey && (arrow || erases || event.key === "Escape");
     if (!dragging && !own) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.key === "Escape") { if (dragging) cancel(); else onClose(); return; }
+    if (erases) { erase(); return; }
     if (blocked()) return;
-    if (erase) { if (selected.length) void removePoints(); return; }
     const reach = event.shiftKey ? FAST_STEP : 1;
     nudge([arrow[0] * reach, arrow[1] * reach]);
   };

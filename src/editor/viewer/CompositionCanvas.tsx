@@ -44,7 +44,7 @@ export function CompositionCanvas(props: CompositionCanvasProps) {
   useBusyAttribute(viewportRef, useContext(EditorActivityContext), busy);
   const panning = useSyncExternalStore(view.subscribe, () => view.get()?.gesture.mode === "pan");
   const selected = layers.filter((layer) => selectedLayers.includes(layer.id));
-  const hint = maskTool ? "Punkte und Griffe ziehen · Linie anklicken: neuer Punkt · Doppelklick: rund oder eckig · Entf: löschen · Esc: fertig"
+  const hint = maskTool ? "Linie: neuer Punkt · Doppelklick: rund · Entf: löschen"
     : cutTool?.pendingCut ? "Schnitt wird gesetzt …"
     : cutTool?.cutMode ? "Clip in der Timeline anklicken, um ihn zu schneiden. Esc: beenden."
     : tool === "hand" ? "Ziehen, um die Ansicht zu verschieben. F: einpassen."

@@ -1,5 +1,6 @@
 import { openGlossary } from "@/components/glossary/lib/open-glossary-event";
 import { toast } from "@/lib/toast";
+import { maskTakesDelete } from "../../viewer/mask/lib/mask-delete";
 import { startProject } from "../../lib/start-project";
 import { asksForName, unsupportedFrontendCommand, worksInEditor } from "../../lib/frontend-command-support";
 import { opensInterface } from "../../tools/lib/editor-tools";
@@ -87,6 +88,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
     if (binding.command.startsWith("editor.")) { if (snapshot.comp || binding.command === "editor.toggleSnapping") onRequest(binding); return; }
     const command = commandIndex.get(binding.command);
     if (!command?.enabled) return;
+    if (binding.command === "edit.clear" && source !== "palette" && maskTakesDelete(snapshot)) return;
     if (binding.command === "file.newProject") { void startProject(execute); return; }
     if (opensInterface(binding.command)) { onRequest(binding); return; }
     if (binding.command === "anim.reveal" && (binding.params?.kind ?? "keyframes") === "keyframes") { onReveal("animated"); return; }

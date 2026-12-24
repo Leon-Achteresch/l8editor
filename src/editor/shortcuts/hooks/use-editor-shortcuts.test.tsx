@@ -1,6 +1,7 @@
 import { act, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { OPEN_GLOSSARY_EVENT } from "@/components/glossary/lib/open-glossary-event";
+import { maskEditingKey, useMaskEditingStore } from "@/stores/mask-editing-store";
 import { snapshotSchema } from "../../lib/engine";
 import { useEditorShortcuts } from "./use-editor-shortcuts";
 import type { EditorShortcutsOptions } from "../types/shortcuts";
@@ -608,4 +609,39 @@ it("collects no key repeats and ends the line with saving", () => {
   press("d", { ctrlKey: true });
   act(() => running.set(false));
   expect(vi.mocked(props.execute).mock.calls.map(([command]) => command)).toEqual(["layer.moveLater", "file.save"]);
+});
+
+it("never deletes the layer while its mask is being shaped", () => {
+  const props = options();
+  props.commands.push({ id: "edit.clear", label: "Clear", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "clear", command: "edit.clear", label: "Löschen", scope: "Edit", keys: ["Delete"] }];
+  const tangents = [[0, 0], [0, 0], [0, 0]];
+  const path = { path: "masks/mask/path", uid: 3, name: "Pfad", type: "path", value: { vertices: [[0, 0], [9, 0], [9, 9]], in_tangents: tangents, out_tangents: tangents, closed: true } };
+  const withMasks = (masks: unknown[], keys: unknown[] = []) => snapshotSchema.parse({ ...props.snapshot, project: { ...props.snapshot?.project, selectedKeys: keys }, layer: { properties: { path: "", uid: 0, name: "", children: [{ path: "masks", uid: 1, name: "Masken", children: masks }] } } });
+  const mask = { path: "masks/mask", uid: 2, name: "Maske", children: [path] };
+  const erase = vi.fn();
+  const { setLayer, select, setErase } = useMaskEditingStore.getState();
+  setLayer(maskEditingKey(1, 1));
+  setErase(erase);
+  props.snapshot = withMasks([mask]);
+  const { rerender } = renderHook(() => useEditorShortcuts(props));
+  const press = () => { rerender(); fireEvent.keyDown(document, { key: "Delete" }); fireEvent.keyUp(document, { key: "Delete" }); };
+  press();
+  expect(erase).not.toHaveBeenCalled();
+  select({ mask: 2, points: [1] });
+  press();
+  expect(erase).toHaveBeenCalledOnce();
+  expect(props.execute).not.toHaveBeenCalled();
+  props.snapshot = withMasks([mask], [{ layer: 1, prop: 3, time: 0 }]);
+  press();
+  expect(props.execute).toHaveBeenCalledTimes(1);
+  props.snapshot = withMasks([]);
+  press();
+  expect(props.execute).toHaveBeenCalledTimes(2);
+  props.snapshot = withMasks([mask]);
+  setLayer(null);
+  press();
+  expect(props.execute).toHaveBeenCalledTimes(3);
+  expect(erase).toHaveBeenCalledOnce();
+  setErase(null);
 });
