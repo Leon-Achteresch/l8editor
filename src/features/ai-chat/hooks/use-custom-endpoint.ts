@@ -18,5 +18,5 @@ export function useCustomEndpoint(onProfiles: (profiles: AiProfile[]) => void) {
   };
   const save = (baseUrl: string, key: string) => update(() => setCustomEndpoint(baseUrl, key.trim() || null));
   const remove = () => update(deleteCustomEndpoint);
-  return { error, save, remove };
+  return { error, save, remove, dismissError: () => setError(null) };
 }

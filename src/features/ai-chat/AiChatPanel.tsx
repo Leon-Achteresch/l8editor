@@ -1,8 +1,8 @@
-import { KeyRound, SquarePen, Unplug, X } from "lucide-react";
+import { KeyRound, Settings2, SquarePen, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { IconButton } from "@/components/interaction/IconButton";
 import { Spinner } from "@/components/ui/spinner";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { UnsentReport } from "@/features/feedback/UnsentReport";
 import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
@@ -49,7 +49,9 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const cli = useCliStatus(ai.profile);
   const viaCli = isCliProfile(ai.profile);
   const keyReady = key.status?.set === true;
-  const endpointReady = ai.current?.ready === true;
+  const [editingEndpoint, setEditingEndpoint] = useState(false);
+  const endpointSaved = custom && ai.current?.ready === true;
+  const endpointReady = endpointSaved && !editingEndpoint;
   const ready = !license.isPending && !locked && ai.current !== null && (viaCli ? cli.ready : anthropic ? keyReady : custom ? endpointReady : true);
   const models = useAiModels(ai.current, ready);
   const notice = useDataNotice(ready && ai.current && models.model ? dataRecipient(ai.current, models.model) : null);
@@ -64,6 +66,12 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
   const report = (failure: string | null) => {
     if (failure) toast.error(failure);
   };
+  const saveEndpoint = async (baseUrl: string, apiKey: string) => {
+    const failure = await endpoint.save(baseUrl, apiKey);
+    if (!failure) { setEditingEndpoint(false); models.retry(); }
+    return failure;
+  };
+  const removeEndpoint = () => void endpoint.remove().then((failure) => { report(failure); if (!failure) setEditingEndpoint(false); });
   const acceptNotice = () => {
     notice.accept();
     panel.current?.querySelector<HTMLElement>(".ai-chat-composer textarea")?.focus();
@@ -77,7 +85,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
       </div>
       <IconButton icon={<SquarePen size={15} />} title="Neues Gespräch" tooltip="Neues Gespräch" disabled={!chat.messages.length} onClick={chat.reset} />
       {anthropic && keyReady && <IconButton icon={<KeyRound size={15} />} title="API-Key entfernen" tooltip={`Anthropic-API-Key …${key.status?.last4 ?? ""} aus dem Schlüsselbund entfernen`} onClick={() => void key.clear().then(report)} />}
-      {custom && endpointReady && <IconButton icon={<Unplug size={15} />} title="Endpunkt entfernen" tooltip={`${ai.current?.baseUrl ?? "Eigenen Endpunkt"} und API-Key aus dem Schlüsselbund entfernen`} disabled={chat.busy} onClick={() => void endpoint.remove().then(report)} />}
+      {custom && endpointReady && <IconButton icon={<Settings2 size={15} />} title="Endpunkt ändern" tooltip={`Adresse und API-Key von ${ai.current?.baseUrl ?? "deinem Endpunkt"} ändern oder entfernen`} disabled={chat.busy} onClick={() => setEditingEndpoint(true)} />}
       <IconButton icon={<X size={15} />} title="Schließen" tooltip="KI-Chat schließen" onClick={onClose} />
     </header>
     {locked && <AiChatProGate />}
@@ -86,7 +94,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     {!locked && viaCli && cli.hint && <AiChatCliSetup hint={cli.hint} checking={cli.checking} onRecheck={cli.recheck} />}
     {!locked && anthropic && !key.status && <p className="ai-chat-status" role="status"><Spinner aria-hidden="true" />Schlüsselbund wird gelesen …</p>}
     {!locked && anthropic && key.status && !keyReady && <AiChatKeyForm error={key.error} onSave={key.save} />}
-    {!locked && custom && ai.current && !endpointReady && <AiChatEndpointForm error={endpoint.error} onSave={endpoint.save} />}
+    {!locked && custom && ai.current && !endpointReady && <AiChatEndpointForm key={String(endpointSaved)} baseUrl={endpointSaved ? ai.current.baseUrl : null} error={endpoint.error} onSave={saveEndpoint} onCancel={() => { endpoint.dismissError(); setEditingEndpoint(false); }} onRemove={removeEndpoint} />}
     {notice.pending && <AiDataNotice recipient={notice.pending} onAccept={acceptNotice} />}
     {ready && models.error && <AiChatNotice message={models.error} onAction={models.retry} />}
     {ready && tools.missing && <AiChatNotice message={NO_TOOLS} onAction={tools.recheck} />}

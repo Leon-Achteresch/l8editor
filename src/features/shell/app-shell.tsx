@@ -5,6 +5,7 @@ import { AppHeaderSlotContext } from "./lib/app-header-slot";
 import type { AppShellProps } from "./types/app-shell";
 import { AppHeader } from "./app-header";
 import { ChatDock } from "./chat-dock";
+import { CHAT_ACTION } from "@/features/ai-chat/lib/chat-action";
 import { AiConfirmHost } from "@/features/ai-chat/AiConfirmHost";
 import { useLegacyKeyMigration } from "@/features/ai-chat/hooks/use-legacy-key-migration";
 import { useGuideView } from "./hooks/use-guide-view";
@@ -20,7 +21,7 @@ export function AppShell({ children }: AppShellProps) {
   const chatOpen = useChatPanelStore((state) => state.open);
   const setChatOpen = useChatPanelStore((state) => state.setOpen);
   const closeForm = useFeedbackStore((state) => state.closeForm);
-  const menuActions = useMemo(() => [...projectActions, REPORT_ACTION], [projectActions]);
+  const menuActions = useMemo(() => [...projectActions, CHAT_ACTION, REPORT_ACTION], [projectActions]);
   useLegacyKeyMigration();
   useOpenChat(() => { closeForm(); setChatOpen(true); });
   useGuideView(() => { if (chatOpen) setChatOpen(false); });

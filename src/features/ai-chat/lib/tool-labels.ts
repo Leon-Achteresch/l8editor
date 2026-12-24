@@ -1,5 +1,6 @@
 import { EDITOR_COMMAND_LABELS } from "@/editor/lib/editor-command-labels";
 import { PROPERTY_LABELS } from "@/editor/inspector/lib/property-labels";
+import type { AiCommandStep } from "../types/ai-command-step";
 import type { AiConfirmStep } from "../types/ai-confirm-step";
 
 const COMMAND_LABELS: Readonly<Record<string, string>> = {
@@ -9,6 +10,10 @@ const COMMAND_LABELS: Readonly<Record<string, string>> = {
   "comp.new": "Neue Komposition", "comp.settings": "Komposition ändern", "footage.missing": "Fehlende Medien suchen",
   "keys.select": "Keyframes auswählen", "keys.set": "Keyframes ändern", "prop.set": "Wert ändern", "prop.addKey": "Keyframe setzen", "time.set": "Abspielkopf setzen",
   "layer.applyTextPreset": "Textanimation", "layer.arrange": "Reihenfolge ändern", "layer.autoTrace": "Bild vektorisieren", "layer.sceneEditDetection": "Szenen erkennen",
+  "addon.create": "Add-on einfügen", "addon.list": "Add-ons nachschlagen", "addon.update": "Add-on ändern", "motion.apply": "Animation anwenden", "scene3d.template": "3D-Vorlage einfügen", "scene3d.make3d": "In 3D umwandeln",
+  "project.select": "Medien auswählen", "file.newCompFromSelection": "Komposition aus Medien anlegen", "file.closeProject": "Projekt schließen", "app.quit": "l8editor beenden",
+  "prefs.get": "Einstellungen lesen", "prefs.set": "Einstellungen ändern", "prefs.reset": "Einstellungen zurücksetzen", "edit.purgeUndo": "Verlauf löschen", "mediaBrowser.list": "Ordner ansehen", "script.run": "Skript ausführen", "file.runScript": "Skript ausführen", "file.executeFile": "Datei ausführen",
+  "layer.centerAnchor": "Ankerpunkt zentrieren", "layer.setTransform": "Position, Größe oder Drehung ändern", "text.importSrt": "Untertitel importieren",
   "layer.select": "Ebene auswählen", "layer.setBlendMode": "Füllmethode ändern", "layer.setParent": "Übergeordnete Ebene", "layer.setText": "Text ändern", "layer.timing": "Zeit der Ebene ändern",
 };
 const ENDING = /\s…$/;
@@ -45,20 +50,24 @@ export function toolLabel(name: string) {
   return labelIn(TOOL_LABELS, name);
 }
 
-function unpacked(value: unknown): unknown {
+export function unpacked(value: unknown): unknown {
   if (typeof value !== "string") return value;
   try { return JSON.parse(value); }
   catch { return null; }
 }
 
-function commandsIn(value: unknown): string[] {
+export function commandSteps(value: unknown): AiCommandStep[] {
   if (!value || typeof value !== "object") return [];
   const { command, id, params, steps }: { command?: unknown; id?: unknown; params?: unknown; steps?: unknown } = { ...value };
   const name = command ?? id;
   const list = unpacked(steps);
-  const inner = name === "engine.batch" ? commandsIn(unpacked(params)) : [];
-  const own = typeof name === "string" && !inner.length ? [name] : inner;
-  return [...own, ...(Array.isArray(list) ? list.flatMap(commandsIn) : [])];
+  const inner = name === "engine.batch" ? commandSteps(unpacked(params)) : [];
+  const own = typeof name === "string" && !inner.length ? [{ id: name, params }] : inner;
+  return [...own, ...(Array.isArray(list) ? list.flatMap(commandSteps) : [])];
+}
+
+function commandsIn(value: unknown) {
+  return commandSteps(value).map((step) => step.id);
 }
 
 function commandLabel(id: string) {

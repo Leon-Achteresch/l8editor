@@ -22,14 +22,15 @@ it("asks before a confirm tool runs and sends each answer to Rust", async () => 
 
   act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-1", tool: "save_project", args: { path: "/a.ecproj" } } }));
   const dialog = await screen.findByRole("alertdialog");
-  expect(dialog.textContent).toContain("save_project");
-  expect(dialog.textContent).toContain("/a.ecproj");
+  expect(dialog.textContent).toContain("Projekt speichern");
+  expect(dialog.textContent).toContain("Vorhandene Dateien können dabei ersetzt werden.");
+  expect(screen.getByRole("list", { name: "Dateien und Ordner" }).textContent).toBe("/a.ecproj");
   await user.click(screen.getByRole("button", { name: "Ausführen" }));
   expect(mocks.invoke).toHaveBeenCalledWith("ai_confirm", { id: "confirm-1", approve: true });
 
   act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-2", tool: "command_batch", args: { steps: [{ id: "layer.newText" }, { id: "file.save" }] } } }));
   await screen.findByRole("alertdialog");
-  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["1 × Textebene layer.newText", "1 × Projekt speichern file.save"]);
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["1 × Textebene", "1 × Projekt speichern"]);
   await user.click(screen.getByRole("button", { name: "Ablehnen" }));
   expect(mocks.invoke).toHaveBeenCalledWith("ai_confirm", { id: "confirm-2", approve: false });
   expect(mocks.invoke).not.toHaveBeenCalledWith("ai_confirm", { id: "confirm-1", approve: false });
@@ -44,7 +45,7 @@ it("names an MCP client as the origin and reports an expired request", async () 
 
   act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-9", tool: "save_project", args: {}, origin: "mcp" } }));
   const dialog = await screen.findByRole("alertdialog");
-  expect(dialog.textContent).toContain("Ein MCP-Client möchte");
+  expect(dialog.textContent).toContain("Ein anderes Programm (MCP) möchte");
   await user.click(screen.getByRole("button", { name: "Ausführen" }));
   await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Die Rückfrage ist abgelaufen und wurde abgelehnt."));
 });
@@ -58,7 +59,7 @@ it("does not take a double click for an answer to the next question", async () =
   act(() => button.click());
   for (let click = 0; click < 5; click += 1) act(() => screen.queryByRole("button", { name: "Ausführen" })?.click());
   expect(mocks.invoke.mock.calls).toEqual([["ai_confirm", { id: "confirm-1", approve: true }]]);
-  expect(screen.getByRole("alertdialog").textContent).toContain("file.save");
+  expect(screen.getByRole("alertdialog").textContent).toContain("Projekt speichern");
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ablehnen" }));
 
   await waitFor(() => expect(screen.getByRole("button", { name: "Ausführen" })).toHaveProperty("disabled", false), { timeout: 2000 });
@@ -87,6 +88,6 @@ it("sums up a long batch and still shows every file", async () => {
   const steps = [...files.map((path) => ({ id: "file.import", params: { paths: [path] } })), { id: "file.save" }];
   act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "confirm-1", tool: "command_batch", args: { steps } } }));
   const dialog = await screen.findByRole("alertdialog", { name: "25 Schritte ausführen?" });
-  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["24 × Dateien importieren file.import", "1 × Projekt speichern file.save"]);
+  expect(screen.getAllByRole("listitem").slice(0, 2).map((item) => item.textContent)).toEqual(["24 × Dateien importieren", "1 × Projekt speichern"]);
   for (const file of files) expect(dialog.textContent).toContain(file);
 });

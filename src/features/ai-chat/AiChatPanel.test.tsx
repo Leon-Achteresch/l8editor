@@ -348,7 +348,20 @@ it("sets up a custom endpoint, rejects an invalid address and removes it again",
   expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
   await waitFor(() => expect(screen.getByRole("combobox", { name: "Modell" }).textContent).toBe("qwen3:8b"));
 
-  await user.click(screen.getByRole("button", { name: "Endpunkt entfernen" }));
+  await user.click(screen.getByRole("button", { name: "Endpunkt ändern" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Adresse").value).toBe("http://localhost:8000/v1");
+  await user.click(screen.getByRole("button", { name: "Abbrechen" }));
+  expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Endpunkt ändern" }));
+  await user.clear(screen.getByLabelText("Adresse"));
+  await user.type(screen.getByLabelText("Adresse"), "http://localhost:9000/v1");
+  await user.type(screen.getByLabelText("API-Key (optional)"), "neuer-schluessel");
+  await user.click(screen.getByRole("button", { name: "Speichern" }));
+  expect(mocks.invoke).toHaveBeenCalledWith("ai_custom_endpoint_set", { baseUrl: "http://localhost:9000/v1", key: "neuer-schluessel" });
+  expect(await screen.findByLabelText("Nachricht")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Endpunkt ändern" }));
+  await user.click(screen.getByRole("button", { name: "Entfernen" }));
   expect(await screen.findByLabelText("Adresse")).toBeTruthy();
   expect(mocks.invoke).toHaveBeenCalledWith("ai_custom_endpoint_delete");
   expect(screen.queryByLabelText("Nachricht")).toBeNull();
