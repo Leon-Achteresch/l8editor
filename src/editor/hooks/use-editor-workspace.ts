@@ -127,6 +127,7 @@ export function useEditorWorkspace() {
     commands,
     bindings,
     busy,
+    playing,
     running,
     execute,
     onPlayback: togglePlayback,

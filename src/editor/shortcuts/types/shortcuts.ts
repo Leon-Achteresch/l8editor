@@ -9,6 +9,7 @@ export interface EditorShortcutsOptions {
   commands: EngineCommand[];
   bindings: ShortcutBinding[];
   busy: boolean;
+  playing?: boolean;
   running?: LiveValue<boolean>;
   execute: ExecuteCommand;
   onPlayback: (shortcut?: string) => void;

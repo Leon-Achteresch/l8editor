@@ -17,6 +17,7 @@ import type { EngineCommand } from "../../types/editor";
 import { reachableShortcut } from "../lib/keyboard-layout";
 import { useKeyboardLayout } from "./use-keyboard-layout";
 import { useShortcutsReady } from "./use-shortcuts-ready";
+import { useWaitingShortcuts } from "./use-waiting-shortcuts";
 import { useEditorVisible } from "../../hooks/use-editor-visible";
 
 const TOOL_KEYS = { C: "cutTool", V: "selectTool", H: "handTool", "Shift+Q": "shapeTool", "Mod+T": "textTool", "Shift+/": "fit" };
@@ -42,7 +43,7 @@ function requiresKeyRelease(command: string) {
   return !/^(time\.|layer.move)/.test(command);
 }
 
-export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, running, execute, onPlayback, onRequest, onReveal }: EditorShortcutsOptions) {
+export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, playing = false, running, execute, onPlayback, onRequest, onReveal }: EditorShortcutsOptions) {
   const layout = useKeyboardLayout();
   const bindings = useMemo(() => table.map((binding) => ({ ...binding, keys: binding.keys.map((key) => reachableShortcut(key, layout)) })), [table, layout]);
   const customTools = bindings.some((binding) => binding.command.startsWith("editor."));
@@ -54,7 +55,10 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
   const visible = useEditorVisible();
   const enabled = Boolean(snapshot) && !busy;
   const dispatch = (binding: (typeof bindings)[number], key: string, source?: "palette" | KeyboardEvent) => {
-    if (!visible || !snapshot || ((busy || running?.get()) && !availableWhileBusy(binding.command))) return;
+    const working = Boolean(running?.get());
+    const mustWait = (busy || working) && (!availableWhileBusy(binding.command)
+      || (binding.command === "playback.toggle" ? working && !playing : waiting.any()));
+    if (!visible || !snapshot || (mustWait && source === "palette")) return;
     if (source !== "palette" && (!editorOwnsKeyboard(binding.command) || !shortcutScopeActive(binding.scope))) return;
     if (source && source !== "palette") {
       const focusNavigation = source.key === "Tab" && !source.altKey && !source.metaKey && !source.ctrlKey;
@@ -63,6 +67,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
       source.stopPropagation();
       if (source.repeat && requiresKeyRelease(binding.command)) return;
     }
+    if (mustWait) { waiting.add({ binding, key }); return; }
     if (binding.command === "help.docs") { openGlossary(); return; }
     if (unsupportedFrontendCommand(binding.command)) { toast.info("Dieser Befehl ist noch nicht verfügbar."); return; }
     if (binding.command === "playback.toggle") {
@@ -93,6 +98,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
     }
     void execute(binding.command, binding.params ?? {});
   };
+  const waiting = useWaitingShortcuts({ busy, playing, running, onReady: ({ binding, key }) => dispatch(binding, key) });
   const chords = useMemo(() => {
     const groups = new Map<string, ShortcutChord>();
     const backspaceAssigned = bindings.some((binding) => binding.keys.some((key) => /^Backspace$/i.test(key)));
@@ -144,7 +150,7 @@ export function useEditorShortcuts({ snapshot, commands, bindings: table, busy, 
         const active = bindingFor(chord);
         if (active && !(unsupportedFrontendCommand(active.command) && fallback?.options.enabled)) dispatch(active, chord.key);
         else if (fallback?.options.enabled) fallback.callback();
-      }, options: { enabled: enabled || Boolean(snapshot && binding && availableWhileBusy(binding.command)) || fallback?.options.enabled,
+      }, options: { enabled: Boolean(snapshot && binding) || fallback?.options.enabled,
         ignoreInputs, requireReset: requiresKeyRelease(binding?.command ?? ""), meta: { name: binding?.label ?? "Editor" } } };
     }),
     ...fallbacks.filter((fallback) => !chordHotkeys.has(identity(fallback.hotkey))),

@@ -1,11 +1,14 @@
-import { fireEvent, renderHook } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { act, fireEvent, renderHook } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { OPEN_GLOSSARY_EVENT } from "@/components/glossary/lib/open-glossary-event";
 import { snapshotSchema } from "../../lib/engine";
 import { useEditorShortcuts } from "./use-editor-shortcuts";
 import type { EditorShortcutsOptions } from "../types/shortcuts";
+import { createLiveValue } from "../../playback/lib/live-value";
+import { LONGEST_WAIT_MS } from "./use-waiting-shortcuts";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
+afterEach(() => { vi.restoreAllMocks(); });
 
 function options(): EditorShortcutsOptions {
   return {
@@ -524,5 +527,67 @@ it("prefers a command that works here when a hidden one shares the key", () => {
   renderHook(() => useEditorShortcuts(props));
   fireEvent.keyDown(document, { key: "F1", code: "F1" });
   expect(vi.mocked(props.onRequest).mock.calls.map(([binding]) => binding.command)).toEqual(["editor.cutTool"]);
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+function press(key: string, init: Record<string, unknown> = {}) {
+  fireEvent.keyDown(document, { key, ...init });
+  fireEvent.keyUp(document, { key, ...init });
+}
+
+function runningOptions() {
+  const running = createLiveValue(true);
+  return { running, props: { ...options(), running } };
+}
+
+it.each([false, true])("runs keys pressed right after a click in the ruler as soon as the jump is done (busy shown: %s)", (busy) => {
+  const { running, props } = runningOptions();
+  const { rerender } = renderHook((value) => useEditorShortcuts(value), { initialProps: { ...props, busy } });
+  press("d", { ctrlKey: true });
+  press(" ", { code: "Space" });
+  expect(props.execute).not.toHaveBeenCalled();
+  expect(props.onPlayback).not.toHaveBeenCalled();
+  const later = vi.fn().mockResolvedValue(true);
+  rerender({ ...props, busy, execute: later });
+  act(() => running.set(false));
+  rerender({ ...props, busy: false, execute: later });
+  expect(later).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+  expect(props.onPlayback).toHaveBeenCalledExactlyOnceWith("spacebar");
+});
+
+it("runs waiting keys one after the other in the order they were pressed", () => {
+  const { running, props } = runningOptions();
+  props.commands.push({ id: "time.nextFrame", label: "Next", enabled: true, params: "{}", why: null });
+  props.bindings.push({ key: "time.nextFrame", command: "time.nextFrame", label: "Next", scope: "Application", keys: ["PageDown"] });
+  const execute = vi.fn().mockImplementation(() => { running.set(true); return Promise.resolve(true); });
+  renderHook(() => useEditorShortcuts({ ...props, execute }));
+  press("d", { ctrlKey: true });
+  press("PageDown");
+  expect(execute).not.toHaveBeenCalled();
+  act(() => running.set(false));
+  expect(execute.mock.calls.map(([command]) => command)).toEqual(["edit.duplicate"]);
+  act(() => running.set(false));
+  expect(execute.mock.calls.map(([command]) => command)).toEqual(["edit.duplicate", "time.nextFrame"]);
+});
+
+it.each([
+  ["a long command", () => { vi.spyOn(performance, "now").mockReturnValue(performance.now() + LONGEST_WAIT_MS + 1); }],
+  ["another click", () => { fireEvent.pointerDown(document.body); }],
+  ["an opened dialog", () => { const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog); }],
+])("drops waiting keys after %s", (_, happen) => {
+  const { running, props } = runningOptions();
+  renderHook(() => useEditorShortcuts(props));
+  press("d", { ctrlKey: true });
+  happen();
+  act(() => running.set(false));
+  expect(props.execute).not.toHaveBeenCalled();
+  document.querySelector("[role=dialog]")?.remove();
+});
+
+it("does not collect keys during playback", () => {
+  const props = options();
+  const { rerender } = renderHook((value) => useEditorShortcuts(value), { initialProps: { ...props, busy: true, playing: true } });
+  press("d", { ctrlKey: true });
+  rerender({ ...props, busy: false, playing: false });
   expect(props.execute).not.toHaveBeenCalled();
 });
