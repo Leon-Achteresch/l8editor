@@ -103,8 +103,9 @@ it("shows a long position rounded and writes the other axes back unchanged", asy
   const user = userEvent.setup();
   render(<PropertyField property={{ ...property, type: "vec3", value: [183.6241610738255, 540.1234567, 0] }} context={{ ...base, execute }} />);
   const x = screen.getByRole("spinbutton", { name: "Value X" });
-  expect(x).toHaveProperty("value", "183.624");
+  expect(x).toHaveProperty("value", "183.6");
   await user.click(x);
+  expect(x).toHaveProperty("value", "183.624");
   await user.tab();
   expect(execute).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Value Keyframe setzen" }));

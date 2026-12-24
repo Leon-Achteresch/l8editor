@@ -1,5 +1,6 @@
 .text-document-input { display: grid; min-width: 0; }
 .text-document-input textarea { width: 100%; resize: vertical; min-height: 64px; margin-bottom: var(--l8-space-1); }
+.text-document-expert { color: var(--l8-ink-2); font-size: var(--l8-type-xs); }
 .text-document-format { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--l8-space-2); }
 .text-document-format label { display: grid; gap: var(--l8-space-1); min-width: 0; color: var(--l8-ink-2); font-size: var(--l8-type-xs); }
 .text-document-format input[type=color] { width: 100%; height: var(--l8-control-md); padding: 2px; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); background: transparent; cursor: pointer; }

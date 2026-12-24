@@ -14,7 +14,7 @@
     "Transform": "Transformieren", "Anchor Point": "Ankerpunkt", "Position": "Position", "Scale": "Skalierung", "Rotation": "Drehung",
     "X Rotation": "X-Drehung", "Y Rotation": "Y-Drehung", "Z Rotation": "Z-Drehung", "Orientation": "Ausrichtung im Raum",
     "Opacity": "Deckkraft", "X Position": "X-Position", "Y Position": "Y-Position", "Z Position": "Z-Position",
-    "Time Remap": "Zeitverzerrung", "Effects": "Effekte", "Contents": "Inhalt", "Audio": "Audio", "Audio Levels": "Lautstärke",
+    "Time Remap": "Zeitverzerrung", "Effects": "Effekte", "Contents": "Inhalt", "Audio": "Audio", "Audio Levels": "Lautstärke (dB)",
     "Masks": "Masken", "Mask Path": "Maskenpfad", "Mask Feather": "Weiche Maskenkante", "Mask Opacity": "Masken-Deckkraft", "Mask Expansion": "Masken-Ausdehnung",
     "Text": "Text", "Source Text": "Textinhalt", "Path Options": "Pfadoptionen", "More Options": "Weitere Optionen", "Grouping Alignment": "Gruppen-Ausrichtung",
     "Anchor Point Grouping": "Ankerpunkt je", "Fill & Stroke": "Füllung & Kontur", "Inter-Character Blending": "Zeichen mischen",

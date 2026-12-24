@@ -36,7 +36,8 @@ export function TextDocumentInput({ name, draft, busy, onChange, onCommit }: Tex
         ]} /></label>
       </div>
     </MotionDisclosure>}
-    <MotionDisclosure key="details" title="Dokumentdetails (JSON)" defaultOpen={!document} lazy>
+    <MotionDisclosure key="details" title="Für Fortgeschrittene" defaultOpen={!document} lazy>
+      <span className="text-document-expert">Dokumentdetails (JSON)</span>
       <MotionTextarea aria-label={`${name} Dokumentdetails`} rows={6} readOnly={busy} value={draft} onChange={(event) => onChange(event.target.value)} spellCheck={false} />
     </MotionDisclosure>
   </div>;

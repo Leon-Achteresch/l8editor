@@ -67,7 +67,7 @@ it("navigates and eases a stretched key, then sends an atomic deletion", async (
     { command: "keys.select", params: { comp: 8, keys: [{ layer: 9, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true } },
     { command: "time.set", params: { time: 2, comp: 8 } },
   ] });
-  await user.click(screen.getByText("1 Keyframes bearbeiten"));
+  await user.click(screen.getByText("1 Keyframe bearbeiten"));
   await user.click(screen.getByRole("button", { name: "Opacity Easy Ease bei 2.000 Sekunden" }));
   expect(execute).toHaveBeenLastCalledWith("engine.batch", expect.objectContaining({ steps: [
     expect.objectContaining({ command: "keys.select", params: expect.objectContaining({ timeBase: "layer" }) }),
@@ -110,11 +110,11 @@ it("resets unsaved scalar drafts on a seek without replacing their input or clos
   const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
   await user.clear(opacity);
   await user.type(opacity, "72");
-  await user.click(screen.getByText("1 Keyframes bearbeiten"));
+  await user.click(screen.getByText("1 Keyframe bearbeiten"));
   rerender(<PropertyPanel tree={tree} context={{ ...base, time: 3 }} />);
   expect(screen.getByRole("spinbutton", { name: "Opacity" })).toBe(opacity);
   expect(opacity).toHaveProperty("value", "50");
-  expect(screen.getByRole("button", { name: /1 Keyframes bearbeiten/ }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("button", { name: /1 Keyframe bearbeiten/ }).getAttribute("aria-expanded")).toBe("true");
 });
 
 it("applies values through the compact field action and keeps Enter-to-save working", async () => {
@@ -137,7 +137,7 @@ it("preserves scalar and vector inputs, focus and keyframe disclosures across en
   const { rerender } = render(<PropertyPanel tree={tree} context={base} />);
   const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
   const x = screen.getByRole("spinbutton", { name: "Position X" });
-  await user.click(screen.getByText("1 Keyframes bearbeiten"));
+  await user.click(screen.getByText("1 Keyframe bearbeiten"));
   await user.click(x);
   const updated: PropertyGroup = { ...tree, children: [{ path: "transform", uid: 1, name: "Transform", children: [
     { path: "transform/position", uid: 2, name: "Position", type: "vec2", value: [320,400], keys: [] },
@@ -149,7 +149,7 @@ it("preserves scalar and vector inputs, focus and keyframe disclosures across en
   expect(document.activeElement).toBe(x);
   expect(x).toHaveProperty("value", "320");
   expect(opacity).toHaveProperty("value", "80");
-  expect(screen.getByRole("button", { name: "1 Keyframes bearbeiten" }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("button", { name: "1 Keyframe bearbeiten" }).getAttribute("aria-expanded")).toBe("true");
   await user.clear(x);
   await user.type(x, "999");
   rerender(<PropertyPanel tree={updated} context={{ ...base, time: 3 }} />);

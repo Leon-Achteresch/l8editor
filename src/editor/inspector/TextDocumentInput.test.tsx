@@ -68,7 +68,7 @@ it("keeps the text control mounted while the engine updates, and exposes JSON on
   expect(screen.getByRole("textbox", { name: "Source Text" })).toBe(text);
   expect(text).toHaveProperty("value", "Updated");
   expect(window.document.activeElement).toBe(text);
-  await user.click(screen.getByRole("button", { name: "Dokumentdetails (JSON)" }));
+  await user.click(screen.getByRole("button", { name: "Für Fortgeschrittene" }));
   const details = screen.getByRole("textbox", { name: "Source Text Dokumentdetails" });
   fireEvent.change(details, { target: { value: "{" } });
   submit(details);
@@ -127,7 +127,7 @@ it("defaults to Ltr, disables direction while busy and rejects malformed expert 
   expect(control.textContent).toContain("Links nach rechts");
   expect(control).toHaveProperty("disabled", true);
   rerender(<PropertyField property={property} context={{ ...base, execute }} />);
-  await user.click(screen.getByRole("button", { name: "Dokumentdetails (JSON)" }));
+  await user.click(screen.getByRole("button", { name: "Für Fortgeschrittene" }));
   const details = screen.getByRole("textbox", { name: "Source Text Dokumentdetails" });
   fireEvent.change(details, { target: { value: JSON.stringify({ ...document, direction: "rtl" }) } });
   submit(details);
