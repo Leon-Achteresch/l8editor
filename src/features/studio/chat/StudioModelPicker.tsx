@@ -1,0 +1,33 @@
+import { ChevronDown, KeyRound, Settings2 } from "lucide-react";
+import { IconButton } from "@/components/interaction/IconButton";
+import { StudioSelect } from "@/components/interaction/StudioSelect";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AiModelSelect } from "@/features/ai-chat/AiModelSelect";
+import { AiProfileSelect } from "@/features/ai-chat/AiProfileSelect";
+import { toast } from "@/lib/toast";
+import { useStudioStore } from "../lib/studio-store";
+import type { StudioEffort } from "../types/studio-turn";
+import type { StudioModelPickerProps } from "./types/studio-composer";
+
+const EFFORTS: readonly { value: StudioEffort | ""; label: string }[] = [{ value: "", label: "Standard" }, { value: "low", label: "Niedrig" }, { value: "medium", label: "Mittel" }, { value: "high", label: "Hoch" }];
+const DEFAULT_MODEL = "default";
+
+export function StudioModelPicker({ provider }: StudioModelPickerProps) {
+  const { ai, models, ready, anthropic, keyReady, key, custom, endpointSaved, editing } = provider;
+  const effort = useStudioStore((state) => state.settings.effort);
+  const change = useStudioStore((state) => state.changeSettings);
+  const name = ai.current?.label.replace(/ \(.*\)$/, "") ?? "KI wählen";
+  const model = models.model && models.model !== DEFAULT_MODEL ? models.model : null;
+  return <Popover>
+    <PopoverTrigger asChild><Button variant="ghost" size="sm" className="studio-model" aria-label={`KI-Modell: ${[name, model].filter(Boolean).join(", ")}`}><span>{model ?? name}</span><ChevronDown aria-hidden="true" /></Button></PopoverTrigger>
+    <PopoverContent className="studio-model-panel" align="start" side="top">
+      <div className="studio-model-field"><span>Anbieter</span><div><AiProfileSelect profiles={ai.profiles} value={ai.profile} disabled={false} onChange={ai.choose} />
+        {anthropic && keyReady && <IconButton icon={<KeyRound size={14} />} title="API-Key entfernen" tooltip="Aus dem Schlüsselbund entfernen" size="icon-sm" onClick={() => void key.clear().then((failure) => { if (failure) toast.error(failure); })} />}
+        {custom && endpointSaved && !editing && <IconButton icon={<Settings2 size={14} />} title="Endpunkt ändern" tooltip="Adresse und API-Key ändern" size="icon-sm" onClick={() => provider.setEditing(true)} />}
+      </div></div>
+      {ready && <div className="studio-model-field"><span>Modell</span><div><AiModelSelect models={models.models} value={models.model} loading={models.loading} disabled={false} onChange={models.choose} /></div></div>}
+      <div className="studio-model-field"><span>Denkaufwand</span><div><StudioSelect aria-label="Denkaufwand" options={EFFORTS} value={effort ?? ""} onValueChange={(value) => change({ effort: EFFORTS.find((option) => option.value === value)?.value || null })} /></div></div>
+    </PopoverContent>
+  </Popover>;
+}

@@ -8,7 +8,7 @@ const ENGINE_CHANGED = "engine:changed";
 const KINDS: Readonly<Record<string, StudioMedia["kind"]>> = { Video: "video", Image: "image", "Image Sequence": "image", Audio: "audio" };
 
 const itemSchema = z.object({ id: z.number(), name: z.string(), type: z.string(), ...projectItemDetails });
-const summarySchema = z.object({ path: z.string().nullable(), items: z.array(itemSchema).default([]) });
+const summarySchema = z.object({ path: z.string().nullable(), items: z.array(itemSchema).default([]), activeComp: z.number().nullish() });
 const layersSchema = z.object({ duration: z.number(), layers: z.array(z.object({ id: z.number(), name: z.string() })) });
 const metadataSchema = z.object({ item: z.object({ hasAudio: z.boolean().optional() }).nullable() });
 

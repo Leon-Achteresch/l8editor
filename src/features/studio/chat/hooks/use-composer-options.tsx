@@ -1,0 +1,41 @@
+import { Bookmark, Layers, ListChecks, Palette, Settings2, SquarePen, Upload } from "lucide-react";
+import { foldCommandText } from "@/lib/fold-command-text";
+import { useStudioStore } from "../../lib/studio-store";
+import { useStudioStyles } from "../../lib/studio-styles-store";
+import { mediaIcon } from "../lib/media-icon";
+import { withStyle } from "../lib/toggled-style";
+import type { ComposerOption, ComposerToken } from "../types/composer-menu";
+import { useProjectMentions } from "./use-project-mentions";
+
+const SHOWN = 40;
+const EXPORT_REQUEST = "Exportiere das Video.";
+const STYLE_REQUEST = "Speichere den Look dieses Videos als Stil.";
+
+export function useComposerOptions(token: ComposerToken | null, onManageStyles: () => void): ComposerOption[] {
+  const draft = useStudioStore((state) => state.draft);
+  const change = useStudioStore((state) => state.changeDraft);
+  const newThread = useStudioStore((state) => state.newThread);
+  const project = useStudioStore((state) => state.activeThreadId === null ? state.newThreadProject : state.threads[state.activeThreadId]?.project ?? null);
+  const styles = useStudioStyles((state) => state.styles);
+  const mentions = useProjectMentions(token?.trigger === "@", project);
+  if (!token) return [];
+  const write = (text: string) => change({ text });
+  const offers: Record<ComposerToken["trigger"], () => ComposerOption[]> = {
+    "@": () => [
+      ...mentions.media.map((media): ComposerOption => ({ key: `media-${media.item}`, group: "Medien", icon: mediaIcon(media.kind), label: media.name, onPick: () => change({ media: [...draft.media.filter((known) => known.item !== media.item), media] }) })),
+      ...mentions.layers.map((layer): ComposerOption => ({ key: `layer-${layer.comp}-${layer.layer}`, group: "Ebenen", icon: <Layers size={12} aria-hidden="true" />, label: layer.name, onPick: () => change({ layers: [...draft.layers.filter((known) => known.comp !== layer.comp || known.layer !== layer.layer), layer] }) })),
+    ],
+    "#": () => [
+      ...styles.map((style): ComposerOption => ({ key: `style-${style.id}`, group: "Stile", icon: <Palette size={12} aria-hidden="true" />, label: style.name, detail: style.description, onPick: () => change(withStyle(draft, style)) })),
+      { key: "manage", group: "Stile", icon: <Settings2 size={12} aria-hidden="true" />, label: "Stile verwalten", onPick: onManageStyles },
+    ],
+    "/": () => [
+      { key: "plan", group: "Aktionen", icon: <ListChecks size={12} aria-hidden="true" />, label: draft.plan ? "Sofort bauen" : "Erst planen", detail: draft.plan ? "Ohne Plan loslegen" : "Die KI schlägt nur vor", onPick: () => change({ plan: !draft.plan }) },
+      { key: "export", group: "Aktionen", icon: <Upload size={12} aria-hidden="true" />, label: "Exportieren", detail: "Fertiges Video als MP4", onPick: () => write(EXPORT_REQUEST) },
+      { key: "style", group: "Aktionen", icon: <Bookmark size={12} aria-hidden="true" />, label: "Stil speichern", detail: "Look für andere Videos merken", onPick: () => write(STYLE_REQUEST) },
+      { key: "new", group: "Aktionen", icon: <SquarePen size={12} aria-hidden="true" />, label: "Neuer Chat", detail: project ? "Im selben Projekt" : undefined, onPick: () => newThread(project) },
+    ],
+  };
+  const query = foldCommandText(token.query);
+  return offers[token.trigger]().filter(({ label }) => foldCommandText(label).includes(query)).slice(0, SHOWN);
+}

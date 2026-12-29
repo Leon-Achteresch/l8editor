@@ -1,0 +1,16 @@
+import { Palette } from "lucide-react";
+import { AiMarkdown } from "@/features/ai-chat/AiMarkdown";
+import { StudioCardView } from "./StudioCardView";
+import { StudioExportCard } from "./StudioExportCard";
+import { StudioWorkLog } from "./StudioWorkLog";
+import type { StudioTurnItemViewProps } from "./types/studio-chat-props";
+
+export function StudioTurnItemView({ item, turn, openCard }: StudioTurnItemViewProps) {
+  const { answer, running } = turn;
+  if (item.kind === "work") return <StudioWorkLog entries={item.entries} running={running} duration={answer?.workedUntil ? answer.workedUntil - answer.startedAt : null} />;
+  if (item.kind === "text") return <AiMarkdown text={item.text} />;
+  if (item.kind === "note") return <p className="studio-note">{item.text}</p>;
+  if (item.kind === "export") return <StudioExportCard exported={item.exported} />;
+  if (item.kind === "style") return <p className="studio-note"><Palette size={12} aria-hidden="true" />Stil „{item.name}“ gespeichert. Mit # benutzt du ihn wieder.</p>;
+  return <StudioCardView item={item} running={running} open={openCard === item.call.id} />;
+}

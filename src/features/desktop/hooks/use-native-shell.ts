@@ -9,6 +9,7 @@ import { z } from "zod";
 import { isProjectFile } from "../lib/project-files";
 import { droppedReference } from "@/features/ai-chat/reference/lib/reference-drop";
 import { editorOwnsKeyboard } from "@/editor/shortcuts/lib/shortcuts";
+import { studioTakesDrops } from "@/features/studio/lib/studio-drop";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
 import { confirmRunningExport } from "../lib/confirm-running-export";
 import { protectUnsavedProject } from "../lib/project-safety";
@@ -95,7 +96,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
         else void message("Projektdateien bitte einzeln öffnen.", { title: "l8editor", kind: "info" }).catch(report);
         return;
       }
-      dispatchDesktopCommand("file.import", { paths: paths.data });
+      if (!studioTakesDrops()) dispatchDesktopCommand("file.import", { paths: paths.data });
     }));
     return () => { disposed = true; subscriptions.forEach((unlisten) => unlisten()); };
   }, []);

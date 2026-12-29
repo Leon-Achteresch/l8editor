@@ -22,7 +22,7 @@ const COMMAND_LABELS: Readonly<Record<string, string>> = {
   "comp.info": "Komposition lesen", "comp.open": "Komposition öffnen", "comp.workArea": "Arbeitsbereich ändern", "comp.scale": "Komposition skalieren", "project.summary": "Projekt lesen", "project.usage": "Verwendung nachschlagen", "project.rename": "Umbenennen", "project.duplicate": "Duplizieren", "project.delete": "Aus dem Projekt löschen",
   "prop.get": "Wert lesen", "prop.reset": "Wert zurücksetzen", "prop.toggleKey": "Keyframe setzen oder entfernen", "keys.info": "Keyframes lesen", "keys.move": "Keyframes verschieben", "keys.setEase": "Tempo der Keyframes ändern", "time.go": "Abspielkopf setzen", "time.step": "Abspielkopf setzen",
   "effect.list": "Effekte nachschlagen", "effect.remove": "Effekt entfernen", "effect.duplicate": "Effekt duplizieren", "effect.reorder": "Effekte umsortieren", "effect.reset": "Effekt zurücksetzen", "effect.toggle": "Effekt ein- oder ausschalten",
-  "audio.setFades": "Ton ein- und ausblenden", "audio.loudness": "Lautstärke messen", "audio.silences": "Pausen suchen", "audio.beats": "Takt suchen", "markers.set": "Marker setzen", "markers.delete": "Marker löschen", "edit.history.list": "Verlauf lesen",
+  "audio.setFades": "Ton ein- und ausblenden", "audio.loudness": "Lautstärke messen", "speech.models": "Sprachmodelle lesen", "speech.model.select": "Sprachmodell wählen", "speech.model.download": "Sprachmodell laden", "speech.transcribe": "Sprache lesen", "audio.silences": "Pausen suchen", "audio.beats": "Takt suchen", "markers.set": "Marker setzen", "markers.delete": "Marker löschen", "edit.history.list": "Verlauf lesen",
   "text.fonts": "Schriften nachschlagen", "text.presets": "Textanimationen nachschlagen", "text.searchContent": "Text suchen", "text.replaceMatches": "Text ersetzen", "renderQueue.list": "Renderliste lesen",
   "layer.select": "Ebene auswählen", "layer.setBlendMode": "Füllmethode ändern", "layer.setParent": "Übergeordnete Ebene", "layer.setText": "Text ändern", "layer.timing": "Zeit der Ebene ändern",
 };
@@ -50,6 +50,16 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   save_project: "Projekt speichern",
   run_script: "Skript ausführen",
   render_frame: "Einzelbild speichern",
+  look: "Bilder ansehen",
+  transcript: "Sprache lesen",
+  rough_cut: "Rohschnitt bauen",
+  captions: "Untertitel setzen",
+  add_graphic: "Grafik einfügen",
+  check_video: "Video prüfen",
+  export_video: "Video exportieren",
+  save_style: "Stil speichern",
+  tasks: "Aufgaben planen",
+  ask_user: "Rückfrage stellen",
 };
 
 function labelIn(labels: Readonly<Record<string, string>>, name: string) {
