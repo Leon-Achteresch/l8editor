@@ -4,6 +4,7 @@ import type { StudioDesk } from "../types/studio-desk";
 import type { StudioRunner } from "../types/studio-runner";
 import type { StudioVersionActions } from "../types/studio-state";
 import type { StudioVersion } from "../types/studio-thread";
+import { recordingBlocks } from "../shell/lib/leave-workspace";
 import { forkStudioThread, restoreStudioVersion } from "./studio-client";
 import { EMPTY_DRAFT } from "./studio-drafts";
 import { noted, restoredNote } from "./studio-messages";
@@ -38,10 +39,11 @@ export function createVersionActions(desk: StudioDesk, runner: StudioRunner): St
     restoreVersion: async (id) => {
       const thread = active();
       const wanted = thread?.versions.find((version) => version.id === id);
-      if (!thread || !wanted) return;
+      if (!thread || !wanted || recordingBlocks()) return;
       try {
         const started = await runner.occupy(thread.id, async (stillWanted) => {
-          if (await openStudioProject(thread.project, thread.title, stillWanted) === null) return;
+          const path = await openStudioProject(thread.project, thread.title, stillWanted);
+          if (recordingBlocks() || path === null) return;
           const safety = await restoreStudioVersion(thread.id, id);
           change(thread.id, (latest) => ({ versions: withVersion(latest.versions, safety), transcript: noted(latest, restoredNote(wanted.number)), updatedAt: Date.now() }));
           saveSoon(thread.id);
@@ -51,7 +53,7 @@ export function createVersionActions(desk: StudioDesk, runner: StudioRunner): St
     },
     forkVersion: async (id) => {
       const thread = active();
-      if (!thread) return;
+      if (!thread || recordingBlocks()) return;
       try {
         const fork = await forkStudioThread(thread.id, id, variantTitle(thread.title));
         update((state) => ({ ...withThread(state, fork), activeThreadId: fork.id, newThreadProject: null, loadError: null, draft: state.drafts[fork.id] ?? EMPTY_DRAFT }));

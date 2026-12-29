@@ -1,14 +1,17 @@
 import { engineCall } from "@/editor/lib/engine";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
+import { useRecordingStore } from "@/stores/recording-store";
 import { createStudioProject } from "./studio-client";
 import { announceEngineChange, readOpenProject } from "./studio-engine";
 import { samePath } from "./studio-lists";
 import { StudioFailure } from "./studio-problems";
 
 const ACTION = "Projekt wechseln";
+const RECORDING = "Beende zuerst die Tonaufnahme.";
 
 async function startProject(title: string) {
   const path = await createStudioProject(title);
+  if (useRecordingStore.getState().recording) throw new Error(RECORDING);
   await engineCall("file.newProject");
   await engineCall("file.saveAs", { path });
   return path;

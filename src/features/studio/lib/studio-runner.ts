@@ -2,6 +2,7 @@ import { cancelAgentTurn } from "@/features/ai-chat/lib/ai-chat-client";
 import { EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
 import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
+import { useRecordingStore } from "@/stores/recording-store";
 import type { StudioDesk } from "../types/studio-desk";
 import type { StudioProblemKind } from "../types/studio-problem";
 import type { StudioRun, StudioRunPhase } from "../types/studio-run";
@@ -35,7 +36,8 @@ export function createRunner(desk: StudioDesk): StudioRunner {
       run: { answer, thread, message, phase, startedAt: now, stepStartedAt: now, workedUntil: null, stopping: false, progress: null, live: EMPTY_ANSWER },
       problems: without(state.problems, thread),
     }));
-    return { answer, stillWanted: () => read().run?.answer === answer && read().run?.stopping === false && read().threads[thread] !== undefined };
+    const stillWanted = () => read().run?.answer === answer && read().run?.stopping === false && read().threads[thread] !== undefined;
+    return { answer, stillWanted: () => stillWanted() && !useRecordingStore.getState().recording };
   }
 
   function end() {
@@ -49,6 +51,8 @@ export function createRunner(desk: StudioDesk): StudioRunner {
   }
 
   function takeBack(id: string, message: StudioQueuedMessage) {
+    const waits = useRecordingStore.getState().recording && !read().run?.stopping;
+    if (waits) { saveSoon(id); return; }
     if (yieldingTo === null) {
       giveBack(desk, id, message);
       if (!read().run?.stopping) holdQueue(id);
@@ -96,7 +100,7 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     const activity = useAiActivityStore.getState();
     const thread = nextThread(state);
     const message = thread && plannedMessage(thread);
-    if (!thread || !message || !state.target) { activity.end("studio"); return; }
+    if (!thread || !message || !state.target || useRecordingStore.getState().recording) { activity.end("studio"); return; }
     if (activity.begin("studio")) working = work(thread.id, message, state.problems[thread.id]?.kind === "interrupted", state.target);
   }
 
@@ -128,6 +132,7 @@ export function createRunner(desk: StudioDesk): StudioRunner {
   }
 
   useAiActivityStore.subscribe(({ owner }) => { if (owner === null) pump(); });
+  useRecordingStore.subscribe(({ recording }) => { if (!recording) pump(); });
 
   return { pump, stop, occupy, settled: () => working.catch(() => undefined) };
 }

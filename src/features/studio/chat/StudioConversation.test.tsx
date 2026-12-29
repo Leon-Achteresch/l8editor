@@ -7,6 +7,7 @@ import type { ToolUseBlock } from "@/features/ai-chat/types/ai-chat";
 import { MotionProvider } from "@/providers/motion-provider";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useProjectStore } from "@/stores/project-store";
+import { useRecordingStore } from "@/stores/recording-store";
 import { initialStudioData } from "../lib/studio-state";
 import { useStudioStore } from "../lib/studio-store";
 import { useStudioStyles } from "../lib/studio-styles-store";
@@ -243,6 +244,17 @@ describe("answers", () => {
     expect((await turn(2)).messages.at(-1)?.content.at(-1)).toEqual({ type: "text", text: "Drei" });
     expect(screen.getByText("Gestoppt")).toBeTruthy();
     expect(answer.id).not.toBe(studio.turns[1]?.id);
+  });
+
+  it("says why a message waits during a recording", async () => {
+    const user = await show();
+    act(() => useRecordingStore.setState({ recording: true }));
+    await user.type(await field(), "Los{Enter}");
+    expect(await screen.findByText("Wartet, bis die Tonaufnahme fertig ist")).toBeTruthy();
+    expect(studio.turns).toHaveLength(0);
+    act(() => useRecordingStore.setState({ recording: false }));
+    await turn(1);
+    expect(screen.queryByRole("region", { name: "Warteschlange" })).toBeNull();
   });
 
   it("shows a queued answer as given, and opens the question again when it is removed", async () => {

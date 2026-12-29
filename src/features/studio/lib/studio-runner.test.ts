@@ -5,6 +5,7 @@ import { STOPPED_NOTE } from "@/features/ai-chat/lib/chat-notes";
 import type { ChatMessage } from "@/features/ai-chat/types/ai-chat";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useProjectStore } from "@/stores/project-store";
+import { useRecordingStore } from "@/stores/recording-store";
 import { answerInvoke, createFakeStudio, showOpenProject } from "../test/fake-studio";
 import type { FakeStudio } from "../types/studio-test-backend";
 import type { StudioThread } from "../types/studio-thread";
@@ -52,9 +53,11 @@ beforeEach(async () => {
   vi.mocked(askUser).mockImplementation(async () => studio.dialog);
   useAiActivityStore.setState({ owner: null });
   useProjectStore.setState({ path: null, epoch: 1, userEpoch: null });
+  useRecordingStore.setState({ recording: false });
   vi.resetModules();
   vi.doMock("@/stores/ai-activity-store", () => ({ useAiActivityStore }));
   vi.doMock("@/stores/project-store", () => ({ useProjectStore }));
+  vi.doMock("@/stores/recording-store", () => ({ useRecordingStore }));
   store = (await import("./studio-store")).useStudioStore;
   state().setTarget(CODEX);
   state().setWatching(true);
@@ -341,6 +344,72 @@ describe("several chats", () => {
     useAiActivityStore.getState().end("chat");
     (await turn(1)).finish();
     await idle();
+  });
+});
+
+describe("while a voice-over is recorded", () => {
+  const replacing = new Set(["file.newProject", "file.open", "studio_version_restore", "studio_thread_fork", "studio_project_create"]);
+  const replaced = () => studio.calls.filter(([name]) => replacing.has(name)).map(([name]) => name);
+
+  it("keeps the message queued and starts by itself when the recording ends", async () => {
+    useRecordingStore.getState().setRecording(true);
+    write("Neues Video");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(replaced()).toEqual([]);
+    expect(state().run).toBeNull();
+    expect(active()?.queue.map((message) => message.state)).toEqual(["planned"]);
+    expect(useAiActivityStore.getState().owner).toBeNull();
+    useRecordingStore.getState().setRecording(false);
+    (await turn(1)).finish();
+    await idle();
+  });
+
+  it("does not go on to another project when a running answer ends", async () => {
+    write("Video A");
+    const first = await turn(1);
+    state().newThread();
+    write("Video B");
+    useRecordingStore.getState().setRecording(true);
+    const before = replaced().length;
+    first.finish();
+    await idle();
+    expect(replaced()).toHaveLength(before);
+    expect(active()?.queue).toHaveLength(1);
+    useRecordingStore.getState().setRecording(false);
+    const second = await turn(2);
+    expect(second.project).toContain("Video B");
+    second.finish();
+    await idle();
+  });
+
+  it("waits when the recording starts while the message is being prepared", async () => {
+    let release = () => undefined as void;
+    studio.holding.set("project.summary", new Promise<void>((resolve) => { release = resolve; }));
+    write("Gerade noch");
+    await waitFor(() => expect(state().run?.phase).toBe("preparing"));
+    useRecordingStore.getState().setRecording(true);
+    release();
+    await idle();
+    expect(replaced()).toEqual([]);
+    expect(state().draft.text).toBe("");
+    expect(active()?.queue.map((message) => [message.text, message.state])).toEqual([["Gerade noch", "planned"]]);
+    useRecordingStore.getState().setRecording(false);
+    (await turn(1)).finish();
+    await idle();
+  });
+
+  it("refuses to bring back or fork a version", async () => {
+    write("Los");
+    (await turn(1)).finish();
+    await idle();
+    const before = replaced().length;
+    useRecordingStore.getState().setRecording(true);
+    await state().restoreVersion("v1");
+    await state().forkVersion("v1");
+    expect(replaced()).toHaveLength(before);
+    expect(mocks.toast).toHaveBeenCalledTimes(2);
+    expect(mocks.toast).toHaveBeenCalledWith("Beende zuerst die Tonaufnahme.", expect.anything());
+    expect(state().run).toBeNull();
   });
 });
 

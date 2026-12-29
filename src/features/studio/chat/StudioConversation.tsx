@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
+import { useRecordingStore } from "@/stores/recording-store";
 import { useStudioProvider } from "../hooks/use-studio-provider";
 import { activeThread } from "../lib/studio-active";
 import { useStudioStore } from "../lib/studio-store";
@@ -21,6 +22,7 @@ import "./studio-composer.css";
 const CHAT_BUSY = "Wartet auf den KI-Chat im Editor";
 const OTHER_CHAT = "Wartet auf einen anderen Chat";
 const NO_PROVIDER = "Wartet auf einen Anbieter";
+const RECORDING = "Wartet, bis die Tonaufnahme fertig ist";
 
 export function StudioConversation() {
   const visible = useEditorVisible();
@@ -33,6 +35,7 @@ export function StudioConversation() {
   const change = useStudioStore((state) => state.changeDraft);
   const loadStyles = useStudioStyles((state) => state.load);
   const chatBusy = useAiActivityStore((state) => state.owner === "chat");
+  const recording = useRecordingStore((state) => state.recording);
   const tasks = useThreadTasks(thread, run);
   useComposerFocus(input);
   useEffect(() => { void loadStyles(); }, [loadStyles, managing]);
@@ -42,7 +45,7 @@ export function StudioConversation() {
     input.current?.focus();
   });
   const queue = thread?.queue.filter((message) => message.id !== run?.message) ?? [];
-  const blocked = chatBusy ? CHAT_BUSY : run && run.thread !== thread?.id ? OTHER_CHAT : targeted || run ? null : NO_PROVIDER;
+  const blocked = recording && !run ? RECORDING : chatBusy ? CHAT_BUSY : run && run.thread !== thread?.id ? OTHER_CHAT : targeted || run ? null : NO_PROVIDER;
   const pick = (text: string) => {
     change({ text });
     const gap = text.indexOf(": \n") >= 0 ? text.indexOf(": \n") + 2 : text.length;
