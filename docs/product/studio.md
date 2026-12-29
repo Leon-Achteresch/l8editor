@@ -58,7 +58,7 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 
 | Art | Namen |
 | --- | --- |
-| Zustand | `projects`, `projectsStatus`, `projectsError`, `activeThreadId`, `newThreadProject`, `runningThreadId`, `waitingThreadIds`, `failedThreadIds`, `draft.notes` |
+| Zustand | `projects`, `projectsStatus`, `projectsError`, `activeThreadId`, `newThreadProject`, `runningThreadId`, `waitingThreadIds`, `failedThreadIds`, `queuedThreadIds`, `draft.notes` |
 | Aktionen | `loadProjects()`, `openThread(id)`, `newThread(project?)`, `renameThread(id, title)`, `archiveThread(id, archived)`, `deleteThread(id)`, `addNote(note)`, `updateNote(note)`, `removeNote(id)` |
 
 - Aktionen melden Fehler selbst und lehnen nie ab.
@@ -82,6 +82,19 @@ Zusätzlich zu den Werkzeugen des KI-Chats:
 | `save_style` | aktuellen Look als Stil speichern |
 | `tasks` | Aufgabenliste im Chat zeigen und abhaken |
 | `ask_user` | Karte mit höchstens drei Fragen und Antworten zum Anklicken |
+
+Form, die das Gespräch liest (`src/features/studio/lib/studio-tool-schemas.ts`):
+
+| Werkzeug | Eingabe oder Ergebnis |
+| --- | --- |
+| `tasks` | Eingabe `{tasks: [{title, state: "open" \| "active" \| "done"}]}`, immer die ganze Liste; ein neuer Aufruf ersetzt sie |
+| `ask_user` | Eingabe `{questions: [{question, options: string[], multiple?: boolean}]}`, höchstens drei; das Ergebnis ist je Frage eine Zeile „Frage: Antwort“ |
+| `look` | Ergebnis als Text plus `image` (PNG in Base64) |
+| `export_video` | Ergebnis `{path, width?, height?, seconds?, bytes?}` |
+| `save_style` | Ergebnis `{id, name}` |
+| `transcript`, `captions` | fehlt das Sprachmodell, enthält die Fehlermeldung das Wort „Sprachmodell“ |
+
+`end` in `versions` und `answers` ist die Zahl der Nachrichten bis dahin.
 
 Grenzen je Antwort: 250 Aufrufe, 15 Minuten ohne Lebenszeichen. Rückfragen warten neun Minuten. „Selbstständig“ gibt nur Schreiben im Projektordner frei; Downloads, Skripte und fremde Ordner fragen immer. „Erst planen“ erlaubt nur lesende Werkzeuge, `tasks` und `ask_user`.
 
