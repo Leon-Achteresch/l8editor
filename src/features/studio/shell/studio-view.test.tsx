@@ -199,7 +199,9 @@ it("folds the chat list with Ctrl+B, also from the composer, and keeps the typed
   expect(screen.getByRole("button", { name: "Chatliste" }).getAttribute("aria-pressed")).toBe("false");
   expect(JSON.parse(localStorage.getItem("l8editor:studio-layout") ?? "{}").state).toEqual({ sidebar: false, preview: true });
   await user.click(screen.getByRole("button", { name: "Chatliste" }));
-  expect(screen.getByRole("navigation", { name: "Chatliste" })).toBeTruthy();
+  act(() => screen.getByRole("tree", { name: "Projekte und Chats" }).focus());
+  await user.keyboard("{Control>}b{/Control}");
+  expect(document.activeElement).toBe(screen.getByRole("region", { name: "Gespräch" }));
 });
 
 it("covers the conversation with the preview only on demand in a narrow window", async () => {

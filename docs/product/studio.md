@@ -14,6 +14,8 @@ Route `/studio`, Umschalter „Editor | KI-Studio“ in der Kopfleiste. Die App 
 | Mitte | Gespräch, laufender Arbeitsschritt, Aufgabenliste der KI, Versionen, Warteschlange, Eingabefeld |
 | Rechts | Vorschau, Steuerung, Notizleiste, Spuren-Timeline, einklappbar |
 
+Strg/Cmd+Umschalt+B wechselt die Ansicht, Strg/Cmd+B blendet die Chatliste ein und aus. Unter 1100 px Breite deckt die Vorschau das Gespräch auf Wunsch ganz ab. Gehört der Chat zu einem anderen als dem offenen Projekt, zeigt die Vorschau das statt eines fremden Bildes und bietet „Projekt öffnen“ an. „Problem melden“ öffnet im Studio das Formular ohne KI. Befehle für Bereiche, die es nur im Editor gibt, wechseln dorthin.
+
 Eingabefeld: Dateien ablegen oder auswählen, Bilder einfügen, `@` für Medien und Ebenen, `#` für Stile, Anbieter, Modell, Denkaufwand, „Erst planen“, Freigabe („Nachfragen“ oder „Selbstständig“), Senden, Stoppen. Während eine Antwort läuft, kommt die nächste Nachricht in die Warteschlange; sie lässt sich ändern, löschen und vorziehen („Jetzt senden“ stoppt die laufende Antwort).
 
 Es läuft immer nur eine Antwort, weil die Engine genau ein Projekt offen hat. Nachrichten an andere Chats warten; danach speichert das Studio, öffnet deren Projekt und macht weiter. Andere Chats lassen sich währenddessen lesen. Alter KI-Chat und Studio laufen nie gleichzeitig (`useAiActivityStore`).
@@ -63,7 +65,7 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 
 - Aktionen melden Fehler selbst und lehnen nie ab.
 - `StudioNote`: `from` und `to` in Sekunden der Komposition, `x` und `y` in Kompositionspixeln (Ursprung links oben), `to: null` ist ein Zeitpunkt.
-- `newThreadProject` ist der Projektpfad des nächsten neuen Chats, `null` heißt neues Video. Beim ersten Betreten ohne aktiven Chat ruft der Rahmen `newThread(<Pfad des offenen Projekts>)` auf.
+- `newThreadProject` ist der Projektpfad des nächsten neuen Chats, `null` heißt neues Video. Öffnet sich ein anderes Projekt, während keine Antwort läuft, wechselt der Rahmen zu dessen neuestem Chat, ohne Chat zu `newThread(<Pfad>)`.
 - `StudioConversation` (ohne Props) füllt die mittlere Karte als Flex-Spalte. Karte, Landmarke „Gespräch“ und Größe liefert der Rahmen; `draft.notes` zeigt das Eingabefeld in derselben Reihenfolge, die Leiste nummeriert sie ab 1.
 
 ## Werkzeuge der KI im Studio

@@ -17,7 +17,10 @@ export function StudioPanels({ workspace, timelineSession }: StudioPreviewProps)
   const { playing } = workspace;
   const showPicture = useEffectEvent(() => { if (playing && !preview) togglePreview(); });
   useEffect(() => { showPicture(); }, [playing]);
-  useAppShortcut("b", toggleSidebar);
+  useAppShortcut("b", () => {
+    if (document.activeElement?.closest(".studio-sidebar-pane")) document.querySelector<HTMLElement>(".studio-conversation-pane")?.focus();
+    toggleSidebar();
+  });
   useStudioEntry(workspace.snapshot ? workspace.snapshot.project.path : undefined);
   return <m.div {...reveal} className="editor-workspace studio-workspace">
     <StudioLayout narrow={narrow} sidebar={sidebar && <StudioSidebar />} conversation={<StudioConversation />}

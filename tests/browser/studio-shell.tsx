@@ -33,7 +33,7 @@ const REPLIES: Record<string, (args: Record<string, never>) => unknown> = {
   license_status: () => ({ state: "trial", daysLeft: 14 }),
   ai_profiles: () => [{ id: "codex", label: "ChatGPT (über Codex)", defaultModel: "default", needsKey: false, ready: true, baseUrl: null }],
   ai_models: () => ["default"],
-  ai_cli_status: () => ({ ready: true, hint: null }),
+  ai_cli_status: () => ({ ready: true, hint: null, command: null }),
   studio_projects: () => projects,
   studio_thread_load: ({ id }) => studioThread(projects, id),
   studio_thread_update: ({ id, patch }) => patchThread(id, patch),
