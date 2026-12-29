@@ -1,5 +1,5 @@
 pkgname=l8editor-bin
-pkgver=1.5.0
+pkgver=1.6.0
 pkgrel=1
 pkgdesc='Motion design and video editor'
 arch=('x86_64')
@@ -10,7 +10,7 @@ provides=('l8editor')
 conflicts=('l8editor')
 options=('!strip' '!debug')
 source=("https://github.com/Leon-Achteresch/l8editor/releases/download/v${pkgver}/l8editor_${pkgver}_amd64.deb")
-sha256sums=('f5ba160c7eb1bb3ed172a50b056c681e0ba8341383a325ec345800ba1e2605f6')
+sha256sums=('9b6eaa01b5800a2d784192eee3a473f6207296568c779ec620100fb5eb69ea82')
 
 package() {
   bsdtar -xf data.tar.* -C "$pkgdir"
