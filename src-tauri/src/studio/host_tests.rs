@@ -67,7 +67,6 @@ fn working_alone_still_asks_for_downloads_scripts_and_lasting_settings() {
     lab.approve = Some(false);
     let commands = [
         json!({"id": "roto.model.download", "params": {}}),
-        json!({"id": "speech.model.download", "params": {"id": "whisper-small"}}),
         json!({"id": "comp.savePreset", "params": {"name": "Meins"}}),
         json!({"id": "prefs.set", "params": {"key": "general.undoLevels", "value": 3}}),
         json!({"id": "edit.purge", "params": {}}),
@@ -178,20 +177,87 @@ fn a_project_switched_in_between_is_left_alone() {
     });
     assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 0);
     let announce = |_: &crate::confirm::ConfirmRequest| Ok(());
-    let (confirmations, studio) = (crate::confirm::Confirmations::default(), Studio::default());
+    let (confirmations, studio, memory) = (crate::confirm::Confirmations::default(), Studio::default(), Memory::default());
     let tools = EngineTools { engine: &lab.engine, confirmations: &confirmations, announce: &announce, changed: &|| {}, undo: None };
-    let opened = tauri::async_runtime::block_on(StudioHost::open(&tools, lab.config.path(), &studio, &lab.turn, &|_| {}));
+    let opened = tauri::async_runtime::block_on(StudioHost::open(&tools, lab.config.path(), (&studio, &memory), &lab.turn, &|_| {}));
     assert_eq!(opened.err(), Some(NOT_OPEN.to_string()));
 }
 
 #[test]
-fn missing_speech_support_is_a_clear_answer() {
+fn a_missing_speech_model_ends_the_work_of_this_answer() {
+    for (name, input) in [("transcript", true), ("captions", true), ("command_run", false), ("command_batch", false)] {
+        let lab = Lab::new();
+        let item = lab.video("Stumm", 320, 180, 1.0);
+        let sound = lab.videos.path().join("Ton.wav");
+        std::fs::write(&sound, tone(0.5)).unwrap();
+        let sound = lab.call("file.import", json!({"paths": [sound]}))["items"][0].clone();
+        lab.comp("Film", 320, 180, 1.0);
+        lab.call("layer.addItem", json!({"item": sound, "time": 0}));
+        let download = json!({"id": "speech.model.download", "params": {"id": "whisper-small"}});
+        let input = match (name, input) {
+            (_, true) => json!({}),
+            ("command_run", _) => download,
+            _ => json!({"steps": [download]}),
+        };
+        assert_eq!(lab.tool(name, input).unwrap_err(), SPEECH_MODEL_MISSING, "{name}");
+        assert_eq!(lab.tool("rough_cut", json!({"clips": [{"item": item}]})).unwrap_err(), SPEECH_MODEL_MISSING);
+        lab.tool("tasks", json!({"tasks": [{"title": "Schneiden", "state": "open"}]})).unwrap();
+        assert!(lab.asked.lock().unwrap().is_empty());
+    }
+}
+
+fn tone(seconds: f64) -> Vec<u8> {
+    let samples = (seconds * 16_000.0) as u32;
+    let mut bytes = b"RIFF".to_vec();
+    bytes.extend((36 + samples * 2).to_le_bytes());
+    bytes.extend(b"WAVEfmt ");
+    bytes.extend([16, 0, 0, 0, 1, 0, 1, 0]);
+    bytes.extend(16_000_u32.to_le_bytes());
+    bytes.extend(32_000_u32.to_le_bytes());
+    bytes.extend([2, 0, 16, 0]);
+    bytes.extend(b"data");
+    bytes.extend((samples * 2).to_le_bytes());
+    bytes.extend((0..samples).flat_map(|index| (((f64::from(index) * 0.17).sin() * 9_000.0) as i16).to_le_bytes()));
+    bytes
+}
+
+fn selected(lab: &Lab) -> Vec<u64> {
+    lab.engine.with(|backend| backend.session().unwrap().state.selected_layers.iter().map(|id| id.0).collect()).unwrap().recv().unwrap()
+}
+
+#[test]
+fn the_selection_of_the_ai_goes_and_the_one_of_the_user_stays() {
     let lab = Lab::new();
     lab.comp("Film", 320, 180, 1.0);
-    for name in ["transcript", "captions"] {
-        let error = lab.tool(name, json!({})).unwrap_err();
-        assert!(error.contains("Sprach") || error.contains("Sprache"), "{name}: {error}");
-    }
+    let release = || tauri::async_runtime::block_on(lab.memory.release(&lab.engine));
+    let text = json!({"id": "layer.newText", "params": {"text": "Hallo"}});
+    lab.tool("command_run", text.clone()).unwrap();
+    assert_eq!(selected(&lab).len(), 1);
+    assert!(release() && selected(&lab).is_empty());
+    let own = lab.call("layer.newSolid", json!({}))["layer"].as_u64().unwrap();
+    lab.tool("look", json!({"count": 1})).unwrap();
+    assert!(!release() && selected(&lab) == [own]);
+    lab.tool("command_run", text.clone()).unwrap();
+    lab.tool("command_run", text.clone()).unwrap();
+    assert!(release() && selected(&lab) == [own], "the layers the user had selected come back");
+    lab.tool("command_run", text).unwrap();
+    let chosen = lab.call("layer.newSolid", json!({}))["layer"].as_u64().unwrap();
+    assert!(!release() && selected(&lab) == [chosen], "a choice made during the answer stays");
+}
+
+#[test]
+fn an_old_task_list_is_mentioned() {
+    let lab = Lab::new();
+    lab.comp("Film", 320, 180, 1.0);
+    lab.tool("tasks", json!({"tasks": [{"title": "Bauen", "state": "active"}]})).unwrap();
+    let texts: Vec<String> = (0..9).map(|_| lab.tool("command_run", json!({"id": "layer.newNull"})).unwrap().text).collect();
+    assert_eq!(texts.iter().position(|text| text.contains("mit tasks abhaken")), Some(7));
+}
+
+#[test]
+fn own_captions_need_no_speech_model() {
+    let lab = Lab::new();
+    lab.comp("Film", 320, 180, 1.0);
     let own = json!({"cues": [{"start": 0, "end": 0.9, "text": "Guten Morgen Welt"}], "words": 2, "font": "Inter"});
     let made = lab.tool("captions", own.clone()).unwrap();
     assert!(made.text.contains("2 Gruppen"), "{}", made.text);

@@ -12,7 +12,9 @@ use serde_json::{Map, Value, json};
 const ADDON: &str = "karaoke";
 const DEFAULT_WORDS: usize = 4;
 const MOST_WORDS: usize = 8;
-const MOST_CHARS: usize = 34;
+const WIDE_CHARS: usize = 38;
+const NARROW_CHARS: usize = 22;
+const LARGE_SHARE: f64 = 0.8;
 const PHRASE_PAUSE: f64 = 0.35;
 const HELD_GAP: f64 = 0.6;
 const TOLERANCE: f64 = 0.15;
@@ -63,9 +65,9 @@ fn phrases(words: &[Word]) -> Vec<&[Word]> {
     words.chunk_by(|word, next| next.start - word.end <= PHRASE_PAUSE && !ends_sentence(&word.text)).collect()
 }
 
-fn parts(words: &[Word], most: usize) -> Vec<&[Word]> {
+fn parts(words: &[Word], most: usize, most_chars: usize) -> Vec<&[Word]> {
     let letters: usize = words.iter().map(|word| word.text.chars().count() + 1).sum();
-    let count = words.len().div_ceil(most).max(letters.div_ceil(MOST_CHARS)).clamp(1, words.len());
+    let count = words.len().div_ceil(most).max(letters.div_ceil(most_chars)).clamp(1, words.len());
     (0..count).map(|part| &words[words.len() * part / count..words.len() * (part + 1) / count]).filter(|part| !part.is_empty()).collect()
 }
 
@@ -84,8 +86,8 @@ fn timed(words: &[Word], next: f64, out: &mut Vec<Cue>) {
     }
 }
 
-pub fn cues(words: &[Word], most: usize, duration: f64) -> Vec<Cue> {
-    let groups: Vec<&[Word]> = phrases(words).into_iter().flat_map(|phrase| parts(phrase, most)).collect();
+pub fn cues(words: &[Word], (most, most_chars): (usize, usize), duration: f64) -> Vec<Cue> {
+    let groups: Vec<&[Word]> = phrases(words).into_iter().flat_map(|phrase| parts(phrase, most, most_chars)).collect();
     let mut out = Vec::new();
     for (index, group) in groups.iter().enumerate() {
         let next = groups.get(index + 1).map_or(duration, |next| next[0].start);
@@ -180,9 +182,9 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
     let values = values(input)?;
     let most = number(input, "words").map_or(DEFAULT_WORDS, |words| words.round().clamp(1.0, MOST_WORDS as f64) as usize);
     let wanted = json!({"comp": input.get("comp")});
-    let (id, duration, heard) = read(host.engine(), move |session| {
+    let (id, duration, wide, heard) = read(host.engine(), move |session| {
         let (id, comp) = comp(session, &wanted)?;
-        Ok((id, comp.duration.seconds(), target(session, &wanted)?))
+        Ok((id, comp.duration.seconds(), comp.width > comp.height, target(session, &wanted)?))
     })
     .await?;
     let given = own_words(input)?;
@@ -199,7 +201,8 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
         None => words,
     };
     let words: Vec<Word> = words.into_iter().filter(|word| word.start < duration).map(|word| Word { end: word.end.min(duration), ..word }).collect();
-    let cues = cues(&words, most, duration);
+    let letters = if wide { WIDE_CHARS } else { NARROW_CHARS } as f64 * if values["size"] == "large" { LARGE_SHARE } else { 1.0 };
+    let cues = cues(&words, (most, letters as usize), duration);
     let (Some(first), Some(last)) = (cues.first(), cues.last()) else { return Err(NO_SPEECH.into()) };
     let fast: Vec<String> = cues.iter().filter(|cue| cue.text.chars().count() as f64 / (cue.end - cue.start) > FAST_READING).take(8).map(|cue| seconds(cue.start)).collect();
     let mut report = format!("{} Gruppen von {} bis {} s", cues.len(), seconds(first.start), seconds(last.end));
@@ -226,7 +229,7 @@ mod tests {
             word("Heute", 1.1, 1.4), word("gibt", 1.4, 1.6), word("es", 1.6, 1.7), word("frischen", 1.7, 2.1), word("Kaffee", 2.1, 2.6),
             word("und", 4.0, 4.2), word("Kuchen.", 4.2, 4.9),
         ];
-        let made = cues(&words, 4, 6.0);
+        let made = cues(&words, (4, WIDE_CHARS), 6.0);
         let texts: Vec<&str> = made.iter().map(|cue| cue.text.as_str()).collect();
         assert_eq!(texts, ["Guten Morgen.", "Heute gibt", "es frischen Kaffee", "und Kuchen."]);
         assert_eq!(made[0].end, 1.1);
@@ -237,7 +240,7 @@ mod tests {
     #[test]
     fn highlighted_words_stay_close_to_the_voice() {
         let words = [word("a", 0.0, 0.1), word("unglaublich", 1.0, 1.2), word("b", 1.3, 1.35), word("c", 1.4, 2.6)];
-        let made = cues(&words, 8, 3.0);
+        let made = cues(&words, (8, WIDE_CHARS), 3.0);
         for cue in &made {
             let inside: Vec<Word> = words.iter().filter(|word| word.start >= cue.start && word.start < cue.end).cloned().collect();
             assert!(worst(&inside, cue.end).1 <= TOLERANCE + 1e-9, "{cue:?}");
@@ -261,6 +264,8 @@ mod tests {
         assert!(own_words(&json!({"cues": [{"start": 2, "end": 1, "text": "x"}]})).unwrap_err().contains("cues[0]"));
         assert!(own_words(&json!({"cues": [{"start": 2, "text": "x"}]})).is_err());
         assert!(own_words(&json!({})).unwrap().is_empty());
-        assert!(cues(&[], 4, 5.0).is_empty());
+        assert!(cues(&[], (4, WIDE_CHARS), 5.0).is_empty());
+        let long = [word("Donaudampfschiff", 0.0, 1.0), word("Kapitänsmütze", 1.0, 2.0)];
+        assert_eq!((cues(&long, (4, WIDE_CHARS), 2.0).len(), cues(&long, (4, NARROW_CHARS), 2.0).len()), (1, 2));
     }
 }

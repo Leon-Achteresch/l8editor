@@ -141,7 +141,7 @@ fn own() -> Vec<Tool> {
         tool(
             TASKS,
             "Zeigt dem Nutzer deine Aufgabenliste. Immer die ganze Liste senden, höchstens eine Aufgabe ist active.",
-            json!({"tasks": {"type": "array", "minItems": 1, "maxItems": 20, "items": {
+            json!({"name": {"type": "string", "description": "Kurzer Name für dieses Video, zwei bis vier Wörter, nur beim ersten Aufruf im Gespräch"}, "tasks": {"type": "array", "minItems": 1, "maxItems": 20, "items": {
                 "type": "object",
                 "properties": {"title": {"type": "string", "description": "höchstens sechs Wörter"}, "state": {"type": "string", "enum": ["open", "active", "done"]}},
                 "required": ["title", "state"], "additionalProperties": false

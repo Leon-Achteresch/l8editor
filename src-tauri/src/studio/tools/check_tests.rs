@@ -76,6 +76,35 @@ fn animated_text_and_nested_scenes_are_judged_where_they_rest() {
 }
 
 #[test]
+fn a_scene_that_leaves_an_edge_open_is_found() {
+    let lab = Lab::new();
+    let scene = lab.comp("Szene", 1080, 1920, 3.0);
+    lab.call("layer.newSolid", json!({"color": "#f3e9d8"}));
+    let film = lab.comp("Film", 1080, 1920, 3.0);
+    let layer = lab.call("layer.addItem", json!({"comp": film, "item": scene, "time": 0}))["layer"].clone();
+    assert!(!check(&lab).contains("Rand"));
+    lab.call("prop.set", json!({"layer": layer, "path": "transform/position", "value": [540, 1000]}));
+    let report = check(&lab);
+    assert!(report.contains(&format!("0–3 s Ebene {layer}: deckt das Bild nicht")) && report.contains("oben 40 px"), "{report}");
+    lab.call("prop.set", json!({"layer": layer, "path": "transform/scale", "value": [106, 106]}));
+    assert!(!check(&lab).contains("Rand"), "{}", check(&lab));
+}
+
+#[test]
+fn a_graphic_that_cuts_into_a_title_is_named() {
+    let lab = Lab::new();
+    lab.comp("Szene", 1080, 1920, 3.0);
+    text(&lab, "Frisch gebrüht.", 120.0, [520.0, 800.0], [0.0, 3.0]);
+    let shape = |y: f64, size: [f64; 2]| lab.call("layer.newShape", json!({"kind": "rect", "size": size, "position": [520, y], "fill": "#c4572e"}))["layer"].clone();
+    lab.call("layer.arrange", json!({"layers": [shape(780.0, [1000.0, 200.0])], "to": "back"}));
+    lab.call("layer.arrange", json!({"layers": [shape(1300.0, [400.0, 400.0])], "to": "back"}));
+    assert!(!check(&lab).contains("ragt"), "{}", check(&lab));
+    let kettle = shape(900.0, [300.0, 260.0]);
+    let report = check(&lab);
+    assert!(report.contains(&format!("Ebene {kettle} ragt in die Schrift")), "{report}");
+}
+
+#[test]
 fn slide_shows_are_called_out() {
     let lab = Lab::new();
     let film = lab.comp("Folien", 640, 360, 9.0);

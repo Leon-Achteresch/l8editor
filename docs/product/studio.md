@@ -45,7 +45,7 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 | `studio_thread_update` | `id, patch {title?, archived?, unread?, project?}` | `StudioThreadMeta` |
 | `studio_thread_delete` | `id` | – ; löscht Chat und Versionen, nie das Projekt oder Medien |
 | `studio_project_create` | `name` | `{path}`; neuer Ordner `Videos/L8 Studio/<Name>/`, bei Gleichstand „Name 2“ |
-| `studio_version_create` | `thread, end` | `StudioVersion` oder `null` |
+| `studio_version_create` | `thread, end` | `StudioVersion` oder `null`, wenn sich nichts geändert hat oder es noch keine Komposition gibt |
 | `studio_version_restore` | `thread, version` | `StudioVersion` der Sicherung vor dem Zurücksetzen; öffnet das Projekt neu und meldet `engine:changed` |
 | `studio_thread_fork` | `thread, version, title` | `StudioThread` mit eigener Projektdatei im selben Ordner |
 | `studio_styles` | – | `StudioStyle[]`, mitgelieferte und eigene |
@@ -89,12 +89,12 @@ Form, die das Gespräch liest (`src/features/studio/lib/studio-tool-schemas.ts`)
 
 | Werkzeug | Eingabe oder Ergebnis |
 | --- | --- |
-| `tasks` | Eingabe `{tasks: [{title, state: "open" \| "active" \| "done"}]}`, immer die ganze Liste; ein neuer Aufruf ersetzt sie |
+| `tasks` | Eingabe `{tasks: [{title, state: "open" \| "active" \| "done"}]}`, immer die ganze Liste; ein neuer Aufruf ersetzt sie. Beim ersten Mal zusätzlich `name`, der Kurzname des Videos (2 bis 60 Zeichen, sonst übergehen) |
 | `ask_user` | Eingabe `{questions: [{question, options: string[], multiple?: boolean}]}`, höchstens drei; das Ergebnis ist je Frage eine Zeile „Frage: Antwort“ |
 | `look` | Ergebnis als Text plus `image` (PNG in Base64) |
 | `export_video` | Ergebnis `{path, width?, height?, seconds?, bytes?}` |
 | `save_style` | Ergebnis `{id, name}` |
-| `transcript`, `captions` | fehlt das Sprachmodell, enthält die Fehlermeldung das Wort „Sprachmodell“ |
+| `transcript`, `captions` | fehlt das Sprachmodell, enthält die Fehlermeldung das Wort „Sprachmodell“. Danach führt die KI in dieser Antwort nichts mehr aus; laden lässt es nur der Knopf der Oberfläche, nie die KI |
 
 `end` in `versions` und `answers` ist die Zahl der Nachrichten bis dahin. Lange Schritte melden sich über den Kanal von `ai_agent` mit `{type: "progress", text, share}`; das nächste Ergebnis beendet die Anzeige.
 

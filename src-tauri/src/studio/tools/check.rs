@@ -1,3 +1,4 @@
+use super::check_edges;
 use super::check_text::{self, Block, Bounds};
 use super::cuts::{cut_times, is_clip};
 use super::input::{comp, footage, seconds};
@@ -30,6 +31,7 @@ const LONGEST_SHOT: f64 = 3.2;
 const LISTED: usize = 6;
 const LEAST_CONTRAST: f64 = 3.0;
 const LOUDEST_PEAK: f64 = -1.0;
+const PEAK_SLACK: f64 = 0.3;
 const TARGET: f64 = -14.0;
 const LOUDNESS_SLACK: f64 = 2.0;
 const INTERRUPTED: &str = "Die Prüfung wurde unterbrochen.";
@@ -40,6 +42,7 @@ struct Captured {
     blocks: Vec<Block>,
     cuts: Vec<f64>,
     missing: Vec<String>,
+    edges: Vec<String>,
     comp: u64,
     empty: bool,
     drawn: bool,
@@ -192,7 +195,7 @@ pub fn sound_findings(measured: &Result<Value, String>) -> (String, Vec<String>)
     if (loudness - TARGET).abs() > LOUDNESS_SLACK {
         out.push(format!("FEHLER Ton: {loudness:.1} LUFS statt {TARGET:.0}. audio.normalize mit target {TARGET:.0} behebt das."));
     }
-    if peak > LOUDEST_PEAK {
+    if peak > LOUDEST_PEAK + PEAK_SLACK {
         out.push(format!("FEHLER Ton: Spitze {peak:.1} dBFS, höchstens {LOUDEST_PEAK:.0}. Leiser stellen oder audio.normalize."));
     }
     (format!("{loudness:.1} LUFS, Spitze {peak:.1} dBFS"), out)
@@ -214,6 +217,7 @@ fn examine(captured: &Captured, sound: &Result<Value, String>, cancel: &Arc<Atom
     if captured.drawn && film.duration() > HOOK {
         findings.extend(motion_findings(&looks, &shots(&times, &frames, film.duration())));
     }
+    findings.extend(captured.edges.iter().cloned());
     findings.extend(check_text::findings(&captured.blocks, f64::from(width), f64::from(height)));
     findings.extend(contrast_findings(film, &captured.blocks, cancel)?);
     findings.extend(sound);
@@ -241,6 +245,7 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
             blocks: check_text::blocks(session, id, comp),
             cuts: cut_times(&session.project, comp),
             missing,
+            edges: check_edges::findings(session, id, comp),
             comp: id.0,
             empty: comp.layers.iter().next().is_none(),
             drawn: !comp.layers.iter().any(|layer| is_clip(&session.project, layer)),

@@ -1,5 +1,6 @@
 use super::Studio;
 use super::host::StudioHost;
+use super::memory::Memory;
 use super::turn::{Approval, StudioTurn, rules};
 use super::types::{Thread, ThreadMeta};
 use super::{files, threads, versions};
@@ -52,7 +53,8 @@ fn makes_a_video_with_a_real_model() {
     let folder = PathBuf::from(std::env::var("L8_STUDIO_LAB").unwrap());
     let project = folder.join("Morgenrot.ecproj").to_string_lossy().into_owned();
     let engine = Engine::start().unwrap();
-    engine.call("file.saveAs".into(), json!({"path": project})).unwrap();
+    let command = if Path::new(&project).is_file() { "file.open" } else { "file.saveAs" };
+    engine.call(command.into(), json!({"path": project})).unwrap();
     let config = folder.join("daten");
     let root = files::root(&config);
     let meta = ThreadMeta { id: "lab".into(), project: Some(project), title: "Lab".into(), ..ThreadMeta::default() };
@@ -60,8 +62,8 @@ fn makes_a_video_with_a_real_model() {
     let effort = serde_json::from_value(json!(setting("L8_STUDIO_EFFORT", "medium"))).unwrap();
     let turn = StudioTurn { thread: "lab".into(), approval: Approval::Auto, effort: Some(effort), plan: false };
     let text = |text: String| Block::Text { text };
-    let history = [Message { role: Role::User, content: vec![text(CONTEXT.into()), text(setting("L8_STUDIO_REQUEST", REQUEST))] }];
-    let (confirmations, studio) = (Confirmations::default(), Studio::default());
+    let history = [Message { role: Role::User, content: vec![text(setting("L8_STUDIO_CONTEXT", CONTEXT)), text(setting("L8_STUDIO_REQUEST", REQUEST))] }];
+    let (confirmations, studio, memory) = (Confirmations::default(), Studio::default(), Memory::default());
     let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &decline, changed: &|| {}, undo: Some(UndoRun::labelled(ANSWER_LABEL)) };
     let (started, lines) = (Instant::now(), Mutex::new(Vec::new()));
     let emit = |event: TurnEvent| {
@@ -71,7 +73,7 @@ fn makes_a_video_with_a_real_model() {
     };
     let mut log = TurnLog::new(&emit);
     let outcome = tauri::async_runtime::block_on(async {
-        let host = StudioHost::open(&tools, &config, &studio, &turn, &emit).await.unwrap();
+        let host = StudioHost::open(&tools, &config, (&studio, &memory), &turn, &emit).await.unwrap();
         let program = program::locate(CliKind::Claude).await.unwrap().to_string_lossy().into_owned();
         let cli = Cli { kind: CliKind::Claude, program: vec![program], relay: fake_cli::relay(), idle: Duration::from_secs(900) };
         run_turn_by(&rules(&history, &turn), &cli, &host, &setting("L8_STUDIO_MODEL", "sonnet"), &history, &mut log).await
@@ -82,4 +84,34 @@ fn makes_a_video_with_a_real_model() {
     lines.lock().unwrap().push(format!("ENDE nach {} s, {calls} Aufrufe, Fehler: {:?}, Version: {:?}", started.elapsed().as_secs(), answer.error, version.map(|version| version.number)));
     write(&folder, "verlauf.md", &lines.lock().unwrap());
     assert_eq!(answer.error, None);
+}
+
+#[test]
+#[ignore = "braucht L8_STUDIO_MODELS mit einem Sprachmodell und L8_STUDIO_TALK als Sprechvideo"]
+fn cuts_and_captions_a_real_recording() {
+    let lab = super::lab::Lab::new();
+    let models = PathBuf::from(std::env::var("L8_STUDIO_MODELS").unwrap());
+    lab.engine.with(move |backend| backend.session().unwrap().models_dir = Some(models)).unwrap().recv().unwrap();
+    let item = lab.call("file.import", json!({"paths": [std::env::var("L8_STUDIO_TALK").unwrap()]}))["items"][0].clone();
+    let show = |name: &str, input: serde_json::Value| {
+        let started = Instant::now();
+        let made = lab.tool(name, input).unwrap_or_else(|error| panic!("{name}: {error}"));
+        println!("== {name} nach {} s\n{}\n", started.elapsed().as_secs(), made.text);
+        made.text
+    };
+    let speech = show("transcript", json!({"item": item}));
+    show("transcript", json!({"item": item, "words": true, "to": 8}));
+    let parts = speech.lines().filter_map(|line| line.strip_prefix('[')?.split_once(']')?.0.split_once('–')).filter_map(|(from, to)| Some((from.parse::<f64>().ok()?, to.parse::<f64>().ok()?)));
+    let clips: Vec<serde_json::Value> = parts.take(6).enumerate().map(|(index, (from, to))| json!({"item": item, "from": (from - 0.08).max(0.0), "to": to + 0.12, "zoom": if index % 2 == 0 { 1.0 } else { 1.1 }})).collect();
+    show("rough_cut", json!({"name": "Reel", "format": "9:16", "fit": "blur", "clips": clips}));
+    lab.call("audio.normalize", json!({}));
+    show("captions", json!({"color": "#ff7a1a", "words": 4}));
+    let after = show("transcript", json!({"comp": "Reel"}));
+    assert!(after.contains("Clips:") && speech.contains("Pausen"));
+    show("check_video", json!({}));
+    let sheet = lab.tool("look", json!({"count": 9})).unwrap();
+    let folder = PathBuf::from(setting("L8_STUDIO_LAB", "."));
+    std::fs::write(folder.join("sprechvideo.png"), l8engine_automation::base64::decode(&sheet.image.unwrap()).unwrap()).unwrap();
+    let export: serde_json::Value = serde_json::from_str(&show("export_video", json!({}))).unwrap();
+    std::fs::copy(export["path"].as_str().unwrap(), folder.join("sprechvideo.mp4")).unwrap();
 }

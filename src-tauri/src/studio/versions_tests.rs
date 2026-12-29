@@ -49,6 +49,10 @@ impl Lab {
 fn a_version_appears_only_after_a_change() {
     let lab = lab();
     assert_eq!(lab.version(1), None);
+    let picture = lab.videos.path().join("Bild.png");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255])).save(&picture).unwrap();
+    lab.engine.call("file.import".into(), json!({"paths": [picture]})).unwrap();
+    assert_eq!(lab.version(1), None, "only a file was imported");
     lab.comp("Eins");
     let first = lab.version(2).unwrap();
     assert_eq!((first.number, first.end), (1, 2));

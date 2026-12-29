@@ -48,6 +48,7 @@ mod tests {
     #[test]
     fn a_task_list_is_checked_and_counted() {
         let task = |title: &str, state: &str| json!({"title": title, "state": state});
+        assert_eq!(run(&json!({"name": "x".repeat(300), "tasks": [task("A", "open")]})).unwrap(), "0 von 1 erledigt.");
         assert_eq!(run(&json!({"tasks": [task("Sichten", "done"), task("Schneiden", "active"), task("Prüfen", "open")]})).unwrap(), "1 von 3 erledigt.");
         for wrong in [json!({}), json!({"tasks": []}), json!({"tasks": [task("", "open")]}), json!({"tasks": [task("A", "fertig")]}), json!({"tasks": vec![task("A", "active"); 2]}), json!({"tasks": vec![task("A", "open"); 21]})] {
             assert!(run(&wrong).is_err(), "{wrong}");

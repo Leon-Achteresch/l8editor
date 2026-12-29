@@ -8,6 +8,7 @@ pub mod host;
 mod lab;
 #[cfg(test)]
 mod lab_run;
+pub mod memory;
 mod names;
 mod projects;
 mod prompt;

@@ -1,9 +1,10 @@
 use super::versions::NOT_OPEN;
 use super::{Studio, files, threads};
 use super::adapt::{self, BATCH, COMMAND_BATCH, LIST_FONTS};
+use super::memory::{Memory, Pick};
 use super::names::same_file;
 use super::tools::input::text;
-use super::tools::{self, ASK_USER, CAPTIONS, EXPORT_VIDEO, OWN_TOOLS, TRANSCRIPT};
+use super::tools::{self, ADD_GRAPHIC, ASK_USER, CAPTIONS, EXPORT_VIDEO, OWN_TOOLS, ROUGH_CUT, TASKS, TRANSCRIPT};
 use super::turn::{APPROVAL_TIME, Approval, StudioTurn, reads_only};
 use crate::agent_tools::{self, Tier};
 use crate::ai::agent::{Asking, EngineTools, ToolHost, ToolOutput};
@@ -25,6 +26,8 @@ pub const UNANSWERED: &str = "Nicht ausgeführt: Die Rückfrage blieb neun Minut
 pub const PLAN_ONLY: &str = "Nicht ausgeführt: Der Nutzer will zuerst einen Plan. Erlaubt sind jetzt nur lesende Werkzeuge, tasks und ask_user.";
 pub const OTHER_PROJECT: &str = "Das offene Projekt gehört nicht zu diesem Chat. Die Antwort ändert nichts mehr daran.";
 pub const ONE_PROJECT: &str = "Das geht im KI-Studio nicht: Jeder Chat gehört zu genau einem Projekt. Arbeite im offenen Projekt weiter.";
+pub const SPEECH_MODEL_MISSING: &str = "Das Sprachmodell fehlt noch. l8editor zeigt dem Nutzer bereits einen Knopf zum Laden. Beende diese Antwort jetzt mit einem kurzen Satz. Frag nicht selbst, lade nichts und umgehe es nicht: Nach dem Laden kommt die Bitte von allein wieder.";
+const SPEECH_MODEL: &str = "speech.model.";
 pub const NOT_SAVED: &str = "Das Projekt hat noch keinen Ordner. Der Nutzer muss es zuerst speichern.";
 const SWITCHING: &[&str] = &["file.open", "file.openRecent", "file.openDemoProject", "file.newProject", "file.revert", "file.saveAs", "file.incrementAndSave", "file.quit", "file.closeProject"];
 
@@ -35,6 +38,7 @@ pub struct StudioHost<'a> {
     pub studio: &'a Studio,
     pub turn: &'a StudioTurn,
     pub epoch: Option<u64>,
+    pub memory: &'a Memory,
     pub report: &'a (dyn Fn(TurnEvent) + Sync),
 }
 
@@ -65,14 +69,14 @@ pub async fn read<T: Send + 'static>(engine: &Engine, work: impl FnOnce(&mut Ses
 }
 
 impl<'a> StudioHost<'a> {
-    pub async fn open(tools: &'a EngineTools<'a>, config: &Path, studio: &'a Studio, turn: &'a StudioTurn, report: &'a (dyn Fn(TurnEvent) + Sync)) -> Result<Self, String> {
+    pub async fn open(tools: &'a EngineTools<'a>, config: &Path, (studio, memory): (&'a Studio, &'a Memory), turn: &'a StudioTurn, report: &'a (dyn Fn(TurnEvent) + Sync)) -> Result<Self, String> {
         let (epoch, open) = read(tools.engine, |session| Ok((session.script_ui.project_epoch, session.path.clone()))).await?;
         let root = files::root(config);
         let project = threads::meta(&root, &turn.thread).ok().and_then(|meta| meta.project);
         if project.is_some_and(|project| !open.is_some_and(|open| same_file(&project, &open))) {
             return Err(NOT_OPEN.into());
         }
-        Ok(Self { tools, folder: config.to_path_buf(), root, studio, turn, epoch: Some(epoch), report })
+        Ok(Self { tools, folder: config.to_path_buf(), root, studio, turn, epoch: Some(epoch), memory, report })
     }
 
     pub fn engine(&self) -> &Engine {
@@ -142,10 +146,51 @@ fn asking(approved: bool) -> Asking {
 
 impl ToolHost for StudioHost<'_> {
     async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
-        let (epoch, open) = read(self.engine(), |session| Ok((session.script_ui.project_epoch, session.path.clone()))).await?;
+        let (epoch, open, before) = read(self.engine(), |session| Ok((session.script_ui.project_epoch, session.path.clone(), Pick::of(session)))).await?;
         if self.epoch.is_some_and(|known| known != epoch) {
             return Err(OTHER_PROJECT.into());
         }
+        if name != TASKS && (self.memory.has_ended() || changes_speech_model(name, input)) {
+            self.memory.end();
+            return Err(SPEECH_MODEL_MISSING.into());
+        }
+        let result = self.perform(name, input, open).await;
+        if name == TASKS && result.is_ok() {
+            self.memory.tasks_shown(input);
+        }
+        if result.as_ref().is_err_and(|error| error == SPEECH_MODEL_MISSING) {
+            self.memory.end();
+        }
+        if !changes(name, input) {
+            return result;
+        }
+        if let Ok(after) = read(self.engine(), |session| Ok(Pick::of(session))).await {
+            self.memory.picked(&before, after);
+        }
+        let mut output = result?;
+        output.text.push_str(self.memory.reminder().unwrap_or_default());
+        Ok(output)
+    }
+
+    async fn context(&self) -> Option<String> {
+        self.tools.context().await
+    }
+
+    async fn check_card(&self, name: &str, input: &Value) -> Result<(), String> {
+        if name == ASK_USER { tools::check_questions(input) } else { Err(format!("Unbekanntes Werkzeug `{name}`")) }
+    }
+}
+
+fn changes(name: &str, input: &Value) -> bool {
+    [ROUGH_CUT, CAPTIONS, ADD_GRAPHIC].contains(&name) || agent_tools::tier(name, input).is_ok_and(|tier| tier != Tier::Read)
+}
+
+fn changes_speech_model(name: &str, input: &Value) -> bool {
+    commands_of(name, input).iter().any(|(id, _)| id.starts_with(SPEECH_MODEL))
+}
+
+impl StudioHost<'_> {
+    async fn perform(&self, name: &str, input: &Value, open: Option<String>) -> Result<ToolOutput, String> {
         if self.turn.plan && !(name == COMPARE_STYLE_TOOL || (reads_only(name) && (OWN_TOOLS.contains(&name) || agent_tools::tier(name, input)? == Tier::Read))) {
             return Err(PLAN_ONLY.into());
         }
@@ -166,16 +211,6 @@ impl ToolHost for StudioHost<'_> {
         Ok(names.map_or(output, ToolOutput::from))
     }
 
-    async fn context(&self) -> Option<String> {
-        self.tools.context().await
-    }
-
-    async fn check_card(&self, name: &str, input: &Value) -> Result<(), String> {
-        if name == ASK_USER { tools::check_questions(input) } else { Err(format!("Unbekanntes Werkzeug `{name}`")) }
-    }
-}
-
-impl StudioHost<'_> {
     async fn run_engine(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
         let approved = self.turn.approval == Approval::Auto && agent_tools::tier(name, input)? == Tier::Confirm && self.stays_in_project(name, input).await?;
         self.watched(name, self.tools.run_asking(name, input, &asking(approved))).await

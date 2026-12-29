@@ -124,7 +124,7 @@ fn save_open(backend: &mut Backend, path: &str) -> Result<Saved, String> {
     if !Path::new(path).parent().is_some_and(Path::is_dir) {
         return Err(FOLDER_GONE.into());
     }
-    let (dirty, empty) = (session.is_dirty(), session.project.items.is_empty());
+    let (dirty, empty) = (session.is_dirty(), !session.project.items.values().any(|item| matches!(item.kind, ItemKind::Comp(_))));
     let content = content_of(&session.project)?;
     if dirty || !Path::new(path).is_file() {
         backend.exec("file.save", json!({})).map_err(|error| format!("Das Projekt ließ sich nicht speichern. {error}"))?;
@@ -170,9 +170,9 @@ pub fn create(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Op
     let known = read(&folder);
     let unchanged = match &known.current {
         Some(current) => *current == saved.content,
-        None => known.list.is_empty() && (saved.empty || !saved.dirty),
+        None => known.list.is_empty() && !saved.dirty,
     };
-    if unchanged {
+    if unchanged || saved.empty {
         return Ok(None);
     }
     keep(&folder, &project, &saved, end).map(|kept| Some(shown(&folder, &kept)))

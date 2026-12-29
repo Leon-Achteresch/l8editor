@@ -1,5 +1,6 @@
 use super::Studio;
 use super::host::StudioHost;
+use super::memory::Memory;
 use super::threads;
 use super::turn::{Approval, StudioTurn};
 use super::types::{Thread, ThreadMeta};
@@ -21,6 +22,7 @@ pub struct Lab {
     pub asked: Mutex<Vec<ConfirmRequest>>,
     pub events: Mutex<Vec<TurnEvent>>,
     pub undo: UndoRun,
+    pub memory: Memory,
     confirmations: Confirmations,
     studio: Studio,
 }
@@ -38,9 +40,12 @@ impl Lab {
             asked: Mutex::default(),
             events: Mutex::default(),
             undo: UndoRun::labelled(ANSWER_LABEL),
+            memory: Memory::default(),
             confirmations: Confirmations::default(),
             studio: Studio::default(),
         };
+        let models = lab.config.path().join("models");
+        lab.engine.with(move |backend| backend.session().unwrap().models_dir = Some(models)).unwrap().recv().unwrap();
         lab.call("file.saveAs", json!({"path": lab.project()}));
         let meta = ThreadMeta { id: "chat".into(), project: Some(lab.project().to_string_lossy().into_owned()), title: "Chat".into(), ..ThreadMeta::default() };
         threads::save(&lab.root(), Thread { meta, ..Thread::default() }).unwrap();
@@ -77,7 +82,7 @@ impl Lab {
         let report = |event| self.events.lock().unwrap().push(event);
         let tools = EngineTools { engine: &self.engine, confirmations: &self.confirmations, announce: &announce, changed: &|| {}, undo: Some(self.undo.clone()) };
         tauri::async_runtime::block_on(async {
-            let host = StudioHost::open(&tools, self.config.path(), &self.studio, &self.turn, &report).await.unwrap();
+            let host = StudioHost::open(&tools, self.config.path(), (&self.studio, &self.memory), &self.turn, &report).await.unwrap();
             work(&host).await
         })
     }

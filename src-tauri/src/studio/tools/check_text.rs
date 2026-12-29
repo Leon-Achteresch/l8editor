@@ -16,6 +16,8 @@ const SAFE_SLACK: f64 = 0.012;
 const OVERLAP: f64 = 0.2;
 const OVERLAP_SECONDS: f64 = 0.3;
 const SHOWN_CHARS: usize = 28;
+const TOUCHES: std::ops::Range<f64> = 0.05..0.85;
+const LARGEST_GRAPHIC: f64 = 0.45;
 
 pub type Bounds = [f64; 4];
 
@@ -32,6 +34,7 @@ pub struct Block {
     pub within: Option<u64>,
     pub text: String,
     pub made: bool,
+    pub graphic: Option<u64>,
     pub step: f64,
     pub samples: Vec<Sample>,
 }
@@ -98,7 +101,7 @@ impl<'a> Walk<'a> {
                 continue;
             }
             match layer.source {
-                LayerSource::Text => self.block(root, chain, layer, span, made),
+                LayerSource::Text => self.block(root, chain, (comp, layer), span, made),
                 LayerSource::Comp { item } if chain.len() < MAX_DEPTH => {
                     let Some(inner) = self.session.project.comp(item) else { continue };
                     chain.push(layer);
@@ -110,14 +113,26 @@ impl<'a> Walk<'a> {
         }
     }
 
-    fn block(&mut self, root: (ItemId, &'a Comp), chain: &[&'a Layer], layer: &'a Layer, (from, to): (f64, f64), made: bool) {
+    fn graphic(&self, root: (ItemId, &'a Comp), chain: &[&'a Layer], (comp, text): (&'a Comp, &'a Layer), at: f64) -> Option<u64> {
+        let (_, inner) = descend(self.session, root, chain, at)?;
+        let bounds = |layer: &Layer| Some(placed(content_bounds(&inner, layer)?, &inner.world_matrix(layer)).0);
+        let own = bounds(text)?;
+        let size = |bounds: Bounds| (bounds[2] - bounds[0]).max(0.0) * (bounds[3] - bounds[1]).max(0.0);
+        let frame = f64::from(comp.width) * f64::from(comp.height);
+        let visible = |layer: &&Layer| matches!(layer.source, LayerSource::Shape) && layer.switches.video && !layer.is_3d() && layer.in_point <= inner.time && layer.out_point > inner.time && inner.opacity(layer) >= VISIBLE;
+        let touches = |layer: &&Layer| bounds(layer).is_some_and(|other| size(other) < frame * LARGEST_GRAPHIC && TOUCHES.contains(&(meeting(own, other) / size(own).max(1.0))));
+        comp.layers.iter().filter(visible).find(touches).map(|layer| layer.id.0)
+    }
+
+    fn block(&mut self, root: (ItemId, &'a Comp), chain: &[&'a Layer], (comp, layer): (&'a Comp, &'a Layer), (from, to): (f64, f64), made: bool) {
         let step = ((to - from) / SAMPLES as f64).max(1.0 / root.1.frame_rate.as_f64().max(1.0));
         let count = ((to - from) / step).round().max(1.0) as usize;
         let found: Vec<(Sample, String)> = (0..count).filter_map(|index| self.sample(root, chain, layer, from + step * (index as f64 + 0.5))).collect();
         let Some((_, text)) = found.last() else { return };
         let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if !text.is_empty() {
-            self.blocks.push(Block { layer: layer.id.0, within: chain.first().map(|layer| layer.id.0), text, made, step, samples: found.into_iter().map(|(sample, _)| sample).collect() });
+            let graphic = self.graphic(root, chain, (comp, layer), found[found.len() / 2].0.at);
+            self.blocks.push(Block { graphic, layer: layer.id.0, within: chain.first().map(|layer| layer.id.0), text, made, step, samples: found.into_iter().map(|(sample, _)| sample).collect() });
         }
     }
 }
@@ -189,6 +204,9 @@ pub fn findings(blocks: &[Block], width: f64, height: f64) -> Vec<String> {
         if block.size() < smallest {
             out.push(format!("FEHLER {at} s {}: Schrift {} px, mindestens {} px.", block.name(), block.size().round(), smallest.round()));
         }
+        if let Some(graphic) = block.graphic {
+            out.push(format!("HINWEIS {at} s {}: Die Grafik in Ebene {graphic} ragt in die Schrift. Mit look prüfen, Abstand schaffen.", block.name()));
+        }
         let needed = reading_time(&block.text);
         if block.seconds() < needed * 0.9 {
             out.push(format!("FEHLER {at} s {}: {} s zu sehen, zum Lesen braucht es {} s.", block.name(), seconds(block.seconds()), seconds(needed)));
@@ -198,11 +216,15 @@ pub fn findings(blocks: &[Block], width: f64, height: f64) -> Vec<String> {
     out
 }
 
-fn shared(a: Bounds, b: Bounds) -> f64 {
-    let size = |bounds: Bounds| ((bounds[2] - bounds[0]) * (bounds[3] - bounds[1])).max(1.0);
+fn meeting(a: Bounds, b: Bounds) -> f64 {
     let across = (a[2].min(b[2]) - a[0].max(b[0])).max(0.0);
     let down = (a[3].min(b[3]) - a[1].max(b[1])).max(0.0);
-    across * down / size(a).min(size(b))
+    across * down
+}
+
+fn shared(a: Bounds, b: Bounds) -> f64 {
+    let size = |bounds: Bounds| ((bounds[2] - bounds[0]) * (bounds[3] - bounds[1])).max(1.0);
+    meeting(a, b) / size(a).min(size(b))
 }
 
 fn overlaps(blocks: &[Block]) -> Vec<String> {

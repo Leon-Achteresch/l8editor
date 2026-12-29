@@ -19,6 +19,7 @@ use crate::confirm::{Answer, CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
 use crate::studio::Studio;
 use crate::studio::host::StudioHost;
+use crate::studio::memory::Memory;
 use crate::studio::turn::StudioTurn;
 use crate::undo_run::{ANSWER_LABEL, UndoRun};
 use l8engine_automation::tools::Reply;
@@ -380,17 +381,21 @@ pub async fn ai_agent(
         let _ = on_event.send(event);
     };
     let mut log = TurnLog::new(&emit);
+    let memory = Memory::default();
     let answered = async {
         licenses.require_pro(crate::license::AGENT_LOCKED).await?;
         match &studio {
             None => answer(profile, &host, &model, &messages, &mut log).await,
             Some(turn) => {
-                let host = StudioHost::open(&tools, &folder, &studio_files, turn, &emit).await?;
+                let host = StudioHost::open(&tools, &folder, (&studio_files, &memory), turn, &emit).await?;
                 answer_by(&crate::studio::turn::rules(&messages, turn), profile, &host, &model, &messages, &mut log).await
             }
         }
     };
     let outcome = requests.run(&id, answered).await;
+    if memory.release(&engine).await {
+        changed();
+    }
     steps.mark_replaced(&undo.begun());
     let step = receive(engine.with(move |backend| backend.session().and_then(|session| undo.only_step(session)))?).await?;
     let undoable = step.is_some();

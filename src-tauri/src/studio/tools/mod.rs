@@ -1,5 +1,6 @@
 mod captions;
 mod check;
+mod check_edges;
 mod check_text;
 mod cuts;
 mod export;

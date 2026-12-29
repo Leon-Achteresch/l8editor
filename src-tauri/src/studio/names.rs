@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 pub const FALLBACK: &str = "Neues Video";
 const MAX_CHARS: usize = 60;
 const MAX_BYTES: usize = 120;
+const PROJECT_CHARS: usize = 40;
+const PUNCTUATION: &str = "…–—-.,;:!?·„“”‚‘’'\"";
 const MAX_COPIES: u32 = 9_999;
 const FORBIDDEN: &str = "<>:\"/\\|?*";
 const RESERVED: [&str; 6] = ["con", "prn", "aux", "nul", "conin$", "conout$"];
@@ -36,6 +38,22 @@ pub fn file_name(name: &str) -> String {
     } else {
         short.into()
     }
+}
+
+pub fn project_name(name: &str) -> String {
+    let whole = file_name(name);
+    let mut short = String::new();
+    for word in whole.split(' ') {
+        if !short.is_empty() && short.chars().count() + 1 + word.chars().count() > PROJECT_CHARS {
+            break;
+        }
+        if !short.is_empty() {
+            short.push(' ');
+        }
+        short.extend(word.chars().take(PROJECT_CHARS));
+    }
+    let short = short.trim_end_matches(|letter: char| letter.is_whitespace() || PUNCTUATION.contains(letter));
+    if short.is_empty() { FALLBACK.into() } else { file_name(short) }
 }
 
 pub fn first_free(folder: &Path, name: &str, extension: &str, mut claim: impl FnMut(&Path) -> std::io::Result<()>) -> std::io::Result<PathBuf> {
@@ -94,6 +112,22 @@ mod tests {
         ] {
             assert_eq!(file_name(given), expected, "{given:?}");
         }
+    }
+
+    #[test]
+    fn project_folders_get_short_whole_words() {
+        for (given, expected) in [
+            ("Mach daraus ein Reel für Instagram Pausen und …", "Mach daraus ein Reel für Instagram"),
+            ("Café Morgenrot …", "Café Morgenrot"),
+            ("Was kostet das?", "Was kostet das"),
+            ("Teil 1 – ", "Teil 1"),
+            ("…", FALLBACK),
+            ("NUL.", "Neues Video NUL"),
+            ("🎬 Trailer 🎉", "🎬 Trailer 🎉"),
+        ] {
+            assert_eq!(project_name(given), expected, "{given}");
+        }
+        assert_eq!(project_name(&"x".repeat(200)).chars().count(), PROJECT_CHARS);
     }
 
     #[test]

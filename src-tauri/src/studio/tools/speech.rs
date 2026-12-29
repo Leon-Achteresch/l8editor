@@ -1,6 +1,7 @@
 use super::look::MISSING;
 use crate::agent_wait::{self, Call};
 use crate::l8engine::Engine;
+use crate::studio::host::SPEECH_MODEL_MISSING;
 use l8engine_automation::tools::Reply;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -64,10 +65,7 @@ impl Segment {
 pub fn explain(error: &str) -> String {
     let lower = error.to_lowercase();
     if lower.contains("no speech model") {
-        let id = error.split("\"id\": \"").nth(1).and_then(|rest| rest.split('"').next()).unwrap_or("siehe speech.models");
-        return format!(
-            "Es ist kein Sprachmodell geladen. Das geht einmalig und nur mit Zustimmung des Nutzers: command_run {{\"id\": \"speech.model.download\", \"params\": {{\"id\": \"{id}\", \"wait\": true}}}}. Lehnt er ab, mach ohne Sprache weiter."
-        );
+        return SPEECH_MODEL_MISSING.into();
     }
     if lower.contains("unknown command") || lower.contains("no command") {
         return NOT_BUILT.into();
@@ -102,7 +100,7 @@ mod tests {
     #[test]
     fn engine_errors_become_advice() {
         let error = explain("speech.transcribe: no speech model is installed. Download one first with speech.model.download {\"id\": \"whisper-small\"} (466 MB)");
-        assert!(error.contains("Sprachmodell") && error.contains("\"id\": \"whisper-small\"") && error.contains("wait"), "{error}");
+        assert!(error.contains("Sprachmodell") && !error.contains("download"), "{error}");
         assert_eq!(explain("unknown command `speech.transcribe`"), NOT_BUILT);
         assert_eq!(explain("etwas anderes"), "etwas anderes");
     }

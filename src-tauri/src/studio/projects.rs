@@ -10,7 +10,7 @@ const LOOSE: &str = "Ohne Projekt";
 const NO_PLACE: &str = "Der Ordner für das Video lässt sich nicht anlegen";
 
 pub fn create(places: &[PathBuf], name: &str) -> Result<PathBuf, String> {
-    let name = names::file_name(name);
+    let name = names::project_name(name);
     let mut failure = NO_PLACE.to_string();
     for place in places.iter().filter(|place| place.is_absolute()) {
         let base = place.join(FOLDER);
