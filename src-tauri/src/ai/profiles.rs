@@ -4,7 +4,7 @@ use crate::keychain::run_keychain;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub const CLAUDE_CODE_PROFILE: bool = false;
+pub const CLAUDE_CODE_PROFILE: bool = cfg!(feature = "claude-code");
 const NOT_OFFERED: &str = "Dieser Anbieter ist nicht verfügbar. Wähle im KI-Chat einen anderen.";
 const CUSTOM_ACCOUNT: &str = "custom-endpoint";
 const OLLAMA_URL: &str = "http://localhost:11434/v1";

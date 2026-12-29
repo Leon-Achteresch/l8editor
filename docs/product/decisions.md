@@ -215,6 +215,7 @@ Verworfen: das Werkzeug immer anbieten (kostet in jedem Gespräch Tokens); die A
 Grund: DA19 verlangt vor einem Release, dass der Anbieter der App den Commercial Terms von Anthropic zustimmt. Das ist nicht geklärt. „ChatGPT (über Codex)“, eigene API-Schlüssel (auch von Anthropic) und der MCP-Zugang sind nicht betroffen.
 Umsetzung: Die App bietet das Profil nicht an und lehnt es bei Prüfung, Modellliste und Antwort ab, bevor ein Programm startet. Die Oberfläche richtet sich nach der Anbieterliste der App; wer das Profil gespeichert hat, landet bei der normalen Auswahl und behält den Verlauf.
 Zum Einschalten fehlt: 1. Der Anbieter der App stimmt den Commercial Terms zu und prüft die übrigen Bedingungen aus DA19 erneut. 2. Konstante auf `true` setzen. 3. In `privacy.md` Claude Code als Weg zu Anthropic wieder nennen (Tabelle, Anmeldeprüfung, Zugangsdaten, temporärer Ordner) und Schritt 6a in `acceptance.md` ergänzen.
+Ergänzung 2026-12-29: Die Konstante hängt am Cargo-Feature `claude-code`, das aus ist und das kein Release- oder CI-Build einschaltet; eigene Entwicklungsbuilds können es mit `--features claude-code` nutzen.
 Verworfen: Schalter in den Einstellungen oder als Umgebungsvariable (macht das Profil für Nutzer startbar); Code entfernen (müsste nach der Zustimmung neu gebaut werden).
 
 **DF01 · 2026-12-23 · Probleme melden: ein Formular für beide Wege. Die Karte `draft_issue` füllt dasselbe `FeedbackDraftForm` aus, das ohne KI leer im selben Panel erscheint. Technische Angaben ergänzt die App, nicht das Modell.**
