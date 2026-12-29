@@ -1,5 +1,54 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-30",
+    "new": [
+      {
+        "de": "KI-Studio: Beschreib dein Video im Chat, leg Clips dazu und bekomm ein fertiges Video. Die neue Ansicht findest du oben neben dem Editor.",
+        "en": "AI Studio: describe your video in the chat, add clips and get a finished video. Find the new view at the top next to the editor."
+      },
+      {
+        "de": "Sprechvideos schneiden lassen: Pausen, Versprecher und doppelte Anläufe fliegen raus, Untertitel laufen Wort für Wort mit.",
+        "en": "Have talking videos cut for you: pauses, slips and repeated takes go, captions run along word by word."
+      },
+      {
+        "de": "Videos ganz ohne Material: Die KI zeichnet, gestaltet und bewegt alles selbst. Jede Form bleibt bearbeitbar.",
+        "en": "Videos without any footage: the AI draws, designs and animates everything itself. Every shape stays editable."
+      },
+      {
+        "de": "Clips im Takt deiner Musik schneiden lassen, mit Titeln und Schluss.",
+        "en": "Have clips cut to the beat of your music, with titles and an ending."
+      },
+      {
+        "de": "Notizen direkt an einer Stelle im Video: klicken oder einen Bereich ziehen, Wunsch aufschreiben, mehrere zusammen abschicken.",
+        "en": "Notes right at a moment in the video: click or drag a range, write down your wish, send several at once."
+      },
+      {
+        "de": "Jede Antwort der KI ist eine Version. Du holst sie jederzeit zurück oder arbeitest als Variante weiter.",
+        "en": "Every answer of the AI is a version. Bring it back at any time or continue it as a variant."
+      },
+      {
+        "de": "Mehrere Videos und Chats nebeneinander. Neue Nachrichten warten in einer Schlange, bis die KI fertig ist.",
+        "en": "Several videos and chats side by side. New messages wait in a queue until the AI is done."
+      },
+      {
+        "de": "Stile für den Look: acht fertige und deine eigenen, im Chat mit dem Rautezeichen auswählen.",
+        "en": "Styles for the look: eight ready-made ones and your own, picked in the chat with the hash sign."
+      },
+      {
+        "de": "Sprache in Text auf deinem Rechner, ohne Schlüssel und ohne Internet. Das Sprachmodell lädst du einmal, wenn du es brauchst.",
+        "en": "Speech to text on your computer, without a key and offline. You load the speech model once, when you need it."
+      }
+    ],
+    "improved": [
+      {
+        "de": "Bricht die App während einer Antwort ab, machst du im KI-Studio mit einem Klick weiter.",
+        "en": "If the app stops during an answer, you continue in the AI Studio with one click."
+      }
+    ],
+    "fixed": []
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-29",
     "new": [

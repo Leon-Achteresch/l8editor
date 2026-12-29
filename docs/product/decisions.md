@@ -433,3 +433,8 @@ Verworfen: Noto Color Emoji beilegen (Größe, anderes Aussehen als im System); 
 Grund: Schneiden nach Text und Untertitel Wort für Wort sollen ohne Schlüssel gehen. `candle` ist durch SAM 2 schon dabei, es kommt keine C++-Abhängigkeit dazu. Modelle (Base 290 MB, Small 967 MB als Standard) liegen nicht bei und laden nur nach Zustimmung, mit fester Version und SHA-256.
 Folgen: Gerechnet wird auf der CPU, immer eine Aufnahme nach der anderen, Small braucht dabei rund 1,2 GB Speicher. Musik und Geräusche ohne Sprache ergeben keinen Text. Fertige Abschriften liegen im Medien-Cache.
 Verworfen: whisper.cpp (C++); large-v3-turbo als drittes Modell (über 1,6 GB Download und rechnerisch gut 3 GB Speicher).
+
+**D66 · 2026-12-30 · Das KI-Studio ist eine zweite Ansicht neben dem Editor (`/studio`), in der ein Video nur per Chat entsteht. Beide zeigen dasselbe offene Projekt. Ersetzt D18 für diese Ansicht; der KI-Chat im Editor bleibt. Vertrag und Abnahme: `studio.md`.**
+Grund: Der Nutzer will Videos so bauen wie Anwendungen in T3 Code. Dafür braucht es Chats je Projekt, eine Warteschlange, Versionen und Platz für das Gespräch, was neben den Editorleisten keinen Raum hat.
+Folgen: Es antwortet immer nur eine KI, weil die Engine genau ein Projekt offen hat; Nachrichten an andere Projekte warten. Regeln wie „Erst planen“ und „Selbstständig“ erzwingt Rust, nicht der Prompt. „Selbstständig“ gibt nur das Schreiben im Projektordner frei. Medien bleiben, wo sie liegen, und die KI bekommt nur Nummern.
+Verworfen: eigene Engine je Chat (Speicher, doppelte Vorschau); Kopien aller Medien im Projektordner (Platz); den Editor während einer Antwort sperren.
