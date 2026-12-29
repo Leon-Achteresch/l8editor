@@ -10,6 +10,7 @@
 
 pub mod audio;
 pub mod auto;
+pub mod budget;
 pub mod cache;
 pub mod color;
 pub mod disk_cache;
@@ -44,11 +45,12 @@ mod fx_host;
 mod layers;
 mod opts;
 mod pipeline;
+mod transitions;
 
 pub use accel::{Accelerator, Backend, FxStep, FxTarget};
 pub use footage::{CancellableFootage, FloatCurve, FootageSource, NoFootage, is_vector_footage};
 pub use frames::{
-    adaptive_samples, blend_frames, cineon_frame, content_bounds, extended_region, field_frame, frame_position, frame_size, interpret_pixels, kurbo_path,
+    adaptive_samples, blend_frames, cineon_frame, content_bounds, content_box, extended_region, field_frame, frame_position, frame_size, interpret_pixels, kurbo_path,
     render_frame, roi_inside,
 };
 #[cfg(test)]
@@ -61,6 +63,7 @@ pub(crate) use opts::Collapse3d;
 pub use opts::{LayerTiming, RenderOpts};
 use opts::{MAX_THROUGH, Through};
 pub use pipeline::{Collapsed, MediaOverride, PropertyOverride};
+pub use transitions::{StackItem, TransitionGroup, TransitionPart};
 
 pub struct Renderer<'a> {
     pub project: &'a Project,

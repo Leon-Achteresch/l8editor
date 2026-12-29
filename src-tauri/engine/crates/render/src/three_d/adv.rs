@@ -12,9 +12,11 @@
 //! with layers on the 2D compositing path (`draw_run`'s steps as data).
 
 pub mod dof;
+mod glass;
 pub mod raster;
 pub mod scene;
 pub mod shade;
+pub mod studio;
 
 use l8engine_project::Layer;
 use rayon::prelude::*;

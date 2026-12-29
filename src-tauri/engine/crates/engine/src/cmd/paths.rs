@@ -4,6 +4,7 @@
 
 use l8engine_keyframe::{ShapePath, Value as KV};
 use l8engine_project::build::{self, Ids};
+use l8engine_project::limits::{MAX_GROUP_DEPTH, nests_deeper};
 use l8engine_project::{FeatherFalloff, GroupKind, ItemId, LayerId, LayerSource, MaskMotionBlur, Node, PropGroup, Uid};
 use l8engine_render::EvalCtx;
 use serde_json::{Value, json};
@@ -445,6 +446,9 @@ fn group_shapes(s: &mut Session, p: &Value) -> Result<Value> {
         let g = build::shape_group(&mut Ids(&mut next), &format!("Group {n}"), groups);
         let uid = g.uid;
         parent.children.insert(at.min(parent.children.len()), Node::Group(g));
+        if nests_deeper(&l.props, MAX_GROUP_DEPTH) {
+            return Err(bad("path.groupShapes", "these groups are nested too deeply"));
+        }
         proj.next_id = next;
         st.selected_props = vec![(lid, uid)];
         Ok(uid)

@@ -1,3 +1,4 @@
+import { playbackShowsPixels } from "./canvas-pixels.mjs";
 export async function runCreationQa({ engineCall, button, click, input, ready, until, nextUiCheck, record }) {
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const state = () => engineCall("l8.snapshot");
@@ -24,7 +25,7 @@ export async function runCreationQa({ engineCall, button, click, input, ready, u
   });
   await record("composition creation rejects invalid dimensions, rate and duration without a command", async () => {
     await open();
-    for (const [name, value, reset] of [["Kompositionsname", " ", "Neue Komposition"], ["Kompositionsbreite", "3", "1920"], ["Kompositionshöhe", "", "1080"], ["Kompositions-FPS", "0", "30"], ["Kompositionsdauer", "0.001", "5"]]) {
+    for (const [name, value, reset] of [["Kompositionsname", " ", "Neue Komposition"], ["Kompositionsbreite", "3", "1920"], ["Kompositionshöhe", "", "1080"], ["Kompositionsbildrate", "0", "30"], ["Kompositionsdauer", "0.001", "5"]]) {
       input(field(name), value); await nextUiCheck();
       dialog().querySelector("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       await until(() => dialog()?.querySelector('[role="alert"]'));
@@ -50,7 +51,7 @@ export async function runCreationQa({ engineCall, button, click, input, ready, u
   }
   await record("one-frame composition keeps time and playback controls within frame zero", async () => {
     await open();
-    for (const [name, value] of [["Kompositionsname", "Ein Frame 🌿"], ["Kompositionsbreite", "64"], ["Kompositionshöhe", "36"], ["Kompositions-FPS", "10"], ["Kompositionsdauer", "0.1"]]) input(field(name), value);
+    for (const [name, value] of [["Kompositionsname", "Ein Frame 🌿"], ["Kompositionsbreite", "64"], ["Kompositionshöhe", "36"], ["Kompositionsbildrate", "10"], ["Kompositionsdauer", "0.1"]]) input(field(name), value);
     await nextUiCheck(); click(button("Komposition erstellen")); await until(() => !dialog()); await ready();
     const created = await state(); assert(created.comp.duration === .1 && created.comp.frameRate === 10, "Not one frame");
     click(button("Letzter Frame")); await ready(); assert((await state()).project.time === 0, "Last frame exceeded zero");
@@ -60,7 +61,7 @@ export async function runCreationQa({ engineCall, button, click, input, ready, u
   });
   await record("A/B/A composition changes discard an unapplied draft and retain each composition",async () => {
     const openComp = async (name) => {
-      const control=[...document.querySelectorAll('.reference-asset-list button')].find(item=>item.textContent.trim().startsWith(name));
+      const control=[...document.querySelectorAll('.project-item-list button')].find(item=>item.textContent.trim().startsWith(name));
       assert(control,"Composition project row missing");
       control.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})); await ready();
       assert((await state()).comp.name===name,"Wrong active composition");
@@ -77,13 +78,13 @@ export async function runCreationQa({ engineCall, button, click, input, ready, u
     click([...document.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()==="Text")); await ready();
     const snap=await state(); assert(snap.comp.layers.length===1&&snap.comp.layers[0].out===.1,"Layer did not match one-frame duration");
     click(button("Vorschauoptionen")); await until(()=>document.querySelector('[aria-label="Vorschau wiederholen"]')?.matches(":enabled"));
-    const loop=document.querySelector('[aria-label="Vorschau wiederholen"]'); if(!loop.checked) { click(loop); await ready(); }
+    const loop=document.querySelector('[aria-label="Vorschau wiederholen"]'); if(loop.ariaChecked!=="true") { click(loop); await ready(); }
     const focus=document.activeElement??document;
     focus.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})); await until(()=>!document.querySelector('.preview-options-popover'));
     document.activeElement?.blur(); click(button("Vorschau wiedergeben"));
     await until(()=>document.querySelector('.playback-canvas:not([hidden])'));
     const canvas=document.querySelector('.playback-canvas:not([hidden])');
-    assert(canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data.some((value,index)=>index%4!==3&&value>30),"Single frame playback was blank");
+    assert(await playbackShowsPixels(canvas),"Single frame playback was blank");
     click(button("Vorschau anhalten")); await until(()=>!document.querySelector('.playback-canvas:not([hidden])')); await ready();
     assert((await state()).project.time===0,"Single frame playback committed a later time");
   });

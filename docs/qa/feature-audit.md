@@ -221,7 +221,7 @@ Quellbereiche: `viewer`.
 | F123 | Verschieben | Test + Nativ | Echte Mausgeste: [160,180] → [190,1914867;200,4522974]; ein Undo stellt exakt den Ausgangswert her |
 | F124 | Skalieren | Test + Nativ | Echte Griffgeste → [148,9344546;126,9860010;100] Prozent; ein Undo zurück auf [100,100,100]; Shift separat Test |
 | F125 | Drehen | Test + Nativ | Echter Drehgriff → 46,036393°; ein Undo zurück auf 0° |
-| F126 | Shift-Einschränkung | Test | Shift begrenzt Bewegung, hält Seitenverhältnis und zeichnet Quadrat in Geometrie-/Canvas-Tests |
+| F126 | Shift-Einschränkung | Test | Shift begrenzt Bewegung, gibt beim Skalieren das Seitenverhältnis frei und zeichnet Quadrat in Geometrie-/Canvas-Tests |
 | F127 | Alt | Test | Alt-Auswahl durch Ebenen und deaktiviertes Snapping; kein pauschaler nativer Nachweis aller Modifikatoren |
 | F128 | Escape | Test + Nativ | Canvas-Textentwurf per Escape unverändert verwerfen; laufende Drag-Geste im Canvas-Test |
 | F129 | Text erstellen/bearbeiten | Test + Nativ | Mehrzeiliges Unicode im Canvas-Editor per echtem Cmd+Enter speichern, Engine-/Pixelvergleich und Undo; leere Eingabe gesperrt, Escape verwirft |
@@ -338,13 +338,15 @@ Quellbereiche: `playback,use-playback`.
 | F198 | Vorschaubereich | Test + Nativ | Alle vier Bereiche: gespeicherte Auswahl, tatsächlicher erster/letzter Frame und Stoppzeit; eigener Arbeitsbereich 0,1–0,4 s |
 | F199 | Abspielen ab | Test + Nativ | Beide Startoptionen persistieren ohne Inhaltsänderung; Pläne ab aktuellem Frame und Randfälle zusätzlich in Plan-/Player-Tests |
 | F200 | Auflösung | Test + Nativ | Alle sechs Auflösungen, Custom 1/40: tatsächliche Canvasmaße und sichtbare Pixel |
-| F201 | Cache-Wiederverwendung | Test | Wiederholter Start verwendet gepufferte Pixel; kein zweiter Stream, exakte Rasterpixel nach Seek/Loop |
-| F202 | Cache nach Edit | Test | Inhaltsrevision und Kompositionswechsel verwerfen Cache; neue Vorbereitung bei Wiederholung |
-| F203 | Cache nach Save | Test | Save/Save As ohne Inhaltsrevision erhalten Cache; kein neuer Stream |
-| F204 | Abbruch bei Vorbereitung | Test + Nativ | Sofortiger zweiter Start stoppt Vorbereitung, kein verspäteter Start; neuer Versuch erfolgreich. Späte Frames im Test verworfen |
-| F205 | Hintergrundfenster | Test | Kontrollierte Blur-/Visibility-Ereignisse und verspätete Displaycallbacks; Vorbereitung/Playback laufen weiter. Reales OS-Hintergrundverhalten gesondert eingeschränkt |
-| F206 | Fehlerhafter Cache | Test | Fehlende/zyklische Referenzen, fehlerhafte/trunkierte Pakete und Disk-Lesefehler; Fehler sichtbar und neuer Cacheversuch möglich |
-| F207 | Speichergrenze | Test | 256-MiB-Grenze, Auslagerung in unabhängige Blöcke, begrenzte Residentdaten/Reads, Freigabe nach Abbruch und Unmount |
+| F201 | Cache-Wiederverwendung | Test | Vollständig gerenderter Bereich startet sofort (`preview-run`); Rückgängig findet die alten Bilder wieder, identische Standbilder werden einmal gerendert (`preview_tests.rs`) |
+| F202 | Cache nach Edit | Test | Nur Bilder mit sichtbarer Änderung werden neu gerendert; Eltern, Einstellungsebenen, Ausdrücke und Zeiteffekte berücksichtigt (`preview_tests.rs`). Wiedergabe stoppt, erhaltene Bereiche bleiben markiert (`use-playback`) |
+| F203 | Cache nach Save | Teilprüfung: Test | Schlüssel hängt nur vom Bildinhalt ab; Änderungen ohne sichtbare Wirkung behalten alle Bilder (`preview_tests.rs`). Speichern selbst hat keinen eigenen Test |
+| F204 | Abbruch bei Vorbereitung | Test + Nativ (alte Pipeline) | Sofortiger zweiter Start stoppt Vorbereitung, kein verspäteter Start (`use-playback`); fertige Bilder bleiben erhalten, neuer Auftrag ersetzt alten (`preview_tests.rs`) |
+| F205 | Hintergrundfenster | Teilprüfung: Test | Player holt nach einer Pause im Hintergrund auf (`frame-player`). Vorbereitung im tatsächlich ausgeblendeten Fenster offen |
+| F206 | Fehlerhafter Cache | Test | Unvollständiges Bild wird einmal gemeldet und beendet das Laden (`frame-loader`); native Fehler und ungültige Fortschrittsmeldungen sichtbar (`preview-session`) |
+| F207 | Speichergrenze | Test | Älteste Segmente weichen, der gespielte Bereich nie; voller Cache spielt den fertigen Anfang und nennt dessen Länge (`frame_store.rs`, `preview_tests.rs`, `preview-run`) |
+
+Nachtrag vom 22. Dezember 2026: F201–F207 beschreiben die neue Vorschau ([Vorschau-Rendering](../preview-performance.md)). Die Frontend-Tests dazu liefen für diesen Abgleich, die Rust-Tests nicht. Die nativen Nachweise in F192–F200 und F204 stammen aus Runde 33 mit der alten Pipeline und sind noch nicht wiederholt.
 
 ### Export und Renderliste
 
@@ -369,23 +371,23 @@ Quellbereiche: `export,RenderQueue`.
 | F222 | Renderliste leer | Test + Nativ + Visuell | Runde 41: Leerzustand, Rendern deaktiviert, Whitespace-Ziel blockiert; Entfernen stellt Leerzustand wieder her |
 | F223 | Projektwechsel während Export | Test + Nativ | Runde 46: real laufender Export über UI-Befehl Neues Projekt beendet; Worker/Queue/alte Ergebnisse gelangen nicht in den neuen Kontext |
 
-### Addons / Text Match Cut
+### Add-ons für Kurzvideos
 
-Quellbereiche: `addons`.
+Quellbereiche: `addons`, `cmd/addons` in der Engine. Stand 23. Dezember 2026, 15 Add-ons. Die Prüfung des früheren Text Match Cut steht in Prüfrunde 13.
 
 | ID | Feature / Fall | Status | Nachweis / Befund |
 |---|---|---|---|
-| F224 | Launcher | Test + Nativ | Direkt öffnen, Escape schließen und Fokus zurückgeben |
-| F225 | Text eingeben | Test + Nativ | Runde 13: Unicode-Phrase, Vorschau und Erzeugung |
-| F226 | Text leer | Test + Nativ | Leere Eingabe ohne Projektmutation abgelehnt |
-| F227 | Mehrzeilig/Unicode | Teilprüfung: Test + Nativ | Unicode-Graphemgrenze nativ; mehrzeilige Phrase im Schema abgelehnt, Glyphenvarianten offen |
-| F228 | Presetoptionen | Test + Nativ | 36 Format-/Stil-/Dauer-/Tempovarianten und drei Markierungsfarben |
-| F229 | Vorschau | Test + Nativ | Tatsächlicher Vorschautextwechsel, Pause ohne Projektmutation |
-| F230 | Vorschaufehler | Teilprüfung: Test | Fehler bei ungültigen Einstellungen/Messwerten; native Renderer-Ausfälle offen |
-| F231 | Anwenden | Test + Nativ | 36 Kompositionen mit 7 bis 121 editierbaren Ebenen, Maße/Zeit/PNG-Ink geprüft |
-| F232 | Undo/Redo | Test + Nativ + Visuell | Runde 57: 36 Varianten, vollständiger Kompositionssnapshot nach Redo gleich; wiederhergestellte Komposition sichtbar geöffnet |
-| F233 | Busy | Teilprüfung: Test | Doppelsubmit, gesperrtes Formular und Wiederholung nach Fehler |
-| F234 | Dialog schließen | Test + Nativ | Escape und Im Editor öffnen; Auslöser bekommt Fokus zurück |
+| F224 | Übersicht | Test + Nativ + Visuell | Tab „Add-ons“ und Startbildschirm, Suche, Kategorien, bewegte Vorschaubilder; hell, dunkel, 1000×700 und 1920×1080 |
+| F225 | Text eingeben | Test + Nativ | Umlaute, Emojis, Arabisch, Hebräisch, sehr lange Wörter, 200 Wörter auf mehreren Seiten |
+| F226 | Pflichtfeld leer | Test + Nativ | Knopf gesperrt, fehlendes Feld wird genannt, Projekt unverändert |
+| F227 | Formate | Test + Visuell | Alle Add-ons in 9:16, 4:5, 1:1 und 16:9 gerendert und angesehen; sichere Ränder |
+| F228 | Bildraten | Test | 23,976, 25, 29,97, 30 und 59,94: jeder Keyframe liegt auf einem Frame |
+| F229 | Vorschau | Test + Nativ | Erstes Bild in unter einer Sekunde, 15 Bilder je Sekunde ohne erneutes Rendern der Oberfläche; reduzierte Bewegung startet angehalten |
+| F230 | Vorschaufehler | Test | Unlesbare Antwort und fehlende Angaben als verständlicher Satz |
+| F231 | Einfügen | Test + Nativ | Als eine Ebene im Video oder als neues Video, der Abspielkopf zeigt sie sofort; zu kurzes Video wächst samt Hintergrund und Fortschrittsbalken |
+| F232 | Undo/Redo | Test + Nativ | Einfügen und Ändern je ein Schritt, für jedes Add-on |
+| F233 | Später ändern | Test + Nativ | „Anpassen“ nach Speichern und Laden; Duplikate werden eigenständig, Änderungen von Hand werden vorher gemeldet |
+| F234 | Tastatur | Test + Nativ | Suche, Karte, Dialog und Escape; Fokus kehrt zur Karte zurück |
 
 ### Account und Backend
 

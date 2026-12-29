@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { engineCall } from "../../lib/engine";
+import { exportFailureText } from "../../export/lib/export-failure-text";
+import { renderTemplateLabel } from "./render-template-label";
 
 const labels: Record<string, string> = {
   Done: "Export abgeschlossen",
   Failed: "Export fehlgeschlagen",
   Rendering: "Wird exportiert",
   Queued: "Wartet",
-  UserStopped: "Gestoppt",
+  UserStopped: "Abgebrochen",
   Unqueued: "Pausiert",
   NeedsOutput: "Ziel fehlt",
 };
@@ -17,13 +19,14 @@ const itemSchema = z
     status: z.union([z.string(), z.object({ Failed: z.string() })]).optional(),
     statusLabel: z.string(),
     outputPath: z.string().nullable(),
-    renderSettingsSummary: z.string(),
-    outputModuleSummary: z.string(),
+    renderSettingsSummary: z.string().transform(renderTemplateLabel),
+    outputModuleSummary: z.string().transform(renderTemplateLabel),
     extraOutputs: z
       .array(
-        z.object({ summary: z.string(), outputPath: z.string().nullable() }),
+        z.object({ summary: z.string().transform(renderTemplateLabel), outputPath: z.string().nullable() }),
       )
       .default([]),
+    keptOutputs: z.array(z.object({ wanted: z.string(), path: z.string() })).default([]),
   })
   .transform((item) => {
     const labelKey = item.statusLabel.replaceAll(" ", "");
@@ -32,7 +35,7 @@ const itemSchema = z
     return {
       ...item,
       status,
-      failure: typeof item.status === "object" ? item.status.Failed : undefined,
+      failure: typeof item.status === "object" ? exportFailureText(item.status.Failed) : undefined,
       statusLabel: labels[status ?? labelKey] ?? labels[labelKey] ?? item.statusLabel,
     };
   });

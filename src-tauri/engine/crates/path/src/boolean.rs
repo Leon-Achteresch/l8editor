@@ -11,6 +11,7 @@
 //! opposite to their outer contour), so they fill the same under either fill rule.
 
 use kurbo::{BezPath, CubicBez, PathEl, PathSeg, Point, Shape as _};
+use l8engine_raster::patience;
 use linesweeper::topology::{Contours, Topology, WindingNumber};
 
 use crate::FillRule;
@@ -152,6 +153,18 @@ impl Tidy {
     }
 }
 
+/// linesweeper and tiny-skia assert their own invariants, which outlines at the edge of what a
+/// number can hold break. A preview with a deadline is given up then instead of taking the caller down.
+pub(crate) fn unless_it_panics<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
+    if patience::due().is_none() {
+        return f();
+    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| {
+        patience::exceeds(f64::INFINITY, 0.0);
+        None
+    })
+}
+
 /// An arrangement (planar subdivision) of N filled paths.
 pub(crate) struct Arrangement {
     top: Topology<Multi>,
@@ -166,7 +179,7 @@ impl Arrangement {
             return None;
         }
         let eps = eps_for(&closed);
-        let top = Topology::<Multi>::from_paths(closed.iter().enumerate().map(|(i, p)| (p, i)), eps).ok()?;
+        let top = unless_it_panics(|| Topology::<Multi>::from_paths(closed.iter().enumerate().map(|(i, p)| (p, i)), eps).ok())?;
         let tidy = Tidy::keeping(DEFAULT_PRECISION, &closed);
         Some(Self { top, rules: paths.iter().map(|p| p.1).collect(), tidy })
     }
@@ -186,7 +199,7 @@ pub(crate) fn normalize_contours(p: &BezPath, rule: FillRule) -> Option<Contours
     if !finite(&bp) {
         return None;
     }
-    let top = Topology::<i32>::from_path(&bp, eps_for([&bp])).ok()?;
+    let top = unless_it_panics(|| Topology::<i32>::from_path(&bp, eps_for([&bp])).ok())?;
     Some(top.contours(|w| inside(rule, *w)))
 }
 
@@ -369,10 +382,11 @@ pub fn boolean_n(paths: &[(BezPath, FillRule)], pred: impl Fn(&[bool]) -> bool) 
 /// Resolve self-intersections / overlaps of one filled path into simple, consistently oriented
 /// contours.
 pub fn normalize(path: &BezPath, rule: FillRule) -> BezPath {
-    match normalize_contours(path, rule) {
-        Some(c) => all_contours(&c, &Tidy::keeping(DEFAULT_PRECISION, [path])),
-        None => BezPath::new(),
-    }
+    resolved(path, rule).unwrap_or_default()
+}
+
+pub fn resolved(path: &BezPath, rule: FillRule) -> Option<BezPath> {
+    normalize_contours(path, rule).map(|c| all_contours(&c, &Tidy::keeping(DEFAULT_PRECISION, [path])))
 }
 
 /// Unsigned filled area of a path under a fill rule (normalised first, so it is exact for

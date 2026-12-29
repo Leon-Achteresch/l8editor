@@ -7,7 +7,7 @@ use l8engine_project::{BitDepth, LayerSource, build};
 use l8engine_render::RenderOpts;
 use l8engine_time::Tick;
 
-use crate::tests::fx_sim::{case, composited, e, off, on};
+use crate::tests::fx_sim::{case, composited, direct_within, e, off, on};
 use crate::tests::{Scene, check, compare_at, n, opts, set};
 
 fn v2(x: f64, y: f64) -> Value {
@@ -156,11 +156,13 @@ fn ball_action_pixel_polly_scatterize() {
 fn curl_noise() {
     case("ec.noise.curlnoise", &[], 0.0, 0.0);
     case("ec.noise.curlnoise", &[("view", e(1))], 0.0, 0.0);
-    case(
-        "ec.noise.curlnoise",
-        &[("edgeBehavior", e(1)), ("steps", n(8.0)), ("displacementAmount", n(60.0)), ("scale", n(20.0)), ("rotation", n(30.0)), ("evolution", n(90.0))],
-        0.0,
-        0.0,
-    );
     case("ec.noise.curlnoise", &[("displacementAmount", n(0.0))], 0.0, 0.0);
+}
+
+#[test]
+fn curl_noise_f32_rounding_adds_up_over_eight_flow_steps() {
+    const HALF_AN_8_BIT_STEP: f32 = 0.5 / 255.0;
+    let vals = [("edgeBehavior", e(1)), ("steps", n(8.0)), ("displacementAmount", n(60.0)), ("scale", n(20.0)), ("rotation", n(30.0)), ("evolution", n(90.0))];
+    direct_within("ec.noise.curlnoise", &vals, 0.0, 0.0, HALF_AN_8_BIT_STEP);
+    composited("ec.noise.curlnoise", &vals, 0.0, 0.0);
 }

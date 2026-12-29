@@ -7,7 +7,7 @@ use l8engine_project::{Comp, FootageKind, GroupKind, ItemId, ItemKind, Layer, La
 use serde_json::{Map, Value as Json, json};
 
 use crate::anim::{self, Ex, export_prop};
-use crate::{LottieError, Timebase, shapes, text};
+use crate::{LottieError, Timebase, fades, shapes, text};
 
 /// Export settings.
 #[derive(Clone, Debug, Default)]
@@ -168,7 +168,7 @@ impl Doc<'_> {
         Some(export_prop(&mut self.ex, p, conv, &format!("{label} ▸ {}", p.name)))
     }
 
-    fn transform(&mut self, l: &Layer) -> Json {
+    fn transform(&mut self, comp: &Comp, l: &Layer) -> Json {
         let mut ks = Map::new();
         let Some(tr) = l.transform() else { return json!({}) };
         let label = format!("{} ▸ Transform", l.name);
@@ -204,7 +204,12 @@ impl Doc<'_> {
         } else if let Some(r) = self.prop(tr, "rotation", &anim::num, &label) {
             ks.insert("r".into(), r);
         }
-        if let Some(o) = self.prop(tr, "opacity", &anim::num, &label) {
+        if let Some(p) = tr.get("opacity") {
+            let faded = fades::opacity(comp, l, p);
+            if !faded.complete {
+                self.ex.warn(format!("{}: transitions are not part of Lottie (the clip is cut)", l.name));
+            }
+            let o = export_prop(&mut self.ex, faded.property.as_ref().unwrap_or(p), &anim::num, &format!("{label} ▸ {}", p.name));
             ks.insert("o".into(), o);
         }
         Json::Object(ks)
@@ -413,7 +418,7 @@ impl Doc<'_> {
         if l.stretch < 0.0 {
             self.ex.warn(format!("{name}: reversed time stretch is not supported by most Lottie players"));
         }
-        let ks = self.transform(l);
+        let ks = self.transform(comp, l);
         o.insert("ks".into(), ks);
         o.insert("ao".into(), json!((l.auto_orient == l8engine_project::AutoOrient::AlongPath) as u8));
         o.insert("ip".into(), json!(self.frame(l.in_point)));

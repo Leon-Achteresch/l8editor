@@ -4,7 +4,7 @@ use l8engine_color::Label;
 use l8engine_project::{FootageKind, ItemId, ItemKind, LayerSource, Project};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, always, b_p, bad, str_p};
+use super::{CommandSpec, always, b_p, bad, import_fit, str_p};
 use crate::sequence::{SequenceOptions, Source};
 use crate::{EngineError, Result, Session, cmd};
 
@@ -22,11 +22,11 @@ fn new_project(s: &mut Session, _: &Value) -> Result<Value> {
         crate::doc_path::resolve_footage(&mut proj, Some(&tpl));
         s.replace_project(proj, None);
         s.stored_paths.add(&s.project, Some(&tpl));
-        s.update_sentinel();
+        s.restart_autosaves();
         return Ok(json!({"template": tpl}));
     }
     s.replace_project(Project::default(), None);
-    s.update_sentinel();
+    s.restart_autosaves();
     Ok(Value::Null)
 }
 
@@ -40,7 +40,68 @@ fn demo(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({"comp": s.state.active_comp.map(|c| c.0)}))
 }
 
+pub const PROJECT_FONTS_FOLDER: &str = "Schriften";
+
+fn font_folders(project: &str) -> Vec<std::path::PathBuf> {
+    let beside = std::path::Path::new(project).with_file_name(PROJECT_FONTS_FOLDER);
+    let backups = beside.parent().filter(|folder| folder.file_name().is_some_and(|name| name == crate::autosave::AUTOSAVE_FOLDER));
+    let of_project = backups.map(|folder| folder.with_file_name(PROJECT_FONTS_FOLDER));
+    [Some(beside), of_project].into_iter().flatten().filter(|folder| folder.is_dir()).collect()
+}
+
+pub fn load_project_fonts(project: &str) {
+    let dirs = font_folders(project);
+    if !dirs.is_empty() {
+        l8engine_text::fonts::scan_system();
+        l8engine_text::fonts::add_source(&l8engine_text::fonts::DirectorySource { dirs, origin: l8engine_text::fonts::PROJECT });
+    }
+}
+
+pub(super) fn carry_project_fonts(s: &mut Session, from: Option<&str>, to: &str) {
+    let beside = s.fonts_beside.clone();
+    if let Err(error) = copy_project_fonts(&s.project, from.or(beside.as_deref()), to) {
+        s.toast(format!("Project fonts were not copied next to {to}: {error}"));
+    }
+}
+
+fn copy_project_fonts(project: &Project, from: Option<&str>, to: &str) -> std::io::Result<()> {
+    use l8engine_text::fonts::{DirectorySource, FaceData, FontSource, PROJECT, face};
+    let target = std::path::Path::new(to).with_file_name(PROJECT_FONTS_FOLDER);
+    let dirs: Vec<_> = from.map(font_folders).unwrap_or_default().into_iter().filter(|source| *source != target).collect();
+    if dirs.is_empty() {
+        return Ok(());
+    }
+    let names = |id| (face(id).info.family.clone(), face(id).info.style.clone());
+    let used: std::collections::BTreeSet<_> = crate::fonts::used_fonts(project).into_iter().flat_map(|font| font.faces).map(names).collect();
+    let present = (DirectorySource { dirs, origin: PROJECT }).faces().into_iter().filter(|face| used.contains(&(face.family.clone(), face.style.clone())));
+    let files: std::collections::BTreeSet<_> = present.filter_map(|face| if let FaceData::File(file) = face.data { Some(file) } else { None }).collect();
+    for file in files {
+        let bytes = std::fs::read(&file)?;
+        for number in 1.. {
+            let place = target.join(number.to_string());
+            let copy = place.join(file.file_name().unwrap_or_default());
+            match std::fs::read(&copy) {
+                Ok(present) if present == bytes => break,
+                Ok(_) => {}
+                Err(_) => {
+                    std::fs::create_dir_all(&place)?;
+                    std::fs::write(&copy, &bytes)?;
+                    break;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
+    s.note_opening(str_p(p, "path"));
+    let opened = load(s, p);
+    s.note_opening(None);
+    opened
+}
+
+fn load(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("file.open", "missing `path`"))?;
     let bytes = s.services.read_file(path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
     let text = String::from_utf8(bytes).map_err(|_| EngineError::Other("not a text project file".into()))?;
@@ -51,10 +112,16 @@ pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
     // Footage saved with a relative path (imported by the CLI or an agent as `clip.mp4`, or
     // written by hand) is found next to the project file, as After Effects looks for footage
     // relative to the project (#652).
+    let view = l8engine_project::saved_view(&text);
+    super::relink_moved::follow_project_folder(&mut proj, s.services.as_ref(), view.folder.as_deref(), path);
+    if let Some(importer) = s.importer.as_deref().filter(|_| view.folder.is_none()) {
+        super::relink_moved::find_in_project_folder(&mut proj, s.services.as_ref(), importer, path);
+    }
     let refused = crate::doc_path::resolve_footage(&mut proj, Some(path));
+    load_project_fonts(path);
     s.replace_project(proj, Some(path.to_string()));
     s.stored_paths.add(&s.project, Some(path));
-    s.restore_view(&l8engine_project::saved_view(&text));
+    s.restore_view(&view);
     s.note_project_path(path);
     // Values past the limits (a corrupt or hostile file) were brought within them (#788).
     if !repaired.is_empty() {
@@ -80,7 +147,7 @@ pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
     if s.check_footage_on_open {
         crate::footage_check::start(s, None, false)?;
     }
-    Ok(json!({"path": path, "savedBy": saved_by, "repaired": repaired}))
+    Ok(json!({"path": path, "savedBy": saved_by, "repaired": repaired, "unreadFiles": crate::doc_path::unread_effect_files(&s.project)}))
 }
 
 /// The project file's text for `path`: `.ecproj` JSON, or XML for `.ecprojx` / `.xml` (a
@@ -88,17 +155,19 @@ pub(crate) fn open(s: &mut Session, p: &Value) -> Result<Value> {
 /// wouldn't read back.
 pub(crate) fn file_text(s: &Session, path: &str) -> Result<String> {
     let compact = s.prefs.project.compact_project_files && !crate::xml_project::is_xml_path(path);
-    let json = s.project.to_file_json_with_view(&s.saved_view(), compact)?;
+    let view = l8engine_project::SavedView { folder: super::relink_moved::folder_with_media(&s.project, path), ..s.saved_view() };
+    let json = s.project.to_file_json_with_view(&view, compact)?;
     if crate::xml_project::is_xml_path(path) { crate::xml_project::to_xml(&json).map_err(EngineError::Other) } else { Ok(json) }
 }
 
 fn save_to(s: &mut Session, path: &str) -> Result<Value> {
     let json = file_text(s, path)?;
     s.services.write_file(path, json.as_bytes()).map_err(|e| EngineError::Other(format!("cannot write {path}: {e}")))?;
-    s.path = Some(path.to_string());
+    let previous = s.path.replace(path.to_string());
     s.mark_saved();
     s.note_project_path(path);
     s.toast(format!("Saved {path}"));
+    carry_project_fonts(s, previous.as_deref(), path);
     Ok(json!({"path": path, "bytes": json.len()}))
 }
 
@@ -133,11 +202,12 @@ fn revert(s: &mut Session, _: &Value) -> Result<Value> {
 /// the file being read and how many are left (Window ▸ Progress, `jobs.list`), then adds them in
 /// one undo step, selects them and reports how many arrived ("Imported 3 items").
 fn import_cmd(s: &mut Session, p: &Value) -> Result<Value> {
-    super::app_more::grouped(s, "Import", |s| import_files(s, p))
+    let target = if p.get("comp").is_some() { Some(super::comp_id(s, p)?) } else { s.active_comp_id() };
+    let fit = import_fit::wanted(s, target, p);
+    super::app_more::grouped(s, "Import", |s| import_files(s, p, target, fit))
 }
 
-fn import_files(s: &mut Session, p: &Value) -> Result<Value> {
-    let target = s.active_comp_id();
+fn import_files(s: &mut Session, p: &Value, target: Option<ItemId>, fit: Option<import_fit::Fit>) -> Result<Value> {
     let mut pending = prepare_import(s, p)?;
     if b_p(p, "background").unwrap_or(false) && !pending.sources.is_empty() {
         let sources = std::mem::take(&mut pending.sources);
@@ -161,7 +231,7 @@ fn import_files(s: &mut Session, p: &Value) -> Result<Value> {
                 super::app_more::grouped(s, "Import", |s| {
                     let made = pending.comps.len() + probed.iter().filter(|r| r.is_ok()).count();
                     let mut r = add_footage(s, pending, probed)?;
-                    finish_import(s, &mut r, target, &p);
+                    finish_import(s, &mut r, target, &p, None);
                     let mut toast = format!("Imported {made} item{}", if made == 1 { "" } else { "s" });
                     let errors: Vec<&str> = r["errors"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
                     match errors.as_slice() {
@@ -178,19 +248,46 @@ fn import_files(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let probed = pending.sources.iter().map(|src| pending.prober.probe(src)).collect();
     let mut r = add_footage(s, pending, probed)?;
-    finish_import(s, &mut r, target, p);
+    finish_import(s, &mut r, target, p, fit);
     Ok(r)
 }
 
 /// After an import (its result `r`): with `newComp`, the new items become one new composition;
 /// otherwise with `addToComp`, layers of `target`. What couldn't be added joins the result's errors.
-fn finish_import(s: &mut Session, r: &mut Value, target: Option<ItemId>, p: &Value) {
-    let errors = if b_p(p, "newComp").unwrap_or(false) { new_comp(s, r) } else { add_to_comp(s, r, target, p) };
+fn finish_import(s: &mut Session, r: &mut Value, target: Option<ItemId>, p: &Value, fit: Option<import_fit::Fit>) {
+    let errors = if b_p(p, "newComp").unwrap_or(false) { new_comp(s, r) } else { add_fitting(s, r, target, p, fit) };
     if !errors.is_empty()
         && let Some(e) = r.get_mut("errors").and_then(Value::as_array_mut)
     {
         e.extend(errors.into_iter().map(Value::from));
     }
+}
+
+pub(super) fn add_fitting(s: &mut Session, r: &Value, target: Option<ItemId>, p: &Value, fit: Option<import_fit::Fit>) -> Vec<String> {
+    let items = imported(s, r);
+    let fit = fit.filter(|_| b_p(p, "addToComp").unwrap_or(false));
+    let mut errors = vec![];
+    let fit = fit.filter(|fit| {
+        import_fit::before(s, *fit, &items).unwrap_or_else(|e| {
+            errors.push(e.to_string());
+            false
+        })
+    });
+    if fit.is_some() {
+        let mut from_start = p.clone();
+        from_start["time"] = json!(0.0);
+        from_start["index"] = Value::Null;
+        from_start["position"] = Value::Null;
+        errors.extend(add_to_comp(s, r, target, &from_start));
+    } else {
+        errors.extend(add_to_comp(s, r, target, p));
+    }
+    if let Some(fit) = fit
+        && let Err(e) = import_fit::after(s, fit, &items)
+    {
+        errors.push(e.to_string());
+    }
+    errors
 }
 
 /// With `addToComp`, put what an import (its result `r`) made into `target`, the comp that was
@@ -202,7 +299,7 @@ pub(crate) fn add_to_comp(s: &mut Session, r: &Value, target: Option<ItemId>, p:
     let add = imported(s, r);
     let mut errors = vec![];
     for (k, item) in add.into_iter().enumerate() {
-        let mut params = json!({"comp": cid.0, "item": item, "time": p.get("time"), "position": p.get("position")});
+        let mut params = json!({"comp": cid.0, "item": item, "time": p.get("time"), "position": p.get("position"), "fit": p.get("fitLayers")});
         if let Some(i) = p.get("index").and_then(Value::as_u64) {
             params["index"] = json!(i.saturating_add(k as u64));
         }
@@ -749,13 +846,18 @@ fn render_backend(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The renderer setting and what renders with it.
-pub fn backend_status(s: &Session) -> Value {
-    let adapter = s.accel.as_ref().map(|a| a.name());
+fn backend_status(s: &Session) -> Value {
+    let mut status = renderer_status(s);
+    status["adapter"] = json!(s.accel.as_ref().map(|a| a.name()));
+    status
+}
+
+pub fn renderer_status(s: &Session) -> Value {
     let gpu = s.project.settings.gpu_acceleration;
     // Why it renders on the CPU (#262).
     let why = if !gpu {
         Some("the project's renderer is Mercury Software Only".to_string())
-    } else if adapter.is_none() {
+    } else if s.accel.is_none() {
         Some(s.accel_note.clone().unwrap_or_else(|| "no GPU compositor is attached".into()))
     } else {
         None
@@ -763,8 +865,7 @@ pub fn backend_status(s: &Session) -> Value {
     json!({
         "renderer": if gpu { "Mercury GPU Acceleration" } else { "Mercury Software Only" },
         "gpuAcceleration": gpu,
-        "adapter": adapter,
-        "active": if gpu && adapter.is_some() { "gpu" } else { "cpu" },
+        "active": if gpu && s.accel.is_some() { "gpu" } else { "cpu" },
         "why": why,
     })
 }
@@ -791,7 +892,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "File...",
             ["File", "Import"],
             Some("Cmd+I"),
-            "{paths: [string] (files or folders), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default false: picked or dropped files import as stills, as in After Effects; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (Photoshop, PDF, Illustrator and EPS files), layer?: name|index (footage of one Photoshop layer), page?: number from 1 (PDF / Illustrator page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to the active comp, at time?, index?, position? as in layer.addItem), newComp?: bool (make one new composition of the footage and solids imported, as file.newCompFromSelection with single; a layered file imported as a composition is that composition and gets no other; takes precedence over addToComp), background?: bool (probe the files in a background job, jobs.list / jobs.wait; returns {job})}",
+            "{paths: [string] (files or folders), sequence?: bool (the Sequence checkbox: true imports numbered stills of one run as one image sequence, one picked file bringing its whole run and several picked files that range; default false: picked or dropped files import as stills, as in After Effects; folders' runs import as sequences; false imports stills and a folder's files individually), alphabetical?: bool (Force Alphabetical Order: every image of that type in the folder, by name), frameRate?: fps (image sequences; default Settings ▸ Import ▸ Sequence Footage), importAs?: footage|composition|compositionLayerSizes (Photoshop, PDF, Illustrator and EPS files), layer?: name|index (footage of one Photoshop layer), page?: number from 1 (PDF / Illustrator page), drag?: bool (dropped files: Settings ▸ Import ▸ Default Drag Import As; files import as stills unless sequence), addToComp?: bool (also add them to a composition), comp?: the composition to add them to (default the active one), time?, index?, position? (where they go, as in layer.addItem), fitLayers?: bool (as fit in layer.addItem), fitEmptyComp?: all|timing (with addToComp, while nothing happened since the project was made: size, frame rate and length follow the first video and clips play one after another; timing keeps size and rate), newComp?: bool (make one new composition of the footage and solids imported, as file.newCompFromSelection with single; a layered file imported as a composition is that composition and gets no other; takes precedence over addToComp), background?: bool (probe the files in a background job, jobs.list / jobs.wait; returns {job})}",
             always,
             import_cmd
         ),

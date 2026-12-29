@@ -2,7 +2,8 @@
 
 import { SPRING_LAYOUT, SPRING_PRESS } from "@/lib/ease";
 import { cn } from "@/lib/utils";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import type { MouseEvent } from "react";
 import { useState } from "react";
 import { ActionSwapIcon } from "./action-swap/ActionSwapIcon";

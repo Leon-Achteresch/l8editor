@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 export interface SettingsRowProps {
-  title: string;
+  ref?: Ref<HTMLDivElement>;
+  highlighted?: boolean;
+  title: ReactNode;
   description?: ReactNode;
   control?: ReactNode;
   children?: ReactNode;

@@ -1,0 +1,120 @@
+{
+  "id": "slow-down-animation",
+  "prompt": "Mach das halb so schnell.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "add_keyframe",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position",
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              -960,
+              540
+            ]
+          },
+          {
+            "time": 0.8,
+            "value": [
+              960,
+              540
+            ]
+          }
+        ],
+        "interpolation": "easyEase"
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.select",
+        "params": {
+          "layers": [
+            "Titel"
+          ]
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_property",
+        "input": {
+          "layer": "Titel",
+          "path": "transform/position"
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "keys.set",
+          "params": {
+            "layer": "Titel",
+            "path": "transform/position",
+            "time": 0.8,
+            "newTime": 1.6
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Titel braucht jetzt 1,6 s statt 0,8 s."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys/1/time",
+      "equals": 1.6
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys",
+      "length": 2
+    }
+  ]
+}

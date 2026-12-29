@@ -6,7 +6,7 @@ const call = { type: "tool_use" as const, id: "a", name: "render_preview", input
 
 it("shows the preview image of a finished step as a thumbnail", () => {
   render(<AiToolStep call={call} result={{ type: "tool_result", tool_use_id: "a", content: "{\"width\":768}", image: "iVBORw0KGgo=" }} />);
-  const preview = screen.getByRole("img", { name: "Vorschau von render_preview" });
+  const preview = screen.getByRole("img", { name: "Vorschau des Projekts" });
   expect(preview.getAttribute("src")).toBe("data:image/png;base64,iVBORw0KGgo=");
 });
 

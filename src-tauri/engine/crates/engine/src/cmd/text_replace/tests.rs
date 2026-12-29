@@ -130,7 +130,7 @@ fn style_boundaries_and_unsupported_layers_are_honest_and_never_simplified() {
     s.execute_checked("prop.addKey", json!({"comp":comps[1],"layer":layers[1],"path":"text/sourceText","time":0,"value":"AA"})).unwrap();
     let result = find(&mut s, &comps, "AA");
     assert_eq!(result["targets"].as_array().unwrap().len(), 1);
-    assert!(result["unsupported"][0]["reason"].as_str().unwrap().contains("Textkeys"));
+    assert!(result["unsupported"][0]["reason"].as_str().unwrap().contains("Text-Keyframes"));
     let plan = build_plan(&mut s, &comps, "X");
     let keyed = s.project.comp(ItemId(comps[1])).unwrap().clone();
     s.execute_checked("text.replaceMatches", apply_params(&plan)).unwrap();

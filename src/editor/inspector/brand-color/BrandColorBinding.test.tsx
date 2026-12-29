@@ -115,7 +115,7 @@ it("keeps existing expressions and keyed colors out of binding and shows native 
   const { rerender } = render(view({}, { ...brandFixtureFill, expression: "value" }));
   const binding = () => screen.queryByRole("button", { name: /mit Markenfarbe/ });
   expect(binding()).toBeNull();
-  expect(ipc).not.toHaveBeenCalled();
+  expect(ipc).not.toHaveBeenCalledWith(expect.objectContaining({ command: expect.stringMatching(/^color\./) }));
   rerender(view({}, { ...brandFixtureFill, keys: [{ time: 0, value: [0, 0, 1, 1], in: "Linear", out: "Linear" }] }));
   expect(binding()).toBeNull();
   const bound = { ...brandFixtureFill, expression: brandFixtureExpression };

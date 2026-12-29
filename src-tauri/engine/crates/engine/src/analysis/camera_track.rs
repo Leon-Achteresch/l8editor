@@ -31,6 +31,9 @@ use crate::tracking::lock;
 use crate::warp::{analysis_times, signature};
 use crate::{Event, Session};
 
+const OBJECTS_PER_FRAME: usize = 31;
+const OBJECTS_PER_DETAILED_FRAME: usize = 56;
+
 /// Live analysis progress (serde for agents / the control channel).
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -123,7 +126,7 @@ fn str_of(g: &PropGroup, m: &str) -> String {
 }
 
 /// What a tracker's tracks are made from: the layer's frames and Detailed Analysis.
-fn tracks_key(project: &Project, cid: ItemId, l: &Layer, g: &PropGroup) -> String {
+pub(crate) fn tracks_key(project: &Project, cid: ItemId, l: &Layer, g: &PropGroup) -> String {
     let detailed = l8engine_effects::warp_stab::param(&static_params(g), "advanced/detailedAnalysis").is_some_and(Value::as_bool);
     format!("{}{}", signature(project, cid, l), if detailed { "+detailed" } else { "" })
 }
@@ -307,6 +310,9 @@ impl Session {
             return Err("a 3D Camera Tracker analysis is already running".into());
         }
         self.poll_camera_job();
+        if self.camera_job.is_some() {
+            return Err("a 3D Camera Tracker analysis is already running".into());
+        }
         self.camera_pending.retain(|x| *x != (comp, layer, effect));
         let c = self.project.comp(comp).ok_or("no composition")?;
         let l = c.layer(layer).ok_or("no layer")?;
@@ -316,7 +322,7 @@ impl Session {
         if l.switches.adjustment {
             return Err("3D Camera Tracker needs footage, not an adjustment layer".into());
         }
-        let times = analysis_times(&self.project, comp, c, l);
+        let times = analysis_times(&self.project, comp, c, l)?;
         if times.len() < 2 {
             return Err("the layer must be at least two frames long".into());
         }
@@ -327,6 +333,10 @@ impl Session {
         let solve_key = ct::solve_key(&settings);
         let tracks = ct::tracks(&params).filter(|_| str_of(g, TRACKS_KEY) == key);
         let n = times.len();
+        let detailed = params.values.iter().any(|(k, v)| k.ends_with("detailedAnalysis") && v.as_bool());
+        if tracks.is_none() {
+            l8engine_project::limits::result_fits(&self.project, n, if detailed { OBJECTS_PER_DETAILED_FRAME } else { OBJECTS_PER_FRAME })?;
+        }
         let work = CamWork {
             project: self.project.clone(),
             footage: self.footage.clone(),
@@ -336,7 +346,7 @@ impl Session {
             layer,
             effect_index: index,
             size,
-            detailed: params.values.iter().any(|(k, v)| k.ends_with("detailedAnalysis") && v.as_bool()),
+            detailed,
             times,
             tracks: tracks.clone(),
             settings,
@@ -369,18 +379,21 @@ impl Session {
                     .map_err(|e| e.to_string())?,
             )
         };
+        self.note_origin("camera");
         self.camera_job = Some(CameraJob { shared, thread, comp, layer, effect, key, solve_key });
         self.events.push(Event::ProjectChanged { revision: self.revision });
         self.poll_camera_job();
         Ok(n)
     }
 
-    /// Write a finished analysis into its effect (one undo step) and drop the job.
     fn poll_camera_job(&mut self) -> bool {
-        let Some(job) = &self.camera_job else { return false };
-        if !job.is_finished() {
-            return false;
-        }
+        let held = self.holds_results(self.origin("camera").owner);
+        let ready = self.camera_job.as_ref().is_some_and(|job| job.is_finished() && (job.thread.is_none() || !held));
+        ready && self.deliver("camera", Self::finish_camera_job)
+    }
+
+    /// Write a finished analysis into its effect (one undo step) and drop the job.
+    fn finish_camera_job(&mut self) -> bool {
         let Some(mut job) = self.camera_job.take() else { return false };
         if let Some(t) = job.thread.take() {
             let _ = t.join();
@@ -408,7 +421,7 @@ impl Session {
                     ),
                     Err(e) => (String::new(), String::new(), 0.0, format!("3D Camera Tracker: {e}"), true),
                 };
-                let r = self.edit(if st.solve_only { "3D Camera Tracker Solve" } else { "3D Camera Tracker Analysis" }, None, |p, _| {
+                let r = self.store_analysis(if st.solve_only { "3D Camera Tracker Solve" } else { "3D Camera Tracker Analysis" }, |p, _| {
                     let g = p
                         .comp_mut(cid)
                         .and_then(|c| c.layer_mut(lid))
@@ -518,7 +531,7 @@ pub fn placed(project: &Project, cid: ItemId, lid: LayerId, uid: Uid) -> Option<
     let k0 = solve.first_solved()?;
     let comp_size = [comp.width as f64, comp.height as f64];
     let world = solve.world(comp_size, solve.frames[k0].focal * scale);
-    let mut times = analysis_times(project, cid, comp, layer);
+    let mut times = analysis_times(project, cid, comp, layer).ok()?;
     times.truncate(solve.frames.len());
     Some(Placed { solve, world, scale, times, comp_size })
 }

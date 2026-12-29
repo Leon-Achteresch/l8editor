@@ -136,7 +136,9 @@ fn protocol_round_trips() {
     for r in [
         WorkerReply::Render { state: JobState { current: Some(3), done: 4, total: 10, items_total: 1, ..Default::default() } },
         WorkerReply::Item { update: ItemUpdate::Started { id: 3, unix: 1_700_000_000 } },
-        WorkerReply::Item { update: ItemUpdate::Finished { id: 3, status: RenderStatus::Failed("x".into()), seconds: 1.5, output: Some("/a.gif".into()) } },
+        WorkerReply::Item {
+            update: ItemUpdate::Finished { id: 3, status: RenderStatus::Failed("x".into()), seconds: 1.5, output: Some("/a.gif".into()), kept: vec![] },
+        },
         WorkerReply::Progress { done: 1, total: 2 },
         WorkerReply::WarpPlan {
             key: [1, u64::MAX],
@@ -229,7 +231,7 @@ fn completion_notification_keeps_item_outcomes_across_polls() {
         assert_eq!(ids.len(), statuses.len());
         let inbox = s.render_job.as_ref().unwrap().remote.as_ref().unwrap().inbox.clone();
         for (id, status) in ids.into_iter().zip(statuses) {
-            inbox.push(WorkerReply::Item { update: ItemUpdate::Finished { id, status, seconds: 1.0, output: None } });
+            inbox.push(WorkerReply::Item { update: ItemUpdate::Finished { id, status, seconds: 1.0, output: None, kept: vec![] } });
             s.poll_render();
         }
         s.drain_events();

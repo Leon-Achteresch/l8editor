@@ -1,0 +1,30 @@
+{
+  "properties": {
+    "None": "Ohne", "Off": "Aus", "On": "An", "Only": "Nur Schatten", "Custom": "Eigene",
+    "Dissolve": "Streuen", "Dancing Dissolve": "Bewegtes Streuen", "Darken": "Abdunkeln", "Multiply": "Multiplizieren",
+    "Color Burn": "Farbig nachbelichten", "Classic Color Burn": "Farbig nachbelichten (klassisch)", "Linear Burn": "Linear nachbelichten", "Darker Color": "Dunklere Farbe",
+    "Add": "Addieren", "Lighten": "Aufhellen", "Screen": "Negativ multiplizieren", "Color Dodge": "Farbig abwedeln", "Classic Color Dodge": "Farbig abwedeln (klassisch)",
+    "Linear Dodge": "Linear abwedeln", "Linear Dodge (Add)": "Linear abwedeln (Addieren)", "Lighter Color": "Hellere Farbe", "Overlay": "Ineinanderkopieren",
+    "Soft Light": "Weiches Licht", "Hard Light": "Hartes Licht", "Linear Light": "Lineares Licht", "Vivid Light": "Strahlendes Licht", "Pin Light": "Lichtpunkte", "Hard Mix": "Hart mischen",
+    "Difference": "Differenz", "Classic Difference": "Differenz (klassisch)", "Exclusion": "Ausschluss", "Subtract": "Subtrahieren", "Divide": "Dividieren",
+    "Hue": "Farbton", "Saturation": "Sättigung", "Color": "Farbe", "Luminosity": "Luminanz",
+    "Stencil Alpha": "Alphaschablone", "Stencil Luma": "Lumaschablone", "Silhouette Alpha": "Alphasilhouette", "Silhouette Luma": "Lumasilhouette", "Alpha Add": "Alpha addieren", "Luminescent Premul": "Vormultipliziertes Licht",
+    "Intersect": "Schnittmenge", "Min": "Minimum", "Max": "Maximum", "Merge": "Zusammenfügen", "Exclude Intersections": "Überschneidungen aussparen",
+    "Character": "Zeichen", "Word": "Wort", "Line": "Zeile", "All": "Alles", "Characters": "Zeichen", "Characters Excluding Spaces": "Zeichen ohne Leerzeichen", "Words": "Wörter", "Lines": "Zeilen",
+    "Percentage": "Prozent", "Index": "Nummer", "Pixels": "Pixel", "Percent": "Prozent", "Cycles": "Durchläufe",
+    "Per Character Palette": "Je Zeichen", "All Fills Over All Strokes": "Füllungen über Konturen", "All Strokes Over All Fills": "Konturen über Füllungen",
+    "Square": "Quadrat", "Ramp Up": "Ansteigend", "Ramp Down": "Abfallend", "Triangle": "Dreieck", "Round": "Rund", "Smooth": "Weich", "Corner": "Eckig",
+    "Before & After": "Davor und danach", "Before": "Davor", "After": "Danach",
+    "Left or Top": "Links oder oben", "Center": "Mitte", "Right or Bottom": "Rechts oder unten", "Adjust Kerning": "Abstände angleichen",
+    "Preserve Case & Digits": "Groß, klein und Ziffern behalten", "Full Unicode": "Alle Zeichen",
+    "Star": "Stern", "Polygon": "Vieleck", "Reversed": "Umgekehrt",
+    "Below Previous in Same Group": "Unter der vorigen in der Gruppe", "Above Previous in Same Group": "Über der vorigen in der Gruppe", "Below": "Darunter", "Above": "Darüber",
+    "Non-Zero Winding": "Alles füllen", "Even-Odd": "Überschneidungen aussparen",
+    "Butt Cap": "Gerade", "Round Cap": "Rund", "Projecting Cap": "Überstehend", "Miter Join": "Spitz", "Round Join": "Rund", "Bevel Join": "Abgeschrägt",
+    "Reflected": "Gespiegelt", "Diamond": "Raute", "Angle": "Winkel", "Gradient": "Farbverlauf",
+    "Simultaneously": "Gemeinsam", "Individually": "Nacheinander", "Inverse Square Clamped": "Wie echtes Licht", "Angular": "Kantig", "Concave": "Nach innen gewölbt", "Convex": "Nach außen gewölbt",
+    "Fast Rectangle": "Rechteck (schnell)", "Pentagon": "Fünfeck", "Hexagon": "Sechseck", "Heptagon": "Siebeneck", "Octagon": "Achteck", "Nonagon": "Neuneck", "Decagon": "Zehneck",
+    "Shallow": "Flach", "Deep": "Tief", "Softer": "Weicher", "Precise": "Genau", "Edge": "Rand", "Outer Bevel": "Kante außen", "Inner Bevel": "Kante innen", "Emboss": "Relief", "Pillow Emboss": "Kissenrelief", "Stroke Emboss": "Konturrelief",
+    "Chisel Hard": "Hart gemeißelt", "Chisel Soft": "Weich gemeißelt", "Up": "Nach oben", "Down": "Nach unten", "Outside": "Außen", "Inside": "Innen"
+  }
+}

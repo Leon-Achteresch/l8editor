@@ -27,7 +27,7 @@ function mockEditor() {
   let renderFailure = false;
   const frame = () => ({ src: `data:image/png;base64,frame${snapshot.project.time}`, time: snapshot.project.time });
   const state = (bindings: unknown) => ({ snapshot, commands: [],
-    ...(bindings ? { bindings: { preset: "Default", commands: [] } } : {}) });
+    ...(bindings ? { bindings: { preset: "Default", commands: [{ key: "layer.rename", command: "layer.rename", label: "Rename", scope: "Application", keys: ["Enter"] }] } } : {}) });
   invoke.mockImplementation(async (_method: string, { command, params }: { command: string; params: Record<string, unknown> }) => {
     if (_method === "l8engine_editor_update") command = "l8.editorUpdate";
     if (command === "l8.editorState") return state(params.bindings);
@@ -51,6 +51,7 @@ it("updates selection in one IPC call without rendering pixels or reloading unch
   const { result } = renderHook(useEditor);
   await waitFor(() => expect(result.current.frame).toBe("data:image/png;base64,frame0"));
   const bindings = result.current.bindings;
+  expect(bindings[0]?.label).toBe("Umbenennen …");
   invoke.mockClear();
   for (const command of ["layer.select", "keys.select", "project.summary"]) {
     await act(async () => { expect(await result.current.execute(command)).toBe(true); });
@@ -294,6 +295,25 @@ it("reuses confirmed pixels without replacing the frame object", async () => {
     params: expect.objectContaining({ frameRevision: 4 }) });
 });
 
+it("accepts confirmed pixels and renders again when someone else changes the project during a command", async () => {
+  const { snapshot } = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  const raster = { format: "rgba", width: 2, height: 1, time: 0, revision: 4 };
+  invoke.mockImplementationOnce(async () => { deliver.current(editorPixelsPacket()); return { snapshot, commands: [], raster }; });
+  await act(async () => { await result.current.execute("time.set"); });
+  let finish: (value: unknown) => void = () => {};
+  invoke.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  invoke.mockClear();
+  let pending: Promise<boolean> = Promise.resolve(true);
+  await act(async () => { pending = result.current.execute("time.set"); });
+  await act(async () => { engineChanged.current(); finish({ snapshot, commands: [], raster: { ...raster, reused: true } }); expect(await pending).toBe(true); });
+  expect(result.current.error).toBeNull();
+  await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
+  expect(invoke).toHaveBeenLastCalledWith("l8engine_editor_update", { onFrame: expect.anything(),
+    params: expect.objectContaining({ command: "project.summary", render: true }) });
+});
+
 it("invalidates the raw-pixel revision after resynchronizing through the PNG fallback", async () => {
   const { snapshot } = mockEditor();
   const { result } = renderHook(useEditor);
@@ -353,7 +373,8 @@ it("keeps the native command receiver registered while another edit is pending",
   invoke.mockImplementationOnce((...args) => new Promise((resolve) => { release = () => { resolve(respond(...args)); }; }));
   let first: Promise<boolean> = Promise.resolve(false);
   act(() => { first = result.current.execute("prop.set", { value: 10 }); });
-  expect(result.current.busy).toBe(true);
+  expect(result.current.running.get()).toBe(true);
+  await waitFor(() => expect(result.current.busy).toBe(true));
   act(() => { dispatchDesktopCommand("edit.undo"); });
   expect(invoke).toHaveBeenCalledTimes(1);
   await act(async () => { release(); expect(await first).toBe(true); });
@@ -437,4 +458,29 @@ it("keeps the pinned source across edit composition changes and uses that source
   await act(async () => { await result.current.execute("view.closeLockedViewer"); });
   expect(result.current.snapshot?.viewerPin).toBeNull();
   expect(result.current.frame).toBe("data:image/png;base64,child");
+});
+
+it("keeps a command error through refreshes and drops a failed refresh once one succeeds", async () => {
+  const editor = mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  editor.fail("prop.set");
+  await act(async () => { await result.current.execute("prop.set"); });
+  await act(async () => { await result.current.execute("project.summary"); });
+  expect(result.current.error).toBe("Command failed");
+  editor.failRender();
+  await act(async () => { await result.current.execute("project.summary"); });
+  expect(result.current.error).toBe("Render failed");
+  editor.recoverRender();
+  await act(async () => { await result.current.execute("project.summary"); });
+  expect(result.current.error).toBeNull();
+});
+
+it("fits imported media into the open composition", async () => {
+  mockEditor();
+  const { result } = renderHook(useEditor);
+  await waitFor(() => expect(result.current.frame).not.toBeNull());
+  invoke.mockClear();
+  await act(async () => { expect(await result.current.execute("file.import", { paths: ["/clip.mp4"] })).toBe(true); });
+  expect(invoke.mock.calls[0]?.[1].params.params).toMatchObject({ paths: ["/clip.mp4"], addToComp: true, fitLayers: true });
 });

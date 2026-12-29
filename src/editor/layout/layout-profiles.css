@@ -1,6 +1,1 @@
-.layout-profiles-popover { width: 288px; max-width: calc(100vw - 24px); }
-.layout-profiles-popover :is(form, label) { display: grid; gap: var(--l8-space-2); min-width: 0; }
-.layout-profiles-popover label { font-size: var(--l8-type-sm); color: var(--l8-ink-2); }
-.layout-profiles-popover p { margin: 0; font-size: var(--l8-type-sm); overflow-wrap: anywhere; }
-.layout-profiles-popover [role=alert] { color: var(--l8-danger); }
 .layout-profile-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--l8-space-2); }

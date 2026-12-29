@@ -288,8 +288,7 @@ fn generate(s: &mut Session, p: &Value) -> Result<Value> {
     if b <= a {
         return Err(bad(c, "the range doesn't overlap the layer"));
     }
-    let (fa, fb) = (fr.frame_at(fr.snap_nearest(a)), fr.frame_at(b - Tick(1)));
-    let times: Vec<Tick> = (fa..=fb).map(|f| fr.tick_of(f)).collect();
+    let times = l8engine_project::limits::analysis_times(fr, fr.snap_nearest(a), b - Tick(1)).map_err(|error| bad(c, error))?;
     if let Some(e) = crate::sysinfo::memory().and_then(|m| memory_shortfall(times.len(), w, h, m.available)) {
         return Err(bad(c, e));
     }

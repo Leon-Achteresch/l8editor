@@ -1,0 +1,86 @@
+{
+  "id": "vertical-version",
+  "prompt": "Mach mir davon noch eine Version für TikTok.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 12
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Titel",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Titel"
+          ],
+          "in": 0,
+          "out": 12
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "comp.reframe",
+          "params": {
+            "formats": [
+              "9:16"
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Die neue Komposition „Main 9x16“ ist offen, das Original ist unverändert."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/width",
+      "equals": 1080
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/height",
+      "equals": 1920
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 1
+    }
+  ]
+}

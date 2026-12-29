@@ -7,6 +7,6 @@
 .path-point-input label { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: var(--l8-space-1); min-width: 0; }
 .path-input label, .path-input-tangents > span { color: var(--l8-ink-2); font-size: var(--l8-type-2xs); }
 .path-input textarea { width: 100%; min-height: 80px; resize: vertical; }
-.studio-editor .property-field-path form { grid-template-columns: minmax(0,1fr) 48px; }
+.studio-editor .property-field-path form { grid-template-columns: minmax(0,1fr) 72px; }
 .studio-editor .property-field-path .property-label > .path-input { grid-column: 1 / -1; grid-row: 2; }
 .studio-editor .property-field-path .property-actions { grid-column: 2; }

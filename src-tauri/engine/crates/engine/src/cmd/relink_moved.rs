@@ -82,11 +82,12 @@ fn remap(path: &str, old_root: &[&str], new_root: &str) -> Option<String> {
 }
 
 /// The item's file and, for an image sequence, every frame, moved by `f`; `None` unless its main
-/// file maps.
-fn moved_footage(footage: &Footage, f: impl Fn(&str) -> Option<String>) -> Option<Footage> {
+/// file maps and every other frame is followed.
+fn moved_footage(footage: &Footage, stored: &crate::doc_path::StoredPaths, f: impl Fn(&str) -> Option<String>) -> Option<Footage> {
+    let kept = |frame: &String| stored.follow(frame).ok().map(|file| file.to_string_lossy().into_owned());
     let mut nf = footage.clone();
     nf.path = f(&footage.path)?;
-    nf.sequence = footage.sequence.iter().map(|p| f(p).unwrap_or_else(|| p.clone())).collect();
+    nf.sequence = footage.sequence.iter().map(|p| f(p).or_else(|| kept(p))).collect::<Option<_>>()?;
     nf.missing = false;
     Some(nf)
 }
@@ -119,10 +120,10 @@ pub(crate) fn moved_candidates(project_dir: &str, path: &str) -> Vec<String> {
 
 /// A missing item found again under a moved project's folder ([`moved_candidates`]), with its
 /// sequence frames moved alongside.
-pub(crate) fn find_moved(services: &dyn Services, project_dir: &str, f: &Footage) -> Option<Footage> {
+pub(crate) fn find_moved(services: &dyn Services, stored: &crate::doc_path::StoredPaths, project_dir: &str, f: &Footage) -> Option<Footage> {
     moved_candidates(project_dir, &f.path).into_iter().filter(|c| services.exists(c)).find_map(|hit| {
         let (old_root, new_root) = moved_root(&f.path, &hit)?;
-        moved_footage(f, |q| if q == f.path { Some(hit.clone()) } else { remap(q, &old_root, &new_root) })
+        moved_footage(f, stored, |q| if q == f.path { Some(hit.clone()) } else { remap(q, &old_root, &new_root) })
     })
 }
 
@@ -138,6 +139,76 @@ pub(crate) fn project_dir(project_path: &str) -> Option<String> {
         ""
     };
     Some(format!("{root}{}", dir.join(&sep_of(project_path).to_string())))
+}
+
+fn plain(path: &str) -> &str {
+    path.strip_prefix(r"\\?\").unwrap_or(path)
+}
+
+fn footages(project: &mut Project) -> impl Iterator<Item = &mut Footage> {
+    project.items.values_mut().flat_map(|item| {
+        let own = if let ItemKind::Footage(footage) = &mut item.kind { Some(footage) } else { None };
+        own.into_iter().chain(item.proxy.as_deref_mut().map(|proxy| &mut proxy.footage))
+    })
+}
+
+pub(crate) fn folder_with_media(project: &Project, project_path: &str) -> Option<String> {
+    let folder = project_dir(project_path)?;
+    let root = parts(&folder);
+    let inside = |footage: &Footage| parts(plain(&footage.path)).starts_with(&root);
+    let holds = project
+        .items
+        .values()
+        .any(|item| matches!(&item.kind, ItemKind::Footage(f) if inside(f)) || item.proxy.as_deref().is_some_and(|proxy| inside(&proxy.footage)));
+    Some(if holds { folder } else { String::new() })
+}
+
+pub(crate) fn follow_project_folder(project: &mut Project, services: &dyn Services, saved_in: Option<&str>, project_path: &str) {
+    let (Some(old), Some(new)) = (saved_in, project_dir(project_path)) else { return };
+    let old_root = parts(old);
+    if old_root.is_empty() || old_root == parts(&new) {
+        return;
+    }
+    let beside = |stored: &str| {
+        let moved = remap(plain(stored), &old_root, &new).filter(|_| !parts(stored).contains(&".."))?;
+        (crate::doc_path::resolve(&moved, Some(project_path)).is_ok() && services.exists(&moved)).then_some(moved)
+    };
+    for footage in footages(project) {
+        let Some(path) = beside(&footage.path) else { continue };
+        footage.path = path;
+        footage.missing = false;
+        for frame in &mut footage.sequence {
+            if let Some(path) = beside(frame) {
+                *frame = path;
+            }
+        }
+    }
+}
+
+pub(crate) fn find_in_project_folder(project: &mut Project, services: &dyn Services, importer: &dyn crate::Importer, project_path: &str) {
+    let Some(folder) = project_dir(project_path) else { return };
+    let folder_name = file_name(&folder).to_string();
+    let exists = |path: &str| crate::doc_path::resolve(path, Some(project_path)).is_ok_and(|file| file.to_str().is_some_and(|file| services.exists(file)));
+    for footage in footages(project).filter(|footage| footage.sequence.is_empty() && !footage.path.is_empty()) {
+        if exists(&footage.path) {
+            continue;
+        }
+        let stored = parts(plain(&footage.path));
+        if stored.contains(&"..") {
+            continue;
+        }
+        let from_named_folder = stored.iter().rposition(|part| *part == folder_name).and_then(|at| stored.get(at + 1..)).filter(|rest| !rest.is_empty());
+        let same_subfolder = (2..=MOVED_PARTS.min(stored.len())).rev().filter_map(|count| stored.get(stored.len() - count..));
+        let found = from_named_folder
+            .into_iter()
+            .chain(same_subfolder)
+            .map(|rest| join(&folder, rest))
+            .find(|path| exists(path) && importer.probe(path).is_ok_and(|probed| super::relink::compatible(footage, &probed)));
+        if let Some(path) = found {
+            footage.path = path;
+            footage.missing = false;
+        }
+    }
 }
 
 /// Relink `found` in one undo step and say how many.
@@ -178,13 +249,13 @@ pub(crate) fn moved_with(s: &Session, item: ItemId, old_path: &str, new_path: &s
         if id == item {
             continue;
         }
-        let same_place = moved_footage(&f, |q| remap(q, &old_root, &new_root)).filter(|nf| present(services.as_ref(), &s.stored_paths, nf));
+        let same_place = moved_footage(&f, &s.stored_paths, |q| remap(q, &old_root, &new_root)).filter(|nf| present(services.as_ref(), &s.stored_paths, nf));
         let same_folder = || {
             let dir = new_dir.as_deref()?;
             let dir_parts = parts(dir);
             let old_dir_len = parts(&f.path).len().checked_sub(1)?;
             let old_dir: Vec<&str> = parts(&f.path).get(..old_dir_len)?.to_vec();
-            moved_footage(&f, |q| remap(q, &old_dir, dir).or_else(|| Some(join(dir, &[file_name(q)])))).filter(|nf| {
+            moved_footage(&f, &s.stored_paths, |q| remap(q, &old_dir, dir).or_else(|| Some(join(dir, &[file_name(q)])))).filter(|nf| {
                 // Only frames in that one folder (a name match, not a guess deeper down).
                 present(services.as_ref(), &s.stored_paths, nf) && parts(&nf.path).len() == dir_parts.len() + 1
             })
@@ -209,7 +280,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
     let (old_root, new_root) = moved_root(&old.path, &path).ok_or_else(|| bad(CMD, "cannot compare the old and new paths"))?;
     // The item itself: its file is `path`; its sequence frames move with it.
     let main =
-        moved_footage(&old, |q| if q == old.path { Some(path.clone()) } else { remap(q, &old_root, &new_root) }).ok_or_else(|| bad(CMD, "cannot relink"))?;
+        moved_footage(&old, &s.stored_paths, |q| if q == old.path { Some(path.clone()) } else { remap(q, &old_root, &new_root) }).ok_or_else(|| bad(CMD, "cannot relink"))?;
     let mut found = vec![(item, main)];
     found.extend(moved_with(s, item, &old.path, &path));
     apply(s, "Relink Footage", found)
@@ -219,7 +290,7 @@ fn relink(s: &mut Session, p: &Value) -> Result<Value> {
 fn missing(s: &mut Session, _: &Value) -> Result<Value> {
     let list: Vec<Value> = missing_items(s)
         .into_iter()
-        .map(|(id, f)| json!({"item": id.0, "name": s.project.item(id).map(|i| i.name.clone()).unwrap_or_default(), "path": f.path}))
+        .map(|(id, f)| json!({"item": id.0, "name": s.project.item(id).map(|i| i.name.clone()).unwrap_or_default(), "path": f.path, "network": s.stored_paths.network_folder(&f)}))
         .collect();
     Ok(json!({"missing": list}))
 }
@@ -239,7 +310,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_footage,
             relink
         ),
-        crate::query!("footage.missing", "Missing Footage", "{} → {missing: [{item, name, path}]}", missing),
+        crate::query!("footage.missing", "Missing Footage", "{} → {missing: [{item, name, path, network: folder on a network share that is not opened, or null}]}", missing),
     ]
 }
 
@@ -346,7 +417,7 @@ mod tests {
         assert_eq!(s.history.undo.len(), undo + 1);
         assert_eq!((path_of(&s, a), path_of(&s, b)), (target("x/a.mov"), target("y/b.mov")));
         let missing = s.execute("footage.missing", json!({})).unwrap();
-        assert_eq!(missing["missing"], json!([{"item": c.0, "name": "c.mov", "path": "/gone/three/c.mov"}]));
+        assert_eq!(missing["missing"], json!([{"item": c.0, "name": "c.mov", "path": "/gone/three/c.mov", "network": null}]));
         s.execute("edit.undo", json!({})).unwrap();
         assert_eq!((path_of(&s, a), path_of(&s, b)), ("/gone/one/a.mov".to_string(), "/gone/two/b.mov".to_string()));
         let _ = std::fs::remove_dir_all(d);

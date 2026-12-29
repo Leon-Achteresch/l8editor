@@ -1,5 +1,5 @@
 use super::{
-    EngineError, Ids, ItemId, ItemKind, Justify, KV, Label, Layer, LayerId, LayerSource, Project, Result, Session, Solid, TextDoc, Tick, Value, b_p, bad,
+    Comp, EngineError, Ids, ItemId, ItemKind, Justify, KV, Label, Layer, LayerId, LayerSource, Project, Result, Session, Solid, TextDoc, Tick, Value, b_p, bad,
     build, comp_id, f_p, json, limits, str_p,
 };
 
@@ -56,17 +56,36 @@ pub(crate) fn place(l: &mut Layer, pos: Option<[f64; 2]>) {
     }
 }
 
+pub(crate) fn new_layer_start(s: &Session, cid: ItemId, comp: &Comp) -> Tick {
+    let at = if s.prefs.general.create_layers_at_comp_start || s.active_comp_id() != Some(cid) { Tick::ZERO } else { s.time() };
+    comp.frame_rate.snap_nearest(at).min(comp.duration - comp.frame_rate.frame_duration()).max(Tick::ZERO)
+}
+
+pub(crate) fn start_at(l: &mut Layer, start: Tick) {
+    l.start_time = start;
+    l.in_point = start;
+}
+
+fn above(project: &Project, cid: ItemId, selected: LayerId) -> usize {
+    let Some(comp) = project.comp(cid) else { return 0 };
+    let sound = |layer: &Layer| {
+        let item = layer.source.item().and_then(|item| project.item(item));
+        matches!(item.map(|item| &item.kind), Some(ItemKind::Footage(footage)) if footage.kind == l8engine_project::FootageKind::Audio)
+    };
+    let track = comp.timeline_tracks.iter().find(|track| track.layers.contains(&selected));
+    let beside = |layer: &Layer| layer.id == selected || track.is_some_and(|track| track.layers.contains(&layer.id));
+    comp.layer(selected).filter(|layer| !sound(layer)).and_then(|_| comp.layers.iter().position(beside)).unwrap_or(0)
+}
+
 /// [`insert_layer`] at stack position `at` (0 = top) instead of above the selected layer.
 pub(crate) fn insert_layer_at(proj: &mut Project, st: &mut crate::EditorState, cid: ItemId, mut layer: Layer, at: Option<usize>) -> Result<LayerId> {
     // Text and shape layers in Advanced 3D comps get Geometry Options (extrusion, bevels).
     if proj.comp(cid).is_some_and(|c| c.renderer == l8engine_project::Renderer::Advanced3D) {
         crate::cmd::model3d::add_geometry_options(&mut proj.next_id, &mut layer);
     }
+    let at = at.unwrap_or_else(|| st.selected_layers.first().map_or(0, |id| above(proj, cid, *id)));
     let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
-    let at = match at {
-        Some(i) => i.min(comp.layers.len()),
-        None => st.selected_layers.first().and_then(|id| comp.layers.iter().position(|l| l.id == *id)).unwrap_or(0),
-    };
+    let at = at.min(comp.layers.len());
     let id = layer.id;
     comp.layers.insert(at, layer);
     st.selected_layers = vec![id];
@@ -89,10 +108,12 @@ fn new_solid_like(s: &mut Session, p: &Value, adjustment: bool) -> Result<Value>
     let pixel_aspect = pixel_aspect_p(p)?.unwrap_or(comp.pixel_aspect);
     let default_name = if adjustment { "Adjustment Layer 1".to_string() } else { "Solid 1".to_string() };
     let name = str_p(p, "name").map(str::to_string).unwrap_or(default_name);
+    let start = new_layer_start(s, cid, &comp);
     let id = s.edit(if adjustment { "New Adjustment Layer" } else { "New Solid" }, None, |proj, st| {
         let folder = solids_folder(proj);
         let sid = proj.add_item(&name, Label::Red, Some(folder), ItemKind::Solid(Solid { color, width: w, height: h, pixel_aspect }));
         let mut l = build::layer(proj, &comp, &name, LayerSource::Solid { item: sid }, (w, h), None);
+        start_at(&mut l, start);
         if adjustment {
             l.switches.adjustment = true;
             l.label = Label::Purple;
@@ -119,7 +140,7 @@ pub(super) fn new_adjustment(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Parameters of `layer.setText` / `layer.newText` that aren't text attributes.
-const NOT_ATTRS: &[&str] = &["layer", "layers", "comp", "merge", "text", "range", "position", "edit"];
+const NOT_ATTRS: &[&str] = &["layer", "layers", "comp", "merge", "text", "range", "position", "edit", "duration"];
 
 /// Apply `layer.setText` keys to `d`: `text` replaces characters `r` (or everything), then each
 /// character / paragraph / document attribute applies to `r` (or everything).
@@ -177,7 +198,9 @@ pub(super) fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(o) = q.as_object_mut() {
         o.remove("box");
         o.remove("name");
+        o.remove("index");
     }
+    let index = index_p(p, "layer.newText")?;
     let layer_name = str_p(p, "name").map(str::to_string);
     apply_text_params("layer.newText", &q, &mut doc, None)?;
     let mut pos = position_p(p, "layer.newText")?;
@@ -191,9 +214,15 @@ pub(super) fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let edit = b_p(p, "edit").unwrap_or(false);
+    let start = new_layer_start(s, cid, &comp);
+    let length = f_p(p, "duration").filter(|d| d.is_finite() && *d > 0.0).map(Tick::from_seconds_f64);
     let id = s.edit("New Text Layer", None, |proj, st| {
         let name: String = layer_name.clone().unwrap_or_else(|| doc.text.lines().next().unwrap_or("").chars().take(40).collect());
         let mut l = build::layer(proj, &comp, if name.is_empty() { "Text" } else { &name }, LayerSource::Text, (comp.width, comp.height), None);
+        start_at(&mut l, start);
+        if let Some(length) = length {
+            l.out_point = comp.frame_rate.snap_nearest(start + length).min(comp.duration).max(start + comp.frame_rate.frame_duration());
+        }
         if let Some(pr) = l.props.prop_mut("text/sourceText") {
             pr.value = KV::Text(Box::new(doc.clone()));
         }
@@ -203,7 +232,7 @@ pub(super) fn new_text(s: &mut Session, p: &Value) -> Result<Value> {
             pr.value = KV::Vec3([pos[0], pos[1], 0.0]);
         }
         let n = doc.char_len();
-        let id = insert_layer(proj, st, cid, l)?;
+        let id = insert_layer_at(proj, st, cid, l, index)?;
         if edit {
             st.text_edit = Some(crate::cmd::text_edit::TextEdit {
                 layer: id,
@@ -235,8 +264,12 @@ pub(super) fn new_shape(s: &mut Session, p: &Value) -> Result<Value> {
         .and_then(|v| v.as_array())
         .map(|a| [a.first().and_then(Value::as_f64).unwrap_or(0.0), a.get(1).and_then(Value::as_f64).unwrap_or(0.0)]);
     let name = str_p(p, "name").unwrap_or("Shape Layer 1").to_string();
+    let start = new_layer_start(s, cid, &comp);
     let id = s.edit("New Shape Layer", None, |proj, st| {
         let lid = crate::cmd::shape_tool::new_shape_layer(proj, st, &comp, cid, Some(&name), pos)?;
+        if let Some(l) = proj.comp_mut(cid).and_then(|c| c.layers.iter_mut().find(|l| l.id == lid)) {
+            start_at(l, start);
+        }
         let mut next = proj.next_id;
         let g = crate::cmd::shape_tool::shape_group(&mut Ids(&mut next), &kind, size, &paint);
         proj.next_id = next;
@@ -252,8 +285,10 @@ fn new_simple(s: &mut Session, p: &Value, src: LayerSource, name: &str, label: &
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let name = str_p(p, "name").unwrap_or(name).to_string();
+    let start = new_layer_start(s, cid, &comp);
     let id = s.edit(label, None, |proj, st| {
-        let l = build::layer(proj, &comp, &name, src, (comp.width, comp.height), None);
+        let mut l = build::layer(proj, &comp, &name, src, (comp.width, comp.height), None);
+        start_at(&mut l, start);
         insert_layer(proj, st, cid, l)
     })?;
     Ok(json!({"layer": id.0}))
@@ -305,6 +340,31 @@ fn set_anchor(l: &mut Layer, pos: Option<[f64; 2]>) {
     }
 }
 
+fn is_picture(source: &LayerSource, project: &Project) -> bool {
+    match source {
+        LayerSource::Comp { .. } | LayerSource::Solid { .. } => true,
+        LayerSource::Footage { item } => project.item(*item).is_some_and(|it| matches!(&it.kind, ItemKind::Footage(f) if f.has_video)),
+        _ => false,
+    }
+}
+
+fn under_titles(comp: &Comp, project: &Project) -> usize {
+    let is_title = |layer: &Layer| matches!(layer.source, LayerSource::Text);
+    let under = comp.layers.iter().position(is_title).map_or(0, |title| title + 1);
+    let picture = comp.layers.iter().skip(under).position(|layer| !layer.switches.adjustment && is_picture(&layer.source, project));
+    picture.map(|at| under + at).unwrap_or_else(|| comp.layers.iter().rposition(is_title).map_or(0, |last| last + 1))
+}
+
+fn fit_into(layer: &mut Layer, comp: &Comp, (width, height): (f64, f64)) {
+    let factor = (f64::from(comp.width) * comp.pixel_aspect / width).min(f64::from(comp.height) / height);
+    if factor.is_finite()
+        && factor > 0.0
+        && let Some(scale) = layer.props.prop_mut("transform/scale")
+    {
+        scale.value = KV::Vec3([factor * 100.0, factor * 100.0, 100.0]);
+    }
+}
+
 pub(super) fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let item = match p.get("item") {
@@ -351,10 +411,15 @@ pub(super) fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
         ItemKind::Solid(so) => (LayerSource::Solid { item }, (so.width, so.height), None),
         ItemKind::Folder => return Err(bad("layer.addItem", "folders can't be layers")),
     };
-    let index = index_p(p, "layer.addItem")?;
+    let aspect = match &it.kind {
+        ItemKind::Footage(f) => f.pixel_aspect,
+        ItemKind::Comp(c) => c.pixel_aspect,
+        _ => 1.0,
+    };
+    let fit = b_p(p, "fit").unwrap_or(false) && is_picture(&src, &s.project);
+    let index = index_p(p, "layer.addItem")?.or_else(|| fit.then(|| under_titles(&comp, &s.project)));
     let position = position_p(p, "layer.addItem")?;
     let fr = comp.frame_rate;
-    // Settings ▸ General ▸ Create Layers at Composition Start Time (off: at the current time).
     let default_start = if s.prefs.general.create_layers_at_comp_start || s.active_comp_id() != Some(cid) { Tick::ZERO } else { s.time() };
     let start = fr.snap_nearest(f_p(p, "time").map(Tick::from_seconds_f64).unwrap_or(default_start));
     let id = s.edit("Add Footage to Comp", None, |proj, st| {
@@ -376,6 +441,9 @@ pub(super) fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
         }
         place(&mut l, position);
         set_anchor(&mut l, anchor);
+        if fit {
+            fit_into(&mut l, &comp, (f64::from(size.0) * aspect, f64::from(size.1)));
+        }
         insert_layer_at(proj, st, cid, l, index)
     })?;
     Ok(json!({"layer": id.0}))

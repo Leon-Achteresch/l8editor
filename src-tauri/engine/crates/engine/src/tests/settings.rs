@@ -355,6 +355,24 @@ fn cache_budgets_are_applied() {
 }
 
 #[test]
+fn a_new_project_drops_the_decoded_frames_of_the_old_one() {
+    #[derive(Default)]
+    struct Src(std::sync::atomic::AtomicUsize);
+    impl l8engine_render::FootageSource for Src {
+        fn frame(&self, _: l8engine_project::ItemId, _: &l8engine_project::Footage, _: l8engine_time::Tick) -> Option<Arc<l8engine_raster::Image>> {
+            None
+        }
+        fn purge(&self) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    let src = Arc::new(Src::default());
+    let mut s = Session { footage: src.clone(), ..Default::default() };
+    s.replace_project(l8engine_project::Project::default(), None);
+    assert_eq!(src.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[test]
 fn new_layers_start_at_the_current_time_when_asked() {
     let mut s = session_with_comp();
     let nested = s.execute("comp.new", json!({"name": "Nested", "open": false})).unwrap()["comp"].as_u64().unwrap();
@@ -364,6 +382,27 @@ fn new_layers_start_at_the_current_time_when_asked() {
     s.execute("prefs.set", json!({"key": "general.createLayersAtCompStart", "value": false})).unwrap();
     s.execute("layer.addItem", json!({"item": nested})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers[0].start_time.seconds().round(), 2.0);
+    for command in ["layer.newText", "layer.newSolid", "layer.newShape", "layer.newNull", "layer.newAdjustment"] {
+        s.execute(command, json!({})).unwrap();
+        let comp = s.active_comp().unwrap();
+        let layer = &comp.layers[0];
+        assert_eq!((layer.start_time.seconds().round(), layer.in_point, layer.out_point), (2.0, layer.start_time, comp.duration), "{command}");
+    }
+}
+
+#[test]
+fn a_new_text_layer_keeps_the_given_duration_and_at_least_one_frame() {
+    let mut s = session_with_comp();
+    let frame = s.active_comp().unwrap().frame_rate.frame_duration();
+    for (duration, expected) in [(json!(1.5), 1.5), (json!(9.0), 5.0), (json!(0.0), 5.0), (json!(-2), 5.0), (json!("viel"), 5.0)] {
+        s.execute("comp.settings", json!({"duration": 5})).unwrap();
+        s.execute("layer.newText", json!({"text": "Titel", "duration": duration})).unwrap();
+        let layer = &s.active_comp().unwrap().layers[0];
+        assert!((layer.out_point.seconds() - expected).abs() < 0.03, "{duration}: {}", layer.out_point.seconds());
+        assert_eq!(layer.in_point, l8engine_time::Tick::ZERO);
+    }
+    s.execute("layer.newText", json!({"text": "Kurz", "duration": 0.0001})).unwrap();
+    assert_eq!(s.active_comp().unwrap().layers[0].out_point, frame);
 }
 
 #[test]
@@ -594,6 +633,25 @@ fn shortcut_presets_duplicate_rename_delete_export_import() {
 }
 
 #[test]
+fn cmd_y_redoes_by_default_and_stays_with_a_command_the_user_gave_it_to() {
+    let mut s = Session::default();
+    assert_eq!(s.shortcuts().keys["edit.redo"], ["Cmd+Shift+Z", "Cmd+Y"]);
+    assert_eq!(s.shortcuts().shortcut_of("layer.newSolid", &json!(null)), None);
+    let saved = |overrides: serde_json::Value| Keymaps::from_json(&json!({"active": "Mine", "presets": [{"name": "Mine", "overrides": overrides}]}).to_string());
+    let keys = |maps: &Keymaps, command: &str| crate::shortcuts::ShortcutTable::build(maps, &[]).keys[command].clone();
+    let own = saved(json!({"layer.newNull": ["Cmd+Y"]}));
+    assert_eq!(keys(&own, "layer.newNull"), ["Cmd+Y"]);
+    assert_eq!(keys(&own, "edit.redo"), ["Cmd+Shift+Z"]);
+    let chosen = saved(json!({"edit.redo": ["F3"], "layer.newNull": ["Cmd+Y"]}));
+    assert_eq!(keys(&chosen, "edit.redo"), ["F3"]);
+    let other = saved(json!({"layer.newNull": ["F4"]}));
+    assert_eq!(keys(&other, "edit.redo"), ["Cmd+Shift+Z", "Cmd+Y"]);
+    s.execute("shortcuts.import", json!({"preset": {"name": "Old", "overrides": {"layer.newSolid": ["cmd+y", "F9"]}}})).unwrap();
+    assert_eq!(s.shortcuts().keys["layer.newSolid"], ["Cmd+Y", "F9"]);
+    assert_eq!(s.shortcuts().keys["edit.redo"], ["Cmd+Shift+Z"]);
+}
+
+#[test]
 fn frontend_commands_are_bindable_with_panel_scope() {
     let mut s = Session::default();
     s.set_ui_commands(vec![
@@ -756,6 +814,29 @@ fn background_autosave_session(dir: &std::path::Path) -> (Session, Arc<AutosaveT
 }
 
 #[test]
+fn every_backup_opens_on_the_composition_and_frame_that_were_open() {
+    let dir = tmp("autosave-view");
+    let (mut s, _store) = background_autosave_session(&dir);
+    let first = s.state.active_comp.unwrap();
+    s.execute("comp.new", json!({"name": "Work", "duration": 10})).unwrap();
+    s.execute("time.set", json!({"time": 2})).unwrap();
+    let (comp, time) = (s.state.active_comp.unwrap(), s.time());
+    assert_ne!(comp, first);
+    let in_background = s.autosave_now().unwrap();
+    s.autosave_wait().unwrap();
+    s.autosave.background = false;
+    let at_once = s.autosave_now().unwrap();
+    let before_session = s.session_backup_job()().unwrap().to_string_lossy().into_owned();
+    for backup in [in_background, at_once, before_session] {
+        let mut reopened = Session::default();
+        reopened.execute("file.open", json!({"path": backup})).unwrap();
+        assert_eq!((reopened.state.active_comp, reopened.time()), (Some(comp), time), "{backup}");
+        assert!(reopened.project.same_content(&s.project));
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn background_autosave_failure_retries_the_same_revision_and_retains_recovery() {
     let dir = tmp("autosave-retry");
     let (mut s, store) = background_autosave_session(&dir);
@@ -881,6 +962,41 @@ fn save_as_during_autosave_keeps_recovery_consistent_if_the_reset_fails() {
 }
 
 #[test]
+fn a_backup_removes_only_old_temporary_files_of_the_app_beside_the_backups() {
+    let project = tmp("autosave-abandoned");
+    let backups = project.join(autosave::AUTOSAVE_FOLDER);
+    std::fs::create_dir_all(&backups).unwrap();
+    let day = std::time::Duration::from_secs(24 * 60 * 60);
+    let put = |path: PathBuf, age| {
+        std::fs::write(&path, "x").unwrap();
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(std::time::SystemTime::now() - age).unwrap();
+    };
+    put(backups.join(".l8engine-12-0.tmp"), day * 2);
+    put(project.join(".l8engine-12-0.tmp"), day * 2);
+    put(backups.join(".l8engine-13-0.tmp"), day / 2);
+    for name in [".l8engine-12.tmp", ".l8engine-12-x.tmp", ".l8engine-12-0.tmp.bak", "12-0.tmp"] {
+        put(backups.join(name), day * 2);
+    }
+    let file = project.join("Film.ecproj").to_string_lossy().into_owned();
+    let write = |last| autosave::write(&Prefs::default(), Some(&file), None, last, "{}").unwrap().1;
+    let slot = write(None);
+    assert!(backups.join(".l8engine-12-0.tmp").is_file(), "without an earlier backup there is nothing to compare its age with");
+    write(Some(slot));
+    assert!(project.join(".l8engine-12-0.tmp").is_file());
+    let kept = [
+        ".l8engine-12-0.tmp.bak",
+        ".l8engine-12-x.tmp",
+        ".l8engine-12.tmp",
+        ".l8engine-13-0.tmp",
+        "12-0.tmp",
+        "Film auto-save 1.ecproj",
+        "Film auto-save 2.ecproj",
+    ];
+    assert_eq!(names(&backups), kept);
+    std::fs::remove_dir_all(project).unwrap();
+}
+
+#[test]
 fn atomic_write_survives_a_crash_mid_write() {
     let d = tmp("atomic");
     let f = d.join("p.ecproj");
@@ -957,6 +1073,23 @@ fn autosave_tick_waits_for_the_interval_and_changes() {
     s.execute("prefs.set", json!({"key": "autoSave.enabled", "value": false})).unwrap();
     s.execute("layer.newNull", json!({})).unwrap();
     assert!(s.autosave_tick(5000.0).is_none(), "disabled");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn projects_with_the_same_name_keep_separate_backups_in_a_custom_folder() {
+    let d = tmp("autosave-names");
+    let mut s = session_with_comp();
+    s.execute("prefs.set", json!({"values": {"autoSave.location": "custom", "autoSave.folder": d.join("saves").to_string_lossy()}})).unwrap();
+    let mut save = |project: &str| {
+        std::fs::create_dir_all(d.join(project).parent().unwrap()).unwrap();
+        s.execute("file.saveAs", json!({"path": d.join(project).to_string_lossy()})).unwrap();
+        std::path::PathBuf::from(s.autosave_now().unwrap())
+    };
+    let (a, b) = (save("A/Film.ecproj"), save("B/Film.ecproj"));
+    assert_ne!(a.parent(), b.parent());
+    assert!(a.starts_with(d.join("saves")) && a.ends_with("Film auto-save 1.ecproj"), "{a:?}");
+    assert_eq!(save("A/Film.ecproj").parent(), a.parent());
     let _ = std::fs::remove_dir_all(d);
 }
 

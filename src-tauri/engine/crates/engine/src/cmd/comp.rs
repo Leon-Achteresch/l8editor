@@ -3,7 +3,7 @@
 mod timeline_tracks;
 
 use l8engine_color::Label;
-use l8engine_project::{Comp, ItemId, ItemKind, Marker, limits};
+use l8engine_project::{ClipEdge, Comp, ItemId, ItemKind, Marker, limits};
 use l8engine_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
@@ -221,6 +221,12 @@ fn trim_to_wa(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad("comp.trimToWorkArea", "the work area must cover at least one frame inside the composition"));
         }
         for l in &mut c.layers {
+            if l.in_point < a {
+                l.clear_edge(ClipEdge::Start);
+            }
+            if l.out_point > b {
+                l.clear_edge(ClipEdge::End);
+            }
             l.start_time -= a;
             l.in_point = (l.in_point - a).max(Tick::ZERO);
             l.out_point = (l.out_point - a).min(b - a);
@@ -295,7 +301,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Timeline Tracks",
             [],
             None,
-            "{comp?, tracks: [{id, name, kind: video|audio, layers: [id]}], clip?: {layer, time?, in?, out?}}",
+            "{comp?, tracks: [{id, name, kind: video|audio, layers: [id]}], clip?: {layer, time?, in?, out?, extend?: true makes the composition longer when out lies beyond its end}}",
             has_comp,
             timeline_tracks::set
         ),

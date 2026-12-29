@@ -31,7 +31,7 @@ export const srtPreviewSchema = z.object({
       if (frames < 2 || cue.animationEnd === undefined || cue.animationEnd <= cue.start || cue.animationEnd >= cue.end
         || Math.abs(cue.animationEnd - expectedEnd) > FRAME_TIME_TOLERANCE_SECONDS)
         context.addIssue({ code: "custom", message: "Ungültige Cue-Animationszeit." });
-    } else if (cue.animationEnd !== undefined) context.addIssue({ code: "custom", message: "Animationszeit ohne Preset." });
+    } else if (cue.animationEnd !== undefined) context.addIssue({ code: "custom", message: "Animationszeit ohne Vorlage." });
     number = cue.number; end = cue.end; sourceEnd = cue.sourceEnd;
   }
 });
@@ -73,4 +73,15 @@ function subtitleEncoding(bytes: Uint8Array) {
   return "utf-8";
 }
 
-export function subtitleTime(seconds: number) { return `${seconds.toFixed(3)} s`; }
+const german = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
+
+export function subtitleTime(seconds: number) { return `${german.format(seconds)} s`; }
+
+export function subtitleTarget(frameRate: number, duration: number) {
+  return `${german.format(frameRate)} Bilder/s · ${subtitleTime(duration)} lang`;
+}
+
+export function missingSubtitleInput(text: string, animation: string | null) {
+  if (!text.trim()) return "Wähl zuerst eine SRT-Datei oder füg den Text ein.";
+  return animation ? null : "Wähl zuerst bei „Animation“ einen Eintrag, zum Beispiel „Ohne Animation“.";
+}

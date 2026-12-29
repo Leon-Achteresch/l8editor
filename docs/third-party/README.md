@@ -14,8 +14,9 @@ requires every `AND` term to pass. Unknown identifiers and copyleft choices
 fail. The named, unmodified MPL-2.0 registry crates are listed in
 `scripts/lib/third-party-license-policy.mjs`; OFL-1.1 is permitted only for
 `@fontsource-variable/inter` and its full licence text must be present.
-The canonical MPL-2.0 text used when crates omit the file is stored in
-`docs/third-party/licenses/MPL-2.0.txt`.
+The standard Apache-2.0, BSD-3-Clause, MIT and MPL-2.0 texts, used when a package
+omits its license file, are stored in `LICENSE` and
+`docs/third-party/licenses/`. A package without any known text fails the build.
 
 Do not add an exception without updating `docs/product/decisions.md` and the
 policy tests.

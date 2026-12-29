@@ -14,6 +14,7 @@ mod essential_more;
 mod export_overwrite;
 mod face;
 mod fidelity;
+mod flip;
 mod frame_export;
 mod fuzz_open;
 mod history;
@@ -31,14 +32,17 @@ mod markers;
 mod mask_warp;
 mod menu_cmds;
 mod model3d;
+mod scene3d;
 mod models;
+mod motion;
 mod motion_blur_depth;
+mod motion_previews;
 mod paint;
 mod panels;
 mod project_items;
 mod proxy;
 mod quick_offset;
-mod render_overwrite;
+pub(crate) mod render_overwrite;
 mod replace_source;
 mod rig3d;
 pub(crate) mod roto;
@@ -59,3 +63,17 @@ mod timeline_interchange;
 pub(crate) mod track;
 mod vector_import;
 mod viewer;
+
+static FONT_INVENTORY: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
+pub(crate) fn steady_fonts() -> std::sync::RwLockReadGuard<'static, ()> {
+    FONT_INVENTORY.read().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+pub(crate) fn changing_fonts() -> std::sync::RwLockWriteGuard<'static, ()> {
+    FONT_INVENTORY.write().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+pub(crate) fn plain_path(folder: &std::path::Path) -> std::path::PathBuf {
+    folder.canonicalize().unwrap().to_str().unwrap().trim_start_matches(r"\\?\").into()
+}

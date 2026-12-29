@@ -1,11 +1,11 @@
 import { renderHook } from "@testing-library/react";
 import { save } from "@tauri-apps/plugin-dialog";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useFrameExport } from "./use-frame-export";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
 
 const comp = { name: "Intro", frameRate: 25 };
 const execute = vi.fn();

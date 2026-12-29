@@ -1,5 +1,5 @@
-import { RotateCw, Square } from "lucide-react";
-import { IconButton } from "@/components/interaction/IconButton";
+import { CanvasHandle } from "./CanvasHandle";
+import { CanvasOrbitHandle } from "./CanvasOrbitHandle";
 import { applyMatrix } from "./lib/geometry";
 import type { CanvasSelectionProps } from "./types/canvas";
 
@@ -14,7 +14,7 @@ export function CanvasSelection({ layers, selected, width, height, scale, busy, 
   return <>
     <svg className="canvas-selection" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
       {visible.map((layer) => {
-        const anchor = applyMatrix(layer.matrix, [layer.anchor[0], layer.anchor[1]]);
+        const anchor = layer.space?.pivot ?? applyMatrix(layer.matrix, [layer.anchor[0], layer.anchor[1]]);
         return <g key={layer.id} data-editable={layer.editable}>
           <polygon points={layer.quad.map((p) => p.join(",")).join(" ")} />
           <circle cx={anchor[0]} cy={anchor[1]} r={3 / scale} />
@@ -24,10 +24,12 @@ export function CanvasSelection({ layers, selected, width, height, scale, busy, 
       {primary?.editable && <line x1={top[0]} y1={top[1]} x2={rotate[0]} y2={rotate[1]} />}
     </svg>
     {primary?.editable && <>
-      {primary.quad.map((point, index) => <IconButton key={index} className={`canvas-handle canvas-handle-${index}`} icon={<Square className="size-2.5" />} title={`Skalieren ${["oben links", "oben rechts", "unten rechts", "unten links"][index]}`} tooltip="Ziehen: um den Ankerpunkt skalieren. Shift: Seitenverhältnis beibehalten." disabled={busy} tabIndex={-1} aria-hidden
-        style={{ left: `${100 * point[0] / width}%`, top: `${100 * point[1] / height}%` }} onPointerDown={(event) => onTransform(event, "scale")} />)}
-      <IconButton className="canvas-handle canvas-rotate" icon={<RotateCw className="size-3" />} title="Drehen" tooltip="Ziehen: um den Ankerpunkt drehen. Shift: in 15°-Schritten." disabled={busy} tabIndex={-1} aria-hidden
-        style={{ left: `${100 * rotate[0] / width}%`, top: `${100 * rotate[1] / height}%` }} onPointerDown={(event) => onTransform(event, "rotate")} />
+      {[...primary.quad, rotate].map((point, index) => <span key={index} className="canvas-handle-spot" style={{ left: `${100 * point[0] / width}%`, top: `${100 * point[1] / height}%` }}>
+        <CanvasHandle corner={index < primary.quad.length ? index : null} busy={busy} onTransform={onTransform} />
+      </span>)}
+      {primary.space && <span className="canvas-handle-spot" style={{ left: `${100 * center[0] / width}%`, top: `${100 * center[1] / height}%` }}>
+        <CanvasOrbitHandle busy={busy} onTransform={onTransform} />
+      </span>}
     </>}
   </>;
 }

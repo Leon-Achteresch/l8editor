@@ -10,6 +10,7 @@ use std::sync::Arc;
 use l8engine_engine::project::render_queue::OutputFormat;
 use l8engine_engine::{ExportJob, ExportResult, Exporter, Importer, Session};
 use l8engine_project::Footage;
+pub use l8engine_media::is_importable;
 pub use l8engine_script as script;
 
 pub mod app_dirs;
@@ -62,6 +63,7 @@ impl Exporter for FileExporter {
                     label: job.label.clone(),
                     storage: job.storage,
                     overflow: job.project.render_prefs.overflow_folders.clone(),
+                    planned: job.planned,
                 },
                 nested_switches: job.nested_switches,
             };
@@ -76,6 +78,7 @@ impl Exporter for FileExporter {
                     audio: r.audio,
                     log: r.log,
                     overflow: r.overflow,
+                    kept: r.kept.into_iter().collect(),
                 }),
                 Err(l8engine_export::ExportError::Cancelled) => Err(l8engine_engine::render_queue::CANCELLED.into()),
                 Err(e) => Err(e.to_string()),

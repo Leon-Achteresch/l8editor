@@ -70,6 +70,15 @@ pub(crate) fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
 }
 
+const MAX_BAKED_KEYS: i64 = 500_000;
+
+pub(crate) fn bakeable(cmd: &str, keys: i64) -> Result<()> {
+    if keys > MAX_BAKED_KEYS {
+        return Err(bad(cmd, format!("too many keyframes: up to {keys} would be created, one command makes at most {MAX_BAKED_KEYS}; choose a shorter range")));
+    }
+    Ok(())
+}
+
 pub(crate) fn str_p<'a>(p: &'a Value, k: &str) -> Option<&'a str> {
     p.get(k).and_then(Value::as_str)
 }
@@ -159,12 +168,18 @@ pub(crate) fn layers_or(s: &Session, p: &Value, fallback: &[LayerId]) -> Result<
     let resolve =
         |v: &Value| resolve_layer(comp, v).ok_or_else(|| EngineError::Other(format!("no layer {v} (use a layer id, \"#n\" or a name from comp.info)")));
     if let Some(Value::Array(a)) = p.get("layers") {
-        return Ok((cid, a.iter().map(resolve).collect::<Result<_>>()?));
+        return Ok((cid, distinct(a.iter().map(resolve).collect::<Result<Vec<_>>>()?)));
     }
     if let Some(v) = p.get("layer").filter(|v| !v.is_null()) {
         return Ok((cid, vec![resolve(v)?]));
     }
-    Ok((cid, fallback.iter().copied().filter(|l| comp.layer(*l).is_some()).collect()))
+    Ok((cid, distinct(fallback.iter().copied().filter(|l| comp.layer(*l).is_some()).collect())))
+}
+
+pub fn distinct<T: Copy + Eq + std::hash::Hash>(mut list: Vec<T>) -> Vec<T> {
+    let mut seen = std::collections::HashSet::with_capacity(list.len());
+    list.retain(|entry| seen.insert(*entry));
+    list
 }
 
 /// Whether a layer can be picked by the user (Select All, Ctrl+Up/Down, a Timeline click): not

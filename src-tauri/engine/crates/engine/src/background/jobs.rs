@@ -65,6 +65,7 @@ pub struct Task {
     started: web_time::Instant,
     result: Arc<Mutex<Option<Result<Apply, String>>>>,
     thread: Option<std::thread::JoinHandle<()>>,
+    owner: Option<&'static str>,
 }
 
 /// A finished job (kept for the Progress panel and agents).
@@ -143,7 +144,7 @@ impl Session {
         } else {
             Some(std::thread::Builder::new().name(format!("task-{kind}")).spawn(run).map_err(|e| crate::EngineError::Other(e.to_string()))?)
         };
-        self.tasks.push(Task { id, kind, label, ctl, started: web_time::Instant::now(), result, thread });
+        self.tasks.push(Task { id, kind, label, ctl, started: web_time::Instant::now(), result, thread, owner: self.agent_owner() });
         if wait {
             let rec = self.finish_task(self.tasks.len() - 1);
             return match rec.status.as_str() {
@@ -162,7 +163,7 @@ impl Session {
         let r = lock(&t.result).take();
         let cancelled = t.ctl.cancelled();
         let (status, message, result) = match r {
-            Some(Ok(apply)) if !cancelled => match apply(self) {
+            Some(Ok(apply)) if !cancelled => match self.as_owner(t.owner, apply) {
                 // A task may say how it went (`toast`: "Imported 3 items").
                 Ok(v) => ("done", v.get("toast").and_then(Value::as_str).unwrap_or_default().to_string(), v),
                 Err(e) => ("failed", e.to_string(), Value::Null),
@@ -198,7 +199,7 @@ impl Session {
     /// Apply finished tasks. Frontends call this every frame while [`Session::tasks`] is not empty.
     pub fn poll_jobs(&mut self) -> bool {
         let mut any = false;
-        while let Some(i) = self.tasks.iter().position(|t| lock(&t.ctl.state).finished) {
+        while let Some(i) = self.tasks.iter().position(|t| self.is_ready(t)) {
             self.finish_task(i);
             any = true;
         }
@@ -215,6 +216,51 @@ impl Session {
             if self.tasks.iter().all(|t| t.thread.is_none() && !lock(&t.ctl.state).finished) {
                 break;
             }
+        }
+    }
+
+    fn is_ready(&self, task: &Task) -> bool {
+        lock(&task.ctl.state).finished && (task.thread.is_none() || !self.holds_results(task.owner))
+    }
+
+    pub fn held_jobs(&self) -> Vec<String> {
+        let held = [
+            ("render", self.render_job.is_some()),
+            ("track", self.track_job.is_some()),
+            ("maskTrack", self.mask_job.is_some()),
+            ("warp", self.warp_job.is_some()),
+            ("camera", self.camera_job.is_some()),
+            ("roto", self.roto_job.is_some()),
+        ];
+        let singles = held.into_iter().filter(|(_, held)| *held).map(|(id, _)| self.job_key(id));
+        singles.chain(self.tasks.iter().map(|task| format!("task:{}", task.id))).collect()
+    }
+
+    pub fn poll_job(&mut self, key: &str) -> bool {
+        match self.held_job(key) {
+            "render" => self.poll_render(),
+            "track" => self.poll_track(),
+            "maskTrack" => self.poll_mask_track(),
+            "warp" => self.poll_warp(false),
+            "camera" => self.poll_camera(false),
+            "roto" => self.poll_roto(false),
+            _ => {
+                let ready = self.tasks.iter().position(|task| format!("task:{}", task.id) == key && self.is_ready(task));
+                ready.map(|index| self.finish_task(index)).is_some()
+            }
+        }
+    }
+
+    pub fn cancel_held_job(&mut self, key: &str) -> bool {
+        let id = self.held_job(key).to_string();
+        self.cancel_job(&id)
+    }
+
+    fn held_job<'a>(&self, key: &'a str) -> &'a str {
+        match key.split_once('#') {
+            Some((job, _)) if self.job_key(job) == key => job,
+            Some(_) => "",
+            None => key,
         }
     }
 

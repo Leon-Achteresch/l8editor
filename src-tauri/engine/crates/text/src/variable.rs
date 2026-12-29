@@ -19,11 +19,11 @@ struct Table {
 
 use kurbo::BezPath;
 use skrifa::instance::{LocationRef, Size};
-use skrifa::outline::DrawSettings;
 use skrifa::{GlyphId, MetadataProvider, Tag};
 
+use crate::CharGlyph;
 use crate::fonts::{self, FaceId};
-use crate::{CharGlyph, Pen};
+use crate::outlines::{Outlines, Refusal, outline};
 
 /// Intern a set of axis values (0 for none), so `Copy` glyphs can carry them.
 pub fn intern(coords: &[(String, f32)]) -> u32 {
@@ -97,7 +97,7 @@ pub(crate) fn tag_of(s: &str) -> Tag {
     Tag::new(&b)
 }
 
-type Key = (FaceId, u32, Vec<(String, i32)>);
+type Key = (u64, u32, Vec<(String, i32)>);
 
 /// A glyph's outline in font units at the given axis values (user units, unspecified axes at
 /// their defaults).
@@ -105,27 +105,19 @@ pub fn outline_units_at(face: FaceId, gid: u32, coords: &[(String, f32)]) -> Opt
     if coords.is_empty() {
         return crate::outline_units(face, gid);
     }
-    static C: OnceLock<Mutex<HashMap<Key, Option<Arc<BezPath>>>>> = OnceLock::new();
+    static C: OnceLock<Mutex<Outlines<Key>>> = OnceLock::new();
     let c = C.get_or_init(Default::default);
     // Quantise to 1/100 of a unit so animation frames reuse outlines.
-    let key: Key = (face, gid, coords.iter().map(|(t, v)| (t.clone(), (v * 100.0).round() as i32)).collect());
+    let face = fonts::face(face);
+    let key: Key = (face.serial, gid, coords.iter().map(|(t, v)| (t.clone(), (v * 100.0).round() as i32)).collect());
     if let Some(v) = c.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&key) {
-        return v.clone();
+        return v;
     }
-    let f = fonts::face(face);
-    let v = f.font().and_then(|font| {
+    let loaded = face.font().ok_or(Refusal::Unusable).and_then(|font| {
         let loc = font.axes().location(coords.iter().map(|(t, v)| (tag_of(t), *v)));
-        let g = font.outline_glyphs().get(GlyphId::new(gid))?;
-        let mut pen = Pen(BezPath::new());
-        g.draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::from(&loc)), &mut pen).ok()?;
-        Some(Arc::new(pen.0))
+        outline(&font, GlyphId::new(gid), LocationRef::from(&loc))
     });
-    let mut m = c.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if m.len() > 20_000 {
-        m.clear();
-    }
-    m.insert(key, v.clone());
-    v
+    c.lock().unwrap_or_else(std::sync::PoisonError::into_inner).keep(key, loaded)
 }
 
 /// A laid-out character's outline (same placement as [`CharGlyph::path`]) with its face's axes

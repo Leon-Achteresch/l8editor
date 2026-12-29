@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { UPDATE_PLATFORMS } from "./desktop-release-bundle.mjs";
 import { verifyReleaseManifest } from "./desktop-release-manifest.mjs";
 const options = { repository: "owner/editor", version: "0.1.0" };
 function fixture() {
-  const platforms = Object.fromEntries(["darwin-aarch64", "darwin-x86_64", "linux-x86_64", "windows-x86_64"].map((platform) => [platform, {
+  const platforms = Object.fromEntries(UPDATE_PLATFORMS.map((platform) => [platform, {
     url: `https://github.com/owner/editor/releases/download/v0.1.0/${platform}.zip`, signature: "signed",
   }]));
   const assets = Object.keys(platforms).flatMap((platform) => [{ name: `${platform}.zip`, size: 100 }, { name: `${platform}.zip.sig`, size: 50 }]);
@@ -12,7 +13,7 @@ function fixture() {
 describe("complete release verification", () => {
   it("accepts only a complete stable draft", () => {
     const { manifest, release } = fixture();
-    expect(verifyReleaseManifest(manifest, release, options)).toHaveLength(4);
+    expect(verifyReleaseManifest(manifest, release, options)).toHaveLength(UPDATE_PLATFORMS.length);
   });
   it.each(["platform", "signature", "artifact", "empty", "foreign", "placeholder", "credentials", "version", "published", "prerelease"])("blocks publication for %s", (invalid) => {
     const { manifest, release } = fixture();

@@ -1,0 +1,79 @@
+{
+  "id": "letter-by-letter",
+  "prompt": "Der Titel soll ab Sekunde 1 Buchstabe für Buchstabe erscheinen.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_batch",
+        "input": {
+          "steps": [
+            {
+              "id": "time.set",
+              "params": {
+                "time": 1
+              }
+            },
+            {
+              "id": "layer.applyTextPreset",
+              "params": {
+                "layer": "Titel",
+                "preset": "typewriter"
+              }
+            },
+            {
+              "id": "time.set",
+              "params": {
+                "time": 0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Titel wird ab 1 s wie auf einer Schreibmaschine geschrieben."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "text/animators/#1/selectors/#1/start"
+      },
+      "pointer": "/keys/0/time",
+      "equals": 1
+    }
+  ]
+}

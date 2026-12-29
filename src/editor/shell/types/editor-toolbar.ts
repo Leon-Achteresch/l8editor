@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 export interface EditorToolbarProps {
   layoutProfiles?: ReactNode;
+  history?: ReactNode;
   name: string;
   onProjects?: () => void;
   busy: boolean;
@@ -14,5 +15,6 @@ export interface EditorToolbarProps {
   onUndo: () => void;
   onRedo: () => void;
   onExport: () => void;
+  exportOpen?: boolean;
   execute?: ExecuteCommand;
 }

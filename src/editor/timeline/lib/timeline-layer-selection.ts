@@ -5,6 +5,7 @@ export function timelineLayerSelection(
   target: number,
   selected: readonly number[],
   { shiftKey, metaKey, ctrlKey }: Pick<MouseEvent, "shiftKey" | "metaKey" | "ctrlKey">,
+  groups: readonly number[][] = [],
 ) {
   if (shiftKey) {
     const anchor = visible.findIndex(layer => layer.id === selected[0]);
@@ -14,6 +15,9 @@ export function timelineLayerSelection(
     // Keep the anchor first so successive Shift-clicks extend from the same layer.
     return anchor > end ? range.reverse() : range;
   }
-  if (metaKey || ctrlKey) return selected.includes(target) ? selected.filter(id => id !== target) : [...selected, target];
+  if (metaKey || ctrlKey) {
+    const mates = groups.find(group => group.includes(target)) ?? [target];
+    return selected.includes(target) ? selected.filter(id => !mates.includes(id)) : [...selected, target];
+  }
   return [target];
 }

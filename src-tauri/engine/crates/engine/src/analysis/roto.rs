@@ -34,6 +34,8 @@ use serde::{Deserialize, Serialize};
 use crate::tracking::lock;
 use crate::{Event, Session};
 
+const OBJECTS_PER_FROZEN_FRAME: usize = 8;
+
 /// Roto Brush / Refine Edge tool options (serde: `roto.options`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -207,7 +209,7 @@ fn set_str(g: &mut PropGroup, m: &str, v: String) {
     }
 }
 
-fn fnv(s: &str) -> u64 {
+pub(crate) fn fnv(s: &str) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in s.as_bytes() {
         h ^= *b as u64;
@@ -684,6 +686,9 @@ impl Session {
             }
         }
         self.poll_roto_job();
+        if self.roto_job.is_some() {
+            return Err("a Roto Brush job is already running".into());
+        }
         self.roto_pending.retain(|x| *x != (comp, layer, effect));
         let c = self.project.comp(comp).ok_or("no composition")?;
         let l = c.layer(layer).ok_or("no layer")?;
@@ -720,6 +725,9 @@ impl Session {
             (params, job_frames(&d, if task == RotoTask::Freeze { Direction::Both } else { dir }))
         };
         let n = frames.len();
+        if task == RotoTask::Freeze {
+            l8engine_project::limits::result_fits(&self.project, n, OBJECTS_PER_FROZEN_FRAME)?;
+        }
         let work = Work {
             project: self.project.clone(),
             footage: self.footage.clone(),
@@ -768,6 +776,7 @@ impl Session {
                     .map_err(|e| e.to_string())?,
             )
         };
+        self.note_origin("roto");
         self.roto_job = Some(RotoJob { shared, thread, comp, layer, effect, task, strokes, object_matte });
         self.events.push(Event::ProjectChanged { revision: self.revision });
         self.poll_roto_job();
@@ -777,20 +786,23 @@ impl Session {
     /// Save the tracker's frames in the instance, unless its strokes changed while it tracked. No undo
     /// step: the frames are a cache of the strokes and the span (a stale copy is ignored).
     fn save_tracks(&mut self, cid: ItemId, lid: LayerId, uid: Uid, strokes: &str, json: String) {
-        let p = Arc::make_mut(&mut self.project);
-        if let Some(g) = p.comp_mut(cid).and_then(|c| c.layer_mut(lid)).and_then(|l| l.props.find_group_mut(uid))
-            && guard_of(g) == strokes
-        {
-            set_str(g, TRACKED, json);
-        }
+        self.amend(|project| {
+            if let Some(g) = project.comp_mut(cid).and_then(|c| c.layer_mut(lid)).and_then(|l| l.props.find_group_mut(uid))
+                && guard_of(g) == strokes
+            {
+                set_str(g, TRACKED, json);
+            }
+        });
+    }
+
+    fn poll_roto_job(&mut self) -> bool {
+        let held = self.holds_results(self.origin("roto").owner);
+        let ready = self.roto_job.as_ref().is_some_and(|job| job.is_finished() && (job.thread.is_none() || !held));
+        ready && self.deliver("roto", Self::finish_roto_job)
     }
 
     /// Finish a done job: Freeze writes the frozen mattes (one undo step).
-    fn poll_roto_job(&mut self) -> bool {
-        let Some(job) = &self.roto_job else { return false };
-        if !job.is_finished() {
-            return false;
-        }
+    fn finish_roto_job(&mut self) -> bool {
         let Some(mut job) = self.roto_job.take() else { return false };
         if let Some(t) = job.thread.take() {
             let _ = t.join();
@@ -822,7 +834,7 @@ impl Session {
                 let Some(fc) = lock(&job.shared.frozen).take() else { return true };
                 let (cid, lid, uid, strokes) = (job.comp, job.layer, job.effect, job.strokes.clone());
                 let what = if job.object_matte { "prompt" } else { "strokes" };
-                let r = self.edit("Freeze", None, |p, _| {
+                let r = self.store_analysis("Freeze", |p, _| {
                     let g = p
                         .comp_mut(cid)
                         .and_then(|c| c.layer_mut(lid))

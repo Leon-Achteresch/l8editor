@@ -295,3 +295,14 @@ fn edits_keep_the_disk_salt_and_reload_stamps_the_files_again() {
     assert_ne!(s.refresh_disk_salt(false), Some(reloaded), "new footage counts");
     let _ = std::fs::remove_dir_all(&cache);
 }
+
+#[test]
+fn imports_go_into_the_named_composition_at_the_given_time() {
+    let dir = folder(&RUN);
+    let mut s = session();
+    let first = s.execute_checked("comp.new", json!({"name": "A", "width": 64, "height": 32, "frameRate": 25, "duration": 10})).unwrap()["comp"].as_u64().unwrap();
+    s.execute_checked("comp.new", json!({"name": "B", "width": 64, "height": 32, "frameRate": 25, "duration": 10})).unwrap();
+    s.execute_checked("file.import", json!({"paths": [at(&dir, "shot_0002.png")], "addToComp": true, "comp": first, "time": 2.0})).unwrap();
+    let comp = s.project.comp(l8engine_project::ItemId(first)).unwrap();
+    assert_eq!(comp.layers.iter().map(|layer| layer.in_point.seconds()).collect::<Vec<_>>(), [2.0]);
+}

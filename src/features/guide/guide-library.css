@@ -1,0 +1,5 @@
+.guide-library { display:flex; flex-direction:column; gap:6px; width:100%; }
+.guide-library h3 { margin:0 0 var(--l8-space-1); color:var(--l8-ink-2); font-size:var(--l8-type-sm); font-weight:var(--l8-weight-medium); text-align:left; }
+.guide-library ul { display:flex; flex-direction:column; gap:6px; margin:0; padding:0; list-style:none; }
+.guide-library [data-slot=button] { justify-content:flex-start; width:100%; height:auto; min-height:32px; padding-block:6px; white-space:normal; text-align:left; line-height:1.4; }
+.guide-library > [data-slot=button] > svg:last-child { margin-left:auto; }

@@ -4,19 +4,26 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { selectReleaseVersion, requireStableVersion } from "./desktop-release-version.mjs";
+import { latestPublishedVersion, requireStableVersion, selectReleaseVersion } from "./desktop-release-version.mjs";
 import { setDesktopVersion } from "./set-desktop-version.mjs";
 
-const sha = "a".repeat(40);
-it("starts at the source version and increments past published or reserved versions", () => {
-  expect(selectReleaseVersion("0.1.0", sha, [])).toBe("0.1.0");
-  const releases = [{ tag_name: "v0.1.2", target_commitish: "b".repeat(40), draft: true }, { tag_name: "v0.1.0", draft: false }];
-  expect(selectReleaseVersion("0.1.0", sha, releases)).toBe("0.1.3");
-  expect(selectReleaseVersion("1.0.0", sha, releases)).toBe("1.0.0");
+it("raises the version by the size of the changes", () => {
+  const select = (level, overrides = {}) => selectReleaseVersion({ source: "1.5.0", published: "1.5.0", reserved: ["1.5.0"], level, ...overrides });
+  expect(select("patch")).toBe("1.5.1");
+  expect(select("minor")).toBe("1.6.0");
+  expect(select("major")).toBe("2.0.0");
+  expect(select("minor", { source: "2.0.0" })).toBe("2.0.0");
+  expect(select("minor", { source: "1.4.0" })).toBe("1.6.0");
+  expect(select("minor", { published: null, reserved: [] })).toBe("1.5.0");
 });
-it("reuses only the stable draft for the same source commit", () => {
-  expect(selectReleaseVersion("0.1.0", sha, [{ tag_name: "v0.1.2", target_commitish: sha, draft: true, prerelease: false }])).toBe("0.1.2");
-  expect(() => selectReleaseVersion("0.1.0", sha, [{ tag_name: "v0.1.2", target_commitish: sha, draft: false }])).toThrow("already published");
+it("skips versions that a tag or a draft already uses", () => {
+  expect(selectReleaseVersion({ source: "1.5.0", published: "1.5.0", reserved: ["1.6.0", "1.6.1"], level: "minor" })).toBe("1.6.2");
+  expect(selectReleaseVersion({ source: "2.0.0", published: "1.5.0", reserved: ["2.0.0"], level: "patch" })).toBe("2.0.1");
+});
+it("finds the newest published version by number, not by date or text", () => {
+  const release = (tag_name, extra) => ({ tag_name, draft: false, prerelease: false, ...extra });
+  expect(latestPublishedVersion([release("v1.9.0"), release("v1.10.0"), release("v2.0.0", { draft: true }), release("v3.0.0", { prerelease: true }), release("v4.0.0-beta"), release("nightly")])).toBe("1.10.0");
+  expect(latestPublishedVersion([])).toBeNull();
 });
 it.each(["", "0.1.0-beta", "01.0.0", "1.2.9007199254740992"])("rejects invalid release version %s", (version) => {
   expect(() => requireStableVersion(version)).toThrow();

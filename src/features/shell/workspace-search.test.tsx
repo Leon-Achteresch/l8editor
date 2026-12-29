@@ -80,7 +80,7 @@ it("cycles scopes with Tab, counts matches per scope and widens an empty scope",
   expect(screen.getByText("Keine passenden Befehle gefunden.")).toBeTruthy();
   expect(scopes.getByRole("button", { name: "Bearbeiten" }).textContent).toBe("Bearbeiten1");
   await user.click(screen.getByRole("button", { name: "In allen Bereichen suchen" }));
-  expect(screen.getByRole("option", { name: /Rückgängig/ })).toBeTruthy();
+  expect(screen.getByRole("option", { name: /^Rückgängig$/ })).toBeTruthy();
 });
 
 

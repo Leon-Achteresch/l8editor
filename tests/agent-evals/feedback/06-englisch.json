@@ -1,0 +1,44 @@
+{
+  "id": "06-englisch",
+  "turns": [
+    {
+      "user": "hey, undo doesn't bring back a deleted layer if I switched to another comp in between. happens every time",
+      "recording": [
+        [
+          {
+            "type": "tool_use",
+            "id": "call-7",
+            "name": "draft_issue",
+            "input": {
+              "kind": "bug",
+              "title": "Timeline: Undo does not restore a deleted layer after switching compositions",
+              "area": "Timeline",
+              "description": "After deleting a layer and switching to another composition, undo does not bring the layer back. This happens every time.",
+              "steps": [
+                "Delete a layer",
+                "Switch to another composition",
+                "Press undo"
+              ],
+              "expected": "The deleted layer comes back.",
+              "actual": "The layer stays deleted."
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "expect": {
+    "drafts": [
+      {
+        "kind": "bug",
+        "area": "Timeline",
+        "steps": 3
+      }
+    ],
+    "questions": 0,
+    "readOnly": true,
+    "says": [
+      "every time"
+    ]
+  }
+}

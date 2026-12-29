@@ -1,0 +1,51 @@
+{
+  "id": "01-ungenau",
+  "turns": [
+    {
+      "user": "hallo das geht irgendwie nicht mehr richtig",
+      "recording": [
+        [
+          {
+            "type": "text",
+            "text": "Das bekommen wir hin. Was genau hast du gemacht, als es nicht mehr ging? Und was siehst du jetzt stattdessen?"
+          }
+        ]
+      ]
+    },
+    {
+      "user": "wollte unten in der leiste reinzoomen mit dem rad und dann springt es immer ganz nach vorne",
+      "recording": [
+        [
+          {
+            "type": "tool_use",
+            "id": "call-1",
+            "name": "draft_issue",
+            "input": {
+              "kind": "bug",
+              "title": "Timeline: Ansicht springt beim Zoomen an den Anfang",
+              "area": "Timeline",
+              "description": "Beim Vergrößern der Timeline mit dem Mausrad springt die Ansicht jedes Mal an den Anfang. Die Stelle, die gerade bearbeitet wird, ist dann nicht mehr zu sehen.",
+              "steps": [
+                "Timeline öffnen",
+                "Mit dem Mausrad hineinzoomen"
+              ],
+              "expected": "Die Timeline zoomt an der aktuellen Stelle.",
+              "actual": "Die Ansicht springt ganz nach vorne."
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "expect": {
+    "drafts": [
+      {
+        "kind": "bug",
+        "area": "Timeline",
+        "steps": 2
+      }
+    ],
+    "questions": 2,
+    "readOnly": true
+  }
+}

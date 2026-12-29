@@ -1,5 +1,5 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import { editorStateSchema } from "./editor-state";
+import { readEditorState } from "./editor-state";
 import { parseEditorPixels } from "./editor-pixels";
 import type { EditorUpdate } from "../types/editor-update";
 
@@ -10,7 +10,7 @@ export async function updateEditor(params: Record<string, unknown>): Promise<Edi
   let receive: (value: unknown) => void = () => {};
   const packet = new Promise<unknown>((resolve) => { receive = resolve; });
   const onFrame = new Channel<unknown>((value) => receive(value));
-  const state = editorStateSchema.parse(await invoke<unknown>("l8engine_editor_update", { params, onFrame }));
+  const state = await readEditorState(await invoke<unknown>("l8engine_editor_update", { params, onFrame }));
   if (!state.raster || state.raster.reused) return { state };
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const late = Symbol("late");

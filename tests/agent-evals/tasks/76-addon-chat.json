@@ -1,0 +1,95 @@
+{
+  "id": "addon-chat",
+  "prompt": "Erzähl das als Chat: Lea fragt „Kommst du?“, ich antworte „Bin schon da“.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "chat"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "chat",
+            "values": {
+              "name": "Lea",
+              "messages": [
+                {
+                  "text": "Kommst du?",
+                  "side": "them"
+                },
+                {
+                  "text": "Bin schon da",
+                  "side": "me"
+                }
+              ]
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Chat mit Lea erscheint jetzt Nachricht für Nachricht."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "chat"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/name",
+      "equals": "Lea"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/messages/1/side",
+      "equals": "me"
+    }
+  ]
+}

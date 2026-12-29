@@ -7,14 +7,18 @@ import { exit } from "@tauri-apps/plugin-process";
 import { useEffect, useRef } from "react";
 import { z } from "zod";
 import { isProjectFile } from "../lib/project-files";
+import { droppedReference } from "@/features/ai-chat/reference/lib/reference-drop";
 import { editorOwnsKeyboard } from "@/editor/shortcuts/lib/shortcuts";
 import { dispatchDesktopCommand } from "../lib/editor-commands";
+import { confirmRunningExport } from "../lib/confirm-running-export";
 import { protectUnsavedProject } from "../lib/project-safety";
 import { ProjectBusyError } from "../lib/project-busy-error";
+import { ProjectSaveError } from "../lib/project-save-error";
+import { startReport } from "@/features/feedback/lib/start-report";
 
 const QUIT_READY_TIMEOUT_MS = 5_000;
 const QUIT_UNSAVED = "Ohne Speichern beenden";
-const actionSchema = z.enum(["file.open", "file.save", "file.saveAs", "file.import", "edit.undo", "edit.redo", "desktop.quit", "desktop.settings", "desktop.updates"]);
+const actionSchema = z.enum(["file.open", "file.save", "file.saveAs", "file.import", "edit.undo", "edit.redo", "desktop.quit", "desktop.settings", "desktop.updates", "help.report"]);
 
 export function useNativeShell(checkUpdates: () => Promise<void>, installing: boolean, active = true) {
   const check = useRef(checkUpdates);
@@ -34,6 +38,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
     const quitUnsaved = async (cause: unknown) => {
       const reason = cause instanceof ProjectBusyError
         ? "Ein Dialog oder Auftrag ist noch aktiv, daher wurde das Projekt noch nicht geprüft."
+        : cause instanceof ProjectSaveError ? cause.summary
         : "Das Projekt konnte vor dem Beenden nicht geprüft werden.";
       const choice = await message(`${reason} Beim Beenden gehen ungespeicherte Änderungen verloren.`, {
         title: "l8editor", kind: "warning", buttons: { ok: QUIT_UNSAVED, cancel: "Abbrechen" },
@@ -45,7 +50,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
       quitting = true;
       try {
         let ready: boolean;
-        try { ready = await protectUnsavedProject("Beenden", true, { readyTimeoutMs: QUIT_READY_TIMEOUT_MS }); }
+        try { ready = await confirmRunningExport(QUIT_READY_TIMEOUT_MS) && await protectUnsavedProject("Beenden", true, { readyTimeoutMs: QUIT_READY_TIMEOUT_MS }); }
         catch (cause) { ready = !disposed && await quitUnsaved(cause); }
         if (ready && !disposed && !blocked.current) await exit(0);
       }
@@ -63,10 +68,11 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
       if (action.data === "desktop.quit") { void quit(); return; }
       if (!sessionActive.current) return;
       if (action.data === "desktop.settings" || action.data === "desktop.updates") {
-        window.location.hash = "/settings/desktop";
+        window.location.hash = action.data === "desktop.updates" ? "/settings/desktop" : "/settings/general";
         if (action.data === "desktop.updates") void check.current();
         return;
       }
+      if (action.data === "help.report") { startReport({ error: null }); return; }
       if (action.data === "edit.undo" || action.data === "edit.redo") {
         if (document.activeElement?.closest('input, textarea, [contenteditable="true"]')) {
           document.execCommand(action.data === "edit.undo" ? "undo" : "redo");
@@ -83,7 +89,7 @@ export function useNativeShell(checkUpdates: () => Promise<void>, installing: bo
     void subscribe(getCurrentWebview().onDragDropEvent(({ payload }) => {
       if (disposed || !sessionActive.current || payload.type !== "drop" || blocked.current) return;
       const paths = z.array(z.string().min(1)).min(1).safeParse(payload.paths);
-      if (!paths.success) return;
+      if (!paths.success || droppedReference(paths.data, payload.position)) return;
       if (paths.data.some(isProjectFile)) {
         if (paths.data.length === 1) dispatchDesktopCommand("file.open", { path: paths.data[0] });
         else void message("Projektdateien bitte einzeln öffnen.", { title: "l8editor", kind: "info" }).catch(report);

@@ -67,6 +67,11 @@ impl Session {
     }
 
     pub fn drain_events(&mut self) -> Vec<Event> {
+        self.drained_purges = self.cache_epoch();
         std::mem::take(&mut self.events)
+    }
+
+    pub fn cache_epoch(&self) -> u64 {
+        self.drained_purges + self.events.iter().filter(|event| matches!(event, Event::PurgeCaches)).count() as u64
     }
 }

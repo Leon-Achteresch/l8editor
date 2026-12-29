@@ -39,6 +39,14 @@ it("only warns about newer versions when the engine reports one, and never inven
   expect(screen.getByText("Beim Speichern können unbekannte Einstellungen verloren gehen.")).toBeTruthy();
 });
 
+it("names effect files on a share that are not read until they are chosen again", async () => {
+  const unreadFiles = ["\\\\nas\\luts\\a.cube", "\\\\nas\\luts\\b.cube"];
+  render(<Providers><ProjectOpenNotice report={{ ...report, repaired: [], unreadFiles }} generation={0} execute={execute} /></Providers>);
+  expect(screen.getByRole("status").textContent).toBe("2 Effektdateien im Netzwerk werden nicht gelesen. Wähle sie im Effekt neu aus.");
+  await userEvent.click(screen.getByRole("button", { name: "Details" }));
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(unreadFiles);
+});
+
 it("adds no notice for an ordinary opening without repairs or a native version warning", () => {
   render(<Providers><ProjectOpenNotice report={{ ...report, repaired: [], savedBy: "unknown-version" }} generation={0} execute={execute} /></Providers>);
   expect(screen.queryByRole("complementary", { name: "Öffnungshinweise" })).toBeNull();

@@ -22,26 +22,24 @@ pub(crate) fn grouped<T>(s: &mut Session, label: &str, f: impl FnOnce(&mut Sessi
     // taken before them), then become one step on the real one. Keep the complete pre-`f`
     // history and editor state for a failure: rollback must not leave a partially retargeted
     // editor or a `f`-recorded redo/branch behind.
-    let saved_history = s.history.clone();
-    let saved = std::mem::take(&mut s.history.undo);
+    let mut saved_history = s.history.clone();
+    s.history.undo.clear();
     let before = s.project.clone();
     let before_state = s.state.clone();
     let event_mark = s.events.len();
     let r = f(s);
     let changed = !s.history.undo.is_empty();
     let interim_revision = s.ime_revision;
-    s.history.undo = saved;
-    s.history.merge_key = None;
     match r {
         Ok(v) => {
             if changed {
-                s.history.undo.push((label.to_string(), before));
-                let levels = s.prefs.general.undo_levels.max(1) as usize;
-                if s.history.undo.len() > levels {
-                    let extra = s.history.undo.len() - levels;
-                    s.history.undo.drain(..extra);
-                }
+                saved_history.record(label, before, s.prefs.general.undo_levels.max(1) as usize);
+                s.history = saved_history;
+            } else {
+                s.history.undo = saved_history.undo;
             }
+            s.history.merge_key = None;
+            s.history.limit_memory(&s.project);
             Ok(v)
         }
         Err(e) => {
@@ -156,6 +154,8 @@ fn save_copy_xml(s: &mut Session, p: &Value) -> Result<Value> {
     let xml = crate::xml_project::to_xml(&s.project.to_file_json_with_view(&s.saved_view(), false)?).map_err(EngineError::Other)?;
     s.write_output(path, xml.as_bytes())?;
     s.toast(format!("Saved an XML copy to {path}"));
+    let from = s.path.clone();
+    super::file::carry_project_fonts(s, from.as_deref(), path);
     Ok(json!({"path": path, "bytes": xml.len()}))
 }
 
@@ -169,7 +169,7 @@ fn replace_with_layered_comp(s: &mut Session, p: &Value) -> Result<Value> {
         Some(ItemKind::Footage(f)) if f.codec == "PSD" || f.path.to_ascii_lowercase().ends_with(".psd") => f.path.clone(),
         _ => return Err(bad("file.replaceWithLayeredComp", "the item is not layered footage (a Photoshop file)")),
     };
-    let bytes = s.services.read_file(&path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
+    let bytes = s.stored_paths.read(s.services.as_ref(), &path).map_err(|e| EngineError::Other(format!("cannot read {path}: {e}")))?;
     grouped(s, "Replace Footage", |s| {
         let (comp, _, _) = super::file::import_psd_comp(s, &path, bytes, false)?;
         let comp = ItemId(comp);

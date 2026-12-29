@@ -26,10 +26,12 @@ pub fn probe(path: impl AsRef<Path>) -> Result<Footage> {
         trim_to_edits(&mut f, header.as_deref().and_then(video_shown));
         return Ok(f);
     }
-    let bytes = crate::read_regular_file(path).map_err(|e| MediaError::Io(format!("{}: {e}", path.display())))?;
+    let failed = |e: std::io::Error| MediaError::Io(format!("{}: {e}", path.display()));
     if crate::MODEL_EXTENSIONS.contains(&ext_of(path).as_str()) {
+        let bytes = crate::read_model_file(path).map_err(failed)?;
         return probe_model(&path.to_string_lossy(), &bytes, &side_file_reader(path));
     }
+    let bytes = crate::read_regular_file(path).map_err(failed)?;
     probe_bytes(&path.to_string_lossy(), bytes.into())
 }
 
@@ -39,7 +41,7 @@ fn side_file_reader(model: &Path) -> impl Fn(&str) -> Option<Vec<u8>> + use<> {
     let model = std::path::absolute(model).unwrap_or_else(|_| model.to_path_buf());
     move |uri| {
         let p = craft_docpath::resolve_absolute(uri, Some(&model)).ok()?;
-        crate::read_regular_file(&p).ok()
+        crate::read_model_file(&p).ok()
     }
 }
 
@@ -47,6 +49,7 @@ fn side_file_reader(model: &Path) -> impl Fn(&str) -> Option<Vec<u8>> + use<> {
 /// longest animation. `resolve` reads sibling resources.
 pub fn probe_model(path: &str, bytes: &[u8], resolve: &dyn Fn(&str) -> Option<Vec<u8>>) -> Result<Footage> {
     let m = l8engine_model::load(path, bytes, resolve).map_err(|e| MediaError::Decode(format!("{path}: {e}")))?;
+    l8engine_model::check_import(&m).map_err(|e| MediaError::Decode(format!("{path}: {e}")))?;
     let s = m.summary();
     let dur = s.animations.iter().map(|a| a.1).fold(0.0f64, f64::max);
     let codec = match l8engine_model::format_of(path) {
@@ -208,6 +211,8 @@ fn profile_of(c: &filmcraft_color::ColorInfo) -> Option<l8engine_project::ColorS
     use filmcraft_color::{Primaries, Transfer};
     use l8engine_project::ColorSpace;
     match (c.primaries, c.transfer) {
+        (Primaries::Bt2020, Transfer::Hlg) => Some(ColorSpace::Rec2100Hlg),
+        (Primaries::Bt2020, Transfer::Pq) => Some(ColorSpace::Rec2100Pq),
         (Primaries::Bt2020, _) => Some(ColorSpace::Rec2020),
         (Primaries::P3D65, _) => Some(ColorSpace::DisplayP3),
         (_, Transfer::Bt709) => Some(ColorSpace::Rec709),
@@ -358,6 +363,16 @@ fn averaged_rate(timescale: u32, durations: impl Iterator<Item = u32>) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hdr_footage_keeps_its_transfer_curve() {
+        use filmcraft_color::{ColorInfo, Primaries, Transfer};
+        use l8engine_project::ColorSpace;
+        let profile = |transfer| profile_of(&ColorInfo { primaries: Primaries::Bt2020, transfer, ..Default::default() });
+        assert_eq!(profile(Transfer::Hlg), Some(ColorSpace::Rec2100Hlg));
+        assert_eq!(profile(Transfer::Pq), Some(ColorSpace::Rec2100Pq));
+        assert_eq!(profile(Transfer::Bt709), Some(ColorSpace::Rec2020));
+    }
 
     /// #2592: an encoder-delayed H.264 track's edit list shows 75 frames at 25 fps (3 s at a
     /// 1000 timescale), though its media runs a frame longer; empty edits and no edits leave it.

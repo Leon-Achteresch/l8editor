@@ -1,0 +1,109 @@
+{
+  "id": "addon-change",
+  "prompt": "Der Marker soll blau sein und der Text „Jetzt aber wirklich“ heißen.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.create",
+        "params": {
+          "id": "highlight",
+          "values": {
+            "text": "Alter Text",
+            "curve": "steady"
+          },
+          "at": 2
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.read",
+          "params": {}
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.update",
+          "params": {
+            "values": {
+              "text": "Jetzt aber wirklich",
+              "color": "#3366ff"
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Marker ist jetzt blau und läuft durch den neuen Text."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/text",
+      "equals": "Jetzt aber wirklich"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/color",
+      "equals": "#3366ff"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/curve",
+      "equals": "steady"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 1
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/in",
+      "equals": 2
+    }
+  ]
+}

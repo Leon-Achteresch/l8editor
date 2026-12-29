@@ -11,7 +11,7 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
       assert(rect?.width > 100 && rect.height > 100, `Unusable ${name} pane`);
     }
   });
-  for (const [name, part, key] of [["Breite Projekt", "stage", "ArrowRight"], ["Höhe Timeline", "rows", "ArrowUp"], ["Breite Inspector", "columns", "ArrowLeft"]]) {
+  for (const [name, part, key] of [["Breite Bibliothek", "stage", "ArrowRight"], ["Höhe Timeline", "rows", "ArrowUp"], ["Breite Inspector", "columns", "ArrowLeft"]]) {
     await record(`keyboard resize of ${name} persists without remounting the editor`, async () => {
       const control = separator(name); const before = control.getAttribute("aria-valuenow");
       control.focus();
@@ -24,16 +24,9 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
       assert(document.querySelector('.canvas-stage') === viewer, "Resizing replaced the viewer");
     });
   }
-  await record("all workspace navigation actions focus their visible panel", async () => {
-    const rail = document.querySelector('[aria-label="Arbeitsbereiche"]');
-    for (const [label, selector] of [["Projekt und Medien", ".project-panel"], ["Komposition", ".composition-panel"], ["Timeline", ".timeline-workspace"], ["Eigenschaften und Effekte", ".inspector"]]) {
-      click([...rail.querySelectorAll('button')].find(control => control.getAttribute("aria-label") === label));
-      await nextUiCheck(); assert(document.activeElement === document.querySelector(selector), `Navigation failed: ${label}`);
-    }
-  });
   await record("theme choices apply and persist while settings retain the mounted project", async () => {
-    click(button("Einstellungen")); await until(() => document.querySelector('.settings-popover'));
-    click(document.querySelector('.settings-popover a[href="#/settings/desktop"]')); await until(() => document.querySelector('.preferences-page .appearance-options'));
+    click(button("Einstellungen")); await until(() => document.querySelector('.settings-page'));
+    click(document.querySelector('.settings-navigation a[href="#/settings/appearance"]')); await until(() => document.querySelector('.settings-page .appearance-options'));
     for (const [label, value] of [["Dunkel", "dark"], ["Hell", "light"], ["System", "system"]]) {
       const control = [...document.querySelectorAll('.appearance-options button')].find(item => item.textContent.trim() === label);
       click(control); await until(() => document.documentElement.dataset.theme === value);
@@ -44,10 +37,10 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
     }
     const info = await engineCall("project.summary");
     assert(info.activeComp === initial.comp.id && document.querySelector('.editor') === editor, "Settings replaced the editor");
-    click(document.querySelector('a[href="#/"]')); await until(() => !document.querySelector('.preferences-page')); await ready();
+    click(document.querySelector('a[href="#/"]')); await until(() => !document.querySelector('.settings-page')); await ready();
     assert(document.querySelector('.canvas-stage') === viewer, "Returning from settings replaced viewer");
   });
-  const field = document.querySelector('.property-panel [aria-label="Opacity"]');
+  const field = document.querySelector('.property-panel [aria-label="Deckkraft"]');
   field.focus();
   await report({ layoutResizeRequested: "compact" }); await until(() => window.innerWidth <= 1100, 180000);
   await record("compact desktop keeps all panes and the focused field usable", async () => {
@@ -61,7 +54,7 @@ export async function runLayoutQa({ engineCall, button, click, input, ready, unt
   await report({ layoutResizeRequested: "stacked" }); await until(() => window.innerWidth <= 900, 180000);
   await record("stacked layout disables separators without replacing the project", async () => {
     await until(() => separator("Breite Inspector").getAttribute("aria-disabled") === "true");
-    assert(document.querySelector('.canvas-stage') === viewer && document.querySelector('.property-panel [aria-label="Opacity"]') === field, "Stacking remounted content");
+    assert(document.querySelector('.canvas-stage') === viewer && document.querySelector('.property-panel [aria-label="Deckkraft"]') === field, "Stacking remounted content");
     assert(document.querySelector('.app-header').getBoundingClientRect().top >= 0, "Stacking scrolled the header away");
     for (const name of ["project", "viewer", "inspector", "timeline"]) {
       const rect = pane(name).getBoundingClientRect();

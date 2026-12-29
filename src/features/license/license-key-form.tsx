@@ -13,7 +13,7 @@ export function LicenseKeyForm({ busy, error, onActivate, onLoadFile }: LicenseK
     event.preventDefault();
     if (key.trim()) onActivate(key.trim());
   };
-  return <SettingsGroup id="license-key-title" title="Lizenz eingeben">
+  return <SettingsGroup title="Lizenz eingeben">
     <SettingsRow title="Lizenzschlüssel" description="Aus der Kaufbestätigung. Liegt danach im Schlüsselbund dieses Geräts.">
       <form className="license-key-form" onSubmit={submit}>
         <Input id={id} aria-label="Lizenzschlüssel" autoComplete="off" spellCheck={false} value={key} aria-invalid={Boolean(error) || undefined} onChange={(event) => setKey(event.target.value)} />
@@ -22,6 +22,6 @@ export function LicenseKeyForm({ busy, error, onActivate, onLoadFile }: LicenseK
       {error && <p role="alert">{error}</p>}
     </SettingsRow>
     <SettingsRow title="Lizenzdatei" description="Alternativ die heruntergeladene Datei laden."
-      control={<Button variant="secondary" disabled={busy} onClick={onLoadFile}>Laden …</Button>} />
+      control={<Button variant="secondary" size="sm" disabled={busy} onClick={onLoadFile}>Laden …</Button>} />
   </SettingsGroup>;
 }

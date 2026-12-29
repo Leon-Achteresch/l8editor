@@ -4,8 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { RenderQueuePanel } from "./RenderQueuePanel";
 import { engineCall } from "../lib/engine";
+import { confirmReplacement } from "../export/lib/confirm-replacement";
 
 vi.mock("../lib/engine", () => ({ engineCall: vi.fn() }));
+vi.mock("../export/lib/confirm-replacement", () => ({ confirmReplacement: vi.fn().mockResolvedValue(true) }));
 
 it("queues a composition at the given destination and renders the queue", async () => {
   const user = userEvent.setup();
@@ -163,7 +165,7 @@ it("reports a partial move and stops requesting later changes after failure", as
 it("selects the current queue by keyboard and keeps later additions out of the selection", async () => {
   const items = [1, 2, 3].map(id => ({
     id, compName: `Comp ${id}`, statusLabel: "Queued", outputPath: `/old/${id}.mp4`,
-    renderSettingsSummary: "Best", outputModuleSummary: "H.264", extraOutputs: [],
+    renderSettingsSummary: "Best", outputModuleSummary: "H.264", extraOutputs: [], keptOutputs: [],
   }));
   const initial = { items: items.slice(0, 2), rendering: false };
   vi.mocked(engineCall).mockResolvedValue(initial);
@@ -175,22 +177,21 @@ it("selects the current queue by keyboard and keeps later additions out of the s
   const first = await screen.findByRole("checkbox", { name: "Renderauftrag Comp 1 auswählen" });
   const all = screen.getByRole("checkbox", { name: "Alle Renderaufträge auswählen" });
   await user.click(first);
-  expect(all).toHaveProperty("indeterminate", true);
+  expect(all).toHaveProperty("ariaChecked", "mixed");
   all.focus();
   await user.keyboard("[Space]");
-  expect(all).toHaveProperty("checked", true);
-  expect(all).toHaveProperty("indeterminate", false);
-  expect(screen.getByRole("checkbox", { name: "Renderauftrag Comp 2 auswählen" })).toHaveProperty("checked", true);
+  expect(all).toHaveProperty("ariaChecked", "true");
+  expect(screen.getByRole("checkbox", { name: "Renderauftrag Comp 2 auswählen" })).toHaveProperty("ariaChecked", "true");
   await user.click(screen.getByRole("checkbox", { name: "Auswahl aller Renderaufträge aufheben" }));
-  expect(first).toHaveProperty("checked", false);
+  expect(first).toHaveProperty("ariaChecked", "false");
   await user.click(all);
   await act(async () => { client.setQueryData(["engine", "render-queue", 0], { items, rendering: false }); });
-  expect(await screen.findByRole("checkbox", { name: "Renderauftrag Comp 3 auswählen" })).toHaveProperty("checked", false);
-  expect(all).toHaveProperty("indeterminate", true);
+  expect(await screen.findByRole("checkbox", { name: "Renderauftrag Comp 3 auswählen" })).toHaveProperty("ariaChecked", "false");
+  expect(all).toHaveProperty("ariaChecked", "mixed");
   await user.type(screen.getByRole("textbox", { name: "Zielordner für gewählte Renderaufträge" }), "/out");
   await user.click(screen.getByRole("button", { name: "Ausgabeziele übernehmen (2)" }));
-  await waitFor(() => expect(all).toHaveProperty("indeterminate", false));
-  expect(all).toHaveProperty("checked", false);
+  await waitFor(() => expect(all).toHaveProperty("ariaChecked", "false"));
+  expect(all).toHaveProperty("ariaChecked", "false");
   expect(execute.mock.calls).toEqual([
     ["renderQueue.setOutput", { item: 1, path: "/out/1.mp4" }],
     ["renderQueue.setOutput", { item: 2, path: "/out/2.mp4" }],
@@ -225,4 +226,21 @@ it("pauses a waiting job and schedules it again without starting the queue", asy
     ["renderQueue.setRender", { item: 42, render: false }],
     ["renderQueue.setRender", { item: 42, render: true }],
   ]);
+});
+
+it("renders nothing until the user agrees to replace earlier files", async () => {
+  const item = { id: 4, compName: "Intro", statusLabel: "Queued", outputPath: "/tmp/intro.mp4", renderSettingsSummary: "", outputModuleSummary: "" };
+  vi.mocked(engineCall).mockResolvedValue({ items: [item], rendering: false });
+  vi.mocked(confirmReplacement).mockResolvedValueOnce(false);
+  const execute = vi.fn().mockResolvedValue(true);
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><RenderQueuePanel comp={{ id: 1, name: "Intro", width: 640, height: 360, frameRate: 30, duration: 5, layers: [] }} busy={false} execute={execute} /></QueryClientProvider>);
+  await screen.findByRole("cell", { name: "Intro" });
+  await userEvent.click(screen.getByRole("button", { name: "Rendern" }));
+  expect(confirmReplacement).toHaveBeenCalledExactlyOnceWith({});
+  expect(execute).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Rendern" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledExactlyOnceWith("renderQueue.render", { wait: false }));
+  client.clear();
 });

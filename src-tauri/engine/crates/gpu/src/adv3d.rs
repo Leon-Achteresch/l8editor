@@ -427,7 +427,7 @@ fn half_to_f32(h: u16) -> f32 {
 /// (render targets, size or buffer limits).
 fn raster_into(e: &mut Enc, s: &Scene) -> Option<(wgpu::Texture, wgpu::Texture)> {
     let g = e.g;
-    if !g.adv3d_raster || !g.fits(s.width, s.height) || s.indices.is_empty() {
+    if !g.adv3d_raster || !g.fits(s.width, s.height) || s.indices.is_empty() || s.refracts() {
         return None;
     }
     let limits = g.device.limits();
@@ -978,6 +978,9 @@ fn render_prepared_deferred(g: &GpuContext, d: &std::sync::Arc<crate::deferred::
     let mut any = false;
     for i in 0..prep.samples.max(1) {
         let s = prep.scene(i);
+        if s.refracts() {
+            return None;
+        }
         any |= !s.indices.is_empty();
         key_scene(&mut k, &s);
     }

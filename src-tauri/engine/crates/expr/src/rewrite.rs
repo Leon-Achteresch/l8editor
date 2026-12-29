@@ -41,7 +41,7 @@ impl Tok {
 
 enum Item {
     Tok(Tok),
-    Group { open: Tok, inner: Vec<Item>, close: Option<Tok> },
+    Group { open: Tok, inner: Vec<Item>, close: Option<Tok>, object: bool },
 }
 
 impl Item {
@@ -140,26 +140,18 @@ fn skip_string(c: &[char], mut i: usize) -> usize {
     (i + 1).min(c.len())
 }
 
-fn skip_template(c: &[char], mut i: usize) -> usize {
+fn skip_template(c: &[char], mut i: usize, level: usize) -> usize {
+    if level > MAX_NESTING {
+        return c.len();
+    }
     i += 1;
-    let mut depth = 0usize;
     while i < c.len() {
         match c[i] {
-            '\\' => i += 1,
-            '`' if depth == 0 => return i + 1,
-            '$' if c.get(i + 1) == Some(&'{') => {
-                depth += 1;
-                i += 1;
-            }
-            '{' if depth > 0 => depth += 1,
-            '}' if depth > 0 => depth -= 1,
-            '\'' | '"' if depth > 0 => {
-                i = skip_string(c, i);
-                continue;
-            }
-            _ => {}
+            '\\' => i += 2,
+            '`' => return i + 1,
+            '$' if c.get(i + 1) == Some(&'{') => i = scan(c, i + 2, level).2 + 1,
+            _ => i += 1,
         }
-        i += 1;
     }
     c.len()
 }
@@ -232,9 +224,14 @@ fn punct_len(c: &[char], i: usize) -> usize {
 
 fn tokenize(src: &str) -> (Vec<Tok>, String) {
     let c: Vec<char> = src.chars().collect();
+    let (toks, tail, _) = scan(&c, 0, 0);
+    (toks, tail)
+}
+
+fn scan(c: &[char], mut i: usize, level: usize) -> (Vec<Tok>, String, usize) {
     let mut out: Vec<Tok> = Vec::new();
     let mut ws = String::new();
-    let mut i = 0;
+    let mut open = 0usize;
     while i < c.len() {
         let ch = c[i];
         if ch.is_whitespace() {
@@ -261,15 +258,22 @@ fn tokenize(src: &str) -> (Vec<Tok>, String) {
             ws.push(' ');
             continue;
         }
+        if level > 0 && ch == '}' {
+            if open == 0 {
+                break;
+            }
+            open -= 1;
+        }
+        open += usize::from(ch == '{');
         let start = i;
         let kind = if ch == '"' || ch == '\'' {
-            i = skip_string(&c, i);
+            i = skip_string(c, i);
             Kind::Str
         } else if ch == '`' {
-            i = skip_template(&c, i);
+            i = skip_template(c, i, level + 1);
             Kind::Template
         } else if ch.is_ascii_digit() || (ch == '.' && c.get(i + 1).is_some_and(|d| d.is_ascii_digit())) {
-            i = skip_number(&c, i);
+            i = skip_number(c, i);
             Kind::Num
         } else if is_ident_start(ch) {
             while i < c.len() && is_ident_part(c[i]) {
@@ -277,16 +281,16 @@ fn tokenize(src: &str) -> (Vec<Tok>, String) {
             }
             Kind::Ident
         } else if ch == '/' && regex_allowed(out.last()) {
-            i = skip_regex(&c, i);
+            i = skip_regex(c, i);
             Kind::Regex
         } else {
-            i += punct_len(&c, i);
+            i += punct_len(c, i);
             Kind::Punct
         };
         let nl = ws.contains('\n');
         out.push(Tok { kind, text: c[start..i].iter().collect(), ws: std::mem::take(&mut ws), nl });
     }
-    (out, ws)
+    (out, ws, i)
 }
 
 fn closer(open: &str) -> &'static str {
@@ -297,27 +301,47 @@ fn closer(open: &str) -> &'static str {
     }
 }
 
+fn opens_object(before: &[Item], brace: &Tok, in_value: bool) -> bool {
+    let Some(last) = before.last() else { return in_value };
+    let Item::Tok(tok) = last else { return false };
+    if tok.is_kw(&["return", "throw"]) {
+        return !brace.nl;
+    }
+    if tok.is(":") {
+        let statement = before.iter().rev().take_while(|item| !item.is(";"));
+        let (asked, answered) = statement.fold((0, 0), |(asked, answered), item| (asked + usize::from(item.is("?")), answered + usize::from(item.is(":"))));
+        return in_value || asked >= answered;
+    }
+    match tok.kind {
+        Kind::Ident => tok.is_kw(PREFIX_KW) || tok.is_kw(&["case", "in", "instanceof", "of", "yield"]),
+        Kind::Punct => !matches!(tok.text.as_str(), ";" | ")" | "]" | "}" | "=>" | "." | "?." | "++" | "--"),
+        _ => false,
+    }
+}
+
 /// Bracket tree. Stray closers stay as plain tokens (the engine reports the syntax error).
 fn build(toks: Vec<Tok>) -> Vec<Item> {
-    let mut stack: Vec<(Tok, Vec<Item>)> = Vec::new();
+    let mut stack: Vec<(Tok, Vec<Item>, bool)> = Vec::new();
     let mut cur: Vec<Item> = Vec::new();
     for t in toks {
         if t.kind == Kind::Punct && matches!(t.text.as_str(), "(" | "[" | "{") {
-            stack.push((t, std::mem::take(&mut cur)));
+            let in_value = stack.last().is_some_and(|(open, _, object)| *object || !open.is("{"));
+            let object = t.is("{") && opens_object(&cur, &t, in_value);
+            stack.push((t, std::mem::take(&mut cur), object));
         } else if t.kind == Kind::Punct
             && matches!(t.text.as_str(), ")" | "]" | "}")
-            && stack.last().is_some_and(|(o, _)| closer(&o.text) == t.text)
-            && let Some((open, parent)) = stack.pop()
+            && stack.last().is_some_and(|(o, ..)| closer(&o.text) == t.text)
+            && let Some((open, parent, object)) = stack.pop()
         {
             let inner = std::mem::replace(&mut cur, parent);
-            cur.push(Item::Group { open, inner, close: Some(t) });
+            cur.push(Item::Group { open, inner, close: Some(t), object });
         } else {
             cur.push(Item::Tok(t));
         }
     }
-    while let Some((open, parent)) = stack.pop() {
+    while let Some((open, parent, object)) = stack.pop() {
         let inner = std::mem::replace(&mut cur, parent);
-        cur.push(Item::Group { open, inner, close: None });
+        cur.push(Item::Group { open, inner, close: None, object });
     }
     cur
 }
@@ -332,7 +356,7 @@ struct Piece {
 fn raw(item: &Item) -> Piece {
     match item {
         Item::Tok(t) => Piece { ws: t.ws.clone(), body: t.text.clone() },
-        Item::Group { open, inner, close } => {
+        Item::Group { open, inner, close, .. } => {
             let mut body = open.text.clone();
             body.push_str(&rewrite_seq(inner));
             if let Some(c) = close {
@@ -344,9 +368,13 @@ fn raw(item: &Item) -> Piece {
     }
 }
 
+fn starts_after_break(item: &Item) -> bool {
+    item.nl() && (item.group().is_some() || item.is("+") || item.is("-") || item.tok().is_some_and(|tok| tok.kind == Kind::Template))
+}
+
 fn starts_operand(items: &[Item], i: usize) -> bool {
     match &items[i] {
-        Item::Group { open, .. } => open.text != "{",
+        Item::Group { open, object, .. } => open.text != "{" || (*object && !items.get(i + 1).is_some_and(starts_after_break)),
         Item::Tok(t) => match t.kind {
             Kind::Num | Kind::Str | Kind::Template | Kind::Regex => true,
             Kind::Ident => !t.is_kw(DELIM_KW),
@@ -379,6 +407,9 @@ fn operand(items: &[Item], i: usize) -> Option<(Piece, usize)> {
         return Some((Piece { ws: t.ws.clone(), body }, j));
     }
     let mut p = raw(first);
+    if first.tok().is_some_and(|tok| tok.kind == Kind::Template && tok.text.contains("${")) {
+        p.body = format!("__tpl({})", map_substitutions(&p.body, ["`,", ",`"], str::to_string));
+    }
     let mut j = i + 1;
     // `function name(args) { body }` is one atom.
     if first.tok().is_some_and(|t| t.is_kw(&["function"])) {
@@ -524,7 +555,9 @@ fn rewrite_seq(items: &[Item]) -> String {
         if let Some((p, j)) = chain(items, i) {
             // Compound assignment: `x += v` → `x = __add(x, (v))` (the target is evaluated twice,
             // which only matters for targets with side effects).
-            if let Some(op) = items.get(j).and_then(Item::tok).filter(|t| t.kind == Kind::Punct && matches!(t.text.as_str(), "+=" | "-=" | "*=" | "/=")) {
+            if let Some(op) = items.get(j).and_then(Item::tok).filter(|t| t.kind == Kind::Punct && matches!(t.text.as_str(), "+=" | "-=" | "*=" | "/="))
+                && !counts_along(&items[i..j])
+            {
                 let end = assignment_end(items, j + 1);
                 let rhs = rewrite_seq(&items[j + 1..end]);
                 let h = helper(&op.text[..1]).unwrap_or("__add");
@@ -547,7 +580,7 @@ fn rewrite_seq(items: &[Item]) -> String {
 fn raw_ref(item: &Item) -> String {
     match item {
         Item::Tok(t) => format!("{}{}", t.ws, t.text),
-        Item::Group { open, inner, close } => {
+        Item::Group { open, inner, close, .. } => {
             let mut out = format!("{}{}", open.ws, open.text);
             if has_assign(inner) {
                 // shortcut: nested assignments stay verbatim (rewriting them would double per level), so arithmetic beside them is not array-aware
@@ -572,7 +605,17 @@ fn has_assign(items: &[Item]) -> bool {
     })
 }
 
+fn counts_along(items: &[Item]) -> bool {
+    items.iter().any(|item| match item {
+        Item::Tok(tok) => tok.is("++") || tok.is("--"),
+        Item::Group { inner, .. } => counts_along(inner),
+    })
+}
+
 fn push_piece(out: &mut String, p: Piece) {
+    if p.ws.is_empty() && out.ends_with(is_ident_part) && p.body.starts_with(is_ident_start) {
+        out.push(' ');
+    }
     out.push_str(&p.ws);
     out.push_str(&p.body);
 }
@@ -585,6 +628,8 @@ fn push_piece(out: &mut String, p: Piece) {
 pub const MAX_NESTING: usize = 32;
 /// Hard limit on bytes emitted by the array-math source rewrite.
 pub const MAX_REWRITTEN_BYTES: usize = 4 * 1024 * 1024;
+
+const SHORT_CODE: usize = 2000;
 
 fn over_rewrite_limit(text: &str) -> bool {
     text.len() > MAX_REWRITTEN_BYTES
@@ -668,38 +713,55 @@ fn inner_depth(text: &str) -> usize {
 
 /// The code of a template literal's `${…}` substitutions (the outermost ones).
 fn substitutions(template: &str) -> Vec<String> {
+    let mut found = vec![];
+    map_substitutions(template, ["${", "}"], |code| {
+        found.push(code.to_string());
+        String::new()
+    });
+    found
+}
+
+fn rewrite_template(template: &str, rewrites: bool) -> String {
+    map_substitutions(template, ["${", "}"], |code| {
+        if !rewrites || !code.contains(['+', '`']) {
+            return format!("({code})");
+        }
+        let (toks, tail) = tokenize(&format!("({code})"));
+        rewrite_toks(toks, rewrites) + &tail
+    })
+}
+
+fn rewrite_toks(mut toks: Vec<Tok>, templates: bool) -> String {
+    for tok in toks.iter_mut().filter(|tok| tok.kind == Kind::Template && tok.text.contains("${")) {
+        tok.text = rewrite_template(&tok.text, templates);
+    }
+    rewrite_seq(&build(toks))
+}
+
+fn map_substitutions(template: &str, [open, close]: [&str; 2], mut change: impl FnMut(&str) -> String) -> String {
     let c: Vec<char> = template.chars().collect();
-    let mut out = vec![];
+    let mut out = String::new();
+    let mut from = 0;
     let mut i = 1;
     while i < c.len() {
         match c[i] {
             '\\' => i += 2,
             '$' if c.get(i + 1) == Some(&'{') => {
                 let start = i + 2;
-                let (mut j, mut depth) = (start, 0usize);
-                while j < c.len() {
-                    match c[j] {
-                        '{' => depth += 1,
-                        '}' if depth == 0 => break,
-                        '}' => depth -= 1,
-                        '\'' | '"' => {
-                            j = skip_string(&c, j);
-                            continue;
-                        }
-                        '`' => {
-                            j = skip_template(&c, j);
-                            continue;
-                        }
-                        _ => {}
-                    }
-                    j += 1;
+                let end = scan(&c, start, 1).2.min(c.len());
+                out.extend(&c[from..i]);
+                out.push_str(open);
+                out.push_str(&change(&c[start..end].iter().collect::<String>()));
+                if end < c.len() {
+                    out.push_str(close);
                 }
-                out.push(c.get(start..j.min(c.len())).unwrap_or_default().iter().collect());
-                i = j + 1;
+                from = end + 1;
+                i = end + 1;
             }
             _ => i += 1,
         }
     }
+    out.extend(&c[from.min(c.len())..]);
     out
 }
 
@@ -794,7 +856,7 @@ pub fn check_nesting(src: &str) -> Result<(), String> {
     if too_nested(&toks) {
         return Err(too_deep());
     }
-    let mut out = rewrite_seq(&build(toks));
+    let mut out = rewrite_toks(toks, true);
     out.push_str(&tail);
     if over_rewrite_limit(&out) {
         return Err(too_large());
@@ -818,6 +880,14 @@ fn too_deep() -> String {
 /// Rewrite an expression's source for array-aware arithmetic. Line breaks are preserved.
 /// An expression nested deeper than [`MAX_NESTING`] becomes a `throw` of that error.
 pub fn rewrite(src: &str) -> String {
+    rewrite_with(src, true)
+}
+
+pub fn rewrite_around_templates(src: &str) -> Option<String> {
+    src.contains("${").then(|| rewrite_with(src, false))
+}
+
+fn rewrite_with(src: &str, templates: bool) -> String {
     if over_rewrite_limit(src) {
         return throw_too_large();
     }
@@ -825,7 +895,7 @@ pub fn rewrite(src: &str) -> String {
     if too_nested(&toks) {
         return throw_too_deep();
     }
-    let mut out = rewrite_seq(&build(toks));
+    let mut out = rewrite_toks(toks, templates);
     out.push_str(&tail);
     if over_rewrite_limit(&out) {
         return throw_too_large();
@@ -834,6 +904,14 @@ pub fn rewrite(src: &str) -> String {
         return throw_too_deep();
     }
     out
+}
+
+pub fn rewrite_short(src: &str) -> Option<String> {
+    if src.len() > SHORT_CODE || !src.contains(['+', '`']) {
+        return None;
+    }
+    let out = rewrite(src);
+    (out != throw_too_deep() && out != throw_too_large()).then_some(out)
 }
 
 fn throw_too_deep() -> String {
@@ -882,7 +960,7 @@ mod tests {
         assert_eq!(n(&rewrite("a // x + y\n+ b")), n("__add(a,  \n b)"));
         assert_eq!(rewrite("a /* + */ * b").matches("__mul").count(), 1);
         assert_eq!(rewrite("x\n\n+ 1").lines().count(), 3);
-        assert_eq!(n(&rewrite("`${a+b}` + 1")), n("__add(`${a+b}`,  1)"));
+        assert_eq!(n(&rewrite("`${a+b}` + 1")), n("__add(__tpl(``,(__add(a,b)),``),  1)"));
     }
 
     #[test]

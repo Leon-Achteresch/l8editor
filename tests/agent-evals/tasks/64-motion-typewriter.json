@@ -1,0 +1,126 @@
+{
+  "id": "motion-typewriter",
+  "prompt": "Der Titel soll wie auf einer Schreibmaschine getippt werden und am Ende sanft verschwinden.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo Welt",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "motion.presets",
+          "params": {
+            "search": "Schreibmaschine",
+            "layers": [
+              "Titel"
+            ]
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_3",
+        "name": "command_run",
+        "input": {
+          "id": "motion.apply",
+          "params": {
+            "layers": [
+              "Titel"
+            ],
+            "preset": "softOut",
+            "duration": 0.5
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "motion.apply",
+          "params": {
+            "layers": [
+              "Titel"
+            ],
+            "preset": "typewriter"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Titel wird getippt und blendet am Ende in 0,5 s aus."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "motion.state",
+        "params": {}
+      },
+      "pointer": "/preset",
+      "equals": "typewriter"
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/opacity"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/opacity"
+      },
+      "pointer": "/keys/1/value",
+      "equals": 0
+    }
+  ]
+}

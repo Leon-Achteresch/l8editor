@@ -144,3 +144,13 @@ fn sends_a_preview_as_an_image_block_inside_the_tool_result() {
     assert_eq!(body["messages"][2]["content"][1], json!({"type": "tool_result", "tool_use_id": "toolu_2", "content": "Fehler", "is_error": true}));
     assert_eq!(body["messages"][0], json!({"role": "user", "content": [{"type": "text", "text": "Hallo"}]}));
 }
+
+#[test]
+fn attached_images_are_sent_as_image_blocks() {
+    let image = Block::Image { media_type: "image/jpeg".into(), data: "AAAA".into() };
+    let mut request = request();
+    request.messages = vec![Message { role: Role::User, content: vec![image, Block::Text { text: "In diesem Stil".into() }] }];
+    let content = &body(&request)["messages"][0]["content"];
+    assert_eq!(content[0], json!({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "AAAA"}}));
+    assert_eq!(content[1]["text"], "In diesem Stil");
+}

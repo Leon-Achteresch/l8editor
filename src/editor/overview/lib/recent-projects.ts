@@ -33,6 +33,12 @@ export function rememberProject(projects: RecentProject[], path: string, openedA
   return [{ path, openedAt }, ...projects.filter((project) => project.path !== path)].slice(0, MAX_RECENT_PROJECTS);
 }
 
+export function forgetRecentProject(path: string) {
+  const remaining = parseRecentProjects(localStorage.getItem(RECENT_PROJECTS_KEY)).filter((project) => project.path !== path);
+  localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify(remaining));
+  window.dispatchEvent(new StorageEvent("storage", { key: RECENT_PROJECTS_KEY }));
+}
+
 export function projectFileName(path: string | null | undefined) {
   return path?.split(/[\\/]/).pop() || "Unbenanntes Projekt";
 }

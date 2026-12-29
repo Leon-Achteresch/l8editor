@@ -41,7 +41,7 @@ export function CommandPalette({
   emptyMessage = "Keine Treffer.",
   open: controlledOpen,
   onOpenChange,
-  query: controlledQuery, onQueryChange, filterItems, closeOnSelect = true, status,
+  query: controlledQuery, onQueryChange, filterItems, closeOnSelect = true, status, detail,
 }: CommandPaletteProps) {
   const {
     mounted,
@@ -65,7 +65,8 @@ export function CommandPalette({
     rows,
     active,
     moveTo,
-    selectItem,
+    pickItem,
+    showItem,
     onKeyDown,
   } = useCommandPalette({ items, categories, shortcut, open: controlledOpen, onOpenChange, query: controlledQuery, onQueryChange, filterItems, closeOnSelect });
 
@@ -190,8 +191,8 @@ export function CommandPalette({
                               active={idx === active}
                               reduce={reduce}
                               hasIcons={hasIcons}
-                              onHover={moveTo}
-                              onSelect={selectItem}
+                              onHover={detail ? undefined : moveTo}
+                              onSelect={pickItem}
                             />
                           );
                         })}
@@ -199,7 +200,8 @@ export function CommandPalette({
                     ))
                   )}
                 </div>
-                <CommandPaletteFooter count={rows.length} tabHint={canSearchAll ? "Zur Aktion" : categories?.length ? "Bereich" : undefined} />
+                {detail?.(rows[active], showItem)}
+                <CommandPaletteFooter count={rows.length} readOnly={Boolean(detail)} tabHint={canSearchAll ? "Zur Aktion" : categories?.length ? "Bereich" : undefined} />
               </motion.div>
             </div>
           )}

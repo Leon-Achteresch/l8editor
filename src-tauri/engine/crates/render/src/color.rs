@@ -7,7 +7,7 @@
 //!   survive in 32 bpc. 16 bpc uses After Effects' 0..32768 range.
 //! * **Working space** (colour management). Footage is converted from its colour profile (its
 //!   metadata, else sRGB) into the working space; the top-level comp output is converted from
-//!   the working space to the sRGB display. Without a working space nothing is converted.
+//!   the working space to the sRGB display. Without a working space only HDR footage is converted.
 //! * **Linearize Working Space**: the working space is linear light, so sources (footage and
 //!   the colours of solids, text and shapes, which are authored in the working space's encoding)
 //!   are linearised before masks and effects, and everything runs in linear.
@@ -84,11 +84,32 @@ impl Pipe {
         if self.space.is_none() && self.gamma24 { crate::FloatCurve::Gamma24 } else { crate::FloatCurve::Srgb }
     }
 
-    /// Footage `f` from its colour profile (`None` = sRGB) → working space; nothing for
+    /// Footage `f` from its colour profile (`None` = sRGB) → working space. Unmanaged, only HDR
+    /// footage is converted: its curve would look washed out read as sRGB. Nothing for
     /// Preserve RGB, whose values enter the working space as the file stores them.
     pub fn media_in(&self, f: &Footage) -> Option<Conversion> {
-        let ws = self.space.filter(|_| !f.preserve_rgb)?;
-        Conversion::new(f.color_profile.unwrap_or(ColorSpace::Srgb), false, ws, self.linear)
+        if f.preserve_rgb {
+            return None;
+        }
+        let profile = f.color_profile.unwrap_or(ColorSpace::Srgb);
+        match self.space {
+            Some(space) => Conversion::new(profile, false, space, self.linear),
+            None if profile.is_hdr() => Conversion::new(profile, false, self.curve(), false),
+            None => None,
+        }
+    }
+
+    pub fn enter(&self, img: &mut Image, f: &Footage) {
+        let Some(conversion) = self.media_in(f) else { return };
+        convert(img, &conversion);
+        if self.space.is_none() {
+            img.data.par_iter_mut().filter(|p| p[3] > 0.0).for_each(|p| {
+                let a = p[3];
+                for v in &mut p[..3] {
+                    *v = compand(*v / a) * a;
+                }
+            });
+        }
     }
 
     /// Authored colours (solids, text, shapes) → working space: linearised in a linear working
@@ -297,6 +318,24 @@ pub fn output_hdr(img: &mut Image, to_linear: Option<Conversion>, mode: HdrMode,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hdr_footage_is_converted_even_without_a_working_space() {
+        let pipe = Pipe { levels: None, space: None, linear: false, linear_blend: false, out: ColorSpace::Srgb, hdr: HdrMode::default(), gamma24: false };
+        let footage = |profile| Footage { color_profile: profile, ..Footage::default() };
+        for (space, reference_white) in [(ColorSpace::Rec2100Hlg, 0.75), (ColorSpace::Rec2100Pq, 0.58)] {
+            let mut img = Image::new(3, 1);
+            img.data = vec![[reference_white * 0.5, reference_white * 0.5, reference_white * 0.5, 1.0], [reference_white, reference_white, reference_white, 1.0], [0.9, 0.9, 0.9, 1.0]];
+            pipe.enter(&mut img, &footage(Some(space)));
+            let [dim, white, highlight] = [img.data[0][0], img.data[1][0], img.data[2][0]];
+            assert!(dim > 0.1 && dim < 0.6 && (white - 0.926).abs() < 0.02, "{space:?}: {dim} {white}");
+            assert!(white < highlight && highlight <= 1.0, "{space:?}: {white} {highlight}");
+        }
+        assert!(pipe.media_in(&footage(Some(ColorSpace::Rec709))).is_none());
+        assert!(pipe.media_in(&footage(Some(ColorSpace::Rec2020))).is_none());
+        assert!(pipe.media_in(&footage(None)).is_none());
+        assert!(pipe.media_in(&Footage { preserve_rgb: true, ..footage(Some(ColorSpace::Rec2100Hlg)) }).is_none());
+    }
 
     /// Skipping all-zero runs leaves every pixel as quantising it one by one does, bit for bit
     /// (negative zeros and lone pixels in empty runs included).

@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { MotionProvider } from "@/providers/motion-provider";
 import { z } from "zod";
 import { errorMessage, INVALID_RESPONSE_MESSAGE } from "@/lib/error-message";
+import { recentErrors } from "@/features/errors/lib/error-log";
+import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { EditorErrorNotice } from "./EditorErrorNotice";
 
 it("keeps import details out of the initial alert and exposes them on request", async () => {
@@ -22,6 +24,8 @@ it.each([
   ["invalid parameters for renderQueue.export: clip.mp4 is footage, and a render never replaces footage; choose another Output To", "Die Ausgabe würde eine Projektquelle überschreiben. Wähle einen anderen Dateinamen oder Ordner."],
   ["a render never writes one file twice; choose another Output To", "Mehrere Ausgaben verwenden dieselbe Datei. Wähle unterschiedliche Namen oder Ordner."],
   ["cannot write /tmp/clip.ecproj: disk full", "Datei konnte nicht gespeichert werden."],
+  ["invalid parameters for `keys.exponentialScale`: too many keyframes: up to 1900000 would be created, one command makes at most 500000; choose a shorter range", "Das wären zu viele Keyframes auf einmal. Wähle einen kürzeren Bereich."],
+  ["this frame takes too long to draw", "Dieses Bild ist zu aufwendig für die Vorschau. Nimm die letzte Änderung zurück oder vereinfache es."],
   ["not a text project file", "Diese Datei ist kein lesbares Projekt."],
   ["/tmp/clip.ecproj is not a project L8 Engine can open: invalid JSON", "Projektdatei ist beschädigt oder nicht unterstützt."],
 ])("explains file failures while keeping the original details available: %s", async (error, summary) => {
@@ -34,12 +38,12 @@ it.each([
 
 it("keeps bracketed system errors instead of reporting an unexpected format", () => {
   render(<MotionProvider><EditorErrorNotice error="[Errno 13] Permission denied" /></MotionProvider>);
-  expect(screen.getByRole("alert").textContent).toBe("[Errno 13] Permission denied");
+  expect(screen.getByText("[Errno 13] Permission denied").tagName).toBe("P");
 });
 
 it("keeps a specific validation message directly visible without an empty disclosure", () => {
   render(<MotionProvider><EditorErrorNotice error="Breite muss mindestens 4 px betragen." /></MotionProvider>);
-  expect(screen.getByRole("alert").textContent).toBe("Breite muss mindestens 4 px betragen.");
+  expect(screen.getByText("Breite muss mindestens 4 px betragen.").tagName).toBe("P");
   expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
 });
 
@@ -51,4 +55,14 @@ it.each([
   expect(screen.getByRole("alert").querySelector("p")?.textContent).toBe(INVALID_RESPONSE_MESSAGE);
   await userEvent.click(screen.getByRole("button", { name: "Details" }));
   expect(screen.getByRole("region").textContent).toContain("width");
+});
+
+it("starts a report with the full error and leaves a dialog first", async () => {
+  const user = userEvent.setup();
+  const leave = vi.fn();
+  render(<MotionProvider><EditorErrorNotice error="cannot write clip.mp4: disk full" onReport={leave} /></MotionProvider>);
+  expect(recentErrors().at(-1)?.message).toBe("cannot write clip.mp4: disk full");
+  await user.click(screen.getByRole("button", { name: "Problem melden" }));
+  expect(leave).toHaveBeenCalledOnce();
+  expect(useFeedbackStore.getState().request).toEqual({ error: "cannot write clip.mp4: disk full", withoutAi: undefined });
 });

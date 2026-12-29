@@ -1,106 +1,185 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { sendAgentTurn, undoAnswer } from "../lib/ai-chat-client";
-import { openIssueDraft } from "../lib/issue-link";
-import { DRAFT_ISSUE_TOOL } from "../lib/issue-prompt";
-import type { AgentAnswer, ChatMessage, ContentBlock, IssueDraft, ToolResultBlock, ToolUseBlock } from "../types/ai-chat";
+import { useProjectStore } from "@/stores/project-store";
+import { cancelAgentTurn, sendAgentTurn, undoAnswer, undoneAnswers } from "../lib/ai-chat-client";
+import { pendingCard } from "../lib/chat-cards";
+import { CANCELLED, CONTINUE_REQUEST } from "../lib/chat-notes";
+import { messagesToKeep, withChangedNote, withUndoStates } from "../lib/chat-undo";
+import { isLongTalk } from "../lib/long-talk";
+import { guideProgress, supersededBy } from "../lib/guide-card";
+import { historyAfter } from "../lib/finished-turn";
+import { deleteTranscript, loadTranscript, saveTranscript } from "../lib/transcript-client";
+import { applyTurnEvent, EMPTY_ANSWER } from "../lib/turn-events";
+import type { ChatError, ChatMessage, ContentBlock, Conversation, ImageBlock, LiveAnswer, RunningAnswer, TextBlock } from "../types/ai-chat";
 import type { AiTarget } from "../types/ai-profile";
+import type { AnswerMode } from "../types/answer-mode";
 
-const DISCARDED = "Vom Nutzer verworfen, nicht angelegt.";
-const OPENED = "Der Entwurf ist im Browser auf GitHub geöffnet. Der Nutzer sendet ihn dort selbst ab.";
-const SUPERSEDED = "Nicht angelegt. Der Nutzer antwortet stattdessen mit der folgenden Nachricht.";
+const EMPTY: Conversation = { messages: [], pendingResults: [], answers: [], stale: false, local: false, project: null };
 
-function pendingDraft(messages: ChatMessage[]) {
-  const last = messages.at(-1);
-  if (last?.role !== "assistant") return null;
-  return last.content.find((block): block is ToolUseBlock => block.type === "tool_use" && block.name === DRAFT_ISSUE_TOOL) ?? null;
+function firstLine(reason: unknown, fallback: string) {
+  return errorMessage(reason, fallback).split("\n")[0];
 }
 
-export function useAiChat(target: AiTarget | null) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [pendingResults, setPendingResults] = useState<ToolResultBlock[]>([]);
-  const [issues, setIssues] = useState<Record<string, string>>({});
-  const [answers, setAnswers] = useState<AgentAnswer[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+function logFailure(what: string) {
+  return (reason: unknown) => console.error(what, reason);
+}
 
-  const pending = pendingDraft(messages);
+export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
+  const path = useProjectStore((state) => state.path);
+  const epoch = useProjectStore((state) => state.epoch);
+  const revision = useProjectStore((state) => state.revision);
+  const userEpoch = useProjectStore((state) => state.userEpoch);
+  const [conversation, setConversation] = useState<Conversation>(EMPTY);
+  const [live, setLive] = useState<LiveAnswer | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const [error, setError] = useState<ChatError | null>(null);
+  const running = useRef<RunningAnswer | null>(null);
+  const answeredEpoch = useRef<number | null>(null);
+  const { messages, pendingResults, answers, local, project } = conversation;
+  const busy = live !== null;
+  const card = pendingCard(messages, pendingResults);
+  const current = project?.path === path && project.epoch === epoch;
+  const staysLocal = local && target !== null && !target.local;
 
-  async function advance(next: ChatMessage[]) {
-    if (!target) return;
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setMessages(next);
-    setPendingResults([]);
-    setBusy(true);
+  function abandon(savePath: string | null = null) {
+    const answer = running.current;
+    running.current = null;
+    if (!answer) return;
+    answer.savePath = savePath;
+    cancelAgentTurn(answer.id).catch(logFailure("Die Antwort ließ sich nicht abbrechen."));
+  }
+
+  function clear(savePath: string | null = null) {
+    abandon(savePath);
+    setConversation({ ...EMPTY, project: { path, epoch } });
+    setLive(null);
+    setStopping(false);
+    setError(null);
+  }
+
+  useEffect(() => () => abandon(), []);
+
+  useEffect(() => {
+    if (current) return;
+    const renamed = project?.epoch === epoch;
+    const reloaded = path !== null && project?.path === path;
+    const openedByAgent = userEpoch !== epoch && (running.current !== null || answeredEpoch.current === epoch);
+    if (messages.length && (renamed || reloaded || openedByAgent)) {
+      if (!renamed && !openedByAgent) stop();
+      setConversation((latest) => ({ ...latest, project: { path, epoch }, messages: renamed ? latest.messages : messagesToKeep(latest), answers: renamed ? latest.answers : [] }));
+      return;
+    }
+    clear(project?.path ?? null);
+    if (!path) return;
+    loadTranscript(path).then(
+      (transcript) => setConversation((latest) => {
+        const wanted = latest.project?.path === path && latest.project.epoch === epoch && !latest.messages.length;
+        return transcript && wanted ? { ...latest, ...transcript } : latest;
+      }),
+      logFailure("Der Chatverlauf konnte nicht geladen werden."),
+    );
+  }, [current, project, epoch, userEpoch, path, messages.length]);
+
+  useEffect(() => {
+    if (!current || busy || !path || !messages.length) return;
+    saveTranscript(path, { messages: messagesToKeep(conversation), pendingResults, local }).catch(logFailure("Der Chatverlauf konnte nicht gespeichert werden."));
+  }, [current, busy, path, conversation]);
+
+  const undoable = !busy && answers.length > 0;
+  useEffect(() => {
+    if (!undoable) return;
+    let active = true;
+    undoneAnswers().then(
+      (undone) => {
+        if (active) setConversation((latest) => withUndoStates(latest, undone));
+      },
+      logFailure("Der Stand der Antworten konnte nicht gelesen werden."),
+    );
+    return () => { active = false; };
+  }, [undoable, revision]);
+
+  async function advance(asked: ChatMessage[]) {
+    if (!target || staysLocal || busy) return;
+    const next = conversation.stale ? withChangedNote(asked) : asked;
+    const answer: RunningAnswer = { id: crypto.randomUUID(), savePath: null };
+    const isRunning = () => running.current === answer;
+    const nowLocal = local || target.local;
+    running.current = answer;
+    setConversation((latest) => ({ ...latest, messages: next, pendingResults: [], stale: false, local: nowLocal }));
+    setLive(EMPTY_ANSWER);
     setError(null);
     try {
-      const id = crypto.randomUUID();
-      const turn = await sendAgentTurn(id, target, next, controller.signal);
-      if (controller.signal.aborted) return;
-      const answered = [...next, ...turn.messages];
-      setMessages(answered);
-      setPendingResults(turn.pendingResults);
-      if (turn.undoable) setAnswers((current) => [...current, { id, end: answered.length - 1 }]);
+      const turn = await sendAgentTurn(answer.id, target, next, { show: mode === "show", progress: guideProgress() }, (event) => {
+        if (isRunning()) setLive((shown) => shown && applyTurnEvent(shown, event));
+      });
+      const history = historyAfter(next, turn);
+      if (!isRunning()) {
+        if (answer.savePath) saveTranscript(answer.savePath, { ...history, local: nowLocal }).catch(logFailure("Der Chatverlauf konnte nicht gespeichert werden."));
+        return;
+      }
+      answeredEpoch.current = turn.projectEpoch;
+      const finished = { id: answer.id, end: next.length + turn.messages.length - 1, undone: false };
+      setConversation((latest) => ({ ...latest, ...history, answers: turn.undoable ? [...latest.answers, finished] : latest.answers }));
+      setError(turn.error && turn.error !== CANCELLED ? { message: turn.error, retry: true } : null);
     } catch (reason) {
-      if (!controller.signal.aborted) setError(errorMessage(reason, "Anfrage fehlgeschlagen.").split("\n")[0]);
+      if (isRunning()) setError({ message: firstLine(reason, "Anfrage fehlgeschlagen."), retry: true });
     } finally {
-      if (request.current === controller) setBusy(false);
+      if (isRunning()) {
+        running.current = null;
+        setLive(null);
+        setStopping(false);
+      }
     }
   }
 
-  function answer(...content: ContentBlock[]): ChatMessage {
+  function reply(...content: ContentBlock[]): ChatMessage {
     return { role: "user", content: [...pendingResults, ...content] };
   }
 
-  function send(text: string) {
-    const draft: ContentBlock[] = pending ? [{ type: "tool_result", tool_use_id: pending.id, content: SUPERSEDED }] : [];
-    void advance([...messages, answer(...draft, { type: "text", text })]);
+  function send(text: string, attachments: (ImageBlock | TextBlock)[] = []) {
+    const superseded: ContentBlock[] = card ? [{ type: "tool_result", tool_use_id: card.id, content: supersededBy(card) }] : [];
+    void advance([...messages, reply(...superseded, ...attachments, { type: "text", text })]);
   }
 
-  async function confirm(id: string, draft: IssueDraft) {
-    setBusy(true);
-    setError(null);
-    try {
-      const url = await openIssueDraft(draft);
-      setIssues((current) => ({ ...current, [id]: url }));
-      await advance([...messages, answer({ type: "tool_result", tool_use_id: id, content: OPENED })]);
-    } catch (reason) {
-      setError(errorMessage(reason, "Issue-Entwurf konnte nicht geöffnet werden."));
-      setBusy(false);
-    }
+  function answerCard(id: string, content: string) {
+    void advance([...messages, reply({ type: "tool_result", tool_use_id: id, content })]);
   }
 
-  function discard(id: string) {
-    void advance([...messages, answer({ type: "tool_result", tool_use_id: id, content: DISCARDED })]);
+  function stop() {
+    if (!running.current) return;
+    setStopping(true);
+    cancelAgentTurn(running.current.id).catch((reason: unknown) => {
+      setStopping(false);
+      setError({ message: firstLine(reason, "Die Antwort ließ sich nicht abbrechen."), retry: false });
+    });
   }
 
   async function undo(id: string) {
     setError(null);
     try {
       await undoAnswer(id);
-      setAnswers((current) => current.filter((answer) => answer.id !== id));
+      setConversation((latest) => withUndoStates(latest, { [id]: true }));
     } catch (reason) {
-      setError(errorMessage(reason, "Die Antwort konnte nicht zurückgenommen werden."));
+      setError({ message: firstLine(reason, "Die Antwort konnte nicht zurückgenommen werden."), retry: false });
     }
   }
 
   function retry() {
     if (messages.at(-1)?.role === "user") void advance(messages);
+    else if (messages.length) send(CONTINUE_REQUEST);
   }
 
   function reset() {
-    request.current?.abort();
-    setMessages([]);
-    setPendingResults([]);
-    setIssues({});
-    setAnswers([]);
-    setBusy(false);
-    setError(null);
+    clear();
+    if (path) deleteTranscript(path).catch(logFailure("Der Chatverlauf konnte nicht gelöscht werden."));
   }
 
-  return { messages, pendingResults, issues, answers, pendingId: pending?.id ?? null, ready: target !== null, busy, error, send, confirm, discard, undo, retry, reset };
+  return {
+    messages: live ? [...messages, ...live.messages] : messages,
+    liveText: live?.text ?? "",
+    long: target !== null && !target.local && isLongTalk(messages),
+    pendingResults, answers, pendingCardId: busy ? null : card?.id ?? null,
+    ready: target !== null && !staysLocal, staysLocal, busy, stopping, error,
+    send, answerCard, stop, undo, retry, reset,
+  };
 }

@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use l8engine_engine::Services;
+use l8engine_engine::project::render_queue::{OutputFormat, TemplateVars, expand_template};
 use l8engine_engine::project::{Footage, ItemId};
 use l8engine_engine::raster::{AuxChannels, Image};
 use l8engine_engine::render::{FloatCurve, FootageSource};
@@ -38,6 +39,7 @@ pub enum Access {
 pub struct Confinement {
     read: Vec<PathBuf>,
     write: Vec<PathBuf>,
+    by_name: bool,
 }
 
 /// Commands that run code, act outside the project or open other applications, besides the
@@ -57,6 +59,8 @@ const REFUSED: &[&str] = &[
     "scriptui.close",
     "file.executeFile",
     "file.revealInFinder",
+    "file.watchFolder",
+    "file.watchFolder.poll",
     "layer.openSource",
     "help.revealLogFile",
     "file.autoSave",
@@ -74,11 +78,9 @@ const READS: &[(&str, &[&str])] = &[
     ("file.replaceFootage", &["path"]),
     ("file.relinkFootage", &["folder"]),
     ("file.setProxy", &["path"]),
-    ("file.watchFolder", &["folder"]),
     ("anim.applyPreset", &["path"]),
     ("anim.applyRecentPreset", &["path"]),
     ("keys.rpfCameraImport", &["path"]),
-    ("essential.importTemplate", &["path"]),
     ("view.importGuides", &["path"]),
     ("shortcuts.import", &["path"]),
     ("effect.plugins.load", &["path", "folder"]),
@@ -88,9 +90,9 @@ const READS: &[(&str, &[&str])] = &[
     // unchecked.
     ("essential.templateInfo", &["path"]),
     ("file.importProject", &["path"]),
-    ("file.watchFolder.poll", &["folder"]),
     ("footage.relink", &["path"]),
     ("layer.newModel", &["path"]),
+    ("color.adjust", &["lut"]),
     ("mediaBrowser.fileInfo", &["path"]),
     ("mediaBrowser.list", &["path"]),
     ("mediaBrowser.import", &["paths"]),
@@ -101,6 +103,10 @@ const READS: &[(&str, &[&str])] = &[
     ("file.checkOutput", &["path"]),
     // Reads the template at `path`; what it writes is in `MIXED_WRITES`.
     ("templates.create", &["path"]),
+    ("variants.plan", &["folder"]),
+    ("scene3d.model", &["path"]),
+    ("scene3d.template", &["path"]),
+    ("view.customRgb", &["icc"]),
 ];
 
 /// Commands that read some parameters (listed in [`READS`]) and write others.
@@ -131,10 +137,20 @@ const WRITES: &[(&str, &[&str])] = &[
     ("file.exportTimeline", &["path"]),
     // `path` / `output` may also be a file-name template, as for render.preRender.
     ("file.createProxy", &["path", "output"]),
+    ("anim.saveEffectValues", &["path"]),
+    ("variants.queue", &["folder"]),
+    ("contentFill.generate", &["outputDir"]),
+    ("layer.newContentAwareFill", &["outputDir"]),
+    ("essential.importTemplate", &["path"]),
+    ("renderQueue.setOverflowFolders", &["folders"]),
 ];
 
 /// Commands that write where they are not told: the project's file, the Render Queue's outputs.
 const IMPLICIT_WRITES: &[&str] = &["file.save", "file.incrementAndSave", "renderQueue.render", "render.preRender"];
+
+const EXPORT: &str = "renderQueue.export";
+
+const WRITES_BESIDE_THE_PROJECT: &[&str] = &["contentFill.generate", "layer.newContentAwareFill"];
 
 /// Commands that queue a render, whose output defaults to the project's folder when not given.
 const QUEUES_AN_OUTPUT: &[&str] = &["renderQueue.add", "render.preRender", "file.createProxy"];
@@ -159,7 +175,12 @@ impl Confinement {
         let real = |p: &PathBuf| p.canonicalize().map_err(|e| Error::BadArgs(format!("automation root {}: {e}", p.display())));
         let read = read.iter().map(real).collect::<Result<Vec<_>>>()?;
         let write = write.iter().map(real).collect::<Result<Vec<_>>>()?;
-        Ok(Self { read, write })
+        Ok(Self { read, write, by_name: false })
+    }
+
+    pub fn by_name(&self, read: &[PathBuf], write: &[PathBuf]) -> Self {
+        let spelled = |real: &[PathBuf], given: &[PathBuf]| real.iter().chain(given).map(|p| spelling(p)).collect();
+        Self { read: spelled(&self.read, read), write: spelled(&self.write, write), by_name: true }
     }
 
     fn roots(&self, access: Access) -> impl Iterator<Item = &PathBuf> {
@@ -182,7 +203,7 @@ impl Confinement {
         if p.components().any(|c| matches!(c, Component::ParentDir)) {
             return Err(denied("`..` is not allowed"));
         }
-        let real = resolve(p).ok_or_else(|| denied("it can't be resolved"))?;
+        let real = if self.by_name { spelling(p) } else { resolve(p).ok_or_else(|| denied("it can't be resolved"))? };
         if self.roots(access).any(|r| real.starts_with(r)) { Ok(real) } else { Err(denied("it is outside the automation roots")) }
     }
 
@@ -208,7 +229,7 @@ impl Confinement {
                 let named = keys_of(READS, inner).or_else(|| keys_of(WRITES, inner)).unwrap_or(&[]);
                 let mixed = keys_of(MIXED_WRITES, inner).unwrap_or(&[]);
                 // A step's `$N` reference is resolved only as the batch runs: never for a file.
-                if named.iter().chain(mixed).filter_map(|k| inner_params.get(*k)).any(has_reference) {
+                if has_reference(&inner_params) || named.iter().chain(mixed).filter_map(|k| inner_params.get(*k)).any(has_reference) {
                     return Err(Error::BadArgs(format!("`{inner}` in a batch: file paths can't be `$N` references while file access is confined")));
                 }
                 if !self.check_command(inner, &inner_params)?.is_empty() {
@@ -217,20 +238,27 @@ impl Confinement {
             }
             return Ok(vec![]);
         }
+        if id == EXPORT {
+            let jobs = match params.get("jobs") {
+                Some(jobs) => jobs.as_array().ok_or_else(|| Error::BadArgs(format!("`{id}`: `jobs` must be a list of exports")))?.iter().collect(),
+                None => vec![params],
+            };
+            for job in jobs {
+                self.check_export(id, job)?;
+            }
+        }
         let (named, access) = match (keys_of(WRITES, id), keys_of(READS, id)) {
             (Some(k), _) => (k, Access::Write),
             (None, Some(k)) => (k, Access::Read),
             (None, None) if id.starts_with("renderQueue.") || id == "prefs.set" => (&[][..], Access::Write),
             (None, None) => (&[][..], Access::Read),
         };
-        let mut given = false;
         // Whether one of them is a file: not a Render Queue template, whose own output is relative
         // and resolved like one the agent never gave, and not an array, which the commands that
         // take a single output read as nothing at all.
         let mut gave_a_file = false;
         for key in named {
             let Some(v) = params.get(*key).filter(|v| !v.is_null()) else { continue };
-            given = true;
             let paths: Vec<&Value> = match v {
                 Value::Array(a) => a.iter().collect(),
                 v => vec![v],
@@ -239,6 +267,7 @@ impl Confinement {
                 // A Render Queue output may name a template instead of a file.
                 match p.as_str() {
                     Some(s) if matches!(id, "render.preRender" | "file.createProxy") && !looks_like_path(s) => {}
+                    Some(s) if id == "view.customRgb" && s.trim().is_empty() => {}
                     Some(s) => {
                         gave_a_file |= v.is_string();
                         self.check(s, access)?;
@@ -263,7 +292,7 @@ impl Confinement {
             self.check(&s, access)?;
         }
         // An entry of a recent list by index is a path the agent didn't give.
-        if matches!(id, "file.openRecent" | "file.importRecent" | "anim.applyRecentPreset") && !given {
+        if matches!(id, "file.openRecent" | "file.importRecent" | "anim.applyRecentPreset" | "mediaBrowser.go" | "mediaBrowser.list") && !gave_a_file {
             return Err(Error::BadArgs(format!("`{id}`: give `path` while file access is confined")));
         }
         let mut lookups = vec![];
@@ -275,10 +304,25 @@ impl Confinement {
         if QUEUES_AN_OUTPUT.contains(&id) && !gave_a_file {
             lookups.push(Lookup::QueueDefault);
         }
-        if IMPLICIT_WRITES.contains(&id) && !(given && id == "file.save") {
+        if IMPLICIT_WRITES.contains(&id) && !(gave_a_file && id == "file.save") {
             lookups.push(if id == "file.save" || id == "file.incrementAndSave" { Lookup::ProjectFile } else { Lookup::RenderOutputs });
         }
+        if WRITES_BESIDE_THE_PROJECT.contains(&id) && !gave_a_file {
+            lookups.push(Lookup::ProjectFile);
+        }
         Ok(lookups)
+    }
+
+    fn check_export(&self, id: &str, job: &Value) -> Result<()> {
+        let outputs = job.get("outputs").and_then(Value::as_array).ok_or_else(|| Error::BadArgs(format!("`{id}`: `outputs` must be a list of files")))?;
+        for output in outputs {
+            let path = output.get("output").and_then(Value::as_str).ok_or_else(|| Error::BadArgs(format!("`{id}`: every output needs a file")))?;
+            if has_placeholder(path) {
+                return Err(Error::BadArgs(format!("cannot write `{path}`: name the file without placeholders while file access is confined")));
+            }
+            self.check(path, Access::Write)?;
+        }
+        Ok(())
     }
 
     /// Check what a [`Lookup`] found: `project.summary` or `renderQueue.list`'s result.
@@ -388,28 +432,40 @@ impl FootageSource for ConfinedFootage {
 
 /// The session's file reads, only inside the read roots: what a project or an imported file
 /// pulls in by itself (an SVG's or Lottie's images, a timeline's media) is checked like a path
-/// the agent gives. Writes are left to the command checks.
+/// the agent gives. Its file writes stay inside the write roots, whichever command makes them.
 pub struct ConfinedServices {
     inner: Arc<dyn Services>,
     confinement: Confinement,
+    confines_reads: bool,
 }
 
 impl ConfinedServices {
     pub fn new(inner: Arc<dyn Services>, confinement: Confinement) -> Self {
-        Self { inner, confinement }
+        Self { inner, confinement, confines_reads: true }
+    }
+
+    pub fn writes_only(inner: Arc<dyn Services>, confinement: Confinement) -> Self {
+        Self { inner, confinement, confines_reads: false }
     }
 
     fn inside(&self, path: &str) -> bool {
-        self.confinement.check(path, Access::Read).is_ok()
+        !self.confines_reads || self.confinement.check(path, Access::Read).is_ok()
+    }
+
+    fn permit(&self, path: &str, access: Access) -> std::io::Result<()> {
+        self.confinement.check(path, access).map(drop).map_err(|e| std::io::Error::new(std::io::ErrorKind::PermissionDenied, e.to_string()))
     }
 }
 
 impl Services for ConfinedServices {
     fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>> {
-        self.confinement.check(path, Access::Read).map_err(|e| std::io::Error::new(std::io::ErrorKind::PermissionDenied, e.to_string()))?;
+        if self.confines_reads {
+            self.permit(path, Access::Read)?;
+        }
         self.inner.read_file(path)
     }
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
+        self.permit(path, Access::Write)?;
         self.inner.write_file(path, data)
     }
     fn exists(&self, path: &str) -> bool {
@@ -419,6 +475,7 @@ impl Services for ConfinedServices {
         if self.inside(path) { self.inner.stamp(path) } else { None }
     }
     fn store_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
+        self.permit(path, Access::Write)?;
         self.inner.store_file(path, data)
     }
     fn list_dir(&self, dir: &str) -> Vec<String> {
@@ -429,6 +486,9 @@ impl Services for ConfinedServices {
     }
     fn full_path(&self, path: &str) -> Option<String> {
         self.inner.full_path(path)
+    }
+    fn allows_reference(&self, value: &Value) -> bool {
+        !names_files(value)
     }
 }
 
@@ -449,7 +509,13 @@ fn prefs_keys(params: &Value) -> Vec<&str> {
 }
 
 pub fn writes_files(id: &str) -> bool {
-    keys_of(WRITES, id).is_some() || keys_of(MIXED_WRITES, id).is_some() || IMPLICIT_WRITES.contains(&id)
+    keys_of(WRITES, id).is_some() || keys_of(MIXED_WRITES, id).is_some() || IMPLICIT_WRITES.contains(&id) || id == EXPORT
+}
+
+pub fn names_files(params: &Value) -> bool {
+    let mut found = vec![];
+    absolute_strings(params, &[], &mut found);
+    !found.is_empty()
 }
 
 fn keys_of(table: &[(&str, &'static [&'static str])], id: &str) -> Option<&'static [&'static str]> {
@@ -464,13 +530,18 @@ fn has_reference(v: &Value) -> bool {
     }
 }
 
+fn has_placeholder(path: &str) -> bool {
+    let unnamed = TemplateVars { comp_name: "", project_name: "", width: 0, height: 0, frame_rate: 0.0, start_frame: 0, end_frame: 0 };
+    !expand_template(path, OutputFormat::Gif, &unnamed).is_ok_and(|expanded| expanded == path)
+}
+
 /// A file path rather than a template name: has a separator or an extension.
 fn looks_like_path(s: &str) -> bool {
     s.contains(['/', '\\']) || Path::new(s).extension().is_some()
 }
 
 /// Strings in `v` (recursively, except under the top-level `skip` keys) that are absolute paths,
-/// `~` paths or `file:` URLs.
+/// `~` paths, `file:` URLs or lead out of their folder with `..`.
 fn absolute_strings(v: &Value, skip: &[&str], out: &mut Vec<String>) {
     fn walk(v: &Value, out: &mut Vec<String>, depth: usize) {
         if depth > 64 {
@@ -480,7 +551,8 @@ fn absolute_strings(v: &Value, skip: &[&str], out: &mut Vec<String>) {
             Value::String(s) => {
                 let t = s.trim();
                 let drive = t.len() > 2 && t.as_bytes().get(1) == Some(&b':') && t.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
-                if t.starts_with('/') || t.starts_with('\\') || t.starts_with('~') || drive || t.to_ascii_lowercase().starts_with("file:") {
+                let leaves = t.contains(['/', '\\']) && t.split(['/', '\\']).any(|part| part == "..");
+                if t.starts_with('/') || t.starts_with('\\') || t.starts_with('~') || drive || leaves || t.to_ascii_lowercase().starts_with("file:") {
                     out.push(t.to_string());
                 }
             }
@@ -493,6 +565,15 @@ fn absolute_strings(v: &Value, skip: &[&str], out: &mut Vec<String>) {
         Value::Object(o) => o.iter().filter(|(k, _)| !skip.contains(&k.as_str())).for_each(|(_, x)| walk(x, out, 0)),
         v => walk(v, out, 0),
     }
+}
+
+fn spelling(p: &Path) -> PathBuf {
+    let text = p.to_string_lossy();
+    let text = match text.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => text.strip_prefix(r"\\?\").unwrap_or(&text).to_string(),
+    };
+    PathBuf::from(if cfg!(windows) { text.to_lowercase() } else { text })
 }
 
 /// `p` with symbolic links resolved: its longest existing ancestor's real path plus the rest
@@ -513,10 +594,43 @@ fn resolve(p: &Path) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn limits_by_name_agree_with_the_real_ones_and_never_look_at_the_disk() {
+        let dir = std::env::temp_dir().join(format!("ec-confine-by-name-{}", std::process::id()));
+        let root = dir.join("Projekt");
+        std::fs::create_dir_all(&root).unwrap();
+        let roots = [root.clone()];
+        let real = Confinement::new(&roots, &roots).unwrap();
+        let named = real.by_name(&roots, &roots);
+        let inside = root.join("neu").join("clip.mp4");
+        let beside = dir.join("Projekt 2").join("clip.mp4");
+        for limits in [&real, &named] {
+            assert!(limits.check(&inside.to_string_lossy(), Access::Write).is_ok());
+            assert!(limits.check(&beside.to_string_lossy(), Access::Read).is_err());
+            assert!(limits.check("clip.mp4", Access::Read).is_err());
+            assert!(limits.check(&root.join("..").join("x").to_string_lossy(), Access::Read).is_err());
+        }
+        #[cfg(windows)]
+        {
+            assert!(named.check(&inside.to_string_lossy().to_uppercase().replace('\\', "/"), Access::Read).is_ok());
+            let started = std::time::Instant::now();
+            assert!(named.check(r"\\192.0.2.1\share\clip.mp4", Access::Read).is_err());
+            assert!(started.elapsed() < std::time::Duration::from_millis(200));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     /// Commands whose parameters are named like files but aren't: property paths
     /// (`path|prop`), project folders, layers to track or target.
     const NOT_FILES: &[&str] = &[
+        "anim.applyPeakPattern",
+        "anim.peakPlan",
+        "audio.fadeState",
+        "audio.normalize",
+        "audio.setFades",
         "camera.createFromSolve",
+        "color.rolePlan",
+        "color.roles",
         "edit.label",
         "edit.pasteReversedKeyframes",
         "effect.editDropdown",
@@ -524,14 +638,19 @@ mod tests {
         "essential.canAdd",
         "essential.linkProperty",
         "essential.unlinkProperty",
+        "expr.reveal",
+        "keys.loopPlan",
         "keys.paste",
         "keys.set",
         "keys.setEase",
         "keys.setSpatialTangents",
+        "keys.setupLoop",
+        "layer.autoTrace",
         "paths.nullsFollowPoints",
         "paths.pointsFollowNulls",
         "paths.tracePath",
         "project.move",
+        "project.variantTree",
         "prop.addKey",
         "prop.convertExpressionToKeyframes",
         "prop.deselect",
@@ -549,14 +668,34 @@ mod tests {
         "track.setTarget",
     ];
 
+    const CHECKED_WHEN_RENDERED: &[&str] =
+        &["render.addOutputModule", "renderQueue.previewProjectFolders", "renderQueue.setOutput", "renderQueue.setOutputModule"];
+
     /// Every engine command with a parameter named like a file is classified, so a new one
     /// can't silently skip confinement (#1243): it reads or writes the files it is given, is
     /// refused, writes where it isn't told (checked by a lookup), sets Render Queue outputs
     /// (checked when the queue renders), or is listed in `NOT_FILES`.
     #[test]
     fn every_command_with_file_parameters_is_classified() {
-        const FILE_KEYS: &[&str] =
-            &["path", "paths", "folder", "file", "files", "dir", "directory", "output", "outputs", "source", "target", "projectPath", "footageDir"];
+        const FILE_KEYS: &[&str] = &[
+            "path",
+            "paths",
+            "folder",
+            "folders",
+            "root",
+            "file",
+            "files",
+            "dir",
+            "directory",
+            "output",
+            "outputs",
+            "outputDir",
+            "source",
+            "target",
+            "projectPath",
+            "footageDir",
+            "icc",
+        ];
         let mut missing = vec![];
         for spec in l8engine_engine::command_specs() {
             let Some(params) = l8engine_engine::commands::accepted_params(spec.params) else { continue };
@@ -566,8 +705,8 @@ mod tests {
                 || REFUSED.contains(&id)
                 || l8engine_engine::commands::scripts::RUNS_SCRIPTS.contains(&id)
                 || IMPLICIT_WRITES.contains(&id)
-                || id.starts_with("renderQueue.")
-                || id == "render.addOutputModule"
+                || CHECKED_WHEN_RENDERED.contains(&id)
+                || id == EXPORT
                 || NOT_FILES.contains(&id);
             if params.iter().any(|p| FILE_KEYS.contains(&p.as_str())) && !classified {
                 missing.push(format!("{id} {}", spec.params));
@@ -599,7 +738,11 @@ mod tests {
             ("mediaBrowser.fileInfo", "path"),
             ("mediaBrowser.list", "path"),
             ("face.model.install", "path"),
+            ("scene3d.model", "path"),
+            ("scene3d.template", "path"),
             ("templates.create", "path"),
+            ("variants.plan", "folder"),
+            ("view.customRgb", "icc"),
         ] {
             for bad in ["t.ectemplate".to_string(), "../elsewhere/t.ectemplate".to_string(), up.clone(), p(&outside, "t.ectemplate")] {
                 assert!(c.check_command(id, &serde_json::json!({key: bad})).is_err(), "{id} {key}={bad}");
@@ -610,17 +753,74 @@ mod tests {
         let steps = serde_json::json!({"steps": [{"command": "essential.templateInfo", "params": {"path": "t.ectemplate"}}]});
         assert!(c.check_command("engine.batch", &steps).is_err());
         // Writes: into a write root only.
-        for id in ["file.exportTimeline", "file.checkOutput"] {
-            for bad in ["cut.xml".to_string(), p(&read, "cut.xml"), p(&outside, "cut.xml")] {
-                assert!(c.check_command(id, &serde_json::json!({"path": bad})).is_err(), "{id} {bad}");
+        let into_output = |path: String| serde_json::json!({"outputs": [{"format": "h264", "output": p(&write, "ok.mp4")}, {"format": "gif", "output": path}]});
+        let into = |key: &'static str| move |path: String| serde_json::json!({key: path});
+        let writes: [(&str, &dyn Fn(String) -> Value); 8] = [
+            ("file.exportTimeline", &into("path")),
+            ("file.checkOutput", &into("path")),
+            ("anim.saveEffectValues", &into("path")),
+            ("variants.queue", &into("folder")),
+            ("contentFill.generate", &into("outputDir")),
+            ("layer.newContentAwareFill", &into("outputDir")),
+            ("essential.importTemplate", &into("path")),
+            ("renderQueue.export", &into_output),
+        ];
+        for (id, params) in writes {
+            for bad in
+                ["cut.xml".to_string(), "../elsewhere/cut.xml".to_string(), p(&write, "../elsewhere/cut.xml"), p(&read, "cut.xml"), p(&outside, "cut.xml")]
+            {
+                assert!(c.check_command(id, &params(bad.clone())).is_err(), "{id} {bad}");
+                let steps = serde_json::json!({"steps": [{"command": id, "params": params(bad.clone())}]});
+                assert!(c.check_command("engine.batch", &steps).is_err(), "{id} {bad} in a batch");
             }
-            assert!(c.check_command(id, &serde_json::json!({"path": p(&write, "cut.xml")})).is_ok());
+            assert!(c.check_command(id, &params(p(&write, "cut.xml"))).is_ok(), "{id} in a write root");
+            assert!(writes_files(id), "{id} writes files");
+        }
+        assert!(c.check_command("renderQueue.export", &serde_json::json!({"outputs": [{"format": "gif"}]})).is_err(), "an export without a file");
+        for placeholder in ["[compName]/elsewhere/x.gif", "x_[projectName].gif", ".[compName]./x.gif", "[projectVersion]/x.gif"] {
+            assert!(c.check_command("renderQueue.export", &into_output(p(&write, placeholder))).is_err(), "{placeholder}");
+        }
+        for name in ["x_[#####].png", "Client [2026]/x.gif"] {
+            assert!(c.check_command("renderQueue.export", &into_output(p(&write, name))).is_ok(), "{name}");
+        }
+        for outputs in [Value::Null, serde_json::json!("$1.items.0.extra_outputs"), serde_json::json!(["$1.path"]), serde_json::json!([{"output": "$1.path"}])]
+        {
+            let steps = serde_json::json!({"steps": [{"command": "renderQueue.export", "params": {"outputs": outputs}}]});
+            assert!(c.check_command("engine.batch", &steps).is_err(), "{steps}");
+        }
+        let beside = serde_json::json!({"outputs": [{"format": "gif", "output": p(&write, "ok.gif"), "path": p(&outside, "x.gif")}]});
+        assert!(c.check_command("renderQueue.export", &beside).is_err(), "any other path of an output");
+        for id in ["contentFill.generate", "layer.newContentAwareFill"] {
+            assert_eq!(c.check_command(id, &serde_json::json!({})).unwrap(), [Lookup::ProjectFile], "{id} writes beside the project");
+        }
+        for id in ["mediaBrowser.list", "mediaBrowser.go", "file.openRecent"] {
+            for unnamed in [serde_json::json!({}), serde_json::json!({"path": []})] {
+                assert!(c.check_command(id, &unnamed).is_err(), "{id} {unnamed} picks a path the agent didn't give");
+            }
+        }
+        assert_eq!(c.check_command("file.save", &serde_json::json!({"path": []})).unwrap(), [Lookup::ProjectFile], "saves the project's own file");
+        assert!(c.check_command("view.customRgb", &serde_json::json!({"icc": ""})).is_ok(), "clears the profile");
+        for id in ["file.watchFolder", "file.watchFolder.poll"] {
+            assert!(c.check_command(id, &serde_json::json!({"folder": p(&write, "watch")})).is_err(), "{id} renders whatever the projects in the folder name");
         }
         let create = |project: String| serde_json::json!({"path": p(&read, "t.ectemplate"), "projectPath": project});
         assert!(c.check_command("templates.create", &create(p(&read, "new.ecproj"))).is_err(), "templates.create writes projectPath");
         assert!(c.check_command("templates.create", &create(p(&write, "new.ecproj"))).is_ok());
         assert!(c.check_command("file.createProxy", &serde_json::json!({"output": "[compName]_proxy"})).is_ok(), "a template name");
         assert!(c.check_command("file.createProxy", &serde_json::json!({"output": p(&outside, "proxy.mov")})).is_err());
+        let single = |output: String| serde_json::json!({"outputs": [{"format": "h264", "output": output}]});
+        for bad in ["film.mp4".to_string(), "../elsewhere/film.mp4".to_string(), p(&read, "film.mp4"), p(&outside, "film.mp4")] {
+            assert!(c.check_command("renderQueue.export", &single(bad.clone())).is_err(), "{bad}");
+            let jobs = serde_json::json!({"jobs": [single(p(&write, "a.mp4")), single(bad.clone())]});
+            assert!(c.check_command("renderQueue.export", &jobs).is_err(), "job {bad}");
+        }
+        for vague in [serde_json::json!({"jobs": "$1"}), serde_json::json!({"outputs": "$1"}), serde_json::json!({"outputs": [{"output": 3}]})] {
+            assert!(c.check_command("renderQueue.export", &vague).is_err(), "{vague}");
+        }
+        let vague = serde_json::json!({"jobs": [single(p(&write, "a.mp4")), single(p(&write, "[compName]/x.mp4"))]});
+        assert!(c.check_command("renderQueue.export", &vague).is_err(), "a composition can be named `..`");
+        let jobs = serde_json::json!({"jobs": [single(p(&write, "a.mp4")), single(p(&write, "b.mp4"))]});
+        assert!(c.check_command("renderQueue.export", &jobs).is_ok());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

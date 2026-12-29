@@ -29,7 +29,7 @@ impl Session {
         self.prefs.normalize();
         self.apply_cache_budgets();
         self.configure_disk_cache();
-        self.footage.set_conform_folder(self.conformed_audio_folder());
+        self.footage.set_conform_folder(self.conformed_audio_folder().filter(|_| self.prefs.disk.disk_cache_enabled));
         // Switches Affect Nested Comps changes what precomp layers render: drop cached pixels.
         let nested = self.prefs.general.switches_affect_nested_comps;
         if self.applied_nested_switches.replace(nested).is_some_and(|was| was != nested) {
@@ -214,10 +214,23 @@ impl Session {
     pub(crate) fn note_project_path(&mut self, path: &str) {
         self.prefs.push_recent(path);
         self.save_prefs();
+        self.restart_autosaves();
+    }
+
+    pub(crate) fn restart_autosaves(&mut self) {
         let _ = self.autosave_wait();
         self.autosave =
             autosave::AutoSaveState { last: self.autosave.last, sentinel: self.autosave.sentinel, background: self.autosave.background, ..Default::default() };
         self.update_sentinel();
+    }
+
+    pub(crate) fn note_opening(&self, path: Option<&str>) {
+        if let Some(c) = self.config.as_ref().filter(|_| self.autosave.sentinel) {
+            let _ = match path {
+                Some(path) => c.write(autosave::OPENING_PROJECT, path),
+                None => c.remove(autosave::OPENING_PROJECT),
+            };
+        }
     }
 
     /// Refresh the crash-recovery sentinel (when one is active).
@@ -248,10 +261,17 @@ impl Session {
     pub fn autosave_prefs(&self) -> crate::prefs::Prefs {
         let mut prefs = self.prefs.clone();
         if let Some(folder) = &self.autosave_folder_override {
-            prefs.auto_save.location = "custom".into();
+            prefs.auto_save.location = crate::autosave::ISOLATED.into();
             prefs.auto_save.folder = folder.to_string_lossy().into_owned();
         }
         prefs
+    }
+
+    pub(crate) fn autosave_before_render(&mut self) {
+        let wanted = self.prefs.auto_save.enabled && self.prefs.auto_save.save_on_render_start && self.is_dirty();
+        if wanted && let Err(e) = self.autosave_now() {
+            log::warn!("{e}");
+        }
     }
 
     /// Write an auto-save now (whether or not the project is dirty). Returns its path.
@@ -269,11 +289,12 @@ impl Session {
         let path = plan.path.to_string_lossy().into_owned();
         if self.autosave.background && !cfg!(target_arch = "wasm32") {
             let project = self.project.clone();
+            let view = self.saved_view();
             let config = self.config.clone();
             let job = plan.clone();
             let pending =
                 autosave::PendingWrite::spawn(plan.path.clone(), plan.slot, self.revision, self.path.clone(), self.script_ui.project_epoch, move || {
-                    let json = project.to_json_compact();
+                    let json = project.to_backup_json(&view);
                     match &config {
                         Some(c) => job.write(c.files(), json.as_bytes()),
                         None => job.write(&crate::config::StdFiles, json.as_bytes()),
@@ -282,11 +303,24 @@ impl Session {
                 .map_err(fail)?;
             self.autosave.pending = Some(pending);
         } else {
-            let json = self.project.to_json_compact();
+            let json = self.project.to_backup_json(&self.saved_view());
             plan.write(self.file_ops(), json.as_bytes()).map_err(fail)?;
             self.commit_autosave(path.clone(), plan.slot, self.revision);
         }
         Ok(path)
+    }
+
+    /// A copy of the project as it is now, to keep while others edit it too: a job that writes it
+    /// ([`autosave::plan_session_in`]) and returns its path. Auto-saves and recovery go on as before.
+    pub fn session_backup_job(&self) -> impl FnOnce() -> std::io::Result<std::path::PathBuf> + Send + use<> {
+        let (project, view, config, path) = (self.project.clone(), self.saved_view(), self.config.clone(), self.path.clone());
+        let (prefs, root) = (self.autosave_prefs(), self.default_autosave_root());
+        move || {
+            let files: &dyn crate::config::FileOps = config.as_ref().map_or(&crate::config::StdFiles, |config| config.files());
+            let plan = autosave::plan_session_in(files, &prefs, path.as_deref(), root.as_deref())?;
+            plan.write(files, project.to_backup_json(&view).as_bytes())?;
+            Ok(plan.path)
+        }
     }
 
     /// Advance recovery bookkeeping only for a successfully written snapshot.
@@ -352,9 +386,49 @@ impl Session {
     pub fn begin_recovery(&mut self) -> Option<autosave::Recovery> {
         let c = self.config.clone()?;
         let r = autosave::begin(c.as_ref(), &self.prefs);
+        let opening = c.read(autosave::OPENING_PROJECT);
+        let _ = c.remove(autosave::OPENING_PROJECT);
+        let crashed = r.as_ref().and_then(|run| opening.or(run.project.clone()));
+        if let Some(path) = &crashed {
+            let _ = c.write(autosave::CRASHED_PROJECT, path);
+        }
+        self.autosave.crashed = crashed.or_else(|| c.read(autosave::CRASHED_PROJECT));
         self.autosave.sentinel = true;
         self.update_sentinel();
         r.filter(|_| self.prefs.startup.offer_crash_recovery)
+    }
+
+    pub fn end_session(&mut self) {
+        if !self.autosave.sentinel {
+            return;
+        }
+        if !self.is_dirty() {
+            return self.end_recovery();
+        }
+        if self.prefs.auto_save.enabled {
+            if self.autosave.last_path.is_some() {
+                self.update_sentinel();
+            }
+            if let Err(error) = self.back_up_changes() {
+                log::warn!("{error}");
+            }
+        }
+    }
+
+    fn back_up_changes(&mut self) -> Result<()> {
+        if let Err(error) = self.autosave_wait() {
+            log::warn!("{error}");
+        }
+        if self.autosave.saved_revision == Some(self.revision) {
+            return Ok(());
+        }
+        self.autosave_now()?;
+        self.autosave_wait()
+    }
+
+    pub fn continue_recovery(&mut self) {
+        self.autosave.sentinel = self.config.is_some();
+        self.update_sentinel();
     }
 
     /// Clean exit: remove the crash-recovery sentinel.
@@ -363,6 +437,9 @@ impl Session {
             && self.autosave.sentinel
         {
             autosave::end(c.as_ref());
+            if self.path.is_some() && c.read(autosave::CRASHED_PROJECT) == self.path {
+                let _ = c.remove(autosave::CRASHED_PROJECT);
+            }
             self.autosave.sentinel = false;
         }
     }

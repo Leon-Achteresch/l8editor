@@ -2,12 +2,56 @@ mod overwrite;
 
 use std::collections::HashSet;
 
-use l8engine_project::{LayerId, TimelineTrack, TimelineTrackKind};
+use l8engine_project::{Comp, ItemId, LayerId, TimelineTrack, TimelineTrackKind};
+use l8engine_time::Tick;
 use serde_json::{Value, json};
 
 use super::{EngineError, Result, Session, bad, comp_id};
+use crate::cmd::{addons, app_more::grouped};
+
+const LONGEST_COMPOSITION: f64 = 86_400.0;
+
+fn move_group(s: &Session, comp: &mut Comp, cid: ItemId, id: LayerId) -> Vec<LayerId> {
+    let start = |comp: &Comp| comp.layer(id).map_or(Tick::ZERO, |layer| layer.start_time);
+    let by = start(comp) - s.project.comp(cid).map_or(Tick::ZERO, start);
+    if by == Tick::ZERO {
+        return vec![];
+    }
+    let mates: Vec<LayerId> = crate::cmd::clips::expand_groups(comp, &[id]).into_iter().filter(|mate| *mate != id).collect();
+    let mut moved = vec![];
+    for layer in comp.layers.iter_mut_where(|layer| mates.contains(&layer.id) && !layer.switches.locked) {
+        layer.in_point += by;
+        layer.out_point += by;
+        layer.start_time += by;
+        moved.push(layer.id);
+    }
+    moved
+}
+
+fn group_reach(comp: &Comp, id: LayerId) -> Option<(Tick, Tick)> {
+    let mates: Vec<LayerId> = crate::cmd::clips::expand_groups(comp, &[id]).into_iter().filter(|mate| *mate != id).collect();
+    let moving = || comp.layers.iter().filter(|layer| mates.contains(&layer.id) && !layer.switches.locked);
+    let first = moving().map(|layer| layer.in_point).min()?;
+    let last_that_fits = moving().map(|layer| layer.out_point).filter(|end| *end <= comp.duration).max().unwrap_or(Tick::ZERO);
+    Some(((Tick::ZERO - first).min(Tick::ZERO), comp.duration - last_that_fits))
+}
 
 pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
+    let pulled = p.get("clip").filter(|clip| extends(clip)).and_then(|clip| clip.get("layer")).and_then(Value::as_u64).map(LayerId);
+    let Some(id) = pulled else { return place(s, p) };
+    let cid = comp_id(s, p)?;
+    grouped(s, "Timeline Tracks", |s| {
+        let placed = place(s, p)?;
+        addons::reach(s, cid, &[id])?;
+        Ok(placed)
+    })
+}
+
+fn extends(clip: &Value) -> bool {
+    clip.get("extend").and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn place(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let mut tracks: Vec<TimelineTrack> =
         serde_json::from_value(p.get("tracks").cloned().unwrap_or(Value::Null)).map_err(|_| bad("comp.setTimelineTracks", "invalid tracks"))?;
@@ -19,10 +63,13 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
         let id = clip.get("layer").and_then(Value::as_u64).map(LayerId).ok_or_else(|| bad("comp.setTimelineTracks", "clip layer required"))?;
         let frame_rate = comp.frame_rate;
         let duration = comp.duration;
+        let reach = group_reach(&comp, id);
         let layer = comp.layers.find_mut(|layer| layer.id == id).ok_or_else(|| bad("comp.setTimelineTracks", "unknown clip"))?;
         if layer.switches.locked {
             return Err(bad("comp.setTimelineTracks", "clip is locked"));
         }
+        let already_overruns = layer.out_point > duration;
+        let latest_out = if extends(clip) { LONGEST_COMPOSITION } else { duration.max(layer.out_point).seconds() };
         if let Some(time) = clip.get("time") {
             let time = time
                 .as_f64()
@@ -36,7 +83,8 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
             if requested <= latest_start && target > latest_start && clip.get("in").is_none() && clip.get("out").is_none() {
                 target = frame_rate.snap(latest_start);
             }
-            let delta = target - layer.in_point;
+            let wanted = target - layer.in_point;
+            let delta = reach.map_or(wanted, |(earliest, latest)| wanted.clamp(earliest, latest));
             layer.in_point += delta;
             layer.out_point += delta;
             layer.start_time += delta;
@@ -45,21 +93,28 @@ pub(super) fn set(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(time) = clip.get(key) {
                 let time = time
                     .as_f64()
-                    .filter(|time| time.is_finite() && *time >= 0.0 && *time <= duration.seconds())
+                    .filter(|time| time.is_finite() && *time >= 0.0 && *time <= latest_out)
                     .ok_or_else(|| bad("comp.setTimelineTracks", "invalid trim time"))?;
                 *point = frame_rate.snap_nearest(l8engine_time::Tick::from_seconds_f64(time));
             }
         }
-        if layer.out_point - layer.in_point < frame_rate.tick_of(1) || layer.out_point > comp.duration {
+        if layer.out_point - layer.in_point < frame_rate.tick_of(1) {
+            return Err(bad("comp.setTimelineTracks", "a clip needs at least one frame"));
+        }
+        if layer.out_point > duration && !already_overruns && !extends(clip) {
             return Err(bad("comp.setTimelineTracks", "clip must fit inside the composition"));
         }
     }
     let mut next_id = s.project.next_id;
-    let removed = if let Some(id) = p.get("clip").and_then(|clip| clip.get("layer")).and_then(Value::as_u64) {
-        overwrite::clear_destination(&mut comp, &mut tracks, LayerId(id), &mut next_id)?
-    } else {
-        vec![]
-    };
+    let mut removed = vec![];
+    if let Some(id) = p.get("clip").and_then(|clip| clip.get("layer")).and_then(Value::as_u64).map(LayerId) {
+        let followers = move_group(s, &mut comp, cid, id);
+        for moved in std::iter::once(id).chain(followers) {
+            if tracks.iter().any(|track| track.layers.contains(&moved)) || moved == id {
+                removed.extend(overwrite::clear_destination(&mut comp, &mut tracks, moved, &mut next_id)?);
+            }
+        }
+    }
     let mut track_ids = HashSet::new();
     let mut layer_ids = HashSet::new();
     let mut audio_started = false;
@@ -223,6 +278,40 @@ mod tests {
             let trimmed = s.project.comp(cid).unwrap().layer(LayerId(id)).unwrap();
             assert_eq!(trimmed.in_point, comp.frame_rate.tick_of(65));
         }
+    }
+
+    #[test]
+    fn a_group_with_long_music_moves_only_as_far_as_its_other_clips_fit() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"duration": 60, "frameRate": 30})).unwrap();
+        let mut clip = |start: f64, end: f64| {
+            let id = s.execute("layer.newText", json!({"text": "Clip"})).unwrap()["layer"].as_u64().unwrap();
+            s.execute("layer.timing", json!({"layers": [id], "in": start, "out": end})).unwrap();
+            id
+        };
+        let (title, music, late) = (clip(0.0, 2.0), clip(0.0, 60.0), clip(20.0, 25.0));
+        s.execute("comp.settings", json!({"duration": 30})).unwrap();
+        s.execute("clip.group", json!({"layers": [title, music, late]})).unwrap();
+        let tracks: Vec<_> = [title, music, late].iter().map(|id| json!({"id": format!("t{id}"), "name": "T", "kind": "video", "layers": [id]})).collect();
+        s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": title, "time": 20}})).unwrap();
+        let info = s.execute("comp.info", json!({})).unwrap();
+        let start = |id: u64| info["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == id).unwrap()["in"].clone();
+        assert_eq!((start(title), start(music), start(late)), (json!(5.0), json!(5.0), json!(25.0)));
+    }
+
+    #[test]
+    fn music_longer_than_the_composition_can_be_moved_and_trimmed() {
+        let mut s = Session::default();
+        s.execute("comp.new", json!({"duration": 60, "frameRate": 30})).unwrap();
+        let id = s.execute("layer.newText", json!({"text": "Music"})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("comp.settings", json!({"duration": 30})).unwrap();
+        s.execute("layer.timing", json!({"layers": [id], "out": 60})).unwrap();
+        let tracks = json!([{"id": "a", "name": "Music", "kind": "video", "layers": [id]}]);
+        s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": id, "time": 4}})).unwrap();
+        let layer = s.execute("comp.info", json!({})).unwrap()["layers"][0].clone();
+        assert_eq!((layer["in"].clone(), layer["out"].clone()), (json!(4.0), json!(64.0)));
+        s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": id, "out": 30}})).unwrap();
+        assert!(s.execute("comp.setTimelineTracks", json!({"tracks": tracks, "clip": {"layer": id, "time": 10}})).is_err());
     }
 
     #[test]

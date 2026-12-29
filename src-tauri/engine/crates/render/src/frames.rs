@@ -141,6 +141,24 @@ pub fn render_frame(project: &Project, comp: ItemId, t: Tick, scale: f64) -> Ima
     Renderer::new(project, &NoFootage, RenderOpts { scale, ..Default::default() }).comp_frame(comp, t)
 }
 
+pub fn content_box(ctx: &EvalCtx, layer: &l8engine_project::Layer) -> Option<[[f64; 3]; 2]> {
+    use crate::three_d::adv::scene;
+    let flipped = |(low, high): ([f64; 3], [f64; 3]), unit: f64| [[low[0], -high[1], -high[2]].map(|v| v * unit), [high[0], -low[1], -low[2]].map(|v| v * unit)];
+    match &layer.source {
+        LayerSource::Primitive { kind } => scene::primitive_model(ctx, layer, *kind, Default::default()).bounds().map(|b| flipped(b, 1.0)),
+        LayerSource::Model { item } => {
+            let l8engine_project::ItemKind::Footage(footage) = &ctx.project.item(*item)?.kind else { return None };
+            let unit = layer.props.sub("geometryOptions").map_or(1.0, |g| ctx.f(layer, g, "unitScale", 1.0));
+            ctx.footage?.model(*item, footage)?.bounds().map(|b| flipped(b, unit))
+        }
+        _ => {
+            let [x0, y0, x1, y1] = content_bounds(ctx, layer)?;
+            let depth = scene::extrusion_params(ctx, layer).map_or(0.0, |p| p.depth);
+            Some([[x0, y0, 0.0], [x1, y1, depth]])
+        }
+    }
+}
+
 /// Layer-space bounds `[x0, y0, x1, y1]` of a layer's content at the context time (source size
 /// for solids/footage/precomps, glyph bounds for text, painted bounds for shapes). Used for viewer
 /// handles and hit testing.

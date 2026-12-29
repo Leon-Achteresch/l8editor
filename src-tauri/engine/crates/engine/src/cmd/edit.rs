@@ -2,9 +2,10 @@
 
 use l8engine_color::Label;
 use l8engine_keyframe::Value as KV;
-use l8engine_project::{Comp, Expression, ItemId, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
+use l8engine_project::{ClipEdge, Comp, Expression, FreeNames, ItemId, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet};
 
 use super::{CommandSpec, has_comp, has_layers, layers_or, layers_p, match_path_of, selected_leaf_props, str_p};
 use crate::{EngineError, KeyRef, LinkClip, Result, Session, cmd};
@@ -89,12 +90,21 @@ fn deselect_all(s: &mut Session, _: &Value) -> Result<Value> {
 /// Copied layers keep their parent and track matte: the copy of that layer when it was copied
 /// too, else the layer itself when it is in `comp`, else none. `map`: (original, copy).
 fn relink_copies(comp: &mut Comp, map: &[(LayerId, LayerId)]) {
-    let present: Vec<LayerId> = comp.layers.iter().map(|l| l.id).collect();
-    let link = |id: LayerId| map.iter().find(|(o, _)| *o == id).map(|(_, c)| *c).or(present.contains(&id).then_some(id));
-    for l in comp.layers.iter_mut_where(|l| map.iter().any(|(_, c)| *c == l.id)) {
+    let present: HashSet<LayerId> = comp.layers.iter().map(|l| l.id).collect();
+    let fresh: HashSet<LayerId> = map.iter().map(|(_, copy)| *copy).collect();
+    let links: HashMap<LayerId, LayerId> = map.iter().rev().copied().collect();
+    let link = |id: LayerId| links.get(&id).copied().or(present.contains(&id).then_some(id));
+    for l in comp.layers.iter_mut_where(|l| fresh.contains(&l.id)) {
         l.parent = l.parent.and_then(link);
         l.track_matte = l.track_matte.and_then(|m| link(m.layer).map(|layer| TrackMatte { layer, ..m }));
     }
+    let copies: Vec<LayerId> = map.iter().map(|(_, copy)| *copy).collect();
+    super::transitions::drop_lone_joins(comp, &copies);
+}
+
+fn copies_fit(s: &Session, comp: ItemId, copied: impl Fn(&Layer) -> bool) -> Result<()> {
+    let layers = s.project.comp(comp).into_iter().flat_map(|comp| comp.layers.iter());
+    l8engine_project::limits::copies_fit(&s.project, layers.filter(|layer| copied(layer))).map_err(EngineError::Other)
 }
 
 /// Fresh ids for a copied layer (and its property uids).
@@ -145,16 +155,18 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
         Some(layer) => layers_or(s, p, &[layer])?,
         None => layers_p(s, p)?,
     };
+    copies_fit(s, cid, |layer| ids.contains(&layer.id))?;
     let new = s.edit("Duplicate", None, |proj, st| {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
+        let mut names = FreeNames::beside(comp.layers.iter().map(|l| l.name.as_str()));
         let mut created = vec![];
         let mut map = vec![];
         for id in &ids {
             let Some(i) = comp.layers.iter().position(|l| l.id == *id) else { continue };
             let mut l = comp.layers[i].clone();
             reid(&mut l, &mut next);
-            l.name = comp.unique_layer_name(&l.name);
+            l.name = names.unique(&l.name);
             created.push(l.id);
             map.push((*id, l.id));
             comp.layers.insert(i, l);
@@ -240,7 +252,7 @@ fn delete_selection(s: &mut Session, p: &Value) -> Result<Option<Value>> {
 }
 
 /// Removes layers `ids` from comp `cid` in one undoable step, and clears what referred to them.
-fn clear_layers(s: &mut Session, cid: ItemId, ids: &[LayerId]) -> Result<()> {
+pub(super) fn clear_layers(s: &mut Session, cid: ItemId, ids: &[LayerId]) -> Result<()> {
     // Children of deleted layers are unparented where they are (like After Effects).
     let comp = s.project.comp(cid).ok_or(crate::EngineError::NoComp)?;
     let orphans: Vec<LayerId> = comp.layers.iter().filter(|l| !ids.contains(&l.id) && l.parent.is_some_and(|p| ids.contains(&p))).map(|l| l.id).collect();
@@ -613,17 +625,19 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         return super::prop_groups::paste_masks(s, p);
     }
     let cid = super::comp_id(s, p)?;
+    l8engine_project::limits::copies_fit(&s.project, s.state.clipboard.iter()).map_err(EngineError::Other)?;
     let clip = s.state.clipboard.clone();
     let new = s.edit("Paste", None, |proj, st| {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         let at = st.selected_layers.first().and_then(|id| comp.layers.iter().position(|l| l.id == *id)).unwrap_or(0);
+        let mut names = FreeNames::beside(comp.layers.iter().map(|l| l.name.as_str()));
         let mut created = vec![];
         let mut map = vec![];
         for (k, mut l) in clip.into_iter().enumerate() {
             let original = l.id;
             reid(&mut l, &mut next);
-            l.name = comp.unique_layer_name(&l.name);
+            l.name = names.unique(&l.name);
             created.push(l.id);
             map.push((original, l.id));
             comp.layers.insert(at + k, l);
@@ -677,10 +691,21 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
     let t = s.time();
     // Settings ▸ General ▸ Create Split Layers Above Original Layer.
     let above = s.prefs.general.create_split_layers_above;
+    copies_fit(s, cid, |layer| ids.contains(&layer.id) && t > layer.in_point && t < layer.out_point)?;
+    let cut: Vec<LayerId> = s
+        .project
+        .comp(cid)
+        .into_iter()
+        .flat_map(|comp| comp.layers.iter())
+        .filter(|layer| ids.contains(&layer.id) && t > layer.in_point && t < layer.out_point)
+        .map(|layer| layer.id)
+        .collect();
     let new = s.edit("Split Layer", None, |proj, st| {
+        super::clips::save_tracks(proj, cid, &cut);
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         let mut created = vec![];
+        let mut copies = vec![];
         for id in &ids {
             let Some(i) = comp.layers.iter().position(|l| l.id == *id) else { continue };
             if !(t > comp.layers[i].in_point && t < comp.layers[i].out_point) {
@@ -689,10 +714,14 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
             let mut b = comp.layers[i].clone();
             reid(&mut b, &mut next);
             b.in_point = t;
+            b.clear_edge(ClipEdge::Start);
             comp.layers[i].out_point = t;
+            comp.layers[i].clear_edge(ClipEdge::End);
             created.push(b.id);
+            copies.push((*id, b.id));
             comp.layers.insert(if above { i } else { i + 1 }, b);
         }
+        super::clips::keep_together(comp, &copies);
         proj.next_id = next;
         st.selected_layers = created.clone();
         Ok(created)
@@ -798,17 +827,21 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
                 let mut tail = c.layers[i].clone();
                 reid(&mut tail, &mut next);
                 tail.in_point = b;
+                tail.clear_edge(ClipEdge::Start);
                 if extract {
                     shift(&mut tail, Tick::ZERO - gap);
                 }
                 c.layers[i].out_point = a;
+                c.layers[i].clear_edge(ClipEdge::End);
                 c.layers.insert(i, tail);
                 i += 2;
             } else if lin < a {
                 c.layers[i].out_point = a;
+                c.layers[i].clear_edge(ClipEdge::End);
                 i += 1;
             } else {
                 c.layers[i].in_point = b;
+                c.layers[i].clear_edge(ClipEdge::Start);
                 if extract {
                     shift(&mut c.layers[i], Tick::ZERO - gap);
                 }
@@ -952,7 +985,7 @@ fn purge(s: &mut Session, _: &Value) -> Result<Value> {
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!("edit.undo", "Undo", ["Edit"], Some("Cmd+Z"), "{}", can_undo, undo),
-        cmd!("edit.redo", "Redo", ["Edit"], Some("Cmd+Shift+Z"), "{}", can_redo, redo),
+        cmd!("edit.redo", "Redo", ["Edit"], ["Cmd+Shift+Z", "Cmd+Y"], "{}", can_redo, redo),
         cmd!("edit.cut", "Cut", ["Edit"], Some("Cmd+X"), "{layers?} (keyframes, effects or shape items when they are selected)", layers_or_keys, cut),
         cmd!("edit.copy", "Copy", ["Edit"], Some("Cmd+C"), "{layers?} (keyframes, effects or shape items when they are selected)", layers_or_keys, copy),
         cmd!(

@@ -138,9 +138,9 @@ impl Lru {
             if let Some(e) = self.map.remove(&k) {
                 self.bytes -= e.bytes;
                 if self.spare.len() < MAX_SPARE
-                    && let Ok(img) = Arc::try_unwrap(e.img)
+                    && let Ok(mut img) = Arc::try_unwrap(e.img)
                 {
-                    self.spare.push(img.data);
+                    self.spare.push(std::mem::take(&mut img.data));
                 }
             }
         }
@@ -161,7 +161,7 @@ pub struct PoolStats {
     pub hits: u64,
     /// Requests that had to decode (or wait for a read-ahead decode).
     pub misses: u64,
-    /// Frames decoded ahead of sequential playback.
+    /// Frames decoded (not converted) ahead of sequential playback.
     pub prefetched: u64,
     /// Frames currently cached and their total size in bytes.
     pub frames: usize,
@@ -175,6 +175,8 @@ struct CacheState {
     lru: Lru,
     /// Frames being decoded right now (requests for them wait instead of decoding again).
     inflight: HashSet<Key>,
+    /// Movie frames the read-ahead is decoding right now.
+    ahead: HashSet<Key>,
     /// Last frame index requested per movie (sequential-playback detection).
     last: HashMap<Arc<str>, i64>,
 }
@@ -253,8 +255,8 @@ struct Inner {
 /// - One decoder per movie: FilmCraft's GOP cache keeps it positioned, so sequential frames
 ///   decode without re-seeking, and a seek decodes forward from the preceding sync sample.
 /// - Converted frames live in an LRU cache bounded by a byte budget ([`DEFAULT_BUDGET`]).
-/// - Sequential playback reads one frame ahead on a worker thread (native builds), so decoding
-///   and conversion of the next frame overlap with the caller's use of the current one.
+/// - Sequential playback decodes one frame ahead on a worker thread (native builds), so decoding
+///   the next frame overlaps with the caller's use of the current one.
 /// - Concurrent requests for the same frame decode it once.
 #[derive(Clone)]
 pub struct MediaPool {
@@ -285,6 +287,20 @@ struct Inflight<'a> {
 impl Drop for Inflight<'_> {
     fn drop(&mut self) {
         lock(&self.inner.cache).inflight.remove(&self.key);
+        self.inner.done.notify_all();
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct ReadAhead<'a> {
+    inner: &'a Inner,
+    key: Key,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for ReadAhead<'_> {
+    fn drop(&mut self) {
+        lock(&self.inner.cache).ahead.remove(&self.key);
         self.inner.done.notify_all();
     }
 }
@@ -769,7 +785,7 @@ impl Inner {
                 let mut next = Self::locate(footage, next_t, float);
                 next.key.size = loc.key.size;
                 if next.key != loc.key && !c.lru.map.contains_key(&next.key) && !c.inflight.contains(&next.key) {
-                    self.prefetch(footage, next_t, size, float);
+                    self.prefetch(&mut c, footage, next);
                 }
             }
         }
@@ -779,9 +795,13 @@ impl Inner {
                 return Ok(img);
             }
             if !c.inflight.contains(&loc.key) {
-                break;
+                if !c.ahead.contains(&loc.key) || rayon::current_thread_index().is_some() {
+                    break;
+                }
+                c = self.done.wait(c).unwrap_or_else(std::sync::PoisonError::into_inner);
+                continue;
             }
-            // Another thread (or the read-ahead) is decoding this frame. Never block a rayon
+            // Another thread is decoding this frame. Never block a rayon
             // worker on that: while the decoder waits on its own parallel join, the worker can
             // steal this very job, and waiting here would then wait on a decode further down
             // its own stack (deadlock). Decode a private copy instead.
@@ -802,17 +822,28 @@ impl Inner {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn prefetch(self: &Arc<Self>, footage: &Footage, t: Tick, size: Option<(u32, u32)>, float: FloatCurve) {
-        let (me, f) = (self.clone(), footage.clone());
-        self.prefetched.fetch_add(1, Ordering::Relaxed);
-        // A plain thread, not a rayon job: the decode below parallelises with rayon itself.
-        std::thread::spawn(move || {
-            let _ = me.frame_at(&f, t, false, size, float);
+    fn prefetch(self: &Arc<Self>, cache: &mut CacheState, footage: &Footage, next: Loc) {
+        let Some(media_t) = next.media_t.filter(|_| !gif_anim::is_animated(footage)) else { return };
+        let key = next.key;
+        if !cache.ahead.insert(key.clone()) {
+            return;
+        }
+        let (me, reading) = (self.clone(), key.clone());
+        let started = std::thread::Builder::new().name("read-ahead".into()).spawn(move || {
+            let reading = ReadAhead { inner: &me, key: reading };
+            if let Some(opened) = me.opened(&reading.key.path) {
+                let _ = opened.src.video_frame(FrameRequest::full(filmcraft_time::Tick(media_t.0)));
+            }
         });
+        if started.is_ok() {
+            self.prefetched.fetch_add(1, Ordering::Relaxed);
+        } else {
+            cache.ahead.remove(&key);
+        }
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn prefetch(self: &Arc<Self>, _footage: &Footage, _t: Tick, _size: Option<(u32, u32)>, _float: FloatCurve) {}
+    fn prefetch(self: &Arc<Self>, _cache: &mut CacheState, _footage: &Footage, _next: Loc) {}
 
     /// A still (image file or sequence frame) at `loc.key.size` when one is set: resampled as the
     /// renderer would ([`FootageSource::frame_at_size`]), so the pool keeps the reduced frame and a

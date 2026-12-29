@@ -1,6 +1,7 @@
 //! The command registry. Ids follow After Effects' menu structure; every menu item, panel button,
 //! shortcut and viewer/timeline gesture maps to one of these.
 
+pub mod addons;
 mod align;
 mod align_data;
 mod anim;
@@ -11,11 +12,16 @@ mod effect_value_presets;
 pub(crate) mod app_more;
 mod autotrace;
 mod audio_fades;
+mod transitions;
+mod audio_tools;
 mod speech_mix;
 mod batch;
 mod brand_color;
 mod blender;
 mod camera_cmds;
+mod caption_style;
+mod clips;
+mod color_adjust;
 mod comp;
 pub(crate) mod comp_more;
 pub mod content_fill;
@@ -28,7 +34,7 @@ pub mod essential;
 pub mod variants;
 pub mod expr_tools;
 mod expression_search;
-mod file;
+pub(crate) mod file;
 pub(crate) mod file_more;
 mod focus;
 pub mod footage_panel;
@@ -48,6 +54,7 @@ mod lottie;
 pub mod markers;
 mod mask;
 pub mod mask_interp;
+pub mod motion;
 pub(crate) mod model3d;
 mod nav_more;
 pub mod paint;
@@ -66,10 +73,12 @@ mod query;
 mod quick_offset;
 mod relink;
 pub(crate) mod relink_moved;
+mod reframe;
 mod render_queue;
 mod delivery_profiles;
 pub(crate) mod project_folder_outputs;
 pub(crate) mod rig3d;
+mod scene3d;
 pub mod roto_cmds;
 mod scene_detect;
 pub mod scripts;
@@ -95,6 +104,8 @@ pub mod viewer_cmds;
 pub(crate) mod vpe;
 pub(crate) mod vr_editor;
 mod warp_cmds;
+mod wire;
+mod import_fit;
 pub(crate) mod watch_folder;
 #[cfg(test)]
 pub(crate) use app_more::report_text as report_text_for_tests;
@@ -179,8 +190,9 @@ mod schema;
 use super::commands;
 pub use enabled::always;
 pub(crate) use enabled::{has_comp, has_keys, has_layers, has_project_selection, not_yet, not_yet_run};
-pub use params::match_path_of;
+pub use params::{distinct, match_path_of};
 pub(crate) use params::{
+    bakeable,
     b_p, bad, comp_id, f_p, frontend, layer_mut, layer_p, layers_or, layers_p, merge_p, popup_options, resolve_effect_path, resolve_layer, selectable,
     selected_leaf_props, str_p, time_p, unlocked, visible_p,
 };
@@ -199,6 +211,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(three_d::specs());
         v.extend(model3d::specs());
         v.extend(rig3d::specs());
+        v.extend(scene3d::specs());
         v.extend(text_anim::specs());
         v.extend(text_edit::specs());
         v.extend(text_font_map::specs());
@@ -207,6 +220,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(peak_pattern::specs());
         v.extend(brand_color::specs());
         v.extend(audio_fades::specs());
+        v.extend(transitions::specs());
         v.extend(speech_mix::specs());
         v.extend(subtitle_import::specs());
         v.extend(layer_time::specs());
@@ -235,6 +249,8 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(animation::specs());
         v.extend(effect_value_presets::specs());
         v.extend(anim_presets::specs());
+        v.extend(motion::specs());
+        v.extend(addons::specs());
         v.extend(view::specs());
         v.extend(guide_profiles::specs());
         v.extend(viewer_cmds::specs());
@@ -257,6 +273,11 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(path_nulls::specs());
         v.extend(vr_editor::specs());
         v.extend(frontend::specs());
+        v.extend(clips::specs());
+        v.extend(audio_tools::specs());
+        v.extend(reframe::specs());
+        v.extend(color_adjust::specs());
+        v.extend(caption_style::specs());
         v.extend(track::specs());
         v.extend(mask_interp::specs());
         v.extend(warp_cmds::specs());

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { assertMplAllowlist, assertOflAllowlist, selectLicense } from "./third-party-license-policy.mjs"
+import { assertMplAllowlist, assertOflAllowlist, completeLicenseTexts, selectLicense } from "./third-party-license-policy.mjs"
 
 describe("third-party SPDX policy", () => {
   it("elects an approved permissive option before copyleft options", () => {
@@ -13,6 +13,7 @@ describe("third-party SPDX policy", () => {
     expect(
       selectLicense("MIT OR Apache-2.0", { ecosystem: "npm", name: "example" }),
     ).toBe("Apache-2.0")
+    expect(selectLicense("MIT OR Apache-2.0 OR BSD-1-Clause", { ecosystem: "Rust", name: "fiat-crypto" })).toBe("Apache-2.0")
     expect(selectLicense("BlueOak-1.0.0", { ecosystem: "npm", name: "isexe" })).toBe("BlueOak-1.0.0")
     expect(selectLicense("CC-BY-4.0", { ecosystem: "npm", name: "caniuse-lite" })).toBe("CC-BY-4.0")
     expect(
@@ -82,5 +83,15 @@ describe("third-party SPDX policy", () => {
     expect(() => selectLicense(font.license, { ...font, texts: [] })).toThrow(/text is missing/)
     expect(() => assertOflAllowlist([{ ...font, name: "another-font" }], new Set(["another-font"]))).toThrow(/not approved/)
     expect(() => assertOflAllowlist([font], new Set(["@fontsource-variable/inter", "stale-font"]))).toThrow(/Stale/)
+  })
+
+  it("adds the standard text when a package ships no license file of its own", () => {
+    const standard = new Map([["Apache-2.0", "Apache text"]])
+    const license = { name: "LICENSE-APACHE", text: "Own text" }
+    const notice = { name: "COPYRIGHT.txt", text: "Copyright Example" }
+    expect(completeLicenseTexts("example", [license, notice], "Apache-2.0", standard)).toEqual(["Own text", "Copyright Example"])
+    expect(completeLicenseTexts("example", [notice], "Apache-2.0", standard)).toEqual(["Copyright Example", "Apache text"])
+    expect(completeLicenseTexts("example", [], "Apache-2.0", standard)).toEqual(["Apache text"])
+    expect(() => completeLicenseTexts("example", [notice], "ISC", standard)).toThrow(/ISC license text is missing for example/)
   })
 })

@@ -1,6 +1,14 @@
+import type { OpenProject } from "@/types/project-state";
+
 export interface TextBlock {
   type: "text";
   text: string;
+}
+
+export interface ImageBlock {
+  type: "image";
+  media_type: string;
+  data: string;
 }
 
 export interface ToolUseBlock {
@@ -18,7 +26,7 @@ export interface ToolResultBlock {
   image?: string;
 }
 
-export type ContentBlock = TextBlock | ToolUseBlock | ToolResultBlock;
+export type ContentBlock = TextBlock | ImageBlock | ToolUseBlock | ToolResultBlock;
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -29,17 +37,44 @@ export interface AgentTurn {
   messages: ChatMessage[];
   pendingResults: ToolResultBlock[];
   undoable: boolean;
+  projectEpoch: number | null;
+  error: string | null;
+}
+
+export type TurnEvent =
+  | { type: "text"; text: string }
+  | { type: "message"; message: ChatMessage }
+  | { type: "result"; result: ToolResultBlock };
+
+export interface LiveAnswer {
+  messages: ChatMessage[];
+  text: string;
 }
 
 export interface AgentAnswer {
   id: string;
   end: number;
+  undone: boolean;
 }
 
-export interface IssueDraft {
-  title: string;
-  body: string;
-  kind: "bug" | "idea";
+export interface Transcript {
+  messages: ChatMessage[];
+  pendingResults: ToolResultBlock[];
+  local: boolean;
 }
 
-export type DraftState = { status: "pending" } | { status: "discarded" } | { status: "opened"; url: string };
+export interface Conversation extends Transcript {
+  answers: AgentAnswer[];
+  stale: boolean;
+  project: OpenProject | null;
+}
+
+export interface ChatError {
+  message: string;
+  retry: boolean;
+}
+
+export interface RunningAnswer {
+  id: string;
+  savePath: string | null;
+}

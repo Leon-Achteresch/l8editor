@@ -65,7 +65,7 @@
 }
 .command-palette-search > input.command-palette-input:focus-visible { border: 0; box-shadow: none; }
 .command-palette-search > input.command-palette-input::placeholder { color: var(--l8-ink-3); }
-.command-palette-search > input.command-palette-input[data-touch] { font-size: 16px; }
+.command-palette-search > input.command-palette-input[data-touch] { font-size: var(--l8-type-touch); }
 
 .command-palette-status { margin: 0; padding: 8px 16px; color: var(--l8-ink-3); font-size: var(--l8-type-sm); overflow-wrap: anywhere; }
 .command-palette-scopes {

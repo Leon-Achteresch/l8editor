@@ -492,6 +492,7 @@ fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
     let t_rec0 = rec[0].0;
     let span = (rec[rec.len() - 1].0 - t_rec0) * speed;
     let nframes = (span / fd).round().max(0.0) as i64;
+    super::bakeable(cmd, nframes.min(end_frame.saturating_sub(f0)))?;
     let at = |secs: f64| {
         let i = rec.partition_point(|r| r.0 <= secs).clamp(1, rec.len().max(2) - 1);
         if rec.len() == 1 {
@@ -526,7 +527,7 @@ fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
         let (a, b) = (keys.iter().position(|k| k.time == t0).unwrap_or(0), keys.iter().position(|k| k.time == t1).unwrap_or(0));
         if smoothing > 0.0 && b > a + 1 {
             let samples: Vec<(Tick, Vec<f64>)> = keys[a..=b].iter().map(|k| (k.time, k.value.components())).collect();
-            keys = super::anim_tools::smooth_keys(&keys, a, b, &samples, smoothing, true);
+            keys = super::anim_tools::smooth_keys(cmd, &std::cell::Cell::new(0), &keys, a, b, &samples, smoothing, true)?;
         }
         pos.keys = keys;
         pos.value = KV::Vec2(rec[0].1);
@@ -537,7 +538,7 @@ fn record_pin(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     // The current time returns to where recording began.
     s.state.times.insert(cid, start);
-    let end = fr.tick_of((f0 + nframes).min(end_frame));
+    let end = fr.tick_of(f0.saturating_add(nframes).min(end_frame));
     Ok(json!({"keys": n, "start": start.seconds(), "end": end.seconds(), "frames": nframes + 1}))
 }
 

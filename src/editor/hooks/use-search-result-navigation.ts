@@ -27,7 +27,7 @@ export function useSearchResultNavigation<T>(items: readonly T[], focusSelector:
     if (!list || !items.length) return;
     const index = nextSearchResultIndex(key, focusedResultIndex(list, fromSearch), items.length);
     if (index === undefined) return;
-    const row = focusAfterMount ? list.querySelector(`[aria-posinset="${index + 1}"]`) : list.children[index];
+    const row = list.querySelector(`[aria-posinset="${index + 1}"]`) ?? (focusAfterMount ? null : list.children[index]);
     const target = row?.querySelector<HTMLElement>(focusSelector);
     if (!target && !focusAfterMount) return;
     event.preventDefault();

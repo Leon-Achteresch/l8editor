@@ -6,6 +6,7 @@ use std::net::{Ipv4Addr, Shutdown, TcpStream};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+pub const FLAG: &str = "--mcp";
 pub const DISABLED: &str = "l8editor MCP ist deaktiviert. In l8editor unter Einstellungen aktivieren.";
 const DISABLED_CODE: i64 = -32002;
 
@@ -108,7 +109,7 @@ fn messages(line: &str) -> Vec<Value> {
     }
 }
 
-fn request_ids(line: &str) -> HashSet<String> {
+pub(super) fn request_ids(line: &str) -> HashSet<String> {
     messages(line)
         .iter()
         .filter(|message| message.get("method").is_some())

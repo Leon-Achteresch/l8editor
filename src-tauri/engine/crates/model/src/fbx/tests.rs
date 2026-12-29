@@ -229,7 +229,7 @@ fn ascii_fbx_scene() {
 #[test]
 fn binary_fbx_matches_ascii() {
     let (_, doc) = read(ASCII.as_bytes()).unwrap();
-    let ascii = parse(ASCII.as_bytes(), &|_| None).unwrap();
+    let ascii = load("scene.fbx", ASCII.as_bytes(), &|_| None).unwrap();
     for (version, compress) in [(7400, false), (7400, true), (7500, true)] {
         let bin = write_binary(&doc, version, compress);
         let (v, nodes) = read(&bin).unwrap();

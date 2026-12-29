@@ -1,3 +1,5 @@
+import { isOwnedPath } from "./environment.mjs";
+
 export async function runStartQa({ engineCall, button, click, input, ready, until, nextUiCheck, record, paletteCommand }) {
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const welcome = () => document.querySelector('.composition-welcome');
@@ -26,7 +28,7 @@ export async function runStartQa({ engineCall, button, click, input, ready, unti
     assert(snapshot.comp.name==="Hauptkomposition" && snapshot.comp.width===1920 && snapshot.comp.height===1080,"Unexpected new project settings");
     assert(snapshot.project.items.filter(item=>item.type==="Composition").length===1 && !welcome(),"New project duplicated compositions or welcome");
   });
-  const folder=new URLSearchParams(location.search).get("folder"); assert(folder?.startsWith("/tmp/l8-qa-"),"Owned startup folder required");
+  const folder=new URLSearchParams(location.search).get("folder"); assert(isOwnedPath(folder),"Owned startup folder required");
   await engineCall("file.save",{path:`${folder}/Startup.ecproj`});
   await record("demo opens from the shared command search without a second entry surface",async()=>{
     await paletteCommand("file.openDemoProject","Demo öffnen"); await ready();

@@ -5,4 +5,5 @@ export interface TextDocumentInputProps {
   draft: string;
   busy: boolean;
   onChange: Dispatch<SetStateAction<string>>;
+  onCommit: (draft: string) => void;
 }

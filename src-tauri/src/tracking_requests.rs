@@ -81,6 +81,12 @@ impl TrackingRequests {
         flag.store(true, Ordering::Relaxed);
         true
     }
+
+    pub fn cancel_all(&self) {
+        for flag in self.active.lock().iter().flat_map(|active| active.values()) {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
 }
 
 impl Drop for TrackingRequest {
@@ -126,6 +132,8 @@ mod tests {
         drop(first);
         assert!(!registry.cancel("first"));
         assert!(!second.flag.load(Ordering::Relaxed));
+        registry.cancel_all();
+        assert!(second.flag.load(Ordering::Relaxed));
         drop(second);
         assert!(!registry.cancel("second"));
     }

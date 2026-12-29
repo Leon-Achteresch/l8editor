@@ -17,7 +17,7 @@ export interface CommandPaletteOptionProps {
   active: boolean;
   reduce: boolean | null;
   hasIcons: boolean;
-  onHover: (id: string) => void;
+  onHover?: (id: string) => void;
   onSelect: (item: CommandItem) => void;
 }
 
@@ -31,5 +31,6 @@ export interface CommandPaletteScopesProps {
 
 export interface CommandPaletteFooterProps {
   count: number;
+  readOnly?: boolean;
   tabHint?: string;
 }

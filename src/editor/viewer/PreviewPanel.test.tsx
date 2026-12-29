@@ -28,7 +28,7 @@ it("contains settings without duplicating the viewer transport", () => {
 
 it("persists loop, range and resolution for the spacebar preview", async () => {
   const { user, execute } = setup();
-  await waitFor(() => expect(screen.getByRole("checkbox", { name: "Vorschau wiederholen" })).toHaveProperty("checked", true));
+  await waitFor(() => expect(screen.getByRole("checkbox", { name: "Vorschau wiederholen" })).toHaveProperty("ariaChecked", "true"));
   await user.click(screen.getByRole("checkbox", { name: "Vorschau wiederholen" }));
   expect(execute).toHaveBeenCalledWith("playback.settings.set", { shortcut: "spacebar", loop: false });
   await user.click(screen.getByRole("combobox", { name: "Vorschaubereich" }));
@@ -43,7 +43,7 @@ it("persists loop, range and resolution for the spacebar preview", async () => {
 it.each(["failed", "rejected"])("reports %s setting changes", async (failure) => {
   const execute = failure === "failed" ? vi.fn().mockResolvedValue(false) : vi.fn().mockRejectedValue(new Error("Verbindung unterbrochen"));
   const { user } = setup(execute);
-  await waitFor(() => expect(screen.getByRole("checkbox", { name: "Vorschau wiederholen" })).toHaveProperty("checked", true));
+  await waitFor(() => expect(screen.getByRole("checkbox", { name: "Vorschau wiederholen" })).toHaveProperty("ariaChecked", "true"));
   await user.click(screen.getByRole("checkbox", { name: "Vorschau wiederholen" }));
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", failure === "failed" ? "Vorschauoptionen konnten nicht gespeichert werden." : "Verbindung unterbrochen");
 });

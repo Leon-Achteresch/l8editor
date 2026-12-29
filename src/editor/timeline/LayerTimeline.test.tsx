@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { LayerTimeline } from "./LayerTimeline";
 import type { LayerTimelineProps } from "./types/row";
+import { useGuideStore } from "@/features/guide/lib/guide-store";
 import type { PropertyGroup } from "../inspector/types/properties";
 
 const tree: PropertyGroup = { uid: 1, path: "", name: "Layer", children: [
@@ -17,6 +18,8 @@ const comp: NonNullable<LayerTimelineProps["comp"]> = { id: 1, name: "Intro", wi
   { id: 9, name: "Background", type: "Solid", in: 0, out: 5, start: 0, stretch: 100 },
 ] };
 
+const SLOW_MACHINE_MS = 15_000;
+
 function setup(overrides: Partial<LayerTimelineProps> = {}) {
   const execute = vi.fn().mockResolvedValue(true);
   const props = { comp, time: 1, selectedLayers: [7], propertyTree: tree, busy: false, execute, ...overrides };
@@ -25,14 +28,21 @@ function setup(overrides: Partial<LayerTimelineProps> = {}) {
   return { ...view, execute, user: userEvent.setup(), props };
 }
 
-it("selects, extends and toggles the original layer stack selection", () => {
+it("selects, extends and toggles the original layer stack selection", async () => {
   const { execute } = setup();
-  fireEvent.click(screen.getByRole("button", { name: "Shape" }), { metaKey: true });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Shape" }), { metaKey: true }); });
   expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [7, 8] });
-  fireEvent.click(screen.getByRole("button", { name: "Background" }), { shiftKey: true });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Background" }), { shiftKey: true }); });
   expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [7, 8, 9] });
   fireEvent.click(screen.getByRole("button", { name: "Title" }), { ctrlKey: true });
   expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [] });
+});
+
+it("adds quick toggles to the selection that is still being applied", () => {
+  const { execute } = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Shape" }), { ctrlKey: true });
+  fireEvent.click(screen.getByRole("button", { name: "Background" }), { ctrlKey: true });
+  expect(execute).toHaveBeenLastCalledWith("layer.select", { layers: [7, 8, 9] });
 });
 
 it("offers scene detection only for one selected video source", () => {
@@ -72,9 +82,9 @@ it("changes parents and blending modes through engine commands", async () => {
   await user.click(screen.getByRole("combobox", { name: "Title übergeordnete Ebene" }));
   await user.click(screen.getByRole("option", { name: "2. Shape" }));
   expect(execute).toHaveBeenLastCalledWith("layer.setParent", { layers: [7], parent: 8 });
-  await user.click(screen.getByRole("button", { name: "Schalter / Modi", pressed: false }));
+  await user.click(screen.getByRole("button", { name: "Schalter / Füllmethode", pressed: false }));
   await user.click(screen.getByRole("combobox", { name: "Title Füllmethode" }));
-  await user.click(screen.getByRole("option", { name: "Multiply" }));
+  await user.click(screen.getByRole("option", { name: "Multiplizieren" }));
   expect(execute).toHaveBeenLastCalledWith("layer.setBlendMode", { layers: [7], mode: "Multiply" });
 });
 
@@ -207,10 +217,7 @@ it("expands editable properties and locates stretched keyframes in composition t
   fireEvent.submit(field.closest("form") ?? field);
   expect(execute).toHaveBeenLastCalledWith("prop.set", { comp: 1, layer: 7, path: "transform/opacity", time: 1, timeBase: "comp", value: 50 });
   await user.click(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }));
-  expect(execute).toHaveBeenLastCalledWith("engine.batch", { label: "Select Keyframe", steps: [
-    { command: "keys.select", params: { comp: 1, keys: [{ layer: 7, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true } },
-    { command: "time.set", params: { comp: 1, time: 2 } },
-  ] });
+  expect(execute).toHaveBeenLastCalledWith("keys.select", { comp: 1, keys: [{ layer: 7, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true });
 });
 
 it("previews scrubbing and commits pointer and keyboard navigation once", () => {
@@ -290,7 +297,20 @@ it("cuts at the clicked frame in cut mode without selecting, dragging or showing
 
 it("offers one visible switch-mode action", () => {
   setup();
-  expect(screen.getAllByRole("button", { name: "Schalter / Modi" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Schalter / Füllmethode" })).toHaveLength(1);
+});
+
+it("offers three ways to start in an empty composition", async () => {
+  const onTemplates = vi.fn();
+  const { user, execute } = setup({ comp: { ...comp, layers: [] }, onTemplates });
+  await user.click(screen.getByRole("button", { name: "Medien wählen …" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("file.import");
+  await user.click(screen.getByRole("button", { name: "Vorlage wählen …" }));
+  expect(onTemplates).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Führung starten" }));
+  expect(useGuideStore.getState().request?.id).toBe("add-text");
+  await user.type(screen.getByRole("searchbox", { name: "Ebenen suchen" }), "x");
+  expect(screen.queryByRole("button", { name: "Führung starten" })).toBeNull();
 });
 
 it("explains when existing layers are hidden by the shy filter", async () => {
@@ -316,10 +336,7 @@ it("does not offer descendants as a parent and still allows clearing an existing
 it.each([{ shiftKey: true }, { metaKey: true }, { ctrlKey: true }])("extends or toggles a keyframe selection using modifiers %j", (modifiers) => {
   const { execute } = setup({ propertyFilter: "animated" });
   fireEvent.click(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }), modifiers);
-  expect(execute).toHaveBeenLastCalledWith("engine.batch", expect.objectContaining({ steps: [
-    { command: "keys.select", params: { comp: 1, keys: [{ layer: 7, prop: "transform/opacity", time: .5 }], timeBase: "layer", toggle: true, selectProperties: true } },
-    { command: "time.set", params: { comp: 1, time: 2 } },
-  ] }));
+  expect(execute).toHaveBeenLastCalledWith("keys.select", { comp: 1, keys: [{ layer: 7, prop: "transform/opacity", time: .5 }], timeBase: "layer", toggle: true, selectProperties: true });
 });
 
 it("exposes the actual engine key selection instead of marking every key identically", () => {
@@ -355,4 +372,60 @@ it("keeps the last fractional-duration frame reachable and displays its actual t
   fireEvent.change(slider, { target: { value: "150" } });
   fireEvent.keyUp(slider, { key: "End" });
   expect(execute).toHaveBeenLastCalledWith("time.set", { time: 5 });
+});
+
+it("mounts only the layers near the viewport and still reaches every layer by keyboard", async ({ onTestFinished }) => {
+  const viewportHeight = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(260);
+  const rowHeight = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(26);
+  onTestFinished(() => { viewportHeight.mockRestore(); rowHeight.mockRestore(); });
+  const layers = Array.from({ length: 200 }, (_, index) => ({ id: index + 1, name: `Ebene ${index + 1}`, type: "Solid", in: 0, out: 5, start: 0, stretch: 100 }));
+  const { container, user, execute } = setup({ comp: { ...comp, layers }, selectedLayers: [], propertyTree: undefined });
+  expect(screen.getByRole("button", { name: "Ebene 1" })).toBeTruthy();
+  expect(container.querySelectorAll(".layer-timeline-row").length).toBeLessThan(40);
+  expect(screen.queryByRole("button", { name: "Ebene 200" })).toBeNull();
+  expect(screen.getByText("200 Ebenen")).toBeTruthy();
+  const rows = container.querySelectorAll(".layer-timeline-row").length;
+  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Sichtbarkeit: / })).toHaveLength(rows), { timeout: SLOW_MACHINE_MS });
+  await user.click(screen.getByRole("searchbox", { name: "Ebenen suchen" }));
+  await user.keyboard("{ArrowUp}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ebene 200" }));
+  await user.keyboard("{Home}");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ebene 1" }));
+  await user.keyboard("{Enter}");
+  expect(execute).toHaveBeenCalledExactlyOnceWith("layer.select", { layers: [1] });
+});
+
+it("keeps the groups of an opened layer as they were while the list scrolls away", async ({ onTestFinished }) => {
+  const viewportHeight = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(260);
+  const rowHeight = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(26);
+  onTestFinished(() => { viewportHeight.mockRestore(); rowHeight.mockRestore(); });
+  const layers = Array.from({ length: 200 }, (_, index) => ({ id: index + 1, name: `Ebene ${index + 1}`, type: "Solid", in: 0, out: 5, start: 0, stretch: 100 }));
+  const { container, user } = setup({ comp: { ...comp, layers }, selectedLayers: [1] });
+  await user.click(screen.getByRole("button", { name: "Ebene 1 Eigenschaften" }));
+  await user.click(screen.getByRole("button", { name: "Transform" }));
+  await user.click(screen.getByRole("searchbox", { name: "Ebenen suchen" }));
+  await user.keyboard("{ArrowUp}");
+  const area = container.querySelector(".layer-timeline-scroll");
+  if (!area) throw new Error("Missing scroll area");
+  area.scrollTop = 3_000;
+  fireEvent.scroll(area);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Ebene 3" })).toBeNull());
+  expect(screen.getByRole("button", { name: "Transform" }).getAttribute("aria-expanded")).toBe("false");
+});
+
+it("keeps the layer a guide points at mounted in a long list", ({ onTestFinished }) => {
+  const viewportHeight = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(260);
+  const rowHeight = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(26);
+  const layers = Array.from({ length: 200 }, (_, index) => ({ id: index + 1, name: `Ebene ${index + 1}`, type: "Solid", in: 0, out: 5, start: 0, stretch: 100 }));
+  useGuideStore.setState({ world: { epoch: 0, comp: { ...comp, layers }, comps: [1], time: 0, selected: [], tree: null, playing: false, exporting: false, opened: null } });
+  onTestFinished(() => { viewportHeight.mockRestore(); rowHeight.mockRestore(); useGuideStore.setState({ run: null, request: null, world: null }); });
+  const { container } = setup({ comp: { ...comp, layers }, selectedLayers: [], propertyTree: undefined });
+  expect(screen.queryByRole("button", { name: "Ebene 150" })).toBeNull();
+  act(() => {
+    useGuideStore.getState().start({ title: "Test", layer: "Ebene 150", steps: [{ text: "Ebene wählen", anchor: "timeline.layer", done: { kind: "select" } }] }, "guide");
+    const { world, observe } = useGuideStore.getState();
+    if (world) observe(world);
+  });
+  expect(screen.getByRole("button", { name: "Ebene 150" })).toBeTruthy();
+  expect(container.querySelectorAll(".layer-timeline-row").length).toBeLessThan(40);
 });

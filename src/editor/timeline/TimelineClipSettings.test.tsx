@@ -80,3 +80,23 @@ it("reports failed writes, prevents concurrent submits and refreshes without rep
   expect(screen.getByRole("spinbutton", { name: "Clip-Anfang" })).toBe(start);
   expect(start).toHaveProperty("value", "2");
 });
+
+it("stays quiet about a clip that is longer than the composition until its time is changed", () => {
+  render(<TimelineClipSettings clip={{ ...clip, out: 60 }} tracks={tracks} duration={30} frameRate={30} busy={false} onChange={vi.fn()} />);
+  expect(screen.queryByText(/Gültigen Zeitraum/)).toBeNull();
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Clip-Anfang" }), { target: { value: "2" } });
+  expect(screen.queryByText(/Gültigen Zeitraum/)).toBeNull();
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Clip-Ende" }), { target: { value: "70" } });
+  expect(screen.getByText(/Gültigen Zeitraum/)).toBeTruthy();
+});
+
+it("accepts an end beyond a full composition as far as the source goes", async () => {
+  const onChange = vi.fn().mockResolvedValue(true);
+  render(<TimelineClipSettings clip={{ ...clip, sourceEnd: 8 }} tracks={tracks} duration={5} frameRate={30} busy={false} onChange={onChange} />);
+  const end = screen.getByRole("spinbutton", { name: "Clip-Ende" });
+  fireEvent.change(end, { target: { value: "9" } });
+  expect(screen.getByText(/Gültigen Zeitraum/)).toBeTruthy();
+  fireEvent.change(end, { target: { value: "7" } });
+  await userEvent.click(screen.getByRole("button", { name: "Übernehmen" }));
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("v1", 0, 7);
+});

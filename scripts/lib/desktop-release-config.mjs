@@ -1,4 +1,5 @@
-const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+import { STABLE_VERSION } from "../../src/features/release-notes/lib/release-notes-schema.ts";
+
 export const UPDATE_ENDPOINT = "https://github.com/Leon-Achteresch/l8editor/releases/latest/download/latest.json";
 
 export function desktopReleaseConfig(env, versions) {

@@ -41,7 +41,7 @@ function FontFamilyFixture() {
   return <main className="editor studio-editor" style={{ padding: 16, minWidth: 0 }}>
     <h1>l8editor · Schriftzuordnung</h1><p>Synthetische Text-/Font-/IPC-Daten · kein nativer Schriftproof</p>
     <Button size="sm" variant="ghost" onClick={() => { family = "Inter"; revision++; setDisplayRevision(revision); setGeneration(value => value + 1); }}>Projekt wechseln</Button>
-    <output aria-label="Gespeicherte Familie">{family} · zwei Textkeys</output>
+    <output aria-label="Gespeicherte Familie">{family} · zwei Text-Keyframes</output>
     <section style={{ width: 360, maxWidth: "100%", minWidth: 0, marginTop: 16 }}><Inspector key={generation} tree={tree} context={context} name="Markentitel" expanded composition={null} tab="properties" onTabChange={() => {}} /></section>
   </main>;
 }

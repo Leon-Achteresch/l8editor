@@ -3,6 +3,7 @@
 //! render that 2D effects can be applied to (behaviour, pixels, undo/redo, serde).
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use l8engine_keyframe::Value as KV;
 use l8engine_project::{Footage, FootageKind, GroupKind, ItemId, Layer, LayerId, Project};
@@ -74,7 +75,8 @@ const TRIANGLE: &str = r#"{
 }"#;
 
 fn triangle_model(s: &mut Session) -> u64 {
-    let dir = std::env::temp_dir().join(format!("ec-instance3d-{}", std::process::id()));
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let dir = std::env::temp_dir().join(format!("ec-instance3d-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("Triangle.gltf");
     std::fs::write(&path, TRIANGLE).unwrap();

@@ -1,8 +1,9 @@
-import { PROJECT_EXTENSIONS } from "./project-files";
+import { HANDOVER_EXTENSION, PROJECT_EXTENSIONS } from "./project-files";
 import { projectCopyPath } from "./project-copy-path";
 import { open, save } from "@tauri-apps/plugin-dialog";
 
 const PROJECT_FILTERS = [{ name: "L8 Projekt", extensions: [...PROJECT_EXTENSIONS] }];
+const OPEN_FILTERS = [{ name: "L8 Projekt", extensions: [...PROJECT_EXTENSIONS, HANDOVER_EXTENSION] }];
 const XML_PROJECT_FILTERS = [{ name: "XML-Projekt", extensions: ["ecprojx"] }];
 const FILE_COMMANDS = new Set(["file.open", "file.save", "file.saveAs", "file.saveCopy", "file.saveCopyAsXml", "file.import", "file.importMultiple", "file.exportLottie"]);
 
@@ -12,7 +13,7 @@ export async function resolveFileCommand(command: string, params: Record<string,
   if (!isFileDialogCommand(command) || params.path || params.paths) return params;
   if (command === "file.save" && projectPath) return { ...params, path: projectPath };
   if (command === "file.open") {
-    const path = await open({ title: "Projekt öffnen", filters: PROJECT_FILTERS, multiple: false, directory: false });
+    const path = await open({ title: "Projekt öffnen", filters: OPEN_FILTERS, multiple: false, directory: false });
     return path ? { ...params, path } : null;
   }
   if (command === "file.exportLottie") {

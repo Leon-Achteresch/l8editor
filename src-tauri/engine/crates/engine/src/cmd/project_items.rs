@@ -1,7 +1,7 @@
 //! Project panel item edits: select, rename, move into / out of folders, label and comment.
 //! Every edit is undoable.
 
-use l8engine_project::{ItemId, Project};
+use l8engine_project::{FreeNames, ItemId, Project};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, b_p, bad, str_p};
@@ -20,7 +20,7 @@ fn item_ref(s: &Session, v: &Value, cmd: &str) -> Result<ItemId> {
 /// `items` (array) / `item`, else the Project panel selection.
 fn items_p(s: &Session, p: &Value, cmd: &str) -> Result<Vec<ItemId>> {
     if let Some(Value::Array(a)) = p.get("items") {
-        return a.iter().map(|v| item_ref(s, v, cmd)).collect();
+        return Ok(super::distinct(a.iter().map(|v| item_ref(s, v, cmd)).collect::<Result<_>>()?));
     }
     if let Some(v) = p.get("item") {
         return Ok(vec![item_ref(s, v, cmd)?]);
@@ -28,7 +28,7 @@ fn items_p(s: &Session, p: &Value, cmd: &str) -> Result<Vec<ItemId>> {
     if s.state.project_selection.is_empty() {
         return Err(bad(cmd, "no `items` given and nothing selected in the Project panel"));
     }
-    Ok(s.state.project_selection.clone())
+    Ok(super::distinct(s.state.project_selection.clone()))
 }
 
 /// Whether `folder` is `item` or inside it.
@@ -225,6 +225,28 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Duplicate project items (Edit ▸ Duplicate in the Project panel): comps get fresh layer ids and
 /// a numbered name; the copies are selected.
+pub(super) fn copy_comp(proj: &mut l8engine_project::Project, comp: &l8engine_project::Comp) -> l8engine_project::Comp {
+    let mut comp = comp.clone();
+    comp.keep_addon(|comp| {
+        let mut map = std::collections::HashMap::new();
+        for l in &mut comp.layers {
+            let new = l8engine_project::LayerId(proj.alloc());
+            map.insert(l.id, new);
+            l.id = new;
+            let mut next = proj.next_id;
+            l.props.reassign_uids(&mut next);
+            proj.next_id = next + 1;
+        }
+        for l in &mut comp.layers {
+            super::clips::relink(l, |id| map.get(&id).copied());
+        }
+        for ids in comp.timeline_tracks.iter_mut().map(|track| &mut track.layers).chain(&mut comp.clip_groups) {
+            *ids = ids.iter().filter_map(|id| map.get(id).copied()).collect();
+        }
+    });
+    comp
+}
+
 fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("variant").is_some() {
         return super::project_variant::duplicate(s, p);
@@ -233,30 +255,17 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = items_p(s, p, c)?;
     let mut created = vec![];
     s.edit("Duplicate", None, |proj, st| {
+        let mut names = FreeNames::beside(proj.items.values().map(|item| item.name.as_str()));
         for id in &ids {
             let it = proj.item(*id).ok_or(EngineError::Other("item vanished".into()))?.clone();
             if it.is_folder() {
                 return Err(bad(c, "folders can't be duplicated"));
             }
-            let name = proj.numbered_item_name(&it.name, |_| false);
+            let name = names.numbered(&it.name);
             let mut kind = it.kind.clone();
             if let l8engine_project::ItemKind::Comp(comp) = &mut kind {
-                let comp = std::sync::Arc::make_mut(comp);
-                let mut map = std::collections::HashMap::new();
-                for l in &mut comp.layers {
-                    let new = l8engine_project::LayerId(proj.alloc());
-                    map.insert(l.id, new);
-                    l.id = new;
-                    let mut next = proj.next_id;
-                    l.props.reassign_uids(&mut next);
-                    proj.next_id = next + 1;
-                }
-                for l in &mut comp.layers {
-                    l.parent = l.parent.and_then(|p| map.get(&p).copied());
-                    if let Some(m) = &mut l.track_matte {
-                        m.layer = map.get(&m.layer).copied().unwrap_or(m.layer);
-                    }
-                }
+                let copy = copy_comp(proj, comp);
+                *comp = std::sync::Arc::new(copy);
             }
             let nid = proj.add_item(&name, it.label, it.parent, kind);
             created.push(nid);

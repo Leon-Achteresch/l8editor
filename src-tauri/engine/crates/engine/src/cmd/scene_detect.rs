@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use l8engine_project::{ItemId, LayerId, Marker, Project};
+use l8engine_project::{ClipEdge, ItemId, LayerId, Marker, Project};
 use l8engine_raster::cuts::{self, CutOpts};
 use l8engine_render::{ExprHost, FootageSource, LayerCache, RenderOpts, Renderer};
 use l8engine_time::Tick;
@@ -95,8 +95,8 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         x => return Err(bad(c, format!("mode: detect|markers|split|splitPrecompose, not `{x}`"))),
     };
     let fr = comp.frame_rate;
-    let (a, b) = (fr.frame_at(fr.snap_nearest(layer.in_point.max(Tick::ZERO))), fr.frame_at(layer.out_point.min(comp.duration) - Tick(1)));
-    let times: Vec<Tick> = (a..=b).map(|f| fr.tick_of(f)).collect();
+    let (a, b) = (fr.snap_nearest(layer.in_point.max(Tick::ZERO)), layer.out_point.min(comp.duration) - Tick(1));
+    let times = l8engine_project::limits::analysis_times(fr, a, b).map_err(|error| bad(c, error))?;
     if times.len() < 2 {
         return Err(bad(c, "the layer is too short"));
     }
@@ -173,7 +173,9 @@ fn apply(s: &mut Session, cid: ItemId, lid: LayerId, mode: Mode, cuts: &[Tick]) 
             let mut b = l.clone();
             super::edit::reid(&mut b, &mut next);
             b.in_point = *t;
+            b.clear_edge(ClipEdge::Start);
             l.out_point = *t;
+            l.clear_edge(ClipEdge::End);
             ids.push(b.id);
             cm.layers.insert(cur, b);
         }

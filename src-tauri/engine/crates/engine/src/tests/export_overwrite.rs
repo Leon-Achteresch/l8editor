@@ -331,3 +331,33 @@ fn background_pre_render_movies_are_checked_again_before_publication() {
         assert!(listing(&f.dir).iter().all(|name| !name.starts_with(".l8engine-prerender-")));
     }
 }
+
+#[test]
+fn exporting_leaves_a_saved_project_saved_but_hides_no_real_change() {
+    let mut f = Fixture::new("export-clean");
+    f.comp("Main");
+    let project = f.text("Project.ecproj");
+    f.s.execute("file.saveAs", json!({"path": project})).unwrap();
+    let export = |f: &mut Fixture, name: &str| {
+        let output = f.text(name);
+        f.s.execute("renderQueue.export", json!({"outputs": [{"format": "png", "output": output}], "wait": true})).unwrap();
+        f.s.poll_render();
+    };
+    export(&mut f, "a.png");
+    assert_eq!((f.s.is_dirty(), f.s.project.render_queue.len()), (false, 1));
+    f.s.execute("edit.undo", json!({})).unwrap();
+    assert!(!f.s.is_dirty(), "undoing the export returns to the saved file");
+    f.s.execute("edit.redo", json!({})).unwrap();
+    f.s.execute("layer.newSolid", json!({"name": "Blue", "color": "#0000ff"})).unwrap();
+    assert!(f.s.is_dirty());
+    f.s.execute("edit.undo", json!({})).unwrap();
+    assert!(!f.s.is_dirty(), "undoing the change returns to the exported state");
+    f.s.execute("layer.newSolid", json!({"name": "Red", "color": "#ff0000"})).unwrap();
+    export(&mut f, "b.png");
+    assert!(f.s.is_dirty(), "the new layer still has to be saved");
+    f.s.execute("file.save", json!({})).unwrap();
+    let saved = l8engine_project::Project::from_json(&std::fs::read_to_string(&project).unwrap()).unwrap();
+    assert_eq!(saved.render_queue.len(), 2, "saving keeps the render list");
+    f.s.execute("renderQueue.add", json!({})).unwrap();
+    assert!(f.s.is_dirty(), "an entry the user adds is a change");
+}

@@ -10,6 +10,7 @@ use boa_engine::{Context, JsNativeError, JsObject, JsResult, JsString, JsValue, 
 use l8engine_keyframe::Value;
 
 use crate::host::{Key, Req, Resp, secs};
+use crate::memory::{self, TOO_BIG};
 use crate::noise;
 
 const PRELUDE: &str = include_str!("prelude.js");
@@ -266,22 +267,28 @@ fn native_stack(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue
 fn native_nesting(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let src = string(args, 0, ctx)?;
     crate::rewrite::check_plain_nesting(&src).map_err(|e| JsNativeError::range().with_message(e.trim_start_matches("Error: ").to_string()))?;
-    Ok(JsValue::undefined())
+    let rewritten =
+        crate::rewrite::rewrite_short(&src).filter(|code| Script::parse(Source::from_bytes(&format!("(async function*(){{{code}\n}})")), None, ctx).is_ok());
+    Ok(JsValue::from(JsString::from(rewritten.as_deref().unwrap_or(&src))))
 }
 
 impl Runtime {
     fn new() -> Result<Runtime, String> {
-        let mut ctx = Context::default();
+        memory::refill();
+        let mut ctx = memory::context()?;
         let limits = ctx.runtime_limits_mut();
         limits.set_loop_iteration_limit(LOOP_LIMIT);
         limits.set_recursion_limit(400);
-        let natives: [(JsString, usize, fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>); 6] = [
+        let natives: [(JsString, usize, fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>); 9] = [
             (js_string!("__stack"), 0, native_stack),
             (js_string!("__h"), 6, native_host),
             (js_string!("__wig"), 8, native_wiggle),
             (js_string!("__noise"), 3, native_noise),
             (js_string!("__rnd"), 6, native_random),
             (js_string!("__nest"), 1, native_nesting),
+            (js_string!("__room"), 1, memory::native_room),
+            (js_string!("__join"), 2, memory::native_join_texts),
+            (js_string!("__tpl"), 1, memory::native_template),
         ];
         for (name, len, f) in natives {
             ctx.register_global_callable(name, len, NativeFunction::from_fn_ptr(f)).map_err(|e| e.to_string())?;
@@ -308,8 +315,12 @@ impl Runtime {
         // frame: boa leaves the stack of the inner frames behind when an exception leaves the
         // script from a nested call (every host request does), and the thread's runtime would
         // fail every expression with "reached the maximum stack size" after a few hundred.
-        let src = format!("try{{{}\n}}catch(__e){{throw __e}}", crate::rewrite::rewrite(text));
-        let s = Script::parse(Source::from_bytes(src.as_bytes()), None, &mut self.ctx).map_err(|e| format_error(&e.to_string(), line_count(text)));
+        let mut parse = |code: String| {
+            let src = format!("try{{{code}\n}}catch(__e){{throw __e}}");
+            Script::parse(Source::from_bytes(src.as_bytes()), None, &mut self.ctx).map_err(|e| format_error(&e.to_string(), line_count(text)))
+        };
+        let s =
+            parse(crate::rewrite::rewrite(text)).or_else(|error| crate::rewrite::rewrite_around_templates(text).and_then(|code| parse(code).ok()).ok_or(error));
         self.scripts.insert(text.to_string(), s.clone());
         s
     }
@@ -341,6 +352,12 @@ impl Runtime {
             // Abandoned mid-run: the context is unusable now (see `run`).
             None => return Run::Done(Err(TIMED_OUT.into())),
         };
+        if let Some(message) = memory::ended() {
+            return Run::Done(Err(message.into()));
+        }
+        if result.is_err() && out_of_time() {
+            return Run::Done(Err(TIMED_OUT.into()));
+        }
         let pending = FRAMES.with(|f| f.borrow().last().is_some_and(|fr| !fr.misses.is_empty()));
         if pending {
             return Run::Pending;
@@ -365,6 +382,9 @@ fn evaluate_in_time(script: &Script, ctx: &mut Context) -> Option<JsResult<JsVal
         }
         if out_of_time() {
             return None;
+        }
+        if memory::ended().is_some() {
+            return Some(Ok(JsValue::undefined()));
         }
     }
 }
@@ -548,6 +568,14 @@ pub fn run(text: &str, b: &Begin) -> Run {
                     }
                     return Run::Done(Err(e));
                 }
+                Run::Done(Err(e)) if e == TOO_BIG => {
+                    if let Some(old) = r.take() {
+                        drop(ManuallyDrop::into_inner(old));
+                    }
+                    if fresh || out_of_time() {
+                        return Run::Done(Err(e));
+                    }
+                }
                 Run::Done(Err(e)) if !fresh && e.contains(STACK_LIMIT) => {
                     // Dropped here, mid-thread, where boa's heap is alive (unlike at thread exit).
                     if let Some(old) = r.take() {
@@ -632,7 +660,16 @@ pub fn to_value(out: &Out, current: &Value) -> Result<Value, String> {
                 Value::Text(d)
             }
         },
-        Value::Str(_) => Value::Str(text(out)),
+        Value::Str(own) => {
+            let result = text(out);
+            if l8engine_keyframe::names_network_file(&result) {
+                return Err("Error: expressions cannot name network files".into());
+            }
+            if result != *own && l8engine_keyframe::names_placed_file(&result) {
+                return Err("Error: expressions cannot point to a file by its full path".into());
+            }
+            Value::Str(result)
+        }
         Value::Path(_) => match out {
             Out::Path { points, ins, outs, closed } => {
                 // A vertex that isn't a number (`[[0, 0], [[1, 2], 0]]`) comes through as NaN, which

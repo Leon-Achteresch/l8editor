@@ -19,8 +19,9 @@ export interface PanelBoundaryProps {
   children: ReactNode;
   className?: string;
   hidden?: boolean;
+  report?: "ai" | "form" | "none";
 }
 
 export interface PanelBoundaryState {
-  failed: boolean;
+  failure: { error: unknown } | null;
 }

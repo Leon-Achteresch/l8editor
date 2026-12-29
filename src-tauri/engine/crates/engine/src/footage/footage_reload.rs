@@ -183,6 +183,7 @@ fn apply_reloads(s: &mut Session, updates: Vec<(ItemId, Footage)>, undoable: boo
             Ok(())
         })?;
     } else {
+        let before = s.project.clone();
         let p = Arc::make_mut(&mut s.project);
         let mut changed = false;
         for (i, f) in updates {
@@ -193,6 +194,7 @@ fn apply_reloads(s: &mut Session, updates: Vec<(ItemId, Footage)>, undoable: boo
                 changed = true;
             }
         }
+        s.history.follow_state(&before, &s.project);
         if changed {
             let dirty = s.is_dirty();
             s.bump();

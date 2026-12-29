@@ -5,7 +5,7 @@ import type { Snapshot } from "../../types/editor";
 export interface ProjectWorkspaceProps {
   generation?: number;
   revision?: number;
-  project: Snapshot["project"] | null;
+  project: Pick<Snapshot["project"], "items"> | null;
   active: boolean;
   busy: boolean;
   unavailable?: boolean;

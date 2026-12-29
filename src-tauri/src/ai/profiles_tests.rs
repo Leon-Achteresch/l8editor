@@ -50,12 +50,23 @@ fn the_profile_list_never_contains_a_key() {
     let store = MemoryStore::default();
     keys::set(&store, "anthropic", "sk-ant-secret-WXYZ").unwrap();
     set_custom(&store, "http://192.168.0.5:8080/v1", Some("custom-secret-9876")).unwrap();
-    let profiles = list(&store).unwrap();
+    let profiles = list(&store);
+    let profile = |id| profiles.iter().find(|profile| profile.id == id).unwrap();
     let text = serde_json::to_string(&profiles).unwrap();
     assert!(!text.contains("secret"));
     assert!(profiles.iter().all(|profile| profile.ready));
-    assert_eq!(profiles[0].key_last4.as_deref(), Some("WXYZ"));
-    assert_eq!(profiles[3].key_last4.as_deref(), Some("9876"));
+    assert_eq!(profile(ProfileId::Anthropic).key_last4.as_deref(), Some("WXYZ"));
+    assert_eq!(profile(ProfileId::Custom).key_last4.as_deref(), Some("9876"));
+}
+
+#[test]
+fn an_own_server_may_use_a_short_key_that_is_never_shown() {
+    let store = MemoryStore::default();
+    set_custom(&store, "http://192.168.0.5:8080/v1", Some(" EMPTY ")).unwrap();
+    assert_eq!(resolve(&store, ProfileId::Custom).unwrap().key.as_deref(), Some("EMPTY"));
+    let custom = list(&store).into_iter().find(|profile| profile.id == ProfileId::Custom).unwrap();
+    assert_eq!((custom.ready, custom.key_last4), (true, None));
+    assert!(set_custom(&store, "http://192.168.0.5:8080/v1", Some("two words")).is_err());
 }
 
 #[test]
@@ -67,4 +78,51 @@ fn only_plain_http_addresses_are_accepted() {
     let store = MemoryStore::default();
     assert!(set_custom(&store, "file:///tmp", Some("custom-secret-9876")).is_err());
     assert!(store.0.borrow().is_empty());
+}
+
+struct BrokenStore;
+
+impl SecretStore for BrokenStore {
+    fn get(&self, _: &str) -> Result<Option<String>, String> {
+        Err("Der System-Schlüsselbund ist nicht verfügbar.".into())
+    }
+    fn set(&self, _: &str, _: &str) -> Result<(), String> {
+        Err("Der System-Schlüsselbund ist nicht verfügbar.".into())
+    }
+    fn delete(&self, _: &str) -> Result<(), String> {
+        Err("Der System-Schlüsselbund ist nicht verfügbar.".into())
+    }
+}
+
+#[test]
+fn a_broken_keychain_does_not_hide_the_profiles_that_need_no_key() {
+    let ready: Vec<ProfileId> = list_when(&BrokenStore, true).into_iter().filter(|profile| profile.ready).map(|profile| profile.id).collect();
+    assert_eq!(ready, [ProfileId::Codex, ProfileId::Claude, ProfileId::Ollama, ProfileId::Lmstudio]);
+}
+
+#[test]
+fn cli_profiles_have_no_address_and_no_key() {
+    for id in [ProfileId::Codex, ProfileId::Claude] {
+        assert!(id.cli_when(true).unwrap().is_some());
+        assert!(resolve(&MemoryStore::default(), id).is_err());
+    }
+    assert!(ProfileId::Anthropic.cli().unwrap().is_none());
+}
+
+#[test]
+fn the_constant_hides_only_claude_code_and_brings_it_back_unchanged() {
+    let store = MemoryStore::default();
+    let ids = |claude_code| list_when(&store, claude_code).into_iter().map(|profile| profile.id).collect::<Vec<_>>();
+    let others = [ProfileId::Codex, ProfileId::Anthropic, ProfileId::Ollama, ProfileId::Lmstudio, ProfileId::Custom];
+    assert_eq!(ids(false), others);
+    assert_eq!(ids(true), [ProfileId::Codex, ProfileId::Claude, ProfileId::Anthropic, ProfileId::Ollama, ProfileId::Lmstudio, ProfileId::Custom]);
+    assert!(others.iter().all(|id| id.cli_when(false) == id.cli_when(true)));
+    let text = serde_json::to_string(&list_when(&store, false)).unwrap();
+    assert!(!text.contains("Claude"), "{text}");
+    let shown = list_when(&store, true).into_iter().find(|profile| profile.id == ProfileId::Claude).unwrap();
+    assert_eq!((shown.label, shown.ready, shown.default_model), ("Claude (über Claude Code)", true, Some(DEFAULT_MODEL)));
+    assert_eq!(ProfileId::Claude.cli_when(true), Ok(Some(CliKind::Claude)));
+    assert_eq!(ProfileId::Claude.cli_when(false), Err(NOT_OFFERED.into()));
+    assert_eq!(ProfileId::Claude.cli(), ProfileId::Claude.cli_when(CLAUDE_CODE_PROFILE));
+    assert_eq!(list(&store), list_when(&store, CLAUDE_CODE_PROFILE));
 }

@@ -158,7 +158,7 @@ it("requires explicit template replacement consent and adopts checked targets in
   await user.click(screen.getByRole("checkbox",{name:"Angezeigte Dateinamen festschreiben · Namensvorlagen ersetzen"}));
   await user.click(apply);
   await waitFor(()=>expect(view.execute).toHaveBeenCalledExactlyOnceWith("renderQueue.applyProjectFolders",{preview,freezeNames:true}));
-  await waitFor(()=>expect(screen.getByRole("checkbox",{name:"Renderauftrag Title auswählen"})).toHaveProperty("checked",false));
+  await waitFor(()=>expect(screen.getByRole("checkbox",{name:"Renderauftrag Title auswählen"})).toHaveProperty("ariaChecked", "false"));
   expect(screen.queryByText(/Vorschlag:/)).toBeNull();view.client.clear();
 });
 

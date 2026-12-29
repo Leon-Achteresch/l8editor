@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { ICON_VARIANTS } from "../lib/action-swap";
 import type { ActionSwapIconProps, CoreAnimation } from "../types/action-swap";
 

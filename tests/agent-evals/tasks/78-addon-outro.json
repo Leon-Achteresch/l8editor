@@ -1,0 +1,90 @@
+{
+  "id": "addon-outro",
+  "prompt": "Am Ende soll stehen, dass man mir folgen soll. Ich heiße @kuechenlea.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "folgen"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "outro",
+            "values": {
+              "title": "Danke fürs Zuschauen!",
+              "button": "Jetzt folgen",
+              "handle": "@kuechenlea"
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Die letzten Sekunden zeigen jetzt den Aufruf zum Folgen."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "outro"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/handle",
+      "equals": "@kuechenlea"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/out",
+      "equals": 20
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/duration",
+      "equals": 20
+    }
+  ]
+}

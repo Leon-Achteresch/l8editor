@@ -33,7 +33,7 @@ export function TextReplaceSetup({ comps,flow }: TextReplaceSetupProps) {
     <MotionDisclosure className="text-replace-limits" title="Umfang und Grenzen">
       <ul>
         <li>Nur gespeicherter statischer Richtext direkter Textebenen, keine Unterkompositionen.</li>
-        <li>Ausgelassen: Textkeys, Source-Text-Expressions, Textanimatoren, gesperrte und nicht kanonische Texte.</li>
+        <li>Ausgelassen: Text-Keyframes, Source-Text-Expressions, Textanimatoren, gesperrte und nicht kanonische Texte.</li>
         <li>Treffer liegen in einem Zeichenstil; der Ersatz übernimmt ihn.</li>
         <li>Höchstens 32 Kompositionen, 2000 Ebenen, 128 Textebenen, 200 Treffer, 64000 Bytes je Text und 256000 insgesamt. Überschreitung lehnt die ganze Suche ab.</li>
         <li>Keine Layout-, Umbruch- oder Glyphengarantie.</li>

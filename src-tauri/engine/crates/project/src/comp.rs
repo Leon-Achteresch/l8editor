@@ -91,6 +91,8 @@ pub struct Comp {
     pub layers: super::Layers,
     #[serde(default)]
     pub timeline_tracks: Vec<super::TimelineTrack>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clip_groups: Vec<Vec<super::LayerId>>,
     #[serde(default)]
     pub markers: Vec<Marker>,
     pub shutter_angle: f64,
@@ -136,6 +138,8 @@ pub struct Comp {
     /// the undo history.
     #[serde(default, skip_serializing_if = "Resolution::is_auto")]
     pub resolution: Resolution,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub addon: Option<Box<super::AddonSource>>,
 }
 
 /// A viewer guide line: vertical guides sit at an x position, horizontal ones at a y position.
@@ -192,6 +196,7 @@ impl Comp {
             work_area: (Tick::ZERO, duration),
             layers: super::Layers::new(),
             timeline_tracks: vec![],
+            clip_groups: vec![],
             markers: vec![],
             shutter_angle: 180.0,
             shutter_phase: -90.0,
@@ -209,6 +214,7 @@ impl Comp {
             global_light: styles::GlobalLight::default(),
             essential: None,
             resolution: Resolution::Auto,
+            addon: None,
         }
     }
 
@@ -270,11 +276,12 @@ impl Comp {
 
     /// Unique layer name with a numeric suffix (`Shape Layer 2`).
     pub fn unique_layer_name(&self, base: &str) -> String {
-        if !self.layers.iter().any(|l| l.name == base) {
+        let taken: std::collections::HashSet<&str> = self.layers.iter().map(|l| l.name.as_str()).collect();
+        if !taken.contains(base) {
             return base.to_string();
         }
         let stem = base.trim_end_matches(|c: char| c.is_ascii_digit()).trim_end();
-        (2..).map(|i| format!("{stem} {i}")).find(|n| !self.layers.iter().any(|l| &l.name == n)).unwrap_or_default()
+        (2..).map(|i| format!("{stem} {i}")).find(|n| !taken.contains(n.as_str())).unwrap_or_default()
     }
 }
 
@@ -318,7 +325,8 @@ impl Comp {
             background,
             work_area,
             layers: _,
-            timeline_tracks: _,
+            timeline_tracks,
+            clip_groups: _,
             markers,
             shutter_angle,
             shutter_phase,
@@ -336,6 +344,7 @@ impl Comp {
             guides,
             essential,
             resolution: _,
+            addon: _,
         } = self;
         *width == o.width
             && *height == o.height
@@ -360,6 +369,7 @@ impl Comp {
             && *global_light == o.global_light
             && *guides == o.guides
             && *essential == o.essential
+            && (*timeline_tracks == o.timeline_tracks || !(self.has_joins() || o.has_joins()))
     }
 
     /// The comp-time span (`in_point..out_point` of every layer changed, added or removed,
@@ -409,7 +419,8 @@ impl Comp {
         let (a, p) = (self.shutter_angle / 360.0, self.shutter_phase / 360.0);
         let fd = self.frame_duration().seconds();
         let (before, after) = (Tick::from_seconds_f64(p.max(p + a).max(0.0) * fd), Tick::from_seconds_f64(-p.min(p + a).min(0.0) * fd));
-        span.map(|(s, e)| (s - before, e + after))
+        let reach = self.transition_reach().max(o.transition_reach());
+        span.map(|(s, e)| (s - before - reach, e + after + reach))
     }
 
     /// Some layer is soloed: only the soloed layers draw.

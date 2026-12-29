@@ -1,0 +1,6 @@
+{
+  "fade": { "in": "softIn", "out": "softOut" },
+  "rise": { "in": "riseIn", "out": "sinkOut" },
+  "slide": { "in": "slideIn", "out": "slideOut" },
+  "pop": { "in": "popIn", "out": "popOut" }
+}

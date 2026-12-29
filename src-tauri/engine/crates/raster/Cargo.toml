@@ -13,3 +13,4 @@ workspace = true
 l8engine-geom = { workspace = true }
 l8engine-color = { workspace = true }
 rayon = { workspace = true }
+web-time = { workspace = true }

@@ -70,12 +70,36 @@ impl Texture {
     }
     /// Decode a PNG or JPEG.
     pub fn decode(bytes: &[u8]) -> Result<Texture> {
-        let img = image::load_from_memory(bytes).map_err(|e| perr(format!("image: {e}")))?.to_rgba32f();
+        Self::decode_within(bytes, MAX_TEXTURE_SIDE)
+    }
+
+    pub fn size_of(bytes: &[u8]) -> Option<(u32, u32)> {
+        image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?.into_dimensions().ok()
+    }
+
+    pub fn decode_within(bytes: &[u8], max_side: u32) -> Result<Texture> {
+        let failed = |e: &dyn std::fmt::Display| perr(format!("image: {e}"));
+        let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| failed(&e))?;
+        let mut limits = image::Limits::default();
+        limits.max_image_width = Some(MAX_SOURCE_TEXTURE_SIDE);
+        limits.max_image_height = Some(MAX_SOURCE_TEXTURE_SIDE);
+        reader.limits(limits);
+        let mut img = reader.decode().map_err(|e| failed(&e))?;
+        if img.width().max(img.height()) > max_side {
+            img = img.resize(max_side, max_side, image::imageops::FilterType::Triangle);
+        }
+        let img = img.to_rgba32f();
         let (w, h) = (img.width(), img.height());
         let data = img.pixels().map(|p| p.0).collect();
         Ok(Texture { width: w, height: h, data, wrap: [Wrap::Repeat; 2] })
     }
 }
+
+pub const MAX_FILE_BYTES: u64 = 512 << 20;
+pub const MAX_TRIANGLES: usize = 3_000_000;
+pub const SLOW_TRIANGLES: usize = 300_000;
+pub const MAX_TEXTURE_SIDE: u32 = 4096;
+const MAX_SOURCE_TEXTURE_SIDE: u32 = 16_384;
 
 /// How a material's alpha is used (glTF `alphaMode`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -118,6 +142,7 @@ pub struct Material {
     pub double_sided: bool,
     /// KHR_materials_unlit.
     pub unlit: bool,
+    pub transmission: f32,
 }
 
 impl Default for Material {
@@ -139,6 +164,7 @@ impl Default for Material {
             alpha_cutoff: 0.5,
             double_sided: false,
             unlit: false,
+            transmission: 0.0,
         }
     }
 }
@@ -512,6 +538,8 @@ pub struct Model {
     pub cameras: Vec<ModelCamera>,
     /// Punctual lights embedded in the file (glTF `KHR_lights_punctual`).
     pub lights: Vec<ModelLight>,
+    pub missing: Vec<String>,
+    rest_bounds: Option<([f64; 3], [f64; 3])>,
 }
 
 /// A camera embedded in a model file.
@@ -673,6 +701,10 @@ impl Model {
 
     /// Model-space bounds of the rest pose (None for an empty model).
     pub fn bounds(&self) -> Option<([f64; 3], [f64; 3])> {
+        self.rest_bounds.or_else(|| self.measure())
+    }
+
+    fn measure(&self) -> Option<([f64; 3], [f64; 3])> {
         let mut lo = [f64::INFINITY; 3];
         let mut hi = [f64::NEG_INFINITY; 3];
         for inst in self.instances(None, 0.0) {
@@ -741,15 +773,39 @@ pub fn format_of(path: &str) -> Option<&'static str> {
 /// Load a model from its main file's bytes; `resolve(uri)` reads sibling resources (buffers,
 /// textures, MTL files) by their relative URI.
 pub fn load(path: &str, bytes: &[u8], resolve: &dyn Fn(&str) -> Option<Vec<u8>>) -> Result<Model> {
-    match format_of(path) {
-        Some("obj") => obj::parse(bytes, resolve),
+    let mut model = match format_of(path) {
+        Some("obj") => noting_missing(resolve, |resolve| obj::parse(bytes, resolve)),
         Some("stl") => stl::parse(bytes),
-        Some("fbx") => fbx::parse(bytes, resolve),
+        Some("fbx") => noting_missing(resolve, |resolve| fbx::parse(bytes, resolve)),
         Some(_) => gltf::parse(bytes, resolve),
         None if bytes.starts_with(b"glTF") => gltf::parse(bytes, resolve),
         None if bytes.starts_with(fbx::BINARY_MAGIC) => fbx::parse(bytes, resolve),
         None => Err(ModelError::Unsupported(format!("{path}: not a glTF, OBJ, STL or FBX file"))),
+    }?;
+    model.rest_bounds = model.measure();
+    Ok(model)
+}
+
+pub fn check_import(model: &Model) -> Result<()> {
+    let triangles = model.drawn_triangles();
+    if triangles > MAX_TRIANGLES {
+        return Err(ModelError::Unsupported(format!("{triangles} triangles (the limit is {MAX_TRIANGLES}); simplify the model first")));
     }
+    Ok(())
+}
+
+type Resolve<'r> = &'r dyn Fn(&str) -> Option<Vec<u8>>;
+
+fn noting_missing(resolve: Resolve, read: impl FnOnce(Resolve) -> Result<Model>) -> Result<Model> {
+    let found = std::cell::RefCell::new(std::collections::BTreeMap::<String, bool>::new());
+    let mut model = read(&|uri| {
+        let data = resolve(uri);
+        let name = uri.rsplit(['/', '\\']).next().unwrap_or(uri).to_string();
+        *found.borrow_mut().entry(name).or_default() |= data.is_some();
+        data
+    })?;
+    model.missing = found.into_inner().into_iter().filter(|(_, ok)| !ok).map(|(name, _)| name).collect();
+    Ok(model)
 }
 
 /// Summary for footage metadata (Project panel, Interpret Footage).
@@ -768,6 +824,10 @@ pub struct Summary {
 }
 
 impl Model {
+    pub fn drawn_triangles(&self) -> usize {
+        self.instances(None, 0.0).iter().flat_map(|i| &i.mesh.primitives).fold(0, |n, p| n.saturating_add(p.triangle_count()))
+    }
+
     pub fn summary(&self) -> Summary {
         let (min, max) = self.bounds().unwrap_or(([0.0; 3], [0.0; 3]));
         Summary {

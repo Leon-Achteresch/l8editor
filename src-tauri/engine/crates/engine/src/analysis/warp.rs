@@ -27,6 +27,9 @@ use serde::Serialize;
 use crate::tracking::lock;
 use crate::{Event, Session};
 
+const OBJECTS_PER_FRAME: usize = 13;
+const OBJECTS_PER_DETAILED_FRAME: usize = 20;
+
 /// Live analysis progress (serde for agents / the control channel).
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -132,7 +135,7 @@ pub fn signature(p: &Project, comp: ItemId, layer: &Layer) -> String {
     format!("{:016x}", fnv(&s))
 }
 
-fn is_warp(g: &PropGroup) -> bool {
+pub(crate) fn is_warp(g: &PropGroup) -> bool {
     matches!(&g.kind, GroupKind::Effect { effect } if effect == warp_stab::ID)
 }
 
@@ -255,21 +258,22 @@ async fn run_work(w: WarpWork, shared: &WarpShared) {
     s.finished = true;
 }
 
-pub(crate) fn analysis_times(p: &Project, comp_id: ItemId, comp: &l8engine_project::Comp, layer: &Layer) -> Vec<Tick> {
+pub(crate) fn analysis_times(p: &Project, comp_id: ItemId, comp: &l8engine_project::Comp, layer: &Layer) -> Result<Vec<Tick>, String> {
     let fd = comp.frame_duration();
     let lo = comp.frame_rate.snap_nearest(layer.in_point.max(Tick::ZERO));
     let hi = layer.out_point.min(comp.duration);
+    l8engine_project::limits::analysis_error(comp.frame_rate, lo, hi).map_or(Ok(()), Err)?;
     let mut t = lo;
     let mut v = vec![];
     while t < hi {
         v.push(t);
         t += fd;
     }
-    let LayerSource::Comp { item } = layer.source else { return v };
-    let Some(nested) = p.comp(item) else { return v };
+    let LayerSource::Comp { item } = layer.source else { return Ok(v) };
+    let Some(nested) = p.comp(item) else { return Ok(v) };
     let ctx = EvalCtx::new(p, comp_id, comp, Tick::ZERO);
     let covered = |t: &Tick| nested.covers(ctx.at(*t).nested_time(layer));
-    v.into_iter().skip_while(|t| !covered(t)).take_while(covered).collect()
+    Ok(v.into_iter().skip_while(|t| !covered(t)).take_while(covered).collect())
 }
 
 impl Session {
@@ -313,6 +317,9 @@ impl Session {
             return Err("a Warp Stabilizer analysis is already running".into());
         }
         self.poll_warp_job();
+        if self.warp_job.is_some() {
+            return Err("a Warp Stabilizer analysis is already running".into());
+        }
         self.warp_outcome = None;
         self.warp_pending.retain(|x| *x != (comp, layer, effect));
         let c = self.project.comp(comp).ok_or("no composition")?;
@@ -323,13 +330,14 @@ impl Session {
         if l.switches.adjustment {
             return Err("Warp Stabilizer needs footage, not an adjustment layer".into());
         }
-        let times = analysis_times(&self.project, comp, c, l);
+        let times = analysis_times(&self.project, comp, c, l)?;
         if times.len() < 2 {
             return Err("the layer must be at least two frames long".into());
         }
         let size = l8engine_render::effect_bounds(&self.project, c, l).0;
         let detailed = g.prop("advanced/detailedAnalysis").is_some_and(|p| p.value.as_bool());
         let n = times.len();
+        l8engine_project::limits::result_fits(&self.project, n, if detailed { OBJECTS_PER_DETAILED_FRAME } else { OBJECTS_PER_FRAME })?;
         let work = WarpWork {
             project: self.project.clone(),
             footage: self.footage.clone(),
@@ -365,18 +373,21 @@ impl Session {
                     .map_err(|e| e.to_string())?,
             )
         };
+        self.note_origin("warp");
         self.warp_job = Some(WarpJob { shared, thread, comp, layer, effect, key });
         self.events.push(Event::ProjectChanged { revision: self.revision });
         self.poll_warp_job();
         Ok(n)
     }
 
-    /// Write a finished analysis into its effect (one undo step) and drop the job.
     fn poll_warp_job(&mut self) -> bool {
-        let Some(job) = &self.warp_job else { return false };
-        if !job.is_finished() {
-            return false;
-        }
+        let held = self.holds_results(self.origin("warp").owner);
+        let ready = self.warp_job.as_ref().is_some_and(|job| job.is_finished() && (job.thread.is_none() || !held));
+        ready && self.deliver("warp", Self::finish_warp_job)
+    }
+
+    /// Write a finished analysis into its effect (one undo step) and drop the job.
+    fn finish_warp_job(&mut self) -> bool {
         let Some(mut job) = self.warp_job.take() else { return false };
         if let Some(t) = job.thread.take() {
             let _ = t.join();
@@ -388,7 +399,7 @@ impl Session {
             (Some(a), None) if !st.cancelled => {
                 let json = a.to_json();
                 let (cid, lid, uid, key) = (job.comp, job.layer, job.effect, job.key.clone());
-                let r = self.edit("Warp Stabilizer Analysis", None, |p, _| {
+                let r = self.store_analysis("Warp Stabilizer Analysis", |p, _| {
                     let g = p
                         .comp_mut(cid)
                         .and_then(|c| c.layer_mut(lid))

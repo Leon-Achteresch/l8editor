@@ -1,6 +1,8 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StudioSelect } from "@/components/interaction/StudioSelect";
+import { AUDIO_OPTIONS, CHANNEL_OPTIONS, PRORES_OPTIONS, QUALITY_OPTIONS, RESOLUTION_OPTIONS, SAMPLE_RATE_OPTIONS } from "./lib/export-option-labels";
 import type { ExportAdvancedOptionsProps } from "./types/export";
 
 export function ExportAdvancedOptions({
@@ -18,34 +20,30 @@ export function ExportAdvancedOptions({
       | "audioChannels"
       | "proresProfile",
     label: string,
-    entries: [string, string][],
+    entries: readonly { value: string; label: string }[],
   ) => (
-    <label className="export-field">
-      {label}
+    <label className="studio-field">
+      <GlossaryTerm>{label}</GlossaryTerm>
       <StudioSelect
         aria-label={label}
         value={options[key]}
         disabled={disabled}
-        options={entries.map(([value, text]) => ({ value, label: text }))}
+        options={entries}
         onValueChange={(value) => onChange({ ...options, [key]: value })}
       />
     </label>
   );
   return (
-    <div className="export-options">
+    <div className="studio-fields">
       {select("timeSpan", "Zeitbereich", [
-        ["comp", "Gesamte Komposition"],
-        ["workArea", "Arbeitsbereich"],
-        ["custom", "Eigener Bereich"],
+        { value: "comp", label: "Gesamte Komposition" },
+        { value: "workArea", label: "Arbeitsbereich" },
+        { value: "custom", label: "Eigener Bereich" },
       ])}
-      {select("resolution", "Auflösung", [
-        ["full", "Original · volle Auflösung"],
-        ["half", "½ · halbe Auflösung"],
-        ["quarter", "¼ · Vorschau"],
-      ])}
+      {select("resolution", "Auflösung", RESOLUTION_OPTIONS)}
       {options.timeSpan === "custom" && (
         <>
-          <label className="export-field">
+          <label className="studio-field">
             Start (s)
             <Input
               aria-label="Export Start"
@@ -59,7 +57,7 @@ export function ExportAdvancedOptions({
               }
             />
           </label>
-          <label className="export-field">
+          <label className="studio-field">
             Ende (s)
             <Input
               aria-label="Export Ende"
@@ -75,8 +73,8 @@ export function ExportAdvancedOptions({
           </label>
         </>
       )}
-      <label className="export-field">
-        Bildrate (fps)
+      <label className="studio-field">
+        <GlossaryTerm>Bildrate (fps)</GlossaryTerm>
         <Input
           aria-label="Export Bildrate"
           type="number"
@@ -91,8 +89,8 @@ export function ExportAdvancedOptions({
           }
         />
       </label>
-      <label className="export-field">
-        Video-Bitrate (kbit/s)
+      <label className="studio-field">
+        <GlossaryTerm>Video-Bitrate (kbit/s)</GlossaryTerm>
         <Input
           aria-label="Video-Bitrate"
           type="number"
@@ -105,30 +103,11 @@ export function ExportAdvancedOptions({
           }
         />
       </label>
-      {select("quality", "Renderqualität", [
-        ["best", "Beste Qualität"],
-        ["draft", "Entwurf · schneller"],
-      ])}
-      {select("proresProfile", "ProRes-Profil", [
-        ["proxy", "Proxy"],
-        ["lt", "LT"],
-        ["standard", "422"],
-        ["hq", "422 HQ"],
-      ])}
-      {select("audio", "Audio", [
-        ["auto", "Wenn vorhanden"],
-        ["on", "Immer einschließen"],
-        ["off", "Ohne Audio"],
-      ])}
-      {select("sampleRate", "Abtastrate", [
-        ["48000", "48 kHz"],
-        ["44100", "44,1 kHz"],
-        ["96000", "96 kHz"],
-      ])}
-      {select("audioChannels", "Audiokanäle", [
-        ["stereo", "Stereo"],
-        ["mono", "Mono"],
-      ])}
+      {select("quality", "Renderqualität", QUALITY_OPTIONS)}
+      {select("proresProfile", "ProRes-Profil", PRORES_OPTIONS)}
+      {select("audio", "Audio", AUDIO_OPTIONS)}
+      {select("sampleRate", "Abtastrate", SAMPLE_RATE_OPTIONS)}
+      {select("audioChannels", "Audiokanäle", CHANNEL_OPTIONS)}
       <div className="export-toggles">
         <Button
           variant={options.transparency ? "default" : "outline"}
@@ -139,7 +118,7 @@ export function ExportAdvancedOptions({
             onChange({ ...options, transparency: !options.transparency })
           }
         >
-          Transparenz {options.transparency ? "an" : "aus"}
+          <span><GlossaryTerm id="alpha">Transparenz</GlossaryTerm> {options.transparency ? "an" : "aus"}</span>
         </Button>
         <Button
           variant={options.motionBlur ? "default" : "outline"}
@@ -150,10 +129,10 @@ export function ExportAdvancedOptions({
             onChange({ ...options, motionBlur: !options.motionBlur })
           }
         >
-          Bewegungsunschärfe {options.motionBlur ? "an" : "aus"}
+          <span><GlossaryTerm>Bewegungsunschärfe</GlossaryTerm> {options.motionBlur ? "an" : "aus"}</span>
         </Button>
       </div>
-      <p className="export-note">
+      <p className="studio-note">
         Transparenz: ProRes 4444, WebM und geeignete Bildsequenzen. MP4 bleibt
         ohne Alpha. Bitrate gilt für MP4; ProRes verwendet das Profil.
       </p>

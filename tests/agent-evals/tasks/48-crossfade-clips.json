@@ -1,0 +1,142 @@
+{
+  "id": "crossfade-clips",
+  "prompt": "Blende in einer Sekunde weich von Szene A zu Szene B über.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 25,
+          "duration": 9
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Szene A",
+          "color": "#a03020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Szene A"
+          ],
+          "in": 0,
+          "out": 3
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Szene B",
+          "color": "#2060a0"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Szene B"
+          ],
+          "in": 3,
+          "out": 6
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "transition.apply",
+          "params": {
+            "layers": [
+              "Szene A"
+            ],
+            "edge": "end",
+            "kind": "dissolve",
+            "curve": "smooth",
+            "duration": 1,
+            "align": "center"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Szene A blendet jetzt eine Sekunde lang weich in Szene B über."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/1/transitions/end/kind",
+      "equals": "dissolve"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/1/transitions/end/curve",
+      "equals": "smooth"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/1/transitions/end/window",
+      "equals": [
+        2.52,
+        3.52
+      ]
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/transitions/start/kind",
+      "equals": "dissolve"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/in",
+      "equals": 3
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/1/out",
+      "equals": 3
+    }
+  ]
+}

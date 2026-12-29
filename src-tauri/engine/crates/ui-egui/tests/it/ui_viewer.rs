@@ -540,6 +540,10 @@ fn fill_rgb(h: &Harness<'_, L8App>) -> [u8; 3] {
 /// invisible, and in the tool's own form — only the Rectangle fills the corner of the box.
 #[test]
 fn shape_drag_ghost_shows_the_tools_own_shape_while_dragging() {
+    if !crate::ui_gpu::any_adapter() {
+        eprintln!("no wgpu adapter: skipping");
+        return;
+    }
     let (from, to) = ([140.0, 100.0], [400.0, 300.0]);
     let centre = [270.0, 200.0];
     // 4 comp px inside the box's top-left corner: inside a rectangle, outside every other kind
@@ -573,6 +577,10 @@ fn shape_drag_ghost_shows_the_tools_own_shape_while_dragging() {
 /// lie: Shift squares the box and Ctrl/Cmd draws it from the press point (as in After Effects), both live.
 #[test]
 fn shape_drag_ghost_normalises_the_same_way_as_the_release() {
+    if !crate::ui_gpu::any_adapter() {
+        eprintln!("no wgpu adapter: skipping");
+        return;
+    }
     let from = [140.0f64, 100.0];
     let to = [400.0f64, 260.0];
     // (mods, centre, size): Shift squares the box from its top-left, Ctrl/Cmd centres it on the press.
@@ -611,6 +619,10 @@ fn shape_drag_ghost_normalises_the_same_way_as_the_release() {
 /// and not painted with the Fill, where a shape drawn into the selected shape layer is.
 #[test]
 fn shape_drag_ghost_shows_where_the_shape_will_land() {
+    if !crate::ui_gpu::any_adapter() {
+        eprintln!("no wgpu adapter: skipping");
+        return;
+    }
     let (from, to) = ([140.0, 100.0], [400.0, 300.0]);
     let centre = [270.0, 200.0];
 
@@ -645,6 +657,10 @@ fn shape_drag_ghost_shows_where_the_shape_will_land() {
 /// for it would freeze the viewer on the last completed frame for the whole drag.
 #[test]
 fn a_layer_drag_moves_the_picture_while_the_button_is_down() {
+    if !crate::ui_gpu::any_adapter() {
+        eprintln!("no wgpu adapter: skipping");
+        return;
+    }
     let mut h = harness();
     let box_ = h.state().session.active_comp().unwrap().layers.iter().find(|l| l.name == "Box").unwrap().id;
     h.state_mut().session.execute("layer.select", json!({"layers": [box_.0]})).unwrap();

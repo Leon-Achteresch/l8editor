@@ -73,7 +73,7 @@ pub(crate) fn frame_to_image(f: &VideoFrame, op: AlphaOp) -> Image {
 pub(crate) fn frame_to_image_in(f: &VideoFrame, op: AlphaOp, mut buf: Vec<Px>) -> Image {
     let (w, h) = (f.width as usize, f.height as usize);
     if buf.len() != w * h {
-        buf = vec![[0.0; 4]; w * h];
+        buf = std::mem::take(&mut Image::for_overwrite(f.width, f.height).data);
     }
     let mut img = Image { width: f.width, height: f.height, data: buf };
     if w == 0 || h == 0 {
@@ -302,6 +302,26 @@ fn centred(i: usize, n: usize) -> (usize, usize) {
     (c, o)
 }
 
+fn upsample_row(src: &[f32], out: &mut [f32]) {
+    let last = src.len() - 1;
+    let blend = |pair: &mut [f32], before: f32, at: f32, after: f32| {
+        pair[0] = at * 0.75 + before * 0.25;
+        if let Some(right) = pair.get_mut(1) {
+            *right = at * 0.75 + after * 0.25;
+        }
+    };
+    let pairs = out.len().div_ceil(2).min(src.len());
+    blend(out, src[0], src[0], src[1.min(last)]);
+    if pairs < 2 {
+        return;
+    }
+    for (pair, near) in out[2..2 * (pairs - 1)].as_chunks_mut::<2>().0.iter_mut().zip(src.windows(3)) {
+        pair[0] = near[1] * 0.75 + near[0] * 0.25;
+        pair[1] = near[1] * 0.75 + near[2] * 0.25;
+    }
+    blend(&mut out[2 * (pairs - 1)..], src[pairs - 2], src[pairs - 1], src[pairs.min(last)]);
+}
+
 /// Borrowed YUV planes and the geometry/range needed to interpret their samples.
 struct YuvSource<'a, T> {
     size: (usize, usize),
@@ -337,11 +357,8 @@ fn convert_yuv<T: Sample>(img: &mut Image, source: YuvSource<'_, T>, k: &Yuv, op
             }
             // horizontal
             if sx == 1 {
-                for x in 0..w {
-                    let (c, o) = centred(x, cw);
-                    uf[x] = uc[c] * 0.75 + uc[o] * 0.25;
-                    vf[x] = vc[c] * 0.75 + vc[o] * 0.25;
-                }
+                upsample_row(uc, uf);
+                upsample_row(vc, vf);
             } else {
                 uf.copy_from_slice(&uc[..w]);
                 vf.copy_from_slice(&vc[..w]);
@@ -355,9 +372,10 @@ fn convert_yuv<T: Sample>(img: &mut Image, source: YuvSource<'_, T>, k: &Yuv, op
             match alpha {
                 // opaque: every alpha interpretation gives the colour itself
                 None => {
-                    for (x, o) in row.iter_mut().enumerate() {
-                        let c = rgb(x);
-                        *o = [c[0], c[1], c[2], 1.0];
+                    for (((o, y), u), v) in row.iter_mut().zip(yrow).zip(&*uf).zip(&*vf) {
+                        let yy = (y.f() - k.y_off) * k.y_scale;
+                        let c = [yy + k.cr_r * v, yy - k.cr_g * v - k.cb_g * u, yy + k.cb_b * u, 1.0];
+                        *o = c.map(|v| v.clamp(0.0, 1.0));
                     }
                 }
                 Some(al) => {
@@ -468,6 +486,7 @@ mod tests {
 
     /// A smooth opaque 4:2:0 frame whose colours never clip.
     fn smooth_420(w: usize, h: usize) -> VideoFrame {
+        let half = |v: usize| v.div_ceil(2);
         let plane = |w: usize, h: usize, base: f32, amp: f32, fx: f32, fy: f32| -> Arc<Vec<u8>> {
             Arc::new((0..w * h).map(|i| (base + amp * ((i % w) as f32 * fx + (i / w) as f32 * fy).sin()) as u8).collect())
         };
@@ -475,7 +494,11 @@ mod tests {
             width: w as u32,
             height: h as u32,
             data: PixelData::Yuv8 {
-                planes: [plane(w, h, 125.0, 45.0, 0.31, 0.17), plane(w / 2, h / 2, 128.0, 10.0, 0.4, -0.3), plane(w / 2, h / 2, 128.0, 10.0, -0.2, 0.5)],
+                planes: [
+                    plane(w, h, 125.0, 45.0, 0.31, 0.17),
+                    plane(half(w), half(h), 128.0, 10.0, 0.4, -0.3),
+                    plane(half(w), half(h), 128.0, 10.0, -0.2, 0.5),
+                ],
                 chroma: Chroma::C420,
                 alpha: None,
             },
@@ -505,6 +528,29 @@ mod tests {
             *chroma = Chroma::C444;
         }
         assert!(frame_to_image_scaled(&f444, 48, 32).is_none());
+    }
+
+    #[test]
+    fn chroma_rows_upsample_with_centred_siting_at_every_width() {
+        for w in 1..40usize {
+            let src: Vec<f32> = (0..w.div_ceil(2)).map(|i| (i as f32 * 0.37).sin()).collect();
+            let mut out = vec![0.0; w];
+            upsample_row(&src, &mut out);
+            for (x, v) in out.iter().enumerate() {
+                let (c, o) = centred(x, src.len());
+                assert_eq!(*v, src[c] * 0.75 + src[o] * 0.25, "width {w}, sample {x}");
+            }
+        }
+    }
+
+    #[test]
+    fn opaque_rows_match_the_per_pixel_conversion() {
+        let f = smooth_420(37, 10);
+        let PixelData::Yuv8 { planes, chroma, .. } = &f.data else { panic!("8-bit planes") };
+        let opaque = frame_to_image(&f, AlphaOp::new(AlphaMode::Straight, [0.0; 3]));
+        let data = PixelData::Yuv8 { planes: planes.clone(), chroma: *chroma, alpha: Some(Arc::new(vec![255; 37 * 10])) };
+        let with_alpha = frame_to_image(&VideoFrame { data, ..f.clone() }, AlphaOp::new(AlphaMode::Straight, [0.0; 3]));
+        assert_eq!(opaque, with_alpha);
     }
 
     #[test]

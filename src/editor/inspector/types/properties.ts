@@ -17,6 +17,7 @@ export interface PropertyValue {
   name: string;
   type: string;
   value: unknown;
+  evaluated?: unknown;
   document?: unknown;
   keys: PropertyKey[];
   expression?: string;
@@ -46,13 +47,21 @@ export interface PropertyContext {
   stretch: number;
   busy: boolean;
   locked?: boolean;
+  refreshing?: boolean;
   execute: ExecuteCommand;
   selectedKeys?: SelectedKey[];
   selectedLayerCount?: number;
+  layers?: readonly { id: number; name: string; start?: number; stretch?: number; trackMatte?: { layer: number; kind: string } | null }[];
+}
+
+export interface PropertyReveal {
+  uid: number;
+  run: number;
 }
 
 export interface PropertyGroupProps {
   expanded?: boolean;
+  reveal?: PropertyReveal | null;
   group: PropertyGroup;
   context: PropertyContext;
 }
@@ -66,6 +75,7 @@ export type KeyframeStripProps = PropertyFieldProps;
 
 export interface PropertyPanelProps {
   revealPath?: string;
+  reveal?: PropertyReveal | null;
   expanded?: boolean;
   tree: PropertyGroup | null;
   context: PropertyContext | null;
@@ -78,11 +88,4 @@ export interface NumericVectorProps {
   resetKey?: string;
   busy: boolean;
   onChange: (draft: string) => void;
-}
-
-export interface EffectsPanelProps {
-  active?: boolean;
-  context: PropertyContext | null;
-  tree?: PropertyGroup | null;
-  onShowProperties?: () => void;
 }

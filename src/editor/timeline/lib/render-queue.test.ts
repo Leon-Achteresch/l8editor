@@ -29,7 +29,7 @@ it("preserves a worker failure reason and every output destination", () => {
 });
 
 it.each([
-  ["UserStopped", "User Stopped", "Gestoppt"],
+  ["UserStopped", "User Stopped", "Abgebrochen"],
   ["NeedsOutput", "Needs Output", "Ziel fehlt"],
 ])("translates the actual native %s status label", (status, statusLabel, label) => {
   const result = renderQueueSchema.parse({ items: [{ id: 1, compName: "Film", status, statusLabel, outputPath: null, renderSettingsSummary: "Best", outputModuleSummary: "H.264" }], rendering: false });

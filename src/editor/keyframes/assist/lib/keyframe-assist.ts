@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { loadEffectLabels } from "../../../inspector/lib/effect-labels";
+import { propertyTexts } from "../../../inspector/lib/property-texts";
 import { engineCall } from "../../../lib/engine";
 import type { AssistPoint, KeyframeAssistMode } from "../types/keyframe-assist";
 
@@ -22,11 +24,12 @@ export const assistPropertySchema = z.object({
   prop: z.number().int().nonnegative(),
   layerName: z.string(),
   name: z.string(),
+  path: z.string(),
   keysBefore: z.number().int().nonnegative(),
   keysAfter: z.number().int().nonnegative(),
   before: z.array(pointSchema),
   after: z.array(pointSchema),
-}).strict();
+}).strict().transform((property) => ({ ...property, name: propertyTexts()?.propertyLabel(property.path, property.name) ?? property.name }));
 export const assistPreviewSchema = z.object({ properties: z.array(assistPropertySchema) }).strict();
 
 const number = (text: string) => (text.trim() ? Number(text) : Number.NaN);
@@ -40,7 +43,8 @@ export function assistParams(mode: KeyframeAssistMode, first: string, second: st
 }
 
 export async function readAssistPreview(mode: KeyframeAssistMode, params: Record<string, unknown>) {
-  const result = assistPreviewSchema.safeParse(await engineCall(KEYFRAME_ASSIST[mode].command, { ...params, preview: true }));
+  const [preview] = await Promise.all([engineCall(KEYFRAME_ASSIST[mode].command, { ...params, preview: true }), loadEffectLabels()]);
+  const result = assistPreviewSchema.safeParse(preview);
   if (!result.success) throw new Error("Die Engine hat eine ungültige Vorschau geliefert.");
   return result.data;
 }

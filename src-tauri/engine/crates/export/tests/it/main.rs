@@ -5,6 +5,8 @@ mod banding;
 mod h264_gpu_yuv;
 mod hevc_av1_roundtrip;
 #[cfg(not(target_arch = "wasm32"))]
+mod master_ceiling;
+#[cfg(not(target_arch = "wasm32"))]
 mod mov_audio_sample_positions;
 mod movie_bytes;
 mod ms_rounded_footage;
@@ -12,6 +14,8 @@ mod ms_rounded_footage;
 mod native_audio_sample_positions;
 mod opus_roundtrip;
 mod render_settings;
+#[cfg(not(target_arch = "wasm32"))]
+mod replacing_outputs;
 mod roundtrip;
 mod targa_sequence;
 mod uncompressed_mov;

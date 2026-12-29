@@ -24,6 +24,10 @@ pub(crate) fn off() -> Value {
 
 /// The effect alone on a buffer at layer time `t` (`allow` = fraction of pixels over 1e-3).
 pub(crate) fn direct(id: &str, vals: &[(&str, Value)], t: f64, allow: f64) {
+    direct_within(id, vals, t, allow, 1e-3);
+}
+
+pub(crate) fn direct_within(id: &str, vals: &[(&str, Value)], t: f64, allow: f64, tol: f32) {
     let Some(g) = gpu() else { return };
     let spec = l8engine_effects::find(id).unwrap();
     let size = [70.0, 44.0];
@@ -38,10 +42,10 @@ pub(crate) fn direct(id: &str, vals: &[(&str, Value)], t: f64, allow: f64) {
         let cpu = (spec.render)(&ctx(), buf.clone());
         let out = l8engine_render::Accelerator::effects(g, &[l8engine_render::FxStep { spec, ctx: ctx() }], &buf, None).expect("the GPU runs the effect");
         assert_eq!((out.offset, out.scale), (cpu.offset, cpu.scale), "{id}: geometry");
-        let d = diff(&cpu.img, &out.img, 1e-3);
+        let d = diff(&cpu.img, &out.img, tol);
         assert!(
             d.over as f64 <= allow * d.total as f64,
-            "{id} {vals:?} scale {scale}: {} of {} pixels over 1e-3 (max {}); worst {:?}",
+            "{id} {vals:?} scale {scale}: {} of {} pixels over {tol} (max {}); worst {:?}",
             d.over,
             d.total,
             d.max,

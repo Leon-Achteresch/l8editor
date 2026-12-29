@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { EditorActivityContext } from "../lib/editor-activity-context";
+import { createLiveValue } from "../playback/lib/live-value";
 import { PropertyPanel } from "./PropertyPanel";
 import { filterProperties } from "./lib/filter-properties";
 import type { PropertyContext, PropertyGroup } from "./types/properties";
@@ -21,6 +23,32 @@ it("edits vector components and writes a key at the composition playhead", async
   await user.click(screen.getByRole("button", { name: "Position Keyframe setzen" }));
   expect(execute).toHaveBeenCalledWith("prop.addKey", { comp: 8, layer: 9, path: "transform/position", value: [320,200], time: 2, timeBase: "comp" });
 });
+it("chooses the layer of an effect value by name", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const map: PropertyGroup = { path: "", uid: 0, name: "Root", children: [{ path: "transform", uid: 1, name: "Transform", children: [
+    { path: "effects/#1/map", uid: 4, name: "Karte", type: "layer", value: 12, keys: [] },
+  ] }] };
+  render(<PropertyPanel tree={map} context={{ ...base, execute, layers: [{ id: 9, name: "Titel" }, { id: 12, name: "Bild" }] }} />);
+  const field = screen.getByRole("combobox", { name: "Karte" });
+  expect(field.textContent).toBe("2. Bild");
+  await user.click(field);
+  await user.click(await screen.findByRole("option", { name: "Keine" }));
+  expect(execute).toHaveBeenCalledWith("prop.set", { comp: 8, layer: 9, path: "effects/#1/map", value: null, time: 2, timeBase: "comp" });
+});
+it("opens and focuses a revealed effect and leaves its neighbours closed", () => {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  const effect = (uid: number, name: string): PropertyGroup => ({ path: `effects/#${uid}`, uid, name, children: [] });
+  const layer: PropertyGroup = { path: "", uid: 0, name: "Root", children: [{ path: "effects", uid: 1, name: "Effekte", children: [effect(2, "Leuchten"), effect(3, "Unschärfe")] }] };
+  const { rerender } = render(<PropertyPanel tree={layer} context={base} />);
+  expect(screen.queryByRole("button", { name: "Unschärfe" })).toBeNull();
+  rerender(<PropertyPanel tree={layer} context={base} reveal={{ uid: 3, run: 1 }} />);
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Unschärfe" }));
+  expect(screen.getByRole("button", { name: "Unschärfe" }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("button", { name: "Leuchten" }).getAttribute("aria-expanded")).toBe("false");
+  expect(scrollIntoView).toHaveBeenCalledOnce();
+});
 it("refuses incomplete numbers instead of writing a zero", async () => {
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
@@ -35,11 +63,8 @@ it("navigates and eases a stretched key, then sends an atomic deletion", async (
   const execute = vi.fn().mockResolvedValue(true);
   render(<PropertyPanel tree={tree} context={{ ...base, execute }} />);
   await user.click(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }));
-  expect(execute).toHaveBeenLastCalledWith("engine.batch", { label: "Select Keyframe", steps: [
-    { command: "keys.select", params: { comp: 8, keys: [{ layer: 9, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true } },
-    { command: "time.set", params: { time: 2, comp: 8 } },
-  ] });
-  await user.click(screen.getByText("1 Keyframes bearbeiten"));
+  expect(execute).toHaveBeenLastCalledWith("keys.select", { comp: 8, keys: [{ layer: 9, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true });
+  await user.click(screen.getByText("1 Keyframe bearbeiten"));
   await user.click(screen.getByRole("button", { name: "Opacity Easy Ease bei 2.000 Sekunden" }));
   expect(execute).toHaveBeenLastCalledWith("engine.batch", expect.objectContaining({ steps: [
     expect.objectContaining({ command: "keys.select", params: expect.objectContaining({ timeBase: "layer" }) }),
@@ -82,11 +107,11 @@ it("resets unsaved scalar drafts on a seek without replacing their input or clos
   const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
   await user.clear(opacity);
   await user.type(opacity, "72");
-  await user.click(screen.getByText("1 Keyframes bearbeiten"));
+  await user.click(screen.getByText("1 Keyframe bearbeiten"));
   rerender(<PropertyPanel tree={tree} context={{ ...base, time: 3 }} />);
   expect(screen.getByRole("spinbutton", { name: "Opacity" })).toBe(opacity);
   expect(opacity).toHaveProperty("value", "50");
-  expect(screen.getByRole("button", { name: /1 Keyframes bearbeiten/ }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("button", { name: /1 Keyframe bearbeiten/ }).getAttribute("aria-expanded")).toBe("true");
 });
 
 it("applies values through the compact field action and keeps Enter-to-save working", async () => {
@@ -109,7 +134,7 @@ it("preserves scalar and vector inputs, focus and keyframe disclosures across en
   const { rerender } = render(<PropertyPanel tree={tree} context={base} />);
   const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
   const x = screen.getByRole("spinbutton", { name: "Position X" });
-  await user.click(screen.getByText("1 Keyframes bearbeiten"));
+  await user.click(screen.getByText("1 Keyframe bearbeiten"));
   await user.click(x);
   const updated: PropertyGroup = { ...tree, children: [{ path: "transform", uid: 1, name: "Transform", children: [
     { path: "transform/position", uid: 2, name: "Position", type: "vec2", value: [320,400], keys: [] },
@@ -121,7 +146,7 @@ it("preserves scalar and vector inputs, focus and keyframe disclosures across en
   expect(document.activeElement).toBe(x);
   expect(x).toHaveProperty("value", "320");
   expect(opacity).toHaveProperty("value", "80");
-  expect(screen.getByRole("button", { name: "1 Keyframes bearbeiten" }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("button", { name: "1 Keyframe bearbeiten" }).getAttribute("aria-expanded")).toBe("true");
   await user.clear(x);
   await user.type(x, "999");
   rerender(<PropertyPanel tree={updated} context={{ ...base, time: 3 }} />);
@@ -156,6 +181,24 @@ it("commits on field exit and keeps read-only inputs focused while saving", asyn
   expect(opacity).toHaveProperty("readOnly", true);
 });
 
+it("accepts a number to its last digit while another command is running", async () => {
+  const user = userEvent.setup();
+  const execute = vi.fn().mockResolvedValue(true);
+  const running = createLiveValue(false);
+  const panel = (busy: boolean) => <EditorActivityContext value={running}><PropertyPanel tree={tree} context={{ ...base, busy, execute }} /></EditorActivityContext>;
+  const { rerender } = render(panel(false));
+  const opacity = screen.getByRole("spinbutton", { name: "Opacity" });
+  await user.clear(opacity);
+  await user.type(opacity, "9");
+  running.set(true);
+  rerender(panel(true));
+  await user.type(opacity, "0");
+  await user.tab();
+  await user.click(screen.getByRole("spinbutton", { name: "Position X" }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("prop.set", { comp: 8, layer: 9, path: "transform/opacity", value: 90, time: 2, timeBase: "comp" });
+  expect(screen.getByRole("spinbutton", { name: "Position X" })).toHaveProperty("readOnly", true);
+});
+
 it("discards scalar and incomplete vector drafts with Escape without writing", async () => {
   const user = userEvent.setup();
   const execute = vi.fn().mockResolvedValue(true);
@@ -178,10 +221,7 @@ it("navigates reversed layer keys using their stored time and blocks keys outsid
   const user = userEvent.setup();
   const { rerender } = render(<PropertyPanel tree={tree} context={{ ...base, start: 3, stretch: -200, execute }} />);
   await user.click(screen.getByRole("button", { name: "Opacity Keyframe bei 2.000 Sekunden" }));
-  expect(execute).toHaveBeenCalledExactlyOnceWith("engine.batch", expect.objectContaining({ steps: [
-    { command: "keys.select", params: { comp: 8, keys: [{ layer: 9, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true } },
-    { command: "time.set", params: { comp: 8, time: 2 } },
-  ] }));
+  expect(execute).toHaveBeenCalledExactlyOnceWith("keys.select", { comp: 8, keys: [{ layer: 9, prop: "transform/opacity", time: .5 }], timeBase: "layer", selectProperties: true });
   rerender(<PropertyPanel tree={tree} context={{ ...base, start: -2, stretch: 100, execute }} />);
   const outside = screen.getByRole("button", { name: "Opacity Keyframe bei -1.500 Sekunden" });
   expect(outside).toHaveProperty("disabled", true);

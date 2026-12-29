@@ -1,7 +1,9 @@
+import { UPDATE_PLATFORMS } from "./desktop-release-bundle.mjs";
+
 export function verifyReleaseManifest(manifest, release, { repository, version }) {
   if (!release.isDraft || release.isPrerelease) throw new Error("Release must remain a stable draft until verification is complete.");
   if (manifest.version !== version) throw new Error("Release manifest version mismatch.");
-  return ["darwin-aarch64", "darwin-x86_64", "linux-x86_64", "windows-x86_64"].map((platform) => {
+  return UPDATE_PLATFORMS.map((platform) => {
     const update = manifest.platforms?.[platform];
     if (!update || typeof update.signature !== "string" || !update.signature.trim()) throw new Error(`Missing signed platform: ${platform}`);
     const url = new URL(update.url);

@@ -1,12 +1,17 @@
 import { QueryClient } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { LazyEditorDialogs } from "../shell/LazyEditorDialogs";
+import { LazyEditorPanels } from "../shell/LazyEditorPanels";
 import { AppProviders } from "@/providers/app-providers";
 import { AppShell } from "@/features/shell/app-shell";
 import { Editor } from "../Editor";
+import { createLiveValue } from "../playback/lib/live-value";
 import { mockResizeHitAreas } from "../layout/test/mock-resize-hit-areas";
 import type { Snapshot } from "../types/editor";
+
+beforeAll(() => Promise.all([LazyEditorPanels.preload(), LazyEditorDialogs.preload()]));
 
 const activeSnapshot: Snapshot = {
   project: { path: null, dirty: false, time: 0, selectedLayers: [], items: [] },
@@ -15,7 +20,7 @@ const activeSnapshot: Snapshot = {
 };
 
 const editorState = {
-  snapshot: null as Snapshot | null, commands: [], bindings: [], frame: null, busy: false,
+  snapshot: null as Snapshot | null, commands: [], bindings: [], frame: null, busy: false, running: createLiveValue(false),
   error: null, result: null, previewRevision: 0, execute: vi.fn().mockResolvedValue(true),
 };
 
@@ -76,9 +81,9 @@ it("shows editing tabs without a technical command console", () => {
   editorState.snapshot = activeSnapshot;
   renderEditor();
   const tabs = screen.getByRole("tablist", { name: "Inspector-Bereiche" });
-  expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Eigenschaften", "Komposition"]);
+  expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Eigenschaften", "Farbe", "Komposition"]);
   const library = screen.getByRole("tablist", { name: "Bibliotheksbereiche" });
-  expect(within(library).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Medien", "Effekte"]);
+  expect(within(library).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Medien", "Effekte", "Add-ons", "3D"]);
   expect(screen.queryByRole("combobox", { name: "Engine-Befehl" })).toBeNull();
   expect(screen.queryByText("Letzte Antwort")).toBeNull();
   expect(screen.queryByText(/Engine (verbunden|offline|nicht verbunden)/)).toBeNull();

@@ -13,7 +13,7 @@
 
 use l8engine_keyframe::Keyframe;
 use l8engine_project::build::Ids;
-use l8engine_project::{Expression, Node, ParamUi, Property, Value as KV};
+use l8engine_project::{Expression, ItemId, LayerId, Node, ParamUi, Project, Property, Value as KV};
 use l8engine_time::Tick;
 use serde_json::{Map, Value, json};
 
@@ -33,6 +33,7 @@ pub const BEHAVIORS_JSON: &str = include_str!("../../presets/behaviors.json");
 
 /// Keys per animated property, so a hostile inline preset can't allocate without bound.
 const MAX_KEYS: usize = 256;
+const APPLY: &str = "anim.applyBuiltinPreset";
 /// Longest expression text an inline preset may carry.
 const MAX_EXPR: usize = 4096;
 
@@ -127,8 +128,13 @@ fn apply_maps(root: &mut l8engine_project::PropGroup, spec: &Value, at: Tick, si
 
 /// `anim.applyBuiltinPreset`: add a built-in preset's effects and keyframes to the layers.
 fn apply(s: &mut Session, p: &Value) -> Result<Value> {
-    const C: &str = "anim.applyBuiltinPreset";
-    let want = str_p(p, "preset").ok_or_else(|| bad(C, "`preset` id or name required"))?;
+    let want = str_p(p, "preset").ok_or_else(|| bad(APPLY, "`preset` id or name required"))?;
+    let (cid, ids) = layers_p(s, p)?;
+    apply_to(s, want, cid, &ids, None, &|_| {})
+}
+
+pub(super) fn apply_to(s: &mut Session, want: &str, cid: ItemId, ids: &[LayerId], step: Option<(&str, &str)>, reset: &dyn Fn(&mut Project)) -> Result<Value> {
+    const C: &str = APPLY;
     let preset = find_preset(want).ok_or_else(|| bad(C, format!("no animation preset `{want}`")))?;
     let name = text(&preset, "name").unwrap_or("Preset").to_string();
     let effects: Vec<(&'static l8engine_effects::EffectSpec, Value)> = preset
@@ -142,7 +148,6 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
         })
         .collect::<Result<_>>()?;
     let layer_spec = preset.get("layer").cloned();
-    let (cid, ids) = layers_p(s, p)?;
     if ids.is_empty() {
         return Err(bad(C, "select a layer"));
     }
@@ -151,7 +156,9 @@ fn apply(s: &mut Session, p: &Value) -> Result<Value> {
         ids.iter().filter_map(|id| comp.layer(*id)).map(|l| (l.id, l8engine_render::effect_bounds(&s.project, comp, l).0)).collect()
     };
     let now = s.time();
-    let (added, skipped) = s.edit(&format!("Apply Animation Preset {name}"), None, |proj, _| {
+    let label = step.map_or_else(|| format!("Apply Animation Preset {name}"), |(label, _)| label.to_string());
+    let (added, skipped) = s.edit(&label, step.map(|(_, merge)| merge), |proj, _| {
+        reset(proj);
         let mut added: Vec<u64> = Vec::new();
         let mut skipped: Vec<String> = Vec::new();
         for (lid, size) in &sizes {

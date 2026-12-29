@@ -1,0 +1,98 @@
+{
+  "id": "guide-portrait",
+  "prompt": "Wie mache ich das Video hochkant für TikTok?",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "time.set",
+        "params": {
+          "time": 0
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ich zeige es dir."
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "show_steps",
+        "input": {
+          "title": "Hochformat einstellen",
+          "steps": [
+            {
+              "text": "Wähl bei Format „9:16 · Hochformat“ und klick auf „Übernehmen“.",
+              "anchor": "comp.format",
+              "done": {
+                "kind": "comp",
+                "width": 1080,
+                "height": 1920
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/width",
+      "equals": 1080
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/height",
+      "equals": 1920
+    }
+  ]
+}

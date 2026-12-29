@@ -224,3 +224,10 @@ it("offers returning to the editor only through resume and the dialog close butt
   expect(screen.getByRole("button", { name: "Projekt fortsetzen" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Schließen" })).toBeTruthy();
 });
+
+it("explains why it opened, only beside the projects", async () => {
+  const { user } = setup({ notice: "Öffne dein Projekt hier." });
+  expect(screen.getByText("Öffne dein Projekt hier.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Kompositionen verwalten/ }));
+  expect(screen.queryByText("Öffne dein Projekt hier.")).toBeNull();
+});

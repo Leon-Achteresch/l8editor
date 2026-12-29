@@ -1,0 +1,4 @@
+@layer studio {
+  .choice-card { position: relative; border-radius: var(--l8-radius-md); color: var(--l8-ink); }
+  .choice-card[aria-pressed=true] { border-color: var(--l8-accent); background: var(--l8-accent-soft); box-shadow: 0 0 0 1px var(--l8-accent); }
+}

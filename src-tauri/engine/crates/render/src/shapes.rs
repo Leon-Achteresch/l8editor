@@ -21,7 +21,11 @@ use l8engine_text::selectors::{self, Wiggly};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 
+use crate::budget::{affordable, deadline, exceeds, helping, out_of_time};
 use crate::eval::EvalCtx;
+
+/// What a preview with a deadline may repeat.
+const MAX_REPEATED: f64 = 4e6;
 
 #[derive(Clone, Debug)]
 enum Paint {
@@ -167,6 +171,9 @@ fn blend_mode(ctx: &EvalCtx, layer: &Layer, g: &PropGroup) -> BlendMode {
 /// Apply a path operator to the live slots in place.
 fn apply(arena: &mut [BezPath], live: &[usize], f: impl FnOnce(&[BezPath]) -> Vec<BezPath>) {
     let input: Vec<BezPath> = live.iter().map(|&i| arena[i].clone()).collect();
+    if l8engine_path::too_far(&input) {
+        return;
+    }
     for (&i, p) in live.iter().zip(f(&input)) {
         arena[i] = p;
     }
@@ -264,6 +271,9 @@ fn collect_in(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Ve
         let Node::Group(g) = node else { continue };
         if !g.enabled {
             continue;
+        }
+        if out_of_time() {
+            break;
         }
         match g.match_id.as_str() {
             "rect" => {
@@ -458,6 +468,10 @@ fn collect_in(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, arena: &mut Ve
                 let base_draws = std::mem::take(&mut draws);
                 let base_live = std::mem::take(&mut live);
                 let base_slots = used_slots(&base_live, &base_draws);
+                let points: usize = base_slots.iter().map(|&s| 1 + arena[s].elements().len()).sum();
+                if exceeds((points + base_draws.len()) as f64 * n as f64, MAX_REPEATED) {
+                    break;
+                }
                 // Each copy gets its own transformed slots, so operators below the repeater act on
                 // the repeated geometry (copy order: original first).
                 let mut copy_maps: Vec<std::collections::HashMap<usize, usize>> = Vec::with_capacity(n);
@@ -702,6 +716,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, s: f64) -> Buf
     let Some(b) = resolved.iter().map(|r| r.2).reduce(|a, b| a.union(b)) else { return Buf { img: Image::new(1, 1), offset: [0.0, 0.0], scale: s } };
     // Keep buffers sane for runaway geometry.
     let b = b.intersect(kurbo::Rect::new(-20000.0, -20000.0, 20000.0, 20000.0));
+    let s = affordable(b.area(), s);
     let w = ((b.width() * s).ceil() as u32 + 4).clamp(1, 16384);
     let h = ((b.height() * s).ceil() as u32 + 4).clamp(1, 16384);
     let offset = [-b.x0 * s + 2.0, -b.y0 * s + 2.0];
@@ -716,7 +731,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, s: f64) -> Buf
     let jobs: Vec<(&Draw, &[BezPath], PxRect)> = resolved.iter().filter_map(|(d, p, b)| Some((*d, p.as_slice(), px_rect(*b)?))).collect();
     let mut img = Image::new(w, h);
     let mut i = 0;
-    while i < jobs.len() {
+    while i < jobs.len() && !out_of_time() {
         // Next batch: as many draws as fit the pixel budget (at least one).
         let mut j = i;
         let mut px = 0usize;
@@ -724,7 +739,8 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup, s: f64) -> Buf
             px += jobs[j].2.w as usize * jobs[j].2.h as usize;
             j += 1;
         }
-        let covs: Vec<Mask> = jobs[i..j].par_iter().map(|(d, paths, r)| draw_coverage(d, paths, &m, *r)).collect();
+        let shared = deadline();
+        let covs: Vec<Mask> = jobs[i..j].par_iter().map(|(d, paths, r)| helping(shared.clone(), || draw_coverage(d, paths, &m, *r))).collect();
         for ((d, _, r), cov) in jobs[i..j].iter().zip(&covs) {
             match &d.paint {
                 Paint::Fill { color, .. } | Paint::Stroke { color, .. } => paint(&mut img, *r, cov, d.opacity, d.blend, |_, _| *color),
@@ -784,14 +800,19 @@ pub fn extrusion_outlines(ctx: &EvalCtx, layer: &Layer, contents: &PropGroup) ->
                 return None;
             }
             let (c, region) = match &d.paint {
-                Paint::Fill { color, .. } => (*color, paths),
-                Paint::Gradient { g, stroke: None, .. } => (g.sample(0.5), paths),
+                Paint::Fill { color, rule } => (*color, vec![fill_region(&paths, *rule)]),
+                Paint::Gradient { g, stroke: None, rule, .. } => (g.sample(0.5), vec![fill_region(&paths, *rule)]),
                 Paint::Stroke { color, style } => (*color, vec![stroke_region(&paths, style)?]),
                 Paint::Gradient { g, stroke: Some(style), .. } => (g.sample(0.5), vec![stroke_region(&paths, style)?]),
             };
             Some((region, [c[0], c[1], c[2], c[3] * d.opacity], d.surfaces))
         })
         .collect()
+}
+
+pub fn fill_region(paths: &[BezPath], rule: FillRule) -> BezPath {
+    let whole: BezPath = paths.iter().flat_map(|p| p.elements().iter().copied()).collect();
+    l8engine_path::boolean::resolved(&whole, rule).unwrap_or(whole)
 }
 
 /// The filled region a stroke covers: its outline with self-overlaps resolved (non-zero).

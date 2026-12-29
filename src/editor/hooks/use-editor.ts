@@ -2,25 +2,31 @@ import { errorMessage } from "@/lib/error-message";
 import { useLottieExportReport } from "../export/hooks/use-lottie-export-report";
 import { editorStage } from "@/lib/editor-stage";
 import { useEditorStageStore } from "@/stores/editor-stage-store";
+import { useProjectStore } from "@/stores/project-store";
 import { useEditorVisible } from "./use-editor-visible";
 import { useEngineChanged } from "./use-engine-changed";
+import { useCommandActivity } from "./use-command-activity";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { engineCall, frameSchema } from "../lib/engine";
-import { changesShortcutBindings, editorStateSchema, preservesEditorFrame } from "../lib/editor-state";
+import { changesShortcutBindings, preservesEditorFrame, readEditorState } from "../lib/editor-state";
 import type { ProjectOpenReport } from "../project/types/project-open-report";
 import type { ShortcutBinding } from "../shortcuts/types/shortcuts";
 import type { EditorState, EngineCommand, Snapshot } from "../types/editor";
 import { isTauri } from "@tauri-apps/api/core";
 import { isFileDialogCommand, resolveFileCommand } from "@/features/desktop/lib/file-dialogs";
+import { isHandoverPackage } from "@/features/desktop/lib/project-files";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
 import { registerDesktopCommands } from "@/features/desktop/lib/editor-commands";
 import type { EditorFrame, EditorPixels } from "../types/frame";
 import { createEditorCommandQueue } from "../lib/editor-command-queue";
+import { EDITOR_COMMAND_LABELS } from "../lib/editor-command-labels";
 import { updateEditor } from "../lib/editor-update";
+import { announceFittedComp, fitEmptyCompMode } from "../lib/fit-empty-comp";
 import { commitEditorDrafts, EDITOR_COMMAND_IDLE, EDITOR_SAVED_STATE, isEditorDraftCommit } from "../lib/editor-draft-commit";
 
 const ENGINE_FAILURE = "Engine-Aufruf fehlgeschlagen.";
+const REFRESH_COMMAND = "project.summary";
 const PROJECT_REPLACEMENT_COMMANDS = new Set(["file.open", "file.openDemoProject", "file.newProject", "file.revert"]);
 
 export function useEditor() {
@@ -31,14 +37,18 @@ export function useEditor() {
   const [bindings, setBindings] = useState<ShortcutBinding[]>([]);
   const [frame, setFrame] = useState<EditorFrame | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, running, begin, finish } = useCommandActivity();
   const [previewRevision, setPreviewRevision] = useState(0);
   const [projectOpenReport, setProjectOpenReport] = useState<ProjectOpenReport | null>(null);
   const [projectGeneration, setProjectGeneration] = useState(0);
+  const [incomingHandovers, setIncomingHandovers] = useState<string[]>([]);
+  const closeIncomingHandover = useCallback(() => setIncomingHandovers((current) => current.slice(1)), []);
   const currentProjectGeneration = useRef(0);
   const currentSnapshot = useRef<Snapshot | null>(null);
   const frameCurrent = useRef(false);
+  const frameOutdated = useRef(false);
   const bindingsLoaded = useRef(false);
+  const refreshFailed = useRef(false);
   const commandsRevision = useRef<number | undefined>(undefined);
   const frameRevision = useRef<number | undefined>(undefined);
   const mounted = useRef(true);
@@ -47,7 +57,7 @@ export function useEditor() {
     if (!state.commands && (state.commandsRevision === undefined || state.commandsRevision !== commandsRevision.current)) {
       throw new Error("Die Befehlsliste ist nicht synchron. Bitte erneut versuchen.");
     }
-    if (state.raster?.reused && (!frameCurrent.current || state.raster.revision === undefined || state.raster.revision !== frameRevision.current)) {
+    if (state.raster?.reused && (state.raster.revision === undefined || state.raster.revision !== frameRevision.current)) {
       throw new Error("Die Editorvorschau ist nicht synchron. Bitte erneut versuchen.");
     }
     const next = replaceEqualDeep(currentSnapshot.current, state.snapshot);
@@ -57,6 +67,7 @@ export function useEditor() {
     if (sourceChanged && !state.raster?.reused) { setFrame(null); frameCurrent.current = false; frameRevision.current = undefined; }
     setSnapshot(next);
     useEditorStageStore.getState().setStage(editorStage(next));
+    useProjectStore.getState().setProject(next.project.path, next.project.epoch ?? 0);
     currentSnapshot.current = next;
     if (state.commands) {
       const nextCommands = state.commands;
@@ -64,7 +75,7 @@ export function useEditor() {
       commandsRevision.current = state.commandsRevision;
     }
     if (state.bindings) {
-      const nextBindings = state.bindings.commands;
+      const nextBindings = state.bindings.commands.map((binding) => ({ ...binding, label: EDITOR_COMMAND_LABELS[binding.command] ?? binding.label }));
       setBindings((previous) => replaceEqualDeep(previous, nextBindings));
       bindingsLoaded.current = true;
     }
@@ -74,7 +85,7 @@ export function useEditor() {
     if (state.error) setError(state.error);
   }, [clearLottieExport]);
   const refresh = useCallback(async (refreshBindings: boolean) => {
-    const state = editorStateSchema.parse(await engineCall("l8.editorState", { bindings: !bindingsLoaded.current || refreshBindings }));
+    const state = await readEditorState(await engineCall("l8.editorState", { bindings: !bindingsLoaded.current || refreshBindings }));
     applyState(state);
     const pin = state.snapshot.viewerPin;
     if (!state.snapshot.comp && !pin) return;
@@ -86,24 +97,31 @@ export function useEditor() {
   const runCommand = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
     if (!mounted.current) return false;
     const preservePreview = preservesEditorFrame(command, params);
-    setBusy(true);
-    setError(null);
+    const refreshing = command === REFRESH_COMMAND;
+    if (!refreshing) { begin(); setError(null); refreshFailed.current = false; }
     try {
       // Dispatch ordinary edits before yielding to React's busy render so the
       // native work can overlap that commit. Only file dialogs need this await.
       const resolved = isTauri() && isFileDialogCommand(command) ? await resolveFileCommand(command, params, currentSnapshot.current?.project.path) : params;
       if (!resolved) return false;
+      if (command === "file.open" && typeof resolved.path === "string" && isHandoverPackage(resolved.path)) {
+        const { path } = resolved;
+        setIncomingHandovers((current) => current.includes(path) ? current : [...current, path]);
+        return true;
+      }
       // The outer boundary prepared drafts; waiting for this queue entry here would deadlock.
       if (isTauri() && PROJECT_REPLACEMENT_COMMANDS.has(command) && !await protectUnsavedProject("Projekt wechseln", true, { draftsPrepared: true })) return false;
       if (!mounted.current) return false;
       // An attempted replacement can change the engine even if its response is lost.
       // Clear only after dialogs/unsaved protection, so cancelling those keeps this project’s report.
       if (PROJECT_REPLACEMENT_COMMANDS.has(command)) { setProjectOpenReport(null); clearLottieExport(); }
-      const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), ...resolved } : resolved;
+      const importParams = command === "file.import" ? { addToComp: Boolean(currentSnapshot.current?.comp), fitEmptyComp: fitEmptyCompMode(currentSnapshot.current?.comp), fitLayers: true, ...resolved } : resolved;
       const previous = currentSnapshot.current;
       const generation = currentProjectGeneration.current;
+      const render = !preservePreview || !frameCurrent.current || frameOutdated.current;
+      frameOutdated.current = false;
       const update = await updateEditor({
-        command, params: importParams, render: !preservePreview || !frameCurrent.current,
+        command, params: importParams, render,
         bindings: !bindingsLoaded.current || changesShortcutBindings(command),
         commandsRevision: commandsRevision.current ?? null,
         frameRevision: frameCurrent.current ? frameRevision.current ?? null : null,
@@ -111,11 +129,17 @@ export function useEditor() {
           ...(previous?.viewerPin ? { viewerPin: previous.viewerPin } : {}) },
       });
       if (!mounted.current) return false;
+      if (command === "file.import") announceFittedComp(previous?.comp, update.state.snapshot.comp);
       const projectReplaced = PROJECT_REPLACEMENT_COMMANDS.has(command) && (update.state.commandSucceeded ?? !update.state.error);
       if (projectReplaced && !update.pixels && !update.state.frame && !update.state.raster?.reused) {
         setFrame(null); frameCurrent.current = false; frameRevision.current = undefined;
       }
+      if (projectReplaced) useProjectStore.getState().markOpenedByUser(update.state.snapshot.project.epoch ?? 0);
       applyState(update.state, update.pixels);
+      if (refreshing) {
+        if (refreshFailed.current && !update.state.error) setError(null);
+        refreshFailed.current = Boolean(update.state.error);
+      }
       if (projectReplaced && update.state.projectOpenReport) setProjectOpenReport(update.state.projectOpenReport);
       if (command === "file.exportLottie" && (update.state.commandSucceeded ?? !update.state.error) && update.state.lottieExportResult) {
         if (update.state.lottieExportResult.path !== resolved.path) throw new Error("Die Lottie-Antwort gehört zu einem anderen Exportziel.");
@@ -133,12 +157,13 @@ export function useEditor() {
       return !update.state.error && !update.state.cancelled;
     } catch (cause) {
       frameCurrent.current = false;
+      refreshFailed.current = refreshing;
       setError(errorMessage(cause, ENGINE_FAILURE));
       // A failed operation can still have produced an engine-side change.
       try { await refresh(changesShortcutBindings(command)); } catch { /* The original failure remains visible. */ }
       return false;
-    } finally { if (mounted.current) setBusy(false); }
-  }, [applyState, refresh, clearLottieExport, acceptLottieExport]);
+    } finally { if (mounted.current) finish(); }
+  }, [applyState, refresh, clearLottieExport, acceptLottieExport, begin, finish]);
   const [queue] = useState(() => createEditorCommandQueue(runCommand, () => currentProjectGeneration.current));
   const execute = useCallback(async (command: string, params: Record<string, unknown> = {}) => {
     const queuedParams = command === "file.exportLottie" ? prepareLottieExport(params) : params;
@@ -160,16 +185,19 @@ export function useEditor() {
       if (isEditorDraftCommit(event)) event.detail.respond(queue.whenIdle().then(() => mounted.current));
     };
     const refresh = (event: Event) => {
-      if (isEditorDraftCommit(event)) event.detail.respond(queue("project.summary"));
+      if (!isEditorDraftCommit(event)) return;
+      bindingsLoaded.current = false;
+      event.detail.respond(queue("project.summary"));
     };
     window.addEventListener(EDITOR_COMMAND_IDLE, wait);
     window.addEventListener(EDITOR_SAVED_STATE, refresh);
     return () => { window.removeEventListener(EDITOR_COMMAND_IDLE, wait); window.removeEventListener(EDITOR_SAVED_STATE, refresh); };
   }, [queue, connected]);
   const reloadAfterTool = useCallback(() => {
-    frameCurrent.current = false;
+    frameOutdated.current = true;
+    bindingsLoaded.current = false;
     setPreviewRevision((revision) => revision + 1);
-    void queue("project.summary");
+    void queue(REFRESH_COMMAND);
   }, [queue]);
   const reportListenerFailure = useCallback((cause: unknown) => setError(errorMessage(cause, ENGINE_FAILURE)), []);
   useEngineChanged(connected, reloadAfterTool, reportListenerFailure);
@@ -177,5 +205,5 @@ export function useEditor() {
     if (!connected || !visible) return;
     return registerDesktopCommands((command, params) => { void execute(command, params); });
   }, [execute, connected, visible]);
-  return { snapshot, commands, bindings, frame, error, busy, execute, previewRevision, projectGeneration, projectOpenReport, lottieExportReport };
+  return { snapshot, commands, bindings, frame, error, busy, running, execute, previewRevision, projectGeneration, projectOpenReport, lottieExportReport, incomingHandover: incomingHandovers.at(0) ?? null, closeIncomingHandover };
 }

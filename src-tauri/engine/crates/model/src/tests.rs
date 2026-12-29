@@ -731,3 +731,154 @@ fn gltf_strip_expansion_is_charged_to_the_read_budget() {
     let e = crate::gltf::parse_with_budget(doc.as_bytes(), &|_| None, 5000).err().unwrap_or_else(|| panic!("imported"));
     assert!(e.to_string().contains("more than 5000 components"), "{e}");
 }
+
+fn textured_doc(image: &str, extra: &str) -> String {
+    format!(
+        r#"{{"asset":{{"version":"2.0"}},{extra}"images":[{image}],"textures":[{{"source":0}}],
+        "materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0,"extensions":{{"KHR_texture_transform":{{"offset":[0.5,0],"scale":[2,2]}}}}}}}},
+        "extensions":{{"KHR_materials_transmission":{{"transmissionFactor":0.8}}}}}}]}}"#
+    )
+}
+
+#[test]
+fn missing_and_broken_textures_are_named_and_the_model_still_loads() {
+    for (image, name) in [
+        (r#"{"uri":"farbe%20eins.png"}"#, "farbe eins.png"),
+        (r#"{"uri":"https://example.com/t.png"}"#, "https://example.com/t.png"),
+        (r#"{"uri":"data:image/png;base64,AAAA","name":"Etikett"}"#, "Etikett"),
+        (r#"{"bufferView":7}"#, "Texture 1"),
+    ] {
+        let m = load("a.gltf", textured_doc(image, "").as_bytes(), &|_| None).unwrap();
+        assert_eq!(m.missing, [name]);
+        assert!(m.materials[0].base_color_tex.is_none());
+        assert_eq!(m.materials[0].transmission, 0.8);
+    }
+    let obj = load("a.obj", b"mtllib a.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl x\nf 1 2 3\n", &|u| (u == "a.mtl").then(|| b"newmtl x\nmap_Kd weg.png\n".to_vec())).unwrap();
+    assert_eq!(obj.missing, ["weg.png"]);
+}
+
+#[test]
+fn large_textures_shrink_and_required_extensions_are_checked() {
+    let mut png = std::io::Cursor::new(vec![]);
+    image::RgbaImage::from_pixel(5000, 40, image::Rgba([255, 0, 0, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let bytes = png.into_inner();
+    let doc = textured_doc(r#"{"uri":"gross.png"}"#, r#""extensionsRequired":["KHR_texture_transform","KHR_mesh_quantization"],"#);
+    let m = load("a.gltf", doc.as_bytes(), &|_| Some(bytes.clone())).unwrap();
+    assert!(m.missing.is_empty());
+    assert_eq!((m.textures[0].width, m.textures[0].height), (crate::MAX_TEXTURE_SIDE, 33));
+    let draco = textured_doc(r#"{"uri":"x.png"}"#, r#""extensionsRequired":["KHR_draco_mesh_compression"],"#);
+    assert!(matches!(load("a.gltf", draco.as_bytes(), &|_| None), Err(ModelError::Unsupported(e)) if e.contains("KHR_draco_mesh_compression")));
+}
+
+#[test]
+fn models_beyond_the_triangle_limit_are_refused_before_they_are_drawn() {
+    let triangles = 1_000_000;
+    let mut stl = vec![0u8; 80];
+    stl.extend((triangles as u32).to_le_bytes());
+    for _ in 0..triangles {
+        let mut facet = [0u8; 50];
+        facet[24..28].copy_from_slice(&1f32.to_le_bytes());
+        facet[40..44].copy_from_slice(&1f32.to_le_bytes());
+        stl.extend(facet);
+    }
+    let one = load("a.stl", &stl, &|_| None).unwrap();
+    assert_eq!(one.drawn_triangles(), triangles);
+    let mut many = one.clone();
+    many.roots = (0..4).collect();
+    many.nodes = vec![many.nodes[0].clone(); 4];
+    assert_eq!(many.drawn_triangles(), triangles * 4);
+    assert!(crate::check_import(&many).is_err());
+    assert!(crate::check_import(&one).is_ok());
+}
+
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(vec![]);
+    image::RgbaImage::from_pixel(width, height, image::Rgba([255, 0, 0, 255])).write_to(&mut out, image::ImageFormat::Png).unwrap();
+    out.into_inner()
+}
+
+#[test]
+fn many_textures_on_one_image_share_its_pixels() {
+    let bytes = png(8, 8);
+    let textures: Vec<String> = (0..500).map(|i| format!(r#"{{"source":0,"sampler":{}}}"#, i % 3)).collect();
+    let doc = format!(
+        r#"{{"asset":{{"version":"2.0"}},"images":[{{"uri":"a.png"}}],"samplers":[{{"wrapS":33071,"wrapT":33071}},{{"wrapS":33648}},{{}}],"textures":[{}]}}"#,
+        textures.join(",")
+    );
+    let m = load("a.gltf", doc.as_bytes(), &|_| Some(bytes.clone())).unwrap();
+    assert_eq!(m.textures.len(), 3);
+    assert_eq!(m.textures[0].wrap, [crate::Wrap::Clamp; 2]);
+}
+
+#[test]
+fn all_images_shrink_alike_when_together_they_are_too_large() {
+    use crate::gltf::texture_side;
+    assert_eq!(texture_side(&[Some((4096, 4096)); 4]).0, 4096);
+    assert_eq!(texture_side(&[Some((4096, 4096)); 6]).0, 2048);
+    assert_eq!(texture_side(&[Some((2048, 2048)); 16]).0, 4096);
+    assert_eq!(texture_side(&[Some((16_384, 16_384)), None]).0, 4096);
+    assert_eq!(texture_side(&[Some((u32::MAX, u32::MAX)); 4096]).0, 128);
+}
+
+#[test]
+fn texture_transforms_count_only_when_all_maps_share_them() {
+    let doc = |normal: &str, required: &str| {
+        format!(
+            r#"{{"asset":{{"version":"2.0"}},{required}"images":[{{"uri":"a.png"}}],"textures":[{{"source":0}}],
+            "materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0,"extensions":{{"KHR_texture_transform":{{"offset":[0.5,0]}}}}}}}},"normalTexture":{{"index":0{normal}}}}}],
+            "buffers":[{{"byteLength":60,"uri":"b.bin"}}],"bufferViews":[{{"buffer":0,"byteLength":36}},{{"buffer":0,"byteOffset":36,"byteLength":24}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}},{{"bufferView":1,"componentType":5126,"count":3,"type":"VEC2"}}],
+            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"material":0}}]}}],"nodes":[{{"mesh":0}}],"scenes":[{{"nodes":[0]}}]}}"#
+        )
+    };
+    let read = |uri: &str| Some(if uri == "b.bin" { [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0].iter().flat_map(|v| v.to_le_bytes()).collect() } else { png(2, 2) });
+    let first = |doc: String| load("a.gltf", doc.as_bytes(), &read).map(|m| m.meshes[0].primitives[0].uvs[0]);
+    let same = r#","extensions":{"KHR_texture_transform":{"offset":[0.5,0]}}"#;
+    assert_eq!(first(doc(same, "")).unwrap(), [0.5, 0.0]);
+    assert_eq!(first(doc("", "")).unwrap(), [0.0, 0.0]);
+    assert!(first(doc("", r#""extensionsRequired":["KHR_texture_transform"],"#)).is_err());
+}
+
+#[test]
+fn a_wide_bevel_never_turns_an_edge_around() {
+    let corners = [([96.0, 4.0], 270.0), ([96.0, 36.0], 0.0), ([4.0, 36.0], 90.0), ([4.0, 4.0], 180.0f64)];
+    let outer: Vec<[f64; 2]> = corners
+        .iter()
+        .flat_map(|(c, from)| (0..=12).map(move |i| (from + i as f64 * 7.5).to_radians()).map(move |a| [c[0] + 4.0 * a.cos(), c[1] + 4.0 * a.sin()]))
+        .collect();
+    let area = |p: &crate::Primitive| -> f64 {
+        p.indices
+            .chunks_exact(3)
+            .map(|t| [0, 1, 2].map(|k| p.positions[t[k] as usize].map(f64::from)))
+            .filter(|t| t.iter().all(|q| q[2] == 0.0))
+            .map(|[a, b, c]| ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs() / 2.0)
+            .sum()
+    };
+    let cap = |bevel_depth: f64| area(&extrude(&[Outline { outer: outer.clone(), holes: vec![] }], &ExtrudeParams { bevel: BevelStyle::Convex, bevel_depth, hole_bevel: 1.0, depth: 60.0 }));
+    let (small, wide) = (cap(1.0), cap(12.0));
+    assert!(wide < small && wide > 76.0 * 16.0, "{small} {wide}");
+    let stem = Outline { outer: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 100.0], [0.0, 100.0]], holes: vec![] };
+    let thin = extrude(&[stem], &ExtrudeParams { bevel: BevelStyle::Convex, bevel_depth: 20.0, hole_bevel: 1.0, depth: 60.0 });
+    assert!(thin.positions.iter().all(|p| (0.0..=10.0).contains(&p[0]) && (0.0..=100.0).contains(&p[1])));
+}
+
+#[test]
+fn a_bevel_stays_short_of_the_far_side_behind_a_sharp_notch() {
+    let outer = vec![[0.0, 0.0], [48.0, 0.0], [50.0, 14.0], [52.0, 0.0], [100.0, 0.0], [100.0, 30.0], [0.0, 30.0]];
+    let m = extrude(&[Outline { outer, holes: vec![] }], &ExtrudeParams { bevel: BevelStyle::Convex, bevel_depth: 5.0, hole_bevel: 1.0, depth: 40.0 });
+    let tip = m.positions.iter().filter(|p| p[2] == 0.0 && (p[0] - 50.0).abs() < 1.0).map(|p| p[1]).fold(0.0f32, f32::max);
+    assert!((19.0..22.0).contains(&tip), "{tip}");
+}
+
+#[test]
+fn bevels_of_a_thin_wall_do_not_run_into_each_other() {
+    let square = |x0: f64, x1: f64, y0: f64, y1: f64| vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    let o = Outline { outer: square(0.0, 100.0, 0.0, 100.0), holes: vec![square(40.0, 94.0, 30.0, 70.0)] };
+    let m = extrude(&[o], &ExtrudeParams { bevel: BevelStyle::Convex, bevel_depth: 5.0, hole_bevel: 1.0, depth: 40.0 });
+    let front: Vec<[f32; 3]> = m.positions.iter().copied().filter(|p| p[2] == 0.0).collect();
+    let hole = front.iter().filter(|p| (20.0..80.0).contains(&p[1]) && p[0] > 80.0).map(|p| p[0]).fold(0.0f32, f32::max);
+    let edge = front.iter().filter(|p| !(20.0..80.0).contains(&p[1]) && p[0] > 80.0).map(|p| p[0]).fold(f32::MAX, f32::min);
+    assert!(hole > 94.0 && hole < edge && edge < 100.0, "{hole} {edge}");
+    let wide = extrude(&[Outline { outer: square(0.0, 100.0, 0.0, 100.0), holes: vec![] }], &ExtrudeParams { bevel: BevelStyle::Convex, bevel_depth: 5.0, hole_bevel: 1.0, depth: 40.0 });
+    assert!(wide.positions.iter().any(|p| p[0] == 95.0 && p[2] == 0.0));
+}

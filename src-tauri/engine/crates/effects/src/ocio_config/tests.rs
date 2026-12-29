@@ -91,7 +91,7 @@ fn yaml_nesting_is_bounded() {
     assert!(matches!(parse_yaml(&block), Yaml::Map(_)));
     let dashes: String = (0..2_000).map(|i| format!("{}- x{i}:\n", " ".repeat(2 * i))).collect();
     let _ = parse_yaml(&dashes);
-    assert!(Config::parse(&flow, Path::new(".")).is_err());
+    assert!(Config::parse(&flow, None).is_err());
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn parses_spaces_roles_displays_and_converts() {
     let dir = temp_dir("basic");
     // A 1D LUT that doubles (0..1 → 0..2).
     std::fs::write(dir.join("luts/double.cube"), "LUT_1D_SIZE 2\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n0 0 0\n2 2 2\n").unwrap();
-    let c = Config::parse(CONFIG, &dir).unwrap();
+    let c = Config::parse(CONFIG, Some(&dir)).unwrap();
     assert_eq!(c.name, "Test Config");
     assert_eq!(c.search_path, vec!["luts", "other"]);
     assert_eq!(c.space_names(), vec!["lin", "gamma22", "half", "log2", "affine", "lut", "raw", "weird"]);
@@ -143,7 +143,7 @@ fn parses_spaces_roles_displays_and_converts() {
     let loaded = load_config(&dir.join("config.ocio").to_string_lossy()).unwrap();
     assert_eq!(loaded.spaces.len(), 8);
     assert!(load_config("/no/such/config.ocio").is_err());
-    assert!(Config::parse("just: text\n", &dir).is_err());
+    assert!(Config::parse("just: text\n", Some(&dir)).is_err());
 }
 
 /// The OCIO Color Space and Display Transform effects with Configuration ▸ Custom.
@@ -285,7 +285,7 @@ looks:
     transform: !<CDLTransform> {{offset: [0.05, 0.05, 0.05]}}
 "#
     );
-    Config::parse(&text, dir).unwrap()
+    Config::parse(&text, Some(dir)).unwrap()
 }
 
 /// The sRGB encoding (IEC 61966-2-1).
@@ -391,4 +391,56 @@ fn builtin_styles() {
 
 fn rgb_white_xyz() -> [f64; 3] {
     [D65[0] / D65[1], 1.0, (1.0 - D65[0] - D65[1]) / D65[1]]
+}
+
+#[test]
+fn a_config_never_follows_files_on_another_network_share() {
+    let folder = std::env::temp_dir();
+    let inside = folder.join("luts").join("look.cube");
+    for stored in ["luts/look.cube", "./luts/look.cube", "other/../luts/look.cube", inside.to_str().unwrap()] {
+        assert_eq!(followed(Path::new(stored), &folder).as_deref(), Some(inside.as_path()), "{stored}");
+    }
+    for stored in [r"\\server\share\look.cube", "//server/share/look.cube", "file://server/share/look.cube", "https://server/look.cube", r"\\.\pipe\look"] {
+        assert_eq!(followed(Path::new(stored), &folder), None, "{stored}");
+    }
+    assert_eq!(followed(Path::new("look.cube"), Path::new("")), followed(Path::new("look.cube"), Path::new(".")));
+}
+
+#[test]
+fn referenced_files_are_listed_wherever_the_search_path_finds_them() {
+    let folder = std::env::temp_dir().join(format!("l8-ocio-files-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("luts")).unwrap();
+    std::fs::create_dir_all(folder.join("config")).unwrap();
+    std::fs::write(folder.join("luts/found.cube"), "").unwrap();
+    let text = "ocio_profile_version: 2\nsearch_path: ../luts\ncolorspaces:\n  - !<ColorSpace>\n    name: a\n    to_reference: !<GroupTransform>\n      children:\n        - !<FileTransform> {src: found.cube}\n        - !<FileTransform> {src: lost.cube}\n";
+    let files = referenced_files(text, &folder.join("config"));
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(files.get("found.cube"), Some(&Some(folder.join("luts").join("found.cube"))));
+    assert_eq!(files.get("lost.cube"), Some(&None));
+}
+
+#[test]
+fn a_typed_config_reads_no_files_and_a_config_file_still_does() {
+    let folder = std::env::temp_dir().join(format!("l8-ocio-typed-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("half.spimtx"), "0.5 0 0 0 0 0.5 0 0 0 0 0.5 0").unwrap();
+    let config = |src: &str| {
+        format!("ocio_profile_version: 1\nroles:\n  default: raw\ncolorspaces:\n  - !<ColorSpace>\n    name: raw\n  - !<ColorSpace>\n    name: half\n    from_reference: !<FileTransform> {{src: \"{src}\"}}\n")
+    };
+    let steps = |config: &Config| config.path(config.space("raw").unwrap(), config.space("half").unwrap()).unsupported_list();
+    let full = folder.join("half.spimtx").to_string_lossy().replace('\\', "/");
+    let gone = folder.join("gone.spimtx").to_string_lossy().replace('\\', "/");
+    for src in [full.as_str(), gone.as_str(), "half.spimtx"] {
+        assert_eq!(steps(&load_config(&config(src)).unwrap()), [format!("FileTransform (no file for `{src}`)")]);
+    }
+    for src in [full.as_str(), "half.spimtx"] {
+        let file = folder.join("config.ocio");
+        std::fs::write(&file, config(src)).unwrap();
+        let loaded = Config::parse(&std::fs::read_to_string(&file).unwrap(), Some(&folder)).unwrap();
+        assert!(steps(&loaded).is_empty(), "{src}");
+    }
+    let reason = |name: &str| load_config(&folder.join(name).to_string_lossy()).unwrap_err().replace(name, "");
+    std::fs::write(folder.join("plain.txt"), "just text").unwrap();
+    assert_eq!(reason("plain.txt"), reason("absent.txt"));
+    std::fs::remove_dir_all(&folder).unwrap();
 }

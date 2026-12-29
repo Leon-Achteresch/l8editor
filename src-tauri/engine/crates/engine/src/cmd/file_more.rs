@@ -81,6 +81,8 @@ fn save_copy(s: &mut Session, p: &Value) -> Result<Value> {
     s.refuse_export(path)?;
     let json = super::file::file_text(s, path)?;
     s.write_output(path, json.as_bytes())?;
+    let from = s.path.clone();
+    super::file::carry_project_fonts(s, from.as_deref(), path);
     Ok(json!({"path": path, "bytes": json.len()}))
 }
 
@@ -308,13 +310,18 @@ fn consolidate(s: &mut Session, _: &Value) -> Result<Value> {
         let ids: Vec<ItemId> = proj.comps().map(|(id, _)| *id).collect();
         for cid in ids {
             if let Some(c) = proj.comp_mut(cid) {
-                for l in &mut c.layers {
-                    if let LayerSource::Footage { item } = &mut l.source
-                        && let Some(k) = remap.get(item)
-                    {
-                        *item = *k;
+                c.keep_addon(|c| {
+                    for l in &mut c.layers {
+                        if let LayerSource::Footage { item } = &mut l.source
+                            && let Some(k) = remap.get(item)
+                        {
+                            *item = *k;
+                        }
                     }
-                }
+                    if let Some(addon) = &mut c.addon {
+                        addon.map_media(|id| remap.get(&ItemId(id)).map_or(id, |kept| kept.0));
+                    }
+                });
             }
         }
         proj.items.retain(|id, _| !remap.contains_key(id));
@@ -412,7 +419,7 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
             }
             let dst = format!("{folder}/(Footage)/{name}");
             // A file that is already where its copy goes stays (it is not copied onto itself).
-            if !crate::output_guard::same_file(std::path::Path::new(src), std::path::Path::new(&dst))
+            if !s.stored_paths.is_file(src, &dst)
                 && let Some(source) = protected.find(std::path::Path::new(&dst))
             {
                 return Err(EngineError::Other(format!("Nothing was collected. {}", source.refusal(&dst, crate::output_guard::Use::Export))));
@@ -433,10 +440,10 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
     for (id, pairs) in plan {
         let mut new_paths = vec![];
         for (src, dst) in &pairs {
-            if crate::output_guard::same_file(std::path::Path::new(src), std::path::Path::new(dst)) {
+            if s.stored_paths.is_file(src, dst) {
                 copied += 1;
             } else {
-                match s.services.read_file(src).and_then(|bytes| s.write_output_with(&protected, dst, &bytes).map_err(std::io::Error::other)) {
+                match s.stored_paths.read(s.services.as_ref(), src).and_then(|bytes| s.write_output_with(&protected, dst, &bytes).map_err(std::io::Error::other)) {
                     Ok(()) => copied += 1,
                     Err(e) => errors.push(format!("{src}: {e}")),
                 }

@@ -96,6 +96,15 @@ pub(crate) fn read_regular_file(path: &std::path::Path) -> std::io::Result<Vec<u
     Ok(bytes)
 }
 
+pub(crate) fn read_model_file(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
+    let size = std::fs::metadata(path)?.len();
+    if size > l8engine_model::MAX_FILE_BYTES {
+        let limit = l8engine_model::MAX_FILE_BYTES >> 20;
+        return Err(std::io::Error::new(std::io::ErrorKind::FileTooLarge, format!("3D model files can have at most {limit} MB, this one has {} MB", size >> 20)));
+    }
+    read_regular_file(path)
+}
+
 pub(crate) fn ext_of(path: &std::path::Path) -> String {
     path.extension().and_then(std::ffi::OsStr::to_str).unwrap_or("").to_ascii_lowercase()
 }

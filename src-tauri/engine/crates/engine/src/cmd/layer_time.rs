@@ -14,7 +14,7 @@ use super::{CommandSpec, b_p, bad, f_p, has_layers, layers_p, str_p};
 use crate::{EngineError, KeyRef, Result, Session, cmd};
 
 /// Layers whose source has its own time (precomps and footage) can be remapped.
-fn remappable(l: &Layer) -> bool {
+pub(super) fn remappable(l: &Layer) -> bool {
     matches!(l.source, LayerSource::Comp { .. } | LayerSource::Footage { .. })
 }
 
@@ -77,12 +77,13 @@ fn time_stretch(s: &mut Session, p: &Value) -> Result<Value> {
             l.in_point = fr.snap_nearest(a.min(b));
             l.out_point = fr.snap_nearest(a.max(b)).max(l.in_point + fr.frame_duration());
         }
+        super::clips::leave_overlapped_tracks(comp, &ids);
         Ok(())
     })?;
     Ok(Value::Null)
 }
 
-fn remap_prop(ids: &mut Ids) -> Property {
+pub(super) fn remap_prop(ids: &mut Ids) -> Property {
     let mut p = ids.prop("timeRemap", "Time Remap", KV::Scalar(0.0)).with_ui(ParamUi::Number);
     p.ui = ParamUi::Number;
     p
@@ -227,6 +228,7 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
                 pr.keys = vec![Keyframe::new(lt, KV::Scalar(*src)).hold()];
             }
         }
+        super::clips::leave_overlapped_tracks(comp, &ids);
         proj.next_id = next;
         Ok(())
     })?;

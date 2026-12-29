@@ -29,7 +29,7 @@ fn a_composition_without_selection_lists_nothing_selected() {
         [
             "Aktueller Stand:",
             "- Komposition: \"Main\" (Id 7), 1920×1080 px, 6 s",
-            "- Zeitmarke: 0.5 s",
+            "- Abspielkopf: 0.5 s",
             "- Ausgewählte Ebenen: keine",
             "- Ausgewählte Eigenschaften: keine",
             "- Ausgewählte Keyframes: keine",
@@ -48,7 +48,7 @@ fn the_selection_is_named_with_layer_names_and_property_paths() {
     });
     let snapshot = Snapshot { state, comp: Some(comp(2)), trees: BTreeMap::from([(2, tree(2, 15, "transform/opacity"))]) };
     let text = lines(&snapshot);
-    assert_eq!(text[2], "- Zeitmarke: 2 s");
+    assert_eq!(text[2], "- Abspielkopf: 2 s");
     assert_eq!(text[3], "- Ausgewählte Ebenen: \"Ebene2\" (Id 2)");
     assert_eq!(text[4], "- Ausgewählte Eigenschaften: \"Ebene2\" transform/opacity");
     assert_eq!(text[5], "- Ausgewählte Keyframes: \"Ebene2\" transform/opacity bei 1.25 s");
@@ -78,7 +78,7 @@ fn the_engine_state_is_read_with_the_selected_property() {
     let text = section(&snapshot);
     assert!(text.contains("\"Main\""), "{text}");
     assert!(text.contains("1280×720 px, 4 s"), "{text}");
-    assert!(text.contains("- Zeitmarke: 1.5 s"), "{text}");
+    assert!(text.contains("- Abspielkopf: 1.5 s"), "{text}");
     assert!(text.contains("- Ausgewählte Eigenschaften: \"Hintergrund\" transform/opacity"), "{text}");
 }
 

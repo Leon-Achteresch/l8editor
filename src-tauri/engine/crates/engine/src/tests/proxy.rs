@@ -143,6 +143,12 @@ fn footage_proxy_follows_use_proxy_and_proxy_use() {
     // Render Settings ▸ Proxy Use.
     assert!(red(px(&s, c, 0.0, RenderOpts { proxy: ProxyUse::UseNone, ..o }, 8, 8)));
     assert!(red(px(&s, c, 0.0, RenderOpts { proxy: ProxyUse::UseCompOnly, ..o }, 8, 8)));
+    let shown_when_missing = |missing: bool, s: &mut Session| {
+        Arc::make_mut(&mut s.project).item_mut(full).unwrap().proxy.as_mut().unwrap().footage.missing = missing;
+        px(s, c, 0.0, o, 8, 8)
+    };
+    assert!(red(shown_when_missing(true, &mut s)));
+    assert!(blue(shown_when_missing(false, &mut s)));
     // Use Proxy off: the viewer shows the source, Use All Proxies still uses it.
     s.execute("file.useProxy", json!({"item": full.0})).unwrap();
     assert!(!s.project.item(full).unwrap().proxy.as_ref().unwrap().enabled);

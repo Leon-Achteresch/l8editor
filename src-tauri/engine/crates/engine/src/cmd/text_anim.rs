@@ -75,7 +75,7 @@ fn animator_uid(s: &Session, l: &Layer, p: &Value, cmd: &str) -> Result<u64> {
 }
 
 /// Add the properties of `kind` to an animator's Properties group (skipping ones it has).
-fn add_props(ids: &mut Ids, anim: &mut PropGroup, kind: &str, three_d: bool) -> usize {
+pub(super) fn add_props(ids: &mut Ids, anim: &mut PropGroup, kind: &str, three_d: bool) -> usize {
     let list = build::text_anim_props(ids, kind, three_d);
     if anim.sub("properties").is_none() {
         let g = ids.group("properties", "Properties");

@@ -18,6 +18,26 @@ describe("protecting unsaved projects", () => {
     expect(await protectUnsavedProject("Neustart")).toBe(true);
     expect(message).not.toHaveBeenCalled();
   });
+  it("lets go of a new project nobody worked on, but asks as soon as something was done", async () => {
+    const fresh = { dirty: true, path: null, undo: ["New Composition"], items: [{ type: "Composition", name: "Hauptkomposition", layers: 0 }] };
+    vi.mocked(engineCall).mockResolvedValueOnce(fresh);
+    expect(await protectUnsavedProject("Beenden", true)).toBe(true);
+    expect(message).not.toHaveBeenCalled();
+    vi.mocked(message).mockResolvedValue("Abbrechen");
+    const touched = [
+      { ...fresh, undo: ["New Composition", "Composition Settings"] },
+      { ...fresh, items: [{ ...fresh.items[0], layers: 1 }] },
+      { ...fresh, items: [{ ...fresh.items[0], name: "Eigene" }] },
+      { ...fresh, items: [...fresh.items, { type: "Video", name: "a.mp4" }] },
+      { ...fresh, undo: [] },
+      { ...fresh, path: "D:\\Film.ecproj" },
+    ];
+    for (const project of touched) {
+      vi.mocked(engineCall).mockResolvedValueOnce(project);
+      expect(await protectUnsavedProject("Beenden", true)).toBe(false);
+    }
+    expect(message).toHaveBeenCalledTimes(touched.length);
+  });
   it("does not continue when the user cancels the prompt or save dialog", async () => {
     vi.mocked(engineCall).mockResolvedValue({ dirty: true, path: null });
     vi.mocked(message).mockResolvedValueOnce("Abbrechen");
@@ -41,6 +61,11 @@ describe("protecting unsaved projects", () => {
     vi.mocked(message).mockResolvedValue("Speichern");
     await expect(protectUnsavedProject("Update installieren")).rejects.toThrow("Disk full");
     expect(save).not.toHaveBeenCalled();
+  });
+  it("says why the project could not be saved", async () => {
+    vi.mocked(engineCall).mockResolvedValueOnce({ dirty: true, path: "D:\\Film.ecproj" }).mockRejectedValueOnce("cannot write D:\\Film.ecproj: Zugriff verweigert (os error 5)");
+    vi.mocked(message).mockResolvedValueOnce("Speichern");
+    await expect(protectUnsavedProject("Beenden", true)).rejects.toMatchObject({ message: expect.stringContaining("os error 5"), summary: expect.stringContaining("Sie ist schreibgeschützt.") });
   });
   it("offers discard only for explicit project replacement or quit", async () => {
     vi.mocked(engineCall).mockResolvedValue({ dirty: true, path: null });

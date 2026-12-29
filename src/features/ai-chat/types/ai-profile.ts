@@ -1,4 +1,4 @@
-export type AiProfileId = "anthropic" | "ollama" | "lmstudio" | "custom";
+export type AiProfileId = "codex" | "claude" | "anthropic" | "ollama" | "lmstudio" | "custom";
 
 export interface AiProfile {
   id: AiProfileId;
@@ -12,4 +12,5 @@ export interface AiProfile {
 export interface AiTarget {
   profile: AiProfileId;
   model: string;
+  local: boolean;
 }

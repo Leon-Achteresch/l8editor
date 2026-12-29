@@ -42,7 +42,7 @@
 //! resolving named transforms [`MAX_NAMED_DEPTH`] levels down or past [`MAX_OPS`] steps
 //! (a config that refers to itself in a loop), so a hostile config can't exhaust the stack.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -648,7 +648,7 @@ pub fn builtin(style: &str) -> Option<Xf> {
 }
 
 impl Xf {
-    fn from_yaml(y: &Yaml, dir: &Path, search: &[String]) -> Xf {
+    fn from_yaml(y: &Yaml, dir: Option<&Path>, search: &[String]) -> Xf {
         let tag = y.tag().unwrap_or("");
         let body = match y {
             Yaml::Tagged(_, b) => b.as_ref(),
@@ -683,7 +683,7 @@ impl Xf {
                     _ => 1,
                 };
                 let ccc = body.get("cccid").or_else(|| body.get("ccc_id")).and_then(Yaml::str).unwrap_or("").to_string();
-                let xf = resolve(&src, dir, search).and_then(|p| load_file(&p.to_string_lossy()));
+                let xf = dir.and_then(|dir| resolve(&src, dir, search)).and_then(|p| load_linked(&p));
                 Xf::File { src, xf, interp, ccc }
             }
             "ExponentTransform" => Xf::Exponent(vec3_of(body.get("value"), 1.0)),
@@ -824,7 +824,7 @@ impl Xf {
             Xf::Unsupported(t) => out.push(t.clone()),
             Xf::Inverse(x) => x.unsupported(out),
             Xf::Group(v) => v.iter().for_each(|x| x.unsupported(out)),
-            Xf::File { src, xf: None, .. } => out.push(format!("FileTransform (missing `{src}`)")),
+            Xf::File { src, xf: None, .. } => out.push(format!("FileTransform (no file for `{src}`)")),
             _ => {}
         }
     }
@@ -840,18 +840,53 @@ impl Xf {
     }
 }
 
+fn search_path(config: &Yaml) -> Vec<String> {
+    match config.get("search_path") {
+        Some(Yaml::Seq(v)) => v.iter().filter_map(|s| s.str().map(str::to_string)).collect(),
+        Some(s) => s.str().map(|s| s.split(':').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
+        None => vec![],
+    }
+}
+
+pub fn referenced_files(text: &str, dir: &Path) -> BTreeMap<String, Option<PathBuf>> {
+    let config = parse_yaml(text);
+    let search = search_path(&config);
+    let mut sources = vec![];
+    file_sources(&config, &mut sources);
+    sources.into_iter().filter(|src| !src.trim().is_empty()).map(|src| (src.to_string(), resolve(src, dir, &search))).collect()
+}
+
+fn file_sources<'a>(node: &'a Yaml, found: &mut Vec<&'a str>) {
+    if node.tag() == Some("FileTransform") {
+        found.push(node.text("src"));
+    }
+    match node {
+        Yaml::Tagged(_, inner) => file_sources(inner, found),
+        Yaml::Seq(list) => list.iter().for_each(|entry| file_sources(entry, found)),
+        Yaml::Map(entries) => entries.iter().for_each(|(_, entry)| file_sources(entry, found)),
+        _ => {}
+    }
+}
+
+fn followed(stored: &Path, dir: &Path) -> Option<PathBuf> {
+    let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    let config = std::path::absolute(dir).ok()?.join("config.ocio");
+    l8engine_keyframe::stored_path::resolve_absolute(&stored.to_string_lossy(), Some(&config)).ok()
+}
+
+fn load_linked(file: &Path) -> Option<Arc<FileXform>> {
+    let path = file.to_string_lossy();
+    crate::linked_file::choose(&path);
+    load_file(&path)
+}
+
 /// Find a FileTransform source on the search path (relative to the config's folder).
 fn resolve(src: &str, dir: &Path, search: &[String]) -> Option<PathBuf> {
     if src.trim().is_empty() {
         return None;
     }
-    let p = Path::new(src);
-    if p.is_absolute() {
-        return p.exists().then(|| p.to_path_buf());
-    }
-    let mut dirs: Vec<PathBuf> = search.iter().map(|s| dir.join(s)).collect();
-    dirs.push(dir.to_path_buf());
-    dirs.into_iter().map(|d| d.join(src)).find(|c| c.exists())
+    let searched = search.iter().map(|s| Path::new(s).join(src));
+    searched.chain([PathBuf::from(src)]).filter_map(|stored| followed(&stored, dir)).find(|file| file.exists())
 }
 
 // ---------------------------------------------------------------- the config
@@ -921,16 +956,12 @@ pub struct Config {
 
 impl Config {
     /// Parse config text; FileTransform sources resolve against `dir`.
-    pub fn parse(text: &str, dir: &Path) -> Result<Config, String> {
+    pub fn parse(text: &str, dir: Option<&Path>) -> Result<Config, String> {
         let y = parse_yaml(text);
         if !matches!(y, Yaml::Map(_)) {
             return Err("not an OCIO config (expected a YAML mapping)".into());
         }
-        let search_path: Vec<String> = match y.get("search_path") {
-            Some(Yaml::Seq(v)) => v.iter().filter_map(|s| s.str().map(str::to_string)).collect(),
-            Some(s) => s.str().map(|s| s.split(':').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()).unwrap_or_default(),
-            None => vec![],
-        };
+        let search_path = search_path(&y);
         let roles = match y.get("roles") {
             Some(Yaml::Map(m)) => m.iter().filter_map(|(k, v)| v.str().map(|s| (k.clone(), s.to_string()))).collect(),
             _ => vec![],
@@ -1310,6 +1341,11 @@ pub fn load_config(src: &str) -> Result<Arc<Config>, String> {
     if t.is_empty() {
         return Err("no config file chosen".into());
     }
+    let typed = src.contains('\n');
+    let unreadable = || format!("{t} is not there or is no OCIO config");
+    if !typed && !crate::linked_file::is_followed(t) {
+        return Err(unreadable());
+    }
     static CACHE: OnceLock<ConfigCache> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(m) = cache.lock()
@@ -1317,11 +1353,12 @@ pub fn load_config(src: &str) -> Result<Arc<Config>, String> {
     {
         return v.clone();
     }
-    let parsed = if src.contains('\n') {
-        Config::parse(src, Path::new("."))
+    let parsed = if typed {
+        Config::parse(src, None)
     } else {
-        let p = Path::new(t);
-        std::fs::read_to_string(p).map_err(|e| format!("{t}: {e}")).and_then(|text| Config::parse(&text, p.parent().unwrap_or(Path::new("."))))
+        let folder = Path::new(t).parent().unwrap_or(Path::new("."));
+        let config = crate::linked_file::read(t).ok().and_then(|text| Config::parse(&text, Some(folder)).ok());
+        config.ok_or_else(unreadable)
     }
     .map(Arc::new);
     if let Ok(mut m) = cache.lock() {

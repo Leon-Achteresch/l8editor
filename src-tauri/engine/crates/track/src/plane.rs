@@ -107,7 +107,7 @@ impl Plane {
         }
         for y in 0..h {
             for x in 0..w {
-                let px = img.get_clamped(x0 + x as i64, y0 + y as i64);
+                let px = img.get_clamped(x0 + x as i64, y0 + y as i64).map(|v| if v.is_finite() { v } else { 0.0 });
                 let i = (y * w + x) * ch;
                 match channel {
                     Channel::Rgb => p.data[i..i + 3].copy_from_slice(&px[..3]),

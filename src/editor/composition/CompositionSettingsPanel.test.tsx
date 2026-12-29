@@ -10,8 +10,8 @@ it("applies only edited settings to the explicit composition", async () => {
   const execute = vi.fn().mockResolvedValue(true);
   render(<CompositionSettingsPanel comp={comp} busy={false} execute={execute} />);
   expect(screen.getByRole("button", { name: "Übernehmen" })).toHaveProperty("disabled", true);
-  await user.clear(screen.getByRole("spinbutton", { name: "Kompositions-FPS" }));
-  await user.type(screen.getByRole("spinbutton", { name: "Kompositions-FPS" }), "24");
+  await user.clear(screen.getByRole("spinbutton", { name: "Kompositionsbildrate" }));
+  await user.type(screen.getByRole("spinbutton", { name: "Kompositionsbildrate" }), "24");
   await user.click(screen.getByRole("button", { name: "Übernehmen" }));
   expect(execute).toHaveBeenCalledExactlyOnceWith("comp.settings", { comp: 7, frameRate: 24 });
 });

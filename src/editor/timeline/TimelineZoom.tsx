@@ -1,10 +1,8 @@
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { IconButton } from "@/components/interaction/IconButton";
+import { MAX_ZOOM, MIN_ZOOM } from "./lib/zoom-range";
 import type { TimelineZoomProps } from "./types/zoom";
-
-const MIN_ZOOM = 1;
-const MAX_ZOOM = 8;
 
 export function TimelineZoom({ zoom, onZoom }: TimelineZoomProps) {
   return <div className="layer-timeline-zoom">

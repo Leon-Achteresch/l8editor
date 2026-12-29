@@ -1,0 +1,179 @@
+{
+  "id": "wipe-cuts-and-fade-out",
+  "prompt": "Setze zwischen die ausgewählten Clips Wischblenden nach links mit 0,4 Sekunden und blende den letzten Clip am Ende eine Sekunde aus.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 25,
+          "duration": 9
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Szene A",
+          "color": "#a03020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Szene A"
+          ],
+          "in": 0,
+          "out": 3
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Szene B",
+          "color": "#2060a0"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Szene B"
+          ],
+          "in": 3,
+          "out": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Szene C",
+          "color": "#208050"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Szene C"
+          ],
+          "in": 6,
+          "out": 9
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.select",
+        "params": {
+          "layers": [
+            "Szene A",
+            "Szene B",
+            "Szene C"
+          ]
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_batch",
+        "input": {
+          "steps": [
+            {
+              "id": "transition.apply",
+              "params": {
+                "edge": "cuts",
+                "kind": "wipe",
+                "direction": "left",
+                "duration": 0.4
+              }
+            },
+            {
+              "id": "layer.fade",
+              "params": {
+                "layers": [
+                  "Szene C"
+                ],
+                "out": 1
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Beide Schnitte wischen jetzt nach links, Szene C blendet am Ende aus."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/2/transitions/end/kind",
+      "equals": "wipe"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/2/transitions/end/direction",
+      "equals": "left"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/1/transitions/end/window",
+      "equals": [
+        5.8,
+        6.2
+      ]
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/transitions/start/kind",
+      "equals": "wipe"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/transitions/end/kind",
+      "equals": "dissolve"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/transitions/end/duration",
+      "equals": 1
+    }
+  ]
+}

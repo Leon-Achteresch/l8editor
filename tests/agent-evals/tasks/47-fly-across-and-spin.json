@@ -1,0 +1,190 @@
+{
+  "id": "fly-across-and-spin",
+  "prompt": "Titel soll von links nach rechts fliegen und sich drehen. Mach du das bitte.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "time.set",
+        "params": {
+          "time": 0
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_layer",
+        "input": {
+          "layer": "Titel",
+          "flat": true
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "layer.centerAnchor",
+          "params": {
+            "layers": [
+              "Titel"
+            ]
+          }
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "call_3",
+        "name": "get_property",
+        "input": {
+          "layer": "Titel",
+          "path": "transform/position"
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_4",
+        "name": "add_keyframe",
+        "input": {
+          "layer": "Titel",
+          "path": "transform/position",
+          "interpolation": "easyEase",
+          "keys": [
+            {
+              "time": 0,
+              "value": [
+                -400,
+                505,
+                0
+              ]
+            },
+            {
+              "time": 2,
+              "value": [
+                1500,
+                505,
+                0
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "call_5",
+        "name": "add_keyframe",
+        "input": {
+          "layer": "Titel",
+          "path": "transform/rotation",
+          "interpolation": "easyEase",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0
+            },
+            {
+              "time": 2,
+              "value": 360
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_6",
+        "name": "render_preview",
+        "input": {
+          "time": 1
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Titel fliegt jetzt in zwei Sekunden von links nach rechts und dreht sich dabei einmal."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys/0/value/0",
+      "equals": -400
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys/1/value/0",
+      "equals": 1500
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/rotation"
+      },
+      "pointer": "/keys/1/value",
+      "equals": 360
+    }
+  ]
+}

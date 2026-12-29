@@ -1,0 +1,132 @@
+{
+  "id": "addon-karaoke",
+  "prompt": "Mach aus meinen Untertiteln welche, bei denen das gesprochene Wort hervorgehoben ist.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo zusammen",
+          "name": "Untertitel 1"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Untertitel 1"
+          ],
+          "in": 1,
+          "out": 2.5
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "schön dass ihr da seid",
+          "name": "Untertitel 2"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Untertitel 2"
+          ],
+          "in": 3,
+          "out": 5
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "untertitel"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "karaoke",
+            "values": {}
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Das gesprochene Wort ist jetzt hervorgehoben. Die einfachen Untertitel habe ich ausgeblendet."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "karaoke"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/cues/1/text",
+      "equals": "schön dass ihr da seid"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 3
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/1/switches/video",
+      "equals": false
+    }
+  ]
+}

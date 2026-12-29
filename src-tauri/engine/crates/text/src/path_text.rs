@@ -3,6 +3,9 @@
 
 use kurbo::{BezPath, PathEl, Point, Vec2};
 
+/// How exactly a path is measured, in pixels.
+pub const EXACTNESS: f64 = 0.05;
+
 /// A flattened path measured by arc length.
 #[derive(Clone, Debug, Default)]
 pub struct PathMeasure {
@@ -19,7 +22,7 @@ impl PathMeasure {
         let mut closed = false;
         let mut started = false;
         let mut done = false;
-        kurbo::flatten(path.iter(), 0.05, |el| {
+        kurbo::flatten(path.iter(), EXACTNESS, |el| {
             if done {
                 return;
             }

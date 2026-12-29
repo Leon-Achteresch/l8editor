@@ -1,7 +1,7 @@
 import type { ExecuteCommand } from "../inspector/types/properties";
 import type { EditorCommandQueue, QueuedCommand } from "../types/queued-command";
 
-const REPLACEABLE_COMMANDS = new Set(["time.set", "layer.select", "keys.select"]);
+const REPLACEABLE_COMMANDS = new Set(["time.set", "layer.select", "keys.select", "project.summary"]);
 
 export function createEditorCommandQueue(run: ExecuteCommand, getGeneration = () => 0): EditorCommandQueue {
   const pending: QueuedCommand[] = [];

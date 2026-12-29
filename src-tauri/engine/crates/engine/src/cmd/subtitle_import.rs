@@ -136,7 +136,7 @@ fn steps(comp: u64, checked: &Value) -> Vec<Value> {
     let mut steps = Vec::new();
     for cue in checked["cues"].as_array().into_iter().flatten() {
         steps.push(json!({"command":"layer.newText","literalParams":true,"params":{
-            "comp":comp,"text":cue["text"],"name":format!("Untertitel {}", cue["number"]),
+            "comp":comp,"index":1,"text":cue["text"],"name":format!("Untertitel {}", cue["number"]),
             "box":checked["box"],"size":checked["fontSize"],"justify":"center","edit":false}}));
         let reference = format!("${}.layer", steps.len());
         steps.push(json!({"command":"layer.timing","params":{"comp":comp,"layers":[reference.clone()],
@@ -152,7 +152,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
     let request: ImportRequest =
         serde_json::from_value(p.clone()).map_err(|_| invalid("Vollständige SRT-Vorschau und ausdrückliche Bestätigung erforderlich."))?;
     let checked = plan(s, request.comp, &request.text, request.animation)?;
-    if !request.confirm_import || checked != request.expected_preview {
+    if !request.confirm_import || !super::wire::equivalent(&checked, &request.expected_preview) {
         return Err(invalid("Vorschau ist veraltet oder nicht bestätigt. Eingabe und Ziel erneut prüfen."));
     }
     let commands = steps(request.comp, &checked);

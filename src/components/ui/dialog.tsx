@@ -3,6 +3,7 @@
 import { IconButton } from "@/components/interaction/IconButton";
 
 import { EASE_OUT, OVERLAY_EXIT, SPRING_PANEL } from "@/lib/ease"
+import { focusOrigin } from "@/lib/focus-origin"
 import { AnimatePresence, motion, usePresence } from "motion/react"
 import * as React from "react"
 import { cn } from "cn"
@@ -39,6 +40,7 @@ function Dialog({
 function DialogTrigger({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
+  if (props.asChild) return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
   return <Button asChild variant="ghost"><DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} /></Button>
 }
 
@@ -51,6 +53,7 @@ function DialogPortal({
 function DialogClose({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Close>) {
+  if (props.asChild) return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
   return <Button asChild variant="ghost"><DialogPrimitive.Close data-slot="dialog-close" {...props} /></Button>
 }
 
@@ -70,17 +73,37 @@ function DialogOverlay({
   )
 }
 
+const DIALOG_WIDTHS = {
+  sm: "max-w-[460px]",
+  md: "max-w-[600px]",
+  lg: "max-w-[760px]",
+}
+
 function DialogContent({
   className,
   children,
+  size = "sm",
   showCloseButton = true,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  size?: keyof typeof DIALOG_WIDTHS
   showCloseButton?: boolean
 }) {
   const [present, safeToRemove] = usePresence()
   const requested = React.useContext(DialogOpen)
   const open = requested && present
+  const opener = React.useRef<HTMLElement | null>(null)
+  React.useEffect(() => {
+    if (open) opener.current = focusOrigin()
+  }, [open])
+  const restoreOpener = (event: Event) => {
+    onCloseAutoFocus?.(event)
+    const target = opener.current
+    if (event.defaultPrevented || !target?.isConnected) return
+    event.preventDefault()
+    target.focus({ preventScroll: true })
+  }
   React.useEffect(() => {
     if (!present && !requested) safeToRemove?.()
   }, [present, requested, safeToRemove])
@@ -89,10 +112,11 @@ function DialogContent({
       {open && (
         <DialogPortal forceMount key="dialog">
           <DialogOverlay forceMount />
-          <DialogPrimitive.Content data-slot="dialog-content" forceMount asChild {...props}>
+          <DialogPrimitive.Content data-slot="dialog-content" forceMount asChild onCloseAutoFocus={restoreOpener} {...props}>
             <motion.div
               className={cn(
-                "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-(--l8-shadow-float) ring-1 ring-(--l8-line-strong) outline-none sm:max-w-sm",
+                "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-xl bg-popover p-6 text-(length:--l8-type-md) text-popover-foreground shadow-(--l8-shadow-float) ring-1 ring-(--l8-line-strong) outline-none *:min-w-0",
+                DIALOG_WIDTHS[size],
                 className
               )}
               initial={{ opacity: 0, scale: 0.97 }}
@@ -104,8 +128,9 @@ function DialogContent({
                 <DialogPrimitive.Close data-slot="dialog-close" asChild>
                   <IconButton
                     variant="ghost"
-                    className="absolute top-2 right-2"
+                    className="absolute top-4 right-4"
                     size="icon-sm"
+                    data-guide="dialog.close"
                    title="Schließen" tooltip="Schließen" icon={<XIcon />} />
                 </DialogPrimitive.Close>
               )}
@@ -121,7 +146,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex flex-col gap-1.5 pr-10", className)}
       {...props}
     />
   )
@@ -139,7 +164,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "sticky -bottom-6 z-1 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t bg-popover px-6 py-4",
         className
       )}
       {...props}
@@ -162,7 +187,7 @@ function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-none font-medium",
+        "font-heading text-(length:--l8-type-lg) leading-snug font-medium",
         className
       )}
       {...props}
@@ -178,7 +203,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        "text-(length:--l8-type-sm) text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         className
       )}
       {...props}

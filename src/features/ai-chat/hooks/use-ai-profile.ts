@@ -1,27 +1,40 @@
 import { useEffect, useState } from "react";
 import { loadProfiles } from "../lib/ai-profiles";
+import { findDefaultProfile } from "../lib/default-profile";
 import type { AiProfile, AiProfileId } from "../types/ai-profile";
 
 const STORAGE_KEY = "l8editor:ai-profile";
-const DEFAULT_PROFILE: AiProfileId = "anthropic";
+const PROFILE_IDS: readonly AiProfileId[] = ["codex", "claude", "anthropic", "ollama", "lmstudio", "custom"];
+const FALLBACK_PROFILE: AiProfileId = "codex";
 
-function storedProfile(): AiProfileId {
+function storedProfile(): AiProfileId | null {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === "ollama" || stored === "lmstudio" || stored === "custom" ? stored : DEFAULT_PROFILE;
-  } catch { return DEFAULT_PROFILE; }
+    return PROFILE_IDS.find((id) => id === stored) ?? null;
+  } catch { return null; }
 }
 
 export function useAiProfile() {
   const [profiles, setProfiles] = useState<AiProfile[]>([]);
-  const [profile, setProfile] = useState<AiProfileId>(storedProfile);
+  const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<AiProfileId | null>(null);
 
   useEffect(() => {
     let active = true;
+    const settle = (found: AiProfileId) => { if (active) setProfile((chosen) => chosen ?? found); };
+    const finish = () => { if (active) setLoading(false); };
     loadProfiles().then(
-      (loaded) => { if (active) setProfiles(loaded); },
-      () => { if (active) setProfiles([]); },
-    );
+      async (loaded) => {
+        if (!active) return;
+        setProfiles(loaded);
+        const stored = storedProfile();
+        settle(loaded.find((entry) => entry.id === stored)?.id ?? await findDefaultProfile(loaded));
+      },
+      (reason: unknown) => {
+        console.error("Die KI-Anbieter konnten nicht geladen werden.", reason);
+        settle(storedProfile() ?? FALLBACK_PROFILE);
+      },
+    ).finally(finish);
     return () => { active = false; };
   }, []);
 
@@ -31,5 +44,5 @@ export function useAiProfile() {
   }
 
   const current = profiles.find((entry) => entry.id === profile) ?? null;
-  return { profiles, profile, current, choose, replaceProfiles: setProfiles };
+  return { profiles, profile, loading, current, choose, replaceProfiles: setProfiles };
 }

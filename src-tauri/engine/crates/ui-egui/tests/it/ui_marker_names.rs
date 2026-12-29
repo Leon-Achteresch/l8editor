@@ -14,6 +14,10 @@ fn close(got: [u8; 4], want: egui::Color32) -> bool {
 
 #[test]
 fn the_name_box_follows_the_theme() {
+    if !crate::ui_gpu::any_adapter() {
+        eprintln!("no wgpu adapter: skipping");
+        return;
+    }
     let _one_at_a_time = crate::gpu_test::lock();
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Song", "width": 640, "height": 360, "duration": 4})).unwrap();
@@ -55,6 +59,10 @@ fn the_name_box_follows_the_theme() {
 /// stays visible: the cap is drawn, the bar shows left of it, and the box starts after it.
 #[test]
 fn a_short_duration_stays_visible_beside_the_name_box() {
+    if !crate::ui_gpu::any_adapter() {
+        eprintln!("no wgpu adapter: skipping");
+        return;
+    }
     let _one_at_a_time = crate::gpu_test::lock();
     let mut s = Session::default();
     s.execute("comp.new", json!({"name": "Song", "width": 640, "height": 360, "duration": 4})).unwrap();
@@ -95,6 +103,10 @@ fn a_short_duration_stays_visible_beside_the_name_box() {
 
 #[test]
 fn a_later_name_box_does_not_hide_an_earlier_duration_cap() {
+    if !crate::ui_gpu::any_adapter() {
+        eprintln!("no wgpu adapter: skipping");
+        return;
+    }
     let _one_at_a_time = crate::gpu_test::lock();
     let mut s = Session::default();
     s.execute("comp.new", json!({"width": 640, "height": 360, "duration": 4})).unwrap();

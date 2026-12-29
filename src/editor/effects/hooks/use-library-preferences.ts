@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { LibraryPreferences } from "../types/effect-library";
 
 const STORAGE_KEY = "l8editor:effect-library";
-const RECENT_LIMIT = 12;
+const RECENT_LIMIT = 24;
 const preferencesSchema = z.object({ favorites: z.array(z.string()).max(2000), recent: z.array(z.string()).max(RECENT_LIMIT) });
 const EMPTY_PREFERENCES: LibraryPreferences = { favorites: [], recent: [] };
 

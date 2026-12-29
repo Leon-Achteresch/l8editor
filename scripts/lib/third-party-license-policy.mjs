@@ -27,6 +27,7 @@ const LICENSE_PRIORITY = [
   "BlueOak-1.0.0",
   "BSD-3-Clause",
   "BSD-2-Clause",
+  "BSD-1-Clause",
   "ISC",
   "Zlib",
   "BSL-1.0",
@@ -239,4 +240,16 @@ export function assertOflAllowlist(packages, allowlist = OFL_ALLOWLIST) {
     if (!allowlist.has(pkg.name)) throw new Error(`OFL-1.1 package is not approved: ${pkg.name}`)
     selectLicense(pkg.license, pkg)
   }
+}
+
+const NOTICE_ONLY_FILE = /^(copyright|notice)/i
+
+export function completeLicenseTexts(packageName, files, selectedLicense, standardTexts) {
+  const texts = files.map(({ text }) => text)
+  if (files.every(({ name }) => NOTICE_ONLY_FILE.test(name))) {
+    const standardText = standardTexts.get(selectedLicense)
+    if (!standardText) throw new Error(`${selectedLicense} license text is missing for ${packageName}`)
+    texts.push(standardText)
+  }
+  return [...new Set(texts)]
 }

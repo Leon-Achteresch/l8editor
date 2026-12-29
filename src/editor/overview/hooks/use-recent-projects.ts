@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { parseRecentProjects, RECENT_PROJECTS_KEY, rememberProject } from "../lib/recent-projects";
+import { forgetRecentProject, parseRecentProjects, RECENT_PROJECTS_KEY, rememberProject } from "../lib/recent-projects";
 import type { RecentProject } from "../types/recent-project";
 
 export function useRecentProjects(path: string | null | undefined) {
@@ -31,10 +31,7 @@ export function useRecentProjects(path: string | null | undefined) {
 
   function forgetProject(projectPath: string) {
     try {
-      const stored = parseRecentProjects(localStorage.getItem(RECENT_PROJECTS_KEY));
-      const remaining = stored.filter(project => project.path !== projectPath);
-      localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify(remaining));
-      setProjects(remaining);
+      forgetRecentProject(projectPath);
       setStorageError(null);
       return true;
     } catch {

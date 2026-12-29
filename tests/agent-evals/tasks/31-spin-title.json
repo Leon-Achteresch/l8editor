@@ -1,0 +1,89 @@
+{
+  "id": "spin-title",
+  "prompt": "Der Titel soll sich in der zweiten Sekunde einmal um sich selbst drehen.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_batch",
+        "input": {
+          "steps": [
+            {
+              "id": "layer.centerAnchor",
+              "params": {
+                "layers": [
+                  "Titel"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "add_keyframe",
+        "input": {
+          "layer": "Titel",
+          "path": "transform/rotation",
+          "keys": [
+            {
+              "time": 1,
+              "value": 0
+            },
+            {
+              "time": 2,
+              "value": 360
+            }
+          ],
+          "interpolation": "easyEase"
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Titel dreht sich zwischen 1 s und 2 s einmal."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/rotation",
+        "time": 3
+      },
+      "pointer": "/value",
+      "equals": 360
+    }
+  ]
+}

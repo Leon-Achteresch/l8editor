@@ -8,7 +8,7 @@ pub(super) const MIN_PERIOD: f64 = 0.001;
 
 pub(super) fn seconds(value: f64, period: bool) -> Result<Tick> {
     if !value.is_finite() || value.abs() > MAX_SECONDS || (period && value < MIN_PERIOD) {
-        return Err(invalid("Periode: 0,001–86400 s; Versatz: −86400 bis86400 s. Nur endliche Kompositionssekunden."));
+        return Err(invalid("Periode: 0,001–86400 s; Versatz: −86400 bis 86400 s. Nur endliche Kompositionssekunden."));
     }
     Ok(Tick::from_seconds_f64(value))
 }
@@ -27,7 +27,7 @@ pub(super) fn generate(c: &Config) -> Result<String> {
     seconds(period, true)?;
     seconds(offset, false)?;
     if end - start < MIN_PERIOD {
-        return Err(invalid("Keybereich muss mindestens0,001 Kompositionssekunden umfassen."));
+        return Err(invalid("Keyframe-Bereich muss mindestens 0,001 Kompositionssekunden umfassen."));
     }
     let header = serde_json::to_string(c).map_err(|_| invalid("Loopkonfiguration nicht serialisierbar."))?;
     // Same positive-modulo cycle sampling as the existing loopIn/Out prelude,

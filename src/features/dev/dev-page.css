@@ -1,37 +1,37 @@
 .dev-page { height: 100%; overflow: auto; padding: clamp(24px, 5vw, 72px); color: var(--l8-ink); background: var(--l8-plate); }
 .dev-header { display: flex; justify-content: space-between; align-items: start; gap: 24px; margin-bottom: 48px; }
-.dev-eyebrow { font: 10px var(--l8-font-mono); letter-spacing: .12em; color: var(--l8-ink-3); margin: 0 0 16px; }
-.dev-header h1 { font-size: clamp(24px, 3vw, 38px); font-weight: 500; letter-spacing: -.045em; margin: 0 0 12px; }
+.dev-eyebrow { font: var(--l8-type-2xs) var(--l8-font-mono); letter-spacing: .12em; color: var(--l8-ink-3); margin: 0 0 16px; }
+.dev-header h1 { font-size: var(--l8-type-display); font-weight: 500; letter-spacing: -.045em; margin: 0 0 12px; }
 .dev-header p:not(.dev-eyebrow), .dev-test p { color: var(--l8-ink-3); font-size: var(--l8-type-sm); }
 .dev-header a { font-size: var(--l8-type-sm); white-space: nowrap; padding: 8px 0; }
 .dev-categories > [role=tablist] { width: 100%; justify-content: start; border-bottom: 1px solid var(--l8-line); }
 .dev-categories > [role=tablist] > button { flex: none; padding: 0 16px 10px; }
-.dev-count { color: var(--l8-ink-3); font: 10px var(--l8-font-mono); margin-left: 12px; }
+.dev-count { color: var(--l8-ink-3); font: var(--l8-type-2xs) var(--l8-font-mono); margin-left: 12px; }
 .dev-section-heading { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 36px 0 24px; }
 .dev-section-heading .dev-eyebrow { margin-bottom: 10px; }
-.dev-section-heading h2 { font-size: 18px; font-weight: 500; letter-spacing: -.025em; }
-.dev-section-heading > span { font-size: 11px; color: var(--l8-ink-3); }
+.dev-section-heading h2 { font-size: var(--l8-type-xl); font-weight: 500; letter-spacing: -.025em; }
+.dev-section-heading > span { font-size: var(--l8-type-xs); color: var(--l8-ink-3); }
 .dev-variants > [role=tablist] { background: var(--l8-well); height: auto; padding: 4px; gap: 4px; max-width: 100%; flex-wrap: wrap; }
-.dev-variants > [role=tablist] button { padding: 8px 16px; font-size: 12px; }
-.dev-tab-number { font: 10px var(--l8-font-mono); color: var(--l8-ink-3); margin-right: 8px; }
+.dev-variants > [role=tablist] button { padding: 8px 16px; font-size: var(--l8-type-sm); }
+.dev-tab-number { font: var(--l8-type-2xs) var(--l8-font-mono); color: var(--l8-ink-3); margin-right: 8px; }
 .dev-experiment { border: 1px solid var(--l8-line); border-radius: var(--l8-radius-lg); overflow: hidden; margin-top: 12px; }
 .dev-preview { min-height: 300px; background: var(--l8-well); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; position: relative; padding: 64px 20px 40px; }
-.dev-stage-label { position: absolute; top: 20px; left: 24px; color: var(--l8-ink-3); font: 10px var(--l8-font-mono); letter-spacing: .1em; }
-.dev-preview-anchor { font-size: 12px; border: 1px solid var(--l8-line-strong); padding: 8px 16px; border-radius: var(--l8-radius-xs); color: var(--l8-ink-3); }
-.dev-tooltip-design { max-width: 310px; padding: 12px 16px; border-radius: var(--l8-radius-sm); background: var(--l8-float); color: var(--l8-ink); border: 1px solid var(--l8-line); box-shadow: var(--l8-shadow-float); font-size: 12px; line-height: 1.5; }
+.dev-stage-label { position: absolute; top: 20px; left: 24px; color: var(--l8-ink-3); font: var(--l8-type-2xs) var(--l8-font-mono); letter-spacing: .1em; }
+.dev-preview-anchor { font-size: var(--l8-type-sm); border: 1px solid var(--l8-line-strong); padding: 8px 16px; border-radius: var(--l8-radius-xs); color: var(--l8-ink-3); }
+.dev-tooltip-design { max-width: 310px; padding: 12px 16px; border-radius: var(--l8-radius-sm); background: var(--l8-float); color: var(--l8-ink); border: 1px solid var(--l8-line); box-shadow: var(--l8-shadow-float); font-size: var(--l8-type-sm); line-height: 1.5; }
 .dev-tooltip-title { display: flex; gap: 24px; align-items: center; justify-content: space-between; }
 .dev-tooltip-title strong { font-weight: 600; }
-.dev-tooltip-design p { margin: 5px 0 0; color: var(--l8-ink-3); font-size: 11px; }
-.dev-tooltip-design kbd { white-space: nowrap; font: 10px var(--l8-font-mono); border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-xs); padding: 2px 5px; color: var(--l8-ink-2); }
+.dev-tooltip-design p { margin: 5px 0 0; color: var(--l8-ink-3); font-size: var(--l8-type-xs); }
+.dev-tooltip-design kbd { white-space: nowrap; font: var(--l8-type-2xs) var(--l8-font-mono); border: 1px solid var(--l8-line-strong); border-radius: var(--l8-radius-xs); padding: 2px 5px; color: var(--l8-ink-2); }
 .dev-tooltip-compact { background: var(--l8-primary); color: var(--l8-primary-ink); border-color: var(--l8-primary); padding: 7px 10px; }
 .dev-tooltip-shortcut { border-radius: var(--l8-radius-xs); }
-.dev-tooltip-meta { display: block; font: 9px var(--l8-font-mono); letter-spacing: .04em; color: var(--l8-accent); margin-bottom: 10px; }
+.dev-tooltip-meta { display: block; font: var(--l8-type-2xs) var(--l8-font-mono); letter-spacing: .04em; color: var(--l8-accent); margin-bottom: 10px; }
 .dev-tooltip-meta + .dev-tooltip-title { gap: 16px; }
 .dev-tooltip-design.dev-tooltip-context { border-top: 2px solid var(--l8-accent); }
 .dev-live-tooltip[data-slot=tooltip-content] { padding: 0; background: transparent; border: 0; box-shadow: none; max-width: min(310px, calc(100vw - 24px)); }
 .dev-live-tooltip > svg { display: none; }
 .dev-test { padding: 24px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 24px; }
-.dev-test h2 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
-.dev-test .dev-test-hint { grid-column: 2; font-size: 10px; }
-.dev-footer { display: flex; justify-content: space-between; gap: 24px; margin-top: 24px; color: var(--l8-ink-3); font-size: 10px; }
+.dev-test h2 { font-size: var(--l8-type-md); font-weight: 600; margin-bottom: 6px; }
+.dev-test .dev-test-hint { grid-column: 2; font-size: var(--l8-type-2xs); }
+.dev-footer { display: flex; justify-content: space-between; gap: 24px; margin-top: 24px; color: var(--l8-ink-3); font-size: var(--l8-type-2xs); }
 @media (max-width: 640px) { .dev-header, .dev-section-heading { flex-direction: column; align-items: start; } .dev-test { grid-template-columns: 1fr; } .dev-test .dev-test-hint { grid-column: 1; } .dev-footer { flex-direction: column; gap: 8px; } .dev-variants > [role=tablist] button { padding: 8px; } }

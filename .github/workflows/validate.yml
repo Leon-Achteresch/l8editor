@@ -1,63 +1,24 @@
 name: Validate pull request
+
 on:
   pull_request:
     branches: [main, development, dev]
+
 permissions:
   contents: read
+
 concurrency:
   group: validate-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+
 jobs:
-  validate:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.4.3'
-      - uses: dtolnay/rust-toolchain@stable
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run test --maxWorkers=2
-      - run: bun run build
+  checks:
+    uses: ./.github/workflows/desktop-checks.yml
 
-  agent-evals:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-      - name: Install system libraries
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev
-      - name: Run agent evals against recorded answers
-        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked ai::evals -- --nocapture
-
-  windows-installer:
+  installers:
     if: github.base_ref == 'main'
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.4.3'
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-      - run: bun install --frozen-lockfile
-      - name: Apply a test release version
-        env:
-          DESKTOP_RELEASE_VERSION: '0.1.1'
-        run: bun scripts/set-desktop-version.mjs
-      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib --locked --target x86_64-pc-windows-msvc
-      - name: Build Windows test installer
-        run: bunx tauri build --target x86_64-pc-windows-msvc --debug --bundles nsis
-      - name: Install and launch the Windows application
-        shell: pwsh
-        run: ./scripts/test-windows-installer.ps1 -BundleDirectory src-tauri/target/x86_64-pc-windows-msvc/debug/bundle/nsis
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows-test-installer
-          path: src-tauri/target/x86_64-pc-windows-msvc/debug/bundle/nsis/*-setup.exe
+    uses: ./.github/workflows/desktop-build.yml
+    with:
+      version: '0.1.1'
+      artifact-prefix: l8editor-pull-request
+      retention-days: 7

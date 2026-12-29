@@ -1,56 +1,14 @@
 use crate::l8engine::Engine;
-use l8engine_engine::project::Project;
-use l8engine_engine::{History, Session};
+use crate::undo_run::{ANSWER_LABEL, UndoStep};
+use l8engine_engine::agents::{ANSWERS_LABEL, SHARED_LABEL};
+use l8engine_engine::Session;
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::mpsc::Receiver;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 
-pub const ANSWER_LABEL: &str = "AI Agent";
 pub const NOT_ON_TOP: &str = "Diese Antwort lässt sich nicht mehr einzeln zurücknehmen, weil danach weitere Änderungen folgten.";
 const DISCONNECTED: &str = "Engine-Verbindung unterbrochen";
-
-type Mark = (Arc<Project>, History);
-type OnFold = Box<dyn FnOnce() + Send>;
-pub type AnswerStep = Weak<Project>;
-
-pub struct AnswerUndo {
-    engine: Engine,
-    mark: Option<Mark>,
-    on_fold: Option<OnFold>,
-}
-
-impl AnswerUndo {
-    pub async fn begin(engine: &Engine, on_fold: impl FnOnce() + Send + 'static) -> Result<Self, String> {
-        let receiver = engine.with(|backend| backend.session().map(|session| (session.project.clone(), session.history.clone())))?;
-        let mark = reply(receiver).await?;
-        Ok(Self { engine: engine.clone(), mark, on_fold: Some(Box::new(on_fold)) })
-    }
-
-    pub async fn finish(mut self) -> Result<Option<AnswerStep>, String> {
-        let Some(fold) = self.fold_work() else { return Ok(None) };
-        reply(self.engine.with(fold)?).await
-    }
-
-    fn fold_work(&mut self) -> Option<impl FnOnce(&mut l8engine_automation::Backend) -> Option<AnswerStep> + Send + 'static> {
-        let (mark, on_fold) = (self.mark.take()?, self.on_fold.take()?);
-        Some(move |backend: &mut l8engine_automation::Backend| {
-            let step = backend.session().and_then(|session| fold(session, mark))?;
-            on_fold();
-            Some(step)
-        })
-    }
-}
-
-impl Drop for AnswerUndo {
-    fn drop(&mut self) {
-        if let Some(fold) = self.fold_work() {
-            let _ = self.engine.post(move |backend| {
-                fold(backend);
-            });
-        }
-    }
-}
 
 pub(crate) async fn reply<T: Send + 'static>(receiver: Receiver<T>) -> Result<T, String> {
     tokio::task::spawn_blocking(move || receiver.recv())
@@ -59,18 +17,11 @@ pub(crate) async fn reply<T: Send + 'static>(receiver: Receiver<T>) -> Result<T,
         .map_err(|_| DISCONNECTED.to_string())
 }
 
-fn fold(session: &mut Session, (before, history): Mark) -> Option<AnswerStep> {
-    if Arc::ptr_eq(&session.project, &before) || session.history.undo.is_empty() {
-        return None;
-    }
-    let step = Arc::downgrade(&before);
-    let mut folded = history;
-    folded.record(ANSWER_LABEL, before, session.prefs.general.undo_levels.max(1) as usize);
-    session.history = folded;
-    Some(step)
+pub async fn project_epoch(engine: &Engine) -> Result<Option<u64>, String> {
+    reply(engine.with(|backend| backend.session().map(|session| session.script_ui.project_epoch))?).await
 }
 
-fn on_top(session: &Session, step: &AnswerStep) -> bool {
+fn on_top(session: &Session, step: &UndoStep) -> bool {
     session
         .history
         .undo
@@ -78,30 +29,58 @@ fn on_top(session: &Session, step: &AnswerStep) -> bool {
         .is_some_and(|(label, before)| label == ANSWER_LABEL && std::ptr::eq(Arc::as_ptr(before), step.as_ptr()))
 }
 
+fn undone(session: &Session, step: &UndoStep) -> Option<bool> {
+    let is_step = |state: &Arc<_>| std::ptr::eq(Arc::as_ptr(state), step.as_ptr());
+    let history = &session.history;
+    if let Some((label, _)) = history.undo.iter().rev().find(|(_, before)| is_step(before)) {
+        return Some(![ANSWER_LABEL, SHARED_LABEL, ANSWERS_LABEL].contains(&label.as_str()));
+    }
+    let left_behind = history.redo.iter().chain(history.branches.iter().flat_map(|branch| &branch.steps));
+    left_behind.map(|(_, state)| state).chain([&session.project]).any(is_step).then_some(true)
+}
+
 #[derive(Default)]
-pub struct AnswerSteps(Mutex<HashMap<String, AnswerStep>>);
+pub struct AnswerSteps(Mutex<HashMap<String, Option<UndoStep>>>);
 
 impl AnswerSteps {
-    pub fn remember(&self, id: &str, step: AnswerStep) {
+    pub fn remember(&self, id: &str, step: UndoStep) {
         if let Ok(mut steps) = self.0.lock() {
-            steps.insert(id.to_string(), step);
+            steps.insert(id.to_string(), Some(step));
         }
     }
 
     pub async fn undo(&self, engine: &Engine, id: &str) -> Result<(), String> {
-        let step = self.0.lock().map_err(|_| NOT_ON_TOP.to_string())?.get(id).cloned().ok_or(NOT_ON_TOP)?;
-        let undone = reply(engine.with(move |backend| {
+        let step = self.0.lock().map_err(|_| NOT_ON_TOP.to_string())?.get(id).cloned().flatten().ok_or(NOT_ON_TOP)?;
+        reply(engine.with(move |backend| {
             if !backend.session().is_some_and(|session| on_top(session, &step)) {
                 return Err(NOT_ON_TOP.to_string());
             }
             crate::agent_tools::run_confined(backend, "undo", &json!({})).map(|_| ())
         })?)
-        .await?;
-        if undone.is_ok() {
-            self.0.lock().map_err(|_| NOT_ON_TOP.to_string())?.remove(id);
-        }
-        undone
+        .await?
     }
+
+    pub fn mark_replaced(&self, begun: &[UndoStep]) {
+        if let Ok(mut steps) = self.0.lock() {
+            for known in steps.values_mut() {
+                known.take_if(|known| begun.iter().any(|step| step.ptr_eq(known)));
+            }
+        }
+    }
+
+    pub async fn undone(&self, engine: &Engine) -> Result<HashMap<String, bool>, String> {
+        let steps = self.0.lock().map_err(|_| DISCONNECTED.to_string())?.clone();
+        reply(engine.with(move |backend| {
+            let session = backend.session();
+            session.map(|session| steps.iter().filter_map(|(id, step)| Some((id.clone(), step.as_ref().map_or(Some(true), |step| undone(session, step))?))).collect()).unwrap_or_default()
+        })?)
+        .await
+    }
+}
+
+#[tauri::command]
+pub async fn ai_undone_answers(engine: tauri::State<'_, Engine>, steps: tauri::State<'_, AnswerSteps>) -> Result<HashMap<String, bool>, String> {
+    steps.undone(&engine).await
 }
 
 #[tauri::command]

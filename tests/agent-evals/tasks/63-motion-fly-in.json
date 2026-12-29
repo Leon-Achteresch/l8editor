@@ -1,0 +1,118 @@
+{
+  "id": "motion-fly-in",
+  "prompt": "Lass den Titel mit Schwung von rechts reinfliegen, in genau einer Sekunde.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo Welt",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "motion.presets",
+          "params": {
+            "search": "reinfliegen schwung",
+            "limit": 5
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "motion.apply",
+          "params": {
+            "layers": [
+              "Titel"
+            ],
+            "preset": "slideIn",
+            "direction": "right",
+            "duration": 1
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Titel fliegt in 1 s mit Schwung von rechts ins Bild."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "motion.state",
+        "params": {}
+      },
+      "pointer": "/preset",
+      "equals": "slideIn"
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys",
+      "length": 3
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys/0/time",
+      "equals": 0
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/position"
+      },
+      "pointer": "/keys/2/time",
+      "equals": 1
+    }
+  ]
+}

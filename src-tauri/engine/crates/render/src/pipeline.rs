@@ -1,8 +1,10 @@
 use super::accel::{Accelerator, Backend, CpuFx, FxStep, FxTarget};
+use super::budget;
 use super::footage::{FootageSource, is_vector_footage};
 use super::frames::{blend_frames, cineon_frame, content_bounds, field_frame, frame_blend_mode, frame_position, frame_size, interpret_pixels, roi_inside};
 use super::fx_host::{FxHost, essential_overrides};
 use super::opts::{Collapse3d, LayerTiming, MAX_THROUGH, RenderOpts, Through};
+use super::transitions::StackItem;
 use super::{
     Arc, AutoKey, AutoPick, BlendMode, Buf, Comp, EffectCtx, EffectEnv, EvalCtx, Footage, FootageKind, FrameBlend, FrameRate, GroupKind, Image, ItemId,
     ItemKind, Layer, LayerCache, LayerSource, Params, Project, Quality, Region, Renderer, Tick, cache, color, masks, shapes, styles, text, three_d, vec2,
@@ -126,7 +128,12 @@ impl<'a> Renderer<'a> {
     /// The layer cache to keep this render's buffers in: none once its footage reads were
     /// called off, as they may have come back empty ([`FootageSource::called_off`], #329).
     pub(crate) fn cache_to_keep(&self) -> Option<&'a LayerCache> {
-        self.cache.filter(|_| !self.footage.called_off())
+        self.cache.filter(|_| !self.footage.called_off() && !self.out_of_time())
+    }
+
+    /// Whether [`RenderOpts::deadline`] has passed: what is drawn since then is incomplete.
+    pub fn out_of_time(&self) -> bool {
+        self.opts.deadline.is_some_and(|deadline| web_time::Instant::now() >= deadline) || budget::out_of_time()
     }
 
     /// A layer's Quality switch, limited by the precomp layers above it when
@@ -215,6 +222,9 @@ impl<'a> Renderer<'a> {
         }
         let LayerSource::Comp { item } = &layer.source else { return None };
         if self.project.comp_contains(*item, ctx.comp_id) || self.project.comp(*item).is_none() {
+            return None;
+        }
+        if self.nested_isolates(ctx, layer, *item) {
             return None;
         }
         if layer.masks().is_some_and(|m| !m.children.is_empty()) {
@@ -389,6 +399,10 @@ impl<'a> Renderer<'a> {
     /// Render a composition at comp time `t` (transparent background, comp size × scale).
     /// Top-level frames go to the GPU when [`Self::active_accel`] is set and handles them.
     pub fn comp_frame(&self, comp_id: ItemId, t: Tick) -> Image {
+        budget::under(self.opts.deadline, || self.draw_frame(comp_id, t))
+    }
+
+    fn draw_frame(&self, comp_id: ItemId, t: Tick) -> Image {
         // Classic 3D runs composite on the GPU too (M12.7), so Auto sends 3D comps there as well;
         // Auto renders each comp on whichever compositor measured faster ([`AutoPick`]).
         if self.depth == 0
@@ -436,8 +450,8 @@ impl<'a> Renderer<'a> {
         // planes project through the offset camera — and Advanced 3D as the frame, padded.
         if self.depth == 0
             && let Some(r) = self.opts.roi
-            && comp.has_3d()
-            && (roi_inside(r, comp.width, comp.height) || comp.renderer == l8engine_project::Renderer::Advanced3D)
+            && ((comp.has_3d() && (roi_inside(r, comp.width, comp.height) || comp.renderer == l8engine_project::Renderer::Advanced3D))
+                || super::transitions::isolating_at(&self.ctx(comp_id, comp, t)))
         {
             let full = Renderer { opts: RenderOpts { roi: None, ..self.opts }, ..*self }.comp_frame(comp_id, t);
             let (x0, y0) = ((r[0] * s).round() as i64, (r[1] * s).round() as i64);
@@ -492,9 +506,27 @@ impl<'a> Renderer<'a> {
     /// `blank`: the canvas is fully transparent (lets the first layer skip re-quantising).
     fn draw_comp(&self, ctx: &EvalCtx<'a>, canvas: &mut Image, mut blank: bool) {
         // Bottom-to-top, with runs of consecutive 3D layers depth-sorted (farthest first).
-        let visible = self.visible_layers(ctx);
+        for item in self.stack(ctx) {
+            if self.out_of_time() {
+                return;
+            }
+            match item {
+                StackItem::Layers(visible) => {
+                    self.draw_layers(ctx, &visible, canvas, blank);
+                    blank &= visible.is_empty();
+                }
+                StackItem::Transition(group) => {
+                    self.draw_transition(ctx, &group, canvas);
+                    self.pipe.quantize(canvas);
+                    blank = false;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn draw_layers(&self, ctx: &EvalCtx<'a>, visible: &[&'a Layer], canvas: &mut Image, mut blank: bool) {
         let mut i = 0;
-        while i < visible.len() {
+        while i < visible.len() && !self.out_of_time() {
             if visible[i].is_3d() {
                 let mut j = i;
                 while j < visible.len() && visible[j].is_3d() {
@@ -630,7 +662,7 @@ impl<'a> Renderer<'a> {
             .collect();
         let accel = self.active_accel();
         let mut k = 0;
-        while k < stack.len() {
+        while k < stack.len() && !self.out_of_time() {
             let (i, g, spec) = stack[k];
             // A run of GPU effects goes to the accelerator in one go.
             if let Some(a) = accel
@@ -686,10 +718,14 @@ impl<'a> Renderer<'a> {
 
     /// Source pixels of a layer in layer space (before masks/effects).
     pub(crate) fn source(&self, ctx: &EvalCtx, layer: &Layer) -> Option<Buf> {
+        if self.out_of_time() {
+            return None;
+        }
         let s = self.opts.scale;
         match &layer.source {
             LayerSource::Solid { item } => {
                 let ItemKind::Solid(sol) = &self.project.item(*item)?.kind else { return None };
+                let s = budget::affordable(f64::from(sol.width) * f64::from(sol.height), s);
                 let w = ((sol.width as f64 * s).ceil() as u32).max(1);
                 let h = ((sol.height as f64 * s).ceil() as u32).max(1);
                 if layer.switches.adjustment {
@@ -728,6 +764,7 @@ impl<'a> Renderer<'a> {
                 // smaller (the buffer's scale places it).
                 let full = s < 1.0 && self.project.comp(*item).is_some_and(|nc| nc.preserve_resolution);
                 let bs = if full { 1.0 } else { s };
+                let bs = self.project.comp(*item).map_or(bs, |nc| budget::affordable(f64::from(nc.width) * f64::from(nc.height), bs));
                 let base = self.nested_through(layer);
                 let base = Renderer { opts: RenderOpts { scale: bs, ..base.opts }, ..base };
                 let sub = match &tmp {
@@ -760,9 +797,7 @@ impl<'a> Renderer<'a> {
                     let k = self.raster_scale(ctx, layer);
                     if let Some(img) = self.footage.vector_frame(item, f, k) {
                         let mut buf = Buf { img: (*img).clone(), offset: [0.0; 2], scale: k };
-                        if let Some(c) = self.pipe.media_in(f) {
-                            color::convert(&mut buf.img, &c);
-                        }
+                        self.pipe.enter(&mut buf.img, f);
                         return Some(buf);
                     }
                 }
@@ -784,7 +819,7 @@ impl<'a> Renderer<'a> {
     pub fn proxy_for(&self, item: ItemId) -> Option<&'a Footage> {
         let it = self.project.item(item)?;
         let px = it.proxy.as_deref()?;
-        (self.opts.proxy.uses(matches!(it.kind, ItemKind::Comp(_)), px.enabled) && px.footage.has_video).then_some(&px.footage)
+        (self.opts.proxy.uses(matches!(it.kind, ItemKind::Comp(_)), px.enabled) && px.footage.has_video && !px.footage.missing).then_some(&px.footage)
     }
 
     /// A decoded frame of `f` as a layer buffer covering `w`×`h` layer pixels (the footage's
@@ -799,9 +834,7 @@ impl<'a> Renderer<'a> {
             Some((rw, rh)) if k <= 1.0 + 1e-9 => Buf { img: l8engine_raster::resample(img, rw, rh), offset: [0.0; 2], scale: s },
             _ => Buf { img: img.clone(), offset: [0.0; 2], scale: 1.0 / k },
         };
-        if let Some(c) = self.pipe.media_in(f) {
-            color::convert(&mut buf.img, &c);
-        }
+        self.pipe.enter(&mut buf.img, f);
         buf
     }
 

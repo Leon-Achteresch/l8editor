@@ -24,8 +24,13 @@ import { prepareCompositionVariant, runCompositionVariantQa } from "./qa/composi
 import { runNavigationQa } from "./qa/navigation.mjs";
 import { runLayoutQa } from "./qa/layout.mjs";
 import { runPropertiesQa } from "./qa/properties.mjs";
+import { prepareTransitions, runTransitionsQa } from "./qa/transitions.mjs";
+import { runScene3dQa } from "./qa/scene3d.mjs";
+import { runAddonsQa } from "./qa/addons.mjs";
 import { runCreationQa } from "./qa/creation.mjs";
 import { runDraftQa } from "./qa/drafts.mjs";
+import { isOwnedPath, UNWRITABLE_FOLDER } from "./qa/environment.mjs";
+import { propertyLabel } from "../src/editor/inspector/lib/property-labels";
 import { viewerPixelReport } from "./qa/viewer-pixels.mjs";
 import { createRoot } from "react-dom/client";
 import { NativeShellProvider } from "../src/features/desktop/native-shell-provider";
@@ -162,7 +167,7 @@ async function purplePixelsAt(time) {
   return count;
 }
 async function record(name, check) {
-  await check();
+  try { await check(); } catch (error) { throw new Error(`${name}: ${error}`, { cause: error }); }
   results.push(name);
   await invoke("benchmark_progress", { result: { check: name, passed: true } });
 }
@@ -228,6 +233,7 @@ try {
     ] });
   }
   if (new URLSearchParams(location.search).get("scope") === "composition-variant") await prepareCompositionVariant(engineCall);
+  if (new URLSearchParams(location.search).get("scope") === "transitions") await prepareTransitions(engineCall);
   if (new URLSearchParams(location.search).get("scope") === "small-text") {
     await engineCall("file.newProject");
     await engineCall("comp.new", { name: "Tiny text QA", width: 64, height: 36, duration: 2, frameRate: 30 });
@@ -269,7 +275,7 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "keyframe-density") {
     const title=(await engineCall("l8.snapshot")).layer.id;
     const fixture=new URLSearchParams(location.search).get("fixture");
-    assert(fixture?.startsWith("/tmp/l8-qa-"),"Owned keyframe video required");
+    assert(isOwnedPath(fixture),"Owned keyframe video required");
     await engineCall("comp.settings",{duration:300});
     await engineCall("file.import",{paths:[fixture],addToComp:true});
     await engineCall("layer.select",{layers:[title]});
@@ -280,7 +286,7 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "tracking-cancel") {
     const title=(await engineCall("l8.snapshot")).layer.id;
     const fixture=new URLSearchParams(location.search).get("fixture");
-    assert(fixture?.startsWith("/tmp/l8-qa-"),"Owned cancellation video required");
+    assert(isOwnedPath(fixture),"Owned cancellation video required");
     await engineCall("comp.settings",{duration:300});
     await engineCall("file.import",{paths:[fixture],addToComp:true});
     await engineCall("layer.select",{layers:[title]});
@@ -288,7 +294,7 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "tracking") {
     const title = (await engineCall("l8.snapshot")).layer.id;
     const fixture = new URLSearchParams(location.search).get("fixture");
-    assert(fixture?.startsWith("/tmp/l8-qa-"), "Owned video fixture required");
+    assert(isOwnedPath(fixture), "Owned video fixture required");
     await engineCall("file.import", { paths: [fixture], addToComp: true });
     await engineCall("layer.select", { layers: [title] });
   }
@@ -298,12 +304,12 @@ try {
     await engineCall("layer.newSolid", { color:"#3366ff" });
     await engineCall("comp.open", { comp:main });
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned export folder required");
+    assert(isOwnedPath(folder), "Owned export folder required");
     await engineCall("file.import", { paths:[`${folder}/QA_Protected_h264.mp4`],addToComp:false });
   }
   if (new URLSearchParams(location.search).get("scope") === "project") {
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned project folder required");
+    assert(isOwnedPath(folder), "Owned project folder required");
     const first = await engineCall("l8.snapshot");
     await engineCall("file.save", { path:`${folder}/Context A.ecproj` });
     await engineCall("file.newProject");
@@ -315,7 +321,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") === "workspace") {
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned workspace folder required");
+    assert(isOwnedPath(folder), "Owned workspace folder required");
     await engineCall("layer.setTransform", {prop:"position",value:[160,180,0]});
     await engineCall("layer.newText", {text:"Second Ü",size:30,position:[320,180]});
     await engineCall("layer.newText", {text:"Third",size:30,position:[480,180]});
@@ -329,12 +335,12 @@ try {
   }
   if (["drafts", "safety", "account-menu"].includes(new URLSearchParams(location.search).get("scope"))) {
     const folder=new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"),"Owned draft project folder required");
+    assert(isOwnedPath(folder),"Owned draft project folder required");
     await engineCall("file.save",{path:`${folder}/Drafts.ecproj`});
   }
   if (new URLSearchParams(location.search).get("scope") === "audio") {
     const folder=new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"),"Owned audio fixture folder required");
+    assert(isOwnedPath(folder),"Owned audio fixture folder required");
     const main=(await engineCall("l8.snapshot")).comp.id;
     await engineCall("file.import",{paths:[`${folder}/native-dialogs/Überprüfung α.png`,`${folder}/native-dialogs/QA audio.wav`,`${folder}/Tracking fixture.mp4`],addToComp:true});
     const nested=await engineCall("comp.new",{name:"Audio nested",width:64,height:36,duration:1,frameRate:30});
@@ -343,7 +349,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") === "file-dialogs") {
     const folder=new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"),"Owned native dialog folder required");
+    assert(isOwnedPath(folder),"Owned native dialog folder required");
     await engineCall("file.save",{path:`${folder}/Original.ecproj`});
     await engineCall("prop.set",{path:"transform/opacity",value:17});
     await engineCall("file.saveAs",{path:`${folder}/Bestehend.ecproj`});
@@ -351,7 +357,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") === "view-state") {
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned view-state folder required");
+    assert(isOwnedPath(folder), "Owned view-state folder required");
     await engineCall("file.save", { path: `${folder}/View State A.ecproj` });
     await engineCall("file.newProject");
     await engineCall("comp.new", { name: "Other Main", width: 640, height: 360, duration: 5, frameRate: 30 });
@@ -367,7 +373,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") && ["overview", "files"].includes(new URLSearchParams(location.search).get("scope"))) {
     const path = new URLSearchParams(location.search).get("project");
-    assert(path && path.startsWith("/tmp/l8-qa-overview-"), "Owned temporary project path required");
+    assert(isOwnedPath(path), "Owned temporary project path required");
     await engineCall("file.save", { path });
     localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify([{ path: `${path}.missing`, openedAt: 1 }]));
   }
@@ -519,7 +525,7 @@ try {
     await runRenderQueueQa({engineCall,button,click,input,ready,until,nextUiCheck,record});
     await restorePreview();
     if (new URLSearchParams(location.search).get("show") === "completed") {
-      click([...document.querySelectorAll('.render-queue-panel button')].find(item=>item.getAttribute('aria-label')?.startsWith("Renderauftrag ")));
+      click(document.querySelector('.render-queue-panel button[aria-haspopup="menu"][aria-label^="Renderauftrag "]'));
       await until(()=>document.querySelector('[role="menu"]'));
     }
     await invoke("benchmark_progress",{result:{queueReady:true,checks:results}});
@@ -541,6 +547,18 @@ try {
     await runLayoutQa({engineCall,button,click,input,ready,until,nextUiCheck,record,report:async result=>invoke("benchmark_progress",{result})});
     await restorePreview();
     await invoke("benchmark_progress",{result:{layoutReady:true,checks:results}});
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "transitions") {
+    await runTransitionsQa({engineCall,button,click,ready,until,nextUiCheck,record,openEffectsTab});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{transitionsReady:true,checks:results}});
+    await new Promise(() => {});
+  }
+  if (new URLSearchParams(location.search).get("scope") === "scene3d") {
+    await runScene3dQa({engineCall,button,click,ready,until,nextUiCheck,record});
+    await restorePreview();
+    await invoke("benchmark_progress",{result:{scene3dReady:true,checks:results}});
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "properties") {
@@ -645,7 +663,7 @@ try {
       const stage = document.querySelector('.canvas-stage');
       for (const [command,path] of [["file.save",`${folder}/Context B.ecproj`],["file.saveAs",`${folder}/Context saved as.ecproj`]]) {
         dispatchDesktopCommand(command,{path}); await nextUiCheck();
-        await until(() => document.querySelector('.editor-toolbar-path')?.textContent.includes(path.split("/").pop()) || document.body.textContent.includes(path.split("/").pop())); await ready();
+        await until(() => document.body.textContent.includes(path.split("/").pop())); await ready();
         assert(document.querySelector('[aria-label="Projekt durchsuchen"]') === search && search.value === "verification", "Save reset project search");
         assert(document.querySelector('.canvas-stage') === stage && document.querySelector('.canvas-grid'), "Save remounted viewer");
         const state = await engineCall("l8.snapshot"); assert(state.project.path === path && !state.project.dirty, "Save state mismatch");
@@ -675,8 +693,8 @@ try {
       await engineCall("comp.new",{name:"Nested Ünicode",width:320,height:180,duration:1,frameRate:24});
       const nested = (await engineCall("l8.snapshot")).comp.id;
       await engineCall("project.move",{items:[nested],folder:inner}); await engineCall("comp.open",{comp:first});
-      dispatchDesktopCommand("file.save"); await until(() => document.querySelector('.project-workspace-footer')?.textContent.includes("4 Elemente")); await ready();
-      const row = (name) => [...document.querySelectorAll('.reference-asset-list button')].find((control) => control.textContent.startsWith(name));
+      dispatchDesktopCommand("file.save"); await until(() => document.querySelector('.library-panel [data-studio-count] [aria-hidden]')?.textContent === "4"); await ready();
+      const row = (name) => [...document.querySelectorAll('.project-item-list button')].find((control) => control.textContent.startsWith(name));
       assert(row("Outer") && !row("Inner") && !row("Nested"), "Collapsed folders reveal descendants");
       click(row("Outer")); await until(() => row("Inner")); assert(!row("Nested"), "Nested folder expanded unexpectedly");
       click(row("Inner")); await until(() => row("Nested"));
@@ -686,7 +704,7 @@ try {
       row("Nested").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
       await until(() => document.querySelector('.composition-heading h2')?.textContent === "Nested Ünicode"); await ready();
       assert((await engineCall("l8.snapshot")).comp.id === nested, "Enter opened wrong composition");
-      input(search,"absent phrase"); await until(() => document.querySelector('.reference-project-empty')?.textContent.includes("Keine Treffer"));
+      input(search,"absent phrase"); await until(() => document.querySelector('.project-list-empty')?.textContent.includes("Keine Treffer"));
       input(search,""); await until(() => row("Outer") && !row("Inner"));
       assert(!row("Nested"), "Search clearing lost collapsed folder state");
       click(row("UX verification")); row("UX verification").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));
@@ -698,7 +716,7 @@ try {
   }
   if (new URLSearchParams(location.search).get("scope") === "export") {
     const folder = new URLSearchParams(location.search).get("folder");
-    assert(folder?.startsWith("/tmp/l8-qa-"), "Owned export folder required");
+    assert(isOwnedPath(folder), "Owned export folder required");
     assert(EXPORT_FORMATS.length === 14, "Export format inventory changed");
     const original = await engineCall("l8.snapshot");
     click(button("Export"));
@@ -727,8 +745,8 @@ try {
     const runExport = async () => {
       const expected = [...document.querySelectorAll('.export-file-preview p')].map((item) => item.textContent);
       const count = (await engineCall("renderQueue.list")).items.length;
-      await until(() => [...document.querySelectorAll('.export-footer button[type="submit"]')].some((item) => !item.disabled));
-      click([...document.querySelectorAll('.export-footer button[type="submit"]')].find((item) => !item.disabled));
+      await until(() => [...document.querySelectorAll('.export-dialog [data-slot="dialog-footer"] button[type="submit"]')].some((item) => !item.disabled));
+      click([...document.querySelectorAll('.export-dialog [data-slot="dialog-footer"] button[type="submit"]')].find((item) => !item.disabled));
       const start = performance.now();
       let queue;
       while (true) {
@@ -749,9 +767,9 @@ try {
       const count = (await engineCall("renderQueue.list")).items.length;
       click(formatButton(EXPORT_FORMATS[0].label)); await nextUiCheck();
       assert(document.querySelector('.export-dialog [role="alert"]').textContent.includes("mindestens ein Format"), "Missing no-format warning");
-      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "No-format export enabled");
+      assert(document.querySelector('.export-dialog [data-slot="dialog-footer"] button[type="submit"]').disabled, "No-format export enabled");
       click(formatButton(EXPORT_FORMATS[0].label)); input(name,"bad/name"); await nextUiCheck();
-      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "Invalid filename export enabled");
+      assert(document.querySelector('.export-dialog [data-slot="dialog-footer"] button[type="submit"]').disabled, "Invalid filename export enabled");
       assert((await engineCall("renderQueue.list")).items.length === count, "Validation created a job");
       input(name,"QA_Überprüfung"); await nextUiCheck();
     });
@@ -779,10 +797,10 @@ try {
     await until(() => document.querySelector('[aria-label="Export Bildrate"]')?.closest('[aria-hidden="false"]'));
     await record("export validates numeric and custom-range options without a job", async () => {
       const rate = document.querySelector('[aria-label="Export Bildrate"]'); input(rate,"0.5"); await nextUiCheck();
-      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "Invalid FPS accepted"); input(rate,""); await nextUiCheck();
+      assert(document.querySelector('.export-dialog [data-slot="dialog-footer"] button[type="submit"]').disabled, "Invalid FPS accepted"); input(rate,""); await nextUiCheck();
       await select("Zeitbereich","Eigener Bereich");
       input(document.querySelector('[aria-label="Export Start"]'),"0.2"); input(document.querySelector('[aria-label="Export Ende"]'),"0.1"); await nextUiCheck();
-      assert(document.querySelector('.export-footer button[type="submit"]').disabled, "Reversed custom range accepted");
+      assert(document.querySelector('.export-dialog [data-slot="dialog-footer"] button[type="submit"]').disabled, "Reversed custom range accepted");
       input(document.querySelector('[aria-label="Export Start"]'),"0.1"); input(document.querySelector('[aria-label="Export Ende"]'),"0.2"); await nextUiCheck();
     });
     await record("export applies half resolution, custom frame rate and time range", async () => {
@@ -797,11 +815,11 @@ try {
     await record("export protects an imported source file against replacement", async () => {
       await oneFormat("h264"); input(name,"QA_Protected"); await nextUiCheck();
       const before = await engineCall("renderQueue.list");
-      click([...document.querySelectorAll('.export-footer button[type="submit"]')].find((item) => !item.disabled));
-      await until(() => document.querySelector('.export-dialog .export-error'));
+      click([...document.querySelectorAll('.export-dialog [data-slot="dialog-footer"] button[type="submit"]')].find((item) => !item.disabled));
+      await until(() => document.querySelector('.export-dialog .studio-error'));
       await until(() => !document.querySelector('[aria-label="Export Dateiname"]').matches(":disabled"));
       assert(!(await engineCall("renderQueue.list")).rendering, "Protected source export still running");
-      await invoke("benchmark_progress", { result: { sourceProtection:document.querySelector('.export-dialog .export-error').textContent,previousJobs:before.items.length } });
+      await invoke("benchmark_progress", { result: { sourceProtection:document.querySelector('.export-dialog .studio-error').textContent,previousJobs:before.items.length } });
     });
     await restorePreview();
     await invoke("benchmark_progress", { result: { exportFormatsReady:true,checks:results } });
@@ -861,28 +879,29 @@ try {
     await new Promise(() => {});
   }
   if (["library", "effects"].includes(new URLSearchParams(location.search).get("scope"))) {
-    await record("opening the effects tab loads the native effect catalog on demand", async () => {
+    await record("opening the effects tab loads only the native animation catalog on demand", async () => {
       const untouched = key => {
         const state = queryClient.getQueryState(["engine", key]);
         return !state || (state.status === "pending" && state.fetchStatus === "idle");
       };
-      assert(untouched("effects") && untouched("effectValues"), "Effect catalogs requested on the media tab");
+      assert(["effects", "effectValues", "motionPresets"].every(untouched), "Library catalogs requested on the media tab");
       openEffectsTab();
       await until(() => document.querySelector(".effect-library-entry"));
-      assert(untouched("builtinPresets"), "Animation presets requested on the effects tab");
+      assert(untouched("effects") && untouched("effectValues"), "Effects requested on the animation tab");
+      click([...document.querySelectorAll(".effect-library-kinds button")].find((item) => item.textContent === "Effekte")); await until(() => document.querySelector('.effect-library-entry[aria-label="Gaußsche Unschärfe"]'));
     });
     const search = document.querySelector('.effect-library-search input');
     const baseline = await engineCall("l8.snapshot");
     const pixelAudit = new URLSearchParams(location.search).has("pixels");
     const baselineFrame = pixelAudit ? await engineCall("l8.frame", { time: 0, maxSide: 160 }) : null;
     await record("library favorites, empty search and category filtering do not mutate the project", async () => {
-      input(search, "Gaussian Blur"); await nextUiCheck(); click(button("Gaussian Blur merken"));
-      click(button("Favoriten")); await nextUiCheck(); assert(button("Gaussian Blur"), "Favorite missing");
-      click(button("Gaussian Blur aus Favoriten entfernen"));
+      input(search, "Gaussian Blur"); await nextUiCheck(); click(button("Gaußsche Unschärfe merken"));
+      click(button("Favoriten")); await nextUiCheck(); assert(button("Gaußsche Unschärfe"), "Favorite missing");
+      click(button("Gaußsche Unschärfe aus Favoriten entfernen"));
       await until(() => document.querySelector('.effect-library').textContent.includes("Noch keine passenden Favoriten."));
       click(button("Alle anzeigen")); await nextUiCheck();
       input(search, "not-a-real-effect-qa"); await nextUiCheck();
-      assert(document.querySelector('.effect-library').textContent.includes("Keine passenden Effekte"), "No empty search state");
+      assert(document.querySelector('.effect-library').textContent.includes("Nichts Passendes gefunden."), "No empty search state");
       click(button("Alle anzeigen")); await nextUiCheck();
       click(document.querySelector('.effect-library [aria-label="Kategorie"]'));
       await until(() => document.querySelector('[role="option"]'));
@@ -895,21 +914,29 @@ try {
     });
     const effectsMode = new URLSearchParams(location.search).get("scope") === "effects";
     if (effectsMode) { click([...document.querySelectorAll(".effect-library-kinds button")].find((item) => item.textContent === "Effekte")); await nextUiCheck(); }
-    const presets = await engineCall(effectsMode ? "effect.list" : "anim.builtinPresets");
-    const applyLabel = effectsMode ? "Effekt anwenden" : "Vorlage anwenden";
+    const presets = effectsMode ? await engineCall("effect.list")
+      : (await engineCall("motion.presets", { layers: [baseline.layer.id] })).filter((preset) => preset.id !== "counter");
+    const applyLabel = "Anwenden";
+    const layerNamed = (name) => [...document.querySelectorAll('.layer-name')].find((item) => item.textContent.trim() === name);
+    const entry = (id) => [...document.querySelectorAll(".effect-library-entry")].find((item) => item.closest("[data-entry]").dataset.entry.endsWith(`:${id}`));
     for (const preset of presets) {
       await record(`${effectsMode ? "effect" : "builtin preset"} ${preset.id}: apply, rendered frame and atomic undo`, async () => {
+        if (!effectsMode) click(button(preset.mode === "look" ? "Looks" : "Animationen"));
         input(search, preset.id); await nextUiCheck();
-        click(button(preset.name)); await nextUiCheck();
-        click(button(applyLabel)); await ready();
+        click(entry(preset.id)); await nextUiCheck();
+        if (effectsMode) click(button(applyLabel));
+        await ready();
         assert(!document.querySelector('.effect-library-error'), "Preset application failed: " + document.querySelector('.effect-library-error')?.textContent);
         const applied = await engineCall("l8.snapshot");
-        assert(JSON.stringify(applied.layer.properties) !== JSON.stringify(baseline.layer.properties), "Preset made no property changes");
+        assert(applied.comp.layers.length !== baseline.comp.layers.length || JSON.stringify(applied.layer.properties) !== JSON.stringify(baseline.layer.properties), "Preset made no property changes");
         const frame = await engineCall("l8.frame", { time: 2, maxSide: 160 });
         const image = new Image(); image.src = frame.src; await image.decode();
         assert(image.naturalWidth > 0 && image.naturalHeight > 0, "Preset frame did not decode");
         click(button("Rückgängig")); await ready();
-        assert(JSON.stringify((await engineCall("l8.snapshot")).layer.properties) === JSON.stringify(baseline.layer.properties), "Preset undo did not restore properties");
+        if (!(await engineCall("l8.snapshot")).layer) { click(layerNamed("Title")); await ready(); }
+        const undone = await engineCall("l8.snapshot");
+        assert(JSON.stringify(undone.comp.layers) === JSON.stringify(baseline.comp.layers), "Preset undo did not restore the layers");
+        assert(JSON.stringify(undone.layer.properties) === JSON.stringify(baseline.layer.properties), "Preset undo did not restore properties");
         if (pixelAudit) {
           const restored = await engineCall("l8.frame", { time: 0, maxSide: 160 });
           if (restored.src !== baselineFrame.src) {
@@ -928,8 +955,7 @@ try {
     }
     await record("library A/B/A layer navigation does not revive old application feedback", async () => {
       assert(document.querySelector('.effect-library [role="status"]'), "No original feedback to test");
-      const layer = (name) => [...document.querySelectorAll('.layer-name')].find((item) => item.textContent.trim() === name);
-      click(layer("Second")); await ready(); click(layer("Title")); await ready();
+      click(layerNamed("Second")); await ready(); click(layerNamed("Title")); await ready();
       assert(!document.querySelector('.effect-library [role="status"]'), "Old feedback reappeared after returning");
     });
     await record(`library blocks ${effectsMode ? "effect" : "preset"} application to a locked layer`, async () => {
@@ -1065,8 +1091,8 @@ try {
       ["Kompositionsname", " ", original.name], ["Kompositionsbreite", "", "640"],
       ["Kompositionsbreite", "3", "640"], ["Kompositionsbreite", "30001", "640"],
       ["Kompositionsbreite", "4.5", "640"], ["Kompositionshöhe", "0", "360"],
-      ["Kompositions-FPS", "", "30"], ["Kompositions-FPS", "0", "30"],
-      ["Kompositions-FPS", "1001", "30"], ["Kompositionsdauer", "0", "5"],
+      ["Kompositionsbildrate", "", "30"], ["Kompositionsbildrate", "0", "30"],
+      ["Kompositionsbildrate", "1001", "30"], ["Kompositionsdauer", "0", "5"],
       ["Kompositionsdauer", "-1", "5"], ["Kompositionsdauer", "0.001", "5"],
     ]) {
       await record(`composition rejects ${label}: ${JSON.stringify(value)}`, async () => {
@@ -1093,7 +1119,7 @@ try {
     }
     for (const rate of [24000/1001,30000/1001,60]) {
       await record(`composition exact frame rate ${rate} survives a name-only edit`, async () => {
-        input(field("Kompositions-FPS"), String(rate)); await Promise.resolve(); submit(); await ready();
+        input(field("Kompositionsbildrate"), String(rate)); await Promise.resolve(); submit(); await ready();
         assert(Math.abs((await engineCall("l8.snapshot")).comp.frameRate-rate)<1e-10, "Fractional rate changed");
         input(field("Kompositionsname"), "Rate · 空"); await Promise.resolve(); submit(); await ready();
         assert(Math.abs((await engineCall("l8.snapshot")).comp.frameRate-rate)<1e-10, "Name-only edit rounded rate");
@@ -1109,124 +1135,7 @@ try {
     await new Promise(() => {});
   }
   if (new URLSearchParams(location.search).get("scope") === "addons") {
-    const initial = await engineCall("l8.snapshot");
-    const choose = async (label, option) => {
-      const control = document.querySelector(`button[aria-label="${label}"]`);
-      assert(control && !control.disabled, `Missing addon option: ${label}`);
-      click(control);
-      const find = () => [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim() === option);
-      await until(find);
-      click(find());
-      await until(() => !document.querySelector('[role="listbox"]'));
-    };
-    await record("addon validates empty and oversized text without editing the project", async () => {
-      click(button("Addons"));
-      await until(() => document.querySelector('.match-cut-form input'));
-      const text = document.querySelector('.match-cut-form input');
-      input(text, "");
-      await until(() => document.querySelector('.match-cut-result [role="alert"]'));
-      assert([...document.querySelectorAll("button")].find((item) => item.textContent.trim() === "Match Cut erstellen")?.disabled, "Empty addon text can generate");
-      for (const character of ["🌿", "e\u0301", "👨‍👩‍👧‍👦"]) {
-        input(text, character.repeat(49));
-        await until(() => text.value === character.repeat(48));
-        assert(!document.querySelector('.match-cut-form button[type="submit"]').disabled, "48 visible characters are rejected");
-      }
-      const snapshot = await engineCall("l8.snapshot");
-      assert(snapshot.comp.id === initial.comp.id && snapshot.comp.layers.length === initial.comp.layers.length, "Addon validation edited the project");
-      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      await until(() => !document.querySelector('.addons-dialog'));
-    });
-    await record("addon preview plays, pauses and closes without editing the project", async () => {
-      click(button("Addons"));
-      await until(() => document.querySelector('.match-cut-form input'));
-      input(document.querySelector('.match-cut-form input'), "Grüße & L8");
-      await nextUiCheck();
-      const play = button("Vorschau abspielen");
-      if (play.disabled) assert(matchMedia("(prefers-reduced-motion: reduce)").matches, "Preview is disabled without reduced motion");
-      else {
-        const before = document.querySelector('.match-cut-preview svg').textContent;
-        click(play);
-        await until(() => document.querySelector('.match-cut-preview svg').textContent !== before);
-        click(button("Vorschau pausieren"));
-        await until(() => document.querySelector('button[aria-label="Vorschau abspielen"]'));
-      }
-      assert((await engineCall("l8.snapshot")).comp.id === initial.comp.id, "Preview edited the project");
-      (document.activeElement ?? document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      await until(() => !document.querySelector('.addons-dialog'));
-      await until(() => document.activeElement === button("Addons"));
-    });
-    if (new URLSearchParams(location.search).get("pause") === "options") {
-      click(button("Addons"));
-      await until(() => document.querySelector('.match-cut-form input'));
-      input(document.querySelector('.match-cut-form input'), "Grüße & L8");
-      click([...document.querySelectorAll('.match-cut-form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
-      await until(() => document.querySelector('button[aria-label="Match-Cut-Stil"]'));
-      await restorePreview();
-      await invoke("benchmark_progress", { result: { addonOptionsScreenshot: true } });
-      await new Promise(() => {});
-    }
-    for (const [format, width, height] of [["9:16", 1080, 1920], ["1:1", 1080, 1080], ["16:9", 1920, 1080]]) for (const style of ["Zeitung", "Schreibmaschine", "Magazin"]) for (const duration of [1, 5]) for (const rate of [3, 12]) {
-      await record(`addon ${format}/${style}/${duration}s/${rate}cuts generates and undoes`, async () => {
-        click(button("Addons"));
-        await until(() => document.querySelector('.match-cut-form input'));
-        input(document.querySelector('.match-cut-form input'), "Grüße & L8");
-        click(button(format));
-        click([...document.querySelectorAll('.match-cut-form button')].find((item) => item.textContent.endsWith("Weitere Optionen")));
-        await until(() => document.querySelector('button[aria-label="Match-Cut-Stil"]'));
-        await choose("Match-Cut-Stil", style);
-        await choose("Match-Cut-Dauer", `${duration} s`);
-        await choose("Schnitte pro Sekunde", `${rate} Schnitte/s`);
-        const highlight = style === "Zeitung" ? "Gelb" : style === "Schreibmaschine" ? "Apricot" : "Salbei";
-        await choose("Markierungsfarbe", highlight);
-        await until(() => !document.querySelector('.match-cut-form button[type="submit"]').disabled);
-        click(button("Match Cut erstellen"));
-        await until(() => document.querySelector('.match-cut-result [role="status"]'));
-        await ready();
-        const snapshot = await engineCall("l8.snapshot");
-        const comp = snapshot.comp;
-        assert(comp.id !== initial.comp.id && comp.width === width && comp.height === height && comp.duration === duration && comp.frameRate === 30, "Wrong generated composition settings");
-        assert(comp.layers.length === 1 + 2 * duration * rate, "Wrong generated scene count");
-        const texts = comp.layers.filter((layer) => layer.type === "Text");
-        assert(texts.length === duration * rate && Math.min(...texts.map((layer) => layer.in)) === 0 && Math.max(...texts.map((layer) => layer.out)) === duration, "Text scenes do not cover the requested duration");
-        assert(texts.every((layer) => layer.out > layer.in && Math.abs(layer.in * 30 - Math.round(layer.in * 30)) < 1e-5 && Math.abs(layer.out * 30 - Math.round(layer.out * 30)) < 1e-5), "Scene timing is not on the frame grid");
-        const ordered = texts.toSorted((a, b) => a.in - b.in);
-        assert(ordered.every((layer, index) => !index || Math.abs(ordered[index - 1].out - layer.in) < 1e-6), "Generated scenes have a gap or overlap");
-        if (new URLSearchParams(location.search).get("pause") === "generated") {
-          const frame = await engineCall("l8.frame", { time: 0, maxSide: 640 });
-          await invoke("benchmark_progress", { result: { addonFrame: frame, fonts: await engineCall("text.fonts", { query: "Times" }) } });
-          click(button("Im Editor öffnen"));
-          await until(() => !document.querySelector('.addons-dialog'));
-          await restorePreview();
-          await invoke("benchmark_progress", { result: { addonGeneratedScreenshot: true } });
-          await new Promise(() => {});
-        }
-        for (const time of [0, duration - 1 / 30]) {
-          const frame = await engineCall("l8.frame", { time, maxSide: 320 });
-          const image = new Image(); image.src = frame.src; await image.decode();
-          const canvas = document.createElement("canvas"); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
-          const context = canvas.getContext("2d"); context.drawImage(image, 0, 0);
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-          let ink = 0;
-          for (let index = 0; index < pixels.length; index += 4) if (pixels[index + 3] && Math.max(pixels[index], pixels[index + 1], pixels[index + 2]) < 90) ink += 1;
-          assert(ink > 0, `Generated frame has no visible text ink at ${time}`);
-        }
-        click(button("Im Editor öffnen"));
-        await until(() => !document.querySelector('.addons-dialog'));
-        click(button("Rückgängig"));
-        await ready();
-        const restored = await engineCall("l8.snapshot");
-        assert(restored.comp?.id === initial.comp.id && restored.comp.layers.length === initial.comp.layers.length && restored.comp.layers[0].id === initial.comp.layers[0].id, "Addon generation did not undo atomically to the previous composition");
-        click(button("Wiederholen")); await ready();
-        const redone = await engineCall("l8.snapshot");
-        assert(JSON.stringify(redone.comp) === JSON.stringify(snapshot.comp), "Addon Redo did not restore the entire generated composition");
-        if (new URLSearchParams(location.search).get("pause") === "redone") {
-          await restorePreview();
-          await invoke("benchmark_progress", { result: { addonRedoneReady: true, comp: redone.comp.id } });
-          await new Promise(() => {});
-        }
-        click(button("Rückgängig")); await ready();
-      });
-    }
+    await runAddonsQa({ engineCall, button, click, input, ready, until, record });
     await restorePreview();
     await invoke("benchmark_result", { result: { suite: "addons", passed: true, checks: results } });
     await new Promise(() => {});
@@ -1240,7 +1149,7 @@ try {
       await until(() => document.querySelector('[aria-label="Timeline-Zoom"]').value === "2");
       for (const path of ["/settings/desktop", "/settings/health", "/settings/desktop"]) {
         await router.navigate({ to: path });
-        await until(() => document.querySelector('.editor-host[inert]') && document.querySelector('.preferences-page'));
+        await until(() => document.querySelector('.editor-host[inert]') && document.querySelector('.settings-page'));
         assert(editor.isConnected, "Navigating to settings unmounted the editor");
         document.activeElement?.blur();
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "c", code: "KeyC", bubbles: true }));
@@ -1294,7 +1203,7 @@ try {
   if (new URLSearchParams(location.search).get("scope") === "timeline") {
     await record("timeline tabs load on demand and retain unapplied clip and output drafts", async () => {
       const workspace = document.querySelector(".timeline-workspace");
-      assert(!workspace.querySelector(".timeline-tracks, .render-queue-panel"), "Unvisited timeline panels mounted");
+      assert(!workspace.querySelector(".track-timeline, .render-queue-panel"), "Unvisited timeline panels mounted");
       const layer = workspace.querySelector(".layer-name");
       const before = (await engineCall("l8.snapshot")).comp.layers[0];
       click(layer); await ready();
@@ -1308,7 +1217,7 @@ try {
       input(field("Render-Ausgabepfad"), "/tmp/Entwurf.mp4");
       click(button("Spuren"));
       await until(() => field("Clip-Anfang")?.value === "1" && !field("Clip-Anfang").closest("[hidden]"));
-      assert(workspace.querySelector(".timeline [aria-label='Timeline-Zoom']").value === "2", "Track zoom was lost");
+      assert(workspace.querySelector(".track-timeline [aria-label='Timeline-Zoom']").value === "2", "Track zoom was lost");
       const after = await engineCall("l8.snapshot");
       assert(after.comp.layers[0].in === before.in && after.project.selectedLayers.includes(before.id), "Switching tabs changed the native clip or selection");
       input(field("Clip-Anfang"), String(before.in));
@@ -1431,12 +1340,13 @@ try {
       const findText = (node) => node?.type === "text" ? node : node?.children?.map(findText).find(Boolean);
       const source = findText(snapshot.layer.properties);
       assert(source, "Source Text property missing");
+      const sourceLabel = propertyLabel(source.path, source.name);
       const trigger = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.endsWith("Text"));
       click(trigger);
-      await until(() => document.querySelector(`textarea[aria-label="${source.name}"]`));
-      const text = document.querySelector(`textarea[aria-label="${source.name}"]`);
+      await until(() => document.querySelector(`textarea[aria-label="${sourceLabel}"]`));
+      const text = document.querySelector(`textarea[aria-label="${sourceLabel}"]`);
       assert(text.value === "Title", "Inspector still exposes JSON instead of text");
-      const details = document.querySelector(`textarea[aria-label="${source.name} Dokumentdetails"]`);
+      const details = document.querySelector(`textarea[aria-label="${sourceLabel} Dokumentdetails"]`);
       assert(!details || details.closest('[inert]'), "Expert JSON is visible by default");
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(text, 'Grüße 🌿\n"L8"');
       text.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1446,10 +1356,10 @@ try {
       const changed = findText((await engineCall("l8.snapshot")).layer.properties);
       assert(changed.document.text === 'Grüße 🌿\n"L8"', "Unicode text was not saved");
       assert(changed.document.size === source.document.size && JSON.stringify(changed.document.fill) === JSON.stringify(source.document.fill), "Text edit changed existing formatting");
-      assert(document.querySelector(`textarea[aria-label="${source.name}"]`) === text, "Text field remounted after save");
+      assert(document.querySelector(`textarea[aria-label="${sourceLabel}"]`) === text, "Text field remounted after save");
       click([...document.querySelectorAll('.text-document-input button')].find((item) => item.textContent.endsWith("Textformat")));
-      await until(() => document.querySelector(`input[aria-label="${source.name} Schriftgröße"]`));
-      const size = document.querySelector(`input[aria-label="${source.name} Schriftgröße"]`);
+      await until(() => document.querySelector(`input[aria-label="${sourceLabel} Schriftgröße"]`));
+      const size = document.querySelector(`input[aria-label="${sourceLabel} Schriftgröße"]`);
       input(size, "");
       await nextUiCheck();
       size.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -1467,7 +1377,7 @@ try {
     await record("broken thumbnail data displays a fallback and a new source recovers", async () => {
       const item = { id: -1, name: "QA thumbnail", type: "Footage" };
       const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-      const key = ["project-thumbnail", 0, item];
+      const key = ["project-thumbnail", 0, item.id];
       client.setQueryData(key, "data:image/png;base64,broken");
       const fixture = document.createElement("div");
       fixture.id = "qa-thumbnail";
@@ -1550,28 +1460,28 @@ try {
   await record("inspector input survives edit and seek", async () => {
     click(document.querySelector('.layer-name'));
     await ready();
-    await until(() => document.querySelector('.property-panel input[aria-label="Opacity"]'));
-    const field = document.querySelector('.property-panel input[aria-label="Opacity"]');
+    await until(() => document.querySelector('.property-panel input[aria-label="Deckkraft"]'));
+    const field = document.querySelector('.property-panel input[aria-label="Deckkraft"]');
     field.focus();
     input(field, "64");
     await Promise.resolve();
     field.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await ready();
-    assert(field === document.querySelector('.property-panel input[aria-label="Opacity"]'), "Opacity remounted on edit");
+    assert(field === document.querySelector('.property-panel input[aria-label="Deckkraft"]'), "Opacity remounted on edit");
     assert(field.value === "64", "Opacity did not save");
     click(button("Nächster Frame"));
     await ready();
-    assert(field === document.querySelector('.property-panel input[aria-label="Opacity"]'), "Opacity remounted on seek");
+    assert(field === document.querySelector('.property-panel input[aria-label="Deckkraft"]'), "Opacity remounted on seek");
   });
   await record("keyframes add, interpolate, delete and restore with undo", async () => {
     const findProperty = (node, path) => node?.path === path ? node : node?.children?.map((child) => findProperty(child, path)).find(Boolean);
     const opacity = async () => findProperty((await engineCall("l8.snapshot")).layer?.properties, "transform/opacity");
-    click(button("Opacity Keyframe setzen"));
+    click(button("Deckkraft Keyframe setzen"));
     await ready();
     assert((await opacity()).keys.length === 1, "First opacity key missing");
     click(button("Nächster Frame"));
     await ready();
-    const field = document.querySelector('.property-panel input[aria-label="Opacity"]');
+    const field = document.querySelector('.property-panel input[aria-label="Deckkraft"]');
     input(field, "32");
     await Promise.resolve();
     field.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -1580,10 +1490,10 @@ try {
     const disclosure = [...document.querySelectorAll('.keyframe-strip .motion-disclosure-trigger')].find((item) => item.textContent.includes("2 Keyframes"));
     assert(disclosure, "Keyframe controls missing");
     click(disclosure);
-    await until(() => document.querySelector('button[aria-label^="Opacity Easy Ease"]'));
-    click(document.querySelector('button[aria-label^="Opacity Easy Ease"]'));
+    await until(() => document.querySelector('button[aria-label^="Deckkraft Easy Ease"]'));
+    click(document.querySelector('button[aria-label^="Deckkraft Easy Ease"]'));
     await ready();
-    click(document.querySelector('button[aria-label^="Opacity Keyframe"][aria-label$="löschen"]'));
+    click(document.querySelector('button[aria-label^="Deckkraft Keyframe"][aria-label$="löschen"]'));
     await ready();
     assert((await opacity()).keys.length === 1, "Keyframe deletion failed");
     click(button("Rückgängig"));
@@ -1597,8 +1507,8 @@ try {
     click(button("Timeline vergrößern"));
     click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Spuren"));
     await until(() => [...document.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "Spuren" && tab.getAttribute("aria-selected") === "true"));
-    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "UX verification"));
-    await until(() => [...document.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "UX verification" && tab.getAttribute("aria-selected") === "true"));
+    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Ebenen"));
+    await until(() => [...document.querySelectorAll('[role="tab"]')].some((tab) => tab.textContent === "Ebenen" && tab.getAttribute("aria-selected") === "true"));
     assert(document.querySelector('input[aria-label="Ebenen suchen"]') === search && search.value === "Title", "Timeline search lost");
     assert(document.querySelector('input[aria-label="Timeline-Zoom"]').value === "2", "Timeline zoom lost");
     input(search, "");
@@ -1615,11 +1525,11 @@ try {
     const snapshot = await engineCall("l8.snapshot");
     assert(snapshot.comp.layers.find((layer) => layer.name === "Title").in === 1, "Clip timing not applied");
     assert(document.querySelector('input[aria-label="Clip-Anfang"]') === field, "Clip field remounted on save");
-    assert(![...document.querySelectorAll('.timeline-track-actions button')].some((item) => item.textContent.includes("Text")), "Duplicate text creation in track view");
+    assert(![...document.querySelectorAll('.track-timeline button')].some((item) => item.textContent.trim() === "Text"), "Duplicate text creation in track view");
     click(button("Rückgängig"));
     await ready();
     assert(document.querySelector('input[aria-label="Clip-Anfang"]') === field && field.value === "0", "Undo remounted or failed to refresh clip input");
-    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "UX verification"));
+    click([...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Ebenen"));
     await until(() => document.querySelector('.layer-timeline')?.closest('[role="tabpanel"]')?.getAttribute("data-state") === "active");
   });
   await record("layer creation menu dispatches to native engine", async () => {
@@ -1660,7 +1570,7 @@ try {
     const stopped = await engineCall("renderQueue.list");
     assert(!stopped.rendering, "Export still rendering after stop");
     await until(() => document.querySelector('input[aria-label="Export Zielordner"]')?.disabled === false);
-    input(document.querySelector('input[aria-label="Export Zielordner"]'), "/dev/null/l8-qa");
+    input(document.querySelector('input[aria-label="Export Zielordner"]'), UNWRITABLE_FOLDER);
     await Promise.resolve();
     await until(() => [...document.querySelectorAll(".export-dialog button")].some((item) => item.textContent === "Komposition exportieren" && !item.disabled));
     click(button("Komposition exportieren"));
@@ -1692,35 +1602,38 @@ try {
     await ready();
     openEffectsTab();
     await until(() => document.querySelector('input[aria-label="Effekte und Animationen suchen"]'));
+    click([...document.querySelectorAll('.effect-library-kinds button')].find((item) => item.textContent === "Effekte"));
+    await nextUiCheck();
     input(document.querySelector('input[aria-label="Effekte und Animationen suchen"]'), "Gaussian Blur");
-    await until(() => document.querySelector('.effect-library-entry[aria-label="Gaussian Blur"]'));
-    click(document.querySelector('.effect-library-entry[aria-label="Gaussian Blur"]'));
-    await until(() => [...document.querySelectorAll('.effect-library-detail button')].some((item) => item.textContent === "Effekt anwenden" && !item.disabled));
-    click(button("Effekt anwenden"));
+    await until(() => document.querySelector('.effect-library-entry[aria-label="Gaußsche Unschärfe"]'));
+    click(document.querySelector('.effect-library-entry[aria-label="Gaußsche Unschärfe"]'));
+    await until(() => [...document.querySelectorAll('.effect-library-detail button')].some((item) => item.textContent === "Anwenden" && !item.disabled));
+    click(button("Anwenden"));
     await ready();
     const findEffects = (node) => node?.path === "effects" ? node : node?.children?.map(findEffects).find(Boolean);
     const effects = async () => findEffects((await engineCall("l8.snapshot")).layer?.properties).children;
     assert((await effects()).length === 1, "Effect was not applied");
     click(button("Parameter bearbeiten"));
     await until(() => document.querySelector('.property-panel .motion-disclosure-trigger')?.closest('[role="tabpanel"]')?.getAttribute("data-state") === "active");
-    const disclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Effects");
-    assert(disclosure, "Applied effects group missing");
-    click(disclosure);
-    await until(() => document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
+    await until(() => document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]'));
+    const revealed = document.activeElement;
+    assert(revealed.textContent.trim() === "›Gaußsche Unschärfe" && revealed.getAttribute("aria-expanded") === "true", "The applied effect is not opened");
+    const [shown, panel] = [revealed, document.querySelector(".inspector-content[data-state=active]")].map((item) => item.getBoundingClientRect());
+    assert(shown.top >= panel.top - 1 && shown.bottom <= panel.bottom, "The applied effect is outside the visible panel");
     const openAction = async (name) => {
-      await until(() => !document.querySelector('[role="menu"]') && document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]')?.disabled === false);
+      await until(() => !document.querySelector('[role="menu"]') && document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]')?.disabled === false);
       await nextUiCheck();
-      click(document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
+      click(document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]'));
       await until(() => [...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent === name));
       click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === name));
       await ready();
     };
     await openAction("Duplizieren");
     assert((await effects()).length === 2, "Effect duplication failed");
-    const effectDisclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Gaussian Blur");
+    const effectDisclosure = [...document.querySelectorAll('.property-panel .motion-disclosure-trigger')].find((item) => item.textContent.trim() === "›Gaußsche Unschärfe");
     click(effectDisclosure);
-    await until(() => document.querySelector('input[aria-label="Blurriness"]'));
-    const blur = document.querySelector('input[aria-label="Blurriness"]');
+    await until(() => document.querySelector('input[aria-label="Unschärfe"]'));
+    const blur = document.querySelector('input[aria-label="Unschärfe"]');
     input(blur, "10");
     await Promise.resolve();
     blur.closest("form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -1734,7 +1647,7 @@ try {
     await ready();
     assert((await effects()).length === 2, "Effect removal undo failed");
     if (new URLSearchParams(location.search).get("pause") === "effect-menu") {
-      click(document.querySelector('button[aria-label="Gaussian Blur bearbeiten"]'));
+      click(document.querySelector('button[aria-label="Gaußsche Unschärfe bearbeiten"]'));
       await until(() => document.querySelector('[role="menuitem"]'));
       await restorePreview();
       await invoke("benchmark_progress", { result: { effectMenuScreenshot: true } });
@@ -1742,7 +1655,7 @@ try {
     }
   });
   await record("all creation menu layer types are undoable", async () => {
-    const expected = [["Text", "Text"], ["Farbfläche", "Solid"], ["Null", "Null"], ["Kamera", "Camera"], ["Licht", "Light"]];
+    const expected = [["Text", "Text"], ["Farbfläche", "Solid"], ["Null-Objekt", "Null"], ["Kamera", "Camera"], ["Licht", "Light"]];
     const initial = (await engineCall("l8.snapshot")).comp.layers.length;
     for (const [label, type] of expected) {
       click(button("Neue Ebene"));
@@ -1781,56 +1694,26 @@ try {
     click([...document.querySelectorAll('.layer-name')].find((item) => item.textContent === solid.name));
     await ready();
     await paletteCommand("anim.applyBuiltinPreset", "Animationsvorlage …");
-    await until(() => document.querySelector('.motion-preset-apply'));
+    await until(() => document.querySelector('.effect-library-entry[aria-label="Aufsteigen"]'));
     click(button("Erster Frame"));
     await ready();
     const find = (node, path) => node?.path === path ? node : node?.children?.map((child) => find(child, path)).find(Boolean);
     const property = async (path) => find((await engineCall("l8.snapshot")).layer?.properties, path);
     const opacity = () => property("transform/opacity");
-    const position = (await property("transform/position")).value;
-    const scale = (await property("transform/scale")).value;
     assert(await purplePixelsAt(0) > 0, "Animation fixture must have visible rendered pixels");
-    for (const name of ["Sanft", "Von unten", "Von links", "Zoom"]) for (const direction of ["Einblenden", "Ausblenden"]) for (const duration of [0.3, 0.6, 1]) {
-      const card = [...document.querySelectorAll('.motion-preset-card')].find((item) => item.lastElementChild?.textContent === name);
-      await until(() => card && !card.disabled && !document.querySelector('.motion-preset-apply').disabled);
-      click(card);
-      click(button(direction));
-      click(button(`${duration.toLocaleString("de-DE")} s`));
-      await until(() => card.getAttribute("aria-pressed") === "true" && button(direction).getAttribute("aria-pressed") === "true" && button(`${duration.toLocaleString("de-DE")} s`).getAttribute("aria-pressed") === "true");
-      click(button("Animation anwenden"));
+    for (const [name, entering] of [["Sanft", true], ["Slide mit Schwung", true], ["Pop", true], ["Sanft weg", false], ["Rausrutschen", false], ["Wegploppen", false]]) {
+      click(button(name));
       await ready();
-      const keys = (await opacity()).keys ?? [];
-      assert(keys.length === 2 && keys[0].time === 0 && Math.abs(keys[1].time - duration) < 1e-6, `Wrong key times: ${name}/${direction}/${duration}`);
-      assert(keys[0].value === (direction === "Einblenden" ? 0 : 100) && keys[1].value === (direction === "Einblenden" ? 100 : 0), `Wrong opacity direction: ${name}/${direction}`);
-      if (name !== "Sanft") {
-        const scalePreset = name === "Zoom";
-        const base = scalePreset ? scale : position;
-        const hidden = scalePreset ? base.map((value) => value * 0.8) : base.map((value, index) => index === (name === "Von unten" ? 1 : 0) ? value + (name === "Von unten" ? 48 : -48) : value);
-        const motionKeys = (await property(scalePreset ? "transform/scale" : "transform/position")).keys;
-        assert(motionKeys?.length === 2 && JSON.stringify(motionKeys[0].value) === JSON.stringify(direction === "Einblenden" ? hidden : base) && JSON.stringify(motionKeys[1].value) === JSON.stringify(direction === "Einblenden" ? base : hidden), `Wrong motion values: ${name}/${direction}`);
-      }
-      const firstPixels = await purplePixelsAt(0);
-      const lastPixels = await purplePixelsAt(duration);
-      assert(direction === "Einblenden" ? firstPixels === 0 && lastPixels > 0 : firstPixels > 0 && lastPixels === 0, `Rendered pixels do not match the animation: ${name}/${direction}/${duration}`);
+      const { start } = await engineCall("motion.state");
+      const end = entering ? start + 1.5 : (await engineCall("l8.snapshot")).comp.duration - 0.001;
+      const [first, last] = [await purplePixelsAt(entering ? start : start - 0.05), await purplePixelsAt(end)];
+      assert(entering ? first === 0 && last > 0 : first > 0 && last === 0, `Rendered pixels do not match the animation: ${name}, first ${first}, last ${last} at ${end}`);
       assert((await engineCall("l8.snapshot")).project.time === 0, "Frame verification changed the editor time");
       click(button("Rückgängig"));
       await ready();
       assert(((await opacity()).keys ?? []).length === 0, `Animation did not undo in one step: ${name}`);
-      await invoke("benchmark_progress", { result: { preset: name, direction, duration, passed: true } });
+      await invoke("benchmark_progress", { result: { preset: name, passed: true } });
     }
-    click(button("Letzter Frame"));
-    await ready();
-    await until(() => !document.querySelector('.motion-preset-apply').disabled);
-    click(button("Animation anwenden"));
-    await until(() => document.querySelector('.motion-presets [role="alert"]'));
-    assert(((await opacity()).keys ?? []).length === 0, "Invalid end-frame animation edited the layer");
-    click(button("Erster Frame"));
-    await ready();
-    click(button("Animation anwenden"));
-    await ready();
-    assert(!document.querySelector('.motion-presets [role="alert"]') && (await opacity()).keys.length === 2, "Animation did not recover after moving the playhead");
-    click(button("Rückgängig"));
-    await ready();
     if (new URLSearchParams(location.search).get("pause") === "animations") {
       await restorePreview();
       await invoke("benchmark_progress", { result: { animationsScreenshot: true } });
@@ -1901,7 +1784,7 @@ try {
 } catch (error) {
   try { await engineCall("renderQueue.stop"); } catch { /* Preserve the original failure if no render job exists. */ }
   try { await restorePreview(); } catch (restoreError) { error = new Error(`${error}; restoring preview settings failed: ${restoreError}`); }
-  await invoke("benchmark_progress", { result: { suite: "ux", passed: false, checks: results, error: String(error), screen: document.body.innerText.slice(0, 1000) } });
+  await invoke("benchmark_progress", { result: { suite: "ux", passed: false, checks: results, error: String(error), stack: (error.cause ?? error).stack, screen: document.body.innerText.slice(0, 1000) } });
   if (new URLSearchParams(location.search).has("debug")) await new Promise(() => {});
   await invoke("benchmark_result", { result: { suite: "ux", passed: false, checks: results, error: String(error) } });
 }

@@ -240,6 +240,7 @@ pub struct Glyph {
     /// The run's variable font axis values, interned ([`crate::variable::coords`]; 0 = the
     /// default instance): outlines are drawn there.
     pub variations: u32,
+    pub emoji: Option<[f32; 2]>,
 }
 
 /// One laid-out line.
@@ -370,6 +371,7 @@ struct ShapedGlyph {
 struct Item {
     range: Range<usize>,
     rtl: bool,
+    emoji: bool,
     glyphs: Vec<ShapedGlyph>,
 }
 
@@ -664,8 +666,8 @@ fn style_first(primaries: &[Resolved], runs: &[(Range<usize>, TextStyle)], si: u
     first_ascent(primaries[si].face, st.size).unwrap_or_else(|| fonts::face(primaries[si].face).metrics(st.size).ascent)
 }
 
-/// A char's shaping inputs: (byte, char, shaped char, face, rtl, form, run).
-type CharInfo = (usize, char, char, FaceId, bool, Form, usize);
+/// A char's shaping inputs: (byte, char, shaped char, face, rtl, form, run, emoji).
+type CharInfo = (usize, char, char, FaceId, bool, Form, usize, bool);
 
 /// The glyphs of one line in visual order, where its pen ended, the extent of each cluster by
 /// byte, and the underline span.
@@ -917,6 +919,7 @@ impl<'a> Para<'a> {
                         v_scale: st.v_scale,
                         run: g.run,
                         variations: self.variation_ids[g.run],
+                        emoji: self.items[k].emoji.then_some([0.0; 2]),
                     });
                     pen += g.adv;
                     if space_extra > 0.0 && self.text[g.cluster..].starts_with(' ') && g.cluster < ce {
@@ -931,6 +934,11 @@ impl<'a> Para<'a> {
                     e.0 = e.0.min(x0);
                     e.1 = e.1.max(pen);
                 }
+            }
+        }
+        for g in &mut glyphs {
+            if let (Some(room), Some(&(start, end, _))) = (&mut g.emoji, extents.get(&(g.cluster - self.base))) {
+                *room = [start, end];
             }
         }
         Placed { glyphs, pen, extents, underline }
@@ -1015,8 +1023,19 @@ impl<'a> Para<'a> {
 
 /// Each char with its shaped form, face, direction and run.
 fn char_forms(text: &str, base: usize, runs: &[(Range<usize>, TextStyle)], primaries: &[Resolved], bidi: &BidiInfo) -> Vec<CharInfo> {
+    let mut emoji = crate::emoji::clusters(text)
+        .into_iter()
+        .filter_map(|range| {
+            let run = run_at(runs, base + range.start);
+            Some((crate::emoji::face_for(&text[range.clone()], primaries[run].face)?, bidi.levels[range.start].is_rtl(), run, range))
+        })
+        .peekable();
     text.char_indices()
         .map(|(b, c)| {
+            while emoji.next_if(|(.., range)| range.end <= b).is_some() {}
+            if let Some(&(face, rtl, run, _)) = emoji.peek().filter(|(.., range)| range.contains(&b)) {
+                return (b, c, c, face, rtl, Form::Normal, run, true);
+            }
             let si = run_at(runs, base + b);
             let style = &runs[si].1;
             let primary = primaries[si].face;
@@ -1039,14 +1058,14 @@ fn char_forms(text: &str, base: usize, runs: &[(Range<usize>, TextStyle)], prima
                     form = Form::TrueScript;
                 }
             }
-            (b, c, sc, face, bidi.levels[b].is_rtl(), form, si)
+            (b, c, sc, face, bidi.levels[b].is_rtl(), form, si, false)
         })
         .collect()
 }
 
 /// Runs of chars with the same face, direction, form, run and CJK vertical flag, shaped as one.
 fn build_items(text: &str, chars: &[CharInfo], runs: &[(Range<usize>, TextStyle)]) -> Vec<Item> {
-    let key = |c: &CharInfo| (c.3, c.4, c.5, c.6, runs.get(c.6).is_some_and(|run| run.1.vertical) && crate::is_cjk(c.1));
+    let key = |c: &CharInfo| (c.3, c.4, c.5, c.6, c.7, runs.get(c.6).is_some_and(|run| run.1.vertical) && crate::is_cjk(c.1));
     let mut items: Vec<Item> = Vec::new();
     let mut i = 0;
     while i < chars.len() {
@@ -1055,7 +1074,7 @@ fn build_items(text: &str, chars: &[CharInfo], runs: &[(Range<usize>, TextStyle)
         while j < chars.len() && key(&chars[j]) == k0 {
             j += 1;
         }
-        let (face, rtl, form, si, _) = k0;
+        let (face, rtl, form, si, emoji, _) = k0;
         let style = &runs[si].1;
         let sub: Vec<(usize, char, char)> = chars[i..j].iter().map(|c| (c.0, c.1, c.2)).collect();
         let size = match form {
@@ -1063,10 +1082,12 @@ fn build_items(text: &str, chars: &[CharInfo], runs: &[(Range<usize>, TextStyle)
             Form::TrueScript => style.size,
             _ => style.glyph_size(),
         };
+        let composed = emoji.then(|| TextStyle { ligatures: true, tsume: 0.0, optical: false, ..style.clone() });
+        let style = composed.as_ref().unwrap_or(style);
         let mut glyphs = shape_item(&sub, rtl, face, size, style, si, form);
         space_item(&mut glyphs, style, text, true);
         let end = if j < chars.len() { chars[j].0 } else { text.len() };
-        items.push(Item { range: chars[i].0..end, rtl, glyphs });
+        items.push(Item { range: chars[i].0..end, rtl, emoji, glyphs });
         i = j;
     }
     items
@@ -1187,6 +1208,7 @@ pub fn layout_rich_uncached(text: &str, runs: &[(Range<usize>, TextStyle)], para
         lay.glyphs.extend(pl.glyphs.into_iter().map(|mut g| {
             g.x += shift;
             g.y += baseline;
+            g.emoji = g.emoji.map(|room| room.map(|x| x + shift));
             g
         }));
         let x = shift + pl.left_trim;
@@ -1272,7 +1294,7 @@ pub fn layout_rich(text: &str, runs: &[(Range<usize>, TextStyle)], paras: &[Para
         e.0 = now;
         return e.1.clone();
     }
-    let l = Arc::new(layout_rich_uncached(text, runs, paras));
+    let l = Arc::new(crate::outlines::within_text(|| layout_rich_uncached(text, runs, paras)));
     let mut c = cache().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if c.len() >= 512 {
         // evict the oldest quarter

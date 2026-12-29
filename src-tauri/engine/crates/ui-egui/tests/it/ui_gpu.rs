@@ -36,8 +36,8 @@ pub(crate) fn wait_for_compositor(h: &mut Harness<'_, L8App>) {
 
 /// Whether wgpu finds any adapter at all (egui_kittest's wgpu harness needs one; CI runners
 /// without a GPU skip).
-fn any_adapter() -> bool {
-    let instance = eframe::wgpu::Instance::new(eframe::wgpu::InstanceDescriptor::new_without_display_handle());
+pub(crate) fn any_adapter() -> bool {
+    let instance = eframe::wgpu::Instance::new(eframe::wgpu::InstanceDescriptor::new_without_display_handle().with_env());
     !pollster::block_on(instance.enumerate_adapters(eframe::wgpu::Backends::all())).is_empty()
 }
 

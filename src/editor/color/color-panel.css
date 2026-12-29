@@ -1,0 +1,22 @@
+@layer studio {
+  .color-empty { padding: var(--l8-space-4) 0; }
+  .color-panel { display: grid; gap: var(--l8-space-4); padding-top: var(--l8-space-3); }
+  .color-panel > .studio-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .color-panel section { display: grid; gap: var(--l8-space-2); min-width: 0; }
+  .color-panel h3 { margin: 0; color: var(--l8-ink); font-size: var(--l8-type-sm); font-weight: var(--l8-weight-medium); }
+  .color-slider { display: grid; grid-template-columns: 76px minmax(0, 1fr) 56px; align-items: center; gap: var(--l8-space-2); color: var(--l8-ink-2); font-size: var(--l8-type-sm); }
+  .color-slider > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .color-slider-animated { display: inline-block; width: 6px; height: 6px; margin-left: var(--l8-space-1); background: var(--l8-accent); rotate: 45deg; vertical-align: middle; }
+  .color-lut { display: flex; gap: var(--l8-space-1); min-width: 0; }
+  .color-lut > button:first-child { flex: 1; min-width: 0; justify-content: flex-start; }
+  .color-lut > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .compare-view { position: relative; width: 100%; max-height: 60vh; margin: 0 auto; overflow: hidden; border-radius: var(--l8-radius-sm); background: var(--l8-well); }
+  .compare-view img { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+  .compare-before { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+  .compare-line { position: absolute; top: 0; bottom: 0; left: var(--split); width: 2px; margin-left: -1px; background: var(--l8-ink); box-shadow: 0 0 0 1px var(--l8-float); }
+  .compare-label { position: absolute; bottom: var(--l8-space-2); padding: 2px 6px; border-radius: var(--l8-radius-sm); background: var(--l8-float); color: var(--l8-ink); font-size: var(--l8-type-xs); }
+  .compare-label[data-side=before] { left: var(--l8-space-2); }
+  .compare-label[data-side=after] { right: var(--l8-space-2); }
+  .compare-view > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .compare-view:focus-within { outline: 2px solid var(--l8-focus); outline-offset: 2px; }
+}

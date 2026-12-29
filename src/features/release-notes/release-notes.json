@@ -1,0 +1,74 @@
+[
+  {
+    "version": "1.6.0",
+    "date": "2026-12-23",
+    "new": [
+      { "de": "168 fertige Animationen und Looks: Vorschau ansehen, anklicken oder auf eine Ebene ziehen, danach frei anpassen.", "en": "168 ready-made animations and looks: preview them, click or drag them onto a layer, then adjust them freely." },
+      { "de": "15 Add-ons für Reels, TikTok und Shorts, zum Beispiel Karaoke-Untertitel, Zähler, Abstimmung und Abspann.", "en": "15 add-ons for Reels, TikTok and Shorts, such as karaoke captions, counters, polls and end cards." },
+      { "de": "3D-Titel, Produkte, Logos und Kamerafahrten mit Vorlagen, Materialien und Licht. Drehen und bewegen geht direkt in der Vorschau.", "en": "3D titles, products, logos and camera moves with templates, materials and light. Rotate and move them right in the preview." },
+      { "de": "Blenden und Übergänge ziehst du direkt in der Timeline oder aus der Bibliothek auf deine Clips.", "en": "Drag fades and transitions right in the timeline or from the library onto your clips." },
+      { "de": "Clips schneidest du ohne Lücken, gruppierst sie und änderst ihr Tempo mittendrin.", "en": "Edit clips without gaps, group them and change their speed midway." },
+      { "de": "Keyframes ziehst du direkt in der Timeline und legst fest, wie sanft eine Bewegung startet und endet. Expressions bearbeitest du in den Eigenschaften der Ebene.", "en": "Drag keyframes right in the timeline and set how softly a movement starts and ends. Edit expressions in the properties of a layer." },
+      { "de": "Masken formst du direkt im Bild: Punkte ziehen, Kurven biegen und die Kante weich machen.", "en": "Shape masks right in the picture: drag points, bend curves and soften the edge." },
+      { "de": "Ton: Lautstärke angleichen, Musik unter Sprache absenken, Pausen entfernen, den Takt markieren und deine Stimme aufnehmen.", "en": "Sound: match loudness, lower music under speech, remove pauses, mark the beat and record your voice." },
+      { "de": "Farben korrigierst du mit Reglern und LUTs und vergleichst vorher und nachher.", "en": "Correct colors with sliders and LUTs and compare before and after." },
+      { "de": "Eine Komposition in andere Formate umwandeln und mehrere nacheinander exportieren, mit Vorgaben für YouTube, TikTok und Instagram.", "en": "Turn a composition into other formats and export several in a row, with presets for YouTube, TikTok and Instagram." },
+      { "de": "Führungen zeigen dir Schritt für Schritt, wie etwas geht, auch ohne KI.", "en": "Guides show you step by step how things work, even without AI." },
+      { "de": "Der KI-Chat richtet sich nach dem Stil eines Beispielvideos. Er läuft auch mit deinem ChatGPT-Konto über Codex, wenn du dort angemeldet bist.", "en": "The AI chat can follow the style of an example video. It also runs with your ChatGPT account through Codex if you are signed in there." },
+      { "de": "Ein Projekt samt Medien in eine Datei packen und an andere übergeben.", "en": "Pack a project with its media into one file and hand it over to others." },
+      { "de": "Probleme meldest du direkt aus der App und siehst vorher, was mitgeschickt wird.", "en": "Report problems right from the app and see beforehand what is sent along." },
+      { "de": "Experimentell: Zu mehreren gleichzeitig an einem Projekt arbeiten, im gleichen Netzwerk. Ab Werk aus, einschalten unter „Einstellungen“ → „Allgemein“.", "en": "Experimental: work on one project together at the same time, on the same network. Off by default, turn it on under Settings, General." }
+    ],
+    "improved": [
+      { "de": "Die Vorschau spielt jetzt auch Ton. Ein grüner Balken zeigt, was schon berechnet ist.", "en": "The preview now plays sound. A green bar shows what is already rendered." },
+      { "de": "Importierte Videos und Bilder passen sich der Größe deiner Komposition an. Ein neues Projekt übernimmt Format und Länge deines ersten Videos.", "en": "Imported videos and pictures fit the size of your composition. A new project takes the format and length of your first video." },
+      { "de": "Ziehst du in der Vorschau an einer Ecke, bleibt das Seitenverhältnis erhalten. Mit Umschalt änderst du es frei.", "en": "Dragging a corner in the preview keeps the proportions. Hold Shift to change them freely." },
+      { "de": "Bilder, Videos und Texte spiegelst du jetzt per Rechtsklick, horizontal oder vertikal.", "en": "Flip pictures, videos and text with a right-click, horizontally or vertically." },
+      { "de": "Schriften wählst du jetzt aus einer Liste, statt den Namen einzutippen.", "en": "Pick fonts from a list instead of typing their name." },
+      { "de": "Emojis in Texten sind jetzt farbig. Nur Länderflaggen gibt es unter Windows nicht.", "en": "Emoji in text are now in color. Only country flags are not available on Windows." },
+      { "de": "Vor dem Ersetzen eines Exports fragt l8editor nach, und die alte Datei bleibt, bis die neue fertig ist. Das Ergebnis öffnest du direkt aus der App.", "en": "l8editor asks before it replaces an export, and the old file stays until the new one is complete. Open the result right from the app." },
+      {
+        "de": "Projekte öffnest du jetzt per Doppelklick. Verschiebst du einen Projektordner, findet l8editor die Medien darin wieder.",
+        "en": "Open projects with a double-click. If you move a project folder, l8editor finds the media inside it again."
+      },
+      { "de": "Nach einem Absturz oder Herunterfahren bietet dir l8editor die letzte Sicherung an.", "en": "After a crash or a shutdown, l8editor offers you the latest backup." },
+      { "de": "Rückgängig hat jetzt einen Verlauf: Ein Klick bringt dich zu einem früheren Schritt zurück.", "en": "Undo now has a history: one click takes you back to an earlier step." },
+      { "de": "Strg+Y wiederholt jetzt den letzten Schritt. Die alte Belegung wählst du unter „Einstellungen“ → „Tastenkürzel“ als Vorlage „After Effects“.", "en": "Ctrl+Y now redoes the last step. Pick the \"After Effects\" preset under Settings, Keyboard shortcuts for the old keys." },
+      { "de": "Alle Einstellungen stehen auf einer Seite mit Suche. Eigene Tastenkürzel bleiben jetzt auch nach einem Neustart erhalten.", "en": "All settings are on one page with a search. Your own shortcuts now survive a restart." },
+      { "de": "Effektwerte und Befehle heißen jetzt deutsch, und F1 erklärt Fachbegriffe in einfachen Worten.", "en": "Effect values and commands now have German names, and F1 explains technical terms in plain words." },
+      { "de": "Sicherheit verbessert: deine Dateien und Projekte sind besser geschützt.", "en": "Security improved: your files and projects are better protected." }
+    ],
+    "fixed": [
+      { "de": "Updates warten auf laufende Exporte und brechen bei langsamem Internet nicht mehr nach zwei Minuten ab.", "en": "Updates wait for running exports and no longer stop after two minutes on a slow connection." },
+      { "de": "Geht unter Windows das Fenster nicht auf, versucht l8editor es noch einmal und sagt dir sonst, was zu tun ist.", "en": "If the window does not open on Windows, l8editor tries again and otherwise tells you what to do." },
+      { "de": "Laute Stellen im Ton übersteuern beim Export nicht mehr.", "en": "Loud parts of the sound no longer distort in the export." },
+      { "de": "Die Leertaste spielt jetzt auch nach einem Klick auf einen Clip ab.", "en": "The space bar now also plays after you click a clip." },
+      { "de": "HDR-Videos vom Handy sehen nicht mehr blass aus.", "en": "HDR videos from your phone no longer look washed out." },
+      { "de": "Untertitel aus SRT-Dateien lassen sich jetzt importieren.", "en": "Subtitles from SRT files can now be imported." }
+    ]
+  },
+  {
+    "version": "1.5.0",
+    "date": "2026-12-12",
+    "new": [
+      { "de": "Der KI-Chat bearbeitet dein Projekt selbst und zeigt jeden Schritt. Jede Antwort lässt sich mit einem Klick rückgängig machen.", "en": "The AI chat edits your project itself and shows every step. Each answer can be undone with one click." },
+      { "de": "Claude Desktop, Claude Code und andere Programme können die geöffnete App über MCP steuern, wenn du es einschaltest.", "en": "Claude Desktop, Claude Code and other programs can control the open app over MCP once you switch it on." },
+      { "de": "Schnitte in einem Video automatisch vorschlagen lassen, prüfen und übernehmen.", "en": "Let the app suggest the cuts in a video, then check and apply them." },
+      { "de": "Bilder in Vektorformen umwandeln.", "en": "Turn images into vector shapes." },
+      { "de": "Untertitel aus gesprochener Sprache erzeugen.", "en": "Create subtitles from speech." },
+      { "de": "Varianten eines Videos aus einer CSV-Datei rendern.", "en": "Render variants of a video from a CSV file." },
+      { "de": "Mit Proxy-Medien laufen auch große Dateien flüssig.", "en": "Proxy media keeps large files smooth to edit." },
+      { "de": "Fehlende Medien neu verknüpfen.", "en": "Relink missing media." },
+      { "de": "Tempo, Rückwärts und Standbild direkt in den Clip-Einstellungen.", "en": "Speed, reverse and freeze frame right in the clip settings." },
+      { "de": "Einzelbilder als PNG, PSD mit Ebenen oder EXR exportieren.", "en": "Export single frames as PNG, PSD with layers or EXR." }
+    ],
+    "improved": [
+      { "de": "Stabilisieren zeigt den Fortschritt und lässt sich abbrechen.", "en": "Stabilizing shows its progress and can be cancelled." },
+      { "de": "Keyframes glätten und streuen, mit Vorschau der Kurve.", "en": "Smooth and scatter keyframes with a preview of the curve." },
+      { "de": "API-Schlüssel liegen jetzt im Schlüsselbund deines Systems.", "en": "API keys are now stored in the keychain of your system." }
+    ],
+    "fixed": [
+      { "de": "Warp- und Kamera-Analyse enden jetzt am Ende der verschachtelten Komposition.", "en": "Warp and camera analysis now stop at the end of the nested composition." }
+    ]
+  }
+]

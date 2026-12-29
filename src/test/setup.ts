@@ -1,5 +1,10 @@
-import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { cleanup, configure } from "@testing-library/react";
+import { afterAll, afterEach, vi } from "vitest";
+import { loadPropertyTexts } from "@/editor/inspector/lib/property-texts";
+import { trackPageTimers } from "./page-timers";
+
+configure({ asyncUtilTimeout: 5_000 });
+await loadPropertyTexts();
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 
@@ -24,6 +29,8 @@ if (typeof window !== "undefined") {
     unobserve() {}
     disconnect() {}
   };
+  window.requestIdleCallback = (work) => { work({ didTimeout: false, timeRemaining: () => 50 }); return 0; };
+  window.cancelIdleCallback = () => {};
   window.scrollTo = vi.fn();
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);
@@ -36,3 +43,5 @@ afterEach(() => {
   if (typeof localStorage !== "undefined") localStorage.clear();
   vi.useRealTimers();
 });
+
+afterAll(trackPageTimers());

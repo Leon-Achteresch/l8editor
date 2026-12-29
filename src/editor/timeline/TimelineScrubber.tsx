@@ -12,7 +12,7 @@ export function TimelineScrubber(props: TimelineScrubberProps) {
     value={Math.round(props.position * props.frameRate)} disabled={props.disabled}
     onChange={(event) => scrubber.change(Number(event.target.value) / props.frameRate)}
     onPointerDown={scrubber.pointerDown} onPointerMove={scrubber.pointerMove}
-    onPointerUp={scrubber.pointerUp}
+    onPointerUp={(event) => { scrubber.pointerUp(event); event.currentTarget.closest<HTMLElement>(".timeline-workspace")?.focus({ preventScroll: true }); }}
     onPointerCancel={scrubber.cancel} onLostPointerCapture={scrubber.blur} onBlur={scrubber.blur}
     onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); scrubber.cancel(); } }}
     onKeyUp={(event) => scrubber.keyUp(event.key)} />;

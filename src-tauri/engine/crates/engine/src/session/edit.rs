@@ -8,8 +8,22 @@ impl Session {
     /// epoch. The editor's own typing goes through `edit_text_doc`, which owns that
     /// document and must not treat its own keystrokes as a replacement.
     pub fn edit<T>(&mut self, label: &str, merge: Option<&str>, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
+        self.edit_outside_text(label, merge, false, f)
+    }
+
+    pub(crate) fn store_analysis<T>(&mut self, label: &str, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
+        self.edit_outside_text(label, None, true, f)
+    }
+
+    fn edit_outside_text<T>(
+        &mut self,
+        label: &str,
+        merge: Option<&str>,
+        analysed: bool,
+        f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>,
+    ) -> Result<T> {
         let edited = commands::text_edit::active_editor_snapshot(self);
-        let out = self.edit_inner(label, merge, f)?;
+        let out = self.edit_inner(label, merge, analysed, f)?;
         commands::text_edit::after_external_change(self, edited.as_ref());
         Ok(out)
     }
@@ -17,7 +31,7 @@ impl Session {
     /// [`Session::edit`] for the on-canvas editor's own text changes. Its document is the one
     /// the editor owns, so a change here is typing, not a replacement behind the IME's back.
     pub(crate) fn edit_text_doc<T>(&mut self, label: &str, merge: Option<&str>, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
-        self.edit_inner(label, merge, f)
+        self.edit_inner(label, merge, false, f)
     }
 
     /// The shared body of [`Session::edit`] and [`Session::edit_text_doc`].
@@ -29,11 +43,14 @@ impl Session {
     /// are kept) and no revision is bumped; otherwise the previous project is recorded as an
     /// undo step under `label`, unless it merges with the current merge key (then the redo branch
     /// is dropped). An `Err` from `f` propagates with the session unchanged.
-    fn edit_inner<T>(&mut self, label: &str, merge: Option<&str>, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
+    fn edit_inner<T>(&mut self, label: &str, merge: Option<&str>, analysed: bool, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
         let before = self.project.clone();
         let mut p = (*self.project).clone();
         let mut st = self.state.clone();
         let r = f(&mut p, &mut st)?;
+        if !analysed && let Some(error) = l8engine_project::limits::edit_error(&before, &p) {
+            return Err(EngineError::Other(error));
+        }
         // Layer styles: one Global Light per comp, whichever layer edited it.
         l8engine_project::styles::sync_global_light(&before, &mut p);
         // Essential Properties of precomp layers follow their comps' Essential Graphics.
@@ -56,6 +73,9 @@ impl Session {
                 self.roto_pending.push(r);
             }
         }
+        if let Some(guard) = &self.edit_guard {
+            guard(&before, &p).map_err(EngineError::Other)?;
+        }
         // Nothing changed (a value set to what it already was): no undo step, not modified.
         if p.same_content(&before) {
             self.state = st;
@@ -72,6 +92,7 @@ impl Session {
         self.history.merge_key = merge.map(str::to_string);
         self.project = Arc::new(p);
         self.state = st;
+        self.keep_times_inside();
         self.bump();
         Ok(r)
     }
@@ -94,7 +115,8 @@ impl Session {
         // A Cryptomatte probe is keyed by the revision: an older one never answers again.
         self.drop_crypto_probe();
         // Back at the saved state (undo, redo, a history jump or a rolled-back batch).
-        if Arc::ptr_eq(&self.project, &self.saved_project) {
+        let exported = self.exported.iter().any(|state| std::ptr::eq(state.as_ptr(), Arc::as_ptr(&self.project)));
+        if exported || Arc::ptr_eq(&self.project, &self.saved_project) {
             self.saved_revision = self.revision;
         }
         self.refresh_disk_salt(false);
@@ -127,7 +149,13 @@ impl Session {
         {
             return Some(salt);
         }
-        let salt = l8engine_render::disk_cache::footage_salt(&self.project);
+        let mut salt = l8engine_render::disk_cache::footage_salt(&self.project);
+        let unread = crate::doc_path::unread_effect_files(&self.project);
+        if !unread.is_empty() {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            (salt, unread).hash(&mut h);
+            salt = h.finish();
+        }
         self.disk_salt = Some((footage, salt));
         self.layer_cache.set_disk_salt(salt);
         Some(salt)
@@ -140,7 +168,7 @@ impl Session {
         if self.project.comp(comp).ok_or(EngineError::NoComp)?.resolution == r {
             return Ok(());
         }
-        Arc::make_mut(&mut self.project).comp_mut(comp).ok_or(EngineError::NoComp)?.resolution = r;
+        self.amend(|project| project.comp_mut(comp).into_iter().for_each(|comp| comp.resolution = r));
         self.bump();
         Ok(())
     }
@@ -153,12 +181,13 @@ impl Session {
         if keep.is_empty() {
             return;
         }
-        let p = Arc::make_mut(&mut self.project);
-        for (id, r) in keep {
-            if let Some(c) = p.comp_mut(id) {
-                c.resolution = r;
+        self.amend(|project| {
+            for (id, r) in keep {
+                if let Some(c) = project.comp_mut(id) {
+                    c.resolution = r;
+                }
             }
-        }
+        });
     }
 
     /// Undoes one step: the current project goes onto the redo stack, per-comp Resolution is kept
@@ -176,6 +205,7 @@ impl Session {
         self.bump();
         commands::keep_crypto_probe(self, probe, &cur);
         self.history.redo.push((label, cur));
+        self.stop_undone_analyses(&[]);
         true
     }
 
@@ -190,7 +220,9 @@ impl Session {
         let restored_comp = {
             let mut added = p.comps().filter(|(id, _)| self.project.comp(**id).is_none()).map(|(id, _)| *id);
             let first = added.next();
-            if added.next().is_none() { first } else { None }
+            let shown = self.state.active_comp.and_then(|active| p.comp(active));
+            let nested = |id: &ItemId| shown.is_some_and(|comp| comp.layers.iter().any(|layer| layer.source.item() == Some(*id)));
+            if added.next().is_none() { first.filter(|id| !nested(id)) } else { None }
         };
         let edited = commands::text_edit::active_editor_snapshot(self);
         let probe = commands::kept_crypto_probe(self);
@@ -215,12 +247,19 @@ impl Session {
     pub fn mark_saved(&mut self) {
         self.saved_project = self.project.clone();
         self.saved_revision = self.revision;
+        self.exported.clear();
+    }
+
+    pub(crate) fn keep_saved(&mut self) {
+        self.exported.push(Arc::downgrade(&self.project));
+        self.saved_revision = self.revision;
     }
 
     /// The project has changes its file doesn't (a session restored with unsaved changes): it
     /// stays modified until it is saved, whatever is undone.
     pub fn mark_unsaved(&mut self) {
         self.saved_project = Arc::new(Project::default());
+        self.exported.clear();
         self.bump();
     }
 
@@ -233,6 +272,7 @@ impl Session {
             job.wait();
         }
         self.render_job = None;
+        self.forget_origins();
         self.stored_paths = Default::default();
         self.stop_track();
         self.track_job = None;
@@ -250,14 +290,19 @@ impl Session {
         self.drop_tasks();
         self.script_ui.project_epoch = self.script_ui.project_epoch.wrapping_add(1);
         p.fix_next_id();
+        crate::render_queue::stop_unfinished(&mut p);
         upgrade_effects(&mut p);
         // The media layer keys decoded frames by path: files of the new project may have changed
         // since an earlier project decoded them (#1070).
-        for it in p.items.values() {
+        for it in self.project.items.values().chain(p.items.values()) {
             if let l8engine_project::ItemKind::Footage(f) = &it.kind {
                 self.forget_decoded(f);
             }
+            if let Some(proxy) = it.proxy.as_deref() {
+                self.forget_decoded(&proxy.footage);
+            }
         }
+        self.footage.purge();
         self.layer_cache.clear();
         self.project = Arc::new(p);
         // Its files may have changed since they were last stamped.
@@ -265,6 +310,7 @@ impl Session {
         self.history = History::default();
         self.state = EditorState { snapping: true, view_layout: 1, ..Default::default() };
         self.path = path;
+        self.fonts_beside = None;
         self.bump();
         self.mark_saved();
         let first = self.project.comps().next().map(|(id, _)| *id);

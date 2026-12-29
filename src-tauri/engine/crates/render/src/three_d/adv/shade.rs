@@ -14,6 +14,7 @@
 //!   Mobile").
 //! - Shadows: depth maps per light, percentage-closer filtered.
 
+use super::glass::{Backdrop, Glass};
 use super::scene::{EnvInfo, Light, Material, Scene, ShadowMap, TexInfo};
 
 pub const PI: f32 = std::f32::consts::PI;
@@ -219,32 +220,44 @@ pub fn shadow_coord(m: &ShadowMap, p: [f32; 3]) -> Option<(f32, f32, f32)> {
 
 /// Integer tap jitter hash: pure u32 bit math so the WGSL backend computes
 /// bit-identical jitter from the same inputs (a float hash would diverge between
-/// backends and break CPU/GPU parity).
-fn tap_hash(x: i32, y: i32) -> u32 {
-    let mut h = (x as u32).wrapping_mul(0x9E37_79B9) ^ (y as u32).wrapping_mul(0x85EB_CA6B);
+/// backends and break CPU/GPU parity). `x` and `y` arrive multiplied by their salts,
+/// which a whole row or column of taps shares.
+fn tap_hash(x: u32, y: u32) -> u32 {
+    let mut h = x ^ y;
     h ^= h >> 16;
     h = h.wrapping_mul(0x2545_F491);
     h ^= h >> 15;
     h
 }
 
-/// The jitter of tap (`i`, `j`), each axis in [−0.5, 0.5): [`tap_hash`] values at the four
-/// corners of the receiver's 1/8-texel lattice cell (`cx`, `cy`), blended bilinearly by the
+fn tap_lattice(cell: i32, salt: u32) -> [u32; PCF_MAX_TAPS as usize] {
+    std::array::from_fn(|k| (cell.wrapping_add((k as i32).wrapping_mul(7919)) as u32).wrapping_mul(salt))
+}
+
+/// The jitter of a tap, each axis in [−0.5, 0.5): [`tap_hash`] values at the four
+/// corners of the receiver's 1/8-texel lattice cell, blended bilinearly by the
 /// receiver's position in the cell (`wx`, `wy`). The jitter is continuous in the receiver's
 /// map position, so a position that differs between backends in its last bits moves the
 /// taps by an amount proportional to that difference and does not switch them to another
 /// cell's jitter.
-fn tap_jitter(cx: i32, cy: i32, wx: f32, wy: f32, i: i32, j: i32) -> (f32, f32) {
-    let corner = |dx: i32, dy: i32| -> (f32, f32) {
-        let h = tap_hash(cx.wrapping_add(dx).wrapping_add(i.wrapping_mul(7919)), cy.wrapping_add(dy).wrapping_add(j.wrapping_mul(7919)));
+#[inline(always)]
+fn tap_jitter(x: [u32; 2], y: [u32; 2], wx: f32, wy: f32) -> (f32, f32) {
+    let corner = |x: u32, y: u32| -> (f32, f32) {
+        let h = tap_hash(x, y);
         (((h & 0xFFFF) as f32) * (1.0 / 65536.0) - 0.5, (((h >> 16) & 0xFFFF) as f32) * (1.0 / 65536.0) - 0.5)
     };
-    let (c00, c10, c01, c11) = (corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1));
+    let (c00, c10, c01, c11) = (corner(x[0], y[0]), corner(x[1], y[0]), corner(x[0], y[1]), corner(x[1], y[1]));
     let ax = c00.0 + (c10.0 - c00.0) * wx;
     let bx = c01.0 + (c11.0 - c01.0) * wx;
     let ay = c00.1 + (c10.1 - c00.1) * wx;
     let by = c01.1 + (c11.1 - c01.1) * wx;
     (ax + (bx - ax) * wy, ay + (by - ay) * wy)
+}
+
+#[inline(always)]
+fn whole(t: f32) -> i32 {
+    let cut = t as i32;
+    cut.saturating_sub((cut as f32 > t) as i32)
 }
 
 /// Upper bound of the PCF grid's taps per axis. The grid grows with the reach so taps
@@ -308,9 +321,8 @@ pub fn shadow_factor(m: &ShadowMap, texels: &[f32], p: [f32; 3], ng: [f32; 3], n
     // compare runs on 1/depth (inv · (texel + bias) ≥ 1) without a division; a plane
     // whose inverse depth reaches 0 has left the light's side and cannot be occluded.
     let (iz, iq) = (1.0 / z, 1.0 / (m.focal * z));
-    let open = |xi: i64, yi: i64| -> f32 {
-        let s = at(xi, yi) + bias;
-        let g = tx * (xi as f32 + 0.5 - u) + ty * (yi as f32 + 0.5 - v);
+    let open = |depth: f32, g: f32| -> f32 {
+        let s = depth + bias;
         let lit = if m.ortho {
             z - g * texel <= s
         } else {
@@ -325,33 +337,76 @@ pub fn shadow_factor(m: &ShadowMap, texels: &[f32], p: [f32; 3], ng: [f32; 3], n
     // At least two texels: a hard edge then ramps across two texels, which hides the
     // texel steps of the binary depth compare where one texel spans several output
     // pixels (receivers grazing the light); a one-texel ramp leaves a sawtooth.
-    let mut reach = (m.radius / texel).clamp(2.0, 256.0);
-    if !reach.is_finite() {
-        reach = 1.0;
-    }
+    let reach = tap_reach(m, texel);
     let n = (reach.ceil() as i32 + 1).clamp(5, PCF_MAX_TAPS);
     let step = reach / (n - 1) as f32;
     let half = (n - 1) as f32 * 0.5;
     let (gu, gv) = (u * 8.0, v * 8.0);
     let (cx, cy) = (gu.floor() as i32, gv.floor() as i32);
     let (wx, wy) = (gu - gu.floor(), gv - gv.floor());
+    let (left, right) = (tap_lattice(cx, 0x9E37_79B9), tap_lattice(cx.wrapping_add(1), 0x9E37_79B9));
+    let (above, below) = (tap_lattice(cy, 0x85EB_CA6B), tap_lattice(cy.wrapping_add(1), 0x85EB_CA6B));
     let mut lit = 0.0;
-    for j in 0..n {
-        for i in 0..n {
-            let (jx, jy) = tap_jitter(cx, cy, wx, wy, i, j);
+    for j in 0..n as usize {
+        for i in 0..n as usize {
+            let (jx, jy) = tap_jitter([left[i], right[i]], [above[j], below[j]], wx, wy);
             let (su, sv) = (u + ((i as f32 - half) + jx) * step, v + ((j as f32 - half) + jy) * step);
             // Texel (x, y) holds the depth at its centre (x + 0.5, y + 0.5); each of the
             // four is compared against the receiver plane at that centre.
             let (tu, tv) = (su - 0.5, sv - 0.5);
-            let (fx, fy) = (tu - tu.floor(), tv - tv.floor());
-            let (x0, y0) = (tu.floor() as i64, tv.floor() as i64);
-            let (h00, h10, h01, h11) = (open(x0, y0), open(x0 + 1, y0), open(x0, y0 + 1), open(x0 + 1, y0 + 1));
+            let (x0, y0) = (whole(tu), whole(tv));
+            let (fx, fy) = (tu - x0 as f32, tv - y0 as f32);
+            let (x0, y0) = (x0 as i64, y0 as i64);
+            let (gx0, gx1) = (tx * (x0 as f32 + 0.5 - u), tx * ((x0 + 1) as f32 + 0.5 - u));
+            let (gy0, gy1) = (ty * (y0 as f32 + 0.5 - v), ty * ((y0 + 1) as f32 + 0.5 - v));
+            let [d00, d10, d01, d11] = if x0 >= 0 && y0 >= 0 && x0 + 1 < size && y0 + 1 < size {
+                let first = m.offset as usize + (y0 * size + x0) as usize;
+                let row = |at: usize| texels.get(at..at + 2).map_or([f32::INFINITY; 2], |t| [t[0], t[1]]);
+                let ([a, b], [c, d]) = (row(first), row(first + size as usize));
+                [a, b, c, d]
+            } else {
+                [at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1)]
+            };
+            let (h00, h10, h01, h11) = (open(d00, gx0 + gy0), open(d10, gx1 + gy0), open(d01, gx0 + gy1), open(d11, gx1 + gy1));
             let a = h00 + (h10 - h00) * fx;
             let b = h01 + (h11 - h01) * fx;
             lit += a + (b - a) * fy;
         }
     }
     lit / (n * n) as f32
+}
+
+fn tap_reach(m: &ShadowMap, texel: f32) -> f32 {
+    let reach = (m.radius / texel).clamp(2.0, 256.0);
+    if reach.is_finite() { reach } else { 1.0 }
+}
+
+pub(crate) const SHADOW_TILE: usize = 16;
+
+pub(crate) fn clear_of_casters(m: &ShadowMap, tiles: &[bool], p: [f32; 3]) -> bool {
+    let Some((u, v, z)) = shadow_coord(m, p) else { return true };
+    let reach = tap_reach(m, if m.ortho { 1.0 / m.focal } else { z.abs() / m.focal }) * 0.625 + 2.0;
+    if [u, v].iter().any(|c| c + reach < 0.0 || c - reach > m.size as f32) {
+        return true;
+    }
+    let across = m.size as usize / SHADOW_TILE;
+    let first = m.offset as usize / (SHADOW_TILE * SHADOW_TILE);
+    let span = |c: f32| {
+        let tile = |t: f32| (t / SHADOW_TILE as f32).max(0.0) as usize;
+        tile(c - reach)..(tile(c + reach) + 1).min(across)
+    };
+    let columns = span(u);
+    span(v).all(|row| {
+        let row = first + row * across;
+        tiles.get(row + columns.start..row + columns.end).is_some_and(|t| !t.contains(&true))
+    })
+}
+
+fn shadow_at(s: &Scene, m: &ShadowMap, p: [f32; 3], ng: [f32; 3], n_l: f32) -> f32 {
+    if !s.shadow_tiles.is_empty() && clear_of_casters(m, &s.shadow_tiles, p) {
+        return 1.0;
+    }
+    shadow_factor(m, &s.shadow_texels, p, ng, n_l)
 }
 
 /// The visibility of light `li` at `p` (1 = unshadowed), darkened by Shadow Darkness.
@@ -378,7 +433,7 @@ pub fn light_shadow(s: &Scene, l: &Light, p: [f32; 3], ng: [f32; 3], n_l: f32) -
         s.shadows.get(first)
     };
     let Some(m) = m else { return 1.0 };
-    let f = shadow_factor(m, &s.shadow_texels, p, ng, n_l);
+    let f = shadow_at(s, m, p, ng, n_l);
     1.0 - l.shadow_darkness * (1.0 - f)
 }
 
@@ -395,7 +450,7 @@ pub fn env_shadow(s: &Scene, e: &EnvInfo, p: [f32; 3], ng: [f32; 3], n: [f32; 3]
     }
     let Some(m) = s.shadows.get(e.shadow as usize) else { return 1.0 };
     let n_l = dot(n, e.sun).clamp(0.0, 1.0);
-    let f = shadow_factor(m, &s.shadow_texels, p, ng, n_l);
+    let f = shadow_at(s, m, p, ng, n_l);
     1.0 - e.shadow_darkness * e.key * (1.0 - f)
 }
 
@@ -461,9 +516,29 @@ pub struct Frag {
     pub front: bool,
 }
 
+struct Surface {
+    light: [f32; 3],
+    alpha: f32,
+    base: [f32; 3],
+    normal: [f32; 3],
+    roughness: f32,
+    facing: f32,
+}
+
 /// Shade a fragment: premultiplied linear RGBA, or `None` when discarded (alpha test, back
 /// face of a single-sided material).
 pub fn shade(s: &Scene, f: &Frag) -> Option<[f32; 4]> {
+    surface(s, f).map(|p| [p.light[0] * p.alpha, p.light[1] * p.alpha, p.light[2] * p.alpha, p.alpha])
+}
+
+pub(crate) fn shade_glass(s: &Scene, f: &Frag, back: &Backdrop, pixel: [usize; 2], under: [f32; 4]) -> Option<[f32; 4]> {
+    let m: &Material = s.materials.get(f.material as usize)?;
+    let p = surface(s, f)?;
+    let glass = Glass { normal: p.normal, tint: p.base, roughness: p.roughness, surface: p.light, facing: p.facing };
+    Some(super::glass::blend(s, m, &glass, back, pixel, under))
+}
+
+fn surface(s: &Scene, f: &Frag) -> Option<Surface> {
     let m: &Material = s.materials.get(f.material as usize)?;
     if !f.front && !m.double_sided {
         return None;
@@ -489,11 +564,14 @@ pub fn shade(s: &Scene, f: &Frag) -> Option<[f32; 4]> {
         emissive = [emissive[0] * t[0], emissive[1] * t[1], emissive[2] * t[2]];
     }
     if m.shadows_only {
-        return Some(shadow_only(s, m, f, alpha));
+        let shadow = shadow_only(s, m, f, alpha);
+        return Some(Surface { light: [0.0; 3], alpha: shadow[3], base: rgb, normal: f.normal, roughness: m.roughness, facing: 1.0 });
     }
+    let v = if s.ortho { scale(s.cam_fwd, -1.0) } else { norm(sub(s.eye, f.pos)) };
+    let body = 1.0 - m.transmission;
     if m.unlit || !m.accepts_lights || (s.lights.is_empty() && s.env.is_none() && s.ambient == [0.0; 3]) {
-        let c = add(rgb, emissive);
-        return Some([c[0] * alpha, c[1] * alpha, c[2] * alpha, alpha]);
+        let n = if f.front { norm(f.normal) } else { scale(norm(f.normal), -1.0) };
+        return Some(Surface { light: add(scale(rgb, body), emissive), alpha, base: rgb, normal: n, roughness: m.roughness, facing: dot(n, v).max(0.0) });
     }
     let (mut metallic, mut rough) = (m.metallic, m.roughness);
     if let Some(t) = tex(m.tex_mr) {
@@ -519,7 +597,6 @@ pub fn shade(s: &Scene, f: &Frag) -> Option<[f32; 4]> {
         Some(t) => 1.0 + m.occlusion_strength * (t[0] - 1.0),
         None => 1.0,
     };
-    let v = if s.ortho { scale(s.cam_fwd, -1.0) } else { norm(sub(s.eye, f.pos)) };
     let mut out = [0.0f32; 3];
     for l in &s.lights {
         let (to_l, dist) = to_light(l, f.pos);
@@ -532,13 +609,13 @@ pub fn shade(s: &Scene, f: &Frag) -> Option<[f32; 4]> {
             continue;
         }
         let sh = if m.receives_shadows { light_shadow(s, l, f.pos, ng, n_l) } else { 1.0 };
-        let b = brdf(BrdfSurface { base: rgb, metallic, roughness: rough, specular: m.specular_k, diffuse: m.diffuse_k }, n, v, to_l);
+        let b = brdf(BrdfSurface { base: rgb, metallic, roughness: rough, specular: m.specular_k, diffuse: m.diffuse_k * body }, n, v, to_l);
         for c in 0..3 {
             out[c] += b[c] * l.color[c] * k * sh;
         }
     }
     for c in 0..3 {
-        out[c] += s.ambient[c] * rgb[c] * m.ambient_k * ao;
+        out[c] += s.ambient[c] * rgb[c] * m.ambient_k * body * ao;
     }
     if let Some(e) = &s.env {
         let n_v = dot(n, v).clamp(1e-4, 1.0);
@@ -550,11 +627,10 @@ pub fn shade(s: &Scene, f: &Frag) -> Option<[f32; 4]> {
         let sh = if m.receives_shadows { env_shadow(s, e, f.pos, ng, n) } else { 1.0 };
         for c in 0..3 {
             let fs = f0[c] * a + b;
-            out[c] += (irr[c] * rgb[c] * (1.0 - fs) * (1.0 - metallic) * m.diffuse_k + spec[c] * fs) * ao * sh;
+            out[c] += (irr[c] * rgb[c] * (1.0 - fs) * (1.0 - metallic) * m.diffuse_k * body + spec[c] * fs) * ao * sh;
         }
     }
-    let c = add(out, emissive);
-    Some([c[0] * alpha, c[1] * alpha, c[2] * alpha, alpha])
+    Some(Surface { light: add(out, emissive), alpha, base: rgb, normal: n, roughness: rough, facing: dot(n, v).max(0.0) })
 }
 
 /// "Accepts Shadows: Only" (classic `compose::shade_texel`): black at the strongest shadow any

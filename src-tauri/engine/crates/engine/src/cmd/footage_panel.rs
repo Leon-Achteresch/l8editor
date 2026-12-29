@@ -4,7 +4,7 @@
 //! Edit** (the same, after pushing later layers — and the later part of layers crossing the
 //! current time — back by the clip's duration).
 
-use l8engine_project::{ItemId, ItemKind, LayerSource, build};
+use l8engine_project::{ClipEdge, ItemId, ItemKind, LayerSource, build};
 use l8engine_time::Tick;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -171,7 +171,9 @@ fn edit_into_comp(s: &mut Session, p: &Value, ripple: bool) -> Result<Value> {
                     let mut b = l.clone();
                     super::edit::reid(&mut b, &mut next);
                     l.out_point = at;
+                    l.clear_edge(ClipEdge::End);
                     b.in_point = at + len;
+                    b.clear_edge(ClipEdge::Start);
                     b.out_point += len;
                     b.start_time += len;
                     added.push((i, b));

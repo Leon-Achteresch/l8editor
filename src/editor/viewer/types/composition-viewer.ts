@@ -1,5 +1,5 @@
 import type { Snapshot } from "../../types/editor";
-import type { ExecuteCommand } from "../../inspector/types/properties";
+import type { ExecuteCommand, PropertyGroup } from "../../inspector/types/properties";
 import type { ViewerLayer } from "./scene";
 import type { PlaybackSurface } from "../../playback/types/preview";
 import type { EditorFrame } from "../../types/frame";
@@ -18,6 +18,7 @@ export interface CompositionViewerProps {
   execute?: ExecuteCommand;
   playback?: PlaybackSurface;
   cutTool?: TimelineCutController;
+  layerTree?: PropertyGroup;
   generation?: number;
   revision?: number;
 }

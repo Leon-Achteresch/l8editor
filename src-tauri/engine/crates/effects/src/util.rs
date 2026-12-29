@@ -129,6 +129,7 @@ fn box_row(src: &[f32], dst: &mut [f32], r: usize) {
 
 /// Separable box mean with radii `rx`, `ry` (edges repeated).
 pub fn box_plane(p: &Plane, rx: usize, ry: usize) -> Plane {
+    let [rx, ry] = [rx, ry].map(l8engine_raster::affordable_radius);
     let mut cur = if rx > 0 { p.map_rows(|s, d| box_row(s, d, rx)) } else { p.clone() };
     if ry > 0 {
         cur = cur.transpose().map_rows(|s, d| box_row(s, d, ry)).transpose();
@@ -136,21 +137,7 @@ pub fn box_plane(p: &Plane, rx: usize, ry: usize) -> Plane {
     cur
 }
 
-/// Box radii for `n` passes approximating a Gaussian of `sigma`.
-pub fn box_radii(sigma: f64, n: usize) -> Vec<usize> {
-    if sigma <= 0.0 {
-        return vec![0; n];
-    }
-    let w_ideal = (12.0 * sigma * sigma / n as f64 + 1.0).sqrt();
-    let mut wl = w_ideal.floor() as i64;
-    if wl % 2 == 0 {
-        wl -= 1;
-    }
-    let wu = wl + 2;
-    let m_ideal = (12.0 * sigma * sigma - (n as i64 * wl * wl) as f64 - 4.0 * n as f64 * wl as f64 - 3.0 * n as f64) / (-4.0 * wl as f64 - 4.0);
-    let m = m_ideal.round() as i64;
-    (0..n as i64).map(|i| (((if i < m { wl } else { wu }) - 1) / 2).max(0) as usize).collect()
-}
+pub use l8engine_raster::box_radii;
 
 /// Approximate Gaussian blur of a plane (3 box passes per axis, edges repeated).
 pub fn gauss_plane(p: &Plane, sigma_x: f64, sigma_y: f64) -> Plane {
@@ -587,7 +574,7 @@ impl<S: Clone> SimCache<S> {
         if !had_start {
             fresh.push((0, Arc::new(st.clone())));
         }
-        while i < target {
+        while i < target && !crate::patience::out_of_time() {
             step(&mut st, i);
             i += 1;
             if i % SIM_CHECKPOINT == 0 && i != target {
@@ -595,7 +582,7 @@ impl<S: Clone> SimCache<S> {
             }
         }
         let out = Arc::new(st);
-        fresh.push((target, out.clone()));
+        fresh.push((i, out.clone()));
         let mut g = self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let tick = g.iter().map(|e| e.used).max().unwrap_or(0) + 1;
         let idx = match g.iter().position(|e| e.key == key) {
@@ -825,6 +812,25 @@ mod tests {
                 assert_eq!(d[x], m, "r={r} x={x}");
             }
         }
+    }
+
+    #[test]
+    fn a_simulation_stops_in_time_and_goes_on_from_there() {
+        use std::time::Duration;
+        static CACHE: SimCache<u64> = SimCache::new(1);
+        let slow = |state: &mut u64, _: u64| {
+            std::thread::sleep(Duration::from_millis(5));
+            *state += 1;
+        };
+        let first = *crate::patience::limited(Some(std::time::Instant::now() + Duration::from_millis(60)), || CACHE.run(1, 100, || 0, slow));
+        assert!(first > 0 && first < 100, "{first}");
+        let mut steps = 0;
+        let count = |state: &mut u64, _: u64| {
+            steps += 1;
+            *state += 1;
+        };
+        let whole = *CACHE.run(1, 100, || 0, count);
+        assert_eq!((whole, steps), (100, 100 - first));
     }
 
     #[test]

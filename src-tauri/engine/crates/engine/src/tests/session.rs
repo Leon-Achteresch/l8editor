@@ -18,6 +18,28 @@ fn demo_opens_and_renders() {
     assert!(lit > 100_000, "{lit}");
 }
 
+#[derive(Default)]
+struct Released(std::sync::Mutex<Vec<String>>);
+
+impl l8engine_render::FootageSource for Released {
+    fn frame(&self, _: l8engine_project::ItemId, _: &l8engine_project::Footage, _: l8engine_time::Tick) -> Option<std::sync::Arc<l8engine_render::Image>> {
+        None
+    }
+    fn forget(&self, path: &str) {
+        self.0.lock().unwrap().push(path.to_string());
+    }
+}
+
+#[test]
+fn a_new_project_lets_go_of_the_closed_projects_files() {
+    let released = std::sync::Arc::new(Released::default());
+    let mut s = Session { footage: released.clone(), ..Default::default() };
+    let clip = l8engine_project::Footage { path: "/old/clip.mov".into(), ..Default::default() };
+    std::sync::Arc::make_mut(&mut s.project).add_item("clip", crate::color::Label::None, None, l8engine_project::ItemKind::Footage(clip));
+    s.execute("file.newProject", json!({})).unwrap();
+    assert_eq!(*released.0.lock().unwrap(), ["/old/clip.mov"]);
+}
+
 /// The session's layer cache never changes pixels: scrubbing the demo (including back and
 /// forth, and across an edit made through a command) matches cache-less renders exactly.
 #[test]
@@ -100,6 +122,9 @@ fn imported_files_go_into_the_comp_where_they_were_dropped() {
     s.execute("file.import", json!({"paths": ["/drop/c.png"]})).unwrap();
     assert_eq!(s.active_comp().unwrap().layers.len(), 3);
     assert!(s.execute("layer.addItem", json!({"item": "a.png", "position": [1.0]})).is_err(), "position needs x and y");
+    s.execute("file.import", json!({"paths": ["/drop/d.png"], "addToComp": true, "fitLayers": true})).unwrap();
+    let fitted = s.active_comp().unwrap().layers.iter().find(|l| l.name == "d.png").unwrap();
+    assert_eq!(fitted.props.prop("transform/scale").map(|p| p.value.clone()), Some(l8engine_keyframe::Value::Vec3([500.0, 500.0, 100.0])));
 }
 
 /// #270: files dropped or picked in the Import dialog (`file.import {background}`) are probed in
@@ -875,6 +900,27 @@ fn reopening_a_project_restores_layer_times_and_current_time() {
 }
 
 #[test]
+fn layer_tree_offers_the_source_choices_of_a_layer_value() {
+    let mut s = demo();
+    s.execute("effect.apply", json!({"layer": 1, "effect": "ec.distort.displacementmap"})).unwrap();
+    let tree = s.execute("layer.tree", json!({"layer": 1})).unwrap();
+    let mut stack = vec![tree["properties"].clone()];
+    let mut found = vec![];
+    while let Some(n) = stack.pop() {
+        stack.extend(n["children"].as_array().into_iter().flatten().cloned());
+        if n["name"].as_str().is_some_and(|name| name.starts_with("Displacement Map Layer")) {
+            found.push(n);
+        }
+    }
+    let node = |kind: &str| found.iter().find(|n| n["type"] == kind).unwrap();
+    assert!(node("layer")["options"].is_null());
+    assert_eq!(
+        node("enum")["options"],
+        json!([{"value": 0, "label": "Source"}, {"value": 1, "label": "Masks"}, {"value": 2, "label": "Effects & Masks"}])
+    );
+}
+
+#[test]
 fn layer_tree_exposes_full_text_document_at_requested_time() {
     fn source(node: &serde_json::Value) -> Option<&serde_json::Value> {
         if node["type"] == "text" {
@@ -903,4 +949,32 @@ fn layer_tree_exposes_full_text_document_at_requested_time() {
     s.execute("edit.undo", json!({})).unwrap();
     let restored = s.execute("layer.tree", json!({"time": 2})).unwrap();
     assert_eq!(source(&restored["properties"]).unwrap()["document"], initial["document"]);
+}
+
+#[test]
+fn the_playhead_moves_to_the_new_end_when_a_composition_gets_shorter() {
+    use l8engine_project::ItemId;
+    use l8engine_time::{FrameRate, Tick};
+
+    let mut s = Session::default();
+    let first = s.execute("comp.new", json!({"frameRate": 30, "duration": 10})).unwrap()["comp"].as_u64().unwrap();
+    let last_frame = |seconds: f64| Tick::from_seconds_f64(seconds) - FrameRate::FPS_30.frame_duration();
+    s.execute("time.set", json!({"time": 8})).unwrap();
+    s.execute("comp.settings", json!({"duration": 9})).unwrap();
+    assert_eq!(s.time(), Tick::from_seconds_f64(8.0), "a playhead inside stays where it is");
+    s.execute("comp.settings", json!({"duration": 6})).unwrap();
+    assert_eq!(s.time(), last_frame(6.0));
+
+    s.execute("comp.settings", json!({"duration": 12})).unwrap();
+    s.execute("time.set", json!({"time": 11})).unwrap();
+    assert!(s.undo());
+    assert_eq!(s.time(), last_frame(6.0), "undoing a longer duration");
+
+    s.execute("comp.workArea", json!({"start": 1, "end": 3})).unwrap();
+    s.execute("comp.trimToWorkArea", json!({})).unwrap();
+    assert_eq!(s.time(), last_frame(2.0));
+
+    s.execute("comp.new", json!({"frameRate": 30, "duration": 10})).unwrap();
+    s.execute("comp.settings", json!({"comp": first, "duration": 1})).unwrap();
+    assert_eq!(s.time_of(ItemId(first)), last_frame(1.0), "a composition that is not shown");
 }

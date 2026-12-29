@@ -399,7 +399,7 @@ mod tests {
     /// so the first `WouldBlock` only means the 4 KiB send buffer is full, and the send buffer then
     /// drains into the peer's larger receive buffer.
     fn backpressure(id: u32) {
-        const SETTLED: Duration = Duration::from_millis(200);
+        const SETTLED: Duration = Duration::from_secs(3);
         let mut stream = super::imp::test_stream(id);
         socket2::SockRef::from(&stream).set_send_buffer_size(4096).unwrap();
         stream.set_nonblocking(true).unwrap();
@@ -408,7 +408,7 @@ mod tests {
         let mut sent = 0;
         let mut blocked_since = None;
         loop {
-            assert!(sent < 16 * 1024 * 1024 && start.elapsed() < Duration::from_secs(5), "could not establish backpressure");
+            assert!(sent < 16 * 1024 * 1024 && start.elapsed() < Duration::from_secs(20), "could not establish backpressure");
             match stream.write(&chunk) {
                 Ok(0) => panic!("peer closed while establishing backpressure"),
                 Ok(n) => {

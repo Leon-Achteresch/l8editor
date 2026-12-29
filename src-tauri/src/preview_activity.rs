@@ -9,6 +9,13 @@ pub fn configure_worker() {
     #[cfg(target_os = "macos")]
     objc2_foundation::NSThread::currentThread()
         .setQualityOfService(objc2_foundation::NSQualityOfService::UserInitiated);
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
+        if let Err(error) = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) } {
+            eprintln!("Priorität der Vorschau-Worker konnte nicht gesetzt werden: {error}");
+        }
+    }
 }
 
 pub struct PreviewActivity {

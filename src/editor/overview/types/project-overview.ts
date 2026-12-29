@@ -4,6 +4,7 @@ import type { ShortcutBinding } from "../../shortcuts/types/shortcuts";
 
 export interface ProjectOverviewProps {
   open: boolean;
+  notice?: string | null;
   onOpenChange: (open: boolean) => void;
   snapshot: Snapshot | null;
   busy: boolean;

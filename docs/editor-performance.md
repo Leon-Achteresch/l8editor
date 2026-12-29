@@ -6,7 +6,160 @@ Vorschaubilds. Exportdauer, vollständiges Hintergrundrendern, Anmeldung und
 Projektladen sind eigene Messgrößen. Ein bestandener Demolauf garantiert keine
 100 ms für beliebige Projekte, Betriebssysteme oder Hardware.
 
-## Messung vom 26. November 2026
+**Der erste Abschnitt misst die ganze App unter Windows im Dezember 2026. Alle weiteren
+Messwerte stammen aus dem November 2026: alte Vorschau-Pipeline, Mac (soweit angegeben
+Apple M3, macOS).** Gewöhnliche Editorupdates nutzen weiter den
+hier beschriebenen RGBA-Weg. Seit dem 22. Dezember 2026 sind Wiedergabe und Ziehen
+umgebaut: Beim Verschieben, Skalieren und Drehen setzt WebGL die Ebenen zusammen
+([Vorschau-Rendering](preview-performance.md#ziehen-im-viewer)). Das misst
+`scripts/drag-pacing.mjs`, siehe [Wiedergabe in Projekt-FPS](playback-fps.md#wiederholen).
+
+## Ganze App unter Windows: Messung vom 23. Dezember 2026
+
+Release-Builds ohne LTO, Windows 11, 32 GB RAM. „Vorher“ ist Stand `9f75b34a`, „Nachher“
+der Stand mit den Änderungen unten. Das große Projekt hat 200 Ebenen, 2.000 Keyframes und
+50 Medien. **Während aller Läufe außer beim Start war der Rechner durch fremde Arbeit zu 50
+bis 99 % ausgelastet.** Alt und Neu liefen deshalb möglichst direkt nacheinander. Ausnahme: Die
+Projektwechsel des alten Stands wurden rund zwei Stunden früher gemessen.
+
+### Bedienung im großen Projekt
+
+Vom Mausklick bis zum fertigen Bild. Drei Läufe je Version mit 6 bis 8 Aktionen (Speichern: 3),
+angegeben ist der mittlere der drei Laufmediane. Der erste Lauf maß einen Zwischenstand,
+die beiden anderen den endgültigen.
+
+| Aktion | Vorher | Nachher |
+| --- | ---: | ---: |
+| Ebene auswählen | 1.017 ms | 86 ms |
+| Wert übernehmen | 938 ms | 52 ms |
+| Rückgängig | 931 ms | 44 ms |
+| Nächster Frame | 957 ms | 70 ms |
+| Tippen im Inspector | 30 ms | 21 ms |
+| Timeline zoomen | 77 ms | 14 ms |
+| Timeline scrollen, längste Bildlücke | 73 ms | 36 ms |
+| Medien und Effekte wechseln | 142 ms | 80 ms |
+| Timeline-Ansicht wechseln | 432 ms | 104 ms |
+| Projekt speichern | 1.220 ms | 98 ms |
+| Projekt laden | 1.159 ms | 237 ms |
+
+- **Der Wechsel der Timeline-Ansicht verfehlt das Ziel von 100 ms knapp** (82, 104 und 113 ms).
+  Etwa die Hälfte der Zeit berechnet der Browser Stile und Layout der eingeblendeten Zeilen.
+- **Einzelne Ausreißer:** Beim Übernehmen eines Werts dauerten 4 von 28 Aktionen 250 bis 459 ms,
+  in einem Lauf lag deshalb der Median bei 343 ms. Die Engine antwortete dabei in 20 bis 65 ms.
+  Bei durchgehend laufender Bildausgabe blieben 40 von 40 Aktionen unter 142 ms. Die Verzögerung
+  entsteht also beim Wiederanlaufen der Bildausgabe nach einer Pause.
+- **Sehr langsame Rechner:** Mit vierfach gedrosseltem Prozessor (CDP
+  `Emulation.setCPUThrottlingRate`) brauchte der neue Stand im Median 575 ms für die Auswahl,
+  219 ms für Rückgängig, 390 ms für den nächsten Frame und 1.004 ms für den Wechsel der
+  Timeline-Ansicht. Das Ziel von 100 ms gilt dort nicht.
+
+### Start
+
+Alt ist Stand `483266f`, neu der Stand mit dem kleineren Startpaket. Zwei Reihen mit je
+14 Starts je Stand und Kernzahl, alt und neu im Wechsel, 3 bis 23 % Fremdlast. Die Dateien
+lagen bereits im Dateicache von Windows; ein Start direkt nach dem Hochfahren ist nicht
+gemessen. Zeiten ab Prozessstart, Median beider Reihen, in Klammern das mittlere Viertel bis
+Dreiviertel der zweiten Reihe.
+
+| Seite fertig aufgebaut | Alt | Neu |
+| --- | ---: | ---: |
+| 2 Kerne | 740 / 904 ms (838–930) | 716 / 858 ms (812–1.004) |
+| 4 Kerne | 541 / 573 ms (555–599) | 517 / 550 ms (532–587) |
+| alle Kerne | 489 / 507 ms (480–611) | 478 / 487 ms (474–499) |
+
+| Im Bild und bedienbar | Alt | Neu | Ziel |
+| --- | ---: | ---: | ---: |
+| 2 Kerne | 767 / 922 ms (884–970) | 778 / 1.241 ms (830–1.317) | 4.000 ms |
+| 4 Kerne | 559 / 633 ms (579–862) | 556 / 588 ms (559–847) | – |
+| alle Kerne | 510 / 625 ms (517–976) | 510 / 591 ms (501–739) | 2.000 ms |
+
+**Die Seite ist in jeder Reihe 11 bis 46 ms früher fertig als im alten Stand. Sichtbar
+schneller ist der Start dadurch nicht.** Zwei Gründe:
+
+- Rund 60 % der Zeit vergehen im Prozessstart und in WebView2, bevor die Seite lädt. Auf die
+  Seite selbst entfallen mit 2 Kernen noch 237 bis 312 ms, vorher 290 bis 341 ms.
+- In 35 von 96 neuen und 30 von 96 alten Starts kam das erste Bild 0,15 bis 1,2 s nach der
+  fertigen Seite. In den aufgezeichneten Starts dauerte `D3D11CreateDevice` im Grafikprozess
+  von WebView2 entweder rund 30 ms oder 160 bis 540 ms, alt und neu gleich oft. Der Aufruf
+  beginnt, bevor die Seite lädt, und l8editor selbst lädt auf der Startseite keinen
+  Grafiktreiber. Einige späte Bilder traten auch ohne den langsamen Aufruf auf; deren Grund
+  ist offen. Gemessen auf einer Intel UHD 770. Solche Starts verschieben den Median,
+  zuletzt bei 2 Kernen.
+
+Frühere Messungen zeigten den neuen Stand mit 2 und 4 Kernen 95 bis 281 ms langsamer. Die
+Ursache war das Startpaket: Es bestand aus vielen kleinen Dateien, die WebView2 einzeln über
+die App holt, und lud den ganzen Editor schon für die Startseite. Jetzt ist es eine Datei mit
+982 statt 1.739 KB. Arbeitsfläche, Dialoge, Meldungen, Glossar und deutsche
+Eigenschaftsnamen laden danach im Leerlauf oder sofort, wenn man sie braucht.
+
+Die Verdeckt-Erkennung von Windows war bei diesen Messungen aus
+(`--disable-features=CalculateNativeWinOcclusion`), weil WebView2 sonst kein Bild liefert,
+sobald ein anderes Fenster davor liegt.
+
+Unter Windows wartet die App beim Öffnen des Fensters bis zu 30 Sekunden, wenn der vorige
+Browser-Prozess seinen Datenordner noch belegt (`0x800700AA`). Bei jedem anderen Fehler von
+WebView2 versucht sie es bis zu dreimal neu, ebenso wenn es nicht antwortet (beim ersten Versuch
+nach 15 Sekunden, bei jedem weiteren 15 Sekunden später). Klappt es nicht oder fehlt WebView2,
+erklärt ein Windows-Fenster, was zu tun ist. Der gescheiterte Start hinterlässt keinen
+Absturzvermerk und lässt die Sicherung des letzten Projekts unberührt. Endet der Browser-Prozess
+erst, wenn das Fenster schon offen ist, bleibt es leer; das fängt die App nicht ab.
+
+### Speicher und Leerlauf
+
+Privater Speicher aller Prozesse der App, CPU als Anteil eines Kerns:
+
+| Messgröße | Vorher | Nachher | Ziel |
+| --- | ---: | ---: | ---: |
+| RAM, Startbildschirm nach 30 s (zwei Läufe) | 119, 120 MB | 121, 124 MB | 103 MB |
+| RAM, großes Projekt (Median aus drei Läufen) | 621 MB | 465 MB | – |
+| CPU, Startbildschirm in Ruhe (zwei Läufe) | 15,5 %, 20,6 % | 1,4 %, 0,2 % | 1 % |
+| CPU, großes Projekt in Ruhe | 0,15 % | 0,36 % | 1 % |
+| RAM nach 2 / 30 Projektwechseln | 590 / 701 MB | 465 / 562 MB | kein Wachstum |
+
+- **RAM nach dem Start verfehlt das Ziel.** Mit einer leeren Seite statt der Oberfläche
+  belegte dieselbe App noch 120 MB. Browser-, Grafik- und Hilfsprozesse von WebView2 machen
+  den größten Teil aus.
+- **Projektwechsel:** Direkt nach vielen Wechseln ist mehr Speicher belegt, er wird aber
+  wieder frei. In einem Lauf mit 20 Wechseln sank er nach 35 s Ruhe von 550 auf 469 MB und
+  lag damit unter dem Wert nach 2 Wechseln (477 MB).
+- **Startbildschirm in Ruhe:** 17 s nach dem Start laufen keine Animationen und keine Timer
+  mehr. In 12 s fielen 11 ms Arbeit auf der Seite an. Der Rest stammt aus WebView2.
+
+### Was sich geändert hat
+
+- Lange Ebenenlisten (ab 41 Ebenen) hängen nur sichtbare Zeilen ein, dazu fokussierte,
+  aufgeklappte und von einer Führung gezeigte Ebenen. Beim Scrollen erscheinen Schalter,
+  sobald die Liste steht.
+- Kurze Befehle sperren die Oberfläche nicht mehr: Der Sperrzustand erscheint erst nach
+  150 ms. Doppelklicks und gehaltene Tasten während eines Befehls werden verworfen.
+- Verborgene Bibliotheksbereiche werden nicht mehr mitgezeichnet.
+- Ein neues Projekt gibt die dekodierten Bilder des alten sofort frei.
+- KI-Chat, Problemmeldung und Lizenztexte laden erst beim Öffnen. Die Startseite öffnet,
+  bevor Arbeitsfläche und Dialoge geladen sind.
+
+### Budgets im Build und in den Tests
+
+- `bun run build` bricht ab, wenn das Startpaket (1.040 KB), die Arbeitsfläche (800 KB)
+  oder der Chat (270 KB) zu groß wird. Das Startpaket enthält alles, was vor der
+  bedienbaren Startseite lädt. Die Grenzen stehen in `vite.config.ts`.
+- `src/editor/test/editor-render-budget.test.tsx` begrenzt eingehängte Zeilen und
+  Neuzeichnungen je Auswahl und verlangt danach eine ruhige Sekunde.
+- `src/brand/endless-animations.test.ts` meldet neue Endlosanimationen.
+- `src/editor/test/editor-deferred-parts.test.tsx` prüft, dass Dialoge, Add-ons und Projekte
+  auch direkt nach dem Start öffnen.
+
+### Wiederholen
+
+```sh
+bun scripts/app-performance.mjs --app <l8editor.exe> --project <gross.ecproj> --media <Ordner> --out ergebnis.json
+```
+
+Fehlt das Projekt, legt das Skript es an. `--suite` wählt einzelne Messungen (`startup`,
+`memory`, `welcome`, `idle`, `actions`, `switches`), `--cores 2` begrenzt die Kerne und
+`--throttle 4` drosselt den Prozessor. Eine Testversion mit eigener App-Kennung verwenden,
+damit die Messung keine installierte App und deren Daten berührt.
+
+## Alte Pipeline, Mac: Messung vom 26. November 2026
 
 Im hellen Editor auf macOS überschritt der Stand `07255f2` bei allen vier
 Demoaktionen das Budget. Jeder Wert stammt aus zwölf Aktionen mit
@@ -112,14 +265,13 @@ Gemessen wurden fünf frische Seitenaufrufe je Version in WebKit bei
 ### Effektbibliothek beim Projektstart
 
 Solange der Medienbereich sichtbar ist, startet die Effektbibliothek keine
-Katalogabfrage. Beim Öffnen von „Effekte“ lädt sie das Effektverzeichnis und
-die eigenen Startwerte. Der direkte Aufruf der Animationsvorlagen lädt nur
-deren Katalog. Die nativen Tests in `scripts/ux-qa.mjs` prüfen den ersten
-Tabwechsel und wenden jeweils alle 308 Effekte und 68 Vorlagen an. Für jeden
+Katalogabfrage. Beim Öffnen lädt sie nur den Katalog der Animationen und Looks,
+unter „Effekte“ das Effektverzeichnis und die eigenen Startwerte. Die nativen Tests in `scripts/ux-qa.mjs` prüfen den ersten
+Tabwechsel und wenden alle 308 Effekte und alle passenden Animationen und Looks an. Für jeden
 Eintrag dekodieren sie ein Vorschaubild und vergleichen die Ebeneneigenschaften
 nach dem Rückgängigmachen mit dem Ausgangszustand.
 
-## Frühere Messung mit 108 Aktionen unter 100 ms
+## Alte Pipeline, Apple M3: 108 Aktionen unter 100 ms
 
 Die zweite Optimierung besteht beide abschließenden nativen UI-Läufe auf dem
 Apple M3: **108 Aktionen, maximal 98 ms**. Der helle Lauf verwendet die anfangs
@@ -146,7 +298,7 @@ einem ruhigen Rechner ohne parallele eigene Builds oder Tests; daraus folgt
 keine universelle Beschleunigungsquote. Demo-Öffnen: 153 ms vorher, 107 ms in der
 PNG-Kontrolle, 94/78 ms aktuell hell/dunkel; kein vollständiger App-Kaltstart.
 
-Die wesentlichen Änderungen dieser Runde:
+Die wesentlichen Änderungen dieser Runde (Stand November 2026):
 
 - Normale Editorupdates übertragen native RGBA-Pixel binär über einen
   Tauri-Channel und zeichnen sie vor dem Paint direkt in ein Canvas. PNG-
@@ -175,9 +327,9 @@ Die Komposition bleibt 1920 × 1080, die interaktive Vorschau unverändert maxim
 960 px an der langen Seite. Der Cache hält nur ein Paket, höchstens 3.686.412
 Byte (etwa 3,52 MiB), und wird ohne aktive Komposition geleert. Dies ist keine
 Grenze für den gesamten Speicherverbrauch: Render-, Transfer-, IPC-, JavaScript-
-und Canvas-Puffer kommen hinzu. Der vorhandene PNG-Pfad bleibt für temporäre
+und Canvas-Puffer kommen hinzu. Der vorhandene PNG-Pfad blieb damals für temporäre
 Drag-Vorschauen und die Fehlerwiederherstellung verfügbar; die Full-HD-
-Wiedergabepipeline und Exporte bleiben unverändert.
+Wiedergabepipeline und Exporte blieben in dieser Runde unverändert.
 
 Die Rohpixel stimmen in Rust bei 0,0/0,4/4,8 Sekunden exakt mit dem decodierten
 bisherigen PNG überein. Beide finalen WebView-Läufe vergleichen zusätzlich am
@@ -193,7 +345,7 @@ Textgruppe visuell geprüft. Die bestehende Chunkwarnung über 500 kB bleibt.
 Rohdaten, Samples und Grenzen:
 [editor-performance-round2-results.json](editor-performance-round2-results.json).
 
-## Historischer Stand: erste Runde unter fremder CPU-Last
+## Alte Pipeline, Apple M3: erste Runde unter fremder CPU-Last
 
 **In der ersten Runde wurde das 100-ms-Ziel noch verfehlt.** Die damaligen finalen
 Läufe auf dem Apple M3 mit 16 GiB RAM liefen bei starker fremder CPU-Last
@@ -278,7 +430,7 @@ oder Tests parallel zur Messung starten.
 
 ```sh
 # Aktueller Editor mit vollständigen Styles, getrenntes Terminal:
-bun scripts/serve-preview-benchmark.mjs --editor
+bun scripts/serve-preview-benchmark.mjs
 
 # 12 Aktionen je Fall: Auswahl, nächster Frame, Ebenentiming, Undo.
 # Die App endet bei einem Budgetverstoß mit Exitcode 1.
@@ -292,11 +444,11 @@ L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?dark&expandedProperties&inspect
 
 # Kontrolle dieser Runde, bisheriges Frontend mit aktueller nativer Binary:
 # Zuerst den aktuellen Server beenden. Der Arbeitsbaum wird nicht verändert.
-bun scripts/serve-preview-benchmark.mjs --editor --baseline-ref=223e21a
+bun scripts/serve-preview-benchmark.mjs --baseline-ref=223e21a
 
 # Vergleichsserver mit den ursprünglichen Quellen und der damaligen CSS-Erfassung:
 # Zuerst den aktuellen Server beenden. Der Arbeitsbaum wird nicht verändert.
-bun scripts/serve-preview-benchmark.mjs --editor \
+bun scripts/serve-preview-benchmark.mjs \
   --baseline-ref=f43f4eb18879364b7adc46d215d98429d0b7ce4c
 
 # Ordnerberechnung mit 5.000 offenen Ordnern und 5.000 Kompositionen:
@@ -305,7 +457,7 @@ bun scripts/benchmark-project-items.mjs \
 bun scripts/benchmark-project-items.mjs
 
 # Profiling-Build mit React-Commit-Dauern und IPC-Zeiten (kein Budgetnachweis):
-bun scripts/serve-preview-benchmark.mjs --editor --profile
+bun scripts/serve-preview-benchmark.mjs --profile
 
 # Explizite native Experimente; bleiben im normalen Testlauf ignoriert:
 cargo test --manifest-path src-tauri/Cargo.toml --lib editor_phases -- --ignored --nocapture
@@ -359,5 +511,5 @@ Tailwind-Kompilierung sind Diagnosewerte und kein Nachweis für die gesamte
 Anwendung. Die historischen Ergebnisse und Bedingungen der ersten Runde stehen
 in [editor-performance-results.json](editor-performance-results.json), die
 aktuellen in [editor-performance-round2-results.json](editor-performance-round2-results.json).
-Windows/Linux, physische Low-End-Geräte, Anmeldung/Netzwerk, umfangreiche
-Medienprojekte und die gesamte Anwendungsstartzeit sind nicht gemessen.
+Linux, physische Low-End-Geräte und Anmeldung/Netzwerk sind nicht gemessen. Start,
+Speicher und ein großes Projekt unter Windows stehen im ersten Abschnitt.

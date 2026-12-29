@@ -1,3 +1,4 @@
+import { GlossaryTerm } from "@/components/glossary/GlossaryTerm";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ProjectProxyStatus } from "./ProjectProxyStatus";
@@ -12,7 +13,7 @@ export function ProjectProxyMenu(props: ProjectProxyProps) {
   const disabled = busy || proxy.rendering;
   return <>
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="ghost" size="sm">Proxy</Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button variant="ghost" size="sm"><GlossaryTerm>Proxy</GlossaryTerm></Button></DropdownMenuTrigger>
       <DropdownMenuContent aria-label="Proxy" collisionPadding={8}>
         {canCreateProxy(item.type) && <DropdownMenuItem disabled={disabled} onSelect={() => { void proxy.create(); }}>Proxy erstellen</DropdownMenuItem>}
         {canChooseProxy(item.type) && <DropdownMenuItem disabled={disabled} onSelect={() => { void proxy.choose(); }}>Proxy-Datei wählen …</DropdownMenuItem>}

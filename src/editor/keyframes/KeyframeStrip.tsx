@@ -2,11 +2,12 @@ import { useMemo } from "react";
 import { KeyframeOverview } from "./KeyframeOverview";
 import { KeyframeEditor } from "./KeyframeEditor";
 import { KEYFRAME_MARKER_LIMIT, orderedKeyframes } from "./lib/keyframe-navigation";
+import { timelinePercent } from "../timeline/lib/timeline-scale";
 import "./keyframes.css";
 import { MotionDisclosure } from "@/components/interaction/MotionDisclosure";
-import { Diamond } from "lucide-react";
-import { IconButton } from "@/components/interaction/IconButton";
-import { keyCompTime, keySelectionBatch, isKeySelected } from "../inspector/lib/properties";
+import { KeyframeMarker } from "./KeyframeMarker";
+import { keyCompTime } from "../inspector/lib/key-time";
+import { keyClickParams, isKeySelected } from "../inspector/lib/properties";
 import type { KeyframeStripProps } from "../inspector/types/properties";
 
 export function KeyframeStrip({ property, context }: KeyframeStripProps) {
@@ -17,15 +18,14 @@ export function KeyframeStrip({ property, context }: KeyframeStripProps) {
       {property.keys.map((key) => {
         const time = keyCompTime(key.time, context);
         const outside = time < 0 || time >= context.duration;
-        return <IconButton icon={<Diamond size={10} fill="currentColor" />} key={key.time} type="button" size="icon-xs" disabled={context.busy || outside}
-          aria-pressed={isKeySelected(property, context, key.time)} title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden`}
-          tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : " · Shift-Klick: Mehrfachauswahl"}`}
-          style={{ left: `${Math.min(100, Math.max(0, 100 * time / context.duration))}%` }}
-          onClick={(event) => { void context.execute("engine.batch", keySelectionBatch(property, context, key.time, event.shiftKey || event.metaKey || event.ctrlKey)); }} />;
+        return <KeyframeMarker key={key.time} property={property.name} time={time} duration={context.duration} incoming={key.in} outgoing={key.out} selected={isKeySelected(property, context, key.time)} disabled={context.busy || outside}
+          tooltip={`${time.toFixed(3)} s · ${key.in} / ${key.out}${outside ? " · außerhalb der Komposition" : " · Doppelklick: hinspringen · Umschalt-Klick: Mehrfachauswahl"}`}
+          onSelect={(toggle) => { void context.execute("keys.select", keyClickParams(property, context, key.time, toggle)); }}
+          onJump={() => { void context.execute("time.set", { comp: context.comp, time }); }} />;
       })}
-      <i className="keyframe-playhead" style={{ left: `${100 * context.time / context.duration}%` }} />
+      <i className="keyframe-playhead" style={{ left: `${timelinePercent(context.time, context.duration)}%` }} />
     </div>}
-    <MotionDisclosure className="keyframe-disclosure" lazy disabled={context.busy} title={`${property.keys.length} Keyframes bearbeiten`}>
+    <MotionDisclosure className="keyframe-disclosure" lazy disabled={context.busy} title={`${property.keys.length} ${property.keys.length === 1 ? "Keyframe" : "Keyframes"} bearbeiten`}>
       <KeyframeEditor property={property} context={context} entries={entries}/>
     </MotionDisclosure>
   </div>;

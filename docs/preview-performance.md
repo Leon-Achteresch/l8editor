@@ -1,166 +1,197 @@
 # Vorschau-Rendering
 
-Die konstante Bildrate wird getrennt von der Startzeit geprüft. Der aktuelle
-[60-FPS-Dauerlauf](playback-fps.md) zeigt Aussetzer; eine dauerhafte
-60-FPS-Garantie ist damit noch nicht erfüllt.
+Technik, Grenzen und frühere Messwerte der Wiedergabe. Kurzer Überblick, aktuelle Werte
+und Messbefehle: [Wiedergabe in Projekt-FPS](playback-fps.md).
 
-Die Wiedergabe beginnt mit dem ersten fertigen Startbild. Der übrige Bereich wird
-als nativer Auftrag aus einem unveränderlichen Projektstand weiter vorbereitet.
-Der gewählte Startframe kommt zuerst, auch bei einem Start mitten im Bereich.
-Die ersten vier Pakete werden sofort übertragen, danach wird gebündelt.
-Der Auftrag läuft unabhängig von Fokus, Sichtbarkeit, JavaScript-Timern und
-`requestAnimationFrame`. Bearbeitungen und manuelles Stoppen brechen veraltete
-Aufträge ab; ein Fokuswechsel tut das nicht. Ein vollständiger Cache wird beim
-erneuten Start wiederverwendet. Ein abgebrochener Teilcache wird verworfen.
+Stand: 22. Dezember 2026. Die Vorschau wurde an diesem Tag ersetzt. Alle Messwerte unter
+[Alte Pipeline, Apple M3](#alte-pipeline-apple-m3) gelten nicht für den heutigen Code.
 
-Fehlt ein Folgeframe noch, hält der Player das letzte Bild und die Medienzeit an.
-Er setzt fort, sobald die Daten da sind. Verzögerte Bildschirm-Callbacks nach
-einem Fokuswechsel verwenden weiterhin die Medienzeit; beim Zurückkehren kann
-der Player direkt zum passenden bereits gerenderten Bild springen.
+## Vorrendern
 
-Der Live-Channel überträgt RGBA-Pixel binär, gebündelt in höchstens
-16 Frames beziehungsweise 8 MiB pro Nachricht. Das Frontend zeichnet mit
-`putImageData`. Die Ausgabe erreicht **1920 × 1080**, unabhängig von der Länge
-des Bereichs. Explizit gewählte kleinere Auflösungen bleiben erhalten. Die
-längste Seite ist auf 1920 und die Fläche auf 1920 × 1080 Pixel begrenzt; andere
-Seitenverhältnisse werden proportional angepasst.
+`l8engine_preview` nimmt einen unveränderlichen Projektstand auf und rendert den ganzen
+Bereich, beginnend beim gewählten Startbild. Der Auftrag läuft nativ weiter, auch wenn das
+Fenster den Fokus verliert. Ein neuer Auftrag, Stopp oder eine Bearbeitung bricht ihn ab;
+fertige Bilder bleiben im Cache.
 
-Bis zu 256 MiB roher Pixel bleibt der Bereich im RAM. Größere Bereiche landen
-in einer nativen temporären Datei mit höchstens 4 GiB tatsächlichen Paketdaten.
-Die ersten vier Frames werden direkt übertragen. Anschließend erhält die
-WebView kleine Fertigmeldungen und lädt nur den aktuellen und nächsten Block
-mit jeweils höchstens acht Frames. Jeder Block beginnt unabhängig von früheren
-Blöcken mit einem Vollbild; die Antwort bleibt unter 64 MiB. Fertige Blöcke
-werden sofort gemeldet. Lesen und Schreiben haben getrennte Dateizeiger;
-das Rendern wartet auf keine
-WebView-Bestätigung. Die Blockdaten kommen ebenfalls über binäre Channels,
-damit große Antworten auf macOS nicht zu JSON-Zahlenlisten werden.
+- **Worker:** ein eigener Rayon-Pool mit zwei Threads weniger als der Prozessor, höchstens
+  16. Jeder Worker rendert ein ganzes Bild. Wie viele gleichzeitig arbeiten, begrenzt
+  zusätzlich ein Drittel des freien Arbeitsspeichers (64 Byte je Pixel, rund 133 MB je
+  Full-HD-Bild; gemessen sind 40 bis 100 MB). Wird der Speicher unterwegs knapp, warten
+  alle Worker bis auf einen vor dem nächsten Bild.
+  `RAYON_NUM_THREADS` überschreibt die Workerzahl.
+- **Priorität:** Unter Windows laufen die Worker mit niedrigerer Priorität als die
+  Oberfläche. Während der Wiedergabe hebt `playback_priority` nur die Prozesse der
+  WebView an. Auf macOS hält eine `NSProcessInfo`-Aktivität den Auftrag im verdeckten Fenster aktiv.
+- **Größe:** höchstens 1920 Pixel je Seite und 1920 × 1080 Pixel Fläche, höchstens
+  40.000 Bilder je Auftrag. „Auto“ wählt die kleinste Stufe, die den Viewer noch füllt.
 
-Der Frontend-Cache hält höchstens zwei geladene Blöcke, also maximal 128 MiB
-Paketdaten. Arbeitsbild, laufende Übertragungen, Renderer, Ebenencache und
-JavaScript-Objekte benötigen zusätzlichen Speicher. Das ist keine Obergrenze
-für den gesamten Prozess. Ein Neustart lädt fehlende Startbilder aus der Datei;
-Lesefehler werden dem Player gemeldet. Der Fortschritt zählt alle vorbereiteten
-Frames, auch wenn ihre Pixel gerade nicht im RAM liegen. Verwerfen, Abbruch,
-Bearbeitung und reguläres Beenden geben die temporäre Datei frei. Die
-Beenden-Behandlung schließt die Datei ausdrücklich, auch wenn noch ein
-Render-Worker auf den Cache verweist. Ein voller Datenträger oder Cache führt
-zu einer Fehlermeldung.
+## Cache je Bild
 
-Ab 64 Frames speichert und überträgt die RAM-Pipeline verlustfrei nur
-die geänderten Zeilenbereiche zwischen Vollbildern. Spätestens nach 32 kodierten
-Frames folgt ein neues Vollbild. Die Dateivariante verwendet diese Kodierung
-auch bei kürzeren Bereichen mit acht Frames pro unabhängigem Block.
-Bei zu großen Änderungen bleibt das rohe
-Vollbild günstiger und wird direkt verwendet. Beim Abspielen werden die Pixel
-in einem einzigen Arbeitsbild rekonstruiert; Sprünge und Schleifen beginnen beim
-passenden Vollbild. Die gespeicherten Quellen werden dabei nicht verändert.
-PNG-Kompression, Base64, pro Frame ausgelöste
-Renderbefehle, Bilddecoder und einzelne GPU-Bitmaps entfallen. Die gewählte
-Auflösung und alle geplanten Frames bleiben innerhalb der genannten Grenzen
-erhalten. Ein Auftrag umfasst weiterhin höchstens 20.000 Frames.
-Verarbeitete Ebenen bleiben in einem eigenen, auf 128 MiB begrenzten Cache.
-Dadurch kann ein abgebrochener Projektstand nach einer Bearbeitung oder einem
-Purge keine alten Daten in den Cache des laufenden Editors zurückschreiben.
-Ein eigener Rayon-Pool mit standardmäßig höchstens vier Workern begrenzt die
-Renderparallelität. Pro Schritt sind höchstens vier neue Frames gleichzeitig
-in Arbeit. `RAYON_NUM_THREADS` überschreibt die Workerzahl für reproduzierbare
-Prüfungen. Auf macOS sind diese Worker als nutzerinitiierte Arbeit eingeordnet;
-eine auf den Auftrag begrenzte `NSProcessInfo`-Aktivität hält die Arbeit auch im
-verdeckten Fenster aktiv und erlaubt weiterhin Systemschlaf. Der UI-Fortschritt
-wird höchstens alle 100 ms aktualisiert; der Abschluss wird sofort gemeldet.
+`frame_keys` berechnet für jedes Bild einen Schlüssel aus den Ebenen, die es zu diesem
+Zeitpunkt zeigt, samt Eltern, Matten und verknüpften Ebenen sowie Größe und Änderungszeit
+der Mediendateien. Namen, Marker, Arbeitsbereich und Ton-Blenden zählen nicht. Daraus
+folgt:
 
-Nachweislich konstante 2D-Solid-/Text-Kompositionen übertragen Folgebilder als
-Referenzen auf vorhandene Pixel. Ein-/Aus-Punkte bilden getrennte Zustände.
-Keyframes, Expressions, Effekte, Textanimatoren, Motion Blur, Proxies, Medien,
-Shapes, Precomps und unbekannte Quellen schließen diese Abkürzung aus. Der normale
-Renderer bleibt für diese Fälle unverändert zuständig.
+- Eine Bearbeitung rendert nur Bilder neu, in denen die geänderte Ebene sichtbar ist.
+  Rückgängig findet die alten Bilder wieder.
+- Identische Standbilder werden einmal gerendert.
+- Ausdrücke und zeitabhängige Effekte auf Einstellungsebenen machen den ganzen Bereich
+  voneinander abhängig. Dort verwirft jede sichtbare Änderung alle Bilder.
 
-Der Desktop ist ein eigener Cargo-Workspace. Deshalb muss sein Manifest die
-Optimierung der Engine-Abhängigkeiten selbst einstellen. Die vorherigen
-Workspace-Einstellungen der eingebetteten Engine wurden beim Desktop-Build nicht
-übernommen. Zusätzlich sind die vollständigen Pixel-Invariantenprüfungen nach
-jeder Ebene im interaktiven Entwicklungsbuild deaktiviert. Im Rust-Testprofil
-bleiben sie aktiv. Release-Builds waren bereits optimiert; ihr zusätzlicher
-Gewinn ist deshalb gesondert zu betrachten.
+Reload Footage, `edit.purge` und ein Wechsel der Medienpfade machen alle älteren Bilder
+ungültig, auch solche, die gerade noch geschrieben werden.
 
-## Messung wiederholen
+`frame_store` legt die verlustfrei gepackten Bilder in höchstens 64 temporären Dateien ab
+128 MiB ab. Er belegt höchstens ein Viertel des freien Speicherplatzes und nie mehr als 24 GiB.
+Ist er voll, weichen die ältesten Dateien, die der laufende Bereich nicht braucht, danach
+die Dateien mit den spätesten Bildern dieses Bereichs. Reicht das nicht, spielt die App den
+fertigen Anfang und nennt dessen Länge. Beim regulären Beenden werden die Dateien
+freigegeben.
 
-Der Benchmark öffnet eine
-separate Tauri-App mit eigener, wegwerfbarer Engine-Sitzung. Er verändert keine
-Nutzerprojekte und beendet sich nach der Messung. Ein eingefrorenes Frontend
-verhindert, dass parallele Quellcodeänderungen einen Lauf durch HMR neu starten.
-Während der Messung keine eigenen Builds oder anderen Benchmarks parallel laufen
-lassen.
+Der Anfang bleibt dabei lückenlos: Wird der Platz knapp, wartet ein fertiges Bild, bis alle
+früheren gespeichert sind oder sicher noch hineinpassen (`preview_queue`).
 
-```sh
-# In einem separaten Terminal: eingefrorenes Benchmark-Frontend
-bun scripts/serve-preview-benchmark.mjs
+## Wiedergabe
 
-# Echte WebView/IPC/Player/Canvas; 500-ms-Budget für den Wiedergabestart
-L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?nativeOnly&fullHd' RAYON_NUM_THREADS=1 \
-  cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
+- **Start:** `playthrough` rechnet mit der kleinsten von drei Raten: seit Beginn samt halb
+  fertiger Bilder, seit der ersten Runde aller Worker und über die letzten 1,5 s. Dazu
+  kommen 250 ms Vorlauf und eine Reserve von 15 % bei 16 Workern, 28 % bei zwei und 43 %
+  bei einem, weil wenige Worker stärker schwanken. Die ersten drei Bilder müssen geladen sein. Der
+  Ton wird schon beim Klick vorbereitet.
+- **Laden:** 4 bis 16 Plätze, zusammen höchstens 72 MiB. Unter Windows schreibt die App
+  das entpackte Bild direkt in den gemeinsamen Speicher der WebView. Auf macOS und Linux,
+  oder wenn dieser Speicher fehlt, kommt es als binäre IPC-Antwort.
+- **Zeichnen:** WebGL2 mit zwei Texturen, das nächste Bild wird vorab hochgeladen. Ohne
+  WebGL2 zeichnet `putImageData`.
+- **Takt:** Hat die Komposition Ton und läuft sie in Projekt-FPS, ist die Audioausgabe die
+  Uhr, sonst eine stille Systemuhr. `frame-tick` hält Bilder nahe der Taktgrenze
+  gleich lang; ein Bild erscheint dafür höchstens 5 ms zu früh oder 3 ms zu spät.
+- **Zu spät:** Ist ein gerendertes Bild noch nicht geladen, wird es übersprungen, damit
+  Bild und Ton zusammenbleiben. Fehlt es im Cache oder dauert das Laden über 300 ms,
+  pausiert die Wiedergabe samt Ton, zeigt den Fortschritt und setzt selbst fort.
 
-# Derselbe Full-HD-Lauf mit vier Workern
-L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?nativeOnly&fullHd' RAYON_NUM_THREADS=4 \
-  cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
+## Ziehen im Viewer
 
-# macOS: fertiges Binary mit reduzierter Prozesspriorität, ohne parallelen Build
-L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/?nativeOnly&fullHd' RAYON_NUM_THREADS=1 \
-  /usr/sbin/taskpolicy -c utility src-tauri/target/debug/examples/preview-benchmark
+`drag_layers` liefert beim Beginn eines Ziehens drei Teile: alles unter den bewegten
+Ebenen, die bewegten Ebenen einzeln und alles darüber. WebGL setzt sie bei jeder
+Mausbewegung zusammen. Erst das Loslassen schreibt ins Projekt, als ein Undo-Schritt.
 
-# Zusätzlich den alten PNG-Weg vergleichen
-L8_PREVIEW_BENCHMARK_URL='http://127.0.0.1:1422/' \
-  cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
+Ebenen mit Bewegungsunschärfe kommen fertig verwischt an und folgen der Maus als Bild. Die
+Unschärfe selbst berechnet erst das Loslassen neu.
 
-# Alternativ mit laufendem `bun run dev`
-cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
+Hängt das Bild anders von den bewegten Ebenen ab, rendert weiter die Engine. Das gilt für
+Mischmodi, 3D, Matten, Ebenenstile, Einstellungsebenen oder Ausdrücke, für bewegte Ebenen
+mit fremden Ebenen dazwischen und für mehr als 128 MiB Pixeldaten.
 
-# Dieselbe Messung mit nur einem Rayon-Worker und ohne Engine-GPU-Compositor
-RAYON_NUM_THREADS=1 cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark
+## Womit was geprüft wird
 
-# Ursprüngliches Desktop-Abhängigkeitsprofil und ursprünglicher PNG-Weg
-RAYON_NUM_THREADS=1 cargo run --manifest-path src-tauri/Cargo.toml --config scripts/preview-baseline.toml --example preview-benchmark -- --baseline
+| Frage | Alte Skripte | Heute |
+| --- | --- | --- |
+| Start beim ersten und wiederholten Abspielen | `benchmark-preview` | `preview-pacing`, „erster Start“ und „fertiger Cache“ |
+| Start mitten im Bereich, Schleifensprung | `benchmark-preview` | `preview-pacing`, „fertiger Cache“; Tests in `preview_tests.rs` |
+| Vollständige Vorbereitung | `benchmark-preview` | `preview-pacing`, „Cache fertig nach“ |
+| Bildabstände, ausgelassene Bilder, schwächste Sekunde | `benchmark-playback-fps` | `preview-pacing` |
+| Fehlende Bilder beim Abspielen | `benchmark-playback-fps` | `preview-pacing`, „nachgepuffert“ und Hänger |
+| Pixelvergleich mit der PNG-Referenz | `benchmark-preview` | `preview-pacing`, drei Bilder je Projekt; Tests in `preview_tests.rs` |
+| Exitcode bei Verstoß | beide | `preview-pacing` und `drag-pacing` |
+| Renderdurchsatz ohne Oberfläche | `--profile-native` | Beispiel `render-throughput` |
+| Vorbereitung im unsichtbaren Fenster | `benchmark-preview` | nicht automatisch, siehe Grenzen |
 
-# Native Einzelmessungen: PNG, rohe Pixel, Pakete, Threadpools, Ebenenprofil
-cargo test --manifest-path src-tauri/Cargo.toml --lib preview_throughput -- --ignored --nocapture
-RAYON_NUM_THREADS=1 cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark -- --profile-native
+Entfallen sind Vergleiche mit Wegen, die es nicht mehr gibt: PNG je Bild, Bitmap-Ansatz
+und das unoptimierte Abhängigkeitsprofil.
 
-# Interaktive Prüfung in einer eigenen Desktop-Sitzung
-cargo run --manifest-path src-tauri/Cargo.toml --example preview-benchmark -- --inspect
+## Render-Motor (23. Dezember 2026)
+
+Vorher-Nachher-Messung der Engine ohne Cache und Oberfläche: Full HD, i9-12900 unter
+Windows 11, nur CPU. Andere Builds liefen auf dem Rechner weiter, einzelne Läufe schwanken
+deshalb. Alte und neue Fassung liefen abwechselnd mit demselben Build-Profil; die Tabelle
+zeigt je Fall den mittleren von drei Läufen. „Vier Kerne“ heißt: Prozess fest auf vier
+Performance-Kerne gelegt, sechs Worker.
+
+| Projekt | 20 Worker vorher | 20 Worker jetzt | Vier Kerne vorher | Vier Kerne jetzt |
+| --- | ---: | ---: | ---: | ---: |
+| Demo | 170 FPS | 201 FPS | 137 FPS | 139 FPS |
+| Videoprojekt | 17,2 FPS | 52,2 FPS | 10,1 FPS | 28,0 FPS |
+| Schweres Projekt | 8,7 FPS | 27,1 FPS | 5,6 FPS | 16,1 FPS |
+
+Prozessorzeit je Bild mit 20 Workern: Videoprojekt 1,10 → 0,35 s, schweres Projekt
+2,06 → 0,68 s. Der Spitzenspeicher des schweren Projekts sank dabei von rund 5,5 auf
+2,8 GB, bei vier Kernen von 2,3 auf 1,9 GB. Im Videoprojekt stieg er von 2,4 auf 2,9 GB.
+
+**Videoprojekt:** Full-HD-Video (H.264), halbdeckende Farbfläche, vier Formen und drei Texte
+in Bewegung, alle mit Bewegungsunschärfe, ein Text mit Glow. **Schweres Projekt:** dasselbe
+mit einer Einstellungsebene aus Kurven, Glow (Radius 40) und Gaußscher Unschärfe (8).
+
+Was die Zeit spart:
+
+- **Bewegungsunschärfe:** Die Abtastungen einer Ebene werden Zeile für Zeile in einem kleinen
+  Puffer summiert statt in einem Vollbild je Ebene. Leere und einfarbige Kacheln von
+  16 × 16 Pixeln werden nicht abgetastet.
+- **Unschärfe und Glow:** Spalten laufen in Streifen von 64 Pixeln durch alle drei
+  Durchgänge, nur die benötigten Zeilen bleiben im Prozessor-Cache.
+- **Einstellungsebenen**, die das ganze Bild decken, brauchen weder Kopie noch Matte.
+- **Pixelpuffer** werden wiederverwendet statt neu angefordert: höchstens 256 MiB, nach zwei
+  Sekunden Ruhe wieder frei.
+- **Video:** Die Farbumwandlung rechnet mehrere Pixel gleichzeitig. Das Vorauslesen dekodiert
+  nur noch; vorher konnten parallele Worker dasselbe Bild ein zweites Mal umwandeln.
+
+**Bildgleichheit:** Verglichen wurden je Projekt fünf Bilder. Das Videoprojekt stimmt mit
+der alten Fassung exakt überein, auch mit 4K-Video in H.264 und HEVC. H.264- und ProRes-Exporte sind
+byteweise gleich (`movie_bytes.rs`). Beim schweren Projekt weichen 1.225 von 41 Millionen
+Werten um eine von 255 Stufen ab.
+
+**Hardware-Dekodierung (Media Foundation), geprüft und verworfen:** Sie spart Prozessorzeit,
+macht das Rendern auf der Intel UHD 770 aber nicht schneller. Vier Kerne, Full HD: 20,9 FPS
+gegen 30,8 FPS mit Software. 4K: 14,2 gegen 14,7 FPS (H.264) und 17,2 gegen 15,7 FPS (HEVC).
+Mit einer eigenen Grafikkarte kann das anders sein, das wurde nicht gemessen.
+
+Messen, aus `src-tauri/engine`:
+
+```bash
+cargo run --release -p l8engine-host --example render-throughput -- --clip=<video.mp4> --kinds=demo,real,look --workers=4,20
+cargo run --release -p l8engine-host --example render-throughput -- --clip=<video.mp4> --kinds=look --profile --frames=12
 ```
 
-`PREVIEW_WEBVIEW` enthält pro Fall die tatsächliche Größe, Framezahl,
-`legacyMs` (ursprünglicher PNG/Base64/Bitmap-Weg), `nativeMs` (neue Vorbereitung),
-`warmedNativeMs`, `bitmapMs` (verworfener Bitmap-Ansatz), `hiddenMs`,
-`pixelPresentationMs` und `pixelMatch`. `startupMs`, `warmedStartupMs` und
-`hiddenStartupMs` messen zusätzlich den echten Playerstart einschließlich
-Settings-IPC und erstem Canvas-Bild. `cachedStartupMs` enthält außerdem den
-Neustart aus dem fertigen Cache nach einem Sprung, einschließlich des Nachladens
-eines ausgelagerten Startblocks. `framesAtStart` und `completedFrames` zeigen
-den frühen Start und den nachträglichen Abschluss. Gemessen werden Startframes
-0 und 270; das Budget gilt auch mit ausgeblendetem Fenster. `budgetPassed`
-verlangt höchstens 500 ms Startzeit, alle geplanten Frames, identische geprüfte
-Pixel und erfolgreichen Hintergrundabschluss. Bei einem Verstoß endet der
-Benchmark mit Exitcode 1. `fullHd` verlangt zusätzlich exakt 1920 × 1080 in allen
-animierten Fällen. `cacheMode` unterscheidet RAM und temporäre Datei.
-`storedPixelBytes` zählt die zum Messzeitpunkt im Frontend gehaltenen Pixel
-beziehungsweise Zeilenänderungen ohne Paket-Metadaten. Bei Dateicaches ist das
-ein Ausschnitt; der Wert misst weder die ganze Datei noch den gesamten
-Prozessspeicher.
-Für den Vergleich zum Ausgangszustand
-`legacyMs` des ursprünglichen Profils durch `nativeMs` des neuen Profils teilen.
-`speedupSameBuild` misst dagegen nur den Pipeline-Gewinn innerhalb desselben
-bereits kompilierten Builds. Die `nativeMs`-Timer schließen weiterhin die
-Vorbereitungsdauer bis zum vollständigen Cache ein. Diese Dauer darf beim
-Sofortstart länger als 500 ms sein; die Wiedergabe läuft währenddessen bereits.
-Keiner der Timer misst die normale Abspieldauer des Videos.
-Die alte Messschleife schließt die erzeugten Bitmaps sofort; sie misst den
-Render-/PNG-/Base64-/Decoder-Weg, ohne zusätzlich 300 GPU-Bitmaps dauerhaft zu
-belegen. Der damalige neue Weg hielt dagegen den vollständigen RAM-Pixelspeicher;
-die aktuelle Variante hält Vollbilder und verlustfreie Zeilenänderungen.
+`--dump=<Ordner>` speichert Vergleichsbilder, `--compare=<Ordner>` vergleicht damit.
+Ohne optimierten Build (`--release`) sind die Zahlen nicht brauchbar.
 
-## Full HD: 500-ms-Ziel (1. November 2026)
+## Grenzen
+
+- `preview-pacing` und `drag-pacing` brauchen WebView2 und laufen nur unter Windows. Für
+  macOS und Linux gibt es keine Messung der neuen Vorschau.
+- Der Start im ausgeblendeten Fenster wird nicht gemessen. Die App darf ihr Fenster zwar
+  minimieren, aber nicht per Skript zurückholen. Den Rücksprung nach einer Pause im
+  Hintergrund prüft `frame-player.test.ts`.
+- Ohne gemeinsamen Speicher gehen alle Bilder über IPC. Auf dem Messrechner kamen so unter
+  Last nur rund 15 Bilder mit 1920 × 1080 pro Sekunde an. „Voll“ kann auf macOS und Linux
+  deshalb stocken; „Auto“ überträgt meist deutlich kleinere Bilder.
+- Kein Messwert garantiert Projekt-FPS für beliebige Projekte oder Rechner. Ist das
+  Rendern langsamer als die Wiedergabe, wartet die App vor dem Start entsprechend länger.
+
+## Alte Pipeline, Apple M3
+
+**Historisch.** Die folgenden Abschnitte beschreiben die Pipeline bis Commit `483266f`:
+Start nach dem ersten Bild, höchstens vier Worker, Pakete mit Zeilenänderungen im RAM oder
+in einer temporären Datei und `putImageData`. Gemessen wurde auf einem Apple M3 mit 8
+logischen CPUs und 16 GiB RAM unter macOS. Die Skripte dazu liegen nur noch in diesem
+Commit; ansehen lassen sie sich mit
+`git show 483266f:scripts/benchmark-preview.mjs` und
+`git show 483266f:scripts/benchmark-playback-fps.mjs`.
+
+### Alte Pipeline, Apple M3: 60-FPS-Dauerlauf (1. November 2026)
+
+Drei Läufe zu je 60 Sekunden, 1920 × 1080, Projekt mit 60 FPS, vier Worker. Das strikte
+60-FPS-Ziel wurde verfehlt.
+
+| Fall | Ø Canvas-FPS | Wenigste Bilder in 1 s | P99 Bildabstand | Größter Bildabstand | Übersprungene Frames | Callbacks ohne Bild |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| RAM, laufende Vorbereitung | 59,96 | 59 | 18 ms | 40 ms | 2 | 0 |
+| Datei, laufende Vorbereitung | 58,95 | 44 | 32 ms | 50 ms | 51 | 12 |
+| Datei, fertig vorbereitet | 55,10 | 40 | 34 ms | 49 ms | 283 | 11 |
+
+Rohdaten: [`playback-fps-results.json`](playback-fps-results.json).
+
+### Alte Pipeline, Apple M3: Full HD, 500-ms-Ziel (1. November 2026)
 
 Die abschließenden drei WebView-Läufe verwenden durchgehend **1920 × 1080**.
 Auf einem Apple M3 mit 8 logischen CPUs und 16 GiB RAM unter macOS 27.0.1
@@ -185,7 +216,7 @@ werden alle geplanten Frames vorbereitet. Der vollständige animierte
 300-Frame-Bereich benötigt mit einem Worker 5,78–6,10 s, mit vier Workern
 2,31–2,53 s und unter Utility-Priorität 6,61–7,69 s. Die Wiedergabe läuft in
 dieser Zeit bereits. Die 300 rohen Full-HD-Frames würden allein 2,32 GiB
-beanspruchen; die neue Pipeline lädt ihre Pixel blockweise aus der Datei.
+beanspruchen; die damalige Pipeline lud ihre Pixel blockweise aus der Datei.
 Alle geprüften Canvas-/PNG-Pixel stimmen überein, auch nach Sprüngen und
 Nachladen aus dem Dateicache. Die Utility-Priorität begrenzt die Prozesspriorität;
 sie simuliert keine langsamere CPU.
@@ -208,7 +239,7 @@ für beliebig aufwendige Projekte auf jeder Hardware.
 Die vollständigen Rohdaten und Bedingungen stehen in
 [`preview-fullhd-performance-results.json`](preview-fullhd-performance-results.json).
 
-## Frühere Sofortstart-Messung unter Full HD (1. November 2026)
+### Alte Pipeline, Apple M3: Sofortstart unter Full HD (1. November 2026)
 
 Das präzisierte Ziel ist der Wiedergabestart innerhalb von 500 ms; der Rest
 rendert im Hintergrund. Drei getrennte WebView-Läufe auf einem Apple M3 mit
@@ -248,13 +279,13 @@ Ein begrenzter Workerpool ersetzt keinen Test auf einem physischen Low-End-PC.
 Windows/Linux, langsamere CPUs, sehr wenig RAM und beliebig aufwendige Projekte
 sind mit diesen Messungen nicht pauschal abgedeckt.
 
-## Frühere Messung der vollständigen Vorbereitung (1. November 2026)
+### Alte Pipeline, Apple M3: vollständige Vorbereitung (1. November 2026)
 
 Mac mit 8 logischen CPUs und 16 GiB RAM, Renderparallelität für beide Builds
 auf **einen Worker** begrenzt, kein Engine-GPU-Compositor. Identische Demo,
 Framezahlen und Ausgabegrößen. Jeder Fall beginnt mit geleertem Ebenencache.
 
-| Animierter Bereich | Ausgangszustand | Neuer Weg | Beschleunigung |
+| Animierter Bereich | Ausgangszustand | Damals neuer Weg | Beschleunigung |
 | --- | ---: | ---: | ---: |
 | 30 Frames, 320 × 180 | 2.801 ms | 36 ms | 77,8× |
 | 30 Frames, 640 × 360 | 5.882 ms | 77 ms | 76,4× |
@@ -265,8 +296,8 @@ Der vollständige 300-Frame-Bereich war auch mit ausgeblendetem Fenster nach
 waren erfolgreich. Die isolierte Wiederholung ergab 30 / 76 / 1.093 ms für die
 drei Fälle, entsprechend 93,4× / 77,4× / 68,3× gegenüber der Ausgangsmessung.
 Auch dabei waren alle Hintergrund- und Pixelprüfungen erfolgreich.
-Innerhalb des bereits optimierten Builds beschleunigt die
-neue Pipeline diese Fälle um 3,7–17,8×; die zusätzlichen Gewinne gegenüber dem
+Innerhalb des bereits optimierten Builds beschleunigte die
+damals neue Pipeline diese Fälle um 3,7–17,8×; die zusätzlichen Gewinne gegenüber dem
 Ausgangszustand stammen aus der korrigierten Entwicklungsbuild-Konfiguration.
 Die statische 300-Frame-Komposition benötigt einen gemeinsamen Pixelspeicher
 statt 300 separater Bilder (4 ms Vorbereitung; gleicher Build mit altem Weg:
@@ -279,25 +310,3 @@ Der Hintergrundtest blendet das Fenster vor dem Auftrag aus. Erst nach Empfang
 aller Pixel fragt der native Benchmark die Sichtbarkeit ab und zeigt das Fenster
 wieder. `completedWhileHidden` bestätigt also einen vollständig unsichtbaren
 Durchlauf, unabhängig von dessen Dauer.
-
-## Prüfungen und Grenzen
-
-Rust-Tests vergleichen die nativen Pixel mit dem bisherigen PNG-Renderer, auch
-an weit auseinanderliegenden Zeitpunkten der animierten Demo. Weitere Tests
-prüfen Projekt-/Undo-Isolation, Ein-/Aus-Punkte, konservative Wiederverwendung,
-Auftragswechsel, frühe/späte Abbrüche, Eingaben, Paketgrößen und Speichergrenzen.
-Frontend-Tests prüfen Paketvalidierung, gemeinsam genutzte Pixel, Fortschritt,
-Fehler, Cache-Invalidierung und Wiedergabe samt verzögerten Hintergrund-Callbacks.
-Der WebView-Benchmark liest zusätzlich die dargestellten Canvas-Pixel zurück.
-Die interaktive Desktop-Prüfung zeigte korrekte Wiedergabe, Fortschritt und
-Timeline-Synchronisierung; auch im nicht fokussierten Fenster liefen die Bilder
-weiter. Screenshots bei 2,736 und 7,374 Sekunden wurden visuell geprüft.
-
-Ein einzelner Rayon-Worker simuliert eingeschränkte Renderparallelität. Er
-simuliert weder einen langsameren Prozessor noch wenig RAM oder sämtliche
-Grafiktreiber. Messungen auf diesem Mac sind keine pauschale 50×-Garantie für
-beliebige Projekte, Windows/Linux oder physische Low-End-PCs. Die native
-Vorbereitung benötigt keinen Engine-GPU-Compositor. Die
-[Tauri-Hintergrundeinstellung](https://v2.tauri.app/reference/config/#windowconfig)
-ist ergänzend deaktiviert; die native Produktion hängt nicht von ihrer
-plattformabhängigen Unterstützung ab.

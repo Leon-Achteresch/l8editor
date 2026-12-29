@@ -1,0 +1,113 @@
+{
+  "id": "addon-compare",
+  "prompt": "Vergleiche das Bild „Alt“ mit dem Bild „Neu“ mit so einem Schieber.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Alt",
+          "width": 800,
+          "height": 600,
+          "frameRate": 30,
+          "duration": 20,
+          "background": "#884422",
+          "open": false
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Neu",
+          "width": 800,
+          "height": 600,
+          "frameRate": 30,
+          "duration": 20,
+          "background": "#228844",
+          "open": false
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "vorher nachher"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "compare",
+            "values": {
+              "before": "Alt",
+              "after": "Neu"
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Schieber fährt jetzt über beide Bilder."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "compare"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/beforeLabel",
+      "equals": "Vorher"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers",
+      "length": 1
+    }
+  ]
+}

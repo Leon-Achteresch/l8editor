@@ -29,23 +29,31 @@ use serde::{Deserialize, Serialize};
 pub use l8engine_keyframe as keyframe;
 pub use l8engine_keyframe::{Keyframe, Value};
 
+mod addon;
 mod audio_fades;
 mod comp;
 mod footage;
+mod free_names;
 mod item;
 mod layer;
 mod layers;
 mod settings;
+mod transitions;
 
 pub use audio_fades::{AudioFades, MAX_AUDIO_FADE_MS, supports_audio_fades};
+pub use addon::AddonSource;
 pub use comp::{Comp, Guide, Renderer, Resolution};
 pub use footage::{AlphaMode, CineonSettings, CineonUnits, FieldOrder, Footage, FootageKind, Proxy, Solid, SourceLayer, VIDEO_EXTENSIONS, cineon_log_to_lin};
+pub use free_names::FreeNames;
 pub use item::{Item, ItemId, ItemKind, LayerId};
 pub use layer::{AutoOrient, FrameBlend, Layer, LayerSource, LightKind, MatteKind, PrimitiveKind, Quality, Sampling, Switches, TrackMatte};
 pub use layers::Layers;
 pub use settings::{
     APP_VERSION, BitDepth, ColorEngine, CuePoint, HdrMode, Marker, ProjectError, ProjectSettings, SCHEMA_EFFECT_SPACE, SCHEMA_VERSION, SavedView,
     TimeDisplayStyle, is_newer_version, saved_by, saved_view,
+};
+pub use transitions::{
+    ClipEdge, ClipTransition, ClipTransitions, FadeCurve, JoinWindow, MAX_TRANSITION_SECONDS, TransitionDirection, TransitionKind, supports_transitions,
 };
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -67,6 +75,10 @@ pub struct Project {
 
 #[cfg(test)]
 mod tests;
+
+pub fn storable<T: serde::Serialize + ?Sized>(value: &T) -> bool {
+    file_check::check(value).is_ok()
+}
 
 mod timeline_track;
 pub use timeline_track::{TimelineTrack, TimelineTrackKind};

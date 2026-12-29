@@ -8,6 +8,7 @@ pub(super) fn select(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => resolve_layer(comp, v).into_iter().collect(),
         None => vec![],
     };
+    let ids = if b_p(p, "single").unwrap_or(false) { ids } else { crate::cmd::clips::expand_groups(comp, &ids) };
     let add = b_p(p, "add").unwrap_or(false);
     let toggle = b_p(p, "toggle").unwrap_or(false);
     if toggle {

@@ -1,34 +1,6 @@
-.interchange-dialog {
-  width: min(560px, calc(100vw - 32px));
-  max-width: 560px;
-}
-.interchange-report {
-  display: grid;
-  gap: 12px;
-  font-size: 12px;
-}
-.interchange-path {
-  overflow-wrap: anywhere;
-  color: var(--muted-foreground);
-}
-.interchange-list {
-  display: grid;
-  gap: 6px;
-}
-.interchange-list h3 {
-  font-size: 12px;
-  font-weight: 500;
-}
-.interchange-list ul {
-  max-height: 180px;
-  overflow: auto;
-  margin: 0;
-  padding: 8px 10px 8px 24px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  list-style: disc;
-}
-.interchange-list li {
-  padding: 2px 0;
-  overflow-wrap: anywhere;
-}
+.interchange-report { display: grid; gap: var(--l8-space-3); font-size: var(--l8-type-sm); }
+.interchange-path { color: var(--l8-ink-3); overflow-wrap: anywhere; }
+.interchange-list { display: grid; gap: 6px; }
+.interchange-list h3 { font-size: var(--l8-type-sm); font-weight: var(--l8-weight-medium); }
+.interchange-list ul { max-height: 180px; margin: 0; padding: var(--l8-space-2) var(--l8-space-3) var(--l8-space-2) var(--l8-space-6); overflow: auto; border: 1px solid var(--l8-line); border-radius: var(--l8-radius-sm); list-style: disc; }
+.interchange-list li { padding: 2px 0; overflow-wrap: anywhere; }

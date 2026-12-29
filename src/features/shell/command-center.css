@@ -20,9 +20,6 @@
 .l8-command-categories[data-slot=tabs-list] > [data-state=active] { color:var(--l8-ink); font-weight:var(--l8-weight-medium); }
 .l8-command-categories[data-slot=tabs-list] > [data-slot=tabs-trigger] > .selection-indicator { box-shadow:none; }
 .l8-command-panel-motion { display:flex; flex-direction:column; flex:1; min-height:0; }
-.l8-command-settings { display:flex; align-items:center; gap:10px; height:30px; padding:0 8px; margin-top:auto; border-radius:var(--l8-radius-sm); color:var(--l8-ink-3); font-size:var(--l8-type-sm); text-decoration:none; }
-.l8-command-settings svg:last-child { margin-left:auto; color:var(--l8-ink-faint); }
-.l8-command-settings:hover { background:var(--l8-key-hover); color:var(--l8-ink-2); }
 .l8-command-actions[data-slot=tabs-content] { display:flex; flex-direction:column; min-width:0; max-height:min(520px,calc(100dvh - 100px)); padding:0; margin:0; }
 .l8-command-actions[data-state=inactive] { display:none; }
 .l8-command-section-heading { display:flex; align-items:center; gap:8px; height:40px; padding:0 16px; }

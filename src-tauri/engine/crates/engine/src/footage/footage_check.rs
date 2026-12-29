@@ -75,7 +75,7 @@ pub fn start(s: &mut Session, items: Option<Vec<ItemId>>, wait: bool) -> crate::
             // Moved with the project: the same place under the project's folder.
             if !present
                 && let Some(dir) = &project_dir
-                && let Some(nf) = crate::commands::relink_moved::find_moved(services.as_ref(), dir, f)
+                && let Some(nf) = crate::commands::relink_moved::find_moved(services.as_ref(), &stored, dir, f)
             {
                 found.push((j.id, Found::Moved(Box::new(nf))));
                 continue;
@@ -118,6 +118,7 @@ pub fn start(s: &mut Session, items: Option<Vec<ItemId>>, wait: bool) -> crate::
 fn apply(s: &mut Session, found: Vec<(ItemId, Found)>) -> Value {
     let checked = found.len();
     let (mut missing, mut probed, mut moved, mut changed) = (0, 0, 0, false);
+    let before = s.project.clone();
     let p = std::sync::Arc::make_mut(&mut s.project);
     for (id, f) in found {
         let Some(ItemKind::Footage(cur)) = p.item_mut(id).map(|i| &mut i.kind) else { continue };
@@ -141,6 +142,7 @@ fn apply(s: &mut Session, found: Vec<(ItemId, Found)>) -> Value {
             }
         }
     }
+    s.history.follow_state(&before, &s.project);
     if changed {
         let dirty = s.is_dirty();
         s.bump();
@@ -274,6 +276,54 @@ mod tests {
             .collect();
         assert!(paths.contains(&d.join("Job").join("shots").join("a.png").to_string_lossy().to_string()), "{paths:?}");
         assert!(!o.is_dirty(), "finding the files is not an edit");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_copied_project_folder_uses_its_own_media_and_leaves_other_folders_alone() {
+        let d = std::env::temp_dir().join(format!("ec-footage-copied-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let file = |folder: &str, name: &str| {
+            let path: std::path::PathBuf = d.join(folder).join(name).components().collect();
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"x").unwrap();
+            path.to_string_lossy().into_owned()
+        };
+        let (inside, gone, outside) = (file("Alt", "Medien/1/a.png"), file("Alt", "Medien/nur alt.png"), file("Archiv", "b.png"));
+        let mut s = session_with(&[&inside, &gone, &outside]);
+        let saved = d.join("Alt").join("p.ecproj");
+        s.execute("file.saveAs", json!({"path": saved.to_string_lossy()})).unwrap();
+        let (copied, _) = (file("Neu", "Medien/1/a.png"), file("Neu", "b.png"));
+        let moved = d.join("Neu").join("p.ecproj");
+        std::fs::copy(&saved, &moved).unwrap();
+        let mut o = Session::default();
+        o.execute("file.open", json!({"path": moved.to_string_lossy()})).unwrap();
+        let mut paths: Vec<String> =
+            o.project.items.values().filter_map(|i| if let ItemKind::Footage(f) = &i.kind { Some(f.path.clone()) } else { None }).collect();
+        let mut expected = vec![copied, gone, outside];
+        paths.sort();
+        expected.sort();
+        assert_eq!(paths, expected);
+        assert!(!o.is_dirty());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_stored_folder_never_leads_out_of_the_projects_own() {
+        let d = std::env::temp_dir().join(format!("ec-footage-escape-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("Projekt")).unwrap();
+        std::fs::write(d.join("geheim.png"), b"x").unwrap();
+        let mut s = session_with(&["/fremd/Projekt/../geheim.png"]);
+        let path = d.join("Projekt").join("p.ecproj").to_string_lossy().into_owned();
+        s.execute("file.saveAs", json!({"path": path})).unwrap();
+        let mut file: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        file["folder"] = json!("/fremd/Projekt");
+        std::fs::write(&path, file.to_string()).unwrap();
+        let mut o = Session::default();
+        o.execute("file.open", json!({"path": path})).unwrap();
+        let ItemKind::Footage(f) = &o.project.items.values().next().unwrap().kind else { panic!("footage") };
+        assert!(!std::path::Path::new(&f.path).starts_with(&d), "{}", f.path);
         let _ = std::fs::remove_dir_all(d);
     }
 

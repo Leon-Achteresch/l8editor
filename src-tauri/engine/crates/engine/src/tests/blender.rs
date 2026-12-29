@@ -177,10 +177,14 @@ fn blender_export_defaults_and_script_escaping() {
     assert_eq!(d["frames"][0]["lens"], 22.5);
     assert_eq!(d["frames"][0]["dof"], false);
     assert!(r["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("cannot be recovered")));
-    match std::process::Command::new("python3").args(["-c", "import ast,sys; ast.parse(open(sys.argv[1], encoding='utf-8').read())", &output]).status() {
-        Ok(status) => assert!(status.success(), "generated script must parse even with quoted/Unicode paths"),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => eprintln!("Python AST oracle skipped: python3 is not installed"),
-        Err(e) => panic!("Python AST oracle failed: {e}"),
+    let python = |args: &[&str]| std::process::Command::new("python3").args(args).status().is_ok_and(|status| status.success());
+    if python(&["--version"]) {
+        assert!(
+            python(&["-c", "import ast,sys; ast.parse(open(sys.argv[1], encoding='utf-8').read())", &output]),
+            "generated script must parse even with quoted/Unicode paths"
+        );
+    } else {
+        eprintln!("Python AST oracle skipped: python3 is not installed");
     }
 }
 

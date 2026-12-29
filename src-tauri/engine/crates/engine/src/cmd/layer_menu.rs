@@ -865,6 +865,7 @@ fn sequence(s: &mut Session, p: &Value) -> Result<Value> {
             }
             next = Some(l.out_point - dur);
         }
+        super::clips::leave_overlapped_tracks(c, &ids);
         Ok(())
     })?;
     Ok(Value::Null)

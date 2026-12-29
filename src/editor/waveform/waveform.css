@@ -1,0 +1,6 @@
+@layer studio {
+  .clip-waveform { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .38; pointer-events: none; }
+  .clip-waveform ~ span { position: relative; padding-inline: 3px; margin-inline-start: -3px; border-radius: var(--l8-radius-2xs); background: inherit; }
+  .dark .clip-waveform { filter: invert(1); }
+  .clip-waveform[data-half=true] { inset: auto 0 0; height: 45%; }
+}

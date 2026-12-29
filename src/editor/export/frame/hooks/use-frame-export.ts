@@ -1,5 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { FRAME_EXPORT_FILTERS, frameExportCommand, frameExportFileName } from "../lib/frame-export";
 import type { FrameExportOptions } from "../types/frame-export";
 

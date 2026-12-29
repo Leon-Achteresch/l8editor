@@ -223,6 +223,7 @@ impl Layer {
             environment,
             environment_background,
             audio_fades: _, // Applied by the audio mixer.
+            transitions,
             props,
         } = self;
         *id == o.id
@@ -244,6 +245,7 @@ impl Layer {
             && *auto_orient == o.auto_orient
             && *environment == o.environment
             && *environment_background == o.environment_background
+            && *transitions == o.transitions
             && *props == o.props
     }
 }
@@ -325,6 +327,8 @@ pub struct Layer {
     /// Independent of Audio Levels and attached to the current clip edges.
     #[serde(default, skip_serializing_if = "crate::AudioFades::is_empty")]
     pub audio_fades: crate::AudioFades,
+    #[serde(default, skip_serializing_if = "crate::ClipTransitions::is_empty")]
+    pub transitions: crate::ClipTransitions,
     /// The property tree (Masks, Effects, Transform, Text, Contents, Camera/Light options…).
     pub props: PropGroup,
 }

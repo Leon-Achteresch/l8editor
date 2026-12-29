@@ -1,3 +1,3 @@
 .route-state { display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:20px; min-height:280px; padding:40px 24px; text-align:center; }
-.route-state h1 { color:var(--l8-ink); font:var(--l8-weight-medium) 24px/1.25 var(--l8-font-sans); letter-spacing:-.035em; }
+.route-state h1 { color:var(--l8-ink); font:var(--l8-weight-medium) var(--l8-type-2xl)/1.25 var(--l8-font-sans); letter-spacing:-.035em; }
 .route-state-pending { color:var(--l8-ink-3); font-size:var(--l8-type-md); }

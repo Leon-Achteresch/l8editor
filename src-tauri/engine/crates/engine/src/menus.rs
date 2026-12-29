@@ -1056,6 +1056,9 @@ Animation
     Sequence Layers... | layer.sequence
     Time-Reverse Keyframes | keys.timeReverse
   ---
+  Apply Default Transition | transition.applyDefault
+  Remove Transitions | transition.remove
+  ---
   Animate Text
     Enable Per-character 3D | layer.enablePerChar3D {"toggle":true}
     ---

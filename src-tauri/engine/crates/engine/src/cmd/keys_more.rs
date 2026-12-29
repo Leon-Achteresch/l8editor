@@ -78,6 +78,7 @@ fn audio_to_keys(s: &mut Session, p: &Value) -> Result<Value> {
     let fr = comp.frame_rate;
     let (a, b) = comp.work_area;
     let (f0, f1) = (fr.frame_at(fr.snap_nearest(a)), fr.frame_at(fr.snap_nearest(b)).max(fr.frame_at(fr.snap_nearest(a)) + 1));
+    super::bakeable("keys.audioToKeyframes", f1.saturating_sub(f0))?;
     const RATE: u32 = 48_000;
     let per = ((RATE as f64 / fr.as_f64()).round() as usize).max(1);
     let mut rows = vec![];

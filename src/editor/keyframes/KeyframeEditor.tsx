@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/interaction/IconButton";
@@ -20,9 +20,9 @@ export function KeyframeEditor(props:KeyframeControlsProps) {
     </div>}
     {visible.map(({key,time})=><div className="keyframe-row" key={key.time} data-selected={isKeySelected(property,context,key.time)}>
       <span>{time.toFixed(3)} s{isKeySelected(property,context,key.time)&&<span className="sr-only"> ausgewählt</span>}</span>
-      <Button variant="secondary" type="button" disabled={context.busy} aria-label={`${property.name} Easy Ease bei ${time.toFixed(3)} Sekunden`} onClick={()=>{void context.execute("engine.batch",keyEditBatch(property,context,key.time,"keys.easyEase"));}}>Ease</Button>
-      <Button variant="secondary" type="button" disabled={context.busy} aria-label={`${property.name} linear bei ${time.toFixed(3)} Sekunden`} onClick={()=>{void context.execute("engine.batch",keyEditBatch(property,context,key.time,"keys.interpolation",{interpolation:"linear"}));}}>Linear</Button>
-      <Button variant="secondary" type="button" disabled={context.busy} aria-label={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden löschen`} onClick={()=>{void context.execute("engine.batch",keyEditBatch(property,context,key.time,"keys.delete"));}}>Löschen</Button>
+      <Button size="xs" variant="ghost" type="button" disabled={context.busy} aria-label={`${property.name} Easy Ease bei ${time.toFixed(3)} Sekunden`} onClick={()=>{void context.execute("engine.batch",keyEditBatch(property,context,key.time,"keys.easyEase"));}}>Ease</Button>
+      <Button size="xs" variant="ghost" type="button" disabled={context.busy} aria-label={`${property.name} linear bei ${time.toFixed(3)} Sekunden`} onClick={()=>{void context.execute("engine.batch",keyEditBatch(property,context,key.time,"keys.interpolation",{interpolation:"linear"}));}}>Linear</Button>
+      <IconButton size="icon-xs" icon={<Trash2 size={12}/>} title={`${property.name} Keyframe bei ${time.toFixed(3)} Sekunden löschen`} tooltip="Keyframe löschen" disabled={context.busy} onClick={()=>{void context.execute("engine.batch",keyEditBatch(property,context,key.time,"keys.delete"));}}/>
     </div>)}
     <LoopSetup property={property} context={context}/>
   </div>;

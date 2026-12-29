@@ -98,7 +98,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
                     skipped.push(format!("{}: not a vector (SVG, PDF, AI or EPS) footage layer", src.name));
                     continue;
                 };
-                let bytes = s.services.read_file(&f.path).map_err(|e| EngineError::Other(format!("cannot read {}: {e}", f.path)))?;
+                let bytes = s.stored_paths.read(s.services.as_ref(), &f.path).map_err(|e| EngineError::Other(format!("cannot read {}: {e}", f.path)))?;
                 let doc = crate::vector::vector_doc(&f.path, &bytes, f.layer.as_ref(), f.page)
                     .unwrap_or_else(|| Err(format!("{}: not a vector file", f.path)))
                     .map_err(EngineError::Other)?;
@@ -203,7 +203,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
                     skipped.push(format!("{}: not a Photoshop layer", src.name));
                     continue;
                 };
-                let bytes = s.services.read_file(&f.path).map_err(|e| EngineError::Other(format!("cannot read {}: {e}", f.path)))?;
+                let bytes = s.stored_paths.read(s.services.as_ref(), &f.path).map_err(|e| EngineError::Other(format!("cannot read {}: {e}", f.path)))?;
                 let psd = l8engine_psd::Psd::parse(bytes).map_err(|e| EngineError::Other(e.to_string()))?;
                 let id = s.edit("Convert to Editable Text", None, |proj, st| {
                     let l = crate::psd_import::editable_text(proj, &comp, &src, &psd, sl.index as usize)
@@ -212,6 +212,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value> {
                     let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
                     let at = c.layers.iter().position(|x| x.id == lid).ok_or(EngineError::NoComp)?;
                     c.layers[at] = l;
+                    crate::cmd::transitions::swap_track_layer(c, lid, id);
                     st.selected_layers = vec![id];
                     Ok(id)
                 })?;

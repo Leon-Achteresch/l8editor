@@ -1,12 +1,19 @@
 //! A dedicated owner thread preserves L8 Engine's session and undo history across IPC calls.
 use l8engine_automation::{Backend, McpServer, base64};
 use serde_json::{Value, json};
-use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, atomic::AtomicBool};
+use std::path::PathBuf;
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::{Arc, PoisonError, RwLock, atomic::AtomicBool};
 
 #[path = "tracking_requests.rs"]
 mod tracking_requests;
+use crate::collab::guest::Guest;
+use crate::preferences::Keeper;
 use tracking_requests::{TrackingRequest, TrackingRequests};
+
+const SHUT_DOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
+const STOPPED_EXPORT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+type SettingsHost = (PathBuf, Box<dyn Fn(Value) + Send>);
 
 pub(crate) enum Request {
     Scrub {
@@ -31,25 +38,63 @@ pub(crate) enum Request {
     },
     With(Box<dyn FnOnce(&mut Backend) + Send>),
     Mcp(Box<dyn FnOnce(&mut McpServer) + Send>),
+    Watch(Option<Watcher>),
 }
+
+pub(crate) type Watcher = Box<dyn FnMut(&mut l8engine_engine::Session) + Send>;
 
 #[derive(Clone)]
 pub struct Engine {
     sender: Sender<Request>,
     tracking_requests: TrackingRequests,
+    guest: Arc<RwLock<Option<Arc<Guest>>>>,
 }
 
 impl Engine {
     pub fn start() -> Result<Self, String> {
+        Self::spawn(None)
+    }
+
+    pub fn start_in(folder: PathBuf, report: impl Fn(Value) + Send + 'static) -> Result<Self, String> {
+        Self::spawn(Some((folder, Box::new(report))))
+    }
+
+    fn spawn(settings: Option<SettingsHost>) -> Result<Self, String> {
         let (sender, receiver) = mpsc::channel::<Request>();
         std::thread::Builder::new().name("l8engine-session".into()).spawn(move || {
             let mut server = McpServer::new(Backend::headless(l8engine_host::session()));
             let mut commands = editor_commands::CommandCache::default();
             let mut frames = editor_pixels::FrameCache::default();
-            for request in receiver {
+            let mut keeper = settings.and_then(|(folder, report)| {
+                let session = server.backend().session()?;
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Keeper::attach(session, &folder, report))).ok()
+            });
+            let mut watcher: Option<Watcher> = None;
+            loop {
+                if let Some(watch) = &mut watcher
+                    && let Some(session) = server.backend().session()
+                {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| watch(session)));
+                }
+                let received = match &keeper {
+                    Some(keeper) => receiver.recv_timeout(keeper.wait()),
+                    None => receiver.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                };
+                if let (Some(keeper), Some(session)) = (keeper.as_mut(), server.backend().session()) {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| keeper.tick(session)));
+                }
+                let request = match received {
+                    Ok(request) => request,
+                    Err(RecvTimeoutError::Timeout) => continue,
+                    Err(RecvTimeoutError::Disconnected) => break,
+                };
                 let request = match request {
                     Request::Mcp(work) => {
                         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&mut server)));
+                        continue;
+                    }
+                    Request::Watch(next) => {
+                        watcher = next;
                         continue;
                     }
                     request => request,
@@ -76,7 +121,7 @@ impl Engine {
                             .and_then(|session| crate::preview::PreviewSource::capture(session, &request));
                         let _ = reply.send(source);
                     }
-                    Request::Mcp(_) => {}
+                    Request::Mcp(_) | Request::Watch(_) => {}
                     Request::With(work) => {
                         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(backend)));
                     }
@@ -90,7 +135,12 @@ impl Engine {
                             let known_revision = params.get("commandsRevision").and_then(Value::as_u64);
                             let result = match (command.as_str(), frame) {
                                 ("l8.editorUpdate", Some(channel)) => editor_state::update_pixels(backend, params, channel, &mut frames),
+                                ("l8.startReport", _) => Ok(keeper.as_mut().map(|keeper| keeper.start_report(&params)).unwrap_or_default()),
                                 _ => dispatch(backend, &command, params),
+                            };
+                            let result = match &keeper {
+                                Some(keeper) => keeper.finish(&command, result),
+                                None => result,
                             };
                             if command == "l8.workspaceRestore"
                                 || backend.session().is_none_or(|session| {
@@ -113,6 +163,7 @@ impl Engine {
         Ok(Self {
             sender,
             tracking_requests: TrackingRequests::default(),
+            guest: Arc::default(),
         })
     }
 
@@ -122,6 +173,31 @@ impl Engine {
     }
 
     fn call_prepared(
+        &self,
+        command: String,
+        params: Value,
+        frame: Option<tauri::ipc::Channel<tauri::ipc::Response>>,
+        tracking: Option<TrackingRequest>,
+    ) -> Result<Value, String> {
+        match self.guest() {
+            Some(guest) => crate::collab::route::call(self, &guest, command, params, |command, params| self.call_directly(command, params, frame, tracking)),
+            None => self.call_directly(command, params, frame, tracking),
+        }
+    }
+
+    pub(crate) fn guest(&self) -> Option<Arc<Guest>> {
+        self.guest.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    pub(crate) fn join(&self, guest: Option<Arc<Guest>>) {
+        *self.guest.write().unwrap_or_else(PoisonError::into_inner) = guest;
+    }
+
+    pub(crate) fn watch(&self, watcher: Option<Watcher>) -> Result<(), String> {
+        self.sender.send(Request::Watch(watcher)).map_err(|_| "Engine ist nicht verfügbar".to_string())
+    }
+
+    fn call_directly(
         &self,
         command: String,
         params: Value,
@@ -143,10 +219,30 @@ impl Engine {
             .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
     }
 
+    pub(crate) fn discard_changes(&self) -> Result<(), String> {
+        self.post(|backend| {
+            if let Some(session) = backend.session() {
+                session.end_recovery();
+            }
+        })
+    }
+
+    pub(crate) fn shut_down(&self) {
+        self.tracking_requests.cancel_all();
+        let ended = self.with(|backend| {
+            if let Some(session) = backend.session() {
+                session.stop_render();
+                session.end_session();
+                session.wait_for_render(STOPPED_EXPORT_TIMEOUT);
+            }
+        });
+        if let Ok(ended) = ended {
+            let _ = ended.recv_timeout(SHUT_DOWN_TIMEOUT);
+        }
+    }
+
     pub(crate) fn tool(&self, name: String, args: Value) -> Result<l8engine_automation::tools::Reply, String> {
-        self.with(move |backend| crate::agent_tools::run_confined(backend, &name, &args))?
-            .recv()
-            .map_err(|_| "Engine-Verbindung unterbrochen".to_string())?
+        crate::agent_wait::run_blocking(self, &crate::agent_wait::Call { name, args, undo: None, stopped: std::sync::Arc::new(|| false) })
     }
 
     pub(crate) fn post(&self, work: impl FnOnce(&mut Backend) + Send + 'static) -> Result<(), String> {
@@ -214,6 +310,18 @@ mod project_thumbnail;
 mod scrub_frame;
 
 fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value, String> {
+    if let Some(result) = crate::preferences::dispatch(backend, command, &params) {
+        return result;
+    }
+    if command == "l8.allowMediaFolder" {
+        let folder = params["folder"].as_str().ok_or("Ungültiger Medienordner")?;
+        let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+        return session.allow_media_folder(folder).map_err(|error| error.to_string());
+    }
+    if command == "l8.existingOutputs" {
+        let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
+        return session.existing_outputs(&params).map_err(|error| error.to_string());
+    }
     if command == "l8.workspaceCapture" {
         let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
         let project = session
@@ -276,9 +384,12 @@ fn dispatch(backend: &mut Backend, command: &str, params: Value) -> Result<Value
         return project_thumbnail::thumbnail(backend, params);
     }
     if command == "l8.snapshot" {
-        let project = backend
+        let mut project = backend
             .exec("project.summary", json!({}))
             .map_err(|e| e.to_string())?;
+        if let Some(session) = backend.session() {
+            project["epoch"] = json!(session.script_ui.project_epoch);
+        }
         let comp = if project["activeComp"].is_null() {
             Value::Null
         } else {
@@ -357,9 +468,36 @@ pub fn reaches_pro_command(command: &str, params: &Value) -> bool {
     PRO_COMMANDS.contains(&command) || mentions(params)
 }
 
+fn purges_frames(command: &str, params: &Value) -> bool {
+    let (command, params) = match command {
+        "l8.editorUpdate" => (params["command"].as_str().unwrap_or_default(), &params["params"]),
+        _ => (command, params),
+    };
+    command == "l8.clearCaches" || command == "edit.purge" && matches!(params["what"].as_str().unwrap_or("all"), "all" | "memoryAndDisk" | "memory" | "image" | "disk" | "3d")
+}
+
+fn purge_after(purge: bool, result: Result<Value, String>, previews: &crate::preview::Previews) -> Result<Value, String> {
+    if purge && result.as_ref().is_ok_and(|response| response["error"].is_null()) {
+        previews.purge()?;
+    }
+    result
+}
+
+fn include_frames(storage: bool, result: Result<Value, String>, previews: &crate::preview::Previews) -> Result<Value, String> {
+    let mut value = result?;
+    if storage {
+        if let Ok(place) = serde_json::from_value(value["frames"].take()) {
+            previews.settle(&place)?;
+        }
+        value["disk"]["bytes"] = json!(value["disk"]["bytes"].as_u64().unwrap_or_default() + previews.bytes());
+    }
+    Ok(value)
+}
+
 #[tauri::command]
 pub async fn l8engine_call(
     engine: tauri::State<'_, Engine>,
+    previews: tauri::State<'_, crate::preview::Previews>,
     command: String,
     params: Value,
 ) -> Result<Value, String> {
@@ -367,9 +505,12 @@ pub async fn l8engine_call(
         return Err("Varianten aus CSV laufen nur über die Pro-Prüfung.".into());
     }
     let tracking = engine.tracking_requests.prepare(&command, &params)?;
-    let engine = engine.inner().clone();
+    let (engine, previews) = (engine.inner().clone(), previews.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
-        engine.call_prepared(command, params, None, tracking)
+        let purge = purges_frames(&command, &params);
+        let storage = matches!(command.as_str(), "l8.storage" | "l8.clearCaches");
+        let result = purge_after(purge, engine.call_prepared(command, params, None, tracking), &previews);
+        include_frames(storage, result, &previews)
     })
     .await
     .map_err(|e| format!("Engine-Auftrag fehlgeschlagen: {e}"))?
@@ -378,15 +519,17 @@ pub async fn l8engine_call(
 #[tauri::command]
 pub async fn l8engine_editor_update(
     engine: tauri::State<'_, Engine>,
+    previews: tauri::State<'_, crate::preview::Previews>,
     params: Value,
     on_frame: tauri::ipc::Channel<tauri::ipc::Response>,
 ) -> Result<Value, String> {
     let tracking = engine
         .tracking_requests
         .prepare("l8.editorUpdate", &params)?;
-    let engine = engine.inner().clone();
+    let (engine, previews) = (engine.inner().clone(), previews.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
-        engine.call_prepared("l8.editorUpdate".into(), params, Some(on_frame), tracking)
+        let purge = purges_frames("l8.editorUpdate", &params);
+        purge_after(purge, engine.call_prepared("l8.editorUpdate".into(), params, Some(on_frame), tracking), &previews)
     })
     .await
     .map_err(|error| format!("Engine-Auftrag fehlgeschlagen: {error}"))?
@@ -446,12 +589,42 @@ mod editor_benchmark;
 #[path = "export_tests.rs"]
 mod export_tests;
 #[cfg(test)]
+#[path = "export_replacing_tests.rs"]
+mod export_replacing_tests;
+#[cfg(test)]
 #[path = "text_direction_tests.rs"]
 mod text_direction_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn purging_the_engine_caches_also_ends_the_preview() {
+        for what in ["all", "memoryAndDisk", "memory", "image", "disk", "3d"] {
+            let params = json!({"what":what});
+            assert!(purges_frames("edit.purge", &params), "{what}");
+            assert!(purges_frames("l8.editorUpdate", &json!({"command":"edit.purge","params":params})), "{what}");
+        }
+        assert!(purges_frames("edit.purge", &json!({})));
+        for (command, params) in [
+            ("edit.purge", json!({"what":"snapshot"})),
+            ("edit.purgeUndo", json!({})),
+            ("l8.editorUpdate", json!({"command":"edit.undo","params":{"what":"all"}})),
+            ("l8.editorUpdate", json!({})),
+        ] {
+            assert!(!purges_frames(command, &params), "{command} {params}");
+        }
+        assert!(purges_frames("l8.clearCaches", &json!({})));
+        let engine = Engine::start().unwrap();
+        let previews = crate::preview::Previews::default();
+        let stored = Ok(json!({"frames": {"folder": null, "limit": 7}, "disk": {"bytes": 5}}));
+        assert_eq!(include_frames(false, stored.clone(), &previews), stored);
+        assert_eq!(include_frames(true, stored, &previews).unwrap(), json!({"frames": null, "disk": {"bytes": 5}}));
+        let result = engine.call("edit.purge".into(), json!({"what":"memory"}));
+        assert_eq!(purge_after(true, result, &previews).unwrap()["purged"], "memory");
+        assert!(purge_after(true, Err("x".into()), &previews).is_err());
+    }
 
     #[test]
     fn workspace_checkpoint_round_trips_without_changing_local_save_state() {

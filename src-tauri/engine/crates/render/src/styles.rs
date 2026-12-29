@@ -393,7 +393,7 @@ fn edt(w: usize, h: usize, seed: impl Fn(usize) -> bool + Sync) -> Plane {
 
 /// Signed distance to the content edge in pixels (negative inside), anti-aliased at the edge:
 /// a partially covered pixel with alpha `a` sits at `0.5 - a`.
-fn sdf(alpha: &Plane) -> Plane {
+pub(crate) fn sdf(alpha: &Plane) -> Plane {
     let (w, h) = (alpha.w, alpha.h);
     let to_in = edt(w, h, |i| alpha.data[i] >= 0.5);
     let to_out = edt(w, h, |i| alpha.data[i] < 0.5);
@@ -418,7 +418,7 @@ fn sdf(alpha: &Plane) -> Plane {
 
 /// Coverage of the content grown by `r` pixels (negative `r` shrinks).
 #[inline]
-fn grown(sdf: f32, r: f32) -> f32 {
+pub(crate) fn grown(sdf: f32, r: f32) -> f32 {
     (r + 0.5 - sdf).clamp(0.0, 1.0)
 }
 
@@ -593,6 +593,7 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
     }
     if let Some(go) = &styles.gradient {
         let (cx, cy, hw, hh) = gradient_frame(go, &buf, &alpha, layer_size);
+        let emoji = crate::text::emoji::cover(ctx, layer, &buf);
         let (ux, uy) = (go.angle.to_radians().cos(), -go.angle.to_radians().sin());
         let ext = ((hw * ux).abs() + (hh * uy).abs()).max(1e-3) * go.scale;
         let radius = hw.max(hh).max(1e-3) * go.scale;
@@ -614,7 +615,8 @@ pub fn render(ctx: &EvalCtx, layer: &Layer, content: &Buf, layer_size: [f64; 2])
                 t = 1.0 - t;
             }
             let c = go.gradient.sample(t.clamp(0.0, 1.0));
-            ([c[0], c[1], c[2]], c[3] * go.opacity)
+            let kept = emoji.as_ref().map_or(0.0, |cover| (cover.data[y * w + x] / alpha.data[y * w + x].max(1e-6)).min(1.0));
+            ([c[0], c[1], c[2]], c[3] * go.opacity * (1.0 - kept))
         });
     }
     if let Some(co) = &styles.color {

@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { useWarpAnalysis } from "./hooks/use-warp-analysis";
 import { warpPercent, warpStepLabel } from "./lib/warp-analysis";
 import type { WarpAnalysisProps } from "./types/warp-analysis";
@@ -15,7 +14,7 @@ export function WarpAnalysis(props: WarpAnalysisProps) {
         <span role="status">{warpStepLabel(warp.status?.progress ?? null)} … {percent} %</span>
         <Button size="xs" variant="ghost" disabled={warp.cancelling} onClick={() => void warp.cancel()}>Abbrechen</Button>
       </div>
-      <Progress value={percent} aria-label="Fortschritt der Analyse" />
+      <progress max={100} value={percent} aria-label="Fortschritt der Analyse" />
     </div>;
   }
   return <div className="warp-analysis" role="group" aria-label="Stabilisierung">

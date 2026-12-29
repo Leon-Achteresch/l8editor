@@ -1,0 +1,19 @@
+name: Funktion vorschlagen
+description: Eine Idee oder Verbesserung.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Was möchtest du erreichen?
+      description: Beschreibe die Aufgabe, nicht nur die Lösung.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Wie könnte es aussehen?
+  - type: textarea
+    id: today
+    attributes:
+      label: Wie löst du es heute?

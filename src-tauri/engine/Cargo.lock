@@ -3201,7 +3201,6 @@ name = "l8engine-engine"
 version = "0.19.0"
 dependencies = [
  "chrono",
- "craft-docpath",
  "exr",
  "image",
  "kurbo",
@@ -3263,6 +3262,7 @@ dependencies = [
  "log",
  "rayon",
  "rustix 1.1.5",
+ "same-file",
  "thiserror 2.0.21",
  "web-time",
 ]
@@ -3369,6 +3369,7 @@ dependencies = [
 name = "l8engine-keyframe"
 version = "0.19.0"
 dependencies = [
+ "craft-docpath",
  "l8engine-color",
  "l8engine-geom",
  "l8engine-time",
@@ -3381,7 +3382,6 @@ dependencies = [
 name = "l8engine-lottie"
 version = "0.19.0"
 dependencies = [
- "craft-docpath",
  "kurbo",
  "l8engine-color",
  "l8engine-effects",
@@ -3514,6 +3514,7 @@ dependencies = [
  "l8engine-color",
  "l8engine-geom",
  "rayon",
+ "web-time",
 ]
 
 [[package]]
@@ -3597,9 +3598,12 @@ name = "l8engine-text"
 version = "0.19.0"
 dependencies = [
  "harfrust",
+ "image",
  "kurbo",
  "l8engine-keyframe",
+ "l8engine-raster",
  "skrifa",
+ "tiny-skia",
  "unicode-bidi",
  "unicode-linebreak",
 ]

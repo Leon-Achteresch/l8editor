@@ -20,7 +20,13 @@ use crate::prefs::Prefs;
 pub const AUTOSAVE_FOLDER: &str = "L8 Engine Auto-Save";
 /// Crash-recovery sentinel in the config store.
 pub const SENTINEL: &str = "session.lock";
+pub const CRASHED_PROJECT: &str = "crashed-project";
+pub const OPENING_PROJECT: &str = "opening-project";
 const EXT: &str = "ecproj";
+const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+const SLOT: &str = "auto-save";
+const SESSION_SLOT: &str = "before session";
+const MAX_SESSION_BACKUPS: usize = 10;
 
 /// Auto-save bookkeeping of a session.
 #[derive(Clone, Debug, Default)]
@@ -41,6 +47,7 @@ pub struct AutoSaveState {
     pub last_path: Option<String>,
     /// This session owns the crash-recovery sentinel ([`crate::Session::begin_recovery`]).
     pub sentinel: bool,
+    pub crashed: Option<String>,
 }
 
 /// A background auto-save write ([`AutoSaveState::background`]).
@@ -91,6 +98,13 @@ pub fn project_stem(path: Option<&str>) -> String {
     path.and_then(|p| Path::new(p).file_stem()).map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Untitled Project".into())
 }
 
+pub(crate) const ISOLATED: &str = "isolated";
+
+fn project_folder(path: &str) -> String {
+    let place = if cfg!(windows) { path.replace('/', "\\").to_lowercase() } else { path.to_owned() };
+    format!("{} {:08x}", project_stem(Some(path)), crate::analysis::roto::fnv(&place) as u32)
+}
+
 /// `<stem> auto-save N.ecproj`.
 pub fn file_name(stem: &str, n: u32) -> String {
     format!("{stem} auto-save {n}.{EXT}")
@@ -98,7 +112,11 @@ pub fn file_name(stem: &str, n: u32) -> String {
 
 /// The slot number of an auto-save file name for `stem`.
 pub fn slot_of(stem: &str, name: &str) -> Option<u32> {
-    let rest = name.strip_prefix(stem)?.strip_prefix(" auto-save ")?;
+    number_of(stem, SLOT, name)
+}
+
+fn number_of(stem: &str, slot: &str, name: &str) -> Option<u32> {
+    let rest = name.strip_prefix(stem)?.strip_prefix(' ')?.strip_prefix(slot)?.strip_prefix(' ')?;
     rest.strip_suffix(&format!(".{EXT}"))?.parse().ok()
 }
 
@@ -106,8 +124,13 @@ pub fn slot_of(stem: &str, name: &str) -> Option<u32> {
 /// use the custom folder or `fallback` (the app's own Auto-Save folder).
 pub fn folder(prefs: &Prefs, project: Option<&str>, fallback: Option<&Path>) -> Option<PathBuf> {
     let a = &prefs.auto_save;
-    if a.location == "custom" && !a.folder.trim().is_empty() {
-        return Some(PathBuf::from(a.folder.trim()));
+    let chosen = PathBuf::from(a.folder.trim());
+    if !a.folder.trim().is_empty() {
+        match (a.location.as_str(), project) {
+            ("custom", Some(path)) => return Some(chosen.join(project_folder(path))),
+            ("custom" | ISOLATED, _) => return Some(chosen),
+            _ => {}
+        }
     }
     match project.and_then(|p| Path::new(p).parent()) {
         Some(dir) => Some(dir.join(AUTOSAVE_FOLDER)),
@@ -122,9 +145,24 @@ pub fn existing(dir: &Path, stem: &str) -> Vec<(u32, PathBuf, std::time::SystemT
 
 /// [`existing`] through `fs`.
 pub fn existing_in(fs: &dyn FileOps, dir: &Path, stem: &str) -> Vec<(u32, PathBuf, std::time::SystemTime)> {
-    let mut v: Vec<_> = fs.list(dir).into_iter().filter_map(|(name, m)| Some((slot_of(stem, &name)?, dir.join(&name), m))).collect();
+    numbered_in(fs, dir, stem, SLOT)
+}
+
+fn numbered_in(fs: &dyn FileOps, dir: &Path, stem: &str, slot: &str) -> Vec<(u32, PathBuf, std::time::SystemTime)> {
+    let mut v: Vec<_> = fs.list(dir).into_iter().filter_map(|(name, m)| Some((number_of(stem, slot, &name)?, dir.join(&name), m))).collect();
     v.sort_by_key(|x| x.0);
     v
+}
+
+/// Whether `path` is a copy that was made before a project was edited together.
+pub fn is_session_backup(path: &Path) -> bool {
+    let name = path.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
+    name.rsplit_once(&format!(" {SESSION_SLOT} ")).is_some_and(|(stem, _)| number_of(stem, SESSION_SLOT, &name).is_some())
+}
+
+/// The copies of `stem` in `dir` that were made before it was edited together ([`plan_session_in`]).
+pub fn existing_session(dir: &Path, stem: &str) -> Vec<(u32, PathBuf, std::time::SystemTime)> {
+    numbered_in(&StdFiles, dir, stem, SESSION_SLOT)
 }
 
 /// The slot to write next: after `last` (this session), else after the newest file on disk,
@@ -176,6 +214,12 @@ impl WritePlan {
     }
 }
 
+fn abandoned_temps(fs: &dyn FileOps, dir: &Path, newest: Option<std::time::SystemTime>) -> Vec<PathBuf> {
+    let Some(newest) = newest.filter(|_| dir.file_name().is_some_and(|name| name == AUTOSAVE_FOLDER)) else { return vec![] };
+    let old = |modified| newest.duration_since(modified).is_ok_and(|age| age > ABANDONED_AFTER);
+    fs.list(dir).into_iter().filter(|(name, modified)| crate::config::is_temp(name) && old(*modified)).map(|(name, _)| dir.join(name)).collect()
+}
+
 /// Pick the next auto-save slot (without writing anything).
 pub fn plan_in(fs: &dyn FileOps, prefs: &Prefs, project: Option<&str>, fallback: Option<&Path>, last_slot: Option<u32>) -> std::io::Result<WritePlan> {
     let dir = folder(prefs, project, fallback).ok_or_else(|| std::io::Error::other("no auto-save folder for an untitled project"))?;
@@ -184,9 +228,22 @@ pub fn plan_in(fs: &dyn FileOps, prefs: &Prefs, project: Option<&str>, fallback:
     let have = existing_in(fs, &dir, &stem);
     let slot = next_slot(&have, last_slot, max);
     let path = dir.join(file_name(&stem, slot));
+    let abandoned = abandoned_temps(fs, &dir, have.iter().map(|(_, _, modified)| *modified).max());
     // Max versions lowered: drop slots above it.
-    let stale = have.into_iter().filter(|(n, _, _)| *n > max).map(|(_, p, _)| p).collect();
+    let stale = have.into_iter().filter(|(n, _, _)| *n > max).map(|(_, p, _)| p).chain(abandoned).collect();
     Ok(WritePlan { path, slot, stale })
+}
+
+/// Where the copy goes that is made before a project is edited together. It lies next to the
+/// auto-saves, but their rotation never touches it: only the copies of later sessions displace it.
+pub fn plan_session_in(fs: &dyn FileOps, prefs: &Prefs, project: Option<&str>, fallback: Option<&Path>) -> std::io::Result<WritePlan> {
+    let dir = folder(prefs, project, fallback).ok_or_else(|| std::io::Error::other("no auto-save folder for an untitled project"))?;
+    let stem = project_stem(project);
+    let have = numbered_in(fs, &dir, &stem, SESSION_SLOT);
+    let slot = have.last().map_or(1, |(number, ..)| number.saturating_add(1));
+    let surplus = (have.len() + 1).saturating_sub(MAX_SESSION_BACKUPS);
+    let stale = have.into_iter().take(surplus).map(|(_, path, _)| path).collect();
+    Ok(WritePlan { path: dir.join(format!("{stem} {SESSION_SLOT} {slot}.{EXT}")), slot, stale })
 }
 
 /// The newest auto-save of a project, if any.

@@ -35,6 +35,9 @@ fn grid_and_scale_wipes() {
     effect_case("ec.transition.ccgridwipe", &[("completion", n(40.0)), ("center", pt(33.0, 21.0))]);
     effect_case("ec.transition.ccgridwipe", &[("completion", n(60.0)), ("rotation", n(20.0)), ("border", n(3.0)), ("tiles", n(7.0)), ("shape", e(0))]);
     effect_case("ec.transition.ccgridwipe", &[("completion", n(35.0)), ("shape", e(2)), ("reverse", on()), ("tiles", n(5.0))]);
+    for tiles in [3.0, 7.0, 14.0] {
+        effect_case("ec.transition.ccgridwipe", &[("completion", n(40.0)), ("tiles", n(tiles)), ("center", pt(35.5, 21.5))]);
+    }
     effect_case("ec.transition.ccradialscalewipe", &[("completion", n(40.0)), ("center", pt(30.0, 20.0))]);
     effect_case("ec.transition.ccradialscalewipe", &[("completion", n(30.0)), ("center", pt(40.0, 25.0)), ("reverse", on())]);
     effect_case("ec.transition.ccscalewipe", &[("stretch", n(2.0)), ("center", pt(30.0, 20.0))]);
@@ -63,6 +66,9 @@ fn geometric_transitions() {
         effect_case("ec.transition.ccjaws", &[("completion", n(20.0)), ("shape", e(shape)), ("direction", n(25.0)), ("width", n(13.0))]);
     }
     effect_case("ec.transition.cclinesweep", &[("completion", n(40.0))]);
+    for thickness in [3.5, 7.0, 11.0] {
+        effect_case("ec.transition.cclinesweep", &[("completion", n(30.0)), ("thickness", n(thickness)), ("direction", n(0.0)), ("slant", n(9.0))]);
+    }
     effect_case(
         "ec.transition.cclinesweep",
         &[("completion", n(50.0)), ("direction", n(35.0)), ("slant", n(-12.0)), ("thickness", n(7.0)), ("flipDirection", on())],
@@ -158,6 +164,44 @@ fn with_other_layers() {
             let label = format!("{id} with a layer {depth:?}");
             check(&label, compare_at(&s, opts(), Tick::ZERO), 0.0);
             check(&format!("{label} half"), compare_at(&s, RenderOpts { scale: 0.5, ..opts() }, Tick::ZERO), 0.0);
+        }
+    }
+}
+
+#[test]
+fn clip_transitions_match_the_cpu() {
+    use l8engine_color::BlendMode;
+    use l8engine_project::{ClipTransition, FadeCurve, TransitionDirection as D, TransitionKind as K};
+    let rate = l8engine_time::FrameRate::FPS_30;
+    for (kind, direction) in [
+        (K::Dissolve, D::Right),
+        (K::DipBlack, D::Right),
+        (K::DipWhite, D::Right),
+        (K::Wipe, D::Right),
+        (K::Wipe, D::Up),
+        (K::Push, D::Left),
+        (K::Slide, D::Down),
+        (K::Zoom, D::Right),
+        (K::Blur, D::Right),
+    ] {
+        for depth in [BitDepth::Bpc8, BitDepth::Bpc32] {
+            for joined in [true, false] {
+                for mode in [BlendMode::Normal, BlendMode::Screen] {
+                    let t = ClipTransition { kind, direction, duration: rate.tick_of(8), curve: FadeCurve::Smooth, joined };
+                    let mut s = Scene::new(depth);
+                    let bg = s.footage(97, 61);
+                    s.push(bg);
+                    let mut a = s.footage(97, 61);
+                    (a.in_point, a.out_point, a.transitions.end, a.blend_mode) = (Tick::ZERO, rate.tick_of(20), Some(t), mode);
+                    s.push(a);
+                    let mut b = s.solid([0.2, 0.7, 0.4], 60, 40);
+                    (b.in_point, b.out_point, b.transitions.start, b.blend_mode) = (rate.tick_of(20), rate.tick_of(50), Some(t), mode);
+                    s.push(b);
+                    for i in [12, 16, 19, 20, 24, 27] {
+                        check(&format!("{kind:?} {direction:?} {depth:?} joined {joined} {mode:?} frame {i}"), compare_at(&s, opts(), rate.tick_of(i)), 0.0);
+                    }
+                }
+            }
         }
     }
 }

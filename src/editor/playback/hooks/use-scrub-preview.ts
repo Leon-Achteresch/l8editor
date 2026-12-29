@@ -2,6 +2,7 @@ import { errorMessage } from "@/lib/error-message";
 import { snapTimelineTime } from "../../timeline/lib/timeline-scale";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPreviewClock } from "../lib/preview-clock";
+import { framePresenter } from "../lib/frame-presenter";
 import { renderScrubFrame } from "../lib/scrub-frame";
 import type { EditorPixels } from "../../types/frame";
 import type { ScrubPreviewOptions } from "../../timeline/types/timeline-scrub";
@@ -56,11 +57,8 @@ export function useScrubPreview({ comp, revision, execute }: ScrubPreviewOptions
         // Present completed work even during rapid input; discarding every older
         // request would freeze the preview whenever rendering exceeds one frame.
         const canvas = canvasRef.current;
-        const context = canvas?.getContext("2d", { alpha: false });
-        if (!canvas || !context) throw new Error("Die Editorvorschau ist nicht verfügbar.");
-        if (canvas.width !== image.width) canvas.width = image.width;
-        if (canvas.height !== image.height) canvas.height = image.height;
-        context.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);
+        if (!canvas) throw new Error("Die Editorvorschau ist nicht verfügbar.");
+        framePresenter(canvas, image.width, image.height).show(0, image.data);
         clock.update(target);
         if (!presented.current) { presented.current = true; setVisible(true); }
         setError(null);
@@ -105,5 +103,5 @@ export function useScrubPreview({ comp, revision, execute }: ScrubPreviewOptions
   }, []);
 
   return { error, active, clock, seek, commit, cancel,
-    surface: { canvasRef, active: visible, preparing: false, progress: 0 } };
+    surface: { canvasRef, active: visible, preparing: false, notice: null } };
 }

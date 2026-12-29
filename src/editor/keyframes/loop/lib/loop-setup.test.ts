@@ -26,5 +26,5 @@ it("binds complete source and normalized requested settings to the actual plan t
   expect(loopPlanSchema.safeParse({...plan,changed:false}).success).toBe(false);
 });
 it("reports native string failures as actionable errors",async()=>{
-  mockIPC(()=>{throw "Keybereich veraltet. Neu öffnen.";});await expect(readLoopSource(fixture.target,[0,1])).rejects.toThrow("veraltet");
+  mockIPC(()=>{throw "Keyframe-Bereich veraltet. Neu öffnen.";});await expect(readLoopSource(fixture.target,[0,1])).rejects.toThrow("veraltet");
 });

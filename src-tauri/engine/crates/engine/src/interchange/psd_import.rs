@@ -746,6 +746,7 @@ pub fn editable_text(proj: &mut Project, comp: &Comp, layer: &Layer, psd: &Psd, 
     l.in_point = layer.in_point;
     l.out_point = layer.out_point;
     l.start_time = layer.start_time;
+    l.transitions = layer.transitions;
     if let (Some(o), Some(p)) = (layer.props.prop("transform/opacity"), l.props.prop_mut("transform/opacity")) {
         *p = l8engine_project::Property { uid: p.uid, ..o.clone() };
     }

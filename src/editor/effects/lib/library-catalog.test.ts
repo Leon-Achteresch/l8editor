@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createLibraryCatalog } from "./library-catalog";
+import { motionPreset } from "../test/motion-preset";
 import type { LibraryEntry, LibraryFilter, LibraryPreferences } from "../types/effect-library";
 
 const entries: LibraryEntry[] = [
@@ -34,5 +35,19 @@ describe("effect library search", () => {
     expect(results("blur", { category: "Focus" })).toEqual(["blur", "shift", "soft"]);
     expect(results("blur", { collection: "favorites" })).toEqual(["blur", "ambient", "glow"]);
     expect(results("blur", { collection: "recent" })).toEqual(["ambient", "soft", "blur"]);
+  });
+
+  it("finds umlauts spelled out, original names and keywords and keeps the curated preset order", () => {
+    const presets = createLibraryCatalog([
+      { key: "zoom", id: "zoomIn", name: "Zähler", category: "Text", kind: "preset", keywords: "counter hochzählen", motion: motionPreset({ id: "zoomIn", name: "Zähler", category: "Text" }) },
+      { key: "blur", id: "blurIn", name: "Blur-In", original: "Focus", category: "Einblenden", kind: "preset", motion: motionPreset({ id: "blurIn", name: "Blur-In", category: "Einblenden" }) },
+    ]);
+    const find = (search: string) => presets.search({ search, category: "", collection: "all" }, { favorites: [], recent: [] }).map((entry) => entry.key);
+    expect(find("zaehler")).toEqual(["zoom"]);
+    expect(find("zahler")).toEqual(["zoom"]);
+    expect(find("counter")).toEqual(["zoom"]);
+    expect(find("focus")).toEqual(["blur"]);
+    expect(find("")).toEqual(["zoom", "blur"]);
+    expect(presets.categories).toEqual(["Text", "Einblenden"]);
   });
 });

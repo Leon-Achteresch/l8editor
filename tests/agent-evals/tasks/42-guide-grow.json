@@ -1,0 +1,160 @@
+{
+  "id": "guide-grow",
+  "prompt": "Der Titel soll größer werden, während das Video läuft. Wie geht das?",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "time.set",
+        "params": {
+          "time": 0
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ich zeige es dir."
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "show_steps",
+        "input": {
+          "title": "Titel wächst",
+          "layer": "Titel",
+          "steps": [
+            {
+              "text": "Klick in der Timeline auf die Ebene „Titel“.",
+              "anchor": "timeline.layer",
+              "done": {
+                "kind": "select"
+              }
+            },
+            {
+              "text": "Klick auf „Erster Frame“, damit du am Anfang stehst.",
+              "anchor": "preview.start",
+              "done": {
+                "kind": "time",
+                "at": 0
+              }
+            },
+            {
+              "text": "Klick bei Skalierung auf die Raute. Damit merkst du dir die Größe am Anfang.",
+              "anchor": "property.scale.key",
+              "done": {
+                "kind": "keyframe",
+                "property": "scale",
+                "at": 0,
+                "value": [
+                  100,
+                  100
+                ]
+              }
+            },
+            {
+              "text": "Zieh den Abspielkopf auf 3 Sekunden.",
+              "anchor": "timeline.ruler",
+              "done": {
+                "kind": "time",
+                "at": 3
+              }
+            },
+            {
+              "text": "Schreib bei Skalierung in die ersten beiden Felder 160 und drück Enter.",
+              "anchor": "property.scale",
+              "done": {
+                "kind": "keyframe",
+                "property": "scale",
+                "at": 3,
+                "value": [
+                  160,
+                  160
+                ]
+              }
+            },
+            {
+              "text": "Klick auf „Erster Frame“, damit du am Anfang stehst.",
+              "anchor": "preview.start",
+              "done": {
+                "kind": "time",
+                "at": 0
+              }
+            },
+            {
+              "text": "Klick auf Wiedergeben und schau dir das Ergebnis an.",
+              "anchor": "preview.play",
+              "done": {
+                "kind": "play"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/scale"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Titel",
+        "path": "transform/scale"
+      },
+      "pointer": "/keys/1/value/0",
+      "equals": 160
+    }
+  ]
+}

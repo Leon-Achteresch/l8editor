@@ -5,4 +5,6 @@
 .relink-entry-name { font-weight:500; }
 .relink-entry-path, .relink-entry-link { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:.8; }
 .relink-entry-link { color:var(--foreground); opacity:1; }
+.relink-folders { gap:6px; }
+.relink-folder { flex:1; min-width:0; overflow-wrap:anywhere; }
 .relink-actions { display:flex; justify-content:flex-end; gap:8px; }

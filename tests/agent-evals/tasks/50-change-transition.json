@@ -1,0 +1,137 @@
+{
+  "id": "change-transition",
+  "prompt": "Mach aus der Überblendung zwischen den beiden Szenen eine Blende zu Schwarz mit zwei Sekunden.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 25,
+          "duration": 9
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Szene A",
+          "color": "#a03020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Szene A"
+          ],
+          "in": 0,
+          "out": 3
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Szene B",
+          "color": "#2060a0"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": [
+            "Szene B"
+          ],
+          "in": 3,
+          "out": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "transition.apply",
+        "params": {
+          "layers": [
+            "Szene A"
+          ],
+          "edge": "end",
+          "kind": "dissolve",
+          "duration": 1
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "transition.edit",
+          "params": {
+            "layer": "Szene A",
+            "edge": "end",
+            "kind": "dipBlack",
+            "duration": 2
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Zwischen den Szenen liegt jetzt eine zwei Sekunden lange Blende zu Schwarz."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/1/transitions/end/kind",
+      "equals": "dipBlack"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/transitions/start/kind",
+      "equals": "dipBlack"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/1/transitions/end/duration",
+      "equals": 0.96
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/transitions/start/duration",
+      "equals": 1.04
+    }
+  ]
+}

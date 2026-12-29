@@ -1,0 +1,84 @@
+{
+  "id": "addon-counter",
+  "prompt": "Blende ab Sekunde 3 eine Zahl ein, die auf 25.000 hochzählt, darunter „verkaufte Karten“.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "hochzählen"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "counter",
+            "values": {
+              "number": "25.000",
+              "label": "verkaufte Karten"
+            },
+            "at": 3
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Ab Sekunde 3 zählt die Zahl auf 25.000 hoch."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "counter"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/number",
+      "equals": "25.000"
+    },
+    {
+      "tool": "get_comp",
+      "input": {},
+      "pointer": "/layers/0/in",
+      "equals": 3
+    }
+  ]
+}

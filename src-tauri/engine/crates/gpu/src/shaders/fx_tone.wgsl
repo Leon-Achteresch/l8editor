@@ -129,15 +129,17 @@ fn fxt_knee(v: f32, start: f32, limit: f32) -> f32 {
     return start + r * (1.0 - exp(-(v - start) / r));
 }
 
-// PS Arbitrary Map lookup (map in data, n entries; f[0].x = phase offset in entries).
+// PS Arbitrary Map lookup (map in data, n entries; u[0].w + f[0].x + f[0].y = phase offset in
+// entries: whole, 1/4096 steps and the rest).
 fn fxt_lookup(v: f32, n: u32) -> f32 {
-    let nf = f32(n);
-    var x = clamp(v, 0.0, 1.0) * (nf - 1.0) + P.f[0].x;
-    x = x - nf * floor(x / nf);
-    let fl = floor(x);
-    let i0 = u32(fl) % n;
+    let last = f32(n - 1u);
+    let c = clamp(v, 0.0, 1.0);
+    let near = round(c * last + P.f[0].x);
+    let rest = fma(c, last, P.f[0].x - near) + P.f[0].y;
+    let whole = select(near - 1.0, near, rest >= 0.0);
+    let i0 = (u32(whole + f32(n)) + P.u[0].w) % n;
     let i1 = select(i0, i0 + 1u, i0 + 1u < n);
-    let t = x - fl;
+    let t = rest + (near - whole);
     return data[i0] + (data[i1] - data[i0]) * t;
 }
 
@@ -447,7 +449,8 @@ fn fxt_point(@builtin(global_invocation_id) gid: vec3<u32>) {
         case 12u: {
             let n = u0.z;
             let aa = max(a, 0.0);
-            let r = vec3<f32>(fxt_lookup(c.x, n), fxt_lookup(c.y, n), fxt_lookup(c.z, n));
+            let s = fxk_straight(px);
+            let r = vec3<f32>(fxt_lookup(s.x, n), fxt_lookup(s.y, n), fxt_lookup(s.z, n));
             var na = aa;
             if (u0.y != 0u) {
                 na = fxt_lookup(aa, n);

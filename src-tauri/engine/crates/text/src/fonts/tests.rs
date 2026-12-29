@@ -542,7 +542,7 @@ fn bundled_ui_fonts_cover_the_ukrainian_alphabet() {
     {
         let font = FontRef::new(bytes).unwrap();
         for c in ALPHABET.chars() {
-            assert!(covers(&font, c), "{name} cannot draw {c}");
+            assert_eq!(covers(&font, c), Some(true), "{name} cannot draw {c}");
         }
     }
 }

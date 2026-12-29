@@ -87,8 +87,8 @@ it("previews dragging then commits one undoable edit at the current composition 
   fireEvent.pointerDown(viewport, point(100, 60));
   fireEvent.pointerMove(viewport, point(120, 80));
   expect(execute).not.toHaveBeenCalled();
-  const corner = viewport.querySelector(".canvas-selection polygon")?.getAttribute("points")?.split(" ")[0].split(",").map(Number);
-  expect(corner).toEqual([expect.closeTo(80), expect.closeTo(60)]);
+  const corner = () => viewport.querySelector(".canvas-selection polygon")?.getAttribute("points")?.split(" ")[0].split(",").map(Number);
+  await waitFor(() => expect(corner()).toEqual([expect.closeTo(80), expect.closeTo(60)]));
   await waitFor(() => expect(screen.getByRole("img").getAttribute("width")).toBe("2"));
   fireEvent.pointerUp(viewport, point(120, 80));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
@@ -115,15 +115,15 @@ it.each([[false, 160], [true, 158]])("temporarily bypasses snapping with Alt (%s
   ]) })));
 });
 
-it("scales with a corner handle and preserves the aspect ratio with Shift", async () => {
+it("scales with a corner handle and preserves the aspect ratio", async () => {
   const { point, viewport, execute } = setup({ selectedLayers: [1] });
   const handle = viewport.querySelector('.canvas-handle[aria-label="Skalieren unten rechts"]');
   if (!handle) throw new Error("Missing scale handle");
-  fireEvent.pointerDown(handle, { ...point(140, 80), shiftKey: true });
-  fireEvent.pointerMove(viewport, { ...point(180, 100), shiftKey: true });
-  fireEvent.pointerUp(viewport, { ...point(180, 100), shiftKey: true });
+  fireEvent.pointerDown(handle, point(140, 80));
+  fireEvent.pointerMove(viewport, point(190, 95));
+  fireEvent.pointerUp(viewport, point(190, 95));
   await waitFor(() => expect(execute).toHaveBeenCalledWith("engine.batch", expect.objectContaining({ label: "Scale Layer", steps: expect.arrayContaining([
-    expect.objectContaining({ command: "prop.set", params: expect.objectContaining({ path: "transform/scale", value: [200, 200, 100] }) }),
+    expect.objectContaining({ command: "prop.set", params: expect.objectContaining({ path: "transform/scale", value: [expect.closeTo(215), expect.closeTo(215), 100] }) }),
   ]) })));
 });
 
@@ -249,7 +249,7 @@ it("switches tools and toggles the grid through shortcuts with the tool menu clo
 });
 
 it("lets Escape reach playback controls while the focused canvas is playing", () => {
-  const { stage } = setup({ busy: true, playback: { active: true, preparing: false, progress: 1, canvasRef: { current: null } } });
+  const { stage } = setup({ busy: true, playback: { active: true, preparing: false, notice: null, canvasRef: { current: null } } });
   const stop = vi.fn();
   document.addEventListener("keydown", stop);
   fireEvent.keyDown(stage, { key: "Escape" });
@@ -284,4 +284,29 @@ it("uses the engine's composition-aware text default for both preview and creati
   ] } }) }));
   fireEvent.submit(field.closest("form") ?? field);
   await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.newText", { text: "Small", position: [160, 90], fill: "#7065ee", justify: "left" }));
+});
+
+it("opens the text under a double-click that lands on the capturing viewport", async () => {
+  const { viewport, point, execute } = setup({ layers: [viewerLayer({ isText: true, text: "Before" })] });
+  fireEvent.doubleClick(viewport, point(5, 5));
+  expect(screen.queryByRole("textbox", { name: "Text in der Vorschau" })).toBeNull();
+  fireEvent.doubleClick(viewport, point(100, 60));
+  const textarea = screen.getByRole("textbox", { name: "Text in der Vorschau" });
+  fireEvent.change(textarea, { target: { value: "After" } });
+  fireEvent.doubleClick(textarea, point(100, 60));
+  expect(textarea).toHaveProperty("value", "After");
+  fireEvent.keyDown(textarea, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(execute).toHaveBeenCalledWith("layer.setText", { comp: 10, layer: 1, text: "After" }));
+});
+
+it("opens the front text on a double-click even if a layer behind it is selected", () => {
+  const { viewport, point } = setup({ selectedLayers: [2], layers: [viewerLayer({ isText: true, text: "Vorn" }), viewerLayer({ id: 2 })] });
+  fireEvent.doubleClick(viewport, point(100, 60));
+  expect(screen.getByRole("textbox", { name: "Text in der Vorschau" })).toHaveProperty("value", "Vorn");
+});
+
+it("opens the selected text on a double-click when another text covers it", () => {
+  const { viewport, point } = setup({ selectedLayers: [2], layers: [viewerLayer({ isText: true, text: "Vorn" }), viewerLayer({ id: 2, isText: true, text: "Hinten" })] });
+  fireEvent.doubleClick(viewport, point(100, 60));
+  expect(screen.getByRole("textbox", { name: "Text in der Vorschau" })).toHaveProperty("value", "Hinten");
 });

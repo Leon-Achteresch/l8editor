@@ -1319,6 +1319,14 @@ pub struct RenderQueueItem {
     /// The Log menu: what the render log next to the output records.
     #[serde(default, skip_serializing_if = "RenderLog::is_default")]
     pub log: RenderLog,
+    #[serde(skip)]
+    pub kept: Vec<KeptOutput>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptOutput {
+    pub wanted: String,
+    pub path: String,
 }
 
 /// Render Queue item ▸ Log.
@@ -1441,6 +1449,7 @@ impl RenderQueueItem {
             extra_outputs: vec![],
             post_render: PostRenderAction::None,
             log: RenderLog::ErrorsOnly,
+            kept: vec![],
         }
     }
     /// Every output module, the first one first.
@@ -1579,6 +1588,21 @@ pub fn numbered_template(template: &str, n: u32) -> String {
         }
     };
     format!("{}_{n}{}", &template[..at], &template[at..])
+}
+
+pub fn portable_name(name: &str) -> bool {
+    const RESERVED: &[&str] = &["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
+    let stem = name.split('.').next().unwrap_or("").trim_end().to_ascii_uppercase();
+    let numbered = ["COM", "LPT"]
+        .iter()
+        .filter_map(|device| stem.strip_prefix(device))
+        .any(|n| matches!(n, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"));
+    !name.is_empty()
+        && name.trim() == name
+        && !name.ends_with('.')
+        && !numbered
+        && !RESERVED.contains(&stem.as_str())
+        && !name.chars().any(|c| c.is_control() || "/\\:*?\"<>|".contains(c))
 }
 
 /// Make a name safe as a file name component.

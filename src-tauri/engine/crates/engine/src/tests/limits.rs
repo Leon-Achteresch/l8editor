@@ -14,6 +14,145 @@ fn tmp(name: &str) -> String {
     d.join(name).to_string_lossy().to_string()
 }
 
+#[test]
+fn a_frame_too_large_to_render_is_refused_and_large_formats_still_work() {
+    let mut s = Session::default();
+    for (width, height) in [(16_384, 8_192), (30_000, 4_000), (12_000, 10_000)] {
+        s.execute("comp.new", json!({"width": width, "height": height, "duration": 1})).unwrap();
+        let comp = s.active_comp().unwrap();
+        assert_eq!((comp.width, comp.height), (width, height));
+    }
+    let before = s.project.clone();
+    for (command, params) in [
+        ("comp.new", json!({"width": 30_000, "height": 30_000})),
+        ("comp.settings", json!({"width": 30_000, "height": 30_000})),
+        ("comp.scale", json!({"factor": 2.0})),
+        ("comp.saveFrameAs", json!({"path": tmp("large.png"), "scale": 4.0})),
+        ("comp.copyFrame", json!({"scale": 4.0})),
+    ] {
+        let error = s.execute(command, params).unwrap_err().to_string();
+        assert!(error.contains("px is too large") || error.contains("GB of memory"), "{command}: {error}");
+    }
+    assert!(std::sync::Arc::ptr_eq(&s.project, &before));
+    s.render_rgba8(s.active_comp_id().unwrap(), Tick::ZERO, 32).unwrap();
+}
+
+#[test]
+fn an_opened_project_above_the_frame_limit_stays_editable_and_renders_smaller() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"width": 64, "height": 64, "duration": 1})).unwrap();
+    s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+    let text = tamper(&s.project.to_file_json().unwrap(), "Comp", |c| (c["width"], c["height"]) = (json!(30_000), json!(30_000)));
+    let path = tmp("Large.ecproj");
+    std::fs::write(&path, text).unwrap();
+    s.execute("file.open", json!({"path": path})).unwrap();
+    let comp = s.active_comp_id().unwrap();
+    s.execute("comp.settings", json!({"name": "Renamed"})).unwrap();
+    s.execute("edit.selectAll", json!({})).unwrap();
+    s.execute("edit.duplicate", json!({})).unwrap();
+    s.execute("layer.newSolid", json!({"color": "#00ff00"})).unwrap();
+    s.execute("layer.precompose", json!({"name": "Nested"})).unwrap();
+    assert!(s.execute("comp.new", json!({"width": 30_000, "height": 30_001})).is_ok());
+    let error = s.execute("comp.saveFrameAs", json!({"path": tmp("huge.png"), "scale": 4.0})).unwrap_err().to_string();
+    assert!(error.contains("GB of memory"), "{error}");
+    assert_eq!(s.render_rgba8(comp, Tick::ZERO, 50).unwrap().0, 50);
+}
+
+#[test]
+fn a_composition_lasts_a_day_at_most_and_hours_of_film_can_be_analyzed() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"width": 16, "height": 16, "duration": 24 * 3600, "frameRate": 60})).unwrap();
+    for (command, params) in [("comp.new", json!({"duration": 1e9, "frameRate": 1000})), ("comp.settings", json!({"duration": 86_500}))] {
+        let error = s.execute(command, params).unwrap_err().to_string();
+        assert!(error.contains("at most 24 hours"), "{command}: {error}");
+    }
+    let hours = |h: i64| Tick(h * 3600 * l8engine_time::TICKS_PER_SECOND);
+    assert_eq!(limits::analysis_times(FrameRate::FPS_60, Tick::ZERO, hours(6)).unwrap().len(), 6 * 3600 * 60 + 1);
+    assert!(limits::analysis_times(FrameRate::FPS_60, Tick::ZERO, hours(24)).unwrap_err().contains("choose a shorter range"));
+}
+
+#[test]
+fn an_opened_project_of_any_length_keeps_it_and_refuses_to_analyze_all_of_it() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"width": 64, "height": 64, "duration": 1, "frameRate": 60})).unwrap();
+    s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap();
+    let end = 1_000 * 3600 * l8engine_time::TICKS_PER_SECOND;
+    let text = tamper(&s.project.to_file_json().unwrap(), "Comp", |c| {
+        c["duration"] = json!(end);
+        c["work_area"] = json!([0, end]);
+        c["layers"][0]["out_point"] = json!(end);
+    });
+    let path = tmp("Long.ecproj");
+    std::fs::write(&path, text).unwrap();
+    s.execute("file.open", json!({"path": path})).unwrap();
+    let layer = s.active_comp().unwrap().layers[0].id.0;
+    s.execute("comp.settings", json!({"name": "Renamed"})).unwrap();
+    s.execute("track.new", json!({"layer": layer})).unwrap();
+    s.execute("mask.new", json!({"layer": layer, "vertices": [[8, 8], [40, 8], [40, 40]]})).unwrap();
+    for effect in [l8engine_effects::warp_stab::ID, l8engine_effects::camera_tracker::ID] {
+        s.execute("effect.apply", json!({"layers": [layer], "effect": effect})).unwrap();
+    }
+    for (command, params) in [
+        ("layer.sceneEditDetection", json!({"layer": layer, "mode": "detect"})),
+        ("layer.autoTrace", json!({"layer": layer, "timeSpan": "workArea"})),
+        ("track.analyze", json!({"layer": layer})),
+        ("track.mask", json!({"layer": layer})),
+        ("warp.analyze", json!({"layer": layer})),
+        ("camera.analyze", json!({"layer": layer})),
+    ] {
+        let error = s.execute(command, params).unwrap_err().to_string();
+        assert!(error.contains("choose a shorter range"), "{command}: {error}");
+    }
+    assert_eq!(s.active_comp().unwrap().duration, Tick(end));
+    assert_eq!(s.active_comp().unwrap().layers[0].out_point, Tick(end));
+}
+
+#[test]
+fn an_analysis_too_large_for_the_project_is_refused_before_it_starts() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"width": 64, "height": 64, "duration": 9 * 3600, "frameRate": 60})).unwrap();
+    let layer = s.execute("layer.newSolid", json!({"color": "#ff0000"})).unwrap()["layer"].clone();
+    for effect in [l8engine_effects::warp_stab::ID, l8engine_effects::camera_tracker::ID] {
+        s.execute("effect.apply", json!({"layers": [layer], "effect": effect})).unwrap();
+    }
+    s.execute("track.new", json!({"layer": layer})).unwrap();
+    s.execute("mask.new", json!({"layer": layer, "vertices": vec![[8, 8]; 60]})).unwrap();
+    let before = (s.project.clone(), s.history.undo.len());
+    for command in ["warp.analyze", "camera.analyze", "track.mask"] {
+        let error = s.execute(command, json!({"layer": layer})).unwrap_err().to_string();
+        assert!(error.contains("too large for this project") && error.contains("choose a shorter range"), "{command}: {error}");
+    }
+    assert!(std::sync::Arc::ptr_eq(&s.project, &before.0));
+    assert_eq!(s.history.undo.len(), before.1);
+    assert!(!s.is_warp_analyzing() && !s.is_camera_analyzing() && !s.is_mask_tracking());
+}
+
+#[test]
+fn an_expression_becomes_keyframes_up_to_the_end_of_the_composition() {
+    let mut s = Session::default();
+    s.expr = Some(std::sync::Arc::new(l8engine_expr::Expressions));
+    s.execute("comp.new", json!({"width": 16, "height": 16, "duration": 2, "frameRate": 10})).unwrap();
+    let layer = s.execute("layer.newText", json!({"text": "Hallo"})).unwrap()["layer"].clone();
+    let convert = |s: &mut Session, path: &str, expression: &str| {
+        s.execute("prop.setExpression", json!({"layer": layer, "path": path, "expression": expression})).unwrap();
+        s.execute("prop.convertExpressionToKeyframes", json!({"layer": layer, "path": path}))
+    };
+    s.edit("Longer Layer", None, |project, _| {
+        let comp = *project.comps().next().unwrap().0;
+        project.comp_mut(comp).unwrap().layers.iter_mut().next().unwrap().out_point = Tick::from_seconds_f64(500.0);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(convert(&mut s, "transform/rotation", "time * 10").unwrap(), json!(20));
+    s.execute("comp.settings", json!({"duration": 200})).unwrap();
+    let before = s.project.clone();
+    let error = convert(&mut s, "text/sourceText", "'x'.repeat(200000)").unwrap_err().to_string();
+    assert!(error.contains("too much text"), "{error}");
+    let keys = |project: &l8engine_project::Project| project.comps().next().unwrap().1.layers[0].props.prop("text/sourceText").unwrap().keys.len();
+    assert_eq!((keys(&before), keys(&s.project)), (0, 0));
+    assert_eq!(convert(&mut s, "text/sourceText", "'Zeile ' + Math.floor(time)").unwrap(), json!(2_000));
+}
+
 /// The saved project with `edit` applied to the JSON of every item of kind `kind`.
 fn tamper(text: &str, kind: &str, edit: impl Fn(&mut Value)) -> String {
     let mut v: Value = serde_json::from_str(text).unwrap();

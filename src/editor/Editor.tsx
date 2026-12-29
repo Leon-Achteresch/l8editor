@@ -1,119 +1,60 @@
-import { FontBatchProvider } from "./inspector/font-family/batch/FontBatchProvider";
-import { CompositionCreateDialog } from "./composition/CompositionCreateDialog";
-import { LottieExportNotice } from "./export/LottieExportNotice";
-import { ProjectExportDialog } from "./export/ProjectExportDialog";
-import { VariantsDialog } from "./variants/VariantsDialog";
-import { KeyframeAssistDialog } from "./keyframes/assist/KeyframeAssistDialog";
-import { AudioKeyframesDialog } from "./animation/audio/AudioKeyframesDialog";
-import { TimelineInterchangeDialog } from "./interchange/TimelineInterchangeDialog";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import { CollabHost } from "@/features/collab/CollabHost";
+import { GuideHost } from "@/features/guide/GuideHost";
+import { openFirstSteps } from "@/features/guide/lib/first-steps";
+import { LazyGlossaryNote } from "@/components/glossary/LazyGlossaryNote";
+import { useAfterStart } from "@/hooks/use-after-start";
+import { useDensity } from "@/hooks/use-density";
+import { HistoryPopover } from "./history/HistoryPopover";
+import { useBusyAttribute } from "./hooks/use-busy-attribute";
 import { useEditorWorkspace } from "./hooks/use-editor-workspace";
-import { useEditorVisible } from "./hooks/use-editor-visible";
-
-import { CommandPalette } from "@/components/motion/command-palette";
-
-import { filterProperties } from "./inspector/lib/filter-properties";
-import { ShortcutDialog } from "./shortcuts/ShortcutDialog";
-
-import { AnimatePresence, m } from "motion/react";
-import { ProjectOpenNotice } from "./project/ProjectOpenNotice";
-import { EditorErrorNotice } from "./shell/EditorErrorNotice";
-import { useMotionFeedback } from "@/hooks/use-motion-feedback";
-
-import { Inspector } from "./inspector/Inspector";
+import { FontBatchProvider } from "./inspector/font-family/batch/FontBatchProvider";
+import { EditorActivityContext } from "./lib/editor-activity-context";
+import { repeatedInputGuard } from "./lib/repeated-input";
+import { needsDialogs } from "./lib/needs-dialogs";
 import { ProjectThumbnailProvider } from "./project/ProjectThumbnailProvider";
-import { EditorLayout } from "./layout/EditorLayout";
-import { ExpressionSearchPalette } from "./expression-search/ExpressionSearchPalette";
-import { LayoutProfilesPopover } from "./layout/LayoutProfilesPopover";
-import { useLayoutProfiles } from "./layout/hooks/use-layout-profiles";
-import { TimelineWorkspace } from "./timeline/TimelineWorkspace";
-import { TimelineViewContext } from "./timeline/lib/timeline-view-context";
-import { useTimelineViewStates } from "./timeline/hooks/use-timeline-view-states";
-import { useTimelineCutTool } from "./timeline/hooks/use-timeline-cut-tool";
+import { EditorSession } from "./session/EditorSession";
+import { OlderBackupNotice } from "./session/OlderBackupNotice";
+import { EditorErrorNotice } from "./shell/EditorErrorNotice";
+import { useErrorHint } from "./hooks/use-error-hint";
 import { EditorToolbar } from "./shell/EditorToolbar";
-import { ProjectWorkspace } from "./project/ProjectWorkspace";
-import { ProjectOverview } from "./overview/ProjectOverview";
-import { PreviewControls } from "./viewer/PreviewControls";
-import { CompositionSettingsPanel } from "./composition/CompositionSettingsPanel";
-import { CompositionWelcome } from "./welcome/CompositionWelcome";
-
-import { CompositionViewer } from "./viewer/CompositionViewer";
+import { LazyEditorDialogs } from "./shell/LazyEditorDialogs";
+import { LazyEditorPanels } from "./shell/LazyEditorPanels";
 import { LegalNotices } from "./shell/LegalNotices";
-import { LibraryPanel } from "./library/LibraryPanel";
-import { EffectsPanel } from "./effects/EffectsPanel";
-
+import { CompositionWelcome } from "./welcome/CompositionWelcome";
 import "./workspace.css";
 
 export function Editor() {
-  const { reveal } = useMotionFeedback();
-  const visible = useEditorVisible();
+  const density = useDensity();
+  const workspace = useEditorWorkspace();
   const {
-    execute,
-    overviewOpen,
-    setOverviewOpen,
-    snapshot,
-    commands,
-    bindings,
-    frame,
-    error,
-    previewRevision,
-    projectGeneration,
-    projectOpenReport,
-    lottieExportReport,
-    scrub,
-    pinnedAway,
-    timelineBusy,
-    request,
-    setRequest,
-    shortcutListOpen,
-    setShortcutListOpen,
-    propertyFilter,
-    clearPropertyFilter,
-    expressionSearchOpen, setExpressionSearchOpen, revealExpression,
-    inspectorTab,
-    setInspectorTab,
-    libraryTab,
-    setLibraryTab,
-    timelineView,
-    setTimelineView,
-    playing,
-    playbackError,
-    togglePlayback,
-    surface,
-    clock,
-    previewClock,
-    busy,
-    runShortcut,
-    comp,
-    active,
-    openExport,
-    exportOpen,
-    setExportOpen,
-    variantsOpen,
-    setVariantsOpen,
-    interchange,
-    setInterchangeOpen,
-    audioKeys,
-    setAudioKeysOpen,
-    keyAssist,
-    setKeyAssistOpen,
-    selectedLayer,
-    propertyContext,
-    action,
-    create,
-    demo,
-    newProject,
-  } = useEditorWorkspace();
-  const timelineSession = useTimelineViewStates(snapshot, projectGeneration);
-  const cutTool = useTimelineCutTool({ comp: comp ?? null, busy: timelineBusy ?? busy, execute, time: snapshot?.project.time ?? 0, view: timelineView });
+    execute, running, snapshot, commands, error, busy, active, playing, playbackError, previewRevision, projectGeneration,
+    overviewOpen, openOverview, exportOpen, openExport, historyOpen, setHistoryOpen, action, create, demo, newProject,
+  } = workspace;
+  const visibleError = exportOpen || overviewOpen ? null : error;
+  const hinted = useErrorHint(visibleError);
+  const root = useRef<HTMLDivElement>(null);
+  useBusyAttribute(root, running, busy);
+  const [inputGuard] = useState(() => repeatedInputGuard(running.get));
+  const [layoutSlot, setLayoutSlot] = useState<HTMLElement | null>(null);
   const hasProject = Boolean(snapshot?.project.path || snapshot?.project.items.length || snapshot?.project.dirty);
-  const layoutProfiles = useLayoutProfiles(active || hasProject);
+  const started = useAfterStart(snapshot !== null && !busy);
+  const dialogsWanted = useAfterStart(started, needsDialogs(workspace));
+  useEffect(() => {
+    if (!started) return;
+    void LazyEditorPanels.preload();
+    void LazyGlossaryNote.preload();
+  }, [started]);
   return (
-    <FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
-    <div className="editor studio-editor" data-density="compact" aria-busy={busy}>
-      <ProjectOverview open={overviewOpen} onOpenChange={setOverviewOpen} snapshot={snapshot} busy={busy} engineError={error} execute={execute} onCreate={create} onRequest={setRequest} />
+    <EditorActivityContext value={running}><FontBatchProvider generation={projectGeneration}><ProjectThumbnailProvider generation={projectGeneration} revision={previewRevision}>
+    <div ref={root} className="editor studio-editor" data-density={density} {...inputGuard}>
+      <EditorSession snapshot={snapshot} busy={busy} execute={execute} onOverview={openOverview} />
       <EditorToolbar
-        layoutProfiles={(active || hasProject) ? <LayoutProfilesPopover controller={layoutProfiles} /> : undefined}
-        onProjects={() => setOverviewOpen(true)}
+        history={<HistoryPopover open={historyOpen} onOpenChange={setHistoryOpen} revision={previewRevision} busy={busy} execute={execute}
+          disabled={busy || !commands.some((command) => (command.id === "edit.undo" || command.id === "edit.redo") && command.enabled)} />}
+        layoutProfiles={(active || hasProject) ? <span ref={setLayoutSlot} className="contents" /> : undefined}
+        onProjects={() => openOverview()}
         name={snapshot?.project.path?.split(/[\\/]/).pop() || "Unbenanntes Projekt"}
         busy={busy}
         connected={Boolean(snapshot)}
@@ -124,133 +65,20 @@ export function Editor() {
         onUndo={() => action("edit.undo")}
         onRedo={() => action("edit.redo")}
         onExport={openExport}
+        exportOpen={exportOpen}
         execute={execute}
       />
-      <ExpressionSearchPalette key={`expressions:${projectGeneration}:${snapshot?.project.path ?? ""}`} open={expressionSearchOpen} onOpenChange={setExpressionSearchOpen}
-        projectGeneration={projectGeneration} projectPath={snapshot?.project.path ?? null} revision={previewRevision} busy={busy} execute={execute} onReveal={revealExpression} />
-      <ProjectExportDialog key={projectGeneration} open={exportOpen} onOpenChange={setExportOpen}
-        engineError={error} project={snapshot?.project ?? null} comp={comp ?? null} busy={busy} execute={execute} />
-      <VariantsDialog key={`variants:${projectGeneration}`} open={variantsOpen} onOpenChange={setVariantsOpen} project={snapshot?.project ?? null} comp={comp ?? null} />
-      <TimelineInterchangeDialog key={`interchange:${projectGeneration}:${interchange.run}`} mode={interchange.mode} open={interchange.open} onOpenChange={setInterchangeOpen}
-        comp={comp ?? null} execute={execute} />
-      <AudioKeyframesDialog key={`audio-keys:${projectGeneration}:${audioKeys.run}`} open={audioKeys.open} onOpenChange={setAudioKeysOpen}
-        comp={comp ?? null} selectedLayers={snapshot?.project.selectedLayers ?? []} execute={execute} />
-      <KeyframeAssistDialog key={`key-assist:${projectGeneration}:${keyAssist.run}`} mode={keyAssist.mode} open={keyAssist.open} onOpenChange={setKeyAssistOpen}
-        selectedKeyCount={snapshot?.project.selectedKeys?.length ?? 0} execute={execute} />
-      <CommandPalette
-        shortcut={visible ? "?" : ""}
-        open={shortcutListOpen}
-        onOpenChange={setShortcutListOpen}
-        placeholder="Tastaturbefehle suchen ..."
-        items={shortcutListOpen ? bindings.map((binding) => ({
-          id: binding.key,
-          label: binding.label,
-          hint: binding.keys.join(" / "),
-          group: binding.scope,
-          keywords: [binding.command, ...binding.keys],
-          onSelect: () => runShortcut(binding),
-        })) : []}
-      />
-      <AnimatePresence>
-        {request?.command === "comp.new" && <CompositionCreateDialog key="comp-new" busy={busy} execute={execute} onClose={() => setRequest(null)} />}
-      </AnimatePresence>
-      {request && request.command !== "comp.new" && (
-        <ShortcutDialog
-          key={request.key}
-          binding={request}
-          engineError={error}
-          busy={busy}
-          execute={execute}
-          onClose={() => setRequest(null)}
-        />
-      )}
       <AnimatePresence initial={false}>
         {playbackError && <EditorErrorNotice key="playback-error" error={playbackError} />}
-        {error && !exportOpen && !overviewOpen && (
-          <EditorErrorNotice key="engine-error" error={error} />
-        )}
+        {visibleError && !hinted && <EditorErrorNotice key="engine-error" error={visibleError} />}
       </AnimatePresence>
-      {lottieExportReport && <LottieExportNotice key={`lottie:${projectGeneration}:${lottieExportReport.actionId}`} result={lottieExportReport.result} />}
-      {projectOpenReport && <ProjectOpenNotice key={`open:${projectGeneration}`} report={projectOpenReport} generation={projectGeneration} execute={execute} />}
-      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => setOverviewOpen(true)} onDemo={demo} /> : <m.div {...reveal} key={`workspace:${projectGeneration}`} initial={false} className="editor-workspace editor-layout-host">
-        <EditorLayout groups={layoutProfiles.groups}
-          library={
-            <LibraryPanel
-              tab={libraryTab}
-              onTabChange={setLibraryTab}
-              mediaCount={snapshot?.project.items.length ?? 0}
-              media={<ProjectWorkspace generation={projectGeneration} revision={previewRevision} project={snapshot?.project ?? null} unavailable={Boolean(error) && !snapshot} active={active} busy={busy} execute={execute} onCreate={create} />}
-              effects={<EffectsPanel active={visible && libraryTab === "effects"} context={propertyContext} tree={snapshot?.layer?.properties ?? null} onShowProperties={() => setInspectorTab("properties")} />}
-            />
-          }
-          viewer={
-            <section className="composition-panel studio-panel" aria-label="Kompositionsvorschau">
-              <CompositionViewer
-                generation={projectGeneration}
-                revision={previewRevision}
-                comp={comp ?? null}
-                pin={snapshot?.viewerPin}
-                frame={frame}
-                busy={busy}
-                playback={surface}
-                onCreate={create}
-                onDemo={demo}
-                layers={scrub?.active ? [] : snapshot?.viewer ?? []}
-                selectedLayers={snapshot?.project.selectedLayers ?? []}
-                time={snapshot?.project.time ?? 0}
-                execute={execute}
-                cutTool={cutTool}
-              />
-              <PreviewControls
-                pinnedAway={pinnedAway}
-                comp={comp ?? null}
-                time={snapshot?.project.time ?? 0}
-                clock={previewClock ?? clock}
-                busy={busy}
-                playing={playing}
-                execute={execute}
-                onPlayback={togglePlayback}
-              />
-            </section>
-          }
-          inspector={
-            <Inspector
-              tree={filterProperties(snapshot?.layer?.properties ?? null, propertyFilter)}
-              context={propertyContext}
-              name={selectedLayer?.name}
-              expanded={Boolean(propertyFilter)}
-              revealPath={propertyFilter.startsWith("path:") ? propertyFilter : undefined}
-              composition={<CompositionSettingsPanel comp={comp ?? null} generation={projectGeneration} revision={previewRevision} busy={busy} execute={execute} />}
-              tab={inspectorTab}
-              onTabChange={setInspectorTab}
-            />
-          }
-          timeline={
-            <TimelineViewContext value={timelineSession.states}>
-              <TimelineWorkspace
-                view={timelineView}
-                onViewChange={setTimelineView}
-                cutTool={cutTool}
-                propertyTree={snapshot?.layer?.properties}
-                propertyFilter={propertyFilter}
-                onClearFilter={clearPropertyFilter}
-                revision={previewRevision}
-                key={`${timelineSession.generation}:${comp?.id ?? "empty"}`}
-                comp={comp ?? null}
-                time={snapshot?.project.time ?? 0}
-                selectedLayers={snapshot?.project.selectedLayers ?? []}
-                selectedKeys={snapshot?.project.selectedKeys}
-                busy={timelineBusy ?? busy}
-                scrub={scrub}
-                execute={execute}
-                clock={clock}
-              />
-            </TimelineViewContext>
-          }
-        />
-      </m.div>}
+      {dialogsWanted && <Suspense fallback={null}><LazyEditorDialogs workspace={workspace} /></Suspense>}
+      <OlderBackupNotice project={snapshot?.project} execute={execute} />
+      <CollabHost snapshot={snapshot} clock={workspace.clock} execute={execute} />
+      {!active && !hasProject ? <CompositionWelcome key="welcome" busy={busy} hasProject={hasProject} onCreate={create} onNewProject={newProject} onBrowse={() => openOverview()} onDemo={demo} onFirstSteps={openFirstSteps} onAddons={workspace.addonDialog.browse} /> : <Suspense fallback={<p role="status" className="sr-only">Arbeitsfläche wird geladen …</p>}><LazyEditorPanels workspace={workspace} layoutSlot={layoutSlot} /></Suspense>}
+      <GuideHost snapshot={snapshot} playing={playing} execute={execute} />
       <LegalNotices />
     </div>
-    </ProjectThumbnailProvider></FontBatchProvider>
+    </ProjectThumbnailProvider></FontBatchProvider></EditorActivityContext>
   );
 }

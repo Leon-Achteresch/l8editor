@@ -28,6 +28,9 @@ pub struct RenderOpts {
     pub nested_switches: bool,
     /// Realtime Shadows in Draft (Settings ▸ 3D): draft renders (`draft`) still cast shadows.
     pub draft_shadows: bool,
+    /// When this render stops, however much of it is drawn (see [`Renderer::out_of_time`]).
+    #[serde(skip)]
+    pub deadline: Option<web_time::Instant>,
 }
 
 impl RenderOpts {
@@ -50,6 +53,7 @@ impl Default for RenderOpts {
             nested_switches: true,
             draft_shadows: true,
             proxy: l8engine_project::render_queue::ProxyUse::CurrentSettings,
+            deadline: None,
         }
     }
 }

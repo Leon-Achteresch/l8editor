@@ -9,6 +9,7 @@ import "../../src/App.css";
 import "../../src/editor/workspace.css";
 
 const client = new QueryClient();
+client.setQueryData(["engine", "motionPresets"], [], {updatedAt:Date.now()+3_600_000});
 client.setQueryData(["engine", "effects"], [{ id:"ec.control.slider",name:"Slider Control",category:"Expression Controls" }]);
 client.setQueryData(["engine", "effectValues"], [
   {path:"/synthetic/Effect presets/Soft start.ecpreset",name:"Soft start"},

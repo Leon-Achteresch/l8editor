@@ -1,0 +1,89 @@
+{
+  "id": "motion-look",
+  "prompt": "Gib dem Hintergrund einen VHS-Look.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newSolid",
+        "params": {
+          "name": "Hintergrund",
+          "color": "#202020"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo Welt",
+          "name": "Titel",
+          "size": 96
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "motion.presets",
+          "params": {
+            "search": "VHS",
+            "category": "Look"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "motion.apply",
+          "params": {
+            "layers": [
+              "Hintergrund"
+            ],
+            "preset": "lookVhs"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der Hintergrund hat jetzt einen VHS-Look."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "motion.state",
+        "params": {}
+      },
+      "pointer": "/preset",
+      "equals": "lookVhs"
+    }
+  ]
+}

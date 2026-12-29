@@ -2,6 +2,7 @@ use std::time::Instant;
 
 mod deep_nesting;
 mod fuzz;
+mod memory;
 
 use l8engine_color::Label;
 use l8engine_keyframe::{Keyframe, ShapePath, TextDoc, Value};
@@ -1581,6 +1582,27 @@ fn an_expression_cant_change_the_prelude_for_the_next() {
     for a in attacks {
         let _ = f.ev(f.a, ROT, &format!("try {{ {a} }} catch (e) {{}} 0"), 0.0);
         assert_eq!(f.ev(f.a, ROT, read, 0.5).unwrap(), before, "after `{a}`");
+    }
+}
+
+#[test]
+fn a_file_parameter_never_becomes_a_network_path() {
+    let result = |text: &str| crate::runtime::to_value(&crate::runtime::Out::Str(text.into()), &Value::Str(String::new()));
+    for text in [r"\\server\share\a.cube", "//server/share/a.cube", r" \/server\share\a.cube", r"\\?\UNC\server\a.cube", r"\??\UNC\server\a.cube", "//\u{A0}server/share/a.cube", "//\u{2003}server/share/a.cube"] {
+        assert!(result(text).is_err(), "{text}");
+    }
+    for text in ["", "// Kapitel 1", "// Teil 1/2", "look.cube", "luts/a.cube", "LUT_3D_SIZE 2\n0 0 0"] {
+        assert_eq!(result(text), Ok(Value::Str(text.into())));
+    }
+}
+
+#[test]
+fn an_expression_keeps_the_chosen_file_but_never_picks_another_place() {
+    let result = |own: &str, text: &str| crate::runtime::to_value(&crate::runtime::Out::Str(text.into()), &Value::Str(own.into()));
+    for text in [r"C:\Users\a.cube", " c:/users/a.cube", "C:a.cube", "/etc/a.cube", r"\Users\a.cube", "~/a.cube", "file:///a.cube", "FILE:a.cube", "../a.cube", r"luts\..\..\a.cube"] {
+        assert!(result("", text).is_err(), "{text}");
+        assert!(result("look.cube", text).is_err(), "{text}");
+        assert_eq!(result(text, text), Ok(Value::Str(text.into())));
     }
 }
 

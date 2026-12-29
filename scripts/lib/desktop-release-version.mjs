@@ -1,4 +1,5 @@
-const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+import { compareVersions } from "../../src/features/release-notes/lib/compare-versions.ts";
+import { STABLE_VERSION } from "../../src/features/release-notes/lib/release-notes-schema.ts";
 
 export function requireStableVersion(version) {
   if (!STABLE_VERSION.test(version ?? "")) throw new Error("A stable release version is required.");
@@ -7,23 +8,25 @@ export function requireStableVersion(version) {
   return parts;
 }
 
-export function selectReleaseVersion(minimumVersion, sha, releases) {
-  requireStableVersion(minimumVersion);
-  if (!/^[a-f0-9]{40}$/.test(sha ?? "")) throw new Error("A release commit is required.");
-  const stable = releases.filter((release) => /^v\d+\.\d+\.\d+$/.test(release.tag_name));
-  if (stable.some((release) => !release.draft && !release.prerelease && release.target_commitish === sha)) {
-    throw new Error("A release for this commit is already published.");
-  }
-  const retry = stable.find((release) => release.draft && !release.prerelease && release.target_commitish === sha);
-  if (retry) return retry.tag_name.slice(1);
-  let version = minimumVersion;
-  for (const release of stable) {
-    const candidate = release.tag_name.slice(1);
-    const left = requireStableVersion(candidate);
-    const right = requireStableVersion(version);
-    const difference = left.map((part, index) => part - right[index]).find((part) => part !== 0) ?? 0;
-    if (difference >= 0) version = `${left[0]}.${left[1]}.${left[2] + 1}`;
-  }
+export function latestPublishedVersion(releases) {
+  return releases
+    .filter((release) => !release.draft && !release.prerelease && release.tag_name.startsWith("v"))
+    .map((release) => release.tag_name.slice(1))
+    .filter((version) => STABLE_VERSION.test(version))
+    .sort(compareVersions)
+    .at(-1) ?? null;
+}
+
+function raise([major, minor, patch], level) {
+  if (level === "major") return `${major + 1}.0.0`;
+  return level === "minor" ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`;
+}
+
+export function selectReleaseVersion({ source, published, reserved, level }) {
+  requireStableVersion(source);
+  let version = source;
+  if (published && compareVersions(source, published) <= 0) version = raise(requireStableVersion(published), level);
+  while (reserved.includes(version)) version = raise(requireStableVersion(version), "patch");
   requireStableVersion(version);
   return version;
 }

@@ -1,3 +1,9 @@
+use std::collections::HashMap;
+
+use l8engine_project::{Comp, TimelineTrack, TimelineTrackKind};
+
+use crate::cmd::{addons, app_more::grouped};
+
 use super::{
     EngineError, ItemKind, Label, Layer, LayerId, LayerSource, Result, Session, Tick, Value, b_p, bad, build, f_p, json, layer_mut, layers_p, merge_p,
     resolve_layer, str_p, unlocked, with,
@@ -5,6 +11,13 @@ use super::{
 
 pub(super) fn timing(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
+    if b_p(p, "extend").unwrap_or(false) {
+        return grouped(s, "Layer Timing", |s| {
+            let placed = timing(s, &with(p, "extend", json!(false)))?;
+            addons::reach(s, cid, &ids)?;
+            Ok(placed)
+        });
+    }
     let t = s.time();
     let op = str_p(p, "op").unwrap_or("set").to_string();
     // Layer times stay on frame boundaries of the comp (as in AE).
@@ -14,6 +27,13 @@ pub(super) fn timing(s: &mut Session, p: &Value) -> Result<Value> {
     // Relative trims: each layer moves its own in/out point by the same amount, so dragging an
     // edge of several selected layers trims them all together (as in AE).
     let (in_delta, out_delta) = (snap("inDelta"), snap("outDelta"));
+    let moves_group = delta.is_some() && !b_p(p, "single").unwrap_or(false);
+    let ids = if moves_group {
+        let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
+        unlocked(s, cid, crate::cmd::clips::expand_groups(comp, &ids), "layer.timing")?
+    } else {
+        ids
+    };
     s.edit("Layer Timing", merge_p(p), |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let fd = comp.frame_duration();
@@ -70,6 +90,7 @@ pub(super) fn timing(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             }
         }
+        crate::cmd::clips::leave_overlapped_tracks(comp, &ids);
         Ok(())
     })?;
     Ok(Value::Null)
@@ -137,6 +158,34 @@ pub(super) fn slip(s: &mut Session, p: &Value) -> Result<Value> {
     }))
 }
 
+fn restack_tracks(comp: &mut Comp, moved: &[LayerId]) {
+    let depth: HashMap<LayerId, usize> = comp.layers.iter().enumerate().map(|(index, layer)| (layer.id, index)).collect();
+    let mut groups = vec![];
+    for track in std::mem::take(&mut comp.timeline_tracks) {
+        let (taken, rest): (Vec<_>, Vec<_>) = track.layers.iter().copied().partition(|id| moved.contains(id));
+        if track.kind == TimelineTrackKind::Audio || taken.is_empty() {
+            comp.timeline_tracks.push(track);
+        } else if rest.is_empty() {
+            groups.push(track);
+        } else {
+            let own_name: String = comp.layer(taken[0]).into_iter().flat_map(|layer| layer.name.chars()).filter(|c| !c.is_control()).take(80).collect();
+            let name = if own_name.trim().is_empty() { track.name.clone() } else { own_name };
+            groups.push(TimelineTrack { name, layers: taken, ..track.clone() });
+            comp.timeline_tracks.push(TimelineTrack { layers: rest, ..track });
+        }
+    }
+    for mut group in groups {
+        while comp.timeline_tracks.iter().any(|track| track.id == group.id) {
+            group.id.push('+');
+        }
+        let top = group.layers.iter().filter_map(|id| depth.get(id)).min().copied().unwrap_or(0);
+        let below =
+            |track: &TimelineTrack| track.kind == TimelineTrackKind::Audio || track.layers.iter().any(|id| depth.get(id).is_some_and(|index| *index > top));
+        let at = comp.timeline_tracks.iter().position(below).unwrap_or(comp.timeline_tracks.len());
+        comp.timeline_tracks.insert(at, group);
+    }
+}
+
 pub(super) fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let ids = unlocked(s, cid, ids, "layer.arrange")?;
@@ -176,6 +225,7 @@ pub(super) fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
                     }
                 }
             }
+            restack_tracks(comp, &ids);
             return Ok(());
         }
         let mut picked: Vec<Layer> = Vec::new();
@@ -196,6 +246,7 @@ pub(super) fn arrange(s: &mut Session, p: &Value) -> Result<Value> {
         for (k, l) in picked.into_iter().enumerate() {
             comp.layers.insert((at + k).min(comp.layers.len()), l);
         }
+        restack_tracks(comp, &ids);
         Ok(())
     })?;
     Ok(Value::Null)
@@ -256,6 +307,8 @@ pub(super) fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         let b = sel.iter().map(|l| l.out_point).max().unwrap_or(comp.duration).min(comp.duration);
         (a, b)
     };
+    let joins = crate::cmd::transitions::OuterJoins::of(&s.project, &comp, &ids, span);
+    let adjust = adjust || joins.holds_frames;
     let (offset, dur) = if adjust && span.1 > span.0 { (span.0, span.1 - span.0) } else { (Tick(0), comp.duration) };
     let new = s.edit("Pre-compose", None, |proj, st| {
         let mut inner = comp.nested_like(comp.width, comp.height, dur);
@@ -271,17 +324,30 @@ pub(super) fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
             l.in_point -= offset;
             l.out_point -= offset;
         }
+        let (transitions, audio_fades) = crate::cmd::transitions::take_outer_joins(&mut inner, (span.0 - offset, span.1 - offset));
+        if !adjust {
+            joins.extend(&mut inner);
+        }
         let iid = proj.add_item(&name, Label::Sandstone, None, ItemKind::Comp(inner.into()));
         let mut l = build::layer(proj, &comp, &name, LayerSource::Comp { item: iid }, (comp.width, comp.height), Some(dur));
         l.name = name.clone();
         l.start_time = offset;
         l.in_point = offset;
         l.out_point = offset + dur;
+        let joined = !transitions.is_empty() || !audio_fades.is_empty();
+        if joined {
+            (l.in_point, l.out_point) = span;
+            l.transitions = transitions;
+            l.audio_fades = audio_fades;
+        }
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let at = c.layers.iter().position(|l| ids.contains(&l.id)).unwrap_or(0);
         c.layers.retain(|l| !ids.contains(&l.id));
         let lid = l.id;
         c.layers.insert(at.min(c.layers.len()), l);
+        if joined {
+            joins.take_track_place(c, &ids, lid, span);
+        }
         st.selected_layers = vec![lid];
         Ok((iid, lid))
     })?;

@@ -88,3 +88,16 @@ it("opens only the requested view on startup and keeps input drafts when revisit
   expect(screen.getByRole("spinbutton", { name: "Clip-Anfang" })).toHaveProperty("value", "1");
   expect(execute).not.toHaveBeenCalled();
 });
+
+it("steps single frames with the arrow keys once the ruler has handed over the keyboard", () => {
+  const execute = vi.fn().mockResolvedValue(true);
+  const { container } = render(<QueryClientProvider client={new QueryClient()}><Workspace view="layers" onViewChange={vi.fn()} busy={false} time={1} selectedLayers={[]} execute={execute}
+    comp={{ id: 1, name: "Main", width: 640, height: 360, duration: 5, frameRate: 30, layers: [] }} /></QueryClientProvider>);
+  const workspace = container.querySelector(".timeline-workspace");
+  if (!workspace) throw new Error("Missing workspace");
+  fireEvent.keyDown(workspace, { key: "ArrowRight" });
+  expect(execute).toHaveBeenCalledExactlyOnceWith("time.nextFrame");
+  fireEvent.keyDown(screen.getByRole("tab", { name: /Ebenen/ }), { key: "ArrowRight" });
+  fireEvent.keyDown(workspace, { key: "ArrowRight", ctrlKey: true });
+  expect(execute).toHaveBeenCalledTimes(1);
+});

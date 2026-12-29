@@ -6,7 +6,9 @@ use l8engine_time::{FrameRate, Tick};
 
 use crate::render_frame;
 
+mod adjustment;
 mod audio_fx;
+mod audio_remap;
 mod auto;
 mod aux_channels;
 mod collapse;
@@ -17,6 +19,7 @@ mod guides;
 mod mask_blur;
 mod mask_expansion;
 mod mask_feather;
+mod master;
 mod motion_tile;
 mod nested;
 mod paint;
@@ -24,6 +27,7 @@ mod remap;
 mod roi;
 mod styles;
 mod time;
+mod transitions;
 
 fn setup() -> (Project, ItemId, Comp) {
     let mut p = Project::default();

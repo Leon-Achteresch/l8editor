@@ -932,3 +932,26 @@ fn per_corner_roundness_exports_equal_radii_and_warns_when_mixed() {
     assert_eq!(rc(&json)["r"]["k"], json!(5.0));
     assert!(!warnings.iter().any(|w| w.contains("per-corner")), "{warnings:?}");
 }
+
+#[test]
+fn fades_become_opacity_keys_and_other_transitions_are_reported() {
+    use l8engine_project::{ClipTransition, FadeCurve, TransitionDirection, TransitionKind};
+    let (mut p, cid) = setup();
+    let mut l = solid_layer(&mut p, cid, [1.0, 0.0, 0.0], 40, 20);
+    l.name = "Faded".into();
+    (l.in_point, l.out_point) = (s(0.0), s(2.0));
+    l.props.prop_mut("transform/opacity").unwrap().value = Value::Scalar(80.0);
+    let fade = ClipTransition { kind: TransitionKind::Dissolve, direction: TransitionDirection::Right, duration: s(0.5), curve: FadeCurve::Linear, joined: false };
+    l.transitions.start = Some(fade);
+    l.transitions.end = Some(fade);
+    let id = push(&mut p, cid, l);
+    let export = |p: &Project| export_comp(p, cid, &ExportOptions::default(), &no_read).unwrap();
+    let opacity = |json: &Json| json["layers"].as_array().unwrap().iter().find(|l| l["nm"] == "Faded").unwrap()["ks"]["o"].clone();
+    let made = export(&p);
+    let keys: Vec<f64> = opacity(&made.json)["k"].as_array().unwrap().iter().map(|k| k["s"][0].as_f64().unwrap()).collect();
+    assert_eq!(keys, [0.0, 80.0, 80.0, 0.0]);
+    assert!(made.warnings.is_empty(), "{:?}", made.warnings);
+    p.comp_mut(cid).unwrap().layer_mut(id).unwrap().transitions.start = Some(ClipTransition { kind: TransitionKind::Wipe, ..fade });
+    let made = export(&p);
+    assert!(made.warnings.iter().any(|w| w.contains("Faded") && w.contains("transitions")), "{:?}", made.warnings);
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { loadToolSupport } from "../lib/ai-profiles";
+import { isCliProfile, loadToolSupport } from "../lib/ai-profiles";
 import type { AiProfile } from "../types/ai-profile";
 import type { CheckedModel, Recheck } from "../types/tool-support";
 
@@ -12,7 +12,7 @@ export function useToolSupport(profile: AiProfile | null, model: string | null) 
   const request = `${target}:${attempt}`;
 
   useEffect(() => {
-    if (!id || !model || id === "anthropic") return;
+    if (!id || !model || id === "anthropic" || isCliProfile(id)) return;
     let active = true;
     loadToolSupport(id, model, attempt > 0).then(
       (support) => { if (active) setChecked({ request, support }); },

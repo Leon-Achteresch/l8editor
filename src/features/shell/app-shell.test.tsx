@@ -1,9 +1,17 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { beforeEach, expect, it, vi } from "vitest";
+import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
+import { useGuideStore } from "@/features/guide/lib/guide-store";
+import { useChatPanelStore } from "@/stores/chat-panel-store";
 import { AppShell } from "./app-shell";
 
 const chat = vi.hoisted(() => ({ fails: false }));
+beforeEach(() => {
+  useChatPanelStore.setState({ open: null });
+  useFeedbackStore.setState({ drafts: [], formId: null, request: null, screenshots: {} });
+});
 vi.mock("@/features/ai-chat/AiChatPanel", async (original) => {
   const { AiChatPanel } = await original<typeof import("@/features/ai-chat/AiChatPanel")>();
   return { AiChatPanel: (props: Parameters<typeof AiChatPanel>[0]) => {
@@ -12,7 +20,7 @@ vi.mock("@/features/ai-chat/AiChatPanel", async (original) => {
   } };
 });
 
-it("navigates to editor panels through the command palette and exposes the central settings destinations", async () => {
+it("navigates to editor panels through the command palette and opens the settings page", async () => {
   const user = userEvent.setup();
   const scroll = vi.fn();
   render(<AppShell><section className="library-panel" aria-label="Projektinhalt">Medien</section></AppShell>);
@@ -23,9 +31,27 @@ it("navigates to editor panels through the command palette and exposes the centr
   expect(document.activeElement).toBe(panel);
   expect(scroll).toHaveBeenCalled();
   expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Einstellungen" }));
-  expect(screen.getByRole("link", { name: /App & Updates/ }).getAttribute("href")).toBe("#/settings/desktop");
-  expect(screen.queryByRole("group", { name: "Erscheinungsbild" })).toBeNull();
+  await user.click(within(screen.getByRole("navigation", { name: "Hauptnavigation" })).getByRole("button", { name: "Einstellungen" }));
+  expect(window.location.hash).toBe("#/settings/general");
+});
+
+it("makes room for a guide when the chat covers the editor in a small window", async () => {
+  const narrow = vi.spyOn(window, "matchMedia").mockImplementation((query) => Object.assign(new EventTarget(), { matches: query.includes("max-width"), media: query }) as unknown as MediaQueryList);
+  render(<QueryClientProvider client={new QueryClient()}><AppShell>Editor</AppShell></QueryClientProvider>);
+  const start = () => act(() => useGuideStore.getState().start({ title: "Titel", steps: [] }, "guide"));
+  start();
+  expect(useChatPanelStore.getState().open).toBeNull();
+  for (let again = 0; again < 2; again++) {
+    act(() => useChatPanelStore.setState({ open: true }));
+    start();
+    expect(useChatPanelStore.getState().open).toBe(false);
+  }
+  narrow.mockImplementation((query) => Object.assign(new EventTarget(), { matches: false, media: query }) as unknown as MediaQueryList);
+  act(() => useChatPanelStore.setState({ open: true }));
+  start();
+  expect(useChatPanelStore.getState().open).toBe(true);
+  act(() => useGuideStore.setState({ request: null }));
+  narrow.mockRestore();
 });
 
 it("filters workspace search results and handles empty results", async () => {
@@ -59,9 +85,33 @@ it("keeps the workspace usable when the chat panel fails to render", async () =>
   try {
     render(<AppShell><section aria-label="Projektinhalt">Medien</section></AppShell>);
     await user.click(screen.getByRole("button", { name: "KI-Chat" }));
-    expect(screen.getByRole("alert", { name: "KI-Chat" })).toBeTruthy();
+    expect(await screen.findByRole("alert", { name: "KI-Chat" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Projektinhalt" }).textContent).toBe("Medien");
     await user.click(screen.getByRole("button", { name: "KI-Chat" }));
     expect(screen.queryByRole("alert", { name: "KI-Chat" })).toBeNull();
+  } finally { chat.fails = false; consoleError.mockRestore(); }
+});
+
+it("offers the report in the command palette even before the editor is ready", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient()}><AppShell>Editor</AppShell></QueryClientProvider>);
+  await user.click(screen.getByRole("button", { name: "Befehle suchen …" }));
+  await user.type(screen.getByRole("combobox"), "Bug");
+  await user.click(await screen.findByRole("option", { name: /Problem melden/ }));
+  expect(useFeedbackStore.getState().request).toEqual({ error: null });
+  expect(useChatPanelStore.getState().open).toBe(true);
+});
+
+it("reports a crashed chat through the form without AI", async () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const user = userEvent.setup();
+  chat.fails = true;
+  try {
+    render(<QueryClientProvider client={new QueryClient()}><AppShell>Editor</AppShell></QueryClientProvider>);
+    await user.click(screen.getByRole("button", { name: "KI-Chat" }));
+    await user.click(screen.getByRole("button", { name: "Problem melden" }));
+    expect(await screen.findByRole("complementary", { name: "Problem melden" }, { timeout: 10_000 })).toBeTruthy();
+    expect((await screen.findByLabelText<HTMLTextAreaElement>("Fehlermeldungen bearbeiten")).value).toContain("Chat failed");
   } finally { chat.fails = false; consoleError.mockRestore(); }
 });

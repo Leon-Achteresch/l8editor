@@ -1,0 +1,2 @@
+.align-popover { display: grid; gap: var(--l8-space-2); width: auto; }
+.align-popover-row { display: flex; gap: var(--l8-space-1); }

@@ -211,6 +211,10 @@ fn history_panel_jumps_between_branches() {
 /// onDraw fills of concave paths and real images (drawImage, image controls), rendered.
 #[test]
 fn on_draw_concave_fills_and_images_render() {
+    if !crate::ui_gpu::any_adapter() {
+        eprintln!("no wgpu adapter: skipping");
+        return;
+    }
     let _device = crate::gpu_test::lock();
     let dir = std::env::temp_dir().join(format!("l8engine-scriptui-img-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

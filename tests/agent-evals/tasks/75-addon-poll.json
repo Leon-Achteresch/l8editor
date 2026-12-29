@@ -1,0 +1,86 @@
+{
+  "id": "addon-poll",
+  "prompt": "Bau eine Abstimmung ein: „Meer oder Berge?“ mit 70 zu 30 für das Meer.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Video",
+          "width": 1080,
+          "height": 1920,
+          "frameRate": 30,
+          "duration": 20
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "command_run",
+        "input": {
+          "id": "addon.list",
+          "params": {
+            "search": "umfrage"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "addon.create",
+          "params": {
+            "id": "poll",
+            "values": {
+              "question": "Meer oder Berge?",
+              "options": [
+                {
+                  "text": "Meer",
+                  "share": 70
+                },
+                {
+                  "text": "Berge",
+                  "share": 30
+                }
+              ]
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Die Abstimmung ist drin, das Meer gewinnt mit 70 %."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/id",
+      "equals": "poll"
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "addon.read",
+        "params": {}
+      },
+      "pointer": "/values/options/0/share",
+      "equals": 70
+    }
+  ]
+}

@@ -24,7 +24,7 @@ export function peakFixturePlan(params: unknown, installed: PeakPlan | null = nu
   });
   const [first, peak, end] = rows;
   if (!first || !peak || !end || !(first.compSeconds < peak.compSeconds && peak.compSeconds < end.compSeconds) || end.compSeconds >= 10) {
-    throw new Error("Nach Frame-Rundung sind drei verschiedene Keyzeiten erforderlich.");
+    throw new Error("Nach Frame-Rundung sind drei verschiedene Keyframe-Zeiten erforderlich.");
   }
   const same = JSON.stringify(installed?.rows) === JSON.stringify(rows);
   if (installed && amount !== 0 && !same && installed.rows.some((row) => row.compSeconds >= first.compSeconds && row.compSeconds <= end.compSeconds)) {

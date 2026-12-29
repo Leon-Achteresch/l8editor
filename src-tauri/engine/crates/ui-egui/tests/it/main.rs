@@ -122,7 +122,7 @@ pub(crate) fn add_canonical_test_fonts() {
         let Some(root) = std::env::var_os("CRAFT_FONTS_DIR") else { return };
         let dir = std::path::PathBuf::from(root).join("fonts");
         if dir.is_dir() {
-            fonts::add_source(&DirectorySource { dirs: vec![dir] });
+            fonts::add_source(&DirectorySource { dirs: vec![dir], origin: fonts::SYSTEM });
         }
     });
 }

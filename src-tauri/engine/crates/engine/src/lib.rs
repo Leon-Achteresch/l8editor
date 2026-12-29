@@ -38,6 +38,7 @@ use serde_json::Value;
 pub use analysis::camera_track;
 pub use analysis::mask_track;
 pub use analysis::models;
+pub use analysis::rekey::rekey_analyses;
 pub use analysis::roto;
 pub use analysis::tracking;
 pub use analysis::warp;
@@ -65,6 +66,7 @@ pub use l8engine_color as color;
 pub use l8engine_effects as effects;
 pub use l8engine_geom as geom;
 pub use l8engine_keyframe as keyframe;
+pub use l8engine_model as model;
 pub use l8engine_project as project;
 pub use l8engine_raster as raster;
 pub use l8engine_render as render;
@@ -90,13 +92,17 @@ mod fonts;
 mod services;
 mod session;
 
+pub use cmd::file::{PROJECT_FONTS_FOLDER, load_project_fonts};
 pub use cmd::{animation_presets, text_presets};
 pub use doc_state::{CompSelection, EditorState, KeyClip, KeyMove, KeyRef, LinkClip, VertexRef};
 pub use error::{EngineError, Result};
 pub use event::Event;
-pub use fonts::{FontRow, font_features, font_menu, font_preview, font_styles, text_families};
+pub use fonts::{FontRow, UsedFont, font_names, font_features, font_menu, font_preview, font_styles, text_families, used_fonts};
 pub use services::{FsServices, Importer, Services};
+pub use session::agents;
 pub use session::upgrade_effects;
+
+pub type EditGuard = Arc<dyn Fn(&Project, &Project) -> std::result::Result<(), String> + Send + Sync>;
 
 pub struct Session {
     pub project: Arc<Project>,
@@ -115,6 +121,8 @@ pub struct Session {
     /// The project as last opened or saved: the project is unmodified while it is this very
     /// snapshot, so undoing back to the saved state clears the modified mark.
     pub saved_project: Arc<Project>,
+    #[doc(hidden)]
+    pub exported: Vec<std::sync::Weak<Project>>,
     pub path: Option<String>,
     pub state: EditorState,
     pub services: Arc<dyn Services>,
@@ -164,10 +172,12 @@ pub struct Session {
     /// Roto Brush instances edited since their last propagation: (comp, layer, effect uid).
     pub roto_pending: Vec<(ItemId, LayerId, Uid)>,
     pub events: Vec<Event>,
+    pub drained_purges: u64,
     /// Commands executed: (id, params).
     pub journal: Vec<(String, Value)>,
     /// Processed-layer pixels reused across frames and edits (content-keyed, never stale).
     pub layer_cache: Arc<LayerCache>,
+    pub fonts_beside: Option<String>,
     /// The last Cryptomatte pick probe (see [`Session::crypto_probe_job`]). Public only so that
     /// other crates can build a `Session { .. }`; its type is crate-private.
     #[doc(hidden)]
@@ -203,6 +213,8 @@ pub struct Session {
     /// Loads WebAssembly effect plug-ins (set by the host that links `l8engine-plugin` with
     /// its runtime): `effect.plugins.load`.
     pub plugin_loader: Option<PluginLoader>,
+    pub edit_guard: Option<EditGuard>,
+    pub preview_limit: Option<std::time::Duration>,
     /// ScriptUI windows and panels opened by scripts (see [`scriptui`]).
     pub script_ui: scriptui::ScriptUi,
     /// The last physical-memory reading (Settings ▸ Memory & CPU budgets); `None` = unknown
@@ -210,6 +222,7 @@ pub struct Session {
     pub sys_memory: Option<sysinfo::SysMemory>,
     /// The keyframe drag in progress (`keys.move` with a merge key).
     pub key_move: Option<KeyMove>,
+    pub motion: Option<doc_state::MotionApplied>,
     /// Reads the system's memory in the background for [`Session::memory_tick`].
     pub memory_watch: sysinfo::MemoryWatch,
     /// Reads the disk cache's free disk space in the background for [`Session::memory_tick`].
@@ -234,6 +247,7 @@ pub struct Session {
     pub tasks: Vec<jobs::Task>,
     /// Finished tasks, newest last (Progress panel, `jobs.list`).
     pub job_log: Vec<jobs::JobRecord>,
+    pub agents: agents::Agents,
     pub next_task_id: u64,
     /// The running Learn tutorial (Home ▸ Learn), see [`learn`].
     pub learn: Option<learn::Progress>,
@@ -288,6 +302,7 @@ impl Default for Session {
         let project = Arc::new(Project::default());
         Session {
             saved_project: project.clone(),
+            exported: vec![],
             project,
             history: History::default(),
             revision: 0,
@@ -320,8 +335,10 @@ impl Default for Session {
             models_dir: None,
             roto_pending: vec![],
             events: vec![],
+            drained_purges: 0,
             journal: vec![],
             layer_cache: Arc::new(LayerCache::default()),
+            fonts_beside: None,
             crypto_probe: Default::default(),
             disk_cache: None,
             prefs: prefs::Prefs::default(),
@@ -336,9 +353,12 @@ impl Default for Session {
             snapshot: None,
             script: None,
             plugin_loader: None,
+            edit_guard: None,
+            preview_limit: None,
             script_ui: scriptui::ScriptUi::default(),
             sys_memory: None,
             key_move: None,
+            motion: None,
             memory_watch: Default::default(),
             disk_watch: Default::default(),
             applied_nested_switches: None,
@@ -350,6 +370,7 @@ impl Default for Session {
             storage: None,
             tasks: vec![],
             job_log: vec![],
+            agents: Default::default(),
             next_task_id: 1,
             learn: None,
             check_footage_on_open: false,

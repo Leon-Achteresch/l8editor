@@ -1,4 +1,4 @@
 .l8-brand { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; color: var(--l8-ink); }
 .l8-brand img { display: block; flex-shrink: 0; }
-.l8-brand-wordmark { font: 550 18px/1 var(--l8-font-sans); letter-spacing: -.055em; }
-.l8-brand-wordmark > span { color: var(--l8-ink-3); font-size: 11px; font-weight: 400; letter-spacing: -.01em; margin-left: 8px; }
+.l8-brand-wordmark { font: 550 var(--l8-type-xl)/1 var(--l8-font-sans); letter-spacing: -.055em; }
+.l8-brand-wordmark > span { color: var(--l8-ink-3); font-size: var(--l8-type-xs); font-weight: 400; letter-spacing: -.01em; margin-left: 8px; }

@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use l8engine_project::render_queue::{OutputFormat, RenderQuality, RenderStatus};
+use l8engine_project::render_queue::{KeptOutput, OutputFormat, RenderQuality, RenderStatus};
 use serde_json::json;
 
 use crate::render_queue::CANCELLED;
@@ -247,4 +247,67 @@ fn locked_resize_uses_height_for_height_only_output_module_updates() {
     let item = &s.project.render_queue[0];
     let comp = s.project.comp(item.comp).unwrap();
     assert_eq!(item.output.output_size(comp, &item.settings), (32, 32), "explicit width retains precedence");
+}
+
+struct Beside;
+
+impl Exporter for Beside {
+    fn formats(&self) -> Vec<OutputFormat> {
+        OutputFormat::ALL.to_vec()
+    }
+    fn export(&self, job: &ExportJob, _: &mut dyn FnMut(u64, u64) -> bool) -> Result<ExportResult, String> {
+        assert_eq!(job.planned.len(), 2, "every output of the render");
+        if job.path.contains("fail") {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            return Err("boom".into());
+        }
+        let kept = KeptOutput { wanted: job.path.into(), path: "beside.mp4".into() };
+        Ok(ExportResult { path: "beside.mp4".into(), kept: vec![kept], ..Default::default() })
+    }
+}
+
+#[test]
+fn a_file_saved_beside_the_earlier_one_is_named_even_if_the_next_output_fails() {
+    let mut s = demo();
+    s.exporter = Some(Arc::new(Beside));
+    let (good, bad) = (crate::tests::stubs::tmp_out("rq/kept.mp4"), crate::tests::stubs::tmp_out("rq/fail.gif"));
+    s.execute("renderQueue.export", json!({"wait": true, "outputs": [{"format": "h264", "output": good}, {"format": "gif", "output": bad}]})).unwrap();
+    s.poll_render();
+    let kept = |s: &Session| s.project.render_queue.last().unwrap().kept.clone();
+    assert_eq!(s.project.render_queue.last().unwrap().status, RenderStatus::Failed("boom".into()));
+    assert_eq!(kept(&s).iter().map(|kept| kept.path.as_str()).collect::<Vec<_>>(), ["beside.mp4"]);
+    let id = s.project.render_queue.last().unwrap().id;
+    s.execute("renderQueue.setRender", json!({"item": id, "render": true})).unwrap();
+    assert_eq!(kept(&s), []);
+    s.execute("renderQueue.render", json!({"wait": true})).unwrap();
+    s.poll_render();
+    assert_eq!(kept(&s).len(), 1);
+    s.execute("renderQueue.setOutput", json!({"item": id, "path": good})).unwrap();
+    assert_eq!(kept(&s), []);
+}
+
+#[test]
+fn a_project_saved_during_a_render_opens_with_that_item_stopped_and_ready_to_render_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("saved.ecproj");
+    let (mut s, ex) = rq_session();
+    for name in ["running", "waiting", "finished"] {
+        s.execute("renderQueue.add", json!({"output": crate::tests::stubs::tmp_out(&format!("rq/{name}.mp4"))})).unwrap();
+    }
+    let queue = &mut Arc::make_mut(&mut s.project).render_queue;
+    (queue[0].status, queue[2].status) = (RenderStatus::Rendering, RenderStatus::Done);
+    s.execute("file.saveAs", json!({"path": path})).unwrap();
+    assert!(std::fs::read_to_string(&path).unwrap().contains("\"Rendering\""), "the file itself still says so");
+
+    s.execute("file.open", json!({"path": path})).unwrap();
+    let statuses = |s: &Session| s.project.render_queue.iter().map(|item| item.status.clone()).collect::<Vec<_>>();
+    assert_eq!(statuses(&s), [RenderStatus::UserStopped, RenderStatus::Queued, RenderStatus::Done]);
+    assert!(!s.is_dirty() && !s.is_rendering());
+
+    let id = s.project.render_queue[0].id;
+    s.execute("renderQueue.setRender", json!({"item": id, "render": true})).unwrap();
+    s.execute("renderQueue.render", json!({"wait": true})).unwrap();
+    s.poll_render();
+    assert_eq!(statuses(&s), vec![RenderStatus::Done; 3]);
+    assert_eq!(ex.log.lock().unwrap().len(), 2);
 }

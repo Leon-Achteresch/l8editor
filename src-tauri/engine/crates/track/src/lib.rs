@@ -170,7 +170,7 @@ struct Patch {
     ch: usize,
     raw: Vec<f32>,
     /// Zero-mean values and their sum of squares.
-    zm: Vec<f32>,
+    zm: Vec<f64>,
     ss: f64,
 }
 
@@ -187,8 +187,8 @@ impl Patch {
             }
         }
         let mean = raw.iter().map(|x| *x as f64).sum::<f64>() / raw.len().max(1) as f64;
-        let zm: Vec<f32> = raw.iter().map(|x| (*x as f64 - mean) as f32).collect();
-        let ss = zm.iter().map(|x| (*x as f64) * (*x as f64)).sum();
+        let zm: Vec<f64> = raw.iter().map(|x| *x as f64 - mean).collect();
+        let ss = zm.iter().map(|x| x * x).sum();
         Patch { r, ch, raw, zm, ss }
     }
 }
@@ -226,7 +226,7 @@ fn ncc(plane: &Plane, p: &Patch, c: [f64; 2], a: [f64; 2]) -> f64 {
                     let v = v as f64;
                     s += v;
                     s2 += v * v;
-                    st += v * p.zm[k] as f64;
+                    st += v * p.zm[k];
                     k += 1;
                 }
             }
@@ -242,7 +242,7 @@ fn ncc(plane: &Plane, p: &Patch, c: [f64; 2], a: [f64; 2]) -> f64 {
                     let x = v[cc] as f64;
                     s += x;
                     s2 += x * x;
-                    st += x * p.zm[k] as f64;
+                    st += x * p.zm[k];
                     k += 1;
                 }
             }
@@ -321,7 +321,7 @@ impl Taps {
                 let x = (top + (bot - top) * t[1]) as f64;
                 s += x;
                 s2 += x * x;
-                st += x * p.zm[k] as f64;
+                st += x * p.zm[k];
                 k += 1;
             }
         }
@@ -404,6 +404,15 @@ impl Crop {
 const SMALL_MOTION: f64 = 1.0;
 /// Lowest coarse NCC score of the best match for which the fine stage may search only ±1.
 const RELIABLE_SCORE: f64 = 0.8;
+const TIED_SCORE_STEP: f64 = 1e-9;
+
+/// Best score first; ties (flat or repetitive regions) go to the candidate nearest the
+/// prediction so featureless areas don't drift.
+fn best_first(cands: &mut [(f64, [f64; 2])], predicted: [f64; 2]) {
+    let rank = |score: f64| (score / TIED_SCORE_STEP).round() as i64;
+    let d2 = |c: &[f64; 2]| (c[0] - predicted[0]).powi(2) + (c[1] - predicted[1]).powi(2);
+    cands.sort_by(|a, b| rank(b.0).cmp(&rank(a.0)).then_with(|| d2(&a.1).total_cmp(&d2(&b.1))));
+}
 
 /// Per-point tracking state.
 #[derive(Clone, Debug)]
@@ -491,11 +500,8 @@ impl PointState {
                 })
             })
             .collect();
-        // Best score first; ties (flat or repetitive regions) go to the candidate nearest the
-        // prediction so featureless areas don't drift.
         let cp = crop.to_level(predicted, top);
-        let d2 = |c: &[f64; 2]| (c[0] - cp[0]).powi(2) + (c[1] - cp[1]).powi(2);
-        cands.sort_by(|a, b| if (a.0 - b.0).abs() < 1e-9 { d2(&a.1).total_cmp(&d2(&b.1)) } else { b.0.total_cmp(&a.0) });
+        best_first(&mut cands, cp);
         let mut seeds: Vec<[f64; 2]> = vec![];
         for (_, c) in &cands {
             if seeds.iter().all(|q| (q[0] - c[0]).abs() > 1.5 || (q[1] - c[1]).abs() > 1.5) {

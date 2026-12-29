@@ -93,6 +93,9 @@ Commands (CLI, MCP, control channel):
   one and in the comps that nest it (through the precomp layers' timing)
 - `general.expressionPickWhipCompact`: off, the pick whip writes match names
   (`thisComp.layer("A")("transform")("opacity")`)
+- `general.defaultTransition`, `general.defaultTransitionDirection`, `general.defaultTransitionCurve` and
+  `general.defaultTransitionSeconds`: what Animation ▸ Apply Default Transition (Shift+D) and
+  `transition.apply` without those parameters use.
 - `general.createSplitLayersAbove`: where Edit ▸ Split Layer puts the new layer (on by default,
   as in After Effects)
 - `startup.showHomeOnOpenProject`: the Home screen comes up after File ▸ Open / Open Recent

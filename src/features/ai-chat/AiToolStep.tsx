@@ -1,21 +1,21 @@
 import { Check, CircleDashed, X } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
+import { toolDetail, toolLabel } from "./lib/tool-labels";
+import { toolFailure } from "./lib/tool-outcome";
 import type { AiToolStepProps } from "./types/ai-tool-step";
 
-function subject(input: unknown) {
-  if (!input || typeof input !== "object") return null;
-  const value = "id" in input ? input.id : "effect" in input ? input.effect : "path" in input ? input.path : null;
-  return typeof value === "string" ? value : null;
-}
-
-export function AiToolStep({ call, result }: AiToolStepProps) {
-  const status = !result ? "open" : result.is_error ? "error" : "done";
-  const Icon = status === "done" ? Check : status === "error" ? X : CircleDashed;
-  const detail = subject(call.input);
+export function AiToolStep({ call, result, running = false }: AiToolStepProps) {
+  const failure = toolFailure(call, result);
+  const status = result ? failure ? "error" : "done" : running ? "running" : "open";
+  const detail = toolDetail(call.input);
   return <div className="ai-tool-step" data-status={status} role="listitem">
-    <Icon size={12} aria-label={status === "done" ? "Ausgeführt" : status === "error" ? "Fehlgeschlagen" : "Offen"} />
-    <code>{call.name}</code>
-    {detail && <span className="ai-tool-step-detail">{detail}</span>}
-    {result?.is_error && <p className="ai-tool-step-error">{result.content}</p>}
-    {result?.image && <img className="ai-tool-step-preview" src={`data:image/png;base64,${result.image}`} alt={`Vorschau von ${call.name}`} />}
+    {status === "done" && <Check size={12} aria-label="Ausgeführt" />}
+    {status === "error" && <X size={12} aria-label="Fehlgeschlagen" />}
+    {status === "open" && <CircleDashed size={12} aria-label="Offen" />}
+    {status === "running" && <Spinner aria-label="Läuft" />}
+    <span className="ai-tool-step-name">{toolLabel(call.name)}</span>
+    {detail && <span className="ai-tool-step-detail" title={detail}>{detail}</span>}
+    {failure && <p className="ai-tool-step-error">{failure}</p>}
+    {result?.image && <img className="ai-tool-step-preview" src={`data:image/png;base64,${result.image}`} alt="Vorschau des Projekts" />}
   </div>;
 }

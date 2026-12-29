@@ -9230,7 +9230,7 @@
         "required": [],
         "type": "object"
       },
-      "shortcut": "Cmd+Y",
+      "shortcut": null,
       "why": "no composition is open"
     },
     {

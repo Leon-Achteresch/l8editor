@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyMatrix, drawBox, hitLayer, inverseMatrix, pointInQuad, snapMove, transformBatch, transformDraft } from "./geometry";
+import { applyMatrix, drawBox, hitLayer, inverseMatrix, nearestCorner, pointInQuad, snapMove, transformBatch, transformDraft } from "./geometry";
+import { gestureView } from "./gesture-view";
 import { canvasGesture, viewerLayer } from "../test/fixtures";
 
 describe("canvas hit testing", () => {
@@ -32,10 +33,10 @@ describe("canvas transforms", () => {
     expect(transformDraft(viewerLayer(), canvasGesture({ shift: true, current: [130, 70] })).position).toEqual([130, 60, 0]);
   });
 
-  it("scales and flips about the actual anchor with a proportional option", () => {
+  it("scales and flips about the actual anchor and keeps the aspect ratio unless Shift frees it", () => {
     const gesture = canvasGesture({ mode: "scale", start: [140, 80], current: [180, 80] });
-    expect(transformDraft(viewerLayer(), gesture).scale).toEqual([200, 100, 100]);
-    const draft = transformDraft(viewerLayer(), { ...gesture, shift: true });
+    expect(transformDraft(viewerLayer(), { ...gesture, shift: true }).scale).toEqual([200, 100, 100]);
+    const draft = transformDraft(viewerLayer(), gesture);
     expect(draft.scale[0]).toBeCloseTo(draft.scale[1]);
     expect(transformDraft(viewerLayer(), { ...gesture, current: [60, 40] }).scale).toEqual([-100, -100, 100]);
   });
@@ -65,6 +66,34 @@ describe("canvas transforms", () => {
     expect(batch.steps.filter((step) => step.command === "prop.set")).toHaveLength(1);
     expect(batch.steps[1].params.layer).toBe(2);
   });
+
+  it("does not move a selected grandchild twice when the layer between them is not selected", () => {
+    const top = viewerLayer({ id: 3 }), grandchild = viewerLayer({ id: 1, parent: 2 });
+    const drafts = [top, grandchild].map((layer) => transformDraft(layer, canvasGesture()));
+    const batch = transformBatch(1, 0, drafts, "move", [3, 1], [{ id: 3 }, { id: 2, parent: 3 }, { id: 1, parent: 2 }]);
+    expect(batch.steps.slice(1).map((step) => step.params.layer)).toEqual([3]);
+  });
+});
+
+it("does not snap a layer to its own children, which move along", () => {
+  const child = viewerLayer({ id: 2, parent: 1, quad: [[73, 20], [90, 20], [90, 25], [73, 25]] });
+  const gesture = canvasGesture({ current: [110, 60] });
+  expect(snapMove(gesture, [viewerLayer(), child], 320, 180, 6).delta).toEqual([10, 0]);
+  expect(snapMove(gesture, [viewerLayer(), { ...child, parent: null }], 320, 180, 6).delta).toEqual([13, 0]);
+});
+
+it("does not snap a layer to a grandchild whose parent is hidden", () => {
+  const grandchild = viewerLayer({ id: 3, parent: 2, quad: [[73, 20], [90, 20], [90, 25], [73, 25]] });
+  const gesture = canvasGesture({ current: [110, 60] });
+  const comp = { id: 1, width: 320, height: 180, layers: [{ id: 1 }, { id: 2, parent: 1 }, { id: 3, parent: 2 }] };
+  const drag = (layers: typeof comp.layers) => gestureView({ ...gesture, dragged: true }, { comp: { ...comp, layers }, layers: [viewerLayer(), grandchild], time: 0, scale: 1, snapping: true });
+  expect(drag(comp.layers).guides).toEqual({});
+  expect(drag([{ id: 1 }, { id: 2 }, { id: 3, parent: 2 }]).guides).toEqual({ x: 73 });
+});
+
+it("finds the corner a scale handle belongs to", () => {
+  expect(nearestCorner(viewerLayer().quad, [137, 83])).toEqual([140, 80]);
+  expect(nearestCorner(viewerLayer().quad, [57, 41])).toEqual([60, 40]);
 });
 
 it("snaps edges and centres in composition pixels using the screen tolerance", () => {

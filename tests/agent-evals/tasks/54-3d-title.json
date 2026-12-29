@@ -1,0 +1,97 @@
+{
+  "id": "3d-title",
+  "prompt": "Mach mir einen edlen 3D-Titel „Sommerfest“ aus goldenem Metall.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_run",
+        "input": {
+          "id": "scene3d.template",
+          "params": {
+            "template": "title",
+            "text": "Sommerfest",
+            "material": "metal",
+            "color": "#f0b440"
+          }
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_3",
+        "name": "render_preview",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Der goldene 3D-Titel dreht sich jetzt ins Bild."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "3D-Titel",
+        "path": "text/sourceText"
+      },
+      "pointer": "/value",
+      "equals": "Sommerfest"
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "3D-Titel",
+        "path": "materialOptions/metallic"
+      },
+      "pointer": "/value",
+      "equals": 100
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "3D-Titel",
+        "path": "transform/rotationY"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "3D-Titel",
+        "path": "transform/rotationY"
+      },
+      "pointer": "/keys/1/value",
+      "equals": 0
+    }
+  ]
+}

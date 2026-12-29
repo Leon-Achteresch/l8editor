@@ -7,7 +7,7 @@ use filmcraft_geom::Vec2;
 use filmcraft_media::{AudioStreamInfo, Generator, MediaInfo, MediaKind, VideoStreamInfo};
 use filmcraft_project as fp;
 use l8engine_keyframe::{Interp, Value};
-use l8engine_project::{Comp, Footage, FootageKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Project, Property};
+use l8engine_project::{ClipEdge, Comp, Footage, FootageKind, ItemId, ItemKind, Layer, LayerId, LayerSource, Project, Property};
 use l8engine_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 
@@ -414,6 +414,14 @@ impl Exporter<'_> {
             let Some(tm) = timing(l, &comp) else { continue };
             let link = self.fp.alloc_id();
             let mut has_video_clip = false;
+            let cut_only = match &pl {
+                Plan::Native | Plan::Nest => !l.transitions.is_empty(),
+                Plan::Render(_) => [ClipEdge::Start, ClipEdge::End].into_iter().any(|edge| comp.transition_partner(l, edge).is_some()),
+                _ => false,
+            };
+            if cut_only {
+                self.warn(format!("layer \"{}\": fades and transitions were not exported", l.name));
+            }
             let clip = match &pl {
                 Plan::Skip(why) => {
                     if !why.is_empty() {
@@ -493,6 +501,9 @@ impl Exporter<'_> {
                 ti.enabled = l.switches.audio;
                 ti.link = has_video_clip.then_some(link);
                 self.levels(&mut ti, l, &tm);
+                if !l.audio_fades.is_empty() {
+                    self.warn(format!("layer \"{}\": audio fades were not exported", l.name));
+                }
                 let mut t = fp::Track::new(fp::TrackId(self.fp.alloc_id()), fp::TrackKind::Audio, format!("Audio {}", audio.len() + 1));
                 t.items.push(ti);
                 audio.push(t);

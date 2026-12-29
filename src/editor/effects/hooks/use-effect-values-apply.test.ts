@@ -7,7 +7,7 @@ import type { LibraryApplyContext, LibraryEntry } from "../types/effect-library"
 vi.mock("../../lib/engine", () => ({ engineCall: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
 const entry:LibraryEntry={id:"/tmp/Soft.ecpreset",key:"values:soft",name:"Soft",category:"Eigene Startwerte",kind:"effectValues"};
-const context:LibraryApplyContext={context:{comp:1,layer:2,time:0,frameRate:30,duration:5,start:0,stretch:100,busy:false,projectGeneration:1,execute:vi.fn().mockResolvedValue(true)},tree:null,onApplied:vi.fn()};
+const context:LibraryApplyContext={context:{comp:1,layer:2,time:0,frameRate:30,duration:5,start:0,stretch:100,busy:false,projectGeneration:1,execute:vi.fn().mockResolvedValue(true)},onApplied:vi.fn()};
 const destination={comp:1,layer:2,effect:null,name:null,revision:8};
 
 it("appends values to the explicit current target even when the layer has animation",async()=>{

@@ -65,7 +65,16 @@ impl Session {
             self.state.current_track = None;
         }
         self.state.project_selection.retain(|i| p.item(*i).is_some());
+        self.keep_times_inside();
         commands::text_edit::sanitize(self);
+    }
+
+    pub(super) fn keep_times_inside(&mut self) {
+        for (id, time) in &mut self.state.times {
+            if let Some(comp) = self.project.comp(*id).filter(|comp| *time >= comp.duration) {
+                *time = comp_frame_at(comp, *time);
+            }
+        }
     }
 
     pub fn active_comp(&self) -> Option<&Comp> {
@@ -241,7 +250,7 @@ impl Session {
     /// ([`l8engine_project::SavedView`]).
     pub fn saved_view(&self) -> l8engine_project::SavedView {
         let comp_times = self.state.times.iter().filter(|(id, _)| self.project.comp(**id).is_some()).map(|(id, t)| (*id, *t)).collect();
-        l8engine_project::SavedView { active_comp: self.state.active_comp, open_comps: self.state.open_comps.clone(), comp_times }
+        l8engine_project::SavedView { active_comp: self.state.active_comp, open_comps: self.state.open_comps.clone(), comp_times, folder: None }
     }
 
     /// Reopen the compositions a project file was saved with (#748), each at its saved current

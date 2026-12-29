@@ -1,11 +1,12 @@
 import { errorMessage } from "@/lib/error-message";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createLiveValue } from "../../playback/lib/live-value";
 import { renderLivePreview } from "../lib/live-preview-frame";
 import type { EditorPixels } from "../../types/frame";
 import type { CanvasPreviewRequest } from "../types/preview";
 
 export function useCanvasPreview() {
-  const [frame, setFrame] = useState<EditorPixels | null>(null);
+  const [frame] = useState(() => createLiveValue<EditorPixels | null>(null));
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<CanvasPreviewRequest | null>(null);
   const running = useRef(false);
@@ -20,9 +21,9 @@ export function useCanvasPreview() {
   const clear = useCallback(() => {
     generation.current++;
     pending.current = null;
-    setFrame(null);
+    frame.set(null);
     setError(null);
-  }, []);
+  }, [frame]);
 
   const stop = () => { generation.current++; pending.current = null; };
 
@@ -38,7 +39,7 @@ export function useCanvasPreview() {
           pending.current = null;
           try {
             const image = await renderLivePreview(current);
-            if (mounted.current && version === generation.current) { setFrame(image); setError(null); }
+            if (mounted.current && version === generation.current) { frame.set(image); setError(null); }
           } catch (cause) {
             if (mounted.current && version === generation.current) {
               setError(errorMessage(cause, "Vorschau konnte nicht geladen werden."));

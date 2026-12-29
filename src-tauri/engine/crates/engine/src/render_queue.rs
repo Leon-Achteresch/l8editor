@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use l8engine_project::render_queue::{
-    OutputFormat, OutputModule, PostRenderAction, RenderQueueItem, RenderStatus, TemplateVars, expand_template, validate_project_version,
+    KeptOutput, OutputFormat, OutputModule, PostRenderAction, RenderQueueItem, RenderStatus, TemplateVars, expand_template, validate_project_version,
 };
 use l8engine_project::{ItemId, ItemKind, LayerSource, Project};
 use l8engine_render::{ExprHost, FootageSource};
@@ -37,6 +37,7 @@ pub struct ExportJob<'a> {
     pub label: String,
     /// Settings ▸ General ▸ Switches Affect Nested Comps.
     pub nested_switches: bool,
+    pub planned: &'a [String],
     /// Memory-bounded layer buffers shared by the output modules of one item.
     pub cache: Option<Arc<l8engine_render::LayerCache>>,
 }
@@ -57,6 +58,8 @@ pub struct ExportResult {
     /// Files that went to storage overflow folders.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub overflow: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<KeptOutput>,
 }
 
 /// Encodes render queue items (implemented by the export layer).
@@ -71,8 +74,8 @@ pub trait Exporter: Send + Sync {
     }
     /// Render and write one item (blocking). `progress(done, total)` returns `false` to cancel;
     /// a cancelled export removes the files it opened for that output and returns `Err("cancelled")`.
-    /// Completed earlier queue items and unrelated files must be preserved. Explicit guarded
-    /// project-folder outputs retain partial files on cancellation (no path-based deletion).
+    /// Completed earlier queue items, the files at the destination and unrelated files must be
+    /// preserved: a file is only replaced by a complete one.
     fn export(&self, job: &ExportJob, progress: &mut dyn FnMut(u64, u64) -> bool) -> Result<ExportResult, String>;
     /// [`Exporter::export`] as a future: renders whose GPU readbacks are deferred (a browser
     /// job worker's WebGPU device) await the device between a frame's passes. The default runs
@@ -111,8 +114,18 @@ pub struct JobState {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "camelCase")]
 pub enum ItemUpdate {
-    Started { id: u64, unix: u64 },
-    Finished { id: u64, status: RenderStatus, seconds: f64, output: Option<String> },
+    Started {
+        id: u64,
+        unix: u64,
+    },
+    Finished {
+        id: u64,
+        status: RenderStatus,
+        seconds: f64,
+        output: Option<String>,
+        #[serde(default)]
+        kept: Vec<KeptOutput>,
+    },
 }
 
 #[derive(Default)]
@@ -270,6 +283,12 @@ pub fn bytes_per_frame(om: &OutputModule, w: u32, h: u32, fps: f64) -> f64 {
     }
 }
 
+pub(crate) fn stop_unfinished(project: &mut Project) {
+    for item in project.render_queue.iter_mut().filter(|item| item.status == RenderStatus::Rendering) {
+        item.status = RenderStatus::UserStopped;
+    }
+}
+
 fn unix_now() -> u64 {
     web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
@@ -307,7 +326,7 @@ async fn run_work(w: Work, shared: &JobShared, notify: &mut dyn FnMut(&JobShared
     for (k, modules) in w.items.iter().enumerate() {
         let Some((item, _)) = modules.first() else { continue };
         if shared.cancel.load(Ordering::Relaxed) {
-            lock(&shared.updates).push(ItemUpdate::Finished { id: item.id, status: RenderStatus::UserStopped, seconds: 0.0, output: None });
+            lock(&shared.updates).push(ItemUpdate::Finished { id: item.id, status: RenderStatus::UserStopped, seconds: 0.0, output: None, kept: vec![] });
             continue;
         }
         let t1 = web_time::Instant::now();
@@ -321,17 +340,18 @@ async fn run_work(w: Work, shared: &JobShared, notify: &mut dyn FnMut(&JobShared
             s.remaining = None;
         }
         notify(shared);
-        let r = export_modules::run(&w, modules, shared, notify, t0, t1).await;
+        let mut kept = Vec::new();
+        let r = export_modules::run(&w, modules, shared, notify, (t0, t1), &mut kept).await;
         let seconds = t1.elapsed().as_secs_f64();
-        let up = match r {
-            Ok(res) => ItemUpdate::Finished { id: item.id, status: RenderStatus::Done, seconds, output: Some(res.path) },
-            Err(e) if e == CANCELLED => ItemUpdate::Finished { id: item.id, status: RenderStatus::UserStopped, seconds, output: None },
+        let (status, output) = match r {
+            Ok(res) => (RenderStatus::Done, Some(res.path)),
+            Err(e) if e == CANCELLED => (RenderStatus::UserStopped, None),
             Err(e) => {
                 log::warn!("render queue: item {} failed: {e}", item.id);
-                ItemUpdate::Finished { id: item.id, status: RenderStatus::Failed(e), seconds, output: None }
+                (RenderStatus::Failed(e), None)
             }
         };
-        lock(&shared.updates).push(up);
+        lock(&shared.updates).push(ItemUpdate::Finished { id: item.id, status, seconds, output, kept });
         notify(shared);
     }
     let mut s = lock(&shared.state);
@@ -497,7 +517,7 @@ impl Session {
         self.start_render_items(wait, None)
     }
 
-    pub(crate) fn start_render_items(&mut self, wait: bool, only: Option<u64>) -> Result<Vec<u64>, String> {
+    pub(crate) fn start_render_items(&mut self, wait: bool, only: Option<&[u64]>) -> Result<Vec<u64>, String> {
         let offload = self.offload.clone().filter(|_| !wait);
         let wait = wait || (cfg!(target_arch = "wasm32") && offload.is_none());
         if self.is_rendering() {
@@ -507,9 +527,9 @@ impl Session {
         let exporter = self.exporter.clone().ok_or("export is not available in this build")?;
         let formats = exporter.formats();
         let (mut items, mut problems) = self.queued_outputs(&formats);
-        if let Some(id) = only {
-            items.retain(|modules| modules.first().is_some_and(|(item, _)| item.id == id));
-            problems.retain(|(item, _)| *item == id);
+        if let Some(ids) = only {
+            items.retain(|modules| modules.first().is_some_and(|(item, _)| ids.contains(&item.id)));
+            problems.retain(|(item, _)| ids.contains(item));
         }
         // Keep preflight failures visible even when no item can start. Otherwise an
         // invalid explicit version token would be reported as an empty queue.
@@ -517,6 +537,12 @@ impl Session {
             RenderStatus::Failed(reason) => Some(reason.clone()),
             _ => None,
         });
+        for (item, _) in items.iter().filter_map(|modules| modules.first()) {
+            let size = self.project.comp(item.comp).map(|comp| item.settings.output_size(comp));
+            if let Some(error) = size.and_then(|(width, height)| crate::session::export_error(width, height)) {
+                return Err(error);
+            }
+        }
         let refused = self.check_outputs(&items);
         // Two outputs of this job on one file: the render would replace its own output, so it is
         // refused before anything is written (the items refused above take no part).
@@ -526,13 +552,18 @@ impl Session {
         items.retain(|modules| modules.first().is_none_or(|(it, _)| !refused.iter().any(|r| r.item == it.id)));
         problems.extend(refused.iter().map(|r| (r.item, RenderStatus::Failed(r.reason.clone()))));
         if !problems.is_empty() {
-            let p = Arc::make_mut(&mut self.project);
-            for (id, st) in problems {
-                if let Some(i) = p.render_queue.iter_mut().find(|i| i.id == id) {
-                    i.status = st;
+            let unchanged = !self.is_dirty();
+            self.amend(|project| {
+                for (id, st) in problems {
+                    if let Some(i) = project.render_queue.iter_mut().find(|i| i.id == id) {
+                        i.status = st;
+                    }
                 }
-            }
+            });
             self.bump();
+            if unchanged {
+                self.keep_saved();
+            }
         }
         if let Some(first) = refused.first() {
             let message = if refused.len() == 1 {
@@ -562,6 +593,7 @@ impl Session {
             off.start(req, inbox.clone())?;
             let shared = Arc::new(JobShared::default());
             lock(&shared.state).items_total = ids.len();
+            self.note_origin("render");
             self.render_job = Some(RenderJob {
                 shared,
                 thread: None,
@@ -585,6 +617,7 @@ impl Session {
         let shared = Arc::new(JobShared::default());
         if wait {
             l8engine_render::passes::block_on(run_work(work, &shared, &mut |_| {}));
+            self.note_origin("render");
             self.render_job = Some(RenderJob { shared, thread: None, outcome: RenderOutcome::default(), remote: None });
         } else {
             let sh = shared.clone();
@@ -600,13 +633,20 @@ impl Session {
                         let mut updates = lock(&sh.updates);
                         for id in pending.into_iter().skip(completed) {
                             if !updates.iter().any(|u| matches!(u, ItemUpdate::Finished { id: done, .. } if *done == id)) {
-                                updates.push(ItemUpdate::Finished { id, status: RenderStatus::Failed(error.to_string()), seconds: 0.0, output: None });
+                                updates.push(ItemUpdate::Finished {
+                                    id,
+                                    status: RenderStatus::Failed(error.to_string()),
+                                    seconds: 0.0,
+                                    output: None,
+                                    kept: vec![],
+                                });
                             }
                         }
                         lock(&sh.state).finished = true;
                     }
                 })
                 .map_err(|e| e.to_string())?;
+            self.note_origin("render");
             self.render_job = Some(RenderJob { shared, thread: Some(thread), outcome: RenderOutcome::default(), remote: None });
         }
         self.poll_render();
@@ -632,7 +672,13 @@ impl Session {
                         let done = finished.contains(id)
                             || self.project.render_queue.iter().any(|i| i.id == *id && matches!(i.status, RenderStatus::Done | RenderStatus::Failed(_)));
                         if !done {
-                            lock(&j.shared.updates).push(ItemUpdate::Finished { id: *id, status: RenderStatus::UserStopped, seconds: 0.0, output: None });
+                            lock(&j.shared.updates).push(ItemUpdate::Finished {
+                                id: *id,
+                                status: RenderStatus::UserStopped,
+                                seconds: 0.0,
+                                output: None,
+                                kept: vec![],
+                            });
                         }
                     }
                     lock(&j.shared.state).finished = true;
@@ -640,6 +686,15 @@ impl Session {
                 true
             }
             _ => false,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn wait_for_render(&self, limit: std::time::Duration) {
+        const PAUSE: std::time::Duration = std::time::Duration::from_millis(5);
+        let started = web_time::Instant::now();
+        while self.is_rendering() && started.elapsed() < limit {
+            std::thread::sleep(PAUSE);
         }
     }
 
@@ -655,6 +710,8 @@ impl Session {
         let changed = !updates.is_empty();
         let mut post: Vec<(u64, String)> = vec![];
         if changed {
+            let unchanged = self.revision == self.saved_revision;
+            let before = self.project.clone();
             let p = Arc::make_mut(&mut self.project);
             for u in &updates {
                 match u {
@@ -663,13 +720,15 @@ impl Session {
                             i.status = RenderStatus::Rendering;
                             i.started = Some(*unix);
                             i.render_time = None;
+                            i.kept.clear();
                         }
                     }
-                    ItemUpdate::Finished { id, status, seconds, output } => {
+                    ItemUpdate::Finished { id, status, seconds, output, kept } => {
                         job.outcome.record(status);
                         if let Some(i) = p.render_queue.iter_mut().find(|i| i.id == *id) {
                             i.status = status.clone();
                             i.render_time = Some(*seconds);
+                            i.kept.clone_from(kept);
                             if output.is_some() {
                                 i.last_output = output.clone();
                             }
@@ -682,7 +741,11 @@ impl Session {
                     }
                 }
             }
+            self.history.follow_state(&before, &self.project);
             self.bump();
+            if unchanged {
+                self.keep_saved();
+            }
         }
         if finished && let Some(mut job) = self.render_job.take() {
             if let Some(t) = job.thread.take() {

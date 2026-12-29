@@ -1,10 +1,15 @@
-import { fireEvent, renderHook } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { act, fireEvent, renderHook } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { OPEN_GLOSSARY_EVENT } from "@/components/glossary/lib/open-glossary-event";
+import { maskEditingKey, useMaskEditingStore } from "@/stores/mask-editing-store";
 import { snapshotSchema } from "../../lib/engine";
 import { useEditorShortcuts } from "./use-editor-shortcuts";
 import type { EditorShortcutsOptions } from "../types/shortcuts";
+import { createLiveValue } from "../../playback/lib/live-value";
+import { LONGEST_WAIT_MS } from "./use-waiting-shortcuts";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
+afterEach(() => { vi.restoreAllMocks(); });
 
 function options(): EditorShortcutsOptions {
   return {
@@ -28,6 +33,13 @@ it("dispatches the engine keymap and all preview variants, and stops with Escape
   expect(props.onPlayback).toHaveBeenNthCalledWith(1, "spacebar");
   expect(props.onPlayback).toHaveBeenNthCalledWith(2, "shiftNumpad0");
   expect(props.onPlayback).toHaveBeenLastCalledWith("stop");
+});
+it("runs the first shortcut even when the app has not become idle yet", () => {
+  vi.spyOn(window, "requestIdleCallback").mockReturnValue(1);
+  const props = options();
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "d", ctrlKey: true });
+  expect(props.execute).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
 });
 it("keeps typing and modal dialogs isolated from editor actions", () => {
   const props = options();
@@ -85,6 +97,23 @@ it("toggles transform keys and follows changed shortcut presets", () => {
   expect(props.execute).toHaveBeenCalledTimes(1);
   fireEvent.keyDown(document, { key: "F6" });
   expect(props.execute).toHaveBeenLastCalledWith("edit.duplicate", {});
+});
+
+it("opens the glossary from a rebound help shortcut and leaves F1 to the glossary itself", () => {
+  const opened = vi.fn();
+  window.addEventListener(OPEN_GLOSSARY_EVENT, opened);
+  const props = options();
+  props.commands.push({ id: "help.docs", label: "Help", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "help.docs", command: "help.docs", label: "Help", scope: "Application", keys: ["F1", "Cmd+J"] }];
+  renderHook(() => useEditorShortcuts(props));
+  const f1 = new KeyboardEvent("keydown", { key: "F1", bubbles: true, cancelable: true });
+  fireEvent(document, f1);
+  expect(f1.defaultPrevented).toBe(false);
+  expect(opened).not.toHaveBeenCalled();
+  fireEvent.keyDown(document, { key: "j", ctrlKey: true });
+  expect(opened).toHaveBeenCalledOnce();
+  expect(props.execute).not.toHaveBeenCalled();
+  window.removeEventListener(OPEN_GLOSSARY_EVENT, opened);
 });
 
 it("reserves the command center chord instead of dispatching an engine shortcut twice", () => {
@@ -460,4 +489,176 @@ it("opens the existing parameter dialog before applying an explicit output-name 
   result.current(binding);
   expect(props.onRequest).toHaveBeenCalledExactlyOnceWith(binding);
   expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("follows changed tool keys from the table instead of the built-in ones", () => {
+  const props = options();
+  const tool = (command: string, keys: string[]) => ({ key: command, command, label: command, scope: "Application", keys });
+  props.bindings = [tool("editor.cutTool", ["X"]), tool("editor.reveal.position", ["G"]), tool("editor.workAreaIn", ["I"]), tool("editor.trimOut", ["W"]), tool("renderQueue.export", ["Cmd+M"])];
+  props.commands.push({ id: "renderQueue.export", label: "Export", enabled: true, params: "{}", why: null });
+  renderHook(() => useEditorShortcuts(props));
+  const press = (key: string, code: string, modifiers = {}) => { fireEvent.keyDown(document, { key, code, ...modifiers }); fireEvent.keyUp(document, { key, code, ...modifiers }); };
+  press("c", "KeyC");
+  press("p", "KeyP");
+  expect(props.onRequest).not.toHaveBeenCalled();
+  expect(props.onReveal).not.toHaveBeenCalled();
+  press("x", "KeyX");
+  press("m", "KeyM", { ctrlKey: true });
+  expect(vi.mocked(props.onRequest).mock.calls.map(([binding]) => binding.command)).toEqual(["editor.cutTool", "renderQueue.export"]);
+  press("g", "KeyG");
+  expect(props.onReveal).toHaveBeenCalledExactlyOnceWith("position");
+  press("i", "KeyI");
+  press("w", "KeyW");
+  expect(vi.mocked(props.execute).mock.calls).toEqual([["comp.workArea", { set: "begin" }], ["layer.timing", { op: "trimOutToTime" }]]);
+});
+
+it("does not trim without a selection", () => {
+  const props = options();
+  if (props.snapshot) props.snapshot.project.selectedLayers = [];
+  props.bindings = [{ key: "editor.trimIn", command: "editor.trimIn", label: "Trim", scope: "Application", keys: ["Q"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "q", code: "KeyQ" });
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("prefers a command that works here when a hidden one shares the key", () => {
+  const props = options();
+  props.commands.push({ id: "help.docs", label: "Help", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "help.docs", command: "help.docs", label: "Help", scope: "Application", keys: ["F1"] }, { key: "editor.cutTool", command: "editor.cutTool", label: "Schnitt", scope: "Application", keys: ["F1"] }];
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "F1", code: "F1" });
+  expect(vi.mocked(props.onRequest).mock.calls.map(([binding]) => binding.command)).toEqual(["editor.cutTool"]);
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+function press(key: string, init: Record<string, unknown> = {}) {
+  fireEvent.keyDown(document, { key, ...init });
+  fireEvent.keyUp(document, { key, ...init });
+}
+
+function runningOptions() {
+  const running = createLiveValue(true);
+  return { running, props: { ...options(), running } };
+}
+
+it.each([false, true])("runs keys pressed right after a click in the ruler as soon as the jump is done (busy shown: %s)", (busy) => {
+  const { running, props } = runningOptions();
+  const { rerender } = renderHook((value) => useEditorShortcuts(value), { initialProps: { ...props, busy } });
+  press("d", { ctrlKey: true });
+  press(" ", { code: "Space" });
+  expect(props.execute).not.toHaveBeenCalled();
+  expect(props.onPlayback).not.toHaveBeenCalled();
+  const later = vi.fn().mockResolvedValue(true);
+  rerender({ ...props, busy, execute: later });
+  act(() => running.set(false));
+  rerender({ ...props, busy: false, execute: later });
+  expect(later).toHaveBeenCalledExactlyOnceWith("edit.duplicate", {});
+  expect(props.onPlayback).toHaveBeenCalledExactlyOnceWith("spacebar");
+});
+
+it("runs waiting keys one after the other in the order they were pressed", () => {
+  const { running, props } = runningOptions();
+  props.commands.push({ id: "time.nextFrame", label: "Next", enabled: true, params: "{}", why: null });
+  props.bindings.push({ key: "time.nextFrame", command: "time.nextFrame", label: "Next", scope: "Application", keys: ["PageDown"] });
+  const execute = vi.fn().mockImplementation(() => { running.set(true); return Promise.resolve(true); });
+  renderHook(() => useEditorShortcuts({ ...props, execute }));
+  press("d", { ctrlKey: true });
+  press("PageDown");
+  expect(execute).not.toHaveBeenCalled();
+  act(() => running.set(false));
+  expect(execute.mock.calls.map(([command]) => command)).toEqual(["edit.duplicate"]);
+  act(() => running.set(false));
+  expect(execute.mock.calls.map(([command]) => command)).toEqual(["edit.duplicate", "time.nextFrame"]);
+});
+
+it.each([
+  ["a long command", () => { vi.spyOn(performance, "now").mockReturnValue(performance.now() + LONGEST_WAIT_MS + 1); }],
+  ["another click", () => { fireEvent.pointerDown(document.body); }],
+  ["an opened dialog", () => { const dialog = document.createElement("div"); dialog.setAttribute("role", "dialog"); document.body.append(dialog); }],
+])("drops waiting keys after %s", (_, happen) => {
+  const { running, props } = runningOptions();
+  renderHook(() => useEditorShortcuts(props));
+  press("d", { ctrlKey: true });
+  happen();
+  act(() => running.set(false));
+  expect(props.execute).not.toHaveBeenCalled();
+  document.querySelector("[role=dialog]")?.remove();
+});
+
+it("does not collect keys during playback", () => {
+  const props = options();
+  const { rerender } = renderHook((value) => useEditorShortcuts(value), { initialProps: { ...props, busy: true, playing: true } });
+  press("d", { ctrlKey: true });
+  rerender({ ...props, busy: false, playing: false });
+  expect(props.execute).not.toHaveBeenCalled();
+});
+
+it("collects no key repeats and ends the line with saving", () => {
+  const { running, props } = runningOptions();
+  if (props.snapshot) props.snapshot.project.path = "/project.ecproj";
+  for (const [id, key] of [["layer.moveLater", "PageDown"], ["file.save", "Cmd+S"]]) {
+    props.commands.push({ id, label: id, enabled: true, params: "{}", why: null });
+    props.bindings.push({ key: id, command: id, label: id, scope: "Application", keys: [key] });
+  }
+  renderHook(() => useEditorShortcuts(props));
+  fireEvent.keyDown(document, { key: "PageDown" });
+  fireEvent.keyDown(document, { key: "PageDown", repeat: true });
+  fireEvent.keyDown(document, { key: "PageDown", repeat: true });
+  fireEvent.keyUp(document, { key: "PageDown" });
+  press("s", { ctrlKey: true });
+  press("d", { ctrlKey: true });
+  act(() => running.set(false));
+  expect(vi.mocked(props.execute).mock.calls.map(([command]) => command)).toEqual(["layer.moveLater", "file.save"]);
+});
+
+it("never deletes the layer while its mask is being shaped", () => {
+  const props = options();
+  props.commands.push({ id: "edit.clear", label: "Clear", enabled: true, params: "{}", why: null });
+  props.bindings = [{ key: "clear", command: "edit.clear", label: "Löschen", scope: "Edit", keys: ["Delete"] }];
+  const tangents = [[0, 0], [0, 0], [0, 0]];
+  const path = { path: "masks/mask/path", uid: 3, name: "Pfad", type: "path", value: { vertices: [[0, 0], [9, 0], [9, 9]], in_tangents: tangents, out_tangents: tangents, closed: true } };
+  const withMasks = (masks: unknown[], keys: unknown[] = []) => snapshotSchema.parse({ ...props.snapshot, project: { ...props.snapshot?.project, selectedKeys: keys }, layer: { properties: { path: "", uid: 0, name: "", children: [{ path: "masks", uid: 1, name: "Masken", children: masks }] } } });
+  const mask = { path: "masks/mask", uid: 2, name: "Maske", children: [path] };
+  const erase = vi.fn();
+  const { setLayer, select, setErase } = useMaskEditingStore.getState();
+  setLayer(maskEditingKey(1, 1));
+  setErase(erase);
+  props.snapshot = withMasks([mask]);
+  const { rerender } = renderHook(() => useEditorShortcuts(props));
+  const press = () => { rerender(); fireEvent.keyDown(document, { key: "Delete" }); fireEvent.keyUp(document, { key: "Delete" }); };
+  press();
+  expect(erase).not.toHaveBeenCalled();
+  select({ mask: 2, points: [1] });
+  press();
+  expect(erase).toHaveBeenCalledOnce();
+  expect(props.execute).not.toHaveBeenCalled();
+  props.snapshot = withMasks([mask], [{ layer: 1, prop: 3, time: 0 }]);
+  press();
+  expect(props.execute).toHaveBeenCalledTimes(1);
+  props.snapshot = withMasks([]);
+  press();
+  expect(props.execute).toHaveBeenCalledTimes(2);
+  props.snapshot = withMasks([mask]);
+  setLayer(null);
+  press();
+  expect(props.execute).toHaveBeenCalledTimes(3);
+  expect(erase).toHaveBeenCalledOnce();
+  setErase(null);
+});
+
+it.each(["layer-name", "layer-duration-bar", "timeline-track-clip"])("plays with Space after a click on a clip and still selects another clip with the keyboard (%s)", (name) => {
+  const props = options();
+  renderHook(() => useEditorShortcuts(props));
+  const clip = document.body.appendChild(document.createElement("button"));
+  clip.className = name;
+  clip.focus();
+  clip.ariaPressed = "false";
+  expect(fireEvent.keyDown(clip, { key: " ", code: "Space" })).toBe(true);
+  fireEvent.keyUp(clip, { key: " ", code: "Space" });
+  expect(props.onPlayback).not.toHaveBeenCalled();
+  clip.ariaPressed = "true";
+  expect(fireEvent.keyDown(clip, { key: " ", code: "Space" })).toBe(false);
+  fireEvent.keyUp(clip, { key: " ", code: "Space" });
+  expect(props.onPlayback).toHaveBeenCalledExactlyOnceWith("spacebar");
+  clip.remove();
 });

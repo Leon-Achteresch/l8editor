@@ -77,7 +77,7 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
         "path": s.path,
         "dirty": s.is_dirty(),
         "bitDepth": s.project.settings.bit_depth.label(),
-        "renderer": super::file::backend_status(s),
+        "renderer": super::file::renderer_status(s),
         "items": items,
         "activeComp": s.state.active_comp.map(|c| c.0),
         "time": s.time().seconds(),
@@ -87,16 +87,31 @@ fn summary(s: &mut Session, _: &Value) -> Result<Value> {
     }))
 }
 
-fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project) -> Value {
+fn sound_source(l: &Layer, project: &l8engine_project::Project) -> Option<u32> {
+    let ItemKind::Footage(f) = &project.item(l.source.item()?)?.kind else { return None };
+    if !f.has_audio || f.missing {
+        return None;
+    }
+    let mut hasher = std::hash::DefaultHasher::new();
+    std::hash::Hash::hash(&(&f.path, f.duration), &mut hasher);
+    Some((std::hash::Hasher::finish(&hasher) as u32).max(1))
+}
+
+fn layer_json(l: &Layer, idx: usize, project: &l8engine_project::Project, comp: &l8engine_project::Comp) -> Value {
     json!({
         "id": l.id.0, "index": idx, "name": l.name, "type": l.source.type_name(), "label": l.label.name(),
         "audioOnly": l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.kind == l8engine_project::FootageKind::Audio)),
-        "hasAudio": matches!(&l.source, LayerSource::Comp { .. }) || l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.has_audio || f.kind == l8engine_project::FootageKind::Audio)),
+        "hasAudio": matches!(&l.source, LayerSource::Comp { item } if l8engine_render::audio::comp_has_audio(project, *item)) || l.source.item().and_then(|id| project.item(id)).is_some_and(|item| matches!(&item.kind, ItemKind::Footage(f) if f.has_audio || f.kind == l8engine_project::FootageKind::Audio)),
         "in": l.in_point.seconds(), "out": l.out_point.seconds(), "start": l.start_time.seconds(), "stretch": l.stretch,
         "audioFades": (!l.audio_fades.is_empty()).then_some(l.audio_fades),
+        "transitions": super::transitions::layer_json(project, comp, l, false),
+        "audioTransitions": super::transitions::layer_json(project, comp, l, true),
+        "item": l.source.item().map(|item| item.0), "soundSource": sound_source(l, project), "timeRemapped": l.props.get("timeRemap").is_some(),
+        "sourceEnd": super::clips::source_end(project, l).map(l8engine_time::Tick::seconds),
         "blendMode": l.blend_mode.label(), "parent": l.parent.map(|p| p.0),
         "trackMatte": l.track_matte.map(|m| json!({"layer": m.layer.0, "kind": m.kind.label()})),
         "switches": serde_json::to_value(&l.switches).unwrap_or_default(),
+        "addon": super::addons::of_layer(project, l),
     })
 }
 
@@ -107,11 +122,16 @@ fn comp_info(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({
         "id": cid.0, "name": name, "width": c.width, "height": c.height, "frameRate": c.frame_rate.as_f64(), "duration": c.duration.seconds(),
         "timelineTracks": c.timeline_tracks,
+        "clipGroups": super::clips::live_groups(c),
+        "markers": c.markers.iter().enumerate().map(|(index, m)| json!({
+            "index": index, "time": m.time.seconds(), "duration": m.duration.seconds(), "comment": m.comment, "label": m.label.name(),
+        })).collect::<Vec<_>>(),
         "guides": c.guides,
         "workArea": [c.work_area.0.seconds(), c.work_area.1.seconds()], "background": c.background,
         "preserveFrameRate": c.preserve_frame_rate, "preserveResolution": c.preserve_resolution,
         "resolution": c.resolution.label(), "resolutionFactor": c.resolution.factor(),
-        "layers": c.layers.iter().enumerate().map(|(i, l)| layer_json(l, i + 1, &s.project)).collect::<Vec<_>>(),
+        "addon": super::addons::summary(c),
+        "layers": c.layers.iter().enumerate().map(|(i, l)| layer_json(l, i + 1, &s.project, c)).collect::<Vec<_>>(),
     }))
 }
 
@@ -144,7 +164,27 @@ pub(super) fn property_path(group: &PropGroup, uid: l8engine_project::Uid) -> Op
     })
 }
 
-fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, depth: usize, max_depth: usize) -> Value {
+const TREE_EXPRESSION_TIME: web_time::Duration = web_time::Duration::from_millis(60);
+
+struct TreeEval<'a> {
+    ctx: crate::render::EvalCtx<'a>,
+    spent: std::cell::Cell<web_time::Duration>,
+}
+
+impl TreeEval<'_> {
+    fn evaluated(&self, l: &Layer, p: &l8engine_project::Property, value: &l8engine_keyframe::Value) -> Option<Value> {
+        let host = self.ctx.expr.filter(|_| p.has_expression())?;
+        if self.spent.get() >= TREE_EXPRESSION_TIME {
+            return None;
+        }
+        let started = web_time::Instant::now();
+        let evaluated = host.eval(&self.ctx, l, p, value).ok();
+        self.spent.set(self.spent.get() + started.elapsed());
+        evaluated.map(|value| value.to_json())
+    }
+}
+
+fn group_json(g: &PropGroup, path: &str, l: &Layer, eval: &TreeEval, depth: usize, max_depth: usize) -> Value {
     let children: Vec<Value> = if depth >= max_depth {
         vec![]
     } else {
@@ -156,7 +196,7 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                 let cpath = if path.is_empty() { seg } else { format!("{path}/{seg}") };
                 match c {
                     Node::Prop(p) => {
-                        let value = p.value_at(l.layer_time(t));
+                        let value = p.value_at(l.layer_time(eval.ctx.time));
                         let mut o = json!({"path": cpath, "uid": p.uid, "match": p.match_id, "name": p.name, "type": p.value.kind_name(), "value": value.to_json()});
                         if let l8engine_keyframe::Value::Text(document) = &value {
                             o["document"] = json!(document);
@@ -171,8 +211,14 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                         }
                         if let Some(e) = &p.expr {
                             o["expression"] = json!(e.text);
+                            if let Some(evaluated) = eval.evaluated(l, p, &value) {
+                                o["evaluated"] = evaluated;
+                            }
                         }
                         let options = l.popup_options(p).or_else(|| {
+                            if l8engine_effects::is_layer_source(g, p) {
+                                return Some(l8engine_effects::LAYER_SOURCE_OPTIONS.map(str::to_string).to_vec().into());
+                            }
                             if !cpath.starts_with("contents/") || !matches!(&p.value, l8engine_keyframe::Value::Enum(_)) { return None; }
                             let labels = match p.match_id.as_str() {
                                 "blend" => l8engine_color::BlendMode::ALL.iter().map(|mode| mode.label().to_string()).collect(),
@@ -186,7 +232,7 @@ fn group_json(g: &PropGroup, path: &str, l: &Layer, t: l8engine_time::Tick, dept
                         }
                         o
                     }
-                    Node::Group(g) => group_json(g, &cpath, l, t, depth + 1, max_depth),
+                    Node::Group(g) => group_json(g, &cpath, l, eval, depth + 1, max_depth),
                 }
             })
             .collect()
@@ -216,9 +262,11 @@ fn layer_tree(s: &mut Session, p: &Value) -> Result<Value> {
     let l = c.layer(lid).ok_or(EngineError::NoComp)?;
     let depth = p.get("depth").and_then(Value::as_u64).unwrap_or(DEFAULT_LAYER_TREE_DEPTH as u64) as usize;
     let t = p.get("time").and_then(Value::as_f64).map(l8engine_time::Tick::from_seconds_f64).unwrap_or_else(|| s.time());
-    let mut o = layer_json(l, idx, &s.project);
+    let mut o = layer_json(l, idx, &s.project, c);
     o["time"] = json!(t.seconds());
-    o["properties"] = group_json(&l.props, "", l, t, 0, depth);
+    let ctx = crate::render::EvalCtx { footage: Some(s.footage.as_ref()), expr: s.expr.as_deref(), ..crate::render::EvalCtx::new(&s.project, cid, c, t) };
+    let eval = TreeEval { ctx, spent: Default::default() };
+    o["properties"] = group_json(&l.props, "", l, &eval, 0, depth);
     Ok(o)
 }
 

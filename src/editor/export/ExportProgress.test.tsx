@@ -1,9 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { useExportActivityStore } from "@/stores/export-activity-store";
 import { ExportProgress } from "./ExportProgress";
 import { renderQueueSchema } from "../timeline/lib/render-queue";
+
+const invoke = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("@tauri-apps/api/core", async (original) => ({ ...await original<typeof import("@tauri-apps/api/core")>(), invoke }));
 
 it("displays the current queue item and its estimate, then resets when the next item begins", () => {
   const client = new QueryClient();
@@ -62,4 +66,34 @@ it("reports every queue state when a failed export precedes a completed or pause
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByText("Renderliste · 2 abgeschlossen · 1 wartend")).toBe(screen.getByRole("status"));
   expect(screen.queryByRole("button", { name: "Fehlerdetails" })).toBeNull();
+});
+
+it("tells where the new file is when the earlier one could not be replaced, and explains a full disk", () => {
+  const item = { id: 1, compName: "Intro", statusLabel: "Done", renderSettingsSummary: "", outputModuleSummary: "", outputPath: "C:\\Videos\\Intro.mp4" };
+  const kept = { ...item, status: "Done", keptOutputs: [{ wanted: "C:\\Videos\\Intro.mp4", path: "C:\\Videos\\Intro_1.mp4" }] };
+  const full = { ...item, status: { Failed: "i/o: There is not enough space on the disk. (os error 112)" } };
+  const view = (entry: object) => <QueryClientProvider client={new QueryClient()}>
+    <ExportProgress queue={renderQueueSchema.parse({ rendering: false, items: [entry] })} execute={vi.fn()} />
+  </QueryClientProvider>;
+  const { rerender } = render(view(kept));
+  expect(screen.getByText(/„Intro\.mp4“ wurde nicht ersetzt.*„Intro_1\.mp4“/)).toBeTruthy();
+  rerender(view(full));
+  expect(screen.getByRole("alert").textContent).toContain("Der Datenträger ist voll. Schaffe Platz und exportiere erneut. (os error 112)");
+});
+
+it("offers to view the finished file under the name it really got", async () => {
+  const user = userEvent.setup();
+  const item = { id: 1, compName: "Film", status: "Done", statusLabel: "Done", renderSettingsSummary: "", outputModuleSummary: "", outputPath: "C:/v/Film.mp4", keptOutputs: [{ wanted: "C:/v/Film.mp4", path: "C:/v/Film 2.mp4" }] };
+  const view = (items: object[]) => <QueryClientProvider client={new QueryClient()}><ExportProgress queue={renderQueueSchema.parse({ rendering: false, items })} execute={vi.fn()} /></QueryClientProvider>;
+  const old = [{ ...item, id: 7, outputPath: "C:/alt/Alt.mp4", keptOutputs: [] }, { ...item, id: 8, status: "UserStopped" }];
+  const { rerender } = render(view([...old, { ...item, id: 9 }]));
+  expect(screen.queryByRole("button", { name: "Ordner öffnen" })).toBeNull();
+  act(() => useExportActivityStore.getState().start(8));
+  await user.click(screen.getByRole("button", { name: "Ansehen" }));
+  await user.click(screen.getByRole("button", { name: "Ordner öffnen" }));
+  expect(invoke.mock.calls).toEqual([["open_export", { path: "C:/v/Film 2.mp4", folder: false }], ["open_export", { path: "C:/v/Film 2.mp4", folder: true }]]);
+  rerender(view([...old, { ...item, id: 9, outputPath: "C:/v/Bild_[#####].png", keptOutputs: [] }]));
+  expect(screen.queryByRole("button", { name: "Ansehen" })).toBeNull();
+  rerender(view([...old, { ...item, id: 9, status: { Failed: "disk full" } }]));
+  expect(screen.queryByRole("button", { name: "Ordner öffnen" })).toBeNull();
 });

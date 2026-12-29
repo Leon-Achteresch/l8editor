@@ -14,7 +14,6 @@ use std::sync::Arc;
 
 use kurbo::{Affine, BezPath};
 use skrifa::instance::{LocationRef, Size};
-use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::raw::TableProvider;
 use skrifa::raw::tables::cmap::PlatformId;
 use skrifa::{FontRef, GlyphId, MetadataProvider};
@@ -67,26 +66,6 @@ pub(crate) struct Font {
     pub base_name: String,
 }
 
-struct Pen(BezPath);
-
-impl OutlinePen for Pen {
-    fn move_to(&mut self, x: f32, y: f32) {
-        self.0.move_to((x as f64, y as f64));
-    }
-    fn line_to(&mut self, x: f32, y: f32) {
-        self.0.line_to((x as f64, y as f64));
-    }
-    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
-        self.0.quad_to((cx0 as f64, cy0 as f64), (x as f64, y as f64));
-    }
-    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        self.0.curve_to((cx0 as f64, cy0 as f64), (cx1 as f64, cy1 as f64), (x as f64, y as f64));
-    }
-    fn close(&mut self) {
-        self.0.close_path();
-    }
-}
-
 /// A bundled stand-in for a font that is not embedded, by its PostScript name.
 fn fallback(base: &str) -> &'static [u8] {
     use l8engine_text::fonts::{INTER_BOLD, INTER_ITALIC, INTER_REGULAR, INTER_SEMIBOLD, JETBRAINS_MONO_REGULAR, NOTO_SERIF_REGULAR};
@@ -122,10 +101,7 @@ fn sfnt_upem(data: &[u8]) -> f64 {
 /// A TrueType / OpenType glyph's outline in font units.
 fn sfnt_outline(data: &[u8], gid: u16) -> Option<BezPath> {
     let font = FontRef::new(data).ok()?;
-    let g = font.outline_glyphs().get(GlyphId::new(gid as u32))?;
-    let mut pen = Pen(BezPath::new());
-    g.draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::default()), &mut pen).ok()?;
-    Some(pen.0)
+    l8engine_text::outlines::outline(&font, GlyphId::new(gid as u32), LocationRef::default()).ok()
 }
 
 fn sfnt_advance(data: &[u8], gid: u16) -> Option<f64> {

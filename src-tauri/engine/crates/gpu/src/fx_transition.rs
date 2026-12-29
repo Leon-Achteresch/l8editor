@@ -198,6 +198,10 @@ fn max_corner_dist(b: &GBuf, c: (f64, f64), metric: impl Fn(f64, f64) -> f64) ->
     [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)].iter().map(|(x, y)| metric(x - c.0, y - c.1)).fold(1e-6, f64::max)
 }
 
+fn f32_rest(v: f64) -> f32 {
+    (v - f64::from(v as f32)) as f32
+}
+
 fn grid_wipe(e: &mut Enc, ctx: &EffectCtx, b: GBuf) -> Option<GBuf> {
     let done = completion(ctx);
     if done <= 0.0 {
@@ -221,6 +225,7 @@ fn grid_wipe(e: &mut Enc, ctx: &EffectCtx, b: GBuf) -> Option<GBuf> {
     p.u[0] = [shape, pr.b("reverse") as u32, 0, 0];
     p.f[0] = f4([c.0, c.1, s, co]);
     p.f[1] = f4([cs, maxd, done, border]);
+    p.f[2][0] = f32_rest(cs);
     run(e, "ftr_grid", &p, b, None, None)
 }
 
@@ -370,6 +375,7 @@ fn line_sweep(e: &mut Enc, ctx: &EffectCtx, b: GBuf) -> Option<GBuf> {
     p.f[0] = f4([sn, cs, v0, u0]);
     p.f[1] = f4([thick, slant.abs(), nstr, total]);
     p.f[2][0] = c as f32;
+    p.f[2][1] = f32_rest(thick);
     run(e, "ftr_line_sweep", &p, b, None, None)
 }
 

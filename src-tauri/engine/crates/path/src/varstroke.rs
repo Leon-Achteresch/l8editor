@@ -229,8 +229,11 @@ pub fn outline(paths: &[BezPath], style: &StrokeStyle, res_scale: f64) -> Option
     let mut out = BezPath::new();
     let half = style.width / 2.0;
     for path in paths {
+        if l8engine_raster::patience::out_of_time() {
+            return None;
+        }
         // Fine enough for the width profile: ½ device pixel, at most ~20 000 samples per path.
-        let rough = flatten(path, 0.1 / rs, f64::INFINITY);
+        let rough = flatten(path, crate::flatness(path, 0.1 / rs), f64::INFINITY);
         for poly0 in rough {
             let len0 = poly0.len();
             if len0 <= 0.0 {

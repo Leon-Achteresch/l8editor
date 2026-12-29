@@ -21,6 +21,7 @@ use kurbo::{Shape, Vec2 as KVec2};
 use l8engine_geom::Mat3;
 use l8engine_keyframe::ShapePath;
 use l8engine_raster::Mask;
+use l8engine_raster::patience::{self, exceeds};
 
 /// Convert the AE vertex/tangent model to a kurbo path.
 pub fn to_kurbo(p: &ShapePath) -> BezPath {
@@ -229,7 +230,7 @@ pub struct Polystar {
 /// Build the path described by the polystar's geometry.
 pub fn polystar(spec: Polystar) -> BezPath {
     let Polystar { star, points, pos, rotation, inner, outer, inner_round, outer_round } = spec;
-    let n = points.max(3.0).round() as usize;
+    let n = if exceeds(points, MAX_STAR_POINTS) { 3 } else { points.max(3.0).round() as usize };
     let verts = if star { n * 2 } else { n };
     let mut path = BezPath::new();
     let step = std::f64::consts::TAU / verts as f64;
@@ -307,6 +308,9 @@ pub enum FillRule {
 /// Anti-aliased coverage of `paths` (in local space) transformed by `m` into a `w × h` mask.
 pub fn fill_coverage(paths: &[BezPath], m: &Mat3, w: u32, h: u32, rule: FillRule) -> Mask {
     let mut out = Mask::new(w, h, 0.0);
+    if too_far(paths) {
+        return out;
+    }
     let Some(mut mask) = tiny_skia::Mask::new(w.max(1), h.max(1)) else { return out };
     let mut all = BezPath::new();
     for p in paths {
@@ -317,7 +321,10 @@ pub fn fill_coverage(paths: &[BezPath], m: &Mat3, w: u32, h: u32, rule: FillRule
         FillRule::NonZero => tiny_skia::FillRule::Winding,
         FillRule::EvenOdd => tiny_skia::FillRule::EvenOdd,
     };
-    mask.fill_path(&sp, fr, true, skia_transform(m));
+    boolean::unless_it_panics(|| {
+        mask.fill_path(&sp, fr, true, skia_transform(m));
+        Some(())
+    });
     for (o, &v) in out.data.iter_mut().zip(mask.data()) {
         *o = v as f32 / 255.0;
     }
@@ -367,9 +374,65 @@ impl Default for StrokeStyle {
     }
 }
 
+/// What a preview with a deadline may ask for (see [`l8engine_raster::patience`]).
+const MAX_STAR_POINTS: f64 = 10_000.0;
+const MAX_ELEMENTS: f64 = 4e6;
+const MAX_FLAT_POINTS: f64 = 4e6;
+const MAX_DASHES: f64 = 100_000.0;
+const MAX_DISTANCE: f64 = 1e7;
+const MAX_STROKE_WIDTH: f64 = 1e5;
+
+/// Whether a preview with a deadline has to give up on `paths`: some of their points lie further
+/// away than measuring, stroking or combining them could take.
+pub fn too_far(paths: &[BezPath]) -> bool {
+    if patience::due().is_none() {
+        return false;
+    }
+    let points = paths.iter().flat_map(|path| path.elements()).flat_map(|element| match *element {
+        PathEl::MoveTo(p) | PathEl::LineTo(p) => [p; 3],
+        PathEl::QuadTo(a, p) => [a, p, p],
+        PathEl::CurveTo(a, b, p) => [a, b, p],
+        PathEl::ClosePath => [Point::ZERO; 3],
+    });
+    exceeds(points.fold(0.0, |far, p| far.max(p.x.abs()).max(p.y.abs())), MAX_DISTANCE)
+}
+
+/// Whether a preview with a deadline has to give up on `copies` copies of `paths`.
+pub(crate) fn too_many(paths: &[BezPath], copies: usize) -> bool {
+    exceeds(paths.iter().map(|path| path.elements().len()).sum::<usize>() as f64 * copies as f64, MAX_ELEMENTS)
+}
+
+fn reach(s: &kurbo::PathSeg) -> f64 {
+    let c = s.to_cubic();
+    c.p0.distance(c.p1) + c.p1.distance(c.p2) + c.p2.distance(c.p3)
+}
+
+/// The exactness to flatten `path` with: `tol`, unless a preview with a deadline has to give up on
+/// the points that takes.
+pub fn flatness(path: &BezPath, tol: f64) -> f64 {
+    if patience::due().is_none() {
+        return tol;
+    }
+    let curves: Vec<f64> = path.segments().filter(|s| !matches!(s, kurbo::PathSeg::Line(_))).map(|s| reach(&s)).collect();
+    if exceeds(curves.iter().map(|len| (len / tol).sqrt()).sum(), MAX_FLAT_POINTS) { curves.iter().sum() } else { tol }
+}
+
+/// Whether a preview with a deadline has to give up on the dashes of `pattern` along `paths`.
+pub(crate) fn too_many_dashes(paths: &[BezPath], pattern: &[f64]) -> bool {
+    let period: f64 = pattern.iter().map(|v| v.max(0.0)).sum();
+    if patience::due().is_none() || period <= 0.0 {
+        return false;
+    }
+    let len: f64 = paths.iter().flat_map(|p| p.segments()).map(|s| reach(&s)).sum();
+    exceeds(len / period * pattern.len() as f64, MAX_DASHES)
+}
+
 /// Outline of a stroke as a fillable path (local space). `res_scale` = device/local scale.
 pub fn stroke_outline(paths: &[BezPath], style: &StrokeStyle, res_scale: f64) -> Option<BezPath> {
-    if style.width <= 0.0 {
+    if style.width <= 0.0 || style.dash.as_ref().is_some_and(|(pattern, _)| too_many_dashes(paths, pattern)) {
+        return None;
+    }
+    if too_far(paths) || exceeds(style.width.max(0.0), MAX_STROKE_WIDTH) {
         return None;
     }
     if style.is_variable() {
@@ -540,6 +603,36 @@ mod tests {
         let m = stroke_coverage(&[r], &st, &Mat3::IDENTITY, 100, 100);
         let area: f32 = m.data.iter().sum();
         assert!((area - 4.0 * 160.0).abs() < 40.0, "{area}");
+    }
+
+    #[test]
+    fn only_a_limited_preview_gives_up_on_too_much() {
+        use patience::{limited, out_of_time};
+        let soon = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        let star =
+            |points| polystar(Polystar { star: true, points, pos: [0.0, 0.0], rotation: 0.0, inner: 20.0, outer: 50.0, inner_round: 0.0, outer_round: 0.0 });
+        let given_up = |work: &dyn Fn()| {
+            limited(Some(soon), || {
+                work();
+                out_of_time()
+            })
+        };
+        assert_eq!(star(20_000.0).elements().len(), 40_002);
+        assert!(!given_up(&|| assert_eq!(star(300.0).elements().len(), 602)) && given_up(&|| drop(star(20_000.0))) && given_up(&|| drop(star(f64::INFINITY))));
+        let far = ellipse([1e18, 1e18], [0.0, 0.0]);
+        assert_eq!(flatness(&far, 0.1), 0.1);
+        assert!(given_up(&|| assert!(flatness(&far, 0.1) > 1e18)) && !given_up(&|| assert_eq!(flatness(&ellipse([9e5, 9e5], [0.0, 0.0]), 0.1), 0.1)));
+        let line = rect([1e6, 1e6], [0.0, 0.0], 0.0);
+        let dashed = |dash: f64| stroke_outline(std::slice::from_ref(&line), &StrokeStyle { dash: Some((vec![dash, dash], 0.0)), ..Default::default() }, 1.0);
+        assert!(!given_up(&|| assert!(dashed(1000.0).is_some())) && given_up(&|| assert!(dashed(0.1).is_none())));
+        let twisted = ops::twist(&[star(5.0)], 1e18, [0.0, 0.0]);
+        assert!(given_up(&|| assert!(stroke_outline(&twisted, &StrokeStyle::default(), 1.0).is_none())) && !given_up(&|| assert!(!too_far(&[star(5.0)]))));
+        let wide = StrokeStyle { width: 1e18, ..Default::default() };
+        assert!(given_up(&|| assert!(stroke_outline(std::slice::from_ref(&line), &wide, 1.0).is_none())) && !too_far(&twisted));
+        let filled = |paths: &[BezPath]| drop(fill_coverage(paths, &Mat3::IDENTITY, 8, 8, FillRule::NonZero));
+        assert!(given_up(&|| filled(&twisted)) && !given_up(&|| filled(&[star(5.0)])));
+        assert!(given_up(&|| drop(ops::offset(std::slice::from_ref(&line), 1e18, Join::Miter, 4.0, 1.0, 0.0))));
+        assert!(!too_many(std::slice::from_ref(&far), usize::MAX) && given_up(&|| assert!(too_many(std::slice::from_ref(&far), usize::MAX))));
     }
 
     #[test]

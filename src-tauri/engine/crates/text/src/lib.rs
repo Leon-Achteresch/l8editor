@@ -7,10 +7,12 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+pub mod emoji;
 #[cfg(all(unix, not(target_os = "macos"), not(target_arch = "wasm32")))]
 mod font_dirs;
 pub mod fonts;
 pub mod layout;
+pub mod outlines;
 pub mod path_text;
 pub mod selectors;
 pub mod sfnt;
@@ -18,7 +20,6 @@ pub mod variable;
 
 pub use kurbo;
 
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub use fonts::{FaceId, Resolved, families, resolve};
@@ -26,9 +27,9 @@ use kurbo::{Affine, BezPath, Point};
 use l8engine_keyframe::{BaselineOption, CharStyle, Composer, Direction, Justify, Kerning, ParaStyle, TextDoc};
 pub use layout::{Align, Caps, Glyph, Layout, Line, ParagraphStyle, Script, TextStyle, layout as layout_text, layout_rich, measure};
 use selectors::BasedOn;
-use skrifa::instance::{LocationRef, Size};
-use skrifa::outline::{DrawSettings, OutlinePen};
-use skrifa::{GlyphId, MetadataProvider};
+use skrifa::GlyphId;
+use skrifa::instance::LocationRef;
+use skrifa::outline::OutlinePen;
 
 pub(crate) struct Pen(pub(crate) BezPath);
 
@@ -52,24 +53,17 @@ impl OutlinePen for Pen {
 
 /// Glyph outline in font units (y up), cached.
 pub(crate) fn outline_units(face: FaceId, gid: u32) -> Option<Arc<BezPath>> {
-    static C: OnceLock<Mutex<HashMap<(FaceId, u32), Option<Arc<BezPath>>>>> = OnceLock::new();
+    outline_of(&fonts::face(face), gid)
+}
+
+pub(crate) fn outline_of(face: &fonts::Face, gid: u32) -> Option<Arc<BezPath>> {
+    static C: OnceLock<Mutex<outlines::Outlines<(u64, u32)>>> = OnceLock::new();
     let c = C.get_or_init(Default::default);
-    if let Some(v) = c.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&(face, gid)) {
-        return v.clone();
+    if let Some(v) = c.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&(face.serial, gid)) {
+        return v;
     }
-    let f = fonts::face(face);
-    let v = f.font().and_then(|font| {
-        let g = font.outline_glyphs().get(GlyphId::new(gid))?;
-        let mut pen = Pen(BezPath::new());
-        g.draw(DrawSettings::unhinted(Size::unscaled(), LocationRef::default()), &mut pen).ok()?;
-        Some(Arc::new(pen.0))
-    });
-    let mut m = c.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if m.len() > 50_000 {
-        m.clear();
-    }
-    m.insert((face, gid), v.clone());
-    v
+    let loaded = face.font().ok_or(outlines::Refusal::Unusable).and_then(|font| outlines::outline(&font, GlyphId::new(gid), LocationRef::default()));
+    c.lock().unwrap_or_else(std::sync::PoisonError::into_inner).keep((face.serial, gid), loaded)
 }
 
 /// The outline of a laid-out glyph in pixels, origin on its baseline (y down), with its
@@ -115,6 +109,7 @@ pub struct CharGlyph {
     pub outline_xf: Affine,
     /// The character's variable font axis values (its style's Variable Font Axes).
     pub variations: Vec<(String, f32)>,
+    pub emoji: Vec<emoji::EmojiPart>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -223,6 +218,12 @@ const ROT90: Affine = Affine::new([0.0, 1.0, -1.0, 0.0, 0.0, 0.0]);
 /// baseline (left), its centre (centre) or end (right). Paragraph text fills `box_size` from
 /// `box_pos`. Vertical text runs down from the origin (point) or the box's top-right corner.
 pub fn layout_doc(doc: &TextDoc) -> TextLayout {
+    outlines::within_text(|| place_doc(doc))
+}
+
+const MOST_TEXT_ELEMENTS: usize = 4_000_000;
+
+fn place_doc(doc: &TextDoc) -> TextLayout {
     let text = doc.text.as_str();
     let byte_of_char: Vec<usize> = text.char_indices().map(|(b, _)| b).chain(std::iter::once(text.len())).collect();
     let nchars = byte_of_char.len() - 1;
@@ -275,6 +276,7 @@ pub fn layout_doc(doc: &TextDoc) -> TextLayout {
     out.chars = nchars;
     out.chars_no_space = nospace;
     out.words = words;
+    let mut elements = 0;
     let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
     for (li, line) in lay.lines.iter().enumerate() {
         let o = to_layer * Point::new(line.x as f64, line.baseline as f64);
@@ -291,11 +293,19 @@ pub fn layout_doc(doc: &TextDoc) -> TextLayout {
             let src = text[g.cluster..].chars().next().unwrap_or(' ');
             let st = styles.get(g.run);
             let ch = if st.is_some_and(|s| s.all_caps) { src.to_uppercase().next().unwrap_or(src) } else { src };
-            let mut path = glyph_outline(g);
+            let mut path = if elements < MOST_TEXT_ELEMENTS { glyph_outline(g) } else { BezPath::new() };
+            elements += path.elements().len();
             let mut outline_xf = glyph_affine(g);
+            let room = g.emoji.map(|room| room.map(f64::from));
+            let start = room.map_or(g.x as f64, |[start, _]| start);
+            if room.is_some() {
+                let into_room = Affine::translate((g.x as f64 - start, 0.0));
+                path = into_room * path;
+                outline_xf = into_room * outline_xf;
+            }
             let next_x = lay.glyphs.get(gi + 1).filter(|_| line.glyphs.contains(&(gi + 1))).map(|n| n.x).unwrap_or(line.x + line.width);
-            let advance = (next_x - g.x) as f64;
-            let mut origin = to_layer * Point::new(g.x as f64 - shift, g.y as f64);
+            let advance = room.map_or((next_x - g.x) as f64, |[start, end]| end - start);
+            let mut origin = to_layer * Point::new(start - shift, g.y as f64);
             if doc.vertical && tcy(gi) {
                 // Start of a group: measure it.
                 if group.is_none() {
@@ -309,13 +319,13 @@ pub fn layout_doc(doc: &TextDoc) -> TextLayout {
                 let (x0, w, em) = group.unwrap_or((g.x as f64, advance, g.size as f64));
                 // Upright and horizontal, centred across the column in an em-high cell.
                 let centre = to_layer * Point::new(x0 - shift + em / 2.0, g.y as f64 - 0.35 * em);
-                origin = Point::new(centre.x - w / 2.0 + (g.x as f64 - x0), centre.y + 0.35 * em);
+                origin = Point::new(centre.x - w / 2.0 + (start - x0), centre.y + 0.35 * em);
                 if line_glyphs.get(k + 1).is_none_or(|&n| !tcy(n)) {
                     shift += w - em;
                     group = None;
                 }
             } else if doc.vertical {
-                let upright = is_cjk(src) || st.is_some_and(|s| s.vertical_roman_upright);
+                let upright = is_cjk(src) || room.is_some() || st.is_some_and(|s| s.vertical_roman_upright);
                 if upright {
                     // Anchor vertical forms using their own vertical origin and horizontal
                     // advance, not the next glyph's pen (which includes tracking/justification).
@@ -336,11 +346,19 @@ pub fn layout_doc(doc: &TextDoc) -> TextLayout {
                     outline_xf = ROT90 * outline_xf;
                 }
             }
-            if let Some(r) = (!path.elements().is_empty()).then(|| kurbo::Shape::bounding_box(&path)) {
+            let ink = (!path.elements().is_empty()).then(|| kurbo::Shape::bounding_box(&path));
+            let part = room.and_then(|_| emoji::bounds(g.face, g.id)).map(|bounds| emoji::EmojiPart { gid: g.id, bounds, to_char: outline_xf });
+            if let Some(r) = part.map(|part| part.reach()).or(ink) {
                 b[0] = b[0].min(origin.x + r.x0);
                 b[1] = b[1].min(origin.y + r.y0);
                 b[2] = b[2].max(origin.x + r.x1);
                 b[3] = b[3].max(origin.y + r.y1);
+            }
+            if let Some(first) = out.glyphs.last_mut().filter(|last| room.is_some() && !last.emoji.is_empty() && last.char_index == ci) {
+                let from_first = Affine::translate(origin - first.origin);
+                first.path.extend(from_first * path);
+                first.emoji.extend(part.map(|part| part.moved(from_first)));
+                continue;
             }
             out.glyphs.push(CharGlyph {
                 path,
@@ -359,6 +377,7 @@ pub fn layout_doc(doc: &TextDoc) -> TextLayout {
                 gid: g.id,
                 outline_xf,
                 variations: variable::coords(g.variations).to_vec(),
+                emoji: part.into_iter().collect(),
             });
         }
     }

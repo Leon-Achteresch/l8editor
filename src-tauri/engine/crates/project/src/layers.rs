@@ -166,6 +166,12 @@ impl FromIterator<Layer> for Layers {
     }
 }
 
+impl FromIterator<Arc<Layer>> for Layers {
+    fn from_iter<I: IntoIterator<Item = Arc<Layer>>>(it: I) -> Self {
+        Self(it.into_iter().collect())
+    }
+}
+
 impl Extend<Layer> for Layers {
     fn extend<I: IntoIterator<Item = Layer>>(&mut self, it: I) {
         self.0.extend(it.into_iter().map(Arc::new));

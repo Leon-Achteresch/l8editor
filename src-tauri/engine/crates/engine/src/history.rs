@@ -11,8 +11,10 @@
 //! States are whole-project snapshots (`Arc<Project>`), identified by their address while the
 //! history holds them ([`HistoryNode::id`]), so ids stay valid across undo, redo and jumps.
 
+pub(crate) mod memory;
+
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use l8engine_project::Project;
 use serde::Serialize;
@@ -25,6 +27,8 @@ pub const ROOT_LABEL: &str = "Original";
 /// Undo history of whole-project snapshots.
 #[derive(Clone, Default)]
 pub struct History {
+    pub(crate) sizes: Vec<memory::StepSize>,
+    pub(crate) joined: Vec<(Weak<Project>, Weak<Project>)>,
     /// The states before each step on the working line, oldest first: (step label, state).
     pub undo: Vec<(String, Arc<Project>)>,
     /// Undone steps, the next one last: (step label, the state it leads to).
@@ -33,6 +37,9 @@ pub struct History {
     pub merge_key: Option<String>,
     /// Alternative futures kept when a new step was made after undoing.
     pub branches: Vec<Branch>,
+    pub(crate) trail: Option<Box<crate::agents::AgentTrail>>,
+    /// How often someone else's change was carried into the states ([`History::carry`]).
+    pub rebases: u64,
 }
 
 /// A line of states that grows from another state of the history.
@@ -188,11 +195,26 @@ impl Arena {
     }
 }
 
+pub(crate) fn own_label(label: &str) -> String {
+    if crate::agents::is_agent(label) { format!("{label} ") } else { label.to_string() }
+}
+
 impl History {
+    /// Replace every state of the working line by what `carry` makes of it, after someone else
+    /// changed the project. Branches and the single steps inside an agent's step are given up.
+    pub fn carry(&mut self, carry: &mut dyn FnMut(&Arc<Project>) -> Arc<Project>) {
+        self.branches.clear();
+        self.trail = None;
+        self.rebases += 1;
+        for (_, state) in self.undo.iter_mut().chain(&mut self.redo) {
+            *state = carry(state);
+        }
+    }
+
     /// Record a new step made from `before`: the redo line (if any) is kept as a branch.
     pub fn record(&mut self, label: &str, before: Arc<Project>, levels: usize) {
         self.abandon_redo(&before);
-        self.undo.push((label.to_string(), before.clone()));
+        self.undo.push((own_label(label), before.clone()));
         self.merge_key = None;
         self.trim(levels, &before);
     }
@@ -210,10 +232,7 @@ impl History {
     /// line, drop branches whose parents were removed, and bound branch states separately.
     pub fn trim(&mut self, levels: usize, current: &Arc<Project>) {
         let levels = levels.max(1);
-        if self.undo.len() > levels {
-            let extra = self.undo.len() - levels;
-            self.undo.drain(..extra);
-        }
+        self.limit_undo(levels);
         if self.redo.len() > levels {
             // The next redo is last: discard the farthest future states first.
             let extra = self.redo.len() - levels;
@@ -226,6 +245,7 @@ impl History {
             // Removing a parent branch also removes its descendants before counting again.
             self.prune(current);
         }
+        self.limit_memory(current);
     }
 
     /// Drop branches whose parent state is no longer in the history (`current` = the current
@@ -286,6 +306,7 @@ impl Session {
         if target == a.current {
             return true;
         }
+        let analysed = self.analysed_states();
         let on_line = a.on_line();
         // Path root → target.
         let mut path = vec![target];
@@ -347,14 +368,15 @@ impl Session {
         let edited = crate::commands::text_edit::active_editor_snapshot(self);
         let probe = crate::commands::kept_crypto_probe(self);
         let cur = std::mem::replace(&mut self.project, a.state[target].clone());
-        self.keep_view_settings(&cur);
         self.history.undo = undo;
         self.history.redo = redo;
         self.history.branches = branches;
+        self.keep_view_settings(&cur);
         self.history.merge_key = None;
         self.sanitize_after_replacement(edited.as_ref());
         self.bump();
         crate::commands::keep_crypto_probe(self, probe, &cur);
+        self.stop_undone_analyses(&analysed);
         true
     }
 }

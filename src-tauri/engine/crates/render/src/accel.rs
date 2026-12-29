@@ -225,11 +225,11 @@ impl<'a> Renderer<'a> {
     pub fn visible_layers(&self, ctx: &EvalCtx<'a>) -> Vec<&'a Layer> {
         let (comp, t) = (ctx.comp, ctx.time);
         let any_solo = comp.any_solo();
-        comp.layers
-            .iter()
-            .rev()
-            .filter(|l| l.is_active_at(t) && l.has_video() && !l.environment && (!any_solo || l.switches.solo) && (self.opts.guides || !l.switches.guide))
-            .collect()
+        comp.layers.iter().rev().filter(|l| l.is_active_at(t) && self.drawable(l, any_solo)).collect()
+    }
+
+    pub(crate) fn drawable(&self, l: &Layer, any_solo: bool) -> bool {
+        l.has_video() && !l.environment && (!any_solo || l.switches.solo) && (self.opts.guides || !l.switches.guide)
     }
 
     /// Draw a run of consecutive 3D layers into `canvas` (CPU).

@@ -22,7 +22,7 @@ impl Exporter for PngExporter {
             let parent = path.parent().unwrap();
             if change == "symlink" {
                 std::fs::create_dir_all(parent.parent().unwrap()).unwrap();
-                std::os::unix::fs::symlink(parent.parent().unwrap(), parent).unwrap();
+                crate::tests::render_overwrite::link_dir(parent.parent().unwrap(), parent).unwrap();
             } else {
                 std::fs::create_dir_all(parent).unwrap();
                 std::fs::write(sequence_path(job.path, 0), b"late original").unwrap();
@@ -45,6 +45,7 @@ impl Exporter for PngExporter {
                     label: job.label.clone(),
                     storage: job.storage,
                     overflow: job.project.render_prefs.overflow_folders.clone(),
+                    planned: job.planned,
                 },
             },
             &mut |p| progress(p.done, p.total) && !(self.late == Some("cancel") && p.done > 0),
@@ -60,6 +61,7 @@ impl Exporter for PngExporter {
             audio: report.audio,
             log: report.log,
             overflow: report.overflow,
+            kept: report.kept.into_iter().collect(),
         })
     }
 }
@@ -199,7 +201,7 @@ fn preexisting_outputs_or_late_write_failures_preserve_originals_and_report_fail
 }
 
 #[test]
-fn guarded_cancellation_retains_partial_files_and_never_unlinks_by_stale_paths() {
+fn guarded_cancellation_leaves_no_partial_files_behind() {
     let (mut s, dir, _, _) = setup();
     png(&mut s);
     let preview = adopt(&mut s, dir.path());
@@ -207,5 +209,29 @@ fn guarded_cancellation_retains_partial_files_and_never_unlinks_by_stale_paths()
     let _ = s.execute("renderQueue.render", json!({"wait":true}));
     assert_eq!(s.project.render_queue[0].status, RenderStatus::UserStopped);
     let first = sequence_path(preview["items"][0]["path"].as_str().unwrap(), 0);
-    assert!(std::fs::read(&first).unwrap().starts_with(b"\x89PNG"));
+    let folder = Path::new(&first).parent().unwrap();
+    assert_eq!(std::fs::read_dir(folder).unwrap().count(), 0);
+    let staged = |entry: std::io::Result<std::fs::DirEntry>| entry.unwrap().file_name().to_string_lossy().starts_with(".l8engine-export-");
+    assert!(!std::fs::read_dir(dir.path()).unwrap().any(staged));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_network_share_and_a_prefixed_root_become_ordinary_paths_and_render() {
+    let (mut s, dir, _, _) = setup();
+    png(&mut s);
+    let local = crate::tests::plain_path(dir.path());
+    let text = local.to_str().unwrap();
+    assert!(!text.starts_with('\\'), "{text}");
+    assert_eq!(read(&mut s, &dir.path().canonicalize().unwrap()).unwrap()["root"], json!(local));
+    let share = PathBuf::from(format!(r"\\localhost\{}$\{}", &text[..1], &text[3..]));
+    if !share.is_dir() {
+        eprintln!("skipping: the administrative share of this computer is not reachable");
+        return;
+    }
+    let preview = adopt(&mut s, &share);
+    assert_eq!(preview["root"].as_str().unwrap().to_lowercase(), share.to_str().unwrap().to_lowercase());
+    s.execute("renderQueue.render", json!({"wait":true})).unwrap();
+    assert_eq!(s.project.render_queue[0].status, RenderStatus::Done);
+    assert!(local.join("Package").join("Deutsch").join("Title_00.png").is_file());
 }

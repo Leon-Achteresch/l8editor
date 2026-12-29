@@ -171,7 +171,7 @@ fn link(target: &Path, link: &Path) -> std::io::Result<()> {
 
 /// A folder that leads to `target`: a symbolic link, or on Windows, where that takes a privilege
 /// most accounts lack, a junction.
-fn link_dir(target: &Path, link: &Path) -> std::io::Result<()> {
+pub(crate) fn link_dir(target: &Path, link: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     return std::os::unix::fs::symlink(target, link);
     #[cfg(windows)]

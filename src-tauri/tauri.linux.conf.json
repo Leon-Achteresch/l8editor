@@ -11,5 +11,21 @@
         "decorations": false
       }
     ]
+  },
+  "bundle": {
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/mime/packages/l8editor.xml": "../packaging/linux/l8editor-mime.xml"
+        },
+        "desktopTemplate": "../packaging/linux/l8editor.desktop"
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/mime/packages/l8editor.xml": "../packaging/linux/l8editor-mime.xml"
+        },
+        "desktopTemplate": "../packaging/linux/l8editor.desktop"
+      }
+    }
   }
 }

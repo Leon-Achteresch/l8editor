@@ -4,8 +4,11 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { fileURLToPath, URL } from "node:url";
 import process from "node:process";
+import { bundleBudget } from "./scripts/lib/bundle-budget.mjs";
 import { pruneUnusedUiStyles } from "./scripts/lib/tailwind-sources.mjs";
 const host = process.env.TAURI_DEV_HOST;
+const START_MODULES = /\/src\/(main\.tsx|editor\/Editor\.tsx|lib\/motion-features\.ts|routes\/index\.tsx)/;
+const WORKSPACE_MODULES = /\/src\/editor\/Editor(Panels|Dialogs)\.tsx$/;
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -14,9 +17,24 @@ export default defineConfig({
     react(),
     pruneUnusedUiStyles(fileURLToPath(new URL(".", import.meta.url))),
     tailwindcss(),
+    bundleBudget({ limits: { start: 1040, workspace: 800, chat: 270 }, modules: { workspace: "src/editor/EditorPanels.tsx", chat: "src/features/ai-chat/AiChatPanel.tsx" } }),
   ],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
+
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "start", test: START_MODULES, priority: 2 },
+            { name: "shared", minShareCount: 2, priority: 1 },
+            { name: "workspace", test: WORKSPACE_MODULES, priority: 0 },
+          ],
+        },
+      },
+    },
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

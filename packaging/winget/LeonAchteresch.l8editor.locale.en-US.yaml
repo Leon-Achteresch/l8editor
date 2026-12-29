@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+
+PackageIdentifier: LeonAchteresch.l8editor
+PackageVersion: 1.5.0
+PackageLocale: en-US
+Publisher: Leon Achteresch
+PublisherUrl: https://github.com/Leon-Achteresch
+PublisherSupportUrl: https://github.com/Leon-Achteresch/l8editor/issues
+PackageName: l8editor
+PackageUrl: https://github.com/Leon-Achteresch/l8editor
+License: Apache-2.0
+LicenseUrl: https://github.com/Leon-Achteresch/l8editor/blob/main/LICENSE
+ShortDescription: Motion design and video editor
+Tags:
+- animation
+- motion-graphics
+- open-source
+- video-editor
+ReleaseNotesUrl: https://github.com/Leon-Achteresch/l8editor/releases/tag/v1.5.0
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

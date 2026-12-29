@@ -1,0 +1,7 @@
+{
+  "name": "After Effects",
+  "overrides": {
+    "edit.redo": ["Cmd+Shift+Z"],
+    "layer.newSolid": ["Cmd+Y"]
+  }
+}

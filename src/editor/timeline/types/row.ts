@@ -1,8 +1,9 @@
 import type { TimelineCutTool } from "./cut-tool";
-import type { CSSProperties, MouseEventHandler } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand, PropertyGroup, PropertyContext, PropertyNode, PropertyValue, SelectedKey } from "../../inspector/types/properties";
 import type { TimelineProps } from "./timeline";
+import type { StudioSelectOption } from "@/components/interaction/types/studio-select";
 
 export type TimelineLayer = NonNullable<Snapshot["comp"]>["layers"][number];
 
@@ -10,24 +11,25 @@ export interface LayerTimelineProps extends TimelineProps {
   propertyTree?: PropertyGroup;
   revision?: number;
   propertyFilter?: string;
-  toolsSlot?: HTMLElement | null;
-  active?: boolean;
 }
 
 export interface TimelineLayerRowProps extends TimelineCutTool {
   layer: TimelineLayer;
   index: number;
-  parentIndex?: number;
-  layers: TimelineLayer[];
+  alternate: boolean;
+  complete: boolean;
+  parentLabel?: string;
+  loadParents: (layer: number) => readonly StudioSelectOption[];
   selectedLayers: number[];
   expanded: boolean;
   modes: boolean;
+  grouped?: boolean;
   duration: number;
   frameRate: number;
   busy: boolean;
   execute: ExecuteCommand;
-  onSelect: MouseEventHandler<HTMLButtonElement>;
-  onExpand: () => void;
+  onSelect: (layer: number, event: MouseEvent<HTMLButtonElement>) => void;
+  onExpand: (layer: number, open: boolean) => void;
 }
 
 export interface TimelineSwitchProps {
@@ -40,6 +42,7 @@ export interface TimelineSwitchProps {
 
 export interface TimelineLayerBarProps extends TimelineCutTool {
   layer: TimelineLayer;
+  moving?: number[];
   duration: number;
   frameRate: number;
   selected: boolean;
@@ -50,6 +53,7 @@ export interface TimelineLayerBarProps extends TimelineCutTool {
 export interface TimelinePropertiesProps {
   active?: boolean;
   layer: TimelineLayer;
+  layers?: TimelineLayer[];
   comp: number;
   time: number;
   duration: number;

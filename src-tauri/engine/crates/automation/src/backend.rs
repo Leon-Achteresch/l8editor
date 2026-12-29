@@ -51,9 +51,16 @@ impl Backend {
     }
 
     pub fn scoped_confinement<T>(&mut self, confinement: Confinement, f: impl FnOnce(&mut Self) -> T) -> std::thread::Result<T> {
+        let services = self.session().map(|s| {
+            let confined = std::sync::Arc::new(ConfinedServices::writes_only(s.services.clone(), confinement.clone()));
+            std::mem::replace(&mut s.services, confined)
+        });
         let previous = self.confinement.replace(confinement);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(self)));
         self.confinement = previous;
+        if let (Some(services), Some(s)) = (services, self.session()) {
+            s.services = services;
+        }
         result
     }
 

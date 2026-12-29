@@ -71,7 +71,7 @@ it("updates export choices when the selected composition disappears and another 
   expect(execute).toHaveBeenCalledWith("renderQueue.export", expect.objectContaining({ comp: 2 }));
 });
 
-it("reuses the last accepted destination across compositions and clears it for a new project", async () => {
+it("reuses the last accepted destination across compositions and projects", async () => {
   const { user, execute, showComposition, client } = setup();
   await waitFor(() => expect(client.getQueryData(["engine", "render-queue"])).toBeDefined());
   const folder = () => screen.getByRole("textbox", { name: "Export Zielordner" });
@@ -91,7 +91,7 @@ it("reuses the last accepted destination across compositions and clears it for a
   showComposition(comp);
   expect(folder()).toHaveProperty("value", "/out/Film ");
   showComposition(comp, 1);
-  expect(folder()).toHaveProperty("value", "");
+  expect(folder()).toHaveProperty("value", "/out/Film ");
 });
 
 it("keeps a newer folder edit when an earlier composition's export start resolves late", async () => {
@@ -345,7 +345,7 @@ it("keeps a readable export failure beside the submit action with optional techn
   await user.type(screen.getByRole("textbox", { name: "Export Zielordner" }), "/out");
   await user.click(screen.getByRole("button", { name: "Komposition exportieren" }));
   const alert = await screen.findByRole("alert");
-  expect(alert.closest(".export-footer")).not.toBeNull();
+  expect(alert.closest('[data-slot="dialog-footer"]')).not.toBeNull();
   expect(alert.textContent).toContain("Die Ausgabe würde eine Projektquelle überschreiben.");
   expect(screen.queryByText("Intro: Export abgeschlossen")).toBeNull();
   expect(screen.queryByText(error)).toBeNull();

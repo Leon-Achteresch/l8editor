@@ -1,0 +1,69 @@
+{
+  "id": "04-bedienfehler",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Titel",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 10
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.newText",
+        "params": {
+          "text": "Hallo"
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.timing",
+        "params": {
+          "layers": ["Hallo"],
+          "out": 1
+        }
+      }
+    }
+  ],
+  "turns": [
+    {
+      "user": "mein text verschwindet einfach nach einer sekunde, ist das ein bug??",
+      "recording": [
+        [
+          {
+            "type": "tool_use",
+            "id": "call-5",
+            "name": "get_comp",
+            "input": {}
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Das ist kein Fehler: Dein Text ist nur bis Sekunde 1 eingestellt, das Video dauert 10 Sekunden. Zieh in der Leiste unten das rechte Ende des Textbalkens nach rechts, dann bleibt er länger stehen. Soll ich das für dich machen?"
+          }
+        ]
+      ]
+    }
+  ],
+  "expect": {
+    "drafts": [],
+    "questions": 1,
+    "readOnly": true,
+    "uses": [
+      "get_comp"
+    ],
+    "says": [
+      "rechte Ende"
+    ]
+  }
+}

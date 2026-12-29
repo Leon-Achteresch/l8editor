@@ -57,18 +57,18 @@ fn account(provider: &str) -> Result<&str, String> {
         .ok_or_else(|| format!("Unbekannter Anbieter `{provider}`"))
 }
 
-pub fn valid_key(key: &str) -> Result<&str, String> {
+pub fn valid_key(key: &str, min_chars: usize) -> Result<&str, String> {
     let key = key.trim();
     let printable = key.chars().all(|c| c.is_ascii_graphic());
     let length = key.chars().count();
-    if !(MIN_KEY_CHARS..=MAX_KEY_CHARS).contains(&length) || !printable {
+    if !(min_chars..=MAX_KEY_CHARS).contains(&length) || !printable {
         return Err("Der API-Key ist ungültig.".into());
     }
     Ok(key)
 }
 
 pub fn status_of(secret: Option<&str>) -> KeyStatus {
-    let last4 = secret.map(|secret| {
+    let last4 = secret.filter(|secret| secret.chars().count() >= MIN_KEY_CHARS).map(|secret| {
         let chars: Vec<char> = secret.chars().collect();
         chars[chars.len().saturating_sub(VISIBLE_CHARS)..].iter().collect()
     });
@@ -80,7 +80,7 @@ pub fn status(store: &impl SecretStore, provider: &str) -> Result<KeyStatus, Str
 }
 
 pub fn set(store: &impl SecretStore, provider: &str, key: &str) -> Result<KeyStatus, String> {
-    let key = valid_key(key)?;
+    let key = valid_key(key, MIN_KEY_CHARS)?;
     store.set(account(provider)?, key)?;
     Ok(status_of(Some(key)))
 }

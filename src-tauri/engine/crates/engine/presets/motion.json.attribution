@@ -1,0 +1,7 @@
+asset:        motion.json
+title:        L8 Editor motion presets (motion)
+author:       L8 Editor contributors
+source:       original work
+license:      MIT OR Apache-2.0
+added:        2026-12-22
+notes:        Timings, curves, effect choices and colours written from scratch on the engine's own properties, text animators, effects and layer styles; not derived from any Adobe preset (.ffx), template or third-party library.

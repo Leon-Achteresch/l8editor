@@ -1445,6 +1445,11 @@ fn automation_roots_confine_file_access() {
     denied(&mut s, "execute_command", json!({"command": "comp.saveFrameAs", "params": {"path": p(&outside, "f.png")}}));
     // Any other absolute path a command is given.
     denied(&mut s, "execute_command", json!({"command": "renderQueue.add", "params": {"output": p(&outside, "movie.mp4")}}));
+    for output in [p(&outside, "now.gif"), p(&read, "now.gif"), "../elsewhere/now.gif".to_string(), "now.gif".to_string()] {
+        let export = json!({"command": "renderQueue.export", "params": {"outputs": [{"format": "gif", "output": output}], "wait": true}});
+        let msg = denied(&mut s, "execute_command", export);
+        assert!(msg.contains("cannot write"), "{msg}");
+    }
     // A batch step.
     let steps = json!([{"command": "comp.new", "params": {"name": "B"}}, {"command": "file.saveAs", "params": {"path": p(&outside, "b.ecproj")}}]);
     denied(&mut s, "batch", json!({"steps": steps}));
@@ -1486,6 +1491,38 @@ fn automation_roots_confine_file_access() {
     }
     // Writes to the files the agent named: none outside.
     assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 1, "only the unconfined save");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_scoped_confinement_keeps_every_write_of_a_command_inside_the_roots() {
+    use crate::confine::Confinement;
+    let base = std::env::temp_dir().join(format!("ec-mcp-scoped-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (read, write, outside) = (base.join("in"), base.join("out"), base.join("elsewhere"));
+    for d in [&read, &write, &outside] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    let p = |d: &std::path::Path, f: &str| d.join(f).to_string_lossy().into_owned();
+    std::fs::write(outside.join("known.txt"), b"known").unwrap();
+    let mut backend = Backend::headless(Session::default());
+    for panics in [false, true] {
+        let confinement = Confinement::new(std::slice::from_ref(&read), std::slice::from_ref(&write)).unwrap();
+        let scoped = backend.scoped_confinement(confinement, |b| {
+            let services = b.session().unwrap().services.clone();
+            for bad in [p(&outside, "sub/a.png"), p(&read, "sub/a.png"), p(&write, "../elsewhere/sub/a.png"), "sub/a.png".to_string()] {
+                assert!(services.write_file(&bad, b"x").is_err(), "{bad}");
+                assert!(services.store_file(&bad, b"x").is_err(), "{bad}");
+            }
+            services.store_file(&p(&write, "sub/a.png"), b"x").unwrap();
+            assert_eq!(services.read_file(&p(&outside, "known.txt")).unwrap(), b"known", "the editor's own files stay readable");
+            assert!(!panics, "a command that panics");
+        });
+        assert_eq!(scoped.is_err(), panics);
+        assert!(!outside.join("sub").exists() && !read.join("sub").exists());
+        let services = backend.session().unwrap().services.clone();
+        services.write_file(&p(&outside, "free.txt"), b"x").unwrap();
+    }
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -1776,8 +1813,9 @@ fn automation_roots_confine_the_footage_a_project_names() {
     // Relative to the project: `../elsewhere/secret.png`, written into a copy of a project.
     let own = project("own.ecproj", &p(&read, "own.png"));
     let text = std::fs::read_to_string(&own).unwrap();
-    assert!(text.contains(&p(&read, "own.png")) || text.contains("own.png"), "{text}");
-    let relative = text.replace(&p(&read, "own.png"), "../elsewhere/secret.png").replace("\"own.png\"", "\"../elsewhere/secret.png\"");
+    let stored = json!(p(&read, "own.png")).to_string();
+    assert!(text.contains(&stored), "{text}");
+    let relative = text.replace(&stored, "\"../elsewhere/secret.png\"");
     std::fs::write(read.join("relative.ecproj"), relative).unwrap();
     projects.push(("relative", p(&read, "relative.ecproj")));
 

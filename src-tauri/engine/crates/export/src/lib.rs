@@ -34,17 +34,18 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod encode;
+mod guarded_output;
 mod hevc_av1;
 mod out;
-mod guarded_output;
 mod pipeline;
+mod staging;
 mod uncompressed;
 mod webm;
 mod webm_av1;
 
 use web_time::Instant;
 
-use l8engine_project::render_queue::{AudioOutput, Channels, OutputFormat, OutputModule, RenderLog, RenderQuality, RenderSettings, sequence_path};
+use l8engine_project::render_queue::{AudioOutput, Channels, KeptOutput, OutputFormat, OutputModule, RenderLog, RenderQuality, RenderSettings, sequence_path};
 use l8engine_project::{Comp, ItemId, Project};
 use l8engine_raster::Image;
 use l8engine_render::{ExprHost, FootageSource};
@@ -107,6 +108,7 @@ pub struct JobOptions<'a> {
     pub storage: Option<&'a dyn StorageQuota>,
     /// Overflow folders, in order.
     pub overflow: Vec<String>,
+    pub planned: &'a [String],
 }
 
 /// Progress after a batch of frames.
@@ -142,6 +144,17 @@ pub struct Report {
     pub log: Option<String>,
     /// Files that went to an overflow folder.
     pub overflow: Vec<String>,
+    pub kept: Option<KeptOutput>,
+}
+
+impl Report {
+    fn kept_as(mut self, kept: Option<KeptOutput>) -> Report {
+        if let Some(kept) = kept.as_ref().filter(|kept| kept.wanted == self.path) {
+            self.path.clone_from(&kept.path);
+        }
+        self.kept = kept;
+        self
+    }
 }
 
 /// Formats this build can write (all of them; kept as the hook for optional encoders).
@@ -188,7 +201,16 @@ pub async fn export_async_with_cache(
         Some(cache) => Cx::with_cache(job, cache),
         None => Cx::new(job),
     };
-    let mut r = export_with(&cx, progress, t0).await;
+    let mut r = match export_with(&cx, progress, t0).await {
+        Ok(report) => {
+            let done = Progress { done: report.frames, total: report.frames, elapsed: t0.elapsed().as_secs_f64() };
+            cx.finish(&mut || progress(&done)).map(|kept| report.kept_as(kept))
+        }
+        Err(error) => Err(error),
+    };
+    if r.is_err() {
+        cx.discard();
+    }
     if matches!(r, Err(ExportError::Cancelled)) {
         cx.remove_cancelled_outputs()?;
         return r;
@@ -289,7 +311,9 @@ async fn sequence(cx: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_>) 
                 let path = cx.place(&path, data.len() as u64);
                 let mut f = cx.create(&path)?;
                 std::io::Write::write_all(&mut f, &data).map_err(io)?;
-                f.finish()
+                let bytes = f.finish()?;
+                cx.publish_frame(&path)?;
+                Ok(bytes)
             })
             .await;
         for r in written {
@@ -298,7 +322,7 @@ async fn sequence(cx: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_>) 
         st.advance(end - i)?;
         i = end;
     }
-    Ok(Report { path: sequence_path(cx.path, f0), frames: 0, width: w, height: h, seconds: 0.0, bytes, audio: false, log: None, overflow: vec![] })
+    Ok(Report { path: sequence_path(cx.path, f0), frames: 0, width: w, height: h, seconds: 0.0, bytes, audio: false, log: None, overflow: vec![], kept: None })
 }
 
 struct StillOutput {
@@ -408,7 +432,7 @@ async fn gif_export(job: &Cx<'_>, comp: &Comp, w: u32, h: u32, st: &mut State<'_
     }
     drop(enc);
     let bytes = file.finish()?;
-    Ok(Report { path, frames: 0, width: w, height: h, seconds: 0.0, bytes, audio: false, log: None, overflow: vec![] })
+    Ok(Report { path, frames: 0, width: w, height: h, seconds: 0.0, bytes, audio: false, log: None, overflow: vec![], kept: None })
 }
 
 #[cfg(test)]

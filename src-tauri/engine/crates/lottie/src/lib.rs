@@ -23,6 +23,7 @@
 mod anim;
 mod base64;
 mod export;
+mod fades;
 mod import;
 mod shapes;
 mod text;

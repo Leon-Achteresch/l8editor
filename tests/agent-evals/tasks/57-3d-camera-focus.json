@@ -1,0 +1,109 @@
+{
+  "id": "3d-camera-focus",
+  "prompt": "Lass die Kamera in den ersten drei Sekunden um den Würfel kreisen und halte ihn scharf.",
+  "setup": [
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "comp.new",
+        "params": {
+          "name": "Main",
+          "width": 1920,
+          "height": 1080,
+          "frameRate": 30,
+          "duration": 6
+        }
+      }
+    },
+    {
+      "tool": "command_run",
+      "input": {
+        "id": "layer.new3dPrimitive",
+        "params": {
+          "kind": "cube",
+          "name": "Würfel"
+        }
+      }
+    }
+  ],
+  "recording": [
+    [
+      {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_comp",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_2",
+        "name": "command_batch",
+        "input": {
+          "steps": [
+            {
+              "command": "scene3d.cameraMove",
+              "params": {
+                "move": "orbit",
+                "amount": 45,
+                "start": 0,
+                "duration": 3
+              }
+            },
+            {
+              "command": "scene3d.focus",
+              "params": {
+                "layer": "Würfel",
+                "blur": 30
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      {
+        "type": "tool_use",
+        "id": "call_3",
+        "name": "render_preview",
+        "input": {}
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "Die Kamera kreist drei Sekunden um den scharfen Würfel."
+      }
+    ]
+  ],
+  "checks": [
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Kamera",
+        "path": "transform/position"
+      },
+      "pointer": "/keys",
+      "length": 2
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Kamera",
+        "path": "transform/position"
+      },
+      "pointer": "/keys/1/time",
+      "equals": 3
+    },
+    {
+      "tool": "get_property",
+      "input": {
+        "layer": "Kamera",
+        "path": "cameraOptions/dof"
+      },
+      "pointer": "/value",
+      "equals": true
+    }
+  ]
+}

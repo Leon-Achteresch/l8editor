@@ -60,6 +60,9 @@ fn matte_choker(ctx: &EffectCtx, mut b: Buf) -> Buf {
     }
     let mut a = Plane::alpha(&b.img);
     for _ in 0..it {
+        if crate::patience::out_of_time() {
+            break;
+        }
         a = choke_stage(a, g1, c1, s1);
         a = choke_stage(a, g2, c2, s2);
     }

@@ -5,7 +5,7 @@ use serde::Serialize;
 use tokio::sync::Mutex;
 
 const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
-pub const AGENT_LOCKED: &str = "Der KI-Agent gehört zu l8editor Pro, und die Testphase ist abgelaufen. Unter Einstellungen → Lizenz kannst du Pro kaufen oder eine Lizenz eingeben.";
+pub const AGENT_LOCKED: &str = "Der KI-Chat gehört zu l8editor Pro, und die Testphase ist abgelaufen. Unter Einstellungen → Lizenz kannst du Pro kaufen oder eine Lizenz eingeben.";
 pub const VARIANTS_LOCKED: &str = "Varianten aus CSV gehören zu l8editor Pro, und die Testphase ist abgelaufen. Unter Einstellungen → Lizenz kannst du Pro kaufen oder eine Lizenz eingeben.";
 pub const MCP_LOCKED: &str = "Bearbeiten über MCP gehört zu l8editor Pro, und die Testphase ist abgelaufen. Lesen bleibt frei. In l8editor unter Einstellungen → Lizenz Pro kaufen oder eine Lizenz eingeben.";
 

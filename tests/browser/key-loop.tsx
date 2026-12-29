@@ -24,7 +24,7 @@ function source() {
 const previewRequest=z.object({target:loopSourceSchema.shape.target,periodSeconds:z.number(),offsetSeconds:z.number(),expectedSource:loopSourceSchema}).strict();
 function preview(params:unknown) {
   const r=previewRequest.parse(params),current=source();
-  if(JSON.stringify(r.expectedSource)!==JSON.stringify(current))throw new Error("Synthetischer Keybereich veraltet.");
+  if(JSON.stringify(r.expectedSource)!==JSON.stringify(current))throw new Error("Synthetischer Keyframe-Bereich veraltet.");
   return syntheticLoopPlan(current,r.periodSeconds,r.offsetSeconds);
 }
 Object.defineProperty(globalThis,"isTauri",{value:true,configurable:true});
@@ -56,7 +56,7 @@ function KeyLoopFixture() {
   }};
   const tree:PropertyGroup={uid:0,path:"",name:"Layer",children:[{uid:4,path:"transform",name:"Transform",children:[{uid:3,path:"transform/rotation",name:"Rotation",type:"scalar",value:0,expression,keys:fixture.keys.map(k=>({time:k.layerSeconds,value:JSON.parse(k.valueJson).v,in:"Linear",out:"Linear"}))}]}]};
   return <main className="editor studio-editor" style={{padding:16,minWidth:0}}>
-    <h1>l8editor · Loop aus Keybereich</h1><p>Synthetische IPC · Keys bei2/4s mit Shift wählen · kein nativer GUI-/Renderproof</p>
+    <h1>l8editor · Loop aus Keyframe-Bereich</h1><p>Synthetische IPC · Keys bei2/4s mit Shift wählen · kein nativer GUI-/Renderproof</p>
     <Button size="sm" variant="ghost" onClick={()=>{selected=[];installed=null;revision++;setDisplayRevision(revision);setSelection([]);setExpression(undefined);setGeneration(g=>g+1);setResult("Keine Änderung");}}>Projekt wechseln</Button>
     <output>{result}</output><section style={{width:360,maxWidth:"100%",marginTop:16}}><Inspector tree={tree} context={context} name="Animated" expanded composition={null} tab="properties" onTabChange={()=>{}} /></section>
   </main>;

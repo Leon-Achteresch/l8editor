@@ -20,7 +20,7 @@ export const CommandPaletteOption = memo(function CommandPaletteOption({ item, i
     title={item.reason}
     data-index={index}
     className="command-palette-option"
-    onMouseMove={active ? undefined : () => onHover(item.id)}
+    onMouseMove={active || !onHover ? undefined : () => onHover(item.id)}
     onClick={() => onSelect(item)}
   >
     {active && <motion.span layoutId={`${uid}-active`} className="command-palette-highlight" aria-hidden="true" transition={reduce ? { duration: 0 } : HIGHLIGHT_SPRING} />}

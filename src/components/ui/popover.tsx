@@ -1,3 +1,4 @@
+import { useDensity } from "@/hooks/use-density";
 import { Button } from "@/components/ui/button";
 "use client"
 
@@ -35,6 +36,7 @@ function Popover({
 function PopoverTrigger({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
+  if (props.asChild) return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
   return <Button asChild variant="ghost"><PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} /></Button>
 }
 
@@ -46,12 +48,14 @@ function PopoverContent({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   const open = React.useContext(PopoverOpen)
+  const density = useDensity()
   return (
     <AnimatePresence>
       {open && (
         <PopoverPrimitive.Portal forceMount key="popover">
           <PopoverPrimitive.Content
             data-slot="popover-content"
+            data-density={density}
             forceMount
             asChild
             align={align}
@@ -60,7 +64,7 @@ function PopoverContent({
           >
             <motion.div
               className={cn(
-                "z-50 flex w-72 origin-(--radix-popover-content-transform-origin) flex-col gap-2.5 rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden",
+                "z-50 flex max-h-(--radix-popover-content-available-height) w-72 max-w-[calc(100vw-24px)] origin-(--radix-popover-content-transform-origin) flex-col gap-3 overflow-y-auto rounded-lg bg-popover p-3 text-(length:--l8-type-sm) text-popover-foreground shadow-(--l8-shadow-float) ring-1 ring-(--l8-line-strong) outline-hidden",
                 className
               )}
               initial={{ opacity: 0, scale: 0.97 }}

@@ -50,6 +50,17 @@ fn acos_p(x: f32) -> f32 {
     return 1.5707963267948966 - asin_p(x);
 }
 
+fn sin_cos_p(x: f32) -> vec2<f32> {
+    let k = round(x * 0.6366197723675814);
+    let r = fma(k, 4.371139e-8, fma(-k, 1.5707963705062866, x));
+    let z = r * r;
+    let s = fma(fma(fma(-1.9515295891e-4, z, 8.3321608736e-3), z, -1.6666654611e-1) * z, r, r);
+    let c = fma(fma(fma(2.443315711809948e-5, z, -1.388731625493765e-3), z, 4.166664568298827e-2) * z - 0.5, z, 1.0);
+    let quarter = imod(i32(k), 4);
+    let v = select(vec2<f32>(s, c), vec2<f32>(c, s), quarter % 2 == 1);
+    return vec2<f32>(select(v.x, -v.x, quarter >= 2), select(v.y, -v.y, quarter == 1 || quarter == 2));
+}
+
 // ---------------------------------------------------------------- sampling (raster::Image)
 
 fn tex_get(t: texture_2d<f32>, x: i32, y: i32) -> vec4<f32> {

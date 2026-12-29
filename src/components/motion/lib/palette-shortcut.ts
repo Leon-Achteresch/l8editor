@@ -1,3 +1,5 @@
+export const OPEN_OVERLAY = '[role="dialog"], dialog[open], [role="alertdialog"], [role="menu"], [role="listbox"]';
+
 export function matchesPaletteShortcut(event: KeyboardEvent, shortcut: string): boolean {
   const parts = shortcut.toLowerCase().split("+");
   return Boolean(shortcut) && (event.metaKey || event.ctrlKey) && !event.altKey

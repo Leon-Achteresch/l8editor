@@ -1011,6 +1011,7 @@ fn pinned_variable_font(family: &str) -> Vec<u8> {
 /// the font menu's rows carry the flag the filter uses.
 #[test]
 fn fonts_filter_variable_families() {
+    let _fonts = super::changing_fonts();
     const FAMILY: &str = "L8 Engine Variable Filter Test";
     assert_eq!(l8engine_text::fonts::add_font_data(pinned_variable_font(FAMILY)).len(), 1);
     let mut s = Session::default();
@@ -1060,6 +1061,7 @@ fn instanced_variable_font(family: &str, instances: &[(&str, f32)]) -> Vec<u8> {
 /// do) is laid out at the instance's axis values; an axis set on the text still wins.
 #[test]
 fn variable_font_named_instances_are_styles() {
+    let _fonts = super::changing_fonts();
     const FAMILY: &str = "L8 Engine Named Instance Test";
     assert_eq!(l8engine_text::fonts::add_font_data(instanced_variable_font(FAMILY, &[("Light", 300.0), ("Regular", 400.0), ("Black", 900.0)])).len(), 1);
     let (mut s, t) = session("Hi");

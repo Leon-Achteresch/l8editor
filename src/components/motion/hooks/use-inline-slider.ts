@@ -5,7 +5,8 @@ import { useSlider } from "@/hooks/use-slider";
 import { snapSliderValue } from "@/lib/slider";
 import { releasePointer } from "@/lib/touch";
 
-import { animate, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { animate, useMotionValue, useTransform } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import {
   type PointerEvent,
   useCallback,

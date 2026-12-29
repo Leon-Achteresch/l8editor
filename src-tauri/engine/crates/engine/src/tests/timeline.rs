@@ -1597,10 +1597,16 @@ fn layer_summary_reports_audio_capability_for_media_and_nested_comps() {
         let layer = s.execute("layer.addItem", json!({"item": item.0})).unwrap()["layer"].as_u64().unwrap();
         expected.push((layer, has_audio || kind == FootageKind::Audio));
     }
-    let nested = s.execute("comp.new", json!({"name": "Nested", "width": 100, "height": 100, "duration": 4})).unwrap()["comp"].as_u64().unwrap();
-    s.execute("comp.open", json!({"comp": comp.0})).unwrap();
-    let layer = s.execute("layer.addItem", json!({"item": nested})).unwrap()["layer"].as_u64().unwrap();
-    expected.push((layer, true));
+    let sound = s.project.items.iter().find(|item| item.1.name == "sound.wav").unwrap().1.id.0;
+    for has_audio in [false, true] {
+        let nested = s.execute("comp.new", json!({"name": "Nested", "width": 100, "height": 100, "duration": 4})).unwrap()["comp"].as_u64().unwrap();
+        if has_audio {
+            s.execute("layer.addItem", json!({"item": sound})).unwrap();
+        }
+        s.execute("comp.open", json!({"comp": comp.0})).unwrap();
+        let layer = s.execute("layer.addItem", json!({"item": nested})).unwrap()["layer"].as_u64().unwrap();
+        expected.push((layer, has_audio));
+    }
     let summary = s.execute("comp.info", json!({})).unwrap();
     for (id, has_audio) in expected {
         let layer = summary["layers"].as_array().unwrap().iter().find(|layer| layer["id"] == id).unwrap();

@@ -1,6 +1,6 @@
-import type { AudioFadeContext } from "../audio-fades/types/audio-fades";
 import type { ClipTimeContext } from "./clip-time";
 import type { TimelineCutTool } from "./cut-tool";
+import type { TrackActions } from "./track-header";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand } from "../../inspector/types/properties";
 
@@ -20,7 +20,9 @@ export interface TimelineTrackProps extends TimelineCutTool {
   busy: boolean;
   selectedLayers: number[];
   execute: ExecuteCommand;
-  onDropClip: (layer: number, track: string, time: number) => void;
+  onDropClip: (layer: number, track: string, time: number, tolerance?: number) => void;
+  actions: TrackActions;
+  groups?: number[][];
 }
 export interface TimelineClipSettingsProps {
   clip: TimelineClip;
@@ -28,7 +30,6 @@ export interface TimelineClipSettingsProps {
   duration: number;
   frameRate: number;
   busy: boolean;
-  audioFade?: AudioFadeContext;
   clipTime?: ClipTimeContext;
   onChange: (track: string, start: number, end: number) => Promise<boolean>;
 }

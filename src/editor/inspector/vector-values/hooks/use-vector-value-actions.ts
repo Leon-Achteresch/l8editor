@@ -42,11 +42,11 @@ export function useVectorValueActions({ property, context, dirty }: VectorValueA
         return;
       }
       if (!copied || latestSnapshot.current !== copied) return;
-      if (read.animated && read.keyTime === null) throw new Error("Zum Einsetzen einen vorhandenen Key am Abspielkopf wählen.");
+      if (read.animated && read.keyTime === null) throw new Error("Zum Einsetzen einen vorhandenen Keyframe am Abspielkopf wählen.");
       executing = true;
       const success = await context.execute("prop.set", { ...params, value:copied.value, expectedRevision:read.revision });
       if (!isCurrent()) return;
-      setFeedback({ target, error:!success, message:success ? `Nur Werte eingesetzt. Keydaten und Expressions erhalten.${read.hasExpression || read.keyMuted ? " Expression oder stummer Key kann die sichtbare Wirkung überlagern." : ""}` : "Werte konnten nicht eingesetzt werden." });
+      setFeedback({ target, error:!success, message:success ? `Nur Werte eingesetzt. Keyframes und Expressions erhalten.${read.hasExpression || read.keyMuted ? " Expression oder stummer Keyframe kann die sichtbare Wirkung überlagern." : ""}` : "Werte konnten nicht eingesetzt werden." });
     } catch (cause) {
       if (isCurrent() && (executing || version.current === requestVersion)) setFeedback({ target, error:true, message:errorMessage(cause, "Wertkopie fehlgeschlagen.") });
     } finally { locked.current = false; setPending(false); }

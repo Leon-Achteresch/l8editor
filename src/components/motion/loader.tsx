@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { ASCII_SETS } from "./lib/loader";
 import { Ascii } from "./loader/Ascii";
 import { Bars } from "./loader/Bars";
