@@ -26,7 +26,7 @@ function picture() {
 }
 
 const layer = (id: number, name: string, type: string, from: number, to: number, more: object = {}) =>
-  ({ id, name, type, in: from, out: to, start: from, stretch: 1, index: id, label: "Blue", switches: { video: true, audio: true, locked: false }, ...more });
+  ({ id, name, type, in: from, out: to, start: from, stretch: 100, index: id, label: "Blue", switches: { video: true, audio: true, locked: false }, ...more });
 
 function openComp(): NonNullable<Snapshot["comp"]> {
   const layers = [

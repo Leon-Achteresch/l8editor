@@ -15,5 +15,5 @@ export function StudioPreview({ workspace, timelineSession }: StudioPreviewProps
   const open = snapshot?.project.path ?? null;
   const elsewhere = snapshot !== null && !entering && !samePath(target?.path ?? null, open);
   if (elsewhere || (!comp && !snapshot?.viewerPin)) return <StudioPreviewNotice target={elsewhere ? target : null} busy={busy || running} onOpen={(path) => void execute("file.open", { path })} />;
-  return <StudioPreviewWorkspace workspace={workspace} timelineSession={timelineSession} />;
+  return <StudioPreviewWorkspace key={snapshot?.project.epoch} workspace={workspace} timelineSession={timelineSession} />;
 }

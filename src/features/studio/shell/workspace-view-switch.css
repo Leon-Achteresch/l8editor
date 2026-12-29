@@ -4,3 +4,6 @@
   .app-header:has(.workspace-view-switch) .editor-breadcrumb { max-width: calc(max(340px, 50% - 420px) - var(--app-window-inset, 10px) + 10px); }
   .app-header:has(.workspace-view-switch):has(.app-header-editor:not([hidden]) .editor-toolbar) .app-header-search { width: clamp(180px, calc(100% - 1100px), 420px); }
 }
+@media (max-width: 760px) {
+  .app-header:has(.workspace-view-switch) .editor-breadcrumb { display: none; }
+}

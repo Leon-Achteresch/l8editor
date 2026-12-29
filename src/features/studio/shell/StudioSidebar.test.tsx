@@ -40,6 +40,8 @@ it("names projects, chats, their state and a missing project file", () => {
   expect(within(row(/^Logo, wartet auf dich, /)).getByText("wartet auf dich")).toBeTruthy();
   act(() => useStudioStore.setState({ waitingThreadIds: [], failedThreadIds: ["logo"] }));
   expect(within(row(/^Logo, Fehler, /)).getByText("Fehler")).toBeTruthy();
+  act(() => useStudioStore.setState({ failedThreadIds: [], queuedThreadIds: ["logo"] }));
+  expect(within(row(/^Logo, eingereiht, /)).getByText("eingereiht")).toBeTruthy();
 });
 
 it("walks, opens and folds the tree with the keyboard and keeps the keys from the editor", async () => {

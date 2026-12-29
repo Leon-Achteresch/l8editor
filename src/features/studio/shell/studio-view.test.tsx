@@ -23,10 +23,20 @@ vi.mock("../chat/StudioConversation", async () => {
   const { MotionTextarea } = await import("@/components/interaction/MotionTextarea");
   return { StudioConversation: () => <><p>Antwort der KI</p><MotionTextarea aria-label="Nachricht" /></> };
 });
-const playback = vi.hoisted(() => ({ playing: false, toggle: vi.fn() }));
+const playback = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const state = { playing: false };
+  return {
+    toggle: vi.fn(),
+    get: () => state.playing,
+    set: (playing: boolean) => { state.playing = playing; listeners.forEach((listener) => listener()); },
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+});
 vi.mock("@/editor/playback/hooks/use-playback", async (original) => {
   const { usePlayback } = await original<typeof import("@/editor/playback/hooks/use-playback")>();
-  return { usePlayback: (options: Parameters<typeof usePlayback>[0]) => ({ ...usePlayback(options), playing: playback.playing, togglePlayback: playback.toggle }) };
+  const { useSyncExternalStore } = await import("react");
+  return { usePlayback: (options: Parameters<typeof usePlayback>[0]) => ({ ...usePlayback(options), playing: useSyncExternalStore(playback.subscribe, playback.get), togglePlayback: playback.toggle }) };
 });
 
 const snapshot = (path: string | null): Snapshot => ({
@@ -47,7 +57,7 @@ vi.mock("@/editor/hooks/use-editor", () => ({ useEditor: () => editorState }));
 beforeAll(() => Promise.all([LazyEditor.preload(), LazyEditorPanels.preload(), LazyEditorDialogs.preload(), LazyStudioPanels.preload()]));
 beforeEach(() => {
   mockResizeHitAreas();
-  playback.playing = false;
+  playback.set(false);
   playback.toggle.mockClear();
   editorState.execute.mockClear();
   editorState.snapshot = snapshot(FILM);
@@ -101,7 +111,7 @@ it("shows the newest chat of the open project on the first visit", async () => {
 it("stops the playback when the view changes", async () => {
   const user = userEvent.setup();
   await openApp();
-  playback.playing = true;
+  act(() => playback.set(true));
   await showStudioView(user);
   expect(playback.toggle).toHaveBeenCalledWith("stop");
 });
@@ -220,13 +230,11 @@ it("never shows the picture of another project and offers to open the right one"
   expect(await screen.findByText("Hier erscheint dein Video")).toBeTruthy();
 });
 
-it("announces what happens in chats that are not open", async () => {
+it("brings the picture back when playback starts while the preview is hidden", async () => {
+  const user = userEvent.setup();
   await openApp("/studio");
-  await waitFor(() => expect(useStudioStore.getState().activeThreadId).toBe("schnitt"));
-  act(() => useStudioStore.setState({ runningThreadId: "logo" }));
-  act(() => useStudioStore.setState({ waitingThreadIds: ["logo"] }));
-  expect(screen.getByText("„Chat logo“ wartet auf dich.")).toBeTruthy();
-  act(() => useStudioStore.setState({ waitingThreadIds: [] }));
-  act(() => useStudioStore.setState({ runningThreadId: null }));
-  expect(screen.getByText("„Chat logo“ ist fertig.")).toBeTruthy();
+  await user.click(await screen.findByRole("button", { name: "Vorschau" }));
+  expect(screen.queryByRole("region", { name: "Kompositionsvorschau" })).toBeNull();
+  act(() => playback.set(true));
+  expect(await screen.findByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
 });
