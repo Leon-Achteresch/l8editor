@@ -44,9 +44,16 @@ export function returnedDraft(message: StudioQueuedMessage, typed: StudioDraft =
 }
 
 export function messageTitle({ text, files }: StudioQueuedMessage) {
-  const line = text.split("\n").find((part) => part.trim())?.trim() ?? "";
   const file = files.at(0)?.split(/[\\/]/).at(-1)?.replace(/\.[^.]+$/, "");
-  const title = file && [FILES_REQUEST, LOOK_REQUEST].includes(line) ? file : line;
+  return shortTitle(file && [FILES_REQUEST, LOOK_REQUEST].includes(firstLine(text)) ? file : text);
+}
+
+function firstLine(text: string) {
+  return text.split("\n").find((part) => part.trim())?.trim() ?? "";
+}
+
+export function shortTitle(text: string) {
+  const title = firstLine(text);
   if (title.length <= TITLE_CHARS) return title || "Neues Video";
   const cut = title.slice(0, TITLE_CHARS);
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), TITLE_CHARS / 2)).trimEnd()} …`;

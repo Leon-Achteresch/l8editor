@@ -15,6 +15,7 @@ import { askedMessages, withoutLooseEnds } from "./studio-messages";
 import { withLiveAnswer } from "./studio-partial";
 import { answerProblem } from "./studio-problems";
 import { watchStudioProject } from "./studio-project-watch";
+import { hasAutomaticTitle, suggestedTitle } from "./studio-title";
 
 const SAVE_EVERY_MS = 3_000;
 const PROJECT_REPLACED = "Ein anderes Projekt wurde geöffnet. Die Antwort wurde angehalten.";
@@ -35,8 +36,13 @@ function showEvents({ update }: StudioDesk, answer: string, events: StudioEvent[
   });
 }
 
+function nameThread(desk: StudioDesk, id: string, events: StudioEvent[]) {
+  const title = suggestedTitle(events.flatMap((event) => event.type === "message" ? [event.message] : []));
+  if (title) desk.change(id, (thread) => hasAutomaticTitle(thread) ? { title } : {});
+}
+
 async function ask(desk: StudioDesk, answer: string, id: string, asked: Transcript, plan: boolean, target: AiTarget): Promise<StudioOutcome> {
-  const buffer = createEventBuffer((events) => showEvents(desk, answer, events));
+  const buffer = createEventBuffer((events) => { showEvents(desk, answer, events); nameThread(desk, id, events); });
   const saving = setInterval(() => desk.saveSoon(id), SAVE_EVERY_MS);
   try { return { turn: await sendStudioTurn(answer, target, asked.messages, { thread: id, ...desk.read().settings, plan }, buffer.push) }; }
   catch (cause) { return { cause }; }

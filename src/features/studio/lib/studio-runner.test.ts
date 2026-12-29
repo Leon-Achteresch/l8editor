@@ -398,6 +398,23 @@ describe("restart and questions", () => {
     await idle();
   });
 
+  it("takes the name the AI gives the video, but never over a name the user chose", async () => {
+    const named = { type: "message" as const, message: { role: "assistant" as const, content: [{ type: "tool_use" as const, id: "liste", name: "tasks", input: { name: "Kaffee in fünf Minuten", tasks: [] } }] } };
+    write("Mach daraus ein Reel");
+    const first = await turn(1);
+    first.emit(named);
+    await waitFor(() => expect(active()?.title).toBe("Kaffee in fünf Minuten"));
+    first.finish();
+    await idle();
+    state().renameThread(active()?.id ?? "", "Mein Reel");
+    write("Kürzer bitte");
+    const second = await turn(2);
+    second.emit(named);
+    second.finish();
+    await idle();
+    expect(active()?.title).toBe("Mein Reel");
+  });
+
   it("saves what already happened while the answer still runs", async () => {
     write("Los");
     const answer = await turn(1);
