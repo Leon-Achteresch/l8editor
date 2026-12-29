@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
+import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useProjectStore } from "@/stores/project-store";
 import { cancelAgentTurn, sendAgentTurn, undoAnswer, undoneAnswers } from "../lib/ai-chat-client";
 import { pendingCard } from "../lib/chat-cards";
@@ -40,6 +41,7 @@ export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
   const card = pendingCard(messages, pendingResults);
   const current = project?.path === path && project.epoch === epoch;
   const staysLocal = local && target !== null && !target.local;
+  const studioRunning = useAiActivityStore((state) => state.owner === "studio");
 
   function abandon(savePath: string | null = null) {
     const answer = running.current;
@@ -99,7 +101,7 @@ export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
   }, [undoable, revision]);
 
   async function advance(asked: ChatMessage[]) {
-    if (!target || staysLocal || busy) return;
+    if (!target || staysLocal || busy || !useAiActivityStore.getState().begin("chat")) return;
     const next = conversation.stale ? withChangedNote(asked) : asked;
     const answer: RunningAnswer = { id: crypto.randomUUID(), savePath: null };
     const isRunning = () => running.current === answer;
@@ -124,6 +126,7 @@ export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
     } catch (reason) {
       if (isRunning()) setError({ message: firstLine(reason, "Anfrage fehlgeschlagen."), retry: true });
     } finally {
+      if (running.current === null || isRunning()) useAiActivityStore.getState().end("chat");
       if (isRunning()) {
         running.current = null;
         setLive(null);
@@ -179,7 +182,7 @@ export function useAiChat(target: AiTarget | null, mode: AnswerMode) {
     liveText: live?.text ?? "",
     long: target !== null && !target.local && isLongTalk(messages),
     pendingResults, answers, pendingCardId: busy ? null : card?.id ?? null,
-    ready: target !== null && !staysLocal, staysLocal, busy, stopping, error,
+    ready: target !== null && !staysLocal && !studioRunning, staysLocal, studioRunning, busy, stopping, error,
     send, answerCard, stop, undo, retry, reset,
   };
 }

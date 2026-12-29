@@ -21,12 +21,11 @@ export interface StudioData {
   draft: StudioDraft;
   drafts: Readonly<Record<string, StudioDraft>>;
   run: StudioRun | null;
-  approval: StudioApprovalRequest | null;
+  approvals: StudioApprovalRequest[];
   problems: Readonly<Record<string, StudioProblem>>;
-  line: string[];
-  pausedThreadIds: string[];
   target: AiTarget | null;
   settings: StudioSettings;
+  watching: boolean;
 }
 
 export interface StudioThreadActions {
@@ -47,6 +46,7 @@ export interface StudioDraftActions {
 
 export interface StudioQueueActions {
   setTarget: (target: AiTarget | null) => void;
+  setWatching: (watching: boolean) => void;
   changeSettings: (patch: Partial<StudioSettings>) => void;
   send: () => boolean;
   editQueued: (id: string) => void;
@@ -57,8 +57,9 @@ export interface StudioQueueActions {
   stop: () => void;
   retry: () => void;
   answerCard: (call: string, content: string) => void;
-  answerApproval: (approve: boolean) => void;
-  dismissProblem: (thread: string) => void;
+  answerApproval: (id: string, approve: boolean) => void;
+  dismissProblem: () => void;
+  continueInNewThread: () => void;
 }
 
 export interface StudioVersionActions {
@@ -68,6 +69,8 @@ export interface StudioVersionActions {
 
 export type StudioState = StudioData & StudioThreadActions & StudioDraftActions & StudioQueueActions & StudioVersionActions;
 
-export type StudioUpdate = (change: Partial<StudioData> | ((state: StudioState) => Partial<StudioData>)) => void;
+export type StudioChange = Partial<StudioData> | ((state: StudioData) => Partial<StudioData>);
 
-export type StudioRead = () => StudioState;
+export type StudioUpdate = (change: StudioChange) => void;
+
+export type StudioRead = () => StudioData;

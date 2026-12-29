@@ -1,0 +1,120 @@
+import { cancelAgentTurn } from "@/features/ai-chat/lib/ai-chat-client";
+import { EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
+import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
+import { useAiActivityStore } from "@/stores/ai-activity-store";
+import type { StudioDesk } from "../types/studio-desk";
+import type { StudioRunPhase } from "../types/studio-run";
+import type { StudioRunner } from "../types/studio-runner";
+import type { StudioQueuedMessage } from "../types/studio-thread";
+import { createApprovalInbox } from "./studio-approvals";
+import { threadCard } from "./studio-card";
+import { giveBack } from "./studio-give-back";
+import { prepareMessage } from "./studio-prepare";
+import { answerProblem, StudioFailure } from "./studio-problems";
+import { heldQueue, nextThread, plannedMessage } from "./studio-queue";
+import { respondTo } from "./studio-respond";
+import { without } from "./studio-state";
+
+export const LOCAL_TALK = "Dieses Gespräch blieb bisher auf deinem Gerät. Für diesen Anbieter beginnst du einen neuen Chat.";
+
+export function createRunner(desk: StudioDesk): StudioRunner {
+  const { update, read, change, changeRun, report, tell, saveSoon } = desk;
+  const approvals = createApprovalInbox(update, read, (thread) => tell("waiting", thread));
+  let working: Promise<void> = Promise.resolve();
+  let yieldingTo: string | null = null;
+
+  function begin(thread: string, message: string | null, phase: StudioRunPhase) {
+    const answer = crypto.randomUUID();
+    const now = Date.now();
+    yieldingTo = null;
+    update((state) => ({
+      run: { answer, thread, message, phase, startedAt: now, stepStartedAt: now, workedUntil: null, stopping: false, live: EMPTY_ANSWER },
+      problems: without(state.problems, thread),
+    }));
+    return { answer, stillWanted: () => read().run?.answer === answer && read().run?.stopping === false && read().threads[thread] !== undefined };
+  }
+
+  function end() {
+    update({ run: null, approvals: [] });
+    pump();
+  }
+
+  function holdQueue(id: string) {
+    if (yieldingTo === id) return;
+    change(id, ({ queue }) => ({ queue: heldQueue(queue, read().run?.message) }));
+  }
+
+  function takeBack(id: string, message: StudioQueuedMessage) {
+    if (yieldingTo === null) giveBack(desk, id, message);
+    else if (yieldingTo !== id) change(id, ({ queue }) => ({ queue: heldQueue(queue) }));
+    if (yieldingTo === null) holdQueue(id);
+    saveSoon(id);
+  }
+
+  function failMessage(id: string, message: StudioQueuedMessage, cause: unknown) {
+    change(id, ({ queue }) => ({ queue: queue.map((queued) => queued.id === message.id ? { ...queued, state: "failed" } : queued) }));
+    report(id, answerProblem(cause));
+    holdQueue(id);
+    saveSoon(id);
+    tell("failed", id);
+  }
+
+  function settleThread(id: string, finished: boolean) {
+    const { watching, activeThreadId, problems, threads } = read();
+    const thread = threads[id];
+    if (!thread) return;
+    const asks = threadCard(thread) !== null;
+    if (!finished || asks || problems[id]) holdQueue(id);
+    if (watching && activeThreadId === id) return;
+    change(id, () => ({ unread: true }));
+    saveSoon(id);
+    tell(problems[id] ? "failed" : asks ? "waiting" : "done", id);
+  }
+
+  async function work(id: string, message: StudioQueuedMessage, restarted: boolean, target: AiTarget) {
+    const { answer, stillWanted } = begin(id, message.id, "preparing");
+    change(id, ({ queue }) => ({ queue: [message, ...queue.filter((queued) => queued.id !== message.id)] }));
+    try {
+      if (read().threads[id]?.transcript.local && !target.local) throw new StudioFailure("local", LOCAL_TALK, LOCAL_TALK);
+      await approvals.open();
+      const context = await prepareMessage(desk, id, message, stillWanted);
+      if (context === null) { takeBack(id, message); return; }
+      const finished = await respondTo(desk, answer, id, message, context, restarted, target, () => stop());
+      settleThread(id, finished);
+    } catch (cause) { failMessage(id, message, cause); }
+    finally { end(); }
+  }
+
+  function pump() {
+    const state = read();
+    if (state.run) return;
+    const activity = useAiActivityStore.getState();
+    const thread = nextThread(state);
+    const message = thread && plannedMessage(thread);
+    if (!thread || !message || !state.target) { activity.end("studio"); return; }
+    if (activity.begin("studio")) working = work(thread.id, message, state.problems[thread.id]?.kind === "interrupted", state.target);
+  }
+
+  function stop(nextThreadId: string | null = null) {
+    const { run } = read();
+    if (!run || run.stopping || run.phase === "saving" || run.phase === "restoring") return;
+    yieldingTo = nextThreadId;
+    changeRun(run.answer, { stopping: true });
+    if (run.phase !== "answering") return;
+    cancelAgentTurn(run.answer).catch((cause: unknown) => {
+      changeRun(run.answer, { stopping: false });
+      report(run.thread, { kind: "answer", message: answerProblem(cause).message });
+    });
+  }
+
+  async function occupy(thread: string, task: (stillWanted: () => boolean) => Promise<void>) {
+    if (read().run || !useAiActivityStore.getState().begin("studio")) return false;
+    working = task(begin(thread, null, "restoring").stillWanted).finally(end);
+    await working;
+    return true;
+  }
+
+  useAiActivityStore.subscribe(({ owner }) => { if (owner === null) pump(); });
+
+  return { pump, stop, occupy, settled: () => working.catch(() => undefined) };
+}

@@ -1,7 +1,7 @@
 import type { AiConfirmRequest } from "@/features/ai-chat/types/ai-confirm-request";
 import type { LiveAnswer } from "@/features/ai-chat/types/ai-chat";
 
-export type StudioRunPhase = "preparing" | "answering" | "saving";
+export type StudioRunPhase = "preparing" | "answering" | "saving" | "restoring";
 
 export interface StudioRun {
   answer: string;
@@ -9,6 +9,7 @@ export interface StudioRun {
   message: string | null;
   phase: StudioRunPhase;
   startedAt: number;
+  stepStartedAt: number;
   workedUntil: number | null;
   stopping: boolean;
   live: LiveAnswer;

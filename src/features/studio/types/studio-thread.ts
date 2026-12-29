@@ -1,5 +1,6 @@
 import type { ImageBlock, Transcript } from "@/features/ai-chat/types/ai-chat";
 import type { StudioContext } from "./studio-context";
+import type { StudioReference } from "./studio-reference";
 
 export interface StudioThreadMeta {
   id: string;
@@ -13,9 +14,15 @@ export interface StudioThreadMeta {
 
 export type StudioMessageState = "planned" | "running" | "stopped" | "failed";
 
+export type StudioMessageKind = "message" | "answer" | "continue";
+
 export interface StudioQueuedMessage {
   id: string;
+  kind: StudioMessageKind;
   state: StudioMessageState;
+  queuedAt: number;
+  call: string | null;
+  reference: StudioReference | null;
   text: string;
   context: StudioContext;
   images: ImageBlock[];

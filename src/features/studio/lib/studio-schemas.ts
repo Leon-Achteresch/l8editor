@@ -3,22 +3,24 @@ import { transcriptSchema } from "@/features/ai-chat/lib/chat-schemas";
 
 export const mediaSchema = z.object({
   item: z.number(), name: z.string(), kind: z.enum(["video", "image", "audio", "other"]),
-  seconds: z.number().nullable(), width: z.number().nullable(), height: z.number().nullable(), audio: z.boolean(),
+  seconds: z.number().nullable(), width: z.number().nullable(), height: z.number().nullable(), audio: z.boolean(), hint: z.string().optional(),
 });
 
 export const noteSchema = z.object({
   id: z.string(), comp: z.number(), from: z.number(), to: z.number().nullable(),
-  x: z.number().nullable(), y: z.number().nullable(), text: z.string(),
+  x: z.number().nullable(), y: z.number().nullable(), text: z.string(), hint: z.string().optional(),
 });
 
 export const contextSchema = z.object({
   media: z.array(mediaSchema),
   notes: z.array(noteSchema),
   styles: z.array(z.object({ id: z.string(), name: z.string(), instructions: z.string() })),
-  layers: z.array(z.object({ comp: z.number(), layer: z.number(), name: z.string() })),
+  layers: z.array(z.object({ comp: z.number(), layer: z.number(), name: z.string(), hint: z.string().optional() })),
 });
 
 export const imageSchema = z.object({ type: z.literal("image"), media_type: z.string(), data: z.string() });
+
+export const referenceSchema = z.object({ text: z.string(), image: imageSchema.nullable() });
 
 export const threadMetaSchema = z.object({
   id: z.string(), project: z.string().nullable(), title: z.string(),
@@ -26,7 +28,8 @@ export const threadMetaSchema = z.object({
 });
 
 const queuedMessageSchema = z.object({
-  id: z.string(), state: z.enum(["planned", "running", "stopped", "failed"]).default("planned"), text: z.string(), context: contextSchema, images: z.array(imageSchema), files: z.array(z.string()), plan: z.boolean(),
+  id: z.string(), kind: z.enum(["message", "answer", "continue"]).default("message"), state: z.enum(["planned", "running", "stopped", "failed"]).default("planned"),
+  queuedAt: z.number().default(0), call: z.string().nullable().default(null), reference: referenceSchema.nullable().default(null), text: z.string(), context: contextSchema, images: z.array(imageSchema), files: z.array(z.string()), plan: z.boolean(),
 });
 
 export const versionSchema = z.object({ id: z.string(), number: z.number(), createdAt: z.number(), end: z.number(), image: z.string().nullable() });

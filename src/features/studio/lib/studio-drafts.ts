@@ -1,19 +1,19 @@
 import { z } from "zod";
 import type { StudioDraft } from "../types/studio-draft";
-import { contextSchema, imageSchema } from "./studio-schemas";
+import { contextSchema, imageSchema, referenceSchema } from "./studio-schemas";
 
 export const NEW_THREAD = "new";
-export const EMPTY_DRAFT: StudioDraft = { text: "", files: [], images: [], media: [], notes: [], styles: [], layers: [], plan: false };
+export const EMPTY_DRAFT: StudioDraft = { text: "", files: [], images: [], media: [], notes: [], styles: [], layers: [], plan: false, reference: null };
 
 const STORAGE_KEY = "l8editor:studio-drafts";
-const draftSchema = contextSchema.extend({ text: z.string(), files: z.array(z.string()), images: z.array(imageSchema), plan: z.boolean() });
+const draftSchema = contextSchema.extend({ text: z.string(), files: z.array(z.string()), images: z.array(imageSchema), plan: z.boolean(), reference: referenceSchema.nullable().default(null) });
 
 export function isEmptyDraft(draft: StudioDraft) {
   return !draft.text.trim() && !hasAttachments(draft);
 }
 
 export function hasAttachments(draft: StudioDraft) {
-  return [draft.files, draft.images, draft.media, draft.notes, draft.styles, draft.layers].some((list) => list.length > 0);
+  return draft.reference !== null || [draft.files, draft.images, draft.media, draft.notes, draft.styles, draft.layers].some((list) => list.length > 0);
 }
 
 export function readDrafts(): Record<string, StudioDraft> {
@@ -27,7 +27,7 @@ export function storeDrafts(drafts: Readonly<Record<string, StudioDraft>>) {
   const kept = Object.fromEntries(Object.entries(drafts).filter(([, draft]) => !isEmptyDraft(draft) || draft.plan));
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(kept)); }
   catch {
-    const small = Object.fromEntries(Object.entries(kept).map(([id, draft]) => [id, { ...draft, images: [] }]));
+    const small = Object.fromEntries(Object.entries(kept).map(([id, draft]) => [id, { ...draft, images: [], reference: null }]));
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(small)); } catch { return; }
   }
 }

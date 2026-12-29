@@ -1,0 +1,77 @@
+import { refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
+import { CANCELLED } from "@/features/ai-chat/lib/chat-notes";
+import { historyAfter } from "@/features/ai-chat/lib/finished-turn";
+import { applyTurnEvent, EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
+import type { AgentTurn, Transcript, TurnEvent } from "@/features/ai-chat/types/ai-chat";
+import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
+import type { StudioContext } from "../types/studio-context";
+import type { StudioDesk } from "../types/studio-desk";
+import type { StudioQueuedMessage } from "../types/studio-thread";
+import { createStudioVersion, sendStudioTurn } from "./studio-client";
+import { createEventBuffer } from "./studio-event-buffer";
+import { askedMessages, withoutLooseEnds } from "./studio-messages";
+import { withLiveAnswer } from "./studio-partial";
+import { answerProblem } from "./studio-problems";
+import { watchStudioProject } from "./studio-project-watch";
+
+const SAVE_EVERY_MS = 3_000;
+const PROJECT_REPLACED = "Ein anderes Projekt wurde geöffnet. Die Antwort wurde angehalten.";
+const VERSION_FAILED = "Das Projekt konnte nicht gespeichert werden.";
+
+type Outcome = { turn: AgentTurn } | { cause: unknown };
+
+function showEvents({ update }: StudioDesk, answer: string, events: TurnEvent[]) {
+  update(({ run }) => {
+    if (run?.answer !== answer) return {};
+    const now = Date.now();
+    const stepped = events.some((event) => event.type !== "text");
+    const worked = events.some((event) => event.type === "result");
+    return { run: { ...run, live: events.reduce(applyTurnEvent, run.live), stepStartedAt: stepped ? now : run.stepStartedAt, workedUntil: worked ? now : run.workedUntil } };
+  });
+}
+
+async function ask(desk: StudioDesk, answer: string, id: string, asked: Transcript, plan: boolean, target: AiTarget): Promise<Outcome> {
+  const buffer = createEventBuffer((events) => showEvents(desk, answer, events));
+  const saving = setInterval(() => desk.saveSoon(id), SAVE_EVERY_MS);
+  try { return { turn: await sendStudioTurn(answer, target, asked.messages, { thread: id, ...desk.read().settings, plan }, buffer.push) }; }
+  catch (cause) { return { cause }; }
+  finally { clearInterval(saving); buffer.close(); }
+}
+
+export async function keepVersion({ read, change, report }: StudioDesk, id: string, position: number) {
+  if (!read().threads[id]) return;
+  try {
+    const version = await createStudioVersion(id, position);
+    if (!version) return;
+    change(id, ({ versions }) => ({ versions: [...versions, version] }));
+    await refreshSavedEditorState();
+  } catch (cause) { report(id, { kind: "version", message: answerProblem(cause).message || VERSION_FAILED }); }
+}
+
+export async function respondTo(desk: StudioDesk, answer: string, id: string, message: StudioQueuedMessage, context: StudioContext, restarted: boolean, target: AiTarget, stop: () => void): Promise<boolean> {
+  const thread = desk.read().threads[id];
+  if (!thread?.project) return false;
+  const asked: Transcript = { messages: askedMessages(thread, message, context, restarted), pendingResults: [], local: thread.transcript.local || target.local };
+  let replaced = false;
+  desk.change(id, ({ queue }) => ({ transcript: asked, updatedAt: Date.now(), queue: queue.map((queued) => queued.id === message.id ? { ...queued, state: "running" } : queued) }));
+  desk.changeRun(answer, { phase: "answering", stepStartedAt: Date.now() });
+  desk.saveSoon(id);
+  const unwatch = watchStudioProject(thread.project, (project) => { desk.change(id, () => ({ project })); desk.saveSoon(id); }, () => { replaced = true; stop(); });
+  const outcome = await ask(desk, answer, id, asked, message.plan, target).finally(unwatch);
+  const { run } = desk.read();
+  if (run?.answer !== answer) return false;
+  const history = "turn" in outcome ? { ...asked, ...historyAfter(asked.messages, outcome.turn) } : withoutLooseEnds(withLiveAnswer(asked, run.live));
+  const cause = "turn" in outcome ? outcome.turn.error : outcome.cause;
+  desk.changeRun(answer, { phase: "saving", live: EMPTY_ANSWER, message: null });
+  desk.change(id, ({ queue, answers }) => ({
+    transcript: history, updatedAt: Date.now(), queue: queue.filter((queued) => queued.id !== message.id),
+    answers: [...answers, { end: history.messages.length, startedAt: run.startedAt, workedUntil: run.workedUntil, finishedAt: Date.now() }],
+  }));
+  await desk.save(id).catch(() => undefined);
+  if (replaced) desk.report(id, { kind: "project", message: PROJECT_REPLACED });
+  else {
+    await keepVersion(desk, id, history.messages.length);
+    if (cause !== null && cause !== CANCELLED) desk.report(id, answerProblem(cause));
+  }
+  return cause === null;
+}

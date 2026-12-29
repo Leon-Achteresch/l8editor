@@ -6,6 +6,7 @@ export interface StudioMedia {
   width: number | null;
   height: number | null;
   audio: boolean;
+  hint?: string;
 }
 
 export interface StudioNote {
@@ -16,6 +17,7 @@ export interface StudioNote {
   x: number | null;
   y: number | null;
   text: string;
+  hint?: string;
 }
 
 export interface StudioStyleMention {
@@ -28,6 +30,7 @@ export interface StudioLayerMention {
   comp: number;
   layer: number;
   name: string;
+  hint?: string;
 }
 
 export interface StudioContext {

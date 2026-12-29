@@ -1,0 +1,399 @@
+import { message as askUser } from "@tauri-apps/plugin-dialog";
+import { waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { STOPPED_NOTE } from "@/features/ai-chat/lib/chat-notes";
+import type { ChatMessage } from "@/features/ai-chat/types/ai-chat";
+import { useAiActivityStore } from "@/stores/ai-activity-store";
+import { useProjectStore } from "@/stores/project-store";
+import { answerInvoke, createFakeStudio, showOpenProject } from "../test/fake-studio";
+import type { FakeStudio } from "../types/studio-test-backend";
+import type { StudioThread } from "../types/studio-thread";
+import { RESTARTED_NOTE } from "./studio-messages";
+import { readContext } from "./studio-context-block";
+
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), events: new Map<string, (event: { payload: unknown }) => void>(), emit: vi.fn(async () => undefined), toast: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke, isTauri: () => true, Channel: class { onmessage: (event: unknown) => void = () => undefined; } }));
+vi.mock("@tauri-apps/api/event", () => ({ emit: mocks.emit, listen: async (name: string, handler: (event: { payload: unknown }) => void) => { mocks.events.set(name, handler); return () => undefined; } }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ message: vi.fn(), save: vi.fn(async () => null), open: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: Object.assign(mocks.toast, { error: mocks.toast, info: mocks.toast, success: mocks.toast, warning: mocks.toast }) }));
+
+const CODEX = { profile: "codex", model: "default", local: false } as const;
+const OLLAMA = { profile: "ollama", model: "qwen3:8b", local: true } as const;
+
+let studio: FakeStudio;
+let store: typeof import("./studio-store").useStudioStore;
+
+const state = () => store.getState();
+const texts = (messages: ChatMessage[]) => messages.flatMap((message) => message.content).flatMap((block) => block.type === "text" ? [block.text] : []);
+const active = () => state().threads[state().activeThreadId ?? ""];
+
+function write(text: string) {
+  state().changeDraft({ text });
+  return state().send();
+}
+
+async function turn(count: number) {
+  await waitFor(() => expect(studio.turns).toHaveLength(count));
+  return studio.turns[count - 1];
+}
+
+async function idle() {
+  await waitFor(() => expect(state().run).toBeNull());
+}
+
+function storedThread(patch: Partial<StudioThread>): StudioThread {
+  return { id: "alt", project: "C:\\Videos\\Alt\\Alt.ecproj", title: "Alt", createdAt: 1, updatedAt: 1, archived: false, unread: false, transcript: { messages: [], pendingResults: [], local: false }, queue: [], versions: [], answers: [], ...patch };
+}
+
+beforeEach(async () => {
+  localStorage.clear();
+  studio = createFakeStudio();
+  mocks.invoke.mockImplementation((command: string, args: Record<string, unknown> = {}) => answerInvoke(studio, command, args));
+  vi.mocked(askUser).mockImplementation(async () => studio.dialog);
+  useAiActivityStore.setState({ owner: null });
+  useProjectStore.setState({ path: null, epoch: 1, userEpoch: null });
+  vi.resetModules();
+  vi.doMock("@/stores/ai-activity-store", () => ({ useAiActivityStore }));
+  vi.doMock("@/stores/project-store", () => ({ useProjectStore }));
+  store = (await import("./studio-store")).useStudioStore;
+  state().setTarget(CODEX);
+  state().setWatching(true);
+});
+
+afterEach(() => { mocks.invoke.mockReset(); mocks.toast.mockReset(); mocks.events.clear(); });
+
+describe("sending", () => {
+  it("creates the project, asks the AI and keeps transcript and version", async () => {
+    expect(write("Mach ein Intro für mein Café")).toBe(true);
+    const answer = await turn(1);
+    expect(answer.project).toBe("C:\\Videos\\Mach ein Intro für mein Café\\Mach ein Intro für mein Café.ecproj");
+    expect(active()?.project).toBe(answer.project);
+    expect(answer.studio).toEqual({ thread: state().activeThreadId, approval: "ask", effort: null, plan: false });
+    answer.finish();
+    await idle();
+    expect(texts(active()?.transcript.messages ?? [])).toEqual(["Mach ein Intro für mein Café", "Fertig."]);
+    expect(active()?.versions).toHaveLength(1);
+    expect(active()?.answers[0]?.end).toBe(2);
+    expect(studio.threads.get(active()?.id ?? "")?.queue).toEqual([]);
+    expect(useAiActivityStore.getState().owner).toBeNull();
+  });
+
+  it("sends once when the user presses Enter twice", async () => {
+    state().changeDraft({ text: "Titel rot" });
+    expect([state().send(), state().send()]).toEqual([true, false]);
+    (await turn(1)).finish();
+    await idle();
+    expect(studio.turns).toHaveLength(1);
+  });
+
+  it("imports dropped files itself and hands over item numbers", async () => {
+    state().changeDraft({ text: "", files: ["C:\\Roh\\clip.mp4", "C:\\Roh\\musik.mp3"] });
+    state().send();
+    const answer = await turn(1);
+    const context = readContext(texts(answer.messages)[0] ?? "");
+    expect(context?.media.map(({ item, kind, audio }) => ({ item, kind, audio }))).toEqual([{ item: 1, kind: "video", audio: true }, { item: 2, kind: "audio", audio: true }]);
+    expect(active()?.title).toBe("clip");
+    answer.finish();
+    await idle();
+  });
+
+  it("builds the context when the message runs, not when it was queued", async () => {
+    write("Eins");
+    const first = await turn(1);
+    state().changeDraft({ text: "Zwei", notes: [{ id: "n", comp: 7, from: 1, to: null, x: null, y: null, text: "größer" }], layers: [{ comp: 7, layer: 3, name: "Alt" }, { comp: 7, layer: 9, name: "Weg" }] });
+    state().send();
+    studio.items = [{ id: 7, name: "Haupt", type: "Composition", layers: 1 }];
+    studio.layers = { 7: [{ id: 3, name: "Neu" }] };
+    first.finish();
+    const second = await turn(2);
+    const context = readContext(texts(second.messages).find((text) => text.startsWith("Studio-Kontext:")) ?? "");
+    expect(context?.layers[0]?.name).toBe("Neu");
+    expect(context?.layers[1]?.hint).toBeTruthy();
+    expect(context?.notes[0]?.hint).toBeUndefined();
+    second.finish();
+    await idle();
+  });
+});
+
+describe("unsaved work in the editor", () => {
+  it("gives the message back when the user cancels, without creating anything", async () => {
+    studio.path = "C:\\Eigenes.ecproj";
+    studio.dirty = true;
+    studio.dialog = "Abbrechen";
+    write("Neues Video bitte");
+    await idle();
+    expect(state().draft.text).toBe("Neues Video bitte");
+    expect(state().activeThreadId).toBeNull();
+    expect(state().projects).toEqual([]);
+    expect(studio.path).toBe("C:\\Eigenes.ecproj");
+    expect(studio.dirty).toBe(true);
+    expect(studio.calls.some(([name]) => name === "studio_project_create" || name === "file.newProject")).toBe(false);
+    await waitFor(() => expect(studio.threads.size).toBe(0));
+  });
+
+  it("saves the open project before it opens another one", async () => {
+    studio.path = "C:\\Eigenes.ecproj";
+    studio.dirty = true;
+    write("Los");
+    (await turn(1)).finish();
+    await idle();
+    const names = studio.calls.map(([name]) => name);
+    expect(names.indexOf("file.save")).toBeGreaterThan(-1);
+    expect(names.indexOf("file.save")).toBeLessThan(names.indexOf("file.newProject"));
+  });
+
+  it("stops when another project is opened while the AI works", async () => {
+    write("Los");
+    const answer = await turn(1);
+    showOpenProject(studio);
+    studio.path = "C:\\Fremd.ecproj";
+    studio.epoch += 1;
+    showOpenProject(studio);
+    await idle();
+    expect(studio.calls.some(([name, args]) => name === "ai_cancel" && (args as { id: string }).id === answer.id)).toBe(true);
+    expect(studio.calls.some(([name]) => name === "studio_version_create")).toBe(false);
+    expect(state().problems[active()?.id ?? ""]?.kind).toBe("project");
+  });
+});
+
+describe("stopping", () => {
+  it("returns the message when stopped while the project is being created", async () => {
+    let release = () => undefined as void;
+    studio.holding.set("project.summary", new Promise<void>((resolve) => { release = resolve; }));
+    write("Zu früh");
+    await waitFor(() => expect(state().run?.phase).toBe("preparing"));
+    state().stop();
+    release();
+    await idle();
+    expect(studio.turns).toHaveLength(0);
+    expect(state().draft.text).toBe("Zu früh");
+  });
+
+  it("keeps the stopped request visible, saves its state and holds the queue", async () => {
+    write("Eins");
+    const answer = await turn(1);
+    write("Zwei");
+    state().stop();
+    await idle();
+    answer.emit({ type: "text", text: "zu spät" });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(texts(active()?.transcript.messages ?? [])).toEqual(["Eins", STOPPED_NOTE]);
+    expect(active()?.versions).toHaveLength(1);
+    expect(active()?.queue.map((message) => message.state)).toEqual(["stopped"]);
+    expect(state().run).toBeNull();
+    state().resumeQueue();
+    expect(texts((await turn(2)).messages).at(-1)).toBe("Zwei");
+    studio.turns[1]?.finish();
+    await idle();
+  });
+
+  it("sends a queued message now: stops, keeps the partial state as a version, then starts", async () => {
+    write("Eins");
+    await turn(1);
+    write("Zwei");
+    write("Drei");
+    state().sendNow(active()?.queue.at(-1)?.id ?? "");
+    const next = await turn(2);
+    expect(texts(next.messages)).toEqual(["Eins", STOPPED_NOTE, "Drei"]);
+    expect(studio.versions).toHaveLength(1);
+    next.finish();
+    expect(texts((await turn(3)).messages).at(-1)).toBe("Zwei");
+    studio.turns[2]?.finish();
+    await idle();
+  });
+});
+
+describe("several chats", () => {
+  it("answers one after the other across two projects", async () => {
+    write("Video A");
+    const first = await turn(1);
+    const a = state().activeThreadId ?? "";
+    state().newThread();
+    write("Video B");
+    const b = state().activeThreadId ?? "";
+    expect(studio.turns).toHaveLength(1);
+    expect(state().queuedThreadIds).toEqual([b]);
+    await state().openThread(a);
+    first.emit({ type: "text", text: "Ich baue" });
+    await waitFor(() => expect(state().run?.live.text).toBe("Ich baue"));
+    first.finish();
+    const second = await turn(2);
+    expect(second.project).toContain("Video B");
+    expect(second.studio.thread).toBe(b);
+    second.finish();
+    await idle();
+    expect(state().threads[a]?.unread).toBe(false);
+    expect(state().threads[b]?.unread).toBe(true);
+    expect(askUser).not.toHaveBeenCalled();
+  });
+
+  it("deletes the running chat, drops its answer and goes on with the next", async () => {
+    write("Video A");
+    const answer = await turn(1);
+    const a = state().activeThreadId ?? "";
+    state().newThread();
+    write("Video B");
+    await state().deleteThread(a);
+    answer.emit({ type: "text", text: "spät" });
+    expect(state().threads[a]).toBeUndefined();
+    expect(studio.threads.has(a)).toBe(false);
+    (await turn(2)).finish();
+    await idle();
+    expect(studio.threads.has(a)).toBe(false);
+  });
+
+  it("waits while the chat in the editor answers", async () => {
+    useAiActivityStore.getState().begin("chat");
+    write("Los");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(state().run).toBeNull();
+    expect(active()?.queue).toHaveLength(1);
+    useAiActivityStore.getState().end("chat");
+    (await turn(1)).finish();
+    await idle();
+  });
+});
+
+describe("failures", () => {
+  it("keeps the message when an import fails and does not import the good file twice", async () => {
+    studio.failing.set("file.import", "Datei nicht lesbar");
+    state().changeDraft({ text: "Schneide", files: ["C:\\a.mp4"] });
+    state().send();
+    await idle();
+    expect(state().problems[active()?.id ?? ""]).toMatchObject({ kind: "import", message: "Datei nicht lesbar" });
+    expect(active()?.queue[0]).toMatchObject({ state: "failed", text: "Schneide", files: ["C:\\a.mp4"] });
+    studio.failing.clear();
+    state().retry();
+    const answer = await turn(1);
+    expect(studio.items).toHaveLength(1);
+    answer.finish();
+    await idle();
+    expect(state().failedThreadIds).toEqual([]);
+  });
+
+  it("reports a failed save, keeps the talk and saves again on demand", async () => {
+    write("Los");
+    const answer = await turn(1);
+    await waitFor(() => expect(studio.threads.size).toBe(1));
+    studio.failing.set("studio_thread_save", "Der Datenträger ist voll");
+    studio.failing.set("studio_version_create", "Der Datenträger ist voll");
+    answer.finish();
+    await idle();
+    const id = active()?.id ?? "";
+    expect(state().problems[id]?.message).toBe("Der Datenträger ist voll");
+    expect(texts(active()?.transcript.messages ?? [])).toEqual(["Los", "Fertig."]);
+    studio.failing.clear();
+    state().retry();
+    await idle();
+    await waitFor(() => expect(state().problems[id]).toBeUndefined());
+    expect(active()?.versions).toHaveLength(1);
+    expect(studio.turns).toHaveLength(1);
+  });
+
+  it("shows an answer that broke off and asks again without a second bubble", async () => {
+    write("Los");
+    (await turn(1)).fail("Die Antwort des Anbieters wurde unterbrochen.");
+    await idle();
+    expect(state().problems[active()?.id ?? ""]?.kind).toBe("answer");
+    state().retry();
+    const again = await turn(2);
+    expect(texts(again.messages)).toEqual(["Los"]);
+    again.finish();
+    await idle();
+  });
+
+  it("never sends a local talk to an online provider", async () => {
+    state().setTarget(OLLAMA);
+    write("Geheim");
+    (await turn(1)).finish();
+    await idle();
+    expect(active()?.transcript.local).toBe(true);
+    write("Noch lokal");
+    const second = await turn(2);
+    write("Wartet");
+    state().setTarget(CODEX);
+    second.finish();
+    await idle();
+    expect(studio.turns).toHaveLength(2);
+    expect(state().problems[active()?.id ?? ""]?.kind).toBe("local");
+    expect(write("Neu")).toBe(false);
+    state().continueInNewThread();
+    expect(state().activeThreadId).toBeNull();
+    expect(state().draft.text).toBe("Wartet\n\nNeu");
+  });
+});
+
+describe("restart and questions", () => {
+  it("offers to continue an answer the app was closed in", async () => {
+    const call = { type: "tool_use" as const, id: "t1", name: "get_comp", input: {} };
+    studio.threads.set("alt", storedThread({
+      transcript: { messages: [{ role: "user", content: [{ type: "text", text: "Bau das" }] }, { role: "assistant", content: [call] }], pendingResults: [], local: false },
+      queue: [{ ...queued("lief"), state: "running" }, queued("danach")],
+    }));
+    await state().openThread("alt");
+    expect(state().problems.alt?.kind).toBe("interrupted");
+    expect(active()?.queue.map(({ id, state: held }) => [id, held])).toEqual([["danach", "stopped"]]);
+    expect(studio.turns).toHaveLength(0);
+    state().retry();
+    const answer = await turn(1);
+    expect(answer.project).toBe("C:\\Videos\\Alt\\Alt.ecproj");
+    expect(texts(answer.messages)).toEqual(["Bau das", RESTARTED_NOTE]);
+    expect(answer.messages.at(-1)?.content[0]).toMatchObject({ type: "tool_result", tool_use_id: "t1", is_error: true });
+    answer.finish();
+    await idle();
+    expect(texts((active()?.transcript.messages) ?? [])).toContain("Fertig.");
+  });
+
+  it("saves what already happened while the answer still runs", async () => {
+    write("Los");
+    const answer = await turn(1);
+    answer.emit({ type: "message", message: { role: "assistant", content: [{ type: "text", text: "Zwischenstand" }] } });
+    await waitFor(() => expect(texts(studio.threads.get(active()?.id ?? "")?.transcript.messages ?? [])).toContain("Zwischenstand"), { timeout: 5_000 });
+    expect(texts(active()?.transcript.messages ?? [])).toEqual(["Los"]);
+    expect(studio.threads.get(active()?.id ?? "")?.queue[0]?.state).toBe("running");
+    answer.finish();
+    await idle();
+  }, 10_000);
+
+  it("waits for the user's answer and hands it over as the result of the question", async () => {
+    write("Los");
+    const question = { type: "tool_use" as const, id: "frage", name: "ask_user", input: { questions: [] } };
+    (await turn(1)).finish({ messages: [{ role: "assistant", content: [question] }] });
+    await idle();
+    expect(state().waitingThreadIds).toEqual([state().activeThreadId]);
+    state().answerCard("frage", "Hochformat");
+    const next = await turn(2);
+    expect(next.messages.at(-1)?.content).toEqual([{ type: "tool_result", tool_use_id: "frage", content: "Hochformat" }]);
+    next.finish();
+    await idle();
+    expect(state().waitingThreadIds).toEqual([]);
+  });
+
+  it("shows approvals of its own answer and passes the decision on", async () => {
+    write("Los");
+    const answer = await turn(1);
+    mocks.events.get("ai:confirm")?.({ payload: { id: "c1", tool: "save_project", args: {}, expires_in_ms: 60_000 } });
+    mocks.events.get("ai:confirm")?.({ payload: { id: "c2", tool: "save_project", args: {}, expires_in_ms: 60_000, origin: "mcp" } });
+    expect(state().approvals.map((approval) => approval.request.id)).toEqual(["c1"]);
+    expect(state().waitingThreadIds).toEqual([state().activeThreadId]);
+    state().answerApproval("c1", true);
+    expect(studio.calls.at(-1)).toEqual(["ai_confirm", { id: "c1", approve: true }]);
+    expect(state().waitingThreadIds).toEqual([]);
+    answer.finish();
+    await idle();
+  });
+
+  it("brings a version back and tells the AI about it", async () => {
+    write("Los");
+    (await turn(1)).finish();
+    await idle();
+    await state().restoreVersion("v1");
+    expect(texts(active()?.transcript.messages ?? []).at(-1)).toContain("Version 1 zurückgeholt");
+    expect(active()?.versions.map((version) => version.id)).toEqual(["v1", "sicherung"]);
+    expect(state().run).toBeNull();
+  });
+});
+
+function queued(id: string): StudioThread["queue"][number] {
+  return { id, kind: "message", state: "planned", queuedAt: 1, call: null, reference: null, text: id, context: { media: [], notes: [], styles: [], layers: [] }, images: [], files: [], plan: false };
+}

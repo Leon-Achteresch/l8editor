@@ -3,7 +3,7 @@ import type { StudioData } from "../types/studio-state";
 import type { StudioThread } from "../types/studio-thread";
 import { EMPTY_DRAFT, NEW_THREAD, readDrafts } from "./studio-drafts";
 import { metaOf, withThreadMeta } from "./studio-lists";
-import { threadCard } from "./studio-recovery";
+import { threadCard } from "./studio-card";
 import { readSettings } from "./studio-settings";
 
 export function initialStudioData(): StudioData {
@@ -13,8 +13,8 @@ export function initialStudioData(): StudioData {
     threads: {}, activeThreadId: null, newThreadProject: null, loadError: null,
     runningThreadId: null, waitingThreadIds: [], failedThreadIds: [], queuedThreadIds: [],
     draft: drafts[NEW_THREAD] ?? EMPTY_DRAFT, drafts,
-    run: null, approval: null, problems: {}, line: [], pausedThreadIds: [],
-    target: null, settings: readSettings(),
+    run: null, approvals: [], problems: {},
+    target: null, settings: readSettings(), watching: false,
   };
 }
 
@@ -22,9 +22,9 @@ function stable(previous: string[], next: string[]) {
   return previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next;
 }
 
-function waitingThreads({ threads, run, approval }: StudioData) {
+function waitingThreads({ threads, run, approvals }: StudioData) {
   const asked = Object.values(threads).filter((thread) => thread.id !== run?.thread && threadCard(thread)).map((thread) => thread.id);
-  return approval ? [approval.thread, ...asked] : asked;
+  return [...new Set([...approvals.map((approval) => approval.thread), ...asked])];
 }
 
 export function derivedData(data: StudioData): Pick<StudioData, "runningThreadId" | "waitingThreadIds" | "failedThreadIds" | "queuedThreadIds"> {

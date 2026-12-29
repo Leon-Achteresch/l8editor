@@ -3,12 +3,12 @@ import { toast } from "@/lib/toast";
 import type { StudioRead, StudioThreadActions, StudioUpdate } from "../types/studio-state";
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import { deleteStudioThread, loadStudioProjects, loadStudioThread, updateStudioThread } from "./studio-client";
-import { EMPTY_DRAFT } from "./studio-drafts";
+import { EMPTY_DRAFT, NEW_THREAD } from "./studio-drafts";
 import { findMeta, metaOf, withoutThread, withThreadMeta } from "./studio-lists";
 import { interruption, recoveredThread } from "./studio-recovery";
-import { draftKey, without, withThread } from "./studio-state";
+import { without, withThread } from "./studio-state";
 
-export function createThreadActions(update: StudioUpdate, read: StudioRead, abandon: (thread: string) => void): StudioThreadActions {
+export function createThreadActions(update: StudioUpdate, read: StudioRead, abandon: (thread: string) => Promise<void>): StudioThreadActions {
   function applyPatch(id: string, patch: StudioThreadPatch) {
     update((state) => {
       const thread = state.threads[id];
@@ -34,36 +34,42 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
     void patchThread(id, { unread: false }, { unread: true }, "Der Chat konnte nicht als gelesen markiert werden.");
   }
 
+  function newThread(project: string | null = null) {
+    update((state) => ({ activeThreadId: null, newThreadProject: project, loadError: null, draft: state.drafts[NEW_THREAD] ?? EMPTY_DRAFT }));
+  }
+
+  async function loadProjects() {
+    update({ projectsStatus: "loading", projectsError: null });
+    try {
+      const projects = await loadStudioProjects();
+      update((state) => ({
+        projects: Object.values(state.threads).reduce((all, thread) => withThreadMeta(all, metaOf(thread)), projects),
+        projectsStatus: "ready",
+      }));
+    } catch (cause) {
+      update({ projectsStatus: "failed", projectsError: errorMessage(cause, "Die Chats konnten nicht geladen werden.") });
+    }
+  }
+
   return {
-    loadProjects: async () => {
-      update({ projectsStatus: "loading", projectsError: null });
-      try {
-        const projects = await loadStudioProjects();
-        update((state) => ({
-          projects: Object.values(state.threads).reduce((all, thread) => findMeta(all, thread.id) ? withThreadMeta(all, metaOf(thread)) : all, projects),
-          projectsStatus: "ready",
-        }));
-      } catch (cause) {
-        update({ projectsStatus: "failed", projectsError: errorMessage(cause, "Die Chats konnten nicht geladen werden.") });
-      }
-    },
+    loadProjects,
     openThread: async (id) => {
       update((state) => ({ activeThreadId: id, newThreadProject: null, loadError: null, draft: state.drafts[id] ?? EMPTY_DRAFT }));
       markRead(id);
       if (read().threads[id]) return;
       try {
-        const loaded = recoveredThread(await loadStudioThread(id));
-        const problem = interruption(loaded);
+        const stored = await loadStudioThread(id);
+        const loaded = recoveredThread(stored);
+        const problem = interruption(stored);
         update((state) => state.threads[id] ? {} : {
           ...withThread(state, { ...loaded, unread: false }),
           problems: problem ? { ...state.problems, [id]: problem } : state.problems,
-          pausedThreadIds: loaded.queue.length ? [...state.pausedThreadIds, id] : state.pausedThreadIds,
         });
       } catch (cause) {
         update((state) => state.activeThreadId === id ? { loadError: errorMessage(cause, "Der Chat konnte nicht geladen werden.") } : {});
       }
     },
-    newThread: (project = null) => update((state) => ({ activeThreadId: null, newThreadProject: project, loadError: null, draft: state.drafts[draftKey(null)] ?? EMPTY_DRAFT })),
+    newThread,
     renameThread: async (id, title) => {
       const previous = findMeta(read().projects, id)?.title;
       const next = title.trim();
@@ -73,18 +79,18 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
     archiveThread: (id, archived) => patchThread(id, { archived }, { archived: !archived }, "Der Chat konnte nicht archiviert werden."),
     deleteThread: async (id) => {
       const project = findMeta(read().projects, id)?.project ?? null;
-      abandon(id);
-      try { await deleteStudioThread(id); }
-      catch (cause) {
-        toast.error(errorMessage(cause, "Der Chat konnte nicht gelöscht werden."));
-        return;
-      }
+      const abandoned = abandon(id);
       update((state) => ({
         projects: withoutThread(state.projects, id),
         threads: without(state.threads, id), drafts: without(state.drafts, id), problems: without(state.problems, id),
-        line: state.line.filter((thread) => thread !== id), pausedThreadIds: state.pausedThreadIds.filter((thread) => thread !== id),
       }));
-      if (read().activeThreadId === id) read().newThread(project);
+      if (read().activeThreadId === id) newThread(project);
+      await abandoned;
+      try { await deleteStudioThread(id); }
+      catch (cause) {
+        toast.error(errorMessage(cause, "Der Chat konnte nicht gelöscht werden."));
+        await loadProjects();
+      }
     },
   };
 }

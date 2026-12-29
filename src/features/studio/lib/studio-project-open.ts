@@ -1,0 +1,29 @@
+import { engineCall } from "@/editor/lib/engine";
+import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
+import { createStudioProject } from "./studio-client";
+import { announceEngineChange, readOpenProject } from "./studio-engine";
+import { samePath } from "./studio-lists";
+import { StudioFailure } from "./studio-problems";
+
+const ACTION = "Projekt wechseln";
+
+async function startProject(title: string) {
+  const path = await createStudioProject(title);
+  await engineCall("file.newProject");
+  await engineCall("file.saveAs", { path });
+  return path;
+}
+
+export async function openStudioProject(project: string | null, title: string, stillWanted: () => boolean): Promise<string | null> {
+  try {
+    if (project !== null && samePath((await readOpenProject()).path, project)) return project;
+    if (!await protectUnsavedProject(ACTION, true) || !stillWanted()) return null;
+  } catch (cause) { throw new StudioFailure("project", cause, "Das offene Projekt konnte nicht gesichert werden."); }
+  try {
+    if (project === null) return await startProject(title);
+    await engineCall("file.open", { path: project });
+    return project;
+  } catch (cause) {
+    throw new StudioFailure("project", cause, project === null ? "Das Projekt konnte nicht angelegt werden." : "Das Projekt konnte nicht geöffnet werden.");
+  } finally { await announceEngineChange(); }
+}
