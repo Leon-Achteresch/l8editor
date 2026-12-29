@@ -27,7 +27,7 @@ export function SettingsPage({ section, setting }: SettingsPageProps) {
     <aside className="settings-sidebar">
       <header className="settings-sidebar-heading">
         <h1>Einstellungen</h1>
-        <Button asChild variant="ghost" size="sm"><a href={workspaceViewHref(view)}><ArrowLeft aria-hidden="true" />{view === "studio" ? "Zum KI-Studio" : "Zum Editor"}</a></Button>
+        <Button asChild variant="ghost" size="sm"><a href={workspaceViewHref(view)}><ArrowLeft aria-hidden="true" />{view === "studio" ? "Zum Studio" : "Zum Editor"}</a></Button>
       </header>
       <Input type="search" aria-label="Einstellungen durchsuchen" placeholder="Suchen …" value={query} onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }} />

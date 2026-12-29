@@ -140,7 +140,7 @@ it("returns from the settings to the view the user came from", async () => {
   await openApp();
   await showStudioView(user);
   await user.click(screen.getByRole("button", { name: "Einstellungen" }));
-  const back = await screen.findByRole("link", { name: "Zum KI-Studio" });
+  const back = await screen.findByRole("link", { name: "Zum Studio" });
   expect(screen.queryByRole("group", { name: "Ansicht" })).toBeNull();
   await user.click(back);
   await screen.findByRole("group", { name: "Ansicht" });
