@@ -3,11 +3,11 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useEffect, useEffectEvent, useState } from "react";
 import { isProjectFile } from "@/features/desktop/lib/project-files";
 
-export function useFileDrop(onDrop: (paths: string[]) => void) {
+export function useFileDrop(enabled: boolean, onDrop: (paths: string[]) => void) {
   const [over, setOver] = useState(false);
   const drop = useEffectEvent(onDrop);
   useEffect(() => {
-    if (!isTauri()) return;
+    if (!enabled || !isTauri()) return;
     let disposed = false;
     const subscription = getCurrentWebview().onDragDropEvent(({ payload }) => {
       if (disposed || payload.type === "over") return;
@@ -19,8 +19,9 @@ export function useFileDrop(onDrop: (paths: string[]) => void) {
     subscription.catch((cause: unknown) => console.error("Dateien lassen sich nicht in den Chat ziehen.", cause));
     return () => {
       disposed = true;
+      setOver(false);
       subscription.then((unlisten) => unlisten(), () => undefined);
     };
-  }, []);
+  }, [enabled]);
   return over;
 }

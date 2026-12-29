@@ -53,5 +53,11 @@ export function useStudioProvider() {
     return failure;
   };
 
-  return { locked, ai, cli, viaCli, anthropic, custom, key, keyReady, endpoint, endpointSaved, editing, setEditing, saveEndpoint, removeEndpoint, ready, models, notice, tools, checking, usable: profile !== null && model !== null };
+  const changeLogin = () => {
+    if (viaCli) cli.recheck();
+    else if (custom) setEditing(true);
+    else void key.clear();
+  };
+
+  return { changeLogin, locked, ai, cli, viaCli, anthropic, custom, key, keyReady, endpoint, endpointSaved, editing, setEditing, saveEndpoint, removeEndpoint, ready, models, notice, tools, checking, usable: profile !== null && model !== null };
 }

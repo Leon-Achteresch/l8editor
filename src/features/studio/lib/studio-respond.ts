@@ -2,10 +2,12 @@ import { refreshSavedEditorState } from "@/editor/lib/editor-draft-commit";
 import { CANCELLED } from "@/features/ai-chat/lib/chat-notes";
 import { historyAfter } from "@/features/ai-chat/lib/finished-turn";
 import { applyTurnEvent, EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
-import type { AgentTurn, Transcript, TurnEvent } from "@/features/ai-chat/types/ai-chat";
+import type { Transcript } from "@/features/ai-chat/types/ai-chat";
 import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
 import type { StudioContext } from "../types/studio-context";
 import type { StudioDesk } from "../types/studio-desk";
+import type { StudioOutcome } from "../types/studio-outcome";
+import type { StudioEvent } from "../types/studio-run";
 import type { StudioQueuedMessage } from "../types/studio-thread";
 import { createStudioVersion, sendStudioTurn } from "./studio-client";
 import { createEventBuffer } from "./studio-event-buffer";
@@ -18,19 +20,22 @@ const SAVE_EVERY_MS = 3_000;
 const PROJECT_REPLACED = "Ein anderes Projekt wurde geöffnet. Die Antwort wurde angehalten.";
 const VERSION_FAILED = "Das Projekt konnte nicht gespeichert werden.";
 
-type Outcome = { turn: AgentTurn } | { cause: unknown };
-
-function showEvents({ update }: StudioDesk, answer: string, events: TurnEvent[]) {
+function showEvents({ update }: StudioDesk, answer: string, events: StudioEvent[]) {
   update(({ run }) => {
     if (run?.answer !== answer) return {};
     const now = Date.now();
-    const stepped = events.some((event) => event.type !== "text");
-    const worked = events.some((event) => event.type === "result");
-    return { run: { ...run, live: events.reduce(applyTurnEvent, run.live), stepStartedAt: stepped ? now : run.stepStartedAt, workedUntil: worked ? now : run.workedUntil } };
+    const turned = events.filter((event) => event.type !== "progress");
+    const stepped = turned.some((event) => event.type !== "text");
+    const worked = turned.some((event) => event.type === "result");
+    const last = events.at(-1);
+    return { run: {
+      ...run, live: turned.reduce(applyTurnEvent, run.live), progress: last?.type === "progress" ? last : stepped ? null : run.progress,
+      stepStartedAt: stepped ? now : run.stepStartedAt, workedUntil: worked ? now : run.workedUntil,
+    } };
   });
 }
 
-async function ask(desk: StudioDesk, answer: string, id: string, asked: Transcript, plan: boolean, target: AiTarget): Promise<Outcome> {
+async function ask(desk: StudioDesk, answer: string, id: string, asked: Transcript, plan: boolean, target: AiTarget): Promise<StudioOutcome> {
   const buffer = createEventBuffer((events) => showEvents(desk, answer, events));
   const saving = setInterval(() => desk.saveSoon(id), SAVE_EVERY_MS);
   try { return { turn: await sendStudioTurn(answer, target, asked.messages, { thread: id, ...desk.read().settings, plan }, buffer.push) }; }
@@ -62,7 +67,7 @@ export async function respondTo(desk: StudioDesk, answer: string, id: string, me
   if (run?.answer !== answer) return false;
   const history = "turn" in outcome ? { ...asked, ...historyAfter(asked.messages, outcome.turn) } : withoutLooseEnds(withLiveAnswer(asked, run.live));
   const cause = "turn" in outcome ? outcome.turn.error : outcome.cause;
-  desk.changeRun(answer, { phase: "saving", live: EMPTY_ANSWER, message: null });
+  desk.changeRun(answer, { phase: "saving", live: EMPTY_ANSWER, message: null, progress: null });
   desk.change(id, ({ queue, answers }) => ({
     transcript: history, updatedAt: Date.now(), queue: queue.filter((queued) => queued.id !== message.id),
     answers: [...answers, { end: history.messages.length, startedAt: run.startedAt, workedUntil: run.workedUntil, finishedAt: Date.now() }],

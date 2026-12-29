@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { transcriptSchema } from "@/features/ai-chat/lib/chat-schemas";
+import { transcriptSchema, turnEventSchema } from "@/features/ai-chat/lib/chat-schemas";
 
 export const mediaSchema = z.object({
   item: z.number(), name: z.string(), kind: z.enum(["video", "image", "audio", "other"]),
@@ -35,6 +35,8 @@ const queuedMessageSchema = z.object({
 export const versionSchema = z.object({ id: z.string(), number: z.number(), createdAt: z.number(), end: z.number(), image: z.string().nullable() });
 
 const answerSchema = z.object({ end: z.number(), startedAt: z.number(), workedUntil: z.number().nullable(), finishedAt: z.number() });
+
+export const studioEventSchema = z.union([turnEventSchema, z.object({ type: z.literal("progress"), text: z.string(), share: z.number() })]);
 
 export const threadSchema = threadMetaSchema.extend({
   transcript: transcriptSchema,

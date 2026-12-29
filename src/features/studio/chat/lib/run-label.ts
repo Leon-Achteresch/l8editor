@@ -16,6 +16,7 @@ export function runLabel(run: StudioRun, thread: StudioThread): string {
     if (thread.project === null) return "Projekt wird angelegt …";
     return thread.queue.find((message) => message.id === run.message)?.files.length ? "Dateien werden importiert …" : "Projekt wird geöffnet …";
   }
+  if (run.progress) return `${run.progress.text} … ${Math.round(run.progress.share * 100)} %`;
   const call = openCall(run);
   if (call?.type === "tool_use") return `${stepText(call).name} …`;
   return run.live.text ? "Schreibt …" : "Denkt nach …";

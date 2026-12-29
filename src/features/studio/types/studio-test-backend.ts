@@ -1,4 +1,5 @@
-import type { AgentTurn, ChatMessage, TurnEvent } from "@/features/ai-chat/types/ai-chat";
+import type { AgentTurn, ChatMessage } from "@/features/ai-chat/types/ai-chat";
+import type { StudioEvent } from "./studio-run";
 import type { StudioThread, StudioVersion } from "./studio-thread";
 import type { StudioTurn } from "./studio-turn";
 
@@ -8,7 +9,7 @@ export interface FakeTurn {
   messages: ChatMessage[];
   studio: StudioTurn;
   project: string | null;
-  emit: (event: TurnEvent) => void;
+  emit: (event: StudioEvent) => void;
   finish: (turn?: Partial<AgentTurn>) => void;
   fail: (reason: string) => void;
 }

@@ -203,6 +203,46 @@ describe("stopping", () => {
   });
 });
 
+describe("while an answer runs", () => {
+  it("shows the progress of a long step until its result arrives", async () => {
+    write("Exportiere");
+    const answer = await turn(1);
+    answer.emit({ type: "progress", text: "Video wird exportiert", share: 0.4 });
+    await waitFor(() => expect(state().run?.progress?.share).toBe(0.4));
+    answer.emit({ type: "result", result: { type: "tool_result", tool_use_id: "x", content: "{}" } });
+    await waitFor(() => expect(state().run?.progress).toBeNull());
+    answer.finish();
+    await idle();
+  });
+
+  it("asks again to stop when the first request came too early", async () => {
+    write("Los");
+    const answer = await turn(1);
+    const cancel = vi.fn();
+    mocks.invoke.mockImplementation((command: string, args: Record<string, unknown> = {}) => {
+      if (command !== "ai_cancel") return answerInvoke(studio, command, args);
+      cancel();
+      return cancel.mock.calls.length === 1 ? Promise.resolve(false) : answerInvoke(studio, command, args);
+    });
+    state().stop();
+    await waitFor(() => expect(state().run).toBeNull(), { timeout: 3_000 });
+    expect(cancel).toHaveBeenCalledTimes(2);
+    expect(answer.id).toBe(studio.turns[0]?.id);
+  });
+
+  it("follows the project when the user saves it under a new name", async () => {
+    write("Los");
+    const answer = await turn(1);
+    showOpenProject(studio);
+    studio.path = "C:\\Neu.ecproj";
+    showOpenProject(studio);
+    expect(active()?.project).toBe("C:\\Neu.ecproj");
+    expect(state().run?.stopping).toBe(false);
+    answer.finish();
+    await idle();
+  });
+});
+
 describe("several chats", () => {
   it("answers one after the other across two projects", async () => {
     write("Video A");

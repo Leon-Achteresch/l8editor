@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { engineCall } from "@/editor/lib/engine";
 import { errorMessage } from "@/lib/error-message";
+import type { SpeechModels } from "../types/speech-model";
 
 const POLL_MS = 1_000;
 const FAILED = "Das Sprachmodell konnte nicht geladen werden.";
@@ -10,9 +11,7 @@ const modelsSchema = z.object({
   busy: z.unknown(), progress: z.object({ fraction: z.number() }).nullish(), error: z.string().nullish(),
 });
 
-type SpeechModels = z.infer<typeof modelsSchema>;
-
-async function readModels() {
+async function readModels(): Promise<SpeechModels> {
   return modelsSchema.parse(await engineCall("speech.models"));
 }
 

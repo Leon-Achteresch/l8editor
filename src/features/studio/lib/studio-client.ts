@@ -1,14 +1,15 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
-import { turnEventSchema, turnSchema } from "@/features/ai-chat/lib/chat-schemas";
+import { turnSchema } from "@/features/ai-chat/lib/chat-schemas";
 import { withRecentImages } from "@/features/ai-chat/lib/recent-images";
-import type { AgentTurn, ChatMessage, TurnEvent } from "@/features/ai-chat/types/ai-chat";
+import type { AgentTurn, ChatMessage } from "@/features/ai-chat/types/ai-chat";
 import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
+import type { StudioEvent } from "../types/studio-run";
 import type { StudioStyle } from "../types/studio-style";
 import type { StudioProject, StudioThread, StudioThreadMeta, StudioVersion } from "../types/studio-thread";
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import type { StudioTurn } from "../types/studio-turn";
-import { projectsSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
+import { projectsSchema, studioEventSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
 
 export async function loadStudioProjects(): Promise<StudioProject[]> {
   return projectsSchema.parse(await invoke<unknown>("studio_projects"));
@@ -59,10 +60,10 @@ export async function deleteStudioStyle(id: string): Promise<void> {
   await invoke("studio_style_delete", { id });
 }
 
-export async function sendStudioTurn(id: string, target: AiTarget, messages: ChatMessage[], studio: StudioTurn, onEvent: (event: TurnEvent) => void): Promise<AgentTurn> {
+export async function sendStudioTurn(id: string, target: AiTarget, messages: ChatMessage[], studio: StudioTurn, onEvent: (event: StudioEvent) => void): Promise<AgentTurn> {
   const channel = new Channel<unknown>();
   channel.onmessage = (payload) => {
-    const event = turnEventSchema.safeParse(payload);
+    const event = studioEventSchema.safeParse(payload);
     if (event.success) onEvent(event.data);
   };
   return turnSchema.parse(await invoke<unknown>("ai_agent", {

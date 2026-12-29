@@ -1,9 +1,9 @@
-import type { TurnEvent } from "@/features/ai-chat/types/ai-chat";
+import type { StudioEvent } from "../types/studio-run";
 
 const FLUSH_MS = 40;
 
-export function createEventBuffer(apply: (events: TurnEvent[]) => void) {
-  let events: TurnEvent[] = [];
+export function createEventBuffer(apply: (events: StudioEvent[]) => void) {
+  let events: StudioEvent[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   function flush() {
@@ -14,7 +14,7 @@ export function createEventBuffer(apply: (events: TurnEvent[]) => void) {
   }
 
   return {
-    push: (event: TurnEvent) => {
+    push: (event: StudioEvent) => {
       events.push(event);
       timer ??= setTimeout(flush, FLUSH_MS);
     },

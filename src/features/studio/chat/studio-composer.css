@@ -90,8 +90,11 @@
 .studio-style-form > footer { justify-content:flex-end; }
 
 @container studio-chat (width < 520px) {
-  .studio-approval-mode > span, .studio-plan > span { display:none; }
-  .studio-composer-modes [data-slot=select-trigger][data-studio-control=field] { padding-inline:7px 4px; }
+  .studio-plan > span { display:none; }
   .studio-composer-modes > .studio-plan { width:28px; padding:0; }
+}
+@container studio-chat (width < 420px) {
+  .studio-approval-mode > span { display:none; }
+  .studio-composer-modes [data-slot=select-trigger][data-studio-control=field] { padding-inline:7px 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .studio-menu { animation:none; } .studio-composer { transition:none; } }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useStudioProvider } from "../hooks/use-studio-provider";
 import { activeThread } from "../lib/studio-active";
@@ -19,33 +20,36 @@ import "./studio-composer.css";
 
 const CHAT_BUSY = "Wartet auf den KI-Chat im Editor";
 const OTHER_CHAT = "Wartet auf einen anderen Chat";
+const NO_PROVIDER = "Wartet auf einen Anbieter";
 
 export function StudioConversation() {
+  const visible = useEditorVisible();
   const provider = useStudioProvider();
   const input = useRef<HTMLTextAreaElement>(null);
   const [managing, setManaging] = useState(false);
   const thread = useStudioStore(activeThread);
   const run = useStudioStore((state) => state.run);
+  const targeted = useStudioStore((state) => state.target !== null);
   const change = useStudioStore((state) => state.changeDraft);
   const loadStyles = useStudioStyles((state) => state.load);
   const chatBusy = useAiActivityStore((state) => state.owner === "chat");
   const tasks = useThreadTasks(thread, run);
   useComposerFocus(input);
   useEffect(() => { void loadStyles(); }, [loadStyles, managing]);
-  const over = useFileDrop((paths) => {
+  const over = useFileDrop(visible, (paths) => {
     const { files } = useStudioStore.getState().draft;
     change({ files: [...new Set([...files, ...paths])] });
     input.current?.focus();
   });
   const queue = thread?.queue.filter((message) => message.id !== run?.message) ?? [];
-  const blocked = chatBusy ? CHAT_BUSY : run && run.thread !== thread?.id ? OTHER_CHAT : null;
+  const blocked = chatBusy ? CHAT_BUSY : run && run.thread !== thread?.id ? OTHER_CHAT : targeted || run ? null : NO_PROVIDER;
   const pick = (text: string) => {
     change({ text });
     const gap = text.indexOf(": \n") >= 0 ? text.indexOf(": \n") + 2 : text.length;
     requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(gap, gap); });
   };
-  return <div className="studio-chat" data-studio-drop="on">
-    <StudioTalk onPick={pick} onLogin={provider.cli.recheck} />
+  return <div className="studio-chat" data-studio-drop={visible ? "on" : "off"}>
+    <StudioTalk onPick={pick} loginLabel={provider.viaCli ? "Anmeldung prüfen" : "Zugang ändern"} onLogin={provider.changeLogin} />
     <div className="studio-dock">
       <StudioProviderSetup provider={provider} />
       {tasks.length > 0 && <StudioTaskList tasks={tasks} running={run?.thread === thread?.id} />}

@@ -11,7 +11,7 @@ const HINTS: Partial<Record<StudioProblemKind, string>> = {
 const RETRY: Partial<Record<StudioProblemKind, string>> = { save: "Erneut speichern", version: "Erneut speichern", interrupted: "Weitermachen" };
 const STARTS_OVER = new Set<StudioProblemKind>(["context", "local"]);
 
-export function StudioProblemNotice({ problem, progressed, onLogin }: StudioProblemNoticeProps) {
+export function StudioProblemNotice({ problem, progressed, loginLabel, onLogin }: StudioProblemNoticeProps) {
   const retry = useStudioStore((state) => state.retry);
   const startOver = useStudioStore((state) => state.continueInNewThread);
   const { kind, message } = problem;
@@ -20,7 +20,7 @@ export function StudioProblemNotice({ problem, progressed, onLogin }: StudioProb
     <CircleAlert size={14} aria-hidden="true" />
     <p>{message}{HINTS[kind] && <> {HINTS[kind]}</>}</p>
     <div>
-      {kind === "login" && <Button size="sm" onClick={onLogin}>Anmeldung prüfen</Button>}
+      {kind === "login" && <Button size="sm" onClick={onLogin}>{loginLabel}</Button>}
       {STARTS_OVER.has(kind)
         ? <Button size="sm" onClick={startOver}>Neuer Chat</Button>
         : <Button size="sm" variant={kind === "login" ? "ghost" : "secondary"} onClick={retry}>{RETRY[kind] ?? (kind === "answer" && progressed ? "Weitermachen" : "Erneut versuchen")}</Button>}

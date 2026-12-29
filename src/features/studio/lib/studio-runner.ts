@@ -3,7 +3,7 @@ import { EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
 import type { AiTarget } from "@/features/ai-chat/types/ai-profile";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
 import type { StudioDesk } from "../types/studio-desk";
-import type { StudioRunPhase } from "../types/studio-run";
+import type { StudioRun, StudioRunPhase } from "../types/studio-run";
 import type { StudioRunner } from "../types/studio-runner";
 import type { StudioQueuedMessage } from "../types/studio-thread";
 import { createApprovalInbox } from "./studio-approvals";
@@ -15,6 +15,7 @@ import { heldQueue, nextThread, plannedMessage } from "./studio-queue";
 import { respondTo } from "./studio-respond";
 import { without } from "./studio-state";
 
+const CANCEL_AGAIN_MS = 1_000;
 export const LOCAL_TALK = "Dieses Gespräch blieb bisher auf deinem Gerät. Für diesen Anbieter beginnst du einen neuen Chat.";
 
 export function createRunner(desk: StudioDesk): StudioRunner {
@@ -28,7 +29,7 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     const now = Date.now();
     yieldingTo = null;
     update((state) => ({
-      run: { answer, thread, message, phase, startedAt: now, stepStartedAt: now, workedUntil: null, stopping: false, live: EMPTY_ANSWER },
+      run: { answer, thread, message, phase, startedAt: now, stepStartedAt: now, workedUntil: null, stopping: false, progress: null, live: EMPTY_ANSWER },
       problems: without(state.problems, thread),
     }));
     return { answer, stillWanted: () => read().run?.answer === answer && read().run?.stopping === false && read().threads[thread] !== undefined };
@@ -95,16 +96,23 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     if (activity.begin("studio")) working = work(thread.id, message, state.problems[thread.id]?.kind === "interrupted", state.target);
   }
 
+  function cancel({ answer, thread }: Pick<StudioRun, "answer" | "thread">) {
+    const stillRunning = () => read().run?.answer === answer && read().run?.stopping === true;
+    cancelAgentTurn(answer).then(
+      () => { setTimeout(() => { if (stillRunning()) cancel({ answer, thread }); }, CANCEL_AGAIN_MS); },
+      (cause: unknown) => {
+        changeRun(answer, { stopping: false });
+        report(thread, { kind: "answer", message: answerProblem(cause).message });
+      },
+    );
+  }
+
   function stop(nextThreadId: string | null = null) {
     const { run } = read();
     if (!run || run.stopping || run.phase === "saving" || run.phase === "restoring") return;
     yieldingTo = nextThreadId;
     changeRun(run.answer, { stopping: true });
-    if (run.phase !== "answering") return;
-    cancelAgentTurn(run.answer).catch((cause: unknown) => {
-      changeRun(run.answer, { stopping: false });
-      report(run.thread, { kind: "answer", message: answerProblem(cause).message });
-    });
+    if (run.phase === "answering") cancel(run);
   }
 
   async function occupy(thread: string, task: (stillWanted: () => boolean) => Promise<void>) {

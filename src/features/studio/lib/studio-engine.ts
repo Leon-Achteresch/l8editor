@@ -3,6 +3,7 @@ import { z } from "zod";
 import { engineCall } from "@/editor/lib/engine";
 import { projectItemDetails } from "@/editor/project/lib/project-item-schema";
 import type { StudioMedia } from "../types/studio-context";
+import type { StudioComposition, StudioProjectItem } from "../types/studio-engine";
 
 const ENGINE_CHANGED = "engine:changed";
 const KINDS: Readonly<Record<string, StudioMedia["kind"]>> = { Video: "video", Image: "image", "Image Sequence": "image", Audio: "audio" };
@@ -12,13 +13,11 @@ const summarySchema = z.object({ path: z.string().nullable(), items: z.array(ite
 const layersSchema = z.object({ duration: z.number(), layers: z.array(z.object({ id: z.number(), name: z.string() })) });
 const metadataSchema = z.object({ item: z.object({ hasAudio: z.boolean().optional() }).nullable() });
 
-export type StudioProjectItem = z.infer<typeof itemSchema>;
-
 export async function readOpenProject() {
   return summarySchema.parse(await engineCall("project.summary"));
 }
 
-export async function readComposition(comp: number) {
+export async function readComposition(comp: number): Promise<StudioComposition> {
   return layersSchema.parse(await engineCall("comp.info", { comp }));
 }
 

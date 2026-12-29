@@ -94,6 +94,7 @@ export interface StudioExportCardProps {
 export interface StudioProblemNoticeProps {
   problem: StudioProblem;
   progressed: boolean;
+  loginLabel: string;
   onLogin: () => void;
 }
 

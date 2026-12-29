@@ -26,10 +26,8 @@ export async function prepareMessage(desk: StudioDesk, id: string, message: Stud
   if (!thread) return null;
   const path = await openStudioProject(thread.project, thread.title, stillWanted);
   if (path === null) return null;
-  if (path !== thread.project) {
-    desk.change(id, () => ({ project: path }));
-    await desk.save(id);
-  }
+  if (path !== thread.project) desk.change(id, () => ({ project: path }));
+  await desk.save(id);
   if (message.files.length) await importFiles(desk, id, message, stillWanted).finally(announceEngineChange);
   const context = await currentContext(queuedMessage(desk, id, message).context);
   return stillWanted() ? context : null;
