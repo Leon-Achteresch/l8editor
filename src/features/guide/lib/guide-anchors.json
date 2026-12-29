@@ -1,5 +1,6 @@
 {
   "welcome.new": { "label": "Neues Projekt", "via": [] },
+  "header.view": { "label": "Ansicht", "via": [] },
   "header.export": { "label": "Export", "via": [], "opens": "export.start" },
   "library.media": { "label": "Medien", "via": [] },
   "library.effects": { "label": "Effekte", "via": [] },

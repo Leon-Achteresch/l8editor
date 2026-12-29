@@ -1,0 +1,6 @@
+.workspace-view-switch[data-studio-control=segmented] { flex-shrink: 0; }
+.workspace-view-switch > button { flex: none; }
+@media (min-width: 1281px) {
+  .app-header:has(.workspace-view-switch) .editor-breadcrumb { max-width: calc(max(340px, 50% - 420px) - var(--app-window-inset, 10px) + 10px); }
+  .app-header:has(.workspace-view-switch):has(.app-header-editor:not([hidden]) .editor-toolbar) .app-header-search { width: clamp(180px, calc(100% - 1100px), 420px); }
+}

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as DevRouteImport } from "./routes/dev";
+import { Route as StudioRouteImport } from "./routes/studio";
 import { Route as SettingsIndexRouteImport } from "./routes/settings.index";
 import { Route as SettingsSectionRouteImport } from "./routes/settings.$section";
 
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 const DevRoute = DevRouteImport.update({
   id: "/dev",
   path: "/dev",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const StudioRoute = StudioRouteImport.update({
+  id: "/studio",
+  path: "/studio",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
@@ -38,12 +44,14 @@ const SettingsSectionRoute = SettingsSectionRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/dev": typeof DevRoute;
+  "/studio": typeof StudioRoute;
   "/settings/$section": typeof SettingsSectionRoute;
   "/settings/": typeof SettingsIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/dev": typeof DevRoute;
+  "/studio": typeof StudioRoute;
   "/settings/$section": typeof SettingsSectionRoute;
   "/settings": typeof SettingsIndexRoute;
 }
@@ -51,20 +59,23 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/dev": typeof DevRoute;
+  "/studio": typeof StudioRoute;
   "/settings/$section": typeof SettingsSectionRoute;
   "/settings/": typeof SettingsIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/dev" | "/settings/$section" | "/settings/";
+  fullPaths: "/" | "/dev" | "/studio" | "/settings/$section" | "/settings/";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/dev" | "/settings/$section" | "/settings";
-  id: "__root__" | "/" | "/dev" | "/settings/$section" | "/settings/";
+  to: "/" | "/dev" | "/studio" | "/settings/$section" | "/settings";
+  id:
+    "__root__" | "/" | "/dev" | "/studio" | "/settings/$section" | "/settings/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   DevRoute: typeof DevRoute;
+  StudioRoute: typeof StudioRoute;
   SettingsSectionRoute: typeof SettingsSectionRoute;
   SettingsIndexRoute: typeof SettingsIndexRoute;
 }
@@ -83,6 +94,13 @@ declare module "@tanstack/react-router" {
       path: "/dev";
       fullPath: "/dev";
       preLoaderRoute: typeof DevRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/studio": {
+      id: "/studio";
+      path: "/studio";
+      fullPath: "/studio";
+      preLoaderRoute: typeof StudioRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/settings/": {
@@ -105,6 +123,7 @@ declare module "@tanstack/react-router" {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DevRoute: DevRoute,
+  StudioRoute: StudioRoute,
   SettingsSectionRoute: SettingsSectionRoute,
   SettingsIndexRoute: SettingsIndexRoute,
 };

@@ -6,6 +6,7 @@ const ONLY_WHILE_SHOWN = new Set([
   "components/glossary/glossary-demo.css",
   "features/guide/guide.css",
   "features/shell/app-shell.css",
+  "features/studio/shell/studio-sidebar.css",
 ]);
 
 function styleSheets(folder: string): string[] {
