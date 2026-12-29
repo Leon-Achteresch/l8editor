@@ -48,6 +48,20 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 
 `ai_agent` bekommt zusätzlich `studio: StudioTurn | null`. `null` verhält sich genau wie bisher.
 
+## Store
+
+`src/features/studio/lib/studio-store.ts` (zustand, `useStudioStore`) verbindet Rahmen und Gespräch. Der Rahmen (`shell/`, `preview/`) nutzt nur diese Felder:
+
+| Art | Namen |
+| --- | --- |
+| Zustand | `projects`, `projectsStatus`, `projectsError`, `activeThreadId`, `newThreadProject`, `runningThreadId`, `waitingThreadIds`, `failedThreadIds`, `draft.notes` |
+| Aktionen | `loadProjects()`, `openThread(id)`, `newThread(project?)`, `renameThread(id, title)`, `archiveThread(id, archived)`, `deleteThread(id)`, `addNote(note)`, `updateNote(note)`, `removeNote(id)` |
+
+- Aktionen melden Fehler selbst und lehnen nie ab.
+- `StudioNote`: `from` und `to` in Sekunden der Komposition, `x` und `y` in Kompositionspixeln (Ursprung links oben), `to: null` ist ein Zeitpunkt.
+- `newThreadProject` ist der Projektpfad des nächsten neuen Chats, `null` heißt neues Video. Beim ersten Betreten ohne aktiven Chat ruft der Rahmen `newThread(<Pfad des offenen Projekts>)` auf.
+- `StudioConversation` (ohne Props) füllt die mittlere Karte als Flex-Spalte. Karte, Landmarke „Gespräch“ und Größe liefert der Rahmen; `draft.notes` zeigt das Eingabefeld in derselben Reihenfolge, die Leiste nummeriert sie ab 1.
+
 ## Werkzeuge der KI im Studio
 
 Zusätzlich zu den Werkzeugen des KI-Chats:
