@@ -15,6 +15,7 @@ mod audio_fades;
 mod transitions;
 mod audio_tools;
 mod speech_mix;
+mod speech;
 mod batch;
 mod brand_color;
 mod blender;
@@ -222,6 +223,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(audio_fades::specs());
         v.extend(transitions::specs());
         v.extend(speech_mix::specs());
+        v.extend(speech::specs());
         v.extend(subtitle_import::specs());
         v.extend(layer_time::specs());
         v.extend(prop::specs());

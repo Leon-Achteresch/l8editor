@@ -14,6 +14,7 @@
 //!   so official weights load as published.
 //! - [`mobilesam`]: MobileSAM (Apache-2.0) and [`mediapipe`]: MediaPipe Face Landmarker
 //!   (Apache-2.0), in plain Rust ([`nn`] kernels on rayon).
+//! - Whisper (speech to text) is listed here like the others and runs in `l8engine-speech`.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
@@ -125,6 +126,8 @@ pub enum Task {
     Mask,
     /// Face tracking ([`face::FaceModel`]).
     Face,
+    /// Speech to text (`l8engine-speech`).
+    Speech,
 }
 
 /// A model in the registry: what it is, who made it, its licence and where its weights come from.
@@ -256,8 +259,86 @@ pub const FACE_LANDMARKER: ModelInfo = ModelInfo {
     sha256: "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
 };
 
+/// Whisper Base (OpenAI), pinned to a commit of the Hugging Face checkpoint. `l8engine-speech` loads it.
+pub const WHISPER_BASE: ModelInfo = ModelInfo {
+    id: "whisper-base",
+    task: Task::Speech,
+    name: "Whisper Base",
+    description: "OpenAI's multilingual speech recognition, 74M parameters. The fast choice: good on clear English, noticeably more mistakes in German than Small.",
+    authors: "OpenAI (Alec Radford et al., Whisper), Hugging Face transformers checkpoint",
+    licence: "Apache-2.0",
+    licence_url: "https://huggingface.co/openai/whisper-base/blob/e37978b90ca9030d5170a5c07aadb050351a65bb/README.md",
+    homepage: "https://github.com/openai/whisper",
+    url: "https://huggingface.co/openai/whisper-base/resolve/e37978b90ca9030d5170a5c07aadb050351a65bb/model.safetensors",
+    source: "https://huggingface.co/openai/whisper-base/blob/e37978b90ca9030d5170a5c07aadb050351a65bb/model.safetensors",
+    file_name: "whisper-base.safetensors",
+    size: 290_403_936,
+    sha256: "07cadb9f25677c8d50df603e66a98fbd842cce45047139baeb16e6219a1e807b",
+};
+
+/// Whisper Small, pinned to a commit like [`WHISPER_BASE`].
+pub const WHISPER_SMALL: ModelInfo = ModelInfo {
+    id: "whisper-small",
+    task: Task::Speech,
+    name: "Whisper Small",
+    description: "OpenAI's multilingual speech recognition, 244M parameters. The default: clearly better German than Base, about three times slower.",
+    authors: "OpenAI (Alec Radford et al., Whisper), Hugging Face transformers checkpoint",
+    licence: "Apache-2.0",
+    licence_url: "https://huggingface.co/openai/whisper-small/blob/973afd24965f72e36ca33b3055d56a652f456b4d/README.md",
+    homepage: "https://github.com/openai/whisper",
+    url: "https://huggingface.co/openai/whisper-small/resolve/973afd24965f72e36ca33b3055d56a652f456b4d/model.safetensors",
+    source: "https://huggingface.co/openai/whisper-small/blob/973afd24965f72e36ca33b3055d56a652f456b4d/model.safetensors",
+    file_name: "whisper-small.safetensors",
+    size: 966_995_080,
+    sha256: "1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b",
+};
+
+/// A small file a model needs besides its weights, from the same pinned commit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Companion {
+    pub url: &'static str,
+    pub file_name: &'static str,
+    pub size: u64,
+    pub sha256: &'static str,
+}
+
+/// The files `id` needs besides its weights: Whisper's vocabulary, then its generation settings.
+pub fn companions(id: &str) -> &'static [Companion] {
+    match id {
+        "whisper-base" => &[
+            Companion {
+                url: "https://huggingface.co/openai/whisper-base/resolve/e37978b90ca9030d5170a5c07aadb050351a65bb/vocab.json",
+                file_name: "whisper-base.vocab.json",
+                size: 835_550,
+                sha256: "8f680bba319e01a653d2e8a5dbc17a9157179e0576e6ce74ce0c06356c6e24f9",
+            },
+            Companion {
+                url: "https://huggingface.co/openai/whisper-base/resolve/e37978b90ca9030d5170a5c07aadb050351a65bb/generation_config.json",
+                file_name: "whisper-base.generation_config.json",
+                size: 3_807,
+                sha256: "444b3f636d2fff89dd9ecf549e2a085b61f7ff0fa0246d4628bac6a3b8cc9ba4",
+            },
+        ],
+        "whisper-small" => &[
+            Companion {
+                url: "https://huggingface.co/openai/whisper-small/resolve/973afd24965f72e36ca33b3055d56a652f456b4d/vocab.json",
+                file_name: "whisper-small.vocab.json",
+                size: 835_550,
+                sha256: "8f680bba319e01a653d2e8a5dbc17a9157179e0576e6ce74ce0c06356c6e24f9",
+            },
+            Companion {
+                url: "https://huggingface.co/openai/whisper-small/resolve/973afd24965f72e36ca33b3055d56a652f456b4d/generation_config.json",
+                file_name: "whisper-small.generation_config.json",
+                size: 3_868,
+                sha256: "71565b8ef50d0bf7a1193ed4bbed195b94e70c18894d81bba2f1233dcec3ab53",
+            },
+        ],
+        _ => &[],
+    }
+}
+
 /// The trained models, besides the built-in classical engines.
-pub const MODELS: &[ModelInfo] = &[MOBILE_SAM, SAM2_TINY, SAM2_SMALL, SAM2_BASE_PLUS, SAM2_LARGE, FACE_LANDMARKER];
+pub const MODELS: &[ModelInfo] = &[MOBILE_SAM, SAM2_TINY, SAM2_SMALL, SAM2_BASE_PLUS, SAM2_LARGE, FACE_LANDMARKER, WHISPER_BASE, WHISPER_SMALL];
 
 /// The id of the built-in classical engines (graph cut segmenter, shape-model face tracker): no
 /// weights, always available.
@@ -295,7 +376,7 @@ pub fn load(id: &str, bytes: &[u8]) -> Result<Loaded> {
             Ok(Loaded::Mask(Arc::new(Sam { net: mobilesam::MobileSam::from_weights(&w)? })))
         }
         Some(Loader::MediaPipe) => Ok(Loaded::Face(Arc::new(mediapipe::FaceLandmarker::from_task(bytes)?))),
-        Some(Loader::Desktop) => Err(format!("{} is loaded by the desktop application (l8engine-sam2)", info.name)),
+        Some(Loader::Desktop) => Err(format!("{} is loaded by the desktop application", info.name)),
         None => Err(format!("no loader for `{id}`")),
     }
 }
@@ -305,7 +386,7 @@ pub fn load(id: &str, bytes: &[u8]) -> Result<Loaded> {
 enum Loader {
     MobileSam,
     MediaPipe,
-    /// Built outside this crate, by the desktop application (every SAM 2.1 size).
+    /// Built outside this crate, by the desktop application (every SAM 2.1 and Whisper size).
     Desktop,
 }
 
@@ -315,7 +396,7 @@ fn loader(id: &str) -> Option<Loader> {
     match id {
         "mobilesam" => Some(Loader::MobileSam),
         "mediapipe-face" => Some(Loader::MediaPipe),
-        id if id.starts_with("sam2.1-hiera-") => Some(Loader::Desktop),
+        id if id.starts_with("sam2.1-hiera-") || id.starts_with("whisper-") => Some(Loader::Desktop),
         _ => None,
     }
 }
@@ -353,16 +434,51 @@ pub mod sha256 {
         0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
     ];
 
+    const START: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+
     pub fn digest(data: &[u8]) -> [u8; 32] {
-        let mut h: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-        let bits = (data.len() as u64).wrapping_mul(8);
-        let mut tail = data[data.len() - data.len() % 64..].to_vec();
+        let mut h = START;
+        let whole = data.len() - data.len() % 64;
+        compress(&mut h, &data[..whole]);
+        finish(h, &data[whole..], data.len() as u64)
+    }
+
+    /// The hex digest of everything `reader` yields, without holding it in memory.
+    pub fn hex_of(mut reader: impl std::io::Read) -> std::io::Result<String> {
+        let mut h = START;
+        let mut buffer = vec![0; 1 << 20];
+        let (mut held, mut total) = (0, 0u64);
+        loop {
+            let read = reader.read(&mut buffer[held..])?;
+            if read == 0 {
+                return Ok(text(&finish(h, &buffer[..held], total)));
+            }
+            total += read as u64;
+            held += read;
+            let whole = held - held % 64;
+            compress(&mut h, &buffer[..whole]);
+            buffer.copy_within(whole..held, 0);
+            held -= whole;
+        }
+    }
+
+    fn finish(mut h: [u32; 8], rest: &[u8], total: u64) -> [u8; 32] {
+        let mut tail = rest.to_vec();
         tail.push(0x80);
         while tail.len() % 64 != 56 {
             tail.push(0);
         }
-        tail.extend_from_slice(&bits.to_be_bytes());
-        for block in data[..data.len() - data.len() % 64].as_chunks::<64>().0.iter().chain(tail.as_chunks::<64>().0.iter()) {
+        tail.extend_from_slice(&total.wrapping_mul(8).to_be_bytes());
+        compress(&mut h, &tail);
+        let mut out = [0u8; 32];
+        for (i, v) in h.iter().enumerate() {
+            out[i * 4..i * 4 + 4].copy_from_slice(&v.to_be_bytes());
+        }
+        out
+    }
+
+    fn compress(h: &mut [u32; 8], blocks: &[u8]) {
+        for block in blocks.as_chunks::<64>().0 {
             let mut w = [0u32; 64];
             for (i, c) in block.as_chunks::<4>().0.iter().enumerate() {
                 w[i] = u32::from_be_bytes([c[0], c[1], c[2], c[3]]);
@@ -372,7 +488,7 @@ pub mod sha256 {
                 let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
                 w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
             }
-            let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
+            let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = *h;
             for i in 0..64 {
                 let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
                 let ch = (e & f) ^ (!e & g);
@@ -393,15 +509,14 @@ pub mod sha256 {
                 *x = x.wrapping_add(y);
             }
         }
-        let mut out = [0u8; 32];
-        for (i, v) in h.iter().enumerate() {
-            out[i * 4..i * 4 + 4].copy_from_slice(&v.to_be_bytes());
-        }
-        out
+    }
+
+    fn text(digest: &[u8; 32]) -> String {
+        digest.iter().map(|b| format!("{b:02x}")).collect()
     }
 
     pub fn hex(data: &[u8]) -> String {
-        digest(data).iter().map(|b| format!("{b:02x}")).collect()
+        text(&digest(data))
     }
 
     #[cfg(test)]
@@ -413,6 +528,24 @@ pub mod sha256 {
             let long = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
             assert_eq!(super::hex(long), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
             assert_eq!(super::hex(&vec![b'a'; 1_000_000]), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+        }
+
+        #[test]
+        fn a_stream_has_the_same_digest_as_its_bytes() {
+            struct Trickle<'a>(&'a [u8]);
+            impl std::io::Read for Trickle<'_> {
+                fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+                    let count = self.0.len().min(out.len()).min(777);
+                    out[..count].copy_from_slice(&self.0[..count]);
+                    self.0 = &self.0[count..];
+                    Ok(count)
+                }
+            }
+            let data: Vec<u8> = (0..2_500_000u32).map(|i| (i % 251) as u8).collect();
+            for length in [0, 1, 63, 64, 65, 1 << 20, data.len()] {
+                assert_eq!(super::hex_of(&data[..length]).unwrap(), super::hex(&data[..length]));
+                assert_eq!(super::hex_of(Trickle(&data[..length])).unwrap(), super::hex(&data[..length]));
+            }
         }
     }
 }
@@ -443,6 +576,15 @@ mod tests {
             assert!(notice(&model).contains(model.sha256));
         }
         assert_eq!(models(Task::Face).map(|m| m.id).collect::<Vec<_>>(), ["mediapipe-face"]);
+        assert_eq!(models(Task::Speech).map(|m| m.id).collect::<Vec<_>>(), ["whisper-base", "whisper-small"]);
+        for m in models(Task::Speech) {
+            let folder = |url: &str| url.rsplit_once('/').map(|(folder, _)| folder.to_string());
+            assert_eq!(companions(m.id).len(), 2);
+            for c in companions(m.id) {
+                assert!(c.url.starts_with("https://huggingface.co/openai/") && folder(c.url) == folder(m.url) && c.sha256.len() == 64);
+                assert!(c.file_name.starts_with(m.id) && c.size > 0);
+            }
+        }
         assert!(load("mediapipe-face", b"nope").err().is_some_and(|e| e.contains("does not match")));
         // A file that isn't the published one is refused before anything is parsed.
         assert!(load("mobilesam", b"not the weights").err().is_some_and(|e| e.contains("does not match")));
@@ -456,7 +598,7 @@ mod tests {
         for m in MODELS {
             let l = loader(m.id);
             assert!(l.is_some(), "{} has no loader", m.id);
-            assert_eq!(l == Some(Loader::Desktop), m.id.starts_with("sam2.1-"), "{}", m.id);
+            assert_eq!(l == Some(Loader::Desktop), m.id.starts_with("sam2.1-") || m.task == Task::Speech, "{}", m.id);
         }
     }
 }

@@ -459,6 +459,7 @@ fn models_ui(app: &mut L8App, ui: &mut egui::Ui, t: &Tokens, acts: &mut Vec<Act>
     let (prefix, user) = match task {
         Task::Mask => ("roto", "Roto Brush"),
         Task::Face => ("face", "Face tracking"),
+        Task::Speech => ("speech", "Speech to text"),
     };
     let Ok(info) = app.session.execute(&format!("{prefix}.models"), json!({})) else { return };
     let web = cfg!(target_arch = "wasm32");

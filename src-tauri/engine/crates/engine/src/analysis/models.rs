@@ -1,10 +1,10 @@
-//! Trained models (Settings ▸ Roto Brush and Settings ▸ Face Tracking; `roto.model*` and
-//! `face.model*` commands): which models the registry offers (`l8engine_segment::MODELS`, all
+//! Trained models (Settings ▸ Roto Brush and Settings ▸ Face Tracking; `roto.model*`,
+//! `face.model*` and `speech.model*` commands): which models the registry offers (`l8engine_segment::MODELS`, all
 //! open source), which are installed (in the `models` folder), installing one from a file or
 //! downloading the official weights (verified against the registry's SHA-256 either way, and kept
 //! with a notice naming their authors and licence), choosing one per task, and loading it in the
 //! background: into the Roto Brush effect (`effects::roto::set_model`) or the face tracker
-//! ([`Models::face`]).
+//! ([`Models::face`]). Speech models are loaded by each transcription and freed after it.
 //!
 //! Weights are never bundled: the install stays small and nothing is fetched unless asked for.
 //! Downloads use the system's `curl` (shipped with Windows 10+, macOS and most Linux systems),
@@ -51,6 +51,7 @@ pub struct Status {
 pub struct Models {
     roto: Arc<Mutex<Status>>,
     face: Arc<Mutex<Status>>,
+    speech: Arc<Mutex<Status>>,
     face_model: FaceSlot,
 }
 
@@ -59,6 +60,7 @@ impl Models {
         match task {
             Task::Mask => &self.roto,
             Task::Face => &self.face,
+            Task::Speech => &self.speech,
         }
     }
 
@@ -103,6 +105,7 @@ fn activate(lane: &Arc<Mutex<Status>>, face: &FaceSlot, task: Task, model: Optio
                 };
             }
         }
+        (Task::Speech, _) => {}
     }
     set(lane, |s| s.active = id);
 }
@@ -160,10 +163,13 @@ const FACE: Kind = Kind {
     classic_description: "Built in: a skin colour model, facial feature shapes and a fitted face shape model. Best on front-facing, evenly lit faces. Always available.",
 };
 
+const SPEECH: Kind = Kind { prefix: "speech", label: "Speech", classic_name: "", classic_description: "" };
+
 fn kind(task: Task) -> &'static Kind {
     match task {
         Task::Mask => &ROTO,
         Task::Face => &FACE,
+        Task::Speech => &SPEECH,
     }
 }
 
@@ -180,10 +186,11 @@ impl Session {
         self.models_dir.clone().or_else(|| Some(self.config.as_ref()?.dir()?.join("models")))
     }
 
-    /// Where `m` is installed, if it is (a file of the published size).
+    /// Where `m` is installed, if it is (files of the published sizes).
     pub fn model_path(&self, m: &ModelInfo) -> Option<PathBuf> {
-        let p = self.models_dir()?.join(m.file_name);
-        std::fs::metadata(&p).ok().filter(|md| md.len() == m.size).map(|_| p)
+        let dir = self.models_dir()?;
+        let complete = |name: &str, size: u64| std::fs::metadata(dir.join(name)).is_ok_and(|md| md.len() == size);
+        (complete(m.file_name, m.size) && seg::companions(m.id).iter().all(|c| complete(c.file_name, c.size))).then(|| dir.join(m.file_name))
     }
 
     /// The model chosen for `task` (Settings).
@@ -191,6 +198,7 @@ impl Session {
         match task {
             Task::Mask => &self.prefs.roto.model,
             Task::Face => &self.prefs.face.model,
+            Task::Speech => &self.prefs.speech.model,
         }
     }
 
@@ -198,6 +206,7 @@ impl Session {
         let slot = match task {
             Task::Mask => &mut self.prefs.roto.model,
             Task::Face => &mut self.prefs.face.model,
+            Task::Speech => &mut self.prefs.speech.model,
         };
         let changed = slot != id;
         if changed {
@@ -224,6 +233,9 @@ impl Session {
 
     /// Load (or drop) `task`'s chosen model; `wait`: before returning (scripts and agents).
     fn apply_model(&mut self, task: Task, wait: bool) {
+        if task == Task::Speech {
+            return;
+        }
         let want = self.chosen_model(task).to_string();
         let lane = self.models.lane(task).clone();
         let st = self.models.status(task);
@@ -421,10 +433,16 @@ impl Session {
         }
     }
 
+    /// The speech model a transcription uses: the chosen one, else the best one that is installed.
+    pub fn speech_model(&self) -> Option<(&'static ModelInfo, PathBuf)> {
+        let chosen = seg::info(self.chosen_model(Task::Speech));
+        chosen.into_iter().chain(target_models(Task::Speech).collect::<Vec<_>>().into_iter().rev()).find_map(|m| Some((m, self.model_path(m)?)))
+    }
+
     /// Finish what the model workers did: a toast, and loading a model that just arrived.
     pub fn poll_models(&mut self) {
         self.unload_idle_roto_model();
-        for task in [Task::Mask, Task::Face] {
+        for task in [Task::Mask, Task::Face, Task::Speech] {
             let done = self.models.lane(task).lock().ok().and_then(|mut s| s.done.take());
             if let Some((message, error)) = done {
                 // a discarded (stale) load has no message
@@ -520,6 +538,42 @@ fn notice_path(dir: &Path, m: &ModelInfo) -> PathBuf {
     dir.join(format!("{}.NOTICE.txt", m.file_name))
 }
 
+/// Move a finished download into place once its size and SHA-256 are the published ones.
+fn accept_download(part: &Path, target: &Path, size: u64, sha256: &str) -> std::result::Result<(), String> {
+    let read = |e: std::io::Error| format!("cannot read the download: {e}");
+    let file = std::fs::File::open(part).map_err(read)?;
+    if file.metadata().map_err(read)?.len() != size || seg::sha256::hex_of(file).map_err(read)? != sha256 {
+        return Err("the download is not the published file (size or SHA-256 differs)".into());
+    }
+    std::fs::rename(part, target).map_err(|e| format!("cannot write {}: {e}", target.display()))
+}
+
+/// Fetch one file with the system's curl, verify it and move it into place.
+fn fetch(url: &str, target: &Path, size: u64, sha256: &str) -> std::result::Result<(), String> {
+    let part = part_path(target);
+    let out = std::process::Command::new("curl")
+        .args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "-o"])
+        .arg(&part)
+        .arg(url)
+        .output()
+        .map_err(|e| format!("downloading needs curl ({e}); or download {url} in a browser and use Install from File"))?;
+    let accepted = if out.status.success() {
+        accept_download(&part, target, size, sha256)
+    } else {
+        Err(format!("download failed: {}", String::from_utf8_lossy(&out.stderr).trim()))
+    };
+    if accepted.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    accepted
+}
+
+fn part_path(target: &Path) -> PathBuf {
+    let mut name = target.as_os_str().to_owned();
+    name.push(".part");
+    PathBuf::from(name)
+}
+
 /// Copy verified weights into the models folder (atomically), with their notice.
 fn install_bytes(dir: &Path, m: &ModelInfo, bytes: &[u8]) -> std::result::Result<PathBuf, String> {
     if bytes.len() as u64 != m.size || seg::sha256::hex(bytes) != m.sha256 {
@@ -534,7 +588,7 @@ fn install_bytes(dir: &Path, m: &ModelInfo, bytes: &[u8]) -> std::result::Result
 }
 
 fn models_for_platform(task: Task, wasm: bool) -> impl Iterator<Item = &'static ModelInfo> {
-    seg::models(task).filter(move |m| !wasm || !m.id.starts_with("sam2.1-hiera-"))
+    seg::models(task).filter(move |m| !wasm || !(m.id.starts_with("sam2.1-hiera-") || m.task == Task::Speech))
 }
 
 fn target_models(task: Task) -> impl Iterator<Item = &'static ModelInfo> {
@@ -550,18 +604,22 @@ fn list(s: &mut Session, task: Task) -> Result<Value> {
     let k = kind(task);
     let st = s.models.status(task);
     let chosen = s.chosen_model(task).to_string();
-    let mut v = vec![json!({
-        "id": seg::CLASSICAL,
-        "name": k.classic_name,
-        "description": k.classic_description,
-        "licence": "MIT OR Apache-2.0",
-        "installed": true,
-        "selected": chosen == seg::CLASSICAL,
-        "active": st.active.is_none(),
-    })];
+    let in_use = if task == Task::Speech { s.speech_model().map(|(m, _)| m.id.to_string()) } else { st.active.clone() };
+    let mut v = vec![];
+    if task != Task::Speech {
+        v.push(json!({
+            "id": seg::CLASSICAL,
+            "name": k.classic_name,
+            "description": k.classic_description,
+            "licence": "MIT OR Apache-2.0",
+            "installed": true,
+            "selected": chosen == seg::CLASSICAL,
+            "active": st.active.is_none(),
+        }));
+    }
     for m in target_models(task) {
         #[cfg(not(target_arch = "wasm32"))]
-        let (recommended, hint) = (l8engine_sam2::mask::recommended().id == m.id, l8engine_sam2::mask::hint(m.id));
+        let (recommended, hint) = (l8engine_sam2::mask::recommended().id == m.id || m.id == seg::WHISPER_SMALL.id, l8engine_sam2::mask::hint(m.id));
         #[cfg(target_arch = "wasm32")]
         let (recommended, hint) = (false, None::<String>);
         v.push(json!({
@@ -581,10 +639,16 @@ fn list(s: &mut Session, task: Task) -> Result<Value> {
             "sha256": m.sha256,
             "installed": s.model_path(m).is_some(),
             "selected": chosen == m.id,
-            "active": st.active.as_deref() == Some(m.id),
+            "active": in_use.as_deref() == Some(m.id),
         }));
     }
-    Ok(json!({"models": v, "busy": st.busy, "error": st.error, "folder": s.models_dir().map(|d| d.display().to_string())}))
+    let progress = st.busy_model.and_then(seg::info).and_then(|m| {
+        let loaded = std::fs::metadata(part_path(&s.models_dir()?.join(m.file_name))).ok()?.len();
+        Some(json!({"id": m.id, "bytes": loaded, "total": m.size, "fraction": loaded as f64 / m.size as f64}))
+    });
+    Ok(
+        json!({"models": v, "busy": st.busy, "progress": progress, "error": st.error, "folder": s.models_dir().filter(|_| task != Task::Speech).map(|d| d.display().to_string())}),
+    )
 }
 
 /// After a `wait`: the job's failure, as the command's.
@@ -598,7 +662,7 @@ fn waited(s: &Session, task: Task, cmd: &str) -> Result<()> {
 fn select(s: &mut Session, p: &Value, task: Task) -> Result<Value> {
     let cmd = format!("{}.model.select", kind(task).prefix);
     let id = str_p(p, "id").ok_or_else(|| bad(&cmd, "missing `id`"))?;
-    if id != seg::CLASSICAL {
+    if id != seg::CLASSICAL || task == Task::Speech {
         model_p(p, &cmd, task)?;
     }
     let wait = b_p(p, "wait").unwrap_or(false);
@@ -636,6 +700,10 @@ fn install(s: &mut Session, p: &Value, task: Task) -> Result<Value> {
     Ok(json!({"id": m.id, "path": dest.display().to_string()}))
 }
 
+pub(crate) fn megabytes(m: &ModelInfo) -> String {
+    if m.size >= 10_000_000 { format!("{} MB", m.size / 1_000_000) } else { format!("{:.1} MB", m.size as f64 / 1e6) }
+}
+
 fn download(s: &mut Session, p: &Value, task: Task) -> Result<Value> {
     let k = kind(task);
     let cmd = format!("{}.model.download", k.prefix);
@@ -647,24 +715,16 @@ fn download(s: &mut Session, p: &Value, task: Task) -> Result<Value> {
     if s.models.status(task).busy.is_some() {
         return Err(bad(&cmd, "a model is already downloading or loading"));
     }
-    let size = if m.size >= 10_000_000 { format!("{} MB", m.size / 1_000_000) } else { format!("{:.1} MB", m.size as f64 / 1e6) };
+    let size = megabytes(m);
     let wait = b_p(p, "wait").unwrap_or(false);
     spawn(s.models.lane(task), k.label, format!("Downloading {} ({size})…", m.name), wait, None, m.id, move |_| {
         std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
-        let tmp = dir.join(format!("{}.part", m.file_name));
-        let out = std::process::Command::new("curl")
-            .args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "-o"])
-            .arg(&tmp)
-            .arg(m.url)
-            .output()
-            .map_err(|e| format!("downloading needs curl ({e}); or download {} in a browser and use Install from File", m.url))?;
-        if !out.status.success() {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(format!("download failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        for c in seg::companions(m.id) {
+            fetch(c.url, &dir.join(c.file_name), c.size, c.sha256)?;
         }
-        let bytes = std::fs::read(&tmp).map_err(|e| format!("cannot read the download: {e}"))?;
-        let _ = std::fs::remove_file(&tmp);
-        install_bytes(&dir, m, &bytes)?;
+        fetch(m.url, &dir.join(m.file_name), m.size, m.sha256)?;
+        crate::config::FileOps::write(&crate::config::StdFiles, &notice_path(&dir, m), seg::notice(m).as_bytes())
+            .map_err(|e| format!("cannot write the notice: {e}"))?;
         Ok(format!("{}: {} downloaded and verified", k.label, m.name))
     });
     if wait {
@@ -685,6 +745,9 @@ fn remove(s: &mut Session, p: &Value, task: Task) -> Result<Value> {
     std::fs::remove_file(&path).map_err(|e| EngineError::Other(format!("cannot remove {}: {e}", path.display())))?;
     if let Some(dir) = path.parent() {
         let _ = std::fs::remove_file(notice_path(dir, m));
+        for c in seg::companions(m.id) {
+            let _ = std::fs::remove_file(dir.join(c.file_name));
+        }
     }
     Ok(json!({"removed": true}))
 }
@@ -749,6 +812,31 @@ pub fn specs() -> Vec<CommandSpec> {
             |s, p| download(s, p, Task::Face)
         ),
         cmd!("face.model.remove", "Remove Face Tracking Model", [], None, "{id}", always, |s, p| remove(s, p, Task::Face)),
+        query!(
+            "speech.models",
+            "Speech Models",
+            "{} → {models: [{id, name, size (bytes), installed, selected, active (speech.transcribe uses it)}], busy, progress: {id, bytes, total, fraction}|null, error}",
+            |s, _| list(s, Task::Speech)
+        ),
+        cmd!(
+            "speech.model.select",
+            "Use Speech Model",
+            [],
+            None,
+            "{id: whisper-base (fast)|whisper-small (default, better German)} (speech.transcribe uses it)",
+            always,
+            |s, p| select(s, p, Task::Speech)
+        ),
+        cmd!(
+            "speech.model.download",
+            "Download Speech Model",
+            [],
+            None,
+            "{id: whisper-base (290 MB)|whisper-small (966 MB), wait?} — the official weights, verified (desktop; uses the system curl); speech.models shows the progress",
+            always,
+            |s, p| download(s, p, Task::Speech)
+        ),
+        cmd!("speech.model.remove", "Remove Speech Model", [], None, "{id}", always, |s, p| remove(s, p, Task::Speech)),
     ]
 }
 
@@ -1006,5 +1094,7 @@ mod availability_tests {
         for wasm in [false, true] {
             assert_eq!(models_for_platform(Task::Face, wasm).map(|m| m.id).collect::<Vec<_>>(), ["mediapipe-face"]);
         }
+        assert_eq!(models_for_platform(Task::Speech, false).map(|m| m.id).collect::<Vec<_>>(), ["whisper-base", "whisper-small"]);
+        assert_eq!(models_for_platform(Task::Speech, true).count(), 0);
     }
 }

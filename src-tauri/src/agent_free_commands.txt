@@ -482,6 +482,8 @@ shape.newShape
 shape.stroke.taper
 shape.stroke.wave
 shape.toolOptions
+speech.models
+speech.transcribe
 text.addSelector
 text.animatorFontAxes
 text.animatorProperties

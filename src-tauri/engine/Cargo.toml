@@ -29,6 +29,7 @@ l8engine-effects = { path = "crates/effects" }
 l8engine-track = { path = "crates/track" }
 l8engine-segment = { path = "crates/segment" }
 l8engine-sam2 = { path = "crates/sam2" }
+l8engine-speech = { path = "crates/speech" }
 l8engine-model = { path = "crates/model" }
 l8engine-render = { path = "crates/render" }
 l8engine-gpu = { path = "crates/gpu" }

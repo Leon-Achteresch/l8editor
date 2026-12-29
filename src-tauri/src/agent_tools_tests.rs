@@ -77,7 +77,7 @@ fn reading_tools_take_only_parameters_known_to_change_nothing() {
 
 #[test]
 fn lasting_settings_need_a_confirmation() {
-    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "view.customRgb", "roto.model.download", "edit.purge", "edit.purgeUndo", "jobs.cancel", "renderQueue.stop", "effect.plugins.load"] {
+    for id in ["prefs.set", "prefs.reset", "shortcuts.set", "shortcuts.import", "shortcuts.export", "playback.settings.set", "view.assign3dShortcut", "comp.deletePreset", "templates.delete", "templates.saveAs", "roto.model.remove", "face.model.download", "speech.model.download", "speech.model.select", "speech.model.remove", "view.customRgb", "roto.model.download", "edit.purge", "edit.purgeUndo", "jobs.cancel", "renderQueue.stop", "effect.plugins.load"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
 }
@@ -92,7 +92,7 @@ fn looking_beyond_the_project_needs_a_confirmation() {
     for id in commands {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Confirm), "{id}");
     }
-    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings", "scene3d.template", "scene3d.make3d", "material.preset", "clip.rippleDelete", "clip.removeSilences", "audio.normalize", "audio.peaks", "color.adjust", "color.compare", "comp.reframe", "text.captionStyle", "motion.apply", "motion.presets", "motion.state", "addon.list", "addon.read", "addon.create", "addon.update"] {
+    for id in ["project.summary", "layer.newText", "transition.apply", "footage.missing", "comp.settings", "scene3d.template", "scene3d.make3d", "material.preset", "clip.rippleDelete", "clip.removeSilences", "audio.normalize", "audio.peaks", "speech.transcribe", "speech.models", "color.adjust", "color.compare", "comp.reframe", "text.captionStyle", "motion.apply", "motion.presets", "motion.state", "addon.list", "addon.read", "addon.create", "addon.update"] {
         assert_eq!(tier("command_run", &json!({"id": id})), Ok(Tier::Edit), "{id}");
     }
     let create = |op: &str| tier("command_run", &json!({"id": "layer.create", "params": json!({"op": op}).to_string()}));

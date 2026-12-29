@@ -102,8 +102,8 @@ Screenshots of EffectCraft itself, rendered headlessly, showing only procedurall
 ## Trained models (optional downloads, not bundled)
 
 The repository and the installers contain no model weights. These models are downloaded only when
-a user asks (Settings ▸ Roto Brush, Settings ▸ Face Tracking, or the `roto.model.*` /
-`face.model.*` commands), unmodified from their authors' official location, checked against a
+a user asks (Settings ▸ Roto Brush, Settings ▸ Face Tracking, or the `roto.model.*`,
+`face.model.*` and `speech.model.*` commands), unmodified from their authors' official location, checked against a
 pinned SHA-256 and stored in the user's `models` folder with a `<file>.NOTICE.txt` naming their
 authors, licence and source. EffectCraft runs them with its own Rust implementation and is not
 affiliated with or endorsed by their authors.
@@ -112,11 +112,12 @@ affiliated with or endorsed by their authors.
 |---|---|---|---|
 | MobileSAM (`mobile_sam.pt`) | Chaoning Zhang et al., building on Meta AI's Segment Anything and Microsoft's TinyViT | https://github.com/ChaoningZhang/MobileSAM | Apache-2.0 |
 | MediaPipe Face Landmarker (`face_landmarker.task`: BlazeFace short-range detector, Face Mesh V2, blendshapes) | Google LLC | https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker (model cards: https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20(Short%20Range).pdf, https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Face%20Mesh%20V2.pdf) | Apache-2.0 |
+| Whisper Base and Whisper Small (`model.safetensors`, `vocab.json`, `generation_config.json`) | OpenAI (Alec Radford et al.) | https://huggingface.co/openai/whisper-base, https://huggingface.co/openai/whisper-small (project: https://github.com/openai/whisper) | Apache-2.0 as published on Hugging Face; MIT in the original project |
 
 ## Formats and parameters from other open-source projects
 
 Written in Rust for EffectCraft; no code is copied. They follow published specifications and
-configuration from these Apache-2.0 projects:
+configuration from these Apache-2.0 and MIT projects:
 
 - `crates/segment/src/tflite.rs` reads TensorFlow Lite files using the field layout of TensorFlow
   Lite's `schema.fbs` (The TensorFlow Authors, https://github.com/tensorflow/tensorflow,
@@ -126,6 +127,8 @@ configuration from these Apache-2.0 projects:
   LLC, https://github.com/google-ai-edge/mediapipe, Apache-2.0).
 - `crates/segment/src/mobilesam.rs` follows the MobileSAM, TinyViT and Segment Anything
   architectures and their Apache-2.0 reference code.
+- `crates/speech` implements OpenAI's Whisper; its decoding rules and word alignment follow the reference code
+  (OpenAI, https://github.com/openai/whisper, MIT; full text in `crates/speech/NOTICE`).
 
 ## First-party brand marks
 

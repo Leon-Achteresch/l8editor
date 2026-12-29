@@ -177,6 +177,12 @@ Download aus. Ein genaueres Modell lädt die App nur, wenn du dem ausdrücklich
 zustimmst, auch wenn die KI danach fragt. Übertragen wird dabei nichts aus deinem
 Projekt.
 
+**Modelle für Spracherkennung** · `huggingface.co`, `*.hf.co`
+Aus Sprache Text mit Wortzeiten zu machen läuft auf deinem Rechner, der Ton verlässt
+ihn nicht. Das Modell dafür (290 oder 967 MB) lädt die App erst, wenn du zustimmst,
+auch wenn die KI danach fragt. Übertragen wird dabei nichts aus deinem Projekt.
+Fertige Abschriften liegen im Medien-Cache auf deinem Rechner.
+
 **Andere KI-Programme (MCP)** · nur auf deinem Rechner
 Der Zugang für Programme wie Claude Desktop ist ausgeschaltet, bis du ihn unter
 Einstellungen → KI & MCP einschaltest. Die Verbindung bleibt auf deinem Rechner und

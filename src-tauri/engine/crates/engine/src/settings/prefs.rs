@@ -31,7 +31,7 @@ pub use queries::{CacheBudgets, WEB_LAYER_CACHE, WEB_MEDIA_CACHE, mask_color};
 pub use recent::{MAX_RECENT_SCRIPTS, RecentScript};
 pub use sections::{
     Appearance, Audio, AutoSave, CompPreset, CompositionPrefs, Disk, Export, FacePrefs, General, Grids, Import, LabelPref, Memory, Previews, ProjectPrefs,
-    RotoPrefs, Scripting, Startup, ThreeD, TypePrefs, Video,
+    RotoPrefs, Scripting, SpeechPrefs, Startup, ThreeD, TypePrefs, Video,
 };
 use sections::{Extra, default_labels, lenient_comp_presets};
 
@@ -71,6 +71,7 @@ pub struct Prefs {
     pub scripting: Scripting,
     pub roto: RotoPrefs,
     pub face: FacePrefs,
+    pub speech: SpeechPrefs,
     /// File ▸ Open Recent, newest first.
     pub recent_projects: Vec<String>,
     /// File ▸ Import Recent Footage, newest first.
@@ -122,6 +123,7 @@ impl Default for Prefs {
             scripting: Scripting::default(),
             roto: RotoPrefs::default(),
             face: FacePrefs::default(),
+            speech: SpeechPrefs::default(),
             recent_projects: vec![],
             recent_footage: vec![],
             recent_presets: vec![],

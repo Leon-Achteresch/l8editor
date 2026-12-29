@@ -16,11 +16,10 @@ const ADDRESS = /\b(?:https?|wss?):\/\/([^\s/"'`<>\\)?#,;]*)/g;
 const DOWNLOAD_FIELD = /\burl: "/;
 const ON_THIS_DEVICE = /^(localhost|127\.0\.0\.1|\[::1\]|ipc\.localhost|\{address\}\{path\})(:|$|\{)/;
 const CSP_WITHOUT_NETWORK = /^('.*'|data:|blob:|ipc:|http:\/\/ipc\.localhost)$/;
-const REACHED_BY_REDIRECT = new Set(["release-assets.githubusercontent.com"]);
+const REACHED_BY_REDIRECT = new Set(["release-assets.githubusercontent.com", "*.hf.co"]);
 
 const NAMED_BUT_NEVER_CONTACTED: Record<string, string> = {
   "www.w3.org": "Kennung in SVG und XML",
-  "huggingface.co": "Herkunft der SAM-2-Modelle, nur aus einer Datei installierbar",
   "spdx.org": "Text der Lizenzdatei neben einem Modell",
   "developers.google.com": "Projektseite in der Modellliste",
   "getartcraft.com": "Hilfe-Links der Engine, in l8editor ausgeblendet",

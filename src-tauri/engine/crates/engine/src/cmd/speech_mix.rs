@@ -1,9 +1,12 @@
 use super::{CommandSpec, bad, comp_id, str_p};
 use crate::{EngineError, Result, Session, query};
+use l8engine_project::{Footage, ItemId, Project};
+use l8engine_render::{ExprHost, FootageSource};
 use l8engine_time::Tick;
 use serde_json::{Value, json};
+use std::sync::Arc;
 
-const RATE: u32 = 16_000;
+pub(super) const RATE: u32 = 16_000;
 const CHUNK_FRAMES: usize = RATE as usize;
 const MAX_SECONDS: f64 = 600.0;
 
@@ -25,8 +28,40 @@ fn wav_header(samples: usize) -> Vec<u8> {
     out
 }
 
-fn mono_pcm(stereo: &[f32]) -> Vec<u8> {
-    stereo.chunks_exact(2).flat_map(|pair| ((((pair[0] + pair[1]) * 0.5).clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16).to_le_bytes()).collect()
+fn mono(stereo: &[f32]) -> impl Iterator<Item = i16> {
+    stereo.chunks_exact(2).map(|pair| (((pair[0] + pair[1]) * 0.5).clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16)
+}
+
+pub(super) enum Spoken {
+    Comp(ItemId),
+    Item(ItemId, Box<Footage>),
+}
+
+pub(super) struct Mix {
+    project: Arc<Project>,
+    footage: Arc<dyn FootageSource>,
+    expr: Option<Arc<dyn ExprHost>>,
+    spoken: Spoken,
+    pub(super) samples: usize,
+}
+
+impl Mix {
+    pub(super) fn new(s: &Session, spoken: Spoken, seconds: f64) -> Mix {
+        Mix { project: s.project.clone(), footage: s.footage.clone(), expr: s.expr.clone(), spoken, samples: (seconds * f64::from(RATE)).round() as usize }
+    }
+
+    pub(super) fn read(&self, mut chunk: impl FnMut(&mut dyn Iterator<Item = i16>) -> bool) -> bool {
+        (0..self.samples).step_by(CHUNK_FRAMES).all(|first| {
+            let frames = CHUNK_FRAMES.min(self.samples - first);
+            let start = Tick::from_units(first as i64, i64::from(RATE));
+            let footage = self.footage.as_ref();
+            let stereo = match &self.spoken {
+                Spoken::Comp(comp) => l8engine_render::audio::mix_comp(&self.project, footage, self.expr.as_deref(), *comp, start, frames, RATE),
+                Spoken::Item(item, media) => footage.audio(*item, media, start, frames, RATE).unwrap_or_else(|| vec![0.0; frames * 2]),
+            };
+            chunk(&mut mono(&stereo))
+        })
+    }
 }
 
 fn speech_mix(s: &mut Session, p: &Value) -> Result<Value> {
@@ -40,14 +75,12 @@ fn speech_mix(s: &mut Session, p: &Value) -> Result<Value> {
     if !l8engine_render::audio::comp_has_audio(&s.project, cid) {
         return Err(bad("audio.speechMix", "the composition has no audio"));
     }
-    let samples = (seconds * RATE as f64).round() as usize;
-    let mut file = wav_header(samples);
-    for first in (0..samples).step_by(CHUNK_FRAMES) {
-        let frames = CHUNK_FRAMES.min(samples - first);
-        let start = Tick::from_units(first as i64, RATE as i64);
-        let mix = l8engine_render::audio::mix_comp(&s.project, s.footage.as_ref(), s.expr.as_deref(), cid, start, frames, RATE);
-        file.extend(mono_pcm(&mix));
-    }
+    let mix = Mix::new(s, Spoken::Comp(cid), seconds);
+    let mut file = wav_header(mix.samples);
+    mix.read(|chunk| {
+        file.extend(chunk.flat_map(i16::to_le_bytes));
+        true
+    });
     s.write_output(path, &file)?;
     Ok(json!({"path": path, "seconds": seconds, "rate": RATE}))
 }

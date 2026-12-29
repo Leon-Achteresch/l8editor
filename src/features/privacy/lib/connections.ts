@@ -60,6 +60,14 @@ export const CONNECTIONS: readonly Connection[] = [
     hosts: ["raw.githubusercontent.com", "storage.googleapis.com"],
   },
   {
+    id: "speech-models",
+    title: "Modelle für Spracherkennung",
+    when: "Wenn du dem Laden zustimmst",
+    to: "Hugging Face in den USA",
+    sends: "Nichts aus deinen Projekten. Es werden Dateien geladen, danach rechnet dein Rechner allein. Der Ton bleibt hier.",
+    hosts: ["huggingface.co", "*.hf.co"],
+  },
+  {
     id: "collab",
     title: "Gemeinsam bearbeiten",
     when: "Ab Werk aus. Nur wenn du eine Sitzung startest oder einer beitrittst.",
