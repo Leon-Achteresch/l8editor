@@ -47,47 +47,41 @@ fn insert(backend: &mut Backend, input: &Value) -> Result<String, String> {
     let session = backend.session().ok_or("Keine lokale Engine-Sitzung")?;
     let (id, stage) = comp(session, input)?;
     let (middle, duration) = ([f64::from(stage.width) / 2.0, f64::from(stage.height) / 2.0], stage.duration.seconds());
-    let mut run = |command: &str, params: Value| backend.exec(command, params).map_err(|error| error.to_string());
-    let made = run("edit.pasteSvg", json!({"comp": id.0, "svg": svg, "name": text(input, "name").unwrap_or(DEFAULT_NAME)}))?;
+    let span = (number(input, "start").unwrap_or(0.0).max(0.0), number(input, "end").unwrap_or(duration).min(duration));
+    if span.1 <= span.0 {
+        return Err(format!("end muss nach start liegen und höchstens {duration} s sein."));
+    }
+    let made = backend.exec("edit.pasteSvg", json!({"comp": id.0, "svg": svg, "name": text(input, "name").unwrap_or(DEFAULT_NAME)})).map_err(|error| error.to_string())?;
     let layer = made["layer"].as_u64().ok_or(NO_LAYER)?;
-    let (bounds, own) = size(backend, &json!(id.0), layer).ok_or(NO_LAYER)?;
+    let placed = place(backend, input, (id.0, layer), middle, span).inspect_err(|_| {
+        let _ = backend.exec("edit.clear", json!({"comp": id.0, "layers": [layer]}));
+    })?;
+    let skipped: Vec<&str> = list(&made, "skipped").iter().filter_map(Value::as_str).collect();
+    let note = if skipped.is_empty() { String::new() } else { format!(" Nicht übernommen: {}.", skipped.join(", ")) };
+    Ok(format!("{placed}{note}"))
+}
+
+fn place(backend: &mut Backend, input: &Value, (id, layer): (u64, u64), middle: [f64; 2], (start, end): (f64, f64)) -> Result<String, String> {
+    let (bounds, own) = size(backend, &json!(id), layer).ok_or(NO_LAYER)?;
     let (width, height) = ((bounds[2] - bounds[0]).max(0.01), (bounds[3] - bounds[1]).max(0.01));
     let factor = number(input, "width").map_or(own / 100.0, |wanted| wanted.max(1.0) / width);
     let place = [number(input, "x").unwrap_or(middle[0]), number(input, "y").unwrap_or(middle[1])];
     let mut steps = vec![
-        json!({"command": "prop.set", "params": {"comp": id.0, "layer": layer, "path": "transform/anchor", "value": [(bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0]}}),
-        json!({"command": "prop.set", "params": {"comp": id.0, "layer": layer, "path": "transform/position", "value": place}}),
-        json!({"command": "prop.set", "params": {"comp": id.0, "layer": layer, "path": "transform/scale", "value": [factor * 100.0, factor * 100.0]}}),
+        json!({"command": "prop.set", "params": {"comp": id, "layer": layer, "path": "transform/anchor", "value": [(bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0]}}),
+        json!({"command": "prop.set", "params": {"comp": id, "layer": layer, "path": "transform/position", "value": place}}),
+        json!({"command": "prop.set", "params": {"comp": id, "layer": layer, "path": "transform/scale", "value": [factor * 100.0, factor * 100.0]}}),
     ];
-    let (start, end) = (number(input, "start").unwrap_or(0.0).max(0.0), number(input, "end").unwrap_or(duration).min(duration));
-    if end <= start {
-        return Err(format!("end muss nach start liegen und höchstens {duration} s sein."));
-    }
-    steps.push(json!({"command": "layer.timing", "params": {"comp": id.0, "layers": [layer], "in": start, "out": end}}));
+    steps.push(json!({"command": "layer.timing", "params": {"comp": id, "layers": [layer], "in": start, "out": end}}));
     if flag(input, "behind") == Some(true) {
-        steps.push(json!({"command": "layer.arrange", "params": {"comp": id.0, "layers": [layer], "to": "back"}}));
+        steps.push(json!({"command": "layer.arrange", "params": {"comp": id, "layers": [layer], "to": "back"}}));
     }
     backend.exec("engine.batch", json!({"steps": steps, "label": "Grafik"})).map_err(|error| error.to_string())?;
-    let skipped: Vec<&str> = list(&made, "skipped").iter().filter_map(Value::as_str).collect();
-    let note = if skipped.is_empty() { String::new() } else { format!(" Nicht übernommen: {}.", skipped.join(", ")) };
-    Ok(format!("Ebene {layer}, {}×{} px, Mitte {}, {}.{note}", (width * factor).round(), (height * factor).round(), place[0].round(), place[1].round()))
+    Ok(format!("Ebene {layer}, {}×{} px, Mitte {}, {}.", (width * factor).round(), (height * factor).round(), place[0].round(), place[1].round()))
 }
 
 pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, String> {
     let input = input.clone();
-    host.change(move |backend| {
-        let before = backend.session().map(|session| session.project.clone());
-        insert(backend, &input).inspect_err(|_| undo_partial(backend, before.as_ref()))
-    })
-    .await
-    .map(ToolOutput::from)
-}
-
-fn undo_partial(backend: &mut Backend, before: Option<&std::sync::Arc<l8engine_engine::project::Project>>) {
-    let changed = backend.session().is_some_and(|session| before.is_some_and(|before| !std::sync::Arc::ptr_eq(before, &session.project)));
-    if changed {
-        let _ = backend.exec("edit.undo", json!({}));
-    }
+    host.change(move |backend| insert(backend, &input)).await.map(ToolOutput::from)
 }
 
 #[cfg(test)]
@@ -121,7 +115,9 @@ mod tests {
         }
         assert!(lab.tool("add_graphic", json!({"svg": "kein svg"})).is_err());
         assert_eq!(lab.tool("add_graphic", json!({"svg": "x".repeat(MAX_SVG_CHARS + 1)})).unwrap_err(), TOO_LONG);
-        assert!(lab.tool("add_graphic", json!({"svg": LEAF, "start": 5})).is_err());
         assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 0);
+        lab.tool("add_graphic", json!({"svg": LEAF})).unwrap();
+        assert!(lab.tool("add_graphic", json!({"svg": LEAF, "start": 5})).is_err());
+        assert_eq!(lab.call("comp.info", json!({}))["layers"].as_array().unwrap().len(), 1, "a refused drawing keeps the earlier one");
     }
 }

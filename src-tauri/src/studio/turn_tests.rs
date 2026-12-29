@@ -64,3 +64,20 @@ fn a_long_answer_keeps_recent_pictures_and_results_only() {
     let same = sent.iter().zip(&next).filter(|(a, b)| a == b).count();
     assert!(same >= sent.len() - 6, "earlier messages stay equal for the cache: {same}");
 }
+
+#[test]
+fn a_program_reads_long_answers_to_questions_and_more_of_the_past() {
+    let studio = rules(&[], &turn(false));
+    let long = "Welche Farbe?: ".to_string() + &"Rot ".repeat(400);
+    let say = |role: Role, text: String| Message { role, content: vec![Block::Text { text }] };
+    let history = [
+        say(Role::User, "Anfang ".repeat(900)),
+        Message { role: Role::Assistant, content: vec![Block::ToolUse { id: "q".into(), name: ASK_USER.into(), input: json!({"questions": []}) }] },
+        Message { role: Role::User, content: vec![Block::ToolResult { tool_use_id: "q".into(), content: long.clone(), is_error: false, image: None }] },
+    ];
+    let sent = crate::ai::cli::conversation::prompt_by(&studio, &history);
+    assert!(sent.ends_with(&format!("[Ergebnis von ask_user: {long}]")), "an answered question is no interruption");
+    assert!(sent.contains(&"Anfang ".repeat(890)));
+    let chat = crate::ai::cli::conversation::prompt_by(&Rules::chat(&history), &history);
+    assert!(chat.len() < sent.len() && chat.contains(crate::ai::cli::conversation::CONTINUE));
+}

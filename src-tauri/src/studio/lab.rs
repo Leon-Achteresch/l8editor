@@ -113,3 +113,19 @@ impl Lab {
         self.call("file.import", json!({"paths": [path]}))["items"][0].as_u64().unwrap()
     }
 }
+
+pub fn beats(seconds: f64) -> Vec<u8> {
+    let samples = (seconds * 16_000.0) as u32;
+    let mut bytes = b"RIFF".to_vec();
+    bytes.extend((36 + samples * 2).to_le_bytes());
+    bytes.extend(b"WAVEfmt ");
+    bytes.extend([16, 0, 0, 0, 1, 0, 1, 0]);
+    bytes.extend(16_000_u32.to_le_bytes());
+    bytes.extend(32_000_u32.to_le_bytes());
+    bytes.extend([2, 0, 16, 0]);
+    bytes.extend(b"data");
+    bytes.extend((samples * 2).to_le_bytes());
+    let sample = |index: u32| ((f64::from(index) * 0.17).sin() * 20_000.0 * (-f64::from(index % 8_000) / 900.0).exp()) as i16;
+    bytes.extend((0..samples).flat_map(|index| sample(index).to_le_bytes()));
+    bytes
+}

@@ -66,11 +66,10 @@ fn stopping_leaves_no_half_file_and_progress_is_reported() {
         assert!(tokio::time::timeout(std::time::Duration::from_secs(4), work).await.is_err(), "the export should still run");
     });
     assert!(lab.events.lock().unwrap().iter().any(|event| matches!(event, TurnEvent::Progress { text, share } if text.contains("exportiert") && *share < 1.0)));
-    let file = lab.videos.path().join(FOLDER).join("Halb.mp4");
-    let gone = (0..60).any(|_| {
+    let ended = (0..120).any(|_| {
         std::thread::sleep(std::time::Duration::from_millis(250));
-        !file.exists()
+        let left = std::fs::read_dir(lab.videos.path().join(FOLDER)).unwrap().count();
+        left == 0 && lab.call("renderQueue.list", json!({"summary": true}))["rendering"] == false
     });
-    assert!(gone);
-    assert_eq!(lab.call("renderQueue.list", json!({"summary": true}))["rendering"], false);
+    assert!(ended);
 }

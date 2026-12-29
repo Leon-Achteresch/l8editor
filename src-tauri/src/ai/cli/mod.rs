@@ -4,6 +4,8 @@ mod events;
 #[cfg(test)]
 pub(crate) mod fake_cli;
 mod launch;
+#[cfg(windows)]
+mod leash;
 pub mod process;
 pub(crate) mod program;
 pub mod status;

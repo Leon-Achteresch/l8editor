@@ -123,6 +123,8 @@ fn slide_shows_are_called_out() {
 fn levels_become_advice() {
     let (head, good) = sound_findings(&Ok(json!({"integrated": -14.4, "peak": -1.5})));
     assert!(head.contains("-14.4 LUFS") && good.is_empty());
+    assert!(sound_findings(&Ok(json!({"integrated": -15.9, "peak": -6.0}))).1[0].contains("audio.normalize mit target -14"));
+    assert!(sound_findings(&Ok(json!({"integrated": -15.9, "peak": -1.0}))).1[0].contains("lautesten Spitzen"));
     let (_, bad) = sound_findings(&Ok(json!({"integrated": -31.0, "peak": -0.1})));
     assert_eq!(bad.len(), 2);
     assert!(bad[0].contains("audio.normalize"));

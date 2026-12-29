@@ -26,6 +26,10 @@ pub struct Process {
 impl Process {
     pub fn spawn(mut launch: Launch, folder: TempDir) -> std::io::Result<Self> {
         let mut child = launch.command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+        #[cfg(windows)]
+        if let Some(handle) = child.raw_handle() {
+            super::leash::end_with_app(handle);
+        }
         let missing = || std::io::Error::other("Keine Verbindung zum Programm");
         let mut stdin = child.stdin.take().ok_or_else(missing)?;
         let stdout = child.stdout.take().ok_or_else(missing)?;

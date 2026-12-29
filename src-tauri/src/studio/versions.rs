@@ -101,6 +101,13 @@ pub fn list(folder: &Path) -> Vec<Version> {
 }
 
 fn content_of(project: &Project) -> Result<String, String> {
+    let mut project = project.clone();
+    project.render_queue.clear();
+    for item in project.items.values_mut() {
+        if let ItemKind::Footage(footage) = &mut item.kind {
+            footage.path = footage.path.replace('\\', "/");
+        }
+    }
     let text = project.to_file_json_with_view(&SavedView::default(), true).map_err(|error| error.to_string())?;
     Ok(Sha256::digest(text.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect())
 }
@@ -162,6 +169,14 @@ fn keep(folder: &Path, project: &str, saved: &Saved, end: u64) -> Result<Kept, S
     Ok(entry)
 }
 
+fn is_kept(folder: &Path, known: &Kepts, project: &str) -> bool {
+    let size = |path: &Path| std::fs::metadata(path).map(|file| file.len()).ok();
+    let project = Path::new(project);
+    let alike: Vec<PathBuf> = known.list.iter().map(|kept| file_of(folder, &kept.id)).filter(|file| size(file).is_some() && size(file) == size(project)).collect();
+    let Some(now) = std::fs::read(project).ok().filter(|_| !alike.is_empty()) else { return false };
+    alike.iter().any(|file| std::fs::read(file).is_ok_and(|bytes| bytes == now))
+}
+
 pub fn create(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Option<Version>, String> {
     let folder = threads::folder(root, thread)?;
     let project = project_of(&threads::meta(root, thread)?)?;
@@ -172,7 +187,7 @@ pub fn create(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Op
         Some(current) => *current == saved.content,
         None => known.list.is_empty() && !saved.dirty,
     };
-    if unchanged || saved.empty {
+    if unchanged || saved.empty || (!saved.dirty && is_kept(&folder, &known, &project)) {
         return Ok(None);
     }
     keep(&folder, &project, &saved, end).map(|kept| Some(shown(&folder, &kept)))

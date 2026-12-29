@@ -33,7 +33,8 @@ const LEAST_CONTRAST: f64 = 3.0;
 const LOUDEST_PEAK: f64 = -1.0;
 const PEAK_SLACK: f64 = 0.3;
 const TARGET: f64 = -14.0;
-const LOUDNESS_SLACK: f64 = 2.0;
+const LOUDNESS_SLACK: f64 = 1.0;
+const FULL_PEAK: f64 = -1.6;
 const INTERRUPTED: &str = "Die Prüfung wurde unterbrochen.";
 const LUMINANCE: [f32; 3] = [0.2126, 0.7152, 0.0722];
 
@@ -192,7 +193,9 @@ pub fn sound_findings(measured: &Result<Value, String>) -> (String, Vec<String>)
         return ("kein Ton".into(), vec!["HINWEIS: Das Video hat keinen Ton.".into()]);
     };
     let mut out = Vec::new();
-    if (loudness - TARGET).abs() > LOUDNESS_SLACK {
+    if loudness < TARGET - LOUDNESS_SLACK && peak > FULL_PEAK {
+        out.push(format!("FEHLER Ton: {loudness:.1} LUFS statt {TARGET:.0}, die Spitzen sind schon bei {peak:.1} dBFS. Die Ebene mit den lautesten Spitzen 2 bis 4 dB leiser stellen (audio/levels), dann audio.normalize mit target {TARGET:.0}."));
+    } else if (loudness - TARGET).abs() > LOUDNESS_SLACK {
         out.push(format!("FEHLER Ton: {loudness:.1} LUFS statt {TARGET:.0}. audio.normalize mit target {TARGET:.0} behebt das."));
     }
     if peak > LOUDEST_PEAK + PEAK_SLACK {

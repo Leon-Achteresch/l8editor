@@ -189,7 +189,7 @@ fn a_missing_speech_model_ends_the_work_of_this_answer() {
         let lab = Lab::new();
         let item = lab.video("Stumm", 320, 180, 1.0);
         let sound = lab.videos.path().join("Ton.wav");
-        std::fs::write(&sound, tone(0.5)).unwrap();
+        std::fs::write(&sound, crate::studio::lab::beats(0.5)).unwrap();
         let sound = lab.call("file.import", json!({"paths": [sound]}))["items"][0].clone();
         lab.comp("Film", 320, 180, 1.0);
         lab.call("layer.addItem", json!({"item": sound, "time": 0}));
@@ -204,21 +204,6 @@ fn a_missing_speech_model_ends_the_work_of_this_answer() {
         lab.tool("tasks", json!({"tasks": [{"title": "Schneiden", "state": "open"}]})).unwrap();
         assert!(lab.asked.lock().unwrap().is_empty());
     }
-}
-
-fn tone(seconds: f64) -> Vec<u8> {
-    let samples = (seconds * 16_000.0) as u32;
-    let mut bytes = b"RIFF".to_vec();
-    bytes.extend((36 + samples * 2).to_le_bytes());
-    bytes.extend(b"WAVEfmt ");
-    bytes.extend([16, 0, 0, 0, 1, 0, 1, 0]);
-    bytes.extend(16_000_u32.to_le_bytes());
-    bytes.extend(32_000_u32.to_le_bytes());
-    bytes.extend([2, 0, 16, 0]);
-    bytes.extend(b"data");
-    bytes.extend((samples * 2).to_le_bytes());
-    bytes.extend((0..samples).flat_map(|index| (((f64::from(index) * 0.17).sin() * 9_000.0) as i16).to_le_bytes()));
-    bytes
 }
 
 fn selected(lab: &Lab) -> Vec<u64> {

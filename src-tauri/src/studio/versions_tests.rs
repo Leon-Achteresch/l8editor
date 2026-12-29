@@ -70,6 +70,55 @@ fn a_version_appears_only_after_a_change() {
     assert!(text.contains("Zwei"));
 }
 
+fn content(engine: &Engine) -> String {
+    let text = engine.with(|backend| backend.session().unwrap().project.to_file_json_with_view(&SavedView::default(), false).unwrap());
+    text.unwrap().recv().unwrap()
+}
+
+#[test]
+fn only_looking_makes_no_version() {
+    let lab = lab();
+    let clip = crate::reference::clip_tests::sliding_square(320, 180, 1.0, "h264");
+    let film = lab.videos.path().join("Clip.mp4");
+    std::fs::copy(&clip.path, &film).unwrap();
+    let item = lab.engine.call("file.import".into(), json!({"paths": [film.to_string_lossy().replace('\\', "/")]})).unwrap()["items"][0].clone();
+    lab.comp("Eins");
+    lab.engine.call("layer.addItem".into(), json!({"item": item, "time": 0})).unwrap();
+    let title = lab.engine.call("layer.newText".into(), json!({"text": "Hallo", "font": "Georgia"})).unwrap()["layer"].clone();
+    lab.engine.call("motion.apply".into(), json!({"preset": "riseIn", "layers": [title]})).unwrap();
+    lab.engine.call("transition.apply".into(), json!({"layers": [title], "edge": "end", "kind": "dissolve"})).unwrap();
+    lab.engine.call("addon.create".into(), json!({"id": "karaoke", "at": 0, "extend": false})).unwrap();
+    let sound = lab.videos.path().join("Ton.wav");
+    std::fs::write(&sound, super::super::lab::beats(6.0)).unwrap();
+    let sound = lab.engine.call("file.import".into(), json!({"paths": [sound]})).unwrap()["items"][0].clone();
+    let music = lab.engine.call("layer.addItem".into(), json!({"item": sound, "time": 0})).unwrap()["layer"].clone();
+    lab.engine.call("comp.addMarker".into(), json!({"time": 0.533, "comment": "Schlag"})).unwrap();
+    lab.engine.call("audio.normalize".into(), json!({"target": -17.3})).unwrap();
+    lab.engine.call("layer.fade".into(), json!({"layers": [music], "out": 0.37, "media": "audio"})).unwrap();
+    let extra = lab.engine.call("layer.newSolid".into(), json!({"color": "#123456"})).unwrap()["layer"].clone();
+    lab.engine.call("effect.apply".into(), json!({"layers": [extra], "effect": "Gaussian Blur"})).unwrap();
+    lab.engine.call("edit.clear".into(), json!({"layers": [extra]})).unwrap();
+    lab.engine.call("layer.newShape".into(), json!({"kind": "ellipse", "size": [33.33, 47.1], "position": [100.123, 99.7], "fill": "#c4572e"})).unwrap();
+    lab.engine.call("edit.pasteSvg".into(), json!({"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\"><path d=\"M1 1 C 2.33 7.1 3.7 1.9 8 8 Z\" fill=\"#7c8c6b\"/></svg>"})).unwrap();
+    lab.comp("Zwei");
+    lab.version(2).unwrap();
+    let before = content(&lab.engine);
+    lab.engine.call("file.newProject".into(), json!({})).unwrap();
+    lab.engine.call("file.open".into(), json!({"path": lab.project})).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    lab.engine.call("jobs.wait".into(), json!({})).unwrap();
+    lab.engine.call("comp.open".into(), json!({"comp": "Eins"})).unwrap();
+    lab.engine.call("time.set".into(), json!({"time": 1.2})).unwrap();
+    lab.engine.call("layer.select".into(), json!({"layers": [title]})).unwrap();
+    lab.engine.call("comp.info".into(), json!({})).unwrap();
+    let after = content(&lab.engine);
+    let changed: Vec<(&str, &str)> = before.lines().zip(after.lines()).filter(|(a, b)| a != b && !b.contains("\"path\"")).take(12).collect();
+    assert!(changed.is_empty(), "{changed:#?}");
+    assert_eq!(lab.version(4), None);
+    lab.engine.call("layer.newNull".into(), json!({})).unwrap();
+    assert_eq!(lab.version(5).unwrap().number, 2);
+}
+
 #[test]
 fn going_back_keeps_the_state_before_it() {
     let lab = lab();
