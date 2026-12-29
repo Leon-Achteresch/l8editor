@@ -2,7 +2,7 @@ import type { StudioDraft } from "../types/studio-draft";
 import type { StudioData } from "../types/studio-state";
 import type { StudioThread } from "../types/studio-thread";
 import { EMPTY_DRAFT, NEW_THREAD, readDrafts } from "./studio-drafts";
-import { metaOf, withThreadMeta } from "./studio-lists";
+import { metaOf, pathKey, withThreadMeta } from "./studio-lists";
 import { threadCard } from "./studio-card";
 import { readSettings } from "./studio-settings";
 
@@ -39,16 +39,20 @@ export function derivedData(data: StudioData): Pick<StudioData, "runningThreadId
   };
 }
 
-export function draftKey(threadId: string | null) {
-  return threadId ?? NEW_THREAD;
+export function newDraftKey(project: string | null) {
+  return project === null ? NEW_THREAD : `${NEW_THREAD}:${pathKey(project)}`;
+}
+
+export function draftKey({ activeThreadId, newThreadProject }: Pick<StudioData, "activeThreadId" | "newThreadProject">) {
+  return activeThreadId ?? newDraftKey(newThreadProject);
 }
 
 export function withDraft(state: StudioData, key: string, draft: StudioDraft): Pick<StudioData, "draft" | "drafts"> {
-  return { drafts: { ...state.drafts, [key]: draft }, draft: draftKey(state.activeThreadId) === key ? draft : state.draft };
+  return { drafts: { ...state.drafts, [key]: draft }, draft: draftKey(state) === key ? draft : state.draft };
 }
 
 export function withActiveDraft(state: StudioData, draft: StudioDraft) {
-  return withDraft(state, draftKey(state.activeThreadId), draft);
+  return withDraft(state, draftKey(state), draft);
 }
 
 export function withThread(state: StudioData, thread: StudioThread): Pick<StudioData, "threads" | "projects"> {

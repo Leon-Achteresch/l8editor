@@ -8,9 +8,9 @@ import { forkStudioThread, restoreStudioVersion } from "./studio-client";
 import { EMPTY_DRAFT } from "./studio-drafts";
 import { noted, restoredNote } from "./studio-messages";
 import { openStudioProject } from "./studio-project-open";
+import { STUDIO_BUSY } from "./studio-runner";
 import { withThread } from "./studio-state";
 
-const BUSY = "Gerade läuft eine Antwort. Versuch es danach noch einmal.";
 const VARIANT = / \(Variante(?: \d+)?\)$/;
 
 function withVersion(versions: StudioVersion[], version: StudioVersion) {
@@ -46,7 +46,7 @@ export function createVersionActions(desk: StudioDesk, runner: StudioRunner): St
           change(thread.id, (latest) => ({ versions: withVersion(latest.versions, safety), transcript: noted(latest, restoredNote(wanted.number)), updatedAt: Date.now() }));
           saveSoon(thread.id);
         });
-        if (!started) toast.info(BUSY);
+        if (!started) toast.info(STUDIO_BUSY);
       } catch (cause) { toast.error(errorMessage(cause, "Die Version konnte nicht zurückgeholt werden.")); }
     },
     forkVersion: async (id) => {

@@ -9,6 +9,7 @@ export interface StudioTurnViewProps {
   turn: StudioTurnModel;
   currentVersion: string | null;
   openCard: string | null;
+  queuedAnswer: StudioQueuedMessage | null;
   locked: boolean;
 }
 
@@ -16,6 +17,7 @@ export interface StudioTurnItemViewProps {
   item: StudioTurnItem;
   turn: StudioTurnModel;
   openCard: string | null;
+  queuedAnswer: StudioQueuedMessage | null;
 }
 
 export interface StudioRequestBubbleProps {
@@ -59,6 +61,7 @@ export interface StudioCardViewProps {
   item: Extract<StudioTurnItem, { kind: "card" }>;
   running: boolean;
   open: boolean;
+  queuedAnswer: string | null;
 }
 
 export interface StudioQuestionCardProps {
@@ -91,9 +94,14 @@ export interface StudioExportCardProps {
   exported: StudioExport;
 }
 
+export interface StudioSpeechModelProps {
+  thread: string;
+}
+
 export interface StudioProblemNoticeProps {
   problem: StudioProblem;
   progressed: boolean;
+  queued: boolean;
   loginLabel: string;
   onLogin: () => void;
 }

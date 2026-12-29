@@ -170,6 +170,18 @@ describe("menus", () => {
     expect(state().draft.text).toBe("");
   });
 
+  it("adds the request of an action to what is already written", async () => {
+    const user = await show();
+    const input = await field();
+    await user.type(input, "Mach den Titel größer");
+    input.setSelectionRange(0, 0);
+    await user.keyboard("/exp{Enter}");
+    expect(state().draft.text).toBe("Mach den Titel größer\nExportiere das Video.");
+    await user.clear(input);
+    await user.type(input, "/stil{Enter}");
+    expect(state().draft.text).toBe("Speichere den Look dieses Videos als Stil.");
+  });
+
   it("manages own styles and leaves the included ones alone", async () => {
     const user = await show();
     await user.click(screen.getByRole("button", { name: "Stile" }));
@@ -233,6 +245,21 @@ describe("answers", () => {
     expect(answer.id).not.toBe(studio.turns[1]?.id);
   });
 
+  it("shows a queued answer as given, and opens the question again when it is removed", async () => {
+    const { user, answer } = await sent("Los");
+    act(() => answer.finish({ messages: [{ role: "assistant", content: [use("q", "ask_user", { questions: [{ question: "Welches Format?", options: ["Hoch", "Quer"] }] })] }] }));
+    await screen.findByRole("button", { name: "Hoch" });
+    const asking = state().activeThreadId ?? "";
+    act(() => { state().newThread(); state().changeDraft({ text: "Anderes Video" }); state().send(); });
+    await turn(2);
+    await act(async () => { await state().openThread(asking); });
+    await user.click(screen.getByRole("button", { name: "Hoch" }));
+    expect(screen.queryByRole("button", { name: "Quer" })).toBeNull();
+    expect(screen.getByText("Welches Format?").parentElement?.textContent).toContain("Hoch");
+    await user.click(within(screen.getByRole("region", { name: "Warteschlange" })).getByRole("button", { name: "Löschen" }));
+    expect(screen.getByRole("button", { name: "Quer" })).toBeTruthy();
+  });
+
   it("stops with Escape and holds the queue until the user goes on", async () => {
     const { user } = await sent("Eins");
     await user.type(await field(), "Zwei{Enter}{Escape}");
@@ -250,28 +277,35 @@ describe("answers", () => {
     expect(document.activeElement).toBe(await field());
   });
 
-  it("asks for approval in the talk: Escape declines, Enter allows after a moment", async () => {
-    await sent("Los");
-    const ask = (id: string) => act(() => mocks.events.get("ai:confirm")?.({ payload: { id, tool: "save_project", args: {}, expires_in_ms: 60_000 } }));
+  it("never approves with a key meant for something else", async () => {
+    const { user, answer } = await sent("Los");
+    const ask = (id: string) => act(() => mocks.events.get("ai:confirm")?.({ payload: { id, tool: "run_script", args: { code: "1" }, expires_in_ms: 60_000 } }));
+    const answers = () => studio.calls.filter(([name]) => name === "ai_confirm").map(([, args]) => args);
+    const input = await field();
+    expect(document.activeElement).toBe(input);
     ask("c1");
-    const card = await screen.findByRole("alertdialog", { name: "Schritt erlauben?" });
-    expect(document.activeElement).toBe(card);
+    const card = await screen.findByRole("group", { name: "Schritt erlauben?" });
+    expect(document.activeElement).toBe(input);
+    expect(screen.getAllByRole("status").some((region) => region.textContent?.includes("Freigabe: Skript ausführen"))).toBe(true);
+    await user.type(input, "Weiter{Enter}");
     fireEvent.keyDown(card, { key: "Enter" });
-    expect(studio.calls.some(([name]) => name === "ai_confirm")).toBe(false);
-    fireEvent.keyDown(card, { key: "Escape" });
-    expect(studio.calls.at(-1)).toEqual(["ai_confirm", { id: "c1", approve: false }]);
+    expect(answers()).toEqual([]);
+    const allow = within(card).getByRole("button", { name: "Erlauben" });
+    await user.click(allow);
+    expect(answers()).toEqual([]);
+    await waitFor(() => expect(allow.getAttribute("aria-disabled")).toBeNull(), { timeout: 2_000 });
+    await user.click(allow);
+    expect(answers()).toEqual([{ id: "c1", approve: true }]);
+    act(() => input.blur());
     ask("c2");
-    const again = await screen.findByRole("alertdialog");
-    await waitFor(() => { fireEvent.keyDown(again, { key: "Enter" }); expect(studio.calls.at(-1)).toEqual(["ai_confirm", { id: "c2", approve: true }]); }, { timeout: 2_000 });
+    const decline = await screen.findByRole("button", { name: "Ablehnen" });
+    expect(document.activeElement).toBe(decline);
+    await user.keyboard("{Escape}");
+    expect(answers().at(-1)).toEqual({ id: "c2", approve: false });
     expect(state().run?.stopping).toBe(false);
-  });
-
-  it("does not steal the focus while the user is typing", async () => {
-    const { user } = await sent("Los");
-    await user.type(await field(), "Ich tippe");
-    act(() => mocks.events.get("ai:confirm")?.({ payload: { id: "c1", tool: "save_project", args: {}, expires_in_ms: 60_000 } }));
-    await screen.findByRole("alertdialog");
-    expect(document.activeElement).toBe(await field());
+    expect(document.activeElement).toBe(input);
+    act(() => answer.finish());
+    await turn(2);
   });
 
   it("offers the right way out of each error", async () => {

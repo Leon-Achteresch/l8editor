@@ -28,19 +28,22 @@ export function continueMessage(note = ""): StudioQueuedMessage {
   return { ...draftMessage(EMPTY_DRAFT), kind: "continue", text: note };
 }
 
-export function returnedDraft(message: StudioQueuedMessage, typed: StudioDraft = EMPTY_DRAFT): StudioDraft {
-  const { context, files, images, reference, plan } = message;
+export function joinedDraft(first: StudioDraft, typed: StudioDraft): StudioDraft {
   return {
-    text: [message.text, typed.text].filter((text) => text.trim()).join("\n\n"),
-    files: [...files, ...typed.files.filter((file) => !files.includes(file))],
-    images: [...images, ...typed.images],
-    media: [...context.media, ...typed.media.filter((media) => !context.media.some((known) => known.item === media.item))],
-    notes: [...context.notes, ...typed.notes.filter((note) => !context.notes.some((known) => known.id === note.id))],
-    styles: [...context.styles, ...typed.styles.filter((style) => !context.styles.some((known) => known.id === style.id))],
-    layers: [...context.layers, ...typed.layers.filter((layer) => !context.layers.some((known) => known.comp === layer.comp && known.layer === layer.layer))],
-    reference: typed.reference ?? reference,
-    plan: plan || typed.plan,
+    text: [first.text, typed.text].filter((text) => text.trim()).join("\n\n"),
+    files: [...first.files, ...typed.files.filter((file) => !first.files.includes(file))],
+    images: [...first.images, ...typed.images],
+    media: [...first.media, ...typed.media.filter((media) => !first.media.some((known) => known.item === media.item))],
+    notes: [...first.notes, ...typed.notes.filter((note) => !first.notes.some((known) => known.id === note.id))],
+    styles: [...first.styles, ...typed.styles.filter((style) => !first.styles.some((known) => known.id === style.id))],
+    layers: [...first.layers, ...typed.layers.filter((layer) => !first.layers.some((known) => known.comp === layer.comp && known.layer === layer.layer))],
+    reference: typed.reference ?? first.reference,
+    plan: first.plan || typed.plan,
   };
+}
+
+export function returnedDraft({ text, context, files, images, reference, plan }: StudioQueuedMessage, typed: StudioDraft = EMPTY_DRAFT): StudioDraft {
+  return joinedDraft({ text, ...context, files, images, reference, plan }, typed);
 }
 
 export function messageTitle({ text, files }: StudioQueuedMessage) {
@@ -74,6 +77,13 @@ export function nextThread({ threads }: StudioData): StudioThread | null {
 
 export function heldQueue(queue: StudioQueuedMessage[], running: string | null = null): StudioQueuedMessage[] {
   return queue.map((message) => message.state === "planned" && message.id !== running ? { ...message, state: "stopped" } : message);
+}
+
+export function promotedQueue(queue: StudioQueuedMessage[], id: string, running: string | null = null): StudioQueuedMessage[] {
+  const now = queue.flatMap((message): StudioQueuedMessage[] => message.id === id ? [{ ...message, state: "planned", queuedAt: 0 }] : []);
+  const others = queue.filter((message) => message.id !== id);
+  const first = running !== null && others.at(0)?.id === running ? 1 : 0;
+  return others.toSpliced(first, 0, ...now);
 }
 
 export function resumedQueue(queue: StudioQueuedMessage[]): StudioQueuedMessage[] {

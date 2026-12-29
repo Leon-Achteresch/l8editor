@@ -3,13 +3,12 @@ import { CONTINUE_REQUEST } from "@/features/ai-chat/lib/chat-notes";
 import { isReferenceText, referenceLabel } from "@/features/ai-chat/reference/lib/reference-message";
 import type { ChatMessage, ImageBlock, ToolResultBlock, ToolUseBlock } from "@/features/ai-chat/types/ai-chat";
 import { isContextText, readContext } from "../../lib/studio-context-block";
-import { noteLabel } from "../../lib/studio-messages";
+import { LOST_IMAGE, noteLabel } from "../../lib/studio-messages";
 import { exportSchema, parsedResult, savedStyleSchema } from "../../lib/studio-tool-schemas";
 import { ASK_USER_TOOL, EXPORT_TOOL, SAVE_STYLE_TOOL, TASKS_TOOL } from "../../lib/studio-tools";
 import type { StudioAnswer, StudioQueuedMessage, StudioThread, StudioVersion } from "../../types/studio-thread";
 import type { StudioRequest, StudioTurnChunk, StudioTurnItem, StudioTurnModel, StudioWorkEntry } from "../types/studio-turn-model";
 
-export const LOST_IMAGE = "[Bild aus einer früheren Sitzung]";
 const CONTINUED = "Fortgesetzt";
 export const STOPPED_LABEL = "Gestoppt";
 

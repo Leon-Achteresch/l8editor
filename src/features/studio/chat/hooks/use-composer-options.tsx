@@ -19,7 +19,10 @@ export function useComposerOptions(token: ComposerToken | null, onManageStyles: 
   const styles = useStudioStyles((state) => state.styles);
   const mentions = useProjectMentions(token?.trigger === "@", project);
   if (!token) return [];
-  const write = (text: string) => change({ text });
+  const write = (request: string) => {
+    const rest = useStudioStore.getState().draft.text.trim();
+    change({ text: rest ? `${rest}\n${request}` : request });
+  };
   const offers: Record<ComposerToken["trigger"], () => ComposerOption[]> = {
     "@": () => [
       ...mentions.media.map((media): ComposerOption => ({ key: `media-${media.item}`, group: "Medien", icon: mediaIcon(media.kind), label: media.name, onPick: () => change({ media: [...draft.media.filter((known) => known.item !== media.item), media] }) })),

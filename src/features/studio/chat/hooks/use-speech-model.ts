@@ -6,6 +6,7 @@ import type { SpeechModels } from "../types/speech-model";
 
 const POLL_MS = 1_000;
 const FAILED = "Das Sprachmodell konnte nicht geladen werden.";
+const wantedBy = new Set<string>();
 const modelsSchema = z.object({
   models: z.array(z.object({ id: z.string(), name: z.string(), size: z.number(), installed: z.boolean(), recommended: z.boolean().optional() })),
   busy: z.unknown(), progress: z.object({ fraction: z.number() }).nullish(), error: z.string().nullish(),
@@ -15,15 +16,20 @@ async function readModels(): Promise<SpeechModels> {
   return modelsSchema.parse(await engineCall("speech.models"));
 }
 
-export function useSpeechModel(onLoaded: () => void) {
+export function useSpeechModel(thread: string, onLoaded: () => void) {
   const [state, setState] = useState<SpeechModels | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const finish = useEffectEvent((next: SpeechModels) => {
+    const awaited = loading || wantedBy.has(thread);
     setLoading(false);
+    if (next.error && awaited) wantedBy.delete(thread);
     if (next.error) setError(next.error);
-    else if (loading && next.models.some((candidate) => candidate.installed)) onLoaded();
+    else if (awaited && next.models.some((candidate) => candidate.installed)) {
+      wantedBy.delete(thread);
+      onLoaded();
+    }
   });
 
   useEffect(() => {
@@ -32,7 +38,8 @@ export function useSpeechModel(onLoaded: () => void) {
       (next) => {
         if (!active) return;
         setState(next);
-        if (!next.busy) finish(next);
+        if (next.busy) setLoading(true);
+        else finish(next);
       },
       (cause: unknown) => { if (active) { setLoading(false); setError(errorMessage(cause, FAILED)); } },
     );
@@ -48,6 +55,7 @@ export function useSpeechModel(onLoaded: () => void) {
     setError(null);
     try {
       await engineCall("speech.model.download", { id: model.id });
+      wantedBy.add(thread);
       setLoading(true);
     } catch (cause) { setError(errorMessage(cause, FAILED)); }
   }

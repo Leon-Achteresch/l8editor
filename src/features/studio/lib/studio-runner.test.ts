@@ -203,6 +203,56 @@ describe("stopping", () => {
   });
 });
 
+describe("messages after a stop", () => {
+  it("runs a message that was sent while the stopped answer still ends", async () => {
+    write("Eins");
+    await turn(1);
+    write("Zwei");
+    let release = () => undefined as void;
+    studio.holding.set("studio_version_create", new Promise<void>((resolve) => { release = resolve; }));
+    state().stop();
+    await waitFor(() => expect(state().run?.phase).toBe("saving"));
+    write("Drei");
+    release();
+    expect(texts((await turn(2)).messages).at(-1)).toBe("Drei");
+    expect(active()?.queue.map((message) => [message.text, message.state])).toEqual([["Drei", "running"], ["Zwei", "stopped"]]);
+    studio.turns[1]?.finish();
+    await idle();
+  });
+
+  it("still sends a held message now while the stopped answer ends", async () => {
+    write("Eins");
+    await turn(1);
+    write("Zwei");
+    let release = () => undefined as void;
+    studio.holding.set("studio_version_create", new Promise<void>((resolve) => { release = resolve; }));
+    state().stop();
+    expect(active()?.queue.at(-1)?.state).toBe("stopped");
+    await waitFor(() => expect(state().run?.phase).toBe("saving"));
+    state().sendNow(active()?.queue.at(-1)?.id ?? "");
+    release();
+    expect(texts((await turn(2)).messages).at(-1)).toBe("Zwei");
+    studio.turns[1]?.finish();
+    await idle();
+  });
+
+  it("holds what was planned before a failure, not what comes after it", async () => {
+    write("Eins");
+    const answer = await turn(1);
+    write("Zwei");
+    let release = () => undefined as void;
+    studio.holding.set("studio_version_create", new Promise<void>((resolve) => { release = resolve; }));
+    answer.finish({ error: "Die Verbindung brach ab." });
+    await waitFor(() => expect(state().run?.phase).toBe("saving"));
+    write("Drei");
+    release();
+    expect(texts((await turn(2)).messages).at(-1)).toBe("Drei");
+    studio.turns[1]?.finish();
+    await idle();
+    expect(active()?.queue.map((message) => [message.text, message.state])).toEqual([["Zwei", "stopped"]]);
+  });
+});
+
 describe("while an answer runs", () => {
   it("shows the progress of a long step until its result arrives", async () => {
     write("Exportiere");
@@ -294,7 +344,131 @@ describe("several chats", () => {
   });
 });
 
+describe("drafts of new chats", () => {
+  const A = "C:\\Videos\\Urlaub\\Urlaub.ecproj";
+  const B = "C:\\Videos\\Kunde\\Kunde.ecproj";
+  const clip = (item: number, name: string) => ({ item, name, kind: "video" as const, seconds: 12, width: 1920, height: 1080, audio: true });
+
+  it("keeps one draft per project, so nothing of one project is sent for another", () => {
+    state().newThread(A);
+    state().changeDraft({ text: "Urlaub kürzen", media: [clip(1, "urlaub.mp4")] });
+    state().newThread(B);
+    expect(state().draft).toMatchObject({ text: "", media: [] });
+    state().newThread();
+    expect(state().draft.text).toBe("");
+    state().newThread(A.toLowerCase().replaceAll("\\", "/"));
+    expect(state().draft).toMatchObject({ text: "Urlaub kürzen", media: [{ name: "urlaub.mp4" }] });
+  });
+
+  it("does not take another file for a mentioned one just because the number fits", async () => {
+    studio.path = B;
+    studio.items = [{ id: 1, name: "kundenlogo.mp4", type: "Video", size: [1920, 1080], duration: 12 }];
+    state().newThread(B);
+    state().changeDraft({ text: "Kürzen", media: [clip(1, "urlaub.mp4")] });
+    state().send();
+    const answer = await turn(1);
+    const context = readContext(texts(answer.messages)[0] ?? "");
+    expect(context?.media[0]).toMatchObject({ name: "urlaub.mp4" });
+    expect(context?.media[0]?.hint).toBeTruthy();
+    answer.finish();
+    await idle();
+  });
+
+  it("adds to an unsent draft when a talk moves to a new chat", async () => {
+    studio.threads.set("alt", storedThread({ project: A }));
+    state().newThread(A);
+    state().changeDraft({ text: "Schon getippt", files: ["C:\\a.mp4"] });
+    await state().openThread("alt");
+    state().changeDraft({ text: "Aus dem langen Chat" });
+    state().continueInNewThread();
+    expect(state()).toMatchObject({ activeThreadId: null, newThreadProject: A });
+    expect(state().draft).toMatchObject({ text: "Aus dem langen Chat\n\nSchon getippt", files: ["C:\\a.mp4"] });
+    expect(state().drafts.alt).toBeUndefined();
+  });
+});
+
+describe("chats in the list", () => {
+  it("marks the shown chat as read when the user comes back to the studio", async () => {
+    write("Los");
+    const answer = await turn(1);
+    state().setWatching(false);
+    answer.finish();
+    await idle();
+    expect(active()?.unread).toBe(true);
+    state().setWatching(true);
+    expect(active()?.unread).toBe(false);
+    expect(studio.calls).toContainEqual(["studio_thread_update", { id: active()?.id, patch: { unread: false } }]);
+  });
+
+  it("keeps a new name and the archive state while the chat is still being read", async () => {
+    studio.threads.set("alt", storedThread({ title: "Alter Name" }));
+    let release = () => undefined as void;
+    studio.holding.set("studio_thread_load", new Promise<void>((resolve) => { release = resolve; }));
+    await state().loadProjects();
+    await waitFor(() => expect(studio.calls.some(([name]) => name === "studio_thread_load")).toBe(true));
+    await state().renameThread("alt", "Neuer Name");
+    await state().archiveThread("alt", true);
+    release();
+    await waitFor(() => expect(state().threads.alt).toBeDefined());
+    expect(state().threads.alt).toMatchObject({ title: "Neuer Name", archived: true });
+    expect(state().projects[0]?.threads[0]).toMatchObject({ title: "Neuer Name", archived: true });
+  });
+});
+
 describe("failures", () => {
+  it("keeps the error when saving again has to wait for another chat", async () => {
+    write("Los");
+    const answer = await turn(1);
+    studio.failing.set("studio_version_create", "Der Datenträger ist voll");
+    answer.finish();
+    await idle();
+    const failed = state().activeThreadId ?? "";
+    state().newThread();
+    write("Anderes Video");
+    const other = await turn(2);
+    await state().openThread(failed);
+    state().retry();
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Gerade läuft eine Antwort. Versuch es danach noch einmal."));
+    expect(state().problems[failed]?.kind).toBe("version");
+    studio.failing.clear();
+    other.finish();
+    await idle();
+    state().retry();
+    await waitFor(() => expect(state().problems[failed]).toBeUndefined());
+  });
+
+  it("forgets the error with the message that failed", async () => {
+    studio.failing.set("file.import", "Datei nicht lesbar");
+    for (const settle of ["removeQueued", "editQueued"] as const) {
+      state().changeDraft({ text: "Schneide", files: ["C:\\a.mp4"] });
+      state().send();
+      await waitFor(() => expect(active()?.queue[0]?.state).toBe("failed"));
+      await idle();
+      state()[settle](active()?.queue[0]?.id ?? "");
+      expect(state().problems).toEqual({});
+      expect(active()?.queue).toEqual([]);
+    }
+    expect(studio.turns).toHaveLength(0);
+  });
+
+  it("goes on once, however often the user asks while another chat runs", async () => {
+    write("Los");
+    (await turn(1)).fail("Die Verbindung brach ab.");
+    await idle();
+    const failed = state().activeThreadId ?? "";
+    state().newThread();
+    write("Anderes Video");
+    const other = await turn(2);
+    await state().openThread(failed);
+    state().retry();
+    state().retry();
+    expect(active()?.queue.map((message) => message.kind)).toEqual(["continue"]);
+    other.finish();
+    (await turn(3)).finish();
+    await idle();
+    expect(studio.turns).toHaveLength(3);
+  });
+
   it("keeps the message when an import fails and does not import the good file twice", async () => {
     studio.failing.set("file.import", "Datei nicht lesbar");
     state().changeDraft({ text: "Schneide", files: ["C:\\a.mp4"] });
@@ -446,6 +620,28 @@ describe("restart and questions", () => {
     next.finish();
     await idle();
     expect(state().waitingThreadIds).toEqual([]);
+  });
+
+  it("takes one answer to a question, and a new one after the first was removed", async () => {
+    write("Los");
+    const question = { type: "tool_use" as const, id: "frage", name: "ask_user", input: { questions: [] } };
+    (await turn(1)).finish({ messages: [{ role: "assistant", content: [question] }] });
+    await idle();
+    const asking = state().activeThreadId ?? "";
+    state().newThread();
+    write("Anderes Video");
+    const other = await turn(2);
+    await state().openThread(asking);
+    state().answerCard("frage", "Hoch");
+    state().answerCard("frage", "Quer");
+    expect(active()?.queue.map((message) => message.text)).toEqual(["Hoch"]);
+    state().removeQueued(active()?.queue[0]?.id ?? "");
+    state().answerCard("frage", "Quer");
+    other.finish();
+    expect((await turn(3)).messages.at(-1)?.content).toEqual([{ type: "tool_result", tool_use_id: "frage", content: "Quer" }]);
+    studio.turns[2]?.finish();
+    await idle();
+    expect(studio.turns).toHaveLength(3);
   });
 
   it("shows approvals of its own answer and passes the decision on", async () => {

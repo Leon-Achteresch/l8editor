@@ -10,6 +10,7 @@ import { ASK_USER_TOOL } from "./studio-tools";
 export const RESTARTED_NOTE = "[Hinweis von l8editor: Deine Antwort wurde durch einen Neustart unterbrochen. Lies den Stand neu und mach weiter.]";
 export const SPEECH_NOTE = "[Hinweis von l8editor: Das Sprachmodell ist jetzt geladen. Führe die letzte Bitte des Nutzers jetzt vollständig aus.]";
 const RESUMED_LABELS: ReadonlyMap<string, string> = new Map([[RESTARTED_NOTE, "Nach dem Neustart fortgesetzt"], [SPEECH_NOTE, "Sprachmodell geladen"]]);
+export const LOST_IMAGE = "[Bild aus einer früheren Sitzung]";
 const UNANSWERED = "Der Nutzer beantwortet die Fragen nicht und schreibt stattdessen die folgende Nachricht.";
 const LOST_RESULT = "Unterbrochen, bevor ein Ergebnis kam.";
 const RESTORED = /^\[Hinweis von l8editor: Der Nutzer hat Version (\d+) zurückgeholt\./;

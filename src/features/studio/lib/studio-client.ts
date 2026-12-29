@@ -9,6 +9,7 @@ import type { StudioStyle } from "../types/studio-style";
 import type { StudioProject, StudioThread, StudioThreadMeta, StudioVersion } from "../types/studio-thread";
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import type { StudioTurn } from "../types/studio-turn";
+import { savedThread } from "./studio-saved-thread";
 import { projectsSchema, studioEventSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
 
 export async function loadStudioProjects(): Promise<StudioProject[]> {
@@ -20,8 +21,7 @@ export async function loadStudioThread(id: string): Promise<StudioThread> {
 }
 
 export async function saveStudioThread(thread: StudioThread): Promise<void> {
-  const { transcript } = thread;
-  await invoke("studio_thread_save", { thread: { ...thread, transcript: { ...transcript, messages: withRecentImages(transcript.messages, 0) } } });
+  await invoke("studio_thread_save", { thread: savedThread(thread) });
 }
 
 export async function updateStudioThread(id: string, patch: StudioThreadPatch): Promise<StudioThreadMeta> {

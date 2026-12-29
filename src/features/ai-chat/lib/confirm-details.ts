@@ -6,7 +6,9 @@ const BEYOND_PROJECT = "Kann über das Projekt hinausgehen: Dateien und Angaben 
 const EFFECTS: readonly (readonly [RegExp, string])[] = [
   [/^(open_project|app\.quit|file\.(newProject|open|openRecent|openDemoProject|newFromTemplate|close|closeProject|revert))$/, "Schließt das offene Projekt. Nicht Gespeichertes kann verloren gehen."],
   [/^(run_script|script\.run|file\.(runScript|executeFile|installScript|installScriptUIPanel|runStartupScripts|runShutdownScripts))$/, "Führt ein Skript oder Programm auf deinem Rechner aus."],
-  [/^(save_project|render_frame|export_video|renderQueue\.(export|render)|comp\.saveFrameAs\w*|file\.(save|saveAs|saveCopy|saveCopyAsXml|incrementAndSave|collectFiles|exportLottie|exportTimeline)|shortcuts\.export|templates\.(create|saveAs))$/, "Speichert auf deinem Rechner. Vorhandene Dateien können dabei ersetzt werden."],
+  [/^(save_project|render_frame|render_preview|renderQueue\.(export|render)|comp\.saveFrameAs\w*|file\.(save|saveAs|saveCopy|saveCopyAsXml|incrementAndSave|collectFiles|exportLottie|exportTimeline)|shortcuts\.export|templates\.(create|saveAs))$/, "Speichert auf deinem Rechner. Vorhandene Dateien können dabei ersetzt werden."],
+  [/^export_video$/, "Schreibt das Video in den Ordner „Export“ neben dem Projekt. Vorhandene Dateien bleiben."],
+  [/^save_style$/, "Speichert den Look als Stil in l8editor. Dein Projekt bleibt, wie es ist."],
   [/^(mediaBrowser\.(list|go|fileInfo|import)|item\.metadata|text\.importSrt|file\.(import|importMultiple|importProject|importLottie|importTimeline))$/, "Liest Dateien oder Ordner auf deinem Rechner."],
   [/^(prefs|shortcuts|window|templates)\./, "Liest oder ändert Einstellungen von l8editor."],
   [/^edit\.purgeUndo$/, "Löscht den Verlauf. „Rückgängig“ geht danach nicht mehr."],

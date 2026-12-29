@@ -3,10 +3,10 @@ import { toast } from "@/lib/toast";
 import type { StudioRead, StudioThreadActions, StudioUpdate } from "../types/studio-state";
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import { deleteStudioThread, loadStudioProjects, loadStudioThread, updateStudioThread } from "./studio-client";
-import { EMPTY_DRAFT, NEW_THREAD } from "./studio-drafts";
+import { EMPTY_DRAFT } from "./studio-drafts";
 import { findMeta, metaOf, withoutThread, withThreadMeta } from "./studio-lists";
 import { interruption, recoveredThread } from "./studio-recovery";
-import { without, withThread } from "./studio-state";
+import { newDraftKey, without, withThread } from "./studio-state";
 
 const RECENT_THREADS = 5;
 
@@ -37,7 +37,7 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
   }
 
   function newThread(project: string | null = null) {
-    update((state) => ({ activeThreadId: null, newThreadProject: project, loadError: null, draft: state.drafts[NEW_THREAD] ?? EMPTY_DRAFT }));
+    update((state) => ({ activeThreadId: null, newThreadProject: project, loadError: null, draft: state.drafts[newDraftKey(project)] ?? EMPTY_DRAFT }));
   }
 
   async function loadProjects() {
@@ -56,9 +56,14 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
   async function readThread(id: string) {
     const stored = await loadStudioThread(id);
     const problem = interruption(stored);
-    update((state) => state.threads[id] || (state.activeThreadId !== id && !findMeta(state.projects, id)) ? {} : {
-      ...withThread(state, { ...recoveredThread(stored), unread: findMeta(state.projects, id)?.unread ?? false }),
-      problems: problem ? { ...state.problems, [id]: problem } : state.problems,
+    update((state) => {
+      const known = findMeta(state.projects, id);
+      if (state.threads[id] || (state.activeThreadId !== id && !known)) return {};
+      const { title, archived, unread } = known ?? { ...stored, unread: false };
+      return {
+        ...withThread(state, { ...recoveredThread(stored), title, archived, unread }),
+        problems: problem ? { ...state.problems, [id]: problem } : state.problems,
+      };
     });
   }
 
@@ -80,6 +85,11 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
       }
     },
     newThread,
+    setWatching: (watching) => {
+      update({ watching });
+      const { activeThreadId } = read();
+      if (watching && activeThreadId !== null) markRead(activeThreadId);
+    },
     renameThread: async (id, title) => {
       const previous = findMeta(read().projects, id)?.title;
       const next = title.trim();

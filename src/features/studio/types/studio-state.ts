@@ -33,6 +33,7 @@ export interface StudioThreadActions {
   loadProjects: () => Promise<void>;
   openThread: (id: string) => Promise<void>;
   newThread: (project?: string | null) => void;
+  setWatching: (watching: boolean) => void;
   renameThread: (id: string, title: string) => Promise<void>;
   archiveThread: (id: string, archived: boolean) => Promise<void>;
   deleteThread: (id: string) => Promise<void>;
@@ -47,7 +48,6 @@ export interface StudioDraftActions {
 
 export interface StudioQueueActions {
   setTarget: (target: AiTarget | null) => void;
-  setWatching: (watching: boolean) => void;
   changeSettings: (patch: Partial<StudioSettings>) => void;
   send: () => boolean;
   editQueued: (id: string) => void;

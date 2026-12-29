@@ -2,18 +2,19 @@ import type { StudioDesk } from "../types/studio-desk";
 import type { StudioData } from "../types/studio-state";
 import type { StudioQueuedMessage, StudioThread } from "../types/studio-thread";
 import { deleteStudioThread } from "./studio-client";
-import { EMPTY_DRAFT, NEW_THREAD } from "./studio-drafts";
+import { EMPTY_DRAFT } from "./studio-drafts";
 import { withoutThread } from "./studio-lists";
 import { returnedDraft } from "./studio-queue";
-import { withDraft, without, withThread } from "./studio-state";
+import { newDraftKey, withDraft, without, withThread } from "./studio-state";
 
 function withoutStart(state: StudioData, thread: StudioThread, message: StudioQueuedMessage): Partial<StudioData> {
   const active = state.activeThreadId === thread.id;
-  const draft = returnedDraft(message, returnedOnto(state, NEW_THREAD));
-  const { drafts } = withDraft(state, NEW_THREAD, draft);
+  const key = newDraftKey(thread.project);
+  const draft = returnedDraft(message, returnedOnto(state, key));
+  const { drafts, draft: shown } = withDraft(state, key, draft);
   return {
     drafts: without(drafts, thread.id), threads: without(state.threads, thread.id), projects: withoutThread(state.projects, thread.id), problems: without(state.problems, thread.id),
-    ...(active ? { activeThreadId: null, newThreadProject: thread.project, draft } : state.activeThreadId === null ? { draft } : {}),
+    ...(active ? { activeThreadId: null, newThreadProject: thread.project, draft } : { draft: shown }),
   };
 }
 

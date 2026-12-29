@@ -6,10 +6,12 @@ import type { StudioRunner } from "../types/studio-runner";
 import type { StudioQueueActions } from "../types/studio-state";
 import type { StudioQueuedMessage, StudioThread } from "../types/studio-thread";
 import { EMPTY_DRAFT, isEmptyDraft } from "./studio-drafts";
-import { answerMessage, continueMessage, draftMessage, messageTitle, movedMessage, resumedQueue, returnedDraft } from "./studio-queue";
+import { answerMessage, continueMessage, draftMessage, joinedDraft, messageTitle, movedMessage, promotedQueue, resumedQueue, returnedDraft } from "./studio-queue";
+import { threadCard } from "./studio-card";
 import { SPEECH_NOTE } from "./studio-messages";
 import { keepVersion } from "./studio-respond";
-import { draftKey, withActiveDraft, withDraft, without, withThread } from "./studio-state";
+import { STUDIO_BUSY } from "./studio-runner";
+import { newDraftKey, withActiveDraft, withDraft, without, withThread } from "./studio-state";
 
 const EXPIRED = "Die Rückfrage ist abgelaufen. Es wurde nichts ausgeführt.";
 
@@ -36,7 +38,10 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
   function changeQueue(work: (queue: StudioQueuedMessage[]) => StudioQueuedMessage[]) {
     const thread = active();
     if (!thread) return;
-    change(thread.id, ({ queue }) => ({ queue: work(queue) }));
+    const queue = work(thread.queue);
+    const failed = (messages: StudioQueuedMessage[]) => messages.some((message) => message.state === "failed");
+    change(thread.id, () => ({ queue }));
+    if (failed(thread.queue) && !failed(queue)) update((state) => ({ problems: without(state.problems, thread.id) }));
     saveSoon(thread.id);
     runner.pump();
   }
@@ -45,16 +50,17 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
     return read().run?.message === id ? null : active()?.queue.find((message) => message.id === id) ?? null;
   }
 
-  function first(message: StudioQueuedMessage) {
-    changeQueue((queue) => [message, ...queue]);
+  function goOn(note = "") {
+    if (active()?.queue.some((message) => message.kind !== "message" && message.state === "planned")) return;
+    changeQueue((queue) => [continueMessage(note), ...queue.filter((message) => message.kind !== "continue")]);
   }
 
   async function saveAgain(id: string) {
-    update((state) => ({ problems: without(state.problems, id) }));
-    await runner.occupy(id, async () => {
+    const started = await runner.occupy(id, async () => {
       await desk.save(id).catch(() => undefined);
       await keepVersion(desk, id, read().threads[id]?.transcript.messages.length ?? 0);
     });
+    if (!started) toast.info(STUDIO_BUSY);
   }
 
   return {
@@ -63,7 +69,6 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
       update({ target });
       runner.pump();
     },
-    setWatching: (watching) => update({ watching }),
     changeSettings: (patch) => update((state) => ({ settings: { ...state.settings, ...patch } })),
     send: () => {
       const { draft, target, activeThreadId, newThreadProject } = read();
@@ -90,13 +95,10 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
     },
     moveQueued: (id, by) => changeQueue((queue) => movedMessage(queue, id, by, read().run?.message)),
     sendNow: (id) => {
-      const message = waitingMessage(id);
       const thread = active();
-      if (!message || !thread) return;
-      change(thread.id, ({ queue }) => ({ queue: [{ ...message, state: "planned", queuedAt: 0 }, ...queue.filter((queued) => queued.id !== id)] }));
-      saveSoon(thread.id);
+      if (!waitingMessage(id) || !thread) return;
       runner.stop(thread.id);
-      runner.pump();
+      changeQueue((queue) => promotedQueue(queue, id, read().run?.message));
     },
     resumeQueue: () => changeQueue(resumedQueue),
     stop: () => runner.stop(),
@@ -106,10 +108,14 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
       const kind = read().problems[thread.id]?.kind;
       if (thread.queue.some((message) => message.state === "failed")) changeQueue(resumedQueue);
       else if (kind === "save" || kind === "version") void saveAgain(thread.id);
-      else first(continueMessage());
+      else goOn();
     },
-    continueWithSpeech: () => first(continueMessage(SPEECH_NOTE)),
-    answerCard: (call, content) => first(answerMessage(call, content)),
+    continueWithSpeech: () => goOn(SPEECH_NOTE),
+    answerCard: (call, content) => {
+      const thread = active();
+      if (!thread || threadCard(thread)?.id !== call || thread.queue.some((message) => message.kind === "answer")) return;
+      changeQueue((queue) => [answerMessage(call, content), ...queue]);
+    },
     answerApproval: (id, approve) => {
       if (!read().approvals.some((approval) => approval.request.id === id)) return;
       update((state) => ({ approvals: state.approvals.filter((approval) => approval.request.id !== id) }));
@@ -118,17 +124,18 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
         (cause: unknown) => { console.error("Die Antwort auf die Rückfrage ist nicht angekommen.", cause); toast.error(EXPIRED); },
       );
     },
-    dismissProblem: () => update((state) => ({ problems: without(state.problems, draftKey(state.activeThreadId)) })),
+    dismissProblem: () => update((state) => ({ problems: without(state.problems, state.activeThreadId ?? "") })),
     continueInNewThread: () => update((state) => {
       const thread = state.activeThreadId === null ? undefined : state.threads[state.activeThreadId];
       if (!thread) return {};
       const failed = thread.queue.filter((message) => message.state === "failed" && message.kind === "message");
-      const draft = failed.reduceRight((typed, message) => returnedDraft(message, typed), state.draft);
+      const key = newDraftKey(thread.project);
+      const draft = joinedDraft(failed.reduceRight((typed, message) => returnedDraft(message, typed), state.draft), state.drafts[key] ?? EMPTY_DRAFT);
       const kept = { ...thread, queue: thread.queue.filter((message) => !failed.includes(message)) };
       return {
         ...withThread(state, kept), problems: without(state.problems, thread.id),
         activeThreadId: null, newThreadProject: thread.project, draft,
-        drafts: without(withDraft(state, draftKey(null), draft).drafts, thread.id),
+        drafts: without(withDraft(state, key, draft).drafts, thread.id),
       };
     }),
   };

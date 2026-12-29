@@ -11,10 +11,11 @@ const HINTS: Partial<Record<StudioProblemKind, string>> = {
 const RETRY: Partial<Record<StudioProblemKind, string>> = { save: "Erneut speichern", version: "Erneut speichern", interrupted: "Weitermachen" };
 const STARTS_OVER = new Set<StudioProblemKind>(["context", "local"]);
 
-export function StudioProblemNotice({ problem, progressed, loginLabel, onLogin }: StudioProblemNoticeProps) {
+export function StudioProblemNotice({ problem, progressed, queued, loginLabel, onLogin }: StudioProblemNoticeProps) {
   const retry = useStudioStore((state) => state.retry);
   const startOver = useStudioStore((state) => state.continueInNewThread);
   const { kind, message } = problem;
+  const label = RETRY[kind] ?? (kind === "answer" && progressed ? "Weitermachen" : "Erneut versuchen");
   const calm = kind === "interrupted";
   return <section className="studio-problem" role={calm ? "status" : "alert"} data-calm={calm || undefined}>
     <CircleAlert size={14} aria-hidden="true" />
@@ -23,7 +24,7 @@ export function StudioProblemNotice({ problem, progressed, loginLabel, onLogin }
       {kind === "login" && <Button size="sm" onClick={onLogin}>{loginLabel}</Button>}
       {STARTS_OVER.has(kind)
         ? <Button size="sm" onClick={startOver}>Neuer Chat</Button>
-        : <Button size="sm" variant={kind === "login" ? "ghost" : "secondary"} onClick={retry}>{RETRY[kind] ?? (kind === "answer" && progressed ? "Weitermachen" : "Erneut versuchen")}</Button>}
+        : <Button size="sm" variant={kind === "login" ? "ghost" : "secondary"} aria-disabled={queued || undefined} onClick={() => { if (!queued) retry(); }}>{queued ? "Kommt danach" : label}</Button>}
     </div>
   </section>;
 }

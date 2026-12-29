@@ -29,9 +29,11 @@ export function StudioTalk({ onPick, loginLabel, onLogin }: StudioTalkProps) {
   const openThread = useStudioStore((state) => state.openThread);
   const answerApproval = useStudioStore((state) => state.answerApproval);
   const { turns, current } = useStudioTurns(thread, run);
-  const announcement = useRunAnnouncement(thread, run, approval !== undefined, problem !== undefined);
+  const announcement = useRunAnnouncement(thread, run, approval, problem !== undefined);
   const { log, column, away, onScroll, jump } = useTalkScroll(activeId);
   const card = thread && !run ? threadCard(thread)?.id ?? null : null;
+  const queuedAnswer = thread?.queue.find((message) => message.kind === "answer") ?? null;
+  const goesOn = thread?.queue.some((message) => message.kind !== "message") === true;
   const last = thread?.transcript.messages.at(-1);
   const progressed = last !== undefined && (last.role === "assistant" || last.content.some((block) => block.type === "tool_result") || endsConversation(last));
   const loading = activeId !== null && !thread && !loadError;
@@ -42,11 +44,11 @@ export function StudioTalk({ onPick, loginLabel, onLogin }: StudioTalkProps) {
         {activeId === null && <StudioEmptyState onPick={onPick} />}
         {loading && <p className="studio-run-status"><Spinner aria-hidden="true" />Chat wird geladen …</p>}
         {loadError && activeId !== null && <AiChatNotice message={loadError} onAction={() => void openThread(activeId)} />}
-        {turns.map((turn, index) => <StudioTurnView key={turn.key} turn={turn} currentVersion={turn.versions.some((version) => version.id === current) ? current : null} openCard={index === turns.length - 1 ? card : null} locked={locked} />)}
+        {turns.map((turn, index) => <StudioTurnView key={turn.key} turn={turn} currentVersion={turn.versions.some((version) => version.id === current) ? current : null} openCard={index === turns.length - 1 ? card : null} queuedAnswer={index === turns.length - 1 ? queuedAnswer : null} locked={locked} />)}
         {approval && <StudioApprovalCard key={approval.request.id} approval={approval} onAnswer={(approve) => answerApproval(approval.request.id, approve)} />}
         {run && thread && !approval && <StudioRunStatus run={run} label={runLabel(run, thread)} />}
-        {!run && speechModelMissing(turns.at(-1)) && <StudioSpeechModel />}
-        {problem && <StudioProblemNotice problem={problem} progressed={progressed} loginLabel={loginLabel} onLogin={onLogin} />}
+        {!run && !goesOn && activeId !== null && speechModelMissing(turns.at(-1)) && <StudioSpeechModel key={activeId} thread={activeId} />}
+        {problem && <StudioProblemNotice problem={problem} progressed={progressed} queued={goesOn} loginLabel={loginLabel} onLogin={onLogin} />}
       </div>
     </div>
     <StudioScrollButton shown={away} onClick={jump} />

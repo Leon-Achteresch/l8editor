@@ -2,10 +2,12 @@ import type { StudioProject, StudioThread, StudioThreadMeta } from "../types/stu
 
 const WINDOWS_PATH = /^([a-z]:|\\\\)/i;
 
+export function pathKey(path: string) {
+  return WINDOWS_PATH.test(path) ? path.replaceAll("\\", "/").toLowerCase() : path;
+}
+
 export function samePath(left: string | null, right: string | null) {
-  if (left === null || right === null) return left === right;
-  const comparable = (path: string) => WINDOWS_PATH.test(path) ? path.replaceAll("\\", "/").toLowerCase() : path;
-  return comparable(left) === comparable(right);
+  return left === null || right === null ? left === right : pathKey(left) === pathKey(right);
 }
 
 export function metaOf({ id, project, title, createdAt, updatedAt, archived, unread }: StudioThread): StudioThreadMeta {

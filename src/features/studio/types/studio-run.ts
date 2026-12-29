@@ -24,6 +24,11 @@ export interface StudioRun {
   live: LiveAnswer;
 }
 
+export interface StudioRunControl {
+  stop: () => void;
+  hold: () => void;
+}
+
 export interface StudioApprovalRequest {
   request: AiConfirmRequest;
   thread: string;
