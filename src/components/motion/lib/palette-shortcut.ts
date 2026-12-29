@@ -1,4 +1,4 @@
-export const OPEN_OVERLAY = '[role="dialog"], dialog[open], [role="alertdialog"], [role="menu"], [role="listbox"]';
+export const OPEN_OVERLAY = '[role="dialog"], dialog[open], [role="alertdialog"]:not(.studio-approval), [role="menu"], [role="listbox"]';
 
 export function matchesPaletteShortcut(event: KeyboardEvent, shortcut: string): boolean {
   const parts = shortcut.toLowerCase().split("+");
