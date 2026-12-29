@@ -1,0 +1,195 @@
+use super::*;
+use crate::ai::provider::{Block, Message, Role};
+
+struct Lab {
+    root: tempfile::TempDir,
+    videos: tempfile::TempDir,
+    engine: Engine,
+    project: String,
+}
+
+fn say(role: Role, text: &str) -> Message {
+    Message { role, content: vec![Block::Text { text: text.into() }] }
+}
+
+fn thread(id: &str, project: &str) -> Thread {
+    let messages = vec![say(Role::User, "Eins"), say(Role::Assistant, "Gut."), say(Role::User, "Zwei"), say(Role::Assistant, "Auch gut.")];
+    Thread { meta: ThreadMeta { id: id.into(), project: Some(project.into()), title: "Chat".into(), ..ThreadMeta::default() }, transcript: Talk { messages, ..Talk::default() }, ..Thread::default() }
+}
+
+fn lab() -> Lab {
+    let (root, videos) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let project = videos.path().join("Mein Café ü.ecproj").to_string_lossy().into_owned();
+    let engine = Engine::start().unwrap();
+    engine.call("file.saveAs".into(), json!({"path": project})).unwrap();
+    threads::save(root.path(), thread("a", &project)).unwrap();
+    Lab { root, videos, engine, project }
+}
+
+impl Lab {
+    fn comp(&self, name: &str) {
+        self.engine.call("comp.new".into(), json!({"name": name, "width": 540, "height": 960, "frameRate": 30, "duration": 2, "background": "#c4572e"})).unwrap();
+    }
+
+    fn comps(&self) -> Vec<String> {
+        let receiver = self.engine.with(|backend| backend.session().unwrap().project.items.values().filter(|item| matches!(item.kind, ItemKind::Comp(_))).map(|item| item.name.clone()).collect());
+        receiver.unwrap().recv().unwrap()
+    }
+
+    fn version(&self, end: u64) -> Option<Version> {
+        create(&self.engine, self.root.path(), "a", end).unwrap()
+    }
+
+    fn restore(&self, version: &Version) -> Result<Version, String> {
+        restore(&self.engine, self.root.path(), "a", &version.id)
+    }
+}
+
+#[test]
+fn a_version_appears_only_after_a_change() {
+    let lab = lab();
+    assert_eq!(lab.version(1), None);
+    lab.comp("Eins");
+    let first = lab.version(2).unwrap();
+    assert_eq!((first.number, first.end), (1, 2));
+    let image = first.image.unwrap();
+    let bytes = base64::decode(image.strip_prefix(IMAGE_START).unwrap()).unwrap();
+    let picture = image::load_from_memory(&bytes).unwrap();
+    assert!(picture.height() <= IMAGE_SIDE && picture.to_rgb8().get_pixel(5, 5)[0] > 150);
+    assert_eq!(lab.version(3), None);
+    lab.engine.call("time.set".into(), json!({"time": 1.0})).unwrap();
+    assert_eq!(lab.version(3), None);
+    lab.comp("Zwei");
+    assert_eq!(lab.version(4).unwrap().number, 2);
+    assert_eq!(threads::load(lab.root.path(), "a").unwrap().versions.len(), 2);
+    let text = std::fs::read_to_string(&lab.project).unwrap();
+    assert!(text.contains("Zwei"));
+}
+
+#[test]
+fn going_back_keeps_the_state_before_it() {
+    let lab = lab();
+    lab.comp("Eins");
+    let first = lab.version(2).unwrap();
+    lab.comp("Zwei");
+    lab.version(4).unwrap();
+    lab.comp("Ungespeichert");
+    let safety = lab.restore(&first).unwrap();
+    assert_eq!((safety.number, safety.end), (3, 4));
+    assert_eq!(lab.comps(), ["Eins"]);
+    assert!(!std::fs::read_to_string(&lab.project).unwrap().contains("Ungespeichert"));
+    assert_eq!(lab.version(5), None);
+    let again = lab.restore(&safety).unwrap();
+    assert_eq!(again.id, first.id);
+    assert_eq!(lab.comps().len(), 3);
+    assert_eq!(list(&threads::folder(lab.root.path(), "a").unwrap()).len(), 3);
+}
+
+#[test]
+fn another_open_project_is_never_touched() {
+    let lab = lab();
+    lab.comp("Eins");
+    let first = lab.version(2).unwrap();
+    let other = lab.videos.path().join("Anderes.ecproj").to_string_lossy().into_owned();
+    lab.engine.call("file.newProject".into(), json!({})).unwrap();
+    lab.comp("Fremd");
+    assert_eq!(create(&lab.engine, lab.root.path(), "a", 3), Err(NOT_OPEN.into()));
+    lab.engine.call("file.saveAs".into(), json!({"path": other})).unwrap();
+    let before = (std::fs::read(&lab.project).unwrap(), std::fs::read(&other).unwrap());
+    assert_eq!(lab.restore(&first), Err(NOT_OPEN.into()));
+    assert_eq!(create(&lab.engine, lab.root.path(), "a", 3), Err(NOT_OPEN.into()));
+    assert_eq!((std::fs::read(&lab.project).unwrap(), std::fs::read(&other).unwrap()), before);
+    assert_eq!(lab.comps(), ["Fremd"]);
+}
+
+#[test]
+fn missing_and_damaged_versions_leave_the_video_alone() {
+    let lab = lab();
+    lab.comp("Eins");
+    let first = lab.version(2).unwrap();
+    lab.comp("Zwei");
+    let folder = threads::folder(lab.root.path(), "a").unwrap();
+    let before = std::fs::read(&lab.project).unwrap();
+    std::fs::write(file_of(&folder, &first.id), "{\"halb").unwrap();
+    assert_eq!(lab.restore(&first), Err(VERSION_DAMAGED.into()));
+    std::fs::remove_file(file_of(&folder, &first.id)).unwrap();
+    assert_eq!(lab.restore(&first), Err(VERSION_GONE.into()));
+    assert_eq!(restore(&lab.engine, lab.root.path(), "a", "unbekannt"), Err(VERSION_GONE.into()));
+    assert_eq!(std::fs::read(&lab.project).unwrap(), before);
+    assert_eq!(lab.comps().len(), 2);
+}
+
+#[test]
+fn a_deleted_project_file_comes_back_and_a_deleted_folder_is_named() {
+    let lab = lab();
+    lab.comp("Eins");
+    let first = lab.version(2).unwrap();
+    std::fs::remove_file(&lab.project).unwrap();
+    lab.restore(&first).unwrap();
+    assert!(Path::new(&lab.project).is_file());
+    let folder = lab.videos.path().join("Unterordner");
+    std::fs::create_dir(&folder).unwrap();
+    let moved = folder.join("Film.ecproj").to_string_lossy().into_owned();
+    lab.engine.call("file.saveAs".into(), json!({"path": moved})).unwrap();
+    threads::save(lab.root.path(), thread("a", &moved)).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(create(&lab.engine, lab.root.path(), "a", 3), Err(FOLDER_GONE.into()));
+}
+
+#[test]
+fn a_damaged_list_is_rebuilt_from_the_files() {
+    let lab = lab();
+    lab.comp("Eins");
+    let first = lab.version(2).unwrap();
+    let folder = threads::folder(lab.root.path(), "a").unwrap();
+    std::fs::write(folder.join(FILE), "{").unwrap();
+    let found = list(&folder);
+    assert_eq!((found.len(), &found[0].id, found[0].number), (1, &first.id, 1));
+}
+
+#[test]
+fn relative_media_survives_going_back_and_a_variant() {
+    let lab = lab();
+    let picture = lab.videos.path().join("Bild.png");
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255])).save(&picture).unwrap();
+    lab.engine.call("file.import".into(), json!({"paths": [picture]})).unwrap();
+    lab.comp("Eins");
+    let first = lab.version(2).unwrap();
+    lab.comp("Zwei");
+    lab.restore(&first).unwrap();
+    let missing = |engine: &Engine| engine.call("footage.missing".into(), json!({})).unwrap().to_string();
+    let none = missing(&lab.engine);
+    let variant = fork(lab.root.path(), "a", &first.id, "Mein Café ü").unwrap();
+    let copy = variant.meta.project.clone().unwrap();
+    assert!(copy.ends_with("Mein Café ü 2.ecproj"), "{copy}");
+    lab.engine.call("file.open".into(), json!({"path": copy})).unwrap();
+    assert_eq!(missing(&lab.engine), none);
+    assert_eq!(lab.comps(), ["Eins"]);
+}
+
+#[test]
+fn a_variant_is_a_chat_of_its_own() {
+    let lab = lab();
+    lab.comp("Eins");
+    let first = lab.version(2).unwrap();
+    let variant = fork(lab.root.path(), "a", &first.id, "Variante / B").unwrap();
+    assert_eq!(variant.transcript.messages.len(), 2);
+    assert!(variant.versions.is_empty() && variant.queue.is_empty() && variant.meta.id != "a");
+    assert_eq!(variant.meta.title, "Variante / B");
+    let copy = variant.meta.project.unwrap();
+    assert!(copy.ends_with("Variante B.ecproj"));
+    threads::delete(lab.root.path(), "a").unwrap();
+    assert!(Path::new(&copy).is_file() && Path::new(&lab.project).is_file());
+    assert_eq!(threads::load(lab.root.path(), &variant.meta.id).unwrap().transcript.messages.len(), 2);
+    assert!(fork(lab.root.path(), "a", &first.id, "x").is_err());
+}
+
+#[test]
+fn a_chat_without_project_has_no_versions() {
+    let lab = lab();
+    let mut loose = thread("lose", "");
+    loose.meta.project = None;
+    threads::save(lab.root.path(), loose).unwrap();
+    assert_eq!(create(&lab.engine, lab.root.path(), "lose", 1), Err(NO_PROJECT.into()));
+    assert!(create(&lab.engine, lab.root.path(), "gibt-es-nicht", 1).is_err());
+}

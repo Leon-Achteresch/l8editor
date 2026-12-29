@@ -24,7 +24,7 @@ fn file_of(dir: &Path, project: &str) -> PathBuf {
     dir.join(FOLDER).join(format!("{name}.json"))
 }
 
-fn without_image(block: Block) -> Block {
+pub(crate) fn without_image(block: Block) -> Block {
     match block {
         Block::Image { .. } => Block::Text { text: IMAGE_NOTE.into() },
         Block::ToolResult { tool_use_id, content, is_error, .. } => Block::ToolResult { tool_use_id, content, is_error, image: None },

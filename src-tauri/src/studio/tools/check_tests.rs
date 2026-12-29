@@ -1,0 +1,86 @@
+use super::*;
+use crate::studio::lab::Lab;
+
+fn check(lab: &Lab) -> String {
+    lab.tool("check_video", json!({})).unwrap().text
+}
+
+fn text(lab: &Lab, text: &str, size: f64, at: [f64; 2], span: [f64; 2]) -> u64 {
+    let layer = lab.call("layer.newText", json!({"text": text, "size": size, "position": at, "justify": "center", "fill": "#ffffff"}))["layer"].as_u64().unwrap();
+    lab.call("layer.timing", json!({"layers": [layer], "in": span[0], "out": span[1]}));
+    layer
+}
+
+#[test]
+fn a_clean_video_has_no_errors() {
+    let lab = Lab::new();
+    lab.comp("Gut", 1080, 1920, 3.0);
+    text(&lab, "Guten Morgen", 120.0, [520.0, 800.0], [0.0, 3.0]);
+    let report = check(&lab);
+    assert!(!report.contains("FEHLER"), "{report}");
+    assert!(report.contains("1080×1920") && report.contains("keinen Ton"), "{report}");
+}
+
+#[test]
+fn text_problems_are_measured() {
+    let lab = Lab::new();
+    lab.comp("Text", 1080, 1920, 6.0);
+    let cut = text(&lab, "Viel zu breiter Titel für das Bild", 160.0, [540.0, 700.0], [0.0, 6.0]);
+    let low = text(&lab, "Zu tief", 80.0, [520.0, 1800.0], [0.0, 6.0]);
+    let small = text(&lab, "Winzig", 14.0, [520.0, 1000.0], [0.0, 6.0]);
+    let short = text(&lab, "Diesen langen Satz kann in der Zeit niemand lesen", 36.0, [520.0, 1200.0], [2.0, 2.5]);
+    let report = check(&lab);
+    for (layer, problem) in [(cut, "abgeschnitten"), (low, "außerhalb des sicheren Bereichs"), (small, "Schrift 14 px"), (short, "zum Lesen braucht es")] {
+        assert!(report.lines().any(|line| line.contains(&format!("Ebene {layer} ")) && line.contains(problem)), "{problem}: {report}");
+    }
+}
+
+#[test]
+fn overlapping_and_invisible_text_is_found() {
+    let lab = Lab::new();
+    lab.comp("Übereinander", 1080, 1080, 3.0);
+    text(&lab, "Erster Titel", 100.0, [540.0, 500.0], [0.0, 3.0]);
+    text(&lab, "Zweiter Text", 100.0, [540.0, 510.0], [0.0, 3.0]);
+    let dark = lab.call("layer.newText", json!({"text": "Unsichtbar", "size": 100, "position": [540, 850], "justify": "center", "fill": "#1c1c1c"}))["layer"].clone();
+    let report = check(&lab);
+    assert!(report.contains("übereinander"), "{report}");
+    assert!(report.lines().any(|line| line.contains(&format!("Ebene {dark} ")) && line.contains("Kontrast")), "{report}");
+}
+
+#[test]
+fn empty_black_and_frozen_parts_are_found() {
+    let lab = Lab::new();
+    lab.comp("Lücken", 640, 360, 12.0);
+    text(&lab, "Da", 90.0, [320.0, 180.0], [1.0, 9.0]);
+    let report = check(&lab);
+    assert!(report.contains("Das erste Bild ist leer"), "{report}");
+    assert!(report.contains("0–1 s: nur Hintergrund"), "{report}");
+    assert!(report.contains("9–12 s: nur Hintergrund"), "{report}");
+    assert!(report.contains("steht still"), "{report}");
+    lab.comp("Nichts", 640, 360, 1.0);
+    assert!(check(&lab).contains("ist leer"));
+}
+
+#[test]
+fn animated_text_and_nested_scenes_are_judged_where_they_rest() {
+    let lab = Lab::new();
+    lab.comp("Szene", 1080, 1920, 3.0);
+    let title = text(&lab, "Fliegt ein", 110.0, [520.0, 900.0], [0.0, 3.0]);
+    lab.call("motion.apply", json!({"preset": "slideIn", "layers": [title], "direction": "left"}));
+    assert!(!check(&lab).contains("sicheren"), "{}", check(&lab));
+    let scene = lab.call("comp.info", json!({}))["id"].clone();
+    lab.comp("Film", 1080, 1920, 3.0);
+    let nested = lab.call("layer.addItem", json!({"item": scene, "position": [540, 1850]}))["layer"].clone();
+    let report = check(&lab);
+    assert!(report.contains(&format!("in Ebene {nested}")) && report.contains("sicheren"), "{report}");
+}
+
+#[test]
+fn levels_become_advice() {
+    let (head, good) = sound_findings(&Ok(json!({"integrated": -14.4, "peak": -1.5})));
+    assert!(head.contains("-14.4 LUFS") && good.is_empty());
+    let (_, bad) = sound_findings(&Ok(json!({"integrated": -31.0, "peak": -0.1})));
+    assert_eq!(bad.len(), 2);
+    assert!(bad[0].contains("audio.normalize"));
+    assert!(sound_findings(&Err("no sound".into())).1[0].contains("keinen Ton"));
+}

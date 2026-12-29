@@ -1,0 +1,243 @@
+use super::files::{self, Found, read_json, write, write_json};
+use super::names::{self, claim_file, first_free, same_file};
+use super::projects::EXTENSION;
+use super::threads;
+use super::types::{Talk, Thread, ThreadMeta, Version};
+use crate::l8engine::Engine;
+use image::ExtendedColorType;
+use image::codecs::jpeg::JpegEncoder;
+use l8engine_automation::{Backend, base64};
+use l8engine_engine::Session;
+use l8engine_engine::config::atomic_write;
+use l8engine_engine::project::{ItemKind, Project, SavedView};
+use l8engine_engine::time::Tick;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
+
+const FILE: &str = "versions.json";
+const FOLDER: &str = "versions";
+const IMAGE_END: &str = "jpg";
+const IMAGE_SIDE: u32 = 320;
+const IMAGE_QUALITY: u8 = 72;
+const IMAGE_AT: f64 = 0.4;
+const IMAGE_START: &str = "data:image/jpeg;base64,";
+const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
+const DISCONNECTED: &str = "Engine-Verbindung unterbrochen";
+pub const NO_PROJECT: &str = "Dieser Chat hat noch kein Projekt.";
+pub const NOT_OPEN: &str = "Das Projekt dieses Chats ist gerade nicht offen. Öffne es zuerst.";
+pub const FOLDER_GONE: &str = "Der Ordner dieses Projekts ist nicht mehr da. Wurde er verschoben, öffne das Projekt am neuen Ort.";
+pub const VERSION_GONE: &str = "Diese Version ist nicht mehr da.";
+pub const VERSION_DAMAGED: &str = "Diese Version ist beschädigt. Dein aktuelles Video bleibt unverändert.";
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Kept {
+    id: String,
+    number: u32,
+    created_at: u64,
+    end: u64,
+    content: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Kepts {
+    list: Vec<Kept>,
+    current: Option<String>,
+}
+
+struct Saved {
+    content: String,
+    empty: bool,
+    dirty: bool,
+    image: Option<Vec<u8>>,
+}
+
+fn file_of(folder: &Path, id: &str) -> PathBuf {
+    folder.join(FOLDER).join(format!("{id}{EXTENSION}"))
+}
+
+fn image_of(folder: &Path, id: &str) -> PathBuf {
+    folder.join(FOLDER).join(id).with_extension(IMAGE_END)
+}
+
+fn read(folder: &Path) -> Kepts {
+    let file = folder.join(FILE);
+    match read_json(&file) {
+        Found::Ready(kept) => kept,
+        Found::Missing => Kepts::default(),
+        Found::Damaged => {
+            files::set_aside(&file);
+            Kepts { list: found_in(folder), current: None }
+        }
+    }
+}
+
+fn found_in(folder: &Path) -> Vec<Kept> {
+    let entries = std::fs::read_dir(folder.join(FOLDER)).into_iter().flatten().flatten();
+    let mut found: Vec<Kept> = entries
+        .filter_map(|entry| {
+            let id = entry.file_name().to_string_lossy().strip_suffix(EXTENSION)?.to_string();
+            let modified = entry.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+            Some(Kept { id, created_at: modified.as_millis() as u64, ..Kept::default() })
+        })
+        .collect();
+    found.sort_by_key(|kept| kept.created_at);
+    for (index, kept) in found.iter_mut().enumerate() {
+        kept.number = index as u32 + 1;
+    }
+    found
+}
+
+fn shown(folder: &Path, kept: &Kept) -> Version {
+    let image = std::fs::read(image_of(folder, &kept.id)).ok().map(|bytes| format!("{IMAGE_START}{}", base64::encode(&bytes)));
+    Version { id: kept.id.clone(), number: kept.number, created_at: kept.created_at, end: kept.end, image }
+}
+
+pub fn list(folder: &Path) -> Vec<Version> {
+    read(folder).list.iter().map(|kept| shown(folder, kept)).collect()
+}
+
+fn content_of(project: &Project) -> Result<String, String> {
+    let text = project.to_file_json_with_view(&SavedView::default(), true).map_err(|error| error.to_string())?;
+    Ok(Sha256::digest(text.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+pub fn picture(session: &Session) -> Option<Vec<u8>> {
+    let first = || session.project.items.values().find(|item| matches!(item.kind, ItemKind::Comp(_))).map(|item| item.id);
+    let id = session.active_comp_id().or_else(first)?;
+    let duration = session.project.comp(id)?.duration.seconds();
+    let (width, height, rgba) = session.thumbnail_job(id, Tick::from_seconds_f64(duration * IMAGE_AT), IMAGE_SIDE)?()?;
+    let rgb: Vec<u8> = rgba.as_chunks::<4>().0.iter().flat_map(|[red, green, blue, _]| [*red, *green, *blue]).collect();
+    let mut bytes = Vec::new();
+    JpegEncoder::new_with_quality(&mut bytes, IMAGE_QUALITY).encode(&rgb, width, height, ExtendedColorType::Rgb8).ok()?;
+    Some(bytes)
+}
+
+fn save_open(backend: &mut Backend, path: &str) -> Result<Saved, String> {
+    let session = backend.session().ok_or(NO_SESSION)?;
+    if !session.path.as_deref().is_some_and(|open| same_file(open, path)) {
+        return Err(NOT_OPEN.into());
+    }
+    if !Path::new(path).parent().is_some_and(Path::is_dir) {
+        return Err(FOLDER_GONE.into());
+    }
+    let (dirty, empty) = (session.is_dirty(), session.project.items.is_empty());
+    let content = content_of(&session.project)?;
+    if dirty || !Path::new(path).is_file() {
+        backend.exec("file.save", json!({})).map_err(|error| format!("Das Projekt ließ sich nicht speichern. {error}"))?;
+    }
+    let image = backend.session().and_then(|session| picture(session));
+    Ok(Saved { content, empty, dirty, image })
+}
+
+fn in_engine<T: Send + 'static>(engine: &Engine, work: impl FnOnce(&mut Backend) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    if engine.guest().is_some() {
+        return Err(crate::collab::GUEST_ONLY_LOOKS.into());
+    }
+    engine.with(work)?.recv().map_err(|_| DISCONNECTED.to_string())?
+}
+
+fn project_of(meta: &ThreadMeta) -> Result<String, String> {
+    meta.project.clone().ok_or_else(|| NO_PROJECT.to_string())
+}
+
+fn keep(folder: &Path, project: &str, saved: &Saved, end: u64) -> Result<Kept, String> {
+    let bytes = std::fs::read(project).map_err(|error| files::explain("Das Projekt ist nicht lesbar", &error))?;
+    let mut kept = read(folder);
+    let id = files::new_id()?;
+    let entry = Kept { id: id.clone(), number: kept.list.last().map_or(0, |kept| kept.number) + 1, created_at: files::now(), end, content: saved.content.clone() };
+    write(&file_of(folder, &id), &bytes)?;
+    if let Some(image) = &saved.image {
+        let _ = write(&image_of(folder, &id), image);
+    }
+    kept.list.push(entry.clone());
+    kept.current = Some(saved.content.clone());
+    write_json(&folder.join(FILE), &kept).inspect_err(|_| {
+        let _ = std::fs::remove_file(file_of(folder, &id));
+        let _ = std::fs::remove_file(image_of(folder, &id));
+    })?;
+    Ok(entry)
+}
+
+pub fn create(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Option<Version>, String> {
+    let folder = threads::folder(root, thread)?;
+    let project = project_of(&threads::meta(root, thread)?)?;
+    let path = project.clone();
+    let saved = in_engine(engine, move |backend| save_open(backend, &path))?;
+    let known = read(&folder);
+    let unchanged = match &known.current {
+        Some(current) => *current == saved.content,
+        None => known.list.is_empty() && (saved.empty || !saved.dirty),
+    };
+    if unchanged {
+        return Ok(None);
+    }
+    keep(&folder, &project, &saved, end).map(|kept| Some(shown(&folder, &kept)))
+}
+
+pub fn restore(engine: &Engine, root: &Path, thread: &str, version: &str) -> Result<Version, String> {
+    let folder = threads::folder(root, thread)?;
+    let project = project_of(&threads::meta(root, thread)?)?;
+    let known = read(&folder);
+    let wanted = known.list.iter().find(|kept| kept.id == version).cloned().ok_or(VERSION_GONE)?;
+    let bytes = std::fs::read(file_of(&folder, &wanted.id)).map_err(|_| VERSION_GONE)?;
+    let text = std::str::from_utf8(&bytes).map_err(|_| VERSION_DAMAGED)?;
+    Project::from_json(text).map_err(|_| VERSION_DAMAGED)?;
+    let path = project.clone();
+    let saved = in_engine(engine, move |backend| save_open(backend, &path))?;
+    let same = known.list.iter().rev().find(|kept| kept.content == saved.content).cloned();
+    let safety = match same {
+        Some(kept) => kept,
+        None => keep(&folder, &project, &saved, threads::load(root, thread)?.transcript.messages.len() as u64)?,
+    };
+    let previous = std::fs::read(&project).map_err(|error| files::explain("Das Projekt ist nicht lesbar", &error))?;
+    let content = in_engine(engine, move |backend| replace_open(backend, &project, &bytes, &previous))?;
+    let kept = Kepts { current: Some(content), ..read(&folder) };
+    write_json(&folder.join(FILE), &kept)?;
+    Ok(shown(&folder, &safety))
+}
+
+fn replace_open(backend: &mut Backend, path: &str, bytes: &[u8], previous: &[u8]) -> Result<String, String> {
+    let open = backend.session().ok_or(NO_SESSION)?.path.clone();
+    if !open.is_some_and(|open| same_file(&open, path)) {
+        return Err(NOT_OPEN.into());
+    }
+    let file = Path::new(path);
+    atomic_write(file, bytes).map_err(|error| files::explain("Die Version ließ sich nicht zurückholen", &error))?;
+    if let Err(error) = backend.exec("file.open", json!({"path": path})) {
+        let _ = atomic_write(file, previous);
+        let _ = backend.exec("file.open", json!({"path": path}));
+        return Err(format!("Die Version ließ sich nicht öffnen. {error}"));
+    }
+    content_of(&backend.session().ok_or(NO_SESSION)?.project)
+}
+
+pub fn fork(root: &Path, thread: &str, version: &str, title: &str) -> Result<Thread, String> {
+    let source = threads::load(root, thread)?;
+    let folder = threads::folder(root, thread)?;
+    let project = project_of(&source.meta)?;
+    let beside = Path::new(&project).parent().filter(|folder| folder.is_dir()).ok_or(FOLDER_GONE)?;
+    let kept = read(&folder).list.into_iter().find(|kept| kept.id == version).ok_or(VERSION_GONE)?;
+    let bytes = std::fs::read(file_of(&folder, &kept.id)).map_err(|_| VERSION_GONE)?;
+    let copy = first_free(beside, &names::file_name(title), EXTENSION, claim_file).map_err(|error| files::explain("Die Variante ließ sich nicht anlegen", &error))?;
+    let written = atomic_write(&copy, &bytes).map_err(|error| files::explain("Die Variante ließ sich nicht anlegen", &error));
+    let made = written.and_then(|()| {
+        let (id, now) = (files::new_id()?, files::now());
+        let meta = ThreadMeta { id: id.clone(), project: Some(copy.to_string_lossy().into_owned()), title: title.trim().into(), created_at: now, updated_at: now, ..ThreadMeta::default() };
+        let messages = source.transcript.messages.into_iter().take(kept.end as usize).collect();
+        let transcript = Talk { messages, pending_results: Vec::new(), local: source.transcript.local };
+        let answers = source.answers.into_iter().filter(|answer| answer["end"].as_u64().is_some_and(|end| end <= kept.end)).collect();
+        threads::save(root, Thread { meta, transcript, answers, ..Thread::default() })?;
+        threads::load(root, &id)
+    });
+    made.inspect_err(|_| {
+        let _ = std::fs::remove_file(&copy);
+    })
+}
+
+#[cfg(test)]
+#[path = "versions_tests.rs"]
+mod tests;

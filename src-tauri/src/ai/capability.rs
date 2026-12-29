@@ -36,6 +36,8 @@ fn probe_request(model: &str) -> ChatRequest {
         }],
         max_tokens: PROBE_MAX_TOKENS,
         single_tool_call: true,
+        effort: None,
+        tool_images: false,
     }
 }
 

@@ -173,6 +173,19 @@ fn fake_cli() {
             voice.say("Das darf nicht mehr ankommen.");
             voice.finish();
         }
+        "studio" => {
+            let mut tools = tools_of(&args);
+            voice.call(&mut tools, "tasks", json!({"tasks": [{"title": "Bauen", "state": "active"}]}));
+            let made = voice.call(&mut tools, "command_run", new_comp());
+            assert_eq!(made["isError"], false, "{made}");
+            let seen = voice.call(&mut tools, "look", json!({"count": 2}));
+            assert_eq!(seen["content"][0]["type"], "image", "{seen}");
+            let refused = voice.call(&mut tools, "ask_user", json!({"questions": []}));
+            assert_eq!(refused["isError"], true, "{refused}");
+            voice.call(&mut tools, "ask_user", json!({"questions": [{"question": "Welche Farbe?", "options": ["Rot", "Blau"]}]}));
+            voice.say("Das darf nicht mehr ankommen.");
+            voice.finish();
+        }
         "guide" => {
             let mut tools = tools_of(&args);
             let steps = |anchor: &str| json!({"title": "Text", "steps": [{"text": "Klick auf Text.", "anchor": anchor, "done": {"kind": "addLayer", "layer": "text"}}]});

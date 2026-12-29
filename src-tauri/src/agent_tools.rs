@@ -54,6 +54,9 @@ const LASTING_COMMANDS: &[&str] = &[
     "roto.model.install",
     "roto.model.remove",
     "roto.model.select",
+    "speech.model.download",
+    "speech.model.remove",
+    "speech.model.select",
     "view.assign3dShortcut",
     "view.customRgb",
     "view.extendedViewer",
@@ -61,7 +64,7 @@ const LASTING_COMMANDS: &[&str] = &[
 const PROJECT_GROUPS: &[&str] = &[
     "addon", "anim", "audio", "camera", "clip", "color", "command", "comp", "contentFill", "edit", "editor", "effect", "engine", "essential", "expr", "face",
     "footage", "item", "jobs", "keys", "layer", "light", "liquify", "markers", "mask", "material", "motion", "objectMatte", "paint", "path", "paths",
-    "project", "prop", "puppet", "render", "renderQueue", "roto", "scene3d", "scopes", "shape", "text", "time", "track", "transition", "variants", "view", "warp",
+    "project", "prop", "puppet", "render", "renderQueue", "roto", "scene3d", "scopes", "shape", "speech", "text", "time", "track", "transition", "variants", "view", "warp",
 ];
 const BEYOND_PROJECT: &[&str] = &["anim.effectPresets", "comp.presets", "effect.plugins.list", "face.models", "render.backend", "roto.models", "view.displayColor"];
 const FILES_BESIDE_SOURCE: &str = "shapesFromVector";
@@ -74,6 +77,9 @@ const NEVER_CONFINED: &str = "is not available while file access is confined";
 pub const NO_READING_HERE: &str = "Diese Datei liegt außerhalb der Ordner dieses Projekts, die KI darf sie nicht lesen. Öffne oder importiere sie selbst.";
 pub const NO_WRITING_HERE: &str = "Hier darf die KI nichts speichern. Erlaubt sind der Ordner des gespeicherten Projekts und dein Standardordner für Exporte.";
 pub const BY_HAND_ONLY: &str = "Diesen Befehl darf die KI nicht ausführen. Er geht nur von Hand.";
+const PROJECT_TOOLS: &[&str] = &["save_project", "render_frame", "render_preview"];
+const PROJECT_WRITES: &[&str] = &["comp.saveFrameAs", "comp.saveFrameAsExr", "comp.saveFrameAsPsd", "file.exportLottie", "file.import", "file.save", "file.saveCopy", "renderQueue.export", "text.importSrt"];
+const READS_OR_OWN_FILE: &[&str] = &["file.import", "file.save", "text.importSrt"];
 const BLOCKED_TOOLS: &[&str] = &["control", "script_ui"];
 
 pub fn tier(name: &str, args: &Value) -> Result<Tier, String> {
@@ -190,6 +196,31 @@ fn plain_refusal(error: String) -> String {
 
 fn folder_of(path: &str) -> Option<PathBuf> {
     Path::new(path).parent().map(Path::to_path_buf)
+}
+
+fn is_new_target(params: &Value) -> bool {
+    let jobs = params["jobs"].as_array().into_iter().flatten().chain([params]);
+    let outputs = jobs.flat_map(|job| job["outputs"].as_array().into_iter().flatten()).filter_map(|output| output["output"].as_str());
+    outputs.chain(params["path"].as_str()).all(|path| !Path::new(path).exists())
+}
+
+pub fn stays_in_project(session: &Session, name: &str, args: &Value) -> bool {
+    let Some(folder) = session.path.as_deref().and_then(folder_of).filter(|folder| folder.is_dir()) else { return false };
+    let Ok(limits) = Confinement::new(&[], &[folder]) else { return false };
+    let harmless = |id: &str, params: &Value| {
+        !confirms_command(id, params)
+            || (PROJECT_WRITES.contains(&id) && limits.check_command(id, params).is_ok() && (READS_OR_OWN_FILE.contains(&id) || is_new_target(params)))
+    };
+    if let Some((tool, id)) = FILE_TOOLS.iter().find(|(tool, _)| *tool == name) {
+        let params = args.get("path").filter(|path| !path.is_null()).map_or_else(|| json!({}), |path| json!({"path": path}));
+        return PROJECT_TOOLS.contains(tool) && harmless(id, &params);
+    }
+    let steps = unpacked(args.get("steps"));
+    let calls: Vec<(&str, Value)> = std::iter::once(args)
+        .chain(steps.as_array().into_iter().flatten())
+        .filter_map(|step| command_of(step).map(|id| (id, unpacked(step.get("params")))))
+        .collect();
+    !calls.is_empty() && calls.iter().all(|(id, params)| harmless(id, params))
 }
 
 fn usable_roots(folders: impl Iterator<Item = PathBuf>) -> Vec<PathBuf> {

@@ -1,0 +1,174 @@
+use super::versions::NOT_OPEN;
+use super::{Studio, files, threads};
+use super::names::same_file;
+use super::tools::{self, ASK_USER, CAPTIONS, EXPORT_VIDEO, OWN_TOOLS, TRANSCRIPT};
+use super::turn::{APPROVAL_TIME, Approval, StudioTurn, reads_only};
+use crate::agent_tools::{self, Tier};
+use crate::ai::agent::{Asking, EngineTools, ToolHost, ToolOutput};
+use crate::ai::answer_undo::reply;
+use crate::ai::style_tool::COMPARE_STYLE_TOOL;
+use crate::ai::turn_log::TurnEvent;
+use crate::l8engine::Engine;
+use crate::reference::compare;
+use l8engine_automation::Backend;
+use l8engine_engine::Session;
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+const FIRST_LOOK: Duration = Duration::from_millis(1_500);
+const NEXT_LOOK: Duration = Duration::from_millis(700);
+const NO_SESSION: &str = "Keine lokale Engine-Sitzung";
+pub const UNANSWERED: &str = "Nicht ausgeführt: Die Rückfrage blieb neun Minuten unbeantwortet. Mach ohne diesen Schritt weiter und sag das am Ende.";
+pub const PLAN_ONLY: &str = "Nicht ausgeführt: Der Nutzer will zuerst einen Plan. Erlaubt sind jetzt nur lesende Werkzeuge, tasks und ask_user.";
+pub const OTHER_PROJECT: &str = "Das offene Projekt gehört nicht zu diesem Chat. Die Antwort ändert nichts mehr daran.";
+pub const ONE_PROJECT: &str = "Das geht im KI-Studio nicht: Jeder Chat gehört zu genau einem Projekt. Arbeite im offenen Projekt weiter.";
+pub const NOT_SAVED: &str = "Das Projekt hat noch keinen Ordner. Der Nutzer muss es zuerst speichern.";
+const SWITCHING: &[&str] = &["file.open", "file.openRecent", "file.openDemoProject", "file.newProject", "file.revert", "file.saveAs", "file.incrementAndSave", "file.quit", "file.closeProject"];
+
+pub struct StudioHost<'a> {
+    pub tools: &'a EngineTools<'a>,
+    pub folder: PathBuf,
+    pub root: PathBuf,
+    pub studio: &'a Studio,
+    pub turn: &'a StudioTurn,
+    pub epoch: Option<u64>,
+    pub report: &'a (dyn Fn(TurnEvent) + Sync),
+}
+
+pub fn commands_of(name: &str, input: &Value) -> Vec<(String, Value)> {
+    let own = agent_tools::command_of(input).map(|id| (id.to_string(), agent_tools::unpacked(input.get("params"))));
+    let steps = |value: &Value| -> Vec<(String, Value)> {
+        let steps = agent_tools::unpacked(value.get("steps"));
+        steps.as_array().into_iter().flatten().flat_map(|step| commands_of("", step)).collect()
+    };
+    let tool = match name {
+        "open_project" => Some(("file.open".to_string(), input.clone())),
+        "save_project" => Some(("file.save".to_string(), input.clone())),
+        _ => None,
+    };
+    let nested = own.iter().filter(|(id, _)| id == "engine.batch").flat_map(|(_, params)| steps(params)).collect::<Vec<_>>();
+    tool.into_iter().chain(steps(input)).chain(nested).chain(own).collect()
+}
+
+fn leaves_project(name: &str, input: &Value, open: Option<&str>) -> bool {
+    commands_of(name, input).iter().any(|(id, params)| {
+        let elsewhere = || params.get("path").and_then(Value::as_str).is_some_and(|path| !open.is_some_and(|open| same_file(open, path)));
+        SWITCHING.contains(&id.as_str()) || (id == "file.save" && elsewhere())
+    })
+}
+
+pub async fn read<T: Send + 'static>(engine: &Engine, work: impl FnOnce(&mut Session) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    reply(engine.with(move |backend| work(backend.session().ok_or(NO_SESSION)?))?).await?
+}
+
+impl<'a> StudioHost<'a> {
+    pub async fn open(tools: &'a EngineTools<'a>, config: &Path, studio: &'a Studio, turn: &'a StudioTurn, report: &'a (dyn Fn(TurnEvent) + Sync)) -> Result<Self, String> {
+        let (epoch, open) = read(tools.engine, |session| Ok((session.script_ui.project_epoch, session.path.clone()))).await?;
+        let root = files::root(config);
+        let project = threads::meta(&root, &turn.thread).ok().and_then(|meta| meta.project);
+        if project.is_some_and(|project| !open.is_some_and(|open| same_file(&project, &open))) {
+            return Err(NOT_OPEN.into());
+        }
+        Ok(Self { tools, folder: config.to_path_buf(), root, studio, turn, epoch: Some(epoch), report })
+    }
+
+    pub fn engine(&self) -> &Engine {
+        self.tools.engine
+    }
+
+    pub async fn change<T: Send + 'static>(&self, work: impl FnOnce(&mut Backend) -> Result<T, String> + Send + 'static) -> Result<T, String> {
+        agent_tools::may_change(self.engine(), Tier::Edit)?;
+        let undo = self.tools.undo.clone();
+        let changed = reply(self.engine().with(move |backend| match undo {
+            Some(undo) => undo.join(backend, work),
+            None => work(backend),
+        })?)
+        .await?;
+        (self.tools.changed)();
+        changed
+    }
+
+    async fn watched<T>(&self, name: &str, work: impl Future<Output = T>) -> T {
+        let mut work = std::pin::pin!(work);
+        let mut pause = FIRST_LOOK;
+        loop {
+            tokio::select! {
+                done = &mut work => return done,
+                () = tokio::time::sleep(pause) => pause = NEXT_LOOK,
+            }
+            let share = read(self.engine(), |session| Ok(session.jobs().into_iter().find_map(|job| job.fraction.filter(|_| job.running))));
+            tokio::select! {
+                done = &mut work => return done,
+                found = share => if let Ok(Some(share)) = found {
+                    (self.report)(TurnEvent::Progress { text: activity(name).to_string(), share: share.clamp(0.0, 1.0) });
+                },
+            }
+        }
+    }
+
+    pub async fn project_folder(&self) -> Result<PathBuf, String> {
+        let path = read(self.engine(), |session| session.path.clone().ok_or_else(|| NOT_SAVED.to_string())).await?;
+        Path::new(&path).parent().filter(|folder| folder.is_dir()).map(Path::to_path_buf).ok_or_else(|| super::versions::FOLDER_GONE.to_string())
+    }
+
+    pub async fn ask_first(&self, name: &str, input: &Value) -> Result<(), String> {
+        self.tools.approve(name, input, &asking(false)).await
+    }
+
+    pub async fn ask_unless_auto(&self, name: &str, input: &Value) -> Result<(), String> {
+        if self.turn.approval == Approval::Auto { Ok(()) } else { self.ask_first(name, input).await }
+    }
+
+    async fn stays_in_project(&self, name: &str, input: &Value) -> Result<bool, String> {
+        let (name, input) = (name.to_string(), input.clone());
+        read(self.engine(), move |session| Ok(agent_tools::stays_in_project(session, &name, &input))).await
+    }
+}
+
+fn activity(name: &str) -> &'static str {
+    match name {
+        EXPORT_VIDEO => "Video wird exportiert",
+        TRANSCRIPT | CAPTIONS => "Sprache wird erkannt",
+        _ => "Wird verarbeitet",
+    }
+}
+
+fn asking(approved: bool) -> Asking {
+    Asking { patience: APPROVAL_TIME, unanswered: UNANSWERED, approved }
+}
+
+impl ToolHost for StudioHost<'_> {
+    async fn run(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
+        let (epoch, open) = read(self.engine(), |session| Ok((session.script_ui.project_epoch, session.path.clone()))).await?;
+        if self.epoch.is_some_and(|known| known != epoch) {
+            return Err(OTHER_PROJECT.into());
+        }
+        if self.turn.plan && !(name == COMPARE_STYLE_TOOL || (reads_only(name) && (OWN_TOOLS.contains(&name) || agent_tools::tier(name, input)? == Tier::Read))) {
+            return Err(PLAN_ONLY.into());
+        }
+        if OWN_TOOLS.contains(&name) {
+            return self.watched(name, tools::run(self, name, input)).await;
+        }
+        if name == COMPARE_STYLE_TOOL {
+            return compare::run(self.engine(), &self.folder, input).await;
+        }
+        if leaves_project(name, input, open.as_deref()) {
+            return Err(ONE_PROJECT.into());
+        }
+        let approved = self.turn.approval == Approval::Auto && agent_tools::tier(name, input)? == Tier::Confirm && self.stays_in_project(name, input).await?;
+        self.watched(name, self.tools.run_asking(name, input, &asking(approved))).await
+    }
+
+    async fn context(&self) -> Option<String> {
+        self.tools.context().await
+    }
+
+    async fn check_card(&self, name: &str, input: &Value) -> Result<(), String> {
+        if name == ASK_USER { tools::check_questions(input) } else { Err(format!("Unbekanntes Werkzeug `{name}`")) }
+    }
+}
+
+#[cfg(test)]
+#[path = "host_tests.rs"]
+mod tests;

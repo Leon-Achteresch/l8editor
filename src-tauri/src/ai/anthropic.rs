@@ -70,6 +70,9 @@ fn body(request: &ChatRequest) -> Value {
     if let Some(system) = request.system.as_deref().filter(|system| !system.is_empty()) {
         body["system"] = json!([{"type": "text", "text": system, "cache_control": cache_point()}]);
     }
+    if let Some(effort) = request.effort {
+        body["output_config"] = json!({"effort": effort.name()});
+    }
     if !request.tools.is_empty() {
         let mut tools = json!(request.tools);
         if let Some(last) = tools.as_array_mut().and_then(|tools| tools.last_mut()) {

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "klar",
+    "name": "Klar",
+    "description": "Ruhig, hell und präzise. Für Produkte, Apps und Firmen.",
+    "instructions": "Palette: Hintergrund #f5f5f2, Schrift #14161a, Grau #8b9098, ein Akzent #2f5bff. Akzent nur für ein Wort, eine Linie oder eine Fläche je Szene.\nSchrift: nur Inter. Titel SemiBold mit tracking -30 und Zeilenabstand 1,05, Begleittext Regular in 45 % der Titelgröße, nie Großbuchstaben.\nAufbau: linksbündig an einer festen Kante bei 8 % der Breite, viel leerer Raum, höchstens eine Aussage je Szene. Zahlen und Bilder dürfen am Rand angeschnitten sein.\nBewegung: motion.apply mit maskIn oder riseIn, 0,45 s, ease soft, Zeilen 0,08 s versetzt. Danach steht das Bild still oder zoomt um höchstens 4 %. Ausgang softOut in 0,25 s.\nÜbergänge: harter Schnitt oder push in 0,4 s, immer in dieselbe Richtung.\nUntertitel: Inter SemiBold, #14161a auf heller Fläche, Stil color mit #2f5bff, 5 Wörter, unten.\nTempo: eine Szene je 2,5 bis 4 s. Musik leise und sparsam."
+  },
+  {
+    "id": "laut",
+    "name": "Laut",
+    "description": "Große Wörter, harte Schnitte, viel Energie. Für Hooks und Reels.",
+    "instructions": "Palette: #0b0b0c, #ffffff und Signalgelb #f4ff3a. Szenen wechseln zwischen schwarzem und gelbem Grund, Schrift jeweils in der Gegenfarbe.\nSchrift: Inter Bold, alles in Großbuchstaben, tracking -45, Zeilenabstand 0,92. Ein bis drei Wörter füllen 80 % der sicheren Breite.\nAufbau: Wörter stoßen fast an die Ränder der sicheren Fläche, jede Szene an einer anderen Kante. Keine Mitte ohne Grund.\nBewegung: stampIn, wordsSlam oder popIn in 0,2 bis 0,3 s, ease snappy. zoomPunch auf das wichtigste Wort, sonst Stillstand. Kein Schweben.\nÜbergänge: nur harte Schnitte, höchstens einmal whipPan.\nUntertitel: Großbuchstaben, Stil box in #f4ff3a, 3 Wörter, groß, unteres Drittel der sicheren Fläche.\nTempo: Schnitt alle 0,8 bis 1,6 s, mit Musik auf jeden zweiten Schlag."
+  },
+  {
+    "id": "papier",
+    "name": "Warmes Papier",
+    "description": "Handgemacht und warm. Für Café, Handwerk, Hof und Rezepte.",
+    "instructions": "Palette: Papier #f3e9d8, Espresso #2b1d16, Terrakotta #c4572e, Salbei #7c8c6b. Kein reines Weiß, kein reines Schwarz.\nSchrift: Noto Serif Regular für Titel mit tracking -15, Inter Medium für kleine Zeilen mit tracking 60. Titel in normaler Schreibweise.\nAufbau: wie eine Seite im Magazin: Titel oben links, Bild oder gezeichnete Form angeschnitten rechts unten, dünne Linie in Terrakotta als Ordnung. Formen mit add_graphic als weiche, leicht ungleiche Flächen zeichnen.\nBewegung: riseIn und drawIn in 0,6 bis 0,8 s, ease soft. Formen treiben mit float bei strength 0.3. bgGrainyWash oder lookGrain mit strength 0.3 gibt dem Grund Körnung.\nÜbergänge: dissolve 0,4 s oder wipe mit einer Farbfläche in Terrakotta.\nUntertitel: Noto Serif, #2b1d16 auf Papierfläche, Stil color mit #c4572e, 5 Wörter.\nTempo: eine Szene je 2,5 bis 4 s, ruhige Akustikmusik."
+  },
+  {
+    "id": "blaupause",
+    "name": "Blaupause",
+    "description": "Technisch und genau. Für Erklärvideos, Software und Daten.",
+    "instructions": "Palette: #0a1f3c, Linien #5cc8ff, Schrift #e8f3ff, Warnfarbe #ffb454 nur für das Wichtigste.\nSchrift: JetBrains Mono Regular für Beschriftungen, Zahlen und Code, Inter SemiBold für Aussagen.\nAufbau: bgBlueprintGrid mit strength 0.3 als Grund. Inhalte liegen auf einem Raster aus zwölf Spalten, dünne Linien (3 px bei 1080) verbinden Beschriftung und Gegenstand.\nBewegung: Linien mit drawIn, Beschriftungen mit typewriter oder decode, Zahlen mit counter. 0,4 bis 0,6 s, ease soft, streng nacheinander in Leserichtung.\nÜbergänge: push 0,45 s oder Kamerafahrt mit pan, nie Blenden.\nUntertitel: Inter SemiBold in #e8f3ff auf Fläche #0a1f3c, Stil color mit #5cc8ff, 5 Wörter.\nTempo: ein Gedanke je 3 bis 5 s. Erst der Gegenstand, dann seine Beschriftung."
+  },
+  {
+    "id": "kino",
+    "name": "Kino",
+    "description": "Großes Bild, kleine Schrift, viel Ruhe. Für Reise, Porträt und Trailer.",
+    "instructions": "Palette: Schwarz #050505, warmes Weiß #f1ece2, gedämpftes Gold #b9985a. Farben kommen aus den Bildern.\nSchrift: Noto Serif Regular in Großbuchstaben mit tracking 220, klein: 3 bis 4 % der Bildhöhe. Untertitel in Inter Regular.\nAufbau: bei 16:9 schwarze Balken oben und unten für 2,39:1, bei 9:16 ohne Balken. Titel allein auf ruhiger Fläche im Bild oder auf Schwarz.\nBewegung: trackingIn oder softIn in 1,0 bis 1,4 s, Bilder mit kenBurnsIn bei strength 0.5. Keine Hüpfer, keine Formen, keine Symbole.\nÜbergänge: harter Schnitt auf Bewegung, dipBlack 0,8 s nur zwischen Kapiteln.\nFarblook: lookCinema mit strength 0.6 auf allen Clips gleich.\nUntertitel: ohne Fläche, Schatten, Stil color mit #b9985a, 7 Wörter, klein.\nTempo: Einstellungen 3 bis 6 s, erste Einstellung ist die stärkste. Raum für Ton lassen."
+  },
+  {
+    "id": "spiel",
+    "name": "Spielwiese",
+    "description": "Bunt, rund und verspielt. Für Kinder, Spiele und Community.",
+    "instructions": "Palette: #ffcf33, #ff6b6b, #3ec6a8, #4d4dff, Schrift #1d1b3a. Je Szene ein satter Grund und zwei weitere Farben.\nSchrift: Inter Bold, normale Schreibweise, tracking -20, Titel leicht gedreht (3 bis 5 Grad).\nAufbau: große runde Formen mit add_graphic, am Rand angeschnitten und überlappend. Gegenstände als Aufkleber mit lookSticker.\nBewegung: popIn, lettersPop, jelly in 0,35 s, ease overshoot. Jede Szene hat ein Element, das mit float weiterlebt.\nÜbergänge: slide 0,35 s oder eine Form, die das Bild füllt.\nUntertitel: Inter Bold, Stil grow in #ffcf33, 3 Wörter, Schatten.\nTempo: eine Szene je 1,5 bis 2,5 s, fröhliche Musik im Takt."
+  },
+  {
+    "id": "neon",
+    "name": "Nachtneon",
+    "description": "Dunkel, leuchtend und im Takt. Für Musik, Events und Gaming.",
+    "instructions": "Palette: #0a0614, Magenta #ff2e88, Cyan #22e1ff, Schrift #f7f2ff. Leuchten nur auf einem Element je Szene.\nSchrift: Inter Bold in Großbuchstaben, tracking 20, kleine Zeilen in JetBrains Mono.\nAufbau: Schrift als Leuchtschild: große Kontur hinten, gefüllte Schrift vorn, versetzt. Untergrund bgDarkSmoke oder bgSweepingLight.\nBewegung: neonFlicker oder glitchIn in 0,3 s beim Auftritt, danach glowLoop bei strength 0.4. Kamera mit zoomPunch auf den Schlag.\nÜbergänge: harter Schnitt auf den Takt, selten flashIn.\nFarblook: lookNeon mit strength 0.4 nur auf Schrift und Formen, nie auf Gesichtern.\nUntertitel: Großbuchstaben, Stil color mit #22e1ff, 3 Wörter, Schatten.\nTempo: erst audio.markBeats, dann Schnitte auf Schläge: 1 bis 2 Schläge je Bild, vor dem Höhepunkt eine Pause von einem Schlag."
+  },
+  {
+    "id": "sprecher",
+    "name": "Sprecher",
+    "description": "Der Mensch steht im Mittelpunkt. Für Tipps, Interviews und Podcasts.",
+    "instructions": "Palette: Farben des Videos unverändert, dazu #ffffff, #111418 und ein Akzent #ff7a1a.\nSchrift: Inter SemiBold für Titel, Inter Medium für Einblendungen. Höchstens fünf Wörter je Einblendung.\nAufbau: Gesicht frei halten, Augen auf 35 % der Höhe. Titel nur in den ersten 2,5 s über oder unter dem Gesicht, danach gehören die unteren Drittel den Untertiteln.\nSchnitt: Pausen über 0,4 s, Fülllaute und Versprecher raus. Bei jedem zweiten Schnitt die Bildgröße um 8 bis 12 % ändern, damit Sprünge gewollt aussehen.\nBewegung: Einblendungen mit riseIn in 0,3 s, weg mit softOut in 0,2 s. Betonung mit zoomPunch höchstens alle 8 s.\nÜbergänge: harte Schnitte, keine Effekte.\nUntertitel: Pflicht. Inter SemiBold, weiß, Stil box in #ff7a1a, 4 Wörter, unteres Drittel der sicheren Fläche.\nTon: Sprache auf -14 LUFS, Musik mit audio.duck 14 dB darunter.\nTempo: Schnitt alle 2 bis 5 s, die stärkste Aussage zuerst, nach dem letzten Satz höchstens 1 s."
+  }
+]

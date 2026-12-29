@@ -70,6 +70,24 @@ fn codex_runs_read_only_without_shell_and_reads_the_prompt_from_stdin() {
 }
 
 #[test]
+fn only_the_studio_sets_effort_and_longer_waits() {
+    let folder = tempfile::tempdir().unwrap();
+    let turn = serde_json::from_value(json!({"thread": "a", "approval": "auto", "effort": "high", "plan": false})).unwrap();
+    let studio = crate::studio::turn::rules(&[], &turn);
+    let env = |launch: &Launch, name: &str| launch.command.as_std().get_envs().find(|(key, _)| *key == name).and_then(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()));
+    let claude = prepare_by(&studio, &cli(CliKind::Claude), folder.path(), "sonnet", "System", &history()).unwrap();
+    assert!(follows(&args(&claude), "--effort", "high"));
+    assert_eq!(env(&claude, "MCP_TOOL_TIMEOUT").as_deref(), Some("3600000"));
+    let codex = prepare_by(&studio, &cli(CliKind::Codex), folder.path(), DEFAULT_MODEL, "System", &history()).unwrap();
+    assert!(follows(&args(&codex), "-c", "model_reasoning_effort='high'") && follows(&args(&codex), "-c", "mcp_servers.l8editor.tool_timeout_sec=3600"));
+    for kind in [CliKind::Claude, CliKind::Codex] {
+        let chat = prepare(&cli(kind), folder.path(), "sonnet", "System", &history()).unwrap();
+        assert!(args(&chat).iter().all(|arg| !arg.contains("effort")) && env(&chat, "MCP_TOOL_TIMEOUT").is_none() && env(&chat, "ENABLE_TOOL_SEARCH").is_none());
+        assert_eq!(follows(&args(&chat), "-c", "mcp_servers.l8editor.tool_timeout_sec=600"), kind == CliKind::Codex);
+    }
+}
+
+#[test]
 fn paths_survive_as_toml_text() {
     assert_eq!(toml_text("C:\\Users\\a"), "'C:\\Users\\a'");
     assert_eq!(toml_text("C:\\O'Brien\\a"), "\"C:\\\\O'Brien\\\\a\"");

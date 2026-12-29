@@ -2,23 +2,23 @@ mod analysis;
 mod cache;
 pub mod command;
 pub mod compare;
-mod composition;
+pub mod composition;
 mod events;
-mod film;
-mod footage;
+pub mod film;
+pub mod footage;
 mod key_images;
 mod measures;
 mod music;
-mod palette;
+pub mod palette;
 mod profile;
 mod sample;
-mod sheet;
+pub mod sheet;
 mod shots;
 mod suggestions;
 mod text_area;
 
 #[cfg(test)]
-mod clip_tests;
+pub(crate) mod clip_tests;
 #[cfg(test)]
 #[path = "lab_tests.rs"]
 mod lab;

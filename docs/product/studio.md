@@ -70,7 +70,7 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 
 ## Werkzeuge der KI im Studio
 
-Zusätzlich zu den Werkzeugen des KI-Chats:
+Zusätzlich zu den Werkzeugen des KI-Chats, aber ohne dessen Karten `draft_issue` und `show_steps` (sie führen durch den Editor):
 
 | Werkzeug | Zweck |
 | --- | --- |
@@ -96,7 +96,9 @@ Form, die das Gespräch liest (`src/features/studio/lib/studio-tool-schemas.ts`)
 | `save_style` | Ergebnis `{id, name}` |
 | `transcript`, `captions` | fehlt das Sprachmodell, enthält die Fehlermeldung das Wort „Sprachmodell“ |
 
-`end` in `versions` und `answers` ist die Zahl der Nachrichten bis dahin.
+`end` in `versions` und `answers` ist die Zahl der Nachrichten bis dahin. Lange Schritte melden sich über den Kanal von `ai_agent` mit `{type: "progress", text, share}`; das nächste Ergebnis beendet die Anzeige.
+
+Schutz in Rust, nicht nur im Prompt: `ai_agent` und die Versionsbefehle arbeiten nur, wenn das offene Projekt das des Chats ist; wechselt es während einer Antwort, ändert die KI nichts mehr. Projekt öffnen, neu anlegen und „Speichern unter“ sind für die KI gesperrt. „Selbstständig“ gilt nur für neue Dateien im Projektordner, das Ersetzen vorhandener Dateien fragt. `save_style` fragt immer. SVG darf nur Formen enthalten.
 
 Grenzen je Antwort: 250 Aufrufe, 15 Minuten ohne Lebenszeichen. Rückfragen warten neun Minuten. „Selbstständig“ gibt nur Schreiben im Projektordner frei; Downloads, Skripte und fremde Ordner fragen immer. „Erst planen“ erlaubt nur lesende Werkzeuge, `tasks` und `ask_user`.
 

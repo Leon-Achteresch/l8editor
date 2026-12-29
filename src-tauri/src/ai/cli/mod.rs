@@ -1,17 +1,16 @@
 mod bridge;
-mod conversation;
+pub mod conversation;
 mod events;
 #[cfg(test)]
-mod fake_cli;
+pub(crate) mod fake_cli;
 mod launch;
 pub mod process;
 pub(crate) mod program;
 pub mod status;
 
-use super::agent::{ToolHost, call, result_block, system_prompt};
-use super::chat_tools::is_card;
+use super::agent::{ToolHost, call_by, result_block};
 use super::provider::{Block, Message, new_call_id};
-use super::style_tool::tools_for;
+use super::rules::Rules;
 use super::turn_log::TurnLog;
 use bridge::{Bridge, ToolRequest};
 use events::{CliEvent, failure_message};
@@ -73,10 +72,14 @@ fn take_announced(announced: &mut Vec<String>, name: &str) -> bool {
 }
 
 pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
+    run_turn_by(&Rules::chat(history), cli, host, model, history, log).await
+}
+
+pub async fn run_turn_by(rules: &Rules, cli: &Cli, host: &impl ToolHost, model: &str, history: &[Message], log: &mut TurnLog<'_>) -> Result<(), String> {
     let folder = tempfile::Builder::new().prefix("l8editor-chat-").tempdir().map_err(|error| format!("Temporärer Ordner fehlt: {error}"))?;
-    let mut bridge = Bridge::open(folder.path(), tools_for(history)).map_err(|error| format!("Werkzeugzugang nicht gestartet: {error}"))?;
-    let system = system_prompt(host.context().await);
-    let launch = launch::prepare(cli, folder.path(), model, &system, history).map_err(|error| format!("{} nicht vorbereitet: {error}", cli.kind.name()))?;
+    let mut bridge = Bridge::open(folder.path(), rules.tools.clone()).map_err(|error| format!("Werkzeugzugang nicht gestartet: {error}"))?;
+    let system = rules.with_context(host.context().await);
+    let launch = launch::prepare_by(rules, cli, folder.path(), model, &system, history).map_err(|error| format!("{} nicht vorbereitet: {error}", cli.kind.name()))?;
     let mut process = Process::spawn(launch, folder).map_err(|error| format!("{} startet nicht: {error}", cli.kind.name()))?;
     let mut calls = 0;
     let mut announced = Vec::new();
@@ -86,24 +89,27 @@ pub async fn run_turn(cli: &Cli, host: &impl ToolHost, model: &str, history: &[M
         if let Some(request) = waiting.take_if(|request| take_announced(&mut announced, &request.name) || overdue) {
             overdue = false;
             calls += 1;
-            if calls > MAX_CALLS {
+            if calls > rules.cli_calls {
                 return Err(TOO_MANY_CALLS.into());
             }
             let ToolRequest { name, input, reply } = request;
             let id = new_call_id();
             log.tool_use(Block::ToolUse { id: id.clone(), name: name.clone(), input: input.clone() });
-            let result = if is_card(&name) {
+            let mut result = if rules.is_card(&name) {
                 match host.check_card(&name, &input).await {
                     Ok(()) => return Ok(()),
                     Err(error) => Err(error),
                 }
             } else {
-                call(host, &name, &input).await
+                call_by(rules, host, &name, &input).await
             };
+            if let (Some(warning), Ok(output)) = (rules.warning(rules.cli_calls - calls), &mut result) {
+                output.text.push_str(&warning);
+            }
             log.result(result_block(&id, result.clone()));
             let _ = reply.send(result);
         }
-        let patience = if waiting.is_some() { ANNOUNCEMENT_TIMEOUT } else { cli.idle };
+        let patience = if waiting.is_some() { ANNOUNCEMENT_TIMEOUT } else { rules.idle.unwrap_or(cli.idle) };
         tokio::select! {
             biased;
             line = process.lines.recv() => {
