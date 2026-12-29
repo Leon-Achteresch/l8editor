@@ -1,0 +1,83 @@
+# KI-Studio
+
+Eigene Ansicht, in der ein Video nur per Chat entsteht. Vorbilder: Bedienung wie T3 Code (Projekte und Chats links, Gespräch in der Mitte, Ergebnis rechts), Umfang wie Chop (Material rein, Wunsch schreiben, fertiges Video). Von Chop (AGPL-3.0) wird kein Code gelesen oder übernommen.
+
+Der bisherige Editor und der KI-Chat im Editor bleiben unverändert. Beide Ansichten zeigen dasselbe offene Projekt.
+
+## Ansicht
+
+Route `/studio`, Umschalter „Editor | KI-Studio“ in der Kopfleiste. Die App startet weiter im Editor. `Editor` bleibt eingehängt und liefert beiden Ansichten denselben `workspace` (eine Wiedergabe, ein Undo, ein Exportdialog). Auf `/studio` zeigt er statt `EditorPanels` die `StudioPanels`. Der alte Chat-Dock und sein Knopf sind dort ausgeblendet.
+
+| Bereich | Inhalt |
+| --- | --- |
+| Links | „Neues Video“, Suche, Projekte mit ihren Chats, Zustand je Chat (arbeitet, wartet auf Antwort, ungelesen, Fehler), umbenennen, archivieren, löschen, einklappbar |
+| Mitte | Gespräch, laufender Arbeitsschritt, Aufgabenliste der KI, Versionen, Warteschlange, Eingabefeld |
+| Rechts | Vorschau, Steuerung, Notizleiste, Spuren-Timeline, einklappbar |
+
+Eingabefeld: Dateien ablegen oder auswählen, Bilder einfügen, `@` für Medien und Ebenen, `#` für Stile, Anbieter, Modell, Denkaufwand, „Erst planen“, Freigabe („Nachfragen“ oder „Selbstständig“), Senden, Stoppen. Während eine Antwort läuft, kommt die nächste Nachricht in die Warteschlange; sie lässt sich ändern, löschen und vorziehen („Jetzt senden“ stoppt die laufende Antwort).
+
+Es läuft immer nur eine Antwort, weil die Engine genau ein Projekt offen hat. Nachrichten an andere Chats warten; danach speichert das Studio, öffnet deren Projekt und macht weiter. Andere Chats lassen sich währenddessen lesen. Alter KI-Chat und Studio laufen nie gleichzeitig (`useAiActivityStore`).
+
+## Ablauf einer Nachricht
+
+1. Ohne Projekt: `studio_project_create`, dann ungespeicherte Arbeit wie bisher schützen, `file.newProject`, `file.saveAs`.
+2. Abgelegte Dateien importiert die App (`file.import`), nicht die KI. Die KI bekommt Element-Nummern, nie Rechte auf fremde Ordner.
+3. `ai_agent` mit `studio`. Die Nutzernachricht enthält zuerst einen Textblock mit dem Kontext, danach Bilder und Text.
+4. Nach der Antwort `studio_version_create`: speichert das Projekt und legt eine Version an, wenn sich etwas geändert hat.
+
+Kontextblock: erste Zeile `Studio-Kontext:`, darunter JSON vom Typ `StudioContext`. Die Oberfläche zeigt daraus Kärtchen und nie den Rohtext.
+
+## Rust-Befehle
+
+Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON in camelCase, Typen in `src/features/studio/types/`.
+
+| Befehl | Parameter | Ergebnis |
+| --- | --- | --- |
+| `studio_projects` | – | `StudioProject[]`, neueste zuerst; Chats ohne Projekt unter `path: null` |
+| `studio_thread_load` | `id` | `StudioThread` |
+| `studio_thread_save` | `thread` | – ; Bilder werden wie bei `ai_transcript_save` entfernt |
+| `studio_thread_update` | `id, patch {title?, archived?, unread?, project?}` | `StudioThreadMeta` |
+| `studio_thread_delete` | `id` | – ; löscht Chat und Versionen, nie das Projekt oder Medien |
+| `studio_project_create` | `name` | `{path}`; neuer Ordner `Videos/L8 Studio/<Name>/`, bei Gleichstand „Name 2“ |
+| `studio_version_create` | `thread, end` | `StudioVersion` oder `null` |
+| `studio_version_restore` | `thread, version` | `StudioVersion` der Sicherung vor dem Zurücksetzen; öffnet das Projekt neu und meldet `engine:changed` |
+| `studio_thread_fork` | `thread, version, title` | `StudioThread` mit eigener Projektdatei im selben Ordner |
+| `studio_styles` | – | `StudioStyle[]`, mitgelieferte und eigene |
+| `studio_style_save` | `style` | `StudioStyle` |
+| `studio_style_delete` | `id` | – ; mitgelieferte bleiben |
+
+`ai_agent` bekommt zusätzlich `studio: StudioTurn | null`. `null` verhält sich genau wie bisher.
+
+## Werkzeuge der KI im Studio
+
+Zusätzlich zu den Werkzeugen des KI-Chats:
+
+| Werkzeug | Zweck |
+| --- | --- |
+| `look` | mehrere Bilder einer Komposition oder eines Mediums mit Zeiten auf einem Bogen |
+| `transcript` | Sprache eines Mediums oder der Komposition mit Wortzeiten, lokal erkannt |
+| `rough_cut` | Schnittliste aus Quellbereichen in einem Schritt auf die Timeline legen |
+| `captions` | Untertitel Wort für Wort aus der Sprache der Komposition |
+| `add_graphic` | SVG als bearbeitbare Formebenen einfügen |
+| `check_video` | prüft Text außerhalb des sicheren Bereichs, zu kurze Lesezeit, leere oder schwarze Stellen, Pegel, Lücken |
+| `export_video` | MP4 in den Ordner `Export` neben dem Projekt schreiben |
+| `save_style` | aktuellen Look als Stil speichern |
+| `tasks` | Aufgabenliste im Chat zeigen und abhaken |
+| `ask_user` | Karte mit höchstens drei Fragen und Antworten zum Anklicken |
+
+Grenzen je Antwort: 250 Aufrufe, 15 Minuten ohne Lebenszeichen. Rückfragen warten neun Minuten. „Selbstständig“ gibt nur Schreiben im Projektordner frei; Downloads, Skripte und fremde Ordner fragen immer. „Erst planen“ erlaubt nur lesende Werkzeuge, `tasks` und `ask_user`.
+
+## Abnahme
+
+1. Text zu Motion-Video ohne Material.
+2. Sprechvideo: Pausen und Versprecher raus, 9:16, Untertitel Wort für Wort, Titel, Export.
+3. Mehrere Clips und Musik: Montage im Takt.
+4. Zeitnotizen: mehrere Stellen in einer Nachricht ändern, der Rest bleibt gleich.
+5. Stil per `#` anwenden, aus einem fertigen Video speichern und in einem neuen Projekt nutzen.
+6. Referenzvideo als Vorlage.
+7. Warteschlange, Stoppen, „Jetzt senden“, Chat in anderem Projekt, App-Neustart mitten in der Arbeit.
+8. Version zurückholen, als Variante weiterarbeiten.
+9. Offenes ungespeichertes Projekt im Editor geht nie verloren.
+10. Kein Anbieter, abgemeldet, Limit erreicht, offline, Modell ohne Werkzeuge, kein Sprachmodell, fehlende Medien, voller Datenträger.
+11. Tastatur, Screenreader, hell und dunkel, 1000 × 700 bis 4K, reduzierte Bewegung.
+12. Der bisherige Editor verhält sich unverändert.
