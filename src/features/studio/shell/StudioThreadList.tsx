@@ -14,7 +14,7 @@ import type { SidebarRow, StudioThreadListProps } from "./types/studio-sidebar";
 
 const ARCHIVED_TOAST = "studio-thread-archived";
 
-export function StudioThreadList({ rows, query, onToggleProject, onToggleArchive }: StudioThreadListProps) {
+export function StudioThreadList({ rows, query, onOpenThread, onNewThread, onToggleProject, onToggleArchive }: StudioThreadListProps) {
   const tree = useRef<HTMLDivElement>(null);
   const prefix = useId();
   const now = useNow();
@@ -28,7 +28,7 @@ export function StudioThreadList({ rows, query, onToggleProject, onToggleArchive
   const failedThreadIds = useStudioStore((state) => state.failedThreadIds);
   const interruptedThreadIds = useStudioStore((state) => state.interruptedThreadIds);
   const queuedThreadIds = useStudioStore((state) => state.queuedThreadIds);
-  const { openThread, newThread, renameThread, archiveThread, deleteThread } = useStudioStore.getState();
+  const { renameThread, archiveThread, deleteThread } = useStudioStore.getState();
   const rowId = (id: string) => `${prefix}${id}`;
   const focusTree = () => { if (!tree.current?.contains(document.activeElement)) tree.current?.focus(); };
   const toggle = (row: SidebarRow) => {
@@ -48,16 +48,16 @@ export function StudioThreadList({ rows, query, onToggleProject, onToggleArchive
     toast.success("Chat archiviert.", { id: ARCHIVED_TOAST, action: { label: "Rückgängig", onClick: () => void archiveThread(id, false) } });
   };
   const { cursorId, moveTo, onKeyDown, windowed, virtualizer } = useThreadTree({
-    rows, query, tree, activeThreadId, rowId, onToggle: toggle, onOpen: (id) => void openThread(id), onRename: setRenaming, onDelete: askDelete, onMenu: setMenu,
+    rows, query, tree, activeThreadId, rowId, onToggle: toggle, onOpen: (id) => void onOpenThread(id), onRename: setRenaming, onDelete: askDelete, onMenu: setMenu,
   });
   const renderRow = (row: SidebarRow) => {
     const frame = { id: rowId(row.id), cursor: row.id === cursorId, onFocusRow: () => { moveTo(row.id); } };
     if (row.kind === "archive") return <StudioArchiveRow {...frame} row={row} onToggle={() => toggle(row)} />;
     if (row.kind === "project") return <StudioProjectRow {...frame} row={row} current={activeThreadId === null && newThreadProject !== null && samePath(row.project.path, newThreadProject)}
-      onToggle={() => toggle(row)} onNewThread={() => { newThread(row.project.path); }} />;
+      onToggle={() => toggle(row)} onNewThread={() => void onNewThread(row.project.path)} />;
     const { thread } = row;
     return <StudioThreadRow {...frame} row={row} now={now} active={thread.id === activeThreadId} state={threadState(thread, { runningThreadId, waitingThreadIds, failedThreadIds, interruptedThreadIds, queuedThreadIds })}
-      menuOpen={menu === thread.id} renaming={renaming === thread.id} onOpen={() => void openThread(thread.id)} onMenu={(open) => setMenu(open ? thread.id : null)}
+      menuOpen={menu === thread.id} renaming={renaming === thread.id} onOpen={() => void onOpenThread(thread.id)} onMenu={(open) => setMenu(open ? thread.id : null)}
       onMenuClosed={() => { if (renaming === null) focusTree(); }} onRename={() => { setMenu(null); setRenaming(thread.id); }}
       onRenamed={(title) => { setRenaming(null); tree.current?.focus(); if (title) void renameThread(thread.id, title); }}
       onArchive={() => void archive(thread.id, !thread.archived)} onDelete={() => setDeleting(thread)} />;

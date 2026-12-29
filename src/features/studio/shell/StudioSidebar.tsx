@@ -6,12 +6,12 @@ import { useStudioStore } from "../lib/studio-store";
 import { sidebarRows } from "./lib/sidebar-rows";
 import { StudioSidebarNotice } from "./StudioSidebarNotice";
 import { StudioThreadList } from "./StudioThreadList";
+import type { StudioSidebarProps } from "./types/studio-sidebar";
 import "./studio-sidebar.css";
 
-export function StudioSidebar() {
+export function StudioSidebar({ onOpenThread, onNewThread }: StudioSidebarProps) {
   const projects = useStudioStore((state) => state.projects);
   const newVideo = useStudioStore((state) => state.activeThreadId === null && state.newThreadProject === null);
-  const newThread = useStudioStore((state) => state.newThread);
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -25,10 +25,10 @@ export function StudioSidebar() {
   });
   return <div className="studio-sidebar">
     <header className="studio-sidebar-top">
-      <Button variant="secondary" className="studio-new-video" data-current={newVideo || undefined} onClick={() => newThread()}><SquarePen size={14} aria-hidden="true" />Neues Video</Button>
+      <Button variant="secondary" className="studio-new-video" data-current={newVideo || undefined} onClick={() => void onNewThread(null)}><SquarePen size={14} aria-hidden="true" />Neues Video</Button>
       <Input type="search" aria-label="Projekte und Chats durchsuchen" placeholder="Suchen …" value={query} onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }} />
     </header>
-    {rows.length ? <StudioThreadList rows={rows} query={wanted} onToggleProject={toggleProject} onToggleArchive={() => setArchiveOpen(!archiveOpen)} /> : <StudioSidebarNotice query={query} />}
+    {rows.length ? <StudioThreadList rows={rows} query={wanted} onOpenThread={onOpenThread} onNewThread={onNewThread} onToggleProject={toggleProject} onToggleArchive={() => setArchiveOpen(!archiveOpen)} /> : <StudioSidebarNotice query={query} />}
   </div>;
 }

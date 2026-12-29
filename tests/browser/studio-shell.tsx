@@ -22,6 +22,7 @@ const patchThread = (id: string, patch: object) => {
 };
 const ENGINE_REPLIES: Record<string, () => unknown> = {
   "l8.editorState": engine.state,
+  "project.summary": () => ({ ...engine.state().snapshot.project, undo: [], items: [] }),
   "l8.frame": () => ({ src: engine.frame, time: 0 }),
   "l8.startReport": () => ({ damaged: false, crashed: null, recovery: null }),
 };

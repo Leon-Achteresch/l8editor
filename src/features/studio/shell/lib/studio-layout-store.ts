@@ -10,8 +10,9 @@ export const useStudioLayoutStore = create<StudioLayoutState>()(persist((set) =>
   preview: true,
   narrowPreview: false,
   seenProject: null,
+  opening: null,
   toggleSidebar: () => set((state) => ({ sidebar: !state.sidebar })),
-  togglePreview: (narrow) => set((state) => narrow ? { narrowPreview: !state.narrowPreview } : { preview: !state.preview }),
+  showPreview: (narrow, shown) => set(narrow ? { narrowPreview: shown } : { preview: shown }),
 }), {
   name: "l8editor:studio-layout",
   version: 1,

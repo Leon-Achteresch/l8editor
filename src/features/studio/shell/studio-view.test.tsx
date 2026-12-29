@@ -13,7 +13,9 @@ import { startReport } from "@/features/feedback/lib/start-report";
 import { createQueryClient } from "@/lib/query-client";
 import { AppProviders } from "@/providers/app-providers";
 import { createAppRouter } from "@/router";
+import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useChatPanelStore } from "@/stores/chat-panel-store";
+import { useRecordingStore } from "@/stores/recording-store";
 import { useStudioStore } from "../lib/studio-store";
 import { FILM, INTRO, sampleProject, sampleThread, showStudio } from "../test/studio-samples";
 import { useStudioLayoutStore } from "./lib/studio-layout-store";
@@ -52,14 +54,28 @@ const editorState = {
   bindings: [binding("edit.clear", "Delete"), binding("edit.copy", "Cmd+C"), binding("edit.undo", "Cmd+Z")],
   execute: vi.fn().mockResolvedValue(true),
 };
-vi.mock("@/editor/hooks/use-editor", () => ({ useEditor: () => editorState }));
+const editorListeners = new Set<() => void>();
+const watchEditor = (listener: () => void) => { editorListeners.add(listener); return () => { editorListeners.delete(listener); }; };
+vi.mock("@/editor/hooks/use-editor", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return { useEditor: () => { useSyncExternalStore(watchEditor, () => editorState.snapshot); return editorState; } };
+});
+let epoch = 0;
+function openInEngine(path: string | null) {
+  epoch += 1;
+  const next = snapshot(path);
+  editorState.snapshot = { ...next, project: { ...next.project, epoch } };
+  editorListeners.forEach((listener) => listener());
+}
 
 beforeAll(() => Promise.all([LazyEditor.preload(), LazyEditorPanels.preload(), LazyEditorDialogs.preload(), LazyStudioPanels.preload()]));
 beforeEach(() => {
   mockResizeHitAreas();
   playback.set(false);
   playback.toggle.mockClear();
-  editorState.execute.mockClear();
+  editorState.execute.mockReset().mockResolvedValue(true);
+  useRecordingStore.setState({ recording: false });
+  useAiActivityStore.setState({ owner: null });
   editorState.snapshot = snapshot(FILM);
   useChatPanelStore.setState({ open: null });
   useFeedbackStore.setState({ drafts: [], formId: null, request: null, screenshots: {} });
@@ -80,6 +96,15 @@ async function openApp(path = "/") {
   await screen.findByRole("group", { name: "Ansicht" });
 }
 const commands = () => editorState.execute.mock.calls.map(([command]) => command);
+const opened = () => editorState.execute.mock.calls.filter(([command]) => command === "file.open").map(([, params]) => params.path);
+const activeChat = () => useStudioStore.getState().activeThreadId;
+const chooseChat = (name: RegExp) => fireEvent.click(screen.getByRole("treeitem", { name }));
+const settle = () => act(async () => { await new Promise((done) => { setTimeout(done, 50); }); });
+const openStudio = async () => {
+  await openApp("/studio");
+  await screen.findByRole("region", { name: "Kompositionsvorschau" });
+  await waitFor(() => expect(activeChat()).toBe("schnitt"));
+};
 const showStudioView = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole("button", { name: "KI-Studio" }));
   await screen.findByRole("region", { name: "Gespräch" });
@@ -95,7 +120,7 @@ it("starts in the editor and swaps the panels while the editor state survives", 
   expect(window.location.hash).toBe("#/studio");
   expect(document.querySelector(".library-panel")).toBeNull();
   expect(screen.getByRole("navigation", { name: "Chatliste" })).toBeTruthy();
-  expect(screen.getByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "KI-Chat" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Editor" }));
   expect((await screen.findByRole("tab", { name: /Effekte/ })).getAttribute("aria-selected")).toBe("true");
@@ -214,17 +239,190 @@ it("covers the conversation with the preview only on demand in a narrow window",
   expect(await screen.findByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
   expect(conversation.hasAttribute("inert")).toBe(true);
   await user.click(screen.getByRole("button", { name: "Vorschau" }));
-  expect(conversation.hasAttribute("inert")).toBe(false);
+  await waitFor(() => expect(conversation.hasAttribute("inert")).toBe(false));
   expect(useStudioLayoutStore.getState().preview).toBe(true);
   media.mockRestore();
 });
 
-it("opens the project of the chosen chat by itself, once", async () => {
-  await openApp("/studio");
-  await screen.findByRole("region", { name: "Kompositionsvorschau" });
-  fireEvent.click(screen.getByRole("treeitem", { name: /^Chat logo/ }));
-  await waitFor(() => expect(editorState.execute).toHaveBeenCalledWith("file.open", { path: INTRO }));
-  expect(editorState.execute.mock.calls.filter(([command]) => command === "file.open")).toHaveLength(1);
+it("opens the project once per chosen chat, however fast the engine answers", async () => {
+  editorState.execute.mockImplementation(async (command, params) => { if (command === "file.open") openInEngine(params.path); return true; });
+  await openStudio();
+  chooseChat(/^Chat logo/);
+  await waitFor(() => expect(opened()).toEqual([INTRO]));
+  await settle();
+  expect([activeChat(), opened()]).toEqual(["logo", [INTRO]]);
+  act(() => screen.getByRole("tree", { name: "Projekte und Chats" }).focus());
+  chooseChat(/^Chat schnitt/);
+  await settle();
+  expect([activeChat(), opened()]).toEqual(["schnitt", [INTRO, FILM]]);
+  expect(await screen.findByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
+});
+
+it("keeps the last choice when chats are chosen faster than their projects open", async () => {
+  const waiting: (() => void)[] = [];
+  editorState.execute.mockImplementation((command, params) => command === "file.open"
+    ? new Promise((done) => { waiting.push(() => { openInEngine(params.path); done(true); }); }) : Promise.resolve(true));
+  await openStudio();
+  chooseChat(/^Chat logo/);
+  await waitFor(() => expect(opened()).toEqual([INTRO]));
+  chooseChat(/^Chat schnitt/);
+  await waitFor(() => expect(opened()).toEqual([INTRO, FILM]));
+  await act(async () => { waiting[0](); });
+  await settle();
+  await act(async () => { waiting[1](); });
+  await settle();
+  expect([activeChat(), opened()]).toEqual(["schnitt", [INTRO, FILM]]);
+});
+
+it("follows a project the user opened in the editor instead of closing it", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  await user.click(screen.getByRole("button", { name: "Editor" }));
+  await screen.findByRole("tab", { name: /Effekte/ });
+  act(() => openInEngine(INTRO));
+  await showStudioView(user);
+  await waitFor(() => expect(activeChat()).toBe("logo"));
+  await settle();
+  expect(opened()).toEqual([]);
+});
+
+it("follows a project another program opened while the studio is shown", async () => {
+  await openStudio();
+  act(() => openInEngine(INTRO));
+  await waitFor(() => expect(activeChat()).toBe("logo"));
+  act(() => openInEngine("C:/Videos/Neu/Neu.ecproj"));
+  await waitFor(() => expect(useStudioStore.getState()).toMatchObject({ activeThreadId: null, newThreadProject: "C:/Videos/Neu/Neu.ecproj" }));
+  await settle();
+  expect(opened()).toEqual([]);
+});
+
+it("leaves a project alone that was opened while an answer runs", async () => {
+  await openStudio();
+  act(() => useStudioStore.setState({ runningThreadId: "schnitt" }));
+  act(() => openInEngine(INTRO));
+  const preview = await screen.findByRole("region", { name: "Vorschau" });
+  expect(within(preview).getByRole("button", { name: "Projekt öffnen" })).toHaveProperty("disabled", true);
+  act(() => useStudioStore.setState({ runningThreadId: null }));
+  await settle();
+  expect(within(preview).getByRole("button", { name: "Projekt öffnen" })).toHaveProperty("disabled", false);
+  expect([activeChat(), opened()]).toEqual(["schnitt", []]);
+});
+
+it("keeps the demo open although a chat of another project is shown", async () => {
+  await openStudio();
+  act(() => openInEngine(null));
+  expect(await screen.findByText("Dieser Chat gehört zu „Film“")).toBeTruthy();
+  await settle();
+  expect(opened()).toEqual([]);
+});
+
+it("opens the project of a new variant but of no other chat that appears", async () => {
+  await openStudio();
+  const variant = "C:/Videos/Film/Film Variante.ecproj";
+  const known = useStudioStore.getState().projects;
+  act(() => useStudioStore.setState({ projects: [sampleProject("Film Variante", variant, [sampleThread("variante", variant, 0)]), ...known], activeThreadId: "variante" }));
+  await waitFor(() => expect(opened()).toEqual([variant]));
+  act(() => useStudioStore.setState({ activeThreadId: "logo" }));
+  await settle();
+  expect(opened()).toEqual([variant]);
+});
+
+it.each([
+  ["the studio answers", () => useStudioStore.setState({ runningThreadId: "schnitt" })],
+  ["the editor chat answers", () => useAiActivityStore.setState({ owner: "chat" })],
+])("shows another chat without opening its project while %s", async (_reason, begin) => {
+  await openStudio();
+  act(begin);
+  chooseChat(/^Chat logo/);
+  await waitFor(() => expect(activeChat()).toBe("logo"));
+  await settle();
+  expect(opened()).toEqual([]);
+});
+
+it("takes over typed input before the view changes and stays when that fails", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  const typeEnd = async () => {
+    const field = await screen.findByRole("spinbutton", { name: "Clip-Ende" });
+    fireEvent.change(field, { target: { value: "2" } });
+  };
+  await typeEnd();
+  editorState.execute.mockResolvedValue(false);
+  await user.click(screen.getByRole("button", { name: "Editor" }));
+  expect(await screen.findByText("Die offene Eingabe konnte nicht übernommen werden.")).toBeTruthy();
+  await waitFor(() => expect(window.location.hash).toBe("#/studio"));
+  expect(screen.getByRole("spinbutton", { name: "Clip-Ende" })).toHaveProperty("value", "2");
+  const refused = commands().length;
+  expect(refused).toBeGreaterThan(0);
+  editorState.execute.mockResolvedValue(true);
+  await user.click(screen.getByRole("button", { name: "Editor" }));
+  await user.click(await screen.findByRole("tab", { name: "Spuren" }));
+  expect(commands().length).toBeGreaterThan(refused);
+  editorState.execute.mockClear();
+  await typeEnd();
+  await showStudioView(user);
+  expect(commands().length).toBeGreaterThan(0);
+});
+
+it("never drops a running voice recording", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  const microphone = screen.getByRole("button", { name: "Ton aufnehmen" });
+  act(() => useRecordingStore.setState({ recording: true }));
+  await user.click(screen.getByRole("button", { name: "Editor" }));
+  expect(await screen.findByText("Beende zuerst die Tonaufnahme.")).toBeTruthy();
+  await waitFor(() => expect(window.location.hash).toBe("#/studio"));
+  await user.click(screen.getByRole("button", { name: "Vorschau" }));
+  chooseChat(/^Chat logo/);
+  await user.click(screen.getByRole("button", { name: "Neues Video" }));
+  await settle();
+  expect(activeChat()).toBe("schnitt");
+  act(() => useStudioStore.setState({ activeThreadId: "logo" }));
+  expect(screen.getByRole("button", { name: "Ton aufnehmen" })).toBe(microphone);
+  expect(opened()).toEqual([]);
+  act(() => useRecordingStore.setState({ recording: false }));
+  await user.click(await screen.findByRole("button", { name: "Editor" }));
+  expect(await screen.findByRole("tab", { name: /Effekte/ })).toBeTruthy();
+});
+
+it("keeps the recording when the window becomes narrow", async () => {
+  const query = Object.assign(new EventTarget(), { matches: false });
+  const media = vi.spyOn(window, "matchMedia").mockImplementation((text) => (text === "(max-width: 1100px)" ? query : Object.assign(new EventTarget(), { matches: false })) as unknown as MediaQueryList);
+  await openStudio();
+  const microphone = screen.getByRole("button", { name: "Ton aufnehmen" });
+  act(() => useRecordingStore.setState({ recording: true }));
+  act(() => { query.matches = true; query.dispatchEvent(new Event("change")); });
+  expect(screen.getByRole("button", { name: "Ton aufnehmen" })).toBe(microphone);
+  act(() => useRecordingStore.setState({ recording: false }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Ton aufnehmen" })).toBeNull());
+  media.mockRestore();
+});
+
+it("leaves the hidden chat list alone while the settings are shown", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+  await screen.findByRole("link", { name: "Zum Studio" });
+  await user.keyboard("{Control>}b{/Control}");
+  expect(useStudioLayoutStore.getState().sidebar).toBe(true);
+});
+
+it("keeps the shortcuts working while an approval card waits", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  const card = Object.assign(document.createElement("section"), { className: "studio-approval" });
+  card.setAttribute("role", "alertdialog");
+  document.body.append(card);
+  try {
+    await user.keyboard("{Control>}z{/Control}");
+    await waitFor(() => expect(commands()).toContain("edit.undo"));
+    await user.keyboard("{Control>}{Shift>}p{/Shift}{/Control}");
+    expect(await screen.findByRole("dialog", { name: "Befehlszentrale" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Befehlszentrale" })).toBeNull());
+    await user.keyboard("{Control>}{Shift>}b{/Shift}{/Control}");
+    expect(await screen.findByRole("tab", { name: /Effekte/ })).toBeTruthy();
+  } finally { card.remove(); }
 });
 
 it("never replaces unsaved work without being asked", async () => {
@@ -247,7 +445,7 @@ it("brings the picture back when playback starts while the preview is hidden", a
   const user = userEvent.setup();
   await openApp("/studio");
   await user.click(await screen.findByRole("button", { name: "Vorschau" }));
-  expect(screen.queryByRole("region", { name: "Kompositionsvorschau" })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Kompositionsvorschau" })).toBeNull());
   act(() => playback.set(true));
   expect(await screen.findByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
 });

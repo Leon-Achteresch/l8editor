@@ -5,8 +5,9 @@ export interface StudioLayoutState {
   preview: boolean;
   narrowPreview: boolean;
   seenProject: string | null;
+  opening: { path: string } | null;
   toggleSidebar: () => void;
-  togglePreview: (narrow: boolean) => void;
+  showPreview: (narrow: boolean, shown: boolean) => void;
 }
 
 export interface StudioLayoutProps {

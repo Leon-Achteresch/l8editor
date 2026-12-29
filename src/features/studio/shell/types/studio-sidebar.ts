@@ -104,7 +104,12 @@ export interface StudioDeleteDialogProps {
   onDelete: (id: string) => void;
 }
 
-export interface StudioThreadListProps {
+export interface StudioSidebarProps {
+  onOpenThread: (id: string) => Promise<void>;
+  onNewThread: (project: string | null) => Promise<void>;
+}
+
+export interface StudioThreadListProps extends StudioSidebarProps {
   rows: SidebarRow[];
   query: string;
   onToggleProject: (key: string, open: boolean) => void;

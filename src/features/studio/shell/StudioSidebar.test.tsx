@@ -32,7 +32,7 @@ const cursor = () => document.getElementById(tree().getAttribute("aria-activedes
 
 it("names projects, chats, their state and a missing project file", () => {
   useStudioStore.setState({ runningThreadId: "schnitt", waitingThreadIds: ["logo"], activeThreadId: "schnitt" });
-  render(<StudioSidebar />);
+  render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
   expect(row(/^Film, 2 Chats$/).getAttribute("aria-expanded")).toBe("true");
   expect(row(/^Intro, 1 Chat, Projektdatei fehlt$/)).toBeTruthy();
   expect(row(/^Schnitt, arbeitet, /).getAttribute("aria-selected")).toBe("true");
@@ -46,7 +46,7 @@ it("names projects, chats, their state and a missing project file", () => {
 
 it("walks, opens and folds the tree with the keyboard and keeps the keys from the editor", async () => {
   const user = userEvent.setup();
-  render(<StudioSidebar />);
+  render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
   act(() => tree().focus());
   expect(cursor()).toMatch(/^Film/);
   await user.keyboard("{ArrowDown}{ArrowDown}");
@@ -68,7 +68,7 @@ it("walks, opens and folds the tree with the keyboard and keeps the keys from th
 
 it("renames with F2, ignores an empty title and cancels with Escape", async () => {
   const user = userEvent.setup();
-  render(<StudioSidebar />);
+  render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
   act(() => tree().focus());
   await user.keyboard("{ArrowDown}{F2}");
   const field = screen.getByRole("textbox", { name: "Chat umbenennen" });
@@ -88,7 +88,7 @@ it("renames with F2, ignores an empty title and cancels with Escape", async () =
 
 it("archives with an undo in the toast and lists the chat under Archiviert", async () => {
   const user = userEvent.setup();
-  render(<StudioSidebar />);
+  render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
   await user.click(within(row(/^Titel/)).getByRole("button", { name: "Aktionen für Titel" }));
   await user.click(await screen.findByRole("menuitem", { name: "Archivieren" }));
   await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
@@ -103,7 +103,7 @@ it("archives with an undo in the toast and lists the chat under Archiviert", asy
 it("keeps the chat and offers no undo when archiving fails", async () => {
   backend.invoke.mockRejectedValue(new Error("Datenträger voll"));
   const user = userEvent.setup();
-  render(<StudioSidebar />);
+  render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
   fireEvent.contextMenu(row(/^Titel/));
   await user.click(await screen.findByRole("menuitem", { name: "Archivieren" }));
   await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
@@ -113,7 +113,7 @@ it("keeps the chat and offers no undo when archiving fails", async () => {
 
 it("deletes only after a confirmation that spares project and media", async () => {
   const user = userEvent.setup();
-  render(<StudioSidebar />);
+  render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
   act(() => tree().focus());
   await user.keyboard("{ArrowDown}{Delete}");
   const dialog = await screen.findByRole("alertdialog", { name: "Chat löschen?" });
@@ -129,7 +129,7 @@ it("deletes only after a confirmation that spares project and media", async () =
 
 it("starts a new video or a new chat in a project whose file still exists", async () => {
   const user = userEvent.setup();
-  render(<StudioSidebar />);
+  render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
   await user.click(screen.getByRole("button", { name: "Neuer Chat in Film" }));
   expect(useStudioStore.getState()).toMatchObject({ activeThreadId: null, newThreadProject: FILM });
   expect(row(/^Film/).getAttribute("aria-selected")).toBe("true");
@@ -140,7 +140,7 @@ it("starts a new video or a new chat in a project whose file still exists", asyn
 
 it("searches, clears the search with Escape and explains empty, loading and failed lists", async () => {
   const user = userEvent.setup();
-  render(<StudioSidebar />);
+  render(<StudioSidebar onOpenThread={openThread} onNewThread={async (project) => useStudioStore.getState().newThread(project)} />);
   const search = screen.getByRole("searchbox", { name: "Projekte und Chats durchsuchen" });
   await user.type(search, "logo");
   await waitFor(() => expect(screen.queryByRole("treeitem", { name: /^Schnitt/ })).toBeNull());

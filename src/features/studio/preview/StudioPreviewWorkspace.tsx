@@ -12,13 +12,13 @@ import { useNoteEditor } from "./hooks/use-note-editor";
 import { usePicturePin } from "./hooks/use-picture-pin";
 import { StudioNoteBar } from "./StudioNoteBar";
 import { StudioNotePins } from "./StudioNotePins";
-import type { StudioPreviewProps } from "./types/studio-preview";
+import type { StudioWorkspaceProps } from "./types/studio-preview";
 
 const STAGE_HEIGHT = { defaultSize: "62%", minSize: 240 } as const;
 const TIMELINE_HEIGHT = { defaultSize: "38%", minSize: 140 } as const;
 const VIEW = "tracks";
 
-export function StudioPreviewWorkspace({ workspace, timelineSession }: StudioPreviewProps) {
+export function StudioPreviewWorkspace({ workspace, timelineSession }: StudioWorkspaceProps) {
   const {
     execute, snapshot, frame, busy, timelineBusy, comp, previewRevision, projectGeneration, create, demo, scrub, pinnedAway, playing, togglePlayback,
     surface, clock, cache, previewClock, commands, runCommand, recordingOpen, setRecordingOpen, addonDialog,
