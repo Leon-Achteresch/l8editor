@@ -9,7 +9,7 @@ import { isCliProfile, runsLocally } from "@/features/ai-chat/lib/ai-profiles";
 import { useLicense } from "@/features/license/hooks/use-license";
 import { hasPro } from "@/features/license/lib/license";
 import { useDataNotice } from "@/features/privacy/hooks/use-data-notice";
-import { dataRecipient } from "@/features/privacy/lib/data-recipient";
+import { dataRecipient, footageRecipient } from "@/features/privacy/lib/data-recipient";
 import { useStudioStore } from "../lib/studio-store";
 
 export function useStudioProvider() {
@@ -28,7 +28,7 @@ export function useStudioProvider() {
   const reachable = viaCli ? cli.ready : anthropic ? keyReady : custom ? endpointSaved && !editing : true;
   const ready = !license.isPending && !locked && ai.current !== null && reachable;
   const models = useAiModels(ai.current, ready);
-  const notice = useDataNotice(ready && ai.current && models.model ? dataRecipient(ai.current, models.model) : null);
+  const notice = useDataNotice(ready && ai.current && models.model ? footageRecipient(dataRecipient(ai.current, models.model)) : null);
   const tools = useToolSupport(ready && !notice.pending ? ai.current : null, models.model);
   const checking = license.isPending || ai.loading || !ai.profile || (viaCli && cli.checking) || (anthropic && !key.status && !key.error) || models.loading;
   const usable = ready && !notice.pending && !tools.missing && !models.error;

@@ -24,8 +24,8 @@ export function answerMessage(call: string, text: string): StudioQueuedMessage {
   return { ...draftMessage(EMPTY_DRAFT), kind: "answer", call, text };
 }
 
-export function continueMessage(): StudioQueuedMessage {
-  return { ...draftMessage(EMPTY_DRAFT), kind: "continue", text: "" };
+export function continueMessage(note = ""): StudioQueuedMessage {
+  return { ...draftMessage(EMPTY_DRAFT), kind: "continue", text: note };
 }
 
 export function returnedDraft(message: StudioQueuedMessage, typed: StudioDraft = EMPTY_DRAFT): StudioDraft {

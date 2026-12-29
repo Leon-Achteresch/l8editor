@@ -8,7 +8,7 @@ import { useProjectStore } from "@/stores/project-store";
 import { answerInvoke, createFakeStudio, showOpenProject } from "../test/fake-studio";
 import type { FakeStudio } from "../types/studio-test-backend";
 import type { StudioThread } from "../types/studio-thread";
-import { RESTARTED_NOTE } from "./studio-messages";
+import { RESTARTED_NOTE, SPEECH_NOTE } from "./studio-messages";
 import { readContext } from "./studio-context-block";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), events: new Map<string, (event: { payload: unknown }) => void>(), emit: vi.fn(async () => undefined), toast: vi.fn() }));
@@ -382,6 +382,20 @@ describe("restart and questions", () => {
     answer.finish();
     await idle();
     expect(texts((active()?.transcript.messages) ?? [])).toContain("Fertig.");
+  });
+
+  it("tells the AI that the speech model is there and closes its open question", async () => {
+    write("Schneide das Interview");
+    const asked = await turn(1);
+    asked.emit({ type: "message", message: { role: "assistant", content: [{ type: "tool_use", id: "frage", name: "ask_user", input: { questions: [] } }] } });
+    asked.finish({ messages: [{ role: "assistant", content: [{ type: "tool_use", id: "frage", name: "ask_user", input: { questions: [] } }] }] });
+    await idle();
+    state().continueWithSpeech();
+    const resumed = await turn(2);
+    expect(texts(resumed.messages).at(-1)).toBe(SPEECH_NOTE);
+    expect(resumed.messages.at(-1)?.content[0]).toMatchObject({ type: "tool_result", tool_use_id: "frage" });
+    resumed.finish();
+    await idle();
   });
 
   it("saves what already happened while the answer still runs", async () => {

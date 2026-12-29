@@ -7,6 +7,7 @@ import type { StudioQueueActions } from "../types/studio-state";
 import type { StudioQueuedMessage, StudioThread } from "../types/studio-thread";
 import { EMPTY_DRAFT, isEmptyDraft } from "./studio-drafts";
 import { answerMessage, continueMessage, draftMessage, messageTitle, movedMessage, resumedQueue, returnedDraft } from "./studio-queue";
+import { SPEECH_NOTE } from "./studio-messages";
 import { keepVersion } from "./studio-respond";
 import { draftKey, withActiveDraft, withDraft, without, withThread } from "./studio-state";
 
@@ -107,6 +108,7 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
       else if (kind === "save" || kind === "version") void saveAgain(thread.id);
       else first(continueMessage());
     },
+    continueWithSpeech: () => first(continueMessage(SPEECH_NOTE)),
     answerCard: (call, content) => first(answerMessage(call, content)),
     answerApproval: (id, approve) => {
       if (!read().approvals.some((approval) => approval.request.id === id)) return;

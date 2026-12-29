@@ -59,6 +59,7 @@ export interface StudioQueueActions {
   answerCard: (call: string, content: string) => void;
   answerApproval: (id: string, approve: boolean) => void;
   dismissProblem: () => void;
+  continueWithSpeech: () => void;
   continueInNewThread: () => void;
 }
 

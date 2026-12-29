@@ -8,6 +8,8 @@ import { threadCard } from "./studio-card";
 import { ASK_USER_TOOL } from "./studio-tools";
 
 export const RESTARTED_NOTE = "[Hinweis von l8editor: Deine Antwort wurde durch einen Neustart unterbrochen. Lies den Stand neu und mach weiter.]";
+export const SPEECH_NOTE = "[Hinweis von l8editor: Das Sprachmodell ist jetzt geladen. Führe die letzte Bitte des Nutzers jetzt vollständig aus.]";
+const RESUMED_LABELS: ReadonlyMap<string, string> = new Map([[RESTARTED_NOTE, "Nach dem Neustart fortgesetzt"], [SPEECH_NOTE, "Sprachmodell geladen"]]);
 const UNANSWERED = "Der Nutzer beantwortet die Fragen nicht und schreibt stattdessen die folgende Nachricht.";
 const LOST_RESULT = "Unterbrochen, bevor ein Ergebnis kam.";
 const RESTORED = /^\[Hinweis von l8editor: Der Nutzer hat Version (\d+) zurückgeholt\./;
@@ -17,13 +19,14 @@ export function restoredNote(version: number) {
 }
 
 export function noteLabel(text: string): string | null {
-  if (text === RESTARTED_NOTE) return "Nach dem Neustart fortgesetzt";
+  const resumed = RESUMED_LABELS.get(text);
+  if (resumed) return resumed;
   const restored = RESTORED.exec(text);
   return restored ? `Version ${restored[1]} zurückgeholt` : NOTE_LABELS.get(text) ?? null;
 }
 
 export function endsConversation(message: ChatMessage) {
-  return message.content.some((block) => block.type === "text" && block.text !== RESTARTED_NOTE && noteLabel(block.text) !== null);
+  return message.content.some((block) => block.type === "text" && !RESUMED_LABELS.has(block.text) && noteLabel(block.text) !== null);
 }
 
 function leftOpen(thread: StudioThread): ToolResultBlock[] {
@@ -39,17 +42,17 @@ export function noted(thread: StudioThread, note: string): Transcript {
   return { ...thread.transcript, messages: [...messages, { role: "user", content }], pendingResults: [] };
 }
 
-function continued(thread: StudioThread, restarted: boolean): ChatMessage[] {
+function continued(thread: StudioThread, note: string): ChatMessage[] {
   const { messages, pendingResults } = thread.transcript;
   const last = messages.at(-1);
-  if (last?.role !== "user") return [...messages, { role: "user", content: [...pendingResults, ...leftOpen(thread), { type: "text", text: restarted ? RESTARTED_NOTE : CONTINUE_REQUEST }] }];
-  if (!restarted || last.content.every((block) => block.type !== "tool_result")) return messages;
-  return [...messages.slice(0, -1), { ...last, content: [...last.content, { type: "text", text: RESTARTED_NOTE }] }];
+  if (last?.role !== "user") return [...messages, { role: "user", content: [...pendingResults, ...leftOpen(thread), { type: "text", text: note || CONTINUE_REQUEST }] }];
+  if (!note || last.content.every((block) => block.type !== "tool_result")) return messages;
+  return [...messages.slice(0, -1), { ...last, content: [...last.content, { type: "text", text: note }] }];
 }
 
 export function askedMessages(thread: StudioThread, message: StudioQueuedMessage, context: StudioContext, restarted: boolean): ChatMessage[] {
   const { messages, pendingResults } = thread.transcript;
-  if (message.kind === "continue") return continued(thread, restarted);
+  if (message.kind === "continue") return continued(thread, message.text || (restarted ? RESTARTED_NOTE : ""));
   const reply = (...content: ContentBlock[]): ChatMessage => ({ role: "user", content: [...pendingResults, ...content] });
   if (message.kind === "answer" && message.call && threadCard(thread)?.id === message.call) {
     return [...messages, reply({ type: "tool_result", tool_use_id: message.call, content: message.text })];

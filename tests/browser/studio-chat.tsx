@@ -21,7 +21,7 @@ document.documentElement.dataset.theme = theme;
 useUiStore.getState().change({ theme, motion: query.get("motion") === "reduced" ? "reduced" : "system" });
 localStorage.clear();
 localStorage.setItem("l8editor:ai-profile", query.get("profile") ?? "codex");
-if (state !== "notice") localStorage.setItem("l8editor:ai-notices", JSON.stringify(["codex", "anthropic"]));
+if (state !== "notice") localStorage.setItem("l8editor:ai-notices", JSON.stringify(["studio:codex", "studio:anthropic"]));
 
 const listeners = new Map<number, (event: { payload: unknown }) => void>();
 const confirmations: number[] = [];

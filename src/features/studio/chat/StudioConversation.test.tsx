@@ -55,7 +55,7 @@ async function sent(text: string) {
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("l8editor:ai-profile", "codex");
-  localStorage.setItem("l8editor:ai-notices", JSON.stringify(["codex"]));
+  localStorage.setItem("l8editor:ai-notices", JSON.stringify(["studio:codex"]));
   studio = createFakeStudio();
   cli = { ready: true, hint: null, command: null };
   mocks.invoke.mockImplementation(async (command: string, args: Record<string, unknown> = {}) => {

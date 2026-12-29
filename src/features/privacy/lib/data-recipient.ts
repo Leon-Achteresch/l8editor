@@ -16,6 +16,10 @@ export function dataRecipient(profile: AiProfile, model: string): DataRecipient 
   return { key: `${profile.id}:${profile.baseUrl ?? ""}`, name: hostOf(profile.baseUrl) ?? profile.label };
 }
 
+export function footageRecipient(recipient: DataRecipient | null): DataRecipient | null {
+  return recipient && { ...recipient, key: `studio:${recipient.key}`, footage: true };
+}
+
 function hostOf(url: string | null) {
   try { return new URL(url ?? "").host; }
   catch { return null; }

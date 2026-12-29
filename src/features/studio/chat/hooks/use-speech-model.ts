@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { z } from "zod";
 import { engineCall } from "@/editor/lib/engine";
 import { errorMessage } from "@/lib/error-message";
@@ -15,10 +15,16 @@ async function readModels(): Promise<SpeechModels> {
   return modelsSchema.parse(await engineCall("speech.models"));
 }
 
-export function useSpeechModel() {
+export function useSpeechModel(onLoaded: () => void) {
   const [state, setState] = useState<SpeechModels | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const finish = useEffectEvent((next: SpeechModels) => {
+    setLoading(false);
+    if (next.error) setError(next.error);
+    else if (loading && next.models.some((candidate) => candidate.installed)) onLoaded();
+  });
 
   useEffect(() => {
     let active = true;
@@ -26,9 +32,7 @@ export function useSpeechModel() {
       (next) => {
         if (!active) return;
         setState(next);
-        if (next.busy) return;
-        setLoading(false);
-        if (next.error) setError(next.error);
+        if (!next.busy) finish(next);
       },
       (cause: unknown) => { if (active) { setLoading(false); setError(errorMessage(cause, FAILED)); } },
     );
