@@ -6,7 +6,7 @@ import type { StudioProblemNoticeProps } from "./types/studio-chat-props";
 
 const HINTS: Partial<Record<StudioProblemKind, string>> = {
   limit: "Wähl unten einen anderen Anbieter oder versuch es später noch einmal.",
-  interrupted: "Alles bis dahin ist noch da.",
+  interrupted: "Das Gespräch ist vollständig da, das Video steht auf der letzten Version.",
 };
 const RETRY: Partial<Record<StudioProblemKind, string>> = { save: "Erneut speichern", version: "Erneut speichern", interrupted: "Weitermachen" };
 const STARTS_OVER = new Set<StudioProblemKind>(["context", "local"]);

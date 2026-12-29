@@ -8,6 +8,8 @@ import { findMeta, metaOf, withoutThread, withThreadMeta } from "./studio-lists"
 import { interruption, recoveredThread } from "./studio-recovery";
 import { without, withThread } from "./studio-state";
 
+const RECENT_THREADS = 5;
+
 export function createThreadActions(update: StudioUpdate, read: StudioRead, abandon: (thread: string) => Promise<void>): StudioThreadActions {
   function applyPatch(id: string, patch: StudioThreadPatch) {
     update((state) => {
@@ -51,21 +53,29 @@ export function createThreadActions(update: StudioUpdate, read: StudioRead, aban
     }
   }
 
+  async function readThread(id: string) {
+    const stored = await loadStudioThread(id);
+    const problem = interruption(stored);
+    update((state) => state.threads[id] || (state.activeThreadId !== id && !findMeta(state.projects, id)) ? {} : {
+      ...withThread(state, { ...recoveredThread(stored), unread: findMeta(state.projects, id)?.unread ?? false }),
+      problems: problem ? { ...state.problems, [id]: problem } : state.problems,
+    });
+  }
+
+  async function readRecentThreads() {
+    const recent = read().projects.flatMap((project) => project.threads).filter((thread) => !thread.archived && !read().threads[thread.id])
+      .toSorted((left, right) => right.updatedAt - left.updatedAt).slice(0, RECENT_THREADS);
+    for (const { id } of recent) await readThread(id).catch((cause: unknown) => console.error("Ein Chat konnte nicht gelesen werden.", cause));
+  }
+
   return {
-    loadProjects,
+    loadProjects: () => loadProjects().then(() => { void readRecentThreads(); }),
     openThread: async (id) => {
       update((state) => ({ activeThreadId: id, newThreadProject: null, loadError: null, draft: state.drafts[id] ?? EMPTY_DRAFT }));
       markRead(id);
       if (read().threads[id]) return;
-      try {
-        const stored = await loadStudioThread(id);
-        const loaded = recoveredThread(stored);
-        const problem = interruption(stored);
-        update((state) => state.threads[id] ? {} : {
-          ...withThread(state, { ...loaded, unread: false }),
-          problems: problem ? { ...state.problems, [id]: problem } : state.problems,
-        });
-      } catch (cause) {
+      try { await readThread(id); }
+      catch (cause) {
         update((state) => state.activeThreadId === id ? { loadError: errorMessage(cause, "Der Chat konnte nicht geladen werden.") } : {});
       }
     },

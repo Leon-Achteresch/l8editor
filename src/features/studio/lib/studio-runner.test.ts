@@ -384,6 +384,14 @@ describe("restart and questions", () => {
     expect(texts((active()?.transcript.messages) ?? [])).toContain("Fertig.");
   });
 
+  it("marks an interrupted chat in the list before it is opened", async () => {
+    studio.threads.set("alt", storedThread({ queue: [{ ...queued("lief"), state: "running" }] }));
+    await state().loadProjects();
+    await waitFor(() => expect(state().interruptedThreadIds).toEqual(["alt"]));
+    expect(state().activeThreadId).toBeNull();
+    expect(state().failedThreadIds).toEqual([]);
+  });
+
   it("tells the AI that the speech model is there and closes its open question", async () => {
     write("Schneide das Interview");
     const asked = await turn(1);

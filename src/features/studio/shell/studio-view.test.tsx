@@ -219,13 +219,24 @@ it("covers the conversation with the preview only on demand in a narrow window",
   media.mockRestore();
 });
 
-it("never shows the picture of another project and offers to open the right one", async () => {
+it("opens the project of the chosen chat by itself, once", async () => {
+  await openApp("/studio");
+  await screen.findByRole("region", { name: "Kompositionsvorschau" });
+  fireEvent.click(screen.getByRole("treeitem", { name: /^Chat logo/ }));
+  await waitFor(() => expect(editorState.execute).toHaveBeenCalledWith("file.open", { path: INTRO }));
+  expect(editorState.execute.mock.calls.filter(([command]) => command === "file.open")).toHaveLength(1);
+});
+
+it("never replaces unsaved work without being asked", async () => {
   const user = userEvent.setup();
+  const unsaved = snapshot(FILM);
+  editorState.snapshot = { ...unsaved, project: { ...unsaved.project, dirty: true } };
   await openApp("/studio");
   await screen.findByRole("region", { name: "Kompositionsvorschau" });
   fireEvent.click(screen.getByRole("treeitem", { name: /^Chat logo/ }));
   const preview = await screen.findByRole("region", { name: "Vorschau" });
   expect(preview.textContent).toContain("Dieser Chat gehört zu „Intro“");
+  expect(editorState.execute).not.toHaveBeenCalledWith("file.open", expect.anything());
   await user.click(within(preview).getByRole("button", { name: "Projekt öffnen" }));
   expect(editorState.execute).toHaveBeenCalledWith("file.open", { path: INTRO });
   await user.click(screen.getByRole("button", { name: "Neues Video" }));

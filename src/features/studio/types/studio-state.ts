@@ -17,6 +17,7 @@ export interface StudioData {
   runningThreadId: string | null;
   waitingThreadIds: string[];
   failedThreadIds: string[];
+  interruptedThreadIds: string[];
   queuedThreadIds: string[];
   draft: StudioDraft;
   drafts: Readonly<Record<string, StudioDraft>>;

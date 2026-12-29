@@ -11,7 +11,7 @@ export function initialStudioData(): StudioData {
   return {
     projects: [], projectsStatus: "loading", projectsError: null,
     threads: {}, activeThreadId: null, newThreadProject: null, loadError: null,
-    runningThreadId: null, waitingThreadIds: [], failedThreadIds: [], queuedThreadIds: [],
+    runningThreadId: null, waitingThreadIds: [], failedThreadIds: [], interruptedThreadIds: [], queuedThreadIds: [],
     draft: drafts[NEW_THREAD] ?? EMPTY_DRAFT, drafts,
     run: null, approvals: [], problems: {},
     target: null, settings: readSettings(), watching: false,
@@ -27,12 +27,14 @@ function waitingThreads({ threads, run, approvals }: StudioData) {
   return [...new Set([...approvals.map((approval) => approval.thread), ...asked])];
 }
 
-export function derivedData(data: StudioData): Pick<StudioData, "runningThreadId" | "waitingThreadIds" | "failedThreadIds" | "queuedThreadIds"> {
+export function derivedData(data: StudioData): Pick<StudioData, "runningThreadId" | "waitingThreadIds" | "failedThreadIds" | "interruptedThreadIds" | "queuedThreadIds"> {
   const queued = Object.values(data.threads).filter((thread) => thread.queue.some((message) => message.id !== data.run?.message));
+  const interrupted = Object.keys(data.problems).filter((id) => data.problems[id]?.kind === "interrupted");
   return {
     runningThreadId: data.run?.thread ?? null,
     waitingThreadIds: stable(data.waitingThreadIds, waitingThreads(data)),
-    failedThreadIds: stable(data.failedThreadIds, Object.keys(data.problems)),
+    failedThreadIds: stable(data.failedThreadIds, Object.keys(data.problems).filter((id) => !interrupted.includes(id))),
+    interruptedThreadIds: stable(data.interruptedThreadIds, interrupted),
     queuedThreadIds: stable(data.queuedThreadIds, queued.map((thread) => thread.id)),
   };
 }

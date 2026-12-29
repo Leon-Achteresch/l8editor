@@ -32,12 +32,14 @@
 .studio-thread-state { flex-shrink: 0; width: 12px; height: 6px; }
 .studio-thread-state::before { content: ""; display: block; width: 6px; height: 6px; margin: 0 auto; border-radius: 50%; }
 .studio-thread-state[data-state=unread]::before { background: var(--l8-accent); }
-.studio-thread-state[data-state=waiting]::before { background: var(--l8-warning); }
+.studio-thread-state[data-state=waiting]::before,
+.studio-thread-state[data-state=interrupted]::before { background: var(--l8-warning); }
 .studio-thread-state[data-state=failed]::before { background: var(--l8-danger); }
 .studio-thread-state[data-state=queued]::before { box-shadow: inset 0 0 0 1.5px var(--l8-ink-3); }
 .studio-thread-state[data-state=running]::before { background: var(--l8-accent); animation: studio-thread-pulse 1.2s ease-in-out infinite alternate; }
 .studio-thread-row[data-state=unread] > .studio-tree-title { color: var(--l8-ink); font-weight: var(--l8-weight-medium); }
-.studio-thread-row[data-state=waiting] > .studio-thread-note { color: var(--l8-warning); }
+.studio-thread-row[data-state=waiting] > .studio-thread-note,
+.studio-thread-row[data-state=interrupted] > .studio-thread-note { color: var(--l8-warning); }
 .studio-thread-row[data-state=failed] > .studio-thread-note { color: var(--l8-danger); }
 .studio-thread-row > .studio-thread-rename { flex: 1; height: 24px; padding: 0 6px; font-size: var(--l8-type-md); }
 @keyframes studio-thread-pulse { from { opacity: .3; } to { opacity: 1; } }

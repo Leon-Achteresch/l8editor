@@ -1,12 +1,13 @@
 import type { RefObject } from "react";
 import type { StudioProject, StudioThreadMeta } from "../../types/studio-thread";
 
-export type ThreadState = "waiting" | "running" | "queued" | "failed" | "unread";
+export type ThreadState = "waiting" | "running" | "queued" | "failed" | "interrupted" | "unread";
 
 export interface ThreadActivity {
   runningThreadId: string | null;
   waitingThreadIds: string[];
   failedThreadIds: string[];
+  interruptedThreadIds: string[];
   queuedThreadIds: string[];
 }
 

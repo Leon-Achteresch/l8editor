@@ -26,6 +26,7 @@ export function StudioThreadList({ rows, query, onToggleProject, onToggleArchive
   const runningThreadId = useStudioStore((state) => state.runningThreadId);
   const waitingThreadIds = useStudioStore((state) => state.waitingThreadIds);
   const failedThreadIds = useStudioStore((state) => state.failedThreadIds);
+  const interruptedThreadIds = useStudioStore((state) => state.interruptedThreadIds);
   const queuedThreadIds = useStudioStore((state) => state.queuedThreadIds);
   const { openThread, newThread, renameThread, archiveThread, deleteThread } = useStudioStore.getState();
   const rowId = (id: string) => `${prefix}${id}`;
@@ -55,7 +56,7 @@ export function StudioThreadList({ rows, query, onToggleProject, onToggleArchive
     if (row.kind === "project") return <StudioProjectRow {...frame} row={row} current={activeThreadId === null && newThreadProject !== null && samePath(row.project.path, newThreadProject)}
       onToggle={() => toggle(row)} onNewThread={() => { newThread(row.project.path); }} />;
     const { thread } = row;
-    return <StudioThreadRow {...frame} row={row} now={now} active={thread.id === activeThreadId} state={threadState(thread, { runningThreadId, waitingThreadIds, failedThreadIds, queuedThreadIds })}
+    return <StudioThreadRow {...frame} row={row} now={now} active={thread.id === activeThreadId} state={threadState(thread, { runningThreadId, waitingThreadIds, failedThreadIds, interruptedThreadIds, queuedThreadIds })}
       menuOpen={menu === thread.id} renaming={renaming === thread.id} onOpen={() => void openThread(thread.id)} onMenu={(open) => setMenu(open ? thread.id : null)}
       onMenuClosed={() => { if (renaming === null) focusTree(); }} onRename={() => { setMenu(null); setRenaming(thread.id); }}
       onRenamed={(title) => { setRenaming(null); tree.current?.focus(); if (title) void renameThread(thread.id, title); }}

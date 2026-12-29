@@ -62,7 +62,7 @@ export async function answerInvoke(studio: FakeStudio, command: string, args: Re
   if (command === "ai_agent") return startTurn(studio, args as unknown as Parameters<typeof startTurn>[1]);
   if (command === "ai_cancel") { studio.turns.find((turn) => turn.id === args.id)?.finish(CANCELLED); return null; }
   if (command === "ai_confirm") return true;
-  if (command === "studio_projects") return [];
+  if (command === "studio_projects") return [...studio.threads.values()].map((thread) => ({ path: thread.project, name: thread.title, updatedAt: thread.updatedAt, exists: true, threads: [thread] }));
   if (command === "studio_project_create") return { path: `C:\\Videos\\${String(args.name)}\\${String(args.name)}.ecproj` };
   if (command === "studio_thread_save") {
     const thread = structuredClone(args.thread) as StudioThread;
