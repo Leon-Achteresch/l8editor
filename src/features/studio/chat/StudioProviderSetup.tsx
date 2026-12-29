@@ -13,7 +13,7 @@ const NO_TOOLS = "Dieses Modell kann keine Werkzeuge aufrufen. Wähle unten ein 
 export function StudioProviderSetup({ provider }: StudioProviderProps) {
   const { locked, ai, cli, viaCli, anthropic, custom, key, keyReady, endpoint, endpointSaved, editing, ready, models, notice, tools } = provider;
   const contents = locked ? <AiChatProGate />
-    : viaCli && cli.hint ? <AiChatCliSetup hint={cli.hint} command={cli.command} checking={cli.checking} onRecheck={cli.recheck} />
+    : viaCli && cli.hint ? <AiChatCliSetup hint={cli.hint.replace("wähle oben", "wähl unten")} command={cli.command} checking={cli.checking} onRecheck={cli.recheck} />
       : anthropic && key.status && !keyReady ? <AiChatKeyForm error={key.error} onSave={key.save} />
         : custom && ai.current && (!endpointSaved || editing) ? <AiChatEndpointForm key={String(endpointSaved)} baseUrl={endpointSaved ? ai.current.baseUrl : null} error={endpoint.error} onSave={provider.saveEndpoint}
           onCancel={() => { endpoint.dismissError(); provider.setEditing(false); }} onRemove={() => void provider.removeEndpoint().then((failure) => { if (failure) toast.error(failure); })} />
