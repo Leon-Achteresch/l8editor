@@ -2,10 +2,15 @@ use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, EXPORT_VIDEO, LOOK, RO
 use crate::ai::chat_tools::is_card;
 use crate::ai::provider::{Message, Tool};
 use crate::ai::style_tool::tools_for;
+use crate::studio::adapt::{BATCH_NOTE, COMMAND_BATCH};
 use serde_json::{Value, json};
 
 pub fn offered(history: &[Message]) -> Vec<Tool> {
-    tools_for(history).into_iter().filter(|tool| !is_card(&tool.name)).chain(own()).collect()
+    tools_for(history).into_iter().filter(|tool| !is_card(&tool.name)).map(described).chain(own()).collect()
+}
+
+fn described(tool: Tool) -> Tool {
+    if tool.name == COMMAND_BATCH { Tool { description: BATCH_NOTE.to_string(), ..tool } } else { tool }
 }
 
 fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Tool {

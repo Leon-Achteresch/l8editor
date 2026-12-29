@@ -1,6 +1,8 @@
 use super::versions::NOT_OPEN;
 use super::{Studio, files, threads};
+use super::adapt::{self, BATCH, COMMAND_BATCH, LIST_FONTS};
 use super::names::same_file;
+use super::tools::input::text;
 use super::tools::{self, ASK_USER, CAPTIONS, EXPORT_VIDEO, OWN_TOOLS, TRANSCRIPT};
 use super::turn::{APPROVAL_TIME, Approval, StudioTurn, reads_only};
 use crate::agent_tools::{self, Tier};
@@ -156,8 +158,12 @@ impl ToolHost for StudioHost<'_> {
         if leaves_project(name, input, open.as_deref()) {
             return Err(ONE_PROJECT.into());
         }
-        let approved = self.turn.approval == Approval::Auto && agent_tools::tier(name, input)? == Tier::Confirm && self.stays_in_project(name, input).await?;
-        self.watched(name, self.tools.run_asking(name, input, &asking(approved))).await
+        if name == COMMAND_BATCH {
+            return self.run_engine(BATCH, &adapt::batch(input)).await;
+        }
+        let output = self.run_engine(name, input).await?;
+        let names = Some(&output.text).filter(|_| name == LIST_FONTS && text(input, "query").is_none()).and_then(|text| adapt::font_names(text));
+        Ok(names.map_or(output, ToolOutput::from))
     }
 
     async fn context(&self) -> Option<String> {
@@ -166,6 +172,13 @@ impl ToolHost for StudioHost<'_> {
 
     async fn check_card(&self, name: &str, input: &Value) -> Result<(), String> {
         if name == ASK_USER { tools::check_questions(input) } else { Err(format!("Unbekanntes Werkzeug `{name}`")) }
+    }
+}
+
+impl StudioHost<'_> {
+    async fn run_engine(&self, name: &str, input: &Value) -> Result<ToolOutput, String> {
+        let approved = self.turn.approval == Approval::Auto && agent_tools::tier(name, input)? == Tier::Confirm && self.stays_in_project(name, input).await?;
+        self.watched(name, self.tools.run_asking(name, input, &asking(approved))).await
     }
 }
 

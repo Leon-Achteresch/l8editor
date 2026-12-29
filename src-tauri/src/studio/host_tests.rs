@@ -27,6 +27,22 @@ fn edits_run_without_asking_in_both_modes_and_undo_as_one_step() {
 }
 
 #[test]
+fn a_batch_builds_on_earlier_steps_or_leaves_nothing() {
+    let lab = Lab::new();
+    lab.comp("Film", 320, 180, 2.0);
+    let steps = |reference: &str| json!({"steps": [{"id": "layer.newText", "params": {"text": "Hallo"}}, {"id": "layer.timing", "params": {"layers": [reference], "in": 1, "out": 2}}]});
+    lab.tool("command_batch", steps("$1.layer")).unwrap();
+    lab.tool("command_batch", steps("$0.layer")).unwrap();
+    let error = lab.tool("command_batch", steps("$7.layer")).unwrap_err();
+    assert!(error.contains("step 2"), "{error}");
+    let layers = lab.call("comp.info", json!({}))["layers"].as_array().unwrap().clone();
+    assert_eq!(layers.len(), 2);
+    assert!(layers.iter().all(|layer| layer["in"] == 1.0));
+    assert_eq!(lab.undo_steps(), 1);
+    assert!(lab.tool("list_fonts", json!({})).unwrap().text.starts_with("Immer vorhanden: Inter"));
+}
+
+#[test]
 fn working_alone_writes_new_files_only_into_the_project_folder() {
     let mut lab = Lab::new();
     solid(&lab);

@@ -76,6 +76,21 @@ fn animated_text_and_nested_scenes_are_judged_where_they_rest() {
 }
 
 #[test]
+fn slide_shows_are_called_out() {
+    let lab = Lab::new();
+    let film = lab.comp("Folien", 640, 360, 9.0);
+    text(&lab, "Eine Folie", 60.0, [320.0, 180.0], [0.0, 9.0]);
+    let report = check(&lab);
+    assert!(report.contains("bewegt sich fast nichts") && report.contains("lange dasselbe Bild"), "{report}");
+    lab.call("comp.open", json!({"comp": film}));
+    for (index, color) in ["#c4572e", "#f3e9d8", "#2b1d16", "#7c8c6b", "#c4572e", "#f3e9d8"].iter().enumerate() {
+        let layer = lab.call("layer.newSolid", json!({"color": color}))["layer"].clone();
+        lab.call("layer.timing", json!({"layers": [layer], "in": index as f64 * 1.5, "out": index as f64 * 1.5 + 1.5}));
+    }
+    assert!(!check(&lab).contains("lange dasselbe Bild"), "{}", check(&lab));
+}
+
+#[test]
 fn levels_become_advice() {
     let (head, good) = sound_findings(&Ok(json!({"integrated": -14.4, "peak": -1.5})));
     assert!(head.contains("-14.4 LUFS") && good.is_empty());

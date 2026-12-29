@@ -1,3 +1,4 @@
+mod adapt;
 #[cfg(test)]
 mod answer_tests;
 pub mod commands;

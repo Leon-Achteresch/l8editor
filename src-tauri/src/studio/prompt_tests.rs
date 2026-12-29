@@ -5,7 +5,7 @@ use crate::studio::tools::{ASK_USER, OWN_TOOLS};
 use l8engine_engine::commands;
 use serde_json::{Value, json};
 
-const MAX_CHARS: usize = 16_000;
+const MAX_CHARS: usize = 18_500;
 
 fn turn(plan: bool, approval: Approval) -> StudioTurn {
     StudioTurn { thread: "a".into(), approval, effort: None, plan }

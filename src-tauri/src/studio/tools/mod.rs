@@ -4,7 +4,7 @@ mod check_text;
 mod cuts;
 mod export;
 mod graphic;
-mod input;
+pub mod input;
 mod list;
 mod look;
 mod rough_cut;

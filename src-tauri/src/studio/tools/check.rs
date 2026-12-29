@@ -1,5 +1,5 @@
 use super::check_text::{self, Block, Bounds};
-use super::cuts::cut_times;
+use super::cuts::{cut_times, is_clip};
 use super::input::{comp, footage, seconds};
 use crate::ai::agent::ToolOutput;
 use crate::reference::command::CancelOnDrop;
@@ -23,6 +23,11 @@ const STILL: f32 = 0.0009;
 const LONGEST_STILL: f64 = 4.0;
 const SHORTEST_BLANK: f64 = 0.1;
 const HOOK: f64 = 2.0;
+const CALM: f32 = 0.0022;
+const MOST_CALM: f64 = 0.4;
+const NEW_SHOT: f32 = 0.1;
+const LONGEST_SHOT: f64 = 3.2;
+const LISTED: usize = 6;
 const LEAST_CONTRAST: f64 = 3.0;
 const LOUDEST_PEAK: f64 = -1.0;
 const TARGET: f64 = -14.0;
@@ -37,6 +42,7 @@ struct Captured {
     missing: Vec<String>,
     comp: u64,
     empty: bool,
+    drawn: bool,
 }
 
 struct Look {
@@ -44,6 +50,7 @@ struct Look {
     dark: bool,
     flat: bool,
     still: bool,
+    calm: bool,
 }
 
 fn runs(looks: &[Look], end: f64, test: impl Fn(&Look) -> bool) -> Vec<(f64, f64)> {
@@ -75,13 +82,42 @@ fn looks(times: &[f64], frames: &[Arc<Image>]) -> Vec<Look> {
                 high[channel] = high[channel].max(pixel[channel]);
             }
         }
-        let still = before.is_some_and(|before| {
-            let change: f32 = before.data.iter().zip(&frame.data).map(|(a, b)| (0..3).map(|channel| (a[channel] - b[channel]).abs()).fold(0.0, f32::max)).sum();
-            change / (frame.data.len().max(1) as f32) < STILL
-        });
+        let change = before.map(|before| change(before, frame));
+        let below = |limit: f32| change.is_some_and(|change| change < limit);
         let flat = (0..3).all(|channel| high[channel] - low[channel] < FLAT);
-        out.push(Look { at: *at, dark: high.iter().all(|value| *value < DARK), flat, still });
+        out.push(Look { at: *at, dark: high.iter().all(|value| *value < DARK), flat, still: below(STILL), calm: below(CALM) });
         before = Some(frame);
+    }
+    out
+}
+
+fn change(before: &Image, after: &Image) -> f32 {
+    let total: f32 = before.data.iter().zip(&after.data).map(|(a, b)| (0..3).map(|channel| (a[channel] - b[channel]).abs()).fold(0.0, f32::max)).sum();
+    total / (after.data.len().max(1) as f32)
+}
+
+fn shots(times: &[f64], frames: &[Arc<Image>], end: f64) -> Vec<(f64, f64)> {
+    let mut found = Vec::new();
+    let Some(mut first) = times.first().copied().zip(frames.first()) else { return found };
+    for (at, frame) in times.iter().zip(frames) {
+        if change(first.1, frame) > NEW_SHOT {
+            found.push((first.0, *at));
+            first = (*at, frame);
+        }
+    }
+    found.push((first.0, end));
+    found
+}
+
+fn motion_findings(looks: &[Look], shots: &[(f64, f64)]) -> Vec<String> {
+    let mut out = Vec::new();
+    let calm = looks.iter().skip(1).filter(|look| look.calm).count() as f64 / (looks.len().max(2) - 1) as f64;
+    if calm > MOST_CALM {
+        out.push(format!("HINWEIS: In {:.0} % der Zeit bewegt sich fast nichts. Kamerafahrt über die Szene, bewegte Teile in den Zeichnungen, versetzte Auftritte.", calm * 100.0));
+    }
+    let long: Vec<String> = shots.iter().filter(|(from, to)| to - from > LONGEST_SHOT).take(LISTED).map(|(from, to)| format!("{}–{} s", seconds(*from), seconds(*to))).collect();
+    if !long.is_empty() {
+        out.push(format!("HINWEIS {}: lange dasselbe Bild. Neue Einstellung, Ausschnitt oder Fahrt, außer am ruhigen Schluss.", long.join(", ")));
     }
     out
 }
@@ -173,7 +209,11 @@ fn examine(captured: &Captured, sound: &Result<Value, String>, cancel: &Arc<Atom
     let frames = film.frames(&times, FRAME_SIDE, cancel).into_iter().collect::<Result<Vec<_>, _>>()?;
     let (loudness, sound) = sound_findings(sound);
     let mut findings: Vec<String> = captured.missing.iter().map(|name| format!("FEHLER: „{name}“ fehlt auf dem Datenträger. Nur der Nutzer kann es neu verknüpfen.")).collect();
-    findings.extend(picture_findings(film, &looks(&times, &frames)));
+    let looks = looks(&times, &frames);
+    findings.extend(picture_findings(film, &looks));
+    if captured.drawn && film.duration() > HOOK {
+        findings.extend(motion_findings(&looks, &shots(&times, &frames, film.duration())));
+    }
     findings.extend(check_text::findings(&captured.blocks, f64::from(width), f64::from(height)));
     findings.extend(contrast_findings(film, &captured.blocks, cancel)?);
     findings.extend(sound);
@@ -203,6 +243,7 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
             missing,
             comp: id.0,
             empty: comp.layers.iter().next().is_none(),
+            drawn: !comp.layers.iter().any(|layer| is_clip(&session.project, layer)),
         })
     })
     .await?;
