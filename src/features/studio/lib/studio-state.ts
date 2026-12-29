@@ -1,0 +1,58 @@
+import type { StudioDraft } from "../types/studio-draft";
+import type { StudioData } from "../types/studio-state";
+import type { StudioThread } from "../types/studio-thread";
+import { EMPTY_DRAFT, NEW_THREAD, readDrafts } from "./studio-drafts";
+import { metaOf, withThreadMeta } from "./studio-lists";
+import { threadCard } from "./studio-recovery";
+import { readSettings } from "./studio-settings";
+
+export function initialStudioData(): StudioData {
+  const drafts = readDrafts();
+  return {
+    projects: [], projectsStatus: "loading", projectsError: null,
+    threads: {}, activeThreadId: null, newThreadProject: null, loadError: null,
+    runningThreadId: null, waitingThreadIds: [], failedThreadIds: [], queuedThreadIds: [],
+    draft: drafts[NEW_THREAD] ?? EMPTY_DRAFT, drafts,
+    run: null, approval: null, problems: {}, line: [], pausedThreadIds: [],
+    target: null, settings: readSettings(),
+  };
+}
+
+function stable(previous: string[], next: string[]) {
+  return previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next;
+}
+
+function waitingThreads({ threads, run, approval }: StudioData) {
+  const asked = Object.values(threads).filter((thread) => thread.id !== run?.thread && threadCard(thread)).map((thread) => thread.id);
+  return approval ? [approval.thread, ...asked] : asked;
+}
+
+export function derivedData(data: StudioData): Pick<StudioData, "runningThreadId" | "waitingThreadIds" | "failedThreadIds" | "queuedThreadIds"> {
+  const queued = Object.values(data.threads).filter((thread) => thread.queue.some((message) => message.id !== data.run?.message));
+  return {
+    runningThreadId: data.run?.thread ?? null,
+    waitingThreadIds: stable(data.waitingThreadIds, waitingThreads(data)),
+    failedThreadIds: stable(data.failedThreadIds, Object.keys(data.problems)),
+    queuedThreadIds: stable(data.queuedThreadIds, queued.map((thread) => thread.id)),
+  };
+}
+
+export function draftKey(threadId: string | null) {
+  return threadId ?? NEW_THREAD;
+}
+
+export function withDraft(state: StudioData, key: string, draft: StudioDraft): Pick<StudioData, "draft" | "drafts"> {
+  return { drafts: { ...state.drafts, [key]: draft }, draft: draftKey(state.activeThreadId) === key ? draft : state.draft };
+}
+
+export function withActiveDraft(state: StudioData, draft: StudioDraft) {
+  return withDraft(state, draftKey(state.activeThreadId), draft);
+}
+
+export function withThread(state: StudioData, thread: StudioThread): Pick<StudioData, "threads" | "projects"> {
+  return { threads: { ...state.threads, [thread.id]: thread }, projects: withThreadMeta(state.projects, metaOf(thread)) };
+}
+
+export function without<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).filter(([id]) => id !== key));
+}

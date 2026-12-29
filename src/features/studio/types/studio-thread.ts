@@ -11,8 +11,11 @@ export interface StudioThreadMeta {
   unread: boolean;
 }
 
+export type StudioMessageState = "planned" | "running" | "stopped" | "failed";
+
 export interface StudioQueuedMessage {
   id: string;
+  state: StudioMessageState;
   text: string;
   context: StudioContext;
   images: ImageBlock[];
@@ -28,10 +31,18 @@ export interface StudioVersion {
   image: string | null;
 }
 
+export interface StudioAnswer {
+  end: number;
+  startedAt: number;
+  workedUntil: number | null;
+  finishedAt: number;
+}
+
 export interface StudioThread extends StudioThreadMeta {
   transcript: Transcript;
   queue: StudioQueuedMessage[];
   versions: StudioVersion[];
+  answers: StudioAnswer[];
 }
 
 export interface StudioProject {

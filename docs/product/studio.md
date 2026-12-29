@@ -20,10 +20,14 @@ Es läuft immer nur eine Antwort, weil die Engine genau ein Projekt offen hat. N
 
 ## Ablauf einer Nachricht
 
-1. Ohne Projekt: `studio_project_create`, dann ungespeicherte Arbeit wie bisher schützen, `file.newProject`, `file.saveAs`.
+1. Ungespeicherte Arbeit wie bisher schützen. Bei „Abbrechen“ kommt die Nachricht zurück ins Eingabefeld, es entsteht kein Ordner. Ohne Projekt danach `studio_project_create`, `file.newProject`, `file.saveAs`, sonst `file.open`; am Ende meldet die Oberfläche `engine:changed`.
 2. Abgelegte Dateien importiert die App (`file.import`), nicht die KI. Die KI bekommt Element-Nummern, nie Rechte auf fremde Ordner.
 3. `ai_agent` mit `studio`. Die Nutzernachricht enthält zuerst einen Textblock mit dem Kontext, danach Bilder und Text.
 4. Nach der Antwort `studio_version_create`: speichert das Projekt und legt eine Version an, wenn sich etwas geändert hat.
+
+Nachrichten in der Warteschlange tragen ihren Zustand (`planned`, `running`, `stopped`, `failed`) und werden sofort gespeichert. Der Kontextblock entsteht erst, wenn die Nachricht läuft, damit Element- und Ebenen-Nummern stimmen. Fehlt eine Komposition oder Ebene, geht die Notiz mit einem Hinweis mit. „Jetzt senden“ stoppt die laufende Antwort, sichert ihren Stand als Version und startet dann die neue Nachricht. Während einer Antwort wird der Verlauf alle paar Sekunden gespeichert; nach einem Neustart steht der Chat auf „unterbrochen“ und lässt sich fortsetzen. Wechselt während einer Antwort das offene Projekt, hält das Studio sie an.
+
+Freigaben kommen wie bisher über `ai:confirm`. Läuft das Studio (`useAiActivityStore`), zeigt sie das Gespräch statt des Dialogs; Anfragen mit `origin: "mcp"` bleiben beim Dialog. `ask_user` ist eine Karte wie `draft_issue`: Der Aufruf beendet die Antwort ohne Ergebnis, die Antwort des Nutzers kommt als `tool_result` in der nächsten Nachricht.
 
 Kontextblock: erste Zeile `Studio-Kontext:`, darunter JSON vom Typ `StudioContext`. Die Oberfläche zeigt daraus Kärtchen und nie den Rohtext.
 
@@ -35,7 +39,7 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 | --- | --- | --- |
 | `studio_projects` | – | `StudioProject[]`, neueste zuerst; Chats ohne Projekt unter `path: null` |
 | `studio_thread_load` | `id` | `StudioThread` |
-| `studio_thread_save` | `thread` | – ; Bilder werden wie bei `ai_transcript_save` entfernt |
+| `studio_thread_save` | `thread` | – ; Bilder im Verlauf werden wie bei `ai_transcript_save` entfernt, Bilder in `queue` bleiben; `answers` (Dauer je Antwort) und `queue` unverändert speichern und beim Laden zurückgeben |
 | `studio_thread_update` | `id, patch {title?, archived?, unread?, project?}` | `StudioThreadMeta` |
 | `studio_thread_delete` | `id` | – ; löscht Chat und Versionen, nie das Projekt oder Medien |
 | `studio_project_create` | `name` | `{path}`; neuer Ordner `Videos/L8 Studio/<Name>/`, bei Gleichstand „Name 2“ |
