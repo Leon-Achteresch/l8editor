@@ -11,7 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("loaded in {:.2} s", started.elapsed().as_secs_f64());
     for file in args {
         let wav = std::fs::read(&file)?;
-        let pcm: Vec<i16> = wav.get(44..).unwrap_or_default().chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+        let pcm: Vec<i16> = wav.get(44..).unwrap_or_default().as_chunks().0.iter().map(|b| i16::from_le_bytes(*b)).collect();
         let started = std::time::Instant::now();
         let transcript = whisper.transcribe(&pcm, language.as_deref(), &|_| true)?;
         println!("{}", serde_json::json!({"file": file, "seconds": started.elapsed().as_secs_f64(), "transcript": transcript}));

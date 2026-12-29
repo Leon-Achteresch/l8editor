@@ -29,7 +29,7 @@ fn wav_header(samples: usize) -> Vec<u8> {
 }
 
 fn mono(stereo: &[f32]) -> impl Iterator<Item = i16> {
-    stereo.chunks_exact(2).map(|pair| (((pair[0] + pair[1]) * 0.5).clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16)
+    stereo.as_chunks::<2>().0.iter().map(|[left, right]| (((left + right) * 0.5).clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16)
 }
 
 pub(super) enum Spoken {

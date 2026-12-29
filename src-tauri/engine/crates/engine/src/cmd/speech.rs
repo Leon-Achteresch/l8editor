@@ -1,6 +1,6 @@
-use super::speech_mix::{Mix, Spoken};
-use super::{CommandSpec, b_p, bad, comp_id, str_p};
-use crate::{EngineError, Result, Session, query};
+use super::speech_mix::Spoken;
+use super::{CommandSpec, bad, comp_id};
+use crate::{Result, Session, query};
 use l8engine_project::{ItemId, ItemKind};
 use serde_json::Value;
 
@@ -39,13 +39,16 @@ use native::transcribe;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use super::*;
+    use super::super::speech_mix::Mix;
+    use super::super::{b_p, str_p};
+    use super::{CMD, MAX_HOURS, bad, target};
     use crate::config::{FileOps, StdFiles};
     use crate::jobs::{Apply, TaskCtl};
     use crate::render_queue::CANCELLED;
+    use crate::{EngineError, Result, Session};
     use l8engine_segment::{ModelInfo, Task, companions, models, sha256};
     use l8engine_speech::{Error, Generation, Transcript, Whisper};
-    use serde_json::json;
+    use serde_json::{Value, json};
     use std::path::{Path, PathBuf};
     use std::sync::{Mutex, MutexGuard, TryLockError};
     use std::time::Duration;
@@ -59,8 +62,8 @@ mod native {
 
     fn missing_model(s: &Session) -> EngineError {
         let offers = models(Task::Speech).map(|m| format!("speech.model.download {{\"id\": \"{}\"}} ({})", m.id, crate::models::megabytes(m)));
-        let folder = s.models_dir().is_none().then_some("; there is no settings folder to install into").unwrap_or_default();
-        bad(CMD, format!("no speech model is installed. Download one first with {}{folder}", offers.collect::<Vec<_>>().join(" or ")))
+        let folder = if s.models_dir().is_none() { "; there is no settings folder to install into" } else { "" };
+        EngineError::Other(format!("{CMD}: no speech model is installed. Download one first with {}{folder}", offers.collect::<Vec<_>>().join(" or ")))
     }
 
     fn generation(model: &ModelInfo, weights: &Path) -> Done<(Vec<u8>, Generation)> {
@@ -167,5 +170,6 @@ pub fn specs() -> Vec<CommandSpec> {
     )]
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
+#[cfg(not(target_arch = "wasm32"))]
 mod tests;

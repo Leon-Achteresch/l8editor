@@ -97,6 +97,9 @@ opt-level = 3
 [profile.dev.package.l8engine-media]
 opt-level = 3
 
+[profile.dev.package.l8engine-speech]
+opt-level = 3
+
 [dependencies.l8engine-host]
 path = "engine/crates/host"
 

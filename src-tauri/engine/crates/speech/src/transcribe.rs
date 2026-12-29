@@ -19,6 +19,7 @@ const STEPS_PER_SECOND: f64 = RATE as f64 / HOP as f64;
 const LEAD: usize = 20;
 const SHORTEST_SOUND: usize = 6;
 const SHORTEST_REST: usize = 30;
+const LONGEST_UNHEARD: usize = 100;
 const SHORT_PAUSE: usize = 8;
 const PAUSE: usize = 20;
 const LONG_PAUSE: usize = 50;
@@ -204,7 +205,7 @@ impl Whisper {
 
     fn listen(&self, pcm: &[i16], language: Option<&str>, progress: &Progress<'_>) -> Result<Transcript> {
         let duration = pcm.len() as f64 / f64::from(RATE);
-        let mut out = Transcript { language: language.map(str::to_string), duration, segments: vec![] };
+        let mut out = Transcript { language: None, duration, segments: vec![] };
         if language.is_some_and(|code| self.generation.language(code).is_none()) {
             return Err(Error::Input(format!("unknown language `{}`", language.unwrap_or_default())));
         }
@@ -279,7 +280,7 @@ impl Whisper {
         }
         fit_to_pauses(&mut words, &recording.activity);
         separate(&mut words, seek, seek + frames);
-        let mut words = words.into_iter().peekable();
+        let mut words = words.into_iter();
         let mut segments = vec![];
         let mut wanted = 0;
         let mut taken = 0;
@@ -295,7 +296,8 @@ impl Whisper {
             segments.push(if decoded.believable(probability) { segment } else { vec![] });
         }
         let last = segments.iter().flatten().last().map_or(0, |w| w.end);
-        let next = if !parts.finished && last > seek { last } else { parts.next };
+        let unheard = !parts.finished || recording.activity.audible_steps(last, seek + frames) > LONGEST_UNHEARD;
+        let next = if last > seek && unheard { last } else { parts.next };
         Ok((segments, if next > seek { next } else { seek + frames }))
     }
 }

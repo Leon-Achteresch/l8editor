@@ -107,7 +107,7 @@ fn installed(folder: &Path) -> Option<Vec<f32>> {
         std::fs::copy(source.join(from), models_folder.join(to)).unwrap();
     }
     let wav = std::fs::read(std::env::var_os("L8ENGINE_SPEECH_WAV")?).unwrap();
-    Some(wav[44..].chunks_exact(2).map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0).collect())
+    Some(wav[44..].as_chunks().0.iter().map(|b| f32::from(i16::from_le_bytes(*b)) / 32768.0).collect())
 }
 
 /// `L8ENGINE_WHISPER_BASE` = a folder with the Hugging Face files, `L8ENGINE_SPEECH_WAV` = 16 kHz mono speech.
@@ -121,9 +121,34 @@ fn speech_becomes_words_in_item_and_composition_time_and_is_remembered() {
     let heard = words(&first);
     assert!(!heard.is_empty() && first["model"] == "whisper-base", "{first}");
     assert!(heard.iter().is_sorted_by(|a, b| a["end"].as_f64() <= b["start"].as_f64()));
+    s.execute_checked("comp.new", json!({"duration": 9, "frameRate": 25})).unwrap();
+    s.execute_checked("layer.addItem", json!({"item": item, "time": 2})).unwrap();
+    let later = words(&s.execute_checked("speech.transcribe", json!({"wait": true})).unwrap());
+    let shift = later[0]["start"].as_f64().unwrap() - heard[0]["start"].as_f64().unwrap();
+    assert!((shift - 2.0).abs() < 0.05, "{shift}");
     std::fs::write(dir.path().join("models/whisper-base.safetensors"), vec![0; 8]).unwrap();
     std::fs::File::options().write(true).open(dir.path().join("models/whisper-base.safetensors")).unwrap().set_len(290_403_936).unwrap();
     assert_eq!(s.execute_checked("speech.transcribe", json!({"item": item, "wait": true})).unwrap(), first);
     assert!(s.execute_checked("speech.transcribe", json!({"item": item, "wait": true, "language": "fr"})).is_err());
     assert!(failure(&mut s, json!({"item": item, "language": "klingon"})).contains("language"));
+}
+
+#[test]
+fn a_running_transcription_reports_progress_and_stops_when_cancelled() {
+    let dir = tempfile::tempdir().unwrap();
+    let Some(sound) = installed(dir.path()) else { return };
+    let (mut s, item) = session(dir.path(), sound.repeat(40), true);
+    let started = s.execute_checked("speech.transcribe", json!({"item": item})).unwrap();
+    let progress = |s: &Session| s.jobs().first().and_then(|job| job.fraction).unwrap_or(0.0);
+    let waited = std::time::Instant::now();
+    while progress(&s) <= 0.05 {
+        assert!(waited.elapsed().as_secs() < 60, "no progress");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let asked = std::time::Instant::now();
+    assert!(s.cancel_job(started["job"].as_str().unwrap()));
+    s.wait_jobs();
+    assert!(asked.elapsed().as_secs_f64() < 2.0, "{:?}", asked.elapsed());
+    assert_eq!(s.job_log.last().map(|job| job.status.as_str()), Some("cancelled"));
+    assert!(!dir.path().join("cache/Transcripts").exists());
 }
