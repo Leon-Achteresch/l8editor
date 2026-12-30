@@ -34,7 +34,7 @@ Zwei Chats passen nebeneinander („Daneben öffnen“ im Menü der Zeile oder a
 
 Die Liste kennt Mehrfachauswahl (Umschalt, Strg/Cmd, Strg/Cmd+Leertaste), Ziehen für angeheftete Chats und Projekte (oder Alt+Umschalt+Pfeil) und ein Kontextmenü je Zeile. F2 benennt um, Entf löscht mit acht Sekunden Rückgängig, Alt+1 bis Alt+9 springt zu einem Chat. Subagenten hängen eingerückt unter ihrem Chat; im Gespräch steht je Subagent eine Zeile mit letztem Bild, Schritt und Dauer.
 
-Skills verwaltet ein Dialog am Eingabefeld (`skills/`), `/` wählt einen für die Nachricht. Schriftdateien im Eingabefeld gehen in den Ordner `Schriften` des Projekts, nicht in die Medien. Schrift, Größe und Schrift für Code des Studios stehen unter Einstellungen, Darstellung. Die Schriftgrößen des Studios folgen der Grundgröße (Vorgabe 14 px) unter `:root[data-view=studio]`; Vorschau und Editor behalten ihre.
+Skills verwaltet ein Dialog am Eingabefeld (`skills/`), dort sucht man auch im Web; `/` wählt einen für die Nachricht. Schriftdateien im Eingabefeld gehen in den Ordner `Schriften` des Projekts, nicht in die Medien. Schrift, Größe und Schrift für Code des Studios stehen unter Einstellungen, Darstellung. Die Schriftgrößen des Studios folgen der Grundgröße (Vorgabe 14 px) unter `:root[data-view=studio]`; Vorschau und Editor behalten ihre.
 
 ## Ablauf einer Nachricht
 

@@ -127,8 +127,8 @@ aus. Deshalb sucht l8editor bei GitHub (`GET /search/repositories`, ohne Anmeldu
 Formen:
 
 - `studio_skills()` → `[{name, description, files, url, commit, license, installed, enabled}]`; `files` ist die Anzahl.
-- `studio_skill_search(text)` → `{skills, page}`: Treffer unter den hinzugefügten und die Seite von skills.sh, die ein Knopf im
-  Browser öffnet.
+- `studio_skill_search(text)` → `{skills, page}`: Treffer unter den hinzugefügten und die Seite von skills.sh. Die Oberfläche
+  filtert selbst und ruft das nicht auf.
 - `studio_skill_find(text)` → `{repositories: [{repository, description, stars, license, updated, url}], message}`: sucht auf GitHub
   in den Themen `agent-skills`, `claude-skills` und `claude-code-skills`, meiste Sterne zuerst, höchstens 30. Nur auf Klick
   oder Enter aufrufen, nie beim Tippen: Jede neue Suche sind drei Anfragen, also etwa drei Suchen je Minute. Dieselbe
@@ -188,6 +188,11 @@ Formen:
   seine Subagenten. Endet die App vorher, bleibt der Chat.
 - „Titel neu vorschlagen“ nimmt den Namen aus `tasks` oder die erste Bitte. Es geht nichts an einen Anbieter.
 - Gewählte Skills stehen im Kontextblock als `skills: [{name, description}]`.
+- Skills: Das Feld filtert die hinzugefügten beim Tippen. Erst „Im Web suchen“ oder Enter ruft `studio_skill_find`; ein Link
+  geht stattdessen an `studio_skill_preview`. Suchwort und Treffer bleiben stehen, solange der Dialog offen ist.
+- Unter Einstellungen → Datenschutz steht je ein Schalter für die Suche der KI auf GitHub und für Google Fonts.
+- Scheitert eine Code-Szene am eigenen Code, zeigt das Gespräch nur „Fehler im Code, wird berichtigt“; Zeile und Meldung
+  stehen hinter der Klappe. Andere Fehler, etwa zu wenig Platz, stehen offen da.
 - Schlägt die KI einen Skill vor (`skill` `{suggest: "<Quelle>", reason: "<ein Satz>"}`), läuft ihre Antwort weiter. Die Karte
   öffnet nur die Vorschau; geladen wird erst nach diesem Klick.
 - Schrift und Größe der Studio-Oberfläche gehören zu den Einstellungen der Oberfläche (`l8editor:ui`), nicht zu Rust.
