@@ -1,3 +1,4 @@
+use super::camera::UsedCamera;
 use super::guide;
 use super::scene::{Scene, same_scene};
 use super::store::Used;
@@ -24,6 +25,8 @@ struct Draft {
     base: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     origin: Option<Origin>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    camera: Option<UsedCamera>,
 }
 
 pub struct Example {
@@ -66,8 +69,24 @@ pub fn keep(root: &Path, thread: &str, scene: &Scene, base: Option<String>) -> R
     let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     let mut drafts = read(root, thread)?;
     let known = drafts.list.iter().position(|draft| same_scene(&draft.scene.name, &scene.name)).map(|place| drafts.list.remove(place));
+    let camera = known.as_ref().filter(|known| scene.camera.is_some() && (known.base == base || known.scene == *scene)).and_then(|known| known.camera.clone());
     let origin = known.filter(|known| known.scene.code == scene.code).and_then(|known| known.origin);
-    drafts.list.push(Draft { scene: scene.clone(), base, origin });
+    drafts.list.push(Draft { scene: scene.clone(), base, origin, camera });
+    write(root, thread, drafts)
+}
+
+pub fn camera(root: &Path, thread: &str, name: &str, used: Option<&Used>) -> Result<Option<UsedCamera>, String> {
+    let draft = read(root, thread)?.list.into_iter().find(|draft| same_scene(&draft.scene.name, name));
+    Ok(draft.and_then(|draft| draft.camera).or_else(|| used.and_then(Used::stored)?.camera))
+}
+
+pub fn keep_camera(root: &Path, thread: &str, name: &str, camera: &UsedCamera) -> Result<(), String> {
+    let _writing = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut drafts = read(root, thread)?;
+    match drafts.list.iter_mut().find(|draft| same_scene(&draft.scene.name, name)) {
+        Some(draft) if draft.camera.as_ref() != Some(camera) => draft.camera = Some(camera.clone()),
+        _ => return Ok(()),
+    }
     write(root, thread, drafts)
 }
 
@@ -87,17 +106,18 @@ pub fn hand_over(root: &Path, child: &str, parent: &str, taken: &[String]) -> Ve
         }
         let mut drafts = read(root, parent)?;
         let mut handed = Vec::new();
-        for Draft { scene, .. } in own {
+        for Draft { scene, camera, .. } in own {
             let origin = Origin { thread: child.to_string(), name: scene.name.clone() };
             let known = drafts.list.iter_mut().find(|draft| draft.origin.as_ref() == Some(&origin));
             let name = match known {
                 Some(known) => {
                     known.scene = Scene { name: known.scene.name.clone(), ..scene };
+                    known.camera = camera;
                     known.scene.name.clone()
                 }
                 None => {
                     let name = free_name(&scene.name, &drafts, taken);
-                    drafts.list.push(Draft { scene: Scene { name: name.clone(), ..scene }, base: None, origin: Some(origin.clone()) });
+                    drafts.list.push(Draft { scene: Scene { name: name.clone(), ..scene }, base: None, origin: Some(origin.clone()), camera });
                     name
                 }
             };

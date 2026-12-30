@@ -1,5 +1,5 @@
+use crate::studio::space::camera::StageCameraTrack;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -62,7 +62,7 @@ pub struct StageJob {
     pub indexes: Option<Vec<u32>>,
     pub media: Vec<StageMedia>,
     pub fonts: Vec<StageFont>,
-    pub camera: Option<Value>,
+    pub camera: Option<StageCameraTrack>,
 }
 
 impl StageJob {

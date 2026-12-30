@@ -1,3 +1,4 @@
+use super::camera::UsedCamera;
 use super::scene::{Scene, same_scene};
 use super::types::StageObject;
 use crate::studio::files::{explain, read_json};
@@ -29,6 +30,8 @@ pub struct Stored {
     pub layout: Vec<Moment>,
     #[serde(default)]
     pub hints: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<UsedCamera>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

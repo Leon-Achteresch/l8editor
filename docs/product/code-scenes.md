@@ -81,7 +81,8 @@ Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/s
 - Der Dateiname ist die Prüfsumme aus Code, Einstellungen, Medien, Schriften und Fassung der App. Ist
   genau diese Datei schon da, wird sie nur eingesetzt und nicht neu gerechnet.
 - Der letzte Stand jeder Szene liegt je Chat in `scenes.json`, auch wenn er fehlerhaft war oder nur
-  angesehen wurde. Zeigt das Projekt nach Rückgängig oder „Version zurückholen“ auf eine andere Datei,
+  angesehen wurde. Übernimmt sie eine gelöste Kamera, liegt diese dabei: Vorschau und erstes Rendern zeigen dieselbe,
+  auch nach einem Neustart. Zeigt das Projekt nach Rückgängig oder „Version zurückholen“ auf eine andere Datei,
   gilt deren Code.
 - Eine undurchsichtige Szene in voller Größe liegt unter Titeln und über anderen Bildern, jede andere ganz vorn.
   Der Ton liegt als eigene Ebene darunter und ist mit dem Bild gruppiert.

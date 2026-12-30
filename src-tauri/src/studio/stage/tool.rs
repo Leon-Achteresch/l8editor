@@ -1,5 +1,5 @@
 use super::assets::{self, Assets, Medium};
-use super::camera::tracked;
+use super::camera::{UsedCamera, tracked};
 use super::judge::text_hints;
 use super::perform::{Performed, perform};
 use super::place::{Setting, place, probed, where_used};
@@ -15,6 +15,7 @@ use crate::ai::turn_log::TurnEvent;
 use crate::studio::files::new_id;
 use crate::studio::host::StudioHost;
 use crate::studio::main_video::main_of;
+use crate::studio::space::camera::StageCameraTrack;
 use crate::studio::tools::input::{comp, number, one_of, seconds, text};
 use l8engine_engine::Session;
 use l8engine_engine::project::ItemId;
@@ -57,8 +58,9 @@ struct Plan {
     scene: Scene,
     target: Target,
     media: Vec<Medium>,
-    camera: Option<Value>,
+    camera: Option<UsedCamera>,
     fonts: Vec<fonts::Font>,
+    camera_hint: Option<&'static str>,
 }
 
 fn calmed(rate: FrameRate) -> FrameRate {
@@ -92,7 +94,7 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + 
     tauri::async_runtime::spawn_blocking(work).await.map_err(|_| INTERRUPTED.to_string())?
 }
 
-async fn plan(host: &StudioHost<'_>, input: &Value) -> Result<(Plan, Option<Used>), String> {
+async fn plan(host: &StudioHost<'_>, input: &Value) -> Result<Plan, String> {
     let name = name_of(input)?;
     let found = host.read(move |session| Ok(used(&session.project, &name))).await?;
     let before = drafts::latest(&host.root, &host.turn.thread, &name_of(input)?, found.as_ref())?;
@@ -103,11 +105,16 @@ async fn plan(host: &StudioHost<'_>, input: &Value) -> Result<(Plan, Option<Used
     drafts::keep(&host.root, &host.turn.thread, &scene, found.as_ref().and_then(Used::base))?;
     let families = scene.fonts.clone();
     let fonts = blocking(move || fonts::chosen(&families)).await?;
-    let camera = match scene.camera.clone() {
-        Some(wish) => Some(tracked(host, wish, target.rate, target.frames).await?),
-        None => None,
+    let (camera, camera_hint) = match scene.camera.clone() {
+        Some(wish) => {
+            let before = drafts::camera(&host.root, &host.turn.thread, &scene.name, found.as_ref())?;
+            let (camera, hint) = tracked(host, wish, target.rate, target.frames, before).await?;
+            drafts::keep_camera(&host.root, &host.turn.thread, &scene.name, &camera)?;
+            (Some(camera), hint)
+        }
+        None => (None, None),
     };
-    Ok((Plan { scene, target, media, camera, fonts }, found))
+    Ok(Plan { scene, target, media, camera, fonts, camera_hint })
 }
 
 impl Plan {
@@ -132,9 +139,13 @@ impl Plan {
             indexes,
             media,
             fonts,
-            camera: self.camera.clone(),
+            camera: self.track(),
         };
         Ok((job, assets))
+    }
+
+    fn track(&self) -> Option<StageCameraTrack> {
+        self.camera.as_ref().map(|camera| camera.track(self.target.frames as usize))
     }
 
     fn head(&self) -> String {
@@ -153,7 +164,7 @@ impl Plan {
         let media: Vec<_> = self.media.iter().map(Medium::identity).collect();
         let fonts: Vec<_> = self.fonts.iter().map(|font| (&font.family, font.weight, font.found)).collect();
         let rate = (self.target.rate.num, self.target.rate.den);
-        let facts = json!([env!("CARGO_PKG_VERSION"), code, transparent, self.target.size, rate, self.target.frames, samples, only_sound, media, fonts, self.camera]);
+        let facts = json!([env!("CARGO_PKG_VERSION"), code, transparent, self.target.size, rate, self.target.frames, samples, only_sound, media, fonts, self.track()]);
         Sha256::digest(facts.to_string().as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect::<String>()[..HASH_CHARS].to_string()
     }
 }
@@ -167,7 +178,7 @@ fn pictures(moments: &[Moment]) -> Vec<(f64, &Vec<StageObject>)> {
 }
 
 async fn preview(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, String> {
-    let (plan, _) = plan(host, input).await?;
+    let plan = plan(host, input).await?;
     let (target, fps) = (&plan.target, plan.target.rate.as_f64());
     let wanted = indexes(input, target.frames, fps)?;
     let times: Vec<f64> = wanted.iter().map(|index| f64::from(*index) / fps).collect();
@@ -180,6 +191,7 @@ async fn preview(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
         hints.extend(text_hints(target.size, pictures(&seen).into_iter()));
     }
     hints.extend(plan.font_hints());
+    hints.extend(plan.camera_hint.map(str::to_string));
     let across = crate::reference::sheet::columns(times.len(), target.size);
     let rows: Vec<String> = times.chunks(across).map(|row| row.iter().map(|time| seconds(*time)).collect::<Vec<_>>().join(" | ")).collect();
     let text = format!("{}. {ONLY_RENDER} Zeiten in s, zeilenweise:\n{}{}{}{}", plan.head(), rows.join("\n"), hinted(&hints), printed(&log), table(target.size, &pictures(&seen)));
@@ -216,7 +228,7 @@ async fn write(host: &StudioHost<'_>, plan: &Plan, files: &Place, samples: u32, 
         hints.extend(text_hints(size, pictures(&layout).into_iter()));
     }
     hints.extend(plan.font_hints());
-    let stored = Stored { scene: plan.scene.clone(), width: size.0, height: size.1, fps: rate.as_f64(), seconds: plan.seconds(), layout, hints: hints.clone() };
+    let stored = Stored { scene: plan.scene.clone(), width: size.0, height: size.1, fps: rate.as_f64(), seconds: plan.seconds(), layout, hints: hints.clone(), camera: plan.camera.clone() };
     let (sound, notes, mut draft) = (files.sound(), files.notes(), made.draft);
     let has_sound = gathered.sound.is_some();
     let place = sound.clone();
@@ -245,7 +257,7 @@ async fn render(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Stri
     }
     let begun = Instant::now();
     let folder = host.project_folder().await?;
-    let (plan, _) = plan(host, input).await?;
+    let plan = plan(host, input).await?;
     let files = Place::new(&folder, &plan.scene.name, plan.hash(samples, only_sound));
     let Written { film, sound, mut hints, log, draft } = match already(&files, plan.scene.transparent, only_sound) {
         Some(known) => known,
@@ -268,6 +280,7 @@ async fn render(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Stri
     }
     drafts::keep(&host.root, &host.turn.thread, &plan.scene, base)?;
     hints.extend(more);
+    hints.extend(plan.camera_hint.map(str::to_string));
     let time = if reused { "unverändert, schon gerechnet".to_string() } else { format!("gerechnet in {} s", seconds(begun.elapsed().as_secs_f64())) };
     let tone = match (only_sound, silent) {
         (true, _) => ", nur Ton",
