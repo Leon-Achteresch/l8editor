@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { SquarePen } from "lucide-react";
+import { Search, SquarePen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStudioStore } from "../lib/studio-store";
@@ -26,8 +26,11 @@ export function StudioSidebar({ onOpenThread, onNewThread }: StudioSidebarProps)
   return <div className="studio-sidebar">
     <header className="studio-sidebar-top">
       <Button variant="secondary" className="studio-new-video" data-current={newVideo || undefined} onClick={() => void onNewThread(null)}><SquarePen size={14} aria-hidden="true" />Neues Video</Button>
-      <Input type="search" aria-label="Projekte und Chats durchsuchen" placeholder="Suchen …" value={query} onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }} />
+      <div className="studio-sidebar-search">
+        <Search size={14} aria-hidden="true" />
+        <Input type="search" aria-label="Projekte und Chats durchsuchen" placeholder="Suchen …" value={query} onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }} />
+      </div>
     </header>
     {rows.length ? <StudioThreadList rows={rows} query={wanted} onOpenThread={onOpenThread} onNewThread={onNewThread} onToggleProject={toggleProject} onToggleArchive={() => setArchiveOpen(!archiveOpen)} /> : <StudioSidebarNotice query={query} />}
   </div>;

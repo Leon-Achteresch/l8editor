@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useStudioStore } from "../lib/studio-store";
+import { StudioSidebarLoading } from "./StudioSidebarLoading";
 import type { StudioSidebarNoticeProps } from "./types/studio-sidebar";
 
 export function StudioSidebarNotice({ query }: StudioSidebarNoticeProps) {
@@ -11,7 +12,7 @@ export function StudioSidebarNotice({ query }: StudioSidebarNoticeProps) {
     <p>{error}</p>
     <Button variant="secondary" size="sm" onClick={() => void loadProjects()}>Erneut versuchen</Button>
   </div>;
-  if (status === "loading" && empty) return <p className="studio-sidebar-notice" role="status">Chats werden geladen …</p>;
+  if (status === "loading" && empty) return <StudioSidebarLoading />;
   if (query.trim()) return <p className="studio-sidebar-notice" role="status">Nichts gefunden für „{query.trim()}“.</p>;
   return <p className="studio-sidebar-notice">Noch keine Chats. Beschreib in der Mitte dein erstes Video.</p>;
 }

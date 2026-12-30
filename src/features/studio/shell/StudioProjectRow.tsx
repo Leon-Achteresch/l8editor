@@ -10,6 +10,7 @@ export function StudioProjectRow({ id, row, cursor, current, onFocusRow, onToggl
     <ChevronRight className="studio-tree-chevron" size={12} aria-hidden="true" />
     <span className="studio-tree-title">{project.name}</span>
     {missing && <span className="studio-project-missing"><FileWarning size={12} aria-hidden="true" />Datei fehlt</span>}
+    {!open && !missing && <span className="studio-tree-count">{count}</span>}
     {project.path !== null && !missing && <span className="studio-tree-actions" onClick={(event) => event.stopPropagation()}>
       <IconButton size="icon-xs" tabIndex={cursor ? 0 : -1} icon={<Plus size={14} />} title={`Neuer Chat in ${project.name}`} tooltip="Neuer Chat im selben Projekt" onClick={onNewThread} />
     </span>}
