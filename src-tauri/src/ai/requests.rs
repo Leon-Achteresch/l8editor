@@ -38,6 +38,10 @@ impl AiRequests {
         self.0.lock().ok()?.remove(id)
     }
 
+    pub fn is_running(&self, id: &str) -> bool {
+        self.0.lock().is_ok_and(|requests| requests.contains_key(id))
+    }
+
     pub fn cancel(&self, id: &str) -> bool {
         self.finish(id).is_some_and(|cancel| cancel.send(()).is_ok())
     }

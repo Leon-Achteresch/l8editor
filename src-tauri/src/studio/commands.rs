@@ -3,6 +3,7 @@ use super::background::desk::Capacity;
 use super::media_check::{self, Checked};
 use super::search::{self, Hit};
 use super::{Studio, files, projects, styles, threads, versions};
+use crate::ai::requests::AiRequests;
 use crate::l8engine::Engine;
 use crate::mcp::config::{config_dir, home_dir};
 use std::path::{Path, PathBuf};
@@ -58,15 +59,17 @@ pub async fn studio_thread_update(app: AppHandle, studio: State<'_, Studio>, id:
 }
 
 #[tauri::command]
-pub async fn studio_thread_delete(app: AppHandle, studio: State<'_, Studio>, id: String) -> Result<(), String> {
+pub async fn studio_thread_delete(app: AppHandle, studio: State<'_, Studio>, requests: State<'_, AiRequests>, id: String) -> Result<(), String> {
     let desk = studio.desk.clone();
-    work(&app, &studio, &id.clone(), move |root| {
-        if threads::children(root, &id).iter().chain([&id]).any(|id| desk.works_behind(id)) {
-            return Err(STILL_WORKING.into());
-        }
-        threads::delete(root, &id)
+    let children = work(&app, &studio, &id.clone(), {
+        let id = id.clone();
+        move |root| Ok(threads::children(root, &id))
     })
-    .await
+    .await?;
+    if children.iter().chain([&id]).any(|id| desk.works_behind(id) || requests.is_running(id)) {
+        return Err(STILL_WORKING.into());
+    }
+    work(&app, &studio, &id.clone(), move |root| threads::delete(root, &id)).await
 }
 
 #[tauri::command]

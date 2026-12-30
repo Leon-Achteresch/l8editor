@@ -101,11 +101,12 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<String, String>
     let wanted = input.clone();
     let (tasks, taken) = host.read(move |session| Ok((task::all(session, &wanted)?, stage::used_names(&session.project)))).await?;
     let count = tasks.len();
-    if crew.hired.fetch_add(count, Ordering::Relaxed) + count > MOST_PER_ANSWER {
+    if crew.hired.load(Ordering::Relaxed) + count > MOST_PER_ANSWER {
         return Err(format!("Höchstens {MOST_PER_ANSWER} Subagenten je Antwort. Mach den Rest selbst."));
     }
     let parent = Parent { thread: host.turn.thread.clone(), call: crew.call.lock().unwrap_or_else(PoisonError::into_inner).clone() };
     let examples = tasks.iter().map(|task| task.example.as_deref().map(|name| stage::example(&host.root, &parent.thread, name, &taken)).transpose()).collect::<Result<Vec<_>, _>>()?;
+    crew.hired.fetch_add(count, Ordering::Relaxed);
     let children = tasks.into_iter().zip(examples).map(|task| Child::hire(host, crew, &parent, task, &taken)).collect::<Result<Vec<_>, _>>()?;
     let ended = AtomicUsize::new(0);
     let show = |ended: usize| (host.report)(TurnEvent::Progress { text: format!("{WORKING}: {ended} von {count} fertig"), share: ended as f64 / count as f64 });

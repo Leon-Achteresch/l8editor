@@ -1,5 +1,5 @@
 use super::package::{File, MAIN};
-use super::source::{self, Source};
+use super::source;
 use super::store::{self, Skill};
 use crate::studio::host::StudioHost;
 use crate::studio::tools::input::{number, text};
@@ -58,10 +58,7 @@ fn found(studio: &Path, wanted: &str) -> String {
 
 pub fn answer(studio: &Path, input: &Value) -> Result<String, String> {
     if let Some(link) = text(input, "suggest") {
-        return match source::read(link) {
-            Ok(Source::Remote { .. }) => Ok(SUGGESTED.into()),
-            _ => Err(ONLY_GITHUB.into()),
-        };
+        return if source::is_remote(link) { Ok(SUGGESTED.into()) } else { Err(ONLY_GITHUB.into()) };
     }
     if let Some(wanted) = text(input, "search") {
         return Ok(found(studio, wanted));

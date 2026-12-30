@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 
 const GITHUB: &str = "github.com";
 const RAW: &str = "raw.githubusercontent.com";
@@ -97,11 +97,16 @@ fn remote(link: &str) -> Option<Source> {
 
 fn local(text: &str) -> Option<Source> {
     let path = Path::new(text);
-    if !path.is_absolute() {
+    let elsewhere = matches!(path.components().next(), Some(Component::Prefix(prefix)) if !matches!(prefix.kind(), Prefix::Disk(_)));
+    if !path.is_absolute() || elsewhere {
         return None;
     }
     let folder = if path.file_name().is_some_and(|name| name.eq_ignore_ascii_case(super::package::MAIN)) { path.parent()? } else { path };
     folder.is_dir().then(|| Source::Local(folder.to_path_buf()))
+}
+
+pub fn is_remote(text: &str) -> bool {
+    text.chars().count() <= MOST_CHARS && remote(text).is_some()
 }
 
 pub fn read(text: &str) -> Result<Source, String> {
@@ -142,7 +147,7 @@ mod tests {
         for link in [
             "http://github.com/anna/skills", "https://github.com.evil.example/anna/skills", "https://user@github.com/anna/skills", "https://github.com:8443/anna/skills",
             "https://github.com/anna/skills/tree/main/%2e%2e/x", "https://github.com/anna/skills/tree/main/a%2Fb", "https://github.com/anna", "https://github.com/anna/skills/releases/latest",
-            "https://gist.github.com/anna/skills", "file:///c:/x", "ftp://github.com/a/b", "https://skills.sh/a/b/c/d", "skills", "../skills", "https://github.com/anna/skills/tree/..%2f/x", "",
+            "https://gist.github.com/anna/skills", "file:///c:/x", "ftp://github.com/a/b", "https://skills.sh/a/b/c/d", "skills", "../skills", "https://github.com/anna/skills/tree/..%2f/x", "", "\\\\127.0.0.1\\c$", "//127.0.0.1/c$", "\\\\?\\C:\\Windows", "\\\\.\\C:",
         ] {
             assert_eq!(read(link), Err(WRONG_LINK.into()), "{link}");
         }

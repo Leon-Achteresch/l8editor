@@ -51,6 +51,8 @@ Kontextblock: erste Zeile `Studio-Kontext:`, darunter JSON vom Typ `StudioContex
 
 ## Rust-Befehle
 
+Befehle und Werkzeuge für mehrere Chats, Subagenten, Skills und Schriften: [studio-threads.md](studio-threads.md).
+
 Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON in camelCase, Typen in `src/features/studio/types/`.
 
 | Befehl | Parameter | Ergebnis |

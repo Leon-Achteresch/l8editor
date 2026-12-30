@@ -41,7 +41,8 @@ Formen und Grenzen bei `place: "background"`:
 - Endet die App während einer Antwort im Hintergrund, bleibt das Projekt auf dem Stand davor. Beim nächsten Laden steht
   die Frage als `stopped` in der Warteschlange und nicht mehr im Verlauf; eingefügte Bilder sind dann weg.
 - Öffnen, „Speichern unter“ und „Kopie speichern“ auf ein Projekt, in dem gerade im Hintergrund gearbeitet wird, lehnt die
-  Engine der App mit einem Satz für den Nutzer ab. `studio_thread_delete` lehnt einen Chat ab, der gerade arbeitet.
+  Engine der App mit einem Satz für den Nutzer ab. `studio_thread_delete` lehnt einen Chat ab, der
+  gerade im Hintergrund arbeitet oder dessen Subagent noch läuft.
 - Code-Szenen aller Chats und Subagenten rechnet das Fenster nacheinander, in der Reihenfolge der Bitten. Wer wartet,
   meldet `progress` „Wartet auf eine andere Szene“; Fristen laufen erst, wenn die eigene Szene dran ist.
 

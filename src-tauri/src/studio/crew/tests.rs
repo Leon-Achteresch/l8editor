@@ -146,6 +146,26 @@ fn one_subagent_stops_alone_and_all_stop_with_the_main_chat() {
 }
 
 #[test]
+fn a_subagent_keeps_its_new_name_and_stays_deleted() {
+    let lab = Lab::new();
+    lab.comp("Film", 320, 180, 1.0);
+    let endpoint = serve_by(|body| if answers(body) == 0 { Say::Call("get_project", json!({})) } else { Say::Text("Gut.") });
+    let patch = || serde_json::from_value(json!({"title": "Umbenannt", "pinned": true})).unwrap();
+    let tell = |event: ChildEvent| match (&event.event, event.title.as_str()) {
+        (Happening::Started, "Anfang") => drop(threads::update(&lab.root(), &event.child, patch()).unwrap()),
+        (Happening::Started, _) => threads::delete(&lab.root(), &event.child).unwrap(),
+        _ => {}
+    };
+    let requests = AiRequests::default();
+    let crew = Crew::new(Brain::Api(endpoint), "m", &requests, &tell);
+    let told = lab.host(async |host| StudioHost { folder: host.folder.clone(), root: host.root.clone(), crew: Some(&crew), ..*host }.run("delegate", &json!({"tasks": two()})).await);
+    assert_eq!(told.unwrap().text.matches("\"done\"").count(), 2);
+    let left = children(&lab);
+    assert_eq!(left.iter().map(|child| (child.title.as_str(), child.pinned)).collect::<Vec<_>>(), [("Umbenannt", true)]);
+    assert_eq!(threads::load(&lab.root(), &left[0].id).unwrap().transcript.messages.len(), 4);
+}
+
+#[test]
 fn a_subagent_only_looks_and_designs() {
     let mut lab = Lab::new();
     lab.comp("Film", 320, 180, 1.0);

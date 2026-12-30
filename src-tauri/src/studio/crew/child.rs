@@ -82,7 +82,7 @@ impl<'a> Child<'a> {
             started: Instant::now(),
             open: true,
         };
-        child.save(Vec::new(), Vec::new(), Vec::new())?;
+        threads::save(&host.root, Thread { meta: child.meta.clone(), transcript: Talk { messages: child.asked.clone(), local: child.local, ..Talk::default() }, ..Thread::default() })?;
         child.tell(Happening::Started);
         Ok(child)
     }
@@ -94,8 +94,11 @@ impl<'a> Child<'a> {
 
     fn save(&self, said: Vec<Message>, pending_results: Vec<Block>, answers: Vec<Value>) -> Result<(), String> {
         let transcript = Talk { messages: self.asked.iter().cloned().chain(said).collect(), pending_results, local: self.local };
-        let meta = ThreadMeta { updated_at: files::now(), ..self.meta.clone() };
-        threads::save(&self.host.root, Thread { meta, transcript, answers, ..Thread::default() })
+        let root = &self.host.root;
+        self.host.studio.alone(&self.meta.id, || {
+            let Some(known) = threads::find(root, &self.meta.id)? else { return Ok(()) };
+            threads::save(root, Thread { meta: ThreadMeta { updated_at: files::now(), ..known }, transcript, answers, ..Thread::default() })
+        })
     }
 
     fn heard(&self, event: TurnEvent) {
