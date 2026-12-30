@@ -21,18 +21,6 @@ Alles Weitere steht in [studio.md](studio.md) und [code-scenes.md](code-scenes.m
 Neu: `studio_capacity()` → `{running, most, freeMemoryGb, mayStart}`; Ereignis `studio:background`
 `{thread, state: "opening" | "running" | "saving" | "done" | "failed"}`.
 
-Ergänzt von der Oberfläche:
-
-- `place: "background"`: Die Oberfläche ruft für diese Antwort keinen Engine-Befehl auf. Bei einem neuen Video legt sie
-  vorher nur den Ordner an (`studio_project_create`). Fehlt die Projektdatei dort noch, beginnt Rust ein leeres Projekt.
-- `StudioTurn.files: string[]` sind Dateien, die Rust im Hintergrund nach dem Öffnen importiert, Schriften nach
-  Abschnitt 5. Rust hängt die Medien als Textblock an die letzte Nachricht. Bei `place: "app"` ist die Liste leer.
-- `ai_agent` antwortet erst, wenn Projekt und Version gespeichert sind. Scheitert das, steht der Grund in `error`. `end`
-  der Version ist die Zahl der gesendeten Nachrichten plus die der Antwort. Die Oberfläche liest neue Versionen danach
-  über `studio_thread_load`.
-- `ai:confirm` trägt `thread`. Fehlt es, gehört die Frage zur Antwort in der App.
-- Die Oberfläche lehnt `file.open` für ein Projekt ab, an dem gerade eine Engine im Hintergrund arbeitet.
-
 ## 2. Chats verwalten
 
 Umbenennen (Doppelklick und Menü), anheften, archivieren, als ungelesen markieren, löschen mit Rückgängig,
@@ -43,13 +31,6 @@ umordnen, Statuspunkte (arbeitet, wartet auf dich, fertig ungelesen, Fehler). Zw
 
 `studio_thread_update` nimmt zusätzlich `pinned`, `order`. Neu: `studio_thread_search(text)` →
 `[{thread, position, excerpt}]`, höchstens 50, ohne Bilder und Werkzeugdaten.
-
-- `StudioThreadMeta` trägt `pinned` (sonst `false`), `order` (Zahl oder `null`) und `parent` (sonst `null`). `order` gilt
-  unter den angehefteten Chats, kleinste zuerst. Reihenfolge und Zustand der Projektgruppen merkt sich die Oberfläche.
-- `position` ist die Nummer der Nachricht im Verlauf, ab 0.
-- Löschen: Die Oberfläche blendet den Chat aus und ruft `studio_thread_delete` erst auf, wenn „Rückgängig“ abgelaufen
-  ist, zuerst für seine Subagenten. Endet die App vorher, bleibt der Chat.
-- „Titel neu vorschlagen“ nimmt den Namen aus `tasks` oder die erste Bitte. Es geht nichts an einen Anbieter.
 
 ## 3. Subagenten
 
@@ -68,11 +49,22 @@ Die KI bekommt die Ergebnisse, sobald alle fertig sind.
   letzten Schritt und Dauer; ein Klick öffnet seinen Chat. Nach dem Ende kann der Nutzer dort weiterschreiben, mit
   denselben Rechten; neue Entwürfe stehen dem Haupt-Chat zur Verfügung.
 - Wann: mehrere unabhängige Szenen, Varianten zur Auswahl, Recherche in viel Material. Nicht für kleine Änderungen.
-- `event` kennt zusätzlich `{type: "start", task}` als erstes und `{type: "end", error: string | null}` als letztes
-  Ereignis. Rust speichert den Chat des Subagenten selbst und hat ihn vor `end` vollständig abgelegt.
-- `ai_cancel` mit der Kennung des Subagenten (`child`) hält nur ihn an. Nach dem Ende laufen neue Nachrichten in seinem
-  Chat wie jede andere Antwort über `ai_agent`, ohne `studio_version_create`.
-- Ergebnis von `delegate`: `{tasks: [{child, title, text, scenes: string[], seconds, error}]}` in der Reihenfolge der Aufgaben.
+
+Formen, die Rust liefert:
+
+- `StudioThreadMeta.parent`: `{thread, call} | null`. Rust setzt es und behält es beim Speichern; daran hängen die Rechte.
+- `delegate`, Eingabe: `media` sind Nummern aus dem Studio-Kontext, `example` ist der Name einer Code-Szene oder eines
+  Beispiels aus `guide`. Ergebnis: `{results: [{child, title, state: "done"|"failed"|"stopped", text, scenes, renamed?,
+  seconds, error?}]}`. Gibt es einen Szenennamen schon, bekommt die neue Szene eine Nummer, `renamed` sagt es.
+- `studio:child.event` ist ein Turn-Ereignis (`text`, `message`, `result`, `progress`) oder `{type: "started"}` oder
+  `{type: "ended", state, error, scenes, seconds}`.
+- Einzeln stoppen: `ai_cancel(<child>)`. Schreibt der Nutzer später im Chat eines Subagenten, läuft das wie jede
+  Nachricht über `ai_agent`; Rust erkennt am `parent`, dass nur Ansehen und Entwerfen geht.
+- Rust speichert den Chat eines Subagenten selbst: beim Start, nach jedem Werkzeugergebnis und am Ende.
+- `StudioTurn.recipient?: string | null` ist der Schlüssel des Empfängers wie in `answers[].recipient`. Rust schreibt ihn in
+  die Antworten der Subagenten. Fehlt er, gelten sie als privat.
+- Grenzen: 4 Aufgaben je Aufruf, 12 Subagenten je Antwort, 80 Aufrufe und 50 Minuten je Subagent. Modelle auf diesem
+  Gerät beantworten Anfragen nacheinander, damit keine wartende abbricht.
 
 ## 4. Skills aus dem Web
 
@@ -93,17 +85,6 @@ T3 Code. Er gibt der KI Handwerk mit, nie Rechte.
 - Die KI darf mit `skill` `{search}` suchen und einen Skill vorschlagen. Hinzufügen kann nur der Nutzer in einer Karte.
 - Der Text eines Skills ist Rat zum Handwerk. Verlangt er Rechte, Dateien, Netz oder andere Regeln, gilt er nicht.
 
-| Form | Felder |
-| --- | --- |
-| `StudioSkill` (`studio_skills`, `_add`, `_enable`) | `{name, description, enabled, files: string[], source: {url, commit, license, installed}}`, `commit` und `license` dürfen `null` sein |
-| Fund (`studio_skill_search`) | `[{name, description, source}]`; erlaubt das Verzeichnis keine Suche, sagt die Fehlermeldung das |
-| Vorschau (`studio_skill_preview`, `studio_skill_update`) | `{id, name, description, url, commit, license, files: [{path, bytes, text, before}]}`; `before` ist der bisherige Text oder `null`. `studio_skill_update` gibt `null`, wenn nichts neu ist |
-
-- `studio_skill_add(preview)` bekommt die `id` der Vorschau und legt genau den gezeigten Stand ab, neu oder als
-  Aktualisierung. `source` in `studio_skill_preview` ist ein Link oder ein Ordner auf dem Gerät.
-- Gewählte Skills stehen im Kontextblock als `skills: [{name, description}]`.
-- Vorschlagen: `skill` `{suggest: "<Quelle>", why: "<ein Satz>"}`. Die Antwort läuft weiter, die Karte öffnet die Vorschau.
-
 ## 5. Schriften
 
 - Oberfläche des Studios: Schrift, Größen und Gewichte wie in T3 Code, Schriftart und Schriftgröße in den Einstellungen
@@ -113,9 +94,39 @@ T3 Code. Er gibt der KI Handwerk mit, nie Rechte.
 - Google Fonts: Werkzeug `font` `{search}` und `{add: "Familie"}`. Beim ersten Mal fragt die App einmal, ob Schriften von
   Google geladen werden dürfen; danach lädt die KI sie selbst. Nur Familien mit freier Lizenz, die Lizenz liegt daneben.
 - Jede neue Verbindung steht in `connections.ts` und `privacy.md`.
-- `studio_font_import(thread, path)` → `{family}` kopiert eine abgelegte Schrift in den Ordner `Schriften` neben dem
-  Projekt des Chats. Danach steht sie im Kontextblock als `fonts: [{family}]`.
-- Die Frage nach Google Fonts kommt als `ai:confirm` mit `tool: "font"`. Rust merkt sich das Ja.
-  `studio_font_access(allowed?: boolean)` → `boolean` liest oder ändert es, der Schalter steht unter Datenschutz.
-- Schrift und Größe der Studio-Oberfläche gehören zu den Einstellungen der Oberfläche (`l8editor:ui`), nicht zu Rust.
 
+## 6. Womit die Oberfläche rechnet
+
+Rust liefert die Formen, die Oberfläche prüft sie in `lib/studio-schemas.ts` und `skills/lib/skill-client.ts`.
+
+| Stelle | Form |
+| --- | --- |
+| `StudioTurn` | zusätzlich `place`, `files: string[]` (nur im Hintergrund gefüllt: Dateien, die Rust nach dem Öffnen importiert) und `recipient` |
+| Ergebnis von `ai_agent` | `background: {asked, version, problem} \| null`. `asked` ist die Nachricht, wie Rust sie ergänzt hat, `version` die neue Version, `problem` der Grund, wenn Speichern scheiterte |
+| Fehler `studio-capacity`, `studio-project-busy` | heißen „warte wieder“: Die Nachricht bleibt geplant und startet später von selbst |
+| `studio:background` | `{thread, state, error}` |
+| `studio_capacity` | `freeMemoryGb` darf `null` sein |
+| `studio_thread_search` | `position` darf `null` sein |
+| `StudioThreadMeta`, `ThreadPatch` | `pinned` (sonst `false`) und `order` (Zahl oder `null`), gültig unter den angehefteten Chats, kleinste zuerst |
+| `ai:confirm` | `thread`; fehlt es, gehört die Frage zur Antwort in der App. Bei Subagenten steht die Kennung des Subagenten darin |
+| `studio_skills` | `[{name, description, files: number, url, commit, license, installed, enabled}]` |
+| `studio_skill_preview(source)` | `{skill: Vorschau \| null, choices: [{name, source}]}`; liegen mehrere Skills in der Quelle, wählt der Nutzer |
+| Vorschau, auch `studio_skill_update(name)` | `{id, name, description, url, commit, license, files: [{path, text}], skipped, installed, changes: [{path, kind: "new" \| "changed" \| "removed", before, after}]}`. Ohne `changes` ist nichts neu |
+| `studio_skill_add(preview)` | bekommt die `id` der Vorschau und legt genau den gezeigten Stand ab |
+| `studio_fonts_add(thread, files)` | `[{family, weights, italic}]`; legt sie neben das Projekt des Chats |
+| `studio_font_consent()`, `studio_font_consent_set(googleFonts)` | `{googleFonts}`; die Frage kommt als `ai:confirm` mit `tool: "font"`, der Schalter steht unter Datenschutz |
+
+Regeln der Oberfläche:
+
+- Bei `place: "background"` ruft sie für diese Antwort keinen Engine-Befehl auf. Für ein neues Video legt sie vorher nur
+  den Ordner an (`studio_project_create`); fehlt die Projektdatei dort noch, beginnt Rust ein leeres Projekt.
+- `file.open` für ein Projekt, an dem eine Engine im Hintergrund arbeitet, fragt zuerst „Antwort stoppen und öffnen“ oder
+  „Warten“. Beim Beenden nennt die App die Chats, die noch arbeiten.
+- Reihenfolge und Zustand der Projektgruppen merkt sich die Oberfläche, nicht Rust.
+- Löschen blendet den Chat aus und ruft `studio_thread_delete` erst auf, wenn „Rückgängig“ abgelaufen ist, zuerst für
+  seine Subagenten. Endet die App vorher, bleibt der Chat.
+- „Titel neu vorschlagen“ nimmt den Namen aus `tasks` oder die erste Bitte. Es geht nichts an einen Anbieter.
+- Gewählte Skills und Schriften stehen im Kontextblock als `skills: [{name, description}]` und `fonts: [{family}]`.
+- Schlägt die KI einen Skill vor (`skill` `{suggest: "<Quelle>", why: "<ein Satz>"}`), läuft ihre Antwort weiter. Die Karte
+  öffnet nur die Vorschau; geladen wird erst nach diesem Klick.
+- Schrift und Größe der Studio-Oberfläche gehören zu den Einstellungen der Oberfläche (`l8editor:ui`), nicht zu Rust.

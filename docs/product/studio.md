@@ -10,7 +10,7 @@ Route `/studio`, Umschalter „Editor | KI-Studio“ in der Kopfleiste. Die App 
 
 | Bereich | Inhalt |
 | --- | --- |
-| Links, von ganz oben | Umschalter, „Neues Video“, Suche, Projekte mit ihren Chats, Zustand je Chat (arbeitet, wartet auf Antwort, ungelesen, Fehler), umbenennen, archivieren, löschen, einklappbar; im Fuß Befehlssuche und Einstellungen |
+| Links, von ganz oben | Umschalter, „Neues Video“, Suche in Titeln und Nachrichten, Sortierung, angeheftete Chats, Projekte mit ihren Chats und deren Subagenten, Zustand je Chat (arbeitet, wartet auf Antwort, ungelesen, Fehler), einklappbar; im Fuß Befehlssuche und Einstellungen |
 | Mitte | Titelzeile (Projekt, Chat, Version, Speicherstand, Rückgängig, Verlauf, Export), Gespräch, laufender Arbeitsschritt, Versionen; am Eingabefeld hängen Freigabe, Aufgabenliste und Warteschlange |
 | Rechts | Reiter „Video“ (Vorschau, Steuerung, Notizleiste, Spuren-Timeline zum Ein- und Ausblenden) und „Versionen“ (Bilder, führen zur Karte im Gespräch); maximierbar, einklappbar |
 
@@ -28,7 +28,13 @@ Sprechen statt tippen: Das Mikrofon im Eingabefeld oder Strg/Cmd+Umschalt+O hör
 
 Ein neuer Chat stellt das Eingabefeld in die Mitte, darunter sechs Startpunkte vom Text-Video bis zur 3D-Szene. Ihre Punktbilder (`shell/StudioHalftone.tsx`) zeichnet der Code aus den Design-Tokens, sie bewegen sich nur unter dem Zeiger oder Fokus. Mit der ersten Nachricht rückt das Feld nach unten. Aufgaben und Warteschlange sitzen als eine Ablage direkt auf dem Eingabefeld.
 
-Es läuft immer nur eine Antwort, weil die Engine genau ein Projekt offen hat. Nachrichten an andere Chats warten; danach speichert das Studio, öffnet deren Projekt und macht weiter. Andere Chats lassen sich währenddessen lesen. Alter KI-Chat und Studio laufen nie gleichzeitig (`useAiActivityStore`).
+Mehrere Chats arbeiten zugleich, siehe [studio-threads.md](studio-threads.md). Eine Antwort läuft in der Engine der App (`run`), weitere im Hintergrund mit eigener Engine (`background`), höchstens drei zusammen und nie zwei im selben Projekt. Im Hintergrund läuft eine Nachricht nur, wenn die App gerade für einen anderen Chat arbeitet, ihr Projekt ein anderes ist und `studio_capacity` es erlaubt; sonst wartet sie. Freigaben, Rückfragen, Notizen und die Zustimmung zum Anbieter gehören immer zu ihrem Chat. Alter KI-Chat und Studio laufen nie gleichzeitig in der App (`useAiActivityStore`).
+
+Zwei Chats passen nebeneinander („Daneben öffnen“ im Menü der Zeile oder an der Karte eines Subagenten). Notizen, Sprache, Kürzel und Vorschau gelten für den Chat mit Fokus. Den Fokus wechselt ein Klick oder Tab in die andere Hälfte; das Projekt öffnet sich dabei nach denselben Regeln wie bei einer Wahl in der Liste.
+
+Die Liste kennt Mehrfachauswahl (Umschalt, Strg/Cmd, Strg/Cmd+Leertaste), Ziehen für angeheftete Chats und Projekte (oder Alt+Umschalt+Pfeil) und ein Kontextmenü je Zeile. F2 benennt um, Entf löscht mit acht Sekunden Rückgängig, Alt+1 bis Alt+9 springt zu einem Chat. Subagenten hängen eingerückt unter ihrem Chat; im Gespräch steht je Subagent eine Zeile mit letztem Bild, Schritt und Dauer.
+
+Skills verwaltet ein Dialog am Eingabefeld (`skills/`), `/` wählt einen für die Nachricht. Schriftdateien im Eingabefeld gehen in den Ordner `Schriften` des Projekts, nicht in die Medien. Schrift, Größe und Schrift für Code des Studios stehen unter Einstellungen, Darstellung. Die Schriftgrößen des Studios folgen der Grundgröße (Vorgabe 14 px) unter `:root[data-view=studio]`; Vorschau und Editor behalten ihre.
 
 ## Ablauf einer Nachricht
 
@@ -58,7 +64,7 @@ Daten unter `<App-Datenordner>/studio/`. Zeiten in Millisekunden seit 1970, JSON
 | `studio_projects` | – | `StudioProject[]`, neueste zuerst; Chats ohne Projekt unter `path: null` |
 | `studio_thread_load` | `id` | `StudioThread` |
 | `studio_thread_save` | `thread` | – ; Bilder im Verlauf werden wie bei `ai_transcript_save` entfernt, Bilder in `queue` bleiben; `answers` (Dauer je Antwort) und `queue` unverändert speichern und beim Laden zurückgeben |
-| `studio_thread_update` | `id, patch {title?, archived?, unread?, project?}` | `StudioThreadMeta` |
+| `studio_thread_update` | `id, patch {title?, archived?, unread?, project?, pinned?, order?}` | `StudioThreadMeta` |
 | `studio_thread_delete` | `id` | – ; löscht Chat und Versionen, nie das Projekt oder Medien |
 | `studio_project_create` | `name` | `{path}`; neuer Ordner `Videos/L8 Studio/<Name>/`, bei Gleichstand „Name 2“ |
 | `studio_version_create` | `thread, end` | `StudioVersion` oder `null`, wenn sich nichts geändert hat oder es noch keine Komposition gibt |
@@ -86,8 +92,8 @@ Nach jeder Antwort und nach dem Zurückholen ist das ganze Video offen, nie eine
 
 | Art | Namen |
 | --- | --- |
-| Zustand | `projects`, `projectsStatus`, `projectsError`, `activeThreadId`, `newThreadProject`, `runningThreadId`, `waitingThreadIds`, `failedThreadIds`, `queuedThreadIds`, `draft.notes` |
-| Aktionen | `loadProjects()`, `openThread(id)`, `newThread(project?)`, `renameThread(id, title)`, `archiveThread(id, archived)`, `deleteThread(id)`, `addNote(note)`, `updateNote(note)`, `removeNote(id)` |
+| Zustand | `projects`, `projectsStatus`, `projectsError`, `activeThreadId`, `newThreadProject`, `beside`, `runningThreadIds`, `waitingThreadIds`, `failedThreadIds`, `queuedThreadIds`, `draft.notes` |
+| Aktionen | `loadProjects()`, `openThread(id)`, `newThread(project?)`, `renameThread(id, title)`, `archiveThread(id, archived)`, `markThread(id, unread)`, `pinThread(id, pinned)`, `orderPinned(ids)`, `suggestTitle(id)`, `deleteThreads(ids)`, `openBeside(id)`, `focusBeside()`, `closeBeside()`, `stopThread(id)`, `forkThread(id)`, `addNote(note)`, `updateNote(note)`, `removeNote(id)` |
 
 - Aktionen melden Fehler selbst und lehnen nie ab.
 - `StudioNote`: `from` und `to` in Sekunden der Komposition, `x` und `y` in Kompositionspixeln (Ursprung links oben), `to: null` ist ein Zeitpunkt.
@@ -112,6 +118,7 @@ Zusätzlich zu den Werkzeugen des KI-Chats, aber ohne dessen Karten `draft_issue
 | `code_scene` | Einstellung als Code ansehen, rechnen und als Video einsetzen, siehe [code-scenes.md](code-scenes.md) |
 | `tasks` | Aufgabenliste im Chat zeigen und abhaken |
 | `ask_user` | Karte mit höchstens drei Fragen und Antworten zum Anklicken |
+| `delegate`, `skill`, `font` | Subagenten starten, Skills lesen und vorschlagen, Schriften suchen und laden, siehe [studio-threads.md](studio-threads.md) |
 
 Form, die das Gespräch liest (`src/features/studio/lib/studio-tool-schemas.ts`):
 
@@ -138,7 +145,7 @@ Grenzen je Antwort: 250 Aufrufe, 15 Minuten ohne Lebenszeichen. Rückfragen wart
 4. Zeitnotizen: mehrere Stellen in einer Nachricht ändern, der Rest bleibt gleich.
 5. Stil per `#` anwenden, aus einem fertigen Video speichern und in einem neuen Projekt nutzen.
 6. Referenzvideo als Vorlage.
-7. Warteschlange, Stoppen, „Jetzt senden“, Chat in anderem Projekt, App-Neustart mitten in der Arbeit.
+7. Warteschlange, Stoppen, „Jetzt senden“, drei Chats zugleich, Subagenten, App-Neustart mitten in der Arbeit.
 8. Version zurückholen, als Variante weiterarbeiten.
 9. Offenes ungespeichertes Projekt im Editor geht nie verloren.
 10. Kein Anbieter, abgemeldet, Limit erreicht, offline, Modell ohne Werkzeuge, kein Sprachmodell, fehlende Medien, voller Datenträger.
