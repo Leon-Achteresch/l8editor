@@ -124,7 +124,8 @@ impl Repo {
     }
 
     fn link(&self, folder: &str) -> String {
-        let parts: Vec<&str> = [self.owner.as_str(), &self.name, "tree", &self.reference].into_iter().chain(folder.split('/').filter(|part| !part.is_empty())).collect();
+        let (kind, path) = if folder.is_empty() { ("blob", MAIN) } else { ("tree", folder) };
+        let parts: Vec<&str> = [self.owner.as_str(), &self.name, kind, &self.reference].into_iter().chain(path.split('/')).collect();
         address("https://github.com", &parts).map(|url| url.to_string()).unwrap_or_default()
     }
 

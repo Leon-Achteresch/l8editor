@@ -3,6 +3,7 @@ mod find;
 mod folder;
 mod github;
 mod head;
+mod hidden;
 pub mod package;
 mod source;
 pub mod store;

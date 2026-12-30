@@ -257,6 +257,14 @@ fn a_collection_lists_its_skills_to_pick_from() {
     assert_eq!(asked.load(Ordering::SeqCst), 6, "an update always looks again");
     let named = look(&shelf, root.path(), "https://skills.sh/anna/skills/schnitt").unwrap();
     assert_eq!(named.skill.unwrap().name, "schnitt", "the directory names skills, not folders");
+    let shared = repo.clone().with("SKILL.md", skill("alles")).with("regeln.md", "Regel").shelf();
+    let all = look(&shared, root.path(), "https://github.com/anna/skills").unwrap();
+    let top = all.choices.iter().find(|choice| choice.name == "alles").unwrap();
+    assert_eq!((top.folder.as_str(), top.source.as_str()), ("", "https://github.com/anna/skills/blob/main/SKILL.md"));
+    let picked = look(&shared, root.path(), &top.source).unwrap().skill.unwrap();
+    assert_eq!((picked.name.as_str(), picked.files.len(), &picked.url), ("alles", 2, &top.source));
+    shared.add(root.path(), &picked.id).unwrap();
+    assert_eq!(tauri::async_runtime::block_on(shared.update(root.path(), "alles")).unwrap().name, "alles");
     let many = (0..130).fold(repo, |repo, number| repo.with(&format!("mehr/a{number}/SKILL.md"), skill(&format!("a{number}"))));
     let many = look(&many.shelf(), root.path(), "https://github.com/anna/skills").unwrap();
     assert_eq!((many.choices.len(), many.more), (100, 34));

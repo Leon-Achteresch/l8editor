@@ -1,3 +1,4 @@
+use super::hidden::uncovered;
 use super::package::{File, MOST_BYTES, MOST_FILES, NOTES, check_size, is_safe, is_text, readable};
 use crate::studio::files::explain;
 use std::io::Read;
@@ -45,7 +46,7 @@ pub fn read(root: &Path) -> Result<Walked, String> {
             let path = format!("{start}{name}");
             let facts = entry.path().symlink_metadata().map_err(|error| explain(UNREADABLE, &error))?;
             if leads_elsewhere(&facts) || !is_safe(&path) || path == NOTES {
-                walked.skipped.push(path);
+                walked.skipped.push(uncovered(&path));
             } else if facts.is_dir() {
                 open.push((entry.path(), format!("{path}/")));
             } else if is_text(&path) {

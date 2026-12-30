@@ -15,7 +15,7 @@ fn unquoted(value: &str) -> String {
 }
 
 pub fn visible(text: &str) -> String {
-    let plain: String = text.chars().map(|letter| if letter.is_control() || crate::studio::names::is_invisible(letter) { ' ' } else { letter }).collect();
+    let plain: String = text.chars().map(|letter| if super::hidden::is_hidden(letter) { ' ' } else { letter }).collect();
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
