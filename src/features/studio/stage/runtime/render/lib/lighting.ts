@@ -1,6 +1,5 @@
+import type { StageLighting } from "../types/lighting";
 import * as THREE from "three";
-import type { Look } from "../types/look";
-import type { SubFrame } from "./sampling";
 
 const KEY_MAP = 1536;
 const SKY_MAP = 768;
@@ -15,14 +14,6 @@ const SOFT_AT = 24;
 const KEY_SOFTNESS = 0.045;
 const SKY_SOFTNESS = 0.12;
 const GOLDEN = 0.618034;
-
-export interface StageLighting {
-  key: THREE.DirectionalLight;
-  sky: THREE.DirectionalLight;
-  prepare: (scene: THREE.Scene, look: Look, samples: number) => void;
-  aim: (look: Look, part: SubFrame) => void;
-  dispose: () => void;
-}
 
 const isCaster = (object: THREE.Object3D): object is THREE.Mesh => (object as THREE.Mesh).isMesh === true && object.castShadow;
 

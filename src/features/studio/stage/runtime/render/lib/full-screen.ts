@@ -1,13 +1,8 @@
+import type { Pass } from "../types/full-screen";
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
 const VERTEX = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }";
-
-export interface Pass<U extends Record<string, THREE.IUniform>> {
-  uniforms: U;
-  draw: (renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null) => void;
-  dispose: () => void;
-}
 
 export function createPass<U extends Record<string, THREE.IUniform>>(fragment: string, uniforms: U, extra: THREE.ShaderMaterialParameters = {}): Pass<U> {
   const material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: `varying vec2 vUv;\n${fragment}`, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, ...extra });

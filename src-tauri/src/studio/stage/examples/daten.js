@@ -16,7 +16,7 @@ export default async function scene({ THREE, stage, kit, motion, width, height, 
 
   const labels = await Promise.all(months.map(async (month, i) => {
     const label = await kit.text(month, { font: "Inter:600", size: tall ? 0.17 : 0.23, depth: 0.03, bevel: 0.004, material: kit.material.satin({ color: i === last ? "#ff9a66" : "#8b98b8" }) });
-    label.position.set(chart.bars[i].position.x, 0.03, tall ? 0.4 : 0.62);
+    label.position.set(chart.bars[i].position.x, 0.07, tall ? 0.4 : 0.62);
     label.rotation.x = -1.2;
     return stage.add(label);
   }));

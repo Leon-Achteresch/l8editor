@@ -1,6 +1,6 @@
+import type { HtmlSurfaceOptions } from "../types/html-surface-parts";
 import * as THREE from "three";
-import type { HtmlSurface, Markup } from "../types/html-surface";
-import type { FontLibrary } from "./font-library";
+import type { HtmlSurface } from "../types/html-surface";
 import { svgDocument, toXhtml } from "./markup";
 
 const ANISOTROPY = 8;
@@ -8,16 +8,6 @@ const SVG_PREFIX = "data:image/svg+xml;charset=utf-8,";
 const PARSER_COLUMN = /error on line \d+ at column (\d+):\s*/;
 const EXCERPT = 60;
 const PARSER_NOISE = /This page contains the following errors:|Below is a rendering of the page up to the first error\./g;
-
-export interface HtmlSurfaceOptions {
-  label: string;
-  width: number;
-  height: number;
-  markup: Markup;
-  overlay: boolean;
-  fonts: FontLibrary;
-  embed: (markup: string) => Promise<string>;
-}
 
 function explain(label: string, document: string, body: string): Error {
   const problem = new DOMParser().parseFromString(document, "image/svg+xml").querySelector("parsererror")?.textContent?.replace(PARSER_NOISE, "") ?? "";

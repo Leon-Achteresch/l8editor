@@ -1,11 +1,7 @@
+import type { MediaLibrary } from "../types/media-library";
 import type { StageMedia } from "../../types/stage-messages";
 import { dataUrl } from "../html/lib/base64";
 import { strictNames } from "../scene/lib/names";
-
-export interface MediaLibrary {
-  media: Record<string, StageMedia>;
-  embed: (markup: string) => Promise<string>;
-}
 
 const ampersands = (url: string) => url.replace(/&/g, "&amp;");
 

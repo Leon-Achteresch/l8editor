@@ -1,3 +1,4 @@
+import type { ScreenPicture } from "../types/screens";
 import * as THREE from "three";
 import type { StageMedia } from "../../../types/stage-messages";
 import type { HtmlSurface, Markup } from "../../html/types/html-surface";
@@ -8,11 +9,6 @@ import { mediaTexture } from "./media-texture";
 
 const isSurface = (source: object): source is HtmlSurface => "markup" in source && "texture" in source;
 const isMedia = (source: object): source is StageMedia => "url" in source && "kind" in source;
-
-export interface ScreenPicture {
-  texture: THREE.Texture | null;
-  text?: string;
-}
 
 export function readableText(markup: string): string {
   return markup.replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();

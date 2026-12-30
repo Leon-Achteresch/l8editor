@@ -1,6 +1,6 @@
+import type { FontLibrary } from "../../html/types/font-library";
 import type * as THREE from "three";
 import type { StageCameraTrack, StageMedia } from "../../../types/stage-messages";
-import type { FontLibrary } from "../../html/lib/font-library";
 import type { HtmlSurface, Markup } from "../../html/types/html-surface";
 import type { Ground } from "../../render/types/ground";
 

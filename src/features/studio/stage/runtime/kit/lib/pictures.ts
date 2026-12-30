@@ -1,3 +1,4 @@
+import type { MediaTexture } from "../types/media-texture";
 import * as THREE from "three";
 import type { StageMedia } from "../../../types/stage-messages";
 import { withDefaults } from "../../scene/lib/names";
@@ -5,7 +6,7 @@ import type { PictureOptions, VideoOptions } from "../types/kit";
 import type { KitContext } from "../types/kit-context";
 import { describe } from "./describe";
 import { materials } from "./materials";
-import { checkMedia, mediaTexture, type MediaTexture } from "./media-texture";
+import { checkMedia, mediaTexture } from "./media-texture";
 import { createMesh } from "./mesh";
 import { screenMaterial } from "./screens";
 import { flatPanel, slab } from "./shapes";

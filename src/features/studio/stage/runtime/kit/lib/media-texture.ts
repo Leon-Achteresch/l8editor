@@ -1,21 +1,10 @@
+import type { MediaTexture, VideoClock } from "../types/media-texture";
 import * as THREE from "three";
 import type { StageMedia } from "../../../types/stage-messages";
 import type { KitContext } from "../types/kit-context";
 
 const ANISOTROPY = 8;
 const VIDEO_SIDE = 1280;
-
-export interface MediaTexture {
-  texture: THREE.Texture;
-  width: number;
-  height: number;
-}
-
-export interface VideoClock {
-  from: number;
-  speed: number;
-  loop: boolean;
-}
 
 async function loadBitmap(url: string, name: string): Promise<ImageBitmap> {
   const response = await fetch(url);

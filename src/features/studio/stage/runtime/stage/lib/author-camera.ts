@@ -1,27 +1,15 @@
+import type { CameraContext } from "../types/author-camera";
 import * as THREE from "three";
-import type { StageCameraTrack } from "../../../types/stage-messages";
 import { clamp } from "../../motion/lib/interpolate";
 import { noise } from "../../motion/lib/noise";
 import type { Triple } from "../../render/types/look";
 import { strictNames, withDefaults } from "../../scene/lib/names";
 import type { AuthorCamera, CameraOptions, FitOptions, OrbitOptions, PathOptions, PlaceOptions, ShakeOptions, Target } from "../types/author-stage";
-import type { StageState } from "../types/camera-state";
 
 const UP = new THREE.Vector3(0, 1, 0);
 const FIT_STEPS = 26;
 const FARTHEST = 200;
 const VIEW: Required<CameraOptions> = { target: [0, 1, 0], fov: 30, roll: 0, shift: [0, 0] };
-
-interface CameraContext {
-  state: StageState;
-  camera: THREE.PerspectiveCamera;
-  time: () => number;
-  width: number;
-  height: number;
-  fps: number;
-  track: StageCameraTrack | null;
-  restBox: (object: THREE.Object3D) => THREE.Box3;
-}
 
 export function toPoint(label: string, target: Target): THREE.Vector3 {
   if (Array.isArray(target)) {

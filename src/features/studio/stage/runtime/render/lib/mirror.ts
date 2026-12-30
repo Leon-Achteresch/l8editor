@@ -1,5 +1,5 @@
+import type { Mirror } from "../types/mirror";
 import * as THREE from "three";
-import type { SubFrameContext } from "../types/picture";
 import { createPass, createTarget } from "./full-screen";
 
 const SCALE = 0.5;
@@ -15,12 +15,6 @@ void main() {
   color = vec4(min(c.rgb, vec3(4.)), 1.) * seen;
   height = vec4(max(above, 0.) * seen, seen, 0., 1.);
 }`;
-
-export interface Mirror {
-  result: () => THREE.WebGLRenderTarget | null;
-  render: (context: SubFrameContext, level: number, hidden: THREE.Object3D) => void;
-  dispose: () => void;
-}
 
 export function createMirror(): Mirror {
   const camera = new THREE.PerspectiveCamera();

@@ -1,3 +1,4 @@
+import type { Bloom } from "../types/bloom";
 import * as THREE from "three";
 import { createPass, createTarget } from "./full-screen";
 
@@ -21,11 +22,6 @@ void main() {
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) c += texture2D(lower, vUv + vec2(x, y) * pixel).rgb * (x == 0 ? 2. : 1.) * (y == 0 ? 2. : 1.);
   gl_FragColor = vec4(texture2D(source, vUv).rgb * .8 + c / 16., 1.);
 }`;
-
-export interface Bloom {
-  render: (renderer: THREE.WebGLRenderer, source: THREE.Texture, from: number) => THREE.Texture;
-  dispose: () => void;
-}
 
 export function createBloom(width: number, height: number): Bloom {
   const sizes = Array.from({ length: LEVELS }, (_, index) => [Math.max(2, width >> (index + 1)), Math.max(2, height >> (index + 1))] as const);

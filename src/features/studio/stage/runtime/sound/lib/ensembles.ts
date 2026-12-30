@@ -1,3 +1,4 @@
+import type { Player } from "../types/ensembles";
 import { between, random } from "../../motion/lib/noise";
 import type { MoodName } from "../types/sound";
 import type { Beat, Mixer, MusicPlan } from "../types/synth";
@@ -5,8 +6,6 @@ import { fromMidi } from "./dsp";
 import { playDrum, playKey, playTone } from "./instruments";
 import { MOODS } from "./moods";
 import { playSwell } from "./swells";
-
-type Player = (mixer: Mixer, beat: Beat, index: number) => void;
 
 const bassNote = (beat: Pick<Beat, "chord">, low = 36) => low + ((beat.chord.root - low) % 12 + 12) % 12;
 const above = (level: number, threshold: number, full = threshold + 0.25) => Math.min(1, Math.max(0, (level - threshold) / (full - threshold)));

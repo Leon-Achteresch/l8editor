@@ -1,9 +1,8 @@
+import type { Frame } from "../types/html-layout";
 import type { StageObject } from "../../../types/stage-messages";
 
 const MAX_TEXT = 160;
 const CLEAR = new Set(["rgba(0, 0, 0, 0)", "transparent"]);
-
-type Frame = { left: number; top: number; right: number; bottom: number };
 
 const ownText = (element: Element) => [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
 const cut = (a: Frame, b: Frame): Frame => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });

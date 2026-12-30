@@ -1,16 +1,12 @@
+import type { Recipe } from "../types/materials";
 import * as THREE from "three";
 import { checkColor } from "../../render/lib/look";
 import { strictNames } from "../../scene/lib/names";
 import type { MaterialFactory, MaterialName, MaterialOptions } from "../types/kit";
-import { addDetail, type DetailKind } from "./material-detail";
+import { addDetail } from "./material-detail";
 
 const COLOR_NAMES = new Set(["color", "emissive", "sheenColor", "attenuationColor", "specularColor"]);
 const NEON_POWER = 2.2;
-
-interface Recipe {
-  options: THREE.MeshPhysicalMaterialParameters;
-  detail?: DetailKind;
-}
 
 const RECIPES: Record<MaterialName, Recipe> = {
   clay: { options: { color: "#f1ede6", roughness: 0.7, sheen: 0.25, sheenRoughness: 0.6, sheenColor: "#ffffff" }, detail: "clay" },

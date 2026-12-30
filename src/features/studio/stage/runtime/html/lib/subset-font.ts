@@ -1,13 +1,9 @@
+import type { Table } from "../types/subset-font";
 import { withSubstitutes } from "./glyph-substitutes";
 
 const HEADER_BYTES = 12;
 const RECORD_BYTES = 16;
 const COMPOSITE = { wordArguments: 1, scale: 8, more: 32, twoScales: 64, matrix: 128 };
-
-interface Table {
-  tag: string;
-  data: Uint8Array;
-}
 
 function readTables(font: Uint8Array): { version: number; tables: Table[] } {
   const view = new DataView(font.buffer, font.byteOffset, font.byteLength);

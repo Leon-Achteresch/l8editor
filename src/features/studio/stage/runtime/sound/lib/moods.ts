@@ -1,13 +1,6 @@
+import type { Mood } from "../types/moods";
 import type { MoodName } from "../types/sound";
 import type { Chord } from "../types/synth";
-
-export interface Mood {
-  bpm: number;
-  key: string;
-  beatsPerChord: number;
-  chords: Chord[];
-  scale: number[];
-}
 
 const chord = (root: number, ...notes: number[]): Chord => ({ root, notes });
 

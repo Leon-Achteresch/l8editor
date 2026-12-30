@@ -1,6 +1,5 @@
+import type { DetailKind } from "../types/material-detail";
 import type { MeshPhysicalMaterial } from "three";
-
-export type DetailKind = "clay" | "brushed" | "paper" | "wood" | "fabric";
 
 const NOISE = `
 varying vec3 vDetail;

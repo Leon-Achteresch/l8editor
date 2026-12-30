@@ -1,6 +1,6 @@
-const EXTENSION = 7;
+import type { Visit } from "../types/glyph-substitutes";
 
-type Visit = (from: number, to: number[], needs: number[]) => void;
+const EXTENSION = 7;
 
 function coverage(view: DataView, at: number): number[] {
   const count = view.getUint16(at + 2);

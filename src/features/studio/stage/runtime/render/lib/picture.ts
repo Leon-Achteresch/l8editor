@@ -1,3 +1,4 @@
+import type { Buffers, Picture } from "../types/picture-parts";
 import * as THREE from "three";
 import type { BeforeSubFrame, PictureFrame } from "../types/picture";
 import { createBloom } from "./bloom";
@@ -10,27 +11,9 @@ import { startReading } from "./read-pixels";
 import { sampleCount, subFrames } from "./sampling";
 
 const BLOOM_FROM = 1.02;
+const GLASS_DETAIL = 0.6;
 const BRIGHTEST = "9.";
 const ADD = `uniform sampler2D picture; uniform float share; void main() { vec4 c = texture2D(picture, vUv); float peak = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c.rgb * min(1., ${BRIGHTEST} / max(peak, 1e-4)), c.a) * share; }`;
-
-interface Buffers {
-  width: number;
-  height: number;
-  part: THREE.WebGLRenderTarget;
-  sum: THREE.WebGLRenderTarget;
-  result: THREE.WebGLRenderTarget;
-  bloom: ReturnType<typeof createBloom>;
-}
-
-export interface Picture {
-  renderer: THREE.WebGLRenderer;
-  scene: THREE.Scene;
-  camera: THREE.PerspectiveCamera;
-  beforeSubFrame: BeforeSubFrame[];
-  render: (frame: PictureFrame) => () => Promise<ArrayBuffer>;
-  lastSamples: () => number;
-  dispose: () => void;
-}
 
 function createBuffers(width: number, height: number): Buffers {
   return {
@@ -56,6 +39,7 @@ export function createPicture(canvas: HTMLCanvasElement | OffscreenCanvas): Pict
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  renderer.transmissionResolutionScale = GLASS_DETAIL;
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 300);

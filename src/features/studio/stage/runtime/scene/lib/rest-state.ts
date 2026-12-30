@@ -1,10 +1,8 @@
-import type { Color, Material, Mesh, Object3D } from "three";
+import type { LooseMaterial, MaterialColor, MaterialNumber, Restore } from "../types/rest-state";
+import type { Material, Mesh, Object3D } from "three";
 
-const MATERIAL_NUMBERS = ["opacity", "roughness", "metalness", "emissiveIntensity", "transmission", "clearcoat", "envMapIntensity"] as const;
-const MATERIAL_COLORS = ["color", "emissive"] as const;
-
-type Restore = () => void;
-type LooseMaterial = Material & Partial<Record<(typeof MATERIAL_NUMBERS)[number], number>> & Partial<Record<(typeof MATERIAL_COLORS)[number], Color>>;
+const MATERIAL_NUMBERS: MaterialNumber[] = ["opacity", "roughness", "metalness", "emissiveIntensity", "transmission", "clearcoat", "envMapIntensity"];
+const MATERIAL_COLORS: MaterialColor[] = ["color", "emissive"];
 
 function restoreObject(object: Object3D): Restore {
   const position = object.position.clone();

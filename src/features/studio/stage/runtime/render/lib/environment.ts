@@ -1,3 +1,4 @@
+import type { EnvironmentBaker } from "../types/environment";
 import * as THREE from "three";
 import type { EnvironmentName } from "../types/look";
 import { ENVIRONMENTS } from "./environment-presets";
@@ -53,11 +54,6 @@ void main() {
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll(STILL_NOISE, MOVING_NOISE);
 THREE.ShaderChunk.lights_fragment_begin += LAMP_GLINT;
 THREE.ShaderChunk.envmap_physical_pars_fragment = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(PLAIN_DIFFUSE, PLAIN_DIFFUSE.replace(";", ` * ${DIFFUSE_SHARE};`));
-
-export interface EnvironmentBaker {
-  texture: (name: EnvironmentName, tint: THREE.Color | null) => THREE.Texture;
-  dispose: () => void;
-}
 
 export function createEnvironmentBaker(renderer: THREE.WebGLRenderer): EnvironmentBaker {
   const generator = new THREE.PMREMGenerator(renderer);

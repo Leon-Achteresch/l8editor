@@ -2,7 +2,7 @@ export default async function scene({ THREE, stage, kit, motion, width, height, 
   const { spring, interpolate, ease, stagger, between } = motion;
   const tall = height > width;
 
-  stage.look({ environment: "soft", aperture: 0.05, bloom: 0.2, keyFrom: [-6, 5.4, 4.4], keySize: 0.7 });
+  stage.look({ environment: "soft", aperture: 0.05, bloom: 0.2, reflections: 1.5, keyFrom: [-6, 5.4, 4.4], keySize: 0.7 });
   kit.backdrop({ color: "#d9b59a", colorTop: "#e6c8b0", reflection: 0.05 });
 
   const stone = kit.material.paper({ color: "#ecd8c6", roughness: 0.85 });
@@ -17,7 +17,7 @@ export default async function scene({ THREE, stage, kit, motion, width, height, 
   const smooth = (points) => new THREE.LatheGeometry(new THREE.SplineCurve(points.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(90), 128);
   const bottle = new THREE.Group();
   bottle.name = "Flasche";
-  const glass = kit.mesh(smooth([[0, 0], [0.4, 0], [0.56, 0.05], [0.6, 0.18], [0.6, 1.1], [0.56, 1.3], [0.4, 1.44], [0.24, 1.5], [0.22, 1.56], [0.22, 1.62], [0, 1.62]]), kit.material.glass({ color: "#fff4e6", roughness: 0.02, thickness: 0.22, ior: 1.5, attenuationColor: "#ffd9a8", attenuationDistance: 2.5, dispersion: 0.4 }));
+  const glass = kit.mesh(smooth([[0, 0], [0.4, 0], [0.56, 0.05], [0.6, 0.18], [0.6, 1.1], [0.56, 1.3], [0.4, 1.44], [0.24, 1.5], [0.22, 1.56], [0.22, 1.62], [0, 1.62]]), kit.material.glass({ color: "#fff4e6", roughness: 0.01, thickness: 0.07, ior: 1.5, attenuationColor: "#ffd9a8", attenuationDistance: 2.5, dispersion: 0.4 }));
   const oil = kit.mesh(smooth([[0, 0.07], [0.42, 0.07], [0.51, 0.13], [0.53, 0.24], [0.53, 1.0], [0.525, 1.06], [0, 1.06]]), kit.material.gloss({ color: "#f0962e", emissive: "#d9660c", emissiveIntensity: 0.5, roughness: 0.25 }), "Öl");
   const collar = kit.mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.16, 96), kit.material.gold());
   collar.position.y = 1.68;
@@ -35,7 +35,7 @@ export default async function scene({ THREE, stage, kit, motion, width, height, 
   const drops = Array.from({ length: 11 }, (_, i) => {
     const radius = between(`r${i}`, 0.05, 0.15);
     const drop = stage.add(kit.sphere(radius, { name: "Tropfen", material: kit.material.gloss({ color: "#e2954a", clearcoatRoughness: 0.03, roughness: 0.2 }) }));
-    const angle = Math.PI * between(`a${i}`, 0.95, 1.85);
+    const angle = Math.PI * between(`a${i}`, 1.3, 2.02);
     const far = between(`w${i}`, 1.2, 2.3);
     return { drop, angle, far, y: between(`h${i}`, 1.2, 3.4), delay: 0.9 + i * 0.07, speed: between(`s${i}`, 0.03, 0.09) };
   });

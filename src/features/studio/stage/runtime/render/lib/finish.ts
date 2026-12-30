@@ -1,5 +1,5 @@
+import type { Finish } from "../types/finish";
 import * as THREE from "three";
-import type { Look } from "../types/look";
 import { createPass } from "./full-screen";
 
 const SEED_CYCLE = 997;
@@ -42,20 +42,6 @@ void main() {
   }
   gl_FragColor = vec4(c, alpha);
 }`;
-
-export interface Finish {
-  draw: (renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, frame: FinishFrame) => void;
-  dispose: () => void;
-}
-
-export interface FinishFrame {
-  picture: THREE.Texture;
-  glow: THREE.Texture | null;
-  overlay: THREE.Texture | null;
-  look: Look;
-  index: number;
-  transparent: boolean;
-}
 
 export function createFinish(): Finish {
   const pass = createPass(FRAGMENT, {

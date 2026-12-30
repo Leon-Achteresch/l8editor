@@ -1,10 +1,8 @@
+import type { FixedClock } from "../types/fixed-clock";
+
 const FIXED_NOW = Date.UTC(2026, 0, 1, 12);
 const SETUP_SEED = 0x2f6e2b1;
 const UPDATE_SEED = 0x51c3a97;
-
-export interface FixedClock {
-  reseed: () => void;
-}
 
 export function fixClock(scope: typeof globalThis): FixedClock {
   let state = SETUP_SEED;

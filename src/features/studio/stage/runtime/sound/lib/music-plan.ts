@@ -1,3 +1,4 @@
+import type { ReadyMusic } from "../types/music-plan";
 import { clamp } from "../../motion/lib/interpolate";
 import { pick, withDefaults } from "../../scene/lib/names";
 import type { MusicOptions, MusicSection } from "../types/sound";
@@ -10,8 +11,6 @@ const SHORTEST = 1;
 const MOST_FINAL = 4;
 const FINAL_SHARE = 0.28;
 const SECTION_LIFT = 1.08;
-
-export type ReadyMusic = Required<MusicOptions>;
 
 function smoothSections(sections: MusicSection[], time: number): number {
   const at = (moment: number) => {

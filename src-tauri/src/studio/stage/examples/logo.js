@@ -18,7 +18,7 @@ export default async function scene({ stage, kit, motion, width, height, duratio
   logo.add(core);
   stage.add(logo);
 
-  const name = await kit.text("DEIN NAME", { size: tall ? 0.56 : 0.62, depth: 0.16, spacing: 0.06, material: kit.material.satin({ color: "#f2f4ff", emissive: "#aab4ff", emissiveIntensity: 0.16 }) });
+  const name = await kit.text("DEIN NAME", { size: tall ? 0.56 : 0.62, depth: 0.16, spacing: 0.06, material: kit.material.satin({ color: "#ffffff", emissive: "#e4e8ff", emissiveIntensity: 0.42 }) });
   stage.add(name);
 
   const sparks = Array.from({ length: 46 }, (_, i) => {
@@ -27,7 +27,7 @@ export default async function scene({ stage, kit, motion, width, height, duratio
   });
 
   const joined = 1.45;
-  const middle = tall ? 2.25 : 2;
+  const middle = tall ? 2.05 : 1.8;
   stage.focus(logo);
   stage.sound((audio) => {
     audio.riser(0, { length: joined, gain: 0.7 });
@@ -58,7 +58,7 @@ export default async function scene({ stage, kit, motion, width, height, duratio
       spark.position.set(Math.cos(angle) * far * out, Math.max(0.03, middle + Math.sin(angle) * far * out * 0.7 + rise * out - Math.max(0, age) ** 2 * 0.35), Math.sin(angle * 3) * out * 1.6);
       spark.scale.setScalar(clamp(1 - age / 2.6, 0.001, 1));
     });
-    name.position.set(0, 0.42, 0.5);
+    name.position.set(0, name.height / 2, 0.5);
     name.letters.forEach((letter, i) => {
       const show = spring(t, { delay: joined + 0.25 + stagger(i, 0.05, { from: "center", count: name.letters.length }), stiffness: 130, damping: 16 });
       letter.visible = show > 0.001;
@@ -70,7 +70,7 @@ export default async function scene({ stage, kit, motion, width, height, duratio
       angle: interpolate(t, [0, duration], [14, -7], ease.soft),
       height: interpolate(t, [0, joined, duration], [1, 1.5, 1.8], ease.soft),
       distance: interpolate(t, [0, joined, duration], tall ? [17, 15, 14.4] : [11.5, 9.2, 8.7], ease.inOut),
-      target: [0, tall ? 1.75 : 1.65, 0],
+      target: [0, tall ? 1.5 : 1.4, 0],
     });
     stage.camera.shake({ amount: 0.012 + flash * 0.07, speed: 1 + flash * 5 });
   };

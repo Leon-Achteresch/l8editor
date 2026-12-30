@@ -1,3 +1,4 @@
+import type { GlyphStyle } from "../types/text";
 import type { Font, Glyph } from "opentype.js";
 import * as THREE from "three";
 import { withDefaults } from "../../scene/lib/names";
@@ -12,12 +13,6 @@ import { breakLines } from "./text-lines";
 const CURVE_STEPS = 12;
 const BEVEL_STEPS = 4;
 const ALIGN = { left: 0, center: 0.5, right: 1 };
-
-interface GlyphStyle {
-  size: number;
-  depth: number;
-  bevel: number;
-}
 
 function glyphShapes(glyph: Glyph, size: number, font: Font): THREE.Shape[] {
   const path = new THREE.ShapePath();

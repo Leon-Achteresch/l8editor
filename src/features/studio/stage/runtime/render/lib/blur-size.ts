@@ -1,10 +1,6 @@
+import type { Spot } from "../types/blur-size";
 import * as THREE from "three";
 import { isGround } from "./ground-marker";
-
-interface Spot {
-  object: THREE.Mesh;
-  before: THREE.Vector3[];
-}
 
 const REACH = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]] as const;
 const MAX_BLUR = 400;

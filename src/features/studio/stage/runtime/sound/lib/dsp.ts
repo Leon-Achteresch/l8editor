@@ -1,3 +1,4 @@
+import type { Filter } from "../types/dsp";
 import type { Bus, Mixer } from "../types/synth";
 
 export const RATE = 48_000;
@@ -57,14 +58,6 @@ export function readTable(table: Float32Array, phase: number): number {
   const at = phase * TABLE;
   const index = at | 0;
   return table[index] + (table[index + 1] - table[index]) * (at - index);
-}
-
-export interface Filter {
-  low: number;
-  band: number;
-  high: number;
-  run: (input: number) => void;
-  tune: (frequency: number, resonance: number) => void;
 }
 
 export function createFilter(frequency = 1000, resonance = 0.7): Filter {

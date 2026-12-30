@@ -1,19 +1,8 @@
+import type { Swell } from "../types/swells";
 import type { Bus } from "../types/synth";
 import { createFilter, createNoise, RATE, readTable, toIndex, waveTable } from "./dsp";
 
 const CONTROL = 32;
-
-export interface Swell {
-  start: number;
-  length: number;
-  gain: number;
-  from: number;
-  to: number;
-  tone?: number;
-  shape?: number;
-  width?: number;
-  room?: number;
-}
 
 export function playSwell(bus: Bus, room: Bus, { start, length, gain, from, to, tone = 0, shape = 2.4, width = 0.7, room: send = 0.25 }: Swell): void {
   const first = toIndex(start);

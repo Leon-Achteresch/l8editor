@@ -1,12 +1,10 @@
+import type { Effects } from "../types/effects";
 import { between, random } from "../../motion/lib/noise";
 import { withDefaults } from "../../scene/lib/names";
-import type { SoundScore } from "../types/sound";
 import type { Mixer } from "../types/synth";
 import { addTo, createFilter, createNoise, RATE, toIndex } from "./dsp";
 import { playKey } from "./instruments";
 import { playSwell } from "./swells";
-
-type Effects = Omit<SoundScore, "music">;
 
 const SHORT = { gain: 1, pan: 0, pitch: 1 };
 const SHIMMER_NOTES = [0, 4, 7, 11, 14, 16, 19, 23];

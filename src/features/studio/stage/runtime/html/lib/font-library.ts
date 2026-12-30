@@ -1,4 +1,5 @@
-import { parse, type Font } from "opentype.js";
+import type { LoadedFont, FontLibrary } from "../types/font-library";
+import { parse } from "opentype.js";
 import type { StageFont } from "../../../types/stage-messages";
 import { dataUrl } from "./base64";
 import { closestWeight, usedFonts } from "./font-weights";
@@ -6,20 +7,6 @@ import { subsetFont } from "./subset-font";
 
 const LATIN = Array.from({ length: 95 }, (_, index) => String.fromCharCode(32 + index)).join("");
 const COMMON = `${LATIN}äöüÄÖÜßéèêáàâóòôíìîúùûçñ€§°·•–—…„“”‚‘’«»×÷±→←↑↓✓©®™\u00a0\u202f`;
-
-interface LoadedFont {
-  source: StageFont;
-  bytes: Uint8Array<ArrayBuffer>;
-  font: Font;
-  characters: Set<string>;
-  css: string;
-}
-
-export interface FontLibrary {
-  families: string[];
-  outline: (name: string) => Promise<Font>;
-  css: (markup: string) => Promise<string>;
-}
 
 const textOf = (markup: string) => markup.replace(/<[^>]*>/g, "");
 

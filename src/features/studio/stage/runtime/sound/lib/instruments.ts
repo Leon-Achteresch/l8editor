@@ -1,3 +1,4 @@
+import type { Key, DrumOptions } from "../types/instruments";
 import type { Bus, Mixer, Tone } from "../types/synth";
 import { addTo, createFilter, createNoise, fromMidi, RATE, readTable, toIndex, waveTable } from "./dsp";
 
@@ -71,17 +72,6 @@ export function playTone(bus: Bus, room: Bus, tone: Tone): void {
   }
 }
 
-export interface Key {
-  start: number;
-  note: number;
-  gain: number;
-  pan?: number;
-  length?: number;
-  bright?: number;
-  room?: number;
-  kind?: "piano" | "marimba" | "bell" | "pluck";
-}
-
 const KEYS = {
   piano: { ratio: 1, depth: 1.7, bite: 0.09, decay: 1.5, second: 14, share: 0.05 },
   marimba: { ratio: 4, depth: 1.1, bite: 0.035, decay: 0.32, second: 10, share: 0.04 },
@@ -113,12 +103,6 @@ export function playKey(bus: Bus, room: Bus, { start, note, gain, pan = 0, lengt
     room.left[at] += value * left * send;
     room.right[at] += value * right * send;
   }
-}
-
-interface DrumOptions {
-  gain: number;
-  pan?: number;
-  room?: number;
 }
 
 function strike(bus: Bus, room: Bus, start: number, length: number, { gain, pan = 0, room: send = 0.1 }: DrumOptions, sound: (time: number, index: number) => number): void {

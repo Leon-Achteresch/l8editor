@@ -1,18 +1,11 @@
+import type { SubFrame } from "../types/sampling";
+
 const GOLDEN_ANGLE = 2.399963229728653;
 const PLASTIC_X = 0.7548776662466927;
 const PLASTIC_Y = 0.5698402909980532;
 const MIN_STILL_SHARE = 0.8;
 const MIN_SAMPLES = 8;
 const SAMPLES_PER_BLUR_PIXEL = 1.1;
-
-export interface SubFrame {
-  time: number;
-  pixel: [number, number];
-  lens: [number, number];
-  key: [number, number];
-  sky: [number, number];
-  seed: number;
-}
 
 function shuffled(count: number, seed: number): number[] {
   const order = Array.from({ length: count }, (_, index) => index);

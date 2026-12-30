@@ -1,12 +1,8 @@
+import type { ScreenBox } from "../types/screen-box";
 import * as THREE from "three";
 
 const MOST_POINTS = 4000;
 const NEAR = 0.05;
-
-export interface ScreenBox {
-  box: [number, number, number, number];
-  world: THREE.Box3;
-}
 
 function eachPoint(mesh: THREE.Mesh, visit: (point: THREE.Vector3) => void): void {
   const { position } = mesh.geometry.attributes;

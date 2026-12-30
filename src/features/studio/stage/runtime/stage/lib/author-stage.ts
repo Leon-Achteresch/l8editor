@@ -1,21 +1,12 @@
+import type { StageContext } from "../types/author-stage-parts";
 import * as THREE from "three";
 import type { Markup } from "../../html/types/html-surface";
 import { mergeLook } from "../../render/lib/look";
 import type { Look } from "../../render/types/look";
 import { strictNames } from "../../scene/lib/names";
 import type { SoundScore } from "../../sound/types/sound";
-import type { AuthorCamera, AuthorStage, Target } from "../types/author-stage";
-import type { StageState } from "../types/camera-state";
+import type { AuthorStage, Target } from "../types/author-stage";
 import { toPoint } from "./author-camera";
-
-interface StageContext {
-  state: StageState;
-  scene: THREE.Scene;
-  camera: AuthorCamera;
-  overlays: Markup[];
-  composers: ((audio: SoundScore) => void)[];
-  isSettingUp: () => boolean;
-}
 
 export function createAuthorStage({ state, scene, camera, overlays, composers, isSettingUp }: StageContext): AuthorStage {
   const onlyInSetup = (name: string) => {
