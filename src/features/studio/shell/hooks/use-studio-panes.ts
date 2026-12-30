@@ -1,9 +1,9 @@
 import { mayLeaveWorkspace } from "../lib/leave-workspace";
 import { useStudioLayoutStore } from "../lib/studio-layout-store";
-import { useMediaQuery, useNarrowQuery } from "./use-media-query";
+import { NARROW_STUDIO, useMediaQuery } from "./use-media-query";
 
 export function useStudioPanes() {
-  const measured = useMediaQuery(useNarrowQuery());
+  const measured = useMediaQuery(NARROW_STUDIO);
   const narrow = useStudioLayoutStore((state) => state.narrow) ?? measured;
   const sidebar = useStudioLayoutStore((state) => state.sidebar);
   const preview = useStudioLayoutStore((state) => narrow ? state.narrowPreview : state.preview);
