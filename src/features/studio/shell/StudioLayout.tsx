@@ -6,7 +6,7 @@ import { usesMacWindowHeader } from "@/features/shell/lib/window-platform";
 import { useMotionFeedback } from "@/hooks/use-motion-feedback";
 import { useStudioColumns } from "./hooks/use-studio-columns";
 import { containKeys } from "./lib/contain-keys";
-import { startTyping } from "./lib/start-typing";
+import { keepSelectValue, startTyping } from "./lib/start-typing";
 import { setStudioFooter } from "./lib/studio-frame-store";
 import { StudioThreadBar } from "./StudioThreadBar";
 import type { StudioLayoutProps } from "./types/studio-layout";
@@ -29,7 +29,7 @@ export function StudioLayout({ narrow, sidebar, conversation, preview, maximized
     containKeys(event);
   };
   const previewPane = <m.div {...reveal} className="studio-preview-pane" data-maximized={maximized || undefined}><PanelBoundary name="Vorschau">{preview}</PanelBoundary></m.div>;
-  return <div className="studio-layout" data-list={sidebar ? "open" : "closed"} data-panel={beside ? "beside" : covered ? "over" : "closed"} data-maximized={maximized || undefined}>
+  return <div className="studio-layout" data-list={sidebar ? "open" : "closed"} data-panel={beside ? "beside" : covered ? "over" : "closed"} data-maximized={maximized || undefined} onKeyDownCapture={keepSelectValue}>
     <ResizablePanelGroup {...columns} orientation="horizontal" className="studio-layout-columns">
       {sidebar && <>
         <ResizablePanel id="studio-sidebar" {...(usesMacWindowHeader() ? MAC_SIDEBAR_WIDTH : SIDEBAR_WIDTH)} groupResizeBehavior="preserve-pixel-size" className="studio-layout-pane">
