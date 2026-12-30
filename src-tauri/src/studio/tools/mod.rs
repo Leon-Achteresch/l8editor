@@ -7,7 +7,7 @@ mod export;
 mod graphic;
 pub mod input;
 mod list;
-mod look;
+pub mod look;
 mod rough_cut;
 pub mod speech;
 mod style;
@@ -18,6 +18,7 @@ mod transcript;
 pub use list::offered;
 
 use super::host::StudioHost;
+use super::stage;
 use crate::ai::agent::ToolOutput;
 use serde_json::Value;
 
@@ -29,10 +30,11 @@ pub const ADD_GRAPHIC: &str = "add_graphic";
 pub const CHECK_VIDEO: &str = "check_video";
 pub const EXPORT_VIDEO: &str = "export_video";
 pub const SAVE_STYLE: &str = "save_style";
+pub const CODE_SCENE: &str = "code_scene";
 pub const TASKS: &str = "tasks";
 pub const ASK_USER: &str = "ask_user";
-pub const OWN_TOOLS: &[&str] = &[LOOK, TRANSCRIPT, ROUGH_CUT, CAPTIONS, ADD_GRAPHIC, CHECK_VIDEO, EXPORT_VIDEO, SAVE_STYLE, TASKS];
-pub const READING_TOOLS: &[&str] = &[LOOK, TRANSCRIPT, CHECK_VIDEO];
+pub const OWN_TOOLS: &[&str] = &[LOOK, TRANSCRIPT, ROUGH_CUT, CAPTIONS, ADD_GRAPHIC, CHECK_VIDEO, EXPORT_VIDEO, SAVE_STYLE, CODE_SCENE, TASKS];
+pub const READING_TOOLS: &[&str] = &[LOOK, TRANSCRIPT, CHECK_VIDEO, CODE_SCENE];
 
 pub use tasks::check_questions;
 
@@ -46,6 +48,7 @@ pub async fn run(host: &StudioHost<'_>, name: &str, input: &Value) -> Result<Too
         CHECK_VIDEO => check::run(host, input).await,
         EXPORT_VIDEO => export::run(host, input).await,
         SAVE_STYLE => style::run(host, input).await,
+        CODE_SCENE => stage::run(host, input).await,
         TASKS => tasks::run(input).map(ToolOutput::from),
         _ => Err(format!("Unbekanntes Werkzeug `{name}`")),
     }

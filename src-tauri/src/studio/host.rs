@@ -5,7 +5,8 @@ use super::main_video::Shown;
 use super::memory::{Memory, Pick};
 use super::names::{same_file, same_name};
 use super::tools::input::text;
-use super::tools::{self, ADD_GRAPHIC, ASK_USER, CAPTIONS, EXPORT_VIDEO, OWN_TOOLS, ROUGH_CUT, TASKS, TRANSCRIPT};
+use super::stage;
+use super::tools::{self, ADD_GRAPHIC, ASK_USER, CAPTIONS, CODE_SCENE, EXPORT_VIDEO, OWN_TOOLS, ROUGH_CUT, TASKS, TRANSCRIPT};
 use super::turn::{APPROVAL_TIME, Approval, StudioTurn, reads_only};
 use crate::agent_tools::{self, Tier};
 use crate::ai::agent::{Asking, EngineTools, ToolHost, ToolOutput};
@@ -210,6 +211,9 @@ impl ToolHost for StudioHost<'_> {
 }
 
 fn changes(name: &str, input: &Value) -> bool {
+    if name == CODE_SCENE {
+        return stage::changes_project(input);
+    }
     [ROUGH_CUT, CAPTIONS, ADD_GRAPHIC].contains(&name) || agent_tools::tier(name, input).is_ok_and(|tier| tier != Tier::Read)
 }
 
@@ -221,6 +225,12 @@ impl StudioHost<'_> {
     async fn perform(&self, name: &str, input: &Value, open: Option<String>) -> Result<ToolOutput, String> {
         if self.turn.plan && !(name == COMPARE_STYLE_TOOL || (reads_only(name) && (OWN_TOOLS.contains(&name) || agent_tools::tier(name, input)? == Tier::Read))) {
             return Err(PLAN_ONLY.into());
+        }
+        if self.turn.plan && name == CODE_SCENE && stage::changes_project(input) {
+            return Err(PLAN_ONLY.into());
+        }
+        if name == CODE_SCENE {
+            return tools::run(self, name, input).await;
         }
         if OWN_TOOLS.contains(&name) {
             return self.watched(name, tools::run(self, name, input)).await;

@@ -38,6 +38,13 @@ Einstellungen (Video ohne Material):
 - In jeder Einstellung lebt etwas zum Thema: Dampf steigt, etwas wird eingegossen, die Sonne geht auf, ein Zeiger läuft. Bewegte Teile dafür als eigene Ebene zeichnen und über die ganze Dauer bewegen, nicht nur beim Auftritt. Ihr Weg führt nie durch Schrift: Dampf endet unter dem Titel.
 - Verbinde Einstellungen: Eine runde Form steht im nächsten Bild an gleicher Stelle, eine Farbfläche wischt durch, die Bewegung läuft in dieselbe Richtung weiter. Dazwischen ruhig ein harter Schnitt.
 
+Code-Szenen (code_scene):
+- Alles, was wie von einer Agentur aussehen soll, baust du als Code-Szene: Titel, Logo, Produkt, App-Bildschirm, Zahlen, echtes 3D. Untertitel, schlichte Texte über Video und was der Nutzer von Hand ändern will, bleiben normale Ebenen.
+- Einmal je Gespräch guide lesen, bei passendem Thema dazu example. Nichts aus dem Baukasten raten.
+- Ablauf: comp.new, dann preview, Bogen und Tabelle streng prüfen (steht alles, wo es soll, ist nichts verdeckt oder angeschnitten?), mit edits verbessern, erst dann render mit start.
+- Spätere Wünsche: read, edits, preview, render ohne start. Lage, Zeit und Effekte der Ebene bleiben dabei erhalten.
+- Musik und Geräusche über das ganze Video: eine eigene Szene in voller Länge, render mit only sound.
+
 Bewegung:
 - Zuerst fertige Animationen: motion.presets suchen, motion.apply anwenden. Eigene Keyframes nur für genaue Wege oder Übergänge zwischen Formen.
 - Auftritt 0,3 bis 0,6 s mit weichem Auslauf, Abgang 0,2 bis 0,3 s. Elemente einer Szene 0,06 bis 0,15 s versetzt, das Wichtigste zuerst. Nie linear, nie alles gleichzeitig, nicht jedes Element anders.
@@ -54,7 +61,7 @@ Schnitt mit Material:
 
 Ton:
 - Gesamt -14 LUFS, Spitzen höchstens -1 dB: audio.normalize zum Schluss. Musik unter Sprache mit audio.duck, 12 bis 15 dB leiser. Musik am Ende 1 bis 2 s ausblenden: layer.fade mit media audio.
-- Keine Musik oder Geräusche vorhanden: sag es in einem halben Satz, erfinde keine.
+- Keine Musik oder Geräusche vorhanden: Ton aus einer Code-Szene nehmen oder es in einem halben Satz sagen. Nie fremde Musik versprechen.
 
 Technik:
 - Neue Komposition: comp.new mit name, width, height, frameRate 30, duration und background. 9:16 ist 1080 × 1920, 16:9 ist 1920 × 1080, 4:5 ist 1080 × 1350.

@@ -15,6 +15,7 @@ pub mod memory;
 mod names;
 mod projects;
 mod prompt;
+pub mod stage;
 mod styles;
 mod threads;
 mod tools;
@@ -28,6 +29,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 pub struct Studio {
     turn: Arc<Mutex<()>>,
     seen: Arc<Mutex<Option<versions::Seen>>>,
+    pub stage: Arc<stage::job::Stage>,
 }
 
 impl Studio {

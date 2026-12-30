@@ -25,7 +25,7 @@ pub struct Lab {
     pub undo: UndoRun,
     pub memory: Memory,
     confirmations: Confirmations,
-    studio: Studio,
+    pub studio: Studio,
 }
 
 impl Lab {

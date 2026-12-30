@@ -3658,6 +3658,7 @@ dependencies = [
  "keyring",
  "l8engine-automation",
  "l8engine-engine",
+ "l8engine-export",
  "l8engine-host",
  "l8engine-media",
  "l8engine-raster",

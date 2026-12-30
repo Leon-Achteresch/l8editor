@@ -109,6 +109,9 @@ path = "engine/crates/automation"
 [dependencies.l8engine-engine]
 path = "engine/crates/engine"
 
+[dependencies.l8engine-export]
+path = "engine/crates/export"
+
 [dependencies.l8engine-raster]
 path = "engine/crates/raster"
 

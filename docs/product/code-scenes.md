@@ -58,7 +58,7 @@ Rust-Befehle für das Frontend:
   heißt aufhören.
 - `studio_stage_layout(id, index, objects)`: bei `preview` für jedes Bild, bei `render` alle 0,25 s.
 - `studio_stage_sound` → Rohkörper Float32 Stereo verschränkt, 48 kHz, Kopfzeile `x-stage-job`.
-- `studio_stage_done(id, {error?: {message, line?}, log: string[]})`.
+- `studio_stage_done(id, error: {message, line?} | null, log: string[])`.
 - Ereignis `studio-stage-cancel` mit der Auftragsnummer: Rahmen sofort entfernen.
 
 Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/stage-messages.ts`):
@@ -66,6 +66,28 @@ Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/s
 - hinein: `{type: "start", job}`, `{type: "frame", index, width?, height?}`, `{type: "layout", index}`, `{type: "sound"}`
 - heraus: `{type: "ready", frames, hasSound}`, `{type: "frame", index, width, height, pixels}`,
   `{type: "layout", index, objects}`, `{type: "sound", samples: Float32Array | null}`, `{type: "failed", message, line?}`, `{type: "log", line}`
+
+## Regeln in Rust
+
+- Die Startseite des Rahmens ist `convertFileSrc("", "l8scene")`. Sie wartet auf genau eine Nachricht
+  `{type: "boot", runtime}` ihres Elternfensters mit einem `MessagePort`, wertet den Text aus und reicht den
+  Port als Fensternachricht `{type: "port"}` weiter. Scheitert das, kommt `failed` über den Port.
+- Bilder kommen einzeln und genau in der Reihenfolge von `indexes`. Die Antwort wartet, bis das Bild
+  übernommen ist; mehr als ein Bild in Arbeit und eines in Wartung liegt nie im Speicher.
+- Antwortet 20 s kein Fenster oder kommt 90 s kein Lebenszeichen, endet der Auftrag. Wechselt das
+  Projekt oder stoppt der Nutzer, ebenso. Halbe Dateien (`.part`) verschwinden dabei.
+- Es läuft immer nur ein Auftrag. Länge und Bildzahl liegen auf ganzen Bildern, Breite und Höhe sind gerade.
+- Teilbilder je Bild: `preview` 16, `schnell` 8, `fein` 32.
+- Der Dateiname ist die Prüfsumme aus Code, Einstellungen, Medien, Schriften und Fassung der App. Ist
+  genau diese Datei schon da, wird sie nur eingesetzt und nicht neu gerechnet.
+- Der letzte Stand jeder Szene liegt je Chat in `scenes.json`, auch wenn er fehlerhaft war oder nur
+  angesehen wurde. Zeigt das Projekt nach Rückgängig oder „Version zurückholen“ auf eine andere Datei,
+  gilt deren Code.
+- Eine undurchsichtige Szene in voller Größe liegt unter Titeln und über anderen Bildern, jede andere ganz vorn.
+  Der Ton liegt als eigene Ebene darunter und ist mit dem Bild gruppiert.
+- Beim Ersetzen ändert sich nur die Quelle. Endete eine Ebene genau mit der Szene, endet sie auch mit der neuen
+  Fassung; gekürzte Ebenen behalten ihr Ende.
+- `studio::stage::layout_at(project, item, time)` liest die gespeicherte Lage der Objekte einer eingesetzten Szene.
 
 ## Abschottung
 

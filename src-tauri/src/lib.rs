@@ -64,6 +64,7 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
+        .register_asynchronous_uri_scheme_protocol(studio::stage::protocol::SCHEME, studio::stage::protocol::serve)
         .setup(|app| {
             use tauri::Manager;
             #[cfg(windows)]
@@ -74,7 +75,7 @@ pub fn run() {
             app.manage(ai::answer_undo::AnswerSteps::default());
             app.manage(ai::capability::ModelChecks::default());
             app.manage(ai::transcript::TranscriptFiles::default());
-            app.manage(studio::Studio::default());
+            app.manage(studio::stage::connected(app.handle()));
             studio::dictation::clean_up(app.handle());
             system_limits::use_in_engine();
             let handle = app.handle().clone();
@@ -207,6 +208,11 @@ pub fn run() {
             studio::commands::studio_styles,
             studio::commands::studio_style_save,
             studio::commands::studio_style_delete,
+            studio::stage::commands::studio_stage_job,
+            studio::stage::commands::studio_stage_frame,
+            studio::stage::commands::studio_stage_layout,
+            studio::stage::commands::studio_stage_sound,
+            studio::stage::commands::studio_stage_done,
             studio::dictation::studio_dictation,
             drag_layers::l8engine_drag_layers,
             playback_priority::l8engine_playback_priority,

@@ -1,4 +1,4 @@
-use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, TASKS, TRANSCRIPT};
+use super::{ADD_GRAPHIC, ASK_USER, CAPTIONS, CHECK_VIDEO, CODE_SCENE, EXPORT_VIDEO, LOOK, ROUGH_CUT, SAVE_STYLE, TASKS, TRANSCRIPT};
 use crate::ai::chat_tools::is_card;
 use crate::ai::provider::{Message, Tool};
 use crate::ai::style_tool::tools_for;
@@ -139,6 +139,34 @@ fn own() -> Vec<Tool> {
             &["name", "description", "instructions"],
         ),
         tool(
+            CODE_SCENE,
+            "Baut eine Einstellung als Programm: echtes 3D mit three.js, HTML, CSS und SVG je Bild, Federn, Ton. Für alles, was nach Agentur aussehen soll. Zuerst guide lesen, dann mit preview ansehen und verbessern, zuletzt render: rechnet das Video und setzt es als Ebene ein, ein neuer Aufruf ersetzt es überall. Danach mit edits kleine Stellen ändern, statt alles neu zu schicken.",
+            json!({
+                "action": {"type": "string", "enum": ["guide", "preview", "read", "render"], "description": "guide Anleitung, preview nur ansehen, read Code lesen, render einsetzen"},
+                "example": {"type": "string", "enum": ["titel", "app", "produkt", "daten", "logo"], "description": "nur guide: ein vollständiges Beispiel"},
+                "scene": {"type": "string", "description": "Name der Szene, eindeutig im Projekt"},
+                "code": {"type": "string", "description": "vollständiger Code, beim ersten Mal Pflicht"},
+                "edits": {"type": "array", "maxItems": 40, "items": {
+                    "type": "object",
+                    "properties": {"find": {"type": "string", "description": "kommt genau einmal vor"}, "replace": {"type": "string"}},
+                    "required": ["find", "replace"], "additionalProperties": false
+                }, "description": "Änderungen am letzten Stand statt code"},
+                "duration": {"type": "number", "minimum": 0.2, "maximum": 60, "description": "s, beim ersten Mal Pflicht"},
+                "comp": {"type": ["string", "integer"], "description": "Ziel, sonst das ganze Video; gibt Größe und Bildrate vor"},
+                "width": {"type": "integer"}, "height": {"type": "integer", "description": "nur wenn kleiner als das Bild"},
+                "transparent": {"type": "boolean", "description": "Hintergrund durchsichtig"},
+                "media": {"type": "object", "additionalProperties": {"type": ["integer", "string"]}, "description": "{name: Nummer} für Bilder, SVG, Videos, glb"},
+                "fonts": {"type": "array", "items": {"type": "string"}, "description": "[\"Inter:700\"], sonst Inter 400 bis 800"},
+                "camera": {"type": "object", "properties": {"item": item, "from": {"type": "number", "description": "s im Video"}}, "required": ["item"], "additionalProperties": false, "description": "Kamera eines echten Videos übernehmen, dazu transparent"},
+                "times": {"type": "array", "items": {"type": "number"}, "maxItems": 12, "description": "nur preview: genaue Zeiten in s"},
+                "count": {"type": "integer", "minimum": 1, "maximum": 12, "description": "nur preview, sonst 6"},
+                "start": {"type": "number", "description": "nur render: ab s; ohne bleibt eine eingesetzte Szene, wo sie ist"},
+                "quality": {"type": "string", "enum": ["fein", "schnell"], "description": "nur render"},
+                "only": {"type": "string", "enum": ["sound"], "description": "nur render: nur den Ton rechnen, für Musik über das ganze Video"}
+            }),
+            &["action"],
+        ),
+        tool(
             TASKS,
             "Zeigt dem Nutzer deine Aufgabenliste. Immer die ganze Liste senden, höchstens eine Aufgabe ist active.",
             json!({"name": {"type": "string", "description": "Kurzer Name für dieses Video, zwei bis vier Wörter, nur beim ersten Aufruf im Gespräch"}, "tasks": {"type": "array", "minItems": 1, "maxItems": 20, "items": {
@@ -185,6 +213,6 @@ mod tests {
     #[test]
     fn the_own_tools_cost_few_tokens() {
         let size: usize = own().iter().map(|tool| tool.description.len() + tool.input_schema.to_string().len()).sum();
-        assert!(size < 11_000, "{size}");
+        assert!(size < 15_000, "{size}");
     }
 }
