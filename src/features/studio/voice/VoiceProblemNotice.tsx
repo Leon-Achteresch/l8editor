@@ -1,14 +1,11 @@
 import { StudioNotice } from "../chat/StudioNotice";
-import { draftKey } from "../lib/studio-state";
-import { useStudioStore } from "../lib/studio-store";
+import { useVoice } from "./hooks/use-voice";
 import { cancelVoice, recogniseAgain, startVoice } from "./lib/voice-session";
-import { useVoiceStore } from "./lib/voice-store";
 
 export function VoiceProblemNotice() {
-  const key = useStudioStore(draftKey);
-  const problem = useVoiceStore((state) => state.draft === key ? state.problem : null);
+  const problem = useVoice((voice) => voice.problem);
   if (!problem) return null;
   const kept = problem.retry === "recognise";
   return <StudioNotice message={problem.message} action={kept ? "Noch einmal versuchen" : "Noch einmal sprechen"} onAction={kept ? recogniseAgain : () => void startVoice()}
-    other={kept ? "Verwerfen" : "Schließen"} onOther={cancelVoice} />;
+    other={kept ? "Verwerfen" : "Schließen"} onOther={() => cancelVoice()} />;
 }

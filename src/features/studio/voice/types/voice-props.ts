@@ -1,5 +1,9 @@
 import type { RefObject } from "react";
 
+export interface VoiceBarProps {
+  chat: string;
+}
+
 export interface VoiceStreamProps {
   stream: MediaStream;
 }

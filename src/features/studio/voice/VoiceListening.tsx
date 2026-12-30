@@ -4,14 +4,14 @@ import { useElapsed } from "@/editor/recording/hooks/use-elapsed";
 import { Button } from "@/components/ui/button";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { StudioHint } from "../chat/StudioHint";
+import { useVoice } from "./hooks/use-voice";
 import { finishVoice } from "./lib/voice-session";
-import { useVoiceStore } from "./lib/voice-store";
 import type { VoiceStreamProps } from "./types/voice-props";
 import { VoiceWave } from "./VoiceWave";
 
 export function VoiceListening({ stream }: VoiceStreamProps) {
   const reduced = useReducedMotion();
-  const startedAt = useVoiceStore((state) => state.startedAt);
+  const startedAt = useVoice((voice) => voice.startedAt);
   const elapsed = useElapsed(startedAt, true);
   return <>
     {reduced ? <RecorderMeter stream={stream} /> : <VoiceWave stream={stream} />}
