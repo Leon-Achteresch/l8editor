@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import { formatDuration } from "./lib/format-duration";
 import { STOPPED_LABEL } from "./lib/studio-turns";
 import { StudioRequestBubble } from "./StudioRequestBubble";
@@ -10,9 +10,10 @@ const TIME = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digi
 
 export const StudioTurnView = memo(function StudioTurnView({ turn, currentVersion, changedVersion, changeNote, openCard, queuedAnswer, locked }: StudioTurnViewProps) {
   const { request, items, answer, versions, running } = turn;
+  const [live] = useState(running);
   const asks = items.some((item) => item.kind === "card" && item.call.id === openCard);
   const complete = items.length > 0 && items.at(-1)?.kind !== "work" && !items.some((item) => item.kind === "note" && item.text === STOPPED_LABEL);
-  return <article className="studio-turn" data-running={running || undefined}>
+  return <article className="studio-turn" data-running={running || undefined} data-live={live || undefined}>
     {request && <StudioRequestBubble request={request} />}
     {items.length > 0 && <div className="studio-answer">
       <h3 className="sr-only">KI</h3>

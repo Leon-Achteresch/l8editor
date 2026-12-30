@@ -95,6 +95,7 @@ export interface StudioVersionCardProps {
 
 export interface StudioExportCardProps {
   exported: StudioExport;
+  image: string | null;
 }
 
 export interface StudioSpeechModelProps {
@@ -116,10 +117,6 @@ export interface StudioNoticeProps {
   onAction: () => void;
   other: string;
   onOther: () => void;
-}
-
-export interface StudioEmptyStateProps {
-  onPick: (text: string) => void;
 }
 
 export interface StudioQueueProps {

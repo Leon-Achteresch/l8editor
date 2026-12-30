@@ -1,0 +1,2 @@
+.studio-halftone { display: block; width: 100%; height: 100%; fill: none; stroke: var(--l8-ink-3); stroke-linecap: round; }
+.studio-halftone > [data-accent] { stroke: var(--l8-accent); }

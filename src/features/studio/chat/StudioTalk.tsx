@@ -1,4 +1,3 @@
-import { Spinner } from "@/components/ui/spinner";
 import { AiChatNotice } from "@/features/ai-chat/AiChatNotice";
 import { activeThread } from "../lib/studio-active";
 import { threadCard } from "../lib/studio-card";
@@ -19,13 +18,14 @@ import { StudioProblemNotice } from "./StudioProblemNotice";
 import { StudioRunStatus } from "./StudioRunStatus";
 import { StudioScrollButton } from "./StudioScrollButton";
 import { StudioSpeechModel } from "./StudioSpeechModel";
+import { StudioTalkLoading } from "./StudioTalkLoading";
 import { StudioTurnView } from "./StudioTurnView";
 
 function versionIn({ versions }: StudioTurnModel, id: string | null) {
   return versions.some((version) => version.id === id) ? id : null;
 }
 
-export function StudioTalk({ onPick, loginLabel, onLogin }: StudioTalkProps) {
+export function StudioTalk({ loginLabel, onLogin }: StudioTalkProps) {
   const activeId = useStudioStore((state) => state.activeThreadId);
   const thread = useStudioStore(activeThread);
   const run = useStudioStore((state) => state.run?.thread === state.activeThreadId ? state.run : null);
@@ -50,8 +50,8 @@ export function StudioTalk({ onPick, loginLabel, onLogin }: StudioTalkProps) {
     <p className="sr-only" role="status">{announcement}</p>
     <div ref={log} className="studio-log" role="region" aria-label="Verlauf" aria-busy={run !== null} tabIndex={0} onScroll={onScroll}>
       <div ref={column} className="studio-column">
-        {activeId === null && <StudioEmptyState onPick={onPick} />}
-        {loading && <p className="studio-run-status"><Spinner aria-hidden="true" />Chat wird geladen …</p>}
+        {activeId === null && <StudioEmptyState />}
+        {loading && <StudioTalkLoading />}
         {loadError && activeId !== null && <AiChatNotice message={loadError} onAction={() => void openThread(activeId)} />}
         {turns.map((turn, index) => <StudioTurnView key={turn.key} turn={turn} currentVersion={versionIn(turn, current)} changedVersion={versionIn(turn, changed)} changeNote={note} openCard={index === turns.length - 1 ? card : null} queuedAnswer={index === turns.length - 1 ? queuedAnswer : null} locked={locked} />)}
         {approval && <StudioApprovalCard key={approval.request.id} approval={approval} onAnswer={(approve) => answerApproval(approval.request.id, approve)} />}

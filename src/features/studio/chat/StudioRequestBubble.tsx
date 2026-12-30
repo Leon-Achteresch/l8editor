@@ -15,6 +15,6 @@ export function StudioRequestBubble({ request }: StudioRequestBubbleProps) {
       {lostImages > 0 && !reference && <StudioChip icon={<ImageIcon size={12} aria-hidden="true" />}>{lostImages === 1 ? "1 Bild" : `${lostImages} Bilder`}</StudioChip>}
     </div>}
     <StudioContextChips context={context ?? NO_CONTEXT} files={files} />
-    {text && <p>{text}</p>}
+    {text && <p className="studio-request-text">{text}</p>}
   </div>;
 }

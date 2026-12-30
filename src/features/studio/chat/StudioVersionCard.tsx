@@ -1,4 +1,4 @@
-import { GitBranchPlus, History } from "lucide-react";
+import { GitBranchPlus, History, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { versionName } from "../lib/studio-messages";
 import { useStudioStore } from "../lib/studio-store";
@@ -12,8 +12,8 @@ export function StudioVersionCard({ version, current, note, locked }: StudioVers
     {version.image ? <img src={version.image} alt="" /> : <span className="studio-version-blank"><History size={14} aria-hidden="true" /></span>}
     <strong>{versionName(version.number)}{note && <small>{note}</small>}</strong>
     <div>
-      <Button variant="ghost" size="sm" aria-disabled={off || undefined} onClick={() => { if (!off) void restore(version.id); }}>{current ? "Aktueller Stand" : "Zurück zu diesem Stand"}</Button>
-      <Button variant="ghost" size="sm" onClick={() => void fork(version.id)}><GitBranchPlus aria-hidden="true" />Als Variante weiter</Button>
+      <Button variant="ghost" size="sm" aria-disabled={off || undefined} onClick={() => { if (!off) void restore(version.id); }}>{current ? "Aktueller Stand" : <><RotateCcw aria-hidden="true" />Zurückholen</>}</Button>
+      <Button variant="ghost" size="sm" onClick={() => void fork(version.id)}><GitBranchPlus aria-hidden="true" />Als Variante</Button>
     </div>
   </section>;
 }

@@ -1,3 +1,4 @@
+import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useEditorVisible } from "@/editor/hooks/use-editor-visible";
 import { useAiActivityStore } from "@/stores/ai-activity-store";
@@ -15,6 +16,7 @@ import { typeOver } from "./lib/type-over";
 import { StudioComposer } from "./StudioComposer";
 import { StudioProviderSetup } from "./StudioProviderSetup";
 import { StudioQueue } from "./StudioQueue";
+import { StudioStartingPoints } from "./StudioStartingPoints";
 import { StudioStyleManager } from "./StudioStyleManager";
 import { StudioTalk } from "./StudioTalk";
 import { StudioTaskList } from "./StudioTaskList";
@@ -33,6 +35,7 @@ export function StudioConversation() {
   const input = useRef<HTMLTextAreaElement>(null);
   const [managing, setManaging] = useState(false);
   const thread = useStudioStore(activeThread);
+  const fresh = useStudioStore((state) => state.activeThreadId === null);
   const run = useStudioStore((state) => state.run);
   const targeted = useStudioStore((state) => state.target !== null);
   const change = useStudioStore((state) => state.changeDraft);
@@ -56,14 +59,17 @@ export function StudioConversation() {
     if (!input.current || !typeOver(input.current, insert, replaced)) change({ text: insert + written.slice(replaced) });
     requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(caret, caret); });
   };
-  return <div className="studio-chat" data-studio-drop={visible ? "on" : "off"} {...keptFocus}>
-    <StudioTalk onPick={pick} loginLabel={provider.viaCli ? "Anmeldung prüfen" : "Zugang ändern"} onLogin={provider.changeLogin} />
+  return <div className="studio-chat" data-fresh={fresh || undefined} data-studio-drop={visible ? "on" : "off"} {...keptFocus}>
+    <StudioTalk loginLabel={provider.viaCli ? "Anmeldung prüfen" : "Zugang ändern"} onLogin={provider.changeLogin} />
     <div className="studio-dock">
       <StudioProviderSetup provider={provider} />
-      {tasks.length > 0 && <StudioTaskList tasks={tasks} running={run?.thread === thread?.id} />}
-      {queue.length > 0 && <StudioQueue messages={queue} blocked={blocked} />}
+      <div className="studio-tray">
+        {tasks.length > 0 && <StudioTaskList tasks={tasks} running={run?.thread === thread?.id} />}
+        {queue.length > 0 && <StudioQueue messages={queue} blocked={blocked} />}
+      </div>
       <StudioComposer provider={provider} input={input} onManageStyles={() => setManaging(true)} />
     </div>
+    <AnimatePresence initial={false}>{fresh && <StudioStartingPoints onPick={pick} />}</AnimatePresence>
     <p className="studio-drop" data-over={over || undefined} aria-hidden={!over}>An die Nachricht anhängen</p>
     <StudioStyleManager open={managing} onOpenChange={setManaging} />
   </div>;

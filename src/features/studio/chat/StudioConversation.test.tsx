@@ -650,7 +650,7 @@ describe("answers", () => {
     await waitFor(() => expect(state().run).toBeNull());
     act(() => showOpenProject(studio));
     const first = screen.getByRole("region", { name: "Version 1" });
-    const restore = within(first).getByRole("button", { name: "Zurück zu diesem Stand" });
+    const restore = within(first).getByRole("button", { name: "Zurückholen" });
     await user.click(restore);
     expect(await within(first).findByText("Aktueller Stand")).toBeTruthy();
     expect(document.activeElement).toBe(restore);
@@ -679,7 +679,7 @@ describe("answers", () => {
     expect(await within(card).findByRole("button", { name: "Aktueller Stand" })).toBeTruthy();
     expect(within(card).queryByText(/^Seitdem/)).toBeNull();
     edit(null);
-    await user.click(await within(card).findByRole("button", { name: "Zurück zu diesem Stand" }));
+    await user.click(await within(card).findByRole("button", { name: "Zurückholen" }));
     expect(await screen.findByText("Version 1 zurückgeholt")).toBeTruthy();
     expect(await within(card).findByRole("button", { name: "Aktueller Stand" })).toBeTruthy();
   });
@@ -690,7 +690,7 @@ describe("answers", () => {
     act(() => answer.finish());
     const card = await screen.findByRole("region", { name: "Version 1" });
     act(() => useProjectStore.getState().setProject(state().threads[state().activeThreadId ?? ""]?.project ?? null, studio.epoch));
-    expect(await within(card).findByRole("button", { name: "Zurück zu diesem Stand" })).toBeTruthy();
+    expect(await within(card).findByRole("button", { name: "Zurückholen" })).toBeTruthy();
     expect(within(card).queryByText("Seitdem von Hand geändert")).toBeNull();
   });
 
