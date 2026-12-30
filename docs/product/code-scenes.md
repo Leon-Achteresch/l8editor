@@ -55,15 +55,16 @@ Rust-Befehle für das Frontend:
 - `studio_stage_frame` → Rohkörper RGBA (Breite × Höhe × 4, oberste Zeile zuerst, Alpha nicht
   vormultipliziert), Kopfzeilen `x-stage-job`, `x-stage-index`, `x-stage-width`, `x-stage-height`. Antwort `{go: boolean}`; `false`
   heißt aufhören.
+- `studio_stage_layout(id, index, objects)`: bei `preview` für jedes Bild, bei `render` alle 0,25 s.
 - `studio_stage_sound` → Rohkörper Float32 Stereo verschränkt, 48 kHz, Kopfzeile `x-stage-job`.
 - `studio_stage_done(id, {error?: {message, line?}, log: string[]})`.
 - Ereignis `studio-stage-cancel` mit der Auftragsnummer: Rahmen sofort entfernen.
 
 Nachrichten über den `MessagePort` (Typen in `src/features/studio/stage/types/stage-messages.ts`):
 
-- hinein: `{type: "start", job}`, `{type: "frame", index, width?, height?}`, `{type: "sound"}`
+- hinein: `{type: "start", job}`, `{type: "frame", index, width?, height?}`, `{type: "layout", index}`, `{type: "sound"}`
 - heraus: `{type: "ready", frames, hasSound}`, `{type: "frame", index, width, height, pixels}`,
-  `{type: "sound", samples: Float32Array | null}`, `{type: "failed", message, line?}`, `{type: "log", line}`
+  `{type: "layout", index, objects}`, `{type: "sound", samples: Float32Array | null}`, `{type: "failed", message, line?}`, `{type: "log", line}`
 
 ## Abschottung
 
@@ -106,3 +107,28 @@ werden, auch mehrmals je Bild (Bewegungsunschärfe). Namen und Vorgaben des Bauk
 Jedes Bild entsteht aus mehreren Teilbildern, die leicht versetzt gerechnet und gemittelt werden.
 Daraus kommen Kantenglättung, Bewegungsunschärfe, Tiefenschärfe, weiche Schatten und
 Umgebungsschatten zugleich. Danach folgen Leuchten, Tonwertkurve, Vignette und feines Korn.
+
+## Raumverständnis: Werkzeug `space`
+
+Die KI soll nicht raten, wo etwas steht. `space` beantwortet für einen oder mehrere Zeitpunkte: Was
+ist im Bild, wo genau, wie groß, was liegt vorn, was verdeckt was, was ist angeschnitten, wo ist Platz.
+
+| Feld | Bedeutung |
+| --- | --- |
+| `comp` oder `item` | Komposition (Vorgabe: Hauptkomposition) oder Medium aus dem Studio-Kontext |
+| `times` | bis zu 6 Zeitpunkte, Vorgabe: Mitte |
+| `track` | nur bei Videos: Kamerabewegung im Raum lösen (Kamera, Boden, feste Punkte) |
+
+Antwort: ein Bild mit Koordinatenraster und nummerierten Rahmen, dazu eine Tabelle. Quellen:
+
+- Ebenen: Rahmen nach allen Bewegungen, Reihenfolge vorn nach hinten, Schriftinhalt, Verdeckung in Prozent,
+  Anteil außerhalb des Bildes; bei 3D-Ebenen Lage im Raum und Abstand zur Kamera.
+- Code-Szenen: `objects` aus der Laufzeit, gespeichert in `<hash>.json`:
+  `{name, kind, box: [x, y, Breite, Höhe] in Pixeln, world: [x, y, z], size: [x, y, z], distance, visible: 0 bis 1, text?}`.
+- Echte Videos und Bilder: Gesichter und Hauptmotiv als Rahmen, freie ruhige Flächen für Schrift,
+  mit `track` die gelöste Kamera samt Boden.
+
+`preview` von `code_scene` liefert dieselbe Tabelle für seine Bilder gleich mit. Ein gelöstes Video kann eine
+Code-Szene als Kamera übernehmen: `camera: {item, from}` an `code_scene`, dazu `transparent`. Dann steht ein
+3D-Objekt fest im gefilmten Raum. In der Szene liefert `stage.camera.follow()` diese Kamera, `kit.shadowCatcher()`
+fängt den Schatten auf dem echten Boden.
