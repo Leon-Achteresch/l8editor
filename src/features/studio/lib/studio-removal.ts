@@ -58,11 +58,17 @@ export function createRemoval(update: StudioUpdate, read: StudioRead, abandon: (
       const threads = metas.flatMap(({ id }) => threadToSave(read(), id) ?? []);
       const stopped = Promise.all(metas.map(({ id }) => abandon(id)));
       hide(metas);
-      const timer = setTimeout(() => void remove(metas, stopped), UNDO_MS);
+      let decided = false;
+      const once = (work: () => void) => () => {
+        if (decided) return;
+        decided = true;
+        work();
+      };
+      const removeForGood = once(() => void remove(metas, stopped));
       const count = metas.filter((meta) => !metas.some((other) => other.id === meta.parent?.thread)).length;
       toast.success(count === 1 ? "Chat gelöscht. Projekt und Medien bleiben." : `${count} Chats gelöscht. Projekte und Medien bleiben.`, {
-        id: `studio-deleted-${metas[0].id}`, duration: UNDO_MS,
-        action: { label: "Rückgängig", onClick: () => { clearTimeout(timer); void stopped.then(() => bringBack(metas, threads, drafts)); } },
+        id: `studio-deleted-${crypto.randomUUID()}`, duration: UNDO_MS, onAutoClose: removeForGood, onDismiss: removeForGood,
+        action: { label: "Rückgängig", onClick: once(() => void stopped.then(() => bringBack(metas, threads, drafts))) },
       });
     },
   };

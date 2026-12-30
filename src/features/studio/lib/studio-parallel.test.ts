@@ -303,12 +303,16 @@ describe("deleting with a way back", () => {
     await waitFor(() => expect(findMeta(state().projects, a)).toBeDefined());
     expect(findMeta(state().projects, "kind")).toBeDefined();
     expect(state().threads[a]?.transcript.messages).toHaveLength(2);
-    vi.useFakeTimers();
-    try {
-      state().deleteThreads([a]);
-      await vi.advanceTimersByTimeAsync(9_000);
-    } finally { vi.useRealTimers(); }
-    expect(studio.calls.filter(([name]) => name === "studio_thread_delete").map(([, args]) => (args as { id: string }).id)).toEqual(["kind", a]);
+    const deleted = () => studio.calls.filter(([name]) => name === "studio_thread_delete").map(([, args]) => (args as { id: string }).id);
+    state().deleteThreads([a]);
+    const closing = mocks.toast.mock.calls.at(-1)?.[1];
+    await settle();
+    expect(deleted()).toEqual([]);
+    closing.onAutoClose();
+    closing.onDismiss();
+    closing.action.onClick();
+    await waitFor(() => expect(deleted()).toEqual(["kind", a]));
+    expect(state().projects).toEqual([]);
   });
 });
 
