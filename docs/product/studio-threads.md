@@ -19,7 +19,31 @@ Alles Weitere steht in [studio.md](studio.md) und [code-scenes.md](code-scenes.m
 
 `StudioTurn` bekommt `place: "app" | "background"`. Rust entscheidet nicht selbst um, lehnt aber Unmögliches ab.
 Neu: `studio_capacity()` → `{running, most, freeMemoryGb, mayStart}`; Ereignis `studio:background`
-`{thread, state: "opening" | "running" | "saving" | "done" | "failed"}`.
+`{thread, state: "opening" | "running" | "saving" | "done" | "failed", error: string | null}`.
+
+Formen und Grenzen bei `place: "background"`:
+
+- `freeMemoryGb` ist `null`, wenn das System nichts meldet; dann zählt nur die Anzahl.
+- `ai_agent` lehnt mit genau `studio-capacity` ab (zu viele Antworten oder zu wenig Speicher) oder mit
+  `studio-project-busy` (das Projekt ist in der App offen, oder dort oder in diesem Chat läuft schon eine Antwort).
+  Beides heißt: Nachricht bleibt eingereiht.
+- `StudioTurn.files: string[]`: abgelegte Dateien. Rust importiert sie in die Hintergrund-Engine, ergänzt den
+  Kontextblock der letzten Nachricht um Nummern und Hinweise und meldet unlesbare Dateien mit Namen und Grund. Die
+  Oberfläche ruft dafür weder `file.open` noch `file.import` auf.
+- Ein neues Video: `studio_project_create`, den Pfad in den Chat schreiben, speichern, senden. Rust legt die Datei an,
+  wenn der Ordner leer ist und kein Chat dieses Projekts eine Version hat. Fehlt sie sonst, ist das ein Fehler.
+- Ergebnis zusätzlich `background: {asked, version, problem}`: `asked` ist die Nachricht, wie sie hinausging, und ersetzt
+  die eigene im Verlauf. `version` ist die neue Version oder `null`, `problem` ein Fehler beim Speichern.
+  `studio_version_create` entfällt.
+- Lehnt `ai_agent` ab, wurde die KI nie gefragt und am Projekt hat sich nichts geändert.
+- Gestoppt wird mit `ai_cancel`; was bis dahin gebaut ist, wird als Version gespeichert, wie vorn.
+- `ai:confirm` trägt bei jeder Antwort aus dem Studio zusätzlich `thread`.
+- Endet die App während einer Antwort im Hintergrund, bleibt das Projekt auf dem Stand davor. Beim nächsten Laden steht
+  die Frage als `stopped` in der Warteschlange und nicht mehr im Verlauf; eingefügte Bilder sind dann weg.
+- Öffnen, „Speichern unter“ und „Kopie speichern“ auf ein Projekt, in dem gerade im Hintergrund gearbeitet wird, lehnt die
+  Engine der App mit einem Satz für den Nutzer ab. `studio_thread_delete` lehnt einen Chat ab, der gerade arbeitet.
+- Code-Szenen aller Chats und Subagenten rechnet das Fenster nacheinander, in der Reihenfolge der Bitten. Wer wartet,
+  meldet `progress` „Wartet auf eine andere Szene“; Fristen laufen erst, wenn die eigene Szene dran ist.
 
 ## 2. Chats verwalten
 
@@ -59,7 +83,8 @@ Formen, die Rust liefert:
 - `studio:child.event` ist ein Turn-Ereignis (`text`, `message`, `result`, `progress`) oder `{type: "started"}` oder
   `{type: "ended", state, error, scenes, seconds}`.
 - Einzeln stoppen: `ai_cancel(<child>)`. Schreibt der Nutzer später im Chat eines Subagenten, läuft das wie jede
-  Nachricht über `ai_agent`; Rust erkennt am `parent`, dass nur Ansehen und Entwerfen geht.
+  Nachricht über `ai_agent`; Rust erkennt am `parent`, dass nur Ansehen und Entwerfen geht. Versionen entstehen dort
+  nie, `studio_version_create` liefert `null`.
 - Rust speichert den Chat eines Subagenten selbst: beim Start, nach jedem Werkzeugergebnis und am Ende.
 - `StudioTurn.recipient?: string | null` ist der Schlüssel des Empfängers wie in `answers[].recipient`. Rust schreibt ihn in
   die Antworten der Subagenten. Fehlt er, gelten sie als privat.

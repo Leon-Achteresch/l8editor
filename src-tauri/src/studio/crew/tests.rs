@@ -164,6 +164,7 @@ fn a_subagent_only_looks_and_designs() {
     let stripped = crate::studio::types::Thread { meta: crate::studio::types::ThreadMeta { id: "kind".into(), ..Default::default() }, ..Default::default() };
     threads::save(&lab.root(), stripped).unwrap();
     assert!(threads::meta(&lab.root(), "kind").unwrap().parent.is_some(), "saving never lifts the limits");
+    assert_eq!(crate::studio::versions::create(&lab.engine, &lab.root(), "kind", 2), Ok(None), "it has no versions of its own");
 }
 
 #[test]

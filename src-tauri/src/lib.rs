@@ -86,7 +86,9 @@ pub fn run() {
                     eprintln!("Auto-save report could not be delivered: {error}");
                 }
             });
-            app.manage(engine.map_err(std::io::Error::other)?);
+            let engine = engine.map_err(std::io::Error::other)?;
+            app.state::<studio::Studio>().guard(&engine).map_err(std::io::Error::other)?;
+            app.manage(engine);
             app.manage(mcp::endpoint::McpEndpoint::default());
             app.manage(collab::commands::Collab::default());
             app.manage(license::Licenses::default());
@@ -194,6 +196,7 @@ pub fn run() {
             preview::l8engine_preview_audio,
             preview_shared::l8engine_preview_share,
             sound_outputs::allow_sound_outputs,
+            studio::commands::studio_capacity,
             studio::commands::studio_projects,
             studio::commands::studio_project_create,
             studio::commands::studio_thread_load,
@@ -230,6 +233,7 @@ pub fn run() {
             }
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
+                app.state::<studio::Studio>().desk.close();
                 app.state::<l8engine::Engine>().shut_down();
                 app.state::<mcp::endpoint::McpEndpoint>().stop();
                 app.state::<handover::commands::Handover>().stop();

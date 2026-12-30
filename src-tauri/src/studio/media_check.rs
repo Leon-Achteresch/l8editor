@@ -21,7 +21,7 @@ pub enum Problem {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Checked {
     path: String,
-    problem: Option<Problem>,
+    pub problem: Option<Problem>,
 }
 
 fn problem(path: &Path) -> Option<Problem> {

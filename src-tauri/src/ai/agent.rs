@@ -18,10 +18,11 @@ use crate::agent_wait::{self, Call};
 use crate::confirm::{Answer, CONFIRM_EVENT, CONFIRM_TIMEOUT, Confirmations};
 use crate::l8engine::Engine;
 use crate::studio::Studio;
+use crate::studio::background::{BACKGROUND_EVENT, BackgroundEvent, Behind, Office};
 use crate::studio::crew::{CHILD_EVENT, ChildEvent, Crew};
 use crate::studio::host::StudioHost;
 use crate::studio::memory::Memory;
-use crate::studio::turn::StudioTurn;
+use crate::studio::turn::{Place, StudioTurn};
 use crate::undo_run::{ANSWER_LABEL, UndoRun};
 use l8engine_automation::tools::Reply;
 use serde::Serialize;
@@ -88,6 +89,8 @@ pub struct AgentTurn {
     pub undoable: bool,
     pub project_epoch: Option<u64>,
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background: Option<Behind>,
 }
 
 pub async fn run_turn(
@@ -405,7 +408,11 @@ pub async fn ai_agent(
         let _ = agent_tools::notify_changed(&app);
     };
     let undo = UndoRun::labelled(ANSWER_LABEL);
-    let announce = |request: &crate::confirm::ConfirmRequest| app.emit(CONFIRM_EVENT, request).map_err(|error| error.to_string());
+    let thread = studio.as_ref().map(|turn| turn.thread.clone());
+    let announce = |request: &crate::confirm::ConfirmRequest| {
+        let request = crate::confirm::ConfirmRequest { thread: thread.clone(), ..request.clone() };
+        app.emit(CONFIRM_EVENT, request).map_err(|error| error.to_string())
+    };
     let tools = EngineTools { engine: &engine, confirmations: &confirmations, announce: &announce, changed: &changed, undo: Some(undo.clone()) };
     let folder = crate::mcp::config::config_dir(&app.config().identifier);
     let styled = StyleTools { tools: &tools, engine: &engine, folder: folder.clone() };
@@ -416,6 +423,18 @@ pub async fn ai_agent(
     let tell = |event: ChildEvent| {
         let _ = app.emit(CHILD_EVENT, event);
     };
+    if let Some(turn) = studio.as_ref().filter(|turn| turn.place == Place::Background) {
+        let show = |event: BackgroundEvent| {
+            let _ = app.emit(BACKGROUND_EVENT, event);
+        };
+        let office = Office { main: &engine, studio: &studio_files, folder: &folder, requests: &requests, confirmations: &confirmations, announce: &announce, tell: &tell, show: &show, emit: &emit };
+        let brain = async {
+            licenses.require_pro(crate::license::AGENT_LOCKED).await?;
+            Brain::for_studio(turn, Receiver::of(profile).await?).await
+        };
+        return office.answer(&id, brain, &model, turn, messages).await;
+    }
+    let _seat = studio.as_ref().map(|turn| studio_files.sit_in_app(&folder, turn)).transpose()?;
     let mut log = TurnLog::new(&emit);
     let memory = Memory::after(messages.len() as u64);
     let answered = async {
@@ -452,7 +471,7 @@ pub(crate) fn finished_turn(mut log: TurnLog<'_>, outcome: Result<(), String>, u
         }
         log.interrupt(if error == CANCELLED { STOPPED } else { INTERRUPTED });
     }
-    AgentTurn { messages: log.messages, pending_results: log.pending_results, undoable, project_epoch: None, error }
+    AgentTurn { messages: log.messages, pending_results: log.pending_results, undoable, project_epoch: None, error, background: None }
 }
 
 #[cfg(test)]

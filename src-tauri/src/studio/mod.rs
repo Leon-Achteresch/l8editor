@@ -1,4 +1,5 @@
 mod adapt;
+pub mod background;
 #[cfg(test)]
 mod answer_tests;
 pub mod commands;
@@ -26,17 +27,31 @@ pub mod turn;
 pub mod types;
 mod versions;
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use crate::l8engine::Engine;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 #[derive(Clone, Default)]
 pub struct Studio {
-    turn: Arc<Mutex<()>>,
+    turns: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
+    pub desk: background::desk::Desk,
     seen: Arc<Mutex<Option<versions::Seen>>>,
     pub stage: Arc<stage::job::Stage>,
 }
 
 impl Studio {
-    fn turn(&self) -> MutexGuard<'_, ()> {
-        self.turn.lock().unwrap_or_else(PoisonError::into_inner)
+    pub fn alone<T>(&self, key: &str, work: impl FnOnce() -> T) -> T {
+        let turn = self.turns.lock().unwrap_or_else(PoisonError::into_inner).entry(key.to_string()).or_default().clone();
+        let _turn = turn.lock().unwrap_or_else(PoisonError::into_inner);
+        work()
+    }
+
+    pub fn guard(&self, engine: &Engine) -> Result<(), String> {
+        let desk = self.desk.clone();
+        engine.post(move |backend| {
+            if let Some(session) = backend.session() {
+                session.project_guard = Some(Arc::new(move |path| desk.check(path)));
+            }
+        })
     }
 }

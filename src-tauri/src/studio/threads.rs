@@ -1,3 +1,4 @@
+use super::background::marker;
 use super::files::{self, Found, read_json, valid_id, write_json};
 use super::types::{Talk, Thread, ThreadMeta, ThreadPatch};
 use super::versions;
@@ -61,7 +62,7 @@ pub fn load(root: &Path, id: &str) -> Result<Thread, String> {
     let folder = folder(root, id)?;
     let meta = meta_in(&folder, id)?.ok_or(GONE)?;
     let file = folder.join(CHAT_FILE);
-    let chat = match read_json::<Chat>(&file)? {
+    let mut chat = match read_json::<Chat>(&file)? {
         Found::Ready(chat) => chat,
         Found::Missing => Chat::default(),
         Found::Damaged => {
@@ -69,6 +70,10 @@ pub fn load(root: &Path, id: &str) -> Result<Thread, String> {
             Chat::default()
         }
     };
+    if marker::repair(&folder, &mut chat.transcript, &mut chat.queue) {
+        write_json(&file, &chat)?;
+        marker::forget(&folder);
+    }
     Ok(Thread { meta, transcript: chat.transcript, queue: chat.queue, versions: versions::list(&folder)?, answers: chat.answers })
 }
 

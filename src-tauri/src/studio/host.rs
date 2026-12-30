@@ -102,8 +102,7 @@ impl<'a> StudioHost<'a> {
             let (engine, root, studio) = (self.engine().clone(), self.root.clone(), self.studio.clone());
             let (thread, asked) = (self.turn.thread.clone(), self.memory.asked);
             let kept = tokio::task::spawn_blocking(move || {
-                let _turn = studio.turn();
-                versions::prepare(&engine, &root, &thread, asked)
+                studio.alone(&thread, || versions::prepare(&engine, &root, &thread, asked))
             });
             kept.await.map_err(|_| INTERRUPTED.to_string())?
         };

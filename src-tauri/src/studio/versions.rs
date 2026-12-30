@@ -251,8 +251,11 @@ pub fn prepare(engine: &Engine, root: &Path, thread: &str, asked: u64) -> Result
 }
 
 pub fn create(engine: &Engine, root: &Path, thread: &str, end: u64) -> Result<Option<Version>, String> {
-    let folder = threads::folder(root, thread)?;
-    let project = project_of(&threads::meta(root, thread)?)?;
+    let (folder, meta) = (threads::folder(root, thread)?, threads::meta(root, thread)?);
+    if meta.parent.is_some() {
+        return Ok(None);
+    }
+    let project = project_of(&meta)?;
     let path = project.clone();
     let saved = in_engine(engine, move |backend| save_open(backend, &path))?;
     let known = read(&folder)?;

@@ -11,6 +11,7 @@ use super::text::{hinted, printed, table};
 use super::types::{JobKind, StageJob, StageObject};
 use super::{drafts, fonts, guide};
 use crate::ai::agent::ToolOutput;
+use crate::ai::turn_log::TurnEvent;
 use crate::studio::files::new_id;
 use crate::studio::host::StudioHost;
 use crate::studio::main_video::main_of;
@@ -33,6 +34,7 @@ const HASH_CHARS: usize = 16;
 const RENDERING: &str = "Szene wird gerechnet";
 const PREVIEWING: &str = "Szene wird angesehen";
 const INTERRUPTED: &str = "Die Szene wurde unterbrochen.";
+const WAITING: &str = "Wartet auf eine andere Szene";
 const NO_COMP: &str = "Es gibt noch keine Komposition für die Szene. Lege sie zuerst an: command_run mit comp.new, name, width, height, frameRate und duration.";
 const NO_SOUND: &str = "Die Szene hat keinen Ton. Für only: \"sound\" braucht der Code stage.sound((audio) => { … }).";
 const ONLY_RENDER: &str = "Nur ansehen: Im Projekt hat sich nichts geändert. render setzt die Szene ein.";
@@ -305,7 +307,14 @@ pub async fn run(host: &StudioHost<'_>, input: &Value) -> Result<ToolOutput, Str
     if action == ACTIONS[0] {
         return guide::read(input).map(ToolOutput::from);
     }
-    let _alone = host.studio.stage.gate.lock().await;
+    let gate = &host.studio.stage.gate;
+    let _alone = match gate.try_lock() {
+        Ok(alone) => alone,
+        Err(_) => {
+            (host.report)(TurnEvent::Progress { text: WAITING.to_string(), share: 0.0 });
+            gate.lock().await
+        }
+    };
     match action {
         "preview" => preview(host, input).await,
         "read" => read(host, input).await,

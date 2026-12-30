@@ -33,6 +33,14 @@ pub enum Approval {
     Auto,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Place {
+    #[default]
+    App,
+    Background,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudioTurn {
@@ -46,6 +54,10 @@ pub struct StudioTurn {
     pub address: Option<String>,
     #[serde(default, deserialize_with = "given")]
     pub recipient: Option<Option<String>>,
+    #[serde(default)]
+    pub place: Place,
+    #[serde(default)]
+    pub files: Vec<String>,
 }
 
 pub fn reads_only(name: &str) -> bool {
