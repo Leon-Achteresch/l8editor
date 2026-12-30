@@ -1,7 +1,8 @@
 import { errorMessage } from "@/lib/error-message";
 import type { OpenStage, StageBackend, StageHost, StageOpener, StageTalk } from "../types/stage-host";
 import { driveStage } from "./drive-stage";
-import { StageFailure, StageStopped } from "./stage-failure";
+import { StageFailure } from "./stage-failure";
+import { StageStopped } from "./stage-stopped";
 import { talkToStage } from "./stage-talk";
 
 const FAILED = "Die Szene ließ sich nicht rechnen.";

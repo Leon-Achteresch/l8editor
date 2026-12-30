@@ -1,29 +1,23 @@
 import { useEffect, useRef } from "react";
+import { readLevels } from "../lib/level-reader";
 
-const QUIETEST_DB = -60;
+const TOO_LOUD = 0.95;
 
 export function useRecordingLevel(stream: MediaStream) {
   const meter = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const context = new AudioContext();
-    const source = context.createMediaStreamSource(stream);
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 1024;
-    source.connect(analyser);
-    const samples = new Float32Array(analyser.fftSize);
+    const levels = readLevels(stream);
     let frame = 0;
     const draw = () => {
-      analyser.getFloatTimeDomainData(samples);
-      const peak = samples.reduce((loudest, sample) => Math.max(loudest, Math.abs(sample)), 0);
-      const level = Math.max(0, 1 - 20 * Math.log10(Math.max(peak, 1e-6)) / QUIETEST_DB);
+      const { peak, level } = levels.read();
       if (meter.current) {
-        meter.current.style.setProperty("--level", String(Math.min(1, level)));
-        meter.current.dataset.loud = String(peak > 0.95);
+        meter.current.style.setProperty("--level", String(level));
+        meter.current.dataset.loud = String(peak > TOO_LOUD);
       }
       frame = requestAnimationFrame(draw);
     };
     draw();
-    return () => { cancelAnimationFrame(frame); source.disconnect(); void context.close(); };
+    return () => { cancelAnimationFrame(frame); levels.close(); };
   }, [stream]);
   return meter;
 }

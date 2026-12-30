@@ -1,5 +1,6 @@
 import type { StageJob, StageObject, StageReply, StageRequest } from "../../types/stage-messages";
 
+export type StageAnswer = Exclude<StageReply, { type: "failed" | "log" }>;
 export type StageFrameReply = Extract<StageReply, { type: "frame" }>;
 export type StageReady = Extract<StageReply, { type: "ready" }>;
 

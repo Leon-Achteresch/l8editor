@@ -2,6 +2,7 @@ import { ArrowUp, Clapperboard, ListChecks, ListPlus, Palette, Paperclip, Square
 import { IconButton } from "@/components/interaction/IconButton";
 import { Button } from "@/components/ui/button";
 import { useStudioStore } from "../lib/studio-store";
+import { VoiceButton } from "../voice/VoiceButton";
 import { StudioApprovalSelect } from "./StudioApprovalSelect";
 import { StudioHint } from "./StudioHint";
 import { StudioModelPicker } from "./StudioModelPicker";
@@ -26,6 +27,7 @@ export function StudioComposerTools({ provider, reference, sendable, onFiles, on
       <StudioHint text={PLAN_HINT}><Button variant="ghost" size="sm" className="studio-plan" aria-label="Erst planen" aria-description={PLAN_HINT} aria-pressed={plan} onClick={() => change({ plan: !plan })}><ListChecks aria-hidden="true" /><span>Erst planen</span></Button></StudioHint>
     </div>
     <div className="studio-composer-send">
+      <VoiceButton />
       {answering && <IconButton variant={sendable ? "outline" : "default"} icon={<Square size={12} fill="currentColor" />} title="Stoppen" tooltip="Escape" tooltipSide="top" disabled={run?.stopping || run?.phase === "saving"} onClick={() => stop()} />}
       {(sendable || !answering) && <IconButton type="submit" variant="default" icon={queues ? <ListPlus size={15} /> : <ArrowUp size={15} />} title={queues ? "In die Warteschlange" : "Senden"} tooltip="Enter · Umschalt + Enter für neue Zeile" tooltipSide="top" disabled={!sendable} />}
     </div>

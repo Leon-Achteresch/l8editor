@@ -1,6 +1,7 @@
 import type { StageJob } from "../../types/stage-messages";
 import type { StageBackend, StageSize, StageTalk } from "../types/stage-host";
-import { StageFailure, StageStopped } from "./stage-failure";
+import { StageFailure } from "./stage-failure";
+import { StageStopped } from "./stage-stopped";
 
 const BYTES_PER_PIXEL = 4;
 const LAYOUT_SECONDS = 0.25;

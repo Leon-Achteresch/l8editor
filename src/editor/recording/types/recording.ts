@@ -33,6 +33,11 @@ export interface RecordingPopoverProps {
   onPlayback: (shortcut?: unknown) => void;
 }
 
+export interface LevelReader {
+  read: () => { peak: number; level: number };
+  close: () => void;
+}
+
 export interface RecorderMeterProps {
   stream: MediaStream;
 }

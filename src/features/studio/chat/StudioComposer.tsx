@@ -7,6 +7,9 @@ import { activeThread } from "../lib/studio-active";
 import { isEmptyDraft } from "../lib/studio-drafts";
 import { asksBeforeSharing, sharingQuestion } from "../lib/studio-local-talk";
 import { useStudioStore } from "../lib/studio-store";
+import { useVoiceComposer } from "../voice/hooks/use-voice-composer";
+import { VoiceBar } from "../voice/VoiceBar";
+import { VoiceProblemNotice } from "../voice/VoiceProblemNotice";
 import { useDraftReference } from "./hooks/use-draft-reference";
 import { StudioComposerChips } from "./StudioComposerChips";
 import { StudioComposerInput } from "./StudioComposerInput";
@@ -32,6 +35,7 @@ export function StudioComposer({ provider, input, onManageStyles }: StudioCompos
     event?.preventDefault();
     if (sendable) send();
   };
+  const speaking = useVoiceComposer({ input, onSend: submit });
   const chooseFiles = async () => {
     try {
       const paths = await open({ title: "Dateien anhängen", multiple: true, directory: false });
@@ -42,9 +46,12 @@ export function StudioComposer({ provider, input, onManageStyles }: StudioCompos
   };
   return <form className="studio-composer" aria-label="Nachricht schreiben" onSubmit={submit}>
     {question !== null && <StudioNotice message={question} action="Ja, hier weiter" onAction={share} other="Neuer Chat" onOther={startOver} />}
+    <VoiceProblemNotice />
     <ReferenceCard reference={reference} cost={false} />
     <StudioComposerChips hideReference={reference.video !== null} />
-    <StudioComposerInput input={input} onSend={submit} onManageStyles={onManageStyles} />
-    <StudioComposerTools provider={provider} reference={reference} sendable={sendable} onFiles={() => void chooseFiles()} onManageStyles={onManageStyles} />
+    {speaking ? <VoiceBar /> : <>
+      <StudioComposerInput input={input} onSend={submit} onManageStyles={onManageStyles} />
+      <StudioComposerTools provider={provider} reference={reference} sendable={sendable} onFiles={() => void chooseFiles()} onManageStyles={onManageStyles} />
+    </>}
   </form>;
 }

@@ -1,9 +1,9 @@
 import { deferred } from "@/lib/deferred";
 import type { Deferred } from "@/types/deferred";
-import type { StageReply } from "../../types/stage-messages";
-import type { StageFrameReply, StagePort, StageReady, StageTalk } from "../types/stage-host";
-import { StageFailure, StageStopped } from "./stage-failure";
+import type { StageAnswer, StageFrameReply, StagePort, StageReady, StageTalk } from "../types/stage-host";
+import { StageFailure } from "./stage-failure";
 import { stageReplySchema } from "./stage-schemas";
+import { StageStopped } from "./stage-stopped";
 
 export const QUIET_TICK_MS = 30_000;
 export const QUIET_TICKS = 3;
@@ -11,16 +11,14 @@ export const HUNG = "Die Szene hat sich 90 Sekunden lang nicht gemeldet. Mach si
 const UNREADABLE = "Die Szene hat eine unlesbare Antwort geschickt.";
 const LOG_LINES = 20;
 
-type Answer = Exclude<StageReply, { type: "failed" | "log" }>;
-
-function answerKey(type: Answer["type"], index?: number) {
+function answerKey(type: StageAnswer["type"], index?: number) {
   return index === undefined ? type : `${type}:${index}`;
 }
 
 export function talkToStage(port: StagePort, signal: AbortSignal, log: string[]): StageTalk {
   const broken = deferred<never>();
   broken.promise.catch(() => undefined);
-  const answers = new Map<string, Deferred<Answer>>();
+  const answers = new Map<string, Deferred<StageAnswer>>();
   let timer: ReturnType<typeof setInterval> | undefined;
   let quiet = 0;
 
@@ -29,7 +27,7 @@ export function talkToStage(port: StagePort, signal: AbortSignal, log: string[])
   signal.addEventListener("abort", stop, { once: true });
 
   function answer(key: string) {
-    const known = answers.get(key) ?? deferred<Answer>();
+    const known = answers.get(key) ?? deferred<StageAnswer>();
     answers.set(key, known);
     return known;
   }
@@ -44,23 +42,25 @@ export function talkToStage(port: StagePort, signal: AbortSignal, log: string[])
     else answer(answerKey(reply.type, "index" in reply ? reply.index : undefined)).resolve(reply);
   };
 
+  function countQuiet() {
+    quiet += 1;
+    if (quiet === QUIET_TICKS) broken.reject(new StageFailure(HUNG));
+  }
+
   const guard = <T>(work: Promise<T>): Promise<T> => Promise.race([work, broken.promise]);
 
   async function within<T>(work: Promise<T>): Promise<T> {
     quiet = 0;
-    timer = setInterval(() => {
-      quiet += 1;
-      if (quiet >= QUIET_TICKS) broken.reject(new StageFailure(HUNG));
-    }, QUIET_TICK_MS);
+    timer = setInterval(countQuiet, QUIET_TICK_MS);
     try { return await guard(work); }
     finally { clearInterval(timer); }
   }
 
-  async function receive<T extends Answer["type"]>(type: T, index?: number) {
+  async function receive<T extends StageAnswer["type"]>(type: T, index?: number) {
     const key = answerKey(type, index);
     const reply = await within(answer(key).promise);
     answers.delete(key);
-    return reply as Extract<Answer, { type: T }>;
+    return reply as Extract<StageAnswer, { type: T }>;
   }
 
   return {

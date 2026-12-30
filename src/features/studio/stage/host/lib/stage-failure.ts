@@ -7,10 +7,3 @@ export class StageFailure extends Error {
     this.line = line;
   }
 }
-
-export class StageStopped extends Error {
-  constructor() {
-    super("stopped");
-    this.name = "StageStopped";
-  }
-}

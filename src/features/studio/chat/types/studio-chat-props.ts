@@ -99,6 +99,7 @@ export interface StudioExportCardProps {
 
 export interface StudioSpeechModelProps {
   thread: string;
+  onReady?: () => void;
 }
 
 export interface StudioProblemNoticeProps {

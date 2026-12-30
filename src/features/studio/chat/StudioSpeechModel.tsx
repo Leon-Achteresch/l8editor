@@ -7,8 +7,9 @@ import type { StudioSpeechModelProps } from "./types/studio-chat-props";
 
 const MEGABYTE = 1_000_000;
 
-export function StudioSpeechModel({ thread }: StudioSpeechModelProps) {
-  const resume = useStudioStore((state) => state.continueWithSpeech);
+export function StudioSpeechModel({ thread, onReady }: StudioSpeechModelProps) {
+  const goOn = useStudioStore((state) => state.continueWithSpeech);
+  const resume = onReady ?? goOn;
   const { model, error, loading, installed, share, load } = useSpeechModel(thread, resume);
   if (!model && !error) return null;
   const percent = Math.round(share * 100);

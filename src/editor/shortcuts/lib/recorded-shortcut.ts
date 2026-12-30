@@ -6,6 +6,7 @@ const NAMED_KEYS: Record<string, string> = { " ": "Space" };
 const NUMPAD_KEYS: Record<string, string> = { Multiply: "*", Add: "+", Subtract: "-", Divide: "/", Decimal: ".", Enter: "Enter" };
 const RESERVED: Record<string, string> = {
   "Cmd+Shift+P": "Dieses Kürzel öffnet immer die Befehlszentrale.",
+  "Cmd+Shift+O": "Dieses Kürzel startet im KI-Studio immer die Spracheingabe.",
   "Cmd+,": "Dieses Kürzel öffnet immer die Einstellungen.",
   "F1": "F1 öffnet immer die Begriffserklärungen.",
   "F6": "F6 springt in einer Führung immer zum Hinweis.",
