@@ -2,7 +2,8 @@ import { engineCall } from "@/editor/lib/engine";
 import { protectUnsavedProject } from "@/features/desktop/lib/project-safety";
 import { errorMessage } from "@/lib/error-message";
 import { fileName } from "@/lib/file-name";
-import { createStudioProject } from "./studio-client";
+import type { StudioDesk } from "../types/studio-desk";
+import { checkStudioMedia, createStudioProject } from "./studio-client";
 import { announceEngineChange, readOpenProject } from "./studio-engine";
 import { samePath } from "./studio-lists";
 import { StudioFailure } from "./studio-problems";
@@ -15,6 +16,15 @@ export async function newProjectFolder(title: string, stillWanted: () => boolean
   const path = unused?.title === title ? unused.path : await createStudioProject(title);
   unused = stillWanted() ? null : { title, path };
   return unused ? null : path;
+}
+
+export async function dropUnusedProject({ read, change }: StudioDesk, id: string) {
+  const { project = null, title = "" } = read().threads[id] ?? {};
+  if (project === null) return;
+  const [checked] = await checkStudioMedia([project]).catch((cause: unknown) => { console.error("Die Projektdatei konnte nicht geprüft werden.", cause); return []; });
+  if (checked?.problem !== "missing") return;
+  unused = { title, path: project };
+  change(id, () => ({ project: null }));
 }
 
 async function startProject(title: string, stillWanted: () => boolean) {

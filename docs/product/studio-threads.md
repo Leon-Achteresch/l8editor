@@ -120,6 +120,10 @@ Regeln der Oberfläche:
 
 - Bei `place: "background"` ruft sie für diese Antwort keinen Engine-Befehl auf. Für ein neues Video legt sie vorher nur
   den Ordner an (`studio_project_create`); fehlt die Projektdatei dort noch, beginnt Rust ein leeres Projekt.
+  Endet die Antwort mit einem Fehler, bevor es die Datei gibt, vergisst der Chat den Pfad und der Ordner dient dem
+  nächsten Versuch.
+- Ein neues Video mit abgelegter Schrift wartet auf die App: Die Schrift liegt schon im Ordner, und Rust beginnt ein
+  Projekt nur in einem leeren.
 - `file.open` für ein Projekt, an dem eine Engine im Hintergrund arbeitet, fragt zuerst „Antwort stoppen und öffnen“ oder
   „Warten“. Beim Beenden nennt die App die Chats, die noch arbeiten.
 - Reihenfolge und Zustand der Projektgruppen merkt sich die Oberfläche, nicht Rust.

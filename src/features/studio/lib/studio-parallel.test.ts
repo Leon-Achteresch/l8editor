@@ -176,8 +176,12 @@ describe("answers beside the open project", () => {
     startVideo("Video A");
     const first = await turn(1);
     const b = startVideo("Video B");
-    (await turn(2)).fail("studio-capacity");
+    const refused = await turn(2);
+    const path = state().threads[b]?.project ?? "";
+    studio.broken.set(path, "missing");
+    refused.fail("studio-capacity");
     await waitFor(() => expect(state().background[b]).toBeUndefined());
+    expect(state().threads[b]?.project).toBeNull();
     expect(state().problems[b]).toBeUndefined();
     expect(state().threads[b]?.queue[0]?.state).toBe("planned");
     await settle();
@@ -185,6 +189,26 @@ describe("answers beside the open project", () => {
     first.finish();
     await waitFor(() => expect(studio.turns).toHaveLength(3), { timeout: 5_000 });
     expect(studio.turns[2]?.studio.thread).toBe(b);
+    expect(studio.turns[2]?.studio.place).toBe("app");
+    expect(studio.calls).toContainEqual(["file.saveAs", { path }]);
+    expect(studio.calls.filter(([name, args]) => name === "studio_project_create" && (args as { name: string }).name === "Video B")).toHaveLength(1);
+  });
+
+  it("starts a new video with its own font in the app and lets later ones pass", async () => {
+    startVideo("Video A");
+    const first = await turn(1);
+    state().newThread();
+    state().changeDraft({ text: "Video mit Schrift", files: ["C:/Schriften/Fraunces.ttf"] });
+    state().send();
+    const b = state().activeThreadId;
+    const c = startVideo("Video C");
+    const second = await turn(2);
+    expect(second.studio).toMatchObject({ thread: c, place: "background" });
+    expect(state().queuedThreadIds).toEqual([b]);
+    first.finish();
+    const third = await turn(3);
+    expect(third.studio).toMatchObject({ thread: b, place: "app" });
+    expect(studio.calls.findIndex(([name]) => name === "studio_fonts_add")).toBeGreaterThan(studio.calls.findLastIndex(([name]) => name === "file.saveAs"));
   });
 
   it("does not stop the other answer for Jetzt senden while there is room", async () => {
