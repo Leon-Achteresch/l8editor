@@ -515,9 +515,13 @@ fn a_second_run_right_after_the_first_finishes_with_every_frame() {
         request.max_side = 160;
         previews.activate(first.clone(), 0, &SharedFrames::default()).unwrap();
         let (replaced, ready) = std::sync::mpsc::channel();
+        let handover = AtomicBool::new(false);
         std::thread::scope(|scope| {
             let old = scope.spawn(|| {
                 first.produce(first.plan(previews.store()).1, previews.store(), &|_| {
+                    if handover.swap(true, Ordering::Relaxed) {
+                        return Ok(());
+                    }
                     previews.activate(second.clone(), 0, &SharedFrames::default())?;
                     replaced.send(()).map_err(|error| error.to_string())
                 })
