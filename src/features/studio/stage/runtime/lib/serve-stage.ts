@@ -1,19 +1,20 @@
 import type { StageJob, StageReply, StageRequest } from "../../types/stage-messages";
 import type { OpenScene, StageScene } from "../types/stage-scene";
-import { describeSceneError } from "./scene-error";
+import { describeProblem } from "../scene/lib/scene-problem";
 
 export function serveStage(port: MessagePort, open: OpenScene): void {
   let job: StageJob | null = null;
   let scene: Promise<StageScene> | null = null;
   let failed = false;
   let queue: Promise<void> = Promise.resolve();
+  let delivery: Promise<void> = Promise.resolve();
 
   const send = (reply: StageReply, transfer: Transferable[] = []) => port.postMessage(reply, transfer);
 
   const fail = (error: unknown) => {
     if (failed) return;
     failed = true;
-    send({ type: "failed", ...describeSceneError(error) });
+    send({ type: "failed", ...describeProblem(error) });
   };
 
   const answer = async (request: StageRequest) => {
@@ -35,8 +36,11 @@ export function serveStage(port: MessagePort, open: OpenScene): void {
     }
     const width = request.width ?? job.width;
     const height = request.height ?? job.height;
-    const pixels = await running.frame(request.index, width, height);
-    return send({ type: "frame", index: request.index, width, height, pixels }, [pixels]);
+    const read = await running.frame(request.index, width, height);
+    const before = delivery;
+    delivery = Promise.all([read(), before]).then(([pixels]) => send({ type: "frame", index: request.index, width, height, pixels }, [pixels])).catch(fail);
+    await before;
+    return undefined;
   };
 
   port.onmessage = ({ data }: MessageEvent<StageRequest>) => {
