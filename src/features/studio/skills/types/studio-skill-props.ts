@@ -15,7 +15,7 @@ export interface StudioSkillFileProps {
 
 export interface StudioSkillSuggestionProps {
   source: string;
-  why: string;
+  reason: string;
 }
 
 export interface DiffLine {

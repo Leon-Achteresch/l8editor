@@ -3,7 +3,6 @@ import type { StudioDraft } from "../types/studio-draft";
 import type { StudioData } from "../types/studio-state";
 import type { StudioQueuedMessage, StudioThread } from "../types/studio-thread";
 import { EMPTY_DRAFT } from "./studio-drafts";
-import { isFontFile } from "./studio-fonts";
 import { samePath } from "./studio-lists";
 import { staysOnDevice } from "./studio-local-talk";
 import { ownAnswers, runOf } from "./studio-runs";
@@ -83,10 +82,6 @@ function waitingSince(thread: StudioThread) {
 
 export function plannedMessage(thread: StudioThread) {
   return thread.queue.find((message) => message.state === "planned" && message.provider !== null) ?? null;
-}
-
-export function startsInApp(thread: StudioThread) {
-  return thread.project === null && plannedMessage(thread)?.files.some(isFontFile) === true;
 }
 
 export function projectIsBusy(state: StudioData, project: string | null) {

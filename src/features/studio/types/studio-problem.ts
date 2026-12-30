@@ -3,4 +3,5 @@ export type StudioProblemKind = "answer" | "project" | "import" | "missing" | "s
 export interface StudioProblem {
   kind: StudioProblemKind;
   message: string;
+  files?: string[];
 }

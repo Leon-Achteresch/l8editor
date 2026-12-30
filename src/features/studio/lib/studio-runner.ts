@@ -22,7 +22,7 @@ import { prepareInBackground, prepareMessage } from "./studio-prepare";
 import { answerProblem, isRefusal, StudioFailure } from "./studio-problems";
 import { dropUnusedProject } from "./studio-project-open";
 import { confirmProvider } from "./studio-provider-check";
-import { heldQueue, nextThread, plannedMessage, projectIsBusy, startsInApp } from "./studio-queue";
+import { heldQueue, nextThread, plannedMessage, projectIsBusy } from "./studio-queue";
 import { respondTo } from "./studio-respond";
 import { ownAnswers, runOf, runWith, withoutRun, withRun } from "./studio-runs";
 import { isShown, without } from "./studio-state";
@@ -136,9 +136,9 @@ export function createRunner(desk: StudioDesk): StudioRunner {
     working.set(thread.id, work({ id: thread.id, problem: read().problems[thread.id]?.kind }, message, provider, place));
   }
 
-  function waiting(passed: ReadonlySet<string> = resting) {
+  function waiting() {
     const state = read();
-    const thread = state.target && !useRecordingStore.getState().recording ? nextThread(state, passed) : null;
+    const thread = state.target && !useRecordingStore.getState().recording ? nextThread(state, resting) : null;
     const message = thread && plannedMessage(thread);
     return thread && message?.provider ? { thread, message, provider: message.provider } : null;
   }
@@ -154,8 +154,7 @@ export function createRunner(desk: StudioDesk): StudioRunner {
   }
 
   function mayLeaveApp() {
-    const onlyInApp = Object.values(read().threads).filter(startsInApp).map(({ id }) => id);
-    const next = waiting(new Set([...resting, ...onlyInApp]));
+    const next = waiting();
     const appIsTaken = read().run !== null || useAiActivityStore.getState().owner === "chat";
     const openInApp = next?.thread.project != null && samePath(next.thread.project, useProjectStore.getState().path);
     return appIsTaken && !openInApp ? next : null;

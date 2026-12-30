@@ -11,13 +11,15 @@ export const noteSchema = z.object({
   x: z.number().nullable(), y: z.number().nullable(), text: z.string(), hint: z.string().optional(),
 });
 
+export const fontSchema = z.object({ family: z.string(), weights: z.array(z.number()).default([]), italic: z.boolean().default(false) });
+
 export const contextSchema = z.object({
   media: z.array(mediaSchema),
   notes: z.array(noteSchema),
   styles: z.array(z.object({ id: z.string(), name: z.string(), instructions: z.string() })),
   layers: z.array(z.object({ comp: z.number(), layer: z.number(), name: z.string(), hint: z.string().optional() })),
   skills: z.array(z.object({ name: z.string(), description: z.string() })).default([]),
-  fonts: z.array(z.object({ family: z.string() })).default([]),
+  fonts: z.array(fontSchema).default([]),
 });
 
 export const imageSchema = z.object({ type: z.literal("image"), media_type: z.string(), data: z.string() });

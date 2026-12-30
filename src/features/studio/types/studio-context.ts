@@ -40,6 +40,8 @@ export interface StudioSkillMention {
 
 export interface StudioFont {
   family: string;
+  weights: number[];
+  italic: boolean;
 }
 
 export interface StudioContext {

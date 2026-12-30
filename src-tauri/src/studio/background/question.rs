@@ -64,7 +64,7 @@ pub fn completed(session: &Session, mut question: Message, (added, fonts): (Vec<
     context["notes"] = json!(each(&context, "notes", |note| note_now(session, note)));
     context["layers"] = json!(each(&context, "layers", |mention| layer_now(session, mention)));
     if !fonts.is_empty() {
-        context["fonts"] = json!(fonts);
+        context["fonts"] = json!(each(&context, "fonts", Value::clone).into_iter().chain(fonts.iter().map(|font| json!(font))).collect::<Vec<_>>());
     }
     let block = Block::Text { text: text(&context) };
     match place {

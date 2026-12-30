@@ -101,7 +101,7 @@ function rawItems({ start, messages }: StudioTurnChunk, results: ReadonlyMap<str
       if (block.type !== "tool_use" || block.name === TASKS_TOOL) return;
       const result = results.get(block.id);
       const suggestion = block.name === SKILL_TOOL ? suggestionSchema.safeParse(block.input) : null;
-      if (suggestion?.success) { items.push({ kind: "suggestion", key: block.id, source: suggestion.data.suggest, why: suggestion.data.why }); return; }
+      if (suggestion?.success) { items.push({ kind: "suggestion", key: block.id, source: suggestion.data.suggest, reason: suggestion.data.reason }); return; }
       if (block.name === DELEGATE_TOOL) { items.push({ kind: "agents", key: block.id, call: block, result }); return; }
       if (isStudioCard(block.name)) items.push({ kind: "card", key: block.id, call: block, result });
       else addWork(items, { kind: "step", key: block.id, call: block, result });

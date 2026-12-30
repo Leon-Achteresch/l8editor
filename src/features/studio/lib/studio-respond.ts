@@ -15,7 +15,7 @@ import { createStudioVersion, loadStudioThread, sendStudioTurn } from "./studio-
 import { createEventBuffer } from "./studio-event-buffer";
 import { askedMessages, withoutLooseEnds } from "./studio-messages";
 import { withLiveAnswer } from "./studio-partial";
-import { answerProblem, isRefusal } from "./studio-problems";
+import { answerProblem, backgroundFailure, isRefusal } from "./studio-problems";
 import { watchStudioProject } from "./studio-project-watch";
 import { runWith, withRun } from "./studio-runs";
 import { useStudioStyles } from "./studio-styles-store";
@@ -87,12 +87,13 @@ export async function respondTo(desk: StudioDesk, answer: string, id: string, me
   desk.changeRun(answer, { phase: "answering", from, stepStartedAt: Date.now() });
   desk.saveSoon(id);
   const unwatch = place === "background" ? () => undefined : watchStudioProject(thread.project, (project) => { desk.change(id, () => ({ project })); desk.saveSoon(id); }, () => { replaced = true; control.stop(); });
-  const outcome = await ask(desk, answer, id, asked, desk.read().threads[id]?.queue.find((queued) => queued.id === message.id) ?? message, place, target).finally(unwatch);
+  const current = desk.read().threads[id]?.queue.find((queued) => queued.id === message.id) ?? message;
+  const outcome = await ask(desk, answer, id, asked, current, place, target).finally(unwatch);
   const run = runWith(desk.read(), answer);
   if (!run) return;
   if ("cause" in outcome && !run.live.messages.length && !run.live.text && (place === "background" || isRefusal(outcome.cause))) {
     desk.change(id, () => ({ transcript: thread.transcript }));
-    throw outcome.cause;
+    throw place === "background" ? backgroundFailure(outcome.cause, current.files) : outcome.cause;
   }
   const behind = "turn" in outcome ? outcome.turn.background : null;
   const sent = behind ? [...asked.messages.slice(0, -1), behind.asked] : asked.messages;

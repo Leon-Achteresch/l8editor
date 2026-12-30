@@ -194,21 +194,28 @@ describe("answers beside the open project", () => {
     expect(studio.calls.filter(([name, args]) => name === "studio_project_create" && (args as { name: string }).name === "Video B")).toHaveLength(1);
   });
 
-  it("starts a new video with its own font in the app and lets later ones pass", async () => {
+  it("names a file the background could not read and sends without it, keeping the others", async () => {
     startVideo("Video A");
-    const first = await turn(1);
+    await turn(1);
     state().newThread();
-    state().changeDraft({ text: "Video mit Schrift", files: ["C:/Schriften/Fraunces.ttf"] });
+    state().changeDraft({ text: "Mit Schrift", files: ["C:/Schriften/Fraunces.ttf", "C:/Roh/weg.mp4"] });
     state().send();
-    const b = state().activeThreadId;
-    const c = startVideo("Video C");
+    const b = state().activeThreadId ?? "";
     const second = await turn(2);
-    expect(second.studio).toMatchObject({ thread: c, place: "background" });
-    expect(state().queuedThreadIds).toEqual([b]);
-    first.finish();
-    const third = await turn(3);
-    expect(third.studio).toMatchObject({ thread: b, place: "app" });
-    expect(studio.calls.findIndex(([name]) => name === "studio_fonts_add")).toBeGreaterThan(studio.calls.findLastIndex(([name]) => name === "file.saveAs"));
+    expect(second.studio).toMatchObject({ thread: b, place: "background", files: ["C:/Schriften/Fraunces.ttf", "C:/Roh/weg.mp4"] });
+    expect(studio.calls.some(([name]) => name === "studio_fonts_add")).toBe(false);
+    second.fail("„weg.mp4“ ist nicht mehr da.");
+    await waitFor(() => expect(state().problems[b]).toEqual({ kind: "import", message: "„weg.mp4“ ist nicht mehr da.", files: ["C:/Roh/weg.mp4"] }));
+    state().sendWithoutFiles();
+    expect((await turn(3)).studio.files).toEqual(["C:/Schriften/Fraunces.ttf"]);
+  });
+
+  it("offers to point to a project file the background no longer finds", async () => {
+    startVideo("Video A");
+    await turn(1);
+    const b = startVideo("Video B");
+    (await turn(2)).fail("Die Projektdatei „Video B.ecproj“ ist nicht mehr da. Vielleicht wurde sie umbenannt oder verschoben.");
+    await waitFor(() => expect(state().problems[b]?.kind).toBe("missing"));
   });
 
   it("does not stop the other answer for Jetzt senden while there is room", async () => {
@@ -257,11 +264,12 @@ describe("subagents", () => {
 
   it("stops one alone and reports a failure only there", async () => {
     startVideo("Zwei Szenen");
-    await turn(1);
+    const main = await turn(1);
     event("eins", { type: "started" });
     event("zwei", { type: "started" });
     void state().stopThread("eins");
-    expect(studio.calls.filter(([name]) => name === "ai_cancel")).toEqual([["ai_cancel", { id: "eins" }]]);
+    expect(studio.calls).toContainEqual(["ai_cancel", { id: "eins" }]);
+    expect(studio.calls).not.toContainEqual(["ai_cancel", { id: main.id }]);
     event("eins", { type: "ended", state: "stopped", error: null, scenes: [], seconds: 1 });
     event("zwei", { type: "ended", state: "failed", error: "Kein Kontingent mehr.", scenes: [], seconds: 1 });
     expect(state().problems.eins).toBeUndefined();

@@ -75,7 +75,7 @@ it("shows only the differences of an update, says when nothing is new, switches 
 
 it("keeps a suggestion of the AI a suggestion until the user looks and adds", async () => {
   const user = userEvent.setup();
-  render(<><StudioSkillSuggestion source={LINK} why="Passt zum Schnitt" /><StudioSkillSuggestion source="C:/Windows" why="" /><StudioSkillManager /></>);
+  render(<><StudioSkillSuggestion source={LINK} reason="Passt zum Schnitt" /><StudioSkillSuggestion source="C:/Windows" reason="" /><StudioSkillManager /></>);
   expect(screen.getByText("Passt zum Schnitt")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Ansehen" })).toHaveLength(1);
   expect(calls()).not.toContain("studio_skill_preview");

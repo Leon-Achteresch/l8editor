@@ -58,7 +58,5 @@ export async function prepareInBackground(desk: StudioDesk, id: string, message:
     desk.change(id, () => ({ project: path }));
   }
   await desk.save(id);
-  const fonts = message.files.filter(isFontFile);
-  if (fonts.length) await importFiles(desk, id, { ...message, files: fonts }, stillWanted);
   return stillWanted() ? queuedMessage(desk, id, message).context : null;
 }

@@ -164,15 +164,15 @@ Formen:
   den Ordner an (`studio_project_create`); fehlt die Projektdatei dort noch, beginnt Rust ein leeres Projekt.
   Endet die Antwort mit einem Fehler, bevor es die Datei gibt, vergisst der Chat den Pfad und der Ordner dient dem
   nächsten Versuch.
-- Ein neues Video mit abgelegter Schrift wartet auf die App: Die Schrift liegt schon im Ordner, und Rust beginnt ein
-  Projekt nur in einem leeren.
+- Nennt der Fehler abgelegte Dateien beim Namen, bietet das Gespräch „Ohne diese Dateien senden“ an und behält die anderen.
+  Fehlt die Projektdatei, wählt der Nutzer sie neu.
 - `file.open` für ein Projekt, an dem eine Engine im Hintergrund arbeitet, fragt zuerst „Antwort stoppen und öffnen“ oder
   „Warten“. Beim Beenden nennt die App die Chats, die noch arbeiten.
 - Reihenfolge und Zustand der Projektgruppen merkt sich die Oberfläche, nicht Rust.
 - Löschen blendet den Chat aus und ruft `studio_thread_delete` erst auf, wenn „Rückgängig“ abgelaufen ist, zuerst für
   seine Subagenten. Endet die App vorher, bleibt der Chat.
 - „Titel neu vorschlagen“ nimmt den Namen aus `tasks` oder die erste Bitte. Es geht nichts an einen Anbieter.
-- Gewählte Skills und Schriften stehen im Kontextblock als `skills: [{name, description}]` und `fonts: [{family}]`.
-- Schlägt die KI einen Skill vor (`skill` `{suggest: "<Quelle>", why: "<ein Satz>"}`), läuft ihre Antwort weiter. Die Karte
+- Gewählte Skills stehen im Kontextblock als `skills: [{name, description}]`.
+- Schlägt die KI einen Skill vor (`skill` `{suggest: "<Quelle>", reason: "<ein Satz>"}`), läuft ihre Antwort weiter. Die Karte
   öffnet nur die Vorschau; geladen wird erst nach diesem Klick.
 - Schrift und Größe der Studio-Oberfläche gehören zu den Einstellungen der Oberfläche (`l8editor:ui`), nicht zu Rust.

@@ -15,4 +15,4 @@ export const delegateSchema = z.object({ tasks: z.array(z.object({ title: text, 
 export const delegatedSchema = z.object({ results: z.array(z.object({
   child: z.string(), title: z.string(), state: z.enum(["done", "failed", "stopped"]).catch("done"), text: z.string().default(""), seconds: z.number().nullish(), error: z.string().nullish(),
 })) });
-export const suggestionSchema = z.object({ suggest: text, why: z.string().default("") });
+export const suggestionSchema = z.object({ suggest: text, reason: z.string().default("") });

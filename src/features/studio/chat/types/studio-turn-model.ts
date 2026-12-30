@@ -39,7 +39,7 @@ export type StudioTurnItem =
   | { kind: "text"; key: string; text: string }
   | { kind: "card"; key: string; call: ToolUseBlock; result: ToolResultBlock | undefined }
   | { kind: "agents"; key: string; call: ToolUseBlock; result: ToolResultBlock | undefined }
-  | { kind: "suggestion"; key: string; source: string; why: string }
+  | { kind: "suggestion"; key: string; source: string; reason: string }
   | { kind: "export"; key: string; exported: StudioExport }
   | { kind: "style"; key: string; name: string }
   | { kind: "note"; key: string; text: string };

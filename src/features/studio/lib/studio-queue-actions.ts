@@ -132,7 +132,10 @@ export function createQueueActions(desk: StudioDesk, runner: StudioRunner): Stud
       void runner.makeRoom(thread.id);
     },
     resumeQueue: () => resume(),
-    sendWithoutFiles: () => resume((message) => message.state === "failed" ? { ...message, files: [] } : message),
+    sendWithoutFiles: () => {
+      const broken = read().problems[read().activeThreadId ?? ""]?.files;
+      resume((message) => message.state === "failed" ? { ...message, files: broken ? message.files.filter((file) => !broken.includes(file)) : [] } : message);
+    },
     stop: () => runner.stop(read().activeThreadId),
     stopThread: async (id) => {
       runner.stop(id);

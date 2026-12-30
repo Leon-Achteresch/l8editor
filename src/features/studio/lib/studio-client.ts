@@ -14,7 +14,7 @@ import type { StudioProject, StudioThread, StudioThreadMeta, StudioVersion } fro
 import type { StudioThreadPatch } from "../types/studio-thread-patch";
 import type { StudioTurn } from "../types/studio-turn";
 import { savedThread } from "./studio-saved-thread";
-import { capacitySchema, checkedMediaSchema, foundSchema, projectsSchema, studioEventSchema, studioTurnSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
+import { capacitySchema, checkedMediaSchema, fontSchema, foundSchema, projectsSchema, studioEventSchema, studioTurnSchema, styleSchema, threadMetaSchema, threadSchema, versionSchema } from "./studio-schemas";
 
 export async function loadStudioProjects(): Promise<StudioProject[]> {
   return projectsSchema.parse(await invoke<unknown>("studio_projects"));
@@ -45,7 +45,7 @@ export async function studioCapacity(): Promise<StudioCapacity> {
 }
 
 export async function importStudioFont(thread: string, path: string): Promise<StudioFont> {
-  const [font] = z.array(z.object({ family: z.string() })).min(1).parse(await invoke<unknown>("studio_fonts_add", { thread, files: [path] }));
+  const [font] = z.array(fontSchema).min(1).parse(await invoke<unknown>("studio_fonts_add", { thread, files: [path] }));
   return font;
 }
 
