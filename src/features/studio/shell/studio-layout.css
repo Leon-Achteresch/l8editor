@@ -2,7 +2,7 @@
 .studio-workspace .studio-panel { border: 0; border-radius: 0; background: var(--l8-plate); }
 .studio-layout { position: relative; flex: 1; }
 .studio-layout > .studio-layout-columns { position: absolute; inset: 0; }
-.studio-layout-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.studio-layout-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden !important; }
 .studio-layout-pane > * { min-width: 0; min-height: 0; }
 .studio-sidebar-pane { display: flex; flex: 1; flex-direction: column; background: var(--sidebar); }
 .studio-main { position: relative; display: flex; flex: 1; flex-direction: column; }
