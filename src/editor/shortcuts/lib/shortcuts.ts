@@ -1,5 +1,6 @@
 import { OPEN_OVERLAY } from "@/components/motion/lib/palette-shortcut";
 import { isFileDialogCommand } from "@/features/desktop/lib/file-dialogs";
+import { studioAllowsShortcut } from "@/features/studio/shell/lib/preview-keys";
 import { parseHotkey } from "@tanstack/react-hotkeys";
 import { z } from "zod";
 import { physicalKeyCode } from "./physical-key-code";
@@ -49,7 +50,7 @@ export function selectedClipFocused() {
 
 export function editorOwnsKeyboard(command?: string) {
   const active = document.activeElement;
-  if (document.querySelector(OPEN_OVERLAY)) return false;
+  if (document.querySelector(OPEN_OVERLAY) || !studioAllowsShortcut(command)) return false;
   if (acceptsShortcutInInput(command)) return true;
   if (!(active instanceof HTMLElement)) return true;
   if (active.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],[role="combobox"]') || active.isContentEditable) return false;

@@ -5,9 +5,11 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { LazyEditor } from "@/editor/shell/LazyEditor";
 import { LazyEditorDialogs } from "@/editor/shell/LazyEditorDialogs";
 import { LazyEditorPanels } from "@/editor/shell/LazyEditorPanels";
+import { EDITOR_SAVED_STATE } from "@/editor/lib/editor-draft-commit";
 import { mockResizeHitAreas } from "@/editor/layout/test/mock-resize-hit-areas";
 import { createLiveValue } from "@/editor/playback/lib/live-value";
 import type { Snapshot } from "@/editor/types/editor";
+import { EMPTY_ANSWER } from "@/features/ai-chat/lib/turn-events";
 import { useFeedbackStore } from "@/features/feedback/lib/feedback-store";
 import { startReport } from "@/features/feedback/lib/start-report";
 import { createQueryClient } from "@/lib/query-client";
@@ -17,7 +19,7 @@ import { useAiActivityStore } from "@/stores/ai-activity-store";
 import { useChatPanelStore } from "@/stores/chat-panel-store";
 import { useRecordingStore } from "@/stores/recording-store";
 import { useStudioStore } from "../lib/studio-store";
-import { FILM, INTRO, sampleProject, sampleThread, showStudio } from "../test/studio-samples";
+import { FILM, INTRO, NOW, sampleProject, sampleThread, showStudio } from "../test/studio-samples";
 import { useStudioLayoutStore } from "./lib/studio-layout-store";
 import { LazyStudioPanels } from "./LazyStudioPanels";
 
@@ -49,9 +51,9 @@ const snapshot = (path: string | null): Snapshot => ({
 });
 const binding = (command: string, key: string) => ({ key: command, command, label: command, scope: "Application", keys: [key] });
 const editorState = {
-  snapshot: snapshot(FILM) as Snapshot | null, frame: null, busy: false, running: createLiveValue(false), error: null, previewRevision: 0, projectGeneration: 0,
-  commands: ["edit.clear", "edit.copy", "edit.undo"].map((id) => ({ id, label: id, params: "{}", enabled: true, why: null })),
-  bindings: [binding("edit.clear", "Delete"), binding("edit.copy", "Cmd+C"), binding("edit.undo", "Cmd+Z")],
+  snapshot: snapshot(FILM) as Snapshot | null, frame: null, busy: false, running: createLiveValue(false), error: null as string | null, previewRevision: 0, projectGeneration: 0,
+  commands: ["edit.clear", "edit.copy", "edit.undo", "edit.selectAll", "edit.duplicate", "file.save"].map((id) => ({ id, label: id, params: "{}", enabled: true, why: null })),
+  bindings: [binding("edit.clear", "Delete"), binding("edit.copy", "Cmd+C"), binding("edit.undo", "Cmd+Z"), binding("edit.selectAll", "Cmd+A"), binding("edit.duplicate", "Cmd+D"), binding("file.save", "Cmd+S")],
   execute: vi.fn().mockResolvedValue(true),
 };
 const editorListeners = new Set<() => void>();
@@ -68,6 +70,7 @@ function openInEngine(path: string | null) {
   editorListeners.forEach((listener) => listener());
 }
 
+beforeAll(() => { Object.defineProperty(document, "execCommand", { configurable: true, value: () => false }); });
 beforeAll(() => Promise.all([LazyEditor.preload(), LazyEditorPanels.preload(), LazyEditorDialogs.preload(), LazyStudioPanels.preload()]));
 beforeEach(() => {
   mockResizeHitAreas();
@@ -77,6 +80,7 @@ beforeEach(() => {
   useRecordingStore.setState({ recording: false });
   useAiActivityStore.setState({ owner: null });
   editorState.snapshot = snapshot(FILM);
+  editorState.error = null;
   useChatPanelStore.setState({ open: null });
   useFeedbackStore.setState({ drafts: [], formId: null, request: null, screenshots: {} });
   showStudio([sampleProject("Film", FILM, [sampleThread("schnitt", FILM, 5)]), sampleProject("Intro", INTRO, [sampleThread("logo", INTRO, 9)])]);
@@ -209,7 +213,7 @@ it("keeps editor shortcuts away from the composer, the conversation and the chat
   await user.click(await screen.findByRole("button", { name: "Abbrechen" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   await user.keyboard("{Control>}z{/Control}");
-  await waitFor(() => expect(commands()).toContain("edit.undo"));
+  expect(commands()).not.toContain("edit.undo");
 });
 
 it("folds the chat list with Ctrl+B, also from the composer, and keeps the typed text", async () => {
@@ -414,6 +418,7 @@ it("keeps the shortcuts working while an approval card waits", async () => {
   card.setAttribute("role", "alertdialog");
   document.body.append(card);
   try {
+    fireEvent.pointerDown(screen.getByRole("region", { name: "Kompositionsvorschau" }));
     await user.keyboard("{Control>}z{/Control}");
     await waitFor(() => expect(commands()).toContain("edit.undo"));
     await user.keyboard("{Control>}{Shift>}p{/Shift}{/Control}");
@@ -448,4 +453,140 @@ it("brings the picture back when playback starts while the preview is hidden", a
   await waitFor(() => expect(screen.queryByRole("region", { name: "Kompositionsvorschau" })).toBeNull());
   act(() => playback.set(true));
   expect(await screen.findByRole("region", { name: "Kompositionsvorschau" })).toBeTruthy();
+});
+
+it("lets the user return from a scene to the whole video", async () => {
+  const user = userEvent.setup();
+  const inScene = snapshot(FILM);
+  const item = (id: number, name: string, usageCount: number, duration: number) => ({ id, name, type: "Composition", usageCount, duration });
+  editorState.snapshot = { ...inScene, project: { ...inScene.project, items: [item(3, "10 Ende", 1, 2), item(1, "2 Datum", 1, 2), item(4, "Rest", 0, 1), item(2, "Sommerfest", 0, 12), { id: 9, name: "Foto", type: "Footage", usageCount: 1 }] } };
+  await openStudio();
+  const choice = screen.getByRole("combobox", { name: "Video oder Szene" });
+  expect(choice.textContent).toBe("2 Datum");
+  await user.click(choice);
+  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Sommerfest", "Rest", "2 Datum", "10 Ende"]);
+  await user.keyboard("{Home}{Enter}");
+  expect(editorState.execute).toHaveBeenCalledWith("comp.open", { comp: 2 });
+});
+
+it("shows no choice for a single composition and opens the video when none is open", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  expect(screen.queryByRole("combobox", { name: "Video oder Szene" })).toBeNull();
+  const closed = snapshot(FILM);
+  editorState.snapshot = { ...closed, comp: null };
+  act(() => editorListeners.forEach((listener) => listener()));
+  await user.click(await screen.findByRole("button", { name: "Video anzeigen" }));
+  expect(editorState.execute).toHaveBeenCalledWith("comp.open", { comp: 1 });
+});
+
+it("lays an error over the studio and lets the user close it", async () => {
+  const user = userEvent.setup();
+  editorState.error = "Der Datenträger ist voll.";
+  await openStudio();
+  await user.click(screen.getByRole("button", { name: "Meldung schließen" }));
+  await waitFor(() => expect(screen.queryByText("Der Datenträger ist voll.")).toBeNull());
+  editorState.error = "Ein anderer Fehler.";
+  act(() => openInEngine(FILM));
+  expect(await screen.findByText("Ein anderer Fehler.")).toBeTruthy();
+});
+
+const loseFocus = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); expect(document.activeElement).toBe(document.body); };
+const pressEditingKeys = (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Delete}{Backspace}{Control>}a{/Control}{Control>}c{/Control}{Control>}d{/Control}{Control>}z{/Control}");
+const edits = () => commands().filter((command) => String(command).startsWith("edit."));
+
+it("lets shortcuts change the video only from the preview", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  loseFocus();
+  await pressEditingKeys(user);
+  await user.click(screen.getByRole("textbox", { name: "Nachricht" }));
+  loseFocus();
+  await pressEditingKeys(user);
+  act(() => screen.getByRole("button", { name: "Einstellungen" }).focus());
+  await pressEditingKeys(user);
+  act(() => screen.getByRole("region", { name: "Gespräch" }).focus());
+  await pressEditingKeys(user);
+  await user.keyboard("{Control>}s{/Control}");
+  await waitFor(() => expect(commands()).toContain("file.save"));
+  expect(edits()).toEqual([]);
+  fireEvent.pointerDown(screen.getByRole("region", { name: "Kompositionsvorschau" }));
+  loseFocus();
+  await pressEditingKeys(user);
+  await waitFor(() => expect(new Set(edits())).toEqual(new Set(["edit.undo", "edit.clear", "edit.selectAll", "edit.copy", "edit.duplicate"])));
+});
+
+it("never changes a project the studio does not show", async () => {
+  const user = userEvent.setup();
+  await openApp();
+  await showStudioView(user);
+  await waitFor(() => expect(activeChat()).toBe("schnitt"));
+  fireEvent.pointerDown(await screen.findByRole("region", { name: "Kompositionsvorschau" }));
+  act(() => useStudioStore.setState({ activeThreadId: "logo" }));
+  const notice = await screen.findByRole("region", { name: "Vorschau" });
+  loseFocus();
+  await pressEditingKeys(user);
+  act(() => screen.getByRole("button", { name: "KI-Studio" }).focus());
+  await pressEditingKeys(user);
+  act(() => screen.getByRole("separator", { name: "Breite Vorschau" }).focus());
+  await pressEditingKeys(user);
+  fireEvent.pointerDown(notice);
+  loseFocus();
+  await pressEditingKeys(user);
+  act(() => within(notice).getByRole("button", { name: "Projekt öffnen" }).focus());
+  await pressEditingKeys(user);
+  loseFocus();
+  await user.keyboard(" ");
+  expect(edits()).toEqual([]);
+  expect(playback.toggle).not.toHaveBeenCalled();
+});
+
+it("ignores shortcuts right after the preview was hidden", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  fireEvent.pointerDown(screen.getByRole("region", { name: "Kompositionsvorschau" }));
+  fireEvent.click(screen.getByRole("button", { name: "Vorschau" }));
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Kompositionsvorschau" })).toBeNull());
+  loseFocus();
+  await pressEditingKeys(user);
+  expect(edits()).toEqual([]);
+});
+
+const approval = { request: { id: "c1", tool: "export_video", args: {}, expires_in_ms: 60_000 }, thread: "schnitt", expiresAt: NOW };
+const waitForAnswer = () => act(() => useStudioStore.setState({ approvals: [approval], waitingThreadIds: ["schnitt"] }));
+
+it("shows in the editor that an approval waits in the studio", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  const thread = { ...sampleThread("schnitt", FILM, 5), transcript: { messages: [], pendingResults: [], local: false }, queue: [], versions: [], answers: [] };
+  act(() => useStudioStore.setState({ threads: { schnitt: thread }, watching: true }));
+  waitForAnswer();
+  expect(screen.getByRole("button", { name: "KI-Studio" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Editor" }));
+  expect(await screen.findByRole("button", { name: "KI-Studio, wartet auf dich" })).toBeTruthy();
+  act(() => useStudioStore.setState({ watching: false }));
+  await user.click(within((await screen.findByText("„Chat schnitt“ wartet auf deine Antwort.")).closest("li") ?? document.body).getByRole("button", { name: "Öffnen" }));
+  await screen.findByRole("region", { name: "Gespräch" });
+  await user.click(screen.getByRole("button", { name: "Editor" }));
+  act(() => useStudioStore.setState({ approvals: [], waitingThreadIds: [] }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "KI-Studio" })).toBeTruthy());
+});
+
+it("asks for the saved state after every answer, also when no version was made", async () => {
+  await openStudio();
+  const asked = vi.fn();
+  window.addEventListener(EDITOR_SAVED_STATE, asked);
+  cleanups.push(() => window.removeEventListener(EDITOR_SAVED_STATE, asked));
+  const run = { answer: "a", thread: "schnitt", message: "m", phase: "saving" as const, startedAt: NOW, stepStartedAt: NOW, workedUntil: null, stopping: false, progress: null, live: EMPTY_ANSWER };
+  act(() => useStudioStore.setState({ run }));
+  expect(asked).not.toHaveBeenCalled();
+  act(() => useStudioStore.setState({ run: null }));
+  expect(asked).toHaveBeenCalledOnce();
+});
+
+it("leaves the keys of the old editor as they were", async () => {
+  await openApp();
+  await screen.findByRole("tab", { name: /Effekte/ });
+  await userEvent.setup().keyboard("{Delete}");
+  await waitFor(() => expect(commands()).toContain("edit.clear"));
 });
