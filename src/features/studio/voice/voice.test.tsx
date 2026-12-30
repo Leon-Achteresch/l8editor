@@ -232,6 +232,20 @@ describe("when it does not work out", () => {
     expect(field()).not.toBeNull();
   });
 
+  it("forgets the error once a message was sent, and only then", async () => {
+    mocks.decodeRecording.mockResolvedValue(quiet);
+    render(<Composer />);
+    const user = await listen();
+    await user.click(screen.getByRole("button", { name: "Text" }));
+    await screen.findByText(NOTHING_HEARD);
+    act(() => useStudioStore.getState().changeDraft({ text: "Getippt" }));
+    send.mockReturnValueOnce(false);
+    fireEvent.submit(screen.getByRole("form", { name: "Nachricht schreiben" }));
+    expect(screen.getByText(NOTHING_HEARD)).toBeTruthy();
+    fireEvent.submit(screen.getByRole("form", { name: "Nachricht schreiben" }));
+    expect(screen.queryByText(NOTHING_HEARD)).toBeNull();
+  });
+
   it("keeps the recording after an error and recognises it again", async () => {
     hear = async () => { throw "Die Sprache ließ sich nicht erkennen."; };
     render(<Composer />);

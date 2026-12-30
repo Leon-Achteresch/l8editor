@@ -6,9 +6,11 @@ import { toast } from "@/lib/toast";
 import { activeThread } from "../lib/studio-active";
 import { isEmptyDraft } from "../lib/studio-drafts";
 import { asksBeforeSharing, sharingQuestion } from "../lib/studio-local-talk";
+import { draftKey } from "../lib/studio-state";
 import { useStudioStore } from "../lib/studio-store";
 import { useStudioChat } from "./hooks/use-studio-chat";
 import { useVoiceComposer } from "../voice/hooks/use-voice-composer";
+import { cancelVoice } from "../voice/lib/voice-session";
 import { VoiceBar } from "../voice/VoiceBar";
 import { VoiceProblemNotice } from "../voice/VoiceProblemNotice";
 import { useDraftReference } from "./hooks/use-draft-reference";
@@ -34,7 +36,8 @@ export function StudioComposer({ provider, input, onManageStyles }: StudioCompos
   const sendable = !empty && targeted && loaded && question === null && !reference.busy;
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    if (sendable) send();
+    const chat = draftKey(useStudioStore.getState());
+    if (sendable && send()) cancelVoice(chat);
   };
   const speakingIn = useVoiceComposer({ input, onSend: submit });
   const chooseFiles = async () => {
