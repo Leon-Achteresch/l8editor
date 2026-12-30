@@ -1,4 +1,5 @@
 import type { TimelineCutTool } from "./cut-tool";
+import type { useLayerBar } from "../hooks/use-layer-bar";
 import type { CSSProperties, MouseEvent } from "react";
 import type { Snapshot } from "../../types/editor";
 import type { ExecuteCommand, PropertyGroup, PropertyContext, PropertyNode, PropertyValue, SelectedKey } from "../../inspector/types/properties";
@@ -38,6 +39,22 @@ export interface TimelineSwitchProps {
   busy: boolean;
   execute: ExecuteCommand;
   extended?: boolean;
+}
+
+export interface TrimBounds {
+  start: number;
+  end: number;
+}
+
+export interface LayerBarOptions extends Pick<TimelineLayerBarProps, "layer" | "moving" | "duration" | "frameRate" | "busy" | "execute"> {
+  bounds?: TrimBounds;
+}
+
+export interface TimelineTrimHandlesProps extends Omit<LayerBarOptions, "moving"> {
+  drag: ReturnType<typeof useLayerBar>;
+  className: string;
+  guided?: boolean;
+  handleStyle: (edge: "in" | "out") => CSSProperties;
 }
 
 export interface TimelineLayerBarProps extends TimelineCutTool {

@@ -18,6 +18,10 @@
 .editor .track-timeline .timeline-track-clip:disabled { opacity: 1; border-left-color: color-mix(in srgb, var(--clip-edge), transparent 45%); color: var(--l8-ink-3); }
 .editor .track-timeline .timeline-track-clip:disabled:not([aria-pressed=true]) { background: color-mix(in srgb, var(--l8-key), transparent 45%); }
 .editor .track-timeline .timeline-track-clip:focus-visible { outline: 2px solid var(--l8-ink); outline-offset: -2px; }
+.track-trim-handle { --trim-handle-size: 8px; position: absolute; top: 3px; height: var(--timeline-clip-height); border-radius: var(--l8-radius-xs); cursor: ew-resize; touch-action: none; }
+.track-trim-handle:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--l8-label-violet), var(--l8-ink) 40%); }
+[data-track-kind=audio] .track-trim-handle:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--l8-label-teal), var(--l8-ink) 40%); }
+.track-trim-handle[aria-disabled=true] { pointer-events: none; }
 .timeline-track-clip { container: clip / inline-size; }
 @container clip (max-width: 60px) { .timeline-text-symbol { display: none; } }
 .timeline-text-symbol { font-family: serif; margin-right: 6px; font-weight: bold; }
