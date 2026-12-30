@@ -16,8 +16,8 @@ const EDGE_PATHS = [
   "/usr/bin/microsoft-edge",
 ];
 const EXIT_WAIT_MS = 3_000;
-const REMOVE_ATTEMPTS = 20;
-const REMOVE_PAUSE_MS = 250;
+const REMOVE_ATTEMPTS = 40;
+const REMOVE_PAUSE_MS = 500;
 const MAX_FRAME_BYTES = 256 * 1024 * 1024;
 const run = promisify(execFile);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
